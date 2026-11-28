@@ -6,8 +6,7 @@
     "max_complexity": 12
   },
   "files": {
-    "Scenes/BattleUnit/UnitUI.gd": 1340,
-    "Scenes/Cards/CardUI.gd": 1376
+    "Scenes/BattleUnit/UnitUI.gd": 1340
   },
   "functions": {
     "Scenes/BattleUnit/UnitUI.gd::_draw_health_bar": 127,

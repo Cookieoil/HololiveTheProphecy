@@ -609,3 +609,46 @@ func test_a_card_claims_only_the_bar_it_was_handed_to() -> void:
 	bar.add_child(orphan)
 	orphan.setup(Card.new(5))
 	assert_object(orphan._resolve_hand_bar()).is_null()
+
+
+## Locks exact converge & reveal pose math at deterministic u values before moving the
+## merge choreography into CardAnimator.
+func test_merge_pose_math_matches_pinned_samples() -> void:
+	var ui: CardUI = CARD_SCENE.instantiate()
+	add_child(ui)
+	ui.setup(Card.new(8))
+	var plate_a: ForgePlate = ui.make_merge_plate()
+	var plate_b: ForgePlate = ui.make_merge_plate()
+	var start_a: Vector2 = Vector2(200.0, 500.0)
+	var start_b: Vector2 = Vector2(400.0, 500.0)
+	ui._animator.merge_plate_a = plate_a
+	ui._animator.merge_plate_b = plate_b
+	ui._mount_merge_plate(plate_a, start_a, CardUI.FORGE_PLATE_A)
+	ui._mount_merge_plate(plate_b, start_b, CardUI.FORGE_PLATE_B)
+	ui._animator.merge_start_a = start_a
+	ui._animator.merge_start_b = start_b
+	ui._animator.merge_start_scale_a = CardUI.DRAG_PREVIEW_SCALE
+
+	# Converge u = 0.0: plates sit at their start centres, flat, opaque.
+	ui._pose_converge(0.0)
+	assert_float(plate_a.centre().distance_to(start_a)).is_less(0.5)
+	assert_float(plate_a.tilt().x).is_equal_approx(0.0, 0.01)
+	assert_float(plate_a.modulate.a).is_equal_approx(1.0, 0.001)
+
+	# Converge u = 1.0: both reach target centre, folded to MERGE_FOLD_YAW, faded out.
+	ui._pose_converge(1.0)
+	assert_float(plate_a.centre().distance_to(ui.centre())).is_less(0.5)
+	assert_float(plate_a.tilt().x).is_equal_approx(CardUI.MERGE_FOLD_YAW, 0.01)
+	assert_float(plate_a.modulate.a).is_equal_approx(0.0, 0.001)
+
+	# Reveal u = 0.0 -> 1.0: starts at MERGE_FOLD_YAW / faint, lands flat & opaque.
+	ui._pose_reveal(0.0)
+	assert_float(_tilt(ui, "y_rot")).is_equal_approx(CardUI.MERGE_FOLD_YAW, 0.01)
+	assert_float(ui.modulate.a).is_equal_approx(0.0, 0.001)
+
+	ui._pose_reveal(1.0)
+	assert_float(_tilt(ui, "y_rot")).is_equal_approx(0.0, 0.01)
+	assert_float(_tilt(ui, "x_rot")).is_equal_approx(0.0, 0.01)
+	assert_float(ui.modulate.a).is_equal_approx(1.0, 0.001)
+	ui._clear_merge_plates()
+

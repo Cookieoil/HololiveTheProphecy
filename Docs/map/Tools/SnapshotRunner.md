@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/SnapshotRunner.gd` extends `Node`
 
-`395` lines · [back to the map](../../CODEBASE_MAP.md)
+`427` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Renders the canonical battle screens to PNGs for the "align visually" loop. Every normal gate is headless, and Godot's headless display driver is the dummy rend…
 
@@ -20,41 +20,45 @@ Constants:
 - L52 `COLOR_SAMPLE_STEP: int = 24`
 - L55 `EFFECT_SETTLE_FRAMES: int = 12` — Short settles for the shots that photograph something mid-animation (a cast ripple, a card in flight). At 60 frames a second these are fractions of a second by…
 - L56 `FLIGHT_SETTLE_FRAMES: int = 16`
-- L59 `FLIGHT_STAGGER: float = 0.08` — Stagger between two cards leaving the deck, in seconds, for the deal-in shot. Chosen so one frame catches several different points of the flight (see `_capture_…
-- L60 `ARG_OUTPUT_DIR: String = "--output-dir"`
+- L57 `MERGE_FOLD_FRAMES: int = 14`
+- L58 `MERGE_REVEAL_FRAMES: int = 10`
+- L61 `FLIGHT_STAGGER: float = 0.08` — Stagger between two cards leaving the deck, in seconds, for the deal-in shot. Chosen so one frame catches several different points of the flight (see `_capture_…
+- L62 `ARG_OUTPUT_DIR: String = "--output-dir"`
 
 State:
-- L65 `_output_abs: String = ""`
-- L66 `_shots: Array[Dictionary] = []`
-- L67 `_failures: PackedStringArray = PackedStringArray()`
+- L67 `_output_abs: String = ""`
+- L68 `_shots: Array[Dictionary] = []`
+- L69 `_failures: PackedStringArray = PackedStringArray()`
 
 Private:
-- L71-78 `_ready`
-- L84-89 `_output_dir`
-- L91-140 `_capture`
-- L147-165 `_capture_orb_states`
-- L171-181 `_capture_cast_effects`
-- L187-202 `_capture_card_flight`
-- L205-217 `_open_scene`
-- L220-222 `_wait_frames`
-- L225-226 `_settle`
-- L229-234 `_wait_for_consent`
-- L237-242 `_wait_for_board`
-- L245-248 `_board_is_ready`
-- L251-256 `_show_ultimate_callout`
-- L260-269 `_unit_uis`
-- L274-280 `_orbs`
-- L283-287 `_orb_for`
-- L291-294 `_fill_moxie`
-- L299-306 `_callout_data`
-- L310-340 `_shot`
-- L345-354 `_distinct_colors`
-- L357-363 `_file_size`
-- L366-378 `_write_manifest`
-- L381-383 `_fail`
-- L386-393 `_finish`
+- L73-80 `_ready`
+- L86-91 `_output_dir`
+- L93-143 `_capture`
+- L150-168 `_capture_orb_states`
+- L174-184 `_capture_cast_effects`
+- L190-204 `_capture_card_flight`
+- L209-224 `_capture_card_merge`
+- L227-234 `_mergeable_pair`
+- L237-249 `_open_scene`
+- L252-254 `_wait_frames`
+- L257-258 `_settle`
+- L261-266 `_wait_for_consent`
+- L269-274 `_wait_for_board`
+- L277-280 `_board_is_ready`
+- L283-288 `_show_ultimate_callout`
+- L292-301 `_unit_uis`
+- L306-312 `_orbs`
+- L315-319 `_orb_for`
+- L323-326 `_fill_moxie`
+- L331-338 `_callout_data`
+- L342-372 `_shot`
+- L377-386 `_distinct_colors`
+- L389-395 `_file_size`
+- L398-410 `_write_manifest`
+- L413-415 `_fail`
+- L418-425 `_finish`
 
-Uses: BattleScene, CardUI, MoxieOrbUI, Unit, UnitUI
+Uses: BattleScene, Card, CardUI, GameState, MoxieOrbUI, Unit, UnitUI
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://reports/ui-snapshots
 

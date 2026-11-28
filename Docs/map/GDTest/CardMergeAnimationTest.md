@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/CardMergeAnimationTest.gd` — `class_name CardMergeAnimationTest` extends `GdUnitTestSuite`
 
-`612` lines · [back to the map](../../CODEBASE_MAP.md)
+`655` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks in the merge: the card the player was carrying is picked up from the exact point they released it, the two cards drift into each other and fold closed int…
 - L576 `class StubSceneRoot extends Node` (members are not indexed)
@@ -32,6 +32,7 @@ Public API:
 - L564-570 `test_the_two_cards_are_drawn_detached_from_the_hand_layout() -> void` — The two cards are drawn in viewport space, detached from the hand's layout, so the merge can glide between the point of release and the slot it lands in without…
 - L585-596 `test_the_hand_takes_its_state_from_the_scene_pushing_it_down() -> void` — The hand is told its state, it does not go looking for one: a GameState one node up is invisible, and only the push from the scene's show_game_state() makes mer…
 - L602-611 `test_a_card_claims_only_the_bar_it_was_handed_to() -> void` — A card belongs to the bar that handed it one and to no other: a card sitting under a real HandBar it was never handed to claims nothing, because the link is the…
+- L616-653 `test_merge_pose_math_matches_pinned_samples() -> void` — Locks exact converge & reveal pose math at deterministic u values before moving the merge choreography into CardAnimator.
 
 Private:
 - L43-58 `_make_hand_bar`

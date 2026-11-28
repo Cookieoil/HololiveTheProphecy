@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/CardDrawAnimationTest.gd` — `class_name CardDrawAnimationTest` extends `GdUnitTestSuite`
 
-`303` lines · [back to the map](../../CODEBASE_MAP.md)
+`340` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks in the fake-3D card draw: - every CardUI owns its own warp material, so tilting one card can never tilt the rest of the hand - a dealt card leaves the dec…
 
@@ -23,6 +23,7 @@ Public API:
 - L245-268 `test_survivors_glide_instead_of_snapping_into_place() -> void`
 - L271-278 `test_the_card_footprint_matches_its_layout_slot() -> void`
 - L281-302 `test_hover_scales_the_card_without_warping_it() -> void`
+- L307-338 `test_draw_pose_math_matches_pinned_samples() -> void` — Locks the exact draw-flight pose math at deterministic sample points before moving the choreography into CardAnimator.
 
 Private:
 - L21-27 `_make_card_ui`

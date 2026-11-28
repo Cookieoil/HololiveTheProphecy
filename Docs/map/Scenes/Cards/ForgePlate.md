@@ -32,6 +32,6 @@ Private:
 - L52-54 `_exit_tree`
 
 Uses: —
-Used by: GDTest/CardMergeAnimationTest.gd, Scenes/Cards/CardUI.gd, Scenes/Cards/HandBar.gd
+Used by: GDTest/CardMergeAnimationTest.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/CardUI.gd, Scenes/Cards/HandBar.gd
 Loads: res://Shaders/FakeCard3D.gdshader
 
