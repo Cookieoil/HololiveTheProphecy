@@ -300,3 +300,40 @@ func test_hover_scales_the_card_without_warping_it() -> void:
 	assert_float(ui._visual_root.position.y).is_equal_approx(-CardUI.HOVER_LIFT, 0.5)
 	assert_float(_tilt(ui, "y_rot")).is_equal_approx(0.0, 0.001)
 	assert_float(_tilt(ui, "x_rot")).is_equal_approx(0.0, 0.001)
+
+
+## Locks the exact draw-flight pose math at deterministic sample points before moving the
+## choreography into CardAnimator.
+func test_draw_pose_math_matches_pinned_samples() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(4))
+	var start: Vector2 = Vector2(700.0, -40.0)
+	var arc: float = -CardUI.DRAW_ARC_BASE
+
+	# t = 0.0: at start offset, full start yaw/pitch/bank/scale, transparent.
+	ui._apply_draw_pose(0.0, start, arc)
+	assert_vector(ui._visual_root.position).is_equal_approx(start, Vector2(0.01, 0.01))
+	assert_float(_tilt(ui, "y_rot")).is_equal_approx(CardUI.DRAW_START_YAW, 0.01)
+	assert_float(_tilt(ui, "x_rot")).is_equal_approx(CardUI.DRAW_START_PITCH, 0.01)
+	assert_float(ui._visual_root.rotation).is_equal_approx(deg_to_rad(CardUI.DRAW_START_BANK), 0.001)
+	assert_float(ui._visual_root.scale.x).is_equal_approx(CardUI.DRAW_START_SCALE, 0.001)
+	assert_float(ui.modulate.a).is_equal_approx(0.0, 0.001)
+
+	# t = 0.30: past fade-in, mid-flip, approaching slot with arc lift.
+	ui._apply_draw_pose(0.30, start, arc)
+	assert_float(ui.modulate.a).is_equal_approx(1.0, 0.001)
+	assert_float(ui._visual_root.position.x).is_greater(100.0)
+	assert_float(_tilt(ui, "y_rot")).is_greater(10.0)
+	assert_float(_tilt(ui, "y_rot")).is_less(CardUI.DRAW_START_YAW)
+
+	# t = 0.50: critically damped spring has a small natural overshoot past 0 deg.
+	ui._apply_draw_pose(0.50, start, arc)
+	assert_float(_tilt(ui, "y_rot")).is_equal_approx(-4.278, 0.05)
+
+	# t = 1.0: arrived at origin, pitch flat, opaque.
+	ui._apply_draw_pose(1.0, start, arc)
+	assert_vector(ui._visual_root.position).is_equal_approx(Vector2.ZERO, Vector2(0.01, 0.01))
+	assert_float(ui._visual_root.rotation).is_equal_approx(0.0, 0.001)
+	assert_float(ui.modulate.a).is_equal_approx(1.0, 0.001)
+	assert_float(CardUI._settle(0.0)).is_equal_approx(0.0, 0.0001)
+	assert_float(CardUI._settle(1.0)).is_greater(0.99)
+

@@ -54,6 +54,8 @@ const COLOR_SAMPLE_STEP: int = 24
 ## card in flight). At 60 frames a second these are fractions of a second by design.
 const EFFECT_SETTLE_FRAMES: int = 12
 const FLIGHT_SETTLE_FRAMES: int = 16
+const MERGE_FOLD_FRAMES: int = 14
+const MERGE_REVEAL_FRAMES: int = 10
 ## Stagger between two cards leaving the deck, in seconds, for the deal-in shot. Chosen
 ## so one frame catches several different points of the flight (see `_capture_card_flight`).
 const FLIGHT_STAGGER: float = 0.08
@@ -132,10 +134,11 @@ func _capture() -> void:
 	await _capture_orb_states(scene)
 	await _capture_cast_effects(scene)
 	await _capture_card_flight(scene)
+	await _capture_card_merge(scene)
 
 	await scene.show_battle_result(true)
 	await _settle()
-	_shot("09_victory_cutscene.png")
+	_shot("11_victory_cutscene.png")
 
 	_finish()
 
@@ -197,9 +200,38 @@ func _capture_card_flight(scene: BattleScene) -> void:
 		cards[i].play_draw_animation(Vector2(700.0, -40.0), FLIGHT_STAGGER * float(i), i)
 	await _wait_frames(FLIGHT_SETTLE_FRAMES)
 	_shot("08_card_flight.png")
-	# Let the deal land flat again, so the cutscene above is photographed on a settled
-	# board rather than through a card still in mid-air.
+	# Let the deal land flat again, so the merge and cutscene below start from a settled hand.
 	await _settle()
+
+
+## Both halves of a merge: the two `ForgePlate`s banking together mid-fold, then the
+## newly merged card unfolding out of the edge with its gold glow and brand stamp.
+func _capture_card_merge(scene: BattleScene) -> void:
+	var state: GameState = scene.game_manager.state
+	var pair: Array[Card] = _mergeable_pair(state.hand)
+	if pair.is_empty():
+		_fail("the seeded hand has no mergeable pair to photograph")
+		return
+	var merged: Card = state.try_merge(pair[0], pair[1])
+	if merged == null:
+		_fail("try_merge returned null for a mergeable pair")
+		return
+	scene.hand_bar.play_merge(pair[0], pair[1], merged, state.hand)
+	await _wait_frames(MERGE_FOLD_FRAMES)
+	_shot("09_card_merge_fold.png")
+	await _wait_frames(MERGE_REVEAL_FRAMES)
+	_shot("10_card_merge_reveal.png")
+	await _settle()
+
+
+func _mergeable_pair(hand: Array[Card]) -> Array[Card]:
+	for i: int in range(hand.size()):
+		if hand[i].is_double_merged:
+			continue
+		for j: int in range(i + 1, hand.size()):
+			if not hand[j].is_double_merged:
+				return [hand[i], hand[j]]
+	return []
 
 
 func _open_scene() -> BattleScene:
