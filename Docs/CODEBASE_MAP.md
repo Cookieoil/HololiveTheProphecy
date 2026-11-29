@@ -15,7 +15,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 - **Balancing:** section 5 lists each JSON file's shape, entry count and keys, so the file rarely has to be opened.
 - **Measure it:** `check_navigation.gd -- --benchmark` prints what each recipe above costs to read.
 
-## 1. Game scripts at a glance (75)
+## 1. Game scripts at a glance (78)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -77,13 +77,16 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Skills/SkillPreviewFormatter.gd`](map/Skills/SkillPreviewFormatter.md) | `SkillPreviewFormatter` | 423 | extends RefCounted, 16 function(s) |
 | [`Tools/BattleSimulator.gd`](map/Tools/BattleSimulator.md) | `BattleSimulator` | 365 | Drives a whole battle headlessly through the GameUI contract… |
 | [`Tools/CodeIndexParser.gd`](map/Tools/CodeIndexParser.md) | `CodeIndexParser` | 870 | Pure parsing layer behind Tools/gen_code_index.gd. Every fun… |
-| [`Tools/DiffReviewFormatter.gd`](map/Tools/DiffReviewFormatter.md) | `DiffReviewFormatter` | 208 | Rendering layer behind Tools/review_diff.gd. Turns the plain… |
-| [`Tools/DiffReviewParser.gd`](map/Tools/DiffReviewParser.md) | `DiffReviewParser` | 813 | Pure review layer behind Tools/review_diff.gd. Every functio… |
+| [`Tools/DiffReviewFormatter.gd`](map/Tools/DiffReviewFormatter.md) | `DiffReviewFormatter` | 210 | Rendering layer behind Tools/review_diff.gd. Turns the plain… |
+| [`Tools/DiffReviewParser.gd`](map/Tools/DiffReviewParser.md) | `DiffReviewParser` | 843 | Pure review layer behind Tools/review_diff.gd. Every functio… |
 | [`Tools/GameDataValidator.gd`](map/Tools/GameDataValidator.md) | `GameDataValidator` | 871 | Pure schema and semantic rules for the game data in res://Da… |
+| [`Tools/PlaytestActions.gd`](map/Tools/PlaytestActions.md) | `PlaytestActions` | 212 | Pure parser for a playtest action script: a list of things a… |
+| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 523 | Opens the real battle scene and plays it with real mouse and… |
 | [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 500 | Renders the canonical battle screens to PNGs for the "align… |
 | [`Tools/TriageParser.gd`](map/Tools/TriageParser.md) | `TriageParser` | 477 | Pure task-intake layer behind Tools/triage.gd: "forward pres… |
+| [`Tools/UiInteractionDriver.gd`](map/Tools/UiInteractionDriver.md) | `UiInteractionDriver` | 275 | Drives a live UI with real pointer and keyboard events and r… |
 | [`Tools/ValidationReporter.gd`](map/Tools/ValidationReporter.md) | `ValidationReporter` | 225 | GitHub Actions reporting for the game-data validator: workfl… |
-| [`Tools/check_navigation.gd`](map/Tools/check_navigation.md) | — | 751 | Test harness for the generated navigation set in Docs/. Two… |
+| [`Tools/check_navigation.gd`](map/Tools/check_navigation.md) | — | 774 | Test harness for the generated navigation set in Docs/. Two… |
 | [`Tools/check_scripts.gd`](map/Tools/check_scripts.md) | — | 82 | Headless compile gate: loads every project GDScript outside… |
 | [`Tools/check_spine_runtime.gd`](map/Tools/check_spine_runtime.md) | — | 139 | Headless link and compatibility gate for the spine-godot GDE… |
 | [`Tools/dataBuilder.gd`](map/Tools/dataBuilder.md) | `DataBuilder` | 830 | Converts the bulk-entry workbook (res://Data/xlsx/game_data.… |
@@ -95,7 +98,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 382 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 173 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## 2. Tests at a glance (37)
+## 2. Tests at a glance (39)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -114,7 +117,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/DebugFlagsTest.gd`](map/GDTest/DebugFlagsTest.md) | `DebugFlagsTest` | 84 | Locks the debug palette's Flags tab (Scenes/HUD/DebugMenuPop… |
 | [`GDTest/DebugMenuTest.gd`](map/GDTest/DebugMenuTest.md) | `DebugMenuTest` | 856 | Locks the tester debug tools (Debug button -> DebugMenuPopup… |
 | [`GDTest/DeterminismTest.gd`](map/GDTest/DeterminismTest.md) | `DeterminismTest` | 398 | Locks the property the whole telemetry story rests on: a bat… |
-| [`GDTest/DiffReviewTest.gd`](map/GDTest/DiffReviewTest.md) | `DiffReviewTest` | 724 | Fixture tests for the review layer behind Tools/review_diff.… |
+| [`GDTest/DiffReviewTest.gd`](map/GDTest/DiffReviewTest.md) | `DiffReviewTest` | 814 | Fixture tests for the review layer behind Tools/review_diff.… |
 | [`GDTest/EffectBlockMessageTest.gd`](map/GDTest/EffectBlockMessageTest.md) | `EffectBlockMessageTest` | 117 | Locks the colours of the battle-log lines EffectBlock writes… |
 | [`GDTest/EnemySkillBalanceTest.gd`](map/GDTest/EnemySkillBalanceTest.md) | `EnemySkillBalanceTest` | 266 | Locks the enemy-skill balance pass: - an enemy threshold mat… |
 | [`GDTest/EnemyTurnOverlapTest.gd`](map/GDTest/EnemyTurnOverlapTest.md) | `EnemyTurnOverlapTest` | 229 | Locks the enemy-turn overlap ("fast mode" pacing): - consecu… |
@@ -124,6 +127,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/GameStateMergeTest.gd`](map/GDTest/GameStateMergeTest.md) | `GameStateMergeTest` | 85 | Locks in where a merged card lands in hand: it takes the slo… |
 | [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 370 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
 | [`GDTest/MessageLogTest.gd`](map/GDTest/MessageLogTest.md) | `MessageLogTest` | 43 | Locks the battle message log: the game authors it in BBCode… |
+| [`GDTest/PlaytestActionsTest.gd`](map/GDTest/PlaytestActionsTest.md) | `PlaytestActionsTest` | 84 | Locks the playtest action-script parser (Tools/PlaytestActio… |
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 351 | Locks Managers/SkillContextFactory.gd directly: the callable… |
 | [`GDTest/StatusCatalogTest.gd`](map/GDTest/StatusCatalogTest.md) | `StatusCatalogTest` | 137 | Tests for the buff/debuff status system: Unit.statuses + Sta… |
 | [`GDTest/TelemetryConsentTest.gd`](map/GDTest/TelemetryConsentTest.md) | `TelemetryConsentTest` | 358 | Locks the telemetry opt-in gate: - an unanswered consent is… |
@@ -134,6 +138,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/TooltipIconCatalogTest.gd`](map/GDTest/TooltipIconCatalogTest.md) | `TooltipIconCatalogTest` | 167 | Tests for the inline tooltip icon system (TooltipIconCatalog… |
 | [`GDTest/TriageParserTest.gd`](map/GDTest/TriageParserTest.md) | `TriageParserTest` | 194 | Locks the task-intake rules (Tools/TriageParser.gd): every t… |
 | [`GDTest/TurnLoopTest.gd`](map/GDTest/TurnLoopTest.md) | `TurnLoopTest` | 728 | Locks the turn machine in Managers/GameManager.gd: the eight… |
+| [`GDTest/UiInteractionTest.gd`](map/GDTest/UiInteractionTest.md) | `UiInteractionTest` | 238 | Locks the real-input driver (Tools/UiInteractionDriver.gd):… |
 | [`GDTest/UiSnapshotTest.gd`](map/GDTest/UiSnapshotTest.md) | `UiSnapshotTest` | 79 | Locks the seams the UI snapshot pipeline (Tools/snapshot_run… |
 | [`GDTest/UnitHealthBarTest.gd`](map/GDTest/UnitHealthBarTest.md) | `UnitHealthBarTest` | 274 | Locks the HP / shield bar down before and after it moved out… |
 
@@ -158,7 +163,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | `ultimate_cast` | caster: Unit, skill_name: String | Managers/GameManager.gd | Managers/AudioManager.gd, Scenes/HUD/BattleOverlayController.gd |
 | `unit_statuses_changed` | unit: Unit | Managers/DebugCommandRunner.gd, Managers/GameManager.gd, Skills/EffectBlock.gd | — |
 
-## 4. Scenes (6)
+## 4. Scenes (7)
 
 Node trees live on each scene's page.
 
@@ -167,6 +172,7 @@ Node trees live on each scene's page.
 | [`Scenes/BattleScene/BattleScene.tscn`](map/Scenes/BattleScene/BattleScene.scene.md) | Main `Node` | 47 | `Scenes/BattleScene/BattleScene.gd` |
 | [`Scenes/BattleUnit/UnitUI.tscn`](map/Scenes/BattleUnit/UnitUI.scene.md) | UnitUI `PanelContainer` | 19 | `Scenes/BattleUnit/UnitUI.gd` |
 | [`Scenes/Cards/CardUI.tscn`](map/Scenes/Cards/CardUI.scene.md) | CardUI `PanelContainer` | 9 | `Scenes/Cards/CardUI.gd` |
+| [`Tools/playtest_runner.tscn`](map/Tools/playtest_runner.scene.md) | PlaytestRunner `Node` | 1 | `Tools/PlaytestRunner.gd` |
 | [`Tools/simulate_runs.tscn`](map/Tools/simulate_runs.scene.md) | SimulateRuns `Node` | 1 | `Tools/simulate_runs.gd` |
 | [`Tools/snapshot_runner.tscn`](map/Tools/snapshot_runner.scene.md) | SnapshotRunner `Node` | 1 | `Tools/SnapshotRunner.gd` |
 | [`Tools/validator.tscn`](map/Tools/validator.scene.md) | Validator `Node` | 1 | `Tools/validate_gameData.gd` |
@@ -192,4 +198,4 @@ Top-level keys:
 
 ---
 
-Indexed 112 script(s) (75 game, 37 test), 6 scene(s), 6 data file(s).
+Indexed 117 script(s) (78 game, 39 test), 7 scene(s), 6 data file(s).

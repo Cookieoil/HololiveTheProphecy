@@ -56,9 +56,18 @@ const ARG_BENCHMARK: String = "--benchmark"
 const ARG_CHECK: String = "--check"
 const ARG_OUTPUT_DIR: String = "--output-dir"
 const ENV_GITHUB_ACTIONS: String = "GITHUB_ACTIONS"
-## The overview is the file a reader opens first, so it has a hard size budget.
+## The overview is the file a reader opens first, so it has a hard size budget. The budget
+## is expressed as the allowance the map had when it listed `MAP_BASE_ENTRIES` entries
+## plus a small allowance for every entry beyond that, because a *fixed* number means the
+## next permanent tool cannot be indexed without hand-bumping a constant - which is how a
+## budget quietly becomes a rubber stamp. The property worth keeping is "the overview stays
+## a bounded fraction of what it summarises", and the benchmark below measures that.
 const MAP_MAX_LINES: int = 200
 const MAP_MAX_BYTES: int = 24000
+## The indexed entries the budget above was sized for (scripts + tests + scenes + data).
+const MAP_BASE_ENTRIES: int = 124
+const MAP_LINES_PER_EXTRA_ENTRY: int = 2
+const MAP_BYTES_PER_EXTRA_ENTRY: int = 160
 const MAX_REPORTED_FAILURES: int = 20
 #endregion
 
@@ -116,6 +125,17 @@ func _read_lines(res_path: String) -> PackedStringArray:
 	return _read(res_path).split("\n")
 
 
+# Everything the generated map lists a row for: the scripts, the scenes and the data files.
+# Measured from the sources rather than parsed out of the overview, so a hand-edited map
+# cannot raise its own budget.
+func _indexed_entry_count() -> int:
+	var files: PackedStringArray = PackedStringArray()
+	_collect(ROOT_DIR, ".gd", files)
+	_collect(ROOT_DIR, ".tscn", files)
+	_collect(DATA_JSON_DIR, ".json", files)
+	return files.size()
+
+
 func _collect(dir_path: String, extension: String, result: PackedStringArray) -> void:
 	var dir: DirAccess = DirAccess.open(dir_path)
 	if dir == null:
@@ -157,8 +177,11 @@ func _check_committed_artifacts() -> void:
 		return
 	var map_text: String = _read(MAP_PATH)
 	var map_lines: int = _read_lines(MAP_PATH).size()
-	_check(map_lines <= MAP_MAX_LINES, "overview grew past %d lines (%d)" % [MAP_MAX_LINES, map_lines])
-	_check(map_text.length() <= MAP_MAX_BYTES, "overview grew past %d bytes (%d)" % [MAP_MAX_BYTES, map_text.length()])
+	var extra: int = maxi(0, _indexed_entry_count() - MAP_BASE_ENTRIES)
+	var line_budget: int = MAP_MAX_LINES + extra * MAP_LINES_PER_EXTRA_ENTRY
+	var byte_budget: int = MAP_MAX_BYTES + extra * MAP_BYTES_PER_EXTRA_ENTRY
+	_check(map_lines <= line_budget, "overview grew past %d lines (%d)" % [line_budget, map_lines])
+	_check(map_text.length() <= byte_budget, "overview grew past %d bytes (%d)" % [byte_budget, map_text.length()])
 	_check(FileAccess.file_exists(SYMBOLS_PATH), "missing %s" % SYMBOLS_PATH)
 	var rows: Array[Dictionary] = _parse_symbol_rows()
 	if not _check(not rows.is_empty(), "symbols.tsv has no rows"):

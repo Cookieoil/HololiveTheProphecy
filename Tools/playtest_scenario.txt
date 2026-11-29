@@ -1,0 +1,10 @@
+hover #WaveStat
+shot wave_stat_hovered.png
+click #SettingsButton
+wait 20
+shot settings_open.png
+click #SettingsButton
+wait 20
+drag card:0 -> card:1
+assert_clickable #EndTurnButton
+dump

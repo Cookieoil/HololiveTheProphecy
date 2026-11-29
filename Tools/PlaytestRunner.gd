@@ -1,0 +1,522 @@
+extends Node
+## Opens the real battle scene and plays it with real mouse and keyboard input, then
+## reports every step.
+##
+## Usage:
+##   godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
+##   ... -- --dump-ui
+##   ... -- --scenario Tools/playtest_scenario.txt
+##   ... -- --output-dir reports/ui-playtest
+##
+## Three modes. With no arguments it plays a canonical smoke pass over the board: the
+## consent gate blocks the top bar and releases it, hovering a stat reaches it, the
+## Settings window opens from the top bar and its slider is dragged with a real pointer,
+## F1 opens the tester palette, a card dragged into empty space is handed back, and a card
+## dragged onto its partner merges. `--dump-ui` prints every interactive control with
+## whether a pointer can actually reach it. `--scenario <file>` runs an action script
+## (Tools/PlaytestActions.gd), so a new feature can be poked at without writing a test.
+##
+## Every step goes through Tools/UiInteractionDriver.gd: real events at real coordinates,
+## read back with the engine's own hit test. That is the layer the headless gates and the
+## pixel snapshots cannot see, which is why a UI that looked right in a screenshot still
+## shipped with a backdrop over the buttons.
+##
+## It is a scene on purpose, not a `--script`: a main-loop script compiles its dependencies
+## before the autoload singletons exist, and BattleScene needs EventBus and ColorUtils.
+##
+## Exit code 0 = every step passed, 1 otherwise. The step list and the control audit are
+## written to `reports/ui-playtest/manifest.json`.
+
+#region Constants
+const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+const OUTPUT_DIR: String = "res://reports/ui-playtest"
+const MANIFEST_NAME: String = "manifest.json"
+## Throwaway consent/audio files: playing the game must never overwrite a real `user://`
+## answer or mix.
+const CONSENT_FILE_NAME: String = "_playtest_consent.json"
+const AUDIO_FILE_NAME: String = "_playtest_audio.json"
+## A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs -
+## a step that fails then fails for the same reason twice.
+const SEED: int = 424242
+const SETTLE_FRAMES: int = 24
+const MAX_WAIT_FRAMES: int = 600
+## Where on the Music slider the pointer is dragged to: far enough to move the value,
+## not so far that it pins at either end.
+const SLIDER_RATIO: float = 0.35
+## The point a card is dragged to and released on: board space, where nothing accepts a
+## drop, which is exactly the cancel path.
+const CARD_LIFT: Vector2 = Vector2(640.0, 300.0)
+const ARG_OUTPUT_DIR: String = "--output-dir"
+const ARG_SCENARIO: String = "--scenario"
+const ARG_DUMP: String = "--dump-ui"
+#endregion
+
+#region Private Variables
+var _output_abs: String = ""
+var _failures: PackedStringArray = PackedStringArray()
+var _steps: Array[Dictionary] = []
+var _scene: BattleScene
+var _driver: UiInteractionDriver
+var _shots: PackedStringArray = PackedStringArray()
+#endregion
+
+#region Lifecycle Methods
+func _ready() -> void:
+	_output_abs = ProjectSettings.globalize_path(_arg_value(ARG_OUTPUT_DIR, OUTPUT_DIR))
+	DirAccess.make_dir_recursive_absolute(_output_abs)
+	_scene = _open_scene()
+	if _scene == null:
+		_finish()
+		return
+	_driver = UiInteractionDriver.for_scene(_scene)
+	await _wait_for_consent()
+	if ARG_DUMP in OS.get_cmdline_user_args():
+		await _frames(SETTLE_FRAMES)
+		await _run_dump()
+	elif not _scenario_path().is_empty():
+		await _run_scenario(_scenario_path())
+	else:
+		await _run_smoke()
+	_finish()
+#endregion
+
+#region Private Methods
+func _open_scene() -> BattleScene:
+	var packed: PackedScene = load(SCENE_PATH) as PackedScene
+	if packed == null:
+		_fail("cannot load %s" % SCENE_PATH)
+		return null
+	var scene: BattleScene = packed.instantiate() as BattleScene
+	if scene == null:
+		_fail("the root of %s is not a BattleScene" % SCENE_PATH)
+		return null
+	scene.fixed_seed_override = SEED
+	scene.consent_path_override = _output_abs.path_join(CONSENT_FILE_NAME)
+	scene.audio_settings_path_override = _output_abs.path_join(AUDIO_FILE_NAME)
+	add_child(scene)
+	return scene
+
+
+func _frames(count: int) -> void:
+	for i: int in range(count):
+		await RenderingServer.frame_post_draw
+
+
+func _wait_for_consent() -> void:
+	for i: int in range(MAX_WAIT_FRAMES):
+		if _scene.consent_popup != null and _scene.consent_popup.is_open():
+			await _frames(SETTLE_FRAMES)
+			return
+		await RenderingServer.frame_post_draw
+	_fail("the consent disclosure never opened (run without --headless)")
+
+
+func _wait_for_player_action(state: GameState) -> bool:
+	for i: int in range(MAX_WAIT_FRAMES):
+		if state.hand.size() > 0 and state.actions_left > 0:
+			await _frames(SETTLE_FRAMES)
+			return true
+		await RenderingServer.frame_post_draw
+	return false
+
+
+func _run_smoke() -> void:
+	await _step_consent_gate()
+	var state: GameState = _scene.game_manager.state
+	if state == null or not await _wait_for_player_action(state):
+		_fail("the board never reached the player-action state")
+		return
+	await _step_hover_stat()
+	await _step_settings_window()
+	await _step_hotkey()
+	await _step_cancelled_card_drag()
+	await _step_card_merge(state)
+	await _run_dump()
+
+
+func _record(name: String, ok: bool, detail: String) -> void:
+	_steps.append({"step": name, "ok": ok, "detail": detail})
+	if ok:
+		print("[playtest] ok   %s %s" % [name, detail])
+		return
+	push_error("[playtest] FAIL %s %s" % [name, detail])
+
+
+func _fail(message: String) -> void:
+	_failures.append(message)
+	push_error("[playtest] %s" % message)
+
+
+func _check(name: String, report: Dictionary) -> bool:
+	var ok: bool = UiInteractionDriver.report_ok(report)
+	if not ok:
+		_record(name, false, UiInteractionDriver.report_reason(report))
+	return ok
+
+
+func _step_consent_gate() -> void:
+	var blocked: Dictionary = _driver.interactable(_scene.end_turn_button)
+	_record("the consent gate blocks the top bar", not UiInteractionDriver.report_ok(blocked),
+		"blocked by " + str(blocked.get("hit", "")))
+	if not _check("decline the disclosure", _driver.click_control(_scene.consent_popup.decline_button)):
+		return
+	await _frames(SETTLE_FRAMES)
+	_record("the disclosure closes on its own button", not _scene.consent_popup.is_open(), "")
+
+
+func _step_hover_stat() -> void:
+	var target: Control = _resolve("#WaveStat")
+	if target == null:
+		_record("hover the wave stat", false, "there is no WaveStat node")
+		return
+	var hovered: Control = _driver.hover_control(target)
+	var reached: bool = hovered != null and (hovered == target or target.is_ancestor_of(hovered))
+	_record("the wave stat keeps its own hover", reached, _path_of(hovered))
+
+
+func _step_settings_window() -> void:
+	if not _check("open Settings from the top bar", _driver.click_control(_scene.settings_button)):
+		return
+	await _frames(SETTLE_FRAMES)
+	var opened: bool = _scene.settings_popup.is_open()
+	_record("the Settings window opens", opened, "")
+	if not opened:
+		return
+	var raw: Variant = _scene.settings_popup.sliders.get(AudioSettings.BUS_MUSIC)
+	if not raw is HSlider:
+		_record("drag the Music slider", false, "there is no Music slider")
+		return
+	var slider: HSlider = raw
+	if not _check("drag the Music slider", _driver.interactable(slider)):
+		return
+	var rect: Rect2 = slider.get_global_rect()
+	var to_position: Vector2 = Vector2(
+		rect.position.x + rect.size.x * SLIDER_RATIO, rect.get_center().y
+	)
+	_driver.drag_between(rect.get_center(), to_position)
+	await _frames(SETTLE_FRAMES)
+	_record("dragging the Music slider marks the mix dirty", _scene.settings_popup.is_dirty(), "")
+	var cancelled: Dictionary = _driver.click_control(_scene.settings_popup.cancel_button)
+	await _frames(SETTLE_FRAMES)
+	_record("cancel closes the Settings window",
+		UiInteractionDriver.report_ok(cancelled) and not _scene.settings_popup.is_open(), "")
+
+
+func _step_hotkey() -> void:
+	_driver.press_key(KEY_F1)
+	await _frames(SETTLE_FRAMES)
+	var opened: bool = _scene.debug_menu != null and _scene.debug_menu.is_open()
+	_record("F1 opens the tester palette", opened, "")
+	if not opened:
+		return
+	_driver.press_key(KEY_F1)
+	await _frames(SETTLE_FRAMES)
+	_record("F1 closes the tester palette", not _scene.debug_menu.is_open(), "")
+
+
+func _step_cancelled_card_drag() -> void:
+	var card: CardUI = _card_ui(0)
+	if card == null:
+		_record("a cancelled drag hands the card back", false, "the hand has no card")
+		return
+	if not _check("a cancelled drag hands the card back", _driver.interactable(card)):
+		return
+	var before: float = card.modulate.a
+	_driver.drag_between(card.get_global_rect().get_center(), CARD_LIFT)
+	await _frames(SETTLE_FRAMES)
+	_record("a cancelled drag hands the card back",
+		card.modulate.a > 0.9 and not _driver.is_dragging(),
+		"alpha %.2f -> %.2f" % [before, card.modulate.a])
+
+
+func _step_card_merge(state: GameState) -> void:
+	var pair: Array[Card] = _mergeable_pair(state)
+	if pair.is_empty():
+		_record("a dropped card merges", false, "the seeded hand has no mergeable pair")
+		return
+	var source: CardUI = _card_ui_for(pair[0])
+	var target: CardUI = _card_ui_for(pair[1])
+	if source == null or target == null:
+		_record("a dropped card merges", false, "no CardUI for the merge pair")
+		return
+	var before: int = state.merges_left
+	if not _check("a dropped card merges", _driver.interactable(source)):
+		return
+	_driver.drag_control_to(source, target)
+	await _frames(SETTLE_FRAMES)
+	_record("the drop merges the pair", state.merges_left < before,
+		"merges %d -> %d" % [before, state.merges_left])
+
+
+func _card_ui(index: int) -> CardUI:
+	var row: Node = _scene.hand_bar.cards_row
+	if row == null or index >= row.get_child_count():
+		return null
+	return row.get_child(index) as CardUI
+
+
+func _card_ui_for(card: Card) -> CardUI:
+	var row: Node = _scene.hand_bar.cards_row
+	if row == null:
+		return null
+	for child: Node in row.get_children():
+		var ui: CardUI = child as CardUI
+		if ui != null and ui.card == card:
+			return ui
+	return null
+
+
+func _mergeable_pair(state: GameState) -> Array[Card]:
+	var pair: Array[Card] = []
+	for first: int in range(state.hand.size()):
+		for second: int in range(first + 1, state.hand.size()):
+			if state.can_merge_pair(state.hand[first], state.hand[second]):
+				pair.append(state.hand[first])
+				pair.append(state.hand[second])
+				return pair
+	return pair
+
+
+func _run_dump() -> void:
+	var rows: Array[Dictionary] = _dump_rows()
+	var blocked: int = _blocked_count(rows)
+	print("[playtest] %d interactive control(s), %d unreachable" % [rows.size(), blocked])
+	for row: Dictionary in rows:
+		if row.get("ok", true) == false:
+			print("[playtest]   unreachable: %s -> %s" % [
+				str(row.get("path", "")), str(row.get("reason", ""))
+			])
+	_record("audit every interactive control", true, "%d control(s), %d unreachable" % [
+		rows.size(), blocked
+	])
+
+
+func _dump_rows() -> Array[Dictionary]:
+	if _driver == null or _scene == null:
+		return []
+	return _driver.audit_interactables(_scene)
+
+
+func _blocked_count(rows: Array[Dictionary]) -> int:
+	var count: int = 0
+	for row: Dictionary in rows:
+		if row.get("ok", true) == false:
+			count += 1
+	return count
+
+
+func _run_scenario(path: String) -> void:
+	var text: String = FileAccess.get_file_as_string(_script_path(path))
+	if text.is_empty():
+		_fail("cannot read the action script '%s'" % path)
+		return
+	var parsed: Dictionary = PlaytestActions.parse(text)
+	if not PlaytestActions.ok(parsed):
+		_fail("action script: %s" % PlaytestActions.error_of(parsed))
+		return
+	await _answer_consent()
+	var state: GameState = _scene.game_manager.state
+	if state == null or not await _wait_for_player_action(state):
+		_fail("the board never reached the player-action state")
+		return
+	for step: Dictionary in PlaytestActions.steps_of(parsed):
+		await _run_step(step)
+
+
+func _answer_consent() -> void:
+	if _scene.consent_popup == null or not _scene.consent_popup.is_open():
+		return
+	_driver.click_control(_scene.consent_popup.decline_button)
+	await _frames(SETTLE_FRAMES)
+
+
+func _run_step(step: Dictionary) -> void:
+	var action: String = str(step.get("action", ""))
+	match action:
+		"click":
+			_do_target(action, step, true)
+		"hover":
+			_do_target(action, step, false)
+		"assert_clickable":
+			_do_assert(action, step, true)
+		"assert_blocked":
+			_do_assert(action, step, false)
+		"drag":
+			await _do_drag(step)
+		"key":
+			await _do_key(step)
+		"wait":
+			await _frames(PlaytestActions.int_of(step, "frames"))
+		"shot":
+			_shot(str(step.get("file", "shot.png")))
+		"dump":
+			await _run_dump()
+		_:
+			_record(action, false, "unknown action")
+
+
+func _do_target(action: String, step: Dictionary, click: bool) -> void:
+	var target: Control = _resolve(str(step.get("target", "")))
+	if target == null:
+		_record(action, false, "no node matches '%s'" % str(step.get("target", "")))
+		return
+	var described: String = "%s %s" % [action, _path_of(target)]
+	var report: Dictionary = _driver.interactable(target)
+	if click and UiInteractionDriver.report_ok(report):
+		report = _driver.click_control(target)
+	_record_report(described, report)
+
+
+func _do_assert(action: String, step: Dictionary, expect_ok: bool) -> void:
+	var target: Control = _resolve(str(step.get("target", "")))
+	if target == null:
+		_record(action, false, "no node matches '%s'" % str(step.get("target", "")))
+		return
+	var described: String = "%s %s" % [action, _path_of(target)]
+	var report: Dictionary = _driver.interactable(target)
+	var reached: bool = UiInteractionDriver.report_ok(report)
+	if reached == expect_ok:
+		_record_report(described, report)
+		return
+	_record(action, false, "expected reachable=%s, got %s" % [expect_ok, reached])
+
+
+func _do_drag(step: Dictionary) -> void:
+	var from_control: Control = _resolve(str(step.get("from", "")))
+	var to_control: Control = _resolve(str(step.get("to", "")))
+	if from_control == null or to_control == null:
+		_record("drag", false, "unresolved endpoint in '%s' -> '%s'" % [
+			str(step.get("from", "")), str(step.get("to", ""))
+		])
+		return
+	var described: String = "drag %s -> %s" % [_path_of(from_control), _path_of(to_control)]
+	var report: Dictionary = _driver.drag_control_to(from_control, to_control)
+	await _frames(SETTLE_FRAMES)
+	_record_report(described, report)
+
+
+func _do_key(step: Dictionary) -> void:
+	var name: String = str(step.get("key", ""))
+	var key: Key = _keycode(name)
+	if int(key) == 0:
+		_record("key %s" % name, false, "unknown key name")
+		return
+	_driver.press_key(key)
+	await _frames(SETTLE_FRAMES)
+	_record("key %s" % name, true, "")
+
+
+func _keycode(name: String) -> Key:
+	var found: int = OS.find_keycode_from_string(name)
+	if found == 0 and name.length() == 1:
+		return name.to_upper().unicode_at(0) as Key
+	return found as Key
+
+
+func _record_report(name: String, report: Dictionary) -> void:
+	_record(name, UiInteractionDriver.report_ok(report), UiInteractionDriver.report_reason(report))
+
+
+func _resolve(text: String) -> Control:
+	if text.begins_with("#"):
+		return _scene.find_child(text.substr(1), true, false) as Control
+	if text.begins_with("$"):
+		return _scene.get_node_or_null(text.substr(1)) as Control
+	if text.begins_with("card:"):
+		return _card_ui(text.trim_prefix("card:").to_int())
+	if text.begins_with("ally:"):
+		return _container_child(_scene.allies_container, text.trim_prefix("ally:").to_int())
+	if text.begins_with("enemy:"):
+		return _container_child(_scene.enemies_container, text.trim_prefix("enemy:").to_int())
+	return null
+
+
+func _container_child(container: Node, index: int) -> Control:
+	if container == null or index < 0 or index >= container.get_child_count():
+		return null
+	return container.get_child(index) as Control
+
+
+# The path of a node, or "" for null and for anything already freed. A node that an
+# interaction destroyed (a card the merge consumed, a popup that closed itself) must not
+# take the report down with it - the step already has its answer by then.
+func _path_of(node: Variant) -> String:
+	if node == null or not is_instance_valid(node):
+		return ""
+	var control: Node = node
+	return str(control.get_path())
+
+
+func _shot(file_name: String) -> void:
+	var image: Image = get_viewport().get_texture().get_image()
+	if image == null:
+		_fail("no frame to save for %s (run without --headless)" % file_name)
+		return
+	var path: String = _output_abs.path_join(file_name)
+	var err: Error = image.save_png(path)
+	if err != OK:
+		_fail("cannot save %s (%s)" % [file_name, error_string(err)])
+		return
+	_shots.append(file_name)
+	print("[playtest] shot %s" % file_name)
+
+
+func _scenario_path() -> String:
+	return _arg_value(ARG_SCENARIO, "")
+
+
+# A script on the command line may be given as a repo path (`Tools/playtest_scenario.txt`)
+# or as a `res://` path; both answer to the same file.
+func _script_path(path: String) -> String:
+	if path.contains(":"):
+		return path
+	return "res://" + path
+
+
+func _arg_value(name: String, fallback: String) -> String:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	for index: int in range(args.size()):
+		if args[index] == name and index + 1 < args.size():
+			return args[index + 1]
+	return fallback
+
+
+func _write_manifest() -> void:
+	var manifest: Dictionary = {
+		"seed": SEED,
+		"steps": _steps,
+		"failures": _failures,
+		"shots": _shots,
+		"interactables": _dump_rows(),
+	}
+	var file: FileAccess = FileAccess.open(_output_abs.path_join(MANIFEST_NAME), FileAccess.WRITE)
+	if file == null:
+		_fail("cannot write %s" % MANIFEST_NAME)
+		return
+	file.store_string(JSON.stringify(manifest, "  "))
+	file.close()
+
+
+func _failed_step_count() -> int:
+	var count: int = 0
+	for row: Dictionary in _steps:
+		if row.get("ok", true) == false:
+			count += 1
+	return count
+
+
+func _finish() -> void:
+	_write_manifest()
+	var failed: int = _failed_step_count()
+	if _failures.is_empty() and failed == 0:
+		print("[playtest] every step passed (%d step(s))" % _steps.size())
+		get_tree().quit(0)
+		return
+	if failed > 0:
+		_failures.append("%d step(s) failed" % failed)
+	print("[playtest] FAILED: %d problem(s)" % _failures.size())
+	get_tree().quit(1)
+#endregion
+
+
+

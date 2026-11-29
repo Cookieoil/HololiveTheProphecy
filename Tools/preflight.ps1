@@ -7,6 +7,7 @@
 #   pwsh -File Tools/preflight.ps1 -FixIndex          # regenerate Docs/ first
 #   pwsh -File Tools/preflight.ps1 -SkipIndexCheck    # leave Docs/ alone
 #   pwsh -File Tools/preflight.ps1 -Snapshots         # also render UI snapshots
+#   pwsh -File Tools/preflight.ps1 -Playtest          # also play the UI with real input
 #   pwsh -File Tools/preflight.ps1 -Review            # also review the branch vs origin/main
 #
 # Exits 0 when every gate is green, 1 otherwise.
@@ -15,6 +16,7 @@ param(
     [switch]$FixIndex,
     [switch]$SkipIndexCheck,
     [switch]$Snapshots,
+    [switch]$Playtest,
     [switch]$Review
 )
 
@@ -269,6 +271,28 @@ if ($Snapshots) {
     }
     else {
         Write-Host 'PASSED: UI snapshots (reports/ui-snapshots/)' -ForegroundColor Green
+    }
+}
+
+# -Playtest is the one gate that can see an *interaction* bug: it opens the real battle
+# scene and drives it with real mouse and keyboard input (Tools/playtest_runner.tscn),
+# asserting what each event actually reached - the consent gate blocks the top bar and
+# releases it, the Settings slider is dragged, F1 opens the tester palette, a cancelled
+# drag hands its card back and a dropped card merges. A headless gate and the pixel
+# snapshots cannot see any of that, which is how a backdrop left over the buttons reaches
+# a screenshot-perfect build. Off by default like -Snapshots, because it opens a window;
+# the CI `project` job runs it on every pull request.
+if ($Playtest) {
+    Write-Host ''
+    Write-Host '=== UI playtest (real input) ===' -ForegroundColor Cyan
+    $playArgs = @('--audio-driver', 'Dummy', '--position', '-4000,-4000', '--fixed-fps', '60', '--path', '.', 'res://Tools/playtest_runner.tscn')
+    $play = Start-Process -FilePath $godotExe -ArgumentList $playArgs -NoNewWindow -Wait -PassThru
+    if ($play.ExitCode -ne 0) {
+        Write-Host ('FAILED (exit ' + $play.ExitCode + '): UI playtest') -ForegroundColor Red
+        $failed += 'UI playtest'
+    }
+    else {
+        Write-Host 'PASSED: UI playtest (reports/ui-playtest/)' -ForegroundColor Green
     }
 }
 

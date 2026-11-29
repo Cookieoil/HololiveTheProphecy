@@ -52,6 +52,6 @@ Private:
 - L238-248 `_to_bool`
 
 Uses: —
-Used by: GDTest/AudioSystemTest.gd, Managers/AudioManager.gd, Scenes/HUD/SettingsPopup.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/AudioSystemTest.gd, Managers/AudioManager.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

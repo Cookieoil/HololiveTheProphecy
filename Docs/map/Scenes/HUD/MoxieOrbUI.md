@@ -135,6 +135,6 @@ Private:
 - L625-626 `_tint`
 
 Uses: OutlineGlow, Unit
-Used by: GDTest/BattleEndTest.gd, GDTest/EnemyUltAuraTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/BattleEndTest.gd, GDTest/EnemyUltAuraTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
 Loads: res://Scenes/HUD/MoxieOrbPortrait.gdshader, res://Scenes/HUD/MoxieOrbRing.gdshader, res://Scenes/BattleScene/Assets/icon.svg
 

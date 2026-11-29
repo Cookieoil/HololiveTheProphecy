@@ -58,6 +58,18 @@ const BANNED_PATTERNS: Array[String] = [
 	"get_node(\"..\"",
 	"get_node('..'",
 ]
+## The one pattern the lint gate exempts in `GDTest/`: a test needs real frames to let
+## containers lay out, so flagging it here would cry wolf on the tests that are doing the
+## right thing. Timers and upward tree walks stay banned everywhere, tests included.
+const FRAME_PUMP_PATTERN: String = "await get_tree().process_frame"
+## How a test fakes a UI interaction instead of performing one: emitting a button's
+## `pressed` signal, or calling a widget's `_gui_input` / `_on_*_gui_input` handler
+## directly. Both skip the engine's own hit test, so a backdrop over the button, a
+## collapsed hit box or a modal that never unblocks the board stays invisible - which is
+## how an obvious interaction bug reaches a screenshot-perfect build. Real input goes
+## through Tools/UiInteractionDriver.gd. Only test suites are checked (shipped code
+## legitimately handles its own `_gui_input`) and a quoted literal is data, not a call.
+const UI_BYPASS_PATTERN: String = "\\.pressed\\.emit\\(|_gui_input\\(|_on_[a-z0-9_]*_gui_input\\("
 ## Core/ is the pure-logic layer; a Node type there cannot be tested headlessly.
 const CORE_NODE_TYPES: Array[String] = [
 	"Node", "Node2D", "Node3D", "Control", "SceneTree", "CanvasItem",
@@ -532,6 +544,7 @@ static func _line_findings(file: Dictionary) -> Array[Dictionary]:
 			_api_finding(path_value, line, text, _previous_line(entries, index)),
 			_comment_finding(path_value, line, text),
 			_private_doc_finding(path_value, line, text, _next_line(entries, index)),
+			_ui_bypass_finding(path_value, line, text),
 		]:
 			if not candidate.is_empty():
 				findings.append(candidate)
@@ -593,6 +606,21 @@ static func _private_doc_finding(path_value: String, line: int, text: String, ne
 	return {}
 
 
+static func _ui_bypass_finding(path_value: String, line: int, text: String) -> Dictionary:
+	if not path_value.begins_with(TEST_DIR):
+		return {}
+	var code_text: String = _code_part(text)
+	var regex: RegEx = RegEx.new()
+	if regex.compile(UI_BYPASS_PATTERN) != OK:
+		return {}
+	var found: RegExMatch = regex.search(code_text)
+	if found == null or _quoted_at(code_text, found.get_start()):
+		return {}
+	var detail: String = ("`%s` drives the widget directly, so the engine's hit test never "
+		+ "runs; push real input with Tools/UiInteractionDriver.gd instead") % found.get_string()
+	return _finding("synthetic_ui_bypass", path_value, line, detail)
+
+
 static func _banned_finding(path_value: String, line: int, text: String) -> Dictionary:
 	# Only GDScript can call these: a diff that *documents* the ban (AGENTS.md, a
 	# changelog, this file's own rule list, a trailing comment) is prose, not a
@@ -601,6 +629,8 @@ static func _banned_finding(path_value: String, line: int, text: String) -> Dict
 		return {}
 	var code_text: String = _code_part(text)
 	for pattern: String in BANNED_PATTERNS:
+		if pattern == FRAME_PUMP_PATTERN and path_value.begins_with(TEST_DIR):
+			continue
 		var start: int = code_text.find(pattern)
 		while start >= 0:
 			if not _quoted_at(code_text, start):

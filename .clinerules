@@ -28,7 +28,7 @@ work through a branch and a pull request:
 5. `git switch main; git pull --ff-only` and confirm `git status -sb` shows no ahead/behind
 
 ## Pre-flight gates (required before every commit)
-Run all eight gates from the repo root — they are exactly the gates CI runs:
+Run all nine gates from the repo root — they are exactly the gates CI runs:
 
 1. Validate game data (errors **and** warnings are fatal):
    `godot --headless --path . "res://Tools/validator.tscn" -- --strict`
@@ -67,6 +67,18 @@ Run all eight gates from the repo root — they are exactly the gates CI runs:
    push` stopped there. Skipped with a printed notice when `psql` is absent; CI always
    runs it:
    `psql -v ON_ERROR_STOP=1 -d <scratch-db> -f Server/supabase/tests/migrations_test.sql`
+9. Play the UI with real input — the only gate that can see an *interaction* bug. It opens
+   the real battle scene and drives it with real mouse and keyboard events, asserting what
+   each event actually reached: the consent gate blocks the top bar and releases it, a
+   hovered stat keeps its own hover, the Settings slider is dragged with a pointer, `F1`
+   opens the tester palette, a cancelled drag hands its card back, and a dropped card
+   merges. A backdrop left over the buttons, a hit box collapsed to nothing, or a modal
+   that never unblocks the board fails here and nowhere else — a snapshot proves the screen
+   looks right and cannot prove a click lands. `-- --dump-ui` prints every interactive
+   control with whether a pointer can reach it, and `-- --scenario <file>` runs a script of
+   hovers/clicks/drags/keys (`Tools/PlaytestActions.gd`) so a new feature can be poked at
+   without writing a test. **Required for any change under `Scenes/` or `Shaders/`**:
+   `godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn`
 
 Never commit past a red gate. If a gate fails, fix the root cause — do not weaken the gate.
 If gate 3 fails because the index is stale, regenerate it (`Docs/` is generated — never
@@ -80,6 +92,20 @@ renders nine canonical screens to `reports/ui-snapshots/` (seeded battle, real O
 an enemy one roll from its Ultimate, a cast ripple with the flipped tooltip, a hand caught
 mid-deal, and the victory cutscene. `--fixed-fps 60` pins the frame delta, so the same code
 produces the same pixels every time (measured: 0 changed pixels across two runs).
+
+Then play it, because a snapshot cannot show a click that never lands:
+`godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn`
+(or `pwsh -File Tools/preflight.ps1 -Playtest`) drives the same seeded battle through
+`Tools/UiInteractionDriver.gd` — every step is a real `InputEvent` at the coordinates a
+player would aim at, and every assertion reads `Viewport.gui_get_hovered_control()`, the
+engine's own hit test. It writes a step list and every control's reachability to
+`reports/ui-playtest/manifest.json`. **Any task that touches `Scenes/` or `Shaders/` must
+run it, read the step list, and lock the interaction in `GDTest/` with a
+`UiInteractionDriver` case** — never by calling `pressed.emit()` or a `_gui_input` handler
+directly, which is exactly the shortcut that hides an occlusion behind a green test.
+`-- --scenario Tools/playtest_scenario.txt` runs an ad-hoc script
+(`click #SettingsButton`, `drag card:0 -> card:1`, `key F1`, `assert_blocked #EndTurnButton`,
+`shot step1.png`) so the feature can be played before a test exists.
 
 For a UI refactor that must not change what the player sees, capture both sides and let the
 comparator prove it instead of asserting it:

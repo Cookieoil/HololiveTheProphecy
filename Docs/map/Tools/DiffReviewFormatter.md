@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/DiffReviewFormatter.gd` — `class_name DiffReviewFormatter` extends `RefCounted`
 
-`208` lines · [back to the map](../../CODEBASE_MAP.md)
+`210` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Rendering layer behind Tools/review_diff.gd. Turns the plain Dictionary that Tools/DiffReviewParser.gd produces into the markdown pull-request comment, the term…
 
@@ -19,13 +19,13 @@ Public API:
 - L121-126 `static needs_ui_proof(changed: PackedStringArray) -> bool` — True when a change moved pixels: a headless run uses the dummy renderer and rasterises nothing, so a scene or a shader needs `reports/ui-snapshots/` for proof.
 
 Private:
-- L130-143 `_radius_section`
-- L146-155 `_radius_lines`
-- L158-161 `_gate_line`
-- L164-169 `_radius_hint`
-- L172-191 `_markdown_section`
-- L196-199 `_capped`
-- L202-206 `_dict`
+- L130-144 `_radius_section`
+- L147-157 `_radius_lines`
+- L160-163 `_gate_line`
+- L166-171 `_radius_hint`
+- L174-193 `_markdown_section`
+- L198-201 `_capped`
+- L204-208 `_dict`
 
 Uses: CodeIndexParser, DiffReviewParser
 Used by: GDTest/DiffReviewTest.gd, Tools/review_diff.gd

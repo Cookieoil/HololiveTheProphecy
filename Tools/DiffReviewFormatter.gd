@@ -139,6 +139,7 @@ static func _radius_section(result: Dictionary) -> PackedStringArray:
 	out.append(_gate_line(CodeIndexParser.dict_bool(result, "feature_gated")))
 	if needs_ui_proof(CodeIndexParser.dict_string_array(result, "changed_paths")):
 		out.append("Visual proof: required — `Scenes/`/`Shaders/` changed, so check `reports/ui-snapshots/` (`pwsh -File Tools/preflight.ps1 -Snapshots`).")
+		out.append("Interaction proof: required — a snapshot cannot show a click that never lands; play it with `pwsh -File Tools/preflight.ps1 -Playtest` and paste the step list from `reports/ui-playtest/manifest.json`.")
 	out.append("")
 	return out
 
@@ -152,6 +153,7 @@ static func _radius_lines(result: Dictionary) -> PackedStringArray:
 	])
 	if needs_ui_proof(CodeIndexParser.dict_string_array(result, "changed_paths")):
 		out.append("visual_proof: required (Scenes/ or Shaders/ changed; see reports/ui-snapshots/)")
+		out.append("interaction_proof: required (Scenes/ or Shaders/ changed; see reports/ui-playtest/manifest.json)")
 	return out
 
 
