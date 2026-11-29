@@ -1,3 +1,10 @@
 {
-	"flags": {}
+	"flags": {
+		"combat_hotkeys": {
+			"enabled": true,
+			"rollout_percent": 25,
+			"description": "Keyboard bindings for combat (ally slots Q/W/E, hand slots 1-7, Convert D, End Turn F) with per-slot Quick Cast, plus the Hotkeys page in the options window. Staged as a canary so the mouse-only control path stays untouched for the rest of the population."
+		}
+	}
 }
+

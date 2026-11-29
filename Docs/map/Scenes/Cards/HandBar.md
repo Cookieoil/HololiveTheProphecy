@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/HandBar.gd` — `class_name HandBar` extends `PanelContainer`
 
-`410` lines · [back to the map](../../../CODEBASE_MAP.md)
+`439` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Bottom-edge hand of cards. View-only: it animates, GameManager validates.
 
@@ -25,46 +25,50 @@ Constants:
 - L29 `DECK_STACK_STEP: Vector2 = Vector2(16.0, 8.0)` — Alternating deck position, so a multi-card deal looks like it comes off a small pile rather than a single point.
 
 Onready:
-- L56 `cards_row: HBoxContainer`
+- L57 `cards_row: HBoxContainer`
 
 State:
 - L32 `game_state: GameState`
 - L36 `_pick_active: bool = false`
 - L37 `_pick_candidates: Array[Card] = []`
-- L43 `_release_card: Card`
-- L44 `_release_centre: Vector2 = Vector2.ZERO`
-- L45 `_has_merge_release: bool = false`
-- L49 `_deal_slot: int = 0`
-- L50 `_deal_slot_queued: bool = false`
-- L54 `_row_laid_out: bool = false`
+- L38 `_keyboard_card: Card`
+- L44 `_release_card: Card`
+- L45 `_release_centre: Vector2 = Vector2.ZERO`
+- L46 `_has_merge_release: bool = false`
+- L50 `_deal_slot: int = 0`
+- L51 `_deal_slot_queued: bool = false`
+- L55 `_row_laid_out: bool = false`
 
 Public API:
-- L75-81 `set_pick_candidates(candidates: Array[Card], active: bool) -> void`
-- L89-110 `flash_auto_selected(cards: Array[Card], hostile: bool = false) -> void` — Briefly highlights cards the game picked on its own (auto_top_n / auto_highest) so the player can see which cards were affected even though no prompt was shown.…
-- L132-151 `set_hand(cards: Array[Card]) -> void` — Rebuilds the row from the model, reusing every CardUI that is still valid. A deal that is still in flight, a hover, or a pick highlight therefore all survive th…
-- L157-164 `add_card(card: Card) -> void` — Appends one newly drawn card to the right end of the row, matching the model (which also appends), and deals it in from the deck. Safe to call twice for the sam…
-- L171-174 `note_merge_release(card: Card, global_centre: Vector2) -> void` — Records where a card was let go of, so the merge it triggers can start that card from that exact point on screen instead of from the slot it was dragged out of.…
-- L187-244 `play_merge(card_a: Card, card_b: Card, merged_card: Card, new_hand: Array[Card]) -> void` — Merges two cards in hand where the player left them: the card they were carrying drifts out of the point they released it at into the card they dropped it on, t…
-- L249-252 `remove_card(card: Card) -> void` — A card left the hand: it drops out of the row at once and the cards around it glide into the gap it left.
-- L363-369 `can_merge(card_a: Card, card_b: Card) -> bool`
+- L76-82 `set_pick_candidates(candidates: Array[Card], active: bool) -> void`
+- L88-90 `set_keyboard_selection(card: Card) -> void` — Lights one card as the keyboard's current selection and clears the previous highlight; null clears it. A separate affordance from the pick prompt, so the two ne…
+- L95-98 `pick_candidates() -> Array[Card]` — The cards the current hand-pick prompt is offering, empty when no prompt is open. The keyboard controller reads this to answer a prompt with a slot press.
+- L106-127 `flash_auto_selected(cards: Array[Card], hostile: bool = false) -> void` — Briefly highlights cards the game picked on its own (auto_top_n / auto_highest) so the player can see which cards were affected even though no prompt was shown.…
+- L158-180 `set_hand(cards: Array[Card]) -> void` — Rebuilds the row from the model, reusing every CardUI that is still valid. A deal that is still in flight, a hover, or a pick highlight therefore all survive th…
+- L186-193 `add_card(card: Card) -> void` — Appends one newly drawn card to the right end of the row, matching the model (which also appends), and deals it in from the deck. Safe to call twice for the sam…
+- L200-203 `note_merge_release(card: Card, global_centre: Vector2) -> void` — Records where a card was let go of, so the merge it triggers can start that card from that exact point on screen instead of from the slot it was dragged out of.…
+- L216-273 `play_merge(card_a: Card, card_b: Card, merged_card: Card, new_hand: Array[Card]) -> void` — Merges two cards in hand where the player left them: the card they were carrying drifts out of the point they released it at into the card they dropped it on, t…
+- L278-281 `remove_card(card: Card) -> void` — A card left the hand: it drops out of the row at once and the cards around it glide into the gap it left.
+- L392-398 `can_merge(card_a: Card, card_b: Card) -> bool`
 
 Private:
-- L61-69 `_ready`
-- L117-122 `_apply_pick_candidates`
-- L257-267 `_consume_card`
-- L271-275 `_snapshot_slots`
-- L281-286 `_glide_to_new_slots`
-- L289-302 `_apply_glide`
-- L305-326 `_spawn_card`
-- L331-337 `_next_deal_slot`
-- L340-342 `_reset_deal_slots`
-- L348-351 `_deck_offset`
-- L354-360 `_live_card_uis`
-- L375-378 `_get_game_state`
-- L381-386 `_find_card_ui`
-- L394-395 `_on_event_card_played`
-- L400-401 `_on_event_card_drawn`
-- L406-407 `_on_event_card_discarded`
+- L62-70 `_ready`
+- L134-139 `_apply_pick_candidates`
+- L142-148 `_apply_keyboard_selection`
+- L286-296 `_consume_card`
+- L300-304 `_snapshot_slots`
+- L310-315 `_glide_to_new_slots`
+- L318-331 `_apply_glide`
+- L334-355 `_spawn_card`
+- L360-366 `_next_deal_slot`
+- L369-371 `_reset_deal_slots`
+- L377-380 `_deck_offset`
+- L383-389 `_live_card_uis`
+- L404-407 `_get_game_state`
+- L410-415 `_find_card_ui`
+- L423-424 `_on_event_card_played`
+- L429-430 `_on_event_card_drawn`
+- L435-436 `_on_event_card_discarded`
 
 Uses: Card, CardUI, ForgePlate, GameState, Unit
 Used by: GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/Cards/CardDrag.gd, Scenes/Cards/CardUI.gd

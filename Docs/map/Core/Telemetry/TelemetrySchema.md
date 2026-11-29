@@ -38,6 +38,6 @@ Public API:
 - L292-308 `static to_int(value: Variant, fallback: int = 0) -> int` — Coerces any Variant into an int (dictionaries read back from JSON are floats).
 
 Uses: Card, EnemyIntent, GameState, SkillData, Unit
-Used by: Core/Telemetry/TelemetryDecision.gd, GDTest/AudioSystemTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryDecisionTest.gd, GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, GDTest/TurnLoopTest.gd, Managers/GameManager.gd, Managers/TelemetryManager.gd, Tools/BattleSimulator.gd
+Used by: Core/Telemetry/TelemetryDecision.gd, GDTest/AudioSystemTest.gd, GDTest/HotkeySettingsTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryDecisionTest.gd, GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, GDTest/TurnLoopTest.gd, Managers/GameManager.gd, Managers/TelemetryManager.gd, Tools/BattleSimulator.gd
 Loads: —
 

@@ -35,6 +35,8 @@ const MANIFEST_NAME: String = "manifest.json"
 const CONSENT_FILE_NAME: String = "_snapshot_consent.json"
 ## Throwaway audio mix: a capture must never overwrite the real `user://` mix.
 const AUDIO_FILE_NAME: String = "_snapshot_audio.json"
+## Throwaway keybinds: a capture must never overwrite the real `user://` binds.
+const HOTKEY_FILE_NAME: String = "_snapshot_hotkeys.json"
 ## A fixed seed makes the dealt hand, the rolls and the enemy intents identical on
 ## every machine, so two captures of the same code are comparable.
 const SEED: int = 424242
@@ -137,6 +139,7 @@ func _capture() -> void:
 	scene.open_settings()
 	await _settle()
 	_shot("05b_settings_sound.png")
+	await _capture_hotkeys_tab(scene)
 	await _capture_unsaved_settings(scene)
 	scene.settings_popup.cancel()
 
@@ -165,6 +168,16 @@ func _capture_unsaved_settings(scene: BattleScene) -> void:
 	music_slider.value = 40
 	await _settle()
 	_shot("05c_settings_unsaved.png")
+
+
+func _capture_hotkeys_tab(scene: BattleScene) -> void:
+	if not scene.settings_popup.show_tab(HotkeysTabView.TAB_TITLE):
+		_fail("the settings window has no Hotkeys tab")
+		return
+	scene.hotkey_settings.set_quick_cast(HotkeySettings.ACTION_CARD_1, true)
+	scene.settings_popup.refresh_hotkeys(scene.hotkey_settings)
+	await _settle()
+	_shot("05d_settings_hotkeys.png")
 
 
 func _capture_orb_states(scene: BattleScene) -> void:
@@ -322,6 +335,7 @@ func _open_scene() -> BattleScene:
 	scene.fixed_seed_override = SEED
 	scene.consent_path_override = _output_abs.path_join(CONSENT_FILE_NAME)
 	scene.audio_settings_path_override = _output_abs.path_join(AUDIO_FILE_NAME)
+	scene.hotkey_settings_path_override = _output_abs.path_join(HOTKEY_FILE_NAME)
 	add_child(scene)
 	return scene
 

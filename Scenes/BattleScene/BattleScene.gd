@@ -26,6 +26,10 @@ extends GameUI
 ## answer. Set by the UI snapshot runner so a capture never overwrites the
 ## developer's stored mix. Empty keeps the normal path.
 @export var audio_settings_path_override: String = ""
+## Points the keyboard bindings at a throwaway file instead of the player's real
+## `user://` answer. Set by the tooling runners so a capture or a playtest never
+## overwrites the developer's stored binds. Empty keeps the normal path.
+@export var hotkey_settings_path_override: String = ""
 ## Tester/tooling seam: forces staged flags on or off for this battle, on top of the
 ## rollout in features.json (see Core/FeatureFlags.gd). Empty in a normal run.
 @export var flag_overrides: Dictionary = {}
@@ -69,11 +73,22 @@ var consent_layer: CanvasLayer
 var telemetry_uploader: TelemetryUploader
 ## Owns the mixer: applies the player's settings and plays cues from the bank.
 var audio_manager: AudioManager
+## The player's keyboard bindings, plus the quick-cast rules. Loaded from a
+## throwaway file when `hotkey_settings_path_override` is set.
+var hotkey_settings: HotkeySettings
+## Turns a key press into a battle decision. The only path a keybind takes, so a
+## hotkey is validated by the same turn loop as a mouse click.
+var hotkeys: BattleHotkeyController
 ## The options window, built in code and mounted on its own layer (25): above the
 ## HUD and the debug palette, below the result cutscene and the consent gate.
 var settings_popup: SettingsPopup
 var settings_layer: CanvasLayer
 var _settings_snapshot: Dictionary = {}
+var _settings_hotkey_snapshot: Dictionary = {}
+## The units a pending `ask_pick_targets()` prompt is offering, empty when no
+## prompt is open. Read by BattleHotkeyController so a prompt can be answered by
+## pressing a slot key instead of clicking the unit.
+var target_candidates: Array[Unit] = []
 # True only while GameManager awaits a player action: the one window in which a
 # debug tool may be applied, because the turn loop is sitting on the action queue.
 var _awaiting_player_action: bool = false
@@ -84,6 +99,10 @@ signal unit_selected_for_target(unit: Unit)
 
 ## seconds between each enemy's intent appearing
 const INTENT_STAGGER: float = 0.08
+## Staged feature flag that bounds the combat hotkeys (Core/FeatureFlags.gd). Off
+## for a run that is not in the canary, so the control path is untouched and
+## rollback is one JSON edit.
+const HOTKEY_FLAG: String = "combat_hotkeys"
 ## The two top-bar action buttons draw no button chrome (see BattleScene.tscn), so hovering
 ## brightens their icon a little instead, the same cue the ultimate orbs give their
 ## portrait. Above 1.0 the icon lights up; white is the resting state.
@@ -102,6 +121,7 @@ func _ready() -> void:
 	_setup_icon_button_hover(settings_button)
 	hand_bar.merge_requested.connect(_on_merge_requested)
 	_setup_audio()
+	_setup_hotkeys()
 	_setup_settings_menu()
 	_setup_debug_menu()
 	_setup_result_overlay()
@@ -306,6 +326,8 @@ func get_player_action(state: GameState) -> Dictionary:
 	battle_overlay.set_player_turn_interactive(false)
 	end_turn_button.disabled = true
 	convert_button.disabled = true
+	if hotkeys != null:
+		hotkeys.clear_selection()
 	return action
 
 
@@ -321,6 +343,7 @@ func ask_pick_targets(units: Array[Unit], count: int) -> Array[Unit]:
 
 	var chosen: Array[Unit] = []
 	var available: Array[Unit] = units.duplicate()
+	target_candidates = units.duplicate()
 
 	while chosen.size() < count and not available.is_empty():
 		var picked: Unit = await unit_selected_for_target
@@ -331,6 +354,7 @@ func ask_pick_targets(units: Array[Unit], count: int) -> Array[Unit]:
 			if u_ui:
 				u_ui.set_target_highlight(false)
 
+	target_candidates = []
 	_highlight_target_candidates(units, false)
 	return chosen
 
@@ -468,7 +492,38 @@ func open_settings() -> void:
 	if settings_popup == null or settings_popup.is_open():
 		return
 	_settings_snapshot = audio_manager.settings.to_dict()
+	_settings_hotkey_snapshot = hotkey_settings.to_dict()
 	settings_popup.open_with(_settings_snapshot)
+	settings_popup.refresh_hotkeys(hotkey_settings)
+
+
+## Opens the options window when it is closed and cancels out of it when it is
+## open. The settings hotkey and the top-bar icon both land here, so the two
+## routes can never disagree about the window's state.
+func toggle_settings() -> void:
+	_on_settings_button_pressed()
+
+
+## True only while GameManager is parked on the player-action queue: the one
+## window in which the keyboard may submit an action.
+func is_awaiting_player_action() -> bool:
+	return _awaiting_player_action
+
+
+func _setup_hotkeys() -> void:
+	var path: String = hotkey_settings_path_override
+	if path.is_empty():
+		path = HotkeySettings.DEFAULT_PATH
+	hotkey_settings = HotkeySettings.new(path)
+	hotkeys = BattleHotkeyController.new()
+	hotkeys.setup(self, hotkey_settings)
+
+
+func _combat_hotkeys_active() -> bool:
+	var state: GameState = _debug_state()
+	if state == null:
+		return false
+	return FeatureFlags.is_active(state.flags, HOTKEY_FLAG)
 
 
 func _setup_audio() -> void:
@@ -495,6 +550,11 @@ func _setup_settings_menu() -> void:
 	settings_popup.restore_defaults_requested.connect(_on_settings_restore_defaults)
 	settings_popup.accepted.connect(_on_settings_accepted)
 	settings_popup.cancelled.connect(_on_settings_cancelled)
+	settings_popup.hotkey_bound.connect(_on_settings_hotkey_bound)
+	settings_popup.hotkey_quick_cast_toggled.connect(_on_settings_hotkey_quick_cast_toggled)
+	settings_popup.hotkey_quick_cast_all.connect(_on_settings_hotkey_quick_cast_all)
+	settings_popup.hotkey_indicator_toggled.connect(_on_settings_hotkey_indicator_toggled)
+	settings_popup.hotkey_switch_on_press_toggled.connect(_on_settings_hotkey_switch_on_press_toggled)
 	settings_layer.add_child(settings_popup)
 
 	settings_button.pressed.connect(_on_settings_button_pressed)
@@ -537,19 +597,48 @@ func _on_settings_restore_defaults() -> void:
 	audio_manager.settings.restore_defaults()
 	audio_manager.apply_settings()
 	settings_popup.refresh(audio_manager.settings.to_dict())
+	hotkey_settings.restore_defaults()
+	settings_popup.refresh_hotkeys(hotkey_settings)
 
 
 func _on_settings_accepted() -> void:
 	audio_manager.settings.save_to_path()
+	hotkey_settings.save_to_path()
 	_settings_snapshot = {}
+	_settings_hotkey_snapshot = {}
 
 
 func _on_settings_cancelled() -> void:
-	if _settings_snapshot.is_empty():
-		return
-	audio_manager.settings.apply_dict(_settings_snapshot)
-	audio_manager.apply_settings()
+	if not _settings_snapshot.is_empty():
+		audio_manager.settings.apply_dict(_settings_snapshot)
+		audio_manager.apply_settings()
+	if not _settings_hotkey_snapshot.is_empty():
+		hotkey_settings.apply_dict(_settings_hotkey_snapshot)
 	_settings_snapshot = {}
+	_settings_hotkey_snapshot = {}
+
+
+func _on_settings_hotkey_bound(action_id: String, keycode: Key) -> void:
+	hotkey_settings.bind_key(action_id, keycode)
+	settings_popup.refresh_hotkeys(hotkey_settings)
+
+
+func _on_settings_hotkey_quick_cast_toggled(action_id: String, enabled: bool) -> void:
+	hotkey_settings.set_quick_cast(action_id, enabled)
+	settings_popup.refresh_hotkeys(hotkey_settings)
+
+
+func _on_settings_hotkey_quick_cast_all(enabled: bool) -> void:
+	hotkey_settings.set_all_quick_cast(enabled)
+	settings_popup.refresh_hotkeys(hotkey_settings)
+
+
+func _on_settings_hotkey_indicator_toggled(enabled: bool) -> void:
+	hotkey_settings.show_cast_indicator = enabled
+
+
+func _on_settings_hotkey_switch_on_press_toggled(enabled: bool) -> void:
+	hotkey_settings.switch_card_on_press = enabled
 #endregion
 
 
@@ -573,6 +662,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key_event.keycode == KEY_ESCAPE and _settings_open():
 		get_viewport().set_input_as_handled()
 		settings_popup.cancel()
+		return
+	if hotkeys != null and _combat_hotkeys_active() and hotkeys.handle_key(key_event):
+		get_viewport().set_input_as_handled()
 		return
 	if not _debug_tools_allowed():
 		return

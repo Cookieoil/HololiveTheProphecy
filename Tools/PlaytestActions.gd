@@ -12,6 +12,8 @@ extends RefCounted
 ##   drag_by field:DebugMenuPopup:header 240,-120
 ##   scrub slider:Music 0.75
 ##   tab DebugMenuPopup:Units
+##   click keycap:end_turn
+##   click quickcast:card_1
 ##   key F1
 ##   wait 30
 ##   shot settings_open.png

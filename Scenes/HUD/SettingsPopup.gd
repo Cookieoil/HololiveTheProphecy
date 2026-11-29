@@ -11,8 +11,10 @@ extends PanelContainer
 ## AudioSettings and the AudioManager, so a slider drag previews the mix live
 ## while Cancel can still put the previous one back.
 ##
-## Only the Sound tab exists so far. The tab strip is a TabContainer, so a Video
-## or Game page is one builder call away.
+## Two pages so far. Sound renders the mixer; Hotkeys renders the keyboard
+## bindings (Scenes/HUD/HotkeysTabView.gd) and asks for a rebind the same way, so
+## Cancel puts every new key back too. The tab strip is a TabContainer, so a
+## Video or Game page is one builder call away.
 
 #region Signals
 ## A slider moved. `linear` is the normalised volume, 0.0 to 1.0.
@@ -25,6 +27,17 @@ signal mute_all_toggled(muted: bool)
 signal mute_unfocused_toggled(muted: bool)
 ## "Restore Defaults" was pressed.
 signal restore_defaults_requested()
+## A keycap was pressed on the Hotkeys page and the next key should become that
+## action's binding. KEY_NONE means the player asked to unbind it.
+signal hotkey_bound(action_id: String, keycode: Key)
+## One slot's quick-cast toggle was flipped.
+signal hotkey_quick_cast_toggled(action_id: String, enabled: bool)
+## "Quick Cast All" / "Normal Cast All" was pressed.
+signal hotkey_quick_cast_all(enabled: bool)
+## "Quick Cast With Indicator" was toggled.
+signal hotkey_indicator_toggled(enabled: bool)
+## "Switch selected card upon pressing another slot" was toggled.
+signal hotkey_switch_on_press_toggled(enabled: bool)
 ## "Okay" (or the close button) was pressed: keep the changes.
 signal accepted()
 ## "Cancel" was pressed: put the mix back the way it was when the window opened.
@@ -33,7 +46,7 @@ signal cancelled()
 
 #region Constants
 const PANEL_WIDTH: float = 560.0
-const PANEL_HEIGHT: float = 470.0
+const PANEL_HEIGHT: float = 520.0
 const PADDING: int = 12
 ## Square corners (0 px): the panel and the hover tooltip slabs are one flat surface.
 const CORNER_RADIUS: int = 0
@@ -89,6 +102,9 @@ var close_button: Button
 ## The header bar, which doubles as the drag handle: exposed so tooling can move the window
 ## with a real pointer drag instead of poking its offsets.
 var header: HBoxContainer
+## The Hotkeys page, exposed so tooling can click a real keycap and so a test can
+## read a keycap's label back.
+var hotkeys_view: HotkeysTabView
 #endregion
 
 #region Private Variables
@@ -125,6 +141,14 @@ func refresh(snapshot: Dictionary) -> void:
 	_apply_volumes(snapshot)
 	_apply_mutes(snapshot)
 	_syncing = false
+
+
+## Pushes a HotkeySettings into the Hotkeys page without emitting any change
+## signal, so a refresh from the scene is never mistaken for a player edit.
+func refresh_hotkeys(settings: HotkeySettings) -> void:
+	if hotkeys_view == null:
+		return
+	hotkeys_view.refresh(settings)
 
 
 ## Shows the window with a snapshot of the current mix. Nothing has been changed
@@ -237,6 +261,7 @@ func _build_layout() -> void:
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_tabs)
 	_build_sound_tab(_tabs)
+	_build_hotkeys_tab(_tabs)
 
 	column.add_child(_build_footer())
 
@@ -350,6 +375,16 @@ func _build_channel_row(page: VBoxContainer, bus: String) -> void:
 	mute.toggled.connect(_on_mute_toggled.bind(bus))
 	controls.add_child(mute)
 	mute_buttons[bus] = mute
+
+
+func _build_hotkeys_tab(tabs: TabContainer) -> void:
+	hotkeys_view = HotkeysTabView.new()
+	hotkeys_view.binding_change_requested.connect(_on_hotkey_bound)
+	hotkeys_view.quick_cast_change_requested.connect(_on_hotkey_quick_cast_toggled)
+	hotkeys_view.quick_cast_all_requested.connect(_on_hotkey_quick_cast_all)
+	hotkeys_view.indicator_change_requested.connect(_on_hotkey_indicator_toggled)
+	hotkeys_view.switch_on_press_change_requested.connect(_on_hotkey_switch_on_press_toggled)
+	tabs.add_child(hotkeys_view)
 
 
 func _build_footer() -> HBoxContainer:
@@ -578,6 +613,31 @@ func _on_cancel_pressed() -> void:
 
 func _on_close_pressed() -> void:
 	accept()
+
+
+func _on_hotkey_bound(action_id: String, keycode: Key) -> void:
+	_set_dirty(true)
+	hotkey_bound.emit(action_id, keycode)
+
+
+func _on_hotkey_quick_cast_toggled(action_id: String, enabled: bool) -> void:
+	_set_dirty(true)
+	hotkey_quick_cast_toggled.emit(action_id, enabled)
+
+
+func _on_hotkey_quick_cast_all(enabled: bool) -> void:
+	_set_dirty(true)
+	hotkey_quick_cast_all.emit(enabled)
+
+
+func _on_hotkey_indicator_toggled(enabled: bool) -> void:
+	_set_dirty(true)
+	hotkey_indicator_toggled.emit(enabled)
+
+
+func _on_hotkey_switch_on_press_toggled(enabled: bool) -> void:
+	_set_dirty(true)
+	hotkey_switch_on_press_toggled.emit(enabled)
 
 
 # Header drag. Godot keeps routing motion to the control that was pressed while a

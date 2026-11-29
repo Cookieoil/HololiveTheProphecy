@@ -1,0 +1,407 @@
+class_name HotkeysTabView
+extends VBoxContainer
+## The Hotkeys page of the options window: one keycap per action, with a
+## quick-cast toggle underneath every slot that can cast or play something.
+##
+## View-only, like every other panel here: it renders the bindings it is handed
+## and *asks* for a change with a typed signal. Scenes/BattleScene/BattleScene.gd
+## owns the HotkeySettings, so the scene applies the request and pushes a fresh
+## snapshot back down - which is what makes Cancel able to put every rebind back.
+##
+## Clicking a keycap starts a rebind capture: the keycap goes amber, the page
+## shows a prompt, and the next key press is taken (Esc cancels, Backspace
+## unbinds). The capture consumes the event before the battle's own keyboard
+## handling sees it, so rebinding the End Turn key to Escape cannot half-apply.
+
+#region Signals
+## A keycap was pressed and the next key should become this action's binding.
+signal binding_change_requested(action_id: String, keycode: Key)
+## One slot's quick-cast toggle was flipped.
+signal quick_cast_change_requested(action_id: String, enabled: bool)
+## "Quick Cast All" / "Normal Cast All" was pressed.
+signal quick_cast_all_requested(enabled: bool)
+## "Quick Cast With Indicator" was toggled.
+signal indicator_change_requested(enabled: bool)
+## "Switch selected card on press" was toggled.
+signal switch_on_press_change_requested(enabled: bool)
+#endregion
+
+#region Constants
+## Square corners (0 px): the page and the debug palette's chrome are one surface.
+const CORNER_RADIUS: int = 0
+const KEYCAP_SIZE: Vector2 = Vector2(54.0, 40.0)
+const BOLT_SIZE: Vector2 = Vector2(54.0, 18.0)
+const TILE_SEPARATION: int = 6
+const ROW_SEPARATION: int = 6
+const BULK_BUTTON_SIZE: Vector2 = Vector2(0.0, 26.0)
+const KEYCAP_BORDER_WIDTH: int = 2
+const KEYCAP_FONT_SIZE: int = 15
+const CAPTION_FONT_SIZE: int = 10
+const SECTION_FONT_SIZE: int = 12
+const TITLE_FONT_SIZE: int = 13
+const BUTTON_STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
+
+const KEYCAP_BG: Color = Color(0.11, 0.14, 0.20, 1.0)
+const KEYCAP_BORDER: Color = Color(0.34, 0.62, 0.80, 0.9)
+const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
+const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
+const CAPTION_COLOR: Color = Color(0.58, 0.66, 0.78)
+const CAPTURE_COLOR: Color = Color(1.0, 0.75, 0.38)
+## A lit quick-cast bolt is bright cyan; an off one reads as inert slate.
+const QUICK_CAST_ON_COLOR: Color = Color(0.45, 0.95, 1.0)
+const QUICK_CAST_OFF_COLOR: Color = Color(0.40, 0.46, 0.58)
+
+const PRIMARY_TITLE: String = "Primary Hotkeys"
+## The tab title, and the node name the TabContainer shows as the tab label.
+const TAB_TITLE: String = "Hotkeys"
+const OPTIONS_TITLE: String = "Quick Cast Options"
+const QUICK_CAST_ALL_TEXT: String = "Quick Cast All"
+const NORMAL_CAST_ALL_TEXT: String = "Normal Cast All"
+const INDICATOR_TEXT: String = "Quick Cast With Indicator"
+const SWITCH_ON_PRESS_TEXT: String = "Switch selected card upon pressing another slot"
+const CAPTURE_GLYPH: String = "…"
+## Hover text for a quick-cast bolt. `%s` is the state the press would switch to.
+const BOLT_TOOLTIP: String = "Quick Cast\nPlay on the hovered ally without a second key press.\nPress to turn %s."
+## One line of why per option checkbox, keyed by its own label.
+const OPTION_HINTS: Dictionary = {
+	INDICATOR_TEXT: "Show the target highlight before a quick cast commits it.",
+	SWITCH_ON_PRESS_TEXT: "Pressing another slot moves the selection instead of merging.",
+}
+const CAPTURE_PROMPT: String = "Press a key for %s  —  Esc cancels, Backspace unbinds"
+const RESERVED_PROMPT: String = "That key is reserved (F1 opens the tester palette)  —  press another"
+
+## Placeholder art for the quick-cast bolt, the same stand-in the mute buttons use.
+const QUICK_CAST_ICON: Texture2D = preload("res://Scenes/BattleScene/Assets/icon2.png")
+#endregion
+
+#region Public Variables
+## Keycap buttons, keyed by action id. Exposed so a test can click a real one.
+var keycap_buttons: Dictionary = {}
+## Quick-cast toggles, keyed by action id (only the cast/play slots have one).
+var quick_cast_buttons: Dictionary = {}
+var quick_cast_all_button: Button
+var normal_cast_all_button: Button
+var indicator_check: CheckBox
+var switch_card_check: CheckBox
+var capture_label: Label
+#endregion
+
+#region Private Variables
+var _source: HotkeySettings
+var _capturing_action: String = ""
+var _hint_override: String = ""
+# True while `refresh()` is writing into the widgets: a programmatic toggle move
+# must not echo back out as a player edit.
+var _syncing: bool = false
+#endregion
+
+#region Lifecycle Methods
+func _init() -> void:
+	name = TAB_TITLE
+	add_theme_constant_override("separation", ROW_SEPARATION)
+	_build_layout()
+
+
+func _notification(what: int) -> void:
+	# Leaving the tab (or the window closing) must drop a half-finished capture,
+	# otherwise the next key press anywhere would be swallowed by it.
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		cancel_capture()
+#endregion
+
+#region Public Methods
+## Pushes a snapshot (HotkeySettings) into the widgets without emitting any change
+## signal, so a refresh from the scene is never mistaken for a player edit.
+func refresh(settings: HotkeySettings) -> void:
+	_source = settings
+	_syncing = true
+	_render()
+	_syncing = false
+
+
+## True while the page is waiting for the player to press a key.
+func is_capturing() -> bool:
+	return not _capturing_action.is_empty()
+
+
+## The action a capture is currently bound to, or `""` when none is.
+func capturing_action() -> String:
+	return _capturing_action
+
+
+## Drops a capture without applying anything, so a key press outside the page is
+## never swallowed.
+func cancel_capture() -> void:
+	if _capturing_action.is_empty():
+		return
+	_capturing_action = ""
+	_hint_override = ""
+	_syncing = true
+	_render()
+	_syncing = false
+
+
+## The keycap button for one action, or null when the id is unknown.
+func keycap_for(action_id: String) -> Button:
+	var raw: Variant = keycap_buttons.get(action_id)
+	if raw is Button:
+		var button: Button = raw
+		return button
+	return null
+
+
+## The quick-cast toggle for one action, or null when it has none.
+func quick_cast_for(action_id: String) -> Button:
+	var raw: Variant = quick_cast_buttons.get(action_id)
+	if raw is Button:
+		var button: Button = raw
+		return button
+	return null
+#endregion
+
+#region Private Methods
+func _build_layout() -> void:
+	add_child(_make_label(PRIMARY_TITLE, TITLE_FONT_SIZE, TITLE_COLOR))
+	add_child(_build_bulk_row())
+	_build_group("Allies & Ultimates", HotkeySettings.ALLY_ACTIONS)
+	_build_group("Turn Actions", HotkeySettings.TURN_ACTIONS)
+	_build_group("Hand Cards", HotkeySettings.CARD_ACTIONS)
+	add_child(_make_label(OPTIONS_TITLE, SECTION_FONT_SIZE, SECTION_COLOR))
+	indicator_check = _make_check(INDICATOR_TEXT)
+	indicator_check.toggled.connect(_on_indicator_toggled)
+	add_child(indicator_check)
+	switch_card_check = _make_check(SWITCH_ON_PRESS_TEXT)
+	switch_card_check.toggled.connect(_on_switch_on_press_toggled)
+	add_child(switch_card_check)
+	capture_label = _make_label("", CAPTION_FONT_SIZE, CAPTURE_COLOR)
+	capture_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	capture_label.visible = false
+	add_child(capture_label)
+
+
+func _build_bulk_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", ROW_SEPARATION)
+	quick_cast_all_button = _make_bulk_button(QUICK_CAST_ALL_TEXT)
+	quick_cast_all_button.pressed.connect(_on_quick_cast_all_pressed.bind(true))
+	row.add_child(quick_cast_all_button)
+	normal_cast_all_button = _make_bulk_button(NORMAL_CAST_ALL_TEXT)
+	normal_cast_all_button.pressed.connect(_on_quick_cast_all_pressed.bind(false))
+	row.add_child(normal_cast_all_button)
+	return row
+
+
+func _build_group(title: String, actions: PackedStringArray) -> void:
+	add_child(_make_label(title, SECTION_FONT_SIZE, SECTION_COLOR))
+	var row := HFlowContainer.new()
+	row.name = "Group" + title.replace(" ", "").replace("&", "")
+	row.add_theme_constant_override("h_separation", TILE_SEPARATION)
+	row.add_theme_constant_override("v_separation", TILE_SEPARATION)
+	add_child(row)
+	for action_id: String in actions:
+		row.add_child(_build_tile(action_id))
+
+
+func _build_tile(action_id: String) -> VBoxContainer:
+	var tile := VBoxContainer.new()
+	tile.name = "Tile_" + action_id
+	tile.add_theme_constant_override("separation", 2)
+
+	var keycap := Button.new()
+	keycap.name = "Keycap_" + action_id
+	keycap.custom_minimum_size = KEYCAP_SIZE
+	keycap.focus_mode = Control.FOCUS_NONE
+	keycap.add_theme_font_size_override("font_size", KEYCAP_FONT_SIZE)
+	_apply_keycap_style(keycap)
+	keycap.pressed.connect(_on_keycap_pressed.bind(action_id))
+	tile.add_child(keycap)
+	keycap_buttons[action_id] = keycap
+
+	tile.add_child(_build_bolt(action_id) if HotkeySettings.has_quick_cast(action_id)
+		else _make_spacer(BOLT_SIZE))
+
+	var caption := _make_label(
+		HotkeySettings.action_short_label(action_id), CAPTION_FONT_SIZE, CAPTION_COLOR
+	)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tile.add_child(caption)
+	return tile
+
+
+func _build_bolt(action_id: String) -> Button:
+	var bolt := Button.new()
+	bolt.name = "QuickCast_" + action_id
+	bolt.toggle_mode = true
+	bolt.focus_mode = Control.FOCUS_NONE
+	bolt.custom_minimum_size = BOLT_SIZE
+	bolt.icon = QUICK_CAST_ICON
+	# Expand keeps the placeholder glyph's aspect ratio inside the 54x18 slot,
+	# so it reads as a small bolt instead of a stretched square.
+	bolt.expand_icon = true
+	var flat := StyleBoxEmpty.new()
+	for state: String in BUTTON_STATES:
+		bolt.add_theme_stylebox_override(state, flat)
+	bolt.toggled.connect(_on_quick_cast_toggled.bind(action_id))
+	quick_cast_buttons[action_id] = bolt
+	return bolt
+
+
+func _apply_keycap_style(button: Button) -> void:
+	for state: String in BUTTON_STATES:
+		var box := StyleBoxFlat.new()
+		box.bg_color = KEYCAP_BG
+		box.border_color = KEYCAP_BORDER
+		box.set_border_width_all(KEYCAP_BORDER_WIDTH)
+		box.set_corner_radius_all(CORNER_RADIUS)
+		box.content_margin_left = 4.0
+		box.content_margin_right = 4.0
+		box.content_margin_top = 2.0
+		box.content_margin_bottom = 2.0
+		button.add_theme_stylebox_override(state, box)
+
+
+func _make_bulk_button(text: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = BULK_BUTTON_SIZE
+	button.tooltip_text = "%s\n%s" % [text, OPTION_HINTS.get(text, "")]
+	return button
+
+
+func _make_check(text: String) -> CheckBox:
+	var box := CheckBox.new()
+	box.text = text
+	box.tooltip_text = "%s\n%s" % [text, OPTION_HINTS.get(text, "")]
+	box.focus_mode = Control.FOCUS_NONE
+	return box
+
+
+func _make_spacer(min_size: Vector2) -> Control:
+	var spacer := Control.new()
+	spacer.custom_minimum_size = min_size
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return spacer
+
+
+func _make_label(text: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _render() -> void:
+	if _source == null:
+		return
+	for action_id: String in HotkeySettings.ACTIONS:
+		_render_keycap(action_id)
+		_render_bolt(action_id)
+	if indicator_check != null:
+		indicator_check.button_pressed = _source.show_cast_indicator
+	if switch_card_check != null:
+		switch_card_check.button_pressed = _source.switch_card_on_press
+	_render_capture_label()
+
+
+func _render_keycap(action_id: String) -> void:
+	var keycap: Button = keycap_for(action_id)
+	if keycap == null:
+		return
+	var capturing: bool = action_id == _capturing_action
+	var keycode: Key = _source.get_key(action_id)
+	keycap.text = CAPTURE_GLYPH if capturing else HotkeySettings.format_keycode(keycode)
+	keycap.self_modulate = CAPTURE_COLOR if capturing else Color.WHITE
+	keycap.tooltip_text = HotkeySettings.action_tooltip(
+		action_id, keycode, _source.is_quick_cast(action_id)
+	)
+
+
+func _render_bolt(action_id: String) -> void:
+	var bolt: Button = quick_cast_for(action_id)
+	if bolt == null:
+		return
+	var quick: bool = _source.is_quick_cast(action_id)
+	bolt.button_pressed = quick
+	bolt.self_modulate = QUICK_CAST_ON_COLOR if quick else QUICK_CAST_OFF_COLOR
+	bolt.tooltip_text = BOLT_TOOLTIP % ("off" if quick else "on")
+
+
+func _render_capture_label() -> void:
+	if capture_label == null:
+		return
+	capture_label.visible = not _capturing_action.is_empty()
+	if not capture_label.visible:
+		return
+	capture_label.text = _hint_override if not _hint_override.is_empty() \
+		else CAPTURE_PROMPT % HotkeySettings.action_title(_capturing_action)
+
+
+func _begin_capture(action_id: String) -> void:
+	_capturing_action = action_id
+	_hint_override = ""
+	_render()
+#endregion
+
+
+#region Signal Handlers
+func _input(event: InputEvent) -> void:
+	if _capturing_action.is_empty() or not is_visible_in_tree():
+		return
+	var key_event: InputEventKey = event as InputEventKey
+	if key_event == null or not key_event.pressed or key_event.echo:
+		return
+	var code: Key = key_event.keycode
+	if code == KEY_NONE:
+		code = key_event.physical_keycode
+	if HotkeySettings.is_modifier(code):
+		return
+	# The capture owns the very next key: it must not also reach the battle's own
+	# keyboard handling, or rebinding End Turn onto Escape would fire both.
+	get_viewport().set_input_as_handled()
+	var action_id: String = _capturing_action
+	if code == KEY_ESCAPE:
+		cancel_capture()
+		return
+	if code == KEY_BACKSPACE or code == KEY_DELETE:
+		binding_change_requested.emit(action_id, KEY_NONE)
+		cancel_capture()
+		return
+	if not HotkeySettings.is_bindable(code):
+		_hint_override = RESERVED_PROMPT
+		_render()
+		return
+	binding_change_requested.emit(action_id, code)
+	cancel_capture()
+
+
+func _on_keycap_pressed(action_id: String) -> void:
+	if _capturing_action == action_id:
+		cancel_capture()
+		return
+	_begin_capture(action_id)
+
+
+func _on_quick_cast_toggled(pressed: bool, action_id: String) -> void:
+	if _syncing:
+		return
+	quick_cast_change_requested.emit(action_id, pressed)
+
+
+func _on_quick_cast_all_pressed(enabled: bool) -> void:
+	quick_cast_all_requested.emit(enabled)
+
+
+func _on_indicator_toggled(pressed: bool) -> void:
+	if _syncing:
+		return
+	indicator_change_requested.emit(pressed)
+
+
+func _on_switch_on_press_toggled(pressed: bool) -> void:
+	if _syncing:
+		return
+	switch_on_press_change_requested.emit(pressed)
+#endregion
