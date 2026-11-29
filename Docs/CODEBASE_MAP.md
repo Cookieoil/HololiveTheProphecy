@@ -20,7 +20,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
 | [`Core/Card.gd`](map/Core/Card.md) | `Card` | 102 | One card in a deck. An instance is created and destroyed as cards merge,… |
-| [`Core/DataLoader.gd`](map/Core/DataLoader.md) | `DataLoader` | 556 | Runtime loader for the game data JSON files in res://Data/json/. Those J… |
+| [`Core/DataLoader.gd`](map/Core/DataLoader.md) | `DataLoader` | 554 | Runtime loader for the game data JSON files in res://Data/json/. Those J… |
 | [`Core/DiceRoller.gd`](map/Core/DiceRoller.md) | `DiceRoller` | 16 | Static utility for dice rolls. Every roll takes the run's generator, so… |
 | [`Core/EnemyIntent.gd`](map/Core/EnemyIntent.md) | `EnemyIntent` | 35 | Pre-rolled intent for one enemy this turn. Created at step 1 of the turn… |
 | [`Core/FeatureFlags.gd`](map/Core/FeatureFlags.md) | `FeatureFlags` | 254 | Registry and deterministic evaluator for staged feature flags. A flag li… |

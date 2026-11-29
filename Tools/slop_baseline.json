@@ -11,7 +11,7 @@
   "complexity": {},
   "get_parent": {},
   "comments": {
-    "Core/DataLoader.gd": 24,
+    "Core/DataLoader.gd": 22,
     "Core/GameState.gd": 23,
     "GDTest/BattleEndTest.gd": 22,
     "GDTest/CardDrawAnimationTest.gd": 42,
