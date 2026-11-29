@@ -137,6 +137,7 @@ func _capture() -> void:
 	scene.open_settings()
 	await _settle()
 	_shot("05b_settings_sound.png")
+	await _capture_unsaved_settings(scene)
 	scene.settings_popup.cancel()
 
 	# The combat states a normal turn passes through too quickly to photograph. They are
@@ -153,6 +154,17 @@ func _capture() -> void:
 	_shot("12_victory_cutscene.png")
 
 	_finish()
+
+
+func _capture_unsaved_settings(scene: BattleScene) -> void:
+	var raw: Variant = scene.settings_popup.sliders.get(AudioSettings.BUS_MUSIC)
+	if not raw is HSlider:
+		_fail("the settings window has no Music slider to dirty")
+		return
+	var music_slider: HSlider = raw
+	music_slider.value = 40
+	await _settle()
+	_shot("05c_settings_unsaved.png")
 
 
 func _capture_orb_states(scene: BattleScene) -> void:

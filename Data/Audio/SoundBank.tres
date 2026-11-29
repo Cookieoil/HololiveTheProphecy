@@ -1,7 +1,184 @@
-[gd_resource type="Resource" script_class="SoundBank" format=3]
+[gd_resource type="Resource" script_class="SoundBank" load_steps=29 format=3]
 
 [ext_resource type="Script" path="res://Core/Audio/SoundBank.gd" id="1_bank"]
+[ext_resource type="Script" path="res://Core/Audio/AudioCue.gd" id="2_cue"]
+[ext_resource type="AudioStream" path="res://Data/Audio/Debug/music_monkeys_spinning_monkeys.ogg" id="3_music"]
+[ext_resource type="AudioStream" path="res://Data/Audio/Debug/ding.ogg" id="4_ding"]
+[ext_resource type="AudioStream" path="res://Data/Audio/Debug/whistle.ogg" id="5_whistle"]
+[ext_resource type="AudioStream" path="res://Data/Audio/Debug/glass_breaking.ogg" id="6_glass"]
+[ext_resource type="AudioStream" path="res://Data/Audio/Debug/negative_beeps.ogg" id="7_beeps"]
+[ext_resource type="AudioStream" path="res://Data/Audio/Debug/sound_shoot.ogg" id="8_shoot"]
+[ext_resource type="AudioStream" path="res://Data/Audio/Debug/sound_jump.ogg" id="9_jump"]
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_bgm"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("3_music")])
+bus = &"Music"
+volume_db = -8.0
+min_interval_sec = 0.0
+max_polyphony = 1
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_ui_click"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("4_ding")])
+bus = &"UI"
+volume_db = -8.0
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_ui_hover"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("5_whistle")])
+bus = &"UI"
+volume_db = -14.0
+min_interval_sec = 0.08
+max_polyphony = 1
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_ui_open"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("5_whistle")])
+bus = &"UI"
+volume_db = -10.0
+min_interval_sec = 0.1
+max_polyphony = 1
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_ui_close"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("7_beeps")])
+bus = &"UI"
+volume_db = -12.0
+min_interval_sec = 0.1
+max_polyphony = 1
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_card_draw"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("8_shoot")])
+volume_db = -12.0
+pitch_min = 1.1
+pitch_max = 1.25
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_card_play"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("8_shoot")])
+volume_db = -6.0
+pitch_min = 0.9
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_card_discard"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("9_jump")])
+volume_db = -10.0
+pitch_min = 0.8
+pitch_max = 0.9
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_card_merge"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("4_ding")])
+volume_db = -4.0
+pitch_min = 0.7
+pitch_max = 0.8
+min_interval_sec = 0.1
+max_polyphony = 2
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_damage_hit"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("6_glass")])
+volume_db = -4.0
+pitch_min = 0.95
+pitch_max = 1.1
+max_polyphony = 4
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_shield_gain"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("4_ding")])
+volume_db = -8.0
+pitch_min = 1.2
+pitch_max = 1.35
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_shield_break"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("6_glass")])
+volume_db = -8.0
+pitch_min = 1.3
+pitch_max = 1.5
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_unit_heal"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("4_ding")])
+volume_db = -6.0
+pitch_min = 1.1
+pitch_max = 1.2
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_unit_death"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("6_glass")])
+volume_db = -3.0
+pitch_min = 0.6
+pitch_max = 0.7
+min_interval_sec = 0.2
+max_polyphony = 2
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_ultimate_cast"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("7_beeps")])
+bus = &"Voice"
+volume_db = -4.0
+pitch_min = 0.9
+min_interval_sec = 0.3
+max_polyphony = 2
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_turn_start"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("5_whistle")])
+bus = &"UI"
+volume_db = -12.0
+min_interval_sec = 0.2
+max_polyphony = 1
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_wave_start"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("7_beeps")])
+bus = &"Voice"
+volume_db = -6.0
+pitch_min = 1.1
+min_interval_sec = 0.3
+max_polyphony = 1
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_victory"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("4_ding")])
+bus = &"UI"
+volume_db = -2.0
+min_interval_sec = 0.5
+max_polyphony = 2
+
+[sub_resource type="Resource" script_class="AudioCue" id="AudioCue_defeat"]
+script = ExtResource("2_cue")
+streams = Array[AudioStream]([ExtResource("7_beeps")])
+bus = &"UI"
+volume_db = -4.0
+pitch_min = 0.7
+pitch_max = 0.7
+min_interval_sec = 0.5
+max_polyphony = 2
 
 [resource]
 script = ExtResource("1_bank")
-cues = {}
+cues = {
+&"battle_bgm": SubResource("AudioCue_bgm"),
+&"card_discard": SubResource("AudioCue_card_discard"),
+&"card_draw": SubResource("AudioCue_card_draw"),
+&"card_merge": SubResource("AudioCue_card_merge"),
+&"card_play": SubResource("AudioCue_card_play"),
+&"damage_hit": SubResource("AudioCue_damage_hit"),
+&"defeat": SubResource("AudioCue_defeat"),
+&"shield_break": SubResource("AudioCue_shield_break"),
+&"shield_gain": SubResource("AudioCue_shield_gain"),
+&"turn_start": SubResource("AudioCue_turn_start"),
+&"ui_click": SubResource("AudioCue_ui_click"),
+&"ui_hover": SubResource("AudioCue_ui_hover"),
+&"ui_panel_close": SubResource("AudioCue_ui_close"),
+&"ui_panel_open": SubResource("AudioCue_ui_open"),
+&"ultimate_cast": SubResource("AudioCue_ultimate_cast"),
+&"unit_death": SubResource("AudioCue_unit_death"),
+&"unit_heal": SubResource("AudioCue_unit_heal"),
+&"victory": SubResource("AudioCue_victory"),
+&"wave_start": SubResource("AudioCue_wave_start")
+}

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsPopup.gd` — `class_name SettingsPopup` extends `PanelContainer`
 
-`534` lines · [back to the map](../../../CODEBASE_MAP.md)
+`590` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The options window, opened from the top bar's Settings icon. Built in code and drawn in the debug palette's chrome - the same background, border, corner and pad…
 
@@ -25,83 +25,89 @@ Constants:
 - L42 `ROW_SEPARATION: int = 8`
 - L43 `SLIDER_MIN_WIDTH: float = 260.0`
 - L44 `READOUT_WIDTH: float = 34.0`
-- L45 `MUTE_BUTTON_SIZE: Vector2 = Vector2(62.0, 22.0)`
+- L45 `MUTE_BUTTON_SIZE: Vector2 = Vector2(28.0, 28.0)`
 - L46 `FOOTER_BUTTON_SIZE: Vector2 = Vector2(110.0, 30.0)`
-- L49 `PANEL_BG: Color = DebugMenuPopup.PANEL_BG` — Palette lifted from the debug palette, so the two panels are provably one chrome.
-- L50 `PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER`
-- L51 `TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR`
-- L52 `SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR`
-- L53 `READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR`
-- L54 `MUTED_COLOR: Color = Color(1.0, 0.72, 0.35)`
-- L56 `TITLE_TEXT: String = "≡ SETTINGS"`
-- L57 `RESTORE_TEXT: String = "Restore Defaults"`
-- L58 `OKAY_TEXT: String = "Okay"`
-- L59 `CANCEL_TEXT: String = "Cancel"`
-- L60 `MUTE_BUTTON_TEXT: String = "Mute"`
-- L61 `MUTED_BUTTON_TEXT: String = "Muted"`
-- L62 `SOUND_TAB_TITLE: String = "Sound"`
-- L63 `SOUND_SECTION_TEXT: String = "Sound"`
-- L64 `MUTE_ALL_TEXT: String = "Disable All Sound"`
-- L65 `MUTE_UNFOCUSED_TEXT: String = "Mute When Unfocused"`
+- L48 `APPLY_OUTLINE_WIDTH: int = 1` — The thin outline the Apply button wears while the mix has unsaved changes.
+- L49 `APPLY_OUTLINE_COLOR: Color = Color(1.0, 1.0, 1.0, 0.9)`
+- L50 `BUTTON_STATES: Array[String]`
+- L53 `ICON_HOVER_TINT: Color = Color(1.25, 1.25, 1.25)` — Icon buttons draw no chrome, so hovering brightens the glyph instead - the same cue the top-bar icons give.
+- L56 `PANEL_BG: Color = DebugMenuPopup.PANEL_BG` — Palette lifted from the debug palette, so the two panels are provably one chrome.
+- L57 `PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER`
+- L58 `TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR`
+- L59 `SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR`
+- L60 `READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR`
+- L61 `MUTED_COLOR: Color = Color(1.0, 0.72, 0.35)`
+- L63 `TITLE_TEXT: String = "≡ SETTINGS"`
+- L64 `RESTORE_TEXT: String = "Restore Defaults"`
+- L65 `APPLY_TEXT: String = "Apply"`
+- L66 `CANCEL_TEXT: String = "Cancel"`
+- L67 `SOUND_TAB_TITLE: String = "Sound"`
+- L68 `MUTE_ALL_TEXT: String = "Disable All Sound"`
+- L69 `MUTE_UNFOCUSED_TEXT: String = "Mute When Unfocused"`
+- L72 `MUTE_ICON: Texture2D` — Placeholder art: the two Godot logos stand in for the speaker glyphs until the real mute / unmute icons are drawn. Swapping them is a one-line change here.
+- L73 `UNMUTE_ICON: Texture2D`
 
 State:
-- L71 `sliders: Dictionary = {}` — Per-bus widgets, keyed by bus name. Exposed so a test can drive a real slider instead of reaching into private state.
-- L72 `mute_buttons: Dictionary = {}`
-- L73 `readouts: Dictionary = {}`
-- L75 `mute_all_box: CheckBox` — The two global switches and the four header/footer buttons.
-- L76 `mute_unfocused_box: CheckBox`
-- L77 `okay_button: Button`
-- L78 `cancel_button: Button`
-- L79 `restore_button: Button`
-- L80 `close_button: Button`
-- L84 `_header: HBoxContainer`
-- L85 `_tabs: TabContainer`
-- L86 `_dragging: bool = false`
-- L89 `_syncing: bool = false`
+- L79 `sliders: Dictionary = {}` — Per-bus widgets, keyed by bus name. Exposed so a test can drive a real slider instead of reaching into private state.
+- L80 `mute_buttons: Dictionary = {}`
+- L81 `readouts: Dictionary = {}`
+- L83 `mute_all_box: CheckBox` — The two global switches and the four header/footer buttons.
+- L84 `mute_unfocused_box: CheckBox`
+- L85 `apply_button: Button`
+- L86 `cancel_button: Button`
+- L87 `restore_button: Button`
+- L88 `close_button: Button`
+- L92 `_header: HBoxContainer`
+- L93 `_tabs: TabContainer`
+- L94 `_dragging: bool = false`
+- L97 `_syncing: bool = false`
+- L100 `_dirty: bool = false`
 
 Public API:
-- L110-114 `refresh(snapshot: Dictionary) -> void` — Pushes a snapshot (AudioSettings.to_dict()) into the widgets without emitting any change signal, so a refresh from the scene is never mistaken for a player edit…
-- L118-120 `open_with(snapshot: Dictionary) -> void` — Shows the window with a snapshot of the current mix.
-- L124-125 `is_open() -> bool` — True while the window is on screen.
-- L129-133 `accept() -> void` — Keeps the changes and closes.
-- L137-141 `cancel() -> void` — Puts the mix back the way it was when the window opened, and closes.
-- L146-153 `show_tab(title: String) -> bool` — Selects a tab by its title. Tooling seam: the UI snapshot runner captures each tab, and a tester can jump straight to one.
-- L157-160 `current_tab_title() -> String` — The title of the tab on screen, so a test can prove which page is showing.
+- L121-125 `refresh(snapshot: Dictionary) -> void` — Pushes a snapshot (AudioSettings.to_dict()) into the widgets without emitting any change signal, so a refresh from the scene is never mistaken for a player edit…
+- L130-133 `open_with(snapshot: Dictionary) -> void` — Shows the window with a snapshot of the current mix. Nothing has been changed yet, so the Apply button starts without its outline.
+- L137-138 `is_open() -> bool` — True while the window is on screen.
+- L142-143 `is_dirty() -> bool` — True while the mix holds changes the player has not saved yet.
+- L147-152 `accept() -> void` — Keeps the changes and closes.
+- L156-161 `cancel() -> void` — Puts the mix back the way it was when the window opened, and closes.
+- L166-173 `show_tab(title: String) -> bool` — Selects a tab by its title. Tooling seam: the UI snapshot runner captures each tab, and a tester can jump straight to one.
+- L177-180 `current_tab_title() -> String` — The title of the tab on screen, so a test can prove which page is showing.
 
 Private:
-- L93-102 `_init`
-- L165-173 `_seat_centered`
-- L179-189 `_move_by`
-- L192-202 `_apply_chrome`
-- L205-217 `_build_layout`
-- L220-249 `_build_header`
-- L252-274 `_build_sound_tab`
-- L280-324 `_build_channel_row`
-- L327-347 `_build_footer`
-- L350-355 `_make_tab`
-- L358-364 `_make_label`
-- L367-368 `_make_section`
-- L371-376 `_make_check`
-- L379-384 `_bus_title`
-- L387-392 `_slider_for`
-- L395-400 `_mute_button_for`
-- L403-415 `_apply_volumes`
-- L418-433 `_apply_mutes`
-- L436-441 `_apply_readout`
-- L444-450 `_style_mute_button`
-- L453-462 `_percent_of`
-- L465-475 `_truthy`
-- L480-485 `_on_slider_changed`
-- L488-492 `_on_mute_toggled`
-- L495-498 `_on_mute_all_toggled`
-- L501-504 `_on_mute_unfocused_toggled`
-- L507-508 `_on_restore_pressed`
-- L511-512 `_on_okay_pressed`
-- L515-516 `_on_cancel_pressed`
-- L519-520 `_on_close_pressed`
-- L525-532 `_on_header_gui_input`
+- L104-113 `_init`
+- L185-193 `_seat_centered`
+- L199-209 `_move_by`
+- L212-222 `_apply_chrome`
+- L225-237 `_build_layout`
+- L240-269 `_build_header`
+- L272-293 `_build_sound_tab`
+- L299-348 `_build_channel_row`
+- L351-371 `_build_footer`
+- L374-379 `_make_tab`
+- L382-388 `_make_label`
+- L391-396 `_make_check`
+- L399-404 `_bus_title`
+- L407-412 `_slider_for`
+- L415-420 `_mute_button_for`
+- L423-435 `_apply_volumes`
+- L438-453 `_apply_mutes`
+- L456-461 `_apply_readout`
+- L464-473 `_style_mute_button`
+- L478-482 `_set_dirty`
+- L487-501 `_style_apply_button`
+- L504-513 `_percent_of`
+- L516-526 `_truthy`
+- L531-537 `_on_slider_changed`
+- L540-545 `_on_mute_toggled`
+- L548-552 `_on_mute_all_toggled`
+- L555-559 `_on_mute_unfocused_toggled`
+- L562-564 `_on_restore_pressed`
+- L567-568 `_on_apply_pressed`
+- L571-572 `_on_cancel_pressed`
+- L575-576 `_on_close_pressed`
+- L581-588 `_on_header_gui_input`
 
 Uses: AudioSettings, DebugMenuPopup
 Used by: GDTest/AudioSystemTest.gd, Scenes/BattleScene/BattleScene.gd
-Loads: —
+Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleScene/Assets/icon2.png
 

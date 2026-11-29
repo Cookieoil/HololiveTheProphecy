@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/SnapshotRunner.gd` extends `Node`
 
-`488` lines · [back to the map](../../CODEBASE_MAP.md)
+`500` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Renders the canonical battle screens to PNGs for the "align visually" loop. Every normal gate is headless, and Godot's headless display driver is the dummy rend…
 
@@ -37,37 +37,38 @@ State:
 Private:
 - L81-88 `_ready`
 - L92-97 `_output_dir`
-- L99-155 `_capture`
-- L158-176 `_capture_orb_states`
-- L179-189 `_capture_cast_effects`
-- L195-209 `_capture_card_flight`
-- L212-227 `_capture_card_merge`
-- L230-237 `_mergeable_pair`
-- L240-260 `_capture_unit_bars`
-- L263-266 `_drive_shield_gain`
-- L269-276 `_drive_heal_and_badges`
-- L281-285 `_drive_damage_chip`
-- L293-298 `_drive_death_shatter`
-- L301-314 `_open_scene`
-- L317-319 `_wait_frames`
-- L322-323 `_settle`
-- L326-331 `_wait_for_consent`
-- L334-339 `_wait_for_board`
-- L342-345 `_board_is_ready`
-- L348-353 `_show_ultimate_callout`
-- L356-365 `_unit_uis`
-- L370-376 `_orbs`
-- L379-383 `_orb_for`
-- L386-389 `_fill_moxie`
-- L394-401 `_callout_data`
-- L405-435 `_shot`
-- L438-447 `_distinct_colors`
-- L450-456 `_file_size`
-- L459-471 `_write_manifest`
-- L474-476 `_fail`
-- L479-486 `_finish`
+- L99-156 `_capture`
+- L159-167 `_capture_unsaved_settings`
+- L170-188 `_capture_orb_states`
+- L191-201 `_capture_cast_effects`
+- L207-221 `_capture_card_flight`
+- L224-239 `_capture_card_merge`
+- L242-249 `_mergeable_pair`
+- L252-272 `_capture_unit_bars`
+- L275-278 `_drive_shield_gain`
+- L281-288 `_drive_heal_and_badges`
+- L293-297 `_drive_damage_chip`
+- L305-310 `_drive_death_shatter`
+- L313-326 `_open_scene`
+- L329-331 `_wait_frames`
+- L334-335 `_settle`
+- L338-343 `_wait_for_consent`
+- L346-351 `_wait_for_board`
+- L354-357 `_board_is_ready`
+- L360-365 `_show_ultimate_callout`
+- L368-377 `_unit_uis`
+- L382-388 `_orbs`
+- L391-395 `_orb_for`
+- L398-401 `_fill_moxie`
+- L406-413 `_callout_data`
+- L417-447 `_shot`
+- L450-459 `_distinct_colors`
+- L462-468 `_file_size`
+- L471-483 `_write_manifest`
+- L486-488 `_fail`
+- L491-498 `_finish`
 
-Uses: BattleScene, Card, CardUI, GameState, MoxieOrbUI, Unit, UnitUI
+Uses: AudioSettings, BattleScene, Card, CardUI, GameState, MoxieOrbUI, Unit, UnitUI
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://reports/ui-snapshots
 
