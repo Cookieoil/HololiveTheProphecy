@@ -1,13 +1,13 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/UiInteractionTest.gd` — `class_name UiInteractionTest` extends `GdUnitTestSuite`
 
-`341` lines · [back to the map](../../CODEBASE_MAP.md)
+`369` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the real-input driver (Tools/UiInteractionDriver.gd): what a pointer can reach and what blocks it. The point of these tests is that they never call a sign…
 - L49 `class DropSource extends Control` (members are not indexed)
 - L56 `class DropTarget extends Control` (members are not indexed)
 - L68 `class KeySink extends Node` (members are not indexed)
-- L77 `class DragHandle extends Control` (members are not indexed)
+- L79 `class DragHandle extends Control` (members are not indexed)
 
 Constants:
 - L16 `CLICK_AT: Vector2 = Vector2(120.0, 120.0)`
@@ -34,26 +34,27 @@ State:
 
 Public API:
 - L41-46 `after_test() -> void`
-- L132-140 `test_a_click_reaches_an_unoccluded_button() -> void`
-- L143-159 `test_a_backdrop_blocks_the_button_and_releasing_it_unblocks_it() -> void`
-- L162-173 `test_a_collapsed_hit_box_is_reported_instead_of_clicked() -> void`
-- L176-184 `test_a_hidden_control_is_reported_instead_of_clicked() -> void`
-- L187-192 `test_a_hover_lands_on_the_control_it_aims_at() -> void`
-- L195-212 `test_a_drag_runs_godots_real_drag_and_drop_lifecycle() -> void`
-- L215-225 `test_a_key_press_reaches_the_unhandled_hotkey_path() -> void`
-- L228-245 `test_the_audit_reports_a_control_a_backdrop_covers() -> void`
-- L248-258 `test_the_trace_records_what_every_event_landed_on() -> void`
-- L261-275 `test_dragging_a_panel_by_its_handle_moves_it_by_the_pointer_delta() -> void`
-- L278-293 `test_scrubbing_a_slider_moves_its_value_where_the_pointer_went() -> void`
-- L296-317 `test_clicking_a_tab_header_switches_the_tab() -> void`
-- L320-340 `test_a_drag_can_be_held_open_before_it_is_released() -> void`
+- L134-142 `test_a_click_reaches_an_unoccluded_button() -> void`
+- L145-161 `test_a_backdrop_blocks_the_button_and_releasing_it_unblocks_it() -> void`
+- L164-175 `test_a_collapsed_hit_box_is_reported_instead_of_clicked() -> void`
+- L178-186 `test_a_hidden_control_is_reported_instead_of_clicked() -> void`
+- L189-194 `test_a_hover_lands_on_the_control_it_aims_at() -> void`
+- L197-214 `test_a_drag_runs_godots_real_drag_and_drop_lifecycle() -> void`
+- L217-227 `test_a_key_press_reaches_the_unhandled_hotkey_path() -> void`
+- L233-253 `test_a_shifted_physical_key_press_keeps_both_codes() -> void` — The chord a real keyboard sends is split: `keycode` is the character the layout produces (`Shift+1` is `!`) and `physical_keycode` stays `1`. A test that merges…
+- L256-273 `test_the_audit_reports_a_control_a_backdrop_covers() -> void`
+- L276-286 `test_the_trace_records_what_every_event_landed_on() -> void`
+- L289-303 `test_dragging_a_panel_by_its_handle_moves_it_by_the_pointer_delta() -> void`
+- L306-321 `test_scrubbing_a_slider_moves_its_value_where_the_pointer_went() -> void`
+- L324-345 `test_clicking_a_tab_header_switches_the_tab() -> void`
+- L348-368 `test_a_drag_can_be_held_open_before_it_is_released() -> void`
 
 Private:
-- L91-99 `_mount`
-- L102-104 `_place`
-- L107-113 `_button`
-- L116-122 `_backdrop`
-- L125-128 `_presses`
+- L93-101 `_mount`
+- L104-106 `_place`
+- L109-115 `_button`
+- L118-124 `_backdrop`
+- L127-130 `_presses`
 
 Uses: UiInteractionDriver
 Used by: —

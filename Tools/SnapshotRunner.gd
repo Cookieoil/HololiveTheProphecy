@@ -335,9 +335,16 @@ func _open_scene() -> BattleScene:
 	scene.fixed_seed_override = SEED
 	scene.consent_path_override = _output_abs.path_join(CONSENT_FILE_NAME)
 	scene.audio_settings_path_override = _output_abs.path_join(AUDIO_FILE_NAME)
-	scene.hotkey_settings_path_override = _output_abs.path_join(HOTKEY_FILE_NAME)
+	scene.hotkey_settings_path_override = _fresh_scratch_path(HOTKEY_FILE_NAME)
 	add_child(scene)
 	return scene
+
+
+func _fresh_scratch_path(file_name: String) -> String:
+	var path: String = _output_abs.path_join(file_name)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	return path
 
 
 func _wait_frames(count: int) -> void:

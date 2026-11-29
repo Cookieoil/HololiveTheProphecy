@@ -66,6 +66,34 @@ func entries() -> Array[Dictionary]:
 	return _trace
 
 
+## The code a US keyboard reports for `physical` while Shift is held: `Shift+1`
+## arrives as `KEY_EXCLAM`. Letters report the same `keycode` shifted or not, so
+## everything else is returned unchanged.
+static func shifted_keycode(physical: Key) -> Key:
+	match physical:
+		KEY_1:
+			return KEY_EXCLAM
+		KEY_2:
+			return KEY_AT
+		KEY_3:
+			return KEY_NUMBERSIGN
+		KEY_4:
+			return KEY_DOLLAR
+		KEY_5:
+			return KEY_PERCENT
+		KEY_6:
+			return KEY_ASCIICIRCUM
+		KEY_7:
+			return KEY_AMPERSAND
+		KEY_8:
+			return KEY_ASTERISK
+		KEY_9:
+			return KEY_PARENLEFT
+		KEY_0:
+			return KEY_PARENRIGHT
+	return physical
+
+
 ## Moves the pointer to `position`.
 func move_to(position: Vector2) -> void:
 	_push(_motion(position))
@@ -82,6 +110,16 @@ func click_at(position: Vector2) -> void:
 func press_key(keycode: Key) -> void:
 	_push(_key(keycode, true))
 	_push(_key(keycode, false))
+
+
+## Presses and releases a chord exactly as a physical keyboard sends it: the
+## `keycode` is the character the layout produces while `physical_keycode` stays
+## the key the player actually pressed. `Shift+1` therefore arrives as
+## `keycode = KEY_EXCLAM` on `physical_keycode = KEY_1` - a distinction a merged
+## event cannot express, and one a shifted slot merge depends on.
+func press_physical_key(physical: Key, shift_held: bool = false) -> void:
+	_push(_physical_key(physical, shift_held, true))
+	_push(_physical_key(physical, shift_held, false))
 
 
 ## Presses `button` at `position`, for a gesture the left-button helpers do not cover: a
@@ -318,6 +356,15 @@ func _key(keycode: Key, pressed: bool) -> InputEventKey:
 	var event: InputEventKey = InputEventKey.new()
 	event.keycode = keycode
 	event.physical_keycode = keycode
+	event.pressed = pressed
+	return event
+
+
+func _physical_key(physical: Key, shift_held: bool, pressed: bool) -> InputEventKey:
+	var event: InputEventKey = InputEventKey.new()
+	event.physical_keycode = physical
+	event.keycode = shifted_keycode(physical) if shift_held else physical
+	event.shift_pressed = shift_held
 	event.pressed = pressed
 	return event
 

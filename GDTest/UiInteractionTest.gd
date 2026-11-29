@@ -67,11 +67,13 @@ class DropTarget extends Control:
 
 class KeySink extends Node:
 	var keys: Array[int] = []
+	var physical_keys: Array[int] = []
 
 	func _unhandled_key_input(event: InputEvent) -> void:
 		var key: InputEventKey = event as InputEventKey
 		if key != null and key.pressed:
 			keys.append(int(key.keycode))
+			physical_keys.append(int(key.physical_keycode))
 
 
 class DragHandle extends Control:
@@ -223,6 +225,32 @@ func test_a_key_press_reaches_the_unhandled_hotkey_path() -> void:
 	driver.press_key(KEY_F1)
 	assert_int(sink.keys.size()).is_equal(1)
 	assert_int(sink.keys[0]).is_equal(int(KEY_F1))
+
+
+## The chord a real keyboard sends is split: `keycode` is the character the layout
+## produces (`Shift+1` is `!`) and `physical_keycode` stays `1`. A test that merges
+## the two into one code cannot see a shortcut that only works for one of them.
+func test_a_shifted_physical_key_press_keeps_both_codes() -> void:
+	assert_int(int(UiInteractionDriver.shifted_keycode(KEY_1))).is_equal(int(KEY_EXCLAM))
+	assert_int(int(UiInteractionDriver.shifted_keycode(KEY_0))).is_equal(int(KEY_PARENRIGHT))
+	assert_int(int(UiInteractionDriver.shifted_keycode(KEY_Q))).is_equal(int(KEY_Q))
+
+	var root: Control = await _mount()
+	var sink: KeySink = KeySink.new()
+	sink.name = "ChordSink"
+	root.add_child(sink)
+	auto_free(sink)
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(root)
+
+	driver.press_physical_key(KEY_2, true)
+	assert_int(sink.keys.size()).is_equal(1)
+	assert_int(sink.keys[0]).is_equal(int(KEY_AT))
+	assert_int(sink.physical_keys[0]).is_equal(int(KEY_2))
+
+	driver.press_physical_key(KEY_Q)
+	assert_int(sink.keys.size()).is_equal(2)
+	assert_int(sink.keys[1]).is_equal(int(KEY_Q))
+	assert_int(sink.physical_keys[1]).is_equal(int(KEY_Q))
 
 
 func test_the_audit_reports_a_control_a_backdrop_covers() -> void:

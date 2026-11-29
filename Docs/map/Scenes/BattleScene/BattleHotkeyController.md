@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/BattleHotkeyController.gd` — `class_name BattleHotkeyController` extends `RefCounted`
 
-`273` lines · [back to the map](../../../CODEBASE_MAP.md)
+`316` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns a key press into a battle decision, and keeps the keyboard's own card selection. Every decision goes out through the signals BattleScene already exposes:…
 
@@ -18,32 +18,35 @@ Public API:
 - L34-35 `bind_settings(settings: HotkeySettings) -> void` — Re-points the controller at a settings record, so a rebind lands in one place.
 - L39-40 `is_selection_active() -> bool` — True when the keyboard is holding a card.
 - L44-45 `selected_card() -> Card` — The card the keyboard is holding, or null.
-- L50-56 `clear_selection() -> void` — Forgets the keyboard's card selection and drops its highlight, so a mouse gesture, a finished action or a closed prompt never leaves a card lit.
-- L61-68 `handle_key(event: InputEventKey) -> bool` — Routes one key press. Returns true when the keyboard consumed it, so the scene can stop the event from reaching anything else.
+- L51-58 `clear_selection() -> void` — Forgets the keyboard's card selection and drops its highlight and any Ultimate preview, so a mouse gesture, a finished action or a closed prompt never leaves a…
+- L64-69 `cancel_pending() -> bool` — Drops a pending card selection or Ultimate preview. Returns true when there was one to drop, so the scene can spend the key on the board rather than opening a m…
+- L78-91 `handle_key(event: InputEventKey) -> bool` — Routes one key press. Returns true when the keyboard consumed it, so the scene can stop the event from reaching anything else. Escape is the board's own cancel…
 
 Private:
-- L72-88 `_dispatch`
-- L91-106 `_card_key`
-- L109-116 `_select_card`
-- L119-128 `_ally_key`
-- L131-145 `_ally_ultimate`
-- L148-155 `_show_ultimate_callout`
-- L158-164 `_play_on_hovered_ally`
-- L167-172 `_try_merge`
-- L175-177 `_submit`
-- L180-186 `_answer_prompt`
-- L189-194 `_answer_card_prompt`
-- L197-205 `_answer_target_prompt`
-- L208-213 `_prompt_active`
-- L216-223 `_input_available`
-- L226-230 `_hand_card`
-- L233-237 `_ally_at`
-- L240-250 `_hovered_ally`
-- L253-258 `_ally_key_hint`
-- L261-263 `_text_field_focused`
-- L266-269 `_state`
+- L95-102 `_settings_key`
+- L105-117 `_dispatch`
+- L120-141 `_card_key`
+- L144-151 `_select_card`
+- L154-163 `_ally_key`
+- L166-180 `_ally_ultimate`
+- L183-190 `_show_ultimate_callout`
+- L193-198 `_hide_ultimate_callout`
+- L201-207 `_play_on_hovered_ally`
+- L210-215 `_try_merge`
+- L218-220 `_submit`
+- L223-229 `_answer_prompt`
+- L232-237 `_answer_card_prompt`
+- L240-248 `_answer_target_prompt`
+- L251-256 `_prompt_active`
+- L259-266 `_input_available`
+- L269-273 `_hand_card`
+- L276-280 `_ally_at`
+- L283-293 `_hovered_ally`
+- L296-301 `_ally_key_hint`
+- L304-306 `_text_field_focused`
+- L309-312 `_state`
 
-Uses: BattleScene, Card, GameState, HotkeySettings, Unit, UnitUI
+Uses: BattleScene, Card, GameState, HotkeySettings, SkillTooltipPopup, Unit, UnitUI
 Used by: Scenes/BattleScene/BattleScene.gd
 Loads: —
 

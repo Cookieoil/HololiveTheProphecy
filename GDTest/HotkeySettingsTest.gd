@@ -134,6 +134,30 @@ func test_a_pressed_key_resolves_to_its_action_and_echo_does_not() -> void:
 	assert_str(settings.action_for_event(_key_event(KEY_Q))).is_empty()
 
 
+## A real keyboard does not send `KEY_1` for `Shift+1`: it sends `KEY_EXCLAM` with
+## `physical_keycode = KEY_1`. Reading only `keycode` made the shift-merge chord work
+## in a synthetic test and do nothing on real hardware.
+func test_a_shifted_digit_resolves_through_its_physical_key() -> void:
+	var settings: HotkeySettings = _new_settings()
+	var shifted: InputEventKey = InputEventKey.new()
+	shifted.keycode = KEY_EXCLAM
+	shifted.physical_keycode = KEY_1
+	shifted.pressed = true
+	shifted.shift_pressed = true
+	assert_str(settings.action_for_event(shifted)).is_equal(CARD_1)
+
+
+func test_an_explicit_binding_wins_over_the_physical_fallback() -> void:
+	var settings: HotkeySettings = _new_settings()
+	settings.bind_key(BOARD, KEY_EXCLAM)
+	var shifted: InputEventKey = InputEventKey.new()
+	shifted.keycode = KEY_EXCLAM
+	shifted.physical_keycode = KEY_1
+	shifted.pressed = true
+	shifted.shift_pressed = true
+	assert_str(settings.action_for_event(shifted)).is_equal(BOARD)
+
+
 func test_quick_cast_is_per_slot_and_only_the_cast_slots_have_one() -> void:
 	var settings: HotkeySettings = _new_settings()
 	settings.set_quick_cast(CARD_1, true)

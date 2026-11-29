@@ -47,6 +47,6 @@ Private:
 - L244-278 `_draw`
 
 Uses: CardIconCatalog
-Used by: GDTest/HudTooltipTest.gd, Scenes/HUD/BattleOverlayController.gd
+Used by: GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd
 Loads: —
 

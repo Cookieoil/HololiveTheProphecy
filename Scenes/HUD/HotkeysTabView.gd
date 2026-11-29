@@ -30,26 +30,42 @@ signal switch_on_press_change_requested(enabled: bool)
 ## Square corners (0 px): the page and the debug palette's chrome are one surface.
 const CORNER_RADIUS: int = 0
 const KEYCAP_SIZE: Vector2 = Vector2(54.0, 40.0)
-const BOLT_SIZE: Vector2 = Vector2(54.0, 18.0)
+## The quick-cast chip under a keycap: the keycap's own width, and tall enough to
+## be a real 24 px pointer target instead of a glyph with no hit box.
+const BOLT_SIZE: Vector2 = Vector2(54.0, 24.0)
 const TILE_SEPARATION: int = 6
 const ROW_SEPARATION: int = 6
 const BULK_BUTTON_SIZE: Vector2 = Vector2(0.0, 26.0)
 const KEYCAP_BORDER_WIDTH: int = 2
+const BOLT_BORDER_WIDTH: int = 1
 const KEYCAP_FONT_SIZE: int = 15
 const CAPTION_FONT_SIZE: int = 10
 const SECTION_FONT_SIZE: int = 12
 const TITLE_FONT_SIZE: int = 13
 const BUTTON_STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
+## A toggle button draws `pressed` while it is on and `hover_pressed` while it is
+## on *and* hovered, so both need a style or the lit chip loses its hover.
+const BOLT_STATES: Array[String] = ["normal", "hover", "pressed", "hover_pressed", "disabled"]
 
 const KEYCAP_BG: Color = Color(0.11, 0.14, 0.20, 1.0)
+const KEYCAP_HOVER_BG: Color = Color(0.16, 0.21, 0.29, 1.0)
+const KEYCAP_PRESSED_BG: Color = Color(0.09, 0.13, 0.19, 1.0)
 const KEYCAP_BORDER: Color = Color(0.34, 0.62, 0.80, 0.9)
+const KEYCAP_ACTIVE_BORDER: Color = Color(0.62, 0.88, 1.0)
+const BOLT_BG: Color = Color(0.07, 0.09, 0.13, 1.0)
+const BOLT_HOVER_BG: Color = Color(0.12, 0.17, 0.23, 1.0)
+const BOLT_ON_BG: Color = Color(0.10, 0.26, 0.34, 1.0)
+const BOLT_BORDER: Color = Color(0.26, 0.42, 0.54, 0.9)
+const BOLT_HOVER_BORDER: Color = Color(0.45, 0.70, 0.88)
+const BOLT_ON_BORDER: Color = Color(0.45, 0.95, 1.0)
 const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
 const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
 const CAPTION_COLOR: Color = Color(0.58, 0.66, 0.78)
 const CAPTURE_COLOR: Color = Color(1.0, 0.75, 0.38)
-## A lit quick-cast bolt is bright cyan; an off one reads as inert slate.
+## A lit quick-cast chip is bright cyan; an off one reads as inert slate.
 const QUICK_CAST_ON_COLOR: Color = Color(0.45, 0.95, 1.0)
-const QUICK_CAST_OFF_COLOR: Color = Color(0.40, 0.46, 0.58)
+const QUICK_CAST_OFF_COLOR: Color = Color(0.46, 0.55, 0.66)
+const QUICK_CAST_OFF_HOVER_COLOR: Color = Color(0.66, 0.78, 0.90)
 
 const PRIMARY_TITLE: String = "Primary Hotkeys"
 ## The tab title, and the node name the TabContainer shows as the tab label.
@@ -64,8 +80,8 @@ const CAPTURE_GLYPH: String = "…"
 const BOLT_TOOLTIP: String = "Quick Cast\nPlay on the hovered ally without a second key press.\nPress to turn %s."
 ## One line of why per option checkbox, keyed by its own label.
 const OPTION_HINTS: Dictionary = {
-	INDICATOR_TEXT: "Show the target highlight before a quick cast commits it.",
-	SWITCH_ON_PRESS_TEXT: "Pressing another slot moves the selection instead of merging.",
+	INDICATOR_TEXT: "A quick cast that finds no ally under the cursor selects and highlights the card instead of doing nothing.",
+	SWITCH_ON_PRESS_TEXT: "Pressing another slot moves the selection to it. Unchecked, the two slots are merged instead.",
 }
 const CAPTURE_PROMPT: String = "Press a key for %s  —  Esc cancels, Backspace unbinds"
 const RESERVED_PROMPT: String = "That key is reserved (F1 opens the tester palette)  —  press another"
@@ -235,22 +251,60 @@ func _build_bolt(action_id: String) -> Button:
 	bolt.focus_mode = Control.FOCUS_NONE
 	bolt.custom_minimum_size = BOLT_SIZE
 	bolt.icon = QUICK_CAST_ICON
-	# Expand keeps the placeholder glyph's aspect ratio inside the 54x18 slot,
-	# so it reads as a small bolt instead of a stretched square.
 	bolt.expand_icon = true
-	var flat := StyleBoxEmpty.new()
-	for state: String in BUTTON_STATES:
-		bolt.add_theme_stylebox_override(state, flat)
+	# A Button aligns its icon left by default, which left the bolt hugging the
+	# tile's own left edge instead of sitting centred under its keycap.
+	bolt.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bolt.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	bolt.tooltip_text = BOLT_TOOLTIP % "on"
+	_apply_bolt_style(bolt)
 	bolt.toggled.connect(_on_quick_cast_toggled.bind(action_id))
 	quick_cast_buttons[action_id] = bolt
 	return bolt
 
 
+func _apply_bolt_style(button: Button) -> void:
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state: String in BOLT_STATES:
+		var box := StyleBoxFlat.new()
+		box.bg_color = _bolt_fill(state)
+		box.border_color = _bolt_edge(state)
+		box.set_border_width_all(BOLT_BORDER_WIDTH)
+		box.set_corner_radius_all(CORNER_RADIUS)
+		box.content_margin_left = 1.0
+		box.content_margin_right = 1.0
+		box.content_margin_top = 1.0
+		box.content_margin_bottom = 1.0
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_color_override("icon_normal_color", QUICK_CAST_OFF_COLOR)
+	button.add_theme_color_override("icon_hover_color", QUICK_CAST_OFF_HOVER_COLOR)
+	button.add_theme_color_override("icon_pressed_color", QUICK_CAST_ON_COLOR)
+	button.add_theme_color_override("icon_hover_pressed_color", QUICK_CAST_ON_COLOR)
+	button.add_theme_color_override("icon_disabled_color", QUICK_CAST_OFF_COLOR)
+
+
+func _bolt_fill(state: String) -> Color:
+	if state == "pressed" or state == "hover_pressed":
+		return BOLT_ON_BG
+	if state == "hover":
+		return BOLT_HOVER_BG
+	return BOLT_BG
+
+
+func _bolt_edge(state: String) -> Color:
+	if state == "pressed" or state == "hover_pressed":
+		return BOLT_ON_BORDER
+	if state == "hover":
+		return BOLT_HOVER_BORDER
+	return BOLT_BORDER
+
+
 func _apply_keycap_style(button: Button) -> void:
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for state: String in BUTTON_STATES:
 		var box := StyleBoxFlat.new()
-		box.bg_color = KEYCAP_BG
-		box.border_color = KEYCAP_BORDER
+		box.bg_color = _keycap_fill(state)
+		box.border_color = _keycap_edge(state)
 		box.set_border_width_all(KEYCAP_BORDER_WIDTH)
 		box.set_corner_radius_all(CORNER_RADIUS)
 		box.content_margin_left = 4.0
@@ -258,6 +312,20 @@ func _apply_keycap_style(button: Button) -> void:
 		box.content_margin_top = 2.0
 		box.content_margin_bottom = 2.0
 		button.add_theme_stylebox_override(state, box)
+
+
+func _keycap_fill(state: String) -> Color:
+	if state == "pressed":
+		return KEYCAP_PRESSED_BG
+	if state == "hover":
+		return KEYCAP_HOVER_BG
+	return KEYCAP_BG
+
+
+func _keycap_edge(state: String) -> Color:
+	if state == "hover" or state == "pressed":
+		return KEYCAP_ACTIVE_BORDER
+	return KEYCAP_BORDER
 
 
 func _make_bulk_button(text: String) -> Button:
@@ -325,7 +393,6 @@ func _render_bolt(action_id: String) -> void:
 		return
 	var quick: bool = _source.is_quick_cast(action_id)
 	bolt.button_pressed = quick
-	bolt.self_modulate = QUICK_CAST_ON_COLOR if quick else QUICK_CAST_OFF_COLOR
 	bolt.tooltip_text = BOLT_TOOLTIP % ("off" if quick else "on")
 
 
