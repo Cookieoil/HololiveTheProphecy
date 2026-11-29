@@ -24,6 +24,7 @@ const EMPTY_BOARD_POINT: Vector2 = Vector2(640.0, 300.0)
 const CONSENT_PATH: String = "user://_playtest_consent.json"
 const AUDIO_PATH: String = "user://_playtest_audio.json"
 const HOTKEY_PATH: String = "user://_playtest_hotkeys.json"
+const DISPLAY_DIR: String = "user://_playtest_display"
 ## The intro, the deal and every reaction are animation-driven, and a headless run has no
 ## vsync: at the real frame delta a tween would need thousands of frames of game time.
 ## Running the clock faster is how gdUnit's own scene runner handles it - the same frames,
@@ -36,12 +37,26 @@ var _driver: UiInteractionDriver
 
 func before_test() -> void:
 	Engine.time_scale = TIME_SCALE
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DISPLAY_DIR))
 
 
 func after_test() -> void:
 	Engine.time_scale = 1.0
+	AccessibilityProfile.reset()
 	if FileAccess.file_exists(HOTKEY_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(HOTKEY_PATH))
+	_remove_tree(DISPLAY_DIR)
+
+
+func _remove_tree(path: String) -> void:
+	var global: String = ProjectSettings.globalize_path(path)
+	if not DirAccess.dir_exists_absolute(global):
+		return
+	for name: String in DirAccess.get_files_at(global):
+		DirAccess.remove_absolute(global.path_join(name))
+	for name: String in DirAccess.get_directories_at(global):
+		_remove_tree(path.path_join(name))
+	DirAccess.remove_absolute(global)
 
 
 func test_player_moves_the_settings_window_and_cancels_its_edits() -> void:
@@ -72,6 +87,48 @@ func test_player_moves_the_settings_window_and_cancels_its_edits() -> void:
 	await _frames(SETTLE_FRAMES)
 	assert_bool(popup.is_open()).is_false()
 	assert_bool(popup.is_dirty()).is_false()
+
+
+func test_player_previews_the_display_pages_then_cancels_both() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	var display: DisplayOptionBinding = scene.display_options
+	assert_object(display).is_not_null()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	var tabs: TabContainer = _tab_container(popup)
+	assert_object(tabs).is_not_null()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_tab(tabs, GraphicsTabView.TAB_TITLE))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_str(popup.current_tab_title()).is_equal(GraphicsTabView.TAB_TITLE)
+	var graphics: GraphicsTabView = popup.graphics_view
+	assert_object(graphics).is_not_null()
+	var vsync_before: String = display.settings.vsync_mode
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(graphics.vsync_next))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(display.settings.vsync_mode != vsync_before).is_true()
+	assert_bool(popup.is_dirty()).is_true()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_tab(tabs, AccessibilityTabView.TAB_TITLE))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_str(popup.current_tab_title()).is_equal(AccessibilityTabView.TAB_TITLE)
+	var page: AccessibilityTabView = popup.accessibility_view
+	assert_object(page).is_not_null()
+	assert_bool(display.accessibility.reduced_motion).is_false()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(page.reduced_motion_check))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(display.accessibility.reduced_motion).is_true()
+	assert_bool(AccessibilityProfile.reduced_motion).is_true()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_false()
+	assert_bool(popup.is_dirty()).is_false()
+	assert_str(display.settings.vsync_mode).is_equal(vsync_before)
+	assert_bool(display.accessibility.reduced_motion).is_false()
+	assert_bool(AccessibilityProfile.reduced_motion).is_false()
 
 
 func test_player_opens_moves_and_tabs_the_tester_palette() -> void:
@@ -512,6 +569,7 @@ func _open() -> BattleScene:
 	scene.consent_path_override = CONSENT_PATH
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.hotkey_settings_path_override = HOTKEY_PATH
+	scene.display_settings_dir_override = DISPLAY_DIR
 	# The combat hotkeys stay behind a kill switch, so the test forces the flag on
 	# and plays the key path deliberately instead of depending on a rollout bucket.
 	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true}

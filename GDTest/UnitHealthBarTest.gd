@@ -271,3 +271,28 @@ func test_a_deep_status_stack_is_shown_as_99_plus() -> void:
 	add_child(small)
 	assert_str((small.get_child(1) as Label).text).is_equal("2")
 
+
+func after_test() -> void:
+	AccessibilityProfile.reset()
+
+
+## A photosensitive player who asked for fewer flashes still sees the damage land; only
+## the bright hit and shield flashes are skipped.
+func test_reduced_flashes_skips_the_hit_and_shield_flashes() -> void:
+	AccessibilityProfile.reset()
+	AccessibilityProfile.reduce_flashes = true
+	var bar := UnitHealthBar.new()
+	var unit := _unit()
+	bar.reset(unit)
+
+	unit.take_damage(30)
+	bar.record_damage(30, 0, 0.2)
+	bar.step(0.25, unit, _delays(), CANVAS)
+	assert_float(bar._target_hp).is_equal_approx(70.0, 0.001)
+	assert_float(bar._hit_flash_timer).is_equal_approx(0.0, 0.0001)
+	assert_float(bar._chip_hold_timer).is_greater(0.0)
+
+	unit.gain_shield(30)
+	bar.step(FRAME, unit, _delays(), CANVAS)
+	assert_float(bar._shield_flash_timer).is_equal_approx(0.0, 0.0001)
+

@@ -11,12 +11,14 @@ extends PanelContainer
 ## AudioSettings and the AudioManager, so a slider drag previews the mix live
 ## while Cancel can still put the previous one back.
 ##
-## Three pages so far. Sound renders the mixer; Hotkeys renders the keyboard
+## Five pages so far. Sound renders the mixer; Graphics renders the display record
+## (Scenes/HUD/GraphicsTabView.gd); Accessibility renders the colour-blind and
+## comfort record (Scenes/HUD/AccessibilityTabView.gd); Hotkeys renders the keyboard
 ## bindings (Scenes/HUD/HotkeysTabView.gd) and asks for a rebind the same way, so
 ## Cancel puts every new key back too; Controller renders the gamepad bindings
 ## (Scenes/HUD/ControllerTabView.gd), the pad's on/off switch and whatever Steam
-## Input is doing to the pad. The tab strip is a TabContainer, so a Video or Game
-## page is one builder call away.
+## Input is doing to the pad. The tab strip is a TabContainer, so a Game page is one
+## builder call away.
 
 #region Signals
 ## A slider moved. `linear` is the normalised volume, 0.0 to 1.0.
@@ -47,6 +49,18 @@ signal controller_enabled_toggled(enabled: bool)
 signal controller_bound(action_id: String, button: JoyButton)
 ## The Controller page asked Steam to open its own Controller Configurator.
 signal steam_configurator_requested
+## A Graphics page control changed. The payload is a fresh GraphicsSettings.to_dict().
+signal graphics_changed(snapshot: Dictionary)
+## The Graphics page's own "Reset to Default" was pressed.
+signal graphics_reset_requested()
+## An Accessibility page control changed. The payload is a fresh
+## AccessibilitySettings.to_dict().
+signal accessibility_changed(snapshot: Dictionary)
+## The Accessibility page's own "Reset to Default" was pressed.
+signal accessibility_reset_requested()
+## The window just became visible. DisplayOptionBinding snapshots its two records
+## here so Cancel can put them back, and repaints both pages from the live engine.
+signal opened()
 ## "Okay" (or the close button) was pressed: keep the changes.
 signal accepted()
 ## "Cancel" was pressed: put the mix back the way it was when the window opened.
@@ -117,6 +131,12 @@ var hotkeys_view: HotkeysTabView
 ## The Controller page, exposed so a test can click a real chip, read its label back
 ## and check the Steam banner without reaching into private state.
 var controller_view: ControllerTabView
+## The Graphics page, exposed so a test can click a real stepper arrow and read its
+## value label back.
+var graphics_view: GraphicsTabView
+## The Accessibility page, exposed so a test can click a real checkbox and read the
+## colour-blind value back.
+var accessibility_view: AccessibilityTabView
 #endregion
 
 #region Private Variables
@@ -171,12 +191,36 @@ func refresh_controller(settings: ControllerSettings, steam_status: Dictionary) 
 	controller_view.refresh(settings, steam_status)
 
 
+## Pushes a GraphicsSettings and the monitor count into the Graphics page without
+## emitting any change signal.
+func refresh_graphics(settings: GraphicsSettings, monitor_count: int) -> void:
+	if graphics_view == null:
+		return
+	graphics_view.refresh(settings, monitor_count)
+
+
+## Pushes an AccessibilitySettings into the Accessibility page without emitting any
+## change signal.
+func refresh_accessibility(settings: AccessibilitySettings) -> void:
+	if accessibility_view == null:
+		return
+	accessibility_view.refresh(settings)
+
+
+## Hides or shows the Graphics and Accessibility pages. A staged flag that is off for
+## this run leaves the options window exactly as it shipped, without the two new pages.
+func set_display_pages_visible(is_visible: bool) -> void:
+	_set_page_hidden(GraphicsTabView.TAB_TITLE, not is_visible)
+	_set_page_hidden(AccessibilityTabView.TAB_TITLE, not is_visible)
+
+
 ## Shows the window with a snapshot of the current mix. Nothing has been changed
 ## yet, so the Apply button starts without its outline.
 func open_with(snapshot: Dictionary) -> void:
 	refresh(snapshot)
 	_set_dirty(false)
 	visible = true
+	opened.emit()
 
 
 ## True while the window is on screen.
@@ -281,6 +325,8 @@ func _build_layout() -> void:
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_tabs)
 	_build_sound_tab(_tabs)
+	_build_graphics_tab(_tabs)
+	_build_accessibility_tab(_tabs)
 	_build_hotkeys_tab(_tabs)
 	_build_controller_tab(_tabs)
 
@@ -398,6 +444,20 @@ func _build_channel_row(page: VBoxContainer, bus: String) -> void:
 	mute_buttons[bus] = mute
 
 
+func _build_graphics_tab(tabs: TabContainer) -> void:
+	graphics_view = GraphicsTabView.new()
+	graphics_view.settings_changed.connect(_on_graphics_changed)
+	graphics_view.reset_requested.connect(_on_graphics_reset_requested)
+	tabs.add_child(graphics_view)
+
+
+func _build_accessibility_tab(tabs: TabContainer) -> void:
+	accessibility_view = AccessibilityTabView.new()
+	accessibility_view.settings_changed.connect(_on_accessibility_changed)
+	accessibility_view.reset_requested.connect(_on_accessibility_reset_requested)
+	tabs.add_child(accessibility_view)
+
+
 func _build_hotkeys_tab(tabs: TabContainer) -> void:
 	hotkeys_view = HotkeysTabView.new()
 	hotkeys_view.binding_change_requested.connect(_on_hotkey_bound)
@@ -437,6 +497,15 @@ func _build_footer() -> HBoxContainer:
 	cancel_button.pressed.connect(_on_cancel_pressed)
 	footer.add_child(cancel_button)
 	return footer
+
+
+func _set_page_hidden(title: String, hidden: bool) -> void:
+	if _tabs == null:
+		return
+	for index: int in range(_tabs.get_tab_count()):
+		if _tabs.get_tab_title(index) == title:
+			_tabs.set_tab_hidden(index, hidden)
+			return
 
 
 func _make_tab(tabs: TabContainer, title: String) -> VBoxContainer:
@@ -681,6 +750,26 @@ func _on_controller_bound(action_id: String, button: JoyButton) -> void:
 
 func _on_steam_configurator_requested() -> void:
 	steam_configurator_requested.emit()
+
+
+func _on_graphics_changed(snapshot: Dictionary) -> void:
+	_set_dirty(true)
+	graphics_changed.emit(snapshot)
+
+
+func _on_graphics_reset_requested() -> void:
+	_set_dirty(true)
+	graphics_reset_requested.emit()
+
+
+func _on_accessibility_changed(snapshot: Dictionary) -> void:
+	_set_dirty(true)
+	accessibility_changed.emit(snapshot)
+
+
+func _on_accessibility_reset_requested() -> void:
+	_set_dirty(true)
+	accessibility_reset_requested.emit()
 
 
 # Header drag. Godot keeps routing motion to the control that was pressed while a

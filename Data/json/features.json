@@ -9,6 +9,11 @@
 			"enabled": true,
 			"rollout_percent": 100,
 			"description": "Gamepad play: the Controller page in the options window (enable switch, button remapping, Steam Input lock) plus d-pad and left-stick board navigation through the same action queue a mouse click uses. Requested for every run because a pad-only player has no other route into the game; the `enabled` switch stays as the kill switch."
+		},
+		"display_accessibility_settings": {
+			"enabled": true,
+			"rollout_percent": 100,
+			"description": "The Graphics and Accessibility pages in the options window: fullscreen, monitor, resolution, aspect ratio, window resizing, VSync, frame cap and MSAA, plus colour-blind correction (protanopia/deuteranopia/tritanopia with a strength slider), UI scale, reduced motion, reduced screen flashes and high-contrast text. Rolled out to every run rather than a canary on purpose: a colour-blind or photosensitive player cannot be told to wait for a cohort assignment, and a control group denied the correction is a control group denied the ability to play. The `enabled` switch stays as the kill switch, and turning it off hides both pages and stops applying the stored records."
 		}
 	}
 }

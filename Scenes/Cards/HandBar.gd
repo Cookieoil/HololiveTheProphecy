@@ -106,6 +106,8 @@ func pick_candidates() -> Array[Card]:
 func flash_auto_selected(cards: Array[Card], hostile: bool = false) -> void:
 	if cards.is_empty() or not is_inside_tree():
 		return
+	if AccessibilityProfile.reduce_flashes:
+		return
 
 	var flashed: Array[CardUI] = []
 	for card: Card in cards:
