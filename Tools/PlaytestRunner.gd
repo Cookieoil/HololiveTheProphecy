@@ -37,6 +37,7 @@ const CONSENT_FILE_NAME: String = "_playtest_consent.json"
 const AUDIO_FILE_NAME: String = "_playtest_audio.json"
 const HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"
 const CONTROLLER_FILE_NAME: String = "_playtest_controller.json"
+const DISPLAY_DIR_NAME: String = "display"
 ## A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs -
 ## a step that fails then fails for the same reason twice.
 const SEED: int = 424242
@@ -97,6 +98,8 @@ func _open_scene() -> BattleScene:
 	scene.audio_settings_path_override = _output_abs.path_join(AUDIO_FILE_NAME)
 	scene.hotkey_settings_path_override = _fresh_scratch_path(HOTKEY_FILE_NAME)
 	scene.controller_settings_path_override = _fresh_scratch_path(CONTROLLER_FILE_NAME)
+	scene.display_settings_dir_override = _output_abs.path_join(DISPLAY_DIR_NAME)
+	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
 	scene.steam_input_override = 0
 	# The combat hotkeys stay behind a kill switch, and this pass plays the key
 	# path deliberately, so it forces the flag on for the run.
@@ -145,6 +148,7 @@ func _run_smoke() -> void:
 		return
 	await _step_hover_stat()
 	await _step_settings_window()
+	await _step_display_pages()
 	await _step_hotkeys_page()
 	await _step_hotkey()
 	await _step_cancelled_card_drag()
@@ -218,6 +222,55 @@ func _step_settings_window() -> void:
 	await _frames(SETTLE_FRAMES)
 	_record("cancel closes the Settings window",
 		UiInteractionDriver.report_ok(cancelled) and not _scene.settings_popup.is_open(), "")
+
+
+func _step_display_pages() -> void:
+	if not _check("open Settings for the display pages", _driver.click_control(_scene.settings_button)):
+		return
+	await _frames(SETTLE_FRAMES)
+	var tabs: TabContainer = _tabs_of("SettingsPopup")
+	if tabs == null:
+		_record("the Settings window has tabs", false, "no tab container")
+		return
+	if not _check("switch to the Graphics tab", _driver.click_tab(tabs, GraphicsTabView.TAB_TITLE)):
+		_driver.click_control(_scene.settings_popup.cancel_button)
+		return
+	await _frames(SETTLE_FRAMES)
+	_record("the Graphics tab is showing",
+		_scene.settings_popup.current_tab_title() == GraphicsTabView.TAB_TITLE, "")
+
+	var view: GraphicsTabView = _scene.settings_popup.graphics_view
+	var vsync_before: String = _scene.display_options.settings.vsync_mode
+	if not _check("step the VSync control", _driver.click_control(view.vsync_next)):
+		_driver.click_control(_scene.settings_popup.cancel_button)
+		return
+	await _frames(SETTLE_FRAMES)
+	_record("the VSync step marks the settings dirty",
+		_scene.settings_popup.is_dirty() and _scene.display_options.settings.vsync_mode != vsync_before, "")
+
+	if not _check("switch to the Accessibility tab",
+		_driver.click_tab(tabs, AccessibilityTabView.TAB_TITLE)):
+		_driver.click_control(_scene.settings_popup.cancel_button)
+		return
+	await _frames(SETTLE_FRAMES)
+	_record("the Accessibility tab is showing",
+		_scene.settings_popup.current_tab_title() == AccessibilityTabView.TAB_TITLE, "")
+
+	var page: AccessibilityTabView = _scene.settings_popup.accessibility_view
+	if not _check("tick Reduced Motion", _driver.click_control(page.reduced_motion_check)):
+		_driver.click_control(_scene.settings_popup.cancel_button)
+		return
+	await _frames(SETTLE_FRAMES)
+	_record("Reduced Motion reaches the accessibility record",
+		_scene.display_options.accessibility.reduced_motion and AccessibilityProfile.reduced_motion, "")
+
+	var cancelled: Dictionary = _driver.click_control(_scene.settings_popup.cancel_button)
+	await _frames(SETTLE_FRAMES)
+	_record("Cancel rolls both display pages back",
+		UiInteractionDriver.report_ok(cancelled)
+			and not _scene.settings_popup.is_open()
+			and _scene.display_options.settings.vsync_mode == vsync_before
+			and not _scene.display_options.accessibility.reduced_motion, "")
 
 
 func _step_hotkey() -> void:

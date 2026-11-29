@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitHealthBar.gd` — `class_name UnitHealthBar` extends `RefCounted`
 
-`552` lines · [back to the map](../../../CODEBASE_MAP.md)
+`553` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the HP / shield bar of one `UnitUI`: the display lag behind the model, the damage chip, the shield flash, the dynamic bar scale, the death shatter and ever…
 
@@ -56,23 +56,23 @@ Private:
 - L193-206 `_step_death_timer`
 - L211-223 `_step_revival`
 - L229-248 `_land_matured_hits`
-- L253-258 `_arm_damage_chip`
-- L261-280 `_step_shatter`
-- L285-300 `_step_hp_and_shield`
-- L306-310 `_approach`
-- L313-326 `_step_chip_and_cap`
-- L332-366 `_make_shard`
-- L369-380 `_draw_death_shatter`
-- L383-397 `_draw_shatter_beam`
-- L400-418 `_draw_shatter_split`
-- L421-446 `_draw_shatter_shards`
-- L449-496 `_draw_bar_segments`
-- L499-515 `_draw_shield_segment`
-- L518-533 `_draw_bar_ticks`
-- L536-539 `_bar_rect`
-- L542-550 `_get_tick_step`
+- L253-259 `_arm_damage_chip`
+- L262-281 `_step_shatter`
+- L286-301 `_step_hp_and_shield`
+- L307-311 `_approach`
+- L314-327 `_step_chip_and_cap`
+- L333-367 `_make_shard`
+- L370-381 `_draw_death_shatter`
+- L384-398 `_draw_shatter_beam`
+- L401-419 `_draw_shatter_split`
+- L422-447 `_draw_shatter_shards`
+- L450-497 `_draw_bar_segments`
+- L500-516 `_draw_shield_segment`
+- L519-534 `_draw_bar_ticks`
+- L537-540 `_bar_rect`
+- L543-551 `_get_tick_step`
 
-Uses: Unit
+Uses: AccessibilityProfile, Unit
 Used by: GDTest/UnitHealthBarTest.gd, Scenes/BattleUnit/UnitUI.gd
 Loads: —
 

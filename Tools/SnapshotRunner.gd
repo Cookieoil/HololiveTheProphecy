@@ -39,6 +39,7 @@ const AUDIO_FILE_NAME: String = "_snapshot_audio.json"
 const HOTKEY_FILE_NAME: String = "_snapshot_hotkeys.json"
 ## Throwaway pad bindings, for the same reason as the keybinds above.
 const CONTROLLER_FILE_NAME: String = "_snapshot_controller.json"
+const DISPLAY_DIR_NAME: String = "display"
 ## A fixed seed makes the dealt hand, the rolls and the enemy intents identical on
 ## every machine, so two captures of the same code are comparable.
 const SEED: int = 424242
@@ -141,6 +142,8 @@ func _capture() -> void:
 	scene.open_settings()
 	await _settle()
 	_shot("05b_settings_sound.png")
+	await _capture_graphics_tab(scene)
+	await _capture_accessibility_tab(scene)
 	await _capture_hotkeys_tab(scene)
 	await _capture_controller_tab(scene)
 	await _capture_unsaved_settings(scene)
@@ -181,6 +184,22 @@ func _capture_hotkeys_tab(scene: BattleScene) -> void:
 	scene.settings_popup.refresh_hotkeys(scene.hotkey_settings)
 	await _settle()
 	_shot("05d_settings_hotkeys.png")
+
+
+func _capture_graphics_tab(scene: BattleScene) -> void:
+	if not scene.settings_popup.show_tab(GraphicsTabView.TAB_TITLE):
+		_fail("the settings window has no Graphics tab")
+		return
+	await _settle()
+	_shot("05f_settings_graphics.png")
+
+
+func _capture_accessibility_tab(scene: BattleScene) -> void:
+	if not scene.settings_popup.show_tab(AccessibilityTabView.TAB_TITLE):
+		_fail("the settings window has no Accessibility tab")
+		return
+	await _settle()
+	_shot("05g_settings_accessibility.png")
 
 
 func _capture_controller_tab(scene: BattleScene) -> void:
@@ -348,6 +367,8 @@ func _open_scene() -> BattleScene:
 	scene.audio_settings_path_override = _output_abs.path_join(AUDIO_FILE_NAME)
 	scene.hotkey_settings_path_override = _fresh_scratch_path(HOTKEY_FILE_NAME)
 	scene.controller_settings_path_override = _fresh_scratch_path(CONTROLLER_FILE_NAME)
+	scene.display_settings_dir_override = _output_abs.path_join(DISPLAY_DIR_NAME)
+	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
 	scene.steam_input_override = 0
 	add_child(scene)
 	return scene

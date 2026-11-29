@@ -257,7 +257,9 @@ func play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0
 	_draw_tween.set_trans(Tween.TRANS_LINEAR)
 	if delay > 0.0:
 		_draw_tween.tween_interval(delay)
-	_draw_tween.tween_method(apply_draw_pose.bind(start_offset, arc), 0.0, 1.0, DRAW_FLIGHT_TIME)
+	_draw_tween.tween_method(
+		apply_draw_pose.bind(start_offset, arc), 0.0, 1.0, AccessibilityProfile.motion_duration(DRAW_FLIGHT_TIME)
+	)
 	_draw_tween.tween_callback(_finish_draw)
 
 
@@ -360,9 +362,9 @@ func play_merge(
 
 	_merge_tween = _host.create_tween()
 	_merge_tween.set_trans(Tween.TRANS_LINEAR)
-	_merge_tween.tween_method(pose_converge, 0.0, 1.0, MERGE_CONVERGE_TIME)
+	_merge_tween.tween_method(pose_converge, 0.0, 1.0, AccessibilityProfile.motion_duration(MERGE_CONVERGE_TIME))
 	_merge_tween.tween_callback(_on_merge_folded)
-	_merge_tween.tween_method(pose_reveal, 0.0, 1.0, MERGE_REVEAL_TIME)
+	_merge_tween.tween_method(pose_reveal, 0.0, 1.0, AccessibilityProfile.motion_duration(MERGE_REVEAL_TIME))
 	_merge_tween.tween_callback(_finish_merge)
 
 
@@ -557,7 +559,9 @@ func _start_brand_pop() -> void:
 	_brand_tween.set_parallel(true)
 	_brand_tween.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	for target: Control in targets:
-		_brand_tween.tween_property(target, "scale", Vector2.ONE, MERGE_BRAND_TIME).set_delay(MERGE_BRAND_DELAY)
+		_brand_tween.tween_property(
+			target, "scale", Vector2.ONE, AccessibilityProfile.motion_duration(MERGE_BRAND_TIME)
+		).set_delay(MERGE_BRAND_DELAY)
 
 
 func _end_forge_state() -> void:

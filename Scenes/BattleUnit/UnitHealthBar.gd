@@ -253,7 +253,8 @@ func _land_matured_hits(delta: float) -> bool:
 func _arm_damage_chip() -> void:
 	_chip_total = maxf(_chip_total, _display_hp + _display_shield)
 	_chip_hold_timer = CHIP_HOLD_TIME
-	_hit_flash_timer = HIT_FLASH_TIME
+	if not AccessibilityProfile.reduce_flashes:
+		_hit_flash_timer = HIT_FLASH_TIME
 	_display_hp = minf(_display_hp, _target_hp)
 	_display_shield = minf(_display_shield, _target_shield)
 
@@ -290,7 +291,7 @@ func _step_hp_and_shield(delta: float) -> void:
 		_chip_hold_timer = maxf(_chip_hold_timer, CHIP_HOLD_TIME * 0.5)
 		_display_hp = _target_hp
 
-	if _target_shield > _prev_target_shield + 0.01:
+	if _target_shield > _prev_target_shield + 0.01 and not AccessibilityProfile.reduce_flashes:
 		_shield_flash_timer = SHIELD_FLASH_TIME
 	_prev_target_shield = _target_shield
 

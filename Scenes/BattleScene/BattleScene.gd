@@ -34,6 +34,9 @@ extends GameUI
 ## `user://` answer. Set by the tooling runners so a playtest never overwrites the
 ## developer's stored bindings. Empty keeps the normal path.
 @export var controller_settings_path_override: String = ""
+## Redirects both display records into a throwaway folder so tooling never overwrites
+## the developer's stored preferences. Empty keeps the normal `user://` paths.
+@export var display_settings_dir_override: String = ""
 ## Forces Steam Input detection off (0) or on (1) for this battle; -1 keeps the real
 ## probe. A tooling seam, so a snapshot can photograph both halves of the Controller page.
 @export var steam_input_override: int = -1
@@ -89,6 +92,8 @@ var hotkeys: BattleHotkeyController
 ## Everything the controller half of the options window owns: the bindings record,
 ## the Steam Input status and the pad's route into the turn loop.
 var controller_options: ControllerOptionBinding = ControllerOptionBinding.new()
+## The display and accessibility halves of the options window: both records and the overlay.
+var display_options: DisplayOptionBinding = DisplayOptionBinding.new()
 ## The options window, built in code and mounted on its own layer (25): above the
 ## HUD and the debug palette, below the result cutscene and the consent gate.
 var settings_popup: SettingsPopup
@@ -575,12 +580,9 @@ func _setup_settings_menu() -> void:
 	settings_popup.hotkey_indicator_toggled.connect(_on_settings_hotkey_indicator_toggled)
 	settings_popup.hotkey_switch_on_press_toggled.connect(_on_settings_hotkey_switch_on_press_toggled)
 	settings_layer.add_child(settings_popup)
+	display_options.setup(self, settings_popup, display_settings_dir_override)
 
 	settings_button.pressed.connect(_on_settings_button_pressed)
-
-
-func _settings_open() -> bool:
-	return settings_popup != null and settings_popup.is_open()
 
 
 func _on_settings_button_pressed() -> void:
@@ -681,7 +683,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key_event: InputEventKey = event as InputEventKey
 	if key_event == null or not key_event.pressed or key_event.echo:
 		return
-	if key_event.keycode == KEY_ESCAPE and _settings_open():
+	if key_event.keycode == KEY_ESCAPE and settings_popup != null and settings_popup.is_open():
 		get_viewport().set_input_as_handled()
 		settings_popup.cancel()
 		return

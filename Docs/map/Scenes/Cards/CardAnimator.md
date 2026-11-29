@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/CardAnimator.gd` — `class_name CardAnimator` extends `RefCounted`
 
-`574` lines · [back to the map](../../../CODEBASE_MAP.md)
+`578` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the fake-3D deal flight and the two-card merge choreography for one `CardUI`. Extracted from `Scenes/Cards/CardUI.gd` so the card widget stays focused on l…
 
@@ -83,39 +83,39 @@ Public API:
 - L195-198 `kill_hover_tween() -> void` — Kills a hover in flight, leaving the transform where it is.
 - L204-210 `update_hover_pivot() -> void` — Scaling around the bottom-centre makes the card grow primarily upward instead of appearing to expand equally in every direction. The outline glow is a child of…
 - L221-236 `static card_back_logo_texture() -> Texture2D` — The card-back emblem, guaranteed to carry mipmaps. The back is only ever seen while a card is flipping over, so the emblem is always drawn far smaller than its…
-- L243-261 `play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0) -> void` — Deals the card in from `start_offset` (viewport space), flipping it from back to front in mid-air so it lands straight in its slot. `delay` and `stagger_index`…
-- L266-272 `finish_draw_immediate() -> void` — Snaps a deal in flight to its resting pose, so a fast player can grab a card without waiting the animation out.
-- L276-279 `stop_draw_tween() -> void` — Kills the deal tween without touching the pose it left the card in.
-- L285-297 `apply_draw_pose(t: float, start_offset: Vector2, arc: float) -> void` — One frame of the deal: the card travels a quadratic Bezier from `start_offset` into its slot while it flips from `DRAW_START_YAW` to flat, banks back to level a…
-- L302-311 `apply_flat_pose() -> void` — Puts the card back on the layout grid: flat, opaque, at 1:1 surface resolution and back in the ordinary draw order.
-- L316-319 `set_tilt(yaw: float, pitch: float) -> void` — Pushes a fake-3D orientation into the warp shader. Only the deal, the merge and a hover reset ever move it away from flat, so a resting card is never warped.
-- L325-366 `play_merge(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void` — Merges two cards into this one, starting from where the player let the carried card go. The two plates drift together and fold edge on, this card takes over fro…
-- L370-374 `finish_merge_immediate() -> void` — Ends a merge at once, leaving the card flat, visible and grabbable.
-- L379-382 `kill_merge_tween() -> void` — Kills the merge tween without ending the forge state, for teardown on `CardUI._exit_tree()`.
-- L387-390 `cancel_on_consume() -> void` — Drops any deal or merge still in flight, so a card that is leaving the hand is never left invisible by a forge that was cancelled mid-burn.
-- L396-402 `mount_merge_plate(plate: ForgePlate, start_centre: Vector2, plate_name: String) -> void` — Parents one of the two cards of a merge under the bounds and puts its centre at `start_centre` (viewport space). The plates are posed in viewport space, where t…
-- L407-412 `pose_converge(u: float) -> void` — One frame of the two cards drifting into each other: they travel flat, then bank and fold to edge on as they meet, fading out over the last stretch of the fold.
-- L417-426 `pose_reveal(u: float) -> void` — One frame of this card swinging open out of the fold: it continues the same fold back to flat while it returns to full strength and swells to its resting size.
-- L430-434 `clear_merge_plates() -> void` — Frees both plates of the merge, so nothing of it is left on a resting card.
-- L442-443 `static fold_visibility(yaw: float) -> float` — How much of a card folded to `yaw` should be drawn. A card near edge on has nothing left facing the viewer but its own pale border and its content squeezed into…
-- L448-450 `static settle(x: float) -> float` — A critically damped settle, so the flip arrives with a small natural overshoot instead of a dead stop. `x` is the normalised progress, 0 to 1.
-- L454-456 `static ease_out_cubic(x: float) -> float` — Easing: quick to start, easing into the end.
-- L460-464 `static ease_in_out_cubic(x: float) -> float` — Easing: slow, fast, slow.
-- L468-470 `static ease_out_quart(x: float) -> float` — Easing: a sharper start than `ease_out_cubic`, for the deal's travel.
-- L474-476 `static quadratic_bezier(a: Vector2, control: Vector2, b: Vector2, t: float) -> Vector2` — A quadratic Bezier from `a` to `b`, pulled towards `control` by `t`.
+- L243-263 `play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0) -> void` — Deals the card in from `start_offset` (viewport space), flipping it from back to front in mid-air so it lands straight in its slot. `delay` and `stagger_index`…
+- L268-274 `finish_draw_immediate() -> void` — Snaps a deal in flight to its resting pose, so a fast player can grab a card without waiting the animation out.
+- L278-281 `stop_draw_tween() -> void` — Kills the deal tween without touching the pose it left the card in.
+- L287-299 `apply_draw_pose(t: float, start_offset: Vector2, arc: float) -> void` — One frame of the deal: the card travels a quadratic Bezier from `start_offset` into its slot while it flips from `DRAW_START_YAW` to flat, banks back to level a…
+- L304-313 `apply_flat_pose() -> void` — Puts the card back on the layout grid: flat, opaque, at 1:1 surface resolution and back in the ordinary draw order.
+- L318-321 `set_tilt(yaw: float, pitch: float) -> void` — Pushes a fake-3D orientation into the warp shader. Only the deal, the merge and a hover reset ever move it away from flat, so a resting card is never warped.
+- L327-368 `play_merge(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void` — Merges two cards into this one, starting from where the player let the carried card go. The two plates drift together and fold edge on, this card takes over fro…
+- L372-376 `finish_merge_immediate() -> void` — Ends a merge at once, leaving the card flat, visible and grabbable.
+- L381-384 `kill_merge_tween() -> void` — Kills the merge tween without ending the forge state, for teardown on `CardUI._exit_tree()`.
+- L389-392 `cancel_on_consume() -> void` — Drops any deal or merge still in flight, so a card that is leaving the hand is never left invisible by a forge that was cancelled mid-burn.
+- L398-404 `mount_merge_plate(plate: ForgePlate, start_centre: Vector2, plate_name: String) -> void` — Parents one of the two cards of a merge under the bounds and puts its centre at `start_centre` (viewport space). The plates are posed in viewport space, where t…
+- L409-414 `pose_converge(u: float) -> void` — One frame of the two cards drifting into each other: they travel flat, then bank and fold to edge on as they meet, fading out over the last stretch of the fold.
+- L419-428 `pose_reveal(u: float) -> void` — One frame of this card swinging open out of the fold: it continues the same fold back to flat while it returns to full strength and swells to its resting size.
+- L432-436 `clear_merge_plates() -> void` — Frees both plates of the merge, so nothing of it is left on a resting card.
+- L444-445 `static fold_visibility(yaw: float) -> float` — How much of a card folded to `yaw` should be drawn. A card near edge on has nothing left facing the viewer but its own pale border and its content squeezed into…
+- L450-452 `static settle(x: float) -> float` — A critically damped settle, so the flip arrives with a small natural overshoot instead of a dead stop. `x` is the normalised progress, 0 to 1.
+- L456-458 `static ease_out_cubic(x: float) -> float` — Easing: quick to start, easing into the end.
+- L462-466 `static ease_in_out_cubic(x: float) -> float` — Easing: slow, fast, slow.
+- L470-472 `static ease_out_quart(x: float) -> float` — Easing: a sharper start than `ease_out_cubic`, for the deal's travel.
+- L476-478 `static quadratic_bezier(a: Vector2, control: Vector2, b: Vector2, t: float) -> Vector2` — A quadratic Bezier from `a` to `b`, pulled towards `control` by `t`.
 
 Private:
-- L480-484 `_consumed`
-- L487-492 `_finish_draw`
-- L495-498 `_finish_merge`
-- L501-503 `_discard_merge_plate`
-- L506-521 `_pose_merge_plate`
-- L524-535 `_on_merge_folded`
-- L538-542 `_put_forge_plates_behind_card`
-- L545-560 `_start_brand_pop`
-- L563-572 `_end_forge_state`
+- L482-486 `_consumed`
+- L489-494 `_finish_draw`
+- L497-500 `_finish_merge`
+- L503-505 `_discard_merge_plate`
+- L508-523 `_pose_merge_plate`
+- L526-537 `_on_merge_folded`
+- L540-544 `_put_forge_plates_behind_card`
+- L547-564 `_start_brand_pop`
+- L567-576 `_end_forge_state`
 
-Uses: ForgePlate, OutlineGlow
+Uses: AccessibilityProfile, ForgePlate, OutlineGlow
 Used by: Scenes/Cards/CardUI.gd
 Loads: res://Scenes/BattleScene/Assets/icon2.png
 
