@@ -131,6 +131,46 @@ func test_player_previews_the_display_pages_then_cancels_both() -> void:
 	assert_bool(AccessibilityProfile.reduced_motion).is_false()
 
 
+func test_every_display_page_control_takes_a_real_click() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	var display: DisplayOptionBinding = scene.display_options
+	assert_object(display).is_not_null()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	var tabs: TabContainer = _tab_container(popup)
+	assert_object(tabs).is_not_null()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_tab(tabs, GraphicsTabView.TAB_TITLE))).is_true()
+	await _frames(SETTLE_FRAMES)
+	var graphics: GraphicsTabView = popup.graphics_view
+	# The row caption keeps the pointer instead of ignoring it, so a click still lands on the
+	# switch in the control column - the state that made an option look like it had no control.
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(graphics.fullscreen_check))).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(graphics.aspect_option))).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(graphics.msaa_next))).is_true()
+
+	var fullscreen_before: bool = display.settings.fullscreen
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(graphics.fullscreen_check))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(display.settings.fullscreen != fullscreen_before).is_true()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_tab(tabs, AccessibilityTabView.TAB_TITLE))).is_true()
+	await _frames(SETTLE_FRAMES)
+	var page: AccessibilityTabView = popup.accessibility_view
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(page.high_contrast_check))).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(page.scale_next))).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(page.intensity_slider))).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(page.high_contrast_check))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(display.accessibility.high_contrast_text).is_true()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(display.settings.fullscreen).is_equal(fullscreen_before)
+	assert_bool(display.accessibility.high_contrast_text).is_false()
+
+
 func test_player_opens_moves_and_tabs_the_tester_palette() -> void:
 	var scene: BattleScene = await _open()
 	var menu: DebugMenuPopup = scene.debug_menu
