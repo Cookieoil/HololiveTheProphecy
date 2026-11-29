@@ -68,21 +68,15 @@ var _active_action: StringName = &""
 var _next_action_order: int = 0
 var _action_watchdog: float = 0.0
 
-## Seconds left until the running action reaches its overlap beat.
 var _action_lead: float = 0.0
-## True while an overlap wait is armed for the running action. Kept separate from
-## the counter so "already elapsed" (negative time) can never be confused with
-## "no lead requested".
+# True while an overlap wait is armed for the running action. Kept separate from
+# the counter so "already elapsed" (negative time) can never be confused with
+# "no lead requested".
 var _action_lead_armed: bool = false
 
-## Cancels pending hit reactions when the queue is cleared (death/reload).
 var _hit_cancel_token: int = 0
 
-## Seconds left before a delayed hit reaction fires. Negative means "not
-## scheduled"; _clear_action_queue() cancels it.
 var _pending_hit_delay: float = -1.0
-## Seconds left before a delayed death animation fires. Negative means "not
-## scheduled"; _clear_action_queue() cancels it.
 var _pending_death_delay: float = -1.0
 
 enum ActionBeat {
@@ -198,8 +192,6 @@ func play_hit(delay: float = -1.0) -> void:
 func _schedule_delayed_hit(delay: float) -> void:
 	_pending_hit_delay = delay
 	
-## skill_index: 1 or 2
-## rank: 0 = normal, 1 = merged/condition met, 2 = double merged
 func _get_skill_anim(skill_index: int, rank: int) -> StringName:
 	if skill_index == 1:
 		match rank:
@@ -450,7 +442,6 @@ func _schedule_delayed_death(delay: float) -> void:
 	_pending_death_delay = delay
 
 
-## Advances the delayed hit/death countdowns; called once per frame from _process.
 func _tick_pending_delays(delta: float) -> void:
 	if _pending_hit_delay >= 0.0:
 		_pending_hit_delay -= delta
@@ -552,8 +543,6 @@ func _fit_sprite() -> void:
 	_spine.position = Vector2(size.x * 0.5 + horizontal_offset, size.y - bottom_padding)
 
 
-## Falls back to the placeholder icon art. `fatal = false` downgrades the log to
-## a warning, for cases the game is expected to run in (a unit with no rig yet).
 func _show_fallback(reason: String, fatal: bool = true) -> void:
 	if fatal:
 		push_error(reason)
@@ -610,8 +599,8 @@ func _finish_active_action() -> void:
 	action_finished.emit(finished)
 
 
-## Releases a pending overlap wait. Safe to call when nothing is armed, and it
-## never fires twice for the same action because it always disarms first.
+# Releases a pending overlap wait. Safe to call when nothing is armed, and it
+# never fires twice for the same action because it always disarms first.
 func _emit_action_lead() -> void:
 	if not _action_lead_armed:
 		return

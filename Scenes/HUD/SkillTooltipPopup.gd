@@ -1,4 +1,3 @@
-# res://Scenes/HUD/SkillTooltipPopup.gd
 class_name SkillTooltipPopup
 extends Control
 
@@ -57,8 +56,8 @@ func _build_ui() -> void:
 	_vbox.add_child(_build_footer(content_w))
 
 
-## The title row: the skill's name on the left, the (currently off) category icons on the
-## right, so a header never has to be re-laid out when the icons come back.
+# The title row: the skill's name on the left, the (currently off) category icons on the
+# right, so a header never has to be re-laid out when the icons come back.
 func _build_header_row() -> HBoxContainer:
 	var top_row: HBoxContainer = HBoxContainer.new()
 	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -79,7 +78,6 @@ func _build_header_row() -> HBoxContainer:
 	return top_row
 
 
-## The skill's display name and effective value, on one wrapping line.
 func _build_subtitle(content_w: float) -> Label:
 	_subtitle_label = Label.new()
 	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -91,8 +89,6 @@ func _build_subtitle(content_w: float) -> Label:
 	return _subtitle_label
 
 
-## A one-pixel rule. The two of them differ only in how strongly they read, which is what
-## makes the footer feel like an appendix rather than a second paragraph.
 func _make_separator(alpha: float) -> ColorRect:
 	var separator: ColorRect = ColorRect.new()
 	separator.custom_minimum_size = Vector2(0, 1)
@@ -101,7 +97,6 @@ func _make_separator(alpha: float) -> ColorRect:
 	return separator
 
 
-## The skill text itself ("Deal 6 damage to all enemies."), wrapping to the panel width.
 func _build_body(content_w: float) -> RichTextLabel:
 	_body_rtl = RichTextLabel.new()
 	_body_rtl.bbcode_enabled = true
@@ -120,7 +115,6 @@ func _build_body(content_w: float) -> RichTextLabel:
 	return _body_rtl
 
 
-## The Moxie transition / Ready cue that sits under the second rule.
 func _build_footer(content_w: float) -> RichTextLabel:
 	_footer_rtl = RichTextLabel.new()
 	_footer_rtl.bbcode_enabled = true
@@ -135,7 +129,6 @@ func _build_footer(content_w: float) -> RichTextLabel:
 	return _footer_rtl
 
 
-## Applies outer margins and returns the exact inner content width available to wrapped text.
 func _apply_side_margins() -> float:
 	var left_pad := PAD_X + (int(ARROW_SIZE) if _arrow_on_left else 0)
 	var right_pad := PAD_X + (0 if _arrow_on_left else int(ARROW_SIZE))
@@ -253,7 +246,6 @@ func _draw() -> void:
 	var box_w := size.x - ARROW_SIZE
 	var box_rect := Rect2(box_x, 0.0, box_w, size.y)
 
-	# Drop shadow
 	draw_rect(Rect2(box_rect.position + Vector2(0, 5), box_rect.size), Color(0, 0, 0, 0.48), true)
 
 	# Main slate panel + subtle top accent bar

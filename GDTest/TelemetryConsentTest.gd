@@ -6,9 +6,6 @@ extends GdUnitTestSuite
 ##   - a corrupt file falls back to UNDECIDED instead of granting
 ##   - the popup's two buttons write consent and emit the right answer
 ##   - a declined consent collects nothing at all
-##
-## @author TheGreatJellyfish
-## @version 11/26/2026
 
 const TEMP_ROOT: String = "user://telemetry_test"
 
@@ -54,7 +51,6 @@ func before_test() -> void:
 	_player_path = "%s/player_%s.txt" % [_temp_dir, run]
 
 
-## Deletes a directory tree under user:// (tests only).
 func _remove_tree(path: String) -> void:
 	var dir: DirAccess = DirAccess.open(path)
 	if dir != null:

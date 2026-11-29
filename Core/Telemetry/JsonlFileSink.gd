@@ -6,9 +6,6 @@ extends TelemetrySink
 ##
 ## The spool is written in user:// (never res://) and is deliberately outside the
 ## project tree so a build can never ship a player's own log with the game.
-##
-## @author TheGreatJellyfish
-## @version 11/26/2026
 
 #region Constants
 const DEFAULT_DIR: String = "user://telemetry/spool"

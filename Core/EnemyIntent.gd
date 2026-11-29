@@ -2,9 +2,6 @@ class_name EnemyIntent
 extends RefCounted
 ## Pre-rolled intent for one enemy this turn.
 ## Created at step 1 of the turn loop, resolved at step 7.
-##
-## @author TheGreatJellyfish
-## @version 5/18/2026
 
 var enemy: Unit
 var raw_dice_value: int          ## The unmodified roll

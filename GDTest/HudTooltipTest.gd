@@ -12,9 +12,6 @@ extends GdUnitTestSuite
 ## band that leaked past its outline - worse on the sides than on the top and bottom.
 ## The project theme replaces that panel with the debug menu's chrome, which is what
 ## these tests protect: same palette, square, evenly padded and never expanded.
-##
-## @author TheGreatJellyfish
-## @version 11/20/2026
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const SCRIPT_PATH: String = "res://Scenes/HUD/HudTooltip.gd"
@@ -39,17 +36,17 @@ const TOOLTIP_WIDGETS: Array[String] = [
 ]
 
 
-## Builds the tooltip content for one payload and hands it to the test tree, so the
-## suite frees it with the test instead of leaking an orphan.
+# Builds the tooltip content for one payload and hands it to the test tree, so the
+# suite frees it with the test instead of leaking an orphan.
 func _make_content(tooltip_text: String) -> Control:
 	var content: Control = HudTooltip.build_tooltip_content(tooltip_text)
 	add_child(content)
 	return content
 
 
-## The battle scene's nodes carry the tooltip wiring, so a check has to read them.
-## Like the debug menu's scene checks, the real scene is mounted and released again by
-## the suite.
+# The battle scene's nodes carry the tooltip wiring, so a check has to read them.
+# Like the debug menu's scene checks, the real scene is mounted and released again by
+# the suite.
 func _instantiate_battle_scene() -> Node:
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene
 	assert_object(packed).is_not_null()
@@ -61,7 +58,6 @@ func _instantiate_battle_scene() -> Node:
 	return scene
 
 
-## Labels of a tooltip, in tree order (the title first).
 func _labels(panel: Control) -> Array[Label]:
 	var labels: Array[Label] = []
 	for node: Node in panel.find_children("*", "Label", true, false):
@@ -71,7 +67,7 @@ func _labels(panel: Control) -> Array[Label]:
 	return labels
 
 
-## The slab the engine's tooltip popup paints behind the tooltip content.
+# The slab the engine's tooltip popup paints behind the tooltip content.
 func _tooltip_slab() -> StyleBoxFlat:
 	var theme: Theme = load(THEME_PATH) as Theme
 	assert_object(theme).is_not_null()
@@ -80,11 +76,11 @@ func _tooltip_slab() -> StyleBoxFlat:
 	return theme.get_stylebox(THEME_ITEM, THEME_TYPE) as StyleBoxFlat
 
 
-## `SkillTooltipPopup` builds its whole panel in `_init()`, so its node tree is the thing a
-## refactor of that builder has to preserve: `show_callout` writes into these nodes by
-## reference, and a missing slot would silently drop a line of the skill description.
-## These live in this suite because it is the tooltip suite: what a hover says, and what a
-## callout says, are the same question asked about two different panels.
+# `SkillTooltipPopup` builds its whole panel in `_init()`, so its node tree is the thing a
+# refactor of that builder has to preserve: `show_callout` writes into these nodes by
+# reference, and a missing slot would silently drop a line of the skill description.
+# These live in this suite because it is the tooltip suite: what a hover says, and what a
+# callout says, are the same question asked about two different panels.
 func _make_callout() -> SkillTooltipPopup:
 	var popup: SkillTooltipPopup = SkillTooltipPopup.new()
 	add_child(popup)

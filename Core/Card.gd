@@ -1,13 +1,9 @@
 class_name Card
 extends RefCounted
-## This class contains the data for the card
-## Card instance is created/destroyed during merging.
-## Rule: Merge consumes two cards and produces one. Total count is shrink by 1.
-##
-## @author TheGreatJellyfish
-## @version 5/11/2026
+## One card in a deck. An instance is created and destroyed as cards merge, and a
+## merge consumes two cards and produces one, so the total shrinks by one.
 
-#id will be resued
+# Ids are reused after a reset, so an id identifies a card only within one deck build.
 static var _next_id: int = 0
 
 var id: int = -1
@@ -16,19 +12,19 @@ var current_value: int
 var is_merged: bool = false
 var is_double_merged: bool = false
 
-# Original cards that were merged to produce this card.
+## The original cards that were merged to produce this one.
 var constituents: Array[Card] = []
 
-#Temporary values added. These are cleared when discarded.
+## Cleared when the card is discarded; both are folded into the effective value.
 var value_buff: int = 0
 var value_debuff: int = 0
 
-## Reset the card id (e.g card#1 -> card#0)
+## Restarts the id counter, so a freshly built deck numbers its cards from card#0.
 static func reset_id_counter() -> void:
 	_next_id = 0
 
 
-## Returns a human-readable suffix for this card's merge state.
+## A human-readable suffix for this card's merge state.
 func get_suffix() -> String:
 	if is_double_merged:
 		return " DMV"
@@ -36,20 +32,17 @@ func get_suffix() -> String:
 		return " MV"
 	return " V"
 	
-## Returns a colored string for a given numeric value using the card's suffix.
+## The value as a coloured BBCode string with this card's merge suffix.
 func format_value(value: int) -> String:
 	return ColorUtils.colorize(str(value) + get_suffix(), ColorUtils.COLOR_CARD)
 
-## constructor. Triggers automatically when call .new()
-## or .instantiate()
 func _init(value: int = 2) -> void:
 	base_value = value
 	current_value = value
 	id = _next_id
 	_next_id += 1
 
-## Recursively breaks this card down into its original unmerged base cards.
-## Returns an array of clean base cards ready for discard/draw.
+## Recursively unpacks this card into the original unmerged cards it was built from.
 func decompose() -> Array[Card]:
 	if constituents.is_empty():
 		reset_to_base()
@@ -69,34 +62,28 @@ func reset_to_base() -> void:
 	is_double_merged = false
 	constituents.clear()
 	
-## get the actual effective value (included buff/debuff)
-## @return - effective value
+## The value the game actually plays with, buffs and debuffs included, floored at 1.
 func get_effective_value() -> int:
 	return maxi(1, current_value + value_buff - value_debuff)
 
 
-## check if the value is odd
-## @return - true if odd, false if even
+## True when the effective value is odd: the skill the card plays depends on it.
 func is_odd() -> bool:
 	return get_effective_value() % 2 == 1
 
 
-## check if playing this card costs an action
-## @return - false if it's double_merged, true otherwise
+## False for a double-merged card: playing it is free.
 func costs_action() -> bool:
 	return not is_double_merged
 
 
-## clear the temporary value buff/debuff
+## Drops the buff and debuff, e.g. when the card is discarded.
 func clear_temp_buffs() -> void:
 	value_buff = 0
 	value_debuff = 0
 
 
-## debug to_string func. See what's the current data on the card
-## @return Card ID, current_value, value_buff, value_debuff, merged or dobule_merged
 func _to_string() -> String:
-	#specialized string array
 	var parts: PackedStringArray = []
 
 	parts.append("Card#%d(%d" % [id, current_value])

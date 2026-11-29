@@ -2,9 +2,6 @@ class_name Unit
 extends RefCounted
 ## Runtime instance of a unit on the board. Mutable HP/Shield state.
 ## This is all just data
-##
-## @author TheGreatJellyfish
-## @version 11/16/2026
 
 #region Signals
 signal damaged(hp_lost: int, shield_lost: int)
@@ -319,12 +316,11 @@ func _to_string() -> String:
 	return "%s (%s%s%s)" % [data.display_name, status, mod_str, status_str]
 
 
-## "Regeneration " -> "regeneration" so ids stay forgiving for hand/AI edits.
+# "Regeneration " -> "regeneration" so ids stay forgiving for hand/AI edits.
 func _normalize_status_id(status_id: String) -> String:
 	return status_id.strip_edges().to_lower()
 
 
-## Definition dictionary for a status id, or {} when it is not registered yet.
 func _status_def(status_id: String) -> Dictionary:
 	if not STATUS_DEFS.has(status_id):
 		return {}
@@ -357,7 +353,6 @@ func _def_string(def: Dictionary, key: String, fallback: String) -> String:
 	return str(def[key])
 
 
-## Reads the counter out of one status entry.
 func _entry_count(entry_raw: Variant) -> int:
 	if not (entry_raw is Dictionary):
 		return _coerce_int(entry_raw, 0)
@@ -365,7 +360,6 @@ func _entry_count(entry_raw: Variant) -> int:
 	return _coerce_int(entry.get("count", 0), 0)
 
 
-## Coerces a Variant into an int (JSON numbers arrive as float).
 func _coerce_int(value: Variant, fallback: int) -> int:
 	if value is int:
 		var int_value: int = value

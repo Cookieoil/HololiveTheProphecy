@@ -8,9 +8,6 @@ extends GdUnitTestSuite
 ##     never torn down by the refresh BattleScene fires after every action
 ##   - a card resting in hand is never warped, so its size and the spacing of the
 ##     hand stay exactly as laid out
-##
-## @author TheGreatJellyfish
-## @version 11/17/2026
 
 const CARD_UI_SCENE_PATH: String = "res://Scenes/Cards/CardUI.tscn"
 ## Comfortably longer than CardUI.DRAW_FLIGHT_TIME plus the largest deal stagger.
@@ -28,7 +25,6 @@ const DRAW_POSE_SAMPLES: Array = [
 ]
 
 
-## Instantiates a real CardUI for a card and puts it in the test scene tree.
 func _make_card_ui(card: Card) -> CardUI:
 	var scene: PackedScene = load(CARD_UI_SCENE_PATH) as PackedScene
 	var node: Node = scene.instantiate()
@@ -38,8 +34,8 @@ func _make_card_ui(card: Card) -> CardUI:
 	return ui
 
 
-## Minimal HandBar: the real one lives inside BattleScene, which would start a
-## whole game, so only the node path HandBar actually needs is built here.
+# Minimal HandBar: the real one lives inside BattleScene, which would start a
+# whole game, so only the node path HandBar actually needs is built here.
 func _make_hand_bar() -> HandBar:
 	var bar: HandBar = HandBar.new()
 	var margin: MarginContainer = MarginContainer.new()
@@ -64,7 +60,7 @@ func _row(bar: HandBar) -> Array[CardUI]:
 	return result
 
 
-## Reads one of the fake-3D uniforms, so a test can assert on the card's pose.
+# Reads one of the fake-3D uniforms, so a test can assert on the card's pose.
 func _tilt(ui: CardUI, param: StringName) -> float:
 	var material: ShaderMaterial = ui._card_material
 	assert_object(material).is_not_null()

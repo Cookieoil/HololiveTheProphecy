@@ -4,9 +4,6 @@ extends GdUnitTestSuite
 ## produce run / wave / turn / decision / run-ended events, every decision must
 ## carry the alternatives it was chosen over (the "pick rate" denominator), and
 ## tester tools must taint the run.
-##
-## @author TheGreatJellyfish
-## @version 11/26/2026
 
 const TEMP_ROOT: String = "user://telemetry_test"
 ## Fixed run seed for the scripted battles, so every assertion is reproducible.
@@ -131,7 +128,6 @@ func after() -> void:
 	_remove_tree(TEMP_ROOT)
 
 
-## Deletes a directory tree under user:// (tests only).
 func _remove_tree(path: String) -> void:
 	var dir: DirAccess = DirAccess.open(path)
 	if dir != null:
@@ -208,7 +204,6 @@ func _turn_ended(sink: MemorySink, turn_number: int) -> Dictionary:
 	return {}
 
 
-## Builds a consented GameManager + scripted UI writing into `sink`.
 func _prepare(sink: MemorySink, ui: ScriptedUI, run_id: String) -> GameManager:
 	var consent_path: String = "%s/consent_%s.json" % [_temp_dir, run_id]
 	var player_path: String = "%s/player_%s.txt" % [_temp_dir, run_id]

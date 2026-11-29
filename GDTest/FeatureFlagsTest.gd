@@ -2,14 +2,10 @@ class_name FeatureFlagsTest
 extends GdUnitTestSuite
 ## Locks the feature-flag registry (Core/FeatureFlags.gd): deterministic bucketing,
 ## the precedence order, and the rule that an unknown flag is always off.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 const SHIPPED_PATH: String = "res://Data/json/features.json"
 
 
-## A run carrying one staged flag and one that is staged off.
 func _state_with_flags() -> GameState:
 	var state: GameState = GameState.new()
 	state.set_run_seed(4242)
@@ -147,8 +143,8 @@ func test_a_typoed_key_is_rejected_instead_of_defaulting_to_full_rollout() -> vo
 		assert_bool(messages[0].contains("unknown key")).is_true()
 
 
-## The `rollout_percent` a normalise() call stored for one flag, or -1 when the flag
-## is missing. Typed so the test never calls int() on a Variant.
+# The `rollout_percent` a normalise() call stored for one flag, or -1 when the flag
+# is missing. Typed so the test never calls int() on a Variant.
 func _stored_percent(normalized: Dictionary, flag_name: String) -> int:
 	var raw_flags: Variant = normalized.get("flags")
 	if not (raw_flags is Dictionary):

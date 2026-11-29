@@ -10,9 +10,6 @@ extends GdUnitTestSuite
 ## that refactor happens to land on. The three outcome checkpoints in particular look
 ## alike and are not - they differ in which death they check first, in the reason they
 ## report, and in whether the round tick has already run when they fire.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 const TEMP_ROOT: String = "user://turn_loop_test"
 var _temp_dir: String = ""
@@ -89,10 +86,6 @@ class TurnUI extends GameUI:
 	func show_battle_result(victory: bool) -> void:
 		battle_results.append(victory)
 
-	## Snapshots the board at one observation point, tagged with the round step phase,
-	## the turn the loop is on and (for an animation) the unit it belonged to. Shields
-	## are the interesting part: they say which of the loop's two shield resets has
-	## already run by the time the loop got here.
 	func _record(phase: String, actor: Unit = null) -> void:
 		trace.append({
 			"phase": phase,
@@ -110,8 +103,8 @@ class TurnUI extends GameUI:
 
 
 #region Skill fixtures
-## A skill that hits every enemy for a fixed amount. From an enemy caster the same
-## mode resolves to the player's allies, so one fixture is both sides' attack.
+# A skill that hits every enemy for a fixed amount. From an enemy caster the same
+# mode resolves to the player's allies, so one fixture is both sides' attack.
 func _damage_skill(amount: int, skill_name: String) -> SkillData:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = EffectBlock.Action.DEAL_DAMAGE
@@ -122,7 +115,6 @@ func _damage_skill(amount: int, skill_name: String) -> SkillData:
 	return _wrap_skill(skill_name, block)
 
 
-## A skill that raises the caster's own side's shields.
 func _shield_skill(amount: int) -> SkillData:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = EffectBlock.Action.GAIN_SHIELD
@@ -133,8 +125,8 @@ func _shield_skill(amount: int) -> SkillData:
 	return _wrap_skill("Test Shield", block)
 
 
-## A skill that costs the caster its own life, so a wave can be cleared during the
-## enemy turn instead of during the player's.
+# A skill that costs the caster its own life, so a wave can be cleared during the
+# enemy turn instead of during the player's.
 func _self_destruct_skill() -> SkillData:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = EffectBlock.Action.DEAL_TRUE_DAMAGE
@@ -153,8 +145,8 @@ func _wrap_skill(skill_name: String, block: EffectBlock) -> SkillData:
 	return skill
 
 
-## The player: one ally whose odd-card and even-card skills the caller chooses, so a
-## single test can shield first and nuke later with the two cards it holds.
+# The player: one ally whose odd-card and even-card skills the caller chooses, so a
+# single test can shield first and nuke later with the two cards it holds.
 func _ally_data(hp: int, odd_card_skill: SkillData, even_card_skill: SkillData) -> UnitData:
 	var data: UnitData = UnitData.new()
 	data.display_name = "Ally"
@@ -165,8 +157,8 @@ func _ally_data(hp: int, odd_card_skill: SkillData, even_card_skill: SkillData) 
 	return data
 
 
-## An enemy whose two skills are identical, so its dice roll never changes what it
-## does. No Ultimate: a full gauge must not add an unpredicted second action.
+# An enemy whose two skills are identical, so its dice roll never changes what it
+# does. No Ultimate: a full gauge must not add an unpredicted second action.
 func _enemy_data(display_name: String, hp: int, attack: int, skill: SkillData = null) -> UnitData:
 	var data: UnitData = UnitData.new()
 	data.display_name = display_name
@@ -179,7 +171,6 @@ func _enemy_data(display_name: String, hp: int, attack: int, skill: SkillData = 
 	return data
 
 
-## One wave, or two when a successor is given.
 func _waves(wave_zero: UnitData, wave_one: UnitData = null) -> Array:
 	var first: Array[UnitData] = [wave_zero]
 	var waves: Array = [first]
@@ -203,7 +194,6 @@ func after() -> void:
 	_remove_tree(TEMP_ROOT)
 
 
-## Deletes a directory tree under user:// (tests only).
 func _remove_tree(path: String) -> void:
 	var dir: DirAccess = DirAccess.open(path)
 	if dir == null:
@@ -215,9 +205,6 @@ func _remove_tree(path: String) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-## Builds a consented manager with a memory sink, a scripted UI and the given waves.
-## The board is spawned through `_spawn_wave(0)`, exactly as `setup_game` does it, and
-## the hand holds one odd card (skill 1) and one even card (skill 2).
 func _prepare(
 	waves: Array,
 	ally_data: UnitData,
@@ -255,7 +242,6 @@ func _prepare(
 	return manager
 
 
-## The action that plays one card from the hand on the first ally.
 func _play(manager: GameManager, hand_index: int = 0) -> Dictionary:
 	return {
 		"type": "play",
@@ -266,7 +252,6 @@ func _play(manager: GameManager, hand_index: int = 0) -> Dictionary:
 
 
 #region Observation helpers
-## The first trace entry the loop recorded at `phase` while on `turn`, or { }.
 func _first_at(ui: TurnUI, phase: String, turn: int) -> Dictionary:
 	for entry: Dictionary in ui.trace:
 		var entry_turn: int = entry.get("turn", -1)
@@ -275,8 +260,8 @@ func _first_at(ui: TurnUI, phase: String, turn: int) -> Dictionary:
 	return {}
 
 
-## The shield a trace entry recorded for one side. -1 means "no reading", so a missing
-## observation can never be mistaken for a real shield of 0.
+# The shield a trace entry recorded for one side. -1 means "no reading", so a missing
+# observation can never be mistaken for a real shield of 0.
 func _shield_of(entry: Dictionary, side: String, index: int = 0) -> int:
 	if entry.is_empty():
 		return -1
@@ -287,7 +272,6 @@ func _shield_of(entry: Dictionary, side: String, index: int = 0) -> int:
 	return value
 
 
-## How many times the loop asked the player for an action during one turn.
 func _asks_on(ui: TurnUI, turn: int) -> int:
 	var count: int = 0
 	for entry: Dictionary in ui.trace:
@@ -297,8 +281,6 @@ func _asks_on(ui: TurnUI, turn: int) -> int:
 	return count
 
 
-## How many animations (a skill or an Ultimate) the loop played for `unit`. Pass a
-## turn to count one round only, or -1 for the whole run.
 func _animations_for(ui: TurnUI, unit: Unit, turn: int = -1) -> int:
 	var count: int = 0
 	for entry: Dictionary in ui.trace:
@@ -311,8 +293,6 @@ func _animations_for(ui: TurnUI, unit: Unit, turn: int = -1) -> int:
 	return count
 
 
-## The board snapshot taken while `unit`'s own animation was playing, or { }. This is
-## how a test reads the board *during* a turn rather than after it.
 func _while_acting(ui: TurnUI, unit: Unit) -> Dictionary:
 	for entry: Dictionary in ui.trace:
 		var actor: Variant = entry.get("actor", null)
@@ -321,7 +301,6 @@ func _while_acting(ui: TurnUI, unit: Unit) -> Dictionary:
 	return {}
 
 
-## How many logged lines contain `needle`.
 func _messages_with(ui: TurnUI, needle: String) -> int:
 	var count: int = 0
 	for message: String in ui.messages:
@@ -330,7 +309,6 @@ func _messages_with(ui: TurnUI, needle: String) -> int:
 	return count
 
 
-## True when the loop announced the round-end status tick, i.e. Step 8 ran.
 func _ticked(ui: TurnUI) -> bool:
 	for message: String in ui.messages:
 		if message.contains("End of Round"):
@@ -346,7 +324,7 @@ func _events_of(sink: MemorySink, type_name: String) -> Array:
 	return rows
 
 
-## The turn_ended record for one turn ({ } when it was never written).
+# The turn_ended record for one turn ({ } when it was never written).
 func _turn_ended(sink: MemorySink, turn_number: int) -> Dictionary:
 	for event: Dictionary in _events_of(sink, "turn_ended"):
 		var number: int = event.get("turn_number", -1)
@@ -355,7 +333,7 @@ func _turn_ended(sink: MemorySink, turn_number: int) -> Dictionary:
 	return {}
 
 
-## The single run_ended record ({ } when the run never closed).
+# The single run_ended record ({ } when the run never closed).
 func _run_ended(sink: MemorySink) -> Dictionary:
 	var rows: Array = _events_of(sink, "run_ended")
 	if rows.is_empty():

@@ -6,9 +6,6 @@ extends RefCounted
 ## Every cell is returned as a String; DataBuilder performs the typed
 ## conversion into JSON values. This is authoring-only tooling and is never
 ## used by the running game.
-##
-## @author TheGreatJellyfish
-## @version 11/16/2026
 
 #region Constants
 const WORKBOOK_PATH: String = "xl/workbook.xml"
@@ -50,7 +47,6 @@ static func read_sheets(path: String) -> Dictionary:
 #endregion
 
 #region Private Methods
-## Maps sheet name -> relationship id.
 static func _read_workbook_sheets(zip: ZIPReader) -> Dictionary:
 	var sheet_rels: Dictionary = {}
 	if not zip.file_exists(WORKBOOK_PATH):
@@ -68,7 +64,6 @@ static func _read_workbook_sheets(zip: ZIPReader) -> Dictionary:
 	return sheet_rels
 
 
-## Maps relationship id -> worksheet part path (e.g. "worksheets/sheet1.xml").
 static func _read_workbook_rels(zip: ZIPReader) -> Dictionary:
 	var relations: Dictionary = {}
 	if not zip.file_exists(WORKBOOK_RELS_PATH):
@@ -84,7 +79,6 @@ static func _read_workbook_rels(zip: ZIPReader) -> Dictionary:
 		var target: String = parser.get_named_attribute_value_safe("Target")
 		relations[relationship_id] = target
 	return relations
-## Reads the shared string table (cell type "s" points into this table).
 static func _read_shared_strings(zip: ZIPReader) -> PackedStringArray:
 	var strings: PackedStringArray = PackedStringArray()
 	if not zip.file_exists(SHARED_STRINGS_PATH):
@@ -109,7 +103,6 @@ static func _read_shared_strings(zip: ZIPReader) -> PackedStringArray:
 	return strings
 
 
-## Parses one worksheet into a dense grid of Strings.
 static func _parse_sheet(zip: ZIPReader, target: String, shared: PackedStringArray) -> Array:
 	var rows: Array = []
 	var parser: XMLParser = XMLParser.new()
@@ -156,7 +149,6 @@ static func _parse_sheet(zip: ZIPReader, target: String, shared: PackedStringArr
 	return rows
 
 
-## Converts a cell reference ("B7") into a one-based column index (2).
 static func _column_from_reference(reference: String) -> int:
 	if reference.is_empty():
 		return 0
@@ -168,7 +160,6 @@ static func _column_from_reference(reference: String) -> int:
 	return index
 
 
-## Writes one parsed row into the dense grid, padding missing cells.
 static func _commit_row(rows: Array, row_index: int, cells: Dictionary, max_column: int) -> void:
 	if row_index < 0:
 		return

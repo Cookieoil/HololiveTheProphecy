@@ -1,5 +1,4 @@
 extends Node
-# Autoload (singleton)
 
 ## Color definitions for BBCode
 const COLOR_ALLY	:= "#00FF00"

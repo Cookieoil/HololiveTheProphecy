@@ -1,4 +1,3 @@
-# res://Scenes/HUD/BattleOverlayController.gd
 class_name BattleOverlayController
 extends Node
 ## Builds E1–E3 on the left, A1–A3 on the right, manages the tooltip layer,
@@ -81,8 +80,8 @@ func rebuild_for_units(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> voi
 	sync_enemy_intent_previews()
 
 
-## The UnitUI nodes that are still usable. A freed node, one already on its way out, or
-## one that was never bound to a unit is not evidence of who is on the board.
+# The UnitUI nodes that are still usable. A freed node, one already on its way out, or
+# one that was never bound to a unit is not evidence of who is on the board.
 func _live_uis(candidates: Array[UnitUI]) -> Array[UnitUI]:
 	var live: Array[UnitUI] = []
 	for uui: UnitUI in candidates:
@@ -91,8 +90,8 @@ func _live_uis(candidates: Array[UnitUI]) -> Array[UnitUI]:
 	return live
 
 
-## Records which UnitUI draws each unit, and refreshes the portrait the matching orb is
-## already showing so a re-bind never waits for the next rebuild to look right.
+# Records which UnitUI draws each unit, and refreshes the portrait the matching orb is
+# already showing so a re-bind never waits for the next rebuild to look right.
 func _rebind_uis(uis: Array[UnitUI]) -> void:
 	for uui: UnitUI in uis:
 		_bind_unit_ui(uui)
@@ -108,9 +107,6 @@ func _units_of(uis: Array[UnitUI]) -> Array[Unit]:
 	return units
 
 
-## Rebuilds one rail's orbs only when the unit list actually changed or an orb was freed.
-## BattleScene re-enters this after every action, and rebuilding orbs on each of those
-## would restart their animations in the middle of a turn.
 func _sync_rail(rail: VBoxContainer, uis: Array[UnitUI], badge_prefix: String, is_enemy: bool) -> void:
 	var units: Array[Unit] = _units_of(uis)
 	var previous: Array[Unit] = _current_enemy_units if is_enemy else _current_ally_units
@@ -419,9 +415,9 @@ func _find_character_texture_in_node(root: Node) -> Texture2D:
 	return null
 
 
-## Chrome whose textures are icons and bars rather than the unit's face. It is skipped by
-## name because the row draws intent, shield and status art with textures that would
-## otherwise be mistaken for a portrait.
+# Chrome whose textures are icons and bars rather than the unit's face. It is skipped by
+# name because the row draws intent, shield and status art with textures that would
+# otherwise be mistaken for a portrait.
 func _is_chrome_node(node: Node) -> bool:
 	var node_name: String = node.name.to_lower()
 	return (
@@ -430,7 +426,6 @@ func _is_chrome_node(node: Node) -> bool:
 	)
 
 
-## The texture this node itself draws, if it is the kind a row uses for a portrait.
 func _texture_of(node: Node) -> Texture2D:
 	if node is AnimatedSprite2D:
 		return _animation_frame(node as AnimatedSprite2D)
@@ -441,8 +436,6 @@ func _texture_of(node: Node) -> Texture2D:
 	return null
 
 
-## Frame 0 of the clip the sprite is playing, falling back to whichever clip the sheet
-## actually has: a unit whose named animation is missing still shows a face.
 func _animation_frame(sprite: AnimatedSprite2D) -> Texture2D:
 	if sprite.sprite_frames == null:
 		return null
@@ -459,8 +452,8 @@ func _animation_frame(sprite: AnimatedSprite2D) -> Texture2D:
 	return sprite.sprite_frames.get_frame_texture(animation, 0)
 
 
-## A sprite sheet is handed over as a one-frame atlas so the orb shows a face rather than
-## the whole strip; a plain sprite is handed over untouched.
+# A sprite sheet is handed over as a one-frame atlas so the orb shows a face rather than
+# the whole strip; a plain sprite is handed over untouched.
 func _sprite_texture(sprite: Sprite2D) -> Texture2D:
 	if sprite.texture == null:
 		return null
@@ -477,8 +470,6 @@ func _sprite_texture(sprite: Sprite2D) -> Texture2D:
 	return atlas
 
 
-## A TextureRect only counts when it is portrait-sized: the row also draws 16px category
-## icons this way.
 func _rect_texture(rect: TextureRect) -> Texture2D:
 	if rect.texture == null or rect.size.x < 32.0 or rect.size.y < 32.0:
 		return null
@@ -587,9 +578,9 @@ func _on_ultimate_cast(caster: Unit, _skill_name: String) -> void:
 		orb.play_cast_burst()
 
 
-## The battle is over: nothing on the rails is actionable anymore, so the open
-## tooltip is dismissed, every orb stops accepting clicks and every pending
-## preview segment (enemy rolls included) is released.
+# The battle is over: nothing on the rails is actionable anymore, so the open
+# tooltip is dismissed, every orb stops accepting clicks and every pending
+# preview segment (enemy rolls included) is released.
 func _on_game_over(_victory: bool) -> void:
 	if _tooltip != null:
 		_tooltip.hide_callout()

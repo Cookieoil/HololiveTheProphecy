@@ -5,9 +5,6 @@ extends RefCounted
 ## Extracted from `Scenes/Cards/CardUI.gd` so the card widget stays focused on layout,
 ## drag-and-drop and model binding while all off-grid pose math, `ForgePlate` lifecycle,
 ## and spring/Bezier curves live in one self-contained helper.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 #region Constants
 const CARD_SIZE: Vector2 = Vector2(100, 145)
@@ -60,7 +57,6 @@ const CARD_BACK_LOGO: Texture2D = preload(
 )
 ## Side of the square, in card pixels, the emblem is fitted into.
 const CARD_BACK_LOGO_SIZE: float = 34.0
-## Built once and shared by every card: the emblem is the same picture for all.
 static var _back_logo_texture: Texture2D = null
 #endregion
 

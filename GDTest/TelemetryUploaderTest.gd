@@ -16,9 +16,6 @@ extends GdUnitTestSuite
 ##
 ## Every case drives a scripted transport, so no socket is ever opened and no
 ## response timing has to be guessed.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 const TEMP_ROOT: String = "user://telemetry_uploader_test"
 const ENDPOINT: String = "https://metrics.invalid/ingest"
@@ -37,7 +34,6 @@ func after() -> void:
 	_remove_tree(TEMP_ROOT)
 
 
-## Deletes a directory tree under user:// (tests only).
 func _remove_tree(path: String) -> void:
 	var dir: DirAccess = DirAccess.open(path)
 	if dir != null:
@@ -48,10 +44,10 @@ func _remove_tree(path: String) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-## An uploader pointed at its own scratch telemetry root, with the gates opened and
-## the transport replaced by `responses` (each entry `[HTTPRequest.Result, int]`).
-## `calls` collects every body the uploader tried to send. Not mounted yet, so a
-## test can stage the spool before `_ready()` sweeps it.
+# An uploader pointed at its own scratch telemetry root, with the gates opened and
+# the transport replaced by `responses` (each entry `[HTTPRequest.Result, int]`).
+# `calls` collects every body the uploader tried to send. Not mounted yet, so a
+# test can stage the spool before `_ready()` sweeps it.
 func _new_uploader(responses: Array, calls: Array[String]) -> TelemetryUploader:
 	var uploader: TelemetryUploader = TelemetryUploader.new()
 	uploader.name = "TestUploader"
@@ -70,14 +66,11 @@ func _new_uploader(responses: Array, calls: Array[String]) -> TelemetryUploader:
 	return uploader
 
 
-## Mounts the uploader (which fires `_ready` and the spool sweep) and frees it with
-## the test.
 func _mount(uploader: TelemetryUploader) -> void:
 	add_child(uploader)
 	auto_free(uploader)
 
 
-## Writes a run file of `event_count` valid events, or an empty file when 0.
 func _write_run(dir_path: String, file_name: String, event_count: int) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_path))
 	var file: FileAccess = FileAccess.open(dir_path + "/" + file_name, FileAccess.WRITE)
@@ -88,7 +81,6 @@ func _write_run(dir_path: String, file_name: String, event_count: int) -> void:
 	file.close()
 
 
-## How many `.jsonl` runs a directory holds (0 when it does not exist).
 func _count_runs(dir_path: String) -> int:
 	var dir: DirAccess = DirAccess.open(dir_path)
 	if dir == null:
@@ -104,7 +96,6 @@ func _retry_timer(uploader: TelemetryUploader) -> Timer:
 	return uploader.get_node_or_null("TelemetryRetry") as Timer
 
 
-## The `events` array of one recorded request body.
 func _sent_events(body: String) -> Array:
 	var parsed: Variant = JSON.parse_string(body)
 	if not (parsed is Dictionary):
@@ -117,7 +108,6 @@ func _sent_events(body: String) -> Array:
 	return listed
 
 
-## True when `headers` carries `name: value` (the name compared case-insensitively).
 func _has_header(headers: PackedStringArray, name: String, value: String) -> bool:
 	for header: String in headers:
 		var parts: PackedStringArray = header.split(":", true, 1)
@@ -129,8 +119,8 @@ func _has_header(headers: PackedStringArray, name: String, value: String) -> boo
 	return false
 
 
-## One run, one scripted response: a fresh uploader, mounted and drained once. Each code
-## gets its own uploader, so one response cannot decide the next code's outcome.
+# One run, one scripted response: a fresh uploader, mounted and drained once. Each code
+# gets its own uploader, so one response cannot decide the next code's outcome.
 func _drained_uploader_with_response(code: int) -> TelemetryUploader:
 	var calls: Array[String] = []
 	var uploader: TelemetryUploader = _new_uploader([[HTTPRequest.RESULT_SUCCESS, code]], calls)
@@ -142,7 +132,6 @@ func _drained_uploader_with_response(code: int) -> TelemetryUploader:
 	return uploader
 
 
-## Which of `codes` ended up quarantined as permanently undeliverable.
 func _quarantined_codes(codes: Array[int]) -> Array[int]:
 	var quarantined: Array[int] = []
 	for code: int in codes:
@@ -151,7 +140,6 @@ func _quarantined_codes(codes: Array[int]) -> Array[int]:
 	return quarantined
 
 
-## Which of `codes` failed to move the run out of the outbox (delivered or quarantined).
 func _calls_that_left_the_run_queued(codes: Array[int]) -> Array[int]:
 	var queued: Array[int] = []
 	for code: int in codes:

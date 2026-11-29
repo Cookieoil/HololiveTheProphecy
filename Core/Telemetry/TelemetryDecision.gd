@@ -8,9 +8,6 @@ extends RefCounted
 ## live objects it needs, so the shape of a decision is testable without a recorder, a
 ## sink or a battle - the same reason Core/Telemetry/TelemetrySchema.gd exists beside
 ## it. TelemetryManager routes; these decide what a decision event carries.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 #region Public Methods
 ## Everything the player could have done at this instant: the full hand, every legal
@@ -149,8 +146,6 @@ static func chosen_ultimate(action: Dictionary) -> Dictionary:
 
 
 #region Private Methods
-## The ally roster split into living / dead ids, plus the Ultimates that are ready
-## right now (with their skill ids, de-duplicated).
 static func _ally_readiness(state: GameState) -> Dictionary:
 	var living_ally_ids: Array = []
 	var dead_ally_ids: Array = []
@@ -175,7 +170,7 @@ static func _ally_readiness(state: GameState) -> Dictionary:
 	}
 
 
-## A stable key per card in hand, capped so a pathological hand cannot bloat the event.
+# A stable key per card in hand, capped so a pathological hand cannot bloat the event.
 static func _card_keys(state: GameState) -> Array:
 	var card_keys: Array = []
 	for card: Card in state.hand:
@@ -185,7 +180,6 @@ static func _card_keys(state: GameState) -> Array:
 	return card_keys
 
 
-## The distinct skill ids behind a list of playable (ally, card) options.
 static func _playable_skill_ids(options: Array) -> Array:
 	var playable_skill_ids: Array = []
 	for option: Dictionary in options:
@@ -195,7 +189,6 @@ static func _playable_skill_ids(options: Array) -> Array:
 	return playable_skill_ids
 
 
-## Who is still standing, and how threatening this turn's intents are.
 static func _intent_threat(intents: Array[EnemyIntent]) -> Dictionary:
 	var active_enemy_ids: Array = []
 	var intent_max_roll: int = 0

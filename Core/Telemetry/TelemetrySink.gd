@@ -3,9 +3,6 @@ extends RefCounted
 ## Abstract destination for telemetry events. The recorder never cares where an
 ## event goes: Stage 1 writes newline-delimited JSON to the local spool, Stage 2
 ## adds an HTTP batch uploader with the same interface.
-##
-## @author TheGreatJellyfish
-## @version 11/26/2026
 
 
 ## Persists one already-serialised event. Implementations must never throw and

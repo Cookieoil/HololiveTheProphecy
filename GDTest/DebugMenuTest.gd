@@ -7,9 +7,6 @@ extends GdUnitTestSuite
 ##     like they do in a real turn
 ##   - spawned cards are ephemeral: clearing a hand full of debug tokens never pushes
 ##     an oversized base card into the discard pile
-##
-## @author TheGreatJellyfish
-## @version 11/18/2026
 
 
 ## Test double: the debug tools only ever log and repaint through GameUI.
@@ -59,8 +56,6 @@ func _make_enemy(max_hp: int = 20) -> Unit:
 	return Unit.new(_make_enemy_data(max_hp))
 
 
-## Manager with one ally, two enemies and a recording UI: the minimum the debug
-## commands touch.
 func _make_manager() -> GameManager:
 	var manager: GameManager = GameManager.new()
 	add_child(manager)
@@ -77,7 +72,6 @@ func _make_manager() -> GameManager:
 	return manager
 
 
-## Fires one debug command exactly the way the action loop does.
 func _run(manager: GameManager, command: String, args: Dictionary = {}) -> void:
 	manager._handle_debug_command({"command": command, "args": args})
 
@@ -108,8 +102,8 @@ func _targets() -> Array[Dictionary]:
 	return targets
 
 
-## Finds the first Button with this exact label, so a test presses a real tool
-## instead of reaching into private state.
+# Finds the first Button with this exact label, so a test presses a real tool
+# instead of reaching into private state.
 func _find_button(root: Node, label: String) -> Button:
 	for child: Node in root.get_children():
 		var button: Button = child as Button
@@ -121,7 +115,7 @@ func _find_button(root: Node, label: String) -> Button:
 	return null
 
 
-## Finds the panel's tab container, so a test can tell which tab a tool lives in.
+# Finds the panel's tab container, so a test can tell which tab a tool lives in.
 func _find_tab_container(root: Node) -> TabContainer:
 	for child: Node in root.get_children():
 		var tabs: TabContainer = child as TabContainer
@@ -133,8 +127,8 @@ func _find_tab_container(root: Node) -> TabContainer:
 	return null
 
 
-## Index of a tab by title, or -1. Tests look tabs up by name so that adding one to
-## this tester panel does not break them.
+# Index of a tab by title, or -1. Tests look tabs up by name so that adding one to
+# this tester panel does not break them.
 func _tab_index(tabs: TabContainer, title: String) -> int:
 	for index: int in range(tabs.get_tab_count()):
 		if tabs.get_tab_title(index) == title:
@@ -323,7 +317,6 @@ func test_result_previews_live_in_their_own_tab() -> void:
 
 #region Header drag (the panel can be moved out of the way)
 
-## Sends the press/release the GUI would deliver to the header.
 func _press_header(popup: DebugMenuPopup, pressed: bool, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = button
@@ -331,7 +324,6 @@ func _press_header(popup: DebugMenuPopup, pressed: bool, button: MouseButton = M
 	popup._on_header_gui_input(event)
 
 
-## Sends one motion step over the header.
 func _drag_header(popup: DebugMenuPopup, delta: Vector2) -> void:
 	var event := InputEventMouseMotion.new()
 	event.relative = delta

@@ -28,9 +28,6 @@ extends SceneTree
 ## map pages belong in its context.
 ##
 ## Exit code 0 = nothing blocking, 1 = a strict rule failed, 2 = git could not run.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 #region Constants
 const BASELINE_PATH: String = "res://Tools/slop_baseline.json"
@@ -78,9 +75,9 @@ func _initialize() -> void:
 #endregion
 
 #region Private Methods
-## Diffs the branch against its base, with three lines of context so the parser can
-## see the line above a change (that is how "new public function without a doc
-## comment" is detected).
+# Diffs the branch against its base, with three lines of context so the parser can
+# see the line above a change (that is how "new public function without a doc
+# comment" is detected).
 func _git_diff(base: String) -> Dictionary:
 	var args: PackedStringArray = PackedStringArray(["diff", "-U3", base + "...HEAD"])
 	var output: Array = []
@@ -97,7 +94,6 @@ func _format(result: Dictionary) -> String:
 	return DiffReviewFormatter.format_text(result)
 
 
-## Markdown is what CI posts as the pull-request comment; text is for a terminal run.
 func _is_markdown() -> bool:
 	return _arg_value(ARG_FORMAT, FORMAT_TEXT) == FORMAT_MARKDOWN
 
@@ -110,7 +106,7 @@ func _arg_value(name: String, fallback: String) -> String:
 	return fallback
 
 
-## The files already at their size ceiling, so appending to them is flagged.
+# The files already at their size ceiling, so appending to them is flagged.
 func _known_large_files() -> PackedStringArray:
 	var result: PackedStringArray = PackedStringArray()
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(BASELINE_PATH))
@@ -126,11 +122,11 @@ func _known_large_files() -> PackedStringArray:
 	return result
 
 
-## Trunk by *measurement*: a changed script that the generated map says `TRUNK_FAN_IN`
-## or more others ship against is shared state, so it gets the line-by-line treatment even
-## when its folder looks leaf-like. Test suites and offline tools are skipped - they never
-## reach a player - and the map is a gate-checked artifact, so its fan-in cannot drift
-## from the sources; a missing page simply means "not measured".
+# Trunk by *measurement*: a changed script that the generated map says `TRUNK_FAN_IN`
+# or more others ship against is shared state, so it gets the line-by-line treatment even
+# when its folder looks leaf-like. Test suites and offline tools are skipped - they never
+# reach a player - and the map is a gate-checked artifact, so its fan-in cannot drift
+# from the sources; a missing page simply means "not measured".
 func _measure_trunk_files(files: Array[Dictionary]) -> PackedStringArray:
 	var trunk: PackedStringArray = PackedStringArray()
 	for file: Dictionary in files:

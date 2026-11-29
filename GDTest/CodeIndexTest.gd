@@ -4,14 +4,10 @@ extends GdUnitTestSuite
 ## generated navigation set (Docs/). Each fixture is an inline script so the test
 ## never depends on the current state of the game code, and the expectations are
 ## hard-coded line numbers, which is what makes them meaningful.
-##
-## @author TheGreatJellyfish
-## @version 11/18/2026
 
 const SCRIPT_PATH: String = "res://Fixture/Thing.gd"
 const SCENE_PATH: String = "res://Fixture/Thing.tscn"
 
-## A script with a header doc, every declaration kind and a wrapped signature.
 func _script_fixture() -> String:
 	return "\n".join([
 		"class_name FixtureThing",
@@ -45,7 +41,6 @@ func _script_fixture() -> String:
 	])
 
 
-## The same declarations, but the only `##` block belongs to an @export var.
 func _member_doc_fixture() -> String:
 	return "\n".join([
 		"class_name FixturePlain",
@@ -69,8 +64,8 @@ func _function_named(info: Dictionary, name: String) -> Dictionary:
 	return {}
 
 
-## Narrows one element of a parsed array into a Dictionary, so the strict typing
-## rules stay satisfied without casts scattered through the assertions.
+# Narrows one element of a parsed array into a Dictionary, so the strict typing
+# rules stay satisfied without casts scattered through the assertions.
 func _entry_at(entries: Array, index: int) -> Dictionary:
 	var value: Variant = entries[index]
 	if value is Dictionary:
@@ -144,9 +139,6 @@ func test_declarations_are_classified_by_kind() -> void:
 	assert_str(CodeIndexParser.dict_string(cached, "type")).is_equal("Dictionary")
 
 
-## The declaration forms that span two lines: an annotation on its own line followed by
-## the `var` it applies to, a `#region`, and a `##` block that documents the declaration
-## below it rather than the file.
 func _annotation_fixture() -> String:
 	return "\n".join([
 		"class_name Annotated",

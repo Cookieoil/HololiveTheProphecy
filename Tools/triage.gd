@@ -20,9 +20,6 @@ extends SceneTree
 ##
 ## Exit code is 0 even with findings: intake reports, it does not gate. The gates are
 ## the five in Tools/preflight.ps1.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 #region Constants
 const SOURCE_DIRS: Array[String] = [
@@ -57,7 +54,7 @@ func _initialize() -> void:
 #endregion
 
 #region Private Methods
-## The value after `name` on the command line, or `fallback`.
+# The value after `name` on the command line, or `fallback`.
 func _arg_value(name: String, fallback: String) -> String:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	for index: int in range(args.size()):
@@ -66,7 +63,6 @@ func _arg_value(name: String, fallback: String) -> String:
 	return fallback
 
 
-## The telemetry report, or an empty one: intake works with whatever evidence exists.
 func _read_report() -> Dictionary:
 	var path: String = _arg_value(ARG_REPORT, "")
 	if path.is_empty() or not FileAccess.file_exists(path):
@@ -79,8 +75,6 @@ func _read_report() -> Dictionary:
 	return {}
 
 
-## Every leftover review marker in a first-party comment. Only comments count: a marker
-## in a string literal is data, which is the same distinction the lint gate makes.
 func _collect_markers() -> Array[Dictionary]:
 	var markers: Array[Dictionary] = []
 	var files: PackedStringArray = PackedStringArray()
@@ -114,8 +108,8 @@ func _scan_file(res_path: String, markers: Array[Dictionary]) -> void:
 			markers.append(found)
 
 
-## Stale ratchet entries, straight from the lint that reports them: the loop that keeps
-## Tools/slop_baseline.json honest instead of merely not-growing.
+# Stale ratchet entries, straight from the lint that reports them: the loop that keeps
+# Tools/slop_baseline.json honest instead of merely not-growing.
 func _ratchet_warnings() -> PackedStringArray:
 	var warnings: PackedStringArray = PackedStringArray()
 	var output: Array = []
@@ -159,8 +153,6 @@ func _write_json(tasks: Array[Dictionary]) -> void:
 	print("wrote %d task(s) to %s" % [tasks.size(), path])
 
 
-## Files every task that is not already tracked, one issue each. The body is the prompt:
-## what, the evidence, how to reproduce, and what "done" means.
 func _file_issues(tasks: Array[Dictionary]) -> void:
 	var label: String = _arg_value(ARG_LABEL, DEFAULT_LABEL)
 	_ensure_label(label)
@@ -174,7 +166,7 @@ func _file_issues(tasks: Array[Dictionary]) -> void:
 	print("[triage] filed %d new issue(s); %d already tracked" % [filed, tasks.size() - filed])
 
 
-## The label is created on first use, so a fresh clone needs no manual setup.
+# The label is created on first use, so a fresh clone needs no manual setup.
 func _ensure_label(label: String) -> void:
 	var args: PackedStringArray = PackedStringArray([
 		"label", "create", label,
@@ -185,7 +177,6 @@ func _ensure_label(label: String) -> void:
 	OS.execute("gh", args, [], true)
 
 
-## Every open issue's body in one blob: a marker is a substring check, not a parse.
 func _open_issue_text() -> String:
 	var output: Array = []
 	var args: PackedStringArray = PackedStringArray([
@@ -198,7 +189,6 @@ func _open_issue_text() -> String:
 	return text
 
 
-## `--body-file` avoids quoting a multi-line spec through the shell.
 func _create_issue(task: Dictionary, label: String) -> bool:
 	var body_path: String = ProjectSettings.globalize_path("user://triage_issue_body.md")
 	var file: FileAccess = FileAccess.open(body_path, FileAccess.WRITE)

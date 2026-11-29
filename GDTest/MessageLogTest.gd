@@ -3,9 +3,6 @@ extends GdUnitTestSuite
 ## Locks the battle message log: the game authors it in BBCode (`ColorUtils.colorize`
 ## and the HOW TO PLAY block), so it must render rich text instead of leaking
 ## `[color=...]` tags as literal characters - which is what a plain Label does.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 

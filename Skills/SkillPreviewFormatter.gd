@@ -1,4 +1,3 @@
-# res://Skills/SkillPreviewFormatter.gd
 class_name SkillPreviewFormatter
 extends RefCounted
 
@@ -190,8 +189,6 @@ static func build_orb_ultimate_data(
 	}
 
 
-# --- Internal Resolution Helpers ---------------------------------------------
-
 static func _resolve_description_lines(
 	skill: SkillData,
 	caster: Unit,
@@ -252,9 +249,9 @@ static func _estimate_post_blocks_value(blocks: Array[SkillEffect], start_val: i
 	return v
 
 
-## The description with every token resolved: the value phrases, the bracket arithmetic,
-## the "highest card" family, and finally the inline icons. One handler per family, so a
-## new token shape is a new function rather than another branch in here.
+# The description with every token resolved: the value phrases, the bracket arithmetic,
+# the "highest card" family, and finally the inline icons. One handler per family, so a
+# new token shape is a new function rather than another branch in here.
 static func _substitute_tokens(
 	text: String,
 	val: int,
@@ -287,8 +284,6 @@ static func _substitute_tokens(
 	return result
 
 
-## The value the skill's first effect computes for single-number prose, or `val` when
-## there is no effect to ask.
 static func _compute_primary_value(val: int, state: GameState, blocks: Array[SkillEffect], caster: Unit) -> int:
 	if blocks.is_empty():
 		return val
@@ -299,8 +294,6 @@ static func _compute_primary_value(val: int, state: GameState, blocks: Array[Ski
 	return first_eb.compute_value_from_inputs(val, 0, state, sample_target, caster)
 
 
-## "[Value + Shield]" / "[Value + Caster's Shield]": the resolved total, with the shield
-## contribution kept as a hint.
 static func _substitute_shield_token(text: String, val: int, caster: Unit) -> String:
 	if caster == null:
 		return text
@@ -315,11 +308,6 @@ static func _substitute_shield_token(text: String, val: int, caster: Unit) -> St
 	return result
 
 
-## "[Value + Highest Card in Hand / N]": the total sits right before the word it modifies
-## (Style A, Slay the Spire: "Deal 7 damage") and the short rule is tucked at the end of
-## the sentence. The division is written as an explicit float division: two ints would
-## raise the `integer_division` warning, and this repo fixes warnings rather than
-## suppressing them.
 static func _substitute_half_card_token(text: String, val: int, state: GameState, exclude_card: Card) -> String:
 	var rx := RegEx.new()
 	rx.compile("\\[Value\\s*\\+\\s*Highest\\s+Card(?:\\s+in\\s+Hand)?\\s*/\\s*(\\d+)\\]")
@@ -337,8 +325,6 @@ static func _substitute_half_card_token(text: String, val: int, state: GameState
 		result = _place_clause_hint(result, hand_match.get_string(0), _num_bb(val + bonus), hand_hint)
 	return result
 
-## "[Value / N + M]" and "[Value x N]" / "[Value * N]": plain arithmetic on the resolved
-## value, in place.
 static func _substitute_arithmetic_tokens(text: String, val: int) -> String:
 	var result: String = text
 	var div_add_rx := RegEx.new()
@@ -357,9 +343,9 @@ static func _substitute_arithmetic_tokens(text: String, val: int) -> String:
 	return result
 
 
-## The generic single-operator brackets: [Value], [Value + N], [Value - N], [Value * N],
-## [Value / N]. The 'x' form and the compound expressions are handled above, so this one
-## only ever sees a literal operator.
+# The generic single-operator brackets: [Value], [Value + N], [Value - N], [Value * N],
+# [Value / N]. The 'x' form and the compound expressions are handled above, so this one
+# only ever sees a literal operator.
 static func _substitute_bracket_tokens(text: String, val: int) -> String:
 	var rx := RegEx.new()
 	rx.compile("\\[\\s*[Vv]alue\\s*(?:([+\\-*/])\\s*(\\d+))?\\s*\\]")
@@ -376,8 +362,6 @@ static func _substitute_bracket_tokens(text: String, val: int) -> String:
 		result = result.replace(m.get_string(0), _num_bb(n))
 	return result
 
-## The "[N + Highest Card in Hand]" family (Ultimates like Striker's): the resolved total
-## goes where the token was, with the rule kept as a short hint.
 static func _substitute_highest_card_token(text: String, state: GameState, exclude_card: Card) -> String:
 	if state == null:
 		return text
@@ -393,10 +377,10 @@ static func _substitute_highest_card_token(text: String, state: GameState, exclu
 	return result
 
 
-## The prose placeholders: `{value}`, "card's value", "card value", "dice value",
-## "rolled value". A single-effect skill prints the value that effect computed; anything
-## longer falls back to the raw skill value, because one number cannot speak for several
-## effects.
+# The prose placeholders: `{value}`, "card's value", "card value", "dice value",
+# "rolled value". A single-effect skill prints the value that effect computed; anything
+# longer falls back to the raw skill value, because one number cannot speak for several
+# effects.
 static func _substitute_value_phrases(text: String, val: int, primary_computed: int, blocks: Array[SkillEffect]) -> String:
 	var rx := RegEx.new()
 	rx.compile("(?i)(\\{value\\}|card's value|card value|dice value|rolled value)")
@@ -406,12 +390,6 @@ static func _substitute_value_phrases(text: String, val: int, primary_computed: 
 	return result
 
 
-## Style A (Slay the Spire): keep the resolved number glued to the word right after
-## it and tuck the short rule at the end of the sentence that contains the token.
-## "Deal 7 damage to an enemy (+half of highest card in hand)." rather than
-## "Deal 7 (+half of highest card in hand) damage to an enemy." The first "." or
-## newline at/after the token marks the sentence end; without one the hint goes to
-## the end of the text.
 static func _place_clause_hint(text: String, token: String, number_bb: String, hint: String) -> String:
 	var idx: int = text.find(token)
 	if idx < 0:

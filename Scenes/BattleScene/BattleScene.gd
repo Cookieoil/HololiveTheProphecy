@@ -1,4 +1,3 @@
-# BattleScene.gd
 class_name BattleScene
 extends GameUI
 
@@ -61,8 +60,8 @@ var consent_layer: CanvasLayer
 ## Background uploader for the telemetry outbox (Stage 2). Does nothing until
 ## `telemetry/endpoint` is configured in project settings.
 var telemetry_uploader: TelemetryUploader
-## True only while GameManager awaits a player action: the one window in which a
-## debug tool may be applied, because the turn loop is sitting on the action queue.
+# True only while GameManager awaits a player action: the one window in which a
+# debug tool may be applied, because the turn loop is sitting on the action queue.
 var _awaiting_player_action: bool = false
 var _intent_cache: Dictionary[Unit, Dictionary] = {}
 
@@ -172,7 +171,6 @@ func play_unit_skill(unit: Unit, skill_index: int, rank: int = 0, lead: float = 
 		return
 	await unit_ui.play_skill_animation(skill_index, rank, lead)
 
-# GameUI ultimate override
 func play_unit_ultimate(unit: Unit) -> void:
 	var uui := _get_unit_ui(unit)  # existing Unit -> UnitUI lookup
 	if uui != null:
@@ -219,8 +217,8 @@ func _update_top_bar(state: GameState) -> void:
 	discard_value_label.text = str(state.discard.size())
 
 
-## The top-bar action buttons are flat icons, so they light up while the pointer is over
-## them instead of drawing a hover chrome - the cue that they are clickable.
+# The top-bar action buttons are flat icons, so they light up while the pointer is over
+# them instead of drawing a hover chrome - the cue that they are clickable.
 func _setup_icon_button_hover(button: Button) -> void:
 	button.mouse_entered.connect(func() -> void: button.self_modulate = ICON_BUTTON_HOVER_TINT)
 	button.mouse_exited.connect(func() -> void: button.self_modulate = Color.WHITE)
@@ -447,14 +445,14 @@ func _sync_unit_row(container: HBoxContainer, units: Array[Unit], is_ally: bool)
 
 
 #region Debug Menu
-## Tester overlay (Debug button + F1). Everything it asks for is routed through the
-## normal action queue, so a debug tool is handled by exactly the same turn-loop code
-## as a real action and can never desynchronise the wave machine, the enemy intents
-## or the HUD.
-##
-## The overlay only ever exists in a debug build: `_debug_tools_allowed()` combines the
-## inspector toggle with the build type, so a release export cannot mount the panel or
-## emit a "debug" action even if `debug_menu_enabled` was left on.
+# Tester overlay (Debug button + F1). Everything it asks for is routed through the
+# normal action queue, so a debug tool is handled by exactly the same turn-loop code
+# as a real action and can never desynchronise the wave machine, the enemy intents
+# or the HUD.
+#
+# The overlay only ever exists in a debug build: `_debug_tools_allowed()` combines the
+# inspector toggle with the build type, so a release export cannot mount the panel or
+# emit a "debug" action even if `debug_menu_enabled` was left on.
 func _debug_tools_allowed() -> bool:
 	return debug_menu_enabled and GameManager.debug_tools_enabled()
 
@@ -471,8 +469,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	_on_debug_button_pressed()
 
 
-## Builds the tester overlay. The panel is created in code, so the battle scene has
-## no extra nodes to keep in sync and the .tscn only carries the toggle button.
+# Builds the tester overlay. The panel is created in code, so the battle scene has
+# no extra nodes to keep in sync and the .tscn only carries the toggle button.
 func _setup_debug_menu() -> void:
 	if not _debug_tools_allowed():
 		debug_layer.visible = false
@@ -495,7 +493,7 @@ func _on_debug_button_pressed() -> void:
 	_refresh_debug_menu()
 
 
-## The panel can close itself, so the toggle's arrow always matches its state.
+# The panel can close itself, so the toggle's arrow always matches its state.
 func _sync_debug_toggle() -> void:
 	if debug_menu == null or debug_button == null:
 		return
@@ -507,8 +505,6 @@ func _set_debug_interactive(interactive: bool) -> void:
 		debug_menu.set_gameplay_enabled(interactive)
 
 
-## A tool was pressed. It goes onto the action queue as a normal "debug" action,
-## which the turn loop then validates and applies (see GameManager).
 func _on_debug_command_requested(command: String, args: Dictionary) -> void:
 	if debug_menu == null or not _debug_tools_allowed() or not _awaiting_player_action:
 		return
@@ -530,7 +526,7 @@ func _debug_state() -> GameState:
 	return game_manager.state
 
 
-## Read-only numbers for the panel, built here so the panel needs no game access.
+# Read-only numbers for the panel, built here so the panel needs no game access.
 func _debug_snapshot(state: GameState) -> Dictionary:
 	return {
 		"hand": state.hand.size(),
@@ -548,9 +544,9 @@ func _debug_snapshot(state: GameState) -> Dictionary:
 	}
 
 
-## Target list for the Units tab: both rows plus every individual slot. The payload
-## is scope + slot, so the panel never holds a Unit reference that a wave respawn
-## could leave stale.
+# Target list for the Units tab: both rows plus every individual slot. The payload
+# is scope + slot, so the panel never holds a Unit reference that a wave respawn
+# could leave stale.
 func _build_debug_targets(state: GameState) -> Array[Dictionary]:
 	var targets: Array[Dictionary] = []
 	targets.append({"label": "All allies", "scope": DebugMenuPopup.Scope.ALLIES, "slot": -1})
@@ -565,11 +561,11 @@ func _build_debug_targets(state: GameState) -> Array[Dictionary]:
 
 
 #region Battle Result
-## Builds the end-of-battle cutscene in code and mounts it on its own CanvasLayer.
-## Layer 30 sits above the HUD (2), the Moxie rails (3), the tooltip layer (10) and
-## the debug palette (20), so the result banner owns the screen and no leftover
-## glow or tooltip can draw over it. Built in code for the same reason as the
-## debug menu: the .tscn carries no extra nodes to keep in sync.
+# Builds the end-of-battle cutscene in code and mounts it on its own CanvasLayer.
+# Layer 30 sits above the HUD (2), the Moxie rails (3), the tooltip layer (10) and
+# the debug palette (20), so the result banner owns the screen and no leftover
+# glow or tooltip can draw over it. Built in code for the same reason as the
+# debug menu: the .tscn carries no extra nodes to keep in sync.
 func _setup_result_overlay() -> void:
 	result_layer = CanvasLayer.new()
 	result_layer.name = "ResultLayer"
@@ -588,9 +584,9 @@ func _setup_result_overlay() -> void:
 	result_layer.add_child(result_overlay)
 
 
-## "Play Again": restart from a clean scene. Reloading rebuilds GameManager,
-## GameState and the whole board, so nothing from the finished battle (Moxie,
-## intents, hand, shields) can leak into the new run.
+# "Play Again": restart from a clean scene. Reloading rebuilds GameManager,
+# GameState and the whole board, so nothing from the finished battle (Moxie,
+# intents, hand, shields) can leak into the new run.
 func _on_restart_requested() -> void:
 	_awaiting_player_action = false
 	get_tree().reload_current_scene()
@@ -607,8 +603,8 @@ func _debug_target_entry(code: String, unit: Unit, slot: int, is_ally: bool) -> 
 
 
 #region Telemetry Consent
-## Builds the disclosure in code and mounts it on its own top layer (35), above
-## the HUD, the tooltip layer and the debug palette, so nothing can draw over it.
+# Builds the disclosure in code and mounts it on its own top layer (35), above
+# the HUD, the tooltip layer and the debug palette, so nothing can draw over it.
 func _setup_consent_gate() -> void:
 	consent_layer = CanvasLayer.new()
 	consent_layer.name = "ConsentLayer"
@@ -624,9 +620,9 @@ func _setup_consent_gate() -> void:
 	consent_layer.add_child(consent_popup)
 
 
-## Shows the disclosure only when it still has to be answered and the run is not
-## headless (so automated gates never block on a modal). Callers `await` this to
-## hold the battle until the player decides.
+# Shows the disclosure only when it still has to be answered and the run is not
+# headless (so automated gates never block on a modal). Callers `await` this to
+# hold the battle until the player decides.
 func _run_consent_gate() -> void:
 	if not _should_prompt_consent():
 		telemetry_uploader.drain()
@@ -638,8 +634,8 @@ func _run_consent_gate() -> void:
 		telemetry_uploader.drain()
 
 
-## Builds the background outbox uploader. It is inert (no request at all) until a
-## `telemetry/endpoint` is set, so a local-only build never talks to a network.
+# Builds the background outbox uploader. It is inert (no request at all) until a
+# `telemetry/endpoint` is set, so a local-only build never talks to a network.
 func _setup_telemetry_uploader() -> void:
 	telemetry_uploader = TelemetryUploader.new()
 	telemetry_uploader.name = "TelemetryUploader"
@@ -649,17 +645,17 @@ func _setup_telemetry_uploader() -> void:
 	EventBus.game_over.connect(_on_game_over_drain)
 
 
-## Drains the outbox as soon as a battle ends. `game_over` fires after
-## `TelemetryManager.end_run`, so the finished run is already sealed by now.
+# Drains the outbox as soon as a battle ends. `game_over` fires after
+# `TelemetryManager.end_run`, so the finished run is already sealed by now.
 func _on_game_over_drain(_victory: bool) -> void:
 	if telemetry_uploader != null:
 		telemetry_uploader.drain()
 
 
-## The disclosure is shown once per *launch*, not once ever, so a returning player
-## still sees what they are allowing and can change their mind. A scene reload -
-## "Play Again" - belongs to the same launch and is skipped by the popup's own
-## launch flag. Headless runs never block on a modal.
+# The disclosure is shown once per *launch*, not once ever, so a returning player
+# still sees what they are allowing and can change their mind. A scene reload -
+# "Play Again" - belongs to the same launch and is skipped by the popup's own
+# launch flag. Headless runs never block on a modal.
 func _should_prompt_consent() -> bool:
 	if DisplayServer.get_name() == "headless":
 		return false

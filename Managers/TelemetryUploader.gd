@@ -19,9 +19,6 @@ extends Node
 ## the key is sent as both `apikey` and `Authorization: Bearer`, which are the two the
 ## Supabase gateway and the Edge function's JWT check read. With no endpoint the game
 ## stays local-only and this node does nothing at all.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 #region Signals
 ## Emitted after one drain pass: `sent` files moved to the archive, `failed` kept in
@@ -78,8 +75,8 @@ var last_rejected: int = 0
 
 #region Private Variables
 var _http: HTTPRequest
-## One-shot retry clock. A Timer node (not SceneTreeTimer) so it pauses with the
-## scene and is freed with the uploader instead of firing into a dead node.
+# One-shot retry clock. A Timer node (not SceneTreeTimer) so it pauses with the
+# scene and is freed with the uploader instead of firing into a dead node.
 var _retry_timer: Timer
 var _busy: bool = false
 var _pending_files: PackedStringArray = PackedStringArray()
@@ -89,7 +86,6 @@ var _current_index: int = 0
 var _sent: int = 0
 var _failed: int = 0
 var _rejected: int = 0
-## Current retry wait, doubled after every failed pass up to RETRY_MAX_DELAY.
 var _retry_delay: float = RETRY_DELAY
 #endregion
 
@@ -178,7 +174,7 @@ func drain() -> void:
 
 
 #region Private Methods
-## The `.jsonl` runs in one directory. Sorted so a pass is deterministic.
+# The `.jsonl` runs in one directory. Sorted so a pass is deterministic.
 func _list_files(dir_path: String) -> PackedStringArray:
 	var files: PackedStringArray = PackedStringArray()
 	var dir: DirAccess = DirAccess.open(dir_path)
@@ -190,10 +186,10 @@ func _list_files(dir_path: String) -> PackedStringArray:
 	return files
 
 
-## Recovers a run the game never got to seal. With a server configured the sink is
-## HttpBatchSink, which only promotes a run to the outbox in `close()`, so anything
-## still in the spool is a crash orphan. Without an endpoint the spool *is* the
-## record (Stage 1, read by Tools/analyze_telemetry.py), so it is left alone.
+# Recovers a run the game never got to seal. With a server configured the sink is
+# HttpBatchSink, which only promotes a run to the outbox in `close()`, so anything
+# still in the spool is a crash orphan. Without an endpoint the spool *is* the
+# record (Stage 1, read by Tools/analyze_telemetry.py), so it is left alone.
 func _promote_orphans() -> void:
 	if endpoint().is_empty():
 		return
@@ -201,7 +197,6 @@ func _promote_orphans() -> void:
 		_move_to(outbox_path(), file_name, spool_path())
 
 
-## Moves on to the next queued file, skipping (and archiving) empty ones.
 func _next_file() -> void:
 	while not _pending_files.is_empty():
 		var file_name: String = _pending_files[0]
@@ -262,11 +257,11 @@ func _post_current() -> void:
 		_fail_current()
 
 
-## Supabase reads the anon key twice: `apikey` at the API gateway and
-## `Authorization: Bearer` at the Edge function's JWT check. Sending only `apikey` is a
-## 401 on the default deployment (`supabase functions deploy telemetry-ingest`), which is
-## why both are sent. Both carry the same public, client-safe key - the service role key
-## never leaves the server - so neither header is a secret.
+# Supabase reads the anon key twice: `apikey` at the API gateway and
+# `Authorization: Bearer` at the Edge function's JWT check. Sending only `apikey` is a
+# 401 on the default deployment (`supabase functions deploy telemetry-ingest`), which is
+# why both are sent. Both carry the same public, client-safe key - the service role key
+# never leaves the server - so neither header is a secret.
 func _headers() -> PackedStringArray:
 	var key: String = anon_key()
 	if key.is_empty():
@@ -278,8 +273,8 @@ func _headers() -> PackedStringArray:
 	])
 
 
-## Drives one batch through an injected transport, so a suite can exercise every
-## status code without opening a socket.
+# Drives one batch through an injected transport, so a suite can exercise every
+# status code without opening a socket.
 func _apply_transport(url: String, body: String) -> void:
 	var raw: Variant = transport_override.call(url, anon_key(), body)
 	if not (raw is Array):
@@ -305,7 +300,6 @@ func _coerce_int(values: Array, index: int, fallback: int) -> int:
 	return fallback
 
 
-## One place decides what a response means, whichever transport produced it.
 func _apply_response(result: int, code: int) -> void:
 	if _is_success(result, code):
 		_advance_batch()
@@ -320,15 +314,15 @@ func _is_success(result: int, code: int) -> bool:
 	return result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
 
 
-## A retry can help: the connection dropped, the server timed out or throttled, or it is
-## temporarily broken.
-##
-## 401/403 belong here rather than with the quarantined codes: they mean *our* credential
-## (or the server's JWT setting) is wrong, not that the batch is bad. A redeploy or a
-## rotated key fixes them, and quarantining real player runs over a deployment mistake
-## would throw the data away for good, so the file stays queued instead.
-##
-## Any other 4xx is the batch itself, and sending the same bytes again cannot help.
+# A retry can help: the connection dropped, the server timed out or throttled, or it is
+# temporarily broken.
+#
+# 401/403 belong here rather than with the quarantined codes: they mean *our* credential
+# (or the server's JWT setting) is wrong, not that the batch is bad. A redeploy or a
+# rotated key fixes them, and quarantining real player runs over a deployment mistake
+# would throw the data away for good, so the file stays queued instead.
+#
+# Any other 4xx is the batch itself, and sending the same bytes again cannot help.
 func _is_transient(result: int, code: int) -> bool:
 	if result != HTTPRequest.RESULT_SUCCESS:
 		return true
@@ -339,7 +333,6 @@ func _is_transient(result: int, code: int) -> bool:
 	return code >= 500
 
 
-## This batch is stored: move to the next one, or archive the finished file.
 func _advance_batch() -> void:
 	_current_index += 1
 	if _current_index < _current_batches.size():
@@ -353,8 +346,8 @@ func _advance_batch() -> void:
 	_next_file()
 
 
-## Moves an uploaded run out of the outbox. Returns false when it could not be
-## moved, so the caller keeps it queued instead of pretending it was delivered.
+# Moves an uploaded run out of the outbox. Returns false when it could not be
+# moved, so the caller keeps it queued instead of pretending it was delivered.
 func _archive(file_name: String) -> bool:
 	if not _move_to(archive_path(), file_name, outbox_path()):
 		return false
@@ -362,8 +355,8 @@ func _archive(file_name: String) -> bool:
 	return true
 
 
-## Parks a batch the server refused outright so it cannot block the queue, then
-## carries on with the next file.
+# Parks a batch the server refused outright so it cannot block the queue, then
+# carries on with the next file.
 func _reject_current() -> void:
 	if not _move_to(rejected_path(), _current_file, outbox_path()):
 		_fail_current()
@@ -373,8 +366,8 @@ func _reject_current() -> void:
 	_next_file()
 
 
-## Moves one file between two telemetry directories. Returns false when the move
-## failed, so a caller never assumes a file was delivered or parked.
+# Moves one file between two telemetry directories. Returns false when the move
+# failed, so a caller never assumes a file was delivered or parked.
 func _move_to(target_dir: String, file_name: String, source_dir: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(target_dir))
 	var error: int = DirAccess.rename_absolute(
@@ -384,7 +377,7 @@ func _move_to(target_dir: String, file_name: String, source_dir: String) -> bool
 	return error == OK
 
 
-## A failed request keeps the file in the outbox so the next pass retries it.
+# A failed request keeps the file in the outbox so the next pass retries it.
 func _fail_current() -> void:
 	_failed += 1
 	_pending_files = PackedStringArray()
@@ -413,8 +406,8 @@ func _reset_backoff() -> void:
 	_retry_delay = RETRY_DELAY
 
 
-## Keeps the local diagnostic archive bounded: the server holds the record, so the
-## oldest delivered runs are dropped once there are more than `archive_keep`.
+# Keeps the local diagnostic archive bounded: the server holds the record, so the
+# oldest delivered runs are dropped once there are more than `archive_keep`.
 func _prune_archive() -> void:
 	var names: PackedStringArray = _list_files(archive_path())
 	if names.size() <= archive_keep:

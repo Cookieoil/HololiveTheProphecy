@@ -2,9 +2,6 @@ class_name TriageParserTest
 extends GdUnitTestSuite
 ## Locks the task-intake rules (Tools/TriageParser.gd): every threshold, the ordering,
 ## the per-kind cap and the issue marker that makes filing idempotent.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 func _kinds(tasks: Array[Dictionary]) -> PackedStringArray:
 	var kinds: PackedStringArray = PackedStringArray()
@@ -20,7 +17,6 @@ func _first_of(tasks: Array[Dictionary], kind: String) -> Dictionary:
 	return {}
 
 
-## A report carrying one of every telemetry signal the rules look for.
 func _report() -> Dictionary:
 	return {
 		"runs": {

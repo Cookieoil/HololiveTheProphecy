@@ -1,4 +1,3 @@
-# res://Scenes/HUD/TooltipIconCatalog.gd
 class_name TooltipIconCatalog
 extends Resource
 ## Inline icon registry for tooltip descriptions (SkillTooltipPopup bodies).
@@ -14,9 +13,6 @@ extends Resource
 ##
 ## Unknown tokens are stripped instead of leaking "{icon:...}" to the player, and
 ## previously written BBCode (colors, font sizes, [img] payloads) is never rewritten.
-##
-## @author TheGreatJellyfish
-## @version 11/16/2026
 
 #region Constants
 ## Inline icon size tuned for the 13px body / 14px bold tooltip font.
@@ -53,8 +49,8 @@ const TAG_CLOSE: String = "[/img]"
 #endregion
 
 #region Lifecycle Methods
-## Registers the two shipped sample statuses so a bare `TooltipIconCatalog.new()`
-## already formats correctly. Entries authored in a .tres replace this array.
+# Registers the two shipped sample statuses so a bare `TooltipIconCatalog.new()`
+# already formats correctly. Entries authored in a .tres replace this array.
 func _init() -> void:
 	register_default_entries()
 #endregion
@@ -119,7 +115,6 @@ func _find_authored_entry(key: String) -> TooltipIconEntry:
 	return null
 
 
-## Statuses registered in StatusIcons.tres but not in `entries`.
 func _build_status_fallback_entry(key: String) -> TooltipIconEntry:
 	if fallback_status_catalog == null:
 		return null
@@ -139,8 +134,8 @@ func _build_status_fallback_entry(key: String) -> TooltipIconEntry:
 	return entry
 
 
-## Card categories ("damage", "shield", ...) render as pure glyphs and never
-## auto-link prose, so existing sentences keep reading naturally.
+# Card categories ("damage", "shield", ...) render as pure glyphs and never
+# auto-link prose, so existing sentences keep reading naturally.
 func _build_category_fallback_entry(key: String) -> TooltipIconEntry:
 	if fallback_category_catalog == null:
 		return null
@@ -156,7 +151,6 @@ func _build_category_fallback_entry(key: String) -> TooltipIconEntry:
 	return entry
 
 
-## Replaces {icon:id} / {kw:id} / {icon_only:id}; unknown ids collapse cleanly.
 func _resolve_explicit_tokens(text: String, icon_size: int) -> String:
 	if not text.contains("{"):
 		return text
@@ -190,7 +184,7 @@ func _resolve_explicit_tokens(text: String, icon_size: int) -> String:
 	return out
 
 
-## Walks the string tag-by-tag so only real prose runs are keyword-scanned.
+# Walks the string tag-by-tag so only real prose runs are keyword-scanned.
 func _apply_keyword_links(text: String, icon_size: int) -> String:
 	var index: Dictionary[String, TooltipIconEntry] = _build_keyword_index()
 	if index.is_empty():
@@ -268,7 +262,7 @@ func _lookup_index(index: Dictionary[String, TooltipIconEntry], key: String) -> 
 	return null
 
 
-## Longest keyword first so "true damage" wins over "damage".
+# Longest keyword first so "true damage" wins over "damage".
 func _build_keyword_index() -> Dictionary[String, TooltipIconEntry]:
 	var index: Dictionary[String, TooltipIconEntry] = {}
 	for entry: TooltipIconEntry in entries:
@@ -302,7 +296,7 @@ func _escape_regex(text: String) -> String:
 	return escaped
 
 
-## Returns the lowercase tag name for a whitelisted BBCode tag, "" otherwise.
+# Returns the lowercase tag name for a whitelisted BBCode tag, "" otherwise.
 func _bbcode_tag_name(tag: String) -> String:
 	if not tag.begins_with("[") or not tag.ends_with("]"):
 		return ""
@@ -324,7 +318,7 @@ func _bbcode_tag_name(tag: String) -> String:
 	return ""
 
 
-## Only used after a token was removed, so "Deal  4" becomes "Deal 4".
+# Only used after a token was removed, so "Deal  4" becomes "Deal 4".
 func _collapse_repeated_spaces(text: String) -> String:
 	var result: String = text
 	while result.contains("  "):

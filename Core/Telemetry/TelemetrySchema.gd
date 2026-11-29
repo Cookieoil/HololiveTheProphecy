@@ -7,9 +7,6 @@ extends RefCounted
 ## The vocabulary is deliberately opinionated: a snapshot always carries stable
 ## ids (unit_id / skill_id) rather than display names, so renamed or localised
 ## content never breaks a historical metric.
-##
-## @author TheGreatJellyfish
-## @version 11/26/2026
 
 #region Constants
 const SCHEMA_VERSION: int = 1

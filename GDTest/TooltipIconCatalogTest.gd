@@ -3,18 +3,14 @@ extends GdUnitTestSuite
 ## Tests for the inline tooltip icon system (TooltipIconCatalog + TooltipIconEntry).
 ## Covers: left-of-keyword icons (LoR style), pure glyphs (Riftbound style),
 ## explicit {icon:...} tokens, unknown-token stripping and BBCode safety.
-##
-## @author TheGreatJellyfish
-## @version 11/16/2026
 
 const CATALOG_PATH: String = "res://Scenes/BattleScene/Assets/TooltipIcons.tres"
 
-## Fresh (uncached) catalog so a test can safely mutate entries.
+# Fresh (uncached) catalog so a test can safely mutate entries.
 func _fresh_catalog() -> TooltipIconCatalog:
 	return TooltipIconCatalog.new()
 
 
-## Catalog authored in TooltipIcons.tres (wired into BattleScene.tscn).
 func _authored_catalog() -> TooltipIconCatalog:
 	return load(CATALOG_PATH) as TooltipIconCatalog
 

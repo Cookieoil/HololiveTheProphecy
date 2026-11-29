@@ -32,9 +32,6 @@ extends SceneTree
 ##
 ## Exit code 0 = artifacts written (or already up to date), 1 = write failure,
 ## stale artifact or missing source.
-##
-## @author TheGreatJellyfish
-## @version 11/18/2026
 
 #region Constants
 const ROOT_DIR: String = "res://"
@@ -107,7 +104,6 @@ func _initialize() -> void:
 #endregion
 
 #region Private Methods
-## `-- --output-dir res://somewhere` keeps tests out of the committed Docs/.
 func _read_output_dir(user_args: PackedStringArray) -> String:
 	for i: int in range(user_args.size()):
 		if user_args[i] == ARG_OUTPUT_DIR and i + 1 < user_args.size():
@@ -129,8 +125,8 @@ func _map_dir() -> String:
 	return _docs_dir + "/" + MAP_DIR_NAME
 
 
-## res:// path -> file content, so --check and the writer share one source of
-## truth and can never disagree about what "up to date" means.
+# res:// path -> file content, so --check and the writer share one source of
+# truth and can never disagree about what "up to date" means.
 func _build_artifacts(global_signals: Array[Dictionary], scenes: Array[Dictionary], data_files: Array[Dictionary]) -> Dictionary:
 	var artifacts: Dictionary = {}
 	var used_by: Dictionary = _build_used_by()
@@ -202,8 +198,8 @@ func _matches_artifact(res_path: String, expected: String) -> bool:
 	return _normalized_text(res_path) == expected
 
 
-## Pages under Docs/map/ that belong to no current source file (deleted or
-## renamed script), so a stale page can never be read as the truth.
+# Pages under Docs/map/ that belong to no current source file (deleted or
+# renamed script), so a stale page can never be read as the truth.
 func _orphan_pages(artifacts: Dictionary) -> PackedStringArray:
 	var existing: PackedStringArray = PackedStringArray()
 	_collect(_map_dir(), ".md", existing)
@@ -260,29 +256,25 @@ func _write_artifacts(artifacts: Dictionary) -> int:
 	return 0
 
 
-## <docs dir>/map/Core/Card.gd -> <docs dir>/map/Core/Card.md
 func _script_page_path(repo_path_value: String) -> String:
 	return _map_dir() + "/" + CodeIndexParser.script_page_file(repo_path_value)
 
 
-## <docs dir>/map/Scenes/.../BattleScene.tscn -> .../BattleScene.scene.md
 func _scene_page_path(repo_path_value: String) -> String:
 	return _map_dir() + "/" + CodeIndexParser.scene_page_file(repo_path_value)
 
 
-## Link from a generated page back up to the map file, wherever the output went.
 func _up_to_map_link(repo_path_value: String) -> String:
 	var depth: int = repo_path_value.get_base_dir().count("/") + 2
 	return "../".repeat(depth) + MAP_FILE_NAME
 
 
-## Link from the map (which sits beside the map directory) to one of its pages.
 func _map_link(page_res_path: String) -> String:
 	return page_res_path.substr(_docs_dir.length() + 1)
 
 
-## Deletes folders left empty under Docs/map/ after a page was orphaned, so a
-## rename or a delete cannot leave a stray empty directory in the tree.
+# Deletes folders left empty under Docs/map/ after a page was orphaned, so a
+# rename or a delete cannot leave a stray empty directory in the tree.
 func _prune_empty_map_dirs() -> void:
 	var dirs: PackedStringArray = PackedStringArray()
 	_collect_dirs(_map_dir(), dirs)
@@ -426,8 +418,6 @@ func _compact_regions(regions: PackedStringArray) -> String:
 	return " · ".join(head) + " · (+%d more)" % [regions.size() - MAX_REGIONS_LISTED]
 
 
-## Every EventBus signal with the scripts that emit it and the scripts that
-## listen to it: the fastest way to see the blast radius of a signal change.
 func _collect_global_signals() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var bus_info: Dictionary = _find_info(EVENT_BUS_PATH)
@@ -461,8 +451,8 @@ func _collect_global_signals() -> Array[Dictionary]:
 	return result
 
 
-## Scene summary plus its full node tree, so @onready paths and instanced scenes
-## can be checked without opening the .tscn.
+# Scene summary plus its full node tree, so @onready paths and instanced scenes
+# can be checked without opening the .tscn.
 func _collect_scenes() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for res_path: String in _scene_paths:
@@ -616,8 +606,8 @@ func _append_dependencies(out: PackedStringArray, info: Dictionary, used_by: Dic
 	out.append("")
 
 
-## One page per scene: the node tree, so @onready paths and instanced scenes can
-## be checked without opening the .tscn.
+# One page per scene: the node tree, so @onready paths and instanced scenes can
+# be checked without opening the .tscn.
 func _render_scene_page(scene: Dictionary) -> String:
 	var path_value: String = CodeIndexParser.dict_string(scene, "path")
 	var out: PackedStringArray = PackedStringArray()
@@ -689,8 +679,6 @@ func _declaration_text(record: Dictionary, with_value: bool) -> String:
 	return text
 
 
-## Public functions keep their full signature; private ones are listed as
-## `name + line` only, which is enough to jump straight to the implementation.
 func _append_functions(out: PackedStringArray, functions: Array) -> void:
 	if functions.is_empty():
 		return
@@ -711,8 +699,8 @@ func _append_functions(out: PackedStringArray, functions: Array) -> void:
 	_append_section(out, "Private", private_parts)
 
 
-## One public entry: the full signature, so a page reader knows what a function takes and
-## returns without opening the script.
+# One public entry: the full signature, so a page reader knows what a function takes and
+# returns without opening the script.
 func _public_function_line(record: Dictionary, name_value: String) -> String:
 	var prefix: String = "static " if CodeIndexParser.dict_bool(record, "static") else ""
 	var text: String = "L%s `%s%s(%s)" % [
@@ -731,8 +719,8 @@ func _public_function_line(record: Dictionary, name_value: String) -> String:
 	return text
 
 
-## A titled bullet list. Skipped entirely when there is nothing to list, so a page never
-## carries an empty heading.
+# A titled bullet list. Skipped entirely when there is nothing to list, so a page never
+# carries an empty heading.
 func _append_section(out: PackedStringArray, title: String, parts: PackedStringArray) -> void:
 	if parts.is_empty():
 		return

@@ -19,9 +19,6 @@ extends RefCounted
 ## what lets a test drive a command without running `setup_game()` first.
 ##
 ## Command ids are the CMD_* constants on DebugMenuPopup; the two lists stay in sync.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 #region Signals
 ## The command needs the enemy intents re-rolled (and the new ones shown).
@@ -75,8 +72,6 @@ func apply(action: Dictionary, state: GameState, ui: GameUI) -> void:
 
 
 #region Private Methods
-## The hand, deck and resource tools: everything that changes what the player is
-## holding or what they can spend. Returns false when the command is not one of them.
 func _apply_hand_command(command: String, args: Dictionary, state: GameState, ui: GameUI) -> bool:
 	match command:
 		"spawn_random":
@@ -111,8 +106,6 @@ func _apply_hand_command(command: String, args: Dictionary, state: GameState, ui
 	return true
 
 
-## The unit tools: HP, shield, Moxie and statuses on a resolved target set. Returns
-## false when the command is not one of them.
 func _apply_unit_command(command: String, args: Dictionary, state: GameState, ui: GameUI) -> bool:
 	match command:
 		"step_dice":
@@ -150,9 +143,6 @@ func _apply_unit_command(command: String, args: Dictionary, state: GameState, ui
 	return true
 
 
-## The tools that act on the turn machine rather than on a unit: the intents, the wave,
-## the result screen and the flag registry. Returns false when the command is not one
-## of them.
 func _apply_loop_command(command: String, args: Dictionary, state: GameState, ui: GameUI) -> bool:
 	match command:
 		"reroll_intents":
@@ -183,8 +173,6 @@ func log_line(ui: GameUI, message: String) -> void:
 
 
 #region Private Methods
-## Coerces a debug-command argument into an int: the tester tools receive their values
-## from UI controls and dictionaries, either of which can hold a float.
 func _to_int(value: Variant, fallback: int) -> int:
 	if value is int:
 		var int_value: int = value
@@ -204,7 +192,6 @@ func _to_int(value: Variant, fallback: int) -> int:
 	return fallback
 
 
-## Coerces a Variant into a Dictionary (payloads cross the UI boundary as Variant).
 func _to_dict(value: Variant) -> Dictionary:
 	if value is Dictionary:
 		var dict: Dictionary = value
@@ -212,10 +199,10 @@ func _to_dict(value: Variant) -> Dictionary:
 	return {}
 
 
-## Resolves a { "scope": int, "slot": int } payload into the affected units.
-## slot >= 0 always means one specific slot of its own row; slot -1 means the whole
-## scope. A payload with no target selects the ally row only, so a malformed command
-## can never sweep the whole board.
+# Resolves a { "scope": int, "slot": int } payload into the affected units.
+# slot >= 0 always means one specific slot of its own row; slot -1 means the whole
+# scope. A payload with no target selects the ally row only, so a malformed command
+# can never sweep the whole board.
 func _targets(state: GameState, args: Dictionary) -> Array[Unit]:
 	var result: Array[Unit] = []
 	var scope: int = _to_int(args.get("scope", SCOPE_ALLIES), SCOPE_ALLIES)
@@ -234,8 +221,8 @@ func _targets(state: GameState, args: Dictionary) -> Array[Unit]:
 	return result
 
 
-## Steps the dice size and re-rolls straight away, so the tester sees the new size now
-## instead of having to wait for the next turn.
+# Steps the dice size and re-rolls straight away, so the tester sees the new size now
+# instead of having to wait for the next turn.
 func _step_dice(state: GameState, ui: GameUI, args: Dictionary) -> void:
 	state.dice_size_modifier += _to_int(args.get("delta", 1), 1)
 	log_line(ui, "Dice size modifier: %+d (next rolls use d%d)." % [
@@ -244,7 +231,6 @@ func _step_dice(state: GameState, ui: GameUI, args: Dictionary) -> void:
 	intents_reroll_requested.emit()
 
 
-## "Striker 12/12, Healer 8/10" - the HP line every unit tool reports.
 func _hp_summary(units: Array[Unit]) -> String:
 	var parts := PackedStringArray()
 	for unit: Unit in units:

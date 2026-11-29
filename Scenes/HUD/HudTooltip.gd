@@ -1,4 +1,3 @@
-# res://Scenes/HUD/HudTooltip.gd
 class_name HudTooltip
 extends Control
 ## Content of the hover tooltip for one top-bar widget.
@@ -23,9 +22,6 @@ extends Control
 ## accent border and the padding are the tooltip theme's
 ## (`Scenes/HUD/HudTooltipTheme.tres`, wired up as the project theme) instead of this
 ## script's: the popup resolves that theme where a scene-level theme would not reach.
-##
-## @author TheGreatJellyfish
-## @version 11/20/2026
 
 #region Constants
 const TITLE_FONT_SIZE: int = 13
@@ -40,9 +36,9 @@ const BODY_COLOR: Color = Color(0.80, 0.85, 0.93)
 
 
 #region Lifecycle Methods
-## Engine hover hook: a Control that returns a Control here replaces the default theme
-## tooltip. The engine calls it every time it wants to show this widget's tooltip, so
-## the content is built fresh and is freed with the tooltip itself.
+# Engine hover hook: a Control that returns a Control here replaces the default theme
+# tooltip. The engine calls it every time it wants to show this widget's tooltip, so
+# the content is built fresh and is freed with the tooltip itself.
 func _make_custom_tooltip(for_text: String) -> Object:
 	return build_tooltip_content(for_text)
 #endregion
@@ -77,9 +73,9 @@ static func build_tooltip_content(for_text: String) -> Control:
 
 
 #region Private Methods
-## One line of the tooltip content. Deliberately not wrapped: a wrapping Label reports
-## the wrong minimum height before it has been laid out, and the engine sizes the
-## tooltip from that minimum, so a long line would be clipped instead of wrapped.
+# One line of the tooltip content. Deliberately not wrapped: a wrapping Label reports
+# the wrong minimum height before it has been laid out, and the engine sizes the
+# tooltip from that minimum, so a long line would be clipped instead of wrapped.
 static func _build_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text

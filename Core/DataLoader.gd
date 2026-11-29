@@ -9,9 +9,6 @@ extends RefCounted
 ##
 ## JSON stores enum values as readable strings ("deal_damage", "pick_n_enemy"),
 ## never numeric ordinals, so the files stay editable by hand or by an AI.
-##
-## @author TheGreatJellyfish
-## @version 11/16/2026
 
 #region Constants
 const JSON_DIR: String = "res://Data/json"
@@ -153,8 +150,7 @@ static func quit_code(code: int) -> void:
 #endregion
 
 #region Private Methods
-## Reads a JSON file whose root must be an object.
-## @return Dictionary - parsed object, or an empty Dictionary plus an error
+# Reads a JSON file whose root must be an object.
 static func _read_json_object(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		_errors.append("[DataLoader] missing data file: " + path)
@@ -173,9 +169,9 @@ static func _read_json_object(path: String) -> Dictionary:
 	return data
 
 
-## Deterministic SHA-256 over the five JSON data files, in a fixed order, so the
-## same balance numbers always produce the same hash on every machine. The raw
-## file text is hashed: any edit to a number, key or order changes the hash.
+# Deterministic SHA-256 over the five JSON data files, in a fixed order, so the
+# same balance numbers always produce the same hash on every machine. The raw
+# file text is hashed: any edit to a number, key or order changes the hash.
 static func _compute_balance_hash() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for path: String in [SKILLS_PATH, ALLIES_PATH, ENEMIES_PATH, WAVES_PATH, CONFIG_PATH]:
@@ -184,8 +180,8 @@ static func _compute_balance_hash() -> String:
 	return ("\n".join(parts)).sha256_text()
 
 
-## Reads a file as UTF-8 text, or "" when it is missing/unreadable. Used by the
-## balance hash, which must tolerate the same missing files the loader reports.
+# Reads a file as UTF-8 text, or "" when it is missing/unreadable. Used by the
+# balance hash, which must tolerate the same missing files the loader reports.
 static func _read_text(path: String) -> String:
 	if not FileAccess.file_exists(path):
 		return ""
@@ -197,14 +193,13 @@ static func _read_text(path: String) -> String:
 	return text
 
 
-## Coerces a JSON value into an int. JSON numbers always parse as float, so
-## every integer must be converted explicitly instead of assigned directly.
+# Coerces a JSON value into an int. JSON numbers always parse as float, so
+# every integer must be converted explicitly instead of assigned directly.
 static func _get_int(source: Dictionary, key: String, fallback: int) -> int:
 	var value: Variant = source.get(key, fallback)
 	return _to_int(value, fallback)
 
 
-## Coerces any JSON scalar (float, int, bool, String) into an int.
 static func _to_int(value: Variant, fallback: int) -> int:
 	if value is int:
 		var int_value: int = value
@@ -224,7 +219,6 @@ static func _to_int(value: Variant, fallback: int) -> int:
 	return fallback
 
 
-## Coerces a JSON value into a bool.
 static func _get_bool(source: Dictionary, key: String, fallback: bool) -> bool:
 	var value: Variant = source.get(key, fallback)
 	if value is bool:
@@ -246,7 +240,6 @@ static func _get_bool(source: Dictionary, key: String, fallback: bool) -> bool:
 	return fallback
 
 
-## Coerces a JSON value into a String.
 static func _get_string(source: Dictionary, key: String, fallback: String) -> String:
 	var value: Variant = source.get(key, fallback)
 	if value is String:
@@ -257,7 +250,6 @@ static func _get_string(source: Dictionary, key: String, fallback: String) -> St
 	return str(value)
 
 
-## Coerces a JSON array of strings into a PackedStringArray.
 static func _get_string_array(source: Dictionary, key: String) -> PackedStringArray:
 	var result: PackedStringArray = PackedStringArray()
 	var value: Variant = source.get(key, [])
@@ -271,14 +263,12 @@ static func _get_string_array(source: Dictionary, key: String) -> PackedStringAr
 	return result
 
 
-## Reads a JSON array field, tolerating missing or malformed values.
 static func _get_array(source: Dictionary, key: String) -> Array:
 	var value: Variant = source.get(key, [])
 	if value is Array:
 		var listed: Array = value
 		return listed
 	return []
-## skills.json -> { skill_id: SkillData } with every effect block embedded.
 static func _build_skills(skills_json: Dictionary) -> Dictionary:
 	var skills: Dictionary = {}
 	for skill_id: String in skills_json:
@@ -305,8 +295,6 @@ static func _build_skills(skills_json: Dictionary) -> Dictionary:
 	return skills
 
 
-## Routes every embedded effect of one skill into base_effects or
-## merged_effects, keeping the declared execution order.
 static func _add_effects(skill: SkillData, entry: Dictionary, skill_id: String) -> void:
 	var effects: Array = _sorted_effects(entry)
 	for item: Variant in effects:
@@ -324,8 +312,8 @@ static func _add_effects(skill: SkillData, entry: Dictionary, skill_id: String) 
 			_errors.append("[DataLoader] skills.json '%s' has unknown trigger '%s'" % [skill_id, trigger])
 
 
-## Returns the embedded effect list ordered by "order", falling back to the JSON
-## array order (and keeping array order for ties) so hand edits stay predictable.
+# Returns the embedded effect list ordered by "order", falling back to the JSON
+# array order (and keeping array order for ties) so hand edits stay predictable.
 static func _sorted_effects(entry: Dictionary) -> Array:
 	var raw_effects: Array = _get_array(entry, "effects")
 	if raw_effects.size() <= 1:
@@ -351,7 +339,6 @@ static func _sorted_effects(entry: Dictionary) -> Array:
 	return ordered
 
 
-## Builds one EffectBlock from its JSON object.
 static func _build_effect_block(data: Dictionary, skill_id: String) -> EffectBlock:
 	var context: String = "skills.json '%s' effect" % skill_id
 	var block: EffectBlock = EffectBlock.new()
@@ -392,15 +379,13 @@ static func _build_effect_block(data: Dictionary, skill_id: String) -> EffectBlo
 	return block
 
 
-## Looks a JSON enum string up in its map, reporting unknown values instead of
-## silently falling back (typos in a hand-edited JSON are caught immediately).
+# Looks a JSON enum string up in its map, reporting unknown values instead of
+# silently falling back (typos in a hand-edited JSON are caught immediately).
 static func _resolve_enum(source_map: Dictionary, key: String, fallback: Variant, context: String) -> Variant:
 	if not source_map.has(key):
 		_errors.append("[DataLoader] %s: unknown value '%s'" % [context, key])
 		return fallback
 	return source_map[key]
-## allies.json / enemies.json -> { unit_id: UnitData } with resolved skills.
-## @param default_is_enemy - used when a unit omits "is_enemy"
 static func _build_units(units_json: Dictionary, default_is_enemy: bool, skills: Dictionary) -> Dictionary:
 	var units: Dictionary = {}
 	for unit_id: String in units_json:
@@ -422,7 +407,6 @@ static func _build_units(units_json: Dictionary, default_is_enemy: bool, skills:
 	return units
 
 
-## Resolves one skill slot id against the loaded skills.
 static func _resolve_skill(entry: Dictionary, slot: String, skills: Dictionary, unit_id: String) -> SkillData:
 	var skill_id: String = _get_string(entry, slot, "").strip_edges()
 	if skill_id.is_empty():
@@ -434,7 +418,6 @@ static func _resolve_skill(entry: Dictionary, slot: String, skills: Dictionary, 
 	return skill
 
 
-## waves.json -> Array of Array[UnitData], applying hp/name overrides.
 static func _build_waves(waves_json: Dictionary, units: Dictionary) -> Array:
 	var waves: Array = []
 	var raw_waves: Array = _get_array(waves_json, "waves")
@@ -471,7 +454,7 @@ static func _build_waves(waves_json: Dictionary, units: Dictionary) -> Array:
 	return waves
 
 
-## Copies a UnitData template so wave overrides never mutate the base unit.
+# Copies a UnitData template so wave overrides never mutate the base unit.
 static func _clone_unit(original: UnitData) -> UnitData:
 	var clone: UnitData = UnitData.new()
 	clone.unit_id = original.unit_id
@@ -484,11 +467,11 @@ static func _clone_unit(original: UnitData) -> UnitData:
 	clone.max_moxie = original.max_moxie
 	clone.is_enemy = original.is_enemy
 	return clone
-## config.json -> normalised config Dictionary. Every number is converted from
-## the float JSON always produces, so GameState receives real ints.
-## Normalises res://Data/json/features.json through Core/FeatureFlags.gd and surfaces
-## its problems through get_errors(), so a malformed flag fails the data gate instead
-## of silently reading as off.
+# config.json -> normalised config Dictionary. Every number is converted from
+# the float JSON always produces, so GameState receives real ints.
+# Normalises res://Data/json/features.json through Core/FeatureFlags.gd and surfaces
+# its problems through get_errors(), so a malformed flag fails the data gate instead
+# of silently reading as off.
 static func _build_flags(raw: Dictionary) -> Dictionary:
 	var normalized: Dictionary = FeatureFlags.normalize(raw)
 	var raw_errors: Variant = normalized.get("errors")
@@ -503,9 +486,9 @@ static func _build_flags(raw: Dictionary) -> Dictionary:
 	return {}
 
 
-## The runtime config, built section by section - each helper owns its own diagnostics - and
-## keeping any key the loader does not know, so a setting can reach the game before the code
-## that reads it exists.
+# The runtime config, built section by section - each helper owns its own diagnostics - and
+# keeping any key the loader does not know, so a setting can reach the game before the code
+# that reads it exists.
 static func _build_config(config_json: Dictionary, units: Dictionary) -> Dictionary:
 	if config_json.is_empty():
 		_errors.append("[DataLoader] config.json is empty")
@@ -526,8 +509,6 @@ static func _build_config(config_json: Dictionary, units: Dictionary) -> Diction
 	return config
 
 
-## The decklist as [value, count] pairs. An entry that is not a pair is a typo in the file
-## and is reported; a count of 0 is a deliberate "no copies" and is dropped silently.
 static func _build_decklist(config_json: Dictionary) -> Array:
 	var decklist: Array = []
 	for entry: Variant in _get_array(config_json, "decklist"):
@@ -547,7 +528,6 @@ static func _build_decklist(config_json: Dictionary) -> Array:
 	return decklist
 
 
-## The die size for each turn, as ints (JSON hands every number over as a float).
 static func _build_dice_progression(config_json: Dictionary) -> Array[int]:
 	var progression: Array[int] = []
 	for entry: Variant in _get_array(config_json, "dice_progression"):
@@ -557,8 +537,8 @@ static func _build_dice_progression(config_json: Dictionary) -> Array[int]:
 	return progression
 
 
-## The ally ids the run starts with. A blank entry is padding in the file; an entry that
-## names no unit would be a slot the player cannot use, so that one is reported.
+# The ally ids the run starts with. A blank entry is padding in the file; an entry that
+# names no unit would be a slot the player cannot use, so that one is reported.
 static func _build_config_allies(config_json: Dictionary, units: Dictionary) -> Array:
 	var allies: Array = []
 	for entry: Variant in _get_array(config_json, "allies"):

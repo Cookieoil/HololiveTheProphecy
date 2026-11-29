@@ -8,9 +8,6 @@ extends GdUnitTestSuite
 ##     status tick) goes through one exit that wipes intents and Moxie
 ##   - the Victory / Defeat cutscene stays flat (SDR colours, no neon) and its
 ##     "Play Again" button asks the scene to restart
-##
-## @author TheGreatJellyfish
-## @version 11/25/2026
 
 
 ## Test double that records what GameManager asks the presentation to do.
@@ -63,7 +60,7 @@ func _make_unit_data(unit_name: String, is_enemy: bool, hp: int) -> UnitData:
 	return data
 
 
-## A skill that hits every enemy for a fixed amount, so a test can one-shot a wave.
+# A skill that hits every enemy for a fixed amount, so a test can one-shot a wave.
 func _make_nuke_skill(amount: int) -> SkillData:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = EffectBlock.Action.DEAL_DAMAGE
@@ -95,9 +92,6 @@ func _recorder(manager: GameManager) -> RecordingUI:
 	return manager.ui as RecordingUI
 
 
-## Builds a run of `wave_count` waves whose last one holds a single boss, and puts
-## the player on wave `current_wave` with one action and one odd card in hand.
-## @return the boss unit of the current wave
 func _prepare_wave(manager: GameManager, wave_count: int, current_wave: int) -> Unit:
 	var boss_data: UnitData = _make_unit_data("Final Boss", true, 30)
 	var ally_data: UnitData = _make_unit_data("Ally", false, 20)
@@ -510,13 +504,12 @@ func _make_overlay() -> BattleResultOverlay:
 	return overlay
 
 
-## The project runs with `viewport/hdr_2d=true`, so a channel above 1.0 would
-## bloom. The cutscene is deliberately flat: every colour has to stay in SDR range.
+# The project runs with `viewport/hdr_2d=true`, so a channel above 1.0 would
+# bloom. The cutscene is deliberately flat: every colour has to stay in SDR range.
 func _is_flat_sdr(color: Color) -> bool:
 	return color.r <= 1.0 and color.g <= 1.0 and color.b <= 1.0 and color.a <= 1.0
 
 
-## True when a stylebox draws no border on any edge.
 func _has_no_border(style: StyleBox) -> bool:
 	var flat: StyleBoxFlat = style as StyleBoxFlat
 	if flat == null:
@@ -525,7 +518,6 @@ func _has_no_border(style: StyleBox) -> bool:
 		and flat.border_width_right == 0 and flat.border_width_bottom == 0
 
 
-## Reads one shader uniform off a node's material as a Color.
 func _shader_color(node: CanvasItem, param: String) -> Color:
 	var mat: ShaderMaterial = node.material as ShaderMaterial
 	assert_object(mat).is_not_null()

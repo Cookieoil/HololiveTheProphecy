@@ -1,4 +1,3 @@
-# CardIconCatalog.gd
 class_name CardIconCatalog
 extends Resource
 ## Central skill-type icon registry for cards / skill previews.

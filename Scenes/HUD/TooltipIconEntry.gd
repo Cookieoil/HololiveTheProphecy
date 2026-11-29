@@ -1,4 +1,3 @@
-# res://Scenes/HUD/TooltipIconEntry.gd
 class_name TooltipIconEntry
 extends Resource
 ## One tooltip keyword/icon rule, consumed by TooltipIconCatalog.
@@ -10,9 +9,6 @@ extends Resource
 ##
 ## A missing (or path-less) texture never breaks the tooltip: it degrades to the
 ## colored keyword so descriptions stay readable before art lands.
-##
-## @author TheGreatJellyfish
-## @version 11/16/2026
 
 #region Enums
 enum DisplayMode {

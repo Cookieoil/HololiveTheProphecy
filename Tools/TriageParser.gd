@@ -15,9 +15,6 @@ extends RefCounted
 ## Pure on purpose: plain Dictionaries in, `Array[Dictionary]` out, no file system, no
 ## `gh`. That keeps every threshold and every edge case unit-testable in
 ## GDTest/TriageParserTest.gd.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 #region Constants
 const SEVERITY_HIGH: String = "high"
@@ -47,7 +44,6 @@ const SEEDS_LISTED: int = 3
 const MARKERS: Array[String] = ["TODO:", "FIXME("]
 ## Coverage below this counts as "never used" for a kit that was in the line-up.
 const MIN_COVERAGE: float = 0.10
-## The three pick-rate groups the report carries, in report order.
 const _PICK_GROUPS: Array[String] = ["skills", "ultimates", "cards"]
 #endregion
 
@@ -143,8 +139,6 @@ static func marker_in_line(rel: String, line_number: int, line: String) -> Dicti
 #endregion
 
 #region Private Methods
-## The comment introducer, or -1. A `#` inside a quoted literal is data (a fixture
-## feeding this parser a comment), not the start of a comment.
 static func _comment_index(line: String) -> int:
 	var index: int = line.find("#")
 	while index >= 0:
@@ -171,7 +165,7 @@ static func _inside_string(line: String, index: int) -> bool:
 	return not quote.is_empty()
 
 
-## Skills / Ultimates / cards that are offered often and picked almost never.
+# Skills / Ultimates / cards that are offered often and picked almost never.
 static func _pick_rate_tasks(report: Dictionary) -> Array[Dictionary]:
 	var tasks: Array[Dictionary] = []
 	var picks: Dictionary = _dict(report.get("pick_rates", {}))
@@ -203,7 +197,7 @@ static func _pick_rate_tasks(report: Dictionary) -> Array[Dictionary]:
 	return tasks
 
 
-## An ally that is in the line-up for run after run and never gets a turn.
+# An ally that is in the line-up for run after run and never gets a turn.
 static func _coverage_tasks(report: Dictionary) -> Array[Dictionary]:
 	var tasks: Array[Dictionary] = []
 	var coverage: Dictionary = _dict(report.get("roster_coverage", {}))
@@ -235,8 +229,6 @@ static func _coverage_tasks(report: Dictionary) -> Array[Dictionary]:
 	return tasks
 
 
-## A pick whose advantage-adjusted lift is far from its own baseline: the de-biased
-## version of "this looks overpowered".
 static func _lift_tasks(report: Dictionary) -> Array[Dictionary]:
 	var tasks: Array[Dictionary] = []
 	var rows: Dictionary = _dict(report.get("win_loss", {}))
@@ -266,8 +258,8 @@ static func _lift_tasks(report: Dictionary) -> Array[Dictionary]:
 	return tasks
 
 
-## Players who start a run and never finish it: a pacing or onboarding signal that no
-## win rate shows, because an abandoned run is not a loss.
+# Players who start a run and never finish it: a pacing or onboarding signal that no
+# win rate shows, because an abandoned run is not a loss.
 static func _abandon_task(report: Dictionary) -> Array[Dictionary]:
 	var runs: Dictionary = _dict(report.get("runs", {}))
 	var finished: int = 0
@@ -296,7 +288,6 @@ static func _abandon_task(report: Dictionary) -> Array[Dictionary]:
 	)]
 
 
-## An experiment with enough runs behind it has a decision waiting: ship it or kill it.
 static func _flag_decision_tasks(report: Dictionary) -> Array[Dictionary]:
 	var tasks: Array[Dictionary] = []
 	var cohorts: Dictionary = _dict(report.get("flag_cohorts", {}))
@@ -329,8 +320,8 @@ static func _flag_decision_tasks(report: Dictionary) -> Array[Dictionary]:
 	return tasks
 
 
-## Leftover review markers in first-party code. The lint gate reports them on every run,
-## so this is the loop that empties that list instead of growing it.
+# Leftover review markers in first-party code. The lint gate reports them on every run,
+# so this is the loop that empties that list instead of growing it.
 static func _marker_tasks(markers: Array[Dictionary]) -> Array[Dictionary]:
 	var tasks: Array[Dictionary] = []
 	for marker: Dictionary in markers:
@@ -349,8 +340,8 @@ static func _marker_tasks(markers: Array[Dictionary]) -> Array[Dictionary]:
 	return tasks
 
 
-## The anti-slop lint's stale-ratchet warnings: each one is a ceiling that was lowered
-## by a refactor and never tightened.
+# The anti-slop lint's stale-ratchet warnings: each one is a ceiling that was lowered
+# by a refactor and never tightened.
 static func _ratchet_tasks(warnings: PackedStringArray) -> Array[Dictionary]:
 	var tasks: Array[Dictionary] = []
 	for line: String in warnings:
@@ -374,8 +365,8 @@ static func _sort_tasks(tasks: Array[Dictionary]) -> void:
 	tasks.sort_custom(_task_before)
 
 
-## Severity first, then kind and subject: the order is stable, so the same evidence
-## always produces the same list.
+# Severity first, then kind and subject: the order is stable, so the same evidence
+# always produces the same list.
 static func _task_before(a: Dictionary, b: Dictionary) -> bool:
 	var rank_a: int = SEVERITY_ORDER.find(CodeIndexParser.dict_string(a, "severity"))
 	var rank_b: int = SEVERITY_ORDER.find(CodeIndexParser.dict_string(b, "severity"))
@@ -388,9 +379,6 @@ static func _task_before(a: Dictionary, b: Dictionary) -> bool:
 	return CodeIndexParser.dict_string(a, "subject") < CodeIndexParser.dict_string(b, "subject")
 
 
-## One task spec. `evidence` is what a reader needs to believe the title, `repro` is how
-## to see it again, and `acceptance` is what "done" means - the same three things a
-## human reviewer would ask for.
 static func _task(
 	kind: String,
 	severity: String,
@@ -419,8 +407,8 @@ static func _count_kind(tasks: Array[Dictionary], kind: String) -> int:
 	return total
 
 
-## How to see the number again: the report command, plus seeds that produced it so a
-## flagged battle can be replayed instead of guessed at.
+# How to see the number again: the report command, plus seeds that produced it so a
+# flagged battle can be replayed instead of guessed at.
 static func _report_repro(report: Dictionary) -> String:
 	var seeds: PackedStringArray = PackedStringArray()
 	var runs: Dictionary = _dict(report.get("runs", {}))
@@ -467,7 +455,6 @@ static func _float_of(raw: Variant, fallback: float = 0.0) -> float:
 	return fallback
 
 
-## A stable, lowercase, dash-separated id fragment for an issue marker.
 static func _slug(text: String) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for index: int in range(text.length()):

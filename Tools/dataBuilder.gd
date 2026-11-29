@@ -17,9 +17,6 @@ extends RefCounted
 ##   name:list:tags        -> JSON array of strings
 ##   name:action           -> JSON string validated against the Enums sheet
 ##   name:int=20           -> JSON number, defaulting to 20 when the cell is empty
-##
-## @author TheGreatJellyfish
-## @version 11/16/2026
 
 #region Constants
 const DEFAULT_XLSX_PATH: String = "res://Data/xlsx/game_data.xlsx"
@@ -178,7 +175,6 @@ func export_xlsx_to_json(
 #endregion
 
 #region Private Methods
-## Writes every bundle entry into out_dir as pretty-printed JSON.
 func _write_bundle(bundle: Dictionary, out_dir: String, overwrite_existing: bool) -> Error:
 	var absolute_dir: String = ProjectSettings.globalize_path(out_dir)
 	var directory_error: Error = DirAccess.make_dir_recursive_absolute(absolute_dir)
@@ -207,7 +203,7 @@ func _write_bundle(bundle: Dictionary, out_dir: String, overwrite_existing: bool
 	return OK
 
 
-## Bundle shape used when the workbook cannot be read at all.
+# Bundle shape used when the workbook cannot be read at all.
 func _empty_bundle() -> Dictionary:
 	return {
 		"skills": {},
@@ -218,7 +214,6 @@ func _empty_bundle() -> Dictionary:
 	}
 
 
-## Safely fetches a worksheet grid out of the sheets dictionary.
 func _grid(sheets: Dictionary, sheet_name: String) -> Array:
 	var grid_raw: Variant = sheets.get(sheet_name, [])
 	if grid_raw is Array:
@@ -226,7 +221,6 @@ func _grid(sheets: Dictionary, sheet_name: String) -> Array:
 		return grid
 	return []
 
-## Reads the Enums sheet into { enum_name: Array[String] }.
 func _read_enums(grid: Array) -> Dictionary:
 	var enums: Dictionary = {}
 	var header_index: int = _find_first_dense_row(grid)
@@ -251,7 +245,6 @@ func _read_enums(grid: Array) -> Dictionary:
 	return enums
 
 
-## First row (within the scan window) holding at least two non-empty cells.
 func _find_first_dense_row(grid: Array) -> int:
 	for row_index: int in range(mini(grid.size(), HEADER_SCAN_ROWS)):
 		var row: Array = _row_at(grid, row_index)
@@ -264,7 +257,6 @@ func _find_first_dense_row(grid: Array) -> int:
 	return -1
 
 
-## First row (within the scan window) holding at least two "name:type" headers.
 func _find_header_row(grid: Array) -> int:
 	for row_index: int in range(mini(grid.size(), HEADER_SCAN_ROWS)):
 		var row: Array = _row_at(grid, row_index)
@@ -277,7 +269,6 @@ func _find_header_row(grid: Array) -> int:
 	return -1
 
 
-## Splits "name:type[:target][=default]" into its parts.
 func _parse_spec(text: String) -> Dictionary:
 	var spec: Dictionary = {}
 	var equals_index: int = text.find("=")
@@ -297,7 +288,6 @@ func _parse_spec(text: String) -> Dictionary:
 	return spec
 
 
-## Returns a grid row as an Array, or an empty Array when out of bounds.
 func _row_at(grid: Array, row_index: int) -> Array:
 	if row_index < 0 or row_index >= grid.size():
 		return []
@@ -308,7 +298,6 @@ func _row_at(grid: Array, row_index: int) -> Array:
 	return []
 
 
-## Coerces a Variant (usually straight from JSON) into an int.
 func _to_int(value: Variant, fallback: int) -> int:
 	if value is int:
 		var int_value: int = value
@@ -328,7 +317,6 @@ func _to_int(value: Variant, fallback: int) -> int:
 	return fallback
 
 
-## Coerces a Variant (usually straight from JSON) into a bool.
 func _to_bool(value: Variant, fallback: bool) -> bool:
 	if value is bool:
 		var bool_value: bool = value
@@ -347,8 +335,6 @@ func _to_bool(value: Variant, fallback: bool) -> bool:
 		if lowered in ["false", "0", "no"]:
 			return false
 	return fallback
-## Parses one sheet into an Array of row Dictionaries keyed by column name.
-## Cell text is coerced according to its "name:type" header.
 func _parse_table(grid: Array, enums: Dictionary, sheet_name: String, check_duplicate_ids: bool = true) -> Array:
 	var rows_out: Array = []
 	var header_index: int = _find_header_row(grid)
@@ -372,9 +358,9 @@ func _parse_table(grid: Array, enums: Dictionary, sheet_name: String, check_dupl
 	return rows_out
 
 
-## Turns the header row into one spec per column, in sheet order. A cell with no
-## `name:type` is a warning and is read as a string; a gap column is skipped outright,
-## because a spreadsheet's trailing empties are not columns anybody declared.
+# Turns the header row into one spec per column, in sheet order. A cell with no
+# `name:type` is a warning and is read as a string; a gap column is skipped outright,
+# because a spreadsheet's trailing empties are not columns anybody declared.
 func _parse_column_specs(header: Array, sheet_name: String) -> Array:
 	var specs: Array = []
 	for column: int in range(header.size()):
@@ -390,8 +376,6 @@ func _parse_column_specs(header: Array, sheet_name: String) -> Array:
 	return specs
 
 
-## The first named column is the row's id, and therefore the thing duplicate detection
-## keys on.
 func _primary_key_of(specs: Array) -> String:
 	for spec: Dictionary in specs:
 		var name_value: String = str(spec.get("name", ""))
@@ -400,8 +384,8 @@ func _primary_key_of(specs: Array) -> String:
 	return ""
 
 
-## One data row. An all-blank row is not an entry (spreadsheets keep them around), so it
-## comes back empty and the caller skips it.
+# One data row. An all-blank row is not an entry (spreadsheets keep them around), so it
+# comes back empty and the caller skips it.
 func _parse_table_row(
 	row: Array,
 	row_number: int,
@@ -431,8 +415,6 @@ func _parse_table_row(
 	return entry
 
 
-## Two rows with the same id mean one of them silently wins in the emitted JSON, which is
-## worth saying out loud even though it is not fatal.
 func _warn_duplicate_id(
 	entry: Dictionary,
 	row_number: int,
@@ -451,7 +433,6 @@ func _warn_duplicate_id(
 	seen_ids[id_value] = true
 
 
-## Converts one raw cell into the JSON value described by its column spec.
 func _coerce(raw: String, spec: Dictionary, enums: Dictionary, sheet: String, row_number: int) -> Variant:
 	var type_name: String = str(spec.get("type", "string"))
 	var location: String = "[%s r%d %s]" % [sheet, row_number, str(spec.get("name", ""))]
@@ -471,7 +452,6 @@ func _coerce(raw: String, spec: Dictionary, enums: Dictionary, sheet: String, ro
 			return _coerce_enum_or_unknown(value, type_name, enums, location)
 
 
-## An empty cell falls back to the column's declared default, if it has one.
 func _cell_text(raw: String, spec: Dictionary) -> String:
 	if not raw.is_empty():
 		return raw
@@ -480,8 +460,8 @@ func _cell_text(raw: String, spec: Dictionary) -> String:
 	return raw
 
 
-## An `int` column also accepts a float that happens to be whole ("3.0"), because that is
-## what a spreadsheet cell holding 3 often reads as.
+# An `int` column also accepts a float that happens to be whole ("3.0"), because that is
+# what a spreadsheet cell holding 3 often reads as.
 func _coerce_int(value: String, location: String) -> Variant:
 	if value.is_valid_int():
 		return value.to_int()
@@ -510,9 +490,9 @@ func _coerce_bool(value: String, location: String) -> Variant:
 	return false
 
 
-## A `list`/`array` cell is split on `;` when it has one, otherwise on `,`. When the column
-## names an enum target, every element is checked against it: a typo in the workbook is
-## otherwise only visible as a skill that does nothing at runtime.
+# A `list`/`array` cell is split on `;` when it has one, otherwise on `,`. When the column
+# names an enum target, every element is checked against it: a typo in the workbook is
+# otherwise only visible as a skill that does nothing at runtime.
 func _coerce_list(value: String, spec: Dictionary, enums: Dictionary, location: String) -> Variant:
 	var items: Array = []
 	if value.is_empty():
@@ -529,7 +509,6 @@ func _coerce_list(value: String, spec: Dictionary, enums: Dictionary, location: 
 	return items
 
 
-## A column whose type is an enum declared on the Enums sheet, or a type nobody declared.
 func _coerce_enum_or_unknown(value: String, type_name: String, enums: Dictionary, location: String) -> Variant:
 	if _has_enum(enums, type_name):
 		if not value.is_empty() and not _enum_contains(enums, type_name, value):
@@ -539,12 +518,10 @@ func _coerce_enum_or_unknown(value: String, type_name: String, enums: Dictionary
 	return value
 
 
-## true when the Enums sheet declares this enum column.
 func _has_enum(enums: Dictionary, enum_name: String) -> bool:
 	return enums.has(enum_name)
 
 
-## true when value is listed for enum_name in the Enums sheet.
 func _enum_contains(enums: Dictionary, enum_name: String, value: String) -> bool:
 	if not enums.has(enum_name):
 		return false
@@ -555,8 +532,8 @@ func _enum_contains(enums: Dictionary, enum_name: String, value: String) -> bool
 	return false
 
 
-## Builds an ordered JSON record for one row. Arrays are copied so the shared
-## default literals are never mutated.
+# Builds an ordered JSON record for one row. Arrays are copied so the shared
+# default literals are never mutated.
 func _ordered_record(row: Dictionary, defaults: Dictionary) -> Dictionary:
 	var record: Dictionary = {}
 	for field_name: String in defaults:
@@ -570,10 +547,8 @@ func _ordered_record(row: Dictionary, defaults: Dictionary) -> Dictionary:
 	return record
 
 
-## One-based workbook row number stored on parsed rows.
 func _row_number(row: Dictionary) -> int:
 	return _to_int(row.get("_row", 0), 0)
-## Skills sheet -> { skill_id: ordered record with an empty "effects" array }.
 func _read_skills(grid: Array, enums: Dictionary) -> Dictionary:
 	var skills: Dictionary = {}
 	for row: Dictionary in _parse_table(grid, enums, "skills"):
@@ -587,9 +562,6 @@ func _read_skills(grid: Array, enums: Dictionary) -> Dictionary:
 	return skills
 
 
-## Effects sheet -> { skill_id: Array[effect record] }.
-## The skill_id foreign key is validated and then dropped from the record: the
-## effect lives inside its parent skill in skills.json.
 func _read_effects(grid: Array, enums: Dictionary, skills: Dictionary) -> Dictionary:
 	var grouped: Dictionary = {}
 	for row: Dictionary in _parse_table(grid, enums, "effects"):
@@ -626,8 +598,6 @@ func _read_effects(grid: Array, enums: Dictionary, skills: Dictionary) -> Dictio
 	return grouped
 
 
-## Embeds each skill's effects into skills.json: base effects first, then
-## merged effects, each group ordered by 'order' (ties: workbook row order).
 func _attach_effects(skills: Dictionary, effects_by_skill: Dictionary) -> void:
 	for skill_id: String in skills:
 		var skill: Dictionary = skills[skill_id]
@@ -653,8 +623,8 @@ func _attach_effects(skills: Dictionary, effects_by_skill: Dictionary) -> void:
 		skill["effects"] = effects
 
 
-## Units sheet -> { unit_id: ordered record }. Skill slots stay as string ids so
-## allies.json / enemies.json can be balanced without duplicating skill data.
+# Units sheet -> { unit_id: ordered record }. Skill slots stay as string ids so
+# allies.json / enemies.json can be balanced without duplicating skill data.
 func _read_units(grid: Array, enums: Dictionary, skills: Dictionary) -> Dictionary:
 	var units: Dictionary = {}
 	for row: Dictionary in _parse_table(grid, enums, "units"):
@@ -679,8 +649,6 @@ func _read_units(grid: Array, enums: Dictionary, skills: Dictionary) -> Dictiona
 			record[slot] = skill_id
 		units[unit_id] = record
 	return units
-## Waves sheet -> { "waves": [ {wave_index, enemies: [...] } ] }.
-## Overrides are only emitted when set, keeping normal waves compact.
 func _read_waves(grid: Array, enums: Dictionary, units: Dictionary) -> Dictionary:
 	var by_index: Dictionary = {}
 	for row: Dictionary in _parse_table(grid, enums, "waves", false):
@@ -720,7 +688,6 @@ func _read_waves(grid: Array, enums: Dictionary, units: Dictionary) -> Dictionar
 	return {"waves": waves}
 
 
-## Config sheet -> flat JSON object built from its key/value rows.
 func _read_config(grid: Array, units: Dictionary) -> Dictionary:
 	var config: Dictionary = {}
 	var header_index: int = _find_config_header(grid)
@@ -741,7 +708,6 @@ func _read_config(grid: Array, units: Dictionary) -> Dictionary:
 	return config
 
 
-## The Config sheet's header is the first row whose second cell says `key`.
 func _find_config_header(grid: Array) -> int:
 	for row_index: int in range(grid.size()):
 		var row: Array = _row_at(grid, row_index)
@@ -750,9 +716,9 @@ func _find_config_header(grid: Array) -> int:
 	return -1
 
 
-## Normalises allies so the runtime always receives an Array of known ids, whether the
-## cell held a list or a single id. An unknown id is an error rather than a silent drop:
-## a typo here would otherwise only show up as a shorter roster in game.
+# Normalises allies so the runtime always receives an Array of known ids, whether the
+# cell held a list or a single id. An unknown id is an error rather than a silent drop:
+# a typo here would otherwise only show up as a shorter roster in game.
 func _normalise_config_allies(raw: Variant, units: Dictionary) -> Array:
 	var allies: Array = []
 	if raw is Array:
@@ -775,8 +741,6 @@ func _normalise_config_allies(raw: Variant, units: Dictionary) -> Array:
 	if allies.is_empty():
 		errors.append("[config] allies list is empty")
 	return allies
-## Splits a Config cell into JSON values: ";" = list, ":" = [value, count]
-## pair, "," = list, anything else = scalar.
 func _parse_config_value(text: String) -> Variant:
 	var trimmed: String = text.strip_edges()
 	if trimmed.find(";") >= 0:
@@ -797,7 +761,6 @@ func _parse_config_value(text: String) -> Variant:
 	return _scalar(trimmed)
 
 
-## Coerces a single Config cell fragment into int, float, bool or String.
 func _scalar(text: String) -> Variant:
 	var trimmed: String = text.strip_edges()
 	if trimmed.is_valid_int():
@@ -812,9 +775,9 @@ func _scalar(text: String) -> Variant:
 	return trimmed
 
 
-## Pretty-prints a bundle value: objects stay multi-line while arrays of
-## scalars (categories, decklist, dice progression, ...) are kept on one line
-## so the JSON stays easy to balance by hand or with an AI editor.
+# Pretty-prints a bundle value: objects stay multi-line while arrays of
+# scalars (categories, decklist, dice progression, ...) are kept on one line
+# so the JSON stays easy to balance by hand or with an AI editor.
 func _format_json_value(value: Variant, indent_level: int) -> String:
 	if value is Dictionary:
 		var dictionary: Dictionary = value
@@ -853,7 +816,6 @@ func _format_json_array(source: Array, indent_level: int) -> String:
 	return "[\n" + ",\n".join(lines) + "\n" + closing_pad + "]"
 
 
-## true when the array holds no objects (directly or one level deep).
 func _is_inline_array(source: Array) -> bool:
 	for item: Variant in source:
 		if item is Dictionary:

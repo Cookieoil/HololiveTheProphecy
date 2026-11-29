@@ -4,9 +4,6 @@ extends GdUnitTestSuite
 ## SkillData carries its stable id from the JSON (unit_id / skill_id), wave
 ## overrides never lose the id, and GameDatabase.balance_hash is a deterministic
 ## SHA-256 of the five data files.
-##
-## @author TheGreatJellyfish
-## @version 11/26/2026
 
 
 ## Every unit template must expose the JSON key it was loaded from, so telemetry

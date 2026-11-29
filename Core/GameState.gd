@@ -3,9 +3,6 @@ extends RefCounted
 ## Pure game state. No nodes, no signals, no rendering.
 ## All mutation happens through methods that return result
 ## The presentation layer can react to.
-##
-## @author TheGreatJellyfish
-## @version 5/13/2026
 
 const MAX_HAND_SIZE: int = 7
 const ACTIONS_PER_TURN: int = 3
@@ -31,7 +28,6 @@ var deck: Array[Card] = []
 var hand: Array[Card] = []
 var discard: Array[Card] = []
 var played_this_turn: Array[Card] = []
-## Maps a temporary merged/double-merged Card -> Array[Card] of original base deck cards.
 var _merged_sources: Dictionary[Card, Array] = {}
 
 ## Draw cards
@@ -67,8 +63,8 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## apply_config() from res://Data/json/features.json. Empty means no experiment is
 ## active, and an unknown flag is never active. See Core/FeatureFlags.gd.
 var flags: Dictionary = {}
-## The registry this run resolved from, and the overrides forced on it, kept so a
-## tester tool can re-resolve mid-run instead of only at setup.
+# The registry this run resolved from, and the overrides forced on it, kept so a
+# tester tool can re-resolve mid-run instead of only at setup.
 var _flag_definitions: Dictionary = {}
 var _flag_overrides: Dictionary = {}
 
@@ -179,10 +175,6 @@ func draw_cards_to_limit(hand_limit: int = -1) -> Array[Card]:
 		return []
 	return draw_n_cards(to_draw)
 	
-## Recursively unpacks a merged card into its original base deck cards.
-## Clears the source mapping for the given card.
-## @param card - the (possibly merged) card to unpack
-## @return Array[Card] - the base cards that compose it
 func _extract_base_cards(card: Card) -> Array[Card]:
 	if _merged_sources.has(card):
 		var sources: Array[Card] = []
@@ -193,9 +185,6 @@ func _extract_base_cards(card: Card) -> Array[Card]:
 		return sources
 	return [card]
 
-## Resets a (possibly merged) card back to its base cards, clears their
-## temporary buffs, and pushes the base cards onto the discard pile.
-## @param card - the card to discard
 func _reset_and_discard(card: Card) -> void:
 	if card == null:
 		return
@@ -382,11 +371,6 @@ func try_merge(a: Card, b: Card) -> Card:
 	return merged
 
 
-## Insert slot for a merged card: how many cards in front of the merge target `b`
-## survive the merge, i.e. exactly the index `b` would occupy afterwards.
-## @param a - the card that was dragged (removed by the merge)
-## @param b - the merge target (removed by the merge)
-## @return int - index the merged card should be inserted at
 func _merge_slot(a: Card, b: Card) -> int:
 	var slot: int = 0
 	for card: Card in hand:
@@ -432,8 +416,8 @@ func get_top_n_cards(n: int) -> Array[Card]:
 #endregion
 
 #region Helpers
-## Coerces a Variant into an int. JSON always parses numbers as floats, so this
-## is the safe way to feed JSON values into typed integer fields.
+# Coerces a Variant into an int. JSON always parses numbers as floats, so this
+# is the safe way to feed JSON values into typed integer fields.
 static func _to_int(value: Variant, fallback: int = 0) -> int:
 	if value is int:
 		var int_value: int = value
@@ -489,7 +473,6 @@ func all_allies_dead() -> bool:
 			return false
 	return true
 	
-# Add this to GameState (inside the Merge Operations region)
 func get_merge_error(a: Card, b: Card) -> String:
 	if not hand.has(a) or not hand.has(b):
 		return "One or both cards are not in your hand."
@@ -569,13 +552,12 @@ static func seed_from_config(config: Dictionary) -> int:
 	return generator.randi()
 
 
-## Reads an int config entry. JSON always parses numbers as float, so the value is
-## coerced instead of assigned straight into a typed int field.
+# Reads an int config entry. JSON always parses numbers as float, so the value is
+# coerced instead of assigned straight into a typed int field.
 func _config_int(config: Dictionary, key: String, fallback: int) -> int:
 	return _coerce_int(config.get(key, fallback), fallback)
 
 
-## Coerces any JSON scalar (float, int, bool, String) into an int.
 static func _coerce_int(value: Variant, fallback: int) -> int:
 	if value is int:
 		var int_value: int = value
@@ -595,7 +577,6 @@ static func _coerce_int(value: Variant, fallback: int) -> int:
 	return fallback
 
 
-## Coerces the JSON decklist ([[value, count], ...]) into typed int pairs.
 func _config_decklist(config: Dictionary) -> Array:
 	var parsed: Array = []
 	var raw_list: Variant = config.get("decklist", [])
@@ -616,7 +597,6 @@ func _config_decklist(config: Dictionary) -> Array:
 	return parsed
 
 
-## Coerces a JSON array of numbers into a typed int array.
 func _config_int_list(config: Dictionary, key: String) -> Array[int]:
 	var parsed: Array[int] = []
 	var raw_list: Variant = config.get(key, [])

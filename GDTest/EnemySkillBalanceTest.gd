@@ -7,9 +7,6 @@ extends GdUnitTestSuite
 ##   - a shielded ally always survives one max single-target hit (the counterplay)
 ##   - every enemy skill tooltip resolves with no raw [Value ...] tokens left
 ##   - a caster that dies mid-skill stops the remaining effects (no zombie attack)
-##
-## @author TheGreatJellyfish
-## @version 11/25/2026
 
 #region Helpers
 func _db() -> GameDatabase:
@@ -38,7 +35,6 @@ func _make_enemy(max_hp: int = 20) -> Unit:
 	data.ultimate = SkillData.new()
 	return Unit.new(data)
 
-## JSON numbers arrive as Variant; coerce to int without tripping strict typing.
 static func _as_int(value: Variant) -> int:
 	if value is int:
 		var int_value: int = value
@@ -47,8 +43,8 @@ static func _as_int(value: Variant) -> int:
 		var float_value: float = value
 		return int(float_value)
 	return int(str(value))
-## Removes the BBCode tags the formatter emits, so a stray token bracket like the
-## leftover "[13 ...]" from a mis-consumed [N + Highest Card] shows up in a check.
+# Removes the BBCode tags the formatter emits, so a stray token bracket like the
+# leftover "[13 ...]" from a mis-consumed [N + Highest Card] shows up in a check.
 static func _strip_bbcode(text: String) -> String:
 	var rx := RegEx.new()
 	rx.compile("\\[/?(?:color|font_size|b|i)(?:=[^\\]]*)?\\]")

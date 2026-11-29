@@ -12,9 +12,6 @@ extends Control
 ## merge is over. It is drawn in viewport space (`top_level`), because a merge
 ## glides between the point a card was released at and the slot it lands in,
 ## neither of which is this node's own position in the hand.
-##
-## @author TheGreatJellyfish
-## @version 11/18/2026
 
 #region Constants
 const CARD_SIZE: Vector2 = Vector2(100, 145)

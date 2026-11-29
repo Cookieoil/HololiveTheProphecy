@@ -2,9 +2,6 @@ extends Node
 ## This is used as a global signal bus. Add as an Autoload.
 ## Used for UI logging and passive hooks, not game logic.
 ## depend on these signals — they are fire-and-forget.
-##
-## @author TheGreatJellyfish
-## @version 7/1/2026
 
 #region Turn / Wave
 signal turn_started(turn_number: int)

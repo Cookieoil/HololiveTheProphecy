@@ -8,9 +8,6 @@ extends GdUnitTestSuite
 ##   - an empty candidate list never reaches the UI at all
 ##   - an enemy is never prompted, and its silent targeting is seeded
 ##   - what a prompt offered reaches the recorder (the pick-rate denominator)
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 const TEMP_ROOT: String = "user://skill_context_test"
 var _temp_dir: String = ""
@@ -67,7 +64,7 @@ class PromptUI extends GameUI:
 
 
 #region Harness
-## A UI double that is freed with the test, so a run never leaves a node behind.
+# A UI double that is freed with the test, so a run never leaves a node behind.
 func _make_ui() -> PromptUI:
 	var ui: PromptUI = PromptUI.new()
 	auto_free(ui)
@@ -86,7 +83,6 @@ func after() -> void:
 	_remove_tree(TEMP_ROOT)
 
 
-## Deletes a directory tree under user:// (tests only).
 func _remove_tree(path: String) -> void:
 	var dir: DirAccess = DirAccess.open(path)
 	if dir == null:
@@ -107,7 +103,6 @@ func _make_unit(display_name: String, is_enemy: bool, hp: int, slot: int = 0) ->
 	return Unit.new(data, slot)
 
 
-## A board of full-HP units, slotted from 0, with no deck and no hand.
 func _make_state(ally_count: int, enemy_count: int) -> GameState:
 	var state: GameState = GameState.new()
 	var allies: Array[Unit] = []
@@ -121,7 +116,7 @@ func _make_state(ally_count: int, enemy_count: int) -> GameState:
 	return state
 
 
-## A consented recorder writing into `sink`, so a prompt's record can be read back.
+# A consented recorder writing into `sink`, so a prompt's record can be read back.
 func _make_recorder(sink: MemorySink) -> TelemetryManager:
 	_run_index += 1
 	var run_id: String = "run%d" % _run_index
@@ -132,19 +127,17 @@ func _make_recorder(sink: MemorySink) -> TelemetryManager:
 	)
 
 
-## A filter that accepts every unit a target prompt offers.
 func _accept_units() -> Callable:
 	return func(_unit: Variant) -> bool: return true
 
 
-## A card filter that accepts one value only, so the offered list is easy to count.
+# A card filter that accepts one value only, so the offered list is easy to count.
 func _only_value(value: int) -> Callable:
 	return func(card: Variant) -> bool:
 		var typed: Card = card
 		return typed.get_effective_value() == value
 
 
-## The slot indices one enemy targets, three at a time, on a freshly seeded board.
 func _enemy_pick_order(seed_value: int) -> Array[int]:
 	var state: GameState = _make_state(5, 1)
 	state.set_run_seed(seed_value)
@@ -160,7 +153,6 @@ func _enemy_pick_order(seed_value: int) -> Array[int]:
 	return slots
 
 
-## The first decision event written to the sink ({ } when there is none).
 func _first_decision(sink: MemorySink) -> Dictionary:
 	for event: Dictionary in sink.events:
 		if str(event.get("type", "")) == "decision":

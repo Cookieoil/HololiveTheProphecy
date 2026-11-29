@@ -11,9 +11,6 @@ extends Node
 ##
 ## It is a Node rather than a RefCounted because the turn loop only ever talks to a
 ## GameUI, which is a Node, and because GameManager has to be inside the tree.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 
 ## A GameUI that plays a policy and records it, or replays a recorded plan.
@@ -91,8 +88,6 @@ class Recorder extends GameUI:
 		return _resolve(state, decision)
 
 
-	## Records the board and checks its invariants. Every decision passes through here,
-	## which is the only observation point the turn loop offers.
 	func _observe(state: GameState) -> void:
 		trace.append(fingerprint(state))
 		if violation.is_empty():
@@ -106,8 +101,8 @@ class Recorder extends GameUI:
 			]
 
 
-	## The policy: an Ultimate if one is ready, then a merge, then a play, then end the
-	## turn. Always legal, so a battle always terminates.
+	# The policy: an Ultimate if one is ready, then a merge, then a play, then end the
+	# turn. Always legal, so a battle always terminates.
 	func _choose(state: GameState) -> Dictionary:
 		for index: int in state.allies.size():
 			if state.allies[index].can_cast_ultimate:
@@ -123,7 +118,6 @@ class Recorder extends GameUI:
 		return {"kind": "end_turn"}
 
 
-	## The first mergeable pair in hand, or [] when there is none.
 	func _first_legal_merge(state: GameState) -> Array:
 		for i: int in state.hand.size():
 			for j: int in range(i + 1, state.hand.size()):
@@ -139,7 +133,6 @@ class Recorder extends GameUI:
 		return -1
 
 
-	## Plays one recorded decision against the current board.
 	func _replay(state: GameState) -> Dictionary:
 		if cursor >= plan.size():
 			diverged = true
@@ -152,7 +145,6 @@ class Recorder extends GameUI:
 		return _resolve(state, decision)
 
 
-	## True when a recorded decision still names something on this board.
 	func _fits(state: GameState, decision: Dictionary) -> bool:
 		match str(decision.get("kind", "")):
 			"play":
@@ -172,7 +164,6 @@ class Recorder extends GameUI:
 		return index >= 0 and index < size
 
 
-	## Turns a decision into the action Dictionary the turn loop expects.
 	func _resolve(state: GameState, decision: Dictionary) -> Dictionary:
 		match str(decision.get("kind", "")):
 			"play":

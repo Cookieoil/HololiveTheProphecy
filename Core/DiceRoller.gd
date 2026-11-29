@@ -7,9 +7,6 @@ extends RefCounted
 ## the global generator would silently make a run unreplayable, which is the one thing
 ## the seed exists to prevent. Tooling that wants an arbitrary die passes a fresh
 ## `RandomNumberGenerator`.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 ## Roll a single die with the given number of sides.
 ## @param sides how many sides the die has (clamped to at least 1)

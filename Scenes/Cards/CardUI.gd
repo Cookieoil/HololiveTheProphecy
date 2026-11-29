@@ -1,4 +1,3 @@
-# CardUI.gd
 class_name CardUI
 extends PanelContainer
 ## Visual representation of one Card in hand.
@@ -85,12 +84,12 @@ var card: Card
 var hand_bar: HandBar
 
 var _slide_tween: Tween
-## True while the cursor sits inside the slot, even if the card is still flying
-## in from the deck. The hover is applied the moment it lands.
+# True while the cursor sits inside the slot, even if the card is still flying
+# in from the deck. The hover is applied the moment it lands.
 var _hover_wanted: bool = false
 var _pick_selectable: bool = false
 var _flash_active: bool = false
-## True when the flash was caused by an enemy, so the glow turns red.
+# True when the flash was caused by an enemy, so the glow turns red.
 var _flash_hostile: bool = false
 
 var _drag_in_progress: bool = false
@@ -98,11 +97,10 @@ var _is_consumed: bool = false
 var _return_tween: Tween
 var _return_layer: CanvasLayer
 var _glow: OutlineGlow
-## Pending delayed re-render of the value label after a runtime value change.
 var _value_tween: Tween
 var _animator: CardAnimator = CardAnimator.new()
 
-## Fake-3D rig, built in _ready() so CardUI.tscn stays a plain flat layout.
+# Fake-3D rig, built in _ready() so CardUI.tscn stays a plain flat layout.
 var _visual_root: Control
 var _card_quad: TextureRect
 var _card_surface: SubViewport
@@ -167,11 +165,6 @@ func _process(_delta: float) -> void:
 	_refresh_glow()
 
 
-## Single source of truth for the card's outer glow.
-##   enemy-caused flash (auto-selected cards hit by an enemy skill)     → THREAT_CRIMSON
-##   selected   (pick prompt, or auto-selected by the game)            → RUNETERRA_BLUE
-##   merge drop (dragging a mergeable card onto this one)              → ARCANE_GOLD
-##   neither                                                           → off
 func _refresh_glow() -> void:
 	if _glow == null or merge_glow == null:
 		return
@@ -304,18 +297,18 @@ func _style_merge_glow() -> void:
 
 #region Fake-3D rig
 
-## Builds the offscreen card surface and its fake-3D quad.
-##
-##   Bounds
-##   +- VisualRoot (100x145, pivot bottom-centre)  <- scale / lift / bank
-##      +- CardQuad   (140x185 quad, FakeCard3D material)
-##      +- CardSurface (SubViewport, supersampled)
-##         +- HoverVisual (100x145 card face)       <- the real card content
-##
-## The card face renders into the SubViewport, so the shader only ever sees one
-## fully composited texture to warp. Everything is created here rather than in
-## CardUI.tscn so the scene stays a plain, editor-friendly flat layout and the
-## hand layout / hit box can never be disturbed by the 3D warp.
+# Builds the offscreen card surface and its fake-3D quad.
+#
+# Bounds
+# +- VisualRoot (100x145, pivot bottom-centre)  <- scale / lift / bank
+# +- CardQuad   (140x185 quad, FakeCard3D material)
+# +- CardSurface (SubViewport, supersampled)
+# +- HoverVisual (100x145 card face)       <- the real card content
+#
+# The card face renders into the SubViewport, so the shader only ever sees one
+# fully composited texture to warp. Everything is created here rather than in
+# CardUI.tscn so the scene stays a plain, editor-friendly flat layout and the
+# hand layout / hit box can never be disturbed by the 3D warp.
 func _build_fake_3d_rig() -> void:
 	_visual_root = Control.new()
 	_visual_root.name = "VisualRoot"
@@ -401,14 +394,14 @@ func _on_card_mouse_exited() -> void:
 	_animate_hover(false)
 
 
-## Hovering only scales and lifts the card: it is never warped, so its footprint
-## (and therefore the size and spacing of the hand) stays exactly as laid out.
+# Hovering only scales and lifts the card: it is never warped, so its footprint
+# (and therefore the size and spacing of the hand) stays exactly as laid out.
 func _animate_hover(active: bool) -> void:
 	_animator.animate_hover(active)
 
 
-## Snaps the card back to its resting transform, so a drag preview starts from the
-## normal pose rather than from an enlarged / lifted hover one.
+# Snaps the card back to its resting transform, so a drag preview starts from the
+# normal pose rather than from an enlarged / lifted hover one.
 func _reset_hover_immediate() -> void:
 	_animator.reset_hover_immediate()
 #endregion
@@ -443,9 +436,9 @@ func _stop_slide() -> void:
 
 #region Fake-3D pose
 
-## Renders the offscreen card at 1:1 while it rests, and supersampled only while
-## the deal needs the extra resolution, so a card sitting in hand is drawn on the
-## exact same pixel grid as a plain control.
+# Renders the offscreen card at 1:1 while it rests, and supersampled only while
+# the deal needs the extra resolution, so a card sitting in hand is drawn on the
+# exact same pixel grid as a plain control.
 func _set_surface_scale(supersample: float) -> void:
 	if _card_surface == null:
 		return
@@ -839,10 +832,10 @@ func _drop_data(_at_position: Vector2, data: Variant) -> void:
 		# from NOTIFICATION_DRAG_END for successful and cancelled drags.
 
 
-## The HandBar this card was handed in `setup()`, or null for a card built without one
-## (tests, tooling). Only HandBar spawns cards and it always passes itself, so the
-## reference is the whole answer: there is no bar to search for, and a card sitting
-## under a HandBar it was never handed to does not claim it.
+# The HandBar this card was handed in `setup()`, or null for a card built without one
+# (tests, tooling). Only HandBar spawns cards and it always passes itself, so the
+# reference is the whole answer: there is no bar to search for, and a card sitting
+# under a HandBar it was never handed to does not claim it.
 func _resolve_hand_bar() -> HandBar:
 	if hand_bar != null and is_instance_valid(hand_bar):
 		return hand_bar
@@ -851,10 +844,10 @@ func _resolve_hand_bar() -> HandBar:
 
 #region EventBus handlers
 
-## Runtime card value change (skill buffs / debuffs, e.g. an enemy reducing the
-## value of cards in hand). The label waits `value_change_delay` before it
-## re-renders so the number lands with the reaction — the same beat UnitUI uses
-## for damage — instead of changing on the exact frame the model was mutated.
+# Runtime card value change (skill buffs / debuffs, e.g. an enemy reducing the
+# value of cards in hand). The label waits `value_change_delay` before it
+# re-renders so the number lands with the reaction — the same beat UnitUI uses
+# for damage — instead of changing on the exact frame the model was mutated.
 func _on_card_value_changed(changed_card: Card, old_value: int, new_value: int) -> void:
 	if changed_card == null or changed_card != card or _is_consumed:
 		return

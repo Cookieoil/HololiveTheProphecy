@@ -16,9 +16,6 @@ extends SceneTree
 ##   godot --headless --path . --script res://Tools/check_spine_runtime.gd
 ##
 ## Exit code 0 = the runtime and every committed rig are usable, 1 = otherwise.
-##
-## @author TheGreatJellyfish
-## @version 11/20/2026
 
 #region Constants
 ## Classes the game scripts touch through `ClassDB` or dynamic `call()`.

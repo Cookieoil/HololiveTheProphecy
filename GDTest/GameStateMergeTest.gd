@@ -2,12 +2,8 @@ class_name GameStateMergeTest
 extends GdUnitTestSuite
 ## Locks in where a merged card lands in hand: it takes the slot of the card the
 ## player merged *into*, so a merge never teleports the result to the far right.
-##
-## @author TheGreatJellyfish
-## @version 11/17/2026
 
 
-## Builds a state whose hand is exactly the given values, in that order.
 func _make_state(values: Array[int]) -> GameState:
 	var state: GameState = GameState.new()
 	var hand: Array[Card] = []
@@ -17,7 +13,7 @@ func _make_state(values: Array[int]) -> GameState:
 	return state
 
 
-## Effective value of the card at `index`, so a test can assert on placement.
+# Effective value of the card at `index`, so a test can assert on placement.
 func _value_at(state: GameState, index: int) -> int:
 	var card: Card = state.hand[index]
 	return card.get_effective_value()
