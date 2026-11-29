@@ -15,7 +15,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 - **Balancing:** section 5 lists each JSON file's shape, entry count and keys, so the file rarely has to be opened.
 - **Measure it:** `check_navigation.gd -- --benchmark` prints what each recipe above costs to read.
 
-## 1. Game scripts at a glance (94)
+## 1. Game scripts at a glance (95)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -80,9 +80,10 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 87 | Content of the hover tooltip for one top-bar widget. Every i… |
 | [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 564 | extends Control, 3 signal(s), 1 export(s), 27 function(s) |
 | [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 239 | outer light border with scrolling sub-surface energy texture… |
-| [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 897 | The options window, opened from the top bar's Settings icon.… |
+| [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 695 | The options window, opened from the top bar's Settings icon.… |
 | [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 236 | Shared row chrome for the record-backed options pages. Graph… |
 | [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 279 | extends Control, 13 function(s) |
+| [`Scenes/HUD/SoundTabView.gd`](map/Scenes/HUD/SoundTabView.md) | `SoundTabView` | 311 | The Sound page of the options window: one row per audio bus,… |
 | [`Scenes/HUD/TelemetryConsentPopup.gd`](map/Scenes/HUD/TelemetryConsentPopup.md) | `TelemetryConsentPopup` | 334 | First-launch disclosure for gameplay telemetry: a full-scree… |
 | [`Scenes/HUD/TooltipIconCatalog.gd`](map/Scenes/HUD/TooltipIconCatalog.md) | `TooltipIconCatalog` | 328 | Inline icon registry for tooltip descriptions (SkillTooltipP… |
 | [`Scenes/HUD/TooltipIconEntry.gd`](map/Scenes/HUD/TooltipIconEntry.md) | `TooltipIconEntry` | 129 | One tooltip keyword/icon rule, consumed by TooltipIconCatalo… |
@@ -225,4 +226,4 @@ Top-level keys:
 
 ---
 
-Indexed 144 script(s) (94 game, 50 test), 7 scene(s), 6 data file(s).
+Indexed 145 script(s) (95 game, 50 test), 7 scene(s), 6 data file(s).

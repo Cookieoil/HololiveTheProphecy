@@ -72,7 +72,7 @@ Private:
 - L547-551 `_apply_border_width`
 - L686-699 `_mount_scene`
 
-Uses: AudioCue, AudioManager, AudioSettings, BattleScene, SettingsPopup, SoundBank, TelemetrySchema
+Uses: AudioCue, AudioManager, AudioSettings, BattleScene, SettingsPopup, SoundBank, SoundTabView, TelemetrySchema
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://Data/Audio/SoundBank.tres
 

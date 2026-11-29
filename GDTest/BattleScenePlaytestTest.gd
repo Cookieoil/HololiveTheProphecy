@@ -783,7 +783,7 @@ func _answer_target_prompts_by_key(scene: BattleScene) -> bool:
 
 
 func _music_slider(popup: SettingsPopup) -> HSlider:
-	var raw: Variant = popup.sliders.get(AudioSettings.BUS_MUSIC)
+	var raw: Variant = popup.sound_view.sliders.get(AudioSettings.BUS_MUSIC)
 	if raw is HSlider:
 		var slider: HSlider = raw
 		return slider

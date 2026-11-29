@@ -166,7 +166,7 @@ func _capture() -> void:
 
 
 func _capture_unsaved_settings(scene: BattleScene) -> void:
-	var raw: Variant = scene.settings_popup.sliders.get(AudioSettings.BUS_MUSIC)
+	var raw: Variant = scene.settings_popup.sound_view.sliders.get(AudioSettings.BUS_MUSIC)
 	if not raw is HSlider:
 		_fail("the settings window has no Music slider to dirty")
 		return

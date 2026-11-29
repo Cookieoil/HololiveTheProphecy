@@ -204,7 +204,7 @@ func _step_settings_window() -> void:
 	_record("the Settings window opens", opened, "")
 	if not opened:
 		return
-	var raw: Variant = _scene.settings_popup.sliders.get(AudioSettings.BUS_MUSIC)
+	var raw: Variant = _scene.settings_popup.sound_view.sliders.get(AudioSettings.BUS_MUSIC)
 	if not raw is HSlider:
 		_record("drag the Music slider", false, "there is no Music slider")
 		return
@@ -588,9 +588,9 @@ func _resolve_widget(text: String) -> Control:
 	if text.begins_with("orb:"):
 		return _orb_for_text(text)
 	if text.begins_with("slider:"):
-		return _settings_widget(_scene.settings_popup.sliders, text.trim_prefix("slider:"))
+		return _settings_widget(_scene.settings_popup.sound_view.sliders, text.trim_prefix("slider:"))
 	if text.begins_with("mute:"):
-		return _settings_widget(_scene.settings_popup.mute_buttons, text.trim_prefix("mute:"))
+		return _settings_widget(_scene.settings_popup.sound_view.mute_buttons, text.trim_prefix("mute:"))
 	if text.begins_with("field:"):
 		return _field_of(text)
 	if text.begins_with("keycap:"):
