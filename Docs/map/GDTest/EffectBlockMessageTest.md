@@ -26,7 +26,7 @@ Private:
 - L39-43 `_make_context`
 - L46-51 `_run`
 
-Uses: DataLoader, EffectBlock, GameState, SkillContext, Unit, UnitData
+Uses: ColorUtils, DataLoader, EffectBlock, GameState, SkillContext, Unit, UnitData
 Used by: —
 Loads: —
 

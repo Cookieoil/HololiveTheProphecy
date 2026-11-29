@@ -9,7 +9,7 @@ extends Node
 ##
 ## It is a scene on purpose, not a `--script`: a main-loop script compiles its
 ## dependencies before the autoload singletons exist, and the battle scene needs
-## EventBus/ColorUtils to compile.
+## EventBus to compile.
 ##
 ## Usage (Windows, off-screen, no audio):
 ##   godot --audio-driver Dummy --position -4000,-4000 --path . \

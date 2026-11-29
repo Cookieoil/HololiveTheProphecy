@@ -9,8 +9,6 @@ extends PanelContainer
 ## genuine 3D while the layout slot, hit box and hand ordering stay perfectly
 ## flat. A card that is resting in hand is never warped.
 
-signal play_requested(card: Card)
-
 const DRAG_PREVIEW_SIZE: Vector2 = Vector2(100, 145)
 const DRAG_PREVIEW_SCALE: float = 1.04
 const DRAG_SOURCE_ALPHA: float = 0.0 # Hide the source card

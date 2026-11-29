@@ -51,7 +51,7 @@ Private:
 - L369-378 `_apply_status`
 - L381-385 `_clear_statuses`
 
-Uses: Card, GameState, GameUI, Unit
+Uses: Card, ColorUtils, GameState, GameUI, Unit
 Used by: GDTest/DebugCommandRunnerTest.gd, GDTest/DebugMenuTest.gd, Managers/GameManager.gd
 Loads: —
 

@@ -433,7 +433,7 @@ func _prune_archive() -> void:
 func _on_request_completed(
 	result: int,
 	response_code: int,
-	_headers: PackedStringArray,
+	_response_headers: PackedStringArray,
 	_body: PackedByteArray
 ) -> void:
 	_apply_response(result, response_code)

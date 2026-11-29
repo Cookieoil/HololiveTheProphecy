@@ -1,9 +1,9 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/MoxieOrbUI.gd` — `class_name MoxieOrbUI` extends `Control`
 
-`628` lines · [back to the map](../../../CODEBASE_MAP.md)
+`564` lines · [back to the map](../../../CODEBASE_MAP.md)
 
-> extends Control, 3 signal(s), 1 export(s), 28 function(s)
+> extends Control, 3 signal(s), 1 export(s), 27 function(s)
 
 Sections: Helper Methods
 
@@ -53,86 +53,68 @@ Constants:
 - L64 `ENEMY_BEZEL_HOVER = Color(0.68, 0.34, 0.35)`
 - L65 `ENEMY_BEZEL_WARNING = Color(1.00, 0.74, 0.58)`
 - L67 `BEZEL_DEFAULT_ALPHA = 0.94`
-- L69 `ALLY_SPARK_HALO = Color(0.14, 0.72, 1.00)`
-- L70 `ALLY_SPARK_MID = Color(0.68, 0.95, 1.00)`
-- L71 `ALLY_SPARK_CORE = Color(0.95, 0.99, 1.00)`
-- L73 `ENEMY_SPARK_HALO = Color(0.98, 0.26, 0.16)`
-- L74 `ENEMY_SPARK_MID = Color(1.00, 0.68, 0.44)`
-- L75 `ENEMY_SPARK_CORE = Color(1.00, 0.96, 0.90)`
-- L77 `PREVIEW_SPARK_HALO_DARKEN = 0.18`
-- L78 `PREVIEW_SPARK_MID_LIGHTEN = 0.28`
-- L79 `PREVIEW_SPARK_CORE = Color(0.97, 0.99, 1.00)`
-- L81 `SPARK_HALO_ALPHA = 0.45`
-- L82 `SPARK_MID_ALPHA = 0.88`
-- L83 `SPARK_HALO_RADIUS = 5.6 * ORB_SCALE`
-- L84 `SPARK_MID_RADIUS = 3.1 * ORB_SCALE`
-- L85 `SPARK_CORE_RADIUS = 1.5 * ORB_SCALE`
-- L86 `SPARK_PULSE_BASE = 0.85`
-- L87 `SPARK_PULSE_AMP = 0.15`
-- L88 `SPARK_PULSE_SPEED = 5.0`
 
 Exports:
-- L90 `ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE`
+- L69 `ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE`
 
 State:
-- L92 `unit: Unit`
-- L93 `badge_code: String = "A1"`
-- L94 `interactable: bool = true`
-- L96 `_orb_bounds: Control`
-- L97 `_glow: OutlineGlow`
-- L98 `_glow_active: bool = false`
-- L99 `_glow_is_ally: bool = true`
-- L100 `_has_cached_ally_colors: bool = false`
-- L101 `_enemy_colors_applied: bool = false`
-- L102 `_ally_glow_core: Color`
-- L103 `_ally_glow_mid: Color`
-- L104 `_ally_glow_deep: Color`
-- L106 `_portrait_rect: ColorRect`
-- L107 `_portrait_mat: ShaderMaterial`
-- L108 `_has_portrait: bool = false`
-- L110 `_ring_rect: ColorRect`
-- L111 `_ring_mat: ShaderMaterial`
-- L113 `_display_moxie: float = 0.0`
-- L114 `_ready_blend: float = 0.0`
-- L115 `_hover_blend: float = 0.0`
-- L116 `_preview_gain: int = 0`
-- L117 `_was_dead: bool = false`
-- L118 `_is_hovered: bool = false`
-- L119 `_is_pressed: bool = false`
-- L120 `_burst_timer: float = 0.0`
-- L121 `_anim_time: float = 0.0`
+- L71 `unit: Unit`
+- L72 `badge_code: String = "A1"`
+- L73 `interactable: bool = true`
+- L75 `_orb_bounds: Control`
+- L76 `_glow: OutlineGlow`
+- L77 `_glow_active: bool = false`
+- L78 `_glow_is_ally: bool = true`
+- L79 `_has_cached_ally_colors: bool = false`
+- L80 `_enemy_colors_applied: bool = false`
+- L81 `_ally_glow_core: Color`
+- L82 `_ally_glow_mid: Color`
+- L83 `_ally_glow_deep: Color`
+- L85 `_portrait_rect: ColorRect`
+- L86 `_portrait_mat: ShaderMaterial`
+- L87 `_has_portrait: bool = false`
+- L89 `_ring_rect: ColorRect`
+- L90 `_ring_mat: ShaderMaterial`
+- L92 `_display_moxie: float = 0.0`
+- L93 `_ready_blend: float = 0.0`
+- L94 `_hover_blend: float = 0.0`
+- L95 `_preview_gain: int = 0`
+- L96 `_was_dead: bool = false`
+- L97 `_is_hovered: bool = false`
+- L98 `_is_pressed: bool = false`
+- L99 `_burst_timer: float = 0.0`
+- L100 `_anim_time: float = 0.0`
 
 Public API:
-- L214-237 `bind_unit(p_unit: Unit, p_badge_code: String, p_portrait: Texture2D = null) -> void`
-- L240-267 `set_portrait(tex: Texture2D = null) -> void`
-- L270-276 `set_preview_gain(amount: int) -> void`
-- L279-283 `set_interactable(enabled: bool) -> void`
-- L286-288 `play_cast_burst() -> void`
+- L193-216 `bind_unit(p_unit: Unit, p_badge_code: String, p_portrait: Texture2D = null) -> void`
+- L219-246 `set_portrait(tex: Texture2D = null) -> void`
+- L249-255 `set_preview_gain(amount: int) -> void`
+- L258-262 `set_interactable(enabled: bool) -> void`
+- L265-267 `play_cast_burst() -> void`
 
 Private:
-- L124-133 `_init`
-- L136-140 `_ready`
-- L143-148 `_build_glow_node`
-- L151-162 `_build_portrait_node`
-- L165-178 `_build_ring_node`
-- L181-195 `_notification`
-- L198-211 `_layout_subrects`
-- L291-302 `_on_unit_moxie_changed`
-- L305-306 `_can_click_cast`
-- L309-315 `_should_show_glow`
-- L318-369 `_sync_ring_shader`
-- L372-406 `_sync_glow`
-- L409-410 `_update_cursor`
-- L413-428 `_gui_input`
-- L431-486 `_process`
-- L489-516 `_draw`
-- L519-531 `_draw_cast_ripple`
-- L536-547 `_draw_monogram_fallback`
-- L549-558 `_draw_bezels`
-- L563-574 `_bezel_color`
-- L577-580 `_bezel_alpha`
-- L587-622 `_draw_spark_flare`
-- L625-626 `_tint`
+- L103-112 `_init`
+- L115-119 `_ready`
+- L122-127 `_build_glow_node`
+- L130-141 `_build_portrait_node`
+- L144-157 `_build_ring_node`
+- L160-174 `_notification`
+- L177-190 `_layout_subrects`
+- L270-281 `_on_unit_moxie_changed`
+- L284-285 `_can_click_cast`
+- L288-294 `_should_show_glow`
+- L297-348 `_sync_ring_shader`
+- L351-385 `_sync_glow`
+- L388-389 `_update_cursor`
+- L392-407 `_gui_input`
+- L410-465 `_process`
+- L468-493 `_draw`
+- L496-508 `_draw_cast_ripple`
+- L513-524 `_draw_monogram_fallback`
+- L526-535 `_draw_bezels`
+- L540-551 `_bezel_color`
+- L554-557 `_bezel_alpha`
+- L561-562 `_tint`
 
 Uses: OutlineGlow, Unit
 Used by: GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/EnemyUltAuraTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd

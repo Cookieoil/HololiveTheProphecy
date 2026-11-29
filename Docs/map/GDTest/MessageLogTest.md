@@ -15,7 +15,7 @@ Public API:
 Private:
 - L10-21 `_mount`
 
-Uses: BattleScene
+Uses: BattleScene, ColorUtils
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

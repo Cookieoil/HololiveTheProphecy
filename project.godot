@@ -28,7 +28,6 @@ buses/default_bus_layout="res://Data/Audio/default_bus_layout.tres"
 [autoload]
 
 EventBus="*uid://ddut3jex7xgkl"
-ColorUtils="*uid://s4v00fmpp2le"
 
 [debug]
 
@@ -42,7 +41,12 @@ gdscript/warnings/unsafe_property_access=2
 gdscript/warnings/unsafe_method_access=2
 gdscript/warnings/unsafe_cast=2
 gdscript/warnings/unsafe_call_argument=2
-gdscript/warnings/return_value_discarded=1
+; Off because the engine's own idioms trip them: connect()/append()/Tween builders
+; return values nobody reads, Core/GameUI.gd is documented async without being a
+; coroutine, and an EventBus signal is emitted from other files by design.
+gdscript/warnings/redundant_await=0
+gdscript/warnings/return_value_discarded=0
+gdscript/warnings/unused_signal=0
 gdscript/warnings/missing_await=2
 
 [display]

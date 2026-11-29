@@ -236,7 +236,7 @@ static func _resolve_description_lines(
 	return out
 
 
-static func _estimate_post_blocks_value(blocks: Array[SkillEffect], start_val: int, state: GameState) -> int:
+static func _estimate_post_blocks_value(blocks: Array[SkillEffect], start_val: int, _state: GameState) -> int:
 	var v := start_val
 	for se in blocks:
 		var eb := se as EffectBlock

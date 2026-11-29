@@ -11,7 +11,7 @@ Public API:
 - L15-67 `static build_ally_context(ally: Unit, card: Card, state: GameState, ui: GameUI, telemetry: TelemetryManager) -> SkillContext` — The context for a player-cast skill. A turn-wide bonus from a merged Buff lands on the card value here and is spent by doing so, so the next card of the turn st…
 - L74-117 `static build_enemy_context(enemy: Unit, intent: EnemyIntent, state: GameState, ui: GameUI) -> SkillContext` — The context for one enemy's action: its roll is the card value and the merged flag comes from the intent's condition. Enemies get no prompt - targeting is silen…
 
-Uses: Card, EnemyIntent, GameState, GameUI, SkillContext, TelemetryManager, Unit
+Uses: Card, ColorUtils, EnemyIntent, GameState, GameUI, SkillContext, TelemetryManager, Unit
 Used by: GDTest/SkillContextFactoryTest.gd, Managers/GameManager.gd
 Loads: —
 

@@ -66,27 +66,6 @@ const ENEMY_BEZEL_WARNING := Color(1.00, 0.74, 0.58)
 
 const BEZEL_DEFAULT_ALPHA := 0.94
 
-const ALLY_SPARK_HALO  := Color(0.14, 0.72, 1.00)
-const ALLY_SPARK_MID   := Color(0.68, 0.95, 1.00)
-const ALLY_SPARK_CORE  := Color(0.95, 0.99, 1.00)
-
-const ENEMY_SPARK_HALO := Color(0.98, 0.26, 0.16)
-const ENEMY_SPARK_MID  := Color(1.00, 0.68, 0.44)
-const ENEMY_SPARK_CORE := Color(1.00, 0.96, 0.90)
-
-const PREVIEW_SPARK_HALO_DARKEN := 0.18
-const PREVIEW_SPARK_MID_LIGHTEN := 0.28
-const PREVIEW_SPARK_CORE        := Color(0.97, 0.99, 1.00)
-
-const SPARK_HALO_ALPHA  := 0.45
-const SPARK_MID_ALPHA   := 0.88
-const SPARK_HALO_RADIUS := 5.6 * ORB_SCALE
-const SPARK_MID_RADIUS  := 3.1 * ORB_SCALE
-const SPARK_CORE_RADIUS := 1.5 * ORB_SCALE
-const SPARK_PULSE_BASE  := 0.85
-const SPARK_PULSE_AMP   := 0.15
-const SPARK_PULSE_SPEED := 5.0
-
 @export var ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE
 
 var unit: Unit
@@ -501,8 +480,8 @@ func _draw() -> void:
 	var glowing: bool = (is_ready or enemy_will_ult) and not is_dead
 	var alpha_mul: float = 0.35 if is_dead else 1.0
 
-	# Four passes, in the order that makes them read as one object: the ripple behind
-	# everything, the seat the crystal sits in, the bezels, then the leading-edge spark.
+	# Three passes, in the order that makes them read as one object: the ripple
+	# behind everything, the seat the crystal sits in, then the bezels.
 	_draw_cast_ripple(center, is_ally)
 	_draw_monogram_fallback(center, alpha_mul)
 	_draw_bezels(
@@ -512,8 +491,6 @@ func _draw() -> void:
 		glowing,
 		alpha_mul
 	)
-	_draw_spark_flare(center, (ORB_RADIUS + INNER_RADIUS) * 0.5, -PI * 0.5,
-		is_ally, is_dead, glowing, max_m)
 
 
 func _draw_cast_ripple(center: Vector2, is_ally: bool) -> void:
@@ -579,47 +556,6 @@ func _bezel_alpha(alpha_mul: float, is_ready: bool, enemy_will_ult: bool, is_dea
 		return alpha_mul
 	return BEZEL_DEFAULT_ALPHA * alpha_mul
 
-
-# 4. The leading-edge spark: where the flare sits, and the colours it would be drawn in.
-# The colours are resolved and then not rasterised - that is how this arrived, and a
-# refactor is not allowed to change what a player sees, so it is carried over unchanged.
-# `06_orb_states.png` is the evidence that nothing moved.
-func _draw_spark_flare(center: Vector2, ring_mid_r: float, start_ang: float,
-		is_ally: bool, is_dead: bool, glowing: bool, max_m: int) -> void:
-	var spark_angle: float = NAN
-	var spark_is_preview: bool = false
-	if not is_dead and _preview_gain > 0:
-		var fill_ratio: float = clampf(_display_moxie / float(max_m), 0.0, 1.0)
-		var total_ratio: float = fill_ratio + float(_preview_gain) / float(max_m)
-		if total_ratio > 1.0:
-			spark_angle = start_ang + clampf(total_ratio - 1.0, 0.0, 1.0) * TAU
-		else:
-			spark_angle = start_ang + minf(1.0, total_ratio) * TAU
-		spark_is_preview = true
-	elif glowing:
-		spark_angle = start_ang
-
-	if is_nan(spark_angle):
-		return
-	var pulse: float = SPARK_PULSE_BASE + SPARK_PULSE_AMP * sin(_anim_time * SPARK_PULSE_SPEED)
-	var tip: Vector2 = center + Vector2(cos(spark_angle), sin(spark_angle)) * ring_mid_r
-
-	var halo_rgb: Color
-	var mid_rgb: Color
-	var core_rgb: Color
-	if spark_is_preview:
-		var p_rgb: Color = ALLY_PREVIEW_COLOR if is_ally else ENEMY_PREVIEW_COLOR
-		halo_rgb = p_rgb.darkened(PREVIEW_SPARK_HALO_DARKEN)
-		mid_rgb = p_rgb.lightened(PREVIEW_SPARK_MID_LIGHTEN)
-		core_rgb = PREVIEW_SPARK_CORE
-	elif is_ally:
-		halo_rgb = ALLY_SPARK_HALO
-		mid_rgb = ALLY_SPARK_MID
-		core_rgb = ALLY_SPARK_CORE
-	else:
-		halo_rgb = ENEMY_SPARK_HALO
-		mid_rgb = ENEMY_SPARK_MID
-		core_rgb = ENEMY_SPARK_CORE
 
 #region Helper Methods
 static func _tint(c: Color, a: float) -> Color:
