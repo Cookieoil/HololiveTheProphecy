@@ -86,10 +86,12 @@ var apply_button: Button
 var cancel_button: Button
 var restore_button: Button
 var close_button: Button
+## The header bar, which doubles as the drag handle: exposed so tooling can move the window
+## with a real pointer drag instead of poking its offsets.
+var header: HBoxContainer
 #endregion
 
 #region Private Variables
-var _header: HBoxContainer
 var _tabs: TabContainer
 var _dragging: bool = false
 # True while `refresh()` is writing into the widgets: a programmatic slider move
@@ -240,18 +242,18 @@ func _build_layout() -> void:
 
 
 func _build_header() -> HBoxContainer:
-	_header = HBoxContainer.new()
-	_header.add_theme_constant_override("separation", ROW_SEPARATION)
+	header = HBoxContainer.new()
+	header.add_theme_constant_override("separation", ROW_SEPARATION)
 	# The header doubles as the drag handle: it slides the whole window, so a
 	# player can push it clear of whatever they are looking at.
-	_header.mouse_filter = Control.MOUSE_FILTER_STOP
-	_header.mouse_default_cursor_shape = Control.CURSOR_MOVE
-	_header.tooltip_text = "Drag to move the settings window"
-	_header.gui_input.connect(_on_header_gui_input)
+	header.mouse_filter = Control.MOUSE_FILTER_STOP
+	header.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	header.tooltip_text = "Drag to move the settings window"
+	header.gui_input.connect(_on_header_gui_input)
 
 	var title := _make_label(TITLE_TEXT, 13, TITLE_COLOR)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_header.add_child(title)
+	header.add_child(title)
 
 	restore_button = Button.new()
 	restore_button.text = RESTORE_TEXT
@@ -259,7 +261,7 @@ func _build_header() -> HBoxContainer:
 	restore_button.custom_minimum_size = Vector2(0.0, 24.0)
 	restore_button.tooltip_text = "Restore Defaults\nPut every channel back where it shipped."
 	restore_button.pressed.connect(_on_restore_pressed)
-	_header.add_child(restore_button)
+	header.add_child(restore_button)
 
 	close_button = Button.new()
 	close_button.text = "X"
@@ -267,8 +269,8 @@ func _build_header() -> HBoxContainer:
 	close_button.custom_minimum_size = Vector2(28.0, 24.0)
 	close_button.tooltip_text = "Close\nKeep the changes and close the settings window."
 	close_button.pressed.connect(_on_close_pressed)
-	_header.add_child(close_button)
-	return _header
+	header.add_child(close_button)
+	return header
 
 
 func _build_sound_tab(tabs: TabContainer) -> void:

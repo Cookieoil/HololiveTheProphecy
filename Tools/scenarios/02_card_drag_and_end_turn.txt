@@ -1,0 +1,11 @@
+hover card:0
+shot 01_card_hover.png
+drag card:0 -> @640,300
+wait 30
+shot 02_drag_cancelled.png
+assert_clickable card:0
+assert_clickable #EndTurnButton
+click #EndTurnButton
+wait 240
+shot 03_after_end_turn.png
+dump

@@ -1,0 +1,281 @@
+class_name BattleScenePlaytestTest
+extends GdUnitTestSuite
+## Locks the player's own route through the battle scene: mount the shipped scene, then
+## drive it the way a person does.
+##
+## Nothing here opens a panel through `open_menu()`, switches a tab through `show_tab()`,
+## merges a pair through `try_merge()` or presses a button through `pressed.emit()`. Every
+## step is a real `InputEvent` aimed at the coordinates a player aims at, read back with
+## `Viewport.gui_get_hovered_control()` through Tools/UiInteractionDriver.gd - so a panel
+## that opens only because a script called it, a tab that cannot be clicked, a card that
+## cannot be dragged onto a unit, or a board a modal leaves blocked all fail here.
+##
+## Setup is still allowed to touch the model (a seeded run, a filled Moxie gauge): the
+## gesture under test is what must go through the pointer.
+
+const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+## A fixed seed, so the dealt hand and the enemy intents are the same on every run.
+const SEED: int = 424242
+const MAX_WAIT_FRAMES: int = 900
+const SETTLE_FRAMES: int = 24
+## Board space a card is dropped on to cancel its drag: nothing accepts a drop there.
+const EMPTY_BOARD_POINT: Vector2 = Vector2(640.0, 300.0)
+## Throwaway consent / mix files, so playing the game never overwrites a real answer.
+const CONSENT_PATH: String = "user://_playtest_consent.json"
+const AUDIO_PATH: String = "user://_playtest_audio.json"
+## The intro, the deal and every reaction are animation-driven, and a headless run has no
+## vsync: at the real frame delta a tween would need thousands of frames of game time.
+## Running the clock faster is how gdUnit's own scene runner handles it - the same frames,
+## more game time in them.
+const TIME_SCALE: float = 8.0
+
+var _scene: BattleScene
+var _driver: UiInteractionDriver
+
+
+func before_test() -> void:
+	Engine.time_scale = TIME_SCALE
+
+
+func after_test() -> void:
+	Engine.time_scale = 1.0
+
+
+func test_player_moves_the_settings_window_and_cancels_its_edits() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	assert_bool(popup.is_open()).is_false()
+
+	var opened: Dictionary = _driver.click_control(scene.settings_button)
+	assert_bool(UiInteractionDriver.report_ok(opened)).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_true()
+
+	var position_before: Vector2 = popup.global_position
+	var size_before: Vector2 = popup.size
+	var moved: Dictionary = _driver.drag_control_by(popup.header, Vector2(120.0, 40.0))
+	assert_bool(UiInteractionDriver.report_ok(moved)).is_true()
+	assert_bool(popup.global_position.is_equal_approx(position_before + Vector2(120.0, 40.0))).is_true()
+	assert_bool(popup.size.is_equal_approx(size_before)).is_true()
+
+	var slider: HSlider = _music_slider(popup)
+	assert_object(slider).is_not_null()
+	var scrubbed: Dictionary = _driver.drag_slider_to(slider, 0.35)
+	assert_bool(UiInteractionDriver.report_ok(scrubbed)).is_true()
+	assert_bool(popup.is_dirty()).is_true()
+
+	var cancelled: Dictionary = _driver.click_control(popup.cancel_button)
+	assert_bool(UiInteractionDriver.report_ok(cancelled)).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_false()
+	assert_bool(popup.is_dirty()).is_false()
+
+
+func test_player_opens_moves_and_tabs_the_tester_palette() -> void:
+	var scene: BattleScene = await _open()
+	var menu: DebugMenuPopup = scene.debug_menu
+	assert_object(menu).is_not_null()
+	assert_bool(menu.is_open()).is_false()
+
+	_driver.press_key(KEY_F1)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(menu.is_open()).is_true()
+
+	var position_before: Vector2 = menu.global_position
+	var moved: Dictionary = _driver.drag_control_by(menu.header, Vector2(240.0, -120.0))
+	assert_bool(UiInteractionDriver.report_ok(moved)).is_true()
+	assert_bool(menu.global_position.is_equal_approx(position_before + Vector2(240.0, -120.0))).is_true()
+
+	var tabs: TabContainer = _tab_container(menu)
+	assert_object(tabs).is_not_null()
+	var clicked: Dictionary = _driver.click_tab(tabs, "Units")
+	assert_bool(UiInteractionDriver.report_ok(clicked)).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_int(tabs.current_tab).is_equal(_tab_index(tabs, "Units"))
+
+	# The palette floats over the board, so it must not swallow the controls it covers.
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(scene.end_turn_button))).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(_card_ui(0)))).is_true()
+
+
+func test_player_cancels_a_card_drag_then_merges_two_cards() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	var card: CardUI = _card_ui(0)
+	assert_object(card).is_not_null()
+
+	_driver.drag_between(card.get_global_rect().get_center(), EMPTY_BOARD_POINT)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(_driver.is_dragging()).is_false()
+	assert_float(card.modulate.a).is_greater(0.99)
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(card))).is_true()
+
+	var pair: Array[Card] = _mergeable_pair(state)
+	assert_bool(pair.is_empty()).is_false()
+	var source: CardUI = _card_ui_for(pair[0])
+	var target: CardUI = _card_ui_for(pair[1])
+	assert_object(source).is_not_null()
+	assert_object(target).is_not_null()
+	var merges_before: int = state.merges_left
+	var report: Dictionary = _driver.drag_control_to(source, target)
+	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_int(state.merges_left).is_equal(merges_before - 1)
+
+
+func test_player_plays_a_card_on_striker_and_answers_the_target_prompt() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	var actions_before: int = state.actions_left
+	var enemies_before: String = _enemy_fingerprint(state)
+	var card: CardUI = _card_ui(0)
+	assert_object(card).is_not_null()
+
+	# The card is played onto the Striker, whose kit damages enemies and therefore asks
+	# which enemy to hit. Those prompts are answered by clicking units, as a player does.
+	var report: Dictionary = _driver.drag_control_to(card, _ally_control(0))
+	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
+	await _frames(SETTLE_FRAMES)
+	await _click_living_enemies()
+	await _frames(SETTLE_FRAMES * 2)
+
+	assert_int(state.actions_left).is_equal(actions_before - 1)
+	assert_bool(_enemy_fingerprint(state) != enemies_before).is_true()
+
+
+func test_player_casts_an_ally_ultimate_by_clicking_its_orb() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	var ally: Unit = state.allies[0]
+	assert_object(ally).is_not_null()
+	ally.gain_moxie(ally.max_moxie)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(ally.can_cast_ultimate).is_true()
+
+	var orb: Control = _orb_for(scene, ally)
+	assert_object(orb).is_not_null()
+	var report: Dictionary = _driver.click_control(orb)
+	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
+	await _frames(SETTLE_FRAMES * 3)
+	assert_int(ally.moxie).is_equal(0)
+	assert_bool(ally.can_cast_ultimate).is_false()
+
+
+func _open() -> BattleScene:
+	TelemetryConsent.reset_launch_flag()
+	var packed: PackedScene = load(SCENE_PATH) as PackedScene
+	var scene: BattleScene = packed.instantiate() as BattleScene
+	scene.fixed_seed_override = SEED
+	scene.consent_path_override = CONSENT_PATH
+	scene.audio_settings_path_override = AUDIO_PATH
+	add_child(scene)
+	auto_free(scene)
+	_scene = scene
+	_driver = UiInteractionDriver.for_scene(scene)
+	await _dismiss_consent()
+	await _wait_for_player_action()
+	await _frames(SETTLE_FRAMES)
+	return scene
+
+
+# The disclosure is shown once per launch and never in a headless run (BattleScene skips it
+# so an automated gate cannot block on a modal), so this is only a click when it is up.
+func _dismiss_consent() -> void:
+	if _scene.consent_popup == null or not _scene.consent_popup.is_open():
+		return
+	await _driver.click_control(_scene.consent_popup.decline_button)
+	await _frames(2)
+
+
+func _frames(count: int) -> void:
+	for i: int in range(count):
+		await get_tree().process_frame
+
+
+func _wait_for_player_action() -> void:
+	for i: int in range(MAX_WAIT_FRAMES):
+		var state: GameState = _scene.game_manager.state
+		if state != null and state.hand.size() > 0 and state.actions_left > 0:
+			return
+		await get_tree().process_frame
+
+
+func _music_slider(popup: SettingsPopup) -> HSlider:
+	var raw: Variant = popup.sliders.get(AudioSettings.BUS_MUSIC)
+	if raw is HSlider:
+		var slider: HSlider = raw
+		return slider
+	return null
+
+
+func _tab_container(root: Node) -> TabContainer:
+	for node: Node in root.find_children("*", "TabContainer", true, false):
+		return node as TabContainer
+	return null
+
+
+func _tab_index(tabs: TabContainer, title: String) -> int:
+	for index: int in range(tabs.get_tab_count()):
+		if str(tabs.get_tab_title(index)) == title:
+			return index
+	return -1
+
+
+func _card_ui(index: int) -> CardUI:
+	var row: Node = _scene.hand_bar.cards_row
+	if row == null or index >= row.get_child_count():
+		return null
+	return row.get_child(index) as CardUI
+
+
+func _card_ui_for(card: Card) -> CardUI:
+	var row: Node = _scene.hand_bar.cards_row
+	if row == null:
+		return null
+	for child: Node in row.get_children():
+		var ui: CardUI = child as CardUI
+		if ui != null and ui.card == card:
+			return ui
+	return null
+
+
+func _mergeable_pair(state: GameState) -> Array[Card]:
+	var pair: Array[Card] = []
+	for first: int in range(state.hand.size()):
+		for second: int in range(first + 1, state.hand.size()):
+			if state.can_merge_pair(state.hand[first], state.hand[second]):
+				pair.append(state.hand[first])
+				pair.append(state.hand[second])
+				return pair
+	return pair
+
+
+func _ally_control(index: int) -> Control:
+	return _scene.allies_container.get_child(index) as Control
+
+
+func _click_living_enemies() -> void:
+	var state: GameState = _scene.game_manager.state
+	for index: int in range(state.enemies.size()):
+		if state.enemies[index].is_dead:
+			continue
+		_driver.click_control(_scene.enemies_container.get_child(index) as Control)
+		await _frames(4)
+
+
+func _enemy_fingerprint(state: GameState) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for enemy: Unit in state.enemies:
+		parts.append("%d/%d/%d/%d" % [
+			enemy.current_hp, enemy.shield, enemy.moxie, enemy.statuses.size()
+		])
+	return ",".join(parts)
+
+
+func _orb_for(scene: BattleScene, unit: Unit) -> Control:
+	for node: Node in scene.battle_overlay.find_children("*", "MoxieOrbUI", true, false):
+		var orb: MoxieOrbUI = node as MoxieOrbUI
+		if orb != null and orb.unit == unit:
+			return orb
+	return null
+

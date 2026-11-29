@@ -343,6 +343,10 @@ func _run_step(step: Dictionary) -> void:
 			_do_assert(action, step, false)
 		"drag":
 			await _do_drag(step)
+		"drag_by":
+			await _do_drag_by(step)
+		"tab":
+			await _do_tab(step)
 		"key":
 			await _do_key(step)
 		"wait":
@@ -382,17 +386,45 @@ func _do_assert(action: String, step: Dictionary, expect_ok: bool) -> void:
 
 
 func _do_drag(step: Dictionary) -> void:
-	var from_control: Control = _resolve(str(step.get("from", "")))
-	var to_control: Control = _resolve(str(step.get("to", "")))
-	if from_control == null or to_control == null:
-		_record("drag", false, "unresolved endpoint in '%s' -> '%s'" % [
-			str(step.get("from", "")), str(step.get("to", ""))
-		])
+	var from_text: String = str(step.get("from", ""))
+	var to_text: String = str(step.get("to", ""))
+	var from: Dictionary = _grab_point(from_text)
+	var to: Dictionary = _grab_point(to_text)
+	if from.get("ok", false) != true or to.get("ok", false) != true:
+		_record("drag", false, "unresolved endpoint in '%s' -> '%s'" % [from_text, to_text])
 		return
-	var described: String = "drag %s -> %s" % [_path_of(from_control), _path_of(to_control)]
-	var report: Dictionary = _driver.drag_control_to(from_control, to_control)
+	var described: String = "drag %s -> %s" % [str(from.get("name", "")), str(to.get("name", ""))]
+	var report: Dictionary = _reachable(_resolve(from_text))
+	if UiInteractionDriver.report_ok(report):
+		_driver.drag_between(_vector_of(from, "point"), _vector_of(to, "point"))
 	await _frames(SETTLE_FRAMES)
 	_record_report(described, report)
+
+
+func _do_drag_by(step: Dictionary) -> void:
+	var target: Control = _resolve(str(step.get("target", "")))
+	if target == null:
+		_record("drag_by", false, "no node matches '%s'" % str(step.get("target", "")))
+		return
+	var delta: Vector2 = PlaytestActions.delta_of(step)
+	var report: Dictionary = _driver.drag_control_by(target, delta)
+	await _frames(SETTLE_FRAMES)
+	_record_report("drag_by %s by %s" % [_path_of(target), str(delta)], report)
+
+
+func _do_tab(step: Dictionary) -> void:
+	var text: String = str(step.get("target", ""))
+	var parts: PackedStringArray = text.split(":", false)
+	if parts.size() != 2:
+		_record("tab", false, "expected '<Popup>:<Title>', got '%s'" % text)
+		return
+	var tabs: TabContainer = _tabs_of(parts[0])
+	if tabs == null:
+		_record("tab %s" % text, false, "no tabs under '%s'" % parts[0])
+		return
+	var report: Dictionary = _driver.click_tab(tabs, parts[1])
+	await _frames(SETTLE_FRAMES)
+	_record_report("tab %s" % text, report)
 
 
 func _do_key(step: Dictionary) -> void:
@@ -422,13 +454,120 @@ func _resolve(text: String) -> Control:
 		return _scene.find_child(text.substr(1), true, false) as Control
 	if text.begins_with("$"):
 		return _scene.get_node_or_null(text.substr(1)) as Control
+	return _resolve_widget(text)
+
+
+# The player-facing shorthands: a card in hand, a unit slot, an Ultimate orb, a Settings
+# channel widget, a floating panel's drag handle. They exist so a script reads like the
+# gesture a player makes instead of like a node tree.
+func _resolve_widget(text: String) -> Control:
 	if text.begins_with("card:"):
 		return _card_ui(text.trim_prefix("card:").to_int())
 	if text.begins_with("ally:"):
 		return _container_child(_scene.allies_container, text.trim_prefix("ally:").to_int())
 	if text.begins_with("enemy:"):
 		return _container_child(_scene.enemies_container, text.trim_prefix("enemy:").to_int())
+	if text.begins_with("orb:"):
+		return _orb_for_text(text)
+	if text.begins_with("slider:"):
+		return _settings_widget(_scene.settings_popup.sliders, text.trim_prefix("slider:"))
+	if text.begins_with("mute:"):
+		return _settings_widget(_scene.settings_popup.mute_buttons, text.trim_prefix("mute:"))
+	if text.begins_with("field:"):
+		return _field_of(text)
 	return null
+
+
+func _popup_of(name: String) -> Control:
+	if name == "SettingsPopup":
+		return _scene.settings_popup
+	if name == "DebugMenuPopup":
+		return _scene.debug_menu
+	return null
+
+
+func _field_of(text: String) -> Control:
+	var parts: PackedStringArray = text.trim_prefix("field:").split(":", false)
+	if parts.size() != 2:
+		return null
+	var owner: Control = _popup_of(parts[0])
+	if owner == null:
+		return null
+	var raw: Variant = owner.get(parts[1])
+	if raw is Control:
+		var control: Control = raw
+		return control
+	return null
+
+
+func _orb_for_text(text: String) -> Control:
+	var rest: String = text.trim_prefix("orb:")
+	var allies: bool = rest.begins_with("ally:")
+	var index: int = rest.trim_prefix("ally:" if allies else "enemy:").to_int()
+	var state: GameState = _scene.game_manager.state
+	if state == null:
+		return null
+	var row: Array[Unit] = state.allies if allies else state.enemies
+	if index < 0 or index >= row.size():
+		return null
+	return _orb_for(row[index])
+
+
+func _orb_for(unit: Unit) -> Control:
+	for node: Node in _scene.battle_overlay.find_children("*", "MoxieOrbUI", true, false):
+		var orb: MoxieOrbUI = node as MoxieOrbUI
+		if orb != null and orb.unit == unit:
+			return orb
+	return null
+
+
+func _settings_widget(widgets: Dictionary, bus: String) -> Control:
+	var raw: Variant = widgets.get(bus)
+	if raw is Control:
+		var control: Control = raw
+		return control
+	return null
+
+
+func _tabs_of(name: String) -> TabContainer:
+	var owner: Control = _popup_of(name)
+	if owner == null:
+		return null
+	for node: Node in owner.find_children("*", "TabContainer", true, false):
+		return node as TabContainer
+	return null
+
+
+func _point_of(text: String) -> Vector2:
+	var parts: PackedStringArray = text.trim_prefix("@").split(",", false)
+	if parts.size() != 2:
+		return Vector2.ZERO
+	return Vector2(parts[0].to_float(), parts[1].to_float())
+
+
+# Where a gesture starts or ends: a resolved control, or a raw `@x,y` point for the empty
+# space a player can drop a card onto.
+func _grab_point(text: String) -> Dictionary:
+	var control: Control = _resolve(text)
+	if control != null:
+		return {"ok": true, "point": control.get_global_rect().get_center(), "name": _path_of(control)}
+	if text.begins_with("@"):
+		return {"ok": true, "point": _point_of(text), "name": text}
+	return {"ok": false, "point": Vector2.ZERO, "name": text}
+
+
+func _vector_of(entry: Dictionary, key: String) -> Vector2:
+	var raw: Variant = entry.get(key, Vector2.ZERO)
+	if raw is Vector2:
+		var point: Vector2 = raw
+		return point
+	return Vector2.ZERO
+
+
+func _reachable(control: Control) -> Dictionary:
+	if control == null:
+		return {"ok": true, "reason": "", "hit": ""}
+	return _driver.interactable(control)
 
 
 func _container_child(container: Node, index: int) -> Control:

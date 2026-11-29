@@ -259,6 +259,23 @@ func test_a_quoted_bypass_call_is_not_flagged() -> void:
 	assert_bool(_rules(_review(quoted)).has("synthetic_ui_bypass")).is_false()
 
 
+## A test fixture that *defines* the handler is writing the widget, not driving one: the
+## rule is about a test faking an interaction, and a false positive here would teach the
+## reader to skip the rule.
+func test_a_fixture_defining_the_handler_is_not_flagged() -> void:
+	var definition: String = "\n".join([
+		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
+		"--- a/GDTest/ThingTest.gd",
+		"+++ b/GDTest/ThingTest.gd",
+		"@@ -1,1 +1,3 @@",
+		" pass",
+		"+\tfunc _gui_input(event: InputEvent) -> void:",
+		"+\t\t_travelled += (event as InputEventMouseMotion).relative",
+		"",
+	])
+	assert_bool(_rules(_review(definition)).has("synthetic_ui_bypass")).is_false()
+
+
 func test_a_test_may_wait_for_a_layout_frame_but_shipped_code_may_not() -> void:
 	var test_frame: String = "\n".join([
 		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
