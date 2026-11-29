@@ -15,6 +15,17 @@ extends GdUnitTestSuite
 const CARD_UI_SCENE_PATH: String = "res://Scenes/Cards/CardUI.tscn"
 ## Comfortably longer than CardUI.DRAW_FLIGHT_TIME plus the largest deal stagger.
 const FLIGHT_SETTLE_MILLIS: int = 900
+## The deal's canonical sample points, pinned as literals so a change to the pose math
+## shows up here instead of in a screenshot. Per row: `t`, the position the card is at
+## when it started from (700, -40), the bank in radians, the scale, the host's alpha, the
+## warp yaw and the warp pitch.
+const DRAW_POSE_SAMPLES: Array = [
+	[0.0, Vector2(700.0, -40.0), 0.261799, 0.740000, 0.000000, 168.000000, 20.000000],
+	[0.25, Vector2(173.034668, -37.746277), 0.110447, 0.779542, 1.000000, 158.441079, 13.912286],
+	[0.5, Vector2(30.625000, -9.296875), 0.032725, 1.041621, 1.000000, -4.278239, -7.509314],
+	[0.85, Vector2(0.241032, -0.078945), 0.000884, 1.015532, 1.000000, 0.230842, -3.150452],
+	[1.0, Vector2(0.0, 0.0), 0.000000, 0.999467, 1.000000, 0.344506, 0.041013],
+]
 
 
 ## Instantiates a real CardUI for a card and puts it in the test scene tree.
@@ -302,38 +313,37 @@ func test_hover_scales_the_card_without_warping_it() -> void:
 	assert_float(_tilt(ui, "x_rot")).is_equal_approx(0.0, 0.001)
 
 
-## Locks the exact draw-flight pose math at deterministic sample points before moving the
-## choreography into CardAnimator.
+## Locks the exact draw-flight pose math at the canonical sample points: the card leaves
+## the deck past the flip point, oversized and transparent, travels the arc while it flips
+## and banks back to level, and lands in its slot flat and opaque.
 func test_draw_pose_math_matches_pinned_samples() -> void:
 	var ui: CardUI = _make_card_ui(Card.new(4))
 	var start: Vector2 = Vector2(700.0, -40.0)
 	var arc: float = -CardUI.DRAW_ARC_BASE
 
-	# t = 0.0: at start offset, full start yaw/pitch/bank/scale, transparent.
-	ui._apply_draw_pose(0.0, start, arc)
-	assert_vector(ui._visual_root.position).is_equal_approx(start, Vector2(0.01, 0.01))
-	assert_float(_tilt(ui, "y_rot")).is_equal_approx(CardUI.DRAW_START_YAW, 0.01)
-	assert_float(_tilt(ui, "x_rot")).is_equal_approx(CardUI.DRAW_START_PITCH, 0.01)
-	assert_float(ui._visual_root.rotation).is_equal_approx(deg_to_rad(CardUI.DRAW_START_BANK), 0.001)
-	assert_float(ui._visual_root.scale.x).is_equal_approx(CardUI.DRAW_START_SCALE, 0.001)
-	assert_float(ui.modulate.a).is_equal_approx(0.0, 0.001)
+	for sample: Array in DRAW_POSE_SAMPLES:
+		var t: float = sample[0]
+		var position: Vector2 = sample[1]
+		var bank: float = sample[2]
+		var scale: float = sample[3]
+		var alpha: float = sample[4]
+		var yaw: float = sample[5]
+		var pitch: float = sample[6]
 
-	# t = 0.30: past fade-in, mid-flip, approaching slot with arc lift.
-	ui._apply_draw_pose(0.30, start, arc)
-	assert_float(ui.modulate.a).is_equal_approx(1.0, 0.001)
-	assert_float(ui._visual_root.position.x).is_greater(100.0)
-	assert_float(_tilt(ui, "y_rot")).is_greater(10.0)
-	assert_float(_tilt(ui, "y_rot")).is_less(CardUI.DRAW_START_YAW)
+		ui._apply_draw_pose(t, start, arc)
+		assert_vector(ui._visual_root.position).is_equal_approx(position, Vector2(0.01, 0.01))
+		assert_float(ui._visual_root.rotation).is_equal_approx(bank, 0.001)
+		assert_float(ui._visual_root.scale.x).is_equal_approx(scale, 0.001)
+		assert_float(ui.modulate.a).is_equal_approx(alpha, 0.001)
+		assert_float(_tilt(ui, "y_rot")).is_equal_approx(yaw, 0.05)
+		assert_float(_tilt(ui, "x_rot")).is_equal_approx(pitch, 0.05)
 
-	# t = 0.50: critically damped spring has a small natural overshoot past 0 deg.
-	ui._apply_draw_pose(0.50, start, arc)
-	assert_float(_tilt(ui, "y_rot")).is_equal_approx(-4.278, 0.05)
-
-	# t = 1.0: arrived at origin, pitch flat, opaque.
-	ui._apply_draw_pose(1.0, start, arc)
-	assert_vector(ui._visual_root.position).is_equal_approx(Vector2.ZERO, Vector2(0.01, 0.01))
-	assert_float(ui._visual_root.rotation).is_equal_approx(0.0, 0.001)
-	assert_float(ui.modulate.a).is_equal_approx(1.0, 0.001)
+	# It starts showing its back - past the 90 degree flip point - and ends facing the
+	# player again, riding the same settle curve at both ends of the flip.
+	var first_yaw: float = DRAW_POSE_SAMPLES[0][5]
+	var last_yaw: float = DRAW_POSE_SAMPLES[DRAW_POSE_SAMPLES.size() - 1][5]
+	assert_float(absf(first_yaw)).is_greater(90.0)
+	assert_float(absf(last_yaw)).is_less(1.0)
 	assert_float(CardUI._settle(0.0)).is_equal_approx(0.0, 0.0001)
 	assert_float(CardUI._settle(1.0)).is_greater(0.99)
 

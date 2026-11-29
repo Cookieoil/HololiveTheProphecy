@@ -296,9 +296,7 @@ func _step_shatter(delta: float) -> bool:
 ## which is not a hit and so never becomes a chip.
 func _step_hp_and_shield(delta: float) -> void:
 	if _display_hp < _target_hp:
-		_display_hp = lerpf(_target_hp, _display_hp, exp(-HEAL_FILL_SPEED * delta))
-		if _target_hp - _display_hp < 0.05:
-			_display_hp = _target_hp
+		_display_hp = _approach(_display_hp, _target_hp, HEAL_FILL_SPEED, delta)
 	elif _display_hp > _target_hp:
 		_chip_total = maxf(_chip_total, _display_hp + _display_shield)
 		_chip_hold_timer = maxf(_chip_hold_timer, CHIP_HOLD_TIME * 0.5)
@@ -309,13 +307,19 @@ func _step_hp_and_shield(delta: float) -> void:
 	_prev_target_shield = _target_shield
 
 	if _display_shield < _target_shield:
-		_display_shield = lerpf(_target_shield, _display_shield, exp(-SHIELD_GAIN_SPEED * delta))
-		if _target_shield - _display_shield < 0.05:
-			_display_shield = _target_shield
+		_display_shield = _approach(_display_shield, _target_shield, SHIELD_GAIN_SPEED, delta)
 	elif _display_shield > _target_shield:
-		_display_shield = lerpf(_target_shield, _display_shield, exp(-SHIELD_DECAY_SPEED * delta))
-		if _display_shield - _target_shield < 0.05:
-			_display_shield = _target_shield
+		_display_shield = _approach(_display_shield, _target_shield, SHIELD_DECAY_SPEED, delta)
+
+
+## One exponential approach step: `display` eases toward `target` at `speed` and snaps
+## onto it once the gap is under a twentieth of a point, so a bar never crawls forever
+## after a value it can no longer be distinguished from.
+func _approach(display: float, target: float, speed: float, delta: float) -> float:
+	var next: float = lerpf(target, display, exp(-speed * delta))
+	if absf(target - next) < 0.05:
+		return target
+	return next
 
 
 ## The chip holds for a beat and then drains, and the bar rescales to whichever is
@@ -492,16 +496,7 @@ func _draw_bar_segments(canvas: Control, unit: Unit, inner: Rect2, px: float) ->
 		)
 
 	if _display_shield > 0.001:
-		var sh_flash := clampf(_shield_flash_timer / SHIELD_FLASH_TIME, 0.0, 1.0)
-		var sh_rect := _bar_rect(inner, px, hp_end, sh_disp_end, sin(sh_flash * PI) * 1.4)
-		var sh_col := Color(0.88, 0.91, 0.96, 1.0).lerp(Color(0.78, 0.98, 1.0, 1.0), sh_flash)
-		canvas.draw_rect(sh_rect, sh_col, true)
-		canvas.draw_rect(
-			Rect2(sh_rect.position, Vector2(sh_rect.size.x, sh_rect.size.y * 0.4)),
-			Color(1, 1, 1, 0.75), true
-		)
-		if sh_flash > 0.01:
-			canvas.draw_rect(sh_rect.grow(1.0), Color(0.65, 0.95, 1.0, sh_flash * 0.85), false, 1.2)
+		_draw_shield_segment(canvas, inner, px, hp_end, sh_disp_end)
 
 	# Shield gain lead: the shield still growing toward its real value.
 	if _target_shield > _display_shield + 0.01:
@@ -522,6 +517,27 @@ func _draw_bar_segments(canvas: Control, unit: Unit, inner: Rect2, px: float) ->
 			Vector2(dx, inner.position.y), Vector2(dx, inner.end.y),
 			Color(0.05, 0.06, 0.08, 0.9), 1.0, true
 		)
+
+
+## The shield segment, laid over the HP's right edge: a pale bar with a highlight, a
+## pulse while it is gaining and a rim flash the moment it arrives.
+func _draw_shield_segment(
+	canvas: Control,
+	inner: Rect2,
+	px: float,
+	from_hp: float,
+	to_hp: float
+) -> void:
+	var sh_flash := clampf(_shield_flash_timer / SHIELD_FLASH_TIME, 0.0, 1.0)
+	var sh_rect := _bar_rect(inner, px, from_hp, to_hp, sin(sh_flash * PI) * 1.4)
+	var sh_col := Color(0.88, 0.91, 0.96, 1.0).lerp(Color(0.78, 0.98, 1.0, 1.0), sh_flash)
+	canvas.draw_rect(sh_rect, sh_col, true)
+	canvas.draw_rect(
+		Rect2(sh_rect.position, Vector2(sh_rect.size.x, sh_rect.size.y * 0.4)),
+		Color(1, 1, 1, 0.75), true
+	)
+	if sh_flash > 0.01:
+		canvas.draw_rect(sh_rect.grow(1.0), Color(0.65, 0.95, 1.0, sh_flash * 0.85), false, 1.2)
 
 
 ## Ticks across the whole scaled bar, like a health bar whose maximum can move: a minor

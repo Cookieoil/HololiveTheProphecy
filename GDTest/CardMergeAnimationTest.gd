@@ -35,6 +35,22 @@ const LAYOUT_SETTLE_MILLIS: int = 60
 ## The real card scene, for the one check that needs a card built by hand instead of by
 ## the bar it would belong to.
 const CARD_SCENE: PackedScene = preload("res://Scenes/Cards/CardUI.tscn")
+## The converge's canonical sample points, pinned as literals. Per row: `u`, the fraction
+## of the way from the release point to the merged card's slot, the travelling plate's
+## scale, its yaw, its pitch and its alpha.
+const CONVERGE_POSE_SAMPLES: Array = [
+	[0.0, 0.0, 1.040000, 0.000000, 0.000000, 1.000000],
+	[0.5, 0.5, 1.020000, 2.049587, 0.877258, 1.000000],
+	[0.85, 0.9865, 1.000540, 71.933884, 6.511499, 0.967852],
+	[1.0, 1.0, 1.000000, 88.000000, 0.000000, 0.000000],
+]
+## The reveal's canonical sample points, pinned as literals. Per row: `u`, the merged
+## card's scale, its alpha, the warp yaw and the warp pitch.
+const REVEAL_POSE_SAMPLES: Array = [
+	[0.0, 1.100000, 0.000000, 88.000000, 0.000000],
+	[0.4, 1.000000, 1.000000, 19.008000, 6.276914],
+	[1.0, 1.000205, 1.000000, 0.000000, 0.000000],
+]
 
 
 ## Minimal HandBar: the real one lives inside BattleScene, which would start a
@@ -611,8 +627,9 @@ func test_a_card_claims_only_the_bar_it_was_handed_to() -> void:
 	assert_object(orphan._resolve_hand_bar()).is_null()
 
 
-## Locks exact converge & reveal pose math at deterministic u values before moving the
-## merge choreography into CardAnimator.
+## Locks the exact converge and reveal pose math at the canonical sample points: the two
+## cards travel flat, bank and fold to edge on, and the card they become takes over from
+## that pose and unfolds out of it into the card the two of them made.
 func test_merge_pose_math_matches_pinned_samples() -> void:
 	var ui: CardUI = CARD_SCENE.instantiate()
 	add_child(ui)
@@ -629,26 +646,37 @@ func test_merge_pose_math_matches_pinned_samples() -> void:
 	ui._animator.merge_start_b = start_b
 	ui._animator.merge_start_scale_a = CardUI.DRAG_PREVIEW_SCALE
 
-	# Converge u = 0.0: plates sit at their start centres, flat, opaque.
-	ui._pose_converge(0.0)
-	assert_float(plate_a.centre().distance_to(start_a)).is_less(0.5)
-	assert_float(plate_a.tilt().x).is_equal_approx(0.0, 0.01)
-	assert_float(plate_a.modulate.a).is_equal_approx(1.0, 0.001)
+	var landing: Vector2 = ui.centre()
 
-	# Converge u = 1.0: both reach target centre, folded to MERGE_FOLD_YAW, faded out.
-	ui._pose_converge(1.0)
-	assert_float(plate_a.centre().distance_to(ui.centre())).is_less(0.5)
-	assert_float(plate_a.tilt().x).is_equal_approx(CardUI.MERGE_FOLD_YAW, 0.01)
-	assert_float(plate_a.modulate.a).is_equal_approx(0.0, 0.001)
+	for sample: Array in CONVERGE_POSE_SAMPLES:
+		var u: float = sample[0]
+		var eased: float = sample[1]
+		var scale: float = sample[2]
+		var yaw: float = sample[3]
+		var pitch: float = sample[4]
+		var alpha: float = sample[5]
 
-	# Reveal u = 0.0 -> 1.0: starts at MERGE_FOLD_YAW / faint, lands flat & opaque.
-	ui._pose_reveal(0.0)
-	assert_float(_tilt(ui, "y_rot")).is_equal_approx(CardUI.MERGE_FOLD_YAW, 0.01)
-	assert_float(ui.modulate.a).is_equal_approx(0.0, 0.001)
+		ui._pose_converge(u)
+		# The centre is the release point interpolated to the merged card's slot, so the
+		# two cards arrive exactly where the card they become is waiting.
+		assert_float(plate_a.centre().distance_to(start_a.lerp(landing, eased))).is_less(0.5)
+		assert_float(plate_a.scale.x).is_equal_approx(scale, 0.001)
+		assert_float(plate_a.tilt().x).is_equal_approx(yaw, 0.05)
+		assert_float(plate_a.tilt().y).is_equal_approx(pitch, 0.05)
+		assert_float(plate_a.modulate.a).is_equal_approx(alpha, 0.001)
 
-	ui._pose_reveal(1.0)
-	assert_float(_tilt(ui, "y_rot")).is_equal_approx(0.0, 0.01)
-	assert_float(_tilt(ui, "x_rot")).is_equal_approx(0.0, 0.01)
-	assert_float(ui.modulate.a).is_equal_approx(1.0, 0.001)
+	for sample: Array in REVEAL_POSE_SAMPLES:
+		var u: float = sample[0]
+		var scale: float = sample[1]
+		var alpha: float = sample[2]
+		var yaw: float = sample[3]
+		var pitch: float = sample[4]
+
+		ui._pose_reveal(u)
+		assert_float(ui._visual_root.scale.x).is_equal_approx(scale, 0.001)
+		assert_float(ui.modulate.a).is_equal_approx(alpha, 0.001)
+		assert_float(_tilt(ui, "y_rot")).is_equal_approx(yaw, 0.05)
+		assert_float(_tilt(ui, "x_rot")).is_equal_approx(pitch, 0.05)
+
 	ui._clear_merge_plates()
 

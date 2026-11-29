@@ -672,6 +672,7 @@ func set_manual_statuses(statuses: Array[Dictionary]) -> void:
 ## The unit applied/stacked/ticked a status; the strip decides when the badge appears.
 func _on_unit_statuses_changed() -> void:
 	_status_strip.note_status_change(_get_effective_status_delay(), unit)
+#endregion
 
 
 #region Health Bar
@@ -724,9 +725,7 @@ func _bar_delays() -> Dictionary:
 
 ## The bar canvas' size, or zero before it has been laid out.
 func _bar_canvas_size() -> Vector2:
-	if health_bar_canvas == null:
-		return Vector2.ZERO
-	return health_bar_canvas.size
+	return Vector2.ZERO if health_bar_canvas == null else health_bar_canvas.size
 
 
 ## The unit's death has been visible for the reaction delay: drop the intro and the skill
