@@ -77,6 +77,6 @@ Private:
 - L324-325 `_on_reset_pressed`
 
 Uses: AccessibilitySettings, DebugMenuPopup
-Used by: GDTest/BattleScenePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd
+Used by: GDTest/BattleScenePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

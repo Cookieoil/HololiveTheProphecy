@@ -27,6 +27,6 @@ Private:
 - L54-70 `_build`
 
 Uses: —
-Used by: Scenes/BattleScene/DisplayOptionBinding.gd
+Used by: GDTest/ColorblindOverlayTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd
 Loads: res://Shaders/ColorblindFilter.gdshader
 

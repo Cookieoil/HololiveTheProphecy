@@ -55,6 +55,6 @@ Private:
 - L273-274 `_on_restore_defaults`
 
 Uses: AccessibilityProfile, AccessibilitySettings, BattleScene, ColorblindOverlay, FeatureFlags, GameState, GraphicsSettings, SettingsPopup
-Used by: GDTest/BattleScenePlaytestTest.gd, Scenes/BattleScene/BattleScene.gd
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 

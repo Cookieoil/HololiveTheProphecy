@@ -89,6 +89,6 @@ Private:
 - L411-412 `_on_reset_pressed`
 
 Uses: DebugMenuPopup, GraphicsSettings
-Used by: GDTest/BattleScenePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd
+Used by: GDTest/BattleScenePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

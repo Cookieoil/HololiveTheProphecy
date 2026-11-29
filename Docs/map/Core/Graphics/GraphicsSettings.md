@@ -82,6 +82,6 @@ Private:
 - L312-317 `_read_msaa`
 
 Uses: —
-Used by: GDTest/GraphicsSettingsTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd
+Used by: GDTest/DisplayOptionBindingTest.gd, GDTest/GraphicsSettingsTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 

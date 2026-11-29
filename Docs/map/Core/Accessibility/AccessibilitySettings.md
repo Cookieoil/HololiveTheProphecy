@@ -63,6 +63,6 @@ Private:
 - L233-240 `_read_float`
 
 Uses: —
-Used by: Core/Accessibility/AccessibilityProfile.gd, GDTest/AccessibilitySettingsTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/SettingsPopup.gd
+Used by: Core/Accessibility/AccessibilityProfile.gd, GDTest/AccessibilitySettingsTest.gd, GDTest/ColorblindOverlayTest.gd, GDTest/DisplayOptionBindingTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 
