@@ -107,6 +107,18 @@ directly, which is exactly the shortcut that hides an occlusion behind a green t
 (`click #SettingsButton`, `drag card:0 -> card:1`, `key F1`, `assert_blocked #EndTurnButton`,
 `shot step1.png`) so the feature can be played before a test exists.
 
+Three worked examples live in `Tools/scenarios/` — copy one and edit it to play a new feature:
+`01_settings_window.txt` (open Settings, drag its header, scrub two channel sliders, mute one,
+cancel), `02_card_drag_and_end_turn.txt` (hover a card, cancel its drag, end the turn) and
+`03_debug_palette.txt` (`F1`, move the palette, click a tab header, confirm the board behind it
+still takes clicks). Run one with
+`godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn -- --scenario Tools/scenarios/01_settings_window.txt`.
+Targets are named the way a player sees them, not as a node tree: `#NodeName`, `$NodePath`,
+`card:N`, `ally:N` / `enemy:N`, `orb:ally:N`, `slider:<Bus>`, `mute:<Bus>`,
+`field:<Popup>:<property>` (a popup's public widget, e.g. `field:SettingsPopup:header`), and
+`@x,y` for a board point to drop a card on. `GDTest/BattleScenePlaytestTest.gd` is the
+reference for locking a gesture in a `GDTest/` case.
+
 For a UI refactor that must not change what the player sees, capture both sides and let the
 comparator prove it instead of asserting it:
 

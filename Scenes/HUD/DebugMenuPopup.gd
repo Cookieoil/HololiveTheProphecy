@@ -98,7 +98,9 @@ var _target_selector: OptionButton
 var _tier_selector: OptionButton
 var _value_spin: SpinBox
 var _close_button: Button
-var _header: HBoxContainer
+## The header bar, which doubles as the drag handle: exposed so tooling can move the panel
+## with a real pointer drag instead of poking its offsets.
+var header: HBoxContainer
 var _dragging: bool = false
 # Buttons that mutate battle state. They stay disabled while the turn loop is not
 # waiting for a player action, because that is the only moment it can accept one.
@@ -260,22 +262,22 @@ func _build_layout() -> void:
 	column.add_theme_constant_override("separation", 6)
 	add_child(column)
 
-	_header = HBoxContainer.new()
-	_header.add_theme_constant_override("separation", 6)
+	header = HBoxContainer.new()
+	header.add_theme_constant_override("separation", 6)
 	# The header doubles as the drag handle: it slides the whole panel, so a tester
 	# can push the menu clear of whatever they are inspecting instead of closing it.
-	_header.mouse_filter = Control.MOUSE_FILTER_STOP
-	_header.mouse_default_cursor_shape = Control.CURSOR_MOVE
-	_header.tooltip_text = "Drag to move the debug menu"
-	_header.gui_input.connect(_on_header_gui_input)
-	column.add_child(_header)
+	header.mouse_filter = Control.MOUSE_FILTER_STOP
+	header.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	header.tooltip_text = "Drag to move the debug menu"
+	header.gui_input.connect(_on_header_gui_input)
+	column.add_child(header)
 
 	var title := _make_label("≡ DEBUG - tester tools", 13, TITLE_COLOR)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_header.add_child(title)
+	header.add_child(title)
 
 	_status_label = _make_label("locked", 11, LOCKED_COLOR)
-	_header.add_child(_status_label)
+	header.add_child(_status_label)
 
 	# Never gated: the menu must always be closable.
 	_close_button = Button.new()
@@ -284,7 +286,7 @@ func _build_layout() -> void:
 	_close_button.focus_mode = Control.FOCUS_NONE
 	_close_button.custom_minimum_size = Vector2(28.0, 22.0)
 	_close_button.pressed.connect(_on_close_pressed)
-	_header.add_child(_close_button)
+	header.add_child(_close_button)
 
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL

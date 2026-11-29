@@ -84,6 +84,18 @@ func press_key(keycode: Key) -> void:
 	_push(_key(keycode, false))
 
 
+## Presses `button` at `position`, for a gesture the left-button helpers do not cover: a
+## right-click that must do nothing, or a drag held with another button.
+func press_button_at(button: MouseButton, position: Vector2) -> void:
+	move_to(position)
+	_push(_button(button, true, position))
+
+
+## Releases a button pressed with `press_button_at()`.
+func release_button_at(button: MouseButton, position: Vector2) -> void:
+	_push(_button(button, false, position))
+
+
 ## Moves the pointer to `position` and returns the control that received it.
 func hover_at(position: Vector2) -> Control:
 	move_to(position)
@@ -138,11 +150,7 @@ func click_control(control: Control) -> Dictionary:
 ## Drags the pointer from one position to another with the left button held, so Godot
 ## runs its own `_get_drag_data` / `_can_drop_data` / `_drop_data` lifecycle.
 func drag_between(from_position: Vector2, to_position: Vector2) -> void:
-	move_to(from_position)
-	_push(_button(MOUSE_BUTTON_LEFT, true, from_position))
-	for step: int in range(1, DRAG_STEPS + 1):
-		var progress: float = float(step) / float(DRAG_STEPS)
-		_push(_motion(from_position.lerp(to_position, progress)))
+	_press_and_move(from_position, to_position)
 	_push(_button(MOUSE_BUTTON_LEFT, false, to_position))
 
 
@@ -154,6 +162,76 @@ func drag_control_to(source: Control, target: Control) -> Dictionary:
 		return report
 	drag_between(source.get_global_rect().get_center(), target.get_global_rect().get_center())
 	return report
+
+
+## Drags a floating panel by its own drag handle - a header bar - the way a player pushes a
+## window clear of what they are looking at. `grab_ratio` picks the point along the handle's
+## width, so a grab can avoid the buttons that share that header. The caller asserts on the
+## effect (the panel's own position): a grab that misses a drag handle simply does nothing.
+func drag_control_by(handle: Control, delta: Vector2, grab_ratio: float = 0.25) -> Dictionary:
+	var report: Dictionary = interactable(handle)
+	if not report_ok(report):
+		return report
+	var grabbed: Vector2 = _point_across(handle, grab_ratio)
+	_press_and_move(grabbed, grabbed + delta)
+	_push(_button(MOUSE_BUTTON_LEFT, false, grabbed + delta))
+	return report
+
+
+## Drags a slider's grabber to `ratio` (0.0 to 1.0) along its track, the way a player scrubs
+## a volume. The value has to come from the drag, so a slider that ignores a real pointer is
+## reported rather than worked around.
+func drag_slider_to(slider: Range, ratio: float) -> Dictionary:
+	var report: Dictionary = interactable(slider)
+	if not report_ok(report):
+		return report
+	var rect: Rect2 = slider.get_global_rect()
+	var from_position: Vector2 = _point_across(slider, _range_ratio(slider))
+	var to_position: Vector2 = Vector2(
+		rect.position.x + rect.size.x * clampf(ratio, 0.0, 1.0), rect.get_center().y
+	)
+	drag_between(from_position, to_position)
+	return report
+
+
+## Clicks a tab header on `tabs`, the way a player switches pages. `show_tab()` is the
+## scripted seam `Tools/SnapshotRunner.gd` uses; this is the click a player actually makes,
+## and it only answers `ok` once the tab has really switched.
+func click_tab(tabs: TabContainer, title: String) -> Dictionary:
+	if tabs == null or not is_instance_valid(tabs):
+		return _report(false, "there is no tab container", null)
+	var index: int = _tab_index(tabs, title)
+	if index < 0:
+		return _report(false, "there is no '%s' tab" % title, null)
+	var bar: TabBar = tabs.get_tab_bar()
+	if bar == null:
+		return _report(false, "the tab bar is not available", tabs)
+	var point: Vector2 = bar.get_global_transform() * bar.get_tab_rect(index).get_center()
+	var hit: Control = hover_at(point)
+	if hit == null or not (hit == bar or bar.is_ancestor_of(hit)):
+		return _report(false, "%s is on top of the tab" % _describe(hit), hit)
+	click_at(point)
+	if tabs.current_tab != index:
+		return _report(false, "the click landed but the '%s' tab did not switch" % title, bar)
+	return _report(true, "", bar)
+
+
+## Presses on `source`, drags onto `target` and leaves the button held, so a caller can look
+## at what a mid-drag hover produced - a preview tooltip, a lit drop target - before letting
+## go. `end_drag()` finishes the gesture the caller started.
+func begin_drag(source: Control, target: Control) -> Dictionary:
+	var report: Dictionary = interactable(source)
+	if not report_ok(report):
+		return report
+	_press_and_move(
+		source.get_global_rect().get_center(), target.get_global_rect().get_center()
+	)
+	return report
+
+
+## Releases a drag started with `begin_drag()`, at the point the player let go.
+func end_drag(position: Vector2) -> void:
+	_push(_button(MOUSE_BUTTON_LEFT, false, position))
 
 
 ## True while Godot is mid-drag. A drag left open is how a card ends up stuck to the
@@ -183,6 +261,35 @@ func _hovered() -> Control:
 	if viewport == null:
 		return null
 	return viewport.gui_get_hovered_control()
+
+
+func _press_and_move(from_position: Vector2, to_position: Vector2) -> void:
+	move_to(from_position)
+	_push(_button(MOUSE_BUTTON_LEFT, true, from_position))
+	for step: int in range(1, DRAG_STEPS + 1):
+		var progress: float = float(step) / float(DRAG_STEPS)
+		_push(_motion(from_position.lerp(to_position, progress)))
+
+
+func _point_across(control: Control, ratio: float) -> Vector2:
+	var rect: Rect2 = control.get_global_rect()
+	return Vector2(
+		rect.position.x + rect.size.x * clampf(ratio, 0.0, 1.0), rect.get_center().y
+	)
+
+
+func _range_ratio(slider: Range) -> float:
+	var span: float = slider.max_value - slider.min_value
+	if is_zero_approx(span):
+		return 0.0
+	return clampf((slider.value - slider.min_value) / span, 0.0, 1.0)
+
+
+func _tab_index(tabs: TabContainer, title: String) -> int:
+	for index: int in range(tabs.get_tab_count()):
+		if str(tabs.get_tab_title(index)) == title:
+			return index
+	return -1
 
 
 func _motion(position: Vector2) -> InputEventMouseMotion:
@@ -218,12 +325,15 @@ func _key(keycode: Key, pressed: bool) -> InputEventKey:
 func _push(event: InputEvent) -> void:
 	if viewport == null:
 		return
-	if event is InputEventMouse:
-		Input.warp_mouse((event as InputEventMouse).position)
 	# `in_local_coords = true`: the position is already in this viewport's canvas space,
 	# which is what `Control.get_global_rect()` reports. Without it the event is treated as
 	# window coordinates and converted by the content scale, which a headless run sets to
 	# 64/1280 - every click then lands somewhere else entirely.
+	#
+	# The OS cursor is deliberately not warped here: the viewport tracks the pointer from
+	# the event itself, and a warp injects a second, synthetic motion whose `relative` is
+	# the whole jump rather than our step, which a handler accumulating `relative` would
+	# double-count.
 	viewport.push_input(event, true)
 	_trace.append({
 		"event": event.as_text(),

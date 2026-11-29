@@ -69,7 +69,11 @@ const FRAME_PUMP_PATTERN: String = "await get_tree().process_frame"
 ## how an obvious interaction bug reaches a screenshot-perfect build. Real input goes
 ## through Tools/UiInteractionDriver.gd. Only test suites are checked (shipped code
 ## legitimately handles its own `_gui_input`) and a quoted literal is data, not a call.
-const UI_BYPASS_PATTERN: String = "\\.pressed\\.emit\\(|_gui_input\\(|_on_[a-z0-9_]*_gui_input\\("
+##
+## The leading dot matters: a test that *defines* `_gui_input` on a fixture widget is
+## writing the widget, not driving one, and flagging it would train the reader to ignore
+## this rule.
+const UI_BYPASS_PATTERN: String = "\\.pressed\\.emit\\(|\\._gui_input\\(|\\._on_[a-z0-9_]*_gui_input\\("
 ## Core/ is the pure-logic layer; a Node type there cannot be tested headlessly.
 const CORE_NODE_TYPES: Array[String] = [
 	"Node", "Node2D", "Node3D", "Control", "SceneTree", "CanvasItem",

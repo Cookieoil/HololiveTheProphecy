@@ -1,0 +1,16 @@
+click #SettingsButton
+wait 30
+shot 01_settings_open.png
+drag_by field:SettingsPopup:header 160,60
+wait 20
+shot 02_settings_moved.png
+drag_by slider:Music 120,0
+drag_by slider:SFX 90,0
+click mute:SFX
+wait 10
+shot 03_settings_edited.png
+click field:SettingsPopup:cancel_button
+wait 30
+shot 04_settings_cancelled.png
+assert_clickable #SettingsButton
+assert_clickable #EndTurnButton

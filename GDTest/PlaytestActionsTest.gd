@@ -81,3 +81,27 @@ func test_usage_lists_every_action() -> void:
 	var usage: String = PlaytestActions.usage()
 	for action: String in PlaytestActions.ACTIONS:
 		assert_bool(usage.contains(action)).is_true()
+
+
+func test_dragging_a_handle_and_clicking_a_tab_parse() -> void:
+	var parsed: Dictionary = PlaytestActions.parse(
+		"drag_by field:DebugMenuPopup:header 240,-120\ntab DebugMenuPopup:Units"
+	)
+	assert_bool(PlaytestActions.ok(parsed)).is_true()
+	var steps: Array[Dictionary] = PlaytestActions.steps_of(parsed)
+	assert_int(steps.size()).is_equal(2)
+	assert_str(str(steps[0].get("target"))).is_equal("field:DebugMenuPopup:header")
+	assert_bool(
+		PlaytestActions.delta_of(steps[0]).is_equal_approx(Vector2(240.0, -120.0))
+	).is_true()
+	assert_str(str(steps[1].get("target"))).is_equal("DebugMenuPopup:Units")
+
+
+func test_the_new_actions_require_their_fields() -> void:
+	var no_delta: Dictionary = PlaytestActions.parse("drag_by field:DebugMenuPopup:header")
+	assert_bool(PlaytestActions.ok(no_delta)).is_false()
+	assert_bool(PlaytestActions.error_of(no_delta).contains("delta")).is_true()
+
+	var no_popup: Dictionary = PlaytestActions.parse("tab Units")
+	assert_bool(PlaytestActions.ok(no_popup)).is_false()
+	assert_bool(PlaytestActions.error_of(no_popup).contains("Units")).is_true()

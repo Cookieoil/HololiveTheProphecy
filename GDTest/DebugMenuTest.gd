@@ -317,37 +317,33 @@ func test_result_previews_live_in_their_own_tab() -> void:
 
 #region Header drag (the panel can be moved out of the way)
 
-func _press_header(popup: DebugMenuPopup, pressed: bool, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
-	var event := InputEventMouseButton.new()
-	event.button_index = button
-	event.pressed = pressed
-	popup._on_header_gui_input(event)
-
-
-func _drag_header(popup: DebugMenuPopup, delta: Vector2) -> void:
-	var event := InputEventMouseMotion.new()
-	event.relative = delta
-	popup._on_header_gui_input(event)
+func _mounted_panel() -> DebugMenuPopup:
+	var popup: DebugMenuPopup = DebugMenuPopup.new()
+	add_child(popup)
+	auto_free(popup)
+	popup.open_menu()
+	await get_tree().process_frame
+	return popup
 
 
 func test_dragging_the_header_moves_the_panel() -> void:
-	var popup: DebugMenuPopup = DebugMenuPopup.new()
-	add_child(popup)
+	var popup: DebugMenuPopup = await _mounted_panel()
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(popup)
 	var start_left: float = popup.offset_left
 	var start_top: float = popup.offset_top
+	var grabbed: Vector2 = popup.header.get_global_rect().get_center()
 
 	# Motion without a press is not a drag.
-	_drag_header(popup, Vector2(40.0, -30.0))
+	driver.move_to(grabbed + Vector2(40.0, -30.0))
 	assert_float(popup.offset_left).is_equal(start_left)
 
-	_press_header(popup, true)
-	_drag_header(popup, Vector2(40.0, -30.0))
+	var report: Dictionary = driver.drag_control_by(popup.header, Vector2(40.0, -30.0))
+	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
 	assert_float(popup.offset_left).is_equal(start_left + 40.0)
 	assert_float(popup.offset_top).is_equal(start_top - 30.0)
 
 	# Releasing ends the drag.
-	_press_header(popup, false)
-	_drag_header(popup, Vector2(40.0, -30.0))
+	driver.move_to(grabbed + Vector2(80.0, -30.0))
 	assert_float(popup.offset_left).is_equal(start_left + 40.0)
 
 	# Moving the panel must never resize it.
@@ -356,47 +352,44 @@ func test_dragging_the_header_moves_the_panel() -> void:
 
 
 func test_header_drag_ignores_other_mouse_buttons() -> void:
-	var popup: DebugMenuPopup = DebugMenuPopup.new()
-	add_child(popup)
+	var popup: DebugMenuPopup = await _mounted_panel()
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(popup)
 	var start_left: float = popup.offset_left
+	var grabbed: Vector2 = popup.header.get_global_rect().get_center()
 
-	_press_header(popup, true, MOUSE_BUTTON_RIGHT)
-	_drag_header(popup, Vector2(50.0, 0.0))
+	driver.press_button_at(MOUSE_BUTTON_RIGHT, grabbed)
+	driver.move_to(grabbed + Vector2(50.0, 0.0))
+	driver.release_button_at(MOUSE_BUTTON_RIGHT, grabbed + Vector2(50.0, 0.0))
 
 	assert_float(popup.offset_left).is_equal(start_left)
 
 
 func test_header_is_a_wired_drag_handle() -> void:
-	var popup: DebugMenuPopup = DebugMenuPopup.new()
-	add_child(popup)
+	var popup: DebugMenuPopup = await _mounted_panel()
 
-	assert_int(popup._header.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
-	assert_bool(popup._header.gui_input.is_connected(popup._on_header_gui_input)).is_true()
+	assert_int(popup.header.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
+	assert_bool(popup.header.gui_input.is_connected(popup._on_header_gui_input)).is_true()
 	# The menu background must swallow clicks instead of leaking them to the cards.
 	assert_int(popup.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
 
 
 func test_dragging_cannot_push_the_panel_off_screen() -> void:
-	var popup: DebugMenuPopup = DebugMenuPopup.new()
-	add_child(popup)
+	var popup: DebugMenuPopup = await _mounted_panel()
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(popup)
 	var viewport_size: Vector2 = popup.get_viewport_rect().size
 	assert_bool(viewport_size.y >= DebugMenuPopup.PANEL_HEIGHT).is_true()
 
-	_press_header(popup, true)
-
 	# Far up-left: the panel stops at the viewport's top/left edges.
-	_drag_header(popup, Vector2(-10000.0, -10000.0))
+	driver.drag_control_by(popup.header, Vector2(-4000.0, -4000.0))
 	assert_float(popup.offset_left).is_equal(0.0)
 	assert_bool(popup.global_position.x >= 0.0).is_true()
 	assert_bool(popup.global_position.y >= 0.0).is_true()
 
 	# Far down-right: it stops with its own bottom-right corner on the edge.
-	_drag_header(popup, Vector2(10000.0, 10000.0))
+	driver.drag_control_by(popup.header, Vector2(4000.0, 4000.0))
 	assert_float(popup.offset_bottom).is_equal(0.0)
 	assert_bool(popup.global_position.x + popup.size.x <= viewport_size.x).is_true()
 	assert_bool(popup.global_position.y + popup.size.y <= viewport_size.y).is_true()
-
-	_press_header(popup, false)
 #endregion
 
 

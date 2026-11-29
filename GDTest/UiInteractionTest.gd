@@ -22,8 +22,15 @@ const DRAG_FROM: Vector2 = Vector2(120.0, 620.0)
 const DRAG_TO: Vector2 = Vector2(460.0, 620.0)
 const AUDIT_AT: Vector2 = Vector2(760.0, 120.0)
 const TRACE_AT: Vector2 = Vector2(760.0, 520.0)
+const HANDLE_AT: Vector2 = Vector2(760.0, 200.0)
+const SLIDER_AT: Vector2 = Vector2(760.0, 400.0)
+const TAB_AT: Vector2 = Vector2(940.0, 120.0)
 const BOX_SIZE: Vector2 = Vector2(80.0, 60.0)
 const WINDOW_SIZE: Vector2 = Vector2(1280.0, 720.0)
+## The space a slider, a tab container or a drag handle needs in its own row.
+const TRACK_SIZE: Vector2 = Vector2(200.0, 24.0)
+const HANDLE_SIZE: Vector2 = Vector2(300.0, 60.0)
+const TABS_SIZE: Vector2 = Vector2(320.0, 200.0)
 
 const PAYLOAD: String = "card"
 
@@ -65,6 +72,20 @@ class KeySink extends Node:
 		var key: InputEventKey = event as InputEventKey
 		if key != null and key.pressed:
 			keys.append(int(key.keycode))
+
+
+class DragHandle extends Control:
+	var travelled: Vector2 = Vector2.ZERO
+	var _dragging: bool = false
+
+	func _gui_input(event: InputEvent) -> void:
+		var click: InputEventMouseButton = event as InputEventMouseButton
+		if click != null and click.button_index == MOUSE_BUTTON_LEFT:
+			_dragging = click.pressed
+			return
+		var motion: InputEventMouseMotion = event as InputEventMouseMotion
+		if motion != null and _dragging:
+			travelled += motion.relative
 
 
 func _mount() -> Control:
@@ -235,3 +256,85 @@ func test_the_trace_records_what_every_event_landed_on() -> void:
 	assert_int(entries.size()).is_equal(4)
 	var last: Dictionary = entries[entries.size() - 1]
 	assert_bool(str(last.get("hovered", "")).ends_with("/Target")).is_true()
+
+
+func test_dragging_a_panel_by_its_handle_moves_it_by_the_pointer_delta() -> void:
+	var root: Control = await _mount()
+	var handle: DragHandle = DragHandle.new()
+	handle.name = "Handle"
+	handle.position = HANDLE_AT
+	handle.size = HANDLE_SIZE
+	root.add_child(handle)
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(root)
+
+	# Grabbing away from the handle's edge is what a player does: the point is picked along
+	# the handle, so a drag that starts on a button sharing the header would be avoided.
+	var report: Dictionary = driver.drag_control_by(handle, Vector2(40.0, -30.0))
+	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
+	assert_float(handle.travelled.x).is_between(39.0, 41.0)
+	assert_float(handle.travelled.y).is_between(-31.0, -29.0)
+
+
+func test_scrubbing_a_slider_moves_its_value_where_the_pointer_went() -> void:
+	var root: Control = await _mount()
+	var slider: HSlider = HSlider.new()
+	slider.name = "Volume"
+	slider.min_value = 0.0
+	slider.max_value = 100.0
+	slider.value = 50.0
+	slider.position = SLIDER_AT
+	slider.size = TRACK_SIZE
+	root.add_child(slider)
+	await get_tree().process_frame
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(root)
+
+	var report: Dictionary = driver.drag_slider_to(slider, 0.8)
+	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
+	assert_float(slider.value).is_between(65.0, 95.0)
+
+
+func test_clicking_a_tab_header_switches_the_tab() -> void:
+	var root: Control = await _mount()
+	var tabs: TabContainer = TabContainer.new()
+	tabs.position = TAB_AT
+	tabs.size = TABS_SIZE
+	root.add_child(tabs)
+	var first: Control = Control.new()
+	first.name = "First"
+	tabs.add_child(first)
+	var second: Control = Control.new()
+	second.name = "Second"
+	tabs.add_child(second)
+	await get_tree().process_frame
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(root)
+
+	assert_int(tabs.current_tab).is_equal(0)
+	var report: Dictionary = driver.click_tab(tabs, "Second")
+	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
+	assert_int(tabs.current_tab).is_equal(1)
+	var missing: Dictionary = driver.click_tab(tabs, "Third")
+	assert_bool(UiInteractionDriver.report_ok(missing)).is_false()
+	assert_bool(UiInteractionDriver.report_reason(missing).contains("Third")).is_true()
+
+
+func test_a_drag_can_be_held_open_before_it_is_released() -> void:
+	var root: Control = await _mount()
+	var source: DropSource = DropSource.new()
+	source.name = "Held"
+	source.payload = PAYLOAD
+	_place(source, DRAG_FROM)
+	root.add_child(source)
+	var target: DropTarget = DropTarget.new()
+	target.name = "HeldTarget"
+	_place(target, DRAG_TO)
+	root.add_child(target)
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(root)
+
+	var report: Dictionary = driver.begin_drag(source, target)
+	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
+	assert_bool(driver.is_dragging()).is_true()
+	assert_int(target.drop_count).is_equal(0)
+
+	driver.end_drag(target.get_global_rect().get_center())
+	assert_bool(driver.is_dragging()).is_false()
+	assert_int(target.drop_count).is_equal(1)

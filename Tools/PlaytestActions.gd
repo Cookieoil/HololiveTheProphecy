@@ -23,16 +23,16 @@ extends RefCounted
 #region Constants
 ## Every action a script may use, in the order the help text lists them.
 const ACTIONS: PackedStringArray = [
-	"click", "hover", "drag", "key", "wait", "shot", "assert_clickable",
-	"assert_blocked", "dump",
+	"click", "hover", "drag", "drag_by", "tab", "key", "wait", "shot",
+	"assert_clickable", "assert_blocked", "dump",
 ]
 ## The keys a step object may carry. Anything else is a typo that would read as "unset",
 ## so it fails the parse instead.
 const STEP_KEYS: PackedStringArray = [
-	"action", "target", "from", "to", "key", "frames", "file",
+	"action", "target", "from", "to", "key", "frames", "file", "delta",
 ]
 ## Actions that need a `target`.
-const TARGET_ACTIONS: PackedStringArray = ["click", "hover", "assert_clickable", "assert_blocked"]
+const TARGET_ACTIONS: PackedStringArray = ["click", "hover", "assert_clickable", "assert_blocked", "tab"]
 const DRAG_ARROW: String = "->"
 const PNG_SUFFIX: String = ".png"
 #endregion
@@ -91,6 +91,18 @@ static func int_of(step: Dictionary, key: String) -> int:
 	return 0
 
 
+## How far a gesture moves: `"dx,dy"` in the line form, or `{"x": dx, "y": dy}` in JSON.
+static func delta_of(step: Dictionary) -> Vector2:
+	var value: Variant = step.get("delta", "")
+	if value is Dictionary:
+		var pair: Dictionary = value
+		return Vector2(_number(pair.get("x", 0.0)), _number(pair.get("y", 0.0)))
+	var parts: PackedStringArray = str(value).split(",", false)
+	if parts.size() != 2:
+		return Vector2.ZERO
+	return Vector2(parts[0].to_float(), parts[1].to_float())
+
+
 ## The whole supported grammar as one line, for `--help` and for the error a bad action
 ## gets.
 static func usage() -> String:
@@ -109,10 +121,21 @@ static func validate(step: Dictionary) -> String:
 		var key: String = str(raw_key)
 		if not key in STEP_KEYS:
 			return "unknown key '%s' on a %s step" % [key, action]
+	return _missing_field(action, step)
+
+
+# What the action still needs to run: its required fields, or "" when it has them all.
+static func _missing_field(action: String, step: Dictionary) -> String:
 	if action in TARGET_ACTIONS and _text(step, "target").is_empty():
 		return "%s needs a 'target'" % action
 	if action == "drag" and (_text(step, "from").is_empty() or _text(step, "to").is_empty()):
 		return "drag needs both 'from' and 'to'"
+	if action == "drag_by" and _text(step, "target").is_empty():
+		return "drag_by needs a 'target'"
+	if action == "drag_by" and not _has_delta(step):
+		return "drag_by needs a 'delta' like 40,-30"
+	if action == "tab" and not _text(step, "target").contains(":"):
+		return "tab needs a 'target' like DebugMenuPopup:Units"
 	if action == "key" and _text(step, "key").is_empty():
 		return "key needs a 'key' name"
 	if action == "wait" and int_of(step, "frames") <= 0:
@@ -183,6 +206,8 @@ static func _parse_line(line: String) -> Dictionary:
 		return {"error": "%s needs an argument" % action}
 	if action == "drag":
 		return _parse_drag(words)
+	if action == "drag_by":
+		return _parse_drag_by(words)
 	if action == "key":
 		return {"action": action, "key": _word(words, 1)}
 	if action == "wait":
@@ -190,6 +215,31 @@ static func _parse_line(line: String) -> Dictionary:
 	if action == "shot":
 		return {"action": action, "file": _word(words, 1)}
 	return {"action": action, "target": _word(words, 1)}
+
+
+static func _parse_drag_by(words: PackedStringArray) -> Dictionary:
+	var step: Dictionary = {"action": "drag_by", "target": _word(words, 1), "delta": _word(words, 2)}
+	if words.size() > 3:
+		step["error"] = "drag_by takes a target and a delta"
+	return step
+
+
+static func _has_delta(step: Dictionary) -> bool:
+	var value: Variant = step.get("delta", "")
+	if value is Dictionary:
+		return true
+	var parts: PackedStringArray = str(value).strip_edges().split(",", false)
+	return parts.size() == 2 and parts[0].is_valid_float() and parts[1].is_valid_float()
+
+
+static func _number(value: Variant) -> float:
+	if value is int:
+		var int_value: int = value
+		return float(int_value)
+	if value is float:
+		var float_value: float = value
+		return float_value
+	return str(value).to_float()
 
 
 static func _parse_drag(words: PackedStringArray) -> Dictionary:

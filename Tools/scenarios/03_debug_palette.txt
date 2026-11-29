@@ -1,0 +1,18 @@
+key F1
+wait 30
+shot 01_debug_open.png
+drag_by field:DebugMenuPopup:header 240,-120
+wait 20
+shot 02_debug_moved.png
+tab DebugMenuPopup:Units
+wait 20
+shot 03_units_tab.png
+assert_clickable #EndTurnButton
+assert_clickable card:0
+key F1
+wait 20
+assert_clickable #DebugButton
+click #DebugButton
+wait 20
+assert_clickable #EndTurnButton
+dump
