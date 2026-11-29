@@ -255,6 +255,33 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # A snapshot proves the screen looks right; it cannot prove a click lands. This drives
+      # the shipped scene with real mouse and keyboard events through
+      # Tools/UiInteractionDriver.gd and asserts what each one reached: the consent gate
+      # blocks the top bar and releases it, the Settings slider is dragged with a real
+      # pointer, F1 opens the tester palette, a cancelled drag hands its card back and a
+      # dropped card merges. A backdrop left over the buttons, a collapsed hit box or a
+      # modal that never unblocks the board fails here and nowhere else.
+      #
+      # Same off-screen window and fixed frame delta as the snapshots, so a failing step
+      # fails the same way twice.
+      - name: UI playtest (real input)
+        timeout-minutes: 10
+        run: |
+          command -v xvfb-run >/dev/null 2>&1 \
+            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy \
+            --rendering-driver opengl3 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
+
+      - name: Upload the playtest report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-playtest
+          path: reports/ui-playtest/
+          if-no-files-found: warn
+          retention-days: 7
+
       # A small table on the job page, so the shots are one click away.
       - name: Summarise UI snapshots
         if: always()

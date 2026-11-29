@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/check_navigation.gd` extends `SceneTree`
 
-`751` lines · [back to the map](../../CODEBASE_MAP.md)
+`774` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Test harness for the generated navigation set in Docs/. Two jobs: 1. Verify the committed artifacts against the sources with independent scans (coverage, ranges…
 
@@ -25,58 +25,62 @@ Constants:
 - L56 `ARG_CHECK: String = "--check"`
 - L57 `ARG_OUTPUT_DIR: String = "--output-dir"`
 - L58 `ENV_GITHUB_ACTIONS: String = "GITHUB_ACTIONS"`
-- L60 `MAP_MAX_LINES: int = 200` — The overview is the file a reader opens first, so it has a hard size budget.
-- L61 `MAP_MAX_BYTES: int = 24000`
-- L62 `MAX_REPORTED_FAILURES: int = 20`
+- L65 `MAP_MAX_LINES: int = 200` — The overview is the file a reader opens first, so it has a hard size budget. The budget is expressed as the allowance the map had when it listed `MAP_BASE_ENTRI…
+- L66 `MAP_MAX_BYTES: int = 24000`
+- L68 `MAP_BASE_ENTRIES: int = 124` — The indexed entries the budget above was sized for (scripts + tests + scenes + data).
+- L69 `MAP_LINES_PER_EXTRA_ENTRY: int = 2`
+- L70 `MAP_BYTES_PER_EXTRA_ENTRY: int = 160`
+- L71 `MAX_REPORTED_FAILURES: int = 20`
 
 State:
-- L66 `_failures: PackedStringArray = PackedStringArray()`
-- L67 `_checks: int = 0`
+- L75 `_failures: PackedStringArray = PackedStringArray()`
+- L76 `_checks: int = 0`
 
 Private:
-- L71-85 `_initialize`
-- L89-97 `_check`
-- L100-108 `_report`
-- L111-112 `_read`
-- L115-116 `_read_lines`
-- L119-141 `_collect`
-- L144-151 `_tree_fingerprints`
-- L154-172 `_check_committed_artifacts`
-- L175-202 `_parse_symbol_rows`
-- L205-221 `_parse_location`
-- L224-252 `_check_rows_are_valid`
-- L256-269 `_check_lookup_recipes`
-- L272-277 `_rows_named`
-- L280-284 `_join`
-- L288-308 `_check_declaration_coverage`
-- L311-318 `_is_indexed`
-- L323-337 `_scan_declarations`
-- L340-348 `_declaration_rest`
-- L351-356 `_declaration_kind`
-- L359-384 `_check_links`
-- L387-402 `_extract_links`
-- L405-413 `_resolve_relative`
-- L416-435 `_check_scenes`
-- L438-447 `_scan_node_names`
-- L451-474 `_check_signal_table`
-- L477-481 `_signal_row`
-- L485-510 `_check_data_table`
-- L515-542 `_run_isolated_generation_tests`
-- L545-558 `_expect_generator`
-- L561-562 `_project_dir`
-- L565-571 `_first_page`
-- L574-575 `_append_text`
-- L578-587 `_write_text`
-- L590-601 `_remove_dir`
-- L604-616 `_collect_dirs`
-- L619-621 `_check_committed_docs_untouched`
-- L624-646 `_run_benchmark`
-- L649-690 `_benchmark_tasks`
-- L693-694 `_whole`
-- L697-698 `_grep`
-- L701-709 `_row_range`
-- L714-724 `_used_by_files`
-- L727-749 `_measure`
+- L80-94 `_initialize`
+- L98-106 `_check`
+- L109-117 `_report`
+- L120-121 `_read`
+- L124-125 `_read_lines`
+- L131-136 `_indexed_entry_count`
+- L139-161 `_collect`
+- L164-171 `_tree_fingerprints`
+- L174-195 `_check_committed_artifacts`
+- L198-225 `_parse_symbol_rows`
+- L228-244 `_parse_location`
+- L247-275 `_check_rows_are_valid`
+- L279-292 `_check_lookup_recipes`
+- L295-300 `_rows_named`
+- L303-307 `_join`
+- L311-331 `_check_declaration_coverage`
+- L334-341 `_is_indexed`
+- L346-360 `_scan_declarations`
+- L363-371 `_declaration_rest`
+- L374-379 `_declaration_kind`
+- L382-407 `_check_links`
+- L410-425 `_extract_links`
+- L428-436 `_resolve_relative`
+- L439-458 `_check_scenes`
+- L461-470 `_scan_node_names`
+- L474-497 `_check_signal_table`
+- L500-504 `_signal_row`
+- L508-533 `_check_data_table`
+- L538-565 `_run_isolated_generation_tests`
+- L568-581 `_expect_generator`
+- L584-585 `_project_dir`
+- L588-594 `_first_page`
+- L597-598 `_append_text`
+- L601-610 `_write_text`
+- L613-624 `_remove_dir`
+- L627-639 `_collect_dirs`
+- L642-644 `_check_committed_docs_untouched`
+- L647-669 `_run_benchmark`
+- L672-713 `_benchmark_tasks`
+- L716-717 `_whole`
+- L720-721 `_grep`
+- L724-732 `_row_range`
+- L737-747 `_used_by_files`
+- L750-772 `_measure`
 
 Uses: CodeIndexParser
 Used by: —

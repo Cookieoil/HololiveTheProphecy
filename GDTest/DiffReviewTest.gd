@@ -213,6 +213,96 @@ func test_markdown_report_lists_the_findings() -> void:
 	assert_bool(report.contains("Scenes/Thing.gd:11")).is_true()
 
 
+## A test that fakes a UI interaction - emitting the signal or calling the handler - never
+## runs the engine's hit test, so it cannot see a backdrop over the button or a collapsed
+## hit box. That is the gap the playtest runner exists to close, and this rule is the
+## pointer to it.
+func test_a_test_that_fakes_the_click_is_flagged() -> void:
+	var bypass: String = "\n".join([
+		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
+		"--- a/GDTest/ThingTest.gd",
+		"+++ b/GDTest/ThingTest.gd",
+		"@@ -1,1 +1,3 @@ func test_thing() -> void:",
+		" pass",
+		"+\tbutton.pressed.emit()",
+		"+\tpopup._on_header_gui_input(event)",
+		"",
+	])
+	var result: Dictionary = _review(bypass)
+	assert_int(_rules(result).count("synthetic_ui_bypass")).is_equal(2)
+	assert_str(_where(result, "synthetic_ui_bypass")).is_equal("GDTest/ThingTest.gd:2")
+
+
+func test_a_widget_handling_its_own_gui_input_is_not_flagged() -> void:
+	var shipped: String = "\n".join([
+		"diff --git a/Scenes/HUD/Thing.gd b/Scenes/HUD/Thing.gd",
+		"--- a/Scenes/HUD/Thing.gd",
+		"+++ b/Scenes/HUD/Thing.gd",
+		"@@ -1,1 +1,2 @@",
+		" pass",
+		"+\tfunc _gui_input(_event: InputEvent) -> void:",
+		"",
+	])
+	assert_bool(_rules(_review(shipped)).has("synthetic_ui_bypass")).is_false()
+
+
+func test_a_quoted_bypass_call_is_not_flagged() -> void:
+	var quoted: String = "\n".join([
+		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
+		"--- a/GDTest/ThingTest.gd",
+		"+++ b/GDTest/ThingTest.gd",
+		"@@ -1,1 +1,2 @@",
+		" pass",
+		"+\tvar text: String = \".pressed.emit()\"",
+		"",
+	])
+	assert_bool(_rules(_review(quoted)).has("synthetic_ui_bypass")).is_false()
+
+
+func test_a_test_may_wait_for_a_layout_frame_but_shipped_code_may_not() -> void:
+	var test_frame: String = "\n".join([
+		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
+		"--- a/GDTest/ThingTest.gd",
+		"+++ b/GDTest/ThingTest.gd",
+		"@@ -1,1 +1,2 @@",
+		" pass",
+		"+\tawait get_tree().process_frame",
+		"",
+	])
+	assert_bool(_rules(_review(test_frame)).has("banned_pattern")).is_false()
+	var shipped_frame: String = "\n".join([
+		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
+		"--- a/Scenes/Thing.gd",
+		"+++ b/Scenes/Thing.gd",
+		"@@ -1,1 +1,2 @@",
+		" pass",
+		"+\tawait get_tree().process_frame",
+		"",
+	])
+	assert_bool(_rules(_review(shipped_frame)).has("banned_pattern")).is_true()
+	# The exemption is only for frame pumps: a timer is banned in a test too, exactly as
+	# the lint gate bans it.
+	var test_timer: String = "\n".join([
+		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
+		"--- a/GDTest/ThingTest.gd",
+		"+++ b/GDTest/ThingTest.gd",
+		"@@ -1,1 +1,2 @@",
+		" pass",
+		"+\tget_tree().create_timer(1.0)",
+		"",
+	])
+	assert_bool(_rules(_review(test_timer)).has("banned_pattern")).is_true()
+
+
+func test_a_scene_change_asks_for_the_interaction_proof_too() -> void:
+	var result: Dictionary = _review(_banned_fixture())
+	var markdown: String = DiffReviewFormatter.format_markdown(result)
+	assert_bool(markdown.contains("Visual proof: required")).is_true()
+	assert_bool(markdown.contains("Interaction proof: required")).is_true()
+	var text: String = DiffReviewFormatter.format_text(result)
+	assert_bool(text.contains("interaction_proof: required")).is_true()
+
+
 ## A fixture that feeds the parser a banned-looking string is data, not a call.
 func test_a_banned_pattern_inside_a_string_literal_is_not_flagged() -> void:
 	var quoted: String = "\n".join([

@@ -27,6 +27,7 @@ Touched: `…`
 - [ ] Deterministic replay: seed `…` reproduces the change
 - [ ] Tests added/changed: `<GDTest/…>` asserting `<the behaviour>`
 - [ ] UI proof — required if `Scenes/` or `Shaders/` changed: `reports/ui-snapshots/` before/after
+- [ ] UI interaction proof — required if `Scenes/` or `Shaders/` changed: paste the step list from `reports/ui-playtest/manifest.json` (`pwsh -File Tools/preflight.ps1 -Playtest`), and name the `GDTest/` case that pushes real input via `Tools/UiInteractionDriver.gd`
 - [ ] Data change: `godot --headless --path . "res://Tools/validator.tscn" -- --strict`
 
 ## Confidence & residual risk
