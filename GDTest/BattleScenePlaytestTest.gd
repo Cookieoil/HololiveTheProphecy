@@ -20,9 +20,10 @@ const MAX_WAIT_FRAMES: int = 900
 const SETTLE_FRAMES: int = 24
 ## Board space a card is dropped on to cancel its drag: nothing accepts a drop there.
 const EMPTY_BOARD_POINT: Vector2 = Vector2(640.0, 300.0)
-## Throwaway consent / mix files, so playing the game never overwrites a real answer.
+## Throwaway consent / mix / bind files, so playing the game never overwrites a real answer.
 const CONSENT_PATH: String = "user://_playtest_consent.json"
 const AUDIO_PATH: String = "user://_playtest_audio.json"
+const HOTKEY_PATH: String = "user://_playtest_hotkeys.json"
 ## The intro, the deal and every reaction are animation-driven, and a headless run has no
 ## vsync: at the real frame delta a tween would need thousands of frames of game time.
 ## Running the clock faster is how gdUnit's own scene runner handles it - the same frames,
@@ -39,6 +40,8 @@ func before_test() -> void:
 
 func after_test() -> void:
 	Engine.time_scale = 1.0
+	if FileAccess.file_exists(HOTKEY_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(HOTKEY_PATH))
 
 
 func test_player_moves_the_settings_window_and_cancels_its_edits() -> void:
@@ -161,6 +164,159 @@ func test_player_casts_an_ally_ultimate_by_clicking_its_orb() -> void:
 	assert_bool(ally.can_cast_ultimate).is_false()
 
 
+func test_player_opens_the_hotkeys_page_and_rebinds_a_key() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+
+	var tabs: TabContainer = _tab_container(popup)
+	assert_object(tabs).is_not_null()
+	var switched: Dictionary = _driver.click_tab(tabs, HotkeysTabView.TAB_TITLE)
+	assert_bool(UiInteractionDriver.report_ok(switched)).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_str(popup.current_tab_title()).is_equal(HotkeysTabView.TAB_TITLE)
+
+	var view: HotkeysTabView = popup.hotkeys_view
+	assert_object(view).is_not_null()
+	var keycap: Button = view.keycap_for(HotkeySettings.ACTION_END_TURN)
+	assert_object(keycap).is_not_null()
+	assert_str(keycap.text).is_equal("F")
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(keycap))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(view.is_capturing()).is_true()
+
+	_driver.press_key(KEY_SPACE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(view.is_capturing()).is_false()
+	assert_bool(popup.is_dirty()).is_true()
+	assert_str(keycap.text).is_equal("Spc")
+	assert_int(int(scene.hotkey_settings.get_key(HotkeySettings.ACTION_END_TURN))).is_equal(int(KEY_SPACE))
+
+	# Cancel is the whole point of the staged edit: every key goes back.
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_false()
+	assert_int(int(scene.hotkey_settings.get_key(HotkeySettings.ACTION_END_TURN))).is_equal(int(KEY_F))
+
+
+func test_escape_drops_a_rebind_and_backspace_unbinds_a_slot() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	_driver.click_control(scene.settings_button)
+	await _frames(SETTLE_FRAMES)
+	_driver.click_tab(_tab_container(popup), HotkeysTabView.TAB_TITLE)
+	await _frames(SETTLE_FRAMES)
+	var view: HotkeysTabView = popup.hotkeys_view
+	var keycap: Button = view.keycap_for(HotkeySettings.ACTION_ALLY_1)
+	assert_object(keycap).is_not_null()
+
+	_driver.click_control(keycap)
+	await _frames(SETTLE_FRAMES)
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(view.is_capturing()).is_false()
+	assert_bool(popup.is_open()).is_true()
+	assert_bool(popup.is_dirty()).is_false()
+	assert_int(int(scene.hotkey_settings.get_key(HotkeySettings.ACTION_ALLY_1))).is_equal(int(KEY_Q))
+
+	_driver.click_control(keycap)
+	await _frames(SETTLE_FRAMES)
+	_driver.press_key(KEY_BACKSPACE)
+	await _frames(SETTLE_FRAMES)
+	assert_str(keycap.text).is_equal(HotkeySettings.UNBOUND_LABEL)
+	assert_bool(scene.hotkey_settings.is_bound(HotkeySettings.ACTION_ALLY_1)).is_false()
+
+
+func test_player_lights_a_quick_cast_bolt_on_the_hotkeys_page() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	_driver.click_control(scene.settings_button)
+	await _frames(SETTLE_FRAMES)
+	_driver.click_tab(_tab_container(popup), HotkeysTabView.TAB_TITLE)
+	await _frames(SETTLE_FRAMES)
+
+	var view: HotkeysTabView = popup.hotkeys_view
+	var bolt: Button = view.quick_cast_for(HotkeySettings.ACTION_CARD_1)
+	assert_object(bolt).is_not_null()
+	assert_bool(bolt.button_pressed).is_false()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(bolt))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(bolt.button_pressed).is_true()
+	assert_bool(scene.hotkey_settings.is_quick_cast(HotkeySettings.ACTION_CARD_1)).is_true()
+	assert_bool(popup.is_dirty()).is_true()
+
+	# A turn action has nothing to cast, so it has no bolt to click.
+	assert_object(view.quick_cast_for(HotkeySettings.ACTION_END_TURN)).is_null()
+
+	var all_bolt: Button = view.quick_cast_all_button
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(all_bolt))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkey_settings.is_quick_cast(HotkeySettings.ACTION_ALLY_2)).is_true()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkey_settings.is_quick_cast(HotkeySettings.ACTION_CARD_1)).is_false()
+	assert_bool(scene.hotkey_settings.is_quick_cast(HotkeySettings.ACTION_ALLY_2)).is_false()
+
+
+func test_player_selects_a_card_and_plays_it_by_keyboard() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	var actions_before: int = state.actions_left
+	var enemies_before: String = _enemy_fingerprint(state)
+
+	_press_slot_key(scene, HotkeySettings.ACTION_CARD_1)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkeys.is_selection_active()).is_true()
+
+	_press_slot_key(scene, HotkeySettings.ACTION_ALLY_1)
+	# The Striker's kit asks which enemy to hit, so the prompt is answered with a
+	# slot key too instead of a click.
+	assert_bool(await _answer_target_prompts_by_key(scene)).is_true()
+	await _frames(SETTLE_FRAMES)
+
+	assert_bool(scene.hotkeys.is_selection_active()).is_false()
+	assert_int(state.actions_left).is_equal(actions_before - 1)
+	assert_bool(_enemy_fingerprint(state) != enemies_before).is_true()
+
+
+func test_player_converts_and_ends_the_turn_by_keyboard() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	var actions_before: int = state.actions_left
+	var merges_before: int = state.merges_left
+
+	_press_slot_key(scene, HotkeySettings.ACTION_CONVERT)
+	await _frames(SETTLE_FRAMES)
+	assert_int(state.actions_left).is_equal(actions_before - 1)
+	assert_int(state.merges_left).is_equal(merges_before + 1)
+
+	var turn_before: int = state.turn_number
+	_press_slot_key(scene, HotkeySettings.ACTION_END_TURN)
+	assert_bool(await _wait_for_turn(turn_before)).is_true()
+
+
+func test_player_quick_casts_a_card_onto_the_hovered_ally() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	scene.hotkey_settings.set_quick_cast(HotkeySettings.ACTION_CARD_1, true)
+	scene.settings_popup.refresh_hotkeys(scene.hotkey_settings)
+
+	var actions_before: int = state.actions_left
+	var hovered: Control = _driver.hover_control(_ally_control(0))
+	assert_bool(hovered != null).is_true()
+	await _frames(SETTLE_FRAMES)
+	_press_slot_key(scene, HotkeySettings.ACTION_CARD_1)
+	# Quick cast commits the play without ever selecting the card by hand.
+	assert_bool(scene.hotkeys.is_selection_active()).is_false()
+	assert_bool(await _answer_target_prompts_by_key(scene)).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_int(state.actions_left).is_equal(actions_before - 1)
+
+
 func _open() -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene
@@ -168,6 +324,10 @@ func _open() -> BattleScene:
 	scene.fixed_seed_override = SEED
 	scene.consent_path_override = CONSENT_PATH
 	scene.audio_settings_path_override = AUDIO_PATH
+	scene.hotkey_settings_path_override = HOTKEY_PATH
+	# The combat hotkeys are staged behind a canary flag; a test plays the key
+	# path deliberately, so it forces the flag on for this battle.
+	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true}
 	add_child(scene)
 	auto_free(scene)
 	_scene = scene
@@ -198,6 +358,37 @@ func _wait_for_player_action() -> void:
 		if state != null and state.hand.size() > 0 and state.actions_left > 0:
 			return
 		await get_tree().process_frame
+
+
+func _wait_for_turn(turn_before: int) -> bool:
+	for i: int in range(MAX_WAIT_FRAMES):
+		var state: GameState = _scene.game_manager.state
+		if state != null and state.turn_number > turn_before:
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func _press_slot_key(scene: BattleScene, action_id: String) -> void:
+	_driver.press_key(scene.hotkey_settings.get_key(action_id))
+
+
+func _answer_target_prompts_by_key(scene: BattleScene) -> bool:
+	var picks: int = 0
+	var quiet: int = 0
+	for i: int in range(MAX_WAIT_FRAMES):
+		await get_tree().process_frame
+		if scene.target_candidates.is_empty():
+			quiet += 1
+			if picks > 0 and quiet >= SETTLE_FRAMES:
+				return true
+			continue
+		quiet = 0
+		if picks >= 3:
+			return false
+		_press_slot_key(scene, HotkeySettings.slot_action(picks, false))
+		picks += 1
+	return false
 
 
 func _music_slider(popup: SettingsPopup) -> HSlider:

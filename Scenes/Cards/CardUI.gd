@@ -91,6 +91,7 @@ var _pick_selectable: bool = false
 var _flash_active: bool = false
 # True when the flash was caused by an enemy, so the glow turns red.
 var _flash_hostile: bool = false
+var _keyboard_selected: bool = false
 
 var _drag_in_progress: bool = false
 var _is_consumed: bool = false
@@ -168,7 +169,7 @@ func _process(_delta: float) -> void:
 func _refresh_glow() -> void:
 	if _glow == null or merge_glow == null:
 		return
-	if _pick_selectable or _flash_active:
+	if _pick_selectable or _flash_active or _keyboard_selected:
 		var flash_preset: OutlineGlow.Preset = (
 			OutlineGlow.Preset.THREAT_CRIMSON if _flash_hostile
 			else OutlineGlow.Preset.RUNETERRA_BLUE
@@ -189,6 +190,14 @@ func set_pick_selectable(active: bool) -> void:
 		merge_glow.visible = active
 	# Refresh right away so every candidate lights up on the very frame the
 	# prompt appears instead of waiting for the next _process tick.
+	_refresh_glow()
+
+
+## Lights this card while the keyboard is holding it (HandBar's
+## `set_keyboard_selection`). Deliberately a separate flag from the pick prompt's
+## highlight, so the two can never switch each other off.
+func set_keyboard_selected(active: bool) -> void:
+	_keyboard_selected = active
 	_refresh_glow()
 
 

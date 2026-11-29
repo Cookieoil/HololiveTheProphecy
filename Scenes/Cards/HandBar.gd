@@ -35,6 +35,7 @@ var game_state: GameState
 # in hand, so every candidate keeps its pick highlight on.
 var _pick_active: bool = false
 var _pick_candidates: Array[Card] = []
+var _keyboard_card: Card
 
 # Where the card the player was carrying was let go of, if the merge about to be
 # played was driven by a real drag. Recorded by the card it was dropped on and
@@ -81,6 +82,22 @@ func set_pick_candidates(candidates: Array[Card], active: bool) -> void:
 	_apply_pick_candidates()
 
 
+## Lights one card as the keyboard's current selection and clears the previous
+## highlight; null clears it. A separate affordance from the pick prompt, so the
+## two never switch each other off.
+func set_keyboard_selection(card: Card) -> void:
+	_keyboard_card = card
+	_apply_keyboard_selection()
+
+
+## The cards the current hand-pick prompt is offering, empty when no prompt is
+## open. The keyboard controller reads this to answer a prompt with a slot press.
+func pick_candidates() -> Array[Card]:
+	if not _pick_active:
+		return []
+	return _pick_candidates.duplicate()
+
+
 ## Briefly highlights cards the game picked on its own (auto_top_n /
 ## auto_highest) so the player can see which cards were affected even though no
 ## prompt was shown. Awaited by the caller, so the cards stay lit before the
@@ -122,6 +139,15 @@ func _apply_pick_candidates() -> void:
 		ui.set_pick_selectable(_pick_active and _pick_candidates.has(ui.card))
 
 
+func _apply_keyboard_selection() -> void:
+	var live: bool = _keyboard_card != null and is_instance_valid(_keyboard_card)
+	for child: Node in cards_row.get_children():
+		var ui := child as CardUI
+		if ui == null or ui.is_consumed():
+			continue
+		ui.set_keyboard_selected(live and ui.card == _keyboard_card)
+
+
 ## Rebuilds the row from the model, reusing every CardUI that is still valid.
 ## A deal that is still in flight, a hover, or a pick highlight therefore all
 ## survive the refreshes BattleScene fires after every action.
@@ -134,6 +160,8 @@ func set_hand(cards: Array[Card]) -> void:
 
 	for ui: CardUI in _live_card_uis():
 		if not cards.has(ui.card):
+			if ui.card == _keyboard_card:
+				_keyboard_card = null
 			_consume_card(ui.card)
 
 	for card: Card in cards:
@@ -149,6 +177,7 @@ func set_hand(cards: Array[Card]) -> void:
 
 	_glide_to_new_slots(before)
 	_apply_pick_candidates()
+	_apply_keyboard_selection()
 
 
 ## Appends one newly drawn card to the right end of the row, matching the model

@@ -31,10 +31,11 @@ extends Node
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const OUTPUT_DIR: String = "res://reports/ui-playtest"
 const MANIFEST_NAME: String = "manifest.json"
-## Throwaway consent/audio files: playing the game must never overwrite a real `user://`
-## answer or mix.
+## Throwaway consent/audio/bind files: playing the game must never overwrite a real
+## `user://` answer, mix or set of keybinds.
 const CONSENT_FILE_NAME: String = "_playtest_consent.json"
 const AUDIO_FILE_NAME: String = "_playtest_audio.json"
+const HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"
 ## A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs -
 ## a step that fails then fails for the same reason twice.
 const SEED: int = 424242
@@ -93,6 +94,10 @@ func _open_scene() -> BattleScene:
 	scene.fixed_seed_override = SEED
 	scene.consent_path_override = _output_abs.path_join(CONSENT_FILE_NAME)
 	scene.audio_settings_path_override = _output_abs.path_join(AUDIO_FILE_NAME)
+	scene.hotkey_settings_path_override = _output_abs.path_join(HOTKEY_FILE_NAME)
+	# The combat hotkeys are staged behind a canary flag, and this pass plays the
+	# key path deliberately, so it forces the flag on for the run.
+	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true}
 	add_child(scene)
 	return scene
 
@@ -128,6 +133,7 @@ func _run_smoke() -> void:
 		return
 	await _step_hover_stat()
 	await _step_settings_window()
+	await _step_hotkeys_page()
 	await _step_hotkey()
 	await _step_cancelled_card_drag()
 	await _step_card_merge(state)
@@ -212,6 +218,39 @@ func _step_hotkey() -> void:
 	_driver.press_key(KEY_F1)
 	await _frames(SETTLE_FRAMES)
 	_record("F1 closes the tester palette", not _scene.debug_menu.is_open(), "")
+
+
+func _step_hotkeys_page() -> void:
+	if not _check("open Settings for the Hotkeys page", _driver.click_control(_scene.settings_button)):
+		return
+	await _frames(SETTLE_FRAMES)
+	var tabs: TabContainer = _tabs_of("SettingsPopup")
+	if tabs == null:
+		_record("the Settings window has tabs", false, "no tab container")
+		return
+	if not _check("switch to the Hotkeys tab", _driver.click_tab(tabs, HotkeysTabView.TAB_TITLE)):
+		_driver.click_control(_scene.settings_popup.cancel_button)
+		return
+	await _frames(SETTLE_FRAMES)
+	_record("the Hotkeys tab is showing",
+		_scene.settings_popup.current_tab_title() == HotkeysTabView.TAB_TITLE, "")
+
+	var keycap: Button = _resolve_widget("keycap:" + HotkeySettings.ACTION_END_TURN) as Button
+	if not _check("click the End Turn keycap", _driver.click_control(keycap)):
+		_driver.click_control(_scene.settings_popup.cancel_button)
+		return
+	await _frames(SETTLE_FRAMES)
+	_record("the keycap waits for a key", _scene.settings_popup.hotkeys_view.is_capturing(), "")
+	_driver.press_key(KEY_SPACE)
+	await _frames(SETTLE_FRAMES)
+	_record("the keycap shows the new key",
+		keycap != null and keycap.text == HotkeySettings.format_keycode(KEY_SPACE), "")
+	_record("the rebind marks the settings dirty", _scene.settings_popup.is_dirty(), "")
+
+	var cancelled: Dictionary = _driver.click_control(_scene.settings_popup.cancel_button)
+	await _frames(SETTLE_FRAMES)
+	_record("Cancel closes the Hotkeys page",
+		UiInteractionDriver.report_ok(cancelled) and not _scene.settings_popup.is_open(), "")
 
 
 func _step_cancelled_card_drag() -> void:
@@ -489,7 +528,23 @@ func _resolve_widget(text: String) -> Control:
 		return _settings_widget(_scene.settings_popup.mute_buttons, text.trim_prefix("mute:"))
 	if text.begins_with("field:"):
 		return _field_of(text)
+	if text.begins_with("keycap:"):
+		return _keycap_for(text.trim_prefix("keycap:"))
+	if text.begins_with("quickcast:"):
+		return _quick_cast_for(text.trim_prefix("quickcast:"))
 	return null
+
+
+func _keycap_for(action_id: String) -> Control:
+	if _scene.settings_popup == null or _scene.settings_popup.hotkeys_view == null:
+		return null
+	return _scene.settings_popup.hotkeys_view.keycap_for(action_id)
+
+
+func _quick_cast_for(action_id: String) -> Control:
+	if _scene.settings_popup == null or _scene.settings_popup.hotkeys_view == null:
+		return null
+	return _scene.settings_popup.hotkeys_view.quick_cast_for(action_id)
 
 
 func _popup_of(name: String) -> Control:
