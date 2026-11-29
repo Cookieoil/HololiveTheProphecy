@@ -94,9 +94,9 @@ func _open_scene() -> BattleScene:
 	scene.fixed_seed_override = SEED
 	scene.consent_path_override = _output_abs.path_join(CONSENT_FILE_NAME)
 	scene.audio_settings_path_override = _output_abs.path_join(AUDIO_FILE_NAME)
-	scene.hotkey_settings_path_override = _output_abs.path_join(HOTKEY_FILE_NAME)
-	# The combat hotkeys are staged behind a canary flag, and this pass plays the
-	# key path deliberately, so it forces the flag on for the run.
+	scene.hotkey_settings_path_override = _fresh_scratch_path(HOTKEY_FILE_NAME)
+	# The combat hotkeys stay behind a kill switch, and this pass plays the key
+	# path deliberately, so it forces the flag on for the run.
 	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true}
 	add_child(scene)
 	return scene
@@ -105,6 +105,15 @@ func _open_scene() -> BattleScene:
 func _frames(count: int) -> void:
 	for i: int in range(count):
 		await RenderingServer.frame_post_draw
+
+
+# A scratch file per run, never a leftover: a rebind saved by an earlier scenario
+# would otherwise change the keycaps (and the pixels) this run captures.
+func _fresh_scratch_path(file_name: String) -> String:
+	var path: String = _output_abs.path_join(file_name)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	return path
 
 
 func _wait_for_consent() -> void:

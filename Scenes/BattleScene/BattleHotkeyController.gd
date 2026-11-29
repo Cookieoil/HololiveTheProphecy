@@ -45,9 +45,11 @@ func selected_card() -> Card:
 	return _selected_card
 
 
-## Forgets the keyboard's card selection and drops its highlight, so a mouse
-## gesture, a finished action or a closed prompt never leaves a card lit.
+## Forgets the keyboard's card selection and drops its highlight and any Ultimate
+## preview, so a mouse gesture, a finished action or a closed prompt never leaves a
+## card lit or a callout on screen.
 func clear_selection() -> void:
+	_hide_ultimate_callout()
 	_pending_ultimate_slot = -1
 	if _selected_card == null:
 		return
@@ -56,24 +58,51 @@ func clear_selection() -> void:
 		_scene.hand_bar.set_keyboard_selection(null)
 
 
+## Drops a pending card selection or Ultimate preview. Returns true when there was
+## one to drop, so the scene can spend the key on the board rather than opening a
+## menu the player did not ask for.
+func cancel_pending() -> bool:
+	if _selected_card == null and _pending_ultimate_slot < 0:
+		return false
+	clear_selection()
+	_scene.show_message("Selection cleared.")
+	return true
+
+
 ## Routes one key press. Returns true when the keyboard consumed it, so the scene
 ## can stop the event from reaching anything else.
+##
+## Escape is the board's own cancel before it is a menu key: a card the keyboard is
+## holding (or an Ultimate preview) is given back first, and only an Escape with
+## nothing pending falls through to the bound settings key.
 func handle_key(event: InputEventKey) -> bool:
-	if _scene == null or _settings == null or not _input_available():
+	if _scene == null or _settings == null:
 		return false
+	if event.keycode == KEY_ESCAPE and cancel_pending():
+		return true
 	var action_id: String = _settings.action_for_event(event)
 	if action_id.is_empty():
+		return false
+	if action_id == HotkeySettings.ACTION_SETTINGS:
+		return _settings_key()
+	if not _input_available():
 		return false
 	_dispatch(action_id, event)
 	return true
 #endregion
 
 #region Private Methods
+func _settings_key() -> bool:
+	if _scene.settings_popup != null and _scene.settings_popup.is_open():
+		_scene.toggle_settings()
+		return true
+	if not _input_available() or _prompt_active():
+		return false
+	_scene.toggle_settings()
+	return true
+
+
 func _dispatch(action_id: String, event: InputEventKey) -> void:
-	if action_id == HotkeySettings.ACTION_SETTINGS:
-		if not _prompt_active():
-			_scene.toggle_settings()
-		return
 	if _answer_prompt(action_id):
 		return
 	if not _scene.is_awaiting_player_action():
@@ -96,12 +125,18 @@ func _card_key(slot: int, merge_modifier: bool) -> void:
 	if merge_modifier and _selected_card != null and _selected_card != card:
 		_try_merge(_selected_card, card)
 		return
-	if _settings.is_quick_cast(HotkeySettings.slot_action(slot, false)) \
-			and _play_on_hovered_ally(card):
-		return
+	if _settings.is_quick_cast(HotkeySettings.slot_action(slot, false)):
+		if _play_on_hovered_ally(card):
+			return
+		if not _settings.show_cast_indicator:
+			_scene.show_message("Nothing under the cursor — point at an ally to quick cast.")
+			return
 	if _selected_card == card:
 		clear_selection()
 		_scene.show_message("Card selection cleared.")
+		return
+	if _selected_card != null and not _settings.switch_card_on_press:
+		_try_merge(_selected_card, card)
 		return
 	_select_card(card, slot)
 
@@ -153,6 +188,14 @@ func _show_ultimate_callout(slot: int) -> void:
 		_scene.show_message(
 			"Ally %d Ultimate ready — press its key again to unleash it." % (slot + 1)
 		)
+
+
+func _hide_ultimate_callout() -> void:
+	if _scene == null or _scene.battle_overlay == null:
+		return
+	var tooltip: SkillTooltipPopup = _scene.battle_overlay.get_skill_tooltip()
+	if tooltip != null:
+		tooltip.hide_callout()
 
 
 func _play_on_hovered_ally(card: Card) -> bool:

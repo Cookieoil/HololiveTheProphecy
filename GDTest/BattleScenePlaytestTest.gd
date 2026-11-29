@@ -317,6 +317,193 @@ func test_player_quick_casts_a_card_onto_the_hovered_ally() -> void:
 	assert_int(state.actions_left).is_equal(actions_before - 1)
 
 
+## The page has to be reachable *and* look reachable: every keycap and every
+## quick-cast chip hit-testable, the chip's glyph centred, its box framed on every
+## state, and the chip sitting directly under its own keycap. `audit_interactables`
+## names the blocker when something is not, which is the failure a screenshot of a
+## perfect-looking page cannot show.
+func test_every_control_on_the_hotkeys_page_is_reachable_and_framed() -> void:
+	var scene: BattleScene = await _open()
+	var view: HotkeysTabView = await _open_hotkeys_page(scene)
+	assert_int(view.keycap_buttons.size()).is_equal(HotkeySettings.ACTIONS.size())
+	assert_int(view.quick_cast_buttons.size()).is_equal(HotkeySettings.CAST_ACTIONS.size())
+
+	var rows: Array[Dictionary] = _driver.audit_interactables(view)
+	var unreachable: PackedStringArray = PackedStringArray()
+	for row: Dictionary in rows:
+		if row.get("ok", false) != true:
+			unreachable.append("%s (%s)" % [row.get("path", ""), row.get("reason", "")])
+	assert_int(rows.size()).is_greater(10)
+	assert_str(", ".join(unreachable)).is_empty()
+
+	for action_id: String in HotkeySettings.CAST_ACTIONS:
+		var keycap: Button = view.keycap_for(action_id)
+		var chip: Button = view.quick_cast_for(action_id)
+		assert_object(keycap).is_not_null()
+		assert_object(chip).is_not_null()
+		if keycap == null or chip == null:
+			continue
+		assert_int(int(chip.icon_alignment)).is_equal(int(HORIZONTAL_ALIGNMENT_CENTER))
+		assert_float(chip.get_global_rect().size.x).is_equal_approx(keycap.get_global_rect().size.x, 0.5)
+		assert_float(chip.get_global_rect().get_center().x) \
+			.is_equal_approx(keycap.get_global_rect().get_center().x, 0.5)
+		assert_bool(chip.get_global_rect().position.y > keycap.get_global_rect().position.y).is_true()
+		for state: String in HotkeysTabView.BOLT_STATES:
+			var flat: StyleBoxFlat = chip.get_theme_stylebox(state) as StyleBoxFlat
+			assert_object(flat).is_not_null()
+			if flat != null:
+				assert_int(flat.border_width_top).is_greater(0)
+
+
+## A rebind is only worth anything if it reaches the board: Apply, then the new key
+## ends the turn and the old one does nothing at all.
+func test_a_rebind_through_apply_ends_the_turn_on_the_new_key_only() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	var view: HotkeysTabView = await _open_hotkeys_page(scene)
+	var keycap: Button = view.keycap_for(HotkeySettings.ACTION_END_TURN)
+	assert_object(keycap).is_not_null()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(keycap))).is_true()
+	await _frames(SETTLE_FRAMES)
+	_driver.press_key(KEY_SPACE)
+	await _frames(SETTLE_FRAMES)
+	assert_int(int(scene.hotkey_settings.get_key(HotkeySettings.ACTION_END_TURN))).is_equal(int(KEY_SPACE))
+
+	var applied: Dictionary = _driver.click_control(scene.settings_popup.apply_button)
+	assert_bool(UiInteractionDriver.report_ok(applied)).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.settings_popup.is_open()).is_false()
+	assert_bool(FileAccess.file_exists(HOTKEY_PATH)).is_true()
+
+	var turn_before: int = state.turn_number
+	_driver.press_key(KEY_F)
+	await _frames(SETTLE_FRAMES * 2)
+	assert_int(state.turn_number).is_equal(turn_before)
+	_driver.press_key(KEY_SPACE)
+	assert_bool(await _wait_for_turn(turn_before)).is_true()
+
+
+## The chord a physical keyboard sends for `Shift+2` is `!` on key `2`; reading only
+## the character made the merge work in a synthetic test and do nothing for a player.
+func test_a_shifted_slot_key_merges_two_cards() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	var pair: Array[Card] = _mergeable_pair(state)
+	assert_bool(pair.is_empty()).is_false()
+	if pair.is_empty():
+		return
+	var merges_before: int = state.merges_left
+	var first_slot: int = state.hand.find(pair[0])
+	var second_slot: int = state.hand.find(pair[1])
+	assert_int(first_slot).is_greater(-1)
+	assert_int(second_slot).is_greater(-1)
+
+	_press_slot_key(scene, HotkeySettings.slot_action(first_slot, false))
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkeys.is_selection_active()).is_true()
+
+	var partner_key: Key = scene.hotkey_settings.get_key(
+		HotkeySettings.slot_action(second_slot, false)
+	)
+	_driver.press_physical_key(partner_key, true)
+	await _frames(SETTLE_FRAMES * 2)
+	assert_int(state.merges_left).is_less(merges_before)
+
+
+## The two option checkboxes have to change the keyboard, or they are decoration.
+func test_turning_off_switch_on_press_makes_a_second_slot_merge() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	var view: HotkeysTabView = await _open_hotkeys_page(scene)
+	assert_object(view.switch_card_check).is_not_null()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(view.switch_card_check))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkey_settings.switch_card_on_press).is_false()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_popup.apply_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.settings_popup.is_open()).is_false()
+
+	var pair: Array[Card] = _mergeable_pair(state)
+	assert_bool(pair.is_empty()).is_false()
+	if pair.is_empty():
+		return
+	var merges_before: int = state.merges_left
+	var first_slot: int = state.hand.find(pair[0])
+	var second_slot: int = state.hand.find(pair[1])
+	_press_slot_key(scene, HotkeySettings.slot_action(first_slot, false))
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkeys.is_selection_active()).is_true()
+	_press_slot_key(scene, HotkeySettings.slot_action(second_slot, false))
+	await _frames(SETTLE_FRAMES * 2)
+	assert_int(state.merges_left).is_less(merges_before)
+
+
+func test_the_indicator_option_decides_what_a_missed_quick_cast_does() -> void:
+	var scene: BattleScene = await _open()
+	scene.hotkey_settings.set_quick_cast(HotkeySettings.ACTION_CARD_1, true)
+	scene.settings_popup.refresh_hotkeys(scene.hotkey_settings)
+	_driver.hover_at(EMPTY_BOARD_POINT)
+	await _frames(SETTLE_FRAMES)
+
+	_press_slot_key(scene, HotkeySettings.ACTION_CARD_1)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkeys.is_selection_active()).is_true()
+
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkeys.is_selection_active()).is_false()
+
+	scene.hotkey_settings.show_cast_indicator = false
+	scene.settings_popup.refresh_hotkeys(scene.hotkey_settings)
+	_press_slot_key(scene, HotkeySettings.ACTION_CARD_1)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkeys.is_selection_active()).is_false()
+
+
+func test_escape_gives_back_a_held_card_before_it_opens_settings() -> void:
+	var scene: BattleScene = await _open()
+	assert_bool(scene.settings_popup.is_open()).is_false()
+	_press_slot_key(scene, HotkeySettings.ACTION_CARD_1)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkeys.is_selection_active()).is_true()
+
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkeys.is_selection_active()).is_false()
+	assert_bool(scene.settings_popup.is_open()).is_false()
+
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.settings_popup.is_open()).is_true()
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.settings_popup.is_open()).is_false()
+
+
+func test_a_ready_ultimate_previews_then_casts_on_the_second_press() -> void:
+	var scene: BattleScene = await _open()
+	var ally: Unit = scene.game_manager.state.allies[0]
+	ally.gain_moxie(ally.max_moxie)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(ally.can_cast_ultimate).is_true()
+
+	_press_slot_key(scene, HotkeySettings.ACTION_ALLY_1)
+	await _frames(SETTLE_FRAMES)
+	assert_int(ally.moxie).is_greater(0)
+	assert_int(ally.moxie).is_equal(ally.max_moxie)
+
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.settings_popup.is_open()).is_false()
+	assert_int(ally.moxie).is_equal(ally.max_moxie)
+
+	_press_slot_key(scene, HotkeySettings.ACTION_ALLY_1)
+	await _frames(SETTLE_FRAMES)
+	_press_slot_key(scene, HotkeySettings.ACTION_ALLY_1)
+	await _frames(SETTLE_FRAMES * 3)
+	assert_int(ally.moxie).is_equal(0)
+
+
 func _open() -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene
@@ -325,8 +512,8 @@ func _open() -> BattleScene:
 	scene.consent_path_override = CONSENT_PATH
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.hotkey_settings_path_override = HOTKEY_PATH
-	# The combat hotkeys are staged behind a canary flag; a test plays the key
-	# path deliberately, so it forces the flag on for this battle.
+	# The combat hotkeys stay behind a kill switch, so the test forces the flag on
+	# and plays the key path deliberately instead of depending on a rollout bucket.
 	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true}
 	add_child(scene)
 	auto_free(scene)
@@ -371,6 +558,15 @@ func _wait_for_turn(turn_before: int) -> bool:
 
 func _press_slot_key(scene: BattleScene, action_id: String) -> void:
 	_driver.press_key(scene.hotkey_settings.get_key(action_id))
+
+
+func _open_hotkeys_page(scene: BattleScene) -> HotkeysTabView:
+	var popup: SettingsPopup = scene.settings_popup
+	_driver.click_control(scene.settings_button)
+	await _frames(SETTLE_FRAMES)
+	_driver.click_tab(_tab_container(popup), HotkeysTabView.TAB_TITLE)
+	await _frames(SETTLE_FRAMES)
+	return popup.hotkeys_view
 
 
 func _answer_target_prompts_by_key(scene: BattleScene) -> bool:

@@ -211,18 +211,20 @@ func unbind(action_id: String) -> void:
 
 ## The action a pressed key event is bound to, or `""` when none is. Released keys
 ## and auto-repeat are ignored, so holding a key fires once.
+##
+## `physical_keycode` is consulted when `keycode` matches nothing, because that is
+## what a shifted key really is: `Shift+1` arrives with `keycode = KEY_EXCLAM` and
+## `physical_keycode = KEY_1`, so a slot merge would otherwise never fire on a real
+## keyboard even though a synthetic event (which sets both to the digit) does.
 func action_for_event(event: InputEventKey) -> String:
 	if event == null or not event.pressed or event.echo:
 		return ""
-	var code: Key = event.keycode
-	if code == KEY_NONE:
-		code = event.physical_keycode
-	if code == KEY_NONE:
+	var action_id: String = _action_for_code(event.keycode)
+	if not action_id.is_empty():
+		return action_id
+	if event.physical_keycode == event.keycode:
 		return ""
-	for action_id: String in ACTIONS:
-		if get_key(action_id) == code:
-			return action_id
-	return ""
+	return _action_for_code(event.physical_keycode)
 
 
 ## True when the quick-cast toggle is lit for `action_id`.
@@ -432,6 +434,15 @@ static func _text_of(source: Dictionary, key: String, fallback: String) -> Strin
 		var text: String = raw
 		return text
 	return fallback
+
+
+func _action_for_code(code: Key) -> String:
+	if code == KEY_NONE:
+		return ""
+	for action_id: String in ACTIONS:
+		if get_key(action_id) == code:
+			return action_id
+	return ""
 
 
 static func _default_key(action_id: String) -> Key:

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/SnapshotRunner.gd` extends `Node`
 
-`514` lines · [back to the map](../../CODEBASE_MAP.md)
+`521` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Renders the canonical battle screens to PNGs for the "align visually" loop. Every normal gate is headless, and Godot's headless display driver is the dummy rend…
 
@@ -52,23 +52,24 @@ Private:
 - L306-310 `_drive_damage_chip`
 - L318-323 `_drive_death_shatter`
 - L326-340 `_open_scene`
-- L343-345 `_wait_frames`
-- L348-349 `_settle`
-- L352-357 `_wait_for_consent`
-- L360-365 `_wait_for_board`
-- L368-371 `_board_is_ready`
-- L374-379 `_show_ultimate_callout`
-- L382-391 `_unit_uis`
-- L396-402 `_orbs`
-- L405-409 `_orb_for`
-- L412-415 `_fill_moxie`
-- L420-427 `_callout_data`
-- L431-461 `_shot`
-- L464-473 `_distinct_colors`
-- L476-482 `_file_size`
-- L485-497 `_write_manifest`
-- L500-502 `_fail`
-- L505-512 `_finish`
+- L343-347 `_fresh_scratch_path`
+- L350-352 `_wait_frames`
+- L355-356 `_settle`
+- L359-364 `_wait_for_consent`
+- L367-372 `_wait_for_board`
+- L375-378 `_board_is_ready`
+- L381-386 `_show_ultimate_callout`
+- L389-398 `_unit_uis`
+- L403-409 `_orbs`
+- L412-416 `_orb_for`
+- L419-422 `_fill_moxie`
+- L427-434 `_callout_data`
+- L438-468 `_shot`
+- L471-480 `_distinct_colors`
+- L483-489 `_file_size`
+- L492-504 `_write_manifest`
+- L507-509 `_fail`
+- L512-519 `_finish`
 
 Uses: AudioSettings, BattleScene, Card, CardUI, GameState, HotkeySettings, HotkeysTabView, MoxieOrbUI, Unit, UnitUI
 Used by: —
