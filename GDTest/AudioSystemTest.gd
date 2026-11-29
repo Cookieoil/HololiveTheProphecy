@@ -17,6 +17,7 @@ const BUS_VOICE: String = AudioSettings.BUS_VOICE
 const BUS_UI: String = AudioSettings.BUS_UI
 const CUE_ID: StringName = &"test_cue"
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+const BANK_PATH: String = "res://Data/Audio/SoundBank.tres"
 
 var _temp_dir: String = ""
 var _settings_path: String = ""
@@ -88,6 +89,12 @@ func _make_popup() -> SettingsPopup:
 	var popup: SettingsPopup = SettingsPopup.new()
 	add_child(popup)
 	auto_free(popup)
+	return popup
+
+
+func _opened_popup() -> SettingsPopup:
+	var popup: SettingsPopup = _make_popup()
+	popup.open_with(AudioSettings.new(_settings_path).to_dict())
 	return popup
 
 
@@ -382,10 +389,23 @@ func test_the_window_builds_one_row_per_bus() -> void:
 		assert_float(slider.step).is_equal_approx(1.0, 0.001)
 	assert_object(popup.mute_all_box).is_not_null()
 	assert_object(popup.mute_unfocused_box).is_not_null()
-	assert_object(popup.okay_button).is_not_null()
+	assert_object(popup.apply_button).is_not_null()
 	assert_object(popup.cancel_button).is_not_null()
 	assert_object(popup.restore_button).is_not_null()
 	assert_object(popup.close_button).is_not_null()
+
+
+## The tab is already titled "Sound", so the page must not print the same word
+## again as a section heading.
+func test_the_tab_has_no_duplicate_section_heading() -> void:
+	var popup: SettingsPopup = _make_popup()
+	var titles: Array[String] = []
+	for node: Node in popup.find_children("*", "Label", true, false):
+		var label: Label = node as Label
+		if label != null:
+			titles.append(label.text)
+	assert_bool(titles.has(SettingsPopup.SOUND_TAB_TITLE)).is_false()
+	assert_bool(titles.has("Master Volume")).is_true()
 
 
 func test_the_window_shows_the_mix_it_is_handed() -> void:
@@ -409,7 +429,8 @@ func test_the_window_shows_the_mix_it_is_handed() -> void:
 	assert_object(mute).is_not_null()
 	if mute != null:
 		assert_bool(mute.button_pressed).is_true()
-		assert_str(mute.text).is_equal(SettingsPopup.MUTED_BUTTON_TEXT)
+		assert_bool(mute.icon == SettingsPopup.MUTE_ICON).is_true()
+		assert_str(mute.text).is_empty()
 	assert_bool(popup.mute_all_box.button_pressed).is_true()
 
 
@@ -484,7 +505,7 @@ func test_the_mute_switches_and_restore_ask_for_their_change() -> void:
 		return
 	assert_str(mute_buses[0]).is_equal(BUS_VOICE)
 	assert_bool(mute_flags[0]).is_true()
-	assert_str(mute.text).is_equal(SettingsPopup.MUTED_BUTTON_TEXT)
+	assert_bool(mute.icon == SettingsPopup.MUTE_ICON).is_true()
 
 	popup.mute_all_box.button_pressed = true
 	popup.mute_unfocused_box.button_pressed = true
@@ -492,30 +513,6 @@ func test_the_mute_switches_and_restore_ask_for_their_change() -> void:
 
 	popup.restore_button.pressed.emit()
 	assert_int(restores.size()).is_equal(1)
-
-
-func test_okay_and_cancel_are_the_two_ways_out() -> void:
-	var popup: SettingsPopup = _make_popup()
-	var accepted: Array[bool] = []
-	var cancelled: Array[bool] = []
-	popup.accepted.connect(func() -> void: accepted.append(true))
-	popup.cancelled.connect(func() -> void: cancelled.append(true))
-
-	popup.open_with(AudioSettings.new(_settings_path).to_dict())
-	popup.okay_button.pressed.emit()
-	assert_int(accepted.size()).is_equal(1)
-	assert_bool(popup.is_open()).is_false()
-
-	popup.open_with(AudioSettings.new(_settings_path).to_dict())
-	popup.cancel_button.pressed.emit()
-	assert_int(cancelled.size()).is_equal(1)
-	assert_bool(popup.is_open()).is_false()
-
-	# The X keeps the changes, exactly like Okay.
-	popup.open_with(AudioSettings.new(_settings_path).to_dict())
-	popup.close_button.pressed.emit()
-	assert_int(accepted.size()).is_equal(2)
-	assert_bool(popup.is_open()).is_false()
 
 
 func test_the_window_centres_itself_and_stays_inside_the_viewport() -> void:
@@ -532,6 +529,143 @@ func test_the_window_centres_itself_and_stays_inside_the_viewport() -> void:
 	popup._move_by(Vector2(100000.0, 100000.0))
 	assert_bool(popup.offset_left <= viewport_size.x).is_true()
 	assert_bool(popup.offset_top <= 0.0).is_true()
+
+
+func _apply_border_width(popup: SettingsPopup) -> int:
+	var box: StyleBoxFlat = popup.apply_button.get_theme_stylebox("normal") as StyleBoxFlat
+	if box == null:
+		return -1
+	return box.border_width_top
+
+
+## The Apply button wears a thin outline only while there is something to save, so
+## the player can see that a slider drag has not been committed yet.
+func test_apply_wears_an_outline_only_while_there_are_unsaved_changes() -> void:
+	var popup: SettingsPopup = _make_popup()
+	popup.open_with(AudioSettings.new(_settings_path).to_dict())
+	assert_bool(popup.is_dirty()).is_false()
+	assert_int(_apply_border_width(popup)).is_equal(0)
+
+	var slider: HSlider = _slider(popup, BUS_MUSIC)
+	assert_object(slider).is_not_null()
+	if slider == null:
+		return
+	slider.value = 20
+
+	assert_bool(popup.is_dirty()).is_true()
+	assert_int(_apply_border_width(popup)).is_equal(SettingsPopup.APPLY_OUTLINE_WIDTH)
+	var box: StyleBoxFlat = popup.apply_button.get_theme_stylebox("normal") as StyleBoxFlat
+	assert_object(box).is_not_null()
+	if box != null:
+		assert_bool(box.border_color.is_equal_approx(SettingsPopup.APPLY_OUTLINE_COLOR)).is_true()
+
+	# Saving clears it again, so the next window opens clean.
+	popup.apply_button.pressed.emit()
+	assert_bool(popup.is_dirty()).is_false()
+	assert_int(_apply_border_width(popup)).is_equal(0)
+
+
+## A mute toggle is a change too, and the channel's readout turns amber so a muted
+## bus is obvious without reading the tooltip.
+func test_the_mute_button_swaps_its_icon_and_the_readout_turns_amber() -> void:
+	var popup: SettingsPopup = _make_popup()
+	var mute: Button = _mute_button(popup, BUS_SFX)
+	assert_object(mute).is_not_null()
+	if mute == null:
+		return
+	assert_bool(mute.icon == SettingsPopup.UNMUTE_ICON).is_true()
+	assert_bool(mute.text.is_empty()).is_true()
+	assert_bool(mute.expand_icon).is_true()
+
+	mute.button_pressed = true
+	assert_bool(mute.icon == SettingsPopup.MUTE_ICON).is_true()
+	assert_bool(mute.tooltip_text.contains("Unmute")).is_true()
+	assert_bool(popup.is_dirty()).is_true()
+	var readout: Label = _readout(popup, BUS_SFX)
+	assert_object(readout).is_not_null()
+	if readout != null:
+		assert_bool(readout.get_theme_color("font_color").is_equal_approx(SettingsPopup.MUTED_COLOR)).is_true()
+
+	mute.button_pressed = false
+	assert_bool(mute.icon == SettingsPopup.UNMUTE_ICON).is_true()
+	if readout != null:
+		assert_bool(readout.get_theme_color("font_color").is_equal_approx(SettingsPopup.READOUT_COLOR)).is_true()
+
+
+## The shipped bank is hand-authored data, so it is loaded and walked: a cue that
+## points at a missing stream, or at a bus the layout does not have, would
+## otherwise only show up as silence in a real battle.
+func test_the_shipped_bank_resolves_every_authored_cue() -> void:
+	var bank: SoundBank = load(BANK_PATH) as SoundBank
+	assert_object(bank).is_not_null()
+	if bank == null:
+		return
+	assert_int(bank.cues.size()).is_greater(0)
+
+	var checked: int = 0
+	for raw: Variant in bank.cues.keys():
+		var key: StringName = raw
+		var cue: AudioCue = bank.cue_for(key)
+		assert_object(cue).is_not_null()
+		if cue != null:
+			assert_bool(cue.streams.is_empty()).is_false()
+			assert_bool(AudioSettings.ALL_BUSES.has(String(cue.bus))).is_true()
+			for stream: AudioStream in cue.streams:
+				assert_object(stream).is_not_null()
+		checked += 1
+	assert_int(checked).is_equal(bank.cues.size())
+
+	# Every channel the mixer routes through is reachable from the debug set, so a
+	# manual pass over the battle exercises all of them. Master is deliberately not
+	# one: it is the sum of the other four, and nothing plays on it directly.
+	var buses: Array[String] = []
+	for raw: Variant in bank.cues.values():
+		var cue: AudioCue = raw
+		if cue != null and not buses.has(String(cue.bus)):
+			buses.append(String(cue.bus))
+	for bus: String in AudioSettings.ALL_BUSES:
+		if bus == AudioSettings.BUS_MASTER:
+			continue
+		assert_bool(buses.has(bus)).is_true()
+	assert_bool(buses.has(AudioSettings.BUS_MASTER)).is_false()
+
+
+## Apply is the save button: it closes the window and clears the unsaved marker.
+## Cancel closes it too, and the X behaves exactly like Apply. The signal order is
+## what is asserted, so a stray extra emission cannot hide behind a count.
+func test_apply_saves_and_cancel_reverts() -> void:
+	var popup: SettingsPopup = _opened_popup()
+	assert_bool(popup.is_open()).is_true()
+	assert_bool(popup.is_dirty()).is_false()
+	var signals: Array[String] = []
+	popup.accepted.connect(func() -> void: signals.append("apply"))
+	popup.cancelled.connect(func() -> void: signals.append("cancel"))
+
+	var music: HSlider = _slider(popup, BUS_MUSIC)
+	assert_object(music).is_not_null()
+	if music == null:
+		return
+	music.value = 30
+	assert_bool(popup.is_dirty()).is_true()
+	popup.apply_button.pressed.emit()
+	assert_int(signals.size()).is_equal(1)
+	assert_str(signals[0]).is_equal("apply")
+	assert_bool(popup.is_open()).is_false()
+	assert_bool(popup.is_dirty()).is_false()
+
+	popup.open_with(AudioSettings.new(_settings_path).to_dict())
+	music.value = 60
+	popup.cancel_button.pressed.emit()
+	assert_int(signals.size()).is_equal(2)
+	assert_str(signals[1]).is_equal("cancel")
+	assert_bool(popup.is_open()).is_false()
+	assert_bool(popup.is_dirty()).is_false()
+
+	popup.open_with(AudioSettings.new(_settings_path).to_dict())
+	popup.close_button.pressed.emit()
+	assert_int(signals.size()).is_equal(3)
+	assert_str(signals[2]).is_equal("apply")
+	assert_bool(popup.is_open()).is_false()
 #endregion
 
 

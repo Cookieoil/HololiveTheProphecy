@@ -42,8 +42,15 @@ const BORDER_WIDTH: int = 2
 const ROW_SEPARATION: int = 8
 const SLIDER_MIN_WIDTH: float = 260.0
 const READOUT_WIDTH: float = 34.0
-const MUTE_BUTTON_SIZE: Vector2 = Vector2(62.0, 22.0)
+const MUTE_BUTTON_SIZE: Vector2 = Vector2(28.0, 28.0)
 const FOOTER_BUTTON_SIZE: Vector2 = Vector2(110.0, 30.0)
+## The thin outline the Apply button wears while the mix has unsaved changes.
+const APPLY_OUTLINE_WIDTH: int = 1
+const APPLY_OUTLINE_COLOR: Color = Color(1.0, 1.0, 1.0, 0.9)
+const BUTTON_STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
+## Icon buttons draw no chrome, so hovering brightens the glyph instead - the same
+## cue the top-bar icons give.
+const ICON_HOVER_TINT: Color = Color(1.25, 1.25, 1.25)
 
 ## Palette lifted from the debug palette, so the two panels are provably one chrome.
 const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
@@ -55,14 +62,15 @@ const MUTED_COLOR: Color = Color(1.0, 0.72, 0.35)
 
 const TITLE_TEXT: String = "≡ SETTINGS"
 const RESTORE_TEXT: String = "Restore Defaults"
-const OKAY_TEXT: String = "Okay"
+const APPLY_TEXT: String = "Apply"
 const CANCEL_TEXT: String = "Cancel"
-const MUTE_BUTTON_TEXT: String = "Mute"
-const MUTED_BUTTON_TEXT: String = "Muted"
 const SOUND_TAB_TITLE: String = "Sound"
-const SOUND_SECTION_TEXT: String = "Sound"
 const MUTE_ALL_TEXT: String = "Disable All Sound"
 const MUTE_UNFOCUSED_TEXT: String = "Mute When Unfocused"
+## Placeholder art: the two Godot logos stand in for the speaker glyphs until the
+## real mute / unmute icons are drawn. Swapping them is a one-line change here.
+const MUTE_ICON: Texture2D = preload("res://Scenes/BattleScene/Assets/icon.svg")
+const UNMUTE_ICON: Texture2D = preload("res://Scenes/BattleScene/Assets/icon2.png")
 #endregion
 
 #region Public Variables
@@ -74,7 +82,7 @@ var readouts: Dictionary = {}
 ## The two global switches and the four header/footer buttons.
 var mute_all_box: CheckBox
 var mute_unfocused_box: CheckBox
-var okay_button: Button
+var apply_button: Button
 var cancel_button: Button
 var restore_button: Button
 var close_button: Button
@@ -87,6 +95,9 @@ var _dragging: bool = false
 # True while `refresh()` is writing into the widgets: a programmatic slider move
 # must not echo back out as a player edit.
 var _syncing: bool = false
+# True once the player has changed something, so the Apply button wears its
+# outline. Cleared when the window opens and when Apply is pressed.
+var _dirty: bool = false
 #endregion
 
 #region Lifecycle Methods
@@ -114,9 +125,11 @@ func refresh(snapshot: Dictionary) -> void:
 	_syncing = false
 
 
-## Shows the window with a snapshot of the current mix.
+## Shows the window with a snapshot of the current mix. Nothing has been changed
+## yet, so the Apply button starts without its outline.
 func open_with(snapshot: Dictionary) -> void:
 	refresh(snapshot)
+	_set_dirty(false)
 	visible = true
 
 
@@ -125,11 +138,17 @@ func is_open() -> bool:
 	return visible
 
 
+## True while the mix holds changes the player has not saved yet.
+func is_dirty() -> bool:
+	return _dirty
+
+
 ## Keeps the changes and closes.
 func accept() -> void:
 	if not visible:
 		return
 	visible = false
+	_set_dirty(false)
 	accepted.emit()
 
 
@@ -138,6 +157,7 @@ func cancel() -> void:
 	if not visible:
 		return
 	visible = false
+	_set_dirty(false)
 	cancelled.emit()
 
 
@@ -251,7 +271,6 @@ func _build_header() -> HBoxContainer:
 
 func _build_sound_tab(tabs: TabContainer) -> void:
 	var page := _make_tab(tabs, SOUND_TAB_TITLE)
-	page.add_child(_make_section(SOUND_SECTION_TEXT))
 	for bus: String in AudioSettings.ALL_BUSES:
 		_build_channel_row(page, bus)
 
@@ -315,10 +334,15 @@ func _build_channel_row(page: VBoxContainer, bus: String) -> void:
 	var mute := Button.new()
 	mute.toggle_mode = true
 	mute.focus_mode = Control.FOCUS_NONE
-	mute.text = MUTE_BUTTON_TEXT
+	mute.icon = UNMUTE_ICON
+	mute.expand_icon = true
 	mute.custom_minimum_size = MUTE_BUTTON_SIZE
-	mute.clip_text = true
 	mute.tooltip_text = "Mute %s" % bus
+	var flat := StyleBoxEmpty.new()
+	for state: String in BUTTON_STATES:
+		mute.add_theme_stylebox_override(state, flat)
+	mute.mouse_entered.connect(func() -> void: mute.self_modulate = ICON_HOVER_TINT)
+	mute.mouse_exited.connect(func() -> void: mute.self_modulate = Color.WHITE)
 	mute.toggled.connect(_on_mute_toggled.bind(bus))
 	controls.add_child(mute)
 	mute_buttons[bus] = mute
@@ -329,13 +353,13 @@ func _build_footer() -> HBoxContainer:
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	footer.add_theme_constant_override("separation", ROW_SEPARATION)
 
-	okay_button = Button.new()
-	okay_button.text = OKAY_TEXT
-	okay_button.focus_mode = Control.FOCUS_NONE
-	okay_button.custom_minimum_size = FOOTER_BUTTON_SIZE
-	okay_button.tooltip_text = "Okay\nKeep the changes and close."
-	okay_button.pressed.connect(_on_okay_pressed)
-	footer.add_child(okay_button)
+	apply_button = Button.new()
+	apply_button.text = APPLY_TEXT
+	apply_button.focus_mode = Control.FOCUS_NONE
+	apply_button.custom_minimum_size = FOOTER_BUTTON_SIZE
+	apply_button.tooltip_text = "Apply\nSave the mix and close the settings window."
+	apply_button.pressed.connect(_on_apply_pressed)
+	footer.add_child(apply_button)
 
 	cancel_button = Button.new()
 	cancel_button.text = CANCEL_TEXT
@@ -362,10 +386,6 @@ func _make_label(text: String, font_size: int, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
-
-
-func _make_section(text: String) -> Label:
-	return _make_label(text, 11, SECTION_COLOR)
 
 
 func _make_check(text: String, tooltip: String) -> CheckBox:
@@ -445,9 +465,40 @@ func _style_mute_button(bus: String, muted: bool) -> void:
 	var button: Button = _mute_button_for(bus)
 	if button == null:
 		return
-	button.text = MUTED_BUTTON_TEXT if muted else MUTE_BUTTON_TEXT
-	button.add_theme_color_override("font_color", MUTED_COLOR if muted else READOUT_COLOR)
+	button.icon = MUTE_ICON if muted else UNMUTE_ICON
 	button.tooltip_text = "Unmute %s" % bus if muted else "Mute %s" % bus
+	var raw: Variant = readouts.get(bus)
+	if raw is Label:
+		var readout: Label = raw
+		readout.add_theme_color_override("font_color", MUTED_COLOR if muted else READOUT_COLOR)
+
+
+# Marks the mix as changed and repaints the Apply button, so the outline appears
+# the moment the player touches a slider and disappears once they have saved.
+func _set_dirty(value: bool) -> void:
+	if _dirty == value:
+		return
+	_dirty = value
+	_style_apply_button()
+
+
+# A thin white outline, drawn on top of whatever the theme already gives the
+# button, so Apply reads as "there is something to save" without changing shape.
+func _style_apply_button() -> void:
+	if apply_button == null:
+		return
+	for state: String in BUTTON_STATES:
+		apply_button.remove_theme_stylebox_override(state)
+	if not _dirty:
+		return
+	for state: String in BUTTON_STATES:
+		var base: StyleBox = apply_button.get_theme_stylebox(state)
+		var box: StyleBoxFlat = base.duplicate() as StyleBoxFlat
+		if box == null:
+			continue
+		box.border_color = APPLY_OUTLINE_COLOR
+		box.set_border_width_all(APPLY_OUTLINE_WIDTH)
+		apply_button.add_theme_stylebox_override(state, box)
 
 
 func _percent_of(raw: Variant) -> int:
@@ -482,6 +533,7 @@ func _on_slider_changed(value: float, bus: String) -> void:
 		return
 	var percent: int = clampi(int(roundf(value)), 0, AudioSettings.PERCENT_MAX)
 	_apply_readout(bus, percent)
+	_set_dirty(true)
 	volume_changed.emit(bus, float(percent) / float(AudioSettings.PERCENT_MAX))
 
 
@@ -489,26 +541,30 @@ func _on_mute_toggled(pressed: bool, bus: String) -> void:
 	if _syncing:
 		return
 	_style_mute_button(bus, pressed)
+	_set_dirty(true)
 	bus_mute_toggled.emit(bus, pressed)
 
 
 func _on_mute_all_toggled(pressed: bool) -> void:
 	if _syncing:
 		return
+	_set_dirty(true)
 	mute_all_toggled.emit(pressed)
 
 
 func _on_mute_unfocused_toggled(pressed: bool) -> void:
 	if _syncing:
 		return
+	_set_dirty(true)
 	mute_unfocused_toggled.emit(pressed)
 
 
 func _on_restore_pressed() -> void:
+	_set_dirty(true)
 	restore_defaults_requested.emit()
 
 
-func _on_okay_pressed() -> void:
+func _on_apply_pressed() -> void:
 	accept()
 
 
