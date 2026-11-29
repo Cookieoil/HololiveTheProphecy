@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/CardUI.gd` — `class_name CardUI` extends `PanelContainer`
 
-`868` lines · [back to the map](../../../CODEBASE_MAP.md)
+`871` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Visual representation of one Card in hand. Drag source (play / merge) and drop target (merge only). The card is rendered into an offscreen SubViewport and that…
 
-Sections: Fake-3D rig · Draw animation · Merge animation · Card frame · Card back · Consumed guard · Fake-3D rig · Hover Animation · (+8 more)
+Sections: Fake-3D rig · Draw animation · Merge animation · Card frame · Card back · Consumed guard · Fake-3D rig · Hover Animation · (+9 more)
 
 Signals:
 - L13 `play_requested(card: Card)`
@@ -90,7 +90,7 @@ Public API:
 - L505-506 `centre() -> Vector2`
 - L509-510 `make_merge_plate() -> ForgePlate`
 - L513-520 `play_merge_animation(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void`
-- L550-553 `setup(p_card: Card, p_hand_bar: HandBar = null) -> void`
+- L553-556 `setup(p_card: Card, p_hand_bar: HandBar = null) -> void` — Binds this widget to its model and repaints the face from it.
 
 Private:
 - L119-157 `_ready`
@@ -119,21 +119,21 @@ Private:
 - L535-536 `_fold_visibility`
 - L539-540 `_pose_reveal`
 - L543-544 `_clear_merge_plates`
-- L556-565 `_refresh`
-- L568-593 `_build_stars_and_indicators`
-- L598-631 `_get_drag_data`
-- L634-647 `_make_drag_preview`
-- L653-672 `_make_visual_copy`
-- L675-680 `_set_mouse_filter_recursive`
-- L685-707 `_notification`
-- L710-716 `_restore_if_unconsumed`
-- L719-729 `_cancel_return_animation`
-- L732-774 `_animate_return_to_hand`
-- L777-788 `_on_return_finished`
-- L793-812 `_can_drop_data`
-- L815-836 `_drop_data`
-- L843-846 `_resolve_hand_bar`
-- L855-866 `_on_card_value_changed`
+- L559-568 `_refresh`
+- L571-596 `_build_stars_and_indicators`
+- L601-634 `_get_drag_data`
+- L637-650 `_make_drag_preview`
+- L656-675 `_make_visual_copy`
+- L678-683 `_set_mouse_filter_recursive`
+- L688-710 `_notification`
+- L713-719 `_restore_if_unconsumed`
+- L722-732 `_cancel_return_animation`
+- L735-777 `_animate_return_to_hand`
+- L780-791 `_on_return_finished`
+- L796-815 `_can_drop_data`
+- L818-839 `_drop_data`
+- L846-849 `_resolve_hand_bar`
+- L858-869 `_on_card_value_changed`
 
 Uses: Card, CardAnimator, CardDrag, CardIconCatalog, ForgePlate, GameState, HandBar, OutlineGlow
 Used by: GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/CardUITest.gd, Scenes/Cards/HandBar.gd, Tools/SnapshotRunner.gd

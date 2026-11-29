@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitUI.gd` — `class_name UnitUI` extends `PanelContainer`
 
-`895` lines · [back to the map](../../../CODEBASE_MAP.md)
+`894` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > extends PanelContainer, 6 signal(s), 12 export(s), 57 function(s)
 
@@ -119,22 +119,22 @@ Private:
 - L645-648 `_kill_intro_tween`
 - L651-655 `_get_intro_duration`
 - L673-674 `_on_unit_statuses_changed`
-- L682-707 `_refresh_display`
-- L712-713 `_draw_health_bar`
-- L718-722 `_bar_delays`
-- L726-729 `_bar_canvas_size`
-- L735-740 `_on_death_visual_started`
-- L745-751 `_on_unit_damaged`
-- L752-763 `_get_effective_hit_flash_delay`
-- L768-771 `_get_effective_status_delay`
-- L774-783 `_get_effective_death_delay`
-- L790-807 `_render_skill_preview_icons`
-- L812-815 `_normalize_unit_key`
-- L820-830 `_load_unit_texture`
-- L835-841 `_apply_spine_portrait`
-- L845-861 `_find_first_tres`
-- L866-885 `_apply_sample_texture`
-- L888-892 `_ignore_mouse_recursively`
+- L683-708 `_refresh_display`
+- L713-714 `_draw_health_bar`
+- L719-723 `_bar_delays`
+- L727-728 `_bar_canvas_size`
+- L734-739 `_on_death_visual_started`
+- L744-750 `_on_unit_damaged`
+- L751-762 `_get_effective_hit_flash_delay`
+- L767-770 `_get_effective_status_delay`
+- L773-782 `_get_effective_death_delay`
+- L789-806 `_render_skill_preview_icons`
+- L811-814 `_normalize_unit_key`
+- L819-829 `_load_unit_texture`
+- L834-840 `_apply_spine_portrait`
+- L844-860 `_find_first_tres`
+- L865-884 `_apply_sample_texture`
+- L887-891 `_ignore_mouse_recursively`
 
 Uses: Card, CardDrag, CardIconCatalog, OutlineGlow, SkillData, SpinePortrait, StatusIconCatalog, Unit, UnitHealthBar, UnitStatusStrip
 Used by: GDTest/EnemyUltAuraTest.gd, GDTest/UnitHealthBarTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/HUD/BattleOverlayController.gd, Tools/SnapshotRunner.gd

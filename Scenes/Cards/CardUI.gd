@@ -547,6 +547,9 @@ func _clear_merge_plates() -> void:
 #endregion
 
 
+#region Card face
+
+## Binds this widget to its model and repaints the face from it.
 func setup(p_card: Card, p_hand_bar: HandBar = null) -> void:
 	card = p_card
 	hand_bar = p_hand_bar if p_hand_bar != null else _resolve_hand_bar()
