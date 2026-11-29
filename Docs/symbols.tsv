@@ -948,16 +948,16 @@ _build_body	func	Scenes/HUD/TelemetryConsentPopup.gd:228-246	() -> MarginContain
 _build_buttons	func	Scenes/HUD/TelemetryConsentPopup.gd:249-264	() -> HBoxContainer
 _build_cards_tab	func	Scenes/HUD/DebugMenuPopup.gd:300-347	(tabs: TabContainer) -> void
 _build_category_fallback_entry	func	Scenes/HUD/TooltipIconCatalog.gd:139-151	(key: String) -> TooltipIconEntry
-_build_config	func	Core/DataLoader.gd:492-509	static (config_json: Dictionary, units: Dictionary) -> Dictionary
-_build_config_allies	func	Core/DataLoader.gd:542-554	static (config_json: Dictionary, units: Dictionary) -> Array
+_build_config	func	Core/DataLoader.gd:490-507	static (config_json: Dictionary, units: Dictionary) -> Dictionary
+_build_config_allies	func	Core/DataLoader.gd:540-552	static (config_json: Dictionary, units: Dictionary) -> Array
 _build_debug_targets	func	Scenes/BattleScene/BattleScene.gd:550-559	(state: GameState) -> Array[Dictionary]
-_build_decklist	func	Core/DataLoader.gd:512-528	static (config_json: Dictionary) -> Array
-_build_dice_progression	func	Core/DataLoader.gd:531-537	static (config_json: Dictionary) -> Array[int]
+_build_decklist	func	Core/DataLoader.gd:510-526	static (config_json: Dictionary) -> Array
+_build_dice_progression	func	Core/DataLoader.gd:529-535	static (config_json: Dictionary) -> Array[int]
 _build_effect_block	func	Core/DataLoader.gd:342-379	static (data: Dictionary, skill_id: String) -> EffectBlock
 _build_enemy_context	func	Managers/GameManager.gd:571-572	(enemy: Unit, intent: EnemyIntent) -> SkillContext
 _build_fake_3d_rig	func	Scenes/Cards/CardUI.gd:312-372	() -> void
 _build_flag_rows	func	Scenes/HUD/DebugMenuPopup.gd:489-513	(names: Array, flags: Dictionary) -> void
-_build_flags	func	Core/DataLoader.gd:475-486	static (raw: Dictionary) -> Dictionary
+_build_flags	func	Core/DataLoader.gd:473-484	static (raw: Dictionary) -> Dictionary
 _build_flags_tab	func	Scenes/HUD/DebugMenuPopup.gd:458-466	(tabs: TabContainer) -> void
 _build_footer	func	Scenes/HUD/SkillTooltipPopup.gd:118-129	(content_w: float) -> RichTextLabel
 _build_glow_node	func	Scenes/HUD/MoxieOrbUI.gd:143-148	() -> void

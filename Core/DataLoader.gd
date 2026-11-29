@@ -467,8 +467,6 @@ static func _clone_unit(original: UnitData) -> UnitData:
 	clone.max_moxie = original.max_moxie
 	clone.is_enemy = original.is_enemy
 	return clone
-# config.json -> normalised config Dictionary. Every number is converted from
-# the float JSON always produces, so GameState receives real ints.
 # Normalises res://Data/json/features.json through Core/FeatureFlags.gd and surfaces
 # its problems through get_errors(), so a malformed flag fails the data gate instead
 # of silently reading as off.
