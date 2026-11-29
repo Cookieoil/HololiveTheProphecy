@@ -4,6 +4,8 @@ extends GameUI
 @export var icon_catalog: CardIconCatalog
 @export var status_icon_catalog: StatusIconCatalog
 @export var tooltip_icon_catalog: TooltipIconCatalog
+## Moment id -> cue, so a designer can author sounds without touching code.
+@export var sound_bank: SoundBank
 @export var unit_ui_scene: PackedScene = preload("res://Scenes/BattleUnit/UnitUI.tscn")
 @export var turn_dice_progression: Array[int] = []
 ## Tester tools (the Debug button + F1). Turn off for a build that must not show them.
@@ -20,6 +22,10 @@ extends GameUI
 ## `user://` answer. Set by the UI snapshot runner so a capture never overwrites the
 ## developer's stored consent. Empty keeps the normal path.
 @export var consent_path_override: String = ""
+## Points the audio mix at a throwaway file instead of the player's real `user://`
+## answer. Set by the UI snapshot runner so a capture never overwrites the
+## developer's stored mix. Empty keeps the normal path.
+@export var audio_settings_path_override: String = ""
 ## Tester/tooling seam: forces staged flags on or off for this battle, on top of the
 ## rollout in features.json (see Core/FeatureFlags.gd). Empty in a normal run.
 @export var flag_overrides: Dictionary = {}
@@ -38,6 +44,7 @@ extends GameUI
 @onready var discard_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat/Value
 @onready var convert_button: Button = $HUD/TopBar/Margin/HBox/RightGroup/ConvertButton
 @onready var end_turn_button: Button = $HUD/TopBar/Margin/HBox/RightGroup/EndTurnButton
+@onready var settings_button: Button = $HUD/TopBar/Margin/HBox/RightGroup/SettingsButton
 @onready var log_label: RichTextLabel = $HUD/MessageLog
 
 @onready var debug_layer: CanvasLayer = $DebugLayer
@@ -60,6 +67,13 @@ var consent_layer: CanvasLayer
 ## Background uploader for the telemetry outbox (Stage 2). Does nothing until
 ## `telemetry/endpoint` is configured in project settings.
 var telemetry_uploader: TelemetryUploader
+## Owns the mixer: applies the player's settings and plays cues from the bank.
+var audio_manager: AudioManager
+## The options window, built in code and mounted on its own layer (25): above the
+## HUD and the debug palette, below the result cutscene and the consent gate.
+var settings_popup: SettingsPopup
+var settings_layer: CanvasLayer
+var _settings_snapshot: Dictionary = {}
 # True only while GameManager awaits a player action: the one window in which a
 # debug tool may be applied, because the turn loop is sitting on the action queue.
 var _awaiting_player_action: bool = false
@@ -85,7 +99,10 @@ func _ready() -> void:
 	convert_button.pressed.connect(func() -> void: action_decided.emit({"type": "convert"}))
 	_setup_icon_button_hover(convert_button)
 	_setup_icon_button_hover(end_turn_button)
+	_setup_icon_button_hover(settings_button)
 	hand_bar.merge_requested.connect(_on_merge_requested)
+	_setup_audio()
+	_setup_settings_menu()
 	_setup_debug_menu()
 	_setup_result_overlay()
 	_setup_consent_gate()
@@ -444,6 +461,98 @@ func _sync_unit_row(container: HBoxContainer, units: Array[Unit], is_ally: bool)
 #endregion
 
 
+#region Settings Menu
+## Opens the options window with the current mix, exactly as the top-bar icon does.
+## Tooling seam: the UI snapshot runner captures it without synthesising a click.
+func open_settings() -> void:
+	if settings_popup == null or settings_popup.is_open():
+		return
+	_settings_snapshot = audio_manager.settings.to_dict()
+	settings_popup.open_with(_settings_snapshot)
+
+
+func _setup_audio() -> void:
+	audio_manager = AudioManager.new()
+	audio_manager.name = "AudioManager"
+	if not audio_settings_path_override.is_empty():
+		audio_manager.configure_storage_path(audio_settings_path_override)
+	audio_manager.configure_bank(sound_bank)
+	add_child(audio_manager)
+
+
+func _setup_settings_menu() -> void:
+	settings_layer = CanvasLayer.new()
+	settings_layer.name = "SettingsLayer"
+	settings_layer.layer = 25
+	add_child(settings_layer)
+
+	settings_popup = SettingsPopup.new()
+	settings_popup.name = "SettingsPopup"
+	settings_popup.volume_changed.connect(_on_settings_volume_changed)
+	settings_popup.bus_mute_toggled.connect(_on_settings_bus_mute_toggled)
+	settings_popup.mute_all_toggled.connect(_on_settings_mute_all_toggled)
+	settings_popup.mute_unfocused_toggled.connect(_on_settings_mute_unfocused_toggled)
+	settings_popup.restore_defaults_requested.connect(_on_settings_restore_defaults)
+	settings_popup.accepted.connect(_on_settings_accepted)
+	settings_popup.cancelled.connect(_on_settings_cancelled)
+	settings_layer.add_child(settings_popup)
+
+	settings_button.pressed.connect(_on_settings_button_pressed)
+
+
+func _settings_open() -> bool:
+	return settings_popup != null and settings_popup.is_open()
+
+
+func _on_settings_button_pressed() -> void:
+	if settings_popup == null:
+		return
+	if settings_popup.is_open():
+		settings_popup.cancel()
+		return
+	open_settings()
+
+
+func _on_settings_volume_changed(bus: String, linear: float) -> void:
+	audio_manager.settings.set_volume(bus, linear)
+	audio_manager.apply_settings()
+
+
+func _on_settings_bus_mute_toggled(bus: String, muted: bool) -> void:
+	audio_manager.settings.set_bus_muted(bus, muted)
+	audio_manager.apply_settings()
+
+
+func _on_settings_mute_all_toggled(muted: bool) -> void:
+	audio_manager.settings.mute_all = muted
+	audio_manager.apply_settings()
+
+
+func _on_settings_mute_unfocused_toggled(muted: bool) -> void:
+	audio_manager.settings.mute_when_unfocused = muted
+	audio_manager.apply_settings()
+
+
+func _on_settings_restore_defaults() -> void:
+	audio_manager.settings.restore_defaults()
+	audio_manager.apply_settings()
+	settings_popup.refresh(audio_manager.settings.to_dict())
+
+
+func _on_settings_accepted() -> void:
+	audio_manager.settings.save_to_path()
+	_settings_snapshot = {}
+
+
+func _on_settings_cancelled() -> void:
+	if _settings_snapshot.is_empty():
+		return
+	audio_manager.settings.apply_dict(_settings_snapshot)
+	audio_manager.apply_settings()
+	_settings_snapshot = {}
+#endregion
+
+
 #region Debug Menu
 # Tester overlay (Debug button + F1). Everything it asks for is routed through the
 # normal action queue, so a debug tool is handled by exactly the same turn-loop code
@@ -458,10 +567,14 @@ func _debug_tools_allowed() -> bool:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not _debug_tools_allowed():
-		return
 	var key_event: InputEventKey = event as InputEventKey
 	if key_event == null or not key_event.pressed or key_event.echo:
+		return
+	if key_event.keycode == KEY_ESCAPE and _settings_open():
+		get_viewport().set_input_as_handled()
+		settings_popup.cancel()
+		return
+	if not _debug_tools_allowed():
 		return
 	if key_event.keycode != KEY_F1:
 		return

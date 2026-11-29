@@ -33,6 +33,8 @@ const OUTPUT_DIR: String = "res://reports/ui-snapshots"
 const MANIFEST_NAME: String = "manifest.json"
 ## Throwaway consent file: a capture must never touch the real `user://` answer.
 const CONSENT_FILE_NAME: String = "_snapshot_consent.json"
+## Throwaway audio mix: a capture must never overwrite the real `user://` mix.
+const AUDIO_FILE_NAME: String = "_snapshot_audio.json"
 ## A fixed seed makes the dealt hand, the rolls and the enemy intents identical on
 ## every machine, so two captures of the same code are comparable.
 const SEED: int = 424242
@@ -131,6 +133,11 @@ func _capture() -> void:
 	else:
 		_fail("the debug palette has no Flags tab")
 	scene.debug_menu.close_menu()
+
+	scene.open_settings()
+	await _settle()
+	_shot("05b_settings_sound.png")
+	scene.settings_popup.cancel()
 
 	# The combat states a normal turn passes through too quickly to photograph. They are
 	# driven from here rather than played out, and they are captured on the live board
@@ -302,6 +309,7 @@ func _open_scene() -> BattleScene:
 		return null
 	scene.fixed_seed_override = SEED
 	scene.consent_path_override = _output_abs.path_join(CONSENT_FILE_NAME)
+	scene.audio_settings_path_override = _output_abs.path_join(AUDIO_FILE_NAME)
 	add_child(scene)
 	return scene
 

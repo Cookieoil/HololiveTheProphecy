@@ -1,0 +1,621 @@
+class_name AudioSystemTest
+extends GdUnitTestSuite
+## Locks the audio system end to end:
+##   - the settings model: defaults, clamping, the perceptual dB curve and the
+##     three ways a bus can end up silent
+##   - the JSON record: a round trip, a corrupt file, and a snapshot rollback
+##   - the manager: the AudioServer follows the mix, and a cue respects its
+##     cooldown and its polyphony cap
+##   - the options window: one row per bus, no echo on refresh, and Okay / Cancel
+##   - the battle scene: the Settings icon opens it and Cancel puts the mix back
+
+const TEMP_ROOT: String = "user://audio_test"
+const BUS_MASTER: String = AudioSettings.BUS_MASTER
+const BUS_MUSIC: String = AudioSettings.BUS_MUSIC
+const BUS_SFX: String = AudioSettings.BUS_SFX
+const BUS_VOICE: String = AudioSettings.BUS_VOICE
+const BUS_UI: String = AudioSettings.BUS_UI
+const CUE_ID: StringName = &"test_cue"
+const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+
+var _temp_dir: String = ""
+var _settings_path: String = ""
+
+
+func before() -> void:
+	_temp_dir = "%s/%s" % [TEMP_ROOT, TelemetrySchema.new_id()]
+
+
+func after() -> void:
+	_remove_tree(_temp_dir)
+	_remove_tree(TEMP_ROOT)
+
+
+func before_test() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_temp_dir))
+	_settings_path = "%s/audio_%s.json" % [_temp_dir, TelemetrySchema.new_id()]
+
+
+func _remove_tree(path: String) -> void:
+	var dir: DirAccess = DirAccess.open(path)
+	if dir != null:
+		for file_name: String in dir.get_files():
+			dir.remove(file_name)
+		for sub_name: String in dir.get_directories():
+			_remove_tree(path + "/" + sub_name)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _write_file(text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_temp_dir))
+	var file: FileAccess = FileAccess.open(_settings_path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+# A tenth of a second of silence, so a cue has something real to play without
+# shipping an audio asset into the test tree.
+func _make_stream() -> AudioStream:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 44100
+	wav.stereo = false
+	var bytes := PackedByteArray()
+	bytes.resize(4410 * 2)
+	wav.data = bytes
+	return wav
+
+
+func _make_cue(interval: float = 0.0, polyphony: int = 3) -> AudioCue:
+	var cue := AudioCue.new()
+	var streams: Array[AudioStream] = [_make_stream()]
+	cue.streams = streams
+	cue.bus = &"SFX"
+	cue.min_interval_sec = interval
+	cue.max_polyphony = polyphony
+	return cue
+
+
+func _make_manager() -> AudioManager:
+	var manager: AudioManager = AudioManager.new()
+	manager.configure_storage_path(_settings_path)
+	add_child(manager)
+	auto_free(manager)
+	return manager
+
+
+func _make_popup() -> SettingsPopup:
+	var popup: SettingsPopup = SettingsPopup.new()
+	add_child(popup)
+	auto_free(popup)
+	return popup
+
+
+#region The settings model
+func test_defaults_match_the_shipped_mix() -> void:
+	var settings: AudioSettings = AudioSettings.new(_settings_path)
+	assert_float(settings.get_volume(BUS_MASTER)).is_equal_approx(1.0, 0.0001)
+	assert_float(settings.get_volume(BUS_MUSIC)).is_equal_approx(0.75, 0.0001)
+	assert_int(settings.get_volume_percent(BUS_MUSIC)).is_equal(75)
+	assert_bool(settings.mute_all).is_false()
+	assert_bool(settings.mute_when_unfocused).is_false()
+	for bus: String in AudioSettings.ALL_BUSES:
+		assert_bool(settings.is_bus_muted(bus)).is_false()
+	assert_int(AudioSettings.ALL_BUSES.size()).is_equal(5)
+	assert_bool(AudioSettings.ALL_BUSES.has(BUS_VOICE)).is_true()
+	assert_bool(AudioSettings.ALL_BUSES.has(BUS_UI)).is_true()
+
+
+func test_volume_is_clamped_and_round_trips_through_percent() -> void:
+	var settings: AudioSettings = AudioSettings.new(_settings_path)
+	settings.set_volume(BUS_SFX, 2.5)
+	assert_float(settings.get_volume(BUS_SFX)).is_equal_approx(1.0, 0.0001)
+	settings.set_volume(BUS_SFX, -3.0)
+	assert_float(settings.get_volume(BUS_SFX)).is_equal_approx(0.0, 0.0001)
+
+	settings.set_volume_percent(BUS_SFX, 250)
+	assert_int(settings.get_volume_percent(BUS_SFX)).is_equal(100)
+	settings.set_volume_percent(BUS_SFX, -10)
+	assert_int(settings.get_volume_percent(BUS_SFX)).is_equal(0)
+	settings.set_volume_percent(BUS_SFX, 40)
+	assert_float(settings.get_volume(BUS_SFX)).is_equal_approx(0.4, 0.0001)
+
+	# An unknown channel is refused, so a typo can never invent a sixth bus.
+	settings.set_volume("NotABus", 0.5)
+	assert_float(settings.get_volume("NotABus")).is_equal_approx(1.0, 0.0001)
+
+
+func test_the_db_curve_is_perceptual_and_finite() -> void:
+	assert_float(AudioSettings.linear_to_bus_db(0.0)).is_equal_approx(AudioSettings.SILENT_DB, 0.001)
+	assert_float(AudioSettings.linear_to_bus_db(1.0)).is_equal_approx(0.0, 0.001)
+	# Half the travel is -6 dB, not the -3 dB a naive amplitude scale would give.
+	assert_float(AudioSettings.linear_to_bus_db(0.5)).is_equal_approx(-6.0206, 0.001)
+	# A finite floor, because -inf is not a legal bus volume.
+	assert_bool(AudioSettings.linear_to_bus_db(0.0) > -1000.0).is_true()
+
+
+func test_mute_rules_cover_the_bus_the_switch_and_the_focus() -> void:
+	var settings: AudioSettings = AudioSettings.new(_settings_path)
+	assert_bool(settings.is_effectively_muted(BUS_MUSIC, true)).is_false()
+
+	settings.set_bus_muted(BUS_MUSIC, true)
+	assert_bool(settings.is_effectively_muted(BUS_MUSIC, true)).is_true()
+	assert_bool(settings.is_effectively_muted(BUS_SFX, true)).is_false()
+	assert_float(settings.effective_db(BUS_MUSIC, true)).is_equal_approx(AudioSettings.SILENT_DB, 0.001)
+	settings.set_bus_muted(BUS_MUSIC, false)
+
+	settings.mute_when_unfocused = true
+	assert_bool(settings.is_effectively_muted(BUS_MUSIC, false)).is_true()
+	assert_bool(settings.is_effectively_muted(BUS_MUSIC, true)).is_false()
+
+	settings.mute_all = true
+	assert_bool(settings.is_effectively_muted(BUS_MUSIC, true)).is_true()
+	assert_float(settings.effective_db(BUS_MUSIC, true)).is_equal_approx(AudioSettings.SILENT_DB, 0.001)
+
+
+func test_a_snapshot_rolls_the_mix_back() -> void:
+	var settings: AudioSettings = AudioSettings.new(_settings_path)
+	var snapshot: Dictionary = settings.to_dict()
+
+	settings.set_volume_percent(BUS_MUSIC, 5)
+	settings.set_bus_muted(BUS_VOICE, true)
+	settings.mute_all = true
+	settings.mute_when_unfocused = true
+
+	settings.apply_dict(snapshot)
+	assert_int(settings.get_volume_percent(BUS_MUSIC)).is_equal(75)
+	assert_bool(settings.is_bus_muted(BUS_VOICE)).is_false()
+	assert_bool(settings.mute_all).is_false()
+	assert_bool(settings.mute_when_unfocused).is_false()
+
+
+func test_the_record_survives_a_round_trip_and_a_corrupt_file_falls_back() -> void:
+	var settings: AudioSettings = AudioSettings.new(_settings_path)
+	settings.set_volume_percent(BUS_SFX, 33)
+	settings.set_bus_muted(BUS_UI, true)
+	settings.mute_all = true
+	assert_bool(settings.save_to_path()).is_true()
+	assert_bool(FileAccess.file_exists(_settings_path)).is_true()
+
+	var reloaded: AudioSettings = AudioSettings.new(_settings_path)
+	assert_int(reloaded.get_volume_percent(BUS_SFX)).is_equal(33)
+	assert_bool(reloaded.is_bus_muted(BUS_UI)).is_true()
+	assert_bool(reloaded.mute_all).is_true()
+
+	_write_file("this is not json")
+	var corrupt: AudioSettings = AudioSettings.new(_settings_path)
+	assert_int(corrupt.get_volume_percent(BUS_SFX)).is_equal(80)
+	assert_bool(corrupt.mute_all).is_false()
+
+
+func test_restore_defaults_clears_every_override() -> void:
+	var settings: AudioSettings = AudioSettings.new(_settings_path)
+	settings.set_volume_percent(BUS_MASTER, 1)
+	settings.set_bus_muted(BUS_MUSIC, true)
+	settings.mute_all = true
+	settings.restore_defaults()
+	assert_int(settings.get_volume_percent(BUS_MASTER)).is_equal(100)
+	assert_bool(settings.is_bus_muted(BUS_MUSIC)).is_false()
+	assert_bool(settings.mute_all).is_false()
+#endregion
+
+
+#region The cue
+func test_a_cue_draws_its_variation_from_the_generator_it_is_given() -> void:
+	var cue := AudioCue.new()
+	var streams: Array[AudioStream] = [_make_stream(), _make_stream(), _make_stream()]
+	cue.streams = streams
+	cue.pitch_min = 0.9
+	cue.pitch_max = 1.1
+
+	# Two generators on the same seed pick the same variant and the same pitch, which
+	# is what keeps audio variety off the global RNG the replay audit bans.
+	var first := RandomNumberGenerator.new()
+	first.seed = 7
+	var second := RandomNumberGenerator.new()
+	second.seed = 7
+	assert_object(cue.pick_stream(first)).is_same(cue.pick_stream(second))
+	assert_float(cue.pick_pitch(first)).is_equal_approx(cue.pick_pitch(second), 0.0001)
+
+	# A cue with no stream is silence, and a one-stream cue is never randomised.
+	var silent := AudioCue.new()
+	assert_bool(silent.is_silent()).is_true()
+	assert_object(silent.pick_stream(first)).is_null()
+	var single := AudioCue.new()
+	var one: Array[AudioStream] = [_make_stream()]
+	single.streams = one
+	assert_object(single.pick_stream(first)).is_same(one[0])
+#endregion
+
+
+#region The manager
+func test_the_manager_pushes_the_mix_into_the_audio_server() -> void:
+	var manager: AudioManager = _make_manager()
+	manager.settings.set_volume_percent(BUS_MUSIC, 50)
+	manager.settings.set_bus_muted(BUS_UI, true)
+	manager.apply_settings()
+
+	# Every shipped bus exists in the layout the project points at.
+	for bus: String in AudioSettings.ALL_BUSES:
+		assert_bool(AudioServer.get_bus_index(StringName(bus)) >= 0).is_true()
+
+	var music: int = AudioServer.get_bus_index(&"Music")
+	assert_float(AudioServer.get_bus_volume_db(music)).is_equal_approx(-6.0206, 0.001)
+	assert_bool(AudioServer.is_bus_mute(music)).is_false()
+
+	var ui: int = AudioServer.get_bus_index(&"UI")
+	assert_bool(AudioServer.is_bus_mute(ui)).is_true()
+	# Mute is a flag, so the slider position is still there behind it.
+	assert_float(AudioServer.get_bus_volume_db(ui)).is_equal_approx(-2.4988, 0.01)
+
+
+func test_mute_all_and_unfocused_mute_reach_the_server() -> void:
+	var manager: AudioManager = _make_manager()
+	var music: int = AudioServer.get_bus_index(&"Music")
+
+	manager.settings.mute_all = true
+	manager.apply_settings()
+	assert_bool(AudioServer.is_bus_mute(music)).is_true()
+
+	manager.settings.mute_all = false
+	manager.settings.mute_when_unfocused = true
+	manager.set_app_focused(false)
+	assert_bool(AudioServer.is_bus_mute(music)).is_true()
+
+	manager.set_app_focused(true)
+	assert_bool(AudioServer.is_bus_mute(music)).is_false()
+
+
+func test_an_empty_bank_makes_every_play_a_silent_no_op() -> void:
+	var manager: AudioManager = _make_manager()
+	assert_object(manager.bank).is_not_null()
+	assert_bool(manager.bank.cue_for(SoundBank.DAMAGE_HIT) == null).is_true()
+	manager.play_cue(SoundBank.DAMAGE_HIT)
+	assert_bool(manager.play_stream(null, BUS_SFX) == null).is_true()
+	assert_int(manager._active_count(CUE_ID)).is_equal(0)
+
+
+func test_a_cue_plays_and_its_cooldown_throttles_a_burst() -> void:
+	var manager: AudioManager = _make_manager()
+	var bank := SoundBank.new()
+	bank.cues = {CUE_ID: _make_cue(0.5, 4)}
+	manager.configure_bank(bank)
+
+	manager.play_cue(CUE_ID)
+	assert_int(manager._active_count(CUE_ID)).is_equal(1)
+
+	# A second hit on the same frame is inside the cooldown, so it is dropped.
+	manager.play_cue(CUE_ID)
+	assert_int(manager._active_count(CUE_ID)).is_equal(1)
+
+
+func test_a_cue_never_exceeds_its_polyphony_cap() -> void:
+	var manager: AudioManager = _make_manager()
+	var bank := SoundBank.new()
+	bank.cues = {CUE_ID: _make_cue(0.0, 2)}
+	manager.configure_bank(bank)
+
+	manager.play_cue(CUE_ID)
+	manager.play_cue(CUE_ID)
+	manager.play_cue(CUE_ID)
+	assert_int(manager._active_count(CUE_ID)).is_equal(2)
+
+
+func test_a_finished_voice_frees_its_slot() -> void:
+	var manager: AudioManager = _make_manager()
+	var bank := SoundBank.new()
+	bank.cues = {CUE_ID: _make_cue(0.0, 1)}
+	manager.configure_bank(bank)
+
+	manager.play_cue(CUE_ID)
+	assert_int(manager._active_count(CUE_ID)).is_equal(1)
+	# The pool player reports `finished`; that is what releases the voice.
+	for player: AudioStreamPlayer in manager._sfx_pool:
+		player.finished.emit()
+	assert_int(manager._active_count(CUE_ID)).is_equal(0)
+	manager.play_cue(CUE_ID)
+	assert_int(manager._active_count(CUE_ID)).is_equal(1)
+
+
+func test_pools_are_built_on_the_right_buses() -> void:
+	var manager: AudioManager = _make_manager()
+	assert_int(manager._sfx_pool.size()).is_equal(AudioManager.SFX_POOL_SIZE)
+	assert_int(manager._ui_pool.size()).is_equal(AudioManager.UI_POOL_SIZE)
+	assert_int(manager._voice_pool.size()).is_equal(AudioManager.VOICE_POOL_SIZE)
+	assert_str(str(manager._music_a.bus)).is_equal(BUS_MUSIC)
+	assert_str(str(manager._music_b.bus)).is_equal(BUS_MUSIC)
+	assert_str(str(manager._sfx_pool[0].bus)).is_equal(BUS_SFX)
+	assert_str(str(manager._ui_pool[0].bus)).is_equal(BUS_UI)
+	assert_str(str(manager._voice_pool[0].bus)).is_equal(BUS_VOICE)
+	assert_object(AudioManager.instance()).is_same(manager)
+
+
+func test_music_crossfades_between_two_decks() -> void:
+	var manager: AudioManager = _make_manager()
+	manager.play_music(_make_stream())
+	assert_bool(manager._music_live_is_a).is_false()
+	assert_object(manager._music_b.stream).is_not_null()
+	manager.play_music(_make_stream())
+	assert_bool(manager._music_live_is_a).is_true()
+	assert_object(manager._music_a.stream).is_not_null()
+#endregion
+
+
+#region The options window
+func _slider(popup: SettingsPopup, bus: String) -> HSlider:
+	var raw: Variant = popup.sliders.get(bus)
+	if raw is HSlider:
+		var slider: HSlider = raw
+		return slider
+	return null
+
+
+func _mute_button(popup: SettingsPopup, bus: String) -> Button:
+	var raw: Variant = popup.mute_buttons.get(bus)
+	if raw is Button:
+		var button: Button = raw
+		return button
+	return null
+
+
+func _readout(popup: SettingsPopup, bus: String) -> Label:
+	var raw: Variant = popup.readouts.get(bus)
+	if raw is Label:
+		var label: Label = raw
+		return label
+	return null
+
+
+func test_the_window_builds_one_row_per_bus() -> void:
+	var popup: SettingsPopup = _make_popup()
+	assert_int(popup.sliders.size()).is_equal(AudioSettings.ALL_BUSES.size())
+	assert_int(popup.mute_buttons.size()).is_equal(AudioSettings.ALL_BUSES.size())
+	assert_int(popup.readouts.size()).is_equal(AudioSettings.ALL_BUSES.size())
+	assert_bool(popup.show_tab(SettingsPopup.SOUND_TAB_TITLE)).is_true()
+	assert_str(popup.current_tab_title()).is_equal(SettingsPopup.SOUND_TAB_TITLE)
+	for bus: String in AudioSettings.ALL_BUSES:
+		var slider: HSlider = _slider(popup, bus)
+		assert_object(slider).is_not_null()
+		if slider == null:
+			continue
+		assert_float(slider.max_value).is_equal_approx(100.0, 0.001)
+		assert_float(slider.step).is_equal_approx(1.0, 0.001)
+	assert_object(popup.mute_all_box).is_not_null()
+	assert_object(popup.mute_unfocused_box).is_not_null()
+	assert_object(popup.okay_button).is_not_null()
+	assert_object(popup.cancel_button).is_not_null()
+	assert_object(popup.restore_button).is_not_null()
+	assert_object(popup.close_button).is_not_null()
+
+
+func test_the_window_shows_the_mix_it_is_handed() -> void:
+	var popup: SettingsPopup = _make_popup()
+	var settings: AudioSettings = AudioSettings.new(_settings_path)
+	settings.set_volume_percent(BUS_MUSIC, 42)
+	settings.set_bus_muted(BUS_SFX, true)
+	settings.mute_all = true
+	popup.open_with(settings.to_dict())
+
+	assert_bool(popup.is_open()).is_true()
+	var slider: HSlider = _slider(popup, BUS_MUSIC)
+	assert_object(slider).is_not_null()
+	if slider != null:
+		assert_float(slider.value).is_equal_approx(42.0, 0.001)
+	var readout: Label = _readout(popup, BUS_MUSIC)
+	assert_object(readout).is_not_null()
+	if readout != null:
+		assert_str(readout.text).is_equal("42")
+	var mute: Button = _mute_button(popup, BUS_SFX)
+	assert_object(mute).is_not_null()
+	if mute != null:
+		assert_bool(mute.button_pressed).is_true()
+		assert_str(mute.text).is_equal(SettingsPopup.MUTED_BUTTON_TEXT)
+	assert_bool(popup.mute_all_box.button_pressed).is_true()
+
+
+## A refresh is the scene pushing state down, so it must never come back up as a
+## player edit.
+func test_a_refresh_never_echoes_back_as_a_change() -> void:
+	var popup: SettingsPopup = _make_popup()
+	var seen: Array[String] = []
+	popup.volume_changed.connect(func(bus: String, _linear: float) -> void: seen.append(bus))
+	popup.bus_mute_toggled.connect(func(bus: String, _muted: bool) -> void: seen.append(bus))
+	popup.mute_all_toggled.connect(func(_muted: bool) -> void: seen.append("all"))
+
+	var settings: AudioSettings = AudioSettings.new(_settings_path)
+	settings.set_volume_percent(BUS_MUSIC, 10)
+	settings.set_bus_muted(BUS_UI, true)
+	settings.mute_all = true
+	popup.refresh(settings.to_dict())
+
+	assert_int(seen.size()).is_equal(0)
+
+
+func test_a_slider_drag_asks_for_the_new_volume() -> void:
+	var popup: SettingsPopup = _make_popup()
+	var buses: Array[String] = []
+	var volumes: Array[float] = []
+	popup.volume_changed.connect(
+		func(bus: String, linear: float) -> void:
+			buses.append(bus)
+			volumes.append(linear)
+	)
+	var slider: HSlider = _slider(popup, BUS_MUSIC)
+	assert_object(slider).is_not_null()
+	if slider == null:
+		return
+	slider.value = 25
+
+	assert_int(buses.size()).is_equal(1)
+	assert_int(volumes.size()).is_equal(1)
+	if buses.is_empty() or volumes.is_empty():
+		return
+	assert_str(buses[0]).is_equal(BUS_MUSIC)
+	assert_float(volumes[0]).is_equal_approx(0.25, 0.0001)
+	var readout: Label = _readout(popup, BUS_MUSIC)
+	assert_object(readout).is_not_null()
+	if readout != null:
+		assert_str(readout.text).is_equal("25")
+
+
+func test_the_mute_switches_and_restore_ask_for_their_change() -> void:
+	var popup: SettingsPopup = _make_popup()
+	var mute_buses: Array[String] = []
+	var mute_flags: Array[bool] = []
+	var globals: Array[bool] = []
+	var restores: Array[bool] = []
+	popup.bus_mute_toggled.connect(
+		func(bus: String, muted: bool) -> void:
+			mute_buses.append(bus)
+			mute_flags.append(muted)
+	)
+	popup.mute_all_toggled.connect(func(muted: bool) -> void: globals.append(muted))
+	popup.mute_unfocused_toggled.connect(func(muted: bool) -> void: globals.append(muted))
+	popup.restore_defaults_requested.connect(func() -> void: restores.append(true))
+
+	var mute: Button = _mute_button(popup, BUS_VOICE)
+	assert_object(mute).is_not_null()
+	if mute == null:
+		return
+	mute.button_pressed = true
+	assert_int(mute_buses.size()).is_equal(1)
+	assert_int(mute_flags.size()).is_equal(1)
+	if mute_buses.is_empty() or mute_flags.is_empty():
+		return
+	assert_str(mute_buses[0]).is_equal(BUS_VOICE)
+	assert_bool(mute_flags[0]).is_true()
+	assert_str(mute.text).is_equal(SettingsPopup.MUTED_BUTTON_TEXT)
+
+	popup.mute_all_box.button_pressed = true
+	popup.mute_unfocused_box.button_pressed = true
+	assert_int(globals.size()).is_equal(2)
+
+	popup.restore_button.pressed.emit()
+	assert_int(restores.size()).is_equal(1)
+
+
+func test_okay_and_cancel_are_the_two_ways_out() -> void:
+	var popup: SettingsPopup = _make_popup()
+	var accepted: Array[bool] = []
+	var cancelled: Array[bool] = []
+	popup.accepted.connect(func() -> void: accepted.append(true))
+	popup.cancelled.connect(func() -> void: cancelled.append(true))
+
+	popup.open_with(AudioSettings.new(_settings_path).to_dict())
+	popup.okay_button.pressed.emit()
+	assert_int(accepted.size()).is_equal(1)
+	assert_bool(popup.is_open()).is_false()
+
+	popup.open_with(AudioSettings.new(_settings_path).to_dict())
+	popup.cancel_button.pressed.emit()
+	assert_int(cancelled.size()).is_equal(1)
+	assert_bool(popup.is_open()).is_false()
+
+	# The X keeps the changes, exactly like Okay.
+	popup.open_with(AudioSettings.new(_settings_path).to_dict())
+	popup.close_button.pressed.emit()
+	assert_int(accepted.size()).is_equal(2)
+	assert_bool(popup.is_open()).is_false()
+
+
+func test_the_window_centres_itself_and_stays_inside_the_viewport() -> void:
+	var popup: SettingsPopup = _make_popup()
+	var viewport_size: Vector2 = popup.get_viewport_rect().size
+	assert_bool(viewport_size.x > 0.0 and viewport_size.y > 0.0).is_true()
+	var centre := Vector2(
+		popup.offset_left + popup.offset_right,
+		popup.offset_top + popup.offset_bottom
+	) * 0.5
+	assert_float(centre.x).is_equal_approx(0.0, 0.001)
+	assert_float(centre.y).is_equal_approx(0.0, 0.001)
+	# Dragged far past the edge, the window is clamped back into reach.
+	popup._move_by(Vector2(100000.0, 100000.0))
+	assert_bool(popup.offset_left <= viewport_size.x).is_true()
+	assert_bool(popup.offset_top <= 0.0).is_true()
+#endregion
+
+
+#region The battle scene wiring
+func _mount_scene() -> BattleScene:
+	var packed: PackedScene = load(SCENE_PATH) as PackedScene
+	assert_object(packed).is_not_null()
+	if packed == null:
+		return null
+	var scene: BattleScene = packed.instantiate() as BattleScene
+	assert_object(scene).is_not_null()
+	if scene == null:
+		return null
+	scene.fixed_seed_override = 1337
+	scene.audio_settings_path_override = _settings_path
+	add_child(scene)
+	auto_free(scene)
+	return scene
+
+
+func test_the_top_bar_carries_a_settings_icon() -> void:
+	var scene: BattleScene = _mount_scene()
+	if scene == null:
+		return
+	assert_object(scene.settings_button).is_not_null()
+	assert_str(scene.settings_button.text).is_empty()
+	assert_bool(scene.settings_button.icon != null).is_true()
+	assert_bool(scene.settings_button.tooltip_text.contains("\n")).is_true()
+	assert_object(scene.audio_manager).is_not_null()
+	assert_object(scene.settings_popup).is_not_null()
+	assert_bool(scene.settings_popup.is_open()).is_false()
+	assert_int(scene.settings_layer.layer).is_greater(scene.debug_layer.layer)
+
+
+func test_the_icon_opens_the_window_and_cancel_puts_the_mix_back() -> void:
+	var scene: BattleScene = _mount_scene()
+	if scene == null:
+		return
+	scene.open_settings()
+	assert_bool(scene.settings_popup.is_open()).is_true()
+
+	var music: HSlider = _slider(scene.settings_popup, BUS_MUSIC)
+	assert_object(music).is_not_null()
+	if music == null:
+		return
+	music.value = 5
+	assert_int(scene.audio_manager.settings.get_volume_percent(BUS_MUSIC)).is_equal(5)
+
+	scene.settings_popup.cancel()
+	assert_bool(scene.settings_popup.is_open()).is_false()
+	assert_int(scene.audio_manager.settings.get_volume_percent(BUS_MUSIC)).is_equal(75)
+
+
+func test_okay_persists_the_mix_to_the_players_file() -> void:
+	var scene: BattleScene = _mount_scene()
+	if scene == null:
+		return
+	scene.open_settings()
+	var sfx: HSlider = _slider(scene.settings_popup, BUS_SFX)
+	assert_object(sfx).is_not_null()
+	if sfx == null:
+		return
+	sfx.value = 12
+	scene.settings_popup.accept()
+
+	assert_bool(FileAccess.file_exists(_settings_path)).is_true()
+	assert_int(AudioSettings.new(_settings_path).get_volume_percent(BUS_SFX)).is_equal(12)
+
+
+func test_restore_defaults_refreshes_the_window() -> void:
+	var scene: BattleScene = _mount_scene()
+	if scene == null:
+		return
+	scene.open_settings()
+	var master: HSlider = _slider(scene.settings_popup, BUS_MASTER)
+	assert_object(master).is_not_null()
+	if master == null:
+		return
+	master.value = 3
+	scene.settings_popup.restore_button.pressed.emit()
+
+	assert_int(scene.audio_manager.settings.get_volume_percent(BUS_MASTER)).is_equal(100)
+	var shown: HSlider = _slider(scene.settings_popup, BUS_MASTER)
+	assert_object(shown).is_not_null()
+	if shown != null:
+		assert_float(shown.value).is_equal_approx(100.0, 0.001)
+#endregion
