@@ -350,7 +350,7 @@ func test_music_crossfades_between_two_decks() -> void:
 
 #region The options window
 func _slider(popup: SettingsPopup, bus: String) -> HSlider:
-	var raw: Variant = popup.sliders.get(bus)
+	var raw: Variant = popup.sound_view.sliders.get(bus)
 	if raw is HSlider:
 		var slider: HSlider = raw
 		return slider
@@ -358,7 +358,7 @@ func _slider(popup: SettingsPopup, bus: String) -> HSlider:
 
 
 func _mute_button(popup: SettingsPopup, bus: String) -> Button:
-	var raw: Variant = popup.mute_buttons.get(bus)
+	var raw: Variant = popup.sound_view.mute_buttons.get(bus)
 	if raw is Button:
 		var button: Button = raw
 		return button
@@ -366,7 +366,7 @@ func _mute_button(popup: SettingsPopup, bus: String) -> Button:
 
 
 func _readout(popup: SettingsPopup, bus: String) -> Label:
-	var raw: Variant = popup.readouts.get(bus)
+	var raw: Variant = popup.sound_view.readouts.get(bus)
 	if raw is Label:
 		var label: Label = raw
 		return label
@@ -375,11 +375,11 @@ func _readout(popup: SettingsPopup, bus: String) -> Label:
 
 func test_the_window_builds_one_row_per_bus() -> void:
 	var popup: SettingsPopup = _make_popup()
-	assert_int(popup.sliders.size()).is_equal(AudioSettings.ALL_BUSES.size())
-	assert_int(popup.mute_buttons.size()).is_equal(AudioSettings.ALL_BUSES.size())
-	assert_int(popup.readouts.size()).is_equal(AudioSettings.ALL_BUSES.size())
-	assert_bool(popup.show_tab(SettingsPopup.SOUND_TAB_TITLE)).is_true()
-	assert_str(popup.current_tab_title()).is_equal(SettingsPopup.SOUND_TAB_TITLE)
+	assert_int(popup.sound_view.sliders.size()).is_equal(AudioSettings.ALL_BUSES.size())
+	assert_int(popup.sound_view.mute_buttons.size()).is_equal(AudioSettings.ALL_BUSES.size())
+	assert_int(popup.sound_view.readouts.size()).is_equal(AudioSettings.ALL_BUSES.size())
+	assert_bool(popup.show_tab(SoundTabView.TAB_TITLE)).is_true()
+	assert_str(popup.current_tab_title()).is_equal(SoundTabView.TAB_TITLE)
 	for bus: String in AudioSettings.ALL_BUSES:
 		var slider: HSlider = _slider(popup, bus)
 		assert_object(slider).is_not_null()
@@ -387,8 +387,8 @@ func test_the_window_builds_one_row_per_bus() -> void:
 			continue
 		assert_float(slider.max_value).is_equal_approx(100.0, 0.001)
 		assert_float(slider.step).is_equal_approx(1.0, 0.001)
-	assert_object(popup.mute_all_box).is_not_null()
-	assert_object(popup.mute_unfocused_box).is_not_null()
+	assert_object(popup.sound_view.mute_all_box).is_not_null()
+	assert_object(popup.sound_view.mute_unfocused_box).is_not_null()
 	assert_object(popup.apply_button).is_not_null()
 	assert_object(popup.cancel_button).is_not_null()
 	assert_object(popup.restore_button).is_not_null()
@@ -404,7 +404,7 @@ func test_the_tab_has_no_duplicate_section_heading() -> void:
 		var label: Label = node as Label
 		if label != null:
 			titles.append(label.text)
-	assert_bool(titles.has(SettingsPopup.SOUND_TAB_TITLE)).is_false()
+	assert_bool(titles.has(SoundTabView.TAB_TITLE)).is_false()
 	assert_bool(titles.has("Master Volume")).is_true()
 
 
@@ -429,9 +429,9 @@ func test_the_window_shows_the_mix_it_is_handed() -> void:
 	assert_object(mute).is_not_null()
 	if mute != null:
 		assert_bool(mute.button_pressed).is_true()
-		assert_bool(mute.icon == SettingsPopup.MUTE_ICON).is_true()
+		assert_bool(mute.icon == SoundTabView.MUTE_ICON).is_true()
 		assert_str(mute.text).is_empty()
-	assert_bool(popup.mute_all_box.button_pressed).is_true()
+	assert_bool(popup.sound_view.mute_all_box.button_pressed).is_true()
 
 
 ## A refresh is the scene pushing state down, so it must never come back up as a
@@ -505,10 +505,10 @@ func test_the_mute_switches_and_restore_ask_for_their_change() -> void:
 		return
 	assert_str(mute_buses[0]).is_equal(BUS_VOICE)
 	assert_bool(mute_flags[0]).is_true()
-	assert_bool(mute.icon == SettingsPopup.MUTE_ICON).is_true()
+	assert_bool(mute.icon == SoundTabView.MUTE_ICON).is_true()
 
-	popup.mute_all_box.button_pressed = true
-	popup.mute_unfocused_box.button_pressed = true
+	popup.sound_view.mute_all_box.button_pressed = true
+	popup.sound_view.mute_unfocused_box.button_pressed = true
 	assert_int(globals.size()).is_equal(2)
 
 	popup.restore_button.pressed.emit()
@@ -586,23 +586,23 @@ func test_the_mute_button_swaps_its_icon_and_the_readout_turns_amber() -> void:
 	assert_object(mute).is_not_null()
 	if mute == null:
 		return
-	assert_bool(mute.icon == SettingsPopup.UNMUTE_ICON).is_true()
+	assert_bool(mute.icon == SoundTabView.UNMUTE_ICON).is_true()
 	assert_bool(mute.text.is_empty()).is_true()
 	assert_bool(mute.expand_icon).is_true()
 
 	mute.button_pressed = true
-	assert_bool(mute.icon == SettingsPopup.MUTE_ICON).is_true()
+	assert_bool(mute.icon == SoundTabView.MUTE_ICON).is_true()
 	assert_bool(mute.tooltip_text.contains("Unmute")).is_true()
 	assert_bool(popup.is_dirty()).is_true()
 	var readout: Label = _readout(popup, BUS_SFX)
 	assert_object(readout).is_not_null()
 	if readout != null:
-		assert_bool(readout.get_theme_color("font_color").is_equal_approx(SettingsPopup.MUTED_COLOR)).is_true()
+		assert_bool(readout.get_theme_color("font_color").is_equal_approx(SoundTabView.MUTED_COLOR)).is_true()
 
 	mute.button_pressed = false
-	assert_bool(mute.icon == SettingsPopup.UNMUTE_ICON).is_true()
+	assert_bool(mute.icon == SoundTabView.UNMUTE_ICON).is_true()
 	if readout != null:
-		assert_bool(readout.get_theme_color("font_color").is_equal_approx(SettingsPopup.READOUT_COLOR)).is_true()
+		assert_bool(readout.get_theme_color("font_color").is_equal_approx(SoundTabView.READOUT_COLOR)).is_true()
 
 
 ## The shipped bank is hand-authored data, so it is loaded and walked: a cue that

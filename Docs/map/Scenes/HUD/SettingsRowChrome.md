@@ -53,6 +53,6 @@ Private:
 - L229-234 `_control_edge`
 
 Uses: DebugMenuPopup, HotkeysTabView
-Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd
+Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 
