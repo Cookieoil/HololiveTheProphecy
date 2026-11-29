@@ -90,7 +90,6 @@ static func add_row(page: VBoxContainer, caption: String, tooltip: String) -> HB
 static func make_check(tooltip: String) -> CheckBox:
 	var box := CheckBox.new()
 	box.tooltip_text = tooltip
-	box.focus_mode = Control.FOCUS_NONE
 	box.custom_minimum_size = CHECK_SIZE
 	box.expand_icon = true
 	style_control(box)
@@ -101,7 +100,6 @@ static func make_check(tooltip: String) -> CheckBox:
 static func make_dropdown(tooltip: String) -> OptionButton:
 	var dropdown := OptionButton.new()
 	dropdown.tooltip_text = tooltip
-	dropdown.focus_mode = Control.FOCUS_NONE
 	dropdown.custom_minimum_size = Vector2(CONTROL_WIDTH, 0.0)
 	dropdown.size_flags_horizontal = Control.SIZE_SHRINK_END
 	style_control(dropdown)
@@ -129,7 +127,6 @@ static func make_step_button(text: String, tooltip: String, handler: Callable) -
 	var button := Button.new()
 	button.text = text
 	button.tooltip_text = tooltip
-	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = STEP_BUTTON_SIZE
 	button.add_theme_font_size_override("font_size", VALUE_SIZE)
 	button.pressed.connect(handler)
@@ -149,11 +146,20 @@ static func make_readout(width: float) -> Label:
 
 
 ## Gives a button-shaped control the panel's chrome, so it is the same surface as a
-## keycap instead of a rounded widget from the built-in theme.
+## keycap instead of a rounded widget from the built-in theme - and makes it a real Tab
+## stop, because a page a keyboard can see but cannot reach is not an option at all.
 static func style_control(control: Control) -> void:
 	control.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for state: String in CONTROL_STATES:
 		control.add_theme_stylebox_override(state, _control_box(state))
+	attach_focus_ring(control)
+
+
+## Puts the window's focus ring on a control built outside this file - a slider, an icon
+## button, the window's own footer - so every focusable thing in the window is reachable
+## and says where the keyboard or pad is.
+static func attach_focus_ring(control: Control) -> void:
+	HotkeysTabView.attach_focus_ring(control)
 #endregion
 
 

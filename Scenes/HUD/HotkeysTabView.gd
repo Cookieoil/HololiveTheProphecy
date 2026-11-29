@@ -58,6 +58,14 @@ const BOLT_ON_BG: Color = Color(0.10, 0.26, 0.34, 1.0)
 const BOLT_BORDER: Color = Color(0.26, 0.42, 0.54, 0.9)
 const BOLT_HOVER_BORDER: Color = Color(0.45, 0.70, 0.88)
 const BOLT_ON_BORDER: Color = Color(0.45, 0.95, 1.0)
+## The ring a focused control draws, in the tone a hovered keycap already uses.
+##
+## It lives on this page because this is where the window's control chrome and its
+## lit-border tone already are. A player driving the options window with a keyboard or a
+## pad has no pointer to read, so the border is the only thing left that can say which
+## control the next press will hit.
+const FOCUS_BORDER: Color = KEYCAP_ACTIVE_BORDER
+const FOCUS_BORDER_WIDTH: int = 2
 const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
 const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
 const CAPTION_COLOR: Color = Color(0.58, 0.66, 0.78)
@@ -173,6 +181,30 @@ func quick_cast_for(action_id: String) -> Button:
 		var button: Button = raw
 		return button
 	return null
+
+
+## The square ring a focused control draws, drawn on top of its own state box and outside
+## its edge, so the control keeps its hit box and its fill and only gains an outline.
+static func make_focus_box() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.draw_center = false
+	box.border_color = FOCUS_BORDER
+	box.set_border_width_all(FOCUS_BORDER_WIDTH)
+	box.set_corner_radius_all(CORNER_RADIUS)
+	box.set_expand_margin_all(1.0)
+	return box
+
+
+## Makes one control reachable with a keyboard and a pad, and gives it the cue that shows
+## where they are: the ring stylebox for a button-shaped control, and an outlined track for
+## a slider, which draws no focus box of its own.
+static func attach_focus_ring(control: Control) -> void:
+	control.focus_mode = Control.FOCUS_ALL
+	control.add_theme_stylebox_override("focus", make_focus_box())
+	var slider: Range = control as Range
+	if slider != null:
+		slider.focus_entered.connect(_mark_slider_focus.bind(slider, true))
+		slider.focus_exited.connect(_mark_slider_focus.bind(slider, false))
 #endregion
 
 #region Private Methods
@@ -226,7 +258,6 @@ func _build_tile(action_id: String) -> VBoxContainer:
 	var keycap := Button.new()
 	keycap.name = "Keycap_" + action_id
 	keycap.custom_minimum_size = KEYCAP_SIZE
-	keycap.focus_mode = Control.FOCUS_NONE
 	keycap.add_theme_font_size_override("font_size", KEYCAP_FONT_SIZE)
 	_apply_keycap_style(keycap)
 	keycap.pressed.connect(_on_keycap_pressed.bind(action_id))
@@ -248,7 +279,6 @@ func _build_bolt(action_id: String) -> Button:
 	var bolt := Button.new()
 	bolt.name = "QuickCast_" + action_id
 	bolt.toggle_mode = true
-	bolt.focus_mode = Control.FOCUS_NONE
 	bolt.custom_minimum_size = BOLT_SIZE
 	bolt.icon = QUICK_CAST_ICON
 	bolt.expand_icon = true
@@ -281,6 +311,7 @@ func _apply_bolt_style(button: Button) -> void:
 	button.add_theme_color_override("icon_pressed_color", QUICK_CAST_ON_COLOR)
 	button.add_theme_color_override("icon_hover_pressed_color", QUICK_CAST_ON_COLOR)
 	button.add_theme_color_override("icon_disabled_color", QUICK_CAST_OFF_COLOR)
+	attach_focus_ring(button)
 
 
 func _bolt_fill(state: String) -> Color:
@@ -312,6 +343,7 @@ func _apply_keycap_style(button: Button) -> void:
 		box.content_margin_top = 2.0
 		box.content_margin_bottom = 2.0
 		button.add_theme_stylebox_override(state, box)
+	attach_focus_ring(button)
 
 
 func _keycap_fill(state: String) -> Color:
@@ -328,12 +360,28 @@ func _keycap_edge(state: String) -> Color:
 	return KEYCAP_BORDER
 
 
+# A slider paints no `focus` box, so its cue is its own track: outlined while the keyboard
+# or a pad is on it, and the theme's track again once focus leaves.
+static func _mark_slider_focus(slider: Range, focused: bool) -> void:
+	if not focused:
+		slider.remove_theme_stylebox_override("slider")
+		return
+	var base: StyleBox = slider.get_theme_stylebox("slider")
+	var box: StyleBoxFlat = base.duplicate() as StyleBoxFlat
+	if box == null:
+		return
+	box.border_color = FOCUS_BORDER
+	box.set_border_width_all(FOCUS_BORDER_WIDTH)
+	box.set_expand_margin_all(1.0)
+	slider.add_theme_stylebox_override("slider", box)
+
+
 func _make_bulk_button(text: String) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = BULK_BUTTON_SIZE
 	button.tooltip_text = "%s\n%s" % [text, OPTION_HINTS.get(text, "")]
+	attach_focus_ring(button)
 	return button
 
 
@@ -341,7 +389,7 @@ func _make_check(text: String) -> CheckBox:
 	var box := CheckBox.new()
 	box.text = text
 	box.tooltip_text = "%s\n%s" % [text, OPTION_HINTS.get(text, "")]
-	box.focus_mode = Control.FOCUS_NONE
+	attach_focus_ring(box)
 	return box
 
 

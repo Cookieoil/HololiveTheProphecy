@@ -105,7 +105,7 @@ func _build_intensity_row() -> void:
 	intensity_slider.min_value = 0.0
 	intensity_slider.max_value = 100.0
 	intensity_slider.step = 1.0
-	intensity_slider.focus_mode = Control.FOCUS_NONE
+	SettingsRowChrome.attach_focus_ring(intensity_slider)
 	intensity_slider.custom_minimum_size = Vector2(SLIDER_MIN_WIDTH, 0.0)
 	intensity_slider.tooltip_text = tip
 	intensity_slider.value_changed.connect(_on_intensity_changed)

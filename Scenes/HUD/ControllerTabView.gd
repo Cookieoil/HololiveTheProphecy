@@ -193,10 +193,10 @@ func _build_steam_row() -> void:
 	steam_button = Button.new()
 	steam_button.name = "SteamConfigurator"
 	steam_button.text = STEAM_BUTTON_TEXT
-	steam_button.focus_mode = Control.FOCUS_NONE
 	steam_button.custom_minimum_size = Vector2(0.0, 26.0)
 	steam_button.visible = false
 	steam_button.pressed.connect(_on_steam_pressed)
+	HotkeysTabView.attach_focus_ring(steam_button)
 	row.add_child(steam_button)
 
 
@@ -227,7 +227,6 @@ func _build_tile(action_id: String) -> VBoxContainer:
 	var chip := Button.new()
 	chip.name = "Chip_" + action_id
 	chip.custom_minimum_size = CHIP_SIZE
-	chip.focus_mode = Control.FOCUS_NONE
 	chip.add_theme_font_size_override("font_size", CHIP_FONT_SIZE)
 	_apply_chip_style(chip)
 	chip.pressed.connect(_on_chip_pressed.bind(action_id))
@@ -255,6 +254,7 @@ func _apply_chip_style(button: Button) -> void:
 		box.content_margin_top = 2.0
 		box.content_margin_bottom = 2.0
 		button.add_theme_stylebox_override(state, box)
+	HotkeysTabView.attach_focus_ring(button)
 
 
 func _chip_fill(state: String) -> Color:
@@ -280,7 +280,7 @@ func _make_check(text: String) -> CheckBox:
 	box.name = "EnableController"
 	box.text = text
 	box.tooltip_text = "%s\nOff ignores the pad entirely, so a mouse-only run is never disturbed." % text
-	box.focus_mode = Control.FOCUS_NONE
+	HotkeysTabView.attach_focus_ring(box)
 	return box
 
 

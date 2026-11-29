@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsRowChrome.gd` — `class_name SettingsRowChrome` extends `RefCounted`
 
-`201` lines · [back to the map](../../../CODEBASE_MAP.md)
+`207` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Shared row chrome for the record-backed options pages. Graphics and Accessibility are two pages of one window, so a setting on either page has to be the same wi…
 
@@ -37,20 +37,21 @@ Constants:
 Public API:
 - L53-60 `static add_section(page: VBoxContainer, title: String) -> Label` — Opens a group under a heading, the way the Hotkeys page opens one above its tiles.
 - L68-81 `static add_row(page: VBoxContainer, caption: String, tooltip: String) -> HBoxContainer` — Adds one setting row and returns it, so the caller puts its control in the column. The caption keeps the pointer (MOUSE_FILTER_PASS) instead of ignoring it: the…
-- L90-97 `static make_check(tooltip: String) -> CheckBox` — An on/off switch for a row's control column. The project theme has no checkbox icons of its own, and the built-in unchecked box is drawn in the panel's own near…
-- L101-108 `static make_dropdown(tooltip: String) -> OptionButton` — A dropdown sized to the control column and wearing the same chrome as the switches.
-- L113-124 `static make_stepper(row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer` — The `<` value `>` control every cyclic option uses, added to `row` and returned with its arrows at child 0 and 2 and its value label at child 1.
-- L128-137 `static make_step_button(text: String, tooltip: String, handler: Callable) -> Button` — One arrow of a stepper.
-- L141-148 `static make_readout(width: float) -> Label` — A right-aligned value label, the same shape the Sound page gives its readouts.
-- L153-156 `static style_control(control: Control) -> void` — Gives a button-shaped control the panel's chrome, so it is the same surface as a keycap instead of a rounded widget from the built-in theme.
+- L90-96 `static make_check(tooltip: String) -> CheckBox` — An on/off switch for a row's control column. The project theme has no checkbox icons of its own, and the built-in unchecked box is drawn in the panel's own near…
+- L100-106 `static make_dropdown(tooltip: String) -> OptionButton` — A dropdown sized to the control column and wearing the same chrome as the switches.
+- L111-122 `static make_stepper(row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer` — The `<` value `>` control every cyclic option uses, added to `row` and returned with its arrows at child 0 and 2 and its value label at child 1.
+- L126-134 `static make_step_button(text: String, tooltip: String, handler: Callable) -> Button` — One arrow of a stepper.
+- L138-145 `static make_readout(width: float) -> Label` — A right-aligned value label, the same shape the Sound page gives its readouts.
+- L151-155 `static style_control(control: Control) -> void` — Gives a button-shaped control the panel's chrome, so it is the same surface as a keycap instead of a rounded widget from the built-in theme - and makes it a rea…
+- L161-162 `static attach_focus_ring(control: Control) -> void` — Puts the window's focus ring on a control built outside this file - a slider, an icon button, the window's own footer - so every focusable thing in the window i…
 
 Private:
-- L161-168 `_make_value_label`
-- L171-181 `_control_box`
-- L184-191 `_control_fill`
-- L194-199 `_control_edge`
+- L167-174 `_make_value_label`
+- L177-187 `_control_box`
+- L190-197 `_control_fill`
+- L200-205 `_control_edge`
 
 Uses: DebugMenuPopup, HotkeysTabView
-Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/GraphicsTabView.gd
+Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 

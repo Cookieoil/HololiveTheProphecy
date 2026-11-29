@@ -83,8 +83,8 @@ Private:
 - L176-200 `_build_steam_row`
 - L203-208 `_actions_of`
 - L211-219 `_build_group`
-- L222-242 `_build_tile`
-- L245-257 `_apply_chip_style`
+- L222-241 `_build_tile`
+- L244-257 `_apply_chip_style`
 - L260-267 `_chip_fill`
 - L270-275 `_chip_edge`
 - L278-284 `_make_check`

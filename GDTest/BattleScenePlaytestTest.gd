@@ -30,6 +30,10 @@ const DISPLAY_DIR: String = "user://_playtest_display"
 ## Running the clock faster is how gdUnit's own scene runner handles it - the same frames,
 ## more game time in them.
 const TIME_SCALE: float = 8.0
+## How many focus moves the keyboard test will make before it stops looking. Deliberately
+## generous: it walks pages and Tab stops instead of hard-coding their count, so a sixth
+## page or one more switch does not turn this into a false failure.
+const FOCUS_HOPS: int = 12
 
 var _scene: BattleScene
 var _driver: UiInteractionDriver
@@ -169,6 +173,52 @@ func test_every_display_page_control_takes_a_real_click() -> void:
 	await _frames(SETTLE_FRAMES)
 	assert_bool(display.settings.fullscreen).is_equal(fullscreen_before)
 	assert_bool(display.accessibility.high_contrast_text).is_false()
+
+
+## The pointer is only used for the icon that opens the window. Everything after that is
+## Tab, Left/Right and Space, which is the only route a player without a mouse has - and
+## every control in this window used to be FOCUS_NONE, so the accessibility options were on
+## screen and untouchable at the same time. The walks below count steps rather than assuming
+## a tab order, so a sixth page or one more switch cannot turn this into a false failure.
+func test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	var display: DisplayOptionBinding = scene.display_options
+	assert_object(display).is_not_null()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	var tabs: TabContainer = _tab_container(popup)
+	assert_object(tabs).is_not_null()
+	if tabs == null or display == null:
+		return
+
+	# A window that becomes visible focuses nothing on its own, so opening it has to put the
+	# keyboard somewhere: otherwise every press below lands on the board behind it.
+	var holder: Control = _focused()
+	assert_bool(holder != null and popup.is_ancestor_of(holder)).is_true()
+	assert_bool(tabs.get_tab_bar().has_focus()).is_true()
+
+	# Left and Right on the strip change page, so every page is reachable from the one the
+	# window opens on.
+	assert_bool(await _press_until_tab(popup, AccessibilityTabView.TAB_TITLE)).is_true()
+
+	var page: AccessibilityTabView = popup.accessibility_view
+	assert_object(page).is_not_null()
+	if page == null:
+		return
+	assert_bool(await _tab_until(page.high_contrast_check)).is_true()
+	assert_bool(display.accessibility.high_contrast_text).is_false()
+	_driver.press_key(KEY_SPACE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(display.accessibility.high_contrast_text).is_true()
+	assert_bool(popup.is_dirty()).is_true()
+
+	# Closing hands the keyboard back: a hidden window that kept the focus would swallow
+	# the next Escape.
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_false()
+	assert_bool(_focused() == null).is_true()
 
 
 func test_player_opens_moves_and_tabs_the_tester_palette() -> void:
@@ -635,6 +685,30 @@ func _dismiss_consent() -> void:
 func _frames(count: int) -> void:
 	for i: int in range(count):
 		await get_tree().process_frame
+
+
+func _focused() -> Control:
+	if _scene == null or not _scene.is_inside_tree():
+		return null
+	return _scene.get_viewport().gui_get_focus_owner()
+
+
+func _press_until_tab(popup: SettingsPopup, title: String) -> bool:
+	for i: int in range(FOCUS_HOPS):
+		if popup.current_tab_title() == title:
+			return true
+		_driver.press_key(KEY_RIGHT)
+		await _frames(2)
+	return popup.current_tab_title() == title
+
+
+func _tab_until(target: Control) -> bool:
+	for i: int in range(FOCUS_HOPS):
+		if _focused() == target:
+			return true
+		_driver.press_key(KEY_TAB)
+		await _frames(2)
+	return _focused() == target
 
 
 func _wait_for_player_action() -> void:
