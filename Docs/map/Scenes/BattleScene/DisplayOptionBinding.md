@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/DisplayOptionBinding.gd` — `class_name DisplayOptionBinding` extends `RefCounted`
 
-`276` lines · [back to the map](../../../CODEBASE_MAP.md)
+`278` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the display and accessibility halves of the options window: the GraphicsSettings and AccessibilitySettings records, the colour-blind overlay and the engine…
 
@@ -44,15 +44,15 @@ Private:
 - L197-206 `_msaa_level`
 - L209-214 `_apply_accessibility`
 - L217-223 `_apply_log_contrast`
-- L226-232 `_apply_ui_scale`
-- L237-238 `_on_opened`
-- L241-244 `_on_graphics_changed`
-- L247-250 `_on_graphics_reset`
-- L253-256 `_on_accessibility_changed`
-- L259-262 `_on_accessibility_reset`
-- L265-266 `_on_accepted`
-- L269-270 `_on_cancelled`
-- L273-274 `_on_restore_defaults`
+- L226-234 `_apply_ui_scale`
+- L239-240 `_on_opened`
+- L243-246 `_on_graphics_changed`
+- L249-252 `_on_graphics_reset`
+- L255-258 `_on_accessibility_changed`
+- L261-264 `_on_accessibility_reset`
+- L267-268 `_on_accepted`
+- L271-272 `_on_cancelled`
+- L275-276 `_on_restore_defaults`
 
 Uses: AccessibilityProfile, AccessibilitySettings, BattleScene, ColorblindOverlay, FeatureFlags, GameState, GraphicsSettings, SettingsPopup
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, Scenes/BattleScene/BattleScene.gd

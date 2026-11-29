@@ -1394,7 +1394,7 @@ _apply_status	func	Managers/DebugCommandRunner.gd:369-378	(ui: GameUI, units: Ar
 _apply_status	func	Skills/EffectBlock.gd:563-579	(ctx: SkillContext, targets: Array[Unit], value: int) -> void
 _apply_steppers	func	Scenes/HUD/GraphicsTabView.gd:301-307	(settings: GraphicsSettings) -> void
 _apply_transport	func	Managers/TelemetryUploader.gd:278-287	(url: String, body: String) -> void
-_apply_ui_scale	func	Scenes/BattleScene/DisplayOptionBinding.gd:226-232	() -> void
+_apply_ui_scale	func	Scenes/BattleScene/DisplayOptionBinding.gd:226-234	() -> void
 _apply_unit_command	func	Managers/DebugCommandRunner.gd:109-143	(command: String, args: Dictionary, state: GameState, ui: GameUI) -> bool
 _apply_values	func	Scenes/HUD/AccessibilityTabView.gd:240-255	(settings: AccessibilitySettings) -> void
 _apply_volumes	func	Scenes/HUD/SettingsPopup.gd:560-572	(snapshot: Dictionary) -> void
@@ -2396,10 +2396,10 @@ _nuke_skill	func	GDTest/TelemetryTest.gd:141-153	(skill_id: String, target_mode:
 _num_bb	func	Skills/SkillPreviewFormatter.gd:421-422	static (n: int) -> String
 _number	func	Tools/PlaytestActions.gd:262-269	static (value: Variant) -> float
 _object_bool	func	Scenes/BattleUnit/StatusIconCatalog.gd:245-252	(target: Object, prop_name: String, fallback: bool) -> bool
-_on_accepted	func	Scenes/BattleScene/DisplayOptionBinding.gd:265-266	() -> void
-_on_accessibility_changed	func	Scenes/BattleScene/DisplayOptionBinding.gd:253-256	(snapshot: Dictionary) -> void
+_on_accepted	func	Scenes/BattleScene/DisplayOptionBinding.gd:267-268	() -> void
+_on_accessibility_changed	func	Scenes/BattleScene/DisplayOptionBinding.gd:255-258	(snapshot: Dictionary) -> void
 _on_accessibility_changed	func	Scenes/HUD/SettingsPopup.gd:765-767	(snapshot: Dictionary) -> void
-_on_accessibility_reset	func	Scenes/BattleScene/DisplayOptionBinding.gd:259-262	() -> void
+_on_accessibility_reset	func	Scenes/BattleScene/DisplayOptionBinding.gd:261-264	() -> void
 _on_accessibility_reset_requested	func	Scenes/HUD/SettingsPopup.gd:770-772	() -> void
 _on_action_pressed	func	Scenes/HUD/DebugMenuPopup.gd:670-671	(command: String, args: Dictionary) -> void
 _on_agree_pressed	func	Scenes/HUD/TelemetryConsentPopup.gd:327-328	() -> void
@@ -2408,7 +2408,7 @@ _on_apply_pressed	func	Scenes/HUD/SettingsPopup.gd:704-705	() -> void
 _on_aspect_selected	func	Scenes/HUD/GraphicsTabView.gd:371-376	(index: int) -> void
 _on_bound	func	Scenes/BattleScene/ControllerOptionBinding.gd:131-133	(action_id: String, button: JoyButton) -> void
 _on_cancel_pressed	func	Scenes/HUD/SettingsPopup.gd:708-709	() -> void
-_on_cancelled	func	Scenes/BattleScene/DisplayOptionBinding.gd:269-270	() -> void
+_on_cancelled	func	Scenes/BattleScene/DisplayOptionBinding.gd:271-272	() -> void
 _on_card_discarded	func	Managers/AudioManager.gd:337-338	(_card: Card) -> void
 _on_card_discarded	func	Managers/TelemetryManager.gd:824-825	(_card: Card) -> void
 _on_card_drawn	func	Managers/AudioManager.gd:333-334	(_card: Card) -> void
@@ -2446,9 +2446,9 @@ _on_fullscreen_toggled	func	Scenes/HUD/GraphicsTabView.gd:343-348	(pressed: bool
 _on_game_over	func	Managers/AudioManager.gd:373-374	(victory: bool) -> void
 _on_game_over	func	Scenes/HUD/BattleOverlayController.gd:584-594	(_victory: bool) -> void
 _on_game_over_drain	func	Scenes/BattleScene/BattleScene.gd:885-887	(_victory: bool) -> void
-_on_graphics_changed	func	Scenes/BattleScene/DisplayOptionBinding.gd:241-244	(snapshot: Dictionary) -> void
+_on_graphics_changed	func	Scenes/BattleScene/DisplayOptionBinding.gd:243-246	(snapshot: Dictionary) -> void
 _on_graphics_changed	func	Scenes/HUD/SettingsPopup.gd:755-757	(snapshot: Dictionary) -> void
-_on_graphics_reset	func	Scenes/BattleScene/DisplayOptionBinding.gd:247-250	() -> void
+_on_graphics_reset	func	Scenes/BattleScene/DisplayOptionBinding.gd:249-252	() -> void
 _on_graphics_reset_requested	func	Scenes/HUD/SettingsPopup.gd:760-762	() -> void
 _on_header_gui_input	func	Scenes/HUD/DebugMenuPopup.gd:656-663	(event: InputEvent) -> void
 _on_header_gui_input	func	Scenes/HUD/SettingsPopup.gd:777-784	(event: InputEvent) -> void
@@ -2472,7 +2472,7 @@ _on_msaa_prev	func	Scenes/HUD/GraphicsTabView.gd:403-404	() -> void
 _on_mute_all_toggled	func	Scenes/HUD/SettingsPopup.gd:685-689	(pressed: bool) -> void
 _on_mute_toggled	func	Scenes/HUD/SettingsPopup.gd:677-682	(pressed: bool, bus: String) -> void
 _on_mute_unfocused_toggled	func	Scenes/HUD/SettingsPopup.gd:692-696	(pressed: bool) -> void
-_on_opened	func	Scenes/BattleScene/DisplayOptionBinding.gd:237-238	() -> void
+_on_opened	func	Scenes/BattleScene/DisplayOptionBinding.gd:239-240	() -> void
 _on_orb_activated	func	Scenes/HUD/BattleOverlayController.gd:569-572	(unit: Unit) -> void
 _on_orb_hover_ended	func	Scenes/HUD/BattleOverlayController.gd:562-566	(_orb: MoxieOrbUI, unit: Unit) -> void
 _on_orb_hover_started	func	Scenes/HUD/BattleOverlayController.gd:548-559	(orb: MoxieOrbUI, unit: Unit) -> void
@@ -2488,7 +2488,7 @@ _on_resizing_toggled	func	Scenes/HUD/GraphicsTabView.gd:379-384	(pressed: bool) 
 _on_resolution_selected	func	Scenes/HUD/GraphicsTabView.gd:359-368	(index: int) -> void
 _on_restart_pressed	func	Scenes/HUD/BattleResultOverlay.gd:368-372	() -> void
 _on_restart_requested	func	Scenes/BattleScene/BattleScene.gd:825-827	() -> void
-_on_restore_defaults	func	Scenes/BattleScene/DisplayOptionBinding.gd:273-274	() -> void
+_on_restore_defaults	func	Scenes/BattleScene/DisplayOptionBinding.gd:275-276	() -> void
 _on_restore_pressed	func	Scenes/HUD/SettingsPopup.gd:699-701	() -> void
 _on_return_finished	func	Scenes/Cards/CardUI.gd:780-791	(layer: CanvasLayer) -> void
 _on_row_children_changed	func	Scenes/HUD/BattleOverlayController.gd:281-282	(_node: Node) -> void

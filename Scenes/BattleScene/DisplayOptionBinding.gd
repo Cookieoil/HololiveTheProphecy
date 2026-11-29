@@ -224,6 +224,8 @@ func _apply_log_contrast() -> void:
 
 
 func _apply_ui_scale() -> void:
+	if DisplayServer.get_name() == HEADLESS_DRIVER:
+		return
 	if _scene == null or not _scene.is_inside_tree():
 		return
 	var window: Window = _scene.get_window()
