@@ -1,0 +1,19 @@
+; GodotSteam GDExtension, built from https://codeberg.org/godotsteam/godotsteam
+; (branch godot4) against godot-cpp 4.5 with the Steamworks SDK 1.65, which is the
+; same pairing the official g472 editor builds use.
+;
+; Only the Windows x86_64 libraries are shipped here, because that is the platform
+; this project builds for: a missing platform entry is skipped at load time, so a
+; Linux or macOS checkout simply runs without the Steam API and
+; Core/Input/SteamInputDetector.gd falls back to its environment and joypad probes.
+; Add the other folders from a build of your own to light up those platforms.
+[configuration]
+entry_symbol = "godotsteam_init"
+compatibility_minimum = "4.4"
+
+[libraries]
+windows.debug.x86_64 = "res://addons/godotsteam/win64/libgodotsteam.windows.template_debug.x86_64.dll"
+windows.release.x86_64 = "res://addons/godotsteam/win64/libgodotsteam.windows.template_release.x86_64.dll"
+
+[dependencies]
+windows.x86_64 = { "res://addons/godotsteam/win64/steam_api64.dll": "" }

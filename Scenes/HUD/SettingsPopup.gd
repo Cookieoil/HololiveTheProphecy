@@ -38,6 +38,13 @@ signal hotkey_quick_cast_all(enabled: bool)
 signal hotkey_indicator_toggled(enabled: bool)
 ## "Switch selected card upon pressing another slot" was toggled.
 signal hotkey_switch_on_press_toggled(enabled: bool)
+## The Controller page's enable switch was flipped.
+signal controller_enabled_toggled(enabled: bool)
+## A Controller page chip was pressed and the next pad button should become that
+## action's binding. JOY_BUTTON_INVALID means the player asked to unbind it.
+signal controller_bound(action_id: String, button: JoyButton)
+## The Controller page asked Steam to open its own Controller Configurator.
+signal steam_configurator_requested
 ## "Okay" (or the close button) was pressed: keep the changes.
 signal accepted()
 ## "Cancel" was pressed: put the mix back the way it was when the window opened.
@@ -105,6 +112,9 @@ var header: HBoxContainer
 ## The Hotkeys page, exposed so tooling can click a real keycap and so a test can
 ## read a keycap's label back.
 var hotkeys_view: HotkeysTabView
+## The Controller page, exposed so a test can click a real chip, read its label back
+## and check the Steam banner without reaching into private state.
+var controller_view: ControllerTabView
 #endregion
 
 #region Private Variables
@@ -149,6 +159,14 @@ func refresh_hotkeys(settings: HotkeySettings) -> void:
 	if hotkeys_view == null:
 		return
 	hotkeys_view.refresh(settings)
+
+
+## Pushes a ControllerSettings and the Steam Input status into the Controller page
+## without emitting any change signal.
+func refresh_controller(settings: ControllerSettings, steam_status: Dictionary) -> void:
+	if controller_view == null:
+		return
+	controller_view.refresh(settings, steam_status)
 
 
 ## Shows the window with a snapshot of the current mix. Nothing has been changed
@@ -262,6 +280,7 @@ func _build_layout() -> void:
 	column.add_child(_tabs)
 	_build_sound_tab(_tabs)
 	_build_hotkeys_tab(_tabs)
+	_build_controller_tab(_tabs)
 
 	column.add_child(_build_footer())
 
@@ -385,6 +404,14 @@ func _build_hotkeys_tab(tabs: TabContainer) -> void:
 	hotkeys_view.indicator_change_requested.connect(_on_hotkey_indicator_toggled)
 	hotkeys_view.switch_on_press_change_requested.connect(_on_hotkey_switch_on_press_toggled)
 	tabs.add_child(hotkeys_view)
+
+
+func _build_controller_tab(tabs: TabContainer) -> void:
+	controller_view = ControllerTabView.new()
+	controller_view.controller_enabled_requested.connect(_on_controller_enabled_toggled)
+	controller_view.binding_change_requested.connect(_on_controller_bound)
+	controller_view.steam_configurator_requested.connect(_on_steam_configurator_requested)
+	tabs.add_child(controller_view)
 
 
 func _build_footer() -> HBoxContainer:
@@ -638,6 +665,20 @@ func _on_hotkey_indicator_toggled(enabled: bool) -> void:
 func _on_hotkey_switch_on_press_toggled(enabled: bool) -> void:
 	_set_dirty(true)
 	hotkey_switch_on_press_toggled.emit(enabled)
+
+
+func _on_controller_enabled_toggled(enabled: bool) -> void:
+	_set_dirty(true)
+	controller_enabled_toggled.emit(enabled)
+
+
+func _on_controller_bound(action_id: String, button: JoyButton) -> void:
+	_set_dirty(true)
+	controller_bound.emit(action_id, button)
+
+
+func _on_steam_configurator_requested() -> void:
+	steam_configurator_requested.emit()
 
 
 # Header drag. Godot keeps routing motion to the control that was pressed while a

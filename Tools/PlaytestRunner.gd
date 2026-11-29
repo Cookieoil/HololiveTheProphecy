@@ -36,6 +36,7 @@ const MANIFEST_NAME: String = "manifest.json"
 const CONSENT_FILE_NAME: String = "_playtest_consent.json"
 const AUDIO_FILE_NAME: String = "_playtest_audio.json"
 const HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"
+const CONTROLLER_FILE_NAME: String = "_playtest_controller.json"
 ## A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs -
 ## a step that fails then fails for the same reason twice.
 const SEED: int = 424242
@@ -95,9 +96,11 @@ func _open_scene() -> BattleScene:
 	scene.consent_path_override = _output_abs.path_join(CONSENT_FILE_NAME)
 	scene.audio_settings_path_override = _output_abs.path_join(AUDIO_FILE_NAME)
 	scene.hotkey_settings_path_override = _fresh_scratch_path(HOTKEY_FILE_NAME)
+	scene.controller_settings_path_override = _fresh_scratch_path(CONTROLLER_FILE_NAME)
+	scene.steam_input_override = 0
 	# The combat hotkeys stay behind a kill switch, and this pass plays the key
 	# path deliberately, so it forces the flag on for the run.
-	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true}
+	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true}
 	add_child(scene)
 	return scene
 
