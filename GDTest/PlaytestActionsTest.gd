@@ -105,3 +105,27 @@ func test_the_new_actions_require_their_fields() -> void:
 	var no_popup: Dictionary = PlaytestActions.parse("tab Units")
 	assert_bool(PlaytestActions.ok(no_popup)).is_false()
 	assert_bool(PlaytestActions.error_of(no_popup).contains("Units")).is_true()
+
+
+func test_scrubbing_a_slider_parses_a_normalised_value() -> void:
+	var parsed: Dictionary = PlaytestActions.parse("scrub slider:Music 0.75")
+	assert_bool(PlaytestActions.ok(parsed)).is_true()
+	var steps: Array[Dictionary] = PlaytestActions.steps_of(parsed)
+	assert_int(steps.size()).is_equal(1)
+	assert_str(str(steps[0].get("target"))).is_equal("slider:Music")
+	assert_float(PlaytestActions.ratio_of(steps[0])).is_between(0.74, 0.76)
+
+
+func test_a_scrub_without_a_usable_value_is_refused() -> void:
+	var missing: Dictionary = PlaytestActions.parse("scrub slider:Music")
+	assert_bool(PlaytestActions.ok(missing)).is_false()
+	assert_bool(PlaytestActions.error_of(missing).contains("value")).is_true()
+
+	var unreadable: Dictionary = PlaytestActions.parse("scrub slider:Music loud")
+	assert_bool(PlaytestActions.ok(unreadable)).is_false()
+	assert_bool(PlaytestActions.error_of(unreadable).contains("value")).is_true()
+
+	# Zero is a real instruction - scrub to the left end - not a missing value.
+	var zero: Dictionary = PlaytestActions.parse("scrub slider:Music 0")
+	assert_bool(PlaytestActions.ok(zero)).is_true()
+	assert_float(PlaytestActions.ratio_of(PlaytestActions.steps_of(zero)[0])).is_equal(0.0)

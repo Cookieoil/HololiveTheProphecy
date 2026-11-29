@@ -1,4 +1,5 @@
 hover #WaveStat
+wait 6
 shot wave_stat_hovered.png
 click #SettingsButton
 wait 20
