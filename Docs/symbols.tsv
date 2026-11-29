@@ -3366,6 +3366,7 @@ after_test	func	GDTest/BattleEndTest.gd:390-391	() -> void
 after_test	func	GDTest/BattleScenePlaytestTest.gd:43-48	() -> void
 after_test	func	GDTest/DebugMenuTest.gd:732-733	() -> void
 after_test	func	GDTest/UiInteractionTest.gd:41-46	() -> void
+after_test	func	GDTest/UnitHealthBarTest.gd:275-276	() -> void
 agree_button	var	Scenes/HUD/TelemetryConsentPopup.gd:71-71	: Button
 aliases	export	Scenes/HUD/TooltipIconEntry.gd:35-35	: PackedStringArray = PackedStringArray()
 all_allies_dead	func	Core/GameState.gd:470-475	() -> bool
@@ -4907,6 +4908,7 @@ test_popup_shows_the_required_wording_and_button_order	func	GDTest/TelemetryCons
 test_precedence_override_then_kill_switch_then_rollout	func	GDTest/FeatureFlagsTest.gd:77-86	() -> void
 test_project_theme_reaches_the_tooltip_panel	func	GDTest/HudTooltipTest.gd:244-254	() -> void
 test_quick_cast_is_per_slot_and_only_the_cast_slots_have_one	func	GDTest/HotkeySettingsTest.gd:161-177	() -> void
+test_reduced_flashes_skips_the_hit_and_shield_flashes	func	GDTest/UnitHealthBarTest.gd:281-297	() -> void
 test_reduced_motion_shortens_a_tween_without_erasing_it	func	GDTest/AccessibilitySettingsTest.gd:193-198	() -> void
 test_refresh_flags_an_over_cap_hand	func	GDTest/DebugMenuTest.gd:200-208	() -> void
 test_refresh_lists_targets_and_keeps_the_selection	func	GDTest/DebugMenuTest.gd:211-222	() -> void

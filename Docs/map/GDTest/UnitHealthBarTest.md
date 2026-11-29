@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/UnitHealthBarTest.gd` — `class_name UnitHealthBarTest` extends `GdUnitTestSuite`
 
-`274` lines · [back to the map](../../CODEBASE_MAP.md)
+`299` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the HP / shield bar down before and after it moved out of `UnitUI`: - a hit is withheld until its reaction delay elapses, and lands oldest-first - a heal…
 
@@ -23,13 +23,15 @@ Public API:
 - L238-250 `test_a_damage_record_after_death_is_ignored() -> void` — A hit on a unit that is already showing its death visual is not a hit any more.
 - L253-258 `test_a_unit_name_normalises_to_its_asset_key() -> void`
 - L263-272 `test_a_deep_status_stack_is_shown_as_99_plus() -> void` — The badge counter is clamped, so a deep stack reads as "99+" instead of overflowing the tile. This is the branch the unit-bar snapshot shot exercises.
+- L275-276 `after_test() -> void`
+- L281-297 `test_reduced_flashes_skips_the_hit_and_shield_flashes() -> void` — A photosensitive player who asked for fewer flashes still sees the damage land; only the bright hit and shield flashes are skipped.
 
 Private:
 - L21-27 `_unit`
 - L31-32 `_delays`
 - L35-38 `_run`
 
-Uses: Unit, UnitData, UnitHealthBar, UnitStatusStrip, UnitUI
+Uses: AccessibilityProfile, Unit, UnitData, UnitHealthBar, UnitStatusStrip, UnitUI
 Used by: —
 Loads: —
 
