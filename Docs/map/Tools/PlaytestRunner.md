@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestRunner.gd` extends `Node`
 
-`740` lines · [back to the map](../../CODEBASE_MAP.md)
+`743` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Opens the real battle scene and plays it with real mouse and keyboard input, then reports every step. Usage: godot --audio-driver Dummy --position -4000,-4000 -…
 
@@ -14,82 +14,83 @@ Constants:
 - L36 `CONSENT_FILE_NAME: String = "_playtest_consent.json"` — Throwaway consent/audio/bind files: playing the game must never overwrite a real `user://` answer, mix or set of keybinds.
 - L37 `AUDIO_FILE_NAME: String = "_playtest_audio.json"`
 - L38 `HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"`
-- L41 `SEED: int = 424242` — A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs - a step that fails then fails for the same reason twice.
-- L42 `SETTLE_FRAMES: int = 24`
-- L43 `MAX_WAIT_FRAMES: int = 600`
-- L46 `SLIDER_RATIO: float = 0.35` — Where on the Music slider the pointer is dragged to: far enough to move the value, not so far that it pins at either end.
-- L49 `CARD_LIFT: Vector2 = Vector2(640.0, 300.0)` — The point a card is dragged to and released on: board space, where nothing accepts a drop, which is exactly the cancel path.
-- L50 `ARG_OUTPUT_DIR: String = "--output-dir"`
-- L51 `ARG_SCENARIO: String = "--scenario"`
-- L52 `ARG_DUMP: String = "--dump-ui"`
+- L39 `CONTROLLER_FILE_NAME: String = "_playtest_controller.json"`
+- L42 `SEED: int = 424242` — A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs - a step that fails then fails for the same reason twice.
+- L43 `SETTLE_FRAMES: int = 24`
+- L44 `MAX_WAIT_FRAMES: int = 600`
+- L47 `SLIDER_RATIO: float = 0.35` — Where on the Music slider the pointer is dragged to: far enough to move the value, not so far that it pins at either end.
+- L50 `CARD_LIFT: Vector2 = Vector2(640.0, 300.0)` — The point a card is dragged to and released on: board space, where nothing accepts a drop, which is exactly the cancel path.
+- L51 `ARG_OUTPUT_DIR: String = "--output-dir"`
+- L52 `ARG_SCENARIO: String = "--scenario"`
+- L53 `ARG_DUMP: String = "--dump-ui"`
 
 State:
-- L56 `_output_abs: String = ""`
-- L57 `_failures: PackedStringArray = PackedStringArray()`
-- L58 `_steps: Array[Dictionary] = []`
-- L59 `_scene: BattleScene`
-- L60 `_driver: UiInteractionDriver`
-- L61 `_shots: PackedStringArray = PackedStringArray()`
+- L57 `_output_abs: String = ""`
+- L58 `_failures: PackedStringArray = PackedStringArray()`
+- L59 `_steps: Array[Dictionary] = []`
+- L60 `_scene: BattleScene`
+- L61 `_driver: UiInteractionDriver`
+- L62 `_shots: PackedStringArray = PackedStringArray()`
 
 Private:
-- L65-81 `_ready`
-- L85-102 `_open_scene`
-- L105-107 `_frames`
-- L112-116 `_fresh_scratch_path`
-- L119-125 `_wait_for_consent`
-- L128-134 `_wait_for_player_action`
-- L137-149 `_run_smoke`
-- L152-157 `_record`
-- L160-162 `_fail`
-- L165-169 `_check`
-- L172-179 `_step_consent_gate`
-- L182-189 `_step_hover_stat`
-- L192-217 `_step_settings_window`
-- L220-229 `_step_hotkey`
-- L232-262 `_step_hotkeys_page`
-- L265-277 `_step_cancelled_card_drag`
-- L280-296 `_step_card_merge`
-- L299-303 `_card_ui`
-- L306-314 `_card_ui_for`
-- L317-325 `_mergeable_pair`
-- L328-339 `_run_dump`
-- L342-345 `_dump_rows`
-- L348-353 `_blocked_count`
-- L356-371 `_run_scenario`
-- L374-378 `_answer_consent`
-- L381-409 `_run_step`
-- L412-421 `_do_target`
-- L424-435 `_do_assert`
-- L438-451 `_do_drag`
-- L454-462 `_do_drag_by`
-- L465-474 `_do_scrub`
-- L477-489 `_do_tab`
-- L492-500 `_do_key`
-- L503-507 `_keycode`
-- L510-511 `_record_report`
-- L514-519 `_resolve`
-- L525-544 `_resolve_widget`
-- L547-550 `_keycap_for`
-- L553-556 `_quick_cast_for`
-- L559-564 `_popup_of`
-- L567-578 `_field_of`
-- L581-591 `_orb_for_text`
-- L594-599 `_orb_for`
-- L602-607 `_settings_widget`
-- L610-616 `_tabs_of`
-- L619-623 `_point_of`
-- L628-634 `_grab_point`
-- L637-642 `_vector_of`
-- L645-648 `_reachable`
-- L651-654 `_container_child`
-- L660-664 `_path_of`
-- L667-678 `_shot`
-- L681-682 `_scenario_path`
-- L687-690 `_script_path`
-- L693-698 `_arg_value`
-- L701-714 `_write_manifest`
-- L717-722 `_failed_step_count`
-- L725-735 `_finish`
+- L66-82 `_ready`
+- L86-105 `_open_scene`
+- L108-110 `_frames`
+- L115-119 `_fresh_scratch_path`
+- L122-128 `_wait_for_consent`
+- L131-137 `_wait_for_player_action`
+- L140-152 `_run_smoke`
+- L155-160 `_record`
+- L163-165 `_fail`
+- L168-172 `_check`
+- L175-182 `_step_consent_gate`
+- L185-192 `_step_hover_stat`
+- L195-220 `_step_settings_window`
+- L223-232 `_step_hotkey`
+- L235-265 `_step_hotkeys_page`
+- L268-280 `_step_cancelled_card_drag`
+- L283-299 `_step_card_merge`
+- L302-306 `_card_ui`
+- L309-317 `_card_ui_for`
+- L320-328 `_mergeable_pair`
+- L331-342 `_run_dump`
+- L345-348 `_dump_rows`
+- L351-356 `_blocked_count`
+- L359-374 `_run_scenario`
+- L377-381 `_answer_consent`
+- L384-412 `_run_step`
+- L415-424 `_do_target`
+- L427-438 `_do_assert`
+- L441-454 `_do_drag`
+- L457-465 `_do_drag_by`
+- L468-477 `_do_scrub`
+- L480-492 `_do_tab`
+- L495-503 `_do_key`
+- L506-510 `_keycode`
+- L513-514 `_record_report`
+- L517-522 `_resolve`
+- L528-547 `_resolve_widget`
+- L550-553 `_keycap_for`
+- L556-559 `_quick_cast_for`
+- L562-567 `_popup_of`
+- L570-581 `_field_of`
+- L584-594 `_orb_for_text`
+- L597-602 `_orb_for`
+- L605-610 `_settings_widget`
+- L613-619 `_tabs_of`
+- L622-626 `_point_of`
+- L631-637 `_grab_point`
+- L640-645 `_vector_of`
+- L648-651 `_reachable`
+- L654-657 `_container_child`
+- L663-667 `_path_of`
+- L670-681 `_shot`
+- L684-685 `_scenario_path`
+- L690-693 `_script_path`
+- L696-701 `_arg_value`
+- L704-717 `_write_manifest`
+- L720-725 `_failed_step_count`
+- L728-738 `_finish`
 
 Uses: AudioSettings, BattleScene, Card, CardUI, GameState, HotkeySettings, HotkeysTabView, MoxieOrbUI, PlaytestActions, UiInteractionDriver, Unit
 Used by: —

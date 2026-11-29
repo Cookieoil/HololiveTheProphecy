@@ -30,6 +30,13 @@ extends GameUI
 ## `user://` answer. Set by the tooling runners so a capture or a playtest never
 ## overwrites the developer's stored binds. Empty keeps the normal path.
 @export var hotkey_settings_path_override: String = ""
+## Points the gamepad bindings at a throwaway file instead of the player's real
+## `user://` answer. Set by the tooling runners so a playtest never overwrites the
+## developer's stored bindings. Empty keeps the normal path.
+@export var controller_settings_path_override: String = ""
+## Forces Steam Input detection off (0) or on (1) for this battle; -1 keeps the real
+## probe. A tooling seam, so a snapshot can photograph both halves of the Controller page.
+@export var steam_input_override: int = -1
 ## Tester/tooling seam: forces staged flags on or off for this battle, on top of the
 ## rollout in features.json (see Core/FeatureFlags.gd). Empty in a normal run.
 @export var flag_overrides: Dictionary = {}
@@ -79,6 +86,9 @@ var hotkey_settings: HotkeySettings
 ## Turns a key press into a battle decision. The only path a keybind takes, so a
 ## hotkey is validated by the same turn loop as a mouse click.
 var hotkeys: BattleHotkeyController
+## Everything the controller half of the options window owns: the bindings record,
+## the Steam Input status and the pad's route into the turn loop.
+var controller_options: ControllerOptionBinding = ControllerOptionBinding.new()
 ## The options window, built in code and mounted on its own layer (25): above the
 ## HUD and the debug palette, below the result cutscene and the consent gate.
 var settings_popup: SettingsPopup
@@ -103,6 +113,8 @@ const INTENT_STAGGER: float = 0.08
 ## for a run that is not in the canary, so the control path is untouched and
 ## rollback is one JSON edit.
 const HOTKEY_FLAG: String = "combat_hotkeys"
+## Staged feature flag that bounds gamepad play (Core/FeatureFlags.gd).
+const CONTROLLER_FLAG: String = "controller_support"
 ## The two top-bar action buttons draw no button chrome (see BattleScene.tscn), so hovering
 ## brightens their icon a little instead, the same cue the ultimate orbs give their
 ## portrait. Above 1.0 the icon lights up; white is the resting state.
@@ -123,6 +135,7 @@ func _ready() -> void:
 	_setup_audio()
 	_setup_hotkeys()
 	_setup_settings_menu()
+	_setup_controller()
 	_setup_debug_menu()
 	_setup_result_overlay()
 	_setup_consent_gate()
@@ -328,6 +341,7 @@ func get_player_action(state: GameState) -> Dictionary:
 	convert_button.disabled = true
 	if hotkeys != null:
 		hotkeys.clear_selection()
+	controller_options.clear_selection()
 	return action
 
 
@@ -495,6 +509,7 @@ func open_settings() -> void:
 	_settings_hotkey_snapshot = hotkey_settings.to_dict()
 	settings_popup.open_with(_settings_snapshot)
 	settings_popup.refresh_hotkeys(hotkey_settings)
+	controller_options.open()
 
 
 ## Opens the options window when it is closed and cancels out of it when it is
@@ -517,6 +532,10 @@ func _setup_hotkeys() -> void:
 	hotkey_settings = HotkeySettings.new(path)
 	hotkeys = BattleHotkeyController.new()
 	hotkeys.setup(self, hotkey_settings)
+
+
+func _setup_controller() -> void:
+	controller_options.setup(self, controller_settings_path_override, steam_input_override)
 
 
 func _combat_hotkeys_active() -> bool:
@@ -599,11 +618,13 @@ func _on_settings_restore_defaults() -> void:
 	settings_popup.refresh(audio_manager.settings.to_dict())
 	hotkey_settings.restore_defaults()
 	settings_popup.refresh_hotkeys(hotkey_settings)
+	controller_options.restore_defaults()
 
 
 func _on_settings_accepted() -> void:
 	audio_manager.settings.save_to_path()
 	hotkey_settings.save_to_path()
+	controller_options.save()
 	_settings_snapshot = {}
 	_settings_hotkey_snapshot = {}
 
@@ -614,6 +635,7 @@ func _on_settings_cancelled() -> void:
 		audio_manager.apply_settings()
 	if not _settings_hotkey_snapshot.is_empty():
 		hotkey_settings.apply_dict(_settings_hotkey_snapshot)
+	controller_options.restore()
 	_settings_snapshot = {}
 	_settings_hotkey_snapshot = {}
 
@@ -672,6 +694,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	_on_debug_button_pressed()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var pad: bool = event is InputEventJoypadButton or event is InputEventJoypadMotion
+	if pad and controller_options.handle_event(event):
+		get_viewport().set_input_as_handled()
 
 
 # Builds the tester overlay. The panel is created in code, so the battle scene has

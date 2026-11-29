@@ -122,6 +122,21 @@ func press_physical_key(physical: Key, shift_held: bool = false) -> void:
 	_push(_physical_key(physical, shift_held, false))
 
 
+## Presses and releases a controller button, the way a pad reports it. The event is
+## pushed through the same viewport as a click, so a pad binding is proven by the
+## board reacting to it rather than by calling the handler that would.
+func press_joy_button(button: JoyButton, device: int = 0) -> void:
+	_push(_joy_button(button, true, device))
+	_push(_joy_button(button, false, device))
+
+
+## Pushes one axis motion, so a stick push or its return to centre is driven with a
+## real event. A stick that never reports its rest position leaves a held direction
+## latched, which is exactly the bug this makes visible.
+func move_joy_axis(axis: JoyAxis, value: float, device: int = 0) -> void:
+	_push(_joy_axis(axis, value, device))
+
+
 ## Presses `button` at `position`, for a gesture the left-button helpers do not cover: a
 ## right-click that must do nothing, or a drag held with another button.
 func press_button_at(button: MouseButton, position: Vector2) -> void:
@@ -366,6 +381,23 @@ func _physical_key(physical: Key, shift_held: bool, pressed: bool) -> InputEvent
 	event.keycode = shifted_keycode(physical) if shift_held else physical
 	event.shift_pressed = shift_held
 	event.pressed = pressed
+	return event
+
+
+func _joy_button(button: JoyButton, pressed: bool, device: int) -> InputEventJoypadButton:
+	var event: InputEventJoypadButton = InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	event.device = device
+	event.pressure = 1.0 if pressed else 0.0
+	return event
+
+
+func _joy_axis(axis: JoyAxis, value: float, device: int) -> InputEventJoypadMotion:
+	var event: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	event.device = device
 	return event
 
 

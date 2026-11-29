@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/UiInteractionDriver.gd` — `class_name UiInteractionDriver` extends `RefCounted`
 
-`432` lines · [back to the map](../../CODEBASE_MAP.md)
+`464` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drives a live UI with real pointer and keyboard events and reports what actually received them. Synthetic input is the only way to catch what a method-call test…
 
@@ -27,40 +27,44 @@ Public API:
 - L103-106 `click_at(position: Vector2) -> void` — Clicks the left mouse button at `position`.
 - L110-112 `press_key(keycode: Key) -> void` — Presses and releases `keycode`, the way a hotkey is tested.
 - L120-122 `press_physical_key(physical: Key, shift_held: bool = false) -> void` — Presses and releases a chord exactly as a physical keyboard sends it: the `keycode` is the character the layout produces while `physical_keycode` stays the key…
-- L127-129 `press_button_at(button: MouseButton, position: Vector2) -> void` — Presses `button` at `position`, for a gesture the left-button helpers do not cover: a right-click that must do nothing, or a drag held with another button.
-- L133-134 `release_button_at(button: MouseButton, position: Vector2) -> void` — Releases a button pressed with `press_button_at()`.
-- L138-140 `hover_at(position: Vector2) -> Control` — Moves the pointer to `position` and returns the control that received it.
-- L145-148 `hover_control(control: Control) -> Control` — Moves the pointer onto `control` and returns what received it, so a tooltip can be checked for stealing its own hover.
-- L154-175 `interactable(control: Control) -> Dictionary` — Can a player actually reach `control` with the pointer? Returns `{ok, reason, hit}`: `ok` is false and `reason` names the blocker when a backdrop, a collapsed l…
-- L180-185 `click_control(control: Control) -> Dictionary` — Reaches `control` with a real click when nothing blocks it. Returns the same report `interactable()` would, so a failed click explains itself.
-- L190-192 `drag_between(from_position: Vector2, to_position: Vector2) -> void` — Drags the pointer from one position to another with the left button held, so Godot runs its own `_get_drag_data` / `_can_drop_data` / `_drop_data` lifecycle.
-- L197-202 `drag_control_to(source: Control, target: Control) -> Dictionary` — Drags `source` onto `target`. The returned report describes the *source*, because a drag that never starts is otherwise invisible: the caller then asserts on th…
-- L209-216 `drag_control_by(handle: Control, delta: Vector2, grab_ratio: float = 0.25) -> Dictionary` — Drags a floating panel by its own drag handle - a header bar - the way a player pushes a window clear of what they are looking at. `grab_ratio` picks the point…
-- L222-232 `drag_slider_to(slider: Range, ratio: float) -> Dictionary` — Drags a slider's grabber to `ratio` (0.0 to 1.0) along its track, the way a player scrubs a volume. The value has to come from the drag, so a slider that ignore…
-- L238-254 `click_tab(tabs: TabContainer, title: String) -> Dictionary` — Clicks a tab header on `tabs`, the way a player switches pages. `show_tab()` is the scripted seam `Tools/SnapshotRunner.gd` uses; this is the click a player act…
-- L260-267 `begin_drag(source: Control, target: Control) -> Dictionary` — Presses on `source`, drags onto `target` and leaves the button held, so a caller can look at what a mid-drag hover produced - a preview tooltip, a lit drop targ…
-- L271-272 `end_drag(position: Vector2) -> void` — Releases a drag started with `begin_drag()`, at the point the player let go.
-- L277-278 `is_dragging() -> bool` — True while Godot is mid-drag. A drag left open is how a card ends up stuck to the cursor after the player lets go.
-- L284-294 `audit_interactables(root: Node) -> Array[Dictionary]` — Every interactive control under `root`, each with whether a pointer can reach it. This is the "what can I click here" map, and it turns a silent occlusion into…
+- L128-130 `press_joy_button(button: JoyButton, device: int = 0) -> void` — Presses and releases a controller button, the way a pad reports it. The event is pushed through the same viewport as a click, so a pad binding is proven by the…
+- L136-137 `move_joy_axis(axis: JoyAxis, value: float, device: int = 0) -> void` — Pushes one axis motion, so a stick push or its return to centre is driven with a real event. A stick that never reports its rest position leaves a held directio…
+- L142-144 `press_button_at(button: MouseButton, position: Vector2) -> void` — Presses `button` at `position`, for a gesture the left-button helpers do not cover: a right-click that must do nothing, or a drag held with another button.
+- L148-149 `release_button_at(button: MouseButton, position: Vector2) -> void` — Releases a button pressed with `press_button_at()`.
+- L153-155 `hover_at(position: Vector2) -> Control` — Moves the pointer to `position` and returns the control that received it.
+- L160-163 `hover_control(control: Control) -> Control` — Moves the pointer onto `control` and returns what received it, so a tooltip can be checked for stealing its own hover.
+- L169-190 `interactable(control: Control) -> Dictionary` — Can a player actually reach `control` with the pointer? Returns `{ok, reason, hit}`: `ok` is false and `reason` names the blocker when a backdrop, a collapsed l…
+- L195-200 `click_control(control: Control) -> Dictionary` — Reaches `control` with a real click when nothing blocks it. Returns the same report `interactable()` would, so a failed click explains itself.
+- L205-207 `drag_between(from_position: Vector2, to_position: Vector2) -> void` — Drags the pointer from one position to another with the left button held, so Godot runs its own `_get_drag_data` / `_can_drop_data` / `_drop_data` lifecycle.
+- L212-217 `drag_control_to(source: Control, target: Control) -> Dictionary` — Drags `source` onto `target`. The returned report describes the *source*, because a drag that never starts is otherwise invisible: the caller then asserts on th…
+- L224-231 `drag_control_by(handle: Control, delta: Vector2, grab_ratio: float = 0.25) -> Dictionary` — Drags a floating panel by its own drag handle - a header bar - the way a player pushes a window clear of what they are looking at. `grab_ratio` picks the point…
+- L237-247 `drag_slider_to(slider: Range, ratio: float) -> Dictionary` — Drags a slider's grabber to `ratio` (0.0 to 1.0) along its track, the way a player scrubs a volume. The value has to come from the drag, so a slider that ignore…
+- L253-269 `click_tab(tabs: TabContainer, title: String) -> Dictionary` — Clicks a tab header on `tabs`, the way a player switches pages. `show_tab()` is the scripted seam `Tools/SnapshotRunner.gd` uses; this is the click a player act…
+- L275-282 `begin_drag(source: Control, target: Control) -> Dictionary` — Presses on `source`, drags onto `target` and leaves the button held, so a caller can look at what a mid-drag hover produced - a preview tooltip, a lit drop targ…
+- L286-287 `end_drag(position: Vector2) -> void` — Releases a drag started with `begin_drag()`, at the point the player let go.
+- L292-293 `is_dragging() -> bool` — True while Godot is mid-drag. A drag left open is how a card ends up stuck to the cursor after the player lets go.
+- L299-309 `audit_interactables(root: Node) -> Array[Dictionary]` — Every interactive control under `root`, each with whether a pointer can reach it. This is the "what can I click here" map, and it turns a silent occlusion into…
 
 Private:
-- L298-301 `_hovered`
-- L304-309 `_press_and_move`
-- L312-316 `_point_across`
-- L319-323 `_range_ratio`
-- L326-330 `_tab_index`
-- L333-340 `_motion`
-- L343-352 `_button`
-- L355-360 `_key`
-- L363-369 `_physical_key`
-- L372-389 `_push`
-- L392-393 `_report`
-- L396-403 `_describe`
-- L406-409 `_path_of`
-- L412-424 `_interactive_controls`
-- L427-430 `_is_interactive`
+- L313-316 `_hovered`
+- L319-324 `_press_and_move`
+- L327-331 `_point_across`
+- L334-338 `_range_ratio`
+- L341-345 `_tab_index`
+- L348-355 `_motion`
+- L358-367 `_button`
+- L370-375 `_key`
+- L378-384 `_physical_key`
+- L387-393 `_joy_button`
+- L396-401 `_joy_axis`
+- L404-421 `_push`
+- L424-425 `_report`
+- L428-435 `_describe`
+- L438-441 `_path_of`
+- L444-456 `_interactive_controls`
+- L459-462 `_is_interactive`
 
 Uses: CardUI, MoxieOrbUI, UnitUI
-Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/UiInteractionTest.gd, Tools/PlaytestRunner.gd
+Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/UiInteractionTest.gd, Tools/PlaytestRunner.gd
 Loads: —
 

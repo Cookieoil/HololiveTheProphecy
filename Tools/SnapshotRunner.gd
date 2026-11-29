@@ -37,6 +37,8 @@ const CONSENT_FILE_NAME: String = "_snapshot_consent.json"
 const AUDIO_FILE_NAME: String = "_snapshot_audio.json"
 ## Throwaway keybinds: a capture must never overwrite the real `user://` binds.
 const HOTKEY_FILE_NAME: String = "_snapshot_hotkeys.json"
+## Throwaway pad bindings, for the same reason as the keybinds above.
+const CONTROLLER_FILE_NAME: String = "_snapshot_controller.json"
 ## A fixed seed makes the dealt hand, the rolls and the enemy intents identical on
 ## every machine, so two captures of the same code are comparable.
 const SEED: int = 424242
@@ -140,6 +142,7 @@ func _capture() -> void:
 	await _settle()
 	_shot("05b_settings_sound.png")
 	await _capture_hotkeys_tab(scene)
+	await _capture_controller_tab(scene)
 	await _capture_unsaved_settings(scene)
 	scene.settings_popup.cancel()
 
@@ -178,6 +181,14 @@ func _capture_hotkeys_tab(scene: BattleScene) -> void:
 	scene.settings_popup.refresh_hotkeys(scene.hotkey_settings)
 	await _settle()
 	_shot("05d_settings_hotkeys.png")
+
+
+func _capture_controller_tab(scene: BattleScene) -> void:
+	if not scene.settings_popup.show_tab(ControllerTabView.TAB_TITLE):
+		_fail("the settings window has no Controller tab")
+		return
+	await _settle()
+	_shot("05e_settings_controller.png")
 
 
 func _capture_orb_states(scene: BattleScene) -> void:
@@ -336,6 +347,8 @@ func _open_scene() -> BattleScene:
 	scene.consent_path_override = _output_abs.path_join(CONSENT_FILE_NAME)
 	scene.audio_settings_path_override = _output_abs.path_join(AUDIO_FILE_NAME)
 	scene.hotkey_settings_path_override = _fresh_scratch_path(HOTKEY_FILE_NAME)
+	scene.controller_settings_path_override = _fresh_scratch_path(CONTROLLER_FILE_NAME)
+	scene.steam_input_override = 0
 	add_child(scene)
 	return scene
 

@@ -4,6 +4,11 @@
 			"enabled": true,
 			"rollout_percent": 100,
 			"description": "Keyboard bindings for combat (ally slots Q/W/E, hand slots 1-7, Convert D, End Turn F) with per-slot Quick Cast, plus the Hotkeys page in the options window. Graduated from the 25% canary to every run after the real-input interactability audit; the `enabled` switch stays as the kill switch."
+		},
+		"controller_support": {
+			"enabled": true,
+			"rollout_percent": 100,
+			"description": "Gamepad play: the Controller page in the options window (enable switch, button remapping, Steam Input lock) plus d-pad and left-stick board navigation through the same action queue a mouse click uses. Requested for every run because a pad-only player has no other route into the game; the `enabled` switch stays as the kill switch."
 		}
 	}
 }
