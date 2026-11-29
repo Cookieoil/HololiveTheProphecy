@@ -1,0 +1,41 @@
+<!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
+# `GDTest/SettingsViewportPlaytestTest.gd` — `class_name SettingsViewportPlaytestTest` extends `GdUnitTestSuite`
+
+`145` lines · [back to the map](../../CODEBASE_MAP.md)
+
+> Holds the options window inside the screen the player is actually using. The UI scale the Accessibility page offers tops out at 150%, which on a 720p screen lea…
+
+Constants:
+- L16 `SCENE_PATH: String`
+- L17 `SEED: int = 424242`
+- L18 `MAX_WAIT_FRAMES: int = 900`
+- L19 `SETTLE_FRAMES: int = 24`
+- L21 `CONSENT_PATH: String = "user://_viewtest_consent.json"` — Throwaway consent / mix / bind files, so playing the game never overwrites a real answer.
+- L22 `AUDIO_PATH: String = "user://_viewtest_audio.json"`
+- L23 `HOTKEY_PATH: String = "user://_viewtest_hotkeys.json"`
+- L24 `DISPLAY_DIR: String = "user://_viewtest_display"`
+- L26 `UI_SCALE: float = 1.5` — The largest scale AccessibilitySettings offers, as a multiplier.
+- L28 `TIME_SCALE: float = 8.0` — The battle's intro and deal are animation-driven, and a headless run has no vsync.
+
+State:
+- L30 `_scene: BattleScene`
+- L31 `_driver: UiInteractionDriver`
+
+Public API:
+- L34-36 `before_test() -> void`
+- L39-46 `after_test() -> void`
+- L49-81 `test_settings_window_stays_on_screen_at_150_percent_ui_scale() -> void`
+
+Private:
+- L84-100 `_open`
+- L103-107 `_dismiss_consent`
+- L110-112 `_frames`
+- L115-120 `_wait_for_player_action`
+- L123-126 `_tab_container`
+- L129-133 `_tab_index`
+- L136-144 `_remove_tree`
+
+Uses: BattleScene, GameState, HotkeysTabView, SettingsPopup, TelemetryConsent, UiInteractionDriver
+Used by: —
+Loads: res://Scenes/BattleScene/BattleScene.tscn
+

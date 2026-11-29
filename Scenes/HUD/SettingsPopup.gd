@@ -30,6 +30,12 @@ extends PanelContainer
 ## keeps its own arrows. The `tab_focus` box is set on the TabContainer, because it
 ## re-applies its theme items to the internal TabBar and would paint over a box placed
 ## there, and a hidden page is skipped rather than becoming a stop that shows nothing.
+##
+## The window also fits the screen it is on. The UI scale the Accessibility page offers tops
+## out at 150%, which on a 720p screen leaves an 853x480 logical viewport: 40 px shorter
+## than this panel ships as, so the header and the footer - and with them Apply and Cancel -
+## used to hang off the bottom edge. The panel shrinks to the screen less a margin and every
+## page scrolls, because a player who needs the larger type still has to be able to save it.
 
 #region Signals
 ## A slider moved. `linear` is the normalised volume, 0.0 to 1.0.
@@ -77,6 +83,8 @@ signal cancelled()
 #region Constants
 const PANEL_WIDTH: float = 560.0
 const PANEL_HEIGHT: float = 520.0
+## Screen space the panel keeps clear on every edge when the screen is smaller than it is.
+const VIEWPORT_MARGIN: float = 16.0
 const PADDING: int = 12
 ## Square corners (0 px): the panel and the hover tooltip slabs are one flat surface.
 const CORNER_RADIUS: int = 0
@@ -170,6 +178,13 @@ func _init() -> void:
 	_apply_chrome()
 
 
+func _ready() -> void:
+	var viewport: Viewport = get_viewport()
+	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
+		viewport.size_changed.connect(_fit_to_viewport)
+	_fit_to_viewport()
+
+
 func _input(event: InputEvent) -> void:
 	if not visible or _tabs == null:
 		return
@@ -241,6 +256,7 @@ func set_display_pages_visible(is_visible: bool) -> void:
 func open_with(snapshot: Dictionary) -> void:
 	refresh(snapshot)
 	_set_dirty(false)
+	_fit_to_viewport()
 	visible = true
 	opened.emit()
 	focus_first_control.call_deferred()
@@ -321,19 +337,33 @@ func _seat_centered() -> void:
 	anchor_right = 0.5
 	anchor_top = 0.5
 	anchor_bottom = 0.5
-	offset_left = -PANEL_WIDTH * 0.5
-	offset_right = PANEL_WIDTH * 0.5
-	offset_top = -PANEL_HEIGHT * 0.5
-	offset_bottom = PANEL_HEIGHT * 0.5
+	offset_left = -custom_minimum_size.x * 0.5
+	offset_right = custom_minimum_size.x * 0.5
+	offset_top = -custom_minimum_size.y * 0.5
+	offset_bottom = custom_minimum_size.y * 0.5
+
+
+func _fit_to_viewport() -> void:
+	var screen: Vector2 = get_viewport_rect().size
+	if screen.x <= 0.0 or screen.y <= 0.0:
+		return
+	var target := Vector2(
+		minf(PANEL_WIDTH, maxf(0.0, screen.x - VIEWPORT_MARGIN * 2.0)),
+		minf(PANEL_HEIGHT, maxf(0.0, screen.y - VIEWPORT_MARGIN * 2.0))
+	)
+	if not target.is_equal_approx(custom_minimum_size):
+		custom_minimum_size = target
+		_seat_centered()
+	_move_by(Vector2.ZERO, target)
 
 
 # Slides the panel by a mouse delta, clamped so the window always stays inside the
 # viewport. The clamp runs in screen space: a centre-anchored panel starts at a
 # negative offset, so clamping the raw offset would snap it on the first drag.
-func _move_by(delta: Vector2) -> void:
+func _move_by(delta: Vector2, panel_size: Vector2 = Vector2.ZERO) -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
-	var width: float = maxf(size.x, custom_minimum_size.x)
-	var height: float = maxf(size.y, custom_minimum_size.y)
+	var width: float = panel_size.x if panel_size.x > 0.0 else maxf(size.x, custom_minimum_size.x)
+	var height: float = panel_size.y if panel_size.y > 0.0 else maxf(size.y, custom_minimum_size.y)
 	var origin := Vector2(anchor_left * viewport_size.x, anchor_top * viewport_size.y)
 
 	var left: float = clampf(origin.x + offset_left + delta.x, 0.0, maxf(0.0, viewport_size.x - width))
@@ -541,13 +571,13 @@ func _build_channel_row(page: VBoxContainer, bus: String) -> void:
 func _build_graphics_tab(tabs: TabContainer) -> void:
 	graphics_view = GraphicsTabView.new()
 	graphics_view.settings_changed.connect(_on_graphics_changed)
-	tabs.add_child(graphics_view)
+	tabs.add_child(SettingsRowChrome.wrap_scrollable(graphics_view, GraphicsTabView.TAB_TITLE))
 
 
 func _build_accessibility_tab(tabs: TabContainer) -> void:
 	accessibility_view = AccessibilityTabView.new()
 	accessibility_view.settings_changed.connect(_on_accessibility_changed)
-	tabs.add_child(accessibility_view)
+	tabs.add_child(SettingsRowChrome.wrap_scrollable(accessibility_view, AccessibilityTabView.TAB_TITLE))
 
 
 func _build_hotkeys_tab(tabs: TabContainer) -> void:
@@ -557,7 +587,7 @@ func _build_hotkeys_tab(tabs: TabContainer) -> void:
 	hotkeys_view.quick_cast_all_requested.connect(_on_hotkey_quick_cast_all)
 	hotkeys_view.indicator_change_requested.connect(_on_hotkey_indicator_toggled)
 	hotkeys_view.switch_on_press_change_requested.connect(_on_hotkey_switch_on_press_toggled)
-	tabs.add_child(hotkeys_view)
+	tabs.add_child(SettingsRowChrome.wrap_scrollable(hotkeys_view, HotkeysTabView.TAB_TITLE))
 
 
 func _build_controller_tab(tabs: TabContainer) -> void:
@@ -565,7 +595,7 @@ func _build_controller_tab(tabs: TabContainer) -> void:
 	controller_view.controller_enabled_requested.connect(_on_controller_enabled_toggled)
 	controller_view.binding_change_requested.connect(_on_controller_bound)
 	controller_view.steam_configurator_requested.connect(_on_steam_configurator_requested)
-	tabs.add_child(controller_view)
+	tabs.add_child(SettingsRowChrome.wrap_scrollable(controller_view, ControllerTabView.TAB_TITLE))
 
 
 func _build_footer() -> HBoxContainer:
@@ -575,7 +605,6 @@ func _build_footer() -> HBoxContainer:
 
 	apply_button = Button.new()
 	apply_button.text = APPLY_TEXT
-	apply_button.focus_mode = Control.FOCUS_NONE
 	apply_button.custom_minimum_size = FOOTER_BUTTON_SIZE
 	apply_button.tooltip_text = "Apply\nSave every page and close the settings window."
 	apply_button.pressed.connect(_on_apply_pressed)
@@ -603,9 +632,8 @@ func _set_page_hidden(title: String, hidden: bool) -> void:
 
 func _make_tab(tabs: TabContainer, title: String) -> VBoxContainer:
 	var page := VBoxContainer.new()
-	page.name = title
 	page.add_theme_constant_override("separation", ROW_SEPARATION)
-	tabs.add_child(page)
+	tabs.add_child(SettingsRowChrome.wrap_scrollable(page, title))
 	return page
 
 
