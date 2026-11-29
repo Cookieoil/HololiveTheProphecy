@@ -56,6 +56,15 @@ const EFFECT_SETTLE_FRAMES: int = 12
 const FLIGHT_SETTLE_FRAMES: int = 16
 const MERGE_FOLD_FRAMES: int = 14
 const MERGE_REVEAL_FRAMES: int = 10
+## Short settle for the bar shot, so the shield gain and the heal lead are still filling
+## rather than finished while a landed hit's chip is up.
+const BAR_SETTLE_FRAMES: int = 6
+## How long the bar shot waits before a hit lands, in seconds: long enough for the chip
+## and the flash to be on screen, short enough to still be mid-reaction.
+const BAR_HIT_DELAY: float = 0.05
+## How far into the death shatter the bar shot stops: the split, the beam and the flying
+## shards are all still on screen at this point.
+const SHATTER_SHOT_FRAMES: int = 6
 ## Stagger between two cards leaving the deck, in seconds, for the deal-in shot. Chosen
 ## so one frame catches several different points of the flight (see `_capture_card_flight`).
 const FLIGHT_STAGGER: float = 0.08
@@ -135,10 +144,11 @@ func _capture() -> void:
 	await _capture_cast_effects(scene)
 	await _capture_card_flight(scene)
 	await _capture_card_merge(scene)
+	await _capture_unit_bars(scene)
 
 	await scene.show_battle_result(true)
 	await _settle()
-	_shot("11_victory_cutscene.png")
+	_shot("12_victory_cutscene.png")
 
 	_finish()
 
@@ -232,6 +242,77 @@ func _mergeable_pair(hand: Array[Card]) -> Array[Card]:
 			if not hand[j].is_double_merged:
 				return [hand[i], hand[j]]
 	return []
+
+
+## Every branch of the HP / shield bar and of the status strip in one frame: a shield
+## with its gain lead and the HP|shield divider, a landed hit's damage chip and flash, a
+## heal lead beside buff / debuff badges (including a stack clamped to "99+"), and a dead
+## unit caught mid-shatter. None of these states survives a whole turn of ordinary play,
+## and all of them are pure `_draw` work - exactly what a refactor of the bar can break
+## without touching a single assertion.
+func _capture_unit_bars(scene: BattleScene) -> void:
+	var allies: Array[UnitUI] = _unit_uis(scene, true)
+	var enemies: Array[UnitUI] = _unit_uis(scene, false)
+	if allies.is_empty():
+		_fail("the board has no ally UnitUI to drive the health bar with")
+		return
+
+	# The shipped board has three allies, so each of the three states gets its own bar.
+	_drive_shield_gain(allies[0])
+	_drive_heal_and_badges(allies[mini(1, allies.size() - 1)])
+	_drive_damage_chip(allies[mini(2, allies.size() - 1)])
+
+	await _wait_frames(BAR_SETTLE_FRAMES)
+	if enemies.is_empty():
+		_fail("the board has no enemy UnitUI to shatter")
+	else:
+		_drive_death_shatter(enemies[0])
+		await _wait_frames(SHATTER_SHOT_FRAMES)
+	_shot("11_unit_bars_and_badges.png")
+	# Let the shatter finish and the bars settle, so the cutscene below is clean.
+	await _settle()
+
+
+## A shield still growing: the shield segment, the brighter gain lead beyond it and the
+## HP|shield divider are all drawn at once.
+func _drive_shield_gain(ui: UnitUI) -> void:
+	if ui == null or ui.unit == null:
+		return
+	ui.unit.gain_shield(maxi(2, ui.unit.max_hp / 3))
+
+
+## A heal the bar has not caught up with yet (the fill lead), next to a buff, a debuff
+## and a stack deep enough that the counter is clamped to "99+".
+func _drive_heal_and_badges(ui: UnitUI) -> void:
+	if ui == null or ui.unit == null:
+		return
+	ui.unit.heal(ui.unit.missing_hp)
+	ui.set_manual_statuses([
+		{"id": "regeneration", "count": 2, "is_debuff": false},
+		{"id": "gloom", "count": 120, "is_debuff": true},
+	])
+
+
+## A hit that the model has already taken but the bar is still withholding, so the lost
+## chunk shows as the orange chip with the white flash on top of it.
+func _drive_damage_chip(ui: UnitUI) -> void:
+	if ui == null or ui.unit == null:
+		return
+	ui.hit_flash_delay = BAR_HIT_DELAY
+	ui.unit.take_damage(maxi(1, ui.unit.current_hp / 4))
+
+
+## Kills the model without going through `take_damage()`, so the battle scene never reacts
+## (no wave transition, no victory check): the bar only needs `is_dead`. The portrait's own
+## death delay is pinned to zero first, so the bar schedules the death visual itself and
+## starts the shatter on the very next frame - the same path, and the same frame, whatever
+## the bar is implemented with.
+func _drive_death_shatter(ui: UnitUI) -> void:
+	if ui == null or ui.unit == null:
+		return
+	if ui.sprite != null and ui.sprite.get("death_animation_delay") != null:
+		ui.sprite.set("death_animation_delay", 0.0)
+	ui.unit.current_hp = 0
 
 
 func _open_scene() -> BattleScene:

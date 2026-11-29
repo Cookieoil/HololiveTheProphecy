@@ -1,22 +1,13 @@
 {
-  "_comment": "Ratchet baseline for Tools/line_godot_slop.py. Values are the CURRENT metric for known offenders: they may only shrink. Do not raise an entry; split the class, extract a helper or flatten the branches instead. `complexity` is a function's branch score (1 + one point per if/elif/for/while/match in the body); `get_parent` counts upward tree walks per file, which may only go down - it is empty because no first-party file walks upward any more, so the default of 0 applies everywhere.",
+  "_comment": "Ratchet baseline for Tools/line_godot_slop.py. Values are the CURRENT metric for known offenders: they may only shrink. Do not raise an entry; split the class, extract a helper or flatten the branches instead. `complexity` is a function's branch score (1 + one point per if/elif/for/while/match in the body); `get_parent` counts upward tree walks per file, which may only go down. Every map is empty: no first-party file or function is over the default ceiling any more, so the defaults below apply everywhere. A file that grows past one of them fails the gate instead of quietly joining this list.",
   "defaults": {
     "max_file_lines": 900,
     "max_function_lines": 80,
     "max_complexity": 12
   },
-  "files": {
-    "Scenes/BattleUnit/UnitUI.gd": 1340
-  },
-  "functions": {
-    "Scenes/BattleUnit/UnitUI.gd::_draw_health_bar": 127,
-    "Scenes/BattleUnit/UnitUI.gd::_refresh_display": 140
-  },
-  "complexity": {
-    "Scenes/BattleUnit/UnitUI.gd::_draw_health_bar": 18,
-    "Scenes/BattleUnit/UnitUI.gd::_load_unit_texture": 15,
-    "Scenes/BattleUnit/UnitUI.gd::_refresh_display": 30
-  },
+  "files": {},
+  "functions": {},
+  "complexity": {},
   "get_parent": {}
 }
 

@@ -30,10 +30,10 @@ const SWEEP_SEEDS: int = 24
 const SHIPPED_SEEDS: int = 12
 ## Shipped scripts that may draw from the global RNG, and why. A *seeded* member call
 ## (`generator.randi_range(...)`) is not one of these: the audit looks for bare calls, so
-## the run generator seeding itself needs no entry.
-const GLOBAL_RNG_ALLOWED: Dictionary = {
-	"Scenes/BattleUnit/UnitUI.gd": "the shield-shatter shard scatter, which is view state only",
-}
+## the run generator seeding itself needs no entry. It is empty: every shipped script now
+## draws from a generator it seeds itself (the death shatter included), so a battle is a
+## function of its run seed alone.
+const GLOBAL_RNG_ALLOWED: Dictionary = {}
 ## A *bare* global-RNG call (not `rng.randi_range(...)`) or a built-in shuffle.
 const GLOBAL_RNG_PATTERN: String = "(?<![.\\w])(randi_range|randf_range|randi|randf|randomize)\\s*\\(|Array\\.shuffle|\\.shuffle\\("
 ## Directories whose scripts never ship, so their randomness cannot affect a replay.
