@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsPopup.gd` — `class_name SettingsPopup` extends `PanelContainer`
 
-`590` lines · [back to the map](../../../CODEBASE_MAP.md)
+`592` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The options window, opened from the top bar's Settings icon. Built in code and drawn in the debug palette's chrome - the same background, border, corner and pad…
 
@@ -76,36 +76,36 @@ Public API:
 Private:
 - L104-113 `_init`
 - L185-193 `_seat_centered`
-- L199-209 `_move_by`
-- L212-222 `_apply_chrome`
-- L225-237 `_build_layout`
-- L240-269 `_build_header`
-- L272-293 `_build_sound_tab`
-- L299-348 `_build_channel_row`
-- L351-371 `_build_footer`
-- L374-379 `_make_tab`
-- L382-388 `_make_label`
-- L391-396 `_make_check`
-- L399-404 `_bus_title`
-- L407-412 `_slider_for`
-- L415-420 `_mute_button_for`
-- L423-435 `_apply_volumes`
-- L438-453 `_apply_mutes`
-- L456-461 `_apply_readout`
-- L464-473 `_style_mute_button`
-- L478-482 `_set_dirty`
-- L487-501 `_style_apply_button`
-- L504-513 `_percent_of`
-- L516-526 `_truthy`
-- L531-537 `_on_slider_changed`
-- L540-545 `_on_mute_toggled`
-- L548-552 `_on_mute_all_toggled`
-- L555-559 `_on_mute_unfocused_toggled`
-- L562-564 `_on_restore_pressed`
-- L567-568 `_on_apply_pressed`
-- L571-572 `_on_cancel_pressed`
-- L575-576 `_on_close_pressed`
-- L581-588 `_on_header_gui_input`
+- L199-211 `_move_by`
+- L214-224 `_apply_chrome`
+- L227-239 `_build_layout`
+- L242-271 `_build_header`
+- L274-295 `_build_sound_tab`
+- L301-350 `_build_channel_row`
+- L353-373 `_build_footer`
+- L376-381 `_make_tab`
+- L384-390 `_make_label`
+- L393-398 `_make_check`
+- L401-406 `_bus_title`
+- L409-414 `_slider_for`
+- L417-422 `_mute_button_for`
+- L425-437 `_apply_volumes`
+- L440-455 `_apply_mutes`
+- L458-463 `_apply_readout`
+- L466-475 `_style_mute_button`
+- L480-484 `_set_dirty`
+- L489-503 `_style_apply_button`
+- L506-515 `_percent_of`
+- L518-528 `_truthy`
+- L533-539 `_on_slider_changed`
+- L542-547 `_on_mute_toggled`
+- L550-554 `_on_mute_all_toggled`
+- L557-561 `_on_mute_unfocused_toggled`
+- L564-566 `_on_restore_pressed`
+- L569-570 `_on_apply_pressed`
+- L573-574 `_on_cancel_pressed`
+- L577-578 `_on_close_pressed`
+- L583-590 `_on_header_gui_input`
 
 Uses: AudioSettings, DebugMenuPopup
 Used by: GDTest/AudioSystemTest.gd, Scenes/BattleScene/BattleScene.gd

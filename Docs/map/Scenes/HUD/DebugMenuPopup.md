@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/DebugMenuPopup.gd` — `class_name DebugMenuPopup` extends `PanelContainer`
 
-`689` lines · [back to the map](../../../CODEBASE_MAP.md)
+`691` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Tester-only tool palette for the battle scene. Every button here is a *request*: it emits `debug_command_requested` upward and the turn loop performs the mutati…
 
@@ -96,35 +96,35 @@ Public API:
 Private:
 - L119-130 `_init`
 - L216-224 `_seat_above_bottom_left`
-- L230-240 `_move_by`
-- L243-253 `_apply_chrome`
-- L256-295 `_build_layout`
-- L300-347 `_build_cards_tab`
-- L350-385 `_build_resources_tab`
-- L388-439 `_build_units_tab`
-- L445-452 `_build_screen_tab`
-- L458-466 `_build_flags_tab`
-- L471-486 `_rebuild_flags`
-- L489-513 `_build_flag_rows`
-- L516-520 `_sync_flag_values`
-- L523-532 `_flag_enabled`
-- L535-543 `_flag_tooltip`
-- L546-550 `_on_flag_toggled`
-- L553-558 `_make_tab`
-- L561-567 `_make_label`
-- L570-571 `_make_section`
-- L574-579 `_make_row`
-- L583-591 `_make_gated_button`
-- L594-595 `_make_button`
-- L598-599 `_make_unit_button`
-- L602-606 `_current_target_args`
-- L611-625 `_rebuild_targets`
-- L630-645 `_snap_int`
-- L652-659 `_on_header_gui_input`
-- L662-663 `_on_close_pressed`
-- L666-667 `_on_action_pressed`
-- L672-678 `_on_unit_action_pressed`
-- L681-685 `_on_spawn_custom_pressed`
+- L230-242 `_move_by`
+- L245-255 `_apply_chrome`
+- L258-297 `_build_layout`
+- L302-349 `_build_cards_tab`
+- L352-387 `_build_resources_tab`
+- L390-441 `_build_units_tab`
+- L447-454 `_build_screen_tab`
+- L460-468 `_build_flags_tab`
+- L473-488 `_rebuild_flags`
+- L491-515 `_build_flag_rows`
+- L518-522 `_sync_flag_values`
+- L525-534 `_flag_enabled`
+- L537-545 `_flag_tooltip`
+- L548-552 `_on_flag_toggled`
+- L555-560 `_make_tab`
+- L563-569 `_make_label`
+- L572-573 `_make_section`
+- L576-581 `_make_row`
+- L585-593 `_make_gated_button`
+- L596-597 `_make_button`
+- L600-601 `_make_unit_button`
+- L604-608 `_current_target_args`
+- L613-627 `_rebuild_targets`
+- L632-647 `_snap_int`
+- L654-661 `_on_header_gui_input`
+- L664-665 `_on_close_pressed`
+- L668-669 `_on_action_pressed`
+- L674-680 `_on_unit_action_pressed`
+- L683-687 `_on_spawn_custom_pressed`
 
 Uses: —
 Used by: GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/HUD/SettingsPopup.gd
