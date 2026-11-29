@@ -58,9 +58,7 @@ func setup(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> voi
 	overlay = ColorblindOverlay.new()
 	scene.add_child(overlay)
 	popup.graphics_changed.connect(_on_graphics_changed)
-	popup.graphics_reset_requested.connect(_on_graphics_reset)
 	popup.accessibility_changed.connect(_on_accessibility_changed)
-	popup.accessibility_reset_requested.connect(_on_accessibility_reset)
 	popup.opened.connect(_on_opened)
 	popup.accepted.connect(_on_accepted)
 	popup.cancelled.connect(_on_cancelled)
@@ -246,20 +244,8 @@ func _on_graphics_changed(snapshot: Dictionary) -> void:
 	refresh()
 
 
-func _on_graphics_reset() -> void:
-	settings.restore_defaults()
-	_apply_graphics()
-	refresh()
-
-
 func _on_accessibility_changed(snapshot: Dictionary) -> void:
 	accessibility.apply_dict(snapshot)
-	_apply_accessibility()
-	refresh()
-
-
-func _on_accessibility_reset() -> void:
-	accessibility.restore_defaults()
 	_apply_accessibility()
 	refresh()
 

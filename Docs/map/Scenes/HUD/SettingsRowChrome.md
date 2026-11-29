@@ -1,0 +1,56 @@
+<!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
+# `Scenes/HUD/SettingsRowChrome.gd` — `class_name SettingsRowChrome` extends `RefCounted`
+
+`201` lines · [back to the map](../../../CODEBASE_MAP.md)
+
+> Shared row chrome for the record-backed options pages. Graphics and Accessibility are two pages of one window, so a setting on either page has to be the same wi…
+
+Sections: Constants · Public Methods · Private Methods
+
+Constants:
+- L20 `CONTROL_WIDTH: float = 190.0` — Every row's control column. One width for dropdowns, steppers and switches is what makes the right edge a single line instead of a ragged one.
+- L21 `CAPTION_SIZE: int = 12`
+- L22 `VALUE_SIZE: int = 12`
+- L23 `SECTION_SIZE: int = HotkeysTabView.SECTION_FONT_SIZE`
+- L25 `CHECK_SIZE: Vector2 = Vector2(22.0, 22.0)` — A switch tall enough to be a real pointer target beside a 12 px caption.
+- L26 `STEP_BUTTON_SIZE: Vector2 = Vector2(26.0, 22.0)`
+- L27 `STEP_SEPARATION: int = 4`
+- L28 `READOUT_SEPARATION: int = 8`
+- L29 `ROW_SEPARATION: int = 6`
+- L30 `CORNER_RADIUS: int = 0`
+- L31 `BORDER_WIDTH: int = 1`
+- L32 `CONTROL_STATES: Array[String]`
+- L34 `CONTROL_BG: Color = HotkeysTabView.KEYCAP_BG`
+- L35 `CONTROL_HOVER_BG: Color = HotkeysTabView.KEYCAP_HOVER_BG`
+- L36 `CONTROL_PRESSED_BG: Color = HotkeysTabView.KEYCAP_PRESSED_BG`
+- L37 `CONTROL_BORDER: Color = HotkeysTabView.KEYCAP_BORDER`
+- L38 `CONTROL_ACTIVE_BORDER: Color = HotkeysTabView.KEYCAP_ACTIVE_BORDER`
+- L40 `CONTROL_DISABLED_BG: Color = Color(0.09, 0.10, 0.13, 1.0)` — An option the current choice has taken out of play reads as inert, not as broken.
+- L41 `CONTROL_DISABLED_BORDER: Color = Color(0.24, 0.27, 0.32, 0.9)`
+- L42 `SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR`
+- L43 `CAPTION_COLOR: Color = HotkeysTabView.CAPTION_COLOR`
+- L44 `VALUE_COLOR: Color = DebugMenuPopup.READOUT_COLOR`
+- L46 `INACTIVE_ALPHA: float = 0.4` — How far a control that is waiting on another setting is dimmed.
+- L47 `STEP_PREV_TEXT: String = "<"`
+- L48 `STEP_NEXT_TEXT: String = ">"`
+
+Public API:
+- L53-60 `static add_section(page: VBoxContainer, title: String) -> Label` — Opens a group under a heading, the way the Hotkeys page opens one above its tiles.
+- L68-81 `static add_row(page: VBoxContainer, caption: String, tooltip: String) -> HBoxContainer` — Adds one setting row and returns it, so the caller puts its control in the column. The caption keeps the pointer (MOUSE_FILTER_PASS) instead of ignoring it: the…
+- L90-97 `static make_check(tooltip: String) -> CheckBox` — An on/off switch for a row's control column. The project theme has no checkbox icons of its own, and the built-in unchecked box is drawn in the panel's own near…
+- L101-108 `static make_dropdown(tooltip: String) -> OptionButton` — A dropdown sized to the control column and wearing the same chrome as the switches.
+- L113-124 `static make_stepper(row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer` — The `<` value `>` control every cyclic option uses, added to `row` and returned with its arrows at child 0 and 2 and its value label at child 1.
+- L128-137 `static make_step_button(text: String, tooltip: String, handler: Callable) -> Button` — One arrow of a stepper.
+- L141-148 `static make_readout(width: float) -> Label` — A right-aligned value label, the same shape the Sound page gives its readouts.
+- L153-156 `static style_control(control: Control) -> void` — Gives a button-shaped control the panel's chrome, so it is the same surface as a keycap instead of a rounded widget from the built-in theme.
+
+Private:
+- L161-168 `_make_value_label`
+- L171-181 `_control_box`
+- L184-191 `_control_fill`
+- L194-199 `_control_edge`
+
+Uses: DebugMenuPopup, HotkeysTabView
+Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/GraphicsTabView.gd
+Loads: —
+

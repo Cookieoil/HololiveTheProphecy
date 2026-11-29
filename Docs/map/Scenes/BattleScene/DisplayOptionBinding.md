@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/DisplayOptionBinding.gd` — `class_name DisplayOptionBinding` extends `RefCounted`
 
-`278` lines · [back to the map](../../../CODEBASE_MAP.md)
+`264` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the display and accessibility halves of the options window: the GraphicsSettings and AccessibilitySettings records, the colour-blind overlay and the engine…
 
@@ -24,35 +24,33 @@ State:
 - L43 `_accessibility_snapshot: Dictionary = {}`
 
 Public API:
-- L49-68 `setup(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> void` — Wires the binding to its scene and popup, loads both records from `scratch_dir` (or their real `user://` paths) and connects the two pages' requests.
-- L74-77 `open() -> void` — The options window just opened: remember both records so Cancel can put them back, and paint the two pages from what the engine is actually running.
-- L81-86 `refresh() -> void` — Repaints both pages without emitting a change signal.
-- L91-95 `apply_all() -> void` — Turns both records into engine calls. Called after every preview, so the board changes while the player is still looking at the options window.
-- L99-101 `save() -> void` — Keeps both records and writes them to disk. Called by the window's Apply.
-- L105-113 `restore() -> void` — Puts both records back to the state the window opened with. Called by Cancel.
-- L117-121 `restore_defaults() -> void` — Puts both records back where they shipped. Called by Restore Defaults.
+- L49-66 `setup(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> void` — Wires the binding to its scene and popup, loads both records from `scratch_dir` (or their real `user://` paths) and connects the two pages' requests.
+- L72-75 `open() -> void` — The options window just opened: remember both records so Cancel can put them back, and paint the two pages from what the engine is actually running.
+- L79-84 `refresh() -> void` — Repaints both pages without emitting a change signal.
+- L89-93 `apply_all() -> void` — Turns both records into engine calls. Called after every preview, so the board changes while the player is still looking at the options window.
+- L97-99 `save() -> void` — Keeps both records and writes them to disk. Called by the window's Apply.
+- L103-111 `restore() -> void` — Puts both records back to the state the window opened with. Called by Cancel.
+- L115-119 `restore_defaults() -> void` — Puts both records back where they shipped. Called by Restore Defaults.
 
 Private:
-- L126-129 `_state`
-- L135-139 `_feature_active`
-- L142-145 `_path_in`
-- L148-152 `_apply_graphics`
-- L155-167 `_apply_window`
-- L170-173 `_apply_vsync`
-- L176-185 `_vsync_mode`
-- L188-194 `_apply_msaa`
-- L197-206 `_msaa_level`
-- L209-214 `_apply_accessibility`
-- L217-223 `_apply_log_contrast`
-- L226-234 `_apply_ui_scale`
-- L239-240 `_on_opened`
-- L243-246 `_on_graphics_changed`
-- L249-252 `_on_graphics_reset`
-- L255-258 `_on_accessibility_changed`
-- L261-264 `_on_accessibility_reset`
-- L267-268 `_on_accepted`
-- L271-272 `_on_cancelled`
-- L275-276 `_on_restore_defaults`
+- L124-127 `_state`
+- L133-137 `_feature_active`
+- L140-143 `_path_in`
+- L146-150 `_apply_graphics`
+- L153-165 `_apply_window`
+- L168-171 `_apply_vsync`
+- L174-183 `_vsync_mode`
+- L186-192 `_apply_msaa`
+- L195-204 `_msaa_level`
+- L207-212 `_apply_accessibility`
+- L215-221 `_apply_log_contrast`
+- L224-232 `_apply_ui_scale`
+- L237-238 `_on_opened`
+- L241-244 `_on_graphics_changed`
+- L247-250 `_on_accessibility_changed`
+- L253-254 `_on_accepted`
+- L257-258 `_on_cancelled`
+- L261-262 `_on_restore_defaults`
 
 Uses: AccessibilityProfile, AccessibilitySettings, BattleScene, ColorblindOverlay, FeatureFlags, GameState, GraphicsSettings, SettingsPopup
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, Scenes/BattleScene/BattleScene.gd

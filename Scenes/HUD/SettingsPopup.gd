@@ -51,13 +51,9 @@ signal controller_bound(action_id: String, button: JoyButton)
 signal steam_configurator_requested
 ## A Graphics page control changed. The payload is a fresh GraphicsSettings.to_dict().
 signal graphics_changed(snapshot: Dictionary)
-## The Graphics page's own "Reset to Default" was pressed.
-signal graphics_reset_requested()
 ## An Accessibility page control changed. The payload is a fresh
 ## AccessibilitySettings.to_dict().
 signal accessibility_changed(snapshot: Dictionary)
-## The Accessibility page's own "Reset to Default" was pressed.
-signal accessibility_reset_requested()
 ## The window just became visible. DisplayOptionBinding snapshots its two records
 ## here so Cancel can put them back, and repaints both pages from the live engine.
 signal opened()
@@ -351,7 +347,7 @@ func _build_header() -> HBoxContainer:
 	restore_button.text = RESTORE_TEXT
 	restore_button.focus_mode = Control.FOCUS_NONE
 	restore_button.custom_minimum_size = Vector2(0.0, 24.0)
-	restore_button.tooltip_text = "Restore Defaults\nPut every channel back where it shipped."
+	restore_button.tooltip_text = "Restore Defaults\nPut every page back where it shipped."
 	restore_button.pressed.connect(_on_restore_pressed)
 	header.add_child(restore_button)
 
@@ -447,14 +443,12 @@ func _build_channel_row(page: VBoxContainer, bus: String) -> void:
 func _build_graphics_tab(tabs: TabContainer) -> void:
 	graphics_view = GraphicsTabView.new()
 	graphics_view.settings_changed.connect(_on_graphics_changed)
-	graphics_view.reset_requested.connect(_on_graphics_reset_requested)
 	tabs.add_child(graphics_view)
 
 
 func _build_accessibility_tab(tabs: TabContainer) -> void:
 	accessibility_view = AccessibilityTabView.new()
 	accessibility_view.settings_changed.connect(_on_accessibility_changed)
-	accessibility_view.reset_requested.connect(_on_accessibility_reset_requested)
 	tabs.add_child(accessibility_view)
 
 
@@ -485,7 +479,7 @@ func _build_footer() -> HBoxContainer:
 	apply_button.text = APPLY_TEXT
 	apply_button.focus_mode = Control.FOCUS_NONE
 	apply_button.custom_minimum_size = FOOTER_BUTTON_SIZE
-	apply_button.tooltip_text = "Apply\nSave the mix and close the settings window."
+	apply_button.tooltip_text = "Apply\nSave every page and close the settings window."
 	apply_button.pressed.connect(_on_apply_pressed)
 	footer.add_child(apply_button)
 
@@ -493,7 +487,7 @@ func _build_footer() -> HBoxContainer:
 	cancel_button.text = CANCEL_TEXT
 	cancel_button.focus_mode = Control.FOCUS_NONE
 	cancel_button.custom_minimum_size = FOOTER_BUTTON_SIZE
-	cancel_button.tooltip_text = "Cancel\nPut the mix back the way it was when this window opened."
+	cancel_button.tooltip_text = "Cancel\nPut every page back the way it was when this window opened."
 	cancel_button.pressed.connect(_on_cancel_pressed)
 	footer.add_child(cancel_button)
 	return footer
@@ -757,19 +751,9 @@ func _on_graphics_changed(snapshot: Dictionary) -> void:
 	graphics_changed.emit(snapshot)
 
 
-func _on_graphics_reset_requested() -> void:
-	_set_dirty(true)
-	graphics_reset_requested.emit()
-
-
 func _on_accessibility_changed(snapshot: Dictionary) -> void:
 	_set_dirty(true)
 	accessibility_changed.emit(snapshot)
-
-
-func _on_accessibility_reset_requested() -> void:
-	_set_dirty(true)
-	accessibility_reset_requested.emit()
 
 
 # Header drag. Godot keeps routing motion to the control that was pressed while a
