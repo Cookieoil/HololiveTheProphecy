@@ -6,9 +6,6 @@ extends Resource
 ##
 ## Note: This base shouldn't contains any enums or resolver logic.
 ## Those should be in EffectBlock.gd instead.
-##
-## @author TheGreatJellyfish
-## @version 5/29/2026
 
 func execute(_ctx: SkillContext) -> void:
 	push_warning("SkillEffect.execute() not overridden: %s" % resource_path)

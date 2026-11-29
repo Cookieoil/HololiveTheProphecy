@@ -1,4 +1,3 @@
-# res://Scenes/HUD/DebugMenuPopup.gd
 class_name DebugMenuPopup
 extends PanelContainer
 ## Tester-only tool palette for the battle scene.
@@ -10,9 +9,6 @@ extends PanelContainer
 ##
 ## The whole layout is built in code (like SkillTooltipPopup) so no .tscn has to be
 ## hand-edited for a panel only testers use.
-##
-## @author TheGreatJellyfish
-## @version 11/18/2026
 
 #region Signals
 ## A tester pressed a tool. `command` is one of the CMD_* ids below and `args` is
@@ -31,8 +27,8 @@ enum CardTier { BASE, MERGED, DOUBLE_MERGED }
 #endregion
 
 #region Constants
-# --- Command ids. GameManager._handle_debug_command() is the matching half of this
-# --- contract; the two lists have to stay in sync.
+# Command ids. GameManager._handle_debug_command() is the matching half of this
+# contract; the two lists have to stay in sync.
 const CMD_SPAWN_RANDOM: String = "spawn_random"           # { count: int }
 const CMD_SPAWN_CUSTOM: String = "spawn_custom"           # { value: int, tier: int }
 const CMD_DRAW: String = "draw"                           # { count: int }
@@ -102,19 +98,16 @@ var _target_selector: OptionButton
 var _tier_selector: OptionButton
 var _value_spin: SpinBox
 var _close_button: Button
-## Header row: the drag handle for the whole panel.
 var _header: HBoxContainer
-## True while the header is held down and dragging the panel.
 var _dragging: bool = false
-## Buttons that mutate battle state. They stay disabled while the turn loop is not
-## waiting for a player action, because that is the only moment it can accept one.
+# Buttons that mutate battle state. They stay disabled while the turn loop is not
+# waiting for a player action, because that is the only moment it can accept one.
 var _gated_buttons: Array[Button] = []
-## Payload (scope/slot) of each entry in `_target_selector`, in the same order.
 var _target_entries: Array[Dictionary] = []
-## Labels currently in `_target_selector`, so an unchanged unit list is not rebuilt.
+# Labels currently in `_target_selector`, so an unchanged unit list is not rebuilt.
 var _target_labels: PackedStringArray = PackedStringArray()
-## Flags tab: one toggle per staged flag (Core/FeatureFlags.gd), rebuilt only when the
-## flag set changes so a refresh does not churn the node tree.
+# Flags tab: one toggle per staged flag (Core/FeatureFlags.gd), rebuilt only when the
+# flag set changes so a refresh does not churn the node tree.
 var _flags_hint: Label
 var _flags_list: VBoxContainer
 var _flag_labels: PackedStringArray = PackedStringArray()
@@ -220,7 +213,6 @@ func show_tab(title: String) -> bool:
 
 
 #region Private Methods
-## Bottom-left, sitting directly on top of the button that opens it.
 func _seat_above_bottom_left() -> void:
 	anchor_left = 0.0
 	anchor_right = 0.0
@@ -232,9 +224,9 @@ func _seat_above_bottom_left() -> void:
 	offset_bottom = -SEAT_BOTTOM
 
 
-## Slides the panel by a mouse delta. Offsets are moved instead of `position`, so the
-## panel keeps its bottom-left anchoring, and the result is clamped so the whole panel
-## always stays inside the viewport (it can never be dragged out of reach).
+# Slides the panel by a mouse delta. Offsets are moved instead of `position`, so the
+# panel keeps its bottom-left anchoring, and the result is clamped so the whole panel
+# always stays inside the viewport (it can never be dragged out of reach).
 func _move_by(delta: Vector2) -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
 	var width: float = maxf(size.x, custom_minimum_size.x)
@@ -248,8 +240,6 @@ func _move_by(delta: Vector2) -> void:
 	offset_bottom = top + height
 
 
-## Dark slab with an accent border and square corners, matched to SkillTooltipPopup and
-## the hover tooltips (HudTooltip).
 func _apply_chrome() -> void:
 	var box := StyleBoxFlat.new()
 	box.bg_color = PANEL_BG
@@ -305,8 +295,8 @@ func _build_layout() -> void:
 	_build_flags_tab(tabs)
 
 
-## Overflow stress: spawning ignores `max_hand_size` on purpose, so a tester can see
-## how the hand row lays out 10, 15 or 20+ cards.
+# Overflow stress: spawning ignores `max_hand_size` on purpose, so a tester can see
+# how the hand row lays out 10, 15 or 20+ cards.
 func _build_cards_tab(tabs: TabContainer) -> void:
 	var page := _make_tab(tabs, "Cards")
 
@@ -449,9 +439,9 @@ func _build_units_tab(tabs: TabContainer) -> void:
 	battle_row.add_child(_make_button("Clear wave", CMD_CLEAR_WAVE))
 
 
-## Screen-level tools: the result cutscene is otherwise only reachable by actually
-## winning or losing, so its previews live in their own tab instead of being buried
-## under the unit tools.
+# Screen-level tools: the result cutscene is otherwise only reachable by actually
+# winning or losing, so its previews live in their own tab instead of being buried
+# under the unit tools.
 func _build_screen_tab(tabs: TabContainer) -> void:
 	var page := _make_tab(tabs, "Screen")
 
@@ -462,9 +452,9 @@ func _build_screen_tab(tabs: TabContainer) -> void:
 	result_row.add_child(_make_button("Preview defeat", CMD_SHOW_DEFEAT))
 
 
-## Staged feature flags (Core/FeatureFlags.gd): flip one for this run to see what it
-## does. The flip travels as a normal debug command, so the run is flagged as
-## tester-touched and a manual experiment never lands in a balance view.
+# Staged feature flags (Core/FeatureFlags.gd): flip one for this run to see what it
+# does. The flip travels as a normal debug command, so the run is flagged as
+# tester-touched and a manual experiment never lands in a balance view.
 func _build_flags_tab(tabs: TabContainer) -> void:
 	var page := _make_tab(tabs, "Flags")
 
@@ -476,8 +466,8 @@ func _build_flags_tab(tabs: TabContainer) -> void:
 	page.add_child(_flags_list)
 
 
-## One toggle per flag. The rows are rebuilt only when the flag *set* changes; a value
-## change just moves a check, so a refresh cannot steal a click mid-press.
+# One toggle per flag. The rows are rebuilt only when the flag *set* changes; a value
+# change just moves a check, so a refresh cannot steal a click mid-press.
 func _rebuild_flags(snapshot: Dictionary) -> void:
 	if _flags_list == null:
 		return
@@ -542,8 +532,6 @@ func _flag_enabled(flags: Dictionary, flag_name: String) -> bool:
 	return false
 
 
-## The flag's own description, which the data gate requires it to have: it is what the
-## experiment is trying to find out.
 func _flag_tooltip(flags: Dictionary, flag_name: String) -> String:
 	var raw: Variant = flags.get(flag_name, {})
 	if not (raw is Dictionary):
@@ -591,7 +579,7 @@ func _make_row() -> GridContainer:
 	return row
 
 
-## A button that mutates battle state, so `set_gameplay_enabled` gates it.
+# A button that mutates battle state, so `set_gameplay_enabled` gates it.
 func _make_gated_button(label: String, on_press: Callable) -> Button:
 	var button := Button.new()
 	button.text = label
@@ -603,17 +591,14 @@ func _make_gated_button(label: String, on_press: Callable) -> Button:
 	return button
 
 
-## Fires `command` with a fixed payload.
 func _make_button(label: String, command: String, args: Dictionary = {}) -> Button:
 	return _make_gated_button(label, _on_action_pressed.bind(command, args))
 
 
-## Fires `command` with the payload plus the selected target's scope/slot.
 func _make_unit_button(label: String, command: String, args: Dictionary = {}) -> Button:
 	return _make_gated_button(label, _on_unit_action_pressed.bind(command, args))
 
 
-## Scope/slot payload of the selected target, or {} when nothing is selected.
 func _current_target_args() -> Dictionary:
 	var index: int = _target_selector.selected
 	if index < 0 or index >= _target_entries.size():
@@ -621,8 +606,8 @@ func _current_target_args() -> Dictionary:
 	return _target_entries[index].duplicate()
 
 
-## Rebuilds the target list only when the labels actually changed, so a refresh
-## never steals the tester's selection or flickers an open dropdown.
+# Rebuilds the target list only when the labels actually changed, so a refresh
+# never steals the tester's selection or flickers an open dropdown.
 func _rebuild_targets(targets: Array[Dictionary]) -> void:
 	_target_entries = targets.duplicate()
 	var labels := PackedStringArray()
@@ -640,8 +625,8 @@ func _rebuild_targets(targets: Array[Dictionary]) -> void:
 		_target_selector.select(clampi(previous, 0, _target_selector.item_count - 1))
 
 
-## Reads an int out of the read-only snapshot the scene hands down. Values arrive
-## as Variants, so they are coerced instead of cast.
+# Reads an int out of the read-only snapshot the scene hands down. Values arrive
+# as Variants, so they are coerced instead of cast.
 func _snap_int(snapshot: Dictionary, key: String, fallback: int) -> int:
 	var raw: Variant = snapshot.get(key, fallback)
 	if raw is int:
@@ -662,8 +647,8 @@ func _snap_int(snapshot: Dictionary, key: String, fallback: int) -> int:
 
 
 #region Signal Handlers
-## Header drag. Godot keeps routing motion to the control that was pressed while a
-## button is held, so the drag keeps working even when the cursor leaves the panel.
+# Header drag. Godot keeps routing motion to the control that was pressed while a
+# button is held, so the drag keeps working even when the cursor leaves the panel.
 func _on_header_gui_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT:
@@ -682,8 +667,8 @@ func _on_action_pressed(command: String, args: Dictionary) -> void:
 	debug_command_requested.emit(command, args.duplicate())
 
 
-## Stamps the selected target onto the payload. Without a selection the tool does
-## nothing, so a malformed payload can never fall back to "every unit".
+# Stamps the selected target onto the payload. Without a selection the tool does
+# nothing, so a malformed payload can never fall back to "every unit".
 func _on_unit_action_pressed(command: String, args: Dictionary) -> void:
 	var payload: Dictionary = _current_target_args()
 	if payload.is_empty():

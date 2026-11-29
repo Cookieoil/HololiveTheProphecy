@@ -7,9 +7,6 @@ extends SceneTree
 ##   godot --headless --path . --script res://Tools/check_scripts.gd
 ##
 ## Exit code 0 = every script compiled, 1 = at least one script failed to load.
-##
-## @author TheGreatJellyfish
-## @version 11/17/2026
 
 #region Constants
 ## Folders that are not part of the shipped game code (vendor, scratch, output).

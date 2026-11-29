@@ -1,4 +1,3 @@
-# res://Scenes/HUD/OutlineGlow.gd
 class_name OutlineGlow
 extends ColorRect
 ## outer light border with scrolling sub-surface energy texture.

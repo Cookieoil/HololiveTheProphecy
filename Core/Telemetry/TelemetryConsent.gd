@@ -11,9 +11,6 @@ extends RefCounted
 ## user:// (never in res://), so the last answer survives a restart and can be
 ## re-read when a battle starts; `CONSENT_VERSION` marks which disclosure wording the
 ## stored answer belongs to.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 #region Enums
 enum Status {
@@ -47,15 +44,14 @@ var decided_at_unix: float = 0.0
 #endregion
 
 #region Private Variables
-## True once the player has answered in *this* launch. A stored "granted" from an
-## earlier session must never be enough on its own: the recorder waits for this
-## launch's answer, which is what guarantees nothing is collected before the player
-## has been asked.
+# True once the player has answered in *this* launch. A stored "granted" from an
+# earlier session must never be enough on its own: the recorder waits for this
+# launch's answer, which is what guarantees nothing is collected before the player
+# has been asked.
 static var _answered_this_launch: bool = false
 #endregion
 
 #region Lifecycle Methods
-## Loads the stored answer, or starts UNDECIDED when nothing was saved yet.
 func _init(path: String = DEFAULT_PATH) -> void:
 	storage_path = path
 	load_from_path(storage_path)

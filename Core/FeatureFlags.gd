@@ -16,9 +16,6 @@ extends RefCounted
 ## Precedence, highest first: an explicit override (a tester tool or a test) wins;
 ## then the `enabled` kill switch; then the rollout percentage. An unknown flag is
 ## always off, so a typo can never switch something on.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 #region Constants
 const KEY_FLAGS: String = "flags"
@@ -142,9 +139,6 @@ static func is_active(flags: Dictionary, flag_name: String) -> bool:
 #endregion
 
 #region Private Methods
-## Reads one flag entry, collecting a message per problem it finds. A missing
-## description is an error on purpose: an undocumented experiment is a decision
-## nobody can revisit.
 static func _normalize_entry(flag_name: String, entry: Dictionary, errors: PackedStringArray) -> Dictionary:
 	for key: Variant in entry.keys():
 		var entry_key: String = str(key)
@@ -192,12 +186,12 @@ static func _is_valid_name(flag_name: String) -> bool:
 	return regex.search(flag_name) != null
 
 
-## Reads `rollout_percent` strictly: a whole number, 0..BUCKETS.
-##
-## Anything else - a string, a bool (which GDScript does not treat as a number), a
-## fraction, a value out of range - is an error and resolves to 0. Failing closed
-## matters here: the old fallback was DEFAULT_ROLLOUT, so an unreadable value meant
-## a full rollout to every player.
+# Reads `rollout_percent` strictly: a whole number, 0..BUCKETS.
+#
+# Anything else - a string, a bool (which GDScript does not treat as a number), a
+# fraction, a value out of range - is an error and resolves to 0. Failing closed
+# matters here: the old fallback was DEFAULT_ROLLOUT, so an unreadable value meant
+# a full rollout to every player.
 static func _read_rollout(flag_name: String, raw: Variant, errors: PackedStringArray) -> int:
 	var number: float = 0.0
 	if raw is int:
@@ -228,7 +222,6 @@ static func _read_rollout(flag_name: String, raw: Variant, errors: PackedStringA
 	return percent
 
 
-## FNV-1a over the UTF-8 bytes, masked back to 32 bits.
 static func _fnv1a(text: String) -> int:
 	var hash_value: int = FNV_OFFSET
 	for byte: int in text.to_utf8_buffer():

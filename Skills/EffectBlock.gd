@@ -8,9 +8,6 @@ extends SkillEffect
 ##  Phase 2: Check Conditions
 ##  Phase 3: Resolve Values
 ##  Phase 4: Execute Action
-##
-## @author TheGreatJellyfish
-## @version 6/3/2026
 
 #region Shared Enums
 ## How to pick targets for this effect:
@@ -110,8 +107,8 @@ enum CardModType {
 #endregion
 
 #region Helpers
-## A unit's name in its side's colour. It stays here because it is the adapter that knows
-## a `Unit` (its display name and side); the colouring rule itself lives in ColorUtils.
+# A unit's name in its side's colour. It stays here because it is the adapter that knows
+# a `Unit` (its display name and side); the colouring rule itself lives in ColorUtils.
 func _color_unit(unit: Unit) -> String:
 	return ColorUtils.unit_name(unit.data.display_name, unit.is_ally)
 #endregion
@@ -153,16 +150,12 @@ func _resolve_targets(ctx: SkillContext) -> Array[Unit]:
 			ctx.targets = results
 			return results
 			
-		# if ally -> get all enemies
-		# if enemy -> get all allies
 		TargetMode.ALL_ENEMIES:
 			var arr := ctx.game_state.get_living_enemies() if ctx.caster.is_ally \
 						else ctx.game_state.get_living_allies()
 			ctx.targets = arr
 			return arr
 				
-		# if ally -> get all allies
-		# if enemy -> get all enemies
 		TargetMode.ALL_ALLIES:
 			var arr := ctx.game_state.get_living_allies() if ctx.caster.is_ally \
 						else ctx.game_state.get_living_enemies()
@@ -451,8 +444,6 @@ func _apply_modifier(ctx: SkillContext, targets: Array[Unit], value: int) -> voi
 		])
 
 
-## Presentation cue: shows the player which cards the game picked for them
-## (auto_top_n / auto_highest) since no prompt was shown.
 func _flash_auto_selected(ctx: SkillContext, cards: Array[Card]) -> void:
 	if cards.is_empty() or not ctx.flash_cards.is_valid():
 		return
@@ -569,8 +560,6 @@ func _set_next_skill_bonus(ctx: SkillContext, value: int) -> void:
 	ctx.log("Next skill played this turn gains %s value." % val_str)
 
 
-## Applies a buff/debuff status to the resolved targets. The resolved value is
-## used as the number of stacks (or rounds) added.
 func _apply_status(ctx: SkillContext, targets: Array[Unit], value: int) -> void:
 	var id: String = status_id.strip_edges().to_lower()
 	if id.is_empty():
@@ -606,7 +595,6 @@ func _raise_max_hp(ctx: SkillContext, targets: Array[Unit], value: int) -> void:
 func get_description() -> String:
 	var parts: PackedStringArray = []
 
-	# Condition prefix
 	if condition != Condition.NONE:
 		var cond_raw: String = Condition.keys()[condition]
 		var cond_name: String = cond_raw.replace("_", " ").to_lower()
@@ -615,27 +603,23 @@ func get_description() -> String:
 		else:
 			parts.append("If %s:" % cond_name)
 
-	# Action verb
 	var action_raw: String = Action.keys()[action_type]
 	var action_name: String = action_raw.replace("_", " ").capitalize()
 	if action_type == Action.APPLY_STATUS and not status_id.strip_edges().is_empty():
 		action_name = "%s (%s)" % [action_name, status_id.strip_edges()]
 	parts.append(action_name)
 
-	# Value description
 	if action_type not in [Action.DISCARD_CARD, Action.DRAW_CARD]:
 		var val_desc := _describe_value()
 		if val_desc != "":
 			parts.append(val_desc)
 
-	# Draw/discard count
 	if action_type == Action.DRAW_CARD:
 		parts.append("%d card(s)" % card_count)
 	elif action_type == Action.DISCARD_CARD:
 		var card_sel_raw: String = CardSelectMode.keys()[card_select_mode]
 		parts.append("(%s)" % card_sel_raw.to_lower())
 
-	# Target description
 	if target_mode != TargetMode.NONE:
 		var target_raw: String = TargetMode.keys()[target_mode]
 		var target_name: String = target_raw.replace("_", " ").to_lower()

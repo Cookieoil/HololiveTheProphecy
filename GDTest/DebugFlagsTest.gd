@@ -3,9 +3,6 @@ extends GdUnitTestSuite
 ## Locks the debug palette's Flags tab (Scenes/HUD/DebugMenuPopup.gd): it renders one
 ## toggle per staged flag from the snapshot, it is gated like every other mutating
 ## tool, and it *asks* for a change with `set_flag` instead of touching the run.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 const FLAG_NAME: String = "exp"
 

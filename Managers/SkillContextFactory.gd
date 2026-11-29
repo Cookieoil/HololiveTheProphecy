@@ -7,9 +7,6 @@ extends RefCounted
 ## Extracted from Managers/GameManager.gd, which now hands it the board per call (the same
 ## shape as Managers/DebugCommandRunner.gd), so the turn machine reads as a turn machine
 ## and these closures read as closures. Pure logic: no node, no state of its own.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 
 #region Public Methods
@@ -31,7 +28,6 @@ static func build_ally_context(
 		ui.show_message("  %s bonus value from Buff!" % bonus_str)
 		state.next_skill_bonus = 0
 
-	# Pick_n_target:
 	ctx.pick_n_target = func(count: int, filter: Callable) -> Array[Unit]:
 		var candidates: Array[Unit] = []
 		for u: Unit in state.allies:
@@ -47,7 +43,6 @@ static func build_ally_context(
 		telemetry.note_pick_target(candidates, count, picked, Time.get_ticks_msec() - started_ms)
 		return picked
 
-	# Pick_n_card:
 	ctx.pick_n_card = func(count: int, filter: Callable) -> Array[Card]:
 		var candidates: Array[Card] = []
 		for c: Card in state.hand:

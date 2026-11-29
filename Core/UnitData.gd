@@ -1,9 +1,6 @@
 class_name UnitData
 extends Resource
 ## Template definition for a unit type.
-##
-## @author TheGreatJellyfish
-## @version 5/11/2026
 
 ## Stable id from allies.json / enemies.json (e.g. "striker", "boss_enemy").
 ## Unlike display_name it is never localised or overridden by a wave, so

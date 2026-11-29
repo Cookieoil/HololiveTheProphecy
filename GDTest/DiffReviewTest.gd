@@ -4,11 +4,7 @@ extends GdUnitTestSuite
 ## Tools/DiffReviewParser.gd and the rendering in Tools/DiffReviewFormatter.gd. Each
 ## fixture is an inline unified diff, so the test never depends on the shape of the
 ## current branch and the expected line numbers are meaningful rather than incidental.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
-## Rule names of every finding in the result, blocking first.
 func _rules(result: Dictionary) -> PackedStringArray:
 	var names: PackedStringArray = PackedStringArray()
 	for section: String in ["blocking", "advisory"]:
@@ -20,7 +16,6 @@ func _rules(result: Dictionary) -> PackedStringArray:
 	return names
 
 
-## The `where` of the first finding with this rule, or "".
 func _where(result: Dictionary, rule: String) -> String:
 	for section: String in ["blocking", "advisory"]:
 		for raw: Variant in CodeIndexParser.dict_array(result, section):
@@ -36,7 +31,6 @@ func _review(fixture: String, strict: bool = false) -> Dictionary:
 	return DiffReviewParser.review(fixture, {"strict": strict})
 
 
-## A banned API added twice, with the line above as context (git always supplies it).
 func _banned_fixture() -> String:
 	return "\n".join([
 		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
@@ -87,8 +81,8 @@ func _api_fixture(document: bool) -> String:
 	return "\n".join(lines)
 
 
-## A Core/ purity break; the paired test keeps `untested_change` out of the picture,
-## so only one rule can be promoted.
+# A Core/ purity break; the paired test keeps `untested_change` out of the picture,
+# so only one rule can be promoted.
 func _core_fixture() -> String:
 	return "\n".join([
 		"diff --git a/Core/Thing.gd b/Core/Thing.gd",
@@ -271,7 +265,6 @@ func test_test_suite_methods_are_not_treated_as_public_api() -> void:
 	assert_bool(_rules(_review(fixture)).has("undocumented_api")).is_false()
 
 
-## A trunk-only change: Core/ is where a wrong line reaches every player.
 func _trunk_fixture() -> String:
 	return "\n".join([
 		"diff --git a/Core/GameState.gd b/Core/GameState.gd",
@@ -284,7 +277,6 @@ func _trunk_fixture() -> String:
 	])
 
 
-## Leaf game code: one isolated HUD widget.
 func _leaf_fixture() -> String:
 	return "\n".join([
 		"diff --git a/Scenes/HUD/HudTooltip.gd b/Scenes/HUD/HudTooltip.gd",
@@ -297,7 +289,6 @@ func _leaf_fixture() -> String:
 	])
 
 
-## Neither trunk nor leaf game code: a tool and a generated docs page.
 func _tooling_fixture() -> String:
 	return "\n".join([
 		"diff --git a/Tools/Thing.gd b/Tools/Thing.gd",
@@ -317,7 +308,6 @@ func _tooling_fixture() -> String:
 	])
 
 
-## A features.json edit: a flag enabled at a full rollout, or staged behind a canary.
 func _feature_fixture(staged: bool) -> String:
 	var lines: Array[String] = [
 		"diff --git a/Data/json/features.json b/Data/json/features.json",
@@ -339,7 +329,6 @@ func _feature_fixture(staged: bool) -> String:
 	return "\n".join(lines)
 
 
-## A new test method in GDTest/, with or without an assertion in its body.
 func _test_fixture(with_assert: bool) -> String:
 	var lines: Array[String] = [
 		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
@@ -365,7 +354,6 @@ func test_review_tier_covers_folders_files_and_measured_fan_in() -> void:
 	assert_str(DiffReviewParser.review_tier("Scenes/Cards/HandBar.gd", measured)).is_equal("leaf")
 
 
-## A diff that adds `count` plain lines to one file, for the size rule.
 func _bulk_fixture(path_value: String, count: int) -> String:
 	var lines: Array[String] = [
 		"diff --git a/%s b/%s" % [path_value, path_value],
@@ -653,3 +641,83 @@ func test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() ->
 	assert_bool(_rules(strict).has("assertionless_test")).is_true()
 	var covered: Dictionary = _review(_test_fixture(true))
 	assert_bool(_rules(covered).has("assertionless_test")).is_false()
+
+
+# A diff that adds `added` to one script, with `before` as the line above it.
+func _comment_fixture(added: String, before: String = " pass") -> String:
+	return "\n".join([
+		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
+		"--- a/Scenes/Thing.gd",
+		"+++ b/Scenes/Thing.gd",
+		"@@ -10,1 +10,2 @@",
+		before,
+		"+" + added,
+		"",
+	])
+
+
+func test_junk_comments_are_flagged_on_the_added_line() -> void:
+	var banner: Dictionary = _review(_comment_fixture("# === Glow === "))
+	assert_bool(_rules(banner).has("junk_comment")).is_true()
+	assert_str(_where(banner, "junk_comment")).is_equal("Scenes/Thing.gd:11")
+	assert_bool(_rules(_review(_comment_fixture("# --- Helpers ---"))).has("junk_comment")).is_true()
+	assert_bool(_rules(_review(_comment_fixture("## @author Someone"))).has("junk_comment")).is_true()
+	assert_bool(_rules(_review(_comment_fixture("# CardUI.gd"))).has("junk_comment")).is_true()
+	assert_bool(_rules(_review(_comment_fixture("# temporary workaround for the race"))).has("junk_comment")).is_true()
+	assert_bool(_rules(_review(_comment_fixture("# var unused: int = 1"))).has("junk_comment")).is_true()
+
+
+## A `#` line that states a real constraint is the point of the rule, not a victim of it.
+func test_a_why_comment_is_not_junk() -> void:
+	assert_bool(_rules(_review(_comment_fixture("# The engine fires `changed` twice, so ignore the echo."))).has("junk_comment")).is_false()
+	assert_bool(_rules(_review(_comment_fixture("value_cap: int = -1 # -1 = no cap"))).has("junk_comment")).is_false()
+	assert_bool(_rules(_review(_comment_fixture("#region Constants"))).has("junk_comment")).is_false()
+	assert_bool(_rules(_review(_comment_fixture("## A public contract."))).has("junk_comment")).is_false()
+
+
+## The generator drops a private function's doc, so publishing one is writing to /dev/null.
+func test_a_doc_block_on_a_private_declaration_is_flagged() -> void:
+	var fixture: String = "\n".join([
+		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
+		"--- a/Scenes/Thing.gd",
+		"+++ b/Scenes/Thing.gd",
+		"@@ -10,1 +10,3 @@",
+		" pass",
+		"+## Reads the thing.",
+		"+func _read_thing() -> void:",
+		"",
+	])
+	assert_bool(_rules(_review(fixture)).has("junk_comment")).is_true()
+	var public_fixture: String = "\n".join([
+		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
+		"--- a/Scenes/Thing.gd",
+		"+++ b/Scenes/Thing.gd",
+		"@@ -10,1 +10,3 @@",
+		" pass",
+		"+## Reads the thing.",
+		"+func read_thing() -> void:",
+		"",
+	])
+	assert_bool(_rules(_review(public_fixture)).has("junk_comment")).is_false()
+
+
+## A fixture that feeds the parser a comment-shaped *string* is data, not a comment.
+func test_a_comment_inside_a_string_literal_is_not_flagged() -> void:
+	var fixture: String = "\n".join([
+		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
+		"--- a/GDTest/ThingTest.gd",
+		"+++ b/GDTest/ThingTest.gd",
+		"@@ -1,1 +1,2 @@",
+		" pass",
+		"+\tvar line: String = \"# === banner ===\"",
+		"",
+	])
+	assert_bool(_rules(_review(fixture)).has("junk_comment")).is_false()
+
+
+func test_junk_comment_is_advisory_until_strict() -> void:
+	var advisory: Dictionary = _review(_comment_fixture("# === Glow ==="))
+	assert_int(DiffReviewParser.exit_code(advisory)).is_equal(0)
+	var strict: Dictionary = _review(_comment_fixture("# === Glow ==="), true)
+	assert_int(DiffReviewParser.exit_code(strict)).is_equal(1)
+	assert_bool(_rules(strict).has("junk_comment")).is_true()

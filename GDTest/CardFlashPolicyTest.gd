@@ -6,9 +6,6 @@ extends GdUnitTestSuite
 ##
 ## The interactive pick prompt never flashes: its cards stay lit until the player
 ## clicks (see BattleScene.ask_pick_cards).
-##
-## @author TheGreatJellyfish
-## @version 11/17/2026
 
 
 ## Test double that records the flash requests GameManager makes.
@@ -23,7 +20,6 @@ class RecordingUI extends GameUI:
 		last_hostile = hostile
 
 
-## Builds a manager with a hand of the given card values plus a recording UI.
 func _make_manager(hand_values: Array[int]) -> GameManager:
 	var manager: GameManager = GameManager.new()
 	add_child(manager)

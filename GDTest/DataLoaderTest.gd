@@ -9,13 +9,9 @@ extends GdUnitTestSuite
 ## The loader keeps its error list in a static, so every helper here resets it first
 ## (`DataLoader.reload()`); otherwise a previous test's diagnostics would still be in it
 ## and the next test would pass for the wrong reason.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 
 #region Helpers
-## A config.json that produces no diagnostics at all.
 func _valid_config() -> Dictionary:
 	return {
 		"hand_size": 7,
@@ -28,21 +24,19 @@ func _valid_config() -> Dictionary:
 	}
 
 
-## `_valid_config()` with `key` replaced (or added).
 func _config_with(key: String, value: Variant) -> Dictionary:
 	var config: Dictionary = _valid_config()
 	config[key] = value
 	return config
 
 
-## `_valid_config()` without `key`, so the fallback path is what is under test.
+# `_valid_config()` without `key`, so the fallback path is what is under test.
 func _config_without(key: String) -> Dictionary:
 	var config: Dictionary = _valid_config()
 	config.erase(key)
 	return config
 
 
-## `_valid_config()` without several keys, for a test that overrides them itself.
 func _config_without_all(keys: PackedStringArray) -> Dictionary:
 	var config: Dictionary = _valid_config()
 	for key: String in keys:
@@ -54,7 +48,6 @@ func _config_without_all(keys: PackedStringArray) -> Dictionary:
 const TURN_BUDGET_KEYS: PackedStringArray = ["hand_size", "actions_per_turn", "merges_per_turn"]
 
 
-## The unit registry an ally id resolves against.
 func _units() -> Dictionary:
 	var data: UnitData = UnitData.new()
 	data.unit_id = "striker"
@@ -63,14 +56,13 @@ func _units() -> Dictionary:
 	return units
 
 
-## The config `config_json` builds to, with the loader's static error list reset first.
 func _build(config_json: Dictionary, units: Dictionary = {}) -> Dictionary:
 	DataLoader.reload()
 	return DataLoader._build_config(config_json, units)
 
 
-## Every diagnostic building `config_json` produced, as one string so a failure shows
-## what was actually reported.
+# Every diagnostic building `config_json` produced, as one string so a failure shows
+# what was actually reported.
 func _error_text(config_json: Dictionary, units: Dictionary = {}) -> String:
 	_build(config_json, units)
 	return "\n".join(DataLoader.get_errors())

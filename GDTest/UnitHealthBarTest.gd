@@ -11,9 +11,6 @@ extends GdUnitTestSuite
 ##
 ## `UnitHealthBar` is a plain `RefCounted`, so every one of these runs headless with no
 ## scene, no sprite and no board.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 ## One frame at 60 a second: the delta the bar is stepped with in these checks.
 const FRAME: float = 1.0 / 60.0
@@ -30,12 +27,11 @@ func _unit(max_hp: int = 100, is_ally: bool = true) -> Unit:
 	return Unit.new(data, 0)
 
 
-## The delays a `UnitUI` would read off its sprite; zero unless a check needs otherwise.
+# The delays a `UnitUI` would read off its sprite; zero unless a check needs otherwise.
 func _delays(death: float = 0.0) -> Dictionary:
 	return {"hit_flash": 0.0, "death": death}
 
 
-## Steps the bar for `frames` frames at 60 a second.
 func _run(bar: UnitHealthBar, unit: Unit, frames: int, delays: Dictionary = {}) -> void:
 	var step_delays: Dictionary = delays if not delays.is_empty() else _delays()
 	for _i: int in frames:

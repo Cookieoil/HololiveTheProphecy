@@ -10,13 +10,9 @@ extends GdUnitTestSuite
 ## exercised against a hand-built bundle with no files, no scene tree and no exit code. The
 ## anchor is `test_the_valid_bundle_is_clean`: if that ever fails, every "X is an error"
 ## assertion below it is meaningless, so it is asserted first and asserted hard.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 
 #region Fixtures
-## One effect that trips nothing: a single-target damage effect on a card value.
 func _effect(effect_id: int, extra: Dictionary = {}) -> Dictionary:
 	var effect: Dictionary = {
 		"effect_id": effect_id,
@@ -43,8 +39,8 @@ func _effect(effect_id: int, extra: Dictionary = {}) -> Dictionary:
 	return effect
 
 
-## A skill that trips nothing. `merged_description` is present but empty on purpose:
-## its absence is a warning, so leaving it out would pollute every other assertion.
+# A skill that trips nothing. `merged_description` is present but empty on purpose:
+# its absence is a warning, so leaving it out would pollute every other assertion.
 func _skill(effects: Array, extra: Dictionary = {}) -> Dictionary:
 	var skill: Dictionary = {
 		"display_name": "Skill",
@@ -74,8 +70,6 @@ func _unit(is_enemy: bool, skill_id: String, extra: Dictionary = {}) -> Dictiona
 	return unit
 
 
-## The smallest bundle that trips nothing at all - no errors and no warnings. Every
-## test below is this bundle with exactly one thing broken.
 func _valid_bundle() -> Dictionary:
 	return {
 		"skills": {
@@ -99,7 +93,7 @@ func _valid_bundle() -> Dictionary:
 
 
 #region Helpers
-## Runs the rules over one bundle with a fresh engine, so nothing leaks between tests.
+# Runs the rules over one bundle with a fresh engine, so nothing leaks between tests.
 func _report(bundle: Dictionary) -> Dictionary:
 	var validator: GameDataValidator = GameDataValidator.new()
 	auto_free(validator)
@@ -161,7 +155,6 @@ func _with_wave(patch: Dictionary) -> Dictionary:
 	return bundle
 
 
-## The valid bundle with the striker's first effect patched.
 func _with_effect(patch: Dictionary) -> Dictionary:
 	var bundle: Dictionary = _valid_bundle()
 	var skills: Dictionary = bundle["skills"]
@@ -172,7 +165,6 @@ func _with_effect(patch: Dictionary) -> Dictionary:
 	return bundle
 
 
-## The valid bundle with one more effect appended to the striker's skill.
 func _with_extra_effect(effect: Dictionary) -> Dictionary:
 	var bundle: Dictionary = _valid_bundle()
 	var skills: Dictionary = bundle["skills"]
@@ -663,7 +655,7 @@ func test_an_unknown_wave_transition_mode_is_an_error() -> void:
 
 
 #region Reporter (annotations and the job summary)
-## Two skills, each with one effect, so the locator has a second occurrence to skip.
+# Two skills, each with one effect, so the locator has a second occurrence to skip.
 func _skills_text() -> String:
 	return """{
 	"striker_1": {

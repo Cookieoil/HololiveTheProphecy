@@ -3,9 +3,6 @@ extends GdUnitTestSuite
 ## Tests for the MOBA-style pure-skill rework of all ally kits.
 ## Covers: shield-slam, hand-scaling, value-positive buff, self-shield cleave,
 ## and the corrected SkillPreviewFormatter token substitution.
-##
-## @author TheGreatJellyfish
-## @version 11/25/2026
 
 #region Helpers
 func _make_enemy_skill() -> SkillData:

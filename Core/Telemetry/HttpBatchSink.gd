@@ -9,9 +9,6 @@ extends JsonlFileSink
 ## can never list a half-written run, never upload a battle without its
 ## `run_ended`, and never try to rename a file that is still open (which fails on
 ## Windows with the write handle held).
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 #region Constants
 const OUTBOX_DIR: String = "user://telemetry/outbox"

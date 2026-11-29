@@ -6,9 +6,6 @@ extends GdUnitTestSuite
 ##   - HP numbers (damage, HP lost, remaining HP, healed, total HP) in the HP orange
 ##   - Shield numbers in the shield blue, the running total included
 ##   - the unit a line is about in its own side's colour
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 ## The tags the messages must carry, pinned as literals on purpose: moving a battle-log
 ## colour is a deliberate act, and this is the check that notices it.
@@ -28,8 +25,8 @@ func _make_unit(display_name: String, is_enemy: bool) -> Unit:
 	return Unit.new(data)
 
 
-## A block aimed at the units already cached on the context, so one effect can be driven
-## at one target without a target prompt or a card.
+# A block aimed at the units already cached on the context, so one effect can be driven
+# at one target without a target prompt or a card.
 func _make_block(action: String, value: int) -> EffectBlock:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = DataLoader.ACTION_MAP[action]
@@ -46,7 +43,6 @@ func _make_context(caster: Unit, target: Unit) -> SkillContext:
 	return ctx
 
 
-## Runs one effect and returns the log lines it wrote.
 func _run(block: EffectBlock, ctx: SkillContext) -> Array[String]:
 	var logged: Array[String] = []
 	ctx.log_message = func(message: String) -> void:

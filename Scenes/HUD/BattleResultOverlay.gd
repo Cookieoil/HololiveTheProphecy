@@ -1,4 +1,3 @@
-# res://Scenes/HUD/BattleResultOverlay.gd
 class_name BattleResultOverlay
 extends Control
 ## End-of-battle cutscene, staged like a big-budget result screen.
@@ -23,9 +22,6 @@ extends Control
 ## Both emblems are placeholder art until the hand-drawn icons land, so they are
 ## exported and can be swapped from the inspector (set `raw_emblem_mode` to draw
 ## finished art untouched).
-##
-## @author TheGreatJellyfish
-## @version 11/25/2026
 
 #region Signals
 ## The player pressed "Play Again". The owner decides how to restart the battle
@@ -226,9 +222,9 @@ func _build_ui() -> void:
 	prompt_row.add_child(_prompt)
 
 
-## The emblem with the title lapped over its bottom edge, as one mark. The emblem
-## gets no tile of its own and the title no slab; the title is added last so it
-## draws on top, with the ghost imprint between the two.
+# The emblem with the title lapped over its bottom edge, as one mark. The emblem
+# gets no tile of its own and the title no slab; the title is added last so it
+# draws on top, with the ghost imprint between the two.
 func _build_mark() -> Control:
 	_mark = VBoxContainer.new()
 	_mark.name = "Mark"
@@ -266,8 +262,6 @@ func _build_mark() -> Control:
 	return _mark
 
 
-## A centred display label. The tracking comes from the FontVariation, which is
-## what turns the default font into cinema lettering.
 func _build_title_label(label_name: String, variation: FontVariation) -> Label:
 	var label := Label.new()
 	label.name = label_name
@@ -279,8 +273,6 @@ func _build_title_label(label_name: String, variation: FontVariation) -> Label:
 	return label
 
 
-## Applies the Victory or Defeat look: the scene grade, the seal's ink and the
-## title's tone.
 func _configure(victory: bool) -> void:
 	var grade: Color = VICTORY_GRADE if victory else DEFEAT_GRADE
 	var seal: Color = VICTORY_SEAL if victory else DEFEAT_SEAL
@@ -299,8 +291,8 @@ func _configure(victory: bool) -> void:
 	_title_ghost.add_theme_color_override("font_color", title_color)
 
 
-## Puts every animated value back to its pre-reveal pose, so a second cutscene in
-## the same scene always starts from the same place.
+# Puts every animated value back to its pre-reveal pose, so a second cutscene in
+# the same scene always starts from the same place.
 func _reset_cutscene_pose() -> void:
 	_backdrop.modulate.a = 0.0
 	_set_band_open(0.0)
@@ -313,9 +305,9 @@ func _reset_cutscene_pose() -> void:
 	_prompt.modulate.a = 0.0
 
 
-## The ghost imprint runs on its own tween: it appears with the mark, drifts
-## outward for much longer than the mark takes to settle, then thins away. Kept
-## apart from the main tween so the two never fight over the same property.
+# The ghost imprint runs on its own tween: it appears with the mark, drifts
+# outward for much longer than the mark takes to settle, then thins away. Kept
+# apart from the main tween so the two never fight over the same property.
 func _start_ghost_tween() -> void:
 	_ghost_tween = create_tween()
 	_ghost_tween.set_parallel(true)
@@ -337,8 +329,8 @@ func _set_band_open(value: float) -> void:
 	_backdrop_mat.set_shader_parameter("band_open", value)
 
 
-## The backdrop blur is measured in pixels, so the shader needs the viewport size
-## (canvas_item shaders have no SCREEN_PIXEL_SIZE to read it from).
+# The backdrop blur is measured in pixels, so the shader needs the viewport size
+# (canvas_item shaders have no SCREEN_PIXEL_SIZE to read it from).
 func _sync_screen_size() -> void:
 	if _backdrop_mat != null:
 		_backdrop_mat.set_shader_parameter("screen_size", get_viewport_rect().size)
@@ -352,13 +344,11 @@ func _set_title_tracking(value: float) -> void:
 	_title_variation.spacing_glyph = int(roundf(value))
 
 
-## Keeps the settle-in scale centred on the mark and the prompt.
 func _sync_column_pivot() -> void:
 	if _column != null:
 		_column.pivot_offset = _column.size * 0.5
 
 
-## Keeps the ghost imprint's drift centred on the title.
 func _sync_ghost_pivot() -> void:
 	if _title_ghost != null:
 		_title_ghost.pivot_offset = _title_ghost.size * 0.5

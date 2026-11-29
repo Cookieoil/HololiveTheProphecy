@@ -1,13 +1,43 @@
 {
-  "_comment": "Ratchet baseline for Tools/line_godot_slop.py. Values are the CURRENT metric for known offenders: they may only shrink. Do not raise an entry; split the class, extract a helper or flatten the branches instead. `complexity` is a function's branch score (1 + one point per if/elif/for/while/match in the body); `get_parent` counts upward tree walks per file, which may only go down. Every map is empty: no first-party file or function is over the default ceiling any more, so the defaults below apply everywhere. A file that grows past one of them fails the gate instead of quietly joining this list.",
+  "_comment": "Ratchet baseline for Tools/line_godot_slop.py. Values are the CURRENT metric for known offenders: they may only shrink. Do not raise an entry; split the class, extract a helper or flatten the branches instead. `complexity` is a function's branch score (1 + one point per if/elif/for/while/match in the body); `get_parent` counts upward tree walks per file, which may only go down; `comments` counts the `#` comment lines per file (a `##` doc and a `#region` are structure, not prose). `files`, `functions`, `complexity` and `get_parent` are empty: no first-party file or function is over their default ceiling. `comments` lists the files the comment-hygiene pass left above the default ceiling - each is at its measured count, so it may only get cleaner from here.",
   "defaults": {
     "max_file_lines": 900,
     "max_function_lines": 80,
-    "max_complexity": 12
+    "max_complexity": 12,
+    "max_comments": 20
   },
   "files": {},
   "functions": {},
   "complexity": {},
-  "get_parent": {}
+  "get_parent": {},
+  "comments": {
+    "Core/DataLoader.gd": 24,
+    "Core/GameState.gd": 23,
+    "GDTest/BattleEndTest.gd": 22,
+    "GDTest/CardDrawAnimationTest.gd": 42,
+    "GDTest/CardMergeAnimationTest.gd": 70,
+    "GDTest/DebugMenuTest.gd": 28,
+    "GDTest/HudTooltipTest.gd": 29,
+    "GDTest/TelemetryTest.gd": 29,
+    "GDTest/TurnLoopTest.gd": 44,
+    "Managers/GameManager.gd": 133,
+    "Managers/TelemetryManager.gd": 52,
+    "Managers/TelemetryUploader.gd": 39,
+    "Scenes/BattleScene/BattleScene.gd": 77,
+    "Scenes/BattleUnit/SpinePortrait.gd": 39,
+    "Scenes/BattleUnit/UnitHealthBar.gd": 22,
+    "Scenes/BattleUnit/UnitUI.gd": 35,
+    "Scenes/Cards/CardUI.gd": 87,
+    "Scenes/Cards/HandBar.gd": 56,
+    "Scenes/HUD/BattleOverlayController.gd": 25,
+    "Scenes/HUD/DebugMenuPopup.gd": 66,
+    "Scenes/HUD/MoxieOrbUI.gd": 21,
+    "Skills/EffectBlock.gd": 63,
+    "Skills/SkillPreviewFormatter.gd": 26,
+    "Tools/CodeIndexParser.gd": 21,
+    "Tools/DiffReviewParser.gd": 47,
+    "Tools/SnapshotRunner.gd": 26,
+    "Tools/dataBuilder.gd": 26,
+    "Tools/validate_gameData.gd": 26
+  }
 }
-

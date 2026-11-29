@@ -13,6 +13,16 @@ Why a hand-written checker instead of gdlint: the rules here are architectural
 them in one small, dependency-free script means CI and preflight run exactly the
 same gate with no install step.
 
+Comments get the same treatment, because they are the one thing no compiler
+checks: prose outlives the code it described (Core/DataLoader.gd once carried
+`_build_config`'s doc on `_build_flags`). The rule is not "no comments" - the
+`##` contract on a public symbol and a `#region` are what the generated map in
+Docs/ is built from. It is that a comment has to earn its place: the shapes that
+always rot are banned outright (a file-path header, a divider banner, a doc tag
+git already owns, a hack rationalisation, commented-out code, and a `##` block on
+a private declaration, which the generator drops and so publishes nowhere), and
+the remaining `#` lines are ratcheted per file so they cannot grow back.
+
 Usage:
     python Tools/line_godot_slop.py            # repo root inferred from this file
     python Tools/line_godot_slop.py --root .   # explicit root
@@ -80,6 +90,51 @@ DEFAULT_MAX_COMPLEXITY = 12
 ## `get_parent()` walks upward into a tree the node does not own, so a file may only
 ## keep the calls it already had (the ratchet records them, nothing may be added).
 DEFAULT_MAX_GET_PARENT = 0
+## `#` comment lines a file may carry, excluding `##` doc lines and `#region`
+## markers (those are the structure the generated map is built from). Comments are
+## the one artifact no compiler checks, so the count ratchets down and a file may
+## not grow past the ceiling: a change that wants more prose has to move it into a
+## `##` contract on the symbol it describes, or delete it.
+DEFAULT_MAX_COMMENTS = 12
+
+# --- comment hygiene ---------------------------------------------------------
+# Only the shapes that *always* rot are banned, so a `#` line that states a real
+# constraint keeps passing. Each pattern is checked against the comment text of a
+# line (never against quoted literals), and against the whole line for the two
+# shapes that have to open it.
+## `# CardUI.gd` / `# res://Scenes/HUD/MoxieOrbUI.gd`: the path is the file's name.
+FILE_PATH_HEADER = re.compile(r"^#+\s*(?:res://)?[A-Za-z0-9_/.\-]*\.gd\s*$")
+## `# === Glow ===` / `# --- Helpers ---`: a section belongs in a `#region`, which
+## the map actually lists, not in a run of punctuation no tool reads.
+BANNER_COMMENT = re.compile(r"^#+\s*(?:[=\-*_]{3,}|[─━═]{2,})")
+## `## @author` / `## @version`: git owns authorship and history, and
+## CodeIndexParser.join_doc() already strips these tags out of every doc it renders.
+DOC_METADATA = re.compile(r"^##\s*@(?:author|version)\b")
+## A rationalisation for a brittle hack, or the instruction that arrived with
+## copied code. The reason belongs in the comment; the excuse does not.
+EXCUSE_COMMENT = re.compile(
+    r"\b(?:workaround|band-?aid|kludge)\b"
+    r"|\btemp(?:orary)?\s+(?:fix|hack|workaround|patch|band-?aid)\b"
+    r"|\b(?:add|insert|put)\s+this\s+(?:to|into|in|before|after|at)\b"
+    r"|\breplace\s+this\s+with\b",
+    re.IGNORECASE,
+)
+## Code the author did not have the nerve to delete. Deliberately narrow: a prose
+## comment that merely opens with "if" or "return" is not code.
+COMMENTED_OUT_CODE = re.compile(
+    r"^#+\s*(?:var|const|static var)\s+[A-Za-z_]\w*\s*[:=]"
+    r"|^#+\s*(?:static\s+)?func\s+[A-Za-z_]\w*\s*\("
+    r"|^#+\s*EventBus\.\w+"
+    r"|^#+\s*(?:print|push_error|push_warning)\s*\("
+    r"|^#+\s*await\s+\w"
+)
+## A `##` block that documents one of these is published nowhere: the generator
+## drops a private function's doc (Tools/gen_code_index.gd, `_append_functions`),
+## so the text can only rot unseen while still counting toward the file's size.
+PRIVATE_DECLARATION = re.compile(r"^(?:static\s+)?(?:func|var|const)\s+_")
+ANNOTATION_LINE = re.compile(r"^\s*@")
+REGION_MARKERS = ("#region", "#endregion")
+DOC_PREFIX = "##"
 
 FUNC_START = re.compile(r"^(?:static )?func ([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 BRANCH_STATEMENT = re.compile(r"^(?:if|elif|for|while|match)\b")
@@ -103,7 +158,14 @@ def _rel(path: pathlib.Path, root: pathlib.Path) -> str:
 
 
 def _function_bodies(lines: list[str]) -> list[tuple[str, int, int]]:
-    """`(name, start_index, end_index)` for every top-level function."""
+    """`(name, start_index, end_index)` for every top-level function.
+
+    The end is the next column-0 declaration, minus the comment block that
+    documents *that* declaration: a doc comment belongs to the declaration below
+    it, so counting it against the function above would make a function look
+    longer than the code it owns (and would shift every length when the comment
+    style changes).
+    """
     spans: list[tuple[str, int, int]] = []
     index = 0
     while index < len(lines):
@@ -114,8 +176,12 @@ def _function_bodies(lines: list[str]) -> list[tuple[str, int, int]]:
         end = index + 1
         while end < len(lines) and not TOP_LEVEL.match(lines[end]):
             end += 1
+        while end > index + 1 and (
+            not lines[end - 1].strip() or lines[end - 1].lstrip().startswith("#")
+        ):
+            end -= 1
         spans.append((match.group(1), index, end))
-        index = end
+        index = max(end, index + 1)
     return spans
 
 
@@ -155,7 +221,7 @@ def _load_baseline(root: pathlib.Path) -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise SystemExit(f"ERROR: {BASELINE_RELATIVE} is not valid JSON: {exc}")
-    for section in ("defaults", "files", "functions", "complexity", "get_parent"):
+    for section in ("defaults", "files", "functions", "complexity", "get_parent", "comments"):
         data.setdefault(section, {})
     return data
 
@@ -180,6 +246,132 @@ def _inside_string(line: str, index: int) -> bool:
         elif char in "\"'":
             quote = char
     return bool(quote)
+
+
+def _comment_start(line: str) -> int:
+    """Index of the first `#` outside a quoted literal, or -1.
+
+    The same rule the banned patterns use: text inside a string is data. A test
+    fixture that feeds a parser `"# === banner ==="`, or a doc that quotes a rule,
+    is not a comment, so it must not fail the gate.
+    """
+    quote = ""
+    escaped = False
+    for index, char in enumerate(line):
+        if escaped:
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif quote:
+            if char == quote:
+                quote = ""
+        elif char in "\"'":
+            quote = char
+        elif char == "#":
+            return index
+    return -1
+
+
+def _comment_text(line: str) -> str:
+    """The comment part of a line (from its `#`), or "" when it carries none."""
+    start = _comment_start(line)
+    return "" if start < 0 else line[start:]
+
+
+def _is_standalone_comment(line: str) -> bool:
+    """True when the line is only a comment, with no code before it."""
+    start = _comment_start(line)
+    return start >= 0 and line[:start].strip() == ""
+
+
+def _declaration_after(lines: list[str], index: int) -> str:
+    """The declaration a `##` block documents: the line directly below it, skipping
+    the annotations that may sit between a doc comment and its declaration.
+
+    A blank line is *not* skipped on purpose. The file header doc is followed by a
+    blank line and then the first member (often `func _ready()`); treating that as a
+    doc on `_ready()` would flag every header in the repository.
+    """
+    while index < len(lines) and ANNOTATION_LINE.match(lines[index]):
+        index += 1
+    return lines[index].strip() if index < len(lines) else ""
+
+
+def _junk_comments(rel: str, line_no: int, comment: str) -> list[str]:
+    """Errors for every banned shape this comment matches (usually none)."""
+    body = comment.lstrip("#").strip()
+    findings: list[str] = []
+    if BANNER_COMMENT.match(comment):
+        findings.append(
+            f"{rel}:{line_no}: ERROR: divider-banner comment. Use a `#region` name: "
+            "the generated map lists regions, and a run of punctuation is prose no tool reads."
+        )
+    if EXCUSE_COMMENT.search(body):
+        findings.append(
+            f"{rel}:{line_no}: ERROR: the comment rationalises a hack (a `workaround`, a "
+            "`temp fix`, a paste instruction). Fix the root cause, or state the external "
+            "constraint it works around - the excuse is what lets it ship."
+        )
+    if COMMENTED_OUT_CODE.match(comment):
+        findings.append(
+            f"{rel}:{line_no}: ERROR: commented-out code. Delete it: git keeps the history, "
+            "and a dead copy is read as a live one."
+        )
+    return findings
+
+
+def _check_comments(rel: str, lines: list[str], errors: list[str]) -> int:
+    """Bans the comment shapes that always rot, and counts the `#` lines left.
+
+    `##` doc lines and `#region` markers are not counted: they are the structure
+    the generated map is built from, not prose. Everything else is prose, and the
+    count is what the per-file ratchet in the baseline holds down.
+    """
+    if lines and lines[0].strip().startswith("#") and FILE_PATH_HEADER.match(lines[0].strip()):
+        errors.append(
+            f"{rel}:1: ERROR: file-path header comment. The path is already the file's name; "
+            "the role belongs in the `##` header doc the map renders."
+        )
+    count = 0
+    index = 0
+    while index < len(lines):
+        comment = _comment_text(lines[index])
+        if comment == "":
+            index += 1
+            continue
+        if not _is_standalone_comment(lines[index]):
+            count += 1
+            errors.extend(_junk_comments(rel, index + 1, comment))
+            index += 1
+            continue
+        if comment.startswith(DOC_PREFIX):
+            end = index
+            while end < len(lines) and _is_standalone_comment(lines[end]) \
+                    and _comment_text(lines[end]).startswith(DOC_PREFIX):
+                if DOC_METADATA.match(_comment_text(lines[end])):
+                    errors.append(
+                        f"{rel}:{end + 1}: ERROR: `@author`/`@version` doc tag. Git owns "
+                        "authorship and history, and the tag is stripped before the map is "
+                        "rendered, so it can only rot."
+                    )
+                end += 1
+            declaration = _declaration_after(lines, end)
+            if PRIVATE_DECLARATION.match(declaration):
+                errors.append(
+                    f"{rel}:{index + 1}: ERROR: `##` doc block on the private declaration "
+                    f"`{declaration.split('(')[0]}`. The generator drops a private doc, so it is "
+                    "published nowhere: keep the contract on the public API, and a `#` line only "
+                    "for a non-obvious *why*."
+                )
+            index = end
+            continue
+        if comment.startswith(REGION_MARKERS):
+            index += 1
+            continue
+        count += 1
+        errors.extend(_junk_comments(rel, index + 1, comment))
+        index += 1
+    return count
 
 
 def _banned_matches(line: str) -> list[str]:
@@ -250,16 +442,19 @@ def lint(root: pathlib.Path, strict: bool) -> int:
     max_file_lines = int(defaults.get("max_file_lines", DEFAULT_MAX_FILE_LINES))
     max_function_lines = int(defaults.get("max_function_lines", DEFAULT_MAX_FUNCTION_LINES))
     max_complexity = int(defaults.get("max_complexity", DEFAULT_MAX_COMPLEXITY))
+    max_comments = int(defaults.get("max_comments", DEFAULT_MAX_COMMENTS))
     file_baseline: dict = baseline["files"]
     function_baseline: dict = baseline["functions"]
     complexity_baseline: dict = baseline["complexity"]
     get_parent_baseline: dict = baseline["get_parent"]
+    comment_baseline: dict = baseline["comments"]
 
     errors: list[str] = []
     warnings: list[str] = []
     seen_files: set[str] = set()
     seen_functions: set[str] = set()
     seen_get_parent: set[str] = set()
+    seen_comments: set[str] = set()
 
     for path in _iter_scripts(root):
         rel = _rel(path, root)
@@ -274,6 +469,18 @@ def lint(root: pathlib.Path, strict: bool) -> int:
             int(file_baseline.get(rel, max_file_lines)),
             rel in file_baseline,
             "Split the class instead of growing it.",
+            errors,
+            warnings,
+        )
+
+        seen_comments.add(rel)
+        _check_ratchet(
+            f"`{rel}` `#` comment lines",
+            _check_comments(rel, lines, errors),
+            int(comment_baseline.get(rel, max_comments)),
+            rel in comment_baseline,
+            "Delete the comment that only restates the code, or move the text into the "
+            "`##` contract on the symbol it describes.",
             errors,
             warnings,
         )
@@ -315,6 +522,7 @@ def lint(root: pathlib.Path, strict: bool) -> int:
     _warn_stale(set(function_baseline), seen_functions, "function", warnings)
     _warn_stale(set(complexity_baseline), seen_functions, "function", warnings)
     _warn_stale(set(get_parent_baseline), seen_get_parent, "file", warnings)
+    _warn_stale(set(comment_baseline), seen_comments, "file", warnings)
 
     for message in warnings:
         print(message)

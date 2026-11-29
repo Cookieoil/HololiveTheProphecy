@@ -7,9 +7,6 @@ extends Control
 ## scene carries no extra nodes to keep in sync. The panel blocks input while it
 ## is open, and the game only ever records anything after an explicit "Agree" -
 ## a "Decline" leaves the recorder a complete no-op.
-##
-## @author TheGreatJellyfish
-## @version 11/26/2026
 
 #region Signals
 ## The player answered. Agreed false means "do not collect anything".
@@ -81,11 +78,10 @@ var buttons_row: HBoxContainer
 #endregion
 
 #region Private Variables
-## True once this launch has asked. Static on purpose: "Play Again" reloads the
-## battle scene in the same process and must not ask a second time, while a fresh
-## process still gets the prompt.
+# True once this launch has asked. Static on purpose: "Play Again" reloads the
+# battle scene in the same process and must not ask a second time, while a fresh
+# process still gets the prompt.
 static var _asked_this_launch: bool = false
-## Slot that lifts the header plate onto the window's top edge.
 var _header_slot: MarginContainer
 var _header_row: CenterContainer
 #endregion
@@ -144,9 +140,9 @@ func decide(agreed: bool) -> void:
 #endregion
 
 #region Private Methods
-## Keeps the modal exactly the size of the screen, centred in it. Anchors are left
-## at the top-left corner on purpose: with anchors Godot would re-derive the size
-## from the (zero) CanvasLayer parent rect and collapse the window again.
+# Keeps the modal exactly the size of the screen, centred in it. Anchors are left
+# at the top-left corner on purpose: with anchors Godot would re-derive the size
+# from the (zero) CanvasLayer parent rect and collapse the window again.
 func _sync_to_viewport() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	var screen: Vector2 = get_viewport_rect().size
@@ -183,9 +179,9 @@ func _build_ui() -> void:
 	column.add_child(_build_body())
 
 
-## The top plate, whose blue border is the thicker one. It is centred in a full
-## width row and shrunk to its text, so it frames the title rather than the window,
-## and it is lifted so its border sits centred on the window's top edge.
+# The top plate, whose blue border is the thicker one. It is centred in a full
+# width row and shrunk to its text, so it frames the title rather than the window,
+# and it is lifted so its border sits centred on the window's top edge.
 func _build_header() -> MarginContainer:
 	_header_slot = MarginContainer.new()
 	_header_slot.name = "HeaderSlot"
@@ -214,10 +210,10 @@ func _build_header() -> MarginContainer:
 	return _header_slot
 
 
-## Pulls the plate up by half its own height, so half of it sits above the window's
-## top border and half below: the plate ends up centred on the blue frame rather
-## than hanging under it. The build happens after the text is sized, so the height
-## is read back from the plate itself.
+# Pulls the plate up by half its own height, so half of it sits above the window's
+# top border and half below: the plate ends up centred on the blue frame rather
+# than hanging under it. The build happens after the text is sized, so the height
+# is read back from the plate itself.
 func _sync_header_lift() -> void:
 	if _header_row == null or _header_row.get_child_count() == 0:
 		return
@@ -250,7 +246,6 @@ func _build_body() -> MarginContainer:
 	return margin
 
 
-## "Allow" on the left, "Decline" on the right.
 func _build_buttons() -> HBoxContainer:
 	buttons_row = HBoxContainer.new()
 	buttons_row.name = "Buttons"

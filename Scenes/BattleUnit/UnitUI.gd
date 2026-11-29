@@ -42,7 +42,6 @@ var _hud_hidden: bool = false
 @export_range(0.0, 1.0, 0.01) var intent_fade_out_time: float = 0.2
 
 var _intent_tween: Tween
-## Whether the label should end up shown, even mid-fade
 var _intent_visible: bool = false
 
 @export_group("Intro Fade")
@@ -86,14 +85,12 @@ var _glow: OutlineGlow
 var _ult_warning_active: bool = false
 
 #region Health bar
-## Everything about the HP / shield bar - the display lag behind the model, the damage
-## chip, the shield flash, the dynamic scale, the death shatter and every pixel of it -
-## lives in UnitHealthBar. This widget keeps only the side effects the bar must not know
-## about: the sprite, the HUD, the outline glow and the intent label.
+# Everything about the HP / shield bar - the display lag behind the model, the damage
+# chip, the shield flash, the dynamic scale, the death shatter and every pixel of it -
+# lives in UnitHealthBar. This widget keeps only the side effects the bar must not know
+# about: the sprite, the HUD, the outline glow and the intent label.
 var _health_bar: UnitHealthBar = UnitHealthBar.new()
 
-## Everything about the status badge strip - which statuses are shown, when it rebuilds
-## and the badges themselves - lives in UnitStatusStrip.
 var _status_strip: UnitStatusStrip = UnitStatusStrip.new()
 #endregion
 
@@ -184,7 +181,6 @@ func setup(p_unit: Unit, p_card_catalog: CardIconCatalog, p_status_catalog: Stat
 	_status_strip.refresh(unit)
 	_refresh_display(0.0)
 
-	# Play born animation
 	if sprite.has_method("play_animation"):
 		sprite.call("play_animation", &"born")
 		
@@ -360,16 +356,16 @@ func _refresh_outline_glow() -> void:
 		_glow.set_active(false)
 
 
-## An enemy that already holds a full Moxie gauge is one step away from its
-## Ultimate, so its threat aura carries over from the pre-turn intent preview
-## straight into the cast instead of flickering off in between.
+# An enemy that already holds a full Moxie gauge is one step away from its
+# Ultimate, so its threat aura carries over from the pre-turn intent preview
+# straight into the cast instead of flickering off in between.
 func _enemy_holds_full_gauge() -> bool:
 	return unit != null and not unit.is_ally and unit.can_cast_ultimate
 
 
-## An enemy's pending intent is spent the moment its Moxie actually changes:
-## either the rolled value just landed, or the Ultimate consumed the gauge.
-## Player-phase debuffs re-sync the preview from the live intents instead.
+# An enemy's pending intent is spent the moment its Moxie actually changes:
+# either the rolled value just landed, or the Ultimate consumed the gauge.
+# Player-phase debuffs re-sync the preview from the live intents instead.
 func _on_unit_moxie_changed(_current: int, _maximum: int) -> void:
 	if unit == null or unit.is_ally:
 		return
@@ -555,13 +551,12 @@ func _get_hud_nodes() -> Array[Control]:
 	return nodes
 
 
-## Single source of truth: hidden while the intro OR a skill is running.
 func _update_hud_visibility(instant: bool = false, duration: float = -1.0) -> void:
 	_set_hud_hidden(_intro_active or _skill_hud_active, instant, duration)
 
 
-## Fades the health bar and status icons. Uses modulate (not visible)
-## so the VBox layout, and therefore the character, never shifts.
+# Fades the health bar and status icons. Uses modulate (not visible)
+# so the VBox layout, and therefore the character, never shifts.
 func _set_hud_hidden(hidden: bool, instant: bool = false, duration_override: float = -1.0) -> void:
 	if _hud_hidden == hidden and not instant:
 		return
@@ -669,7 +664,6 @@ func set_manual_statuses(statuses: Array[Dictionary]) -> void:
 	_status_strip.set_manual(statuses, unit)
 
 
-## The unit applied/stacked/ticked a status; the strip decides when the badge appears.
 func _on_unit_statuses_changed() -> void:
 	_status_strip.note_status_change(_get_effective_status_delay(), unit)
 #endregion
@@ -677,9 +671,6 @@ func _on_unit_statuses_changed() -> void:
 
 #region Health Bar
 
-## One frame of the bar, plus the side effects the bar deliberately does not own: the
-## sprite's dead / flinch / hit-flash state, the HUD, the outline glow and the intent
-## label. The bar itself lives in UnitHealthBar.
 func _refresh_display(delta: float) -> void:
 	if unit == null or unit.data == null:
 		return
@@ -708,14 +699,10 @@ func _refresh_display(delta: float) -> void:
 		health_bar_canvas.queue_redraw()
 
 
-## The bar draws itself: `health_bar_canvas.draw` is the signal, and every pixel of the
-## HP / shield bar belongs to the bar.
 func _draw_health_bar() -> void:
 	_health_bar.draw(health_bar_canvas, unit)
 
 
-## The two reaction delays the bar needs, read off the sprite exactly like the damage
-## reaction itself (temporary until a real animation track drives the timing).
 func _bar_delays() -> Dictionary:
 	return {
 		"hit_flash": _get_effective_hit_flash_delay(),
@@ -723,14 +710,10 @@ func _bar_delays() -> Dictionary:
 	}
 
 
-## The bar canvas' size, or zero before it has been laid out.
 func _bar_canvas_size() -> Vector2:
 	return Vector2.ZERO if health_bar_canvas == null else health_bar_canvas.size
 
 
-## The unit's death has been visible for the reaction delay: drop the intro and the skill
-## HUD, clear the intent a dead unit can no longer hold, and refresh the glow. The shatter
-## itself is already running inside the bar.
 func _on_death_visual_started() -> void:
 	_cancel_intro()
 	_skill_hud_active = false
@@ -739,8 +722,6 @@ func _on_death_visual_started() -> void:
 	clear_intent(true)
 
 
-## The model already took the hit; the bar withholds it until the flinch connects. The
-## flinch fires for shield-only hits too.
 func _on_unit_damaged(hp_lost: int, shield_lost: int) -> void:
 	if not _health_bar.record_damage(hp_lost, shield_lost, _get_effective_hit_flash_delay()):
 		return
@@ -762,8 +743,8 @@ func _get_effective_hit_flash_delay() -> float:
 	return 0.0
 
 
-## Delay used to reveal a status change. Falls back to the damage reaction delay
-## so badges, HP bar and flinch all resolve on the same beat.
+# Delay used to reveal a status change. Falls back to the damage reaction delay
+# so badges, HP bar and flinch all resolve on the same beat.
 func _get_effective_status_delay() -> float:
 	if status_apply_delay >= 0.0:
 		return status_apply_delay
@@ -806,16 +787,14 @@ func _render_skill_preview_icons(container: HBoxContainer, skill: SkillData, is_
 		container.add_child(rect)
 
 
-## Lower-case alphanumerics only, so "Normal Enemy!" and "normal_enemy" both match the
-## same folder and file.
+# Lower-case alphanumerics only, so "Normal Enemy!" and "normal_enemy" both match the
+# same folder and file.
 func _normalize_unit_key(display_name: String) -> String:
 	var regex := RegEx.new()
 	regex.compile("[^a-zA-Z0-9]")
 	return regex.sub(display_name, "", true).to_lower()
 
 
-## Points the sprite at the unit's art: a Spine portrait gets its skeleton, a plain
-## texture gets the sample image whose filename normalises to the unit's name.
 func _load_unit_texture(target_sprite: Control, unit_display_name: String) -> void:
 	if target_sprite.has_method("configure_from_unit"):
 		target_sprite.call("configure_from_unit", unit_display_name, not unit.is_ally)
@@ -829,8 +808,6 @@ func _load_unit_texture(target_sprite: Control, unit_display_name: String) -> vo
 	_apply_sample_texture(texture_rect, unit_display_name)
 
 
-## A Spine portrait takes the manual override if one is switched on, else the first
-## `.tres` in the folder named after the unit.
 func _apply_spine_portrait(target_sprite: Control, display_name: String) -> void:
 	if use_override_spine and override_spine_data != null:
 		target_sprite.call("set_skeleton_data", override_spine_data)
@@ -840,7 +817,6 @@ func _apply_spine_portrait(target_sprite: Control, display_name: String) -> void
 		target_sprite.call("set_skeleton_data", loaded)
 
 
-## The first `.tres` in `dir_path`, or null when the folder is missing or holds none.
 func _find_first_tres(dir_path: String) -> Resource:
 	if not DirAccess.dir_exists_absolute(dir_path):
 		return null
@@ -860,8 +836,6 @@ func _find_first_tres(dir_path: String) -> Resource:
 	return null
 
 
-## A plain sprite wears the sample art whose filename normalises to the unit's name, or
-## the placeholder icon when there is no match.
 func _apply_sample_texture(texture_rect: TextureRect, display_name: String) -> void:
 	texture_rect.texture = PLACEHOLDER_ICON
 	var dir_path := "res://Scenes/Textures/sampleUnits/"

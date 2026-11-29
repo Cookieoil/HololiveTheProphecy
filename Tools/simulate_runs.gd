@@ -21,9 +21,6 @@ extends Node
 ## It is a scene on purpose, not a `--script`: a main-loop script compiles its
 ## dependencies before the autoload singletons exist, and GameManager needs EventBus and
 ## ColorUtils to compile.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 
 #region Constants
@@ -41,7 +38,6 @@ const ARG_FLAG: String = "--flag"
 
 #region Private Variables
 var _failures: PackedStringArray = PackedStringArray()
-## Frames left before the current run is declared stuck; 0 disarms the watchdog.
 var _watchdog: int = 0
 var _running_seed: int = 0
 #endregion
@@ -69,7 +65,7 @@ func _process(_delta: float) -> void:
 
 
 #region Private Methods
-## One seed, printed turn by turn: the shape a bug report needs.
+# One seed, printed turn by turn: the shape a bug report needs.
 func _replay(seed_value: int) -> void:
 	var sim: BattleSimulator = await _run(seed_value)
 	if sim == null:
@@ -80,8 +76,6 @@ func _replay(seed_value: int) -> void:
 	sim.queue_free()
 
 
-## N seeds from `seed_value`, summarised: how the runs ended, and whether any of them left
-## the board inconsistent.
 func _sweep(seed_value: int, count: int) -> void:
 	var victories: int = 0
 	for offset: int in count:
@@ -97,7 +91,6 @@ func _sweep(seed_value: int, count: int) -> void:
 	])
 
 
-## Runs one shipped battle with the watchdog armed, or null when it had to be abandoned.
 func _run(seed_value: int) -> BattleSimulator:
 	_running_seed = seed_value
 	var sim: BattleSimulator = BattleSimulator.new()
@@ -108,8 +101,8 @@ func _run(seed_value: int) -> BattleSimulator:
 	return sim
 
 
-## Records anything wrong with a finished run: a broken invariant, a card that leaked, or
-## a battle that never ended.
+# Records anything wrong with a finished run: a broken invariant, a card that leaked, or
+# a battle that never ended.
 func _report(seed_value: int, sim: BattleSimulator) -> void:
 	if not sim.recorder.violation.is_empty():
 		_fail("seed %d: %s" % [seed_value, sim.recorder.violation])
@@ -119,7 +112,7 @@ func _report(seed_value: int, sim: BattleSimulator) -> void:
 		_fail("seed %d never finished" % seed_value)
 
 
-## The per-turn trace, so a reported board can be compared against the replay's.
+# The per-turn trace, so a reported board can be compared against the replay's.
 func _print_trace(sim: BattleSimulator) -> void:
 	var trace: PackedStringArray = sim.recorder.trace
 	var shown: int = mini(trace.size(), TRACE_LIMIT)
@@ -133,7 +126,6 @@ func _print_trace(sim: BattleSimulator) -> void:
 	])
 
 
-## `--flag NAME` (repeatable) forces a staged feature flag on for this run.
 func _flags() -> Dictionary:
 	var forced: Dictionary = {}
 	var args: PackedStringArray = OS.get_cmdline_user_args()
@@ -143,7 +135,7 @@ func _flags() -> Dictionary:
 	return forced
 
 
-## The integer value after `name` on the command line, or `fallback`.
+# The integer value after `name` on the command line, or `fallback`.
 func _arg_int(name: String, fallback: int) -> int:
 	var raw: String = _arg_value(name, "")
 	if raw.is_empty():
@@ -154,7 +146,7 @@ func _arg_int(name: String, fallback: int) -> int:
 	return raw.to_int()
 
 
-## The value after `name` on the command line, or `fallback`.
+# The value after `name` on the command line, or `fallback`.
 func _arg_value(name: String, fallback: String) -> String:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	for index: int in range(args.size()):

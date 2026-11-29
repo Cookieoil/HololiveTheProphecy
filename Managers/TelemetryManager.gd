@@ -12,9 +12,6 @@ extends RefCounted
 ##   1. the player must have explicitly agreed (TelemetryConsent),
 ##   2. a headless run never collects (CI, the validator, gdUnit4),
 ##   3. `enabled_override` is the test seam used by GDTest/TelemetryTest.gd.
-##
-## @author TheGreatJellyfish
-## @version 11/26/2026
 
 #region Constants
 const SCHEMA_VERSION: int = 1
@@ -68,8 +65,8 @@ var start_ms: int = 0
 #region Private Variables
 var _spool_dir: String = DEFAULT_SPOOL_DIR
 var _player_id_path: String = PLAYER_ID_PATH
-## Where the consent answer is read from (and re-read at `start_run`, because the
-## disclosure can be answered after this recorder was constructed).
+# Where the consent answer is read from (and re-read at `start_run`, because the
+# disclosure can be answered after this recorder was constructed).
 var _consent_path: String = TelemetryConsent.DEFAULT_PATH
 var _state: GameState = null
 var _owns_sink: bool = false
@@ -85,17 +82,16 @@ var _decision_start_ms: int = 0
 var _action_received_ms: int = 0
 var _decision_counter: int = 0
 var _merge_result: Dictionary = {}
-## The enemy currently resolving its skill, so the damage it deals can be
-## attributed to the enemy *and* the skill that caused it. Empty when no enemy is
-## acting (every player-phase damage row is player-caused).
+# The enemy currently resolving its skill, so the damage it deals can be
+# attributed to the enemy *and* the skill that caused it. Empty when no enemy is
+# acting (every player-phase damage row is player-caused).
 var _active_enemy: Dictionary = {}
-## The status currently ticking (a damage-over-time round tick), so a death it
-## causes is attributed to that status instead of an unknown source.
+# The status currently ticking (a damage-over-time round tick), so a death it
+# causes is attributed to that status instead of an unknown source.
 var _active_status: String = ""
-## Every ally death this run with its cause. The last one is what ended a defeat.
 var _ally_deaths: Array = []
-## Last turn number already closed, so `record_turn_ended` may be called on every
-## exit path of the loop while still writing exactly one turn_ended per turn.
+# Last turn number already closed, so `record_turn_ended` may be called on every
+# exit path of the loop while still writing exactly one turn_ended per turn.
 var _last_closed_turn: int = -1
 #endregion
 
@@ -207,8 +203,8 @@ func end_run(victory: bool, reason: String, state: GameState, abandoned: bool = 
 	shutdown()
 
 
-## What ended a defeat: the cause of the last ally death. Empty on a victory,
-## because then nothing killed the run.
+# What ended a defeat: the cause of the last ally death. Empty on a victory,
+# because then nothing killed the run.
 func _killed_by(victory: bool) -> Dictionary:
 	if victory or _ally_deaths.is_empty():
 		return {}
@@ -384,9 +380,9 @@ func end_decision(action: Dictionary, state: GameState) -> void:
 	_decision_outcome = _new_outcome()
 
 
-## Mirrors what the player did into the turn buffer, so `turn_ended` can describe
-## the turn's strategy (which skills / Ultimates were used, merges, converts)
-## without a consumer having to replay every decision event.
+# Mirrors what the player did into the turn buffer, so `turn_ended` can describe
+# the turn's strategy (which skills / Ultimates were used, merges, converts)
+# without a consumer having to replay every decision event.
 func _note_turn_action(decision_type: String, chosen: Dictionary) -> void:
 	var applied: bool = chosen.get("applied", false)
 	if not applied:
@@ -508,7 +504,6 @@ func record_draft_decision(
 #endregion
 
 #region Private Methods
-## Serialises one event with its envelope and hands it to the sink.
 func _emit(event_type: String, payload: Dictionary) -> void:
 	if not enabled or sink == null:
 		return
@@ -613,7 +608,7 @@ func _chosen(action_type: String, action: Dictionary, state: GameState) -> Dicti
 			return {"applied": false}
 
 
-## Subscribes to the combat signals so outcome deltas need no call sites.
+# Subscribes to the combat signals so outcome deltas need no call sites.
 func _connect_bus() -> void:
 	if _connected:
 		return
@@ -660,8 +655,6 @@ func _ally_lineup(state: GameState) -> Array:
 	return lineup
 
 
-## Ids of the enemies still alive, in board order (used to slice strategy by who
-## the player was actually facing).
 func _living_enemy_ids(state: GameState) -> Array:
 	var ids: Array = []
 	for unit: Unit in state.enemies:
@@ -670,7 +663,6 @@ func _living_enemy_ids(state: GameState) -> Array:
 	return ids
 
 
-## The anonymous, stable player id. Generated once, only after consent is given.
 func _load_or_create_player_id() -> String:
 	if FileAccess.file_exists(_player_id_path):
 		var reader: FileAccess = FileAccess.open(_player_id_path, FileAccess.READ)
@@ -692,9 +684,9 @@ func _project_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
 
 
-## How many battles this player has started, including this one. Kept beside the
-## player id, so the reports can slice "still learning" runs from veteran runs
-## without collecting anything that identifies the player.
+# How many battles this player has started, including this one. Kept beside the
+# player id, so the reports can slice "still learning" runs from veteran runs
+# without collecting anything that identifies the player.
 func _load_and_bump_run_number() -> int:
 	var path: String = _run_count_path()
 	var count: int = 0
@@ -714,20 +706,20 @@ func _load_and_bump_run_number() -> int:
 	return count
 
 
-## The run counter lives beside the player id, so a test that points the id at a
-## throwaway directory keeps its counter there too.
+# The run counter lives beside the player id, so a test that points the id at a
+# throwaway directory keeps its counter there too.
 func _run_count_path() -> String:
 	return _player_id_path.get_base_dir() + "/" + RUN_COUNT_FILE
 
 
-## Non-empty when a metric server is configured (see project.godot / TelemetryUploader),
-## which switches the spool from the local-only directory to the upload outbox.
+# Non-empty when a metric server is configured (see project.godot / TelemetryUploader),
+# which switches the spool from the local-only directory to the upload outbox.
 func _upload_endpoint() -> String:
 	return str(ProjectSettings.get_setting(TelemetryUploader.ENDPOINT_SETTING, ""))
 
 
-## The balance fingerprint of the JSON the run is playing, so metrics can be
-## split per balance patch without a manual version bump.
+# The balance fingerprint of the JSON the run is playing, so metrics can be
+# split per balance patch without a manual version bump.
 func _current_balance_hash() -> String:
 	var database: GameDatabase = DataLoader.db()
 	return database.balance_hash
@@ -802,9 +794,9 @@ func _on_unit_died(target: Unit) -> void:
 	_ally_deaths.append(_death_cause(unit_id))
 
 
-## Why an ally died: the enemy skill that was mid-resolution, the status that was
-## ticking, or unknown. "Which enemy kills players" is the single most useful stat
-## for tuning an overtuned encounter, so it is recorded per death.
+# Why an ally died: the enemy skill that was mid-resolution, the status that was
+# ticking, or unknown. "Which enemy kills players" is the single most useful stat
+# for tuning an overtuned encounter, so it is recorded per death.
 func _death_cause(unit_id: String) -> Dictionary:
 	var cause: Dictionary = {
 		"unit_id": unit_id,

@@ -1,35 +1,35 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Card.gd` — `class_name Card` extends `RefCounted`
 
-`115` lines · [back to the map](../../CODEBASE_MAP.md)
+`102` lines · [back to the map](../../CODEBASE_MAP.md)
 
-> This class contains the data for the card Card instance is created/destroyed during merging. Rule: Merge consumes two cards and produces one. Total count is shr…
+> One card in a deck. An instance is created and destroyed as cards merge, and a merge consumes two cards and produces one, so the total shrinks by one.
 
 State:
-- L11 `_next_id: int = 0`
-- L13 `id: int = -1`
-- L14 `base_value: int`
-- L15 `current_value: int`
-- L16 `is_merged: bool = false`
-- L17 `is_double_merged: bool = false`
-- L20 `constituents: Array[Card] = []`
-- L23 `value_buff: int = 0`
-- L24 `value_debuff: int = 0`
+- L7 `_next_id: int = 0`
+- L9 `id: int = -1`
+- L10 `base_value: int`
+- L11 `current_value: int`
+- L12 `is_merged: bool = false`
+- L13 `is_double_merged: bool = false`
+- L16 `constituents: Array[Card] = []` — The original cards that were merged to produce this one.
+- L19 `value_buff: int = 0` — Cleared when the card is discarded; both are folded into the effective value.
+- L20 `value_debuff: int = 0`
 
 Public API:
-- L27-28 `static reset_id_counter() -> void` — Reset the card id (e.g card#1 -> card#0)
-- L32-38 `get_suffix() -> String` — Returns a human-readable suffix for this card's merge state.
-- L40-41 `format_value(value: int) -> String` — Returns a colored string for a given numeric value using the card's suffix.
-- L53-61 `decompose() -> Array[Card]` — Recursively breaks this card down into its original unmerged base cards. Returns an array of clean base cards ready for discard/draw.
-- L65-71 `reset_to_base() -> void` — Restores this card to its pristine starting state (unmerged, original value).
-- L74-75 `get_effective_value() -> int` — get the actual effective value (included buff/debuff)
-- L80-81 `is_odd() -> bool` — check if the value is odd
-- L86-87 `costs_action() -> bool` — check if playing this card costs an action
-- L91-93 `clear_temp_buffs() -> void` — clear the temporary value buff/debuff
+- L23-24 `static reset_id_counter() -> void` — Restarts the id counter, so a freshly built deck numbers its cards from card#0.
+- L28-34 `get_suffix() -> String` — A human-readable suffix for this card's merge state.
+- L36-37 `format_value(value: int) -> String` — The value as a coloured BBCode string with this card's merge suffix.
+- L46-54 `decompose() -> Array[Card]` — Recursively unpacks this card into the original unmerged cards it was built from.
+- L58-64 `reset_to_base() -> void` — Restores this card to its pristine starting state (unmerged, original value).
+- L66-67 `get_effective_value() -> int` — The value the game actually plays with, buffs and debuffs included, floored at 1.
+- L71-72 `is_odd() -> bool` — True when the effective value is odd: the skill the card plays depends on it.
+- L76-77 `costs_action() -> bool` — False for a double-merged card: playing it is free.
+- L81-83 `clear_temp_buffs() -> void` — Drops the buff and debuff, e.g. when the card is discarded.
 
 Private:
-- L45-49 `_init`
-- L98-114 `_to_string`
+- L39-43 `_init`
+- L86-101 `_to_string`
 
 Uses: —
 Used by: Core/GameState.gd, Core/GameUI.gd, Core/Telemetry/TelemetryDecision.gd, Core/Telemetry/TelemetrySchema.gd, GDTest/AllyKitTest.gd, GDTest/BattleEndTest.gd, GDTest/CardDrawAnimationTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/CardTest.gd, GDTest/CardUITest.gd, GDTest/DebugMenuTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/GameStateMergeTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryDecisionTest.gd, GDTest/TelemetryTest.gd, GDTest/TooltipIconCatalogTest.gd, GDTest/TurnLoopTest.gd, GDTest/UiSnapshotTest.gd, Managers/DebugCommandRunner.gd, Managers/EventBus.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/Cards/CardDrag.gd, Scenes/Cards/CardUI.gd, Scenes/Cards/HandBar.gd, Scenes/HUD/BattleOverlayController.gd, Skills/EffectBlock.gd, Skills/SkillContext.gd, Skills/SkillPreviewFormatter.gd, Tools/BattleSimulator.gd, Tools/SnapshotRunner.gd

@@ -1,4 +1,3 @@
-# res://Scenes/HUD/BattleResultPrompt.gd
 class_name BattleResultPrompt
 extends MarginContainer
 ## The end screen's action prompt, drawn the way big-budget menus do it: no box,
@@ -8,9 +7,6 @@ extends MarginContainer
 ## It is a MarginContainer so it sizes itself from its label; the chrome is painted
 ## in `_draw()` underneath the text, and the text stays a real themed Label with a
 ## `FontVariation` for the tracking.
-##
-## @author TheGreatJellyfish
-## @version 11/25/2026
 
 #region Signals
 signal pressed()
@@ -104,8 +100,8 @@ func _draw() -> void:
 		_draw_wash(wash)
 
 
-## A soft horizontal band: the alpha falls off towards all four edges, so nothing
-## about it reads as a filled rectangle.
+# A soft horizontal band: the alpha falls off towards all four edges, so nothing
+# about it reads as a filled rectangle.
 func _draw_wash(peak: float) -> void:
 	var cell_w: float = size.x / float(WASH_COLS)
 	var cell_h: float = size.y / float(WASH_ROWS)

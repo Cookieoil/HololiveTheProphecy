@@ -40,10 +40,13 @@ Run all eight gates from the repo root — they are exactly the gates CI runs:
 4. Unit tests:
    `godot --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest -c --ignoreHeadlessMode`
 5. Anti-slop lint — bans `create_timer()`, frame pumps and upward tree walks,
-   keeps `Core/` pure logic, and ratchets file lines, function lines, a function's
-   branch score (1 + one point per `if`/`elif`/`for`/`while`/`match`) and
-   `get_parent()` calls per file against `Tools/slop_baseline.json` (baseline
-   entries may only shrink). `--strict` makes a stale entry fail instead of warn:
+   keeps `Core/` pure logic, bans the comment shapes that always rot (a file-path
+   header, a divider banner, `@author`/`@version`, a hack rationalisation,
+   commented-out code, a `##` doc on a private declaration) and ratchets file lines,
+   function lines, a function's branch score (1 + one point per
+   `if`/`elif`/`for`/`while`/`match`), `get_parent()` calls and `#` comment lines per
+   file against `Tools/slop_baseline.json` (baseline entries may only shrink).
+   `--strict` makes a stale entry fail instead of warn:
    `python Tools/line_godot_slop.py --strict`
 6. Python tooling tests — one dependency-free `Tools/<module>_test.py` suite per Python
    tool, each in the shape of `Tools/rig_combat_actor_test.py`. A gate nobody tests is a

@@ -1,13 +1,9 @@
 class_name StatusCatalogTest
 extends GdUnitTestSuite
 ## Tests for the buff/debuff status system: Unit.statuses + StatusIconCatalog.
-##
-## @author TheGreatJellyfish
-## @version 11/16/2026
 
 const CATALOG_PATH: String = "res://Scenes/BattleScene/Assets/StatusIcons.tres"
 
-## Builds a throwaway unit for status tests.
 func _make_unit(max_hp: int = 20) -> Unit:
 	var data: UnitData = UnitData.new()
 	data.display_name = "Test Unit"

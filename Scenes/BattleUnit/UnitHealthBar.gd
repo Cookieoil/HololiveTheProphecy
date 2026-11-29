@@ -9,9 +9,6 @@ extends RefCounted
 ## self-contained helper. It never touches the sprite, the HUD or the intent label:
 ## `step()` returns what the owner has to apply, so the bar cannot reach back into the
 ## widget that owns it.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 #region Constants
 const HIT_FLASH_TIME: float = 0.4
@@ -39,15 +36,12 @@ const SHATTER_SUBDIV: int = 2
 #endregion
 
 #region Private Variables
-## What the bar currently shows (lags behind the Unit on purpose).
 var _display_hp: float = 0.0
 var _display_shield: float = 0.0
-## Where the bar is heading: real values + damage that hasn't landed yet.
 var _target_hp: float = 0.0
 var _target_shield: float = 0.0
 var _prev_target_shield: float = 0.0
 
-## Right edge of the "recently lost" chip, in HP units (HP + shield).
 var _chip_total: float = 0.0
 var _chip_hold_timer: float = 0.0
 var _display_max_cap: float = 1.0
@@ -55,9 +49,8 @@ var _display_max_cap: float = 1.0
 var _hit_flash_timer: float = 0.0
 var _shield_flash_timer: float = 0.0
 
-## Hits that already happened in the model but haven't landed visually.
 var _pending_hits: Array[Dictionary] = []
-## Sum of pending losses. Added back so the bar keeps showing pre-hit values.
+# Sum of pending losses. Added back so the bar keeps showing pre-hit values.
 var _withheld_hp: float = 0.0
 var _withheld_shield: float = 0.0
 
@@ -197,9 +190,6 @@ func trigger_death_shatter(canvas_size: Vector2) -> void:
 #endregion
 
 #region Private Methods
-## Schedules and fires the death visual: the bar holds its pre-death values until the
-## sprite's death animation connects, then switches to the shatter. Returns true on the
-## frame the visual starts.
 func _step_death_timer(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> bool:
 	if unit.is_dead and not _was_dead and _pending_death_timer < 0.0:
 		var death_delay: float = delays["death"]
@@ -216,8 +206,8 @@ func _step_death_timer(delta: float, unit: Unit, delays: Dictionary, canvas_size
 	return true
 
 
-## A revived unit refills from empty, so the refill reads as a heal rather than as a bar
-## that was never drained.
+# A revived unit refills from empty, so the refill reads as a heal rather than as a bar
+# that was never drained.
 func _step_revival(unit: Unit) -> void:
 	if unit.is_dead:
 		return
@@ -233,9 +223,9 @@ func _step_revival(unit: Unit) -> void:
 	_chip_hold_timer = 0.0
 
 
-## Lands every pending hit whose delay has elapsed, oldest first. The withheld sums are
-## dropped to exactly zero once the queue empties, so float drift cannot leave the bar a
-## fraction of a point off. Returns whether anything landed this frame.
+# Lands every pending hit whose delay has elapsed, oldest first. The withheld sums are
+# dropped to exactly zero once the queue empties, so float drift cannot leave the bar a
+# fraction of a point off. Returns whether anything landed this frame.
 func _land_matured_hits(delta: float) -> bool:
 	var landed: bool = false
 	for hit: Dictionary in _pending_hits:
@@ -258,8 +248,8 @@ func _land_matured_hits(delta: float) -> bool:
 	return landed
 
 
-## A landed hit turns everything just lost (shield + HP) into one chip and snaps the bar
-## down to the post-hit values, so the loss reads as one event.
+# A landed hit turns everything just lost (shield + HP) into one chip and snaps the bar
+# down to the post-hit values, so the loss reads as one event.
 func _arm_damage_chip() -> void:
 	_chip_total = maxf(_chip_total, _display_hp + _display_shield)
 	_chip_hold_timer = CHIP_HOLD_TIME
@@ -268,8 +258,6 @@ func _arm_damage_chip() -> void:
 	_display_shield = minf(_display_shield, _target_shield)
 
 
-## One frame of the death shatter: the shards fly, drag and fall. Returns whether there
-## was still something to redraw.
 func _step_shatter(delta: float) -> bool:
 	if _shatter_timer <= 0.0:
 		return false
@@ -292,8 +280,8 @@ func _step_shatter(delta: float) -> bool:
 	return true
 
 
-## HP fills upward and snaps down; shield grows with a flash and shrinks on expiry,
-## which is not a hit and so never becomes a chip.
+# HP fills upward and snaps down; shield grows with a flash and shrinks on expiry,
+# which is not a hit and so never becomes a chip.
 func _step_hp_and_shield(delta: float) -> void:
 	if _display_hp < _target_hp:
 		_display_hp = _approach(_display_hp, _target_hp, HEAL_FILL_SPEED, delta)
@@ -312,9 +300,9 @@ func _step_hp_and_shield(delta: float) -> void:
 		_display_shield = _approach(_display_shield, _target_shield, SHIELD_DECAY_SPEED, delta)
 
 
-## One exponential approach step: `display` eases toward `target` at `speed` and snaps
-## onto it once the gap is under a twentieth of a point, so a bar never crawls forever
-## after a value it can no longer be distinguished from.
+# One exponential approach step: `display` eases toward `target` at `speed` and snaps
+# onto it once the gap is under a twentieth of a point, so a bar never crawls forever
+# after a value it can no longer be distinguished from.
 func _approach(display: float, target: float, speed: float, delta: float) -> float:
 	var next: float = lerpf(target, display, exp(-speed * delta))
 	if absf(target - next) < 0.05:
@@ -322,8 +310,6 @@ func _approach(display: float, target: float, speed: float, delta: float) -> flo
 	return next
 
 
-## The chip holds for a beat and then drains, and the bar rescales to whichever is
-## widest: max HP, HP + shield, or the chip still draining behind them.
 func _step_chip_and_cap(delta: float, max_hp: float) -> void:
 	var total_now: float = _display_hp + _display_shield
 	if _chip_hold_timer > 0.0:
@@ -340,9 +326,9 @@ func _step_chip_and_cap(delta: float, max_hp: float) -> void:
 	_display_max_cap = lerpf(target_cap, _display_max_cap, exp(-cap_speed * delta))
 
 
-## One shard of the shattered bar: a small irregular polygon at a jittered cell centre,
-## thrown away from the middle and falling as it fades. `rng` is the shatter's own
-## generator, so the scatter is reproducible.
+# One shard of the shattered bar: a small irregular polygon at a jittered cell centre,
+# thrown away from the middle and falling as it fades. `rng` is the shatter's own
+# generator, so the scatter is reproducible.
 func _make_shard(
 	rng: RandomNumberGenerator,
 	row: int,
@@ -380,8 +366,6 @@ func _make_shard(
 	}
 
 
-## The bar's death: the bar splitting open from the middle outwards, a bright beam down
-## the seam, and the shards thrown off the split.
 func _draw_death_shatter(canvas: Control, unit: Unit) -> void:
 	var elapsed: float = SHATTER_DURATION - _shatter_timer
 	if elapsed >= SHATTER_DURATION:
@@ -396,7 +380,6 @@ func _draw_death_shatter(canvas: Control, unit: Unit) -> void:
 	_draw_shatter_shards(canvas, elapsed, accent)
 
 
-## The flash of light down the seam, brightest the moment the bar breaks.
 func _draw_shatter_beam(
 	canvas: Control,
 	sz: Vector2,
@@ -414,8 +397,6 @@ func _draw_shatter_beam(
 	)
 
 
-## The two dark halves of the split bar, each with a bright lip on the edge the split has
-## reached.
 func _draw_shatter_split(canvas: Control, sz: Vector2, center: Vector2, gap_half_w: float) -> void:
 	var left_w: float = center.x - gap_half_w
 	if left_w > 1.0:
@@ -437,8 +418,6 @@ func _draw_shatter_split(canvas: Control, sz: Vector2, center: Vector2, gap_half
 		)
 
 
-## The flying shards: each swells, spins and fades, tinted towards the unit's accent
-## colour as it ages.
 func _draw_shatter_shards(canvas: Control, elapsed: float, accent: Color) -> void:
 	for shard: Dictionary in _shatter_shards:
 		var s_delay: float = shard["delay"]
@@ -467,8 +446,6 @@ func _draw_shatter_shards(canvas: Control, elapsed: float, accent: Color) -> voi
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## The living bar, in HP units left to right: the frame, HP, the heal lead, the shield,
-## the shield gain lead, the damage chip and the HP|shield divider.
 func _draw_bar_segments(canvas: Control, unit: Unit, inner: Rect2, px: float) -> void:
 	var rect := Rect2(Vector2.ZERO, canvas.size)
 	canvas.draw_rect(rect, Color(0.05, 0.06, 0.08, 0.98), true)
@@ -519,8 +496,6 @@ func _draw_bar_segments(canvas: Control, unit: Unit, inner: Rect2, px: float) ->
 		)
 
 
-## The shield segment, laid over the HP's right edge: a pale bar with a highlight, a
-## pulse while it is gaining and a rim flash the moment it arrives.
 func _draw_shield_segment(
 	canvas: Control,
 	inner: Rect2,
@@ -540,8 +515,6 @@ func _draw_shield_segment(
 		canvas.draw_rect(sh_rect.grow(1.0), Color(0.65, 0.95, 1.0, sh_flash * 0.85), false, 1.2)
 
 
-## Ticks across the whole scaled bar, like a health bar whose maximum can move: a minor
-## tick every `_get_tick_step()` points and a taller one every fifth.
 func _draw_bar_ticks(canvas: Control, inner: Rect2, px: float) -> void:
 	var cap: float = maxf(1.0, _display_max_cap)
 	var minor_step: float = _get_tick_step(cap)
@@ -560,16 +533,12 @@ func _draw_bar_ticks(canvas: Control, inner: Rect2, px: float) -> void:
 		tick_hp += minor_step
 
 
-## Converts an HP range into a clamped rect inside the bar. `grow_y` grows it vertically,
-## which is how the shield flash reads as a pulse.
 func _bar_rect(inner: Rect2, px: float, from_hp: float, to_hp: float, grow_y: float = 0.0) -> Rect2:
 	var x1 := clampf(inner.position.x + from_hp * px, inner.position.x, inner.end.x)
 	var x2 := clampf(inner.position.x + to_hp * px, inner.position.x, inner.end.x)
 	return Rect2(x1, inner.position.y - grow_y * 0.5, maxf(0.0, x2 - x1), inner.size.y + grow_y)
 
 
-## How far apart the ticks are, in HP, for a bar this wide: a boss with 500 HP gets sparse
-## 100s rather than an unreadable comb.
 func _get_tick_step(effective_max: float) -> float:
 	if effective_max <= 30.0:
 		return 5.0

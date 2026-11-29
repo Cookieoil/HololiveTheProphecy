@@ -8,9 +8,6 @@ extends RefCounted
 ## drop targets, the sprite and the health bar while the badge strip - its constants, its
 ## rebuild bookkeeping and the badge construction - lives in one place. It is handed the
 ## grid to fill and the catalog to ask, so it never walks up into the widget that owns it.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 #region Constants
 ## Status badge strip above the portrait (buff/debuff icons + counter).
@@ -38,13 +35,10 @@ const DEBUFF_FRAME_COLOR: Color = Color(1.0, 0.34, 0.32, 0.95)
 var _grid: GridContainer
 var _placeholder: Texture2D
 var _catalog: StatusIconCatalog
-## Signature of what is currently drawn, useful when debugging rebuilds.
 var _last_signature: String = ""
-## Statuses pushed in by a test or a tool; when set they replace the unit's own.
 var _manual_statuses: Array[Dictionary] = []
-## Set whenever the unit's status list changes, so the strip only rebuilds then.
+# Set whenever the unit's status list changes, so the strip only rebuilds then.
 var _dirty: bool = true
-## Counts down to the moment a pending status change becomes visible (-1 = none).
 var _pending_timer: float = -1.0
 #endregion
 
@@ -132,7 +126,7 @@ func refresh(unit: Unit) -> void:
 #endregion
 
 #region Private Methods
-## Compact signature of a strip, so a rebuild can be recognised from its parts.
+# Compact signature of a strip, so a rebuild can be recognised from its parts.
 func _signature(statuses: Array[Dictionary]) -> String:
 	var parts: PackedStringArray = []
 	for st: Dictionary in statuses:
@@ -144,8 +138,6 @@ func _signature(statuses: Array[Dictionary]) -> String:
 	return "|".join(parts)
 
 
-## One badge: a tinted tile, the status art inside it, and the stack counter overhanging
-## the bottom-right corner.
 func _create_badge(tex: Texture2D, count: int, is_debuff: bool) -> Control:
 	var box := Panel.new()
 	box.custom_minimum_size = Vector2(BADGE_SIZE, BADGE_SIZE)

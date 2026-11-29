@@ -17,9 +17,6 @@ extends SceneTree
 ## removed again, so the committed Docs/ is never touched by a test run.
 ##
 ## Exit code 0 = every check passed, 1 = at least one check failed.
-##
-## @author TheGreatJellyfish
-## @version 11/18/2026
 
 #region Constants
 const MAP_PATH: String = "res://Docs/CODEBASE_MAP.md"
@@ -144,8 +141,6 @@ func _collect(dir_path: String, extension: String, result: PackedStringArray) ->
 	dir.list_dir_end()
 
 
-## relative path -> content hash, used to prove a check run wrote nothing and to
-## compare two generated trees that live in different directories.
 func _tree_fingerprints(dir_path: String) -> Dictionary:
 	var files: PackedStringArray = PackedStringArray()
 	_collect(dir_path, ".md", files)
@@ -156,7 +151,6 @@ func _tree_fingerprints(dir_path: String) -> Dictionary:
 	return result
 
 
-## Everything that can be verified by reading the committed artifacts.
 func _check_committed_artifacts() -> void:
 	print("Checking committed artifacts (Docs/)...")
 	if not _check(FileAccess.file_exists(MAP_PATH), "missing %s" % MAP_PATH):
@@ -178,7 +172,6 @@ func _check_committed_artifacts() -> void:
 	_check_data_table(map_text)
 
 
-## Parses symbols.tsv into typed rows, failing on any malformed line.
 func _parse_symbol_rows() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var lines: PackedStringArray = _read_lines(SYMBOLS_PATH)
@@ -209,7 +202,6 @@ func _parse_symbol_rows() -> Array[Dictionary]:
 	return rows
 
 
-## `Core/Card.gd:74-75` -> {path, start, end}; empty when malformed.
 func _parse_location(text: String) -> Dictionary:
 	var colon: int = text.rfind(":")
 	if colon <= 0:
@@ -260,7 +252,7 @@ func _check_rows_are_valid(rows: Array[Dictionary]) -> void:
 	_check(bad_functions.is_empty(), "func rows do not start on their declaration: %s" % _join(bad_functions))
 
 
-## The documented lookup recipe must keep answering with one row per symbol.
+# The documented lookup recipe must keep answering with one row per symbol.
 func _check_lookup_recipes(rows: Array[Dictionary]) -> void:
 	var expected: Dictionary = {
 		"get_effective_value": "Core/Card.gd",
@@ -292,7 +284,7 @@ func _join(values: PackedStringArray) -> String:
 	return ", ".join(head)
 
 
-## Independent scan of the sources: every top-level declaration must be indexed.
+# Independent scan of the sources: every top-level declaration must be indexed.
 func _check_declaration_coverage(rows: Array[Dictionary]) -> void:
 	var indexed: Dictionary = {}
 	for row: Dictionary in rows:
@@ -316,7 +308,6 @@ func _check_declaration_coverage(rows: Array[Dictionary]) -> void:
 	_check(missing.is_empty(), "%d declaration(s) missing from symbols.tsv: %s" % [missing.size(), _join(missing)])
 
 
-## A `var` may legitimately be indexed as var, export or onready.
 func _is_indexed(indexed: Dictionary, name_value: String, kind: String) -> bool:
 	if indexed.has(name_value + "|" + kind):
 		return true
@@ -327,8 +318,8 @@ func _is_indexed(indexed: Dictionary, name_value: String, kind: String) -> bool:
 	return false
 
 
-## A deliberately simple oracle: the same "column 0 declaration" rule the parser
-## documents, written independently so a parser regression shows up as a diff.
+# A deliberately simple oracle: the same "column 0 declaration" rule the parser
+# documents, written independently so a parser regression shows up as a diff.
 func _scan_declarations(lines: PackedStringArray) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for i: int in range(lines.size()):
@@ -346,7 +337,6 @@ func _scan_declarations(lines: PackedStringArray) -> Array[Dictionary]:
 	return found
 
 
-## Everything after the declaration keyword, or "" when the line declares nothing.
 func _declaration_rest(line: String) -> String:
 	for pair: Array in DECLARATION_PREFIXES:
 		var prefix: String = str(pair[0])
@@ -358,8 +348,6 @@ func _declaration_rest(line: String) -> String:
 	return ""
 
 
-## The `kind` column for a declaration line. Both annotation forms are `var`, which is how
-## the parser files them too.
 func _declaration_kind(line: String) -> String:
 	for pair: Array in DECLARATION_PREFIXES:
 		var prefix: String = str(pair[0])
@@ -396,7 +384,6 @@ func _check_links() -> void:
 	])
 
 
-## Markdown link targets, ignoring anchors and external URLs.
 func _extract_links(text: String) -> PackedStringArray:
 	var links: PackedStringArray = PackedStringArray()
 	var cursor: int = 0
@@ -415,7 +402,6 @@ func _extract_links(text: String) -> PackedStringArray:
 	return links
 
 
-## Resolves a markdown link relative to the file that contains it.
 func _resolve_relative(from_res_path: String, link: String) -> String:
 	var parts: PackedStringArray = from_res_path.get_base_dir().split("/")
 	for segment: String in link.split("/"):
@@ -427,7 +413,6 @@ func _resolve_relative(from_res_path: String, link: String) -> String:
 	return "/".join(parts)
 
 
-## Every scene needs a page, and every node in the scene needs to be on it.
 func _check_scenes() -> void:
 	var scenes: PackedStringArray = PackedStringArray()
 	_collect(ROOT_DIR, ".tscn", scenes)
@@ -462,7 +447,7 @@ func _scan_node_names(lines: PackedStringArray) -> PackedStringArray:
 	return names
 
 
-## The EventBus table must name exactly the scripts that emit or listen.
+# The EventBus table must name exactly the scripts that emit or listen.
 func _check_signal_table(map_text: String) -> void:
 	var scripts: PackedStringArray = PackedStringArray()
 	_collect(ROOT_DIR, ".gd", scripts)
@@ -496,7 +481,7 @@ func _signal_row(map_text: String, signal_name: String) -> String:
 	return ""
 
 
-## Every runtime JSON file must appear with its real entry count.
+# Every runtime JSON file must appear with its real entry count.
 func _check_data_table(map_text: String) -> void:
 	var files: PackedStringArray = PackedStringArray()
 	_collect(DATA_JSON_DIR, ".json", files)
@@ -525,8 +510,8 @@ func _check_data_table(map_text: String) -> void:
 	_check(wrong.is_empty(), "data table disagrees with the JSON files: %s" % _join(wrong))
 
 
-## Exercises the generator in a throwaway output directory, so the committed
-## Docs/ is never touched and each behaviour can be checked in isolation.
+# Exercises the generator in a throwaway output directory, so the committed
+# Docs/ is never touched and each behaviour can be checked in isolation.
 func _run_isolated_generation_tests() -> void:
 	print("Exercising the generator in %s ..." % TEST_OUT_DIR)
 	_remove_dir(TEST_OUT_DIR)
@@ -557,7 +542,6 @@ func _run_isolated_generation_tests() -> void:
 	_remove_dir(TEST_OUT_DIR)
 
 
-## Runs the generator and asserts its exit code, reporting the tail on failure.
 func _expect_generator(expected: int, extra_args: Array, label: String) -> void:
 	var args: PackedStringArray = PackedStringArray([
 		"--headless", "--path", _project_dir(), "--script", GENERATOR_PATH, "--",
@@ -632,15 +616,11 @@ func _collect_dirs(dir_path: String, result: PackedStringArray) -> void:
 	dir.list_dir_end()
 
 
-## Proves the whole run left the committed artifacts untouched.
 func _check_committed_docs_untouched(before: Dictionary) -> void:
 	var after: Dictionary = _tree_fingerprints("res://Docs")
 	_check(before == after, "the committed Docs/ tree changed during the check run")
 
 
-## What each documented recipe costs to read, against the naive alternative of
-## opening the files that contain the answer. Bytes are measured; the token
-## column is a rough estimate (bytes / 4), not model billing.
 func _run_benchmark() -> void:
 	var tasks: Array[Dictionary] = _benchmark_tasks()
 	print("")
@@ -714,12 +694,10 @@ func _whole(res_path: String) -> Dictionary:
 	return {"path": res_path}
 
 
-## Counts only the matching lines, which is what a search actually returns.
 func _grep(res_path: String, pattern: String) -> Dictionary:
 	return {"path": res_path, "grep": pattern}
 
 
-## The exact source range of a symbol, read back from the index itself.
 func _row_range(symbol: String) -> Dictionary:
 	for row: Dictionary in _parse_symbol_rows():
 		if CodeIndexParser.dict_string(row, "name") == symbol:
@@ -731,8 +709,8 @@ func _row_range(symbol: String) -> Dictionary:
 	return {}
 
 
-## The files a page lists as dependents: the honest baseline for "what breaks if
-## I change this?", because those are the files a reader would have to open.
+# The files a page lists as dependents: the honest baseline for "what breaks if
+# I change this?", because those are the files a reader would have to open.
 func _used_by_files(page_res_path: String) -> Array:
 	var entries: Array = []
 	for line: String in _read_lines(page_res_path):

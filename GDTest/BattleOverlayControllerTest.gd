@@ -8,13 +8,8 @@ extends GdUnitTestSuite
 ## What it must never do is walk up into whatever happens to be its parent. A node that
 ## merely contains the controller does not get to decide which rows the battle binds, so
 ## the rows are resolved from an owned scene root or not at all.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 
-## A stand-in for the battle scene root: it holds the two rows at the path the
-## controller resolves and nothing else.
 func _make_scene_root() -> Node:
 	var root: Node = Node.new()
 	var overlay: CanvasLayer = CanvasLayer.new()
@@ -28,23 +23,21 @@ func _make_scene_root() -> Node:
 	return root
 
 
-## A controller inside the test tree: adding it runs `_ready`, which builds the rails
-## and the tooltip layer exactly like the real scene does.
 func _make_controller() -> BattleOverlayController:
 	var controller: BattleOverlayController = BattleOverlayController.new()
 	add_child(controller)
 	return controller
 
 
-## A texture with a visible size, so an AtlasTexture can be told apart from its source.
+# A texture with a visible size, so an AtlasTexture can be told apart from its source.
 func _texture(width: int = 8, height: int = 8) -> Texture2D:
 	var image: Image = Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
 	image.fill(Color(1.0, 0.5, 0.25, 1.0))
 	return ImageTexture.create_from_image(image)
 
 
-## A stand-in for the battle row: the lookup reads the children of the node it is handed,
-## because the portrait is a child of the UnitUI rather than the UnitUI itself.
+# A stand-in for the battle row: the lookup reads the children of the node it is handed,
+# because the portrait is a child of the UnitUI rather than the UnitUI itself.
 func _row_holder() -> Node:
 	var holder: Node = Node.new()
 	add_child(holder)

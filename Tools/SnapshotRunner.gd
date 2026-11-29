@@ -26,9 +26,6 @@ extends Node
 ## branch can be captured next to its baseline (`.../before`, `.../after`).
 ##
 ## Exit code 0 = every shot rendered and passed the sanity checks, 1 otherwise.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 #region Constants
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
@@ -90,8 +87,6 @@ func _ready() -> void:
 #endregion
 
 #region Private Methods
-## `--output-dir <path>` when the caller wants the shots somewhere else, else the default.
-## Accepts a `res://` path or an absolute one, like Tools/gen_code_index.gd does.
 func _output_dir() -> String:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	for i: int in range(args.size()):
@@ -153,10 +148,6 @@ func _capture() -> void:
 	_finish()
 
 
-## A charged ally orb (ready bezel, glow, full ring) next to an enemy one roll away from
-## its Ultimate (warning bezel, crimson aura, preview segment). Neither state survives a
-## whole turn of ordinary play, and both are pure `_draw`/shader work - exactly what a
-## refactor of the orb can break without touching a single assertion.
 func _capture_orb_states(scene: BattleScene) -> void:
 	var allies: Array[UnitUI] = _unit_uis(scene, true)
 	var enemies: Array[UnitUI] = _unit_uis(scene, false)
@@ -178,9 +169,6 @@ func _capture_orb_states(scene: BattleScene) -> void:
 	_shot("06_orb_states.png")
 
 
-## The two effects that only exist mid-animation: the cast ripple on every orb, and the
-## callout anchored close enough to the right edge that its beak flips to the far side of
-## the panel. Shot 03 captures the other beak orientation.
 func _capture_cast_effects(scene: BattleScene) -> void:
 	for orb: MoxieOrbUI in _orbs(scene):
 		orb.play_cast_burst()
@@ -194,9 +182,9 @@ func _capture_cast_effects(scene: BattleScene) -> void:
 	scene.battle_overlay.get_skill_tooltip().hide_callout()
 
 
-## The deal, caught in the air. The stagger is the point: at this frame the cards are at
-## several different points of the flight, so one shot covers the pose math at once
-## instead of photographing the same instant twice.
+# The deal, caught in the air. The stagger is the point: at this frame the cards are at
+# several different points of the flight, so one shot covers the pose math at once
+# instead of photographing the same instant twice.
 func _capture_card_flight(scene: BattleScene) -> void:
 	var cards: Array[CardUI] = []
 	for child: Node in scene.hand_bar.cards_row.get_children():
@@ -214,8 +202,6 @@ func _capture_card_flight(scene: BattleScene) -> void:
 	await _settle()
 
 
-## Both halves of a merge: the two `ForgePlate`s banking together mid-fold, then the
-## newly merged card unfolding out of the edge with its gold glow and brand stamp.
 func _capture_card_merge(scene: BattleScene) -> void:
 	var state: GameState = scene.game_manager.state
 	var pair: Array[Card] = _mergeable_pair(state.hand)
@@ -244,12 +230,6 @@ func _mergeable_pair(hand: Array[Card]) -> Array[Card]:
 	return []
 
 
-## Every branch of the HP / shield bar and of the status strip in one frame: a shield
-## with its gain lead and the HP|shield divider, a landed hit's damage chip and flash, a
-## heal lead beside buff / debuff badges (including a stack clamped to "99+"), and a dead
-## unit caught mid-shatter. None of these states survives a whole turn of ordinary play,
-## and all of them are pure `_draw` work - exactly what a refactor of the bar can break
-## without touching a single assertion.
 func _capture_unit_bars(scene: BattleScene) -> void:
 	var allies: Array[UnitUI] = _unit_uis(scene, true)
 	var enemies: Array[UnitUI] = _unit_uis(scene, false)
@@ -273,16 +253,12 @@ func _capture_unit_bars(scene: BattleScene) -> void:
 	await _settle()
 
 
-## A shield still growing: the shield segment, the brighter gain lead beyond it and the
-## HP|shield divider are all drawn at once.
 func _drive_shield_gain(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return
 	ui.unit.gain_shield(maxi(2, ui.unit.max_hp / 3))
 
 
-## A heal the bar has not caught up with yet (the fill lead), next to a buff, a debuff
-## and a stack deep enough that the counter is clamped to "99+".
 func _drive_heal_and_badges(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return
@@ -293,8 +269,8 @@ func _drive_heal_and_badges(ui: UnitUI) -> void:
 	])
 
 
-## A hit that the model has already taken but the bar is still withholding, so the lost
-## chunk shows as the orange chip with the white flash on top of it.
+# A hit that the model has already taken but the bar is still withholding, so the lost
+# chunk shows as the orange chip with the white flash on top of it.
 func _drive_damage_chip(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return
@@ -302,11 +278,11 @@ func _drive_damage_chip(ui: UnitUI) -> void:
 	ui.unit.take_damage(maxi(1, ui.unit.current_hp / 4))
 
 
-## Kills the model without going through `take_damage()`, so the battle scene never reacts
-## (no wave transition, no victory check): the bar only needs `is_dead`. The portrait's own
-## death delay is pinned to zero first, so the bar schedules the death visual itself and
-## starts the shatter on the very next frame - the same path, and the same frame, whatever
-## the bar is implemented with.
+# Kills the model without going through `take_damage()`, so the battle scene never reacts
+# (no wave transition, no victory check): the bar only needs `is_dead`. The portrait's own
+# death delay is pinned to zero first, so the bar schedules the death visual itself and
+# starts the shatter on the very next frame - the same path, and the same frame, whatever
+# the bar is implemented with.
 func _drive_death_shatter(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return
@@ -369,7 +345,6 @@ func _show_ultimate_callout(scene: BattleScene) -> bool:
 	return false
 
 
-## The UnitUI nodes of one side, read off the row containers the scene already owns.
 func _unit_uis(scene: BattleScene, allies: bool) -> Array[UnitUI]:
 	var found: Array[UnitUI] = []
 	var container: Node = scene.allies_container if allies else scene.enemies_container
@@ -382,8 +357,8 @@ func _unit_uis(scene: BattleScene, allies: bool) -> Array[UnitUI]:
 	return found
 
 
-## Every orb on the board, in tree order. Found by class rather than by walking the
-## overlay's private rails, so the search does not depend on how the rails are built.
+# Every orb on the board, in tree order. Found by class rather than by walking the
+# overlay's private rails, so the search does not depend on how the rails are built.
 func _orbs(scene: BattleScene) -> Array[MoxieOrbUI]:
 	var found: Array[MoxieOrbUI] = []
 	for node: Node in scene.battle_overlay.find_children("*", "MoxieOrbUI", true, false):
@@ -400,15 +375,14 @@ func _orb_for(scene: BattleScene, unit: Unit) -> MoxieOrbUI:
 	return null
 
 
-## Fills a unit's gauge, which is what turns its orb "ready" and lights the glow preset.
 func _fill_moxie(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return
 	ui.unit.gain_moxie(maxi(0, ui.unit.max_moxie - ui.unit.moxie))
 
 
-## Content for the flipped callout: the same shape the overlay builds for a skill, so the
-## shot shows a real panel rather than an empty one.
+# Content for the flipped callout: the same shape the overlay builds for a skill, so the
+# shot shows a real panel rather than an empty one.
 func _callout_data() -> Dictionary:
 	return {
 		"header": "E1 · Normal Enemy",
@@ -453,8 +427,6 @@ func _shot(file_name: String) -> void:
 	print("[snapshots] %s (%d distinct colours)" % [file_name, distinct])
 
 
-## Coarse colour census: real UI art has many distinct sampled colours, a dummy or
-## all-black frame has one. Cheap enough to run on every shot.
 func _distinct_colors(image: Image) -> int:
 	var seen: Dictionary = {}
 	var y: int = 0

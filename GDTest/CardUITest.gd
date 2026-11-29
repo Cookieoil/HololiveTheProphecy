@@ -3,9 +3,6 @@ extends GdUnitTestSuite
 ## Tests for CardUI's runtime card feedback:
 ## the delayed value-label refresh after a skill buff/debuff and the hostile
 ## (enemy-caused) red glow preset.
-##
-## @author TheGreatJellyfish
-## @version 11/16/2026
 
 const CARD_UI_SCENE_PATH: String = "res://Scenes/Cards/CardUI.tscn"
 
@@ -14,8 +11,6 @@ const CRIMSON_MID: Color = Color(0.98, 0.26, 0.24)        # THREAT_CRIMSON
 const RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00) # RUNETERRA_BLUE
 
 
-## Instantiates a real CardUI for a card and puts it in the test scene tree.
-## gdUnit4's add_child() frees the node again after the test case.
 func _make_card_ui(card: Card) -> CardUI:
 	var scene: PackedScene = load(CARD_UI_SCENE_PATH) as PackedScene
 	var node: Node = scene.instantiate()
@@ -25,8 +20,8 @@ func _make_card_ui(card: Card) -> CardUI:
 	return ui
 
 
-## Reads a shader parameter off the card's glow, so a test can verify which
-## OutlineGlow preset is currently live.
+# Reads a shader parameter off the card's glow, so a test can verify which
+# OutlineGlow preset is currently live.
 func _glow_param(ui: CardUI, param: String) -> Variant:
 	var glow: OutlineGlow = ui._glow
 	if glow == null:

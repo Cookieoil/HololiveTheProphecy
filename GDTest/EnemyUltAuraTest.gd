@@ -5,9 +5,6 @@ extends GdUnitTestSuite
 ## the roll that created them:
 ##   - a roll that lands short must release the warning (no phantom "ULT READY")
 ##   - a roll that fills the gauge must keep it, then release it on the cast
-##
-## @author TheGreatJellyfish
-## @version 11/17/2026
 
 const UNIT_UI_SCENE_PATH: String = "res://Scenes/BattleUnit/UnitUI.tscn"
 
@@ -16,7 +13,7 @@ const CRIMSON_MID: Color = Color(0.98, 0.26, 0.24)        # THREAT_CRIMSON
 const RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00) # RUNETERRA_BLUE
 
 
-## An enemy with an Ultimate, so `Unit.can_cast_ultimate` can ever become true.
+# An enemy with an Ultimate, so `Unit.can_cast_ultimate` can ever become true.
 func _make_enemy(max_moxie: int = 20) -> Unit:
 	var data: UnitData = UnitData.new()
 	data.display_name = "Normal Enemy"
@@ -33,8 +30,6 @@ func _make_orb(enemy: Unit) -> MoxieOrbUI:
 	return orb
 
 
-## Instantiates a real UnitUI (gDUnit4 frees it again after the test case).
-## `setup()` is skipped on purpose: these tests only exercise the intent warning.
 func _make_unit_ui(enemy: Unit) -> UnitUI:
 	var scene: PackedScene = load(UNIT_UI_SCENE_PATH) as PackedScene
 	var node: Node = scene.instantiate()
@@ -44,8 +39,8 @@ func _make_unit_ui(enemy: Unit) -> UnitUI:
 	return ui
 
 
-## Reads a shader parameter off the unit's glow, so a test can verify which
-## OutlineGlow preset is currently live.
+# Reads a shader parameter off the unit's glow, so a test can verify which
+# OutlineGlow preset is currently live.
 func _glow_param(ui: UnitUI, param: String) -> Variant:
 	var mat: ShaderMaterial = ui._glow._mat
 	if mat == null:

@@ -5,9 +5,6 @@ extends Node
 ## Every input methods are async, not synchronously. Callers must use `await`.
 ## Synchronously: Run line by line, blocking the code path until a line is finishes
 ## Asynchronous: Starts a task that takes time and pauses itself until that task is complete)
-##
-## @author TheGreatJellyfish
-## @version 7/1/2026
 
 
 #region Display (fire-and-forget)

@@ -10,9 +10,6 @@ extends RefCounted
 ##
 ## Pure on purpose: a Dictionary in, a String out, no file system. That keeps the report
 ## unit-testable against the same fixtures the rules use.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 #region Constants
 ## Cap the report: the point is to lower review cost, not add to it.
@@ -130,8 +127,6 @@ static func needs_ui_proof(changed: PackedStringArray) -> bool:
 #endregion
 
 #region Private Methods
-## The blast-radius block: how deep a reader has to go, whether a kill switch already
-## bounds the change, and whether the pixels moved.
 static func _radius_section(result: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	var radius: String = CodeIndexParser.dict_string(result, "blast_radius")
@@ -148,7 +143,6 @@ static func _radius_section(result: Dictionary) -> PackedStringArray:
 	return out
 
 
-## The same summary for a terminal run, where bold markdown would only be noise.
 static func _radius_lines(result: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	out.append("blast_radius: %s  trunk: %d file(s)  feature_gate: %s" % [
@@ -161,8 +155,6 @@ static func _radius_lines(result: Dictionary) -> PackedStringArray:
 	return out
 
 
-## Whether a kill switch bounds the change is the second question a reader has, right
-## after how deep the read has to go.
 static func _gate_line(feature_gated: bool) -> String:
 	if feature_gated:
 		return "Feature gate: present — the change is behind (or is) a staged flag, so a rollback is one JSON edit."
@@ -199,8 +191,8 @@ static func _markdown_section(title: String, findings: Array) -> PackedStringArr
 	return out
 
 
-## The first `MAX_REPORTED_FINDINGS` of a list, so a broad refactor cannot turn the report
-## into a wall of rows nobody reads.
+# The first `MAX_REPORTED_FINDINGS` of a list, so a broad refactor cannot turn the report
+# into a wall of rows nobody reads.
 static func _capped(findings: Array) -> Array:
 	if findings.size() <= MAX_REPORTED_FINDINGS:
 		return findings

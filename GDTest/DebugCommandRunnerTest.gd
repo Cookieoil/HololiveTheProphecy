@@ -9,9 +9,6 @@ extends GdUnitTestSuite
 ## - argument coercion across the float / bool / string shapes a UI control hands over,
 ## - and the two tools that must *ask* the turn loop for its machinery instead of
 ##   calling back into the manager.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 
 ## The tools only ever log and repaint through GameUI.

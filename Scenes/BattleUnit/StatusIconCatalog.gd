@@ -1,4 +1,3 @@
-# StatusIconCatalog.gd
 class_name StatusIconCatalog
 extends Resource
 ## Catalog for character buff/debuff status icons (separate from CardIconCatalog).
@@ -9,9 +8,6 @@ extends Resource
 ##   debuff_icons -> status_id : Texture2D (rendered in a red badge frame)
 ## Anything unregistered falls back to `default_icon`, so a brand new status
 ## still shows a badge instead of an empty slot.
-##
-## @author TheGreatJellyfish
-## @version 11/16/2026
 
 #region Constants
 const PLACEHOLDER_ICON: Texture2D = preload("res://Scenes/BattleScene/Assets/icon.svg")
@@ -60,9 +56,9 @@ const KNOWN_BUFF_PROPERTIES: Array[Dictionary] = [
 #endregion
 
 #region Lifecycle Methods
-## Registers the project's sample statuses, so a bare
-## `StatusIconCatalog.new()` already resolves icons. Values authored in a
-## .tres are assigned after _init(), so they always win.
+# Registers the project's sample statuses, so a bare
+# `StatusIconCatalog.new()` already resolves icons. Values authored in a
+# .tres are assigned after _init(), so they always win.
 func _init() -> void:
 	register_default_icons()
 #endregion
@@ -124,8 +120,6 @@ func extract_unit_statuses(unit: Object) -> Array[Dictionary]:
 
 
 #region Private Methods
-## One badge: its id, how many stacks it shows and its icon. Registering the id here is
-## what keeps a later source from reporting the same status twice.
 func _append_status(
 	result: Array[Dictionary],
 	seen_ids: Dictionary[String, bool],
@@ -142,9 +136,6 @@ func _append_status(
 	})
 
 
-## The status containers the unit carries (`statuses`, `debuffs`, ...), as a dictionary
-## of entries or as a list of them. `debuffs` marks everything it holds as a debuff,
-## whatever the id heuristics would say.
 func _collect_from_containers(unit: Object, result: Array[Dictionary], seen_ids: Dictionary[String, bool]) -> void:
 	for container_prop: String in CONTAINER_PROPS:
 		if not (container_prop in unit):
@@ -168,9 +159,6 @@ func _collect_from_containers(unit: Object, result: Array[Dictionary], seen_ids:
 					seen_ids[info_id] = true
 					result.append(info)
 
-## The known flat buff properties on the unit (e.g. Striker's next-attack buff): a
-## bool/int/float property that reads active, with its charges companion honoured when
-## it carries the remaining uses.
 func _collect_from_known_properties(unit: Object, result: Array[Dictionary], seen_ids: Dictionary[String, bool]) -> void:
 	for entry: Dictionary in KNOWN_BUFF_PROPERTIES:
 		var prop_name: String = entry["prop"]
@@ -187,7 +175,6 @@ func _collect_from_known_properties(unit: Object, result: Array[Dictionary], see
 			_append_status(result, seen_ids, status_id, display_count, is_debuff_id(status_id))
 
 
-## Whether a flat buff property counts as active: a true bool, or a number above 0.
 func _variant_active(value: Variant) -> bool:
 	if value is bool:
 		var bool_value: bool = value
@@ -201,7 +188,6 @@ func _variant_active(value: Variant) -> bool:
 	return false
 
 
-## The stack count a flat buff property carries; a bool (or anything else) shows one.
 func _variant_count(value: Variant) -> int:
 	if value is int:
 		var int_value: int = value
@@ -212,7 +198,6 @@ func _variant_count(value: Variant) -> int:
 	return 1
 
 
-## The charges companion property, when the unit has one and it is above 0.
 func _charges_count(unit: Object, charges_prop: String, fallback: int) -> int:
 	if charges_prop == "" or not (charges_prop in unit):
 		return fallback
@@ -226,8 +211,6 @@ func _charges_count(unit: Object, charges_prop: String, fallback: int) -> int:
 		charges = int(float_charges)
 	return charges if charges > 0 else fallback
 
-## Last resort: any script variable whose name smells like a buff/debuff and reads as
-## active. Only consulted when nothing above produced a badge.
 func _collect_from_script_variables(unit: Object, result: Array[Dictionary]) -> void:
 	for prop_dict: Dictionary in unit.get_property_list():
 		var usage_val: int = prop_dict["usage"]
@@ -247,8 +230,8 @@ func _collect_from_script_variables(unit: Object, result: Array[Dictionary]) -> 
 		})
 
 
-## Honors an explicit "is_debuff" flag on a status entry, otherwise falls back
-## to the id heuristics.
+# Honors an explicit "is_debuff" flag on a status entry, otherwise falls back
+# to the id heuristics.
 func _entry_is_debuff(entry_raw: Variant, status_id: String) -> bool:
 	if entry_raw is Dictionary:
 		var entry: Dictionary = entry_raw
@@ -259,7 +242,6 @@ func _entry_is_debuff(entry_raw: Variant, status_id: String) -> bool:
 	return is_debuff_id(status_id)
 
 
-## Safely reads a boolean property off an Object (dead-unit guard).
 func _object_bool(target: Object, prop_name: String, fallback: bool) -> bool:
 	if not (prop_name in target):
 		return fallback

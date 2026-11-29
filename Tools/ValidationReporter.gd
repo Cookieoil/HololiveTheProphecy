@@ -8,9 +8,6 @@ extends RefCounted
 ## rule engine. Nothing here validates anything - it takes the diagnostics the validator
 ## already collected plus the raw file text and renders them - which is what makes the
 ## line locator testable on its own: no files, no scene tree, no exit code.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 #region Constants
 ## GitHub Actions environment variables used for CI reporting.
@@ -101,7 +98,6 @@ static func step_summary(
 
 
 #region Private Methods
-## One entry of the shape table as an int (it is read back out of a Dictionary).
 static func _count(counts: Dictionary, key: String) -> int:
 	var value: Variant = counts.get(key, 0)
 	if value is int:
@@ -136,8 +132,6 @@ static func _repo_path(res_path: String) -> String:
 	return res_path
 
 
-## 1-based line of the diagnostic inside skills.json: the skill's own line, or the
-## effect block's line when the message names one.
 static func _skills_line(message: String, raw_text: Dictionary, paths: Dictionary) -> int:
 	var skill_id: String = _first_quoted(message)
 	if skill_id.is_empty():
@@ -189,8 +183,6 @@ static func _config_line(message: String, raw_text: Dictionary, paths: Dictionar
 	return _line_of(raw_text, str(paths.get("config.json", "")), "\"%s\"" % key, 0)
 
 
-## 1-based line of the `occurrence`-th (0-based) line at or after `from_line` that
-## contains `needle`, or 0 when it is not found.
 static func _line_of(raw_text: Dictionary, path: String, needle: String, occurrence: int, from_line: int = 0) -> int:
 	var text: String = str(raw_text.get(path, ""))
 	if text.is_empty():
@@ -207,7 +199,6 @@ static func _line_of(raw_text: Dictionary, path: String, needle: String, occurre
 	return 0
 
 
-## The first 'single quoted' token of a diagnostic message, or "".
 static func _first_quoted(message: String) -> String:
 	var start: int = message.find("'")
 	if start < 0:
@@ -218,7 +209,6 @@ static func _first_quoted(message: String) -> String:
 	return message.substr(start + 1, end - start - 1)
 
 
-## The integer inside the first "<marker>N]" token, or -1 when absent.
 static func _bracket_index(message: String, marker: String) -> int:
 	var start: int = message.find(marker)
 	if start < 0:

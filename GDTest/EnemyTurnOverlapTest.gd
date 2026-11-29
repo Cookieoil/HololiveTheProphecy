@@ -5,9 +5,6 @@ extends GdUnitTestSuite
 ##     their skill animation, so wind-downs overlap instead of stacking up
 ##   - enemy Ultimates and the player's own skills still play in full
 ##   - the overlap wait is a slice of the animation, never a wall-clock timer
-##
-## @author TheGreatJellyfish
-## @version 11/18/2026
 
 
 ## Test double that records how long GameManager asks the presentation to wait.
@@ -77,7 +74,6 @@ func _recorder(manager: GameManager) -> RecordingUI:
 	return manager.ui as RecordingUI
 
 
-## Rolls the given values for the prepared enemies and runs their whole turn.
 func _play_enemy_turn(manager: GameManager, rolls: Array[int]) -> void:
 	var intents: Array[EnemyIntent] = []
 	for i: int in rolls.size():
@@ -154,8 +150,8 @@ func test_lead_wait_never_goes_negative() -> void:
 	assert_float(SpinePortrait.lead_wait_seconds(-0.5, 0.5)).is_equal(0.0)
 
 
-## A bare portrait (never added to the tree) lets the release logic be driven by
-## hand, without a Spine skeleton or real-time waiting.
+# A bare portrait (never added to the tree) lets the release logic be driven by
+# hand, without a Spine skeleton or real-time waiting.
 func _make_bare_portrait(anim: StringName, lead: float) -> SpinePortrait:
 	var portrait: SpinePortrait = SpinePortrait.new()
 	portrait._action_running = true

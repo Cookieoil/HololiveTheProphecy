@@ -19,9 +19,6 @@ extends GdUnitTestSuite
 ##   - grabbing the card mid-merge leaves it flat, visible and grabbable
 ##   - a double merge produces a free-play card, and every card in hand wears the
 ##     same frame whatever it has been through
-##
-## @author TheGreatJellyfish
-## @version 11/18/2026
 
 ## Comfortably longer than CardUI's converge + reveal.
 const MERGE_SETTLE_MILLIS: int = 900
@@ -53,9 +50,9 @@ const REVEAL_POSE_SAMPLES: Array = [
 ]
 
 
-## Minimal HandBar: the real one lives inside BattleScene, which would start a
-## whole game, so only the node path HandBar actually needs is built here. Pass a
-## parent to mount the bar somewhere other than this suite.
+# Minimal HandBar: the real one lives inside BattleScene, which would start a
+# whole game, so only the node path HandBar actually needs is built here. Pass a
+# parent to mount the bar somewhere other than this suite.
 func _make_hand_bar(parent: Node = null) -> HandBar:
 	var bar: HandBar = HandBar.new()
 	var margin: MarginContainer = MarginContainer.new()
@@ -89,8 +86,6 @@ func _card_ui(bar: HandBar, card: Card) -> CardUI:
 	return ui
 
 
-## The two cards in the merge, the dragged one first, whatever order they happen
-## to sit in for drawing.
 func _plates(ui: CardUI) -> Array[ForgePlate]:
 	var result: Array[ForgePlate] = []
 	for child: Node in ui.bounds.get_children():
@@ -104,7 +99,7 @@ func _plates(ui: CardUI) -> Array[ForgePlate]:
 	return result
 
 
-## Reads one of the fake-3D uniforms, so a test can assert on the card's pose.
+# Reads one of the fake-3D uniforms, so a test can assert on the card's pose.
 func _tilt(ui: CardUI, param: StringName) -> float:
 	var material: ShaderMaterial = ui._card_material
 	assert_object(material).is_not_null()
@@ -114,7 +109,6 @@ func _tilt(ui: CardUI, param: StringName) -> float:
 	return value
 
 
-## Builds a hand of the given values in the row and on the model.
 func _ready_hand(bar: HandBar, values: Array[int]) -> GameState:
 	var state: GameState = GameState.new()
 	var hand: Array[Card] = []
@@ -125,8 +119,6 @@ func _ready_hand(bar: HandBar, values: Array[int]) -> GameState:
 	return state
 
 
-## Merges the two cards at the given hand indices exactly like GameManager does:
-## the model merge, then the presentation call that plays the merge.
 func _merge_on_state(bar: HandBar, state: GameState, index_a: int, index_b: int) -> Card:
 	var card_a: Card = state.hand[index_a]
 	var card_b: Card = state.hand[index_b]

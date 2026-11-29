@@ -3,9 +3,6 @@ extends GdUnitTestSuite
 ## Locks the seams the UI snapshot pipeline (Tools/snapshot_runner.tscn) relies on:
 ## a fixed seed must reproduce the deal, and the overlay must expose a bounded,
 ## callable tooltip seam instead of demanding synthesised mouse hover.
-##
-## @author TheGreatJellyfish
-## @version 11/27/2026
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 ## Enough frames for the seeded board to deal and reach the player-action phase.
@@ -38,7 +35,7 @@ func _wait_for_board(scene: BattleScene) -> bool:
 	return false
 
 
-## The dealt cards in hand order, value by value: identical seeds must agree.
+# The dealt cards in hand order, value by value: identical seeds must agree.
 func _hand_signature(scene: BattleScene) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for card: Card in scene.game_manager.state.hand:

@@ -5,9 +5,6 @@ extends GdUnitTestSuite
 ## a scripted turn happens to produce; this pins the shapers themselves, including the
 ## cases a battle rarely reaches (a dead ally, a defeated enemy's stale intent, a card
 ## that costs an action with none left).
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 
 #region Fixtures
@@ -31,8 +28,6 @@ func _unit(unit_id: String, is_enemy: bool) -> Unit:
 	return Unit.new(data)
 
 
-## One ally, one enemy, three cards in hand and three actions: enough for every shaper
-## to have something real to describe.
 func _state() -> GameState:
 	var state: GameState = GameState.new()
 	state.set_run_seed(7)
@@ -51,8 +46,8 @@ func _no_intents() -> Array[EnemyIntent]:
 	return []
 
 
-## The event Dictionaries hold Variants, so they are read back through the same helper
-## the serialisers use instead of an unsafe cast.
+# The event Dictionaries hold Variants, so they are read back through the same helper
+# the serialisers use instead of an unsafe cast.
 func _int_of(source: Dictionary, key: String) -> int:
 	return TelemetrySchema.to_int(source.get(key, 0))
 

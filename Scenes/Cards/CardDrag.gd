@@ -1,4 +1,3 @@
-# card_drag.gd
 class_name CardDrag
 extends RefCounted
 ## Payload for all card drag operations.

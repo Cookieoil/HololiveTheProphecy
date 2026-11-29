@@ -2,9 +2,6 @@ class_name SkillData
 extends Resource
 ## Defines one skill slot (Skill 1 or Skill 2) on a unit
 ## Holds arrays of effects for unmerged and merged resolution
-##
-## @author TheGreatJellyfish
-## @version 5/11/2026
 
 enum MergedMode {
 	AND_MERGED_FIRST,	# Merged effects, then base effects
@@ -29,8 +26,8 @@ enum MergedMode {
 var base_categories: PackedStringArray = []
 var merged_categories: PackedStringArray = []
 
-## Ensure each instance owns its own arrays 
-## (no shared-default-array bug).
+# Ensure each instance owns its own arrays
+# (no shared-default-array bug).
 func _init() -> void:
 	base_effects = []
 	merged_effects = []

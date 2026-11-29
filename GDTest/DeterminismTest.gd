@@ -15,9 +15,6 @@ extends GdUnitTestSuite
 ##
 ## The harness lives in Tools/BattleSimulator.gd, shared with Tools/simulate_runs.tscn, so
 ## the seed replayed here is the seed that tool replays.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 
 #region Constants
@@ -110,8 +107,8 @@ func _config(seed_value: int) -> Dictionary:
 	}
 
 
-## A minimal board - one ally, no enemies - so a fingerprint or an invariant can be read
-## without playing a battle.
+# A minimal board - one ally, no enemies - so a fingerprint or an invariant can be read
+# without playing a battle.
 func _fixture_state() -> GameState:
 	var state: GameState = GameState.new()
 	var ally: Unit = Unit.new(_ally_data("fixture"), 0)
@@ -119,7 +116,7 @@ func _fixture_state() -> GameState:
 	return state
 
 
-## A simulator already in the tree, so its GameManager and recorder are ready.
+# A simulator already in the tree, so its GameManager and recorder are ready.
 func _simulator() -> BattleSimulator:
 	var sim: BattleSimulator = BattleSimulator.new()
 	add_child(sim)
@@ -127,16 +124,16 @@ func _simulator() -> BattleSimulator:
 	return sim
 
 
-## Runs one seeded battle to the end. `plan` replays a recorded run instead of playing
-## the policy, which is what makes the replay check possible.
+# Runs one seeded battle to the end. `plan` replays a recorded run instead of playing
+# the policy, which is what makes the replay check possible.
 func _run(seed_value: int, sim: BattleSimulator, plan: Array = []) -> void:
 	var allies: Array[UnitData] = [_ally_data("striker"), _ally_data("healer")]
 	await sim.run(allies, _waves(), _config(seed_value), plan)
 
 
-## Runs `count` battles from `seed_value` and returns every invariant break found,
-## prefixed with the seed that produced it. `shipped` runs the real battle from Data/json
-## instead of the fixture.
+# Runs `count` battles from `seed_value` and returns every invariant break found,
+# prefixed with the seed that produced it. `shipped` runs the real battle from Data/json
+# instead of the fixture.
 func _sweep_seeds(seed_value: int, count: int, shipped: bool) -> PackedStringArray:
 	var broken: PackedStringArray = PackedStringArray()
 	for offset: int in count:
@@ -157,8 +154,8 @@ func _sweep_seeds(seed_value: int, count: int, shipped: bool) -> PackedStringArr
 	return broken
 
 
-## Every first-party script that ships, so the RNG audit covers the game and not the
-## tooling around it.
+# Every first-party script that ships, so the RNG audit covers the game and not the
+# tooling around it.
 func _shipped_scripts() -> PackedStringArray:
 	var found: PackedStringArray = PackedStringArray()
 	_collect_scripts("res://", found)
@@ -261,8 +258,6 @@ func test_the_shipped_battle_holds_its_invariants_across_seeds() -> void:
 	var broken: PackedStringArray = await _sweep_seeds(SEED, SHIPPED_SEEDS, true)
 
 	assert_str("\n".join(broken)).is_equal("")
-
-
 
 
 ## The sweep is only meaningful if the runs are real: a battle that ended on turn one

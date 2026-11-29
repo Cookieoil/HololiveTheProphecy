@@ -11,9 +11,6 @@ extends RefCounted
 ##
 ## Every allowlist is pulled from the runtime (DataLoader, Unit, GameState, DataBuilder),
 ## so validation can never drift away from what the game actually accepts.
-##
-## @author TheGreatJellyfish
-## @version 11/28/2026
 
 #region Constants
 ## Keys a typo would silently change: Core/DataLoader.gd falls back to a default
@@ -71,7 +68,7 @@ var config: Dictionary = {}
 
 
 #region Private Variables
-## Enum allowlists, sourced from the runtime so the two can never drift apart.
+# Enum allowlists, sourced from the runtime so the two can never drift apart.
 var _actions: PackedStringArray = PackedStringArray()
 var _target_modes: PackedStringArray = PackedStringArray()
 var _value_sources: PackedStringArray = PackedStringArray()
@@ -82,12 +79,11 @@ var _merged_modes: PackedStringArray = PackedStringArray()
 var _status_ids: PackedStringArray = PackedStringArray()
 var _wave_modes: PackedStringArray = PackedStringArray()
 
-## Canonical key sets, sourced from the workbook exporter so unknowns are typos.
+# Canonical key sets, sourced from the workbook exporter so unknowns are typos.
 var _effect_keys: PackedStringArray = PackedStringArray()
 var _skill_keys: PackedStringArray = PackedStringArray()
 var _unit_keys: PackedStringArray = PackedStringArray()
 
-## Cross-file registries filled while validating.
 var _skill_ids: Dictionary = {}
 var _ally_ids: Dictionary = {}
 var _enemy_ids: Dictionary = {}
@@ -213,7 +209,6 @@ func _dict_bool(source: Dictionary, key: String, fallback: bool) -> bool:
 	return fallback
 
 
-## Reads a String out of a Dictionary of resolved fields.
 func _dict_string(source: Dictionary, key: String) -> String:
 	return str(source.get(key, ""))
 
@@ -249,9 +244,9 @@ func _warn_unknown_keys(source: Dictionary, known: PackedStringArray, context: S
 		warn("%s: unknown key '%s' (typo?)" % [context, key_name])
 
 
-## Coerces a raw JSON scalar into an int, reporting anything else. JSON numbers
-## always arrive as float, so whole floats are accepted and truncated halves are
-## rejected (they are almost always an authoring mistake).
+# Coerces a raw JSON scalar into an int, reporting anything else. JSON numbers
+# always arrive as float, so whole floats are accepted and truncated halves are
+# rejected (they are almost always an authoring mistake).
 func _int_value(raw: Variant, context: String, fallback: int) -> int:
 	if raw is bool:
 		fail("%s: must be a number, not a boolean" % context)
@@ -309,8 +304,8 @@ func _bool_field(source: Dictionary, key: String, context: String, default_value
 	return default_value
 
 
-## Enum strings are compared exactly (no case folding / trimming) because
-## DataLoader also matches them exactly: a case or space typo must be an error.
+# Enum strings are compared exactly (no case folding / trimming) because
+# DataLoader also matches them exactly: a case or space typo must be an error.
 func _enum_field(source: Dictionary, key: String, context: String, allowed: PackedStringArray, default_value: String, required: bool) -> String:
 	if not source.has(key):
 		if required:
@@ -430,8 +425,6 @@ func _validate_categories(categories: Array, context: String) -> void:
 			warn("%s: unknown card category '%s' (icons exist for: %s)" % [item_context, category, ", ".join(CARD_CATEGORIES)])
 
 
-## Validates every effect of one skill, plus the cross-effect rules (cached
-## targets, stored values, duplicate orders) that no single effect can check.
 func _validate_effects(skill_id: String, effects: Array, effect_id_owners: Dictionary) -> void:
 	var context: String = "skills.json '%s'" % skill_id
 	var producers: Dictionary = {"targets": false, "stored": false}
@@ -508,7 +501,6 @@ func _validate_effect(
 	)
 
 
-## The enum fields and the two flags every other check reads, resolved once.
 func _check_effect_enums(context: String, effect: Dictionary) -> Dictionary:
 	return {
 		"action": _enum_field(effect, "action", context, _actions, "deal_damage", false),
@@ -522,7 +514,6 @@ func _check_effect_enums(context: String, effect: Dictionary) -> Dictionary:
 	}
 
 
-## The effect id: unique inside its own skill is an error, reused across skills a warning.
 func _check_effect_id(context: String, effect: Dictionary, effect_id_owners: Dictionary, seen_effect_ids: Dictionary) -> void:
 	var effect_id: int = _int_field(effect, "effect_id", context, -1, false)
 	if effect_id < 0:
@@ -537,7 +528,7 @@ func _check_effect_id(context: String, effect: Dictionary, effect_id_owners: Dic
 		effect_id_owners[effect_id] = context
 
 
-## Every numeric bound, returned so the later checks reuse the resolved values.
+# Every numeric bound, returned so the later checks reuse the resolved values.
 func _check_effect_numbers(context: String, effect: Dictionary) -> Dictionary:
 	var target_count: int = _int_field(effect, "target_count", context, 1, false)
 	if target_count < 0:
@@ -566,7 +557,6 @@ func _check_effect_numbers(context: String, effect: Dictionary) -> Dictionary:
 	}
 
 
-## What the action itself requires of its target mode and its card count.
 func _check_effect_targeting(context: String, action: String, target_mode: String, target_count: int, card_count: int) -> void:
 	if TARGETED_ACTIONS.has(action):
 		if target_mode == "none":
@@ -581,7 +571,6 @@ func _check_effect_targeting(context: String, action: String, target_mode: Strin
 		warn("%s: action '%s' ignores unit targets but target_mode is '%s'" % [context, action, target_mode])
 
 
-## The status field, which only `apply_status` reads.
 func _check_effect_status(context: String, effect: Dictionary, action: String) -> void:
 	if action == "apply_status":
 		var status_id: String = _string_field(effect, "status_id", context, true).strip_edges().to_lower()
@@ -593,8 +582,6 @@ func _check_effect_status(context: String, effect: Dictionary, action: String) -
 		warn("%s: 'status_id' is only used by apply_status" % context)
 
 
-## The warnings that depend on two fields at once: a negated `none` condition, and a fixed
-## value that resolves to nothing.
 func _check_effect_value_warnings(context: String, fields: Dictionary, numbers: Dictionary, action: String) -> void:
 	if _dict_string(fields, "condition") == "none" and _dict_bool(fields, "negate_condition", false):
 		warn("%s: 'negate_condition' is true but 'condition' is 'none'" % context)
@@ -607,8 +594,6 @@ func _check_effect_value_warnings(context: String, fields: Dictionary, numbers: 
 		warn("%s: negative fixed_amount %d" % [context, fixed_amount])
 
 
-## Mirrors the effect onto the enclosing skill's producer/consumer flags, which is how
-## `_validate_effects` can tell that a `cached` target or a `stored_value` has no source.
 func _record_effect_flow(producers: Dictionary, consumers: PackedStringArray, target_mode: String, value_source: String, store_value: bool) -> void:
 	if target_mode == "cached" or value_source == "target_missing_hp":
 		consumers.append("cached")
@@ -620,8 +605,8 @@ func _record_effect_flow(producers: Dictionary, consumers: PackedStringArray, ta
 		producers["stored"] = true
 
 
-## Validates one units.json-style file. The per-entry checks are split into the unit's own
-## fields and its skill slots, so the loop here stays a loop.
+# Validates one units.json-style file. The per-entry checks are split into the unit's own
+# fields and its skill slots, so the loop here stays a loop.
 func _validate_units(units_json: Dictionary, label: String, is_enemy_file: bool, id_bucket: Dictionary) -> void:
 	if units_json.is_empty():
 		return
@@ -646,8 +631,6 @@ func _validate_units(units_json: Dictionary, label: String, is_enemy_file: bool,
 			fail("%s: defines no usable skill" % context)
 
 
-## A unit's own fields: its display name, its two stat ceilings, and the `is_enemy` flag,
-## which the file it lives in decides.
 func _validate_unit_entry(context: String, entry: Dictionary, label: String, is_enemy_file: bool) -> void:
 	var display_name: String = _string_field(entry, "display_name", context, false)
 	if display_name.is_empty():
@@ -668,8 +651,8 @@ func _validate_unit_entry(context: String, entry: Dictionary, label: String, is_
 		])
 
 
-## The three skill slots: each must resolve to a loaded skill, and at least one must.
-## Returns how many did, so the caller can report a unit that defines no usable skill.
+# The three skill slots: each must resolve to a loaded skill, and at least one must.
+# Returns how many did, so the caller can report a unit that defines no usable skill.
 func _validate_unit_skills(context: String, entry: Dictionary, is_enemy_file: bool) -> int:
 	var skill_count: int = 0
 	for slot: String in UNIT_SKILL_SLOTS:
@@ -699,7 +682,6 @@ func _validate_unit_collisions() -> void:
 			fail("unit id '%s' is defined in both allies.json and enemies.json (they collide in GameDatabase.units)" % unit_id)
 
 
-## Cross-checks the skills against the units that use them.
 func _validate_skill_usage() -> void:
 	for skill_id: String in _skill_ids.keys():
 		if not _used_skill_ids.has(skill_id):

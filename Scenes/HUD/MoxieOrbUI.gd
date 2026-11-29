@@ -1,4 +1,3 @@
-# res://Scenes/HUD/MoxieOrbUI.gd
 class_name MoxieOrbUI
 extends Control
 
@@ -24,35 +23,31 @@ const PLACEHOLDER_PORTRAIT: Texture2D = preload(
 	"res://Scenes/BattleScene/Assets/icon.svg"
 )
 
-# === Outer Glow (Enemy override; Ally uses ready_glow_preset) ===
+# The enemy glow is an override; an ally orb glows through `ready_glow_preset`.
 const ENEMY_GLOW_CORE := Color(0.976, 0.408, 0.0, 1.0)
 const ENEMY_GLOW_MID  := Color(0.96, 0.26, 0.18, 1.0)
 const ENEMY_GLOW_DEEP := Color(0.52, 0.05, 0.08, 1.0)
 
-# === Recessed Empty Socket Colors ===
-const SOCKET_GROOVE_COLOR      := Color(0.025, 0.032, 0.045) # #06080B dark divider groove
-const ALLY_SOCKET_FLOOR_COLOR  := Color(0.075, 0.105, 0.155) # #131B28 cold slate socket floor
-const ENEMY_SOCKET_FLOOR_COLOR := Color(0.115, 0.068, 0.082) # #1D1115 dark iron socket floor
+const SOCKET_GROOVE_COLOR      := Color(0.025, 0.032, 0.045)
+const ALLY_SOCKET_FLOOR_COLOR  := Color(0.075, 0.105, 0.155)
+const ENEMY_SOCKET_FLOOR_COLOR := Color(0.115, 0.068, 0.082)
 
-# === Ally LoR Crystal Ramps (Deep Rim -> Electric Mid -> Incandescent Core) ===
-const ALLY_CRYSTAL_CHARGING_DEEP := Color("#0A2463") # Midnight sapphire rim
-const ALLY_CRYSTAL_CHARGING_MID  := Color("#1D70E8") # Royal Hextech cobalt
-const ALLY_CRYSTAL_CHARGING_CORE := Color("#8AF0FF") # Luminous sky-cyan center
+const ALLY_CRYSTAL_CHARGING_DEEP := Color("#0A2463")
+const ALLY_CRYSTAL_CHARGING_MID  := Color("#1D70E8")
+const ALLY_CRYSTAL_CHARGING_CORE := Color("#8AF0FF")
 
-const ALLY_CRYSTAL_READY_DEEP    := Color("#1248A8") # Deep sapphire socket border
-const ALLY_CRYSTAL_READY_MID     := Color("#2ED4FF") # Blazing electric cyan
-const ALLY_CRYSTAL_READY_CORE    := Color("#F0FFFF") # Incandescent white-ice core
+const ALLY_CRYSTAL_READY_DEEP    := Color("#1248A8")
+const ALLY_CRYSTAL_READY_MID     := Color("#2ED4FF")
+const ALLY_CRYSTAL_READY_CORE    := Color("#F0FFFF")
 
-# === Enemy Crystal Ramps ===
-const ENEMY_CRYSTAL_NORMAL_DEEP  := Color("#420711") # Dark blood-garnet rim
-const ENEMY_CRYSTAL_NORMAL_MID   := Color("#BD1928") # Rich crimson-ruby
-const ENEMY_CRYSTAL_NORMAL_CORE  := Color("#FF7A6B") # Glowing scarlet-coral core
+const ENEMY_CRYSTAL_NORMAL_DEEP  := Color("#420711")
+const ENEMY_CRYSTAL_NORMAL_MID   := Color("#BD1928")
+const ENEMY_CRYSTAL_NORMAL_CORE  := Color("#FF7A6B")
 
-const ENEMY_CRYSTAL_WARN_DEEP    := Color("#6E0F14") # Molten ruby rim
-const ENEMY_CRYSTAL_WARN_MID     := Color("#FA3D22") # Blazing vermilion
-const ENEMY_CRYSTAL_WARN_CORE    := Color("#FFE6B8") # White-hot ember core
+const ENEMY_CRYSTAL_WARN_DEEP    := Color("#6E0F14")
+const ENEMY_CRYSTAL_WARN_MID     := Color("#FA3D22")
+const ENEMY_CRYSTAL_WARN_CORE    := Color("#FFE6B8")
 
-# === Preview / Overcharge Crystal Ramps (Built around #8EC5F5 & #E89BA0) ===
 const ALLY_PREVIEW_DEEP  := Color("#1F4B85")
 const ALLY_PREVIEW_COLOR := Color("#8EC5F5")
 const ALLY_PREVIEW_CORE  := Color("#EEFAFF")
@@ -61,31 +56,28 @@ const ENEMY_PREVIEW_DEEP  := Color("#6B222C")
 const ENEMY_PREVIEW_COLOR := Color("#E89BA0")
 const ENEMY_PREVIEW_CORE  := Color("#FFF0F2")
 
-# === Bezel Colors (RGB only — alpha is applied in _draw) ===
-const ALLY_BEZEL_DEFAULT  := Color(0.36, 0.44, 0.52)  # #5C7085 cool gunmetal steel
-const ALLY_BEZEL_HOVER    := Color(0.58, 0.70, 0.82)  # #94B3D1 frosted steel
-const ALLY_BEZEL_READY    := Color(0.84, 0.96, 1.00)  # #D6F5FF incandescent ice
-const ENEMY_BEZEL_DEFAULT := Color(0.42, 0.23, 0.25)  # #6B3B40 dark blood-iron
-const ENEMY_BEZEL_HOVER   := Color(0.68, 0.34, 0.35)  # #AD5759 burnished crimson-copper
-const ENEMY_BEZEL_WARNING := Color(1.00, 0.74, 0.58)  # #FFBD94 hot ember filament
+# Bezel colours are RGB only; `_draw` applies the alpha.
+const ALLY_BEZEL_DEFAULT  := Color(0.36, 0.44, 0.52)
+const ALLY_BEZEL_HOVER    := Color(0.58, 0.70, 0.82)
+const ALLY_BEZEL_READY    := Color(0.84, 0.96, 1.00)
+const ENEMY_BEZEL_DEFAULT := Color(0.42, 0.23, 0.25)
+const ENEMY_BEZEL_HOVER   := Color(0.68, 0.34, 0.35)
+const ENEMY_BEZEL_WARNING := Color(1.00, 0.74, 0.58)
 
 const BEZEL_DEFAULT_ALPHA := 0.94
 
-# === Spark Flare Colors (glowing / ready states) ===
-const ALLY_SPARK_HALO  := Color(0.14, 0.72, 1.00)   # outer blue bloom
-const ALLY_SPARK_MID   := Color(0.68, 0.95, 1.00)   # cyan body
-const ALLY_SPARK_CORE  := Color(0.95, 0.99, 1.00)   # near-white hot center
+const ALLY_SPARK_HALO  := Color(0.14, 0.72, 1.00)
+const ALLY_SPARK_MID   := Color(0.68, 0.95, 1.00)
+const ALLY_SPARK_CORE  := Color(0.95, 0.99, 1.00)
 
-const ENEMY_SPARK_HALO := Color(0.98, 0.26, 0.16)   # outer red bloom
-const ENEMY_SPARK_MID  := Color(1.00, 0.68, 0.44)   # orange body
-const ENEMY_SPARK_CORE := Color(1.00, 0.96, 0.90)   # warm-white hot center
+const ENEMY_SPARK_HALO := Color(0.98, 0.26, 0.16)
+const ENEMY_SPARK_MID  := Color(1.00, 0.68, 0.44)
+const ENEMY_SPARK_CORE := Color(1.00, 0.96, 0.90)
 
-# === Spark Flare Preview Modifiers ===
 const PREVIEW_SPARK_HALO_DARKEN := 0.18
 const PREVIEW_SPARK_MID_LIGHTEN := 0.28
 const PREVIEW_SPARK_CORE        := Color(0.97, 0.99, 1.00)
 
-# === Spark Flare Alphas & Sizes ===
 const SPARK_HALO_ALPHA  := 0.45
 const SPARK_MID_ALPHA   := 0.88
 const SPARK_HALO_RADIUS := 5.6 * ORB_SCALE
@@ -466,7 +458,6 @@ func _process(delta: float) -> void:
 	if _burst_timer > 0.0:
 		_burst_timer = maxf(0.0, _burst_timer - delta)
 
-	# Update portrait mood
 	if _has_portrait:
 		if unit.is_dead:
 			_portrait_mat.set_shader_parameter("saturation", 0.0)
@@ -525,8 +516,6 @@ func _draw() -> void:
 		is_ally, is_dead, glowing, max_m)
 
 
-## 1. The cast ripple: one ring expanding out of the orb in the unit's own colour,
-## faded as it grows. It is the only thing on the orb that moves of its own accord.
 func _draw_cast_ripple(center: Vector2, is_ally: bool) -> void:
 	if _burst_timer <= 0.0:
 		return
@@ -541,9 +530,9 @@ func _draw_cast_ripple(center: Vector2, is_ally: bool) -> void:
 		true
 	)
 
-## 2. The fallback centre: a dark seat and the unit's monogram, drawn only when there is
-## no portrait texture to fill the orb with. A unit whose art never loaded still reads as
-## a socket rather than a hole.
+# 2. The fallback centre: a dark seat and the unit's monogram, drawn only when there is
+# no portrait texture to fill the orb with. A unit whose art never loaded still reads as
+# a socket rather than a hole.
 func _draw_monogram_fallback(center: Vector2, alpha_mul: float) -> void:
 	if _has_portrait:
 		return
@@ -557,8 +546,6 @@ func _draw_monogram_fallback(center: Vector2, alpha_mul: float) -> void:
 	draw_string(font, Vector2(center.x - tw * 0.5, center.y + (5.0 * ORB_SCALE)),
 		badge_code, HORIZONTAL_ALIGNMENT_LEFT, -1, f_size, tc)
 
-## 3. The two metallic bezels plus the dark seat the crystal sits in. The crystals
-## themselves render underneath, from `_ring_rect`.
 func _draw_bezels(center: Vector2, bezel_rgb: Color, bezel_alpha: float,
 		glowing: bool, alpha_mul: float) -> void:
 	draw_arc(center, ORB_RADIUS + (0.9 * ORB_SCALE), 0.0, TAU, 48,
@@ -571,8 +558,8 @@ func _draw_bezels(center: Vector2, bezel_rgb: Color, bezel_alpha: float,
 		_tint(bezel_rgb * inner_dim, bezel_alpha * 0.90), 1.0 * ORB_SCALE, true)
 
 
-## Which colour the bezel wears: ready, hovered, warned, or resting. Allies and enemies
-## have separate palettes because the two rails are read at a glance.
+# Which colour the bezel wears: ready, hovered, warned, or resting. Allies and enemies
+# have separate palettes because the two rails are read at a glance.
 func _bezel_color(is_ally: bool, is_ready: bool, enemy_will_ult: bool, is_dead: bool) -> Color:
 	if is_ally:
 		if is_ready:
@@ -587,18 +574,16 @@ func _bezel_color(is_ally: bool, is_ready: bool, enemy_will_ult: bool, is_dead: 
 	return ENEMY_BEZEL_DEFAULT
 
 
-## A resting orb draws its bezel at `BEZEL_DEFAULT_ALPHA`; anything that means "look
-## here" - ready, hovering, an imminent enemy Ultimate - draws it at full strength.
 func _bezel_alpha(alpha_mul: float, is_ready: bool, enemy_will_ult: bool, is_dead: bool) -> float:
 	if is_ready or enemy_will_ult or (_is_hovered and not is_dead):
 		return alpha_mul
 	return BEZEL_DEFAULT_ALPHA * alpha_mul
 
 
-## 4. The leading-edge spark: where the flare sits, and the colours it would be drawn in.
-## The colours are resolved and then not rasterised - that is how this arrived, and a
-## refactor is not allowed to change what a player sees, so it is carried over unchanged.
-## `06_orb_states.png` is the evidence that nothing moved.
+# 4. The leading-edge spark: where the flare sits, and the colours it would be drawn in.
+# The colours are resolved and then not rasterised - that is how this arrived, and a
+# refactor is not allowed to change what a player sees, so it is carried over unchanged.
+# `06_orb_states.png` is the evidence that nothing moved.
 func _draw_spark_flare(center: Vector2, ring_mid_r: float, start_ang: float,
 		is_ally: bool, is_dead: bool, glowing: bool, max_m: int) -> void:
 	var spark_angle: float = NAN

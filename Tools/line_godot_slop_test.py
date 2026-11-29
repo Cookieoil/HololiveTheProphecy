@@ -162,7 +162,7 @@ spans = {name: (start, end) for name, start, end in slop._function_bodies([
     "static func third() -> void:",
     "\tpass",
 ])}
-check("a doc block belongs to the declaration below it", spans["first"] == (0, 4), str(spans))
+check("a doc block belongs to the declaration below it", spans["first"] == (0, 2), str(spans))
 check("a function ends at the next top-level declaration", spans["second"] == (5, 7), str(spans))
 check("a static function is a top-level function", spans["third"] == (8, 10), str(spans))
 
@@ -173,6 +173,67 @@ walkers = [
     '\tpush_warning("get_parent()")',
 ]
 check("get_parent is counted in code only", slop._count_get_parent(walkers) == 1)
+
+
+# -------------------------------------------------------------- comment hygiene
+header_errors: list = []
+slop._check_comments("x.gd", ["# CardUI.gd", "extends RefCounted"], header_errors)
+check("a file-path header is a banned comment", len(header_errors) == 1, str(header_errors))
+below_first: list = []
+slop._check_comments("x.gd", ["extends RefCounted", "", "# CardUI.gd"], below_first)
+check("a path-looking comment below line 1 is not a header", not below_first, str(below_first))
+check("a path header with extra prose is not one",
+      not slop._junk_comments("x.gd", 1, "# See Core/Card.gd for the merge rules"))
+check("a divider banner is a banned comment",
+      len(slop._junk_comments("x.gd", 1, "# === Glow ===")) == 1)
+check("a box-drawing banner is a banned comment",
+      len(slop._junk_comments("x.gd", 1, "# ── Step 2: reset ──")) == 1)
+check("a negative number is not a banner",
+      not slop._junk_comments("x.gd", 1, "# -1 = no cap"))
+check("an excuse is a banned comment",
+      len(slop._junk_comments("x.gd", 1, "# temporary workaround for the race")) == 1)
+check("a paste instruction is a banned comment",
+      len(slop._junk_comments("x.gd", 1, "# Add this to GameState")) == 1)
+check("commented-out code is a banned comment",
+      len(slop._junk_comments("x.gd", 1, "# var unused: int = 1")) == 1)
+check("a why comment is not a banned comment",
+      not slop._junk_comments("x.gd", 1, "# The engine fires it twice, so ignore the echo."))
+check("a comment inside a literal is not a comment",
+      slop._comment_text('var s: String = "# === banner ==="') == "")
+check("a trailing comment is a comment", slop._comment_text("var x = 1 # note") == "# note")
+check("a line with no comment has none", slop._comment_text("var x = 1") == "")
+
+DOC_FIXTURE = [
+    "## Public contract.",
+    "func f() -> void:",
+    "\tpass",
+    "",
+    "## Private doc.",
+    "func _g() -> void:",
+    "\tpass",
+]
+doc_errors: list = []
+doc_count = slop._check_comments("x.gd", DOC_FIXTURE, doc_errors)
+check("a doc on a private declaration fails", len(doc_errors) == 1, str(doc_errors))
+check("a `##` line is not counted as a `#` comment", doc_count == 0, str(doc_count))
+
+META_FIXTURE = [
+    "class_name X",
+    "extends RefCounted",
+    "## Header.",
+    "##",
+    "## @author Nobody",
+    "",
+]
+meta_errors: list = []
+slop._check_comments("x.gd", META_FIXTURE, meta_errors)
+check("a doc tag git owns fails", len(meta_errors) == 1, str(meta_errors))
+
+REGION_FIXTURE = ["#region Constants", "const A: int = 1", "#endregion"]
+region_errors: list = []
+check("regions are structure, not comments",
+      slop._check_comments("x.gd", REGION_FIXTURE, region_errors) == 0, str(region_errors))
+check("a region is never a violation", not region_errors, str(region_errors))
 
 
 # --------------------------------------------------------------- ratchet maths
@@ -202,7 +263,8 @@ check("a corrupt baseline exits", expect_exit(lambda: slop._load_baseline(WORK))
 write_baseline({"defaults": {"max_file_lines": 900}})
 loaded = slop._load_baseline(WORK)
 check("missing sections are filled in", all(
-    section in loaded for section in ("defaults", "files", "functions", "complexity", "get_parent")
+    section in loaded
+    for section in ("defaults", "files", "functions", "complexity", "get_parent", "comments")
 ))
 
 
@@ -243,7 +305,7 @@ check("Core/GameUI.gd is the one documented exception", code == 0, output)
 
 
 # -------------------------------------------------------- end to end: ratchets
-BIG_FILE = "extends RefCounted\n" + "\n".join("# padding %d" % index for index in range(30))
+BIG_FILE = "extends RefCounted\n\n\nfunc f() -> void:\n" + "\n".join("\tpass" for _ in range(30)) + "\n"
 BIG_LINES = len(BIG_FILE.splitlines())
 
 scene({"Managers/Big.gd": BIG_FILE}, {"files": {"Managers/Big.gd": BIG_LINES}})
@@ -296,6 +358,44 @@ check("a stale function entry warns too", "vanished" in run_lint()[1])
 
 scene({"Managers/Thing.gd": CLEAN_SCRIPT}, {"get_parent": {"Managers/Nowhere.gd": 2}})
 check("a stale get_parent entry warns too", "Nowhere.gd" in run_lint()[1])
+
+
+# ------------------------------------------------------ end to end: comment rules
+scene({"Managers/Thing.gd": "# Thing.gd\n" + CLEAN_SCRIPT})
+code, output = run_lint()
+check("a file-path header fails the gate", code == 1 and "file-path header" in output, output)
+
+scene({"Managers/Thing.gd": CLEAN_SCRIPT + "\n\n# === Helpers ===\n"})
+code, output = run_lint()
+check("a divider banner fails the gate", code == 1 and "divider-banner" in output, output)
+
+scene({"Managers/Thing.gd": CLEAN_SCRIPT + "\n\n# a temporary workaround for the race\n"})
+code, output = run_lint()
+check("an excuse comment fails the gate", code == 1 and "rationalises" in output, output)
+
+scene({"Managers/Thing.gd": "extends RefCounted\n\n\n## Doc for a private helper.\nfunc _g() -> void:\n\tpass\n"})
+code, output = run_lint()
+check("a private doc block fails the gate", code == 1 and "private declaration" in output, output)
+
+scene({"Managers/Thing.gd": "## @author Nobody\n" + CLEAN_SCRIPT})
+code, output = run_lint()
+check("a doc tag git owns fails the gate", code == 1 and "@author" in output, output)
+
+scene({"Managers/Thing.gd": CLEAN_SCRIPT + "\n\n# The engine fires it twice, so ignore the echo.\n"})
+code, output = run_lint()
+check("a comment stating a real constraint passes", code == 0, output)
+
+NOISY = "extends RefCounted\n\n\nfunc f() -> void:\n" + "\n".join(
+    "\t# note %d" % index for index in range(slop.DEFAULT_MAX_COMMENTS + 5)
+)
+scene({"Managers/Noisy.gd": NOISY})
+code, output = run_lint()
+check("too many comment lines fails the ceiling", code == 1 and "comment lines" in output, output)
+scene({"Managers/Noisy.gd": NOISY}, {"comments": {"Managers/Noisy.gd": slop.DEFAULT_MAX_COMMENTS + 5}})
+check("a recorded comment count passes", run_lint()[0] == 0)
+
+scene({"Managers/Thing.gd": CLEAN_SCRIPT}, {"comments": {"Managers/Gone.gd": 3}})
+check("a stale comment entry warns too", "Gone.gd" in run_lint()[1])
 
 
 # -------------------------------------------------------- the repository itself
