@@ -63,7 +63,12 @@ func test_player_turns_the_pad_off_and_cancel_puts_it_back() -> void:
 	assert_bool(UiInteractionDriver.report_ok(clicked)).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(scene.controller_options.settings.controller_enabled).is_false()
-	assert_bool(view.binding_for(ControllerSettings.ACTION_CONFIRM).disabled).is_true()
+	var chip: Button = view.binding_for(ControllerSettings.ACTION_CONFIRM)
+	assert_bool(chip.disabled).is_true()
+	# The pad is off, not Steam-locked: the tooltip must point at the switch on this
+	# page, because the Steam configurator cannot turn the controller back on.
+	assert_str(chip.tooltip_text).contains(ControllerTabView.DISABLED_PROMPT)
+	assert_bool(chip.tooltip_text.contains(ControllerTabView.LOCKED_PROMPT)).is_false()
 
 	var cancelled: Dictionary = _driver.click_control(scene.settings_popup.cancel_button)
 	assert_bool(UiInteractionDriver.report_ok(cancelled)).is_true()
@@ -130,6 +135,26 @@ func test_player_selects_a_card_cancels_it_and_runs_a_turn_from_the_pad() -> voi
 	var turn_before: int = state.turn_number
 	_driver.press_joy_button(JOY_BUTTON_RIGHT_SHOULDER)
 	assert_bool(await _wait_for_turn(turn_before)).is_true()
+
+
+func test_the_ally_outline_goes_out_when_the_pad_cursor_returns_to_the_hand() -> void:
+	var scene: BattleScene = await _open(0)
+	var pad: BattleControllerInput = scene.controller_options.input
+
+	_driver.press_joy_button(JOY_BUTTON_A)
+	await _frames(4)
+	assert_int(int(pad.area())).is_equal(int(BattleControllerInput.Area.ALLY))
+	var picked: Card = pad.selected_card()
+	assert_object(picked).is_not_null()
+	assert_object(pad.glowing_ally()).is_not_null()
+
+	_driver.press_joy_button(JOY_BUTTON_DPAD_DOWN)
+	await _frames(4)
+	assert_int(int(pad.area())).is_equal(int(BattleControllerInput.Area.HAND))
+	assert_object(pad.glowing_ally()).is_null()
+	# The card stays in hand: moving the cursor is how the player picks a merge
+	# partner, it must never drop what they are carrying.
+	assert_object(pad.selected_card()).is_same(picked)
 
 
 func _open(steam_override: int) -> BattleScene:

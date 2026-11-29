@@ -316,7 +316,16 @@ func _render_chip(action_id: String, locked: bool) -> void:
 	chip.self_modulate = _chip_tint(capturing, locked)
 	chip.tooltip_text = ControllerSettings.action_tooltip(action_id, button)
 	if locked:
-		chip.tooltip_text = "%s\n%s" % [ControllerSettings.action_title(action_id), LOCKED_PROMPT]
+		chip.tooltip_text = "%s\n%s" % [
+			ControllerSettings.action_title(action_id), _lock_reason()
+		]
+
+
+# Two different locks read as two different reasons: Steam owns the layout, or the
+# player switched the pad off. A single message would send a mouse-only player to
+# Steam's configurator to fix a switch that is on this page.
+func _lock_reason() -> String:
+	return LOCKED_PROMPT if steam_active() else DISABLED_PROMPT
 
 
 # Amber while the chip is waiting for a press, slate while the page is locked, and

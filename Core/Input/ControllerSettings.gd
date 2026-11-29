@@ -418,4 +418,3 @@ static func _to_bool(raw: Variant, fallback: bool) -> bool:
 		return not is_zero_approx(float_value)
 	return fallback
 #endregion
-#endregion

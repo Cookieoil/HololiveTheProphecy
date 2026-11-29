@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Input/ControllerSettings.gd` — `class_name ControllerSettings` extends `RefCounted`
 
-`422` lines · [back to the map](../../../CODEBASE_MAP.md)
+`421` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's gamepad bindings, plus the switch that turns gamepad play on. Pure logic, exactly like Core/Input/HotkeySettings.gd: nothing here touches a node, a…
 

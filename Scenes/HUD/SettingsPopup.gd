@@ -11,10 +11,12 @@ extends PanelContainer
 ## AudioSettings and the AudioManager, so a slider drag previews the mix live
 ## while Cancel can still put the previous one back.
 ##
-## Two pages so far. Sound renders the mixer; Hotkeys renders the keyboard
+## Three pages so far. Sound renders the mixer; Hotkeys renders the keyboard
 ## bindings (Scenes/HUD/HotkeysTabView.gd) and asks for a rebind the same way, so
-## Cancel puts every new key back too. The tab strip is a TabContainer, so a
-## Video or Game page is one builder call away.
+## Cancel puts every new key back too; Controller renders the gamepad bindings
+## (Scenes/HUD/ControllerTabView.gd), the pad's on/off switch and whatever Steam
+## Input is doing to the pad. The tab strip is a TabContainer, so a Video or Game
+## page is one builder call away.
 
 #region Signals
 ## A slider moved. `linear` is the normalised volume, 0.0 to 1.0.

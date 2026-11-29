@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/ControllerTabView.gd` — `class_name ControllerTabView` extends `VBoxContainer`
 
-`455` lines · [back to the map](../../../CODEBASE_MAP.md)
+`464` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Controller page of the options window: the on/off switch, whatever Steam is doing to the pad, and one chip per action. View-only, like every other panel her…
 
@@ -90,21 +90,22 @@ Private:
 - L278-284 `_make_check`
 - L287-293 `_make_label`
 - L296-304 `_render`
-- L307-319 `_render_chip`
-- L324-327 `_chip_tint`
-- L330-339 `_render_steam`
-- L342-351 `_style_steam_button`
-- L354-360 `_reason`
-- L363-370 `_render_capture_label`
-- L373-376 `_begin_capture`
-- L379-382 `_locked`
-- L385-389 `_bool_of`
-- L394-403 `_input`
-- L406-420 `_handle_capture_key`
-- L423-434 `_handle_capture_button`
-- L437-443 `_on_chip_pressed`
-- L446-449 `_on_enabled_toggled`
-- L452-453 `_on_steam_pressed`
+- L307-321 `_render_chip`
+- L327-328 `_lock_reason`
+- L333-336 `_chip_tint`
+- L339-348 `_render_steam`
+- L351-360 `_style_steam_button`
+- L363-369 `_reason`
+- L372-379 `_render_capture_label`
+- L382-385 `_begin_capture`
+- L388-391 `_locked`
+- L394-398 `_bool_of`
+- L403-412 `_input`
+- L415-429 `_handle_capture_key`
+- L432-443 `_handle_capture_button`
+- L446-452 `_on_chip_pressed`
+- L455-458 `_on_enabled_toggled`
+- L461-462 `_on_steam_pressed`
 
 Uses: ControllerSettings, HotkeysTabView, SteamInputDetector
 Used by: GDTest/BattleControllerPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/SnapshotRunner.gd

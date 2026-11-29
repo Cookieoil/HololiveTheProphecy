@@ -72,6 +72,11 @@ func focused_ally() -> Unit:
 	return _ally_at(_ally_index)
 
 
+## The ally whose outline the pad is lighting right now, or null when the cue is off.
+func glowing_ally() -> Unit:
+	return _glowing
+
+
 ## The half of the board the cursor is in, for a test or a status line.
 func area() -> Area:
 	return _area
@@ -287,6 +292,9 @@ func _navigate(action_id: String) -> void:
 	if action_id == ControllerSettings.ACTION_NAV_DOWN:
 		_area = Area.HAND
 		_hand_index = _clamp_hand(_hand_index)
+		# The ally outline is the "cursor is up here" cue, so it goes out with the
+		# cursor instead of staying lit over a row the pad is no longer aiming at.
+		_clear_glow()
 		_highlight_hand()
 		return
 	var delta: int = 1 if action_id == ControllerSettings.ACTION_NAV_RIGHT else -1
