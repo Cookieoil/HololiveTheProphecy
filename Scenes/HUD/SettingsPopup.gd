@@ -19,6 +19,17 @@ extends PanelContainer
 ## (Scenes/HUD/ControllerTabView.gd), the pad's on/off switch and whatever Steam
 ## Input is doing to the pad. The tab strip is a TabContainer, so a Game page is one
 ## builder call away.
+##
+## Reachable without a mouse: every control is a real Tab stop wearing the same focus ring,
+## opening the window puts the keyboard on the tab strip so Left and Right change page from
+## the first press, and closing it hands the keyboard back to the board. A player who only
+## ever touches a pad can still turn on Reduced Motion.
+##
+## That navigation lives in `_input` rather than in the strip's own key handling, so one
+## press is exactly one page for an arrow key and a d-pad alike and a slider inside a page
+## keeps its own arrows. The `tab_focus` box is set on the TabContainer, because it
+## re-applies its theme items to the internal TabBar and would paint over a box placed
+## there, and a hidden page is skipped rather than becoming a stop that shows nothing.
 
 #region Signals
 ## A slider moved. `linear` is the normalised volume, 0.0 to 1.0.
@@ -157,6 +168,21 @@ func _init() -> void:
 	_seat_centered()
 	_build_layout()
 	_apply_chrome()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or _tabs == null:
+		return
+	var strip: TabBar = _tab_strip()
+	if strip == null or not strip.has_focus():
+		return
+	if event.is_action_pressed("ui_left"):
+		_shift_tab(-1)
+	elif event.is_action_pressed("ui_right"):
+		_shift_tab(1)
+	else:
+		return
+	get_viewport().set_input_as_handled()
 #endregion
 
 
@@ -217,6 +243,7 @@ func open_with(snapshot: Dictionary) -> void:
 	_set_dirty(false)
 	visible = true
 	opened.emit()
+	focus_first_control.call_deferred()
 
 
 ## True while the window is on screen.
@@ -233,6 +260,7 @@ func is_dirty() -> bool:
 func accept() -> void:
 	if not visible:
 		return
+	_release_focus()
 	visible = false
 	_set_dirty(false)
 	accepted.emit()
@@ -242,6 +270,7 @@ func accept() -> void:
 func cancel() -> void:
 	if not visible:
 		return
+	_release_focus()
 	visible = false
 	_set_dirty(false)
 	cancelled.emit()
@@ -264,6 +293,25 @@ func current_tab_title() -> String:
 	if _tabs == null or _tabs.get_tab_count() == 0:
 		return ""
 	return _tabs.get_tab_title(_tabs.current_tab)
+
+
+## Puts the keyboard on the page that is showing and returns the control that took it.
+##
+## Godot focuses nothing when a Control becomes visible, so a window opened with a pad had
+## no focus at all and every press fell through to the board behind it. The tab strip comes
+## first when it is on screen - it is the way into every other page - and the page's own
+## first stop otherwise. `open_with()` defers this, because a Control cannot take the key
+## focus until it is visible in the tree and that frame's layout has run.
+func focus_first_control() -> Control:
+	if not visible:
+		return null
+	var target: Control = _first_focusable(_tab_strip())
+	if target == null:
+		target = _first_focusable(_current_page())
+	if target == null:
+		return null
+	target.grab_focus()
+	return target
 #endregion
 
 
@@ -310,6 +358,52 @@ func _apply_chrome() -> void:
 	add_theme_stylebox_override("panel", box)
 
 
+func _tab_strip() -> TabBar:
+	if _tabs == null:
+		return null
+	return _tabs.get_tab_bar()
+
+
+func _current_page() -> Control:
+	if _tabs == null or _tabs.get_tab_count() == 0:
+		return null
+	return _tabs.get_tab_control(clampi(_tabs.current_tab, 0, _tabs.get_tab_count() - 1))
+
+
+func _shift_tab(direction: int) -> void:
+	var count: int = _tabs.get_tab_count()
+	if count == 0:
+		return
+	for _step: int in range(count):
+		_tabs.current_tab = posmod(_tabs.current_tab + direction, count)
+		if not _tabs.is_tab_hidden(_tabs.current_tab):
+			return
+
+
+func _first_focusable(node: Node) -> Control:
+	if node == null:
+		return null
+	var control: Control = node as Control
+	if control != null:
+		if control.focus_mode == Control.FOCUS_NONE or not control.is_visible_in_tree():
+			return null
+		return control
+	for child: Node in node.get_children():
+		var found: Control = _first_focusable(child)
+		if found != null:
+			return found
+	return null
+
+
+func _release_focus() -> void:
+	if not is_inside_tree():
+		return
+	var holder: Control = get_viewport().gui_get_focus_owner()
+	if holder == null or not is_ancestor_of(holder):
+		return
+	holder.release_focus()
+
+
 func _build_layout() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", ROW_SEPARATION)
@@ -320,6 +414,10 @@ func _build_layout() -> void:
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_tabs)
+	_tabs.add_theme_stylebox_override("tab_focus", HotkeysTabView.make_focus_box())
+	var strip: TabBar = _tab_strip()
+	if strip != null:
+		strip.focus_mode = Control.FOCUS_ALL
 	_build_sound_tab(_tabs)
 	_build_graphics_tab(_tabs)
 	_build_accessibility_tab(_tabs)
@@ -345,18 +443,18 @@ func _build_header() -> HBoxContainer:
 
 	restore_button = Button.new()
 	restore_button.text = RESTORE_TEXT
-	restore_button.focus_mode = Control.FOCUS_NONE
 	restore_button.custom_minimum_size = Vector2(0.0, 24.0)
 	restore_button.tooltip_text = "Restore Defaults\nPut every page back where it shipped."
 	restore_button.pressed.connect(_on_restore_pressed)
+	SettingsRowChrome.attach_focus_ring(restore_button)
 	header.add_child(restore_button)
 
 	close_button = Button.new()
 	close_button.text = "X"
-	close_button.focus_mode = Control.FOCUS_NONE
 	close_button.custom_minimum_size = Vector2(28.0, 24.0)
 	close_button.tooltip_text = "Close\nKeep the changes and close the settings window."
 	close_button.pressed.connect(_on_close_pressed)
+	SettingsRowChrome.attach_focus_ring(close_button)
 	header.add_child(close_button)
 	return header
 
@@ -415,7 +513,7 @@ func _build_channel_row(page: VBoxContainer, bus: String) -> void:
 	slider.max_value = float(AudioSettings.PERCENT_MAX)
 	slider.step = 1.0
 	slider.value = 0.0
-	slider.focus_mode = Control.FOCUS_NONE
+	SettingsRowChrome.attach_focus_ring(slider)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.custom_minimum_size = Vector2(SLIDER_MIN_WIDTH, 0.0)
 	slider.tooltip_text = "%s\nDrag to set the %s channel." % [_bus_title(bus), bus]
@@ -425,11 +523,11 @@ func _build_channel_row(page: VBoxContainer, bus: String) -> void:
 
 	var mute := Button.new()
 	mute.toggle_mode = true
-	mute.focus_mode = Control.FOCUS_NONE
 	mute.icon = UNMUTE_ICON
 	mute.expand_icon = true
 	mute.custom_minimum_size = MUTE_BUTTON_SIZE
 	mute.tooltip_text = "Mute %s" % bus
+	SettingsRowChrome.attach_focus_ring(mute)
 	var flat := StyleBoxEmpty.new()
 	for state: String in BUTTON_STATES:
 		mute.add_theme_stylebox_override(state, flat)
@@ -481,14 +579,15 @@ func _build_footer() -> HBoxContainer:
 	apply_button.custom_minimum_size = FOOTER_BUTTON_SIZE
 	apply_button.tooltip_text = "Apply\nSave every page and close the settings window."
 	apply_button.pressed.connect(_on_apply_pressed)
+	SettingsRowChrome.attach_focus_ring(apply_button)
 	footer.add_child(apply_button)
 
 	cancel_button = Button.new()
 	cancel_button.text = CANCEL_TEXT
-	cancel_button.focus_mode = Control.FOCUS_NONE
 	cancel_button.custom_minimum_size = FOOTER_BUTTON_SIZE
 	cancel_button.tooltip_text = "Cancel\nPut every page back the way it was when this window opened."
 	cancel_button.pressed.connect(_on_cancel_pressed)
+	SettingsRowChrome.attach_focus_ring(cancel_button)
 	footer.add_child(cancel_button)
 	return footer
 
@@ -523,7 +622,7 @@ func _make_check(text: String, tooltip: String) -> CheckBox:
 	var box := CheckBox.new()
 	box.text = text
 	box.tooltip_text = tooltip
-	box.focus_mode = Control.FOCUS_NONE
+	SettingsRowChrome.attach_focus_ring(box)
 	return box
 
 
