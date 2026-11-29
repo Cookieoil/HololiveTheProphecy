@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestRunner.gd` extends `Node`
 
-`662` lines · [back to the map](../../CODEBASE_MAP.md)
+`676` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Opens the real battle scene and plays it with real mouse and keyboard input, then reports every step. Usage: godot --audio-driver Dummy --position -4000,-4000 -…
 
@@ -54,36 +54,37 @@ Private:
 - L300-305 `_blocked_count`
 - L308-323 `_run_scenario`
 - L326-330 `_answer_consent`
-- L333-359 `_run_step`
-- L362-371 `_do_target`
-- L374-385 `_do_assert`
-- L388-401 `_do_drag`
-- L404-412 `_do_drag_by`
-- L415-427 `_do_tab`
-- L430-438 `_do_key`
-- L441-445 `_keycode`
-- L448-449 `_record_report`
-- L452-457 `_resolve`
-- L463-478 `_resolve_widget`
-- L481-486 `_popup_of`
-- L489-500 `_field_of`
-- L503-513 `_orb_for_text`
-- L516-521 `_orb_for`
-- L524-529 `_settings_widget`
-- L532-538 `_tabs_of`
-- L541-545 `_point_of`
-- L550-556 `_grab_point`
-- L559-564 `_vector_of`
-- L567-570 `_reachable`
-- L573-576 `_container_child`
-- L582-586 `_path_of`
-- L589-600 `_shot`
-- L603-604 `_scenario_path`
-- L609-612 `_script_path`
-- L615-620 `_arg_value`
-- L623-636 `_write_manifest`
-- L639-644 `_failed_step_count`
-- L647-657 `_finish`
+- L333-361 `_run_step`
+- L364-373 `_do_target`
+- L376-387 `_do_assert`
+- L390-403 `_do_drag`
+- L406-414 `_do_drag_by`
+- L417-426 `_do_scrub`
+- L429-441 `_do_tab`
+- L444-452 `_do_key`
+- L455-459 `_keycode`
+- L462-463 `_record_report`
+- L466-471 `_resolve`
+- L477-492 `_resolve_widget`
+- L495-500 `_popup_of`
+- L503-514 `_field_of`
+- L517-527 `_orb_for_text`
+- L530-535 `_orb_for`
+- L538-543 `_settings_widget`
+- L546-552 `_tabs_of`
+- L555-559 `_point_of`
+- L564-570 `_grab_point`
+- L573-578 `_vector_of`
+- L581-584 `_reachable`
+- L587-590 `_container_child`
+- L596-600 `_path_of`
+- L603-614 `_shot`
+- L617-618 `_scenario_path`
+- L623-626 `_script_path`
+- L629-634 `_arg_value`
+- L637-650 `_write_manifest`
+- L653-658 `_failed_step_count`
+- L661-671 `_finish`
 
 Uses: AudioSettings, BattleScene, Card, CardUI, GameState, MoxieOrbUI, PlaytestActions, UiInteractionDriver, Unit
 Used by: —

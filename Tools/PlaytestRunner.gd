@@ -345,6 +345,8 @@ func _run_step(step: Dictionary) -> void:
 			await _do_drag(step)
 		"drag_by":
 			await _do_drag_by(step)
+		"scrub":
+			await _do_scrub(step)
 		"tab":
 			await _do_tab(step)
 		"key":
@@ -410,6 +412,18 @@ func _do_drag_by(step: Dictionary) -> void:
 	var report: Dictionary = _driver.drag_control_by(target, delta)
 	await _frames(SETTLE_FRAMES)
 	_record_report("drag_by %s by %s" % [_path_of(target), str(delta)], report)
+
+
+func _do_scrub(step: Dictionary) -> void:
+	var target: Control = _resolve(str(step.get("target", "")))
+	var slider: Range = target as Range
+	if slider == null:
+		_record("scrub", false, "no range widget matches '%s'" % str(step.get("target", "")))
+		return
+	var ratio: float = PlaytestActions.ratio_of(step)
+	var report: Dictionary = _driver.drag_slider_to(slider, ratio)
+	await _frames(SETTLE_FRAMES)
+	_record_report("scrub %s to %.2f" % [_path_of(slider), ratio], report)
 
 
 func _do_tab(step: Dictionary) -> void:

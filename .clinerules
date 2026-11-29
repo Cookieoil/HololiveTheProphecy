@@ -116,8 +116,11 @@ still takes clicks). Run one with
 Targets are named the way a player sees them, not as a node tree: `#NodeName`, `$NodePath`,
 `card:N`, `ally:N` / `enemy:N`, `orb:ally:N`, `slider:<Bus>`, `mute:<Bus>`,
 `field:<Popup>:<property>` (a popup's public widget, e.g. `field:SettingsPopup:header`), and
-`@x,y` for a board point to drop a card on. `GDTest/BattleScenePlaytestTest.gd` is the
-reference for locking a gesture in a `GDTest/` case.
+`@x,y` for a board point to drop a card on. `drag_by <target> <dx,dy>` moves a panel by its
+header, and `scrub slider:Music 0.75` puts a slider at a normalised level — a screenshot taken
+on the same frame as a `hover` catches the tween at zero, so leave a `wait` before a `shot` of
+anything that animates in. `GDTest/BattleScenePlaytestTest.gd` is the reference for locking a
+gesture in a `GDTest/` case.
 
 For a UI refactor that must not change what the player sees, capture both sides and let the
 comparator prove it instead of asserting it:

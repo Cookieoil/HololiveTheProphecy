@@ -9,6 +9,9 @@ extends RefCounted
 ##   click #SettingsButton
 ##   hover #WaveStat
 ##   drag #Card0 -> #Ally0
+##   drag_by field:DebugMenuPopup:header 240,-120
+##   scrub slider:Music 0.75
+##   tab DebugMenuPopup:Units
 ##   key F1
 ##   wait 30
 ##   shot settings_open.png
@@ -23,16 +26,18 @@ extends RefCounted
 #region Constants
 ## Every action a script may use, in the order the help text lists them.
 const ACTIONS: PackedStringArray = [
-	"click", "hover", "drag", "drag_by", "tab", "key", "wait", "shot",
+	"click", "hover", "drag", "drag_by", "scrub", "tab", "key", "wait", "shot",
 	"assert_clickable", "assert_blocked", "dump",
 ]
 ## The keys a step object may carry. Anything else is a typo that would read as "unset",
 ## so it fails the parse instead.
 const STEP_KEYS: PackedStringArray = [
-	"action", "target", "from", "to", "key", "frames", "file", "delta",
+	"action", "target", "from", "to", "key", "frames", "file", "delta", "value",
 ]
 ## Actions that need a `target`.
-const TARGET_ACTIONS: PackedStringArray = ["click", "hover", "assert_clickable", "assert_blocked", "tab"]
+const TARGET_ACTIONS: PackedStringArray = [
+	"click", "hover", "assert_clickable", "assert_blocked", "tab", "scrub",
+]
 const DRAG_ARROW: String = "->"
 const PNG_SUFFIX: String = ".png"
 #endregion
@@ -103,6 +108,12 @@ static func delta_of(step: Dictionary) -> Vector2:
 	return Vector2(parts[0].to_float(), parts[1].to_float())
 
 
+## How far along its track a scrub goes: `"0.75"` in the line form, a number in JSON. The
+## value is normalised, so a script says "about three quarters" rather than naming pixels.
+static func ratio_of(step: Dictionary) -> float:
+	return _number(step.get("value", 0.0))
+
+
 ## The whole supported grammar as one line, for `--help` and for the error a bad action
 ## gets.
 static func usage() -> String:
@@ -134,6 +145,8 @@ static func _missing_field(action: String, step: Dictionary) -> String:
 		return "drag_by needs a 'target'"
 	if action == "drag_by" and not _has_delta(step):
 		return "drag_by needs a 'delta' like 40,-30"
+	if action == "scrub" and not _has_ratio(step):
+		return "scrub needs a 'value' between 0 and 1, like 0.75"
 	if action == "tab" and not _text(step, "target").contains(":"):
 		return "tab needs a 'target' like DebugMenuPopup:Units"
 	if action == "key" and _text(step, "key").is_empty():
@@ -207,7 +220,9 @@ static func _parse_line(line: String) -> Dictionary:
 	if action == "drag":
 		return _parse_drag(words)
 	if action == "drag_by":
-		return _parse_drag_by(words)
+		return _parse_pair(action, "delta", words)
+	if action == "scrub":
+		return _parse_pair(action, "value", words)
 	if action == "key":
 		return {"action": action, "key": _word(words, 1)}
 	if action == "wait":
@@ -217,10 +232,12 @@ static func _parse_line(line: String) -> Dictionary:
 	return {"action": action, "target": _word(words, 1)}
 
 
-static func _parse_drag_by(words: PackedStringArray) -> Dictionary:
-	var step: Dictionary = {"action": "drag_by", "target": _word(words, 1), "delta": _word(words, 2)}
+# An action shaped `<action> <target> <number>`: a panel dragged by a delta, a slider
+# scrubbed to a ratio.
+static func _parse_pair(action: String, field: String, words: PackedStringArray) -> Dictionary:
+	var step: Dictionary = {"action": action, "target": _word(words, 1), field: _word(words, 2)}
 	if words.size() > 3:
-		step["error"] = "drag_by takes a target and a delta"
+		step["error"] = "%s takes a target and a %s" % [action, field]
 	return step
 
 
@@ -230,6 +247,14 @@ static func _has_delta(step: Dictionary) -> bool:
 		return true
 	var parts: PackedStringArray = str(value).strip_edges().split(",", false)
 	return parts.size() == 2 and parts[0].is_valid_float() and parts[1].is_valid_float()
+
+
+# Present *and* a number: a ratio of 0.0 is a real instruction (scrub to the left end), so
+# an absent value and a zero must not read the same.
+static func _has_ratio(step: Dictionary) -> bool:
+	if not step.has("value"):
+		return false
+	return str(step.get("value", "")).strip_edges().is_valid_float()
 
 
 static func _number(value: Variant) -> float:
