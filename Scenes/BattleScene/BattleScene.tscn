@@ -8,6 +8,7 @@
 [ext_resource type="Resource" path="res://Scenes/BattleScene/Assets/StatusIcons.tres" id="6_status"]
 [ext_resource type="Resource" path="res://Scenes/BattleScene/Assets/TooltipIcons.tres" id="7_tooltip"]
 [ext_resource type="Script" path="res://Scenes/HUD/HudTooltip.gd" id="8_hudtip"]
+[ext_resource type="Resource" path="res://Data/Audio/SoundBank.tres" id="9_bank"]
 
 [sub_resource type="Environment" id="Environment_hqvvd"]
 background_mode = 3
@@ -23,6 +24,7 @@ script = ExtResource("1_cb2vx")
 icon_catalog = ExtResource("2_hqvvd")
 status_icon_catalog = ExtResource("6_status")
 tooltip_icon_catalog = ExtResource("7_tooltip")
+sound_bank = ExtResource("9_bank")
 
 [node name="Background" type="CanvasLayer" parent="." unique_id=1362181667]
 layer = -1
@@ -227,6 +229,19 @@ script = ExtResource("8_hudtip")
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 tooltip_text = "End Turn\nEnd your turn to start the enemy turn."
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxEmpty_icon_button")
+theme_override_styles/hover = SubResource("StyleBoxEmpty_icon_button")
+theme_override_styles/pressed = SubResource("StyleBoxEmpty_icon_button")
+theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon_button")
+icon = ExtResource("4_phsvg")
+expand_icon = true
+script = ExtResource("8_hudtip")
+
+[node name="SettingsButton" type="Button" parent="HUD/TopBar/Margin/HBox/RightGroup"]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+tooltip_text = "Settings\nAdjust sound volume and mute options."
 focus_mode = 0
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon_button")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_icon_button")

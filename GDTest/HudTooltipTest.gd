@@ -33,6 +33,7 @@ const TOOLTIP_WIDGETS: Array[String] = [
 	"HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat",
 	"HUD/TopBar/Margin/HBox/RightGroup/ConvertButton",
 	"HUD/TopBar/Margin/HBox/RightGroup/EndTurnButton",
+	"HUD/TopBar/Margin/HBox/RightGroup/SettingsButton",
 ]
 
 
@@ -324,7 +325,7 @@ func test_action_buttons_are_labelless_icons() -> void:
 	if scene == null:
 		return
 
-	for button_name: String in ["ConvertButton", "EndTurnButton"]:
+	for button_name: String in ["ConvertButton", "EndTurnButton", "SettingsButton"]:
 		var path: String = "HUD/TopBar/Margin/HBox/RightGroup/%s" % button_name
 		var button: Button = scene.get_node_or_null(path) as Button
 		assert_object(button).is_not_null()
@@ -351,7 +352,7 @@ func test_action_buttons_light_up_on_hover() -> void:
 	if scene == null:
 		return
 
-	for button_name: String in ["ConvertButton", "EndTurnButton"]:
+	for button_name: String in ["ConvertButton", "EndTurnButton", "SettingsButton"]:
 		var path: String = "HUD/TopBar/Margin/HBox/RightGroup/%s" % button_name
 		var button: Button = scene.get_node_or_null(path) as Button
 		assert_object(button).is_not_null()

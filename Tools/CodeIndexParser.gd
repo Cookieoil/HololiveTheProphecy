@@ -17,10 +17,11 @@ const RES_SCHEME: String = "res://"
 const MAX_ITEM_KEYS: int = 24
 const MAX_DOC_CHARS: int = 160
 ## The role cell in the overview table is capped harder than a page header, because the
-## overview has a byte budget and one line per script (see overview_role()). 96 was
-## comfortable until the project reached ~100 scripts; at 72 the overview keeps its
+## overview has a byte budget and one line per script (see overview_role()). The cap has
+## been lowered as the project grew (96, then 72, then 60) so the overview keeps its
 ## headroom inside the budget Tools/check_navigation.gd enforces, without dropping a row.
-const OVERVIEW_ROLE_CHARS: int = 72
+## The full sentence always stays on the script's own page.
+const OVERVIEW_ROLE_CHARS: int = 60
 const MAX_REFS_LISTED: int = 20
 const HEADER_SCAN_LINES: int = 40
 const KEY_COLLECT_DEPTH: int = 3

@@ -127,6 +127,6 @@ Private:
 - L681-685 `_on_spawn_custom_pressed`
 
 Uses: —
-Used by: GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd
+Used by: GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 

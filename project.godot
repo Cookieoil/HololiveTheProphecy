@@ -21,6 +21,10 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 run/max_fps=60
 config/icon="res://Scenes/BattleScene/Assets/icon.svg"
 
+[audio]
+
+buses/default_bus_layout="res://Data/Audio/default_bus_layout.tres"
+
 [autoload]
 
 EventBus="*uid://ddut3jex7xgkl"

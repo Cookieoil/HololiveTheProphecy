@@ -1,0 +1,533 @@
+class_name SettingsPopup
+extends PanelContainer
+## The options window, opened from the top bar's Settings icon.
+##
+## Built in code and drawn in the debug palette's chrome - the same background,
+## border, corner and padding constants - so the two surfaces read as one HUD
+## instead of two unrelated windows.
+##
+## View-only, like every other panel here: it renders the mixer values it is
+## handed and *asks* for a change with a typed signal. BattleScene owns the
+## AudioSettings and the AudioManager, so a slider drag previews the mix live
+## while Cancel can still put the previous one back.
+##
+## Only the Sound tab exists so far. The tab strip is a TabContainer, so a Video
+## or Game page is one builder call away.
+
+#region Signals
+## A slider moved. `linear` is the normalised volume, 0.0 to 1.0.
+signal volume_changed(bus: String, linear: float)
+## A channel's mute button was toggled.
+signal bus_mute_toggled(bus: String, muted: bool)
+## "Disable All Sound" was toggled.
+signal mute_all_toggled(muted: bool)
+## "Mute When Unfocused" was toggled.
+signal mute_unfocused_toggled(muted: bool)
+## "Restore Defaults" was pressed.
+signal restore_defaults_requested()
+## "Okay" (or the close button) was pressed: keep the changes.
+signal accepted()
+## "Cancel" was pressed: put the mix back the way it was when the window opened.
+signal cancelled()
+#endregion
+
+#region Constants
+const PANEL_WIDTH: float = 560.0
+const PANEL_HEIGHT: float = 470.0
+const PADDING: int = 12
+## Square corners (0 px): the panel and the hover tooltip slabs are one flat surface.
+const CORNER_RADIUS: int = 0
+## Accent border width, shared with the debug palette and the hover tooltip slab.
+const BORDER_WIDTH: int = 2
+const ROW_SEPARATION: int = 8
+const SLIDER_MIN_WIDTH: float = 260.0
+const READOUT_WIDTH: float = 34.0
+const MUTE_BUTTON_SIZE: Vector2 = Vector2(62.0, 22.0)
+const FOOTER_BUTTON_SIZE: Vector2 = Vector2(110.0, 30.0)
+
+## Palette lifted from the debug palette, so the two panels are provably one chrome.
+const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
+const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
+const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
+const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
+const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
+const MUTED_COLOR: Color = Color(1.0, 0.72, 0.35)
+
+const TITLE_TEXT: String = "≡ SETTINGS"
+const RESTORE_TEXT: String = "Restore Defaults"
+const OKAY_TEXT: String = "Okay"
+const CANCEL_TEXT: String = "Cancel"
+const MUTE_BUTTON_TEXT: String = "Mute"
+const MUTED_BUTTON_TEXT: String = "Muted"
+const SOUND_TAB_TITLE: String = "Sound"
+const SOUND_SECTION_TEXT: String = "Sound"
+const MUTE_ALL_TEXT: String = "Disable All Sound"
+const MUTE_UNFOCUSED_TEXT: String = "Mute When Unfocused"
+#endregion
+
+#region Public Variables
+## Per-bus widgets, keyed by bus name. Exposed so a test can drive a real slider
+## instead of reaching into private state.
+var sliders: Dictionary = {}
+var mute_buttons: Dictionary = {}
+var readouts: Dictionary = {}
+## The two global switches and the four header/footer buttons.
+var mute_all_box: CheckBox
+var mute_unfocused_box: CheckBox
+var okay_button: Button
+var cancel_button: Button
+var restore_button: Button
+var close_button: Button
+#endregion
+
+#region Private Variables
+var _header: HBoxContainer
+var _tabs: TabContainer
+var _dragging: bool = false
+# True while `refresh()` is writing into the widgets: a programmatic slider move
+# must not echo back out as a player edit.
+var _syncing: bool = false
+#endregion
+
+#region Lifecycle Methods
+func _init() -> void:
+	name = "SettingsPopup"
+	visible = false
+	custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
+	# Opaque to clicks: the window must never let a click through to the hand
+	# cards behind it.
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_seat_centered()
+	_build_layout()
+	_apply_chrome()
+#endregion
+
+
+#region Public Methods
+## Pushes a snapshot (AudioSettings.to_dict()) into the widgets without emitting
+## any change signal, so a refresh from the scene is never mistaken for a player
+## edit.
+func refresh(snapshot: Dictionary) -> void:
+	_syncing = true
+	_apply_volumes(snapshot)
+	_apply_mutes(snapshot)
+	_syncing = false
+
+
+## Shows the window with a snapshot of the current mix.
+func open_with(snapshot: Dictionary) -> void:
+	refresh(snapshot)
+	visible = true
+
+
+## True while the window is on screen.
+func is_open() -> bool:
+	return visible
+
+
+## Keeps the changes and closes.
+func accept() -> void:
+	if not visible:
+		return
+	visible = false
+	accepted.emit()
+
+
+## Puts the mix back the way it was when the window opened, and closes.
+func cancel() -> void:
+	if not visible:
+		return
+	visible = false
+	cancelled.emit()
+
+
+## Selects a tab by its title. Tooling seam: the UI snapshot runner captures each
+## tab, and a tester can jump straight to one.
+func show_tab(title: String) -> bool:
+	if _tabs == null:
+		return false
+	for index: int in range(_tabs.get_tab_count()):
+		if _tabs.get_tab_title(index) == title:
+			_tabs.current_tab = index
+			return true
+	return false
+
+
+## The title of the tab on screen, so a test can prove which page is showing.
+func current_tab_title() -> String:
+	if _tabs == null or _tabs.get_tab_count() == 0:
+		return ""
+	return _tabs.get_tab_title(_tabs.current_tab)
+#endregion
+
+
+#region Private Methods
+func _seat_centered() -> void:
+	anchor_left = 0.5
+	anchor_right = 0.5
+	anchor_top = 0.5
+	anchor_bottom = 0.5
+	offset_left = -PANEL_WIDTH * 0.5
+	offset_right = PANEL_WIDTH * 0.5
+	offset_top = -PANEL_HEIGHT * 0.5
+	offset_bottom = PANEL_HEIGHT * 0.5
+
+
+# Slides the panel by a mouse delta. Offsets are moved instead of `position`, so
+# the panel keeps its centre anchoring, and the result is clamped so the whole
+# window always stays inside the viewport (it can never be dragged out of reach).
+func _move_by(delta: Vector2) -> void:
+	var viewport_size: Vector2 = get_viewport_rect().size
+	var width: float = maxf(size.x, custom_minimum_size.x)
+	var height: float = maxf(size.y, custom_minimum_size.y)
+
+	offset_left = clampf(offset_left + delta.x, 0.0, maxf(0.0, viewport_size.x - width))
+	offset_right = offset_left + width
+
+	var top: float = clampf(offset_top + delta.y, -viewport_size.y, -height)
+	offset_top = top
+	offset_bottom = top + height
+
+
+func _apply_chrome() -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = PANEL_BG
+	box.border_color = PANEL_BORDER
+	box.set_border_width_all(BORDER_WIDTH)
+	box.set_corner_radius_all(CORNER_RADIUS)
+	box.content_margin_left = float(PADDING)
+	box.content_margin_right = float(PADDING)
+	box.content_margin_top = float(PADDING)
+	box.content_margin_bottom = float(PADDING)
+	add_theme_stylebox_override("panel", box)
+
+
+func _build_layout() -> void:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", ROW_SEPARATION)
+	add_child(column)
+
+	column.add_child(_build_header())
+
+	_tabs = TabContainer.new()
+	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_tabs)
+	_build_sound_tab(_tabs)
+
+	column.add_child(_build_footer())
+
+
+func _build_header() -> HBoxContainer:
+	_header = HBoxContainer.new()
+	_header.add_theme_constant_override("separation", ROW_SEPARATION)
+	# The header doubles as the drag handle: it slides the whole window, so a
+	# player can push it clear of whatever they are looking at.
+	_header.mouse_filter = Control.MOUSE_FILTER_STOP
+	_header.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	_header.tooltip_text = "Drag to move the settings window"
+	_header.gui_input.connect(_on_header_gui_input)
+
+	var title := _make_label(TITLE_TEXT, 13, TITLE_COLOR)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_header.add_child(title)
+
+	restore_button = Button.new()
+	restore_button.text = RESTORE_TEXT
+	restore_button.focus_mode = Control.FOCUS_NONE
+	restore_button.custom_minimum_size = Vector2(0.0, 24.0)
+	restore_button.tooltip_text = "Restore Defaults\nPut every channel back where it shipped."
+	restore_button.pressed.connect(_on_restore_pressed)
+	_header.add_child(restore_button)
+
+	close_button = Button.new()
+	close_button.text = "X"
+	close_button.focus_mode = Control.FOCUS_NONE
+	close_button.custom_minimum_size = Vector2(28.0, 24.0)
+	close_button.tooltip_text = "Close\nKeep the changes and close the settings window."
+	close_button.pressed.connect(_on_close_pressed)
+	_header.add_child(close_button)
+	return _header
+
+
+func _build_sound_tab(tabs: TabContainer) -> void:
+	var page := _make_tab(tabs, SOUND_TAB_TITLE)
+	page.add_child(_make_section(SOUND_SECTION_TEXT))
+	for bus: String in AudioSettings.ALL_BUSES:
+		_build_channel_row(page, bus)
+
+	var switches := HBoxContainer.new()
+	switches.add_theme_constant_override("separation", 18)
+	page.add_child(switches)
+
+	mute_all_box = _make_check(
+		MUTE_ALL_TEXT,
+		"Disable All Sound\nSilence every channel without losing the slider positions."
+	)
+	mute_all_box.toggled.connect(_on_mute_all_toggled)
+	switches.add_child(mute_all_box)
+
+	mute_unfocused_box = _make_check(
+		MUTE_UNFOCUSED_TEXT,
+		"Mute When Unfocused\nSilence the game while another window has focus."
+	)
+	mute_unfocused_box.toggled.connect(_on_mute_unfocused_toggled)
+	switches.add_child(mute_unfocused_box)
+
+
+# One channel: a caption row carrying the live readout, then the slider and its
+# mute button. The readout is the number the reference options screen shows, and
+# it is what makes a slider's position legible at a glance.
+func _build_channel_row(page: VBoxContainer, bus: String) -> void:
+	var block := VBoxContainer.new()
+	block.add_theme_constant_override("separation", 2)
+	page.add_child(block)
+
+	var caption := HBoxContainer.new()
+	block.add_child(caption)
+
+	var title := _make_label(_bus_title(bus), 12, SECTION_COLOR)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caption.add_child(title)
+
+	var readout := _make_label("0", 12, READOUT_COLOR)
+	readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	readout.custom_minimum_size = Vector2(READOUT_WIDTH, 0.0)
+	caption.add_child(readout)
+	readouts[bus] = readout
+
+	var controls := HBoxContainer.new()
+	controls.add_theme_constant_override("separation", ROW_SEPARATION)
+	block.add_child(controls)
+
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = float(AudioSettings.PERCENT_MAX)
+	slider.step = 1.0
+	slider.value = 0.0
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size = Vector2(SLIDER_MIN_WIDTH, 0.0)
+	slider.tooltip_text = "%s\nDrag to set the %s channel." % [_bus_title(bus), bus]
+	slider.value_changed.connect(_on_slider_changed.bind(bus))
+	controls.add_child(slider)
+	sliders[bus] = slider
+
+	var mute := Button.new()
+	mute.toggle_mode = true
+	mute.focus_mode = Control.FOCUS_NONE
+	mute.text = MUTE_BUTTON_TEXT
+	mute.custom_minimum_size = MUTE_BUTTON_SIZE
+	mute.clip_text = true
+	mute.tooltip_text = "Mute %s" % bus
+	mute.toggled.connect(_on_mute_toggled.bind(bus))
+	controls.add_child(mute)
+	mute_buttons[bus] = mute
+
+
+func _build_footer() -> HBoxContainer:
+	var footer := HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_END
+	footer.add_theme_constant_override("separation", ROW_SEPARATION)
+
+	okay_button = Button.new()
+	okay_button.text = OKAY_TEXT
+	okay_button.focus_mode = Control.FOCUS_NONE
+	okay_button.custom_minimum_size = FOOTER_BUTTON_SIZE
+	okay_button.tooltip_text = "Okay\nKeep the changes and close."
+	okay_button.pressed.connect(_on_okay_pressed)
+	footer.add_child(okay_button)
+
+	cancel_button = Button.new()
+	cancel_button.text = CANCEL_TEXT
+	cancel_button.focus_mode = Control.FOCUS_NONE
+	cancel_button.custom_minimum_size = FOOTER_BUTTON_SIZE
+	cancel_button.tooltip_text = "Cancel\nPut the mix back the way it was when this window opened."
+	cancel_button.pressed.connect(_on_cancel_pressed)
+	footer.add_child(cancel_button)
+	return footer
+
+
+func _make_tab(tabs: TabContainer, title: String) -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.name = title
+	page.add_theme_constant_override("separation", ROW_SEPARATION)
+	tabs.add_child(page)
+	return page
+
+
+func _make_label(text: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _make_section(text: String) -> Label:
+	return _make_label(text, 11, SECTION_COLOR)
+
+
+func _make_check(text: String, tooltip: String) -> CheckBox:
+	var box := CheckBox.new()
+	box.text = text
+	box.tooltip_text = tooltip
+	box.focus_mode = Control.FOCUS_NONE
+	return box
+
+
+func _bus_title(bus: String) -> String:
+	var raw: Variant = AudioSettings.BUS_TITLES.get(bus)
+	if raw is String:
+		var title: String = raw
+		return title
+	return bus
+
+
+func _slider_for(bus: String) -> HSlider:
+	var raw: Variant = sliders.get(bus)
+	if raw is HSlider:
+		var slider: HSlider = raw
+		return slider
+	return null
+
+
+func _mute_button_for(bus: String) -> Button:
+	var raw: Variant = mute_buttons.get(bus)
+	if raw is Button:
+		var button: Button = raw
+		return button
+	return null
+
+
+func _apply_volumes(snapshot: Dictionary) -> void:
+	var raw: Variant = snapshot.get("volumes")
+	if not raw is Dictionary:
+		return
+	var volumes: Dictionary = raw
+	for bus: String in AudioSettings.ALL_BUSES:
+		if not volumes.has(bus):
+			continue
+		var percent: int = _percent_of(volumes.get(bus))
+		var slider: HSlider = _slider_for(bus)
+		if slider != null:
+			slider.value = float(percent)
+		_apply_readout(bus, percent)
+
+
+func _apply_mutes(snapshot: Dictionary) -> void:
+	var raw: Variant = snapshot.get("mutes")
+	if raw is Dictionary:
+		var mutes: Dictionary = raw
+		for bus: String in AudioSettings.ALL_BUSES:
+			if not mutes.has(bus):
+				continue
+			var muted: bool = _truthy(mutes.get(bus))
+			var button: Button = _mute_button_for(bus)
+			if button != null:
+				button.button_pressed = muted
+			_style_mute_button(bus, muted)
+	if mute_all_box != null:
+		mute_all_box.button_pressed = _truthy(snapshot.get("mute_all"))
+	if mute_unfocused_box != null:
+		mute_unfocused_box.button_pressed = _truthy(snapshot.get("mute_when_unfocused"))
+
+
+func _apply_readout(bus: String, percent: int) -> void:
+	var raw: Variant = readouts.get(bus)
+	if not raw is Label:
+		return
+	var label: Label = raw
+	label.text = str(percent)
+
+
+func _style_mute_button(bus: String, muted: bool) -> void:
+	var button: Button = _mute_button_for(bus)
+	if button == null:
+		return
+	button.text = MUTED_BUTTON_TEXT if muted else MUTE_BUTTON_TEXT
+	button.add_theme_color_override("font_color", MUTED_COLOR if muted else READOUT_COLOR)
+	button.tooltip_text = "Unmute %s" % bus if muted else "Mute %s" % bus
+
+
+func _percent_of(raw: Variant) -> int:
+	var linear: float = 0.0
+	if raw is float:
+		var float_value: float = raw
+		linear = float_value
+	elif raw is int:
+		var int_value: int = raw
+		linear = float(int_value)
+	var scaled: float = clampf(linear, 0.0, 1.0) * float(AudioSettings.PERCENT_MAX)
+	return clampi(int(roundf(scaled)), 0, AudioSettings.PERCENT_MAX)
+
+
+func _truthy(raw: Variant) -> bool:
+	if raw is bool:
+		var bool_value: bool = raw
+		return bool_value
+	if raw is int:
+		var int_value: int = raw
+		return int_value != 0
+	if raw is float:
+		var float_value: float = raw
+		return not is_zero_approx(float_value)
+	return false
+#endregion
+
+
+#region Signal Handlers
+func _on_slider_changed(value: float, bus: String) -> void:
+	if _syncing:
+		return
+	var percent: int = clampi(int(roundf(value)), 0, AudioSettings.PERCENT_MAX)
+	_apply_readout(bus, percent)
+	volume_changed.emit(bus, float(percent) / float(AudioSettings.PERCENT_MAX))
+
+
+func _on_mute_toggled(pressed: bool, bus: String) -> void:
+	if _syncing:
+		return
+	_style_mute_button(bus, pressed)
+	bus_mute_toggled.emit(bus, pressed)
+
+
+func _on_mute_all_toggled(pressed: bool) -> void:
+	if _syncing:
+		return
+	mute_all_toggled.emit(pressed)
+
+
+func _on_mute_unfocused_toggled(pressed: bool) -> void:
+	if _syncing:
+		return
+	mute_unfocused_toggled.emit(pressed)
+
+
+func _on_restore_pressed() -> void:
+	restore_defaults_requested.emit()
+
+
+func _on_okay_pressed() -> void:
+	accept()
+
+
+func _on_cancel_pressed() -> void:
+	cancel()
+
+
+func _on_close_pressed() -> void:
+	accept()
+
+
+# Header drag. Godot keeps routing motion to the control that was pressed while a
+# button is held, so the drag keeps working even when the cursor leaves the panel.
+func _on_header_gui_input(event: InputEvent) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click != null and click.button_index == MOUSE_BUTTON_LEFT:
+		_dragging = click.pressed
+		return
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null and _dragging:
+		_move_by(motion.relative)
+#endregion
