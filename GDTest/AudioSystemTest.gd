@@ -525,10 +525,23 @@ func test_the_window_centres_itself_and_stays_inside_the_viewport() -> void:
 	) * 0.5
 	assert_float(centre.x).is_equal_approx(0.0, 0.001)
 	assert_float(centre.y).is_equal_approx(0.0, 0.001)
+
+	# A drag moves the window by the mouse delta. A centre-anchored panel starts at
+	# a negative offset, so clamping the raw offset instead of the screen position
+	# would teleport it onto a clamp bound on the very first motion event.
+	var start_left: float = popup.offset_left
+	var start_top: float = popup.offset_top
+	popup._move_by(Vector2(-40.0, 30.0))
+	assert_float(popup.offset_left).is_equal_approx(start_left - 40.0, 0.001)
+	assert_float(popup.offset_top).is_equal_approx(start_top + 30.0, 0.001)
+
 	# Dragged far past the edge, the window is clamped back into reach.
+	var origin := Vector2(popup.anchor_left * viewport_size.x, popup.anchor_top * viewport_size.y)
+	var width: float = maxf(popup.size.x, popup.custom_minimum_size.x)
+	var height: float = maxf(popup.size.y, popup.custom_minimum_size.y)
 	popup._move_by(Vector2(100000.0, 100000.0))
-	assert_bool(popup.offset_left <= viewport_size.x).is_true()
-	assert_bool(popup.offset_top <= 0.0).is_true()
+	assert_float(popup.offset_left).is_equal_approx(viewport_size.x - width - origin.x, 0.5)
+	assert_float(popup.offset_top).is_equal_approx(viewport_size.y - height - origin.y, 0.5)
 
 
 func _apply_border_width(popup: SettingsPopup) -> int:

@@ -193,20 +193,22 @@ func _seat_centered() -> void:
 	offset_bottom = PANEL_HEIGHT * 0.5
 
 
-# Slides the panel by a mouse delta. Offsets are moved instead of `position`, so
-# the panel keeps its centre anchoring, and the result is clamped so the whole
-# window always stays inside the viewport (it can never be dragged out of reach).
+# Slides the panel by a mouse delta, clamped so the window always stays inside the
+# viewport. The clamp runs in screen space: a centre-anchored panel starts at a
+# negative offset, so clamping the raw offset would snap it on the first drag.
 func _move_by(delta: Vector2) -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
 	var width: float = maxf(size.x, custom_minimum_size.x)
 	var height: float = maxf(size.y, custom_minimum_size.y)
+	var origin := Vector2(anchor_left * viewport_size.x, anchor_top * viewport_size.y)
 
-	offset_left = clampf(offset_left + delta.x, 0.0, maxf(0.0, viewport_size.x - width))
+	var left: float = clampf(origin.x + offset_left + delta.x, 0.0, maxf(0.0, viewport_size.x - width))
+	var top: float = clampf(origin.y + offset_top + delta.y, 0.0, maxf(0.0, viewport_size.y - height))
+
+	offset_left = left - origin.x
 	offset_right = offset_left + width
-
-	var top: float = clampf(offset_top + delta.y, -viewport_size.y, -height)
-	offset_top = top
-	offset_bottom = top + height
+	offset_top = top - origin.y
+	offset_bottom = offset_top + height
 
 
 func _apply_chrome() -> void:
