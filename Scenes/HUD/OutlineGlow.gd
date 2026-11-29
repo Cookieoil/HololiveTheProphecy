@@ -201,7 +201,11 @@ static func _ensure_shared_resources() -> void:
 static func _ensure_mipmapped_silhouette(tex: Texture2D) -> Texture2D:
 	if tex == null:
 		return tex
-	var key: Variant = tex.resource_path if not tex.resource_path.is_empty() else tex.get_rid()
+	var key: Variant
+	if tex.resource_path.is_empty():
+		key = tex.get_rid()
+	else:
+		key = tex.resource_path
 	if _silhouette_mipmap_cache.has(key):
 		var cached: Texture2D = _silhouette_mipmap_cache[key]
 		if cached != null:

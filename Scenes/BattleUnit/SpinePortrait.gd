@@ -543,11 +543,9 @@ func _fit_sprite() -> void:
 	_spine.position = Vector2(size.x * 0.5 + horizontal_offset, size.y - bottom_padding)
 
 
-func _show_fallback(reason: String, fatal: bool = true) -> void:
-	if fatal:
+func _show_fallback(reason: String, is_failure: bool = true) -> void:
+	if is_failure:
 		push_error(reason)
-	else:
-		push_warning(reason)
 	if _fallback != null:
 		return
 

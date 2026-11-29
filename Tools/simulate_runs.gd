@@ -19,8 +19,8 @@ extends Node
 ## Exit code 0 = every run finished with the board's invariants intact, 1 otherwise.
 ##
 ## It is a scene on purpose, not a `--script`: a main-loop script compiles its
-## dependencies before the autoload singletons exist, and GameManager needs EventBus and
-## ColorUtils to compile.
+## dependencies before the autoload singletons exist, and GameManager needs EventBus
+## to compile.
 
 
 #region Constants

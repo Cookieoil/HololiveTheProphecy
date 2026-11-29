@@ -8,7 +8,7 @@
 ## Project Map
 - `res://Core/` — Core game loops and base classes, including `GameUI.gd` (the abstract UI contract `BattleScene` implements).
 - `res://Data/` — Game data, resources, and configuration.
-- `res://Managers/` — Global game managers (`EventBus`, `ColorUtils`, `GameManager`).
+- `res://Managers/` — Global game managers (`EventBus`, `GameManager`), plus `ColorUtils.gd`, the static BBCode colour helpers (a `class_name`, not an autoload).
 - `res://Scenes/` — All UI, flat, one level deep (the old `GameUI/GraphicalUI` nesting is gone): `BattleScene/` (main scene + `Assets/`), `BattleUnit/`, `Cards/`, `HUD/`, `Textures/`.
 - `res://Scenes/HUD/DebugMenuPopup.gd` — tester-only tool palette behind the `Debug` button / `F1` (card overflow spawns, resources, unit HP/status/Moxie, wave tools). It is view-only: it emits `debug_command_requested`, and `GameManager._handle_debug_command()` applies each tool as a `"debug"` action inside the normal player-action loop, so a debug tool can never desync the turn machine. Its header is a drag handle, so the panel can be moved off whatever is being inspected.
 - `res://Shaders/` — Shared shaders (`FakeCard3D.gdshader`, preloaded by the card UI).

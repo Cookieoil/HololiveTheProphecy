@@ -104,10 +104,10 @@ func setup(face: Control) -> void:
 	add_child(_quad)
 
 
-## Puts this card's centre at `centre` in viewport coordinates, whatever size the
-## card is currently drawn at.
-func set_centre(centre: Vector2) -> void:
-	global_position = centre - CARD_SIZE * 0.5 * scale
+## Puts this card's centre at `target_centre` in viewport coordinates, whatever size
+## the card is currently drawn at.
+func set_centre(target_centre: Vector2) -> void:
+	global_position = target_centre - CARD_SIZE * 0.5 * scale
 
 
 ## Where this card's centre is on screen, whatever size it is drawn at. With no

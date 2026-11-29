@@ -31,7 +31,7 @@
     "Scenes/Cards/HandBar.gd": 56,
     "Scenes/HUD/BattleOverlayController.gd": 25,
     "Scenes/HUD/DebugMenuPopup.gd": 66,
-    "Scenes/HUD/MoxieOrbUI.gd": 21,
+    "Scenes/HUD/MoxieOrbUI.gd": 17,
     "Skills/EffectBlock.gd": 63,
     "Skills/SkillPreviewFormatter.gd": 26,
     "Tools/CodeIndexParser.gd": 21,

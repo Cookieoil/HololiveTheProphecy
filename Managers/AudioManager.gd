@@ -117,7 +117,7 @@ func apply_settings() -> void:
 		var index: int = AudioServer.get_bus_index(StringName(bus))
 		if index < 0:
 			continue
-		AudioServer.set_bus_volume_db(index, settings.linear_to_bus_db(settings.get_volume(bus)))
+		AudioServer.set_bus_volume_db(index, AudioSettings.linear_to_bus_db(settings.get_volume(bus)))
 		AudioServer.set_bus_mute(index, settings.is_effectively_muted(bus, _app_focused))
 
 

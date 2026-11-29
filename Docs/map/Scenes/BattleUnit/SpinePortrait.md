@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/SpinePortrait.gd` — `class_name SpinePortrait` extends `Control`
 
-`638` lines · [back to the map](../../../CODEBASE_MAP.md)
+`636` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > extends Control, 3 signal(s), 28 export(s), 37 function(s)
 
@@ -83,9 +83,9 @@ Public API:
 - L345-355 `has_animation(anim_name: StringName) -> bool` — Check if the current skeleton actually has the animation
 - L359-368 `play_animation(anim_name: StringName, loop: bool = false) -> void` — Plays a one-shot by default, then automatically returns to idle. Pass loop = true for persistent states such as sleep, freeze, or giddy.
 - L421-439 `set_dead(value: bool) -> void`
-- L612-617 `is_skill_animation(anim_name: StringName) -> bool` — True for animations where the character leaves its idle spot.
-- L619-622 `get_intro_duration() -> float` — How long the spawn animation lasts. UnitUI fades its HUD in after this.
-- L625-626 `get_canvas_group() -> CanvasGroup`
+- L610-615 `is_skill_animation(anim_name: StringName) -> bool` — True for animations where the character leaves its idle spot.
+- L617-620 `get_intro_duration() -> float` — How long the spawn animation lasts. UnitUI fades its HUD in after this.
+- L623-624 `get_canvas_group() -> CanvasGroup`
 
 Private:
 - L88-92 `_ready`
@@ -105,11 +105,11 @@ Private:
 - L465-510 `_create_spine_sprite`
 - L513-528 `_create_material`
 - L531-543 `_fit_sprite`
-- L546-562 `_show_fallback`
-- L563-583 `_get_animation_duration`
-- L586-599 `_finish_active_action`
-- L604-609 `_emit_action_lead`
-- L629-636 `_ensure_canvas_group`
+- L546-560 `_show_fallback`
+- L561-581 `_get_animation_duration`
+- L584-597 `_finish_active_action`
+- L602-607 `_emit_action_lead`
+- L627-634 `_ensure_canvas_group`
 
 Uses: —
 Used by: GDTest/EnemyTurnOverlapTest.gd, Scenes/BattleUnit/UnitUI.gd

@@ -67,7 +67,7 @@ Private:
 - L771-787 `_end_of_turn_cleanup`
 - L792-829 `_log_status_event`
 
-Uses: Card, DebugCommandRunner, DiceRoller, EnemyIntent, GameState, GameUI, SkillContext, SkillContextFactory, SkillData, SkillEffect, TelemetryManager, TelemetrySchema, Unit, UnitData
+Uses: Card, ColorUtils, DebugCommandRunner, DiceRoller, EnemyIntent, GameState, GameUI, SkillContext, SkillContextFactory, SkillData, SkillEffect, TelemetryManager, TelemetrySchema, Unit, UnitData
 Used by: GDTest/BattleEndTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/DebugMenuTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd
 Loads: —
 

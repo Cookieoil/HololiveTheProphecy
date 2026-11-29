@@ -557,10 +557,10 @@ func _update_hud_visibility(instant: bool = false, duration: float = -1.0) -> vo
 
 # Fades the health bar and status icons. Uses modulate (not visible)
 # so the VBox layout, and therefore the character, never shifts.
-func _set_hud_hidden(hidden: bool, instant: bool = false, duration_override: float = -1.0) -> void:
-	if _hud_hidden == hidden and not instant:
+func _set_hud_hidden(is_hidden: bool, instant: bool = false, duration_override: float = -1.0) -> void:
+	if _hud_hidden == is_hidden and not instant:
 		return
-	_hud_hidden = hidden
+	_hud_hidden = is_hidden
 
 	if _hud_tween != null and _hud_tween.is_valid():
 		_hud_tween.kill()
@@ -570,17 +570,17 @@ func _set_hud_hidden(hidden: bool, instant: bool = false, duration_override: flo
 	if nodes.is_empty():
 		return
 
-	var target_alpha: float = 0.0 if hidden else 1.0
+	var target_alpha: float = 0.0 if is_hidden else 1.0
 	if instant:
 		for n in nodes:
 			n.modulate.a = target_alpha
 		return
 
 	var duration: float = duration_override if duration_override >= 0.0 \
-		else (hud_fade_out_time if hidden else hud_fade_in_time)
+		else (hud_fade_out_time if is_hidden else hud_fade_in_time)
 	_hud_tween = create_tween().set_parallel(true)
 	_hud_tween.set_trans(Tween.TRANS_SINE)
-	_hud_tween.set_ease(Tween.EASE_IN if hidden else Tween.EASE_OUT)
+	_hud_tween.set_ease(Tween.EASE_IN if is_hidden else Tween.EASE_OUT)
 	for n in nodes:
 		_hud_tween.tween_property(n, "modulate:a", target_alpha, duration)
 

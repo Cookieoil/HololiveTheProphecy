@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/OutlineGlow.gd` — `class_name OutlineGlow` extends `ColorRect`
 
-`235` lines · [back to the map](../../../CODEBASE_MAP.md)
+`239` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > outer light border with scrolling sub-surface energy texture.
 - L5-9 `enum Preset` = RUNETERRA_BLUE
@@ -26,7 +26,7 @@ Public API:
 - L123-145 `set_active(enabled: bool, preset: Preset = Preset.RUNETERRA_BLUE) -> void`
 - L148-161 `apply_preset(preset: Preset) -> void`
 - L164-166 `set_custom_flow_texture(tex: Texture2D) -> void`
-- L223-234 `set_silhouette(tex: Texture2D) -> void`
+- L227-238 `set_silhouette(tex: Texture2D) -> void`
 
 Private:
 - L48-59 `_init`
@@ -38,7 +38,7 @@ Private:
 - L169-171 `_set_intensity`
 - L174-179 `_get_intensity`
 - L182-198 `_ensure_shared_resources`
-- L201-220 `_ensure_mipmapped_silhouette`
+- L201-224 `_ensure_mipmapped_silhouette`
 
 Uses: —
 Used by: GDTest/CardUITest.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/MoxieOrbUI.gd
