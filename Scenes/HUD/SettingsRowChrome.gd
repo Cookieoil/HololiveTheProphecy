@@ -145,6 +145,35 @@ static func make_readout(width: float) -> Label:
 	return readout
 
 
+## Wraps a page so its rows scroll instead of being clipped when the window is shorter
+## than they are.
+##
+## The UI-scale setting offers 150%, which on a 720p screen leaves an 853x480 logical
+## viewport - 40 px shorter than the options window ships as. A page taller than the space
+## it was given had nowhere to go: it drew over the footer, and a player who needs the
+## larger text could not reach Apply or Cancel at all. Scrolling the page keeps the type at
+## the size they asked for, which is the whole point of the setting.
+##
+## Sideways scrolling stays off, because a caption that slides out of view is unreadable,
+## and `follow_focus` is on so a control reached with Tab or a pad is scrolled into view
+## rather than being focused somewhere the player cannot see.
+##
+## The wrapper carries the tab title: a TabContainer labels a page with the page node's own
+## name, so the wrapper has to be named where the page used to be.
+static func wrap_scrollable(page: Control, title: String) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = title
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = true
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.name = title
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(page)
+	return scroll
+
+
 ## Gives a button-shaped control the panel's chrome, so it is the same surface as a
 ## keycap instead of a rounded widget from the built-in theme - and makes it a real Tab
 ## stop, because a page a keyboard can see but cannot reach is not an option at all.

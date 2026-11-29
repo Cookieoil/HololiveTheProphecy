@@ -118,6 +118,6 @@ Private:
 - L518-521 `_on_switch_on_press_toggled`
 
 Uses: DebugMenuPopup, HotkeySettings
-Used by: GDTest/BattleScenePlaytestTest.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: res://Scenes/BattleScene/Assets/icon2.png
 

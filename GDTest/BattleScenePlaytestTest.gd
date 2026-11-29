@@ -46,6 +46,7 @@ func before_test() -> void:
 
 func after_test() -> void:
 	Engine.time_scale = 1.0
+	get_tree().root.content_scale_factor = 1.0
 	AccessibilityProfile.reset()
 	if FileAccess.file_exists(HOTKEY_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(HOTKEY_PATH))
@@ -135,6 +136,10 @@ func test_player_previews_the_display_pages_then_cancels_both() -> void:
 	assert_bool(AccessibilityProfile.reduced_motion).is_false()
 
 
+## Every control on the display pages has to take a real click at its own coordinates, not
+## merely be on screen: the row caption keeps the pointer instead of ignoring it, so a click
+## still lands on the switch in the control column - the state that made an option look like
+## it had no control at all.
 func test_every_display_page_control_takes_a_real_click() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
@@ -148,8 +153,6 @@ func test_every_display_page_control_takes_a_real_click() -> void:
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_tab(tabs, GraphicsTabView.TAB_TITLE))).is_true()
 	await _frames(SETTLE_FRAMES)
 	var graphics: GraphicsTabView = popup.graphics_view
-	# The row caption keeps the pointer instead of ignoring it, so a click still lands on the
-	# switch in the control column - the state that made an option look like it had no control.
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(graphics.fullscreen_check))).is_true()
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(graphics.aspect_option))).is_true()
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(graphics.msaa_next))).is_true()
@@ -469,19 +472,31 @@ func test_player_quick_casts_a_card_onto_the_hovered_ally() -> void:
 ## state, and the chip sitting directly under its own keycap. `audit_interactables`
 ## names the blocker when something is not, which is the failure a screenshot of a
 ## perfect-looking page cannot show.
+##
+## The page is taller than the space the window gives it - before it scrolled, the last two
+## options were drawn outside the window altogether - so the audit runs with the page at its
+## top and again at its bottom, and only a control that is blocked at both ends is blocked.
 func test_every_control_on_the_hotkeys_page_is_reachable_and_framed() -> void:
 	var scene: BattleScene = await _open()
 	var view: HotkeysTabView = await _open_hotkeys_page(scene)
 	assert_int(view.keycap_buttons.size()).is_equal(HotkeySettings.ACTIONS.size())
 	assert_int(view.quick_cast_buttons.size()).is_equal(HotkeySettings.CAST_ACTIONS.size())
 
-	var rows: Array[Dictionary] = _driver.audit_interactables(view)
-	var unreachable: PackedStringArray = PackedStringArray()
-	for row: Dictionary in rows:
-		if row.get("ok", false) != true:
-			unreachable.append("%s (%s)" % [row.get("path", ""), row.get("reason", "")])
-	assert_int(rows.size()).is_greater(10)
-	assert_str(", ".join(unreachable)).is_empty()
+	var scroll: ScrollContainer = _tab_page(scene.settings_popup, HotkeysTabView.TAB_TITLE) as ScrollContainer
+	assert_object(scroll).is_not_null()
+	if scroll == null:
+		return
+	var at_top: Dictionary = _audit_paths(view)
+	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+	await _frames(SETTLE_FRAMES)
+	var at_bottom: Dictionary = _audit_paths(view)
+
+	var blocked: PackedStringArray = PackedStringArray()
+	for path: String in at_top:
+		if at_top[path] != "" and at_bottom.get(path, "") != "":
+			blocked.append("%s (%s)" % [path, at_top[path]])
+	assert_int(at_top.size()).is_greater(10)
+	assert_str(", ".join(blocked)).is_empty()
 
 	for action_id: String in HotkeySettings.CAST_ACTIONS:
 		var keycap: Button = view.keycap_for(action_id)
@@ -557,12 +572,20 @@ func test_a_shifted_slot_key_merges_two_cards() -> void:
 	assert_int(state.merges_left).is_less(merges_before)
 
 
-## The two option checkboxes have to change the keyboard, or they are decoration.
+## The two option checkboxes have to change the keyboard, or they are decoration. They sit
+## at the bottom of a page that is taller than the window, so the page is scrolled to them
+## first - the click itself is a real one, at the coordinates the switch ends up on.
 func test_turning_off_switch_on_press_makes_a_second_slot_merge() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = scene.game_manager.state
 	var view: HotkeysTabView = await _open_hotkeys_page(scene)
 	assert_object(view.switch_card_check).is_not_null()
+	var scroll: ScrollContainer = _tab_page(scene.settings_popup, HotkeysTabView.TAB_TITLE) as ScrollContainer
+	assert_object(scroll).is_not_null()
+	if scroll == null:
+		return
+	scroll.ensure_control_visible(view.switch_card_check)
+	await _frames(SETTLE_FRAMES)
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(view.switch_card_check))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(scene.hotkey_settings.switch_card_on_press).is_false()
@@ -771,6 +794,26 @@ func _tab_container(root: Node) -> TabContainer:
 	for node: Node in root.find_children("*", "TabContainer", true, false):
 		return node as TabContainer
 	return null
+
+
+func _tab_page(root: Node, title: String) -> Control:
+	var tabs: TabContainer = _tab_container(root)
+	if tabs == null:
+		return null
+	var index: int = _tab_index(tabs, title)
+	if index < 0:
+		return null
+	return tabs.get_tab_control(index)
+
+
+func _audit_paths(root: Node) -> Dictionary:
+	var reasons: Dictionary = {}
+	for row: Dictionary in _driver.audit_interactables(root):
+		var reason: String = ""
+		if row.get("ok", false) != true:
+			reason = str(row.get("reason", ""))
+		reasons[str(row.get("path", ""))] = reason
+	return reasons
 
 
 func _tab_index(tabs: TabContainer, title: String) -> int:

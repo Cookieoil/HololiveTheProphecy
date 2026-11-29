@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsRowChrome.gd` — `class_name SettingsRowChrome` extends `RefCounted`
 
-`207` lines · [back to the map](../../../CODEBASE_MAP.md)
+`236` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Shared row chrome for the record-backed options pages. Graphics and Accessibility are two pages of one window, so a setting on either page has to be the same wi…
 
@@ -42,14 +42,15 @@ Public API:
 - L111-122 `static make_stepper(row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer` — The `<` value `>` control every cyclic option uses, added to `row` and returned with its arrows at child 0 and 2 and its value label at child 1.
 - L126-134 `static make_step_button(text: String, tooltip: String, handler: Callable) -> Button` — One arrow of a stepper.
 - L138-145 `static make_readout(width: float) -> Label` — A right-aligned value label, the same shape the Sound page gives its readouts.
-- L151-155 `static style_control(control: Control) -> void` — Gives a button-shaped control the panel's chrome, so it is the same surface as a keycap instead of a rounded widget from the built-in theme - and makes it a rea…
-- L161-162 `static attach_focus_ring(control: Control) -> void` — Puts the window's focus ring on a control built outside this file - a slider, an icon button, the window's own footer - so every focusable thing in the window i…
+- L163-174 `static wrap_scrollable(page: Control, title: String) -> ScrollContainer` — Wraps a page so its rows scroll instead of being clipped when the window is shorter than they are. The UI-scale setting offers 150%, which on a 720p screen leav…
+- L180-184 `static style_control(control: Control) -> void` — Gives a button-shaped control the panel's chrome, so it is the same surface as a keycap instead of a rounded widget from the built-in theme - and makes it a rea…
+- L190-191 `static attach_focus_ring(control: Control) -> void` — Puts the window's focus ring on a control built outside this file - a slider, an icon button, the window's own footer - so every focusable thing in the window i…
 
 Private:
-- L167-174 `_make_value_label`
-- L177-187 `_control_box`
-- L190-197 `_control_fill`
-- L200-205 `_control_edge`
+- L196-203 `_make_value_label`
+- L206-216 `_control_box`
+- L219-226 `_control_fill`
+- L229-234 `_control_edge`
 
 Uses: DebugMenuPopup, HotkeysTabView
 Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd
