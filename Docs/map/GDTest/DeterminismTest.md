@@ -11,7 +11,7 @@ Constants:
 - L25 `SEED: int = 20260101` — The seed every determinism check starts from.
 - L27 `SWEEP_SEEDS: int = 24` — How many seeds the invariant sweep covers.
 - L30 `SHIPPED_SEEDS: int = 12` — How many seeds the shipped-battle sweep covers: fewer, because these are real battles with real skills rather than a two-card fixture.
-- L34 `GLOBAL_RNG_ALLOWED: Dictionary = {` — Shipped scripts that may draw from the global RNG, and why. A *seeded* member call (`generator.randi_range(...)`) is not one of these: the audit looks for bare…
+- L36 `GLOBAL_RNG_ALLOWED: Dictionary = {}` — Shipped scripts that may draw from the global RNG, and why. A *seeded* member call (`generator.randi_range(...)`) is not one of these: the audit looks for bare…
 - L38 `GLOBAL_RNG_PATTERN: String` — A *bare* global-RNG call (not `rng.randi_range(...)`) or a built-in shuffle.
 - L40 `NON_SHIPPED_DIRS: PackedStringArray = [` — Directories whose scripts never ship, so their randomness cannot affect a replay.
 
