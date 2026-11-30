@@ -205,11 +205,12 @@ func refresh_controller(settings: ControllerSettings, steam_status: Dictionary) 
 
 
 ## Pushes a GraphicsSettings and the monitor count into the Graphics page without
-## emitting any change signal.
-func refresh_graphics(settings: GraphicsSettings, monitor_count: int) -> void:
+## emitting any change signal. `embedded` says whether the game is running inside the
+## editor's embedded window, where the engine refuses every window call.
+func refresh_graphics(settings: GraphicsSettings, monitor_count: int, embedded: bool = false) -> void:
 	if graphics_view == null:
 		return
-	graphics_view.refresh(settings, monitor_count)
+	graphics_view.refresh(settings, monitor_count, embedded)
 
 
 ## Pushes an AccessibilitySettings into the Accessibility page without emitting any

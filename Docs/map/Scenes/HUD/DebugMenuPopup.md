@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/DebugMenuPopup.gd` — `class_name DebugMenuPopup` extends `PanelContainer`
 
-`808` lines · [back to the map](../../../CODEBASE_MAP.md)
+`810` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Tester-only tool palette for the battle scene. Every button here is a *request*: it emits `debug_command_requested` upward and the turn loop performs the mutati…
 
@@ -128,19 +128,19 @@ Private:
 - L647-655 `_make_gated_button`
 - L658-659 `_make_button`
 - L662-669 `_make_tool_button`
-- L672-691 `_display_text`
-- L694-695 `_make_unit_button`
-- L698-702 `_current_target_args`
-- L707-721 `_rebuild_targets`
-- L726-741 `_snap_int`
-- L744-752 `_snap_float`
-- L755-760 `_snap_vec`
-- L767-774 `_on_header_gui_input`
-- L777-778 `_on_close_pressed`
-- L781-782 `_on_action_pressed`
-- L785-786 `_on_display_tool_pressed`
-- L791-797 `_on_unit_action_pressed`
-- L800-804 `_on_spawn_custom_pressed`
+- L672-693 `_display_text`
+- L696-697 `_make_unit_button`
+- L700-704 `_current_target_args`
+- L709-723 `_rebuild_targets`
+- L728-743 `_snap_int`
+- L746-754 `_snap_float`
+- L757-762 `_snap_vec`
+- L769-776 `_on_header_gui_input`
+- L779-780 `_on_close_pressed`
+- L783-784 `_on_action_pressed`
+- L787-788 `_on_display_tool_pressed`
+- L793-799 `_on_unit_action_pressed`
+- L802-806 `_on_spawn_custom_pressed`
 
 Uses: —
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd

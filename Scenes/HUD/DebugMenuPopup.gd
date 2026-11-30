@@ -675,7 +675,8 @@ func _display_text(snapshot: Dictionary) -> String:
 	var monitor: Vector2i = _snap_vec(snapshot, "monitor_size")
 	var window: Vector2i = _snap_vec(snapshot, "window_size")
 	var forced: bool = _snap_float(snapshot, "oversampling_override", 0.0) > 0.0
-	return "Monitor %d/%d  %s %dx%d\nWindow %dx%d  canvas %.2f  ui %.2f\noversampling %.2f %s  aspect %s" % [
+	var locked: String = "  [editor]" if snapshot.get("embedded", false) == true else ""
+	return "Monitor %d/%d  %s %dx%d\nWindow %dx%d  canvas %.2f  ui %.2f\noversampling %.2f %s  aspect %s%s" % [
 		_snap_int(snapshot, "monitor_index", 0) + 1,
 		_snap_int(snapshot, "monitors", 1),
 		str(snapshot.get("monitor_shape", "?")),
@@ -688,6 +689,7 @@ func _display_text(snapshot: Dictionary) -> String:
 		_snap_float(snapshot, "oversampling", 0.0),
 		"forced" if forced else "auto",
 		str(snapshot.get("content_aspect", "?")),
+		locked,
 	]
 
 

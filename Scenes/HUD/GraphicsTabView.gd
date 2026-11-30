@@ -24,6 +24,14 @@ const TAB_TITLE: String = "Graphics"
 const DISPLAY_SECTION: String = "Display"
 const RENDERING_SECTION: String = "Rendering"
 const NONE_TEXT: String = "N/A"
+## Shown while the game runs inside the editor's embedded game window, where the engine
+## refuses every window call. Says what is locked and how to unlock it, because the alternative
+## is a page whose switches all appear to do nothing.
+const EDITOR_NOTICE_TEXT: String = (
+	"Window options are locked: the game is running inside the Godot editor. "
+	+ "Play it as a floating window (Game > Embed Game on Next Play off) to change the "
+	+ "monitor, the resolution or fullscreen."
+)
 #endregion
 
 #region Public Variables
@@ -37,6 +45,9 @@ var resolution_option: OptionButton
 var aspect_option: OptionButton
 ## The window-resizing switch.
 var resizing_check: CheckBox
+## The notice that explains why the window options are locked, shown only while the game runs
+## inside the editor's embedded game window. Exposed so a test can read it back.
+var editor_notice: Label
 ## The VSync stepper's arrows and its value label.
 var vsync_prev: Button
 var vsync_next: Button
@@ -56,6 +67,10 @@ var _source: GraphicsSettings
 # True while `refresh()` is writing into the widgets: a programmatic move must not
 # echo back out as a player edit.
 var _syncing: bool = false
+# True while the game runs inside the editor's embedded window. The engine refuses every
+# window call there, so the four controls that move the window are shown locked rather than
+# silently doing nothing.
+var _embedded: bool = false
 #endregion
 
 #region Lifecycle Methods
@@ -68,8 +83,15 @@ func _init() -> void:
 #region Public Methods
 ## Pushes a GraphicsSettings into the controls without emitting a change signal, so
 ## a refresh from the scene is never mistaken for a player edit.
-func refresh(settings: GraphicsSettings, monitor_count: int) -> void:
+##
+## `embedded` says the game is running inside the editor's embedded game window, where the
+## engine refuses every window call. The record is still rendered in full - a player switching
+## to a floating window keeps the mode they picked - but the four controls that move the window
+## are locked, and the notice above them says why. Without it every click landed on the record
+## and nothing happened on screen, which reads as the page being broken.
+func refresh(settings: GraphicsSettings, monitor_count: int, embedded: bool = false) -> void:
 	_source = settings
+	_embedded = embedded
 	_syncing = true
 	_apply_monitors(monitor_count)
 	_apply_fullscreen(settings)
@@ -77,6 +99,7 @@ func refresh(settings: GraphicsSettings, monitor_count: int) -> void:
 	_apply_resolution(settings)
 	_apply_steppers(settings)
 	_apply_resizing(settings)
+	_apply_editor_notice()
 	_syncing = false
 #endregion
 
@@ -84,6 +107,7 @@ func refresh(settings: GraphicsSettings, monitor_count: int) -> void:
 #region Private Methods
 func _build_layout() -> void:
 	SettingsRowChrome.add_section(self, DISPLAY_SECTION)
+	_build_editor_notice()
 	_build_fullscreen_row()
 	_build_display_row()
 	_build_resolution_row()
@@ -93,6 +117,17 @@ func _build_layout() -> void:
 	_build_vsync_row()
 	_build_fps_row()
 	_build_msaa_row()
+
+
+func _build_editor_notice() -> void:
+	editor_notice = Label.new()
+	editor_notice.text = EDITOR_NOTICE_TEXT
+	editor_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	editor_notice.add_theme_font_size_override("font_size", SettingsRowChrome.CAPTION_SIZE)
+	editor_notice.add_theme_color_override("font_color", SettingsRowChrome.SECTION_COLOR)
+	editor_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	editor_notice.visible = false
+	add_child(editor_notice)
 
 
 func _build_fullscreen_row() -> void:
@@ -173,13 +208,20 @@ func _apply_monitors(monitor_count: int) -> void:
 	if _source != null:
 		wanted = clampi(_source.display_index, 0, count - 1)
 	display_option.select(wanted)
-	display_option.disabled = count < 2
+	display_option.disabled = count < 2 or _embedded
 
 
 func _apply_fullscreen(settings: GraphicsSettings) -> void:
 	if fullscreen_check == null:
 		return
 	fullscreen_check.set_pressed_no_signal(settings.fullscreen)
+	fullscreen_check.disabled = _embedded
+
+
+func _apply_editor_notice() -> void:
+	if editor_notice == null:
+		return
+	editor_notice.visible = _embedded
 
 
 func _apply_aspect(settings: GraphicsSettings) -> void:
@@ -199,8 +241,8 @@ func _apply_resolution(settings: GraphicsSettings) -> void:
 	if resolution_option == null:
 		return
 	resolution_option.clear()
-	if settings.fullscreen:
-		resolution_option.add_item(NONE_TEXT)
+	if settings.fullscreen or _embedded:
+		resolution_option.add_item(NONE_TEXT if settings.fullscreen else settings.resolution_title())
 		resolution_option.select(0)
 		resolution_option.disabled = true
 		return
@@ -228,7 +270,7 @@ func _apply_steppers(settings: GraphicsSettings) -> void:
 func _apply_resizing(settings: GraphicsSettings) -> void:
 	if resizing_check == null:
 		return
-	resizing_check.disabled = settings.fullscreen
+	resizing_check.disabled = settings.fullscreen or _embedded
 	resizing_check.set_pressed_no_signal(settings.window_resizing)
 
 

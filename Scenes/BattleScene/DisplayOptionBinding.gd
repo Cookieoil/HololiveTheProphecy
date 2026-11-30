@@ -35,6 +35,11 @@ extends RefCounted
 ## also skipped when both records came from a scratch folder: the tooling runners pin a
 ## 1280x720 window, park it off-screen and hold a fixed frame delta, so a record they own must
 ## never move the window out from under the capture that is running.
+##
+## The same skip covers the editor's embedded game window, which refuses every window call -
+## `Embedded window can't be resized.` on repeat. Nothing is written there, no confirmation is
+## raised for a picture that cannot have changed, and the Graphics page states the lock instead
+## of rendering four controls that appear to do nothing.
 
 #region Constants
 const GRAPHICS_FILE_NAME: String = "graphics_settings.json"
@@ -88,6 +93,7 @@ var _pending_revert: Dictionary = {}
 # asserts 1280x720 and the playtest parks the window off-screen - so a fake record must not be
 # made real on the desktop of whoever ran it.
 var _scratch_records: bool = false
+var _settle: bool = false
 #endregion
 
 #region Lifecycle Methods
@@ -137,7 +143,7 @@ func refresh() -> void:
 	if _popup == null:
 		return
 	_popup.set_display_pages_visible(_feature_active())
-	_popup.refresh_graphics(settings, _screen_count())
+	_popup.refresh_graphics(settings, _screen_count(), _embedded())
 	_popup.refresh_accessibility(accessibility)
 
 
@@ -148,7 +154,6 @@ func apply_all() -> void:
 		return
 	_apply_graphics()
 	_apply_accessibility()
-
 
 ## Keeps both records and writes them to disk. Called by the window's Apply.
 func save() -> void:
@@ -192,7 +197,10 @@ func restore_defaults() -> void:
 ## surface it has landed on. A window that still fits where the player put it is left there.
 ##
 ## Cheap and idempotent - writing a value the window already has raises no notification - so
-## the keeper can call it on every burst without starting another one.
+## the keeper can call it on every burst without starting another one. The first resync after
+## this binding wrote the window itself is spent rather than applied: the notification that
+## arrives a frame later is the echo of our own call, not the player moving the window, and
+## re-applying it would size the window a second time while the OS is still finishing the first.
 ##
 ## A fullscreen window keeps the monitor's size: only the canvas contract is re-applied while it
 ## covers the screen, because cutting it down to the usable rect would fight the mode it is
@@ -200,7 +208,10 @@ func restore_defaults() -> void:
 func resync() -> void:
 	if _applying or _scratch_records or window_backend == null:
 		return
-	if not _feature_active() or window_backend.is_headless():
+	if _settle:
+		_settle = false
+		return
+	if not _feature_active() or not window_backend.can_move_window():
 		return
 	_applying = true
 	_reconcile_window()
@@ -245,6 +256,7 @@ func display_snapshot() -> Dictionary:
 		"oversampling_override": window.oversampling_override if window != null else 0.0,
 		"content_aspect": DisplayModePlan.aspect_for(settings.aspect_ratio),
 		"fullscreen": settings.fullscreen,
+		"embedded": _embedded(),
 	}
 
 
@@ -254,7 +266,8 @@ func display_snapshot() -> Dictionary:
 func handle_display_tool(command: String, args: Dictionary) -> void:
 	if window_backend == null:
 		return
-	if window_backend.is_headless():
+	if not window_backend.can_move_window():
+		_refresh_debug_menu()
 		return
 	match command:
 		DebugMenuPopup.CMD_DISPLAY_NEXT_MONITOR:
@@ -336,17 +349,22 @@ func _restore_keyboard() -> void:
 
 
 func _apply_graphics() -> void:
+	_applying = true
 	_apply_window()
 	_apply_content_aspect()
 	_apply_vsync()
 	Engine.max_fps = settings.fps_limit
 	_apply_msaa()
+	_applying = false
 
 
 func _apply_window() -> void:
 	if window_backend == null or _scratch_records:
 		return
+	if not window_backend.can_move_window():
+		return
 	window_backend.apply_for(settings)
+	_settle = true
 
 
 func _screen_count() -> int:
@@ -440,6 +458,12 @@ func _canvas_writable() -> bool:
 	if window_backend == null or _scratch_records:
 		return false
 	return not window_backend.is_headless()
+
+
+func _embedded() -> bool:
+	if window_backend == null:
+		return false
+	return window_backend.is_embedded()
 
 
 func _window() -> Window:
@@ -542,6 +566,8 @@ func _on_graphics_changed(snapshot: Dictionary) -> void:
 	settings.apply_dict(snapshot)
 	_apply_graphics()
 	refresh()
+	if _embedded():
+		return
 	if GraphicsSettings.is_display_mode_change(before, settings.to_dict(), _screen_count()):
 		_open_revert(before)
 

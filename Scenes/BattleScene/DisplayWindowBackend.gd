@@ -24,6 +24,24 @@ func is_headless() -> bool:
 	return DisplayServer.get_name() == HEADLESS_DRIVER
 
 
+## Whether the game is running inside the editor's embedded game window. The engine refuses
+## every window call there - the log fills with `Embedded window can't be moved to another
+## screen.`, `Embedded window can't be resized.`, `Embedded window only supports Windowed
+## mode.` - so a record that asks for a monitor, a size or fullscreen has nothing to move.
+##
+## Reading it lets the Graphics page say that instead of writing calls the engine drops, and
+## stops a confirmation dialog from asking the player to judge a picture that never changed.
+func is_embedded() -> bool:
+	return Engine.is_embedded_in_editor()
+
+
+## Whether the window can be moved, resized or sent to another monitor at all. A headless
+## runner pins its own window and the embedded game window refuses the calls, so both read as
+## "there is no window to move" for everything that writes to one.
+func can_move_window() -> bool:
+	return not is_headless() and not is_embedded()
+
+
 ## How many monitors the display reports, never less than one.
 func screen_count() -> int:
 	return maxi(DisplayServer.get_screen_count(), 1)
@@ -77,9 +95,10 @@ func window_position() -> Vector2i:
 	return DisplayServer.window_get_position()
 
 
-## The monitor the window is on right now.
+## The monitor the window is on right now. A headless runner reports -1 (there is no window),
+## which reads as the first monitor rather than as an index nothing can be clamped against.
 func current_screen() -> int:
-	return DisplayServer.window_get_current_screen()
+	return maxi(DisplayServer.window_get_current_screen(), 0)
 
 
 ## Whether the window is currently covering its monitor.
@@ -104,7 +123,7 @@ func apply_for(record: GraphicsSettings) -> void:
 
 ## Applies one plan, in the order a multi-monitor machine needs.
 func apply(plan: DisplayModePlan) -> void:
-	if is_headless():
+	if not can_move_window():
 		return
 	if plan.needs_windowed_hop:
 		set_mode(false)
@@ -119,6 +138,8 @@ func apply(plan: DisplayModePlan) -> void:
 
 ## Turns fullscreen on or off for the window.
 func set_mode(fullscreen: bool) -> void:
+	if not can_move_window():
+		return
 	if fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 		return
@@ -127,21 +148,29 @@ func set_mode(fullscreen: bool) -> void:
 
 ## Sends the window to a monitor. Only honoured while the window is windowed.
 func set_screen(screen: int) -> void:
+	if not can_move_window():
+		return
 	DisplayServer.window_set_current_screen(screen)
 
 
 ## Sets the windowed size, in pixels.
 func set_size(size: Vector2i) -> void:
+	if not can_move_window():
+		return
 	DisplayServer.window_set_size(size)
 
 
 ## Puts the window's top-left corner at a point on the desktop.
 func set_position(position: Vector2i) -> void:
+	if not can_move_window():
+		return
 	DisplayServer.window_set_position(position)
 
 
 ## Lets the border resize the window, or takes that away.
 func set_resizable(resizable: bool) -> void:
+	if not can_move_window():
+		return
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_RESIZE_DISABLED, not resizable)
 
 
