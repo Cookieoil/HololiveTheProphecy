@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DebugMenuTest.gd` — `class_name DebugMenuTest` extends `GdUnitTestSuite`
 
-`849` lines · [back to the map](../../CODEBASE_MAP.md)
+`877` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the tester debug tools (Debug button -> DebugMenuPopup -> GameManager): - the panel is view-only: it reports readouts, gates its tools while the turn loop…
 
@@ -19,44 +19,45 @@ Public API:
 - L250-262 `test_unit_tool_without_a_target_does_nothing() -> void`
 - L267-286 `test_result_preview_tools_emit_their_commands() -> void` — The result cutscene is otherwise only reachable by actually winning or losing, so the panel offers a preview tool for each outcome.
 - L291-314 `test_result_previews_live_in_their_own_tab() -> void` — The result previews have their own Screen tab, so they are not buried under the unit tools.
-- L329-351 `test_dragging_the_header_moves_the_panel() -> void`
-- L354-364 `test_header_drag_ignores_other_mouse_buttons() -> void`
-- L367-373 `test_header_is_a_wired_drag_handle() -> void`
-- L376-392 `test_dragging_cannot_push_the_panel_off_screen() -> void`
-- L398-406 `test_spawning_ignores_the_hand_cap() -> void`
-- L409-426 `test_custom_spawn_builds_each_merge_tier() -> void`
-- L429-437 `test_spawned_merged_card_evaporates_instead_of_poisoning_the_deck() -> void`
-- L440-448 `test_clearing_the_hand_still_discards_real_deck_cards() -> void`
-- L451-459 `test_discard_random_removes_exactly_one_card() -> void`
-- L462-474 `test_draw_tools_pull_from_the_deck() -> void`
-- L477-492 `test_buff_hand_raises_every_card_and_announces_it() -> void`
-- L495-503 `test_hand_tools_on_an_empty_hand_do_not_crash() -> void`
-- L509-518 `test_resource_tools_top_up_actions_and_merges() -> void`
-- L521-530 `test_hand_cap_stepper_clamps_at_both_ends() -> void`
-- L533-539 `test_next_skill_bonus_accumulates() -> void`
-- L545-553 `test_fill_moxie_makes_the_ultimate_castable() -> void`
-- L556-564 `test_zero_moxie_clears_the_gauge_and_the_used_lock() -> void`
-- L567-577 `test_damage_tools_absorb_through_shield_then_hp() -> void`
-- L580-590 `test_true_damage_bypasses_the_shield() -> void`
-- L593-603 `test_heal_full_restores_the_target_only() -> void`
-- L606-616 `test_shield_tools_add_and_clear() -> void`
-- L619-626 `test_kill_defeats_only_the_targeted_slot() -> void`
-- L629-636 `test_scope_all_hits_both_rows() -> void`
-- L639-646 `test_untargeted_command_never_touches_the_enemy_row() -> void`
-- L649-660 `test_status_tools_apply_and_clear() -> void`
-- L666-672 `test_clear_wave_defeats_every_living_enemy() -> void`
-- L675-687 `test_respawn_wave_rebuilds_the_enemy_row() -> void`
-- L690-696 `test_reroll_intents_skips_defeated_enemies() -> void`
-- L699-711 `test_dice_step_rerolls_with_the_new_dice() -> void`
-- L714-720 `test_unknown_command_is_ignored() -> void`
-- L728-729 `before_test() -> void` — The engine is in charge by default: the suite must never leave a forced answer behind for another test file to inherit.
-- L732-733 `after_test() -> void`
-- L738-739 `test_a_debug_build_keeps_the_tools_available() -> void` — The headless run uses the editor binary, so the tools stay available here. If this ever fails, the rest of the suite is running against a release binary.
-- L744-756 `test_a_release_build_never_mounts_the_overlay() -> void` — A release export must never mount the overlay, even though the shipped scene file still carries `debug_menu_enabled = true`.
-- L761-769 `test_a_release_build_refuses_a_debug_command() -> void` — And a debug action that somehow reaches the turn loop is refused there too: the manager is the authority, not the UI.
-- L777-805 `test_battle_scene_mounts_and_toggles_the_debug_menu() -> void` — The battle scene is the only place the toggle button, the hotkey and the panel meet, so this loads the real scene and checks they are actually connected.
-- L808-822 `test_battle_scene_locks_the_tools_until_the_player_turn_starts() -> void`
-- L827-845 `test_battle_scene_applies_a_tool_through_the_turn_loop() -> void` — _ready() runs the loop up to its first player action, so a tool press goes straight onto the queue and the turn loop applies it for real.
+- L321-342 `test_the_density_row_offers_every_advertised_factor() -> void` — The atlas-density row is generated from OVERSAMPLING_TITLES, so a factor that is advertised without a button - or a button whose payload names a different facto…
+- L357-379 `test_dragging_the_header_moves_the_panel() -> void`
+- L382-392 `test_header_drag_ignores_other_mouse_buttons() -> void`
+- L395-401 `test_header_is_a_wired_drag_handle() -> void`
+- L404-420 `test_dragging_cannot_push_the_panel_off_screen() -> void`
+- L426-434 `test_spawning_ignores_the_hand_cap() -> void`
+- L437-454 `test_custom_spawn_builds_each_merge_tier() -> void`
+- L457-465 `test_spawned_merged_card_evaporates_instead_of_poisoning_the_deck() -> void`
+- L468-476 `test_clearing_the_hand_still_discards_real_deck_cards() -> void`
+- L479-487 `test_discard_random_removes_exactly_one_card() -> void`
+- L490-502 `test_draw_tools_pull_from_the_deck() -> void`
+- L505-520 `test_buff_hand_raises_every_card_and_announces_it() -> void`
+- L523-531 `test_hand_tools_on_an_empty_hand_do_not_crash() -> void`
+- L537-546 `test_resource_tools_top_up_actions_and_merges() -> void`
+- L549-558 `test_hand_cap_stepper_clamps_at_both_ends() -> void`
+- L561-567 `test_next_skill_bonus_accumulates() -> void`
+- L573-581 `test_fill_moxie_makes_the_ultimate_castable() -> void`
+- L584-592 `test_zero_moxie_clears_the_gauge_and_the_used_lock() -> void`
+- L595-605 `test_damage_tools_absorb_through_shield_then_hp() -> void`
+- L608-618 `test_true_damage_bypasses_the_shield() -> void`
+- L621-631 `test_heal_full_restores_the_target_only() -> void`
+- L634-644 `test_shield_tools_add_and_clear() -> void`
+- L647-654 `test_kill_defeats_only_the_targeted_slot() -> void`
+- L657-664 `test_scope_all_hits_both_rows() -> void`
+- L667-674 `test_untargeted_command_never_touches_the_enemy_row() -> void`
+- L677-688 `test_status_tools_apply_and_clear() -> void`
+- L694-700 `test_clear_wave_defeats_every_living_enemy() -> void`
+- L703-715 `test_respawn_wave_rebuilds_the_enemy_row() -> void`
+- L718-724 `test_reroll_intents_skips_defeated_enemies() -> void`
+- L727-739 `test_dice_step_rerolls_with_the_new_dice() -> void`
+- L742-748 `test_unknown_command_is_ignored() -> void`
+- L756-757 `before_test() -> void` — The engine is in charge by default: the suite must never leave a forced answer behind for another test file to inherit.
+- L760-761 `after_test() -> void`
+- L766-767 `test_a_debug_build_keeps_the_tools_available() -> void` — The headless run uses the editor binary, so the tools stay available here. If this ever fails, the rest of the suite is running against a release binary.
+- L772-784 `test_a_release_build_never_mounts_the_overlay() -> void` — A release export must never mount the overlay, even though the shipped scene file still carries `debug_menu_enabled = true`.
+- L789-797 `test_a_release_build_refuses_a_debug_command() -> void` — And a debug action that somehow reaches the turn loop is refused there too: the manager is the authority, not the UI.
+- L805-833 `test_battle_scene_mounts_and_toggles_the_debug_menu() -> void` — The battle scene is the only place the toggle button, the hotkey and the panel meet, so this loads the real scene and checks they are actually connected.
+- L836-850 `test_battle_scene_locks_the_tools_until_the_player_turn_starts() -> void`
+- L855-873 `test_battle_scene_applies_a_tool_through_the_turn_loop() -> void` — _ready() runs the loop up to its first player action, so a tool press goes straight onto the queue and the turn loop applies it for real.
 
 Private:
 - L33-34 `_make_skill`
@@ -70,7 +71,7 @@ Private:
 - L107-115 `_find_button`
 - L119-127 `_find_tab_container`
 - L132-136 `_tab_index`
-- L320-326 `_mounted_panel`
+- L348-354 `_mounted_panel`
 
 Uses: BattleScene, Card, DebugCommandRunner, DebugMenuPopup, EnemyIntent, GameManager, GameState, GameUI, SkillData, UiInteractionDriver, Unit, UnitData
 Used by: —

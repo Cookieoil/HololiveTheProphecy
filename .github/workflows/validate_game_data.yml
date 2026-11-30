@@ -255,6 +255,29 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # Text sharpness, measured rather than looked at. A 1280-wide design canvas on a 1200 px
+      # panel is drawn at 0.9375, and at that scale the engine's automatic font oversampling
+      # rasterises a 12 px caption below one physical pixel per stem - which reads as blur and
+      # is invisible to every other gate (dummy renderer, no pixels). Tools/font_probe.tscn
+      # renders 11-20 px text at that shape twice - automatic density, then the shipped
+      # FontOversampling policy - and exits 1 unless the policy is at least GATE_RATIO crisper.
+      - name: Font sharpness (rendered)
+        timeout-minutes: 10
+        run: |
+          command -v xvfb-run >/dev/null 2>&1 \
+            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy \
+            --rendering-driver opengl3 --fixed-fps 60 --path . res://Tools/font_probe.tscn -- --gate
+
+      - name: Upload the font probe crops
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: font-probe
+          path: reports/font-probe/
+          if-no-files-found: warn
+          retention-days: 7
+
       # A snapshot proves the screen looks right; it cannot prove a click lands. This drives
       # the shipped scene with real mouse and keyboard events through
       # Tools/UiInteractionDriver.gd and asserts what each one reached: the consent gate
