@@ -10,6 +10,9 @@ extends GdUnitTestSuite
 ##     hand stay exactly as laid out
 
 const CARD_UI_SCENE_PATH: String = "res://Scenes/Cards/CardUI.tscn"
+## The window the game ships at. Pinned for the tests that read the canvas density, because a
+## headless runner opens a zero-sized window and would answer a different question.
+const WINDOW_SIZE: Vector2i = Vector2i(1280, 720)
 ## Comfortably longer than CardUI.DRAW_FLIGHT_TIME plus the largest deal stagger.
 const FLIGHT_SETTLE_MILLIS: int = 900
 ## The deal's canonical sample points, pinned as literals so a change to the pose math
@@ -23,6 +26,10 @@ const DRAW_POSE_SAMPLES: Array = [
 	[0.85, Vector2(0.241032, -0.078945), 0.000884, 1.015532, 1.000000, 0.230842, -3.150452],
 	[1.0, Vector2(0.0, 0.0), 0.000000, 0.999467, 1.000000, 0.344506, 0.041013],
 ]
+
+#region Private Variables
+var _window_size: Vector2i = Vector2i.ZERO
+#endregion
 
 
 func _make_card_ui(card: Card) -> CardUI:
@@ -60,9 +67,25 @@ func _row(bar: HandBar) -> Array[CardUI]:
 	return result
 
 
+# The root viewport outlives this suite, so a test that scaled or resized it must put it back.
+func before_test() -> void:
+	_window_size = get_tree().root.size
+	get_tree().root.size = WINDOW_SIZE
+
+
+func after_test() -> void:
+	get_tree().root.content_scale_factor = 1.0
+	get_tree().root.size = _window_size
+
+
+func _frames(count: int) -> void:
+	for i: int in range(count):
+		await get_tree().process_frame
+
+
 # Reads one of the fake-3D uniforms, so a test can assert on the card's pose.
 func _tilt(ui: CardUI, param: StringName) -> float:
-	var material: ShaderMaterial = ui._card_material
+	var material: ShaderMaterial = ui._rig.material
 	assert_object(material).is_not_null()
 	var raw: Variant = material.get_shader_parameter(param)
 	assert_bool(raw is float).is_true()
@@ -74,10 +97,10 @@ func test_every_card_owns_its_fake_3d_material() -> void:
 	var first: CardUI = _make_card_ui(Card.new(3))
 	var second: CardUI = _make_card_ui(Card.new(4))
 
-	assert_object(first._card_material).is_not_null()
-	assert_object(second._card_material).is_not_null()
+	assert_object(first._rig.material).is_not_null()
+	assert_object(second._rig.material).is_not_null()
 	# A shared material would tilt every card in hand at once.
-	assert_object(first._card_material).is_not_same(second._card_material)
+	assert_object(first._rig.material).is_not_same(second._rig.material)
 	# Resting cards stay dead flat, so the warp cannot change how they look.
 	assert_float(_tilt(first, "y_rot")).is_equal_approx(0.0, 0.001)
 	assert_float(_tilt(second, "x_rot")).is_equal_approx(0.0, 0.001)
@@ -108,7 +131,7 @@ func test_card_back_wears_the_emblem_image() -> void:
 	# hand the shader both the texture and the go-ahead to draw it, or the flip
 	# would show a back nobody asked for.
 	var ui: CardUI = _make_card_ui(Card.new(3))
-	var material: ShaderMaterial = ui._card_material
+	var material: ShaderMaterial = ui._rig.material
 
 	var raw_logo: Variant = material.get_shader_parameter("back_logo")
 	assert_bool(raw_logo is Texture2D).is_true()
@@ -195,21 +218,61 @@ func test_merged_card_appears_in_place_instead_of_flying_in() -> void:
 
 
 func test_a_resting_card_renders_on_the_pixel_grid_of_its_slot() -> void:
-	# The offscreen surface has to be 1:1 while the card rests, or the shader
-	# would resample it and the card would no longer line up with its slot.
+	# A surface resampled by the shader would no longer line up with its slot.
 	var ui: CardUI = _make_card_ui(Card.new(6))
-	assert_vector(ui._card_surface.canvas_transform.get_scale()).is_equal(Vector2.ONE)
-	assert_vector(Vector2(ui._card_surface.size)).is_equal(CardUI.QUAD_SIZE)
+	assert_vector(ui._rig.surface.canvas_transform.get_scale()).is_equal(Vector2.ONE)
+	assert_vector(Vector2(ui._rig.surface.size)).is_equal(CardUI.QUAD_SIZE)
 
 	# It is only supersampled while the deal needs the extra resolution.
 	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
-	assert_float(ui._card_surface.canvas_transform.get_scale().x).is_equal_approx(
+	assert_float(ui._rig.surface.canvas_transform.get_scale().x).is_equal_approx(
 		CardUI.RENDER_SUPERSAMPLE, 0.001
 	)
 
 	ui._finish_draw_immediate()
-	assert_vector(ui._card_surface.canvas_transform.get_scale()).is_equal(Vector2.ONE)
-	assert_vector(Vector2(ui._card_surface.size)).is_equal(CardUI.QUAD_SIZE)
+	assert_vector(ui._rig.surface.canvas_transform.get_scale()).is_equal(Vector2.ONE)
+	assert_vector(Vector2(ui._rig.surface.size)).is_equal(CardUI.QUAD_SIZE)
+
+
+## The complaint this covers: a card face is composited into an offscreen surface and then
+## stretched over its slot by the canvas transform, so a surface built at the design density is
+## magnified once the window is bigger than 1280x720 and minified on a 1200-wide monitor. That
+## is the one thing on screen that went soft on a monitor hop or a resolution change while every
+## plain label stayed crisp - the accessibility UI scale arrives the same way, because it moves
+## the canvas density too.
+func test_the_card_face_follows_the_density_the_canvas_is_drawn_at() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(6))
+	await _frames(2)
+	assert_int(ui._rig.surface.size.x).is_equal(roundi(CardUI.QUAD_SIZE.x))
+
+	get_tree().root.content_scale_factor = 1.5
+	await _frames(3)
+	var wide_surface: Vector2i = ui._rig.surface.size
+	var wide_scale: float = ui._rig.surface.canvas_transform.get_scale().x
+	get_tree().root.content_scale_factor = 1.0
+	await _frames(3)
+	var reset_surface: Vector2i = ui._rig.surface.size
+
+	assert_float(wide_scale).is_equal_approx(1.5, 0.01)
+	assert_int(wide_surface.x).is_equal(roundi(CardUI.QUAD_SIZE.x * 1.5))
+	assert_int(wide_surface.y).is_equal(roundi(CardUI.QUAD_SIZE.y * 1.5))
+	assert_int(reset_surface.x).is_equal(roundi(CardUI.QUAD_SIZE.x))
+	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
+	assert_float(ui._rig.surface.canvas_transform.get_scale().x).is_equal_approx(
+		CardUI.RENDER_SUPERSAMPLE, 0.001
+	)
+
+
+## A merge plate is the same card face on the same warp, so it has to be sized by the same rule:
+## a plate rendered at the design density would magnify the text the rest of the board draws on
+## the pixel grid, which is exactly the softness the resting cards no longer have.
+func test_a_merge_plate_is_rendered_at_the_canvas_density() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(8))
+	await _frames(2)
+	var plate: ForgePlate = ui.make_merge_plate()
+	ui._mount_merge_plate(plate, Vector2(200.0, 500.0), CardUI.FORGE_PLATE_A)
+	await _frames(2)
+	assert_int(plate._rig.surface.size.x).is_equal(roundi(ForgePlate.QUAD_SIZE.x))
 
 
 func test_removed_card_leaves_the_row_at_once() -> void:
@@ -280,8 +343,8 @@ func test_the_card_footprint_matches_its_layout_slot() -> void:
 	# would drift. The padded quad has to be exactly the card plus its padding,
 	# so the visible card body lines up with the 100x145 layout slot.
 	var ui: CardUI = _make_card_ui(Card.new(3))
-	assert_vector(ui._card_quad.size).is_equal(CardUI.QUAD_SIZE)
-	assert_vector(ui._card_quad.position).is_equal(-CardUI.CARD_PADDING)
+	assert_vector(ui._rig.quad.size).is_equal(CardUI.QUAD_SIZE)
+	assert_vector(ui._rig.quad.position).is_equal(-CardUI.CARD_PADDING)
 	assert_vector(CardUI.QUAD_SIZE).is_equal(CardUI.CARD_SIZE + CardUI.CARD_PADDING * 2.0)
 
 

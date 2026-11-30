@@ -22,6 +22,9 @@ extends GdUnitTestSuite
 
 ## Comfortably longer than CardUI's converge + reveal.
 const MERGE_SETTLE_MILLIS: int = 900
+## The window the game ships at: the resting surface is asserted 1:1 with the slot at this
+## size, and a headless runner would otherwise open a zero-sized window and answer differently.
+const WINDOW_SIZE: Vector2i = Vector2i(1280, 720)
 ## Just past the point the two cards have folded away and the merged card has
 ## taken over from the edge they left: CardUI.MERGE_CONVERGE_TIME plus a margin.
 const FOLDED_MILLIS: int = 360
@@ -48,6 +51,19 @@ const REVEAL_POSE_SAMPLES: Array = [
 	[0.4, 1.000000, 1.000000, 19.008000, 6.276914],
 	[1.0, 1.000205, 1.000000, 0.000000, 0.000000],
 ]
+
+#region Private Variables
+var _window_size: Vector2i = Vector2i.ZERO
+#endregion
+
+
+func before_test() -> void:
+	_window_size = get_tree().root.size
+	get_tree().root.size = WINDOW_SIZE
+
+
+func after_test() -> void:
+	get_tree().root.size = _window_size
 
 
 # Minimal HandBar: the real one lives inside BattleScene, which would start a
@@ -101,7 +117,7 @@ func _plates(ui: CardUI) -> Array[ForgePlate]:
 
 # Reads one of the fake-3D uniforms, so a test can assert on the card's pose.
 func _tilt(ui: CardUI, param: StringName) -> float:
-	var material: ShaderMaterial = ui._card_material
+	var material: ShaderMaterial = ui._rig.material
 	assert_object(material).is_not_null()
 	var raw: Variant = material.get_shader_parameter(param)
 	assert_bool(raw is float).is_true()
@@ -341,8 +357,8 @@ func test_the_merged_card_settles_flat_and_the_merge_is_cleaned_up() -> void:
 	assert_float(_tilt(merged_ui, "x_rot")).is_equal_approx(0.0, 0.01)
 	assert_float(_tilt(merged_ui, "y_rot")).is_equal_approx(0.0, 0.01)
 	# ...and back on the resting pixel grid, lined up with its slot.
-	assert_vector(merged_ui._card_surface.canvas_transform.get_scale()).is_equal(Vector2.ONE)
-	assert_vector(Vector2(merged_ui._card_surface.size)).is_equal(CardUI.QUAD_SIZE)
+	assert_vector(merged_ui._rig.surface.canvas_transform.get_scale()).is_equal(Vector2.ONE)
+	assert_vector(Vector2(merged_ui._rig.surface.size)).is_equal(CardUI.QUAD_SIZE)
 
 
 func test_the_merged_card_takes_the_slot_the_merge_produced() -> void:

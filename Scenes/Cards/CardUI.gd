@@ -22,17 +22,16 @@ const HOVER_TWEEN_TIME: float = CardAnimator.HOVER_TWEEN_TIME
 const HOVER_Z_INDEX: int = CardAnimator.HOVER_Z_INDEX
 
 #region Fake-3D rig
-const CARD_SIZE: Vector2 = Vector2(100, 145)
-const CARD_CORNER_RADIUS: float = 6.0
-## Transparent padding around the card body, so a strongly tilted card has room
-## to stretch its near corners inside the quad instead of being clipped.
-const CARD_PADDING: Vector2 = Vector2(20, 20)
-## Padded quad (and matching SubViewport logical size) in logical pixels.
-const QUAD_SIZE: Vector2 = Vector2(140, 185)
+## The card face's layout, borrowed from the rig that composites it (Scenes/Cards/CardSurfaceRig.gd),
+## so the numbers a layout reads and the numbers the surface is built from are one set.
+const CARD_SIZE: Vector2 = CardSurfaceRig.CARD_SIZE
+const CARD_CORNER_RADIUS: float = CardSurfaceRig.CORNER_RADIUS
+const CARD_PADDING: Vector2 = CardSurfaceRig.CARD_PADDING
+const QUAD_SIZE: Vector2 = CardSurfaceRig.QUAD_SIZE
 ## Offscreen supersampling used only while the deal is in flight, so the text and
-## borders stay crisp under the perspective warp. A resting card renders 1:1.
+## borders stay crisp under the perspective warp. A resting card renders at the canvas's
+## own density, which is what stops the face going soft on a bigger window or another monitor.
 const RENDER_SUPERSAMPLE: float = 2.0
-const FAKE_3D_SHADER: Shader = preload("res://Shaders/FakeCard3D.gdshader")
 #endregion
 
 #region Draw animation
@@ -101,9 +100,7 @@ var _animator: CardAnimator = CardAnimator.new()
 
 # Fake-3D rig, built in _ready() so CardUI.tscn stays a plain flat layout.
 var _visual_root: Control
-var _card_quad: TextureRect
-var _card_surface: SubViewport
-var _card_material: ShaderMaterial
+var _rig: CardSurfaceRig
 
 @onready var hover_visual: PanelContainer = $Bounds/HoverVisual
 @onready var icon_row: HBoxContainer = $Bounds/HoverVisual/Margin/VBox/IconRow
@@ -125,14 +122,17 @@ func _ready() -> void:
 	_style_card_panel()
 	_style_merge_glow()
 	_build_fake_3d_rig()
+	var viewport: Viewport = get_viewport()
+	if viewport != null and not viewport.size_changed.is_connected(_on_viewport_resized):
+		viewport.size_changed.connect(_on_viewport_resized)
 
 	if merge_glow != null:
 		merge_glow.self_modulate.a = 0.0
 		_glow = OutlineGlow.attach_to(_visual_root, CARD_CORNER_RADIUS, 13.0)
 
 	_animator.bind(
-		self, bounds, _visual_root, _card_material, value_label, icon_row, _glow,
-		_set_surface_scale, _refresh_glow, _restore_hover_if_wanted,
+		self, bounds, _visual_root, _rig.material, value_label, icon_row, _glow,
+		_rig.set_multiplier, _refresh_glow, _restore_hover_if_wanted,
 		_stop_hover_for_animation, _make_visual_copy, func() -> bool: return _is_consumed
 	)
 
@@ -304,18 +304,14 @@ func _style_merge_glow() -> void:
 
 #region Fake-3D rig
 
-# Builds the offscreen card surface and its fake-3D quad.
+# Builds the rig the card is drawn through, so the scene stays a plain, editor-friendly flat
+# layout and the hand layout / hit box can never be disturbed by the 3D warp.
 #
 # Bounds
 # +- VisualRoot (100x145, pivot bottom-centre)  <- scale / lift / bank
 # +- CardQuad   (140x185 quad, FakeCard3D material)
-# +- CardSurface (SubViewport, supersampled)
+# +- CardSurface (SubViewport at the canvas density)
 # +- HoverVisual (100x145 card face)       <- the real card content
-#
-# The card face renders into the SubViewport, so the shader only ever sees one
-# fully composited texture to warp. Everything is created here rather than in
-# CardUI.tscn so the scene stays a plain, editor-friendly flat layout and the
-# hand layout / hit box can never be disturbed by the 3D warp.
 func _build_fake_3d_rig() -> void:
 	_visual_root = Control.new()
 	_visual_root.name = "VisualRoot"
@@ -325,58 +321,16 @@ func _build_fake_3d_rig() -> void:
 	_visual_root.size = CARD_SIZE
 	bounds.add_child(_visual_root)
 
-	# The card face is laid out in padded quad space, so the padding around it
-	# stays transparent and the quad itself never has to move or resize.
-	_card_surface = SubViewport.new()
-	_card_surface.name = "CardSurface"
-	_card_surface.transparent_bg = true
-	_card_surface.gui_disable_input = true
-	_card_surface.disable_3d = true
-	_card_surface.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_visual_root.add_child(_card_surface)
-
-	bounds.remove_child(hover_visual)
-	_card_surface.add_child(hover_visual)
-	hover_visual.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	hover_visual.position = CARD_PADDING
-	hover_visual.size = CARD_SIZE
-
-	# Resolution and canvas scale are applied only once the surface actually
-	# holds a canvas item: until then the rendering server has no canvas to
-	# transform and silently rejects the transform. A resting card renders 1:1.
-	_set_surface_scale(1.0)
-
-	# Per-card material: a shared one would tilt every card in hand at once.
-	_card_material = ShaderMaterial.new()
-	_card_material.shader = FAKE_3D_SHADER
-	_card_material.set_shader_parameter("quad_size", QUAD_SIZE)
-	_card_material.set_shader_parameter("card_size", CARD_SIZE)
-	_card_material.set_shader_parameter("corner_radius", CARD_CORNER_RADIUS)
-	_card_material.set_shader_parameter("x_rot", 0.0)
-	_card_material.set_shader_parameter("y_rot", 0.0)
+	_rig = CardSurfaceRig.new()
+	_rig.build(_visual_root, hover_visual)
 
 	# The back the flip shows. The shader fits and blends the emblem itself, so
 	# only the texture is handed over; a card whose emblem texture is missing
 	# keeps the shader's own drawn star instead of showing a hole.
 	var back_logo: Texture2D = CardAnimator.card_back_logo_texture()
-	_card_material.set_shader_parameter("back_logo", back_logo)
-	_card_material.set_shader_parameter("draw_logo", back_logo != null)
-	_card_material.set_shader_parameter("back_logo_size", CARD_BACK_LOGO_SIZE)
-
-	# The quad maps the supersampled surface back onto the card's own pixels:
-	# the card face sits at CARD_PADDING inside quad space, so a quad positioned
-	# at -CARD_PADDING lines the card up exactly with the layout slot.
-	_card_quad = TextureRect.new()
-	_card_quad.name = "CardQuad"
-	_card_quad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card_quad.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_card_quad.stretch_mode = TextureRect.STRETCH_SCALE
-	_card_quad.texture = _card_surface.get_texture()
-	_card_quad.material = _card_material
-	_card_quad.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_card_quad.position = -CARD_PADDING
-	_card_quad.size = QUAD_SIZE
-	_visual_root.add_child(_card_quad)
+	_rig.material.set_shader_parameter("back_logo", back_logo)
+	_rig.material.set_shader_parameter("draw_logo", back_logo != null)
+	_rig.material.set_shader_parameter("back_logo_size", CARD_BACK_LOGO_SIZE)
 #endregion
 
 #region Hover Animation
@@ -439,23 +393,11 @@ func _stop_slide() -> void:
 	if _slide_tween != null and _slide_tween.is_valid():
 		_slide_tween.kill()
 	_slide_tween = null
-#endregion
 
-#region Fake-3D pose
 
-# Renders the offscreen card at 1:1 while it rests, and supersampled only while
-# the deal needs the extra resolution, so a card sitting in hand is drawn on the
-# exact same pixel grid as a plain control.
-func _set_surface_scale(supersample: float) -> void:
-	if _card_surface == null:
-		return
-	_card_surface.size = Vector2i(
-		int(QUAD_SIZE.x * supersample),
-		int(QUAD_SIZE.y * supersample)
-	)
-	_card_surface.canvas_transform = Transform2D(
-		0.0, Vector2.ONE * supersample, 0.0, Vector2.ZERO
-	)
+func _on_viewport_resized() -> void:
+	if _rig != null:
+		_rig.apply_density.call_deferred()
 #endregion
 
 #region Fake-3D draw animation
