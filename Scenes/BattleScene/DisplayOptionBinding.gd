@@ -10,6 +10,13 @@ extends RefCounted
 ## which is why BattleScene gains one field and one call instead of a handler per
 ## option, and why Cancel and Restore Defaults land in one place for both records.
 ##
+## A change that can leave the player unable to see or reach the window - fullscreen,
+## the monitor, the resolution, the aspect ratio - is confirmed before it is kept
+## (Scenes/HUD/DisplayRevertDialog.gd): the new mode is applied so it can be judged, and
+## fifteen seconds without an answer puts the previous one back. The safety net lives here
+## rather than in the page because it is a rule about the record, and the record is the only
+## thing that survives the picture going black.
+##
 ## Window and VSync calls are skipped on a headless DisplayServer: the tooling
 ## runners pin a 1280x720 window and a fixed frame delta, and a record that resized
 ## it would make two runs of the same seed render differently.
@@ -34,6 +41,12 @@ var settings: GraphicsSettings
 var accessibility: AccessibilitySettings
 ## The full-screen correction layer. Built in setup(), above every other layer.
 var overlay: ColorblindOverlay
+## The confirmation a display-mode change waits behind. Built in setup(), on the options
+## layer so it always covers the window it is asking about.
+var revert_dialog: DisplayRevertDialog
+## How long the confirmation waits for an answer. A real run gets the shipped fifteen
+## seconds; tooling and a test shorten it rather than sit through it.
+var revert_duration: float = DisplayRevertDialog.DEFAULT_DURATION
 #endregion
 
 #region Private Variables
@@ -41,6 +54,10 @@ var _scene: BattleScene
 var _popup: SettingsPopup
 var _graphics_snapshot: Dictionary = {}
 var _accessibility_snapshot: Dictionary = {}
+# The display record as it was before the mode change being confirmed, so the answer can put
+# it back without also undoing the VSync or MSAA the player changed earlier in the same visit.
+# Empty when no confirmation is open.
+var _pending_revert: Dictionary = {}
 #endregion
 
 #region Lifecycle Methods
@@ -57,6 +74,7 @@ func setup(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> voi
 	accessibility.load_from_path()
 	overlay = ColorblindOverlay.new()
 	scene.add_child(overlay)
+	_build_revert_dialog(scene)
 	popup.graphics_changed.connect(_on_graphics_changed)
 	popup.accessibility_changed.connect(_on_accessibility_changed)
 	popup.opened.connect(_on_opened)
@@ -70,6 +88,7 @@ func setup(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> voi
 ## The options window just opened: remember both records so Cancel can put them back,
 ## and paint the two pages from what the engine is actually running.
 func open() -> void:
+	_drop_pending()
 	_graphics_snapshot = settings.to_dict()
 	_accessibility_snapshot = accessibility.to_dict()
 	refresh()
@@ -95,12 +114,14 @@ func apply_all() -> void:
 
 ## Keeps both records and writes them to disk. Called by the window's Apply.
 func save() -> void:
+	_drop_pending()
 	settings.save_to_path()
 	accessibility.save_to_path()
 
 
 ## Puts both records back to the state the window opened with. Called by Cancel.
 func restore() -> void:
+	_drop_pending()
 	if not _graphics_snapshot.is_empty():
 		settings.apply_dict(_graphics_snapshot)
 	if not _accessibility_snapshot.is_empty():
@@ -112,7 +133,11 @@ func restore() -> void:
 
 
 ## Puts both records back where they shipped. Called by Restore Defaults.
+##
+## Deliberately unconfirmed: the default display mode is windowed 1280x720 on the first
+## monitor, which is the one thing that cannot lock a player out.
 func restore_defaults() -> void:
+	_drop_pending()
 	settings.restore_defaults()
 	accessibility.restore_defaults()
 	apply_all()
@@ -141,6 +166,45 @@ func _path_in(scratch_dir: String, default_path: String, file_name: String) -> S
 	if scratch_dir.is_empty():
 		return default_path
 	return scratch_dir.path_join(file_name)
+
+
+func _build_revert_dialog(scene: BattleScene) -> void:
+	revert_dialog = DisplayRevertDialog.new()
+	revert_dialog.kept.connect(_on_revert_kept)
+	revert_dialog.reverted.connect(_on_revert_reverted)
+	# On the options layer, added after the window, so it covers every page and the board
+	# behind it without a layer of its own - and stays under the result cutscene and the
+	# consent gate, which own the screen when they are up.
+	if scene.settings_layer != null:
+		scene.settings_layer.add_child(revert_dialog)
+		return
+	scene.add_child(revert_dialog)
+
+
+# The new mode is already on screen when this runs: it can only be judged by looking at it,
+# so the confirmation is what makes the change safe rather than a step before it.
+func _open_revert(before: Dictionary) -> void:
+	_pending_revert = before
+	if revert_dialog == null:
+		return
+	revert_dialog.open(revert_duration)
+
+
+# The window finished with the change one way or another - applied, cancelled, restored to
+# defaults or reopened - so the confirmation is dismissed and its record forgotten. The mode
+# stays whatever it is: the caller is about to set it anyway.
+func _drop_pending() -> void:
+	_pending_revert = {}
+	if revert_dialog != null:
+		revert_dialog.dismiss()
+
+
+# The dialog held the key focus while it was up, so closing it would otherwise leave the
+# keyboard on a hidden button and nothing in the window would answer a press.
+func _restore_keyboard() -> void:
+	if _popup == null or not _popup.is_open():
+		return
+	_popup.focus_first_control()
 
 
 func _apply_graphics() -> void:
@@ -239,9 +303,12 @@ func _on_opened() -> void:
 
 
 func _on_graphics_changed(snapshot: Dictionary) -> void:
+	var before: Dictionary = settings.to_dict()
 	settings.apply_dict(snapshot)
 	_apply_graphics()
 	refresh()
+	if GraphicsSettings.is_display_mode_change(before, settings.to_dict()):
+		_open_revert(before)
 
 
 func _on_accessibility_changed(snapshot: Dictionary) -> void:
@@ -260,4 +327,20 @@ func _on_cancelled() -> void:
 
 func _on_restore_defaults() -> void:
 	restore_defaults()
+
+
+func _on_revert_kept() -> void:
+	_pending_revert = {}
+	_restore_keyboard()
+
+
+func _on_revert_reverted() -> void:
+	var before: Dictionary = _pending_revert
+	_pending_revert = {}
+	_restore_keyboard()
+	if before.is_empty():
+		return
+	settings.apply_dict(before)
+	_apply_graphics()
+	refresh()
 #endregion

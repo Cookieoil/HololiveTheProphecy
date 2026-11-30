@@ -199,3 +199,34 @@ func test_a_snapshot_rolls_every_edit_back() -> void:
 	assert_str(settings.vsync_mode).is_equal(GraphicsSettings.VSYNC_ON)
 	assert_int(settings.fps_limit).is_equal(GraphicsSettings.FPS_UNLIMITED)
 	assert_str(settings.msaa).is_equal(GraphicsSettings.MSAA_OFF)
+
+
+## The four fields the confirmation exists for, one at a time: each one can put the window
+## somewhere the player cannot see or reach it, so each has to reach the countdown on its own.
+func test_every_display_mode_field_is_a_change_that_has_to_be_confirmed() -> void:
+	var settings: GraphicsSettings = _new_settings()
+	var before: Dictionary = settings.to_dict()
+	settings.fullscreen = not settings.fullscreen
+	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_true()
+	settings.apply_dict(before)
+	settings.display_index = settings.display_index + 1
+	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_true()
+	settings.apply_dict(before)
+	settings.resolution = Vector2i(1600, 900)
+	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_true()
+	settings.apply_dict(before)
+	settings.aspect_ratio = GraphicsSettings.ASPECT_CLASSIC
+	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_true()
+
+
+## Drawing options cannot hide the window - a wrong VSync, frame cap or MSAA level still
+## leaves the picture - so they must not interrupt the player with a countdown either.
+func test_a_rendering_option_is_not_a_display_mode_change() -> void:
+	var settings: GraphicsSettings = _new_settings()
+	var before: Dictionary = settings.to_dict()
+	settings.vsync_mode = GraphicsSettings.VSYNC_OFF
+	settings.fps_limit = 30
+	settings.msaa = GraphicsSettings.MSAA_8X
+	settings.window_resizing = false
+	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_false()
+	assert_bool(GraphicsSettings.is_display_mode_change(before, before)).is_false()

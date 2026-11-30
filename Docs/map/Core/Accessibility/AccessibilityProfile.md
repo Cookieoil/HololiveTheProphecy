@@ -22,6 +22,6 @@ Public API:
 - L52-55 `static motion_duration(full_seconds: float) -> float` — The duration an animation should use. A player who asked for reduced motion gets a near-zero duration rather than zero, so the tween still runs its callback and…
 
 Uses: AccessibilitySettings
-Used by: GDTest/AccessibilitySettingsTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/UnitHealthBarTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleUnit/UnitHealthBar.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/HandBar.gd, Tools/PlaytestRunner.gd
+Used by: GDTest/AccessibilitySettingsTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/UnitHealthBarTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleUnit/UnitHealthBar.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/HandBar.gd, Tools/PlaytestRunner.gd
 Loads: —
 

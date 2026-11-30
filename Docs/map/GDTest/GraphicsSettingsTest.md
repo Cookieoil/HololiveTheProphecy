@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GraphicsSettingsTest.gd` — `class_name GraphicsSettingsTest` extends `GdUnitTestSuite`
 
-`202` lines · [back to the map](../../CODEBASE_MAP.md)
+`233` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the display record: the shipped defaults, the resolution table every aspect ratio offers, the stepper maths that must wrap instead of running off the end,…
 
@@ -25,6 +25,8 @@ Public API:
 - L159-166 `test_a_corrupt_file_leaves_the_shipped_defaults_alone() -> void`
 - L169-185 `test_a_hand_edited_file_cannot_describe_an_impossible_window() -> void`
 - L188-201 `test_a_snapshot_rolls_every_edit_back() -> void`
+- L206-219 `test_every_display_mode_field_is_a_change_that_has_to_be_confirmed() -> void` — The four fields the confirmation exists for, one at a time: each one can put the window somewhere the player cannot see or reach it, so each has to reach the co…
+- L224-232 `test_a_rendering_option_is_not_a_display_mode_change() -> void` — Drawing options cannot hide the window - a wrong VSync, frame cap or MSAA level still leaves the picture - so they must not interrupt the player with a countdow…
 
 Private:
 - L27-35 `_remove_tree`

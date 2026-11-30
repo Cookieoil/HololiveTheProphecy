@@ -10,6 +10,7 @@ extends RefCounted
 ##   hover #WaveStat
 ##   drag #Card0 -> #Ally0
 ##   drag_by field:DebugMenuPopup:header 240,-120
+##   click field:SettingsPopup:graphics_view.fullscreen_check
 ##   scrub slider:Music 0.75
 ##   tab DebugMenuPopup:Units
 ##   click keycap:end_turn

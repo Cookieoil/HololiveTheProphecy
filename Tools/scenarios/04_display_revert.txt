@@ -1,0 +1,15 @@
+click #SettingsButton
+wait 30
+tab SettingsPopup:Graphics
+wait 30
+click field:SettingsPopup:graphics_view.fullscreen_check
+wait 20
+shot 01_display_revert.png
+assert_blocked field:SettingsPopup:cancel_button
+click #RevertButton
+wait 30
+shot 02_display_reverted.png
+assert_clickable field:SettingsPopup:cancel_button
+click field:SettingsPopup:cancel_button
+wait 30
+assert_clickable #SettingsButton

@@ -53,6 +53,13 @@ const MSAA_TITLES: Dictionary = {
 const FPS_CHOICES: Array[int] = [30, 60, 120, 144, 240, 0]
 const FPS_UNLIMITED: int = 0
 
+## The fields that describe the window and the monitor rather than the way they are drawn.
+## Only these four can leave a player looking at a black screen, an off-screen window or one
+## too small to read, which is why a change to one of them has to be confirmed.
+const DISPLAY_MODE_KEYS: Array[String] = [
+	"fullscreen", "display_index", "resolution", "aspect_ratio"
+]
+
 const DEFAULT_FULLSCREEN: bool = false
 const DEFAULT_DISPLAY_INDEX: int = 0
 const DEFAULT_RESOLUTION: Vector2i = Vector2i(1280, 720)
@@ -100,6 +107,17 @@ static func resolutions_for(aspect: String) -> Array[Vector2i]:
 		_:
 			presets.assign([Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)])
 	return presets
+
+
+## True when the two snapshots describe a different window or monitor rather than a
+## different way of drawing the one that is already there. The four keys are exactly the
+## ones that can leave a player unable to see or reach the window, so they are the ones a
+## change has to confirm before it is kept (Scenes/HUD/DisplayRevertDialog.gd).
+static func is_display_mode_change(before: Dictionary, after: Dictionary) -> bool:
+	for key: String in DISPLAY_MODE_KEYS:
+		if before.get(key) != after.get(key):
+			return true
+	return false
 
 
 ## A detached copy, so a preview can be edited and thrown away without touching the
