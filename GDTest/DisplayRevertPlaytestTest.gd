@@ -68,6 +68,10 @@ func test_a_fullscreen_change_covers_the_window_until_a_button_is_clicked() -> v
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(graphics.fullscreen_check))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(display.settings.fullscreen).is_true()
+	# A scratch record belongs to this runner, which pins its own window: the change lands on
+	# the record, and the real window on the test machine is left exactly as it was.
+	var mode: int = DisplayServer.window_get_mode()
+	assert_bool(mode == DisplayServer.WINDOW_MODE_FULLSCREEN).is_false()
 	var dialog: DisplayRevertDialog = display.revert_dialog
 	assert_object(dialog).is_not_null()
 	if dialog == null:

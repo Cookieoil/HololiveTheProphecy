@@ -230,3 +230,16 @@ func test_a_rendering_option_is_not_a_display_mode_change() -> void:
 	settings.window_resizing = false
 	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_false()
 	assert_bool(GraphicsSettings.is_display_mode_change(before, before)).is_false()
+
+
+## A record written on a two-monitor desktop still names monitor 2 after the second screen is
+## unplugged. The page clamps its dropdown to the monitors that exist, so comparing the saved
+## index as-is would raise a countdown for an edit that never touched the monitor.
+func test_an_unplugged_monitor_does_not_read_as_a_move() -> void:
+	var before: Dictionary = {"display_index": 1, "fullscreen": false}
+	var after: Dictionary = before.duplicate()
+	after["display_index"] = 0
+	assert_bool(GraphicsSettings.is_display_mode_change(before, after, 1)).is_false()
+	assert_bool(GraphicsSettings.is_display_mode_change(before, after, 2)).is_true()
+	assert_bool(GraphicsSettings.is_display_mode_change(before, after)).is_true()
+

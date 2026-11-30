@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Graphics/GraphicsSettings.gd` — `class_name GraphicsSettings` extends `RefCounted`
 
-`337` lines · [back to the map](../../../CODEBASE_MAP.md)
+`356` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's display preferences: fullscreen, monitor, resolution, aspect ratio, window resizing, VSync, frame cap and MSAA. Pure on purpose, like AudioSettings…
 
@@ -53,37 +53,38 @@ State:
 
 Public API:
 - L96-109 `static resolutions_for(aspect: String) -> Array[Vector2i]` — The windowed resolutions that fit one aspect ratio. The Graphics page renders this list, so a ratio and a resolution can never disagree.
-- L116-120 `static is_display_mode_change(before: Dictionary, after: Dictionary) -> bool` — True when the two snapshots describe a different window or monitor rather than a different way of drawing the one that is already there. The four keys are exact…
-- L125-128 `copy() -> GraphicsSettings` — A detached copy, so a preview can be edited and thrown away without touching the record the scene is holding.
-- L132-140 `restore_defaults() -> void` — Puts every option back where it shipped.
-- L144-154 `to_dict() -> Dictionary` — A plain snapshot for the Cancel rollback and for the JSON file.
-- L159-167 `apply_dict(snapshot: Dictionary) -> void` — Restores a snapshot. A missing or malformed key keeps the current value, so a hand-edited or older file cannot break the window.
-- L172-179 `set_aspect(aspect: String) -> void` — Picks an aspect ratio and moves the resolution into its list, so the two can never describe a window that does not exist.
-- L183-184 `cycle_vsync(direction: int) -> void` — The VSync stepper's left/right move. Wraps, so a player can never walk off the end.
-- L188-189 `cycle_fps(direction: int) -> void` — The frame-cap stepper's left/right move.
-- L193-194 `cycle_msaa(direction: int) -> void` — The MSAA stepper's left/right move.
-- L198-199 `vsync_title() -> String` — The VSync label the stepper shows.
-- L203-206 `fps_title() -> String` — The frame-cap label the stepper shows.
-- L210-211 `msaa_title() -> String` — The MSAA label the stepper shows.
-- L215-216 `resolution_title() -> String` — The resolution label the dropdown shows.
-- L221-228 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place, so a first launch or a damaged save never blocks the game.
-- L232-241 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
+- L122-128 `static is_display_mode_change(before: Dictionary, after: Dictionary, screens: int = 0) -> bool` — True when the two snapshots describe a different window or monitor rather than a different way of drawing the one that is already there. The four keys are exact…
+- L133-136 `copy() -> GraphicsSettings` — A detached copy, so a preview can be edited and thrown away without touching the record the scene is holding.
+- L140-148 `restore_defaults() -> void` — Puts every option back where it shipped.
+- L152-162 `to_dict() -> Dictionary` — A plain snapshot for the Cancel rollback and for the JSON file.
+- L167-175 `apply_dict(snapshot: Dictionary) -> void` — Restores a snapshot. A missing or malformed key keeps the current value, so a hand-edited or older file cannot break the window.
+- L180-187 `set_aspect(aspect: String) -> void` — Picks an aspect ratio and moves the resolution into its list, so the two can never describe a window that does not exist.
+- L191-192 `cycle_vsync(direction: int) -> void` — The VSync stepper's left/right move. Wraps, so a player can never walk off the end.
+- L196-197 `cycle_fps(direction: int) -> void` — The frame-cap stepper's left/right move.
+- L201-202 `cycle_msaa(direction: int) -> void` — The MSAA stepper's left/right move.
+- L206-207 `vsync_title() -> String` — The VSync label the stepper shows.
+- L211-214 `fps_title() -> String` — The frame-cap label the stepper shows.
+- L218-219 `msaa_title() -> String` — The MSAA label the stepper shows.
+- L223-224 `resolution_title() -> String` — The resolution label the dropdown shows.
+- L229-236 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place, so a first launch or a damaged save never blocks the game.
+- L240-249 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
 
 Private:
 - L87-89 `_init`
-- L246-254 `_nearest_resolution`
-- L257-261 `_cycle_string`
-- L264-268 `_cycle_int`
-- L271-276 `_title_for`
-- L279-283 `_read_bool`
-- L286-293 `_read_int`
-- L296-304 `_read_resolution`
-- L307-312 `_read_aspect`
-- L315-320 `_read_vsync`
-- L323-327 `_read_fps`
-- L330-335 `_read_msaa`
+- L254-262 `_nearest_resolution`
+- L265-269 `_cycle_string`
+- L272-276 `_cycle_int`
+- L279-284 `_title_for`
+- L287-291 `_read_bool`
+- L296-303 `_read_int`
+- L308-312 `_mode_value`
+- L315-323 `_read_resolution`
+- L326-331 `_read_aspect`
+- L334-339 `_read_vsync`
+- L342-346 `_read_fps`
+- L349-354 `_read_msaa`
 
 Uses: —
-Used by: GDTest/DisplayOptionBindingTest.gd, GDTest/GraphicsSettingsTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd
+Used by: Core/Graphics/DisplayModePlan.gd, GDTest/DisplayModePlanTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/GraphicsSettingsTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/DisplayWindowBackend.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 

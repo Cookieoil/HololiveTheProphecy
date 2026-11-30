@@ -17,9 +17,15 @@ extends RefCounted
 ## rather than in the page because it is a rule about the record, and the record is the only
 ## thing that survives the picture going black.
 ##
-## Window and VSync calls are skipped on a headless DisplayServer: the tooling
-## runners pin a 1280x720 window and a fixed frame delta, and a record that resized
-## it would make two runs of the same seed render differently.
+## A record written on another machine can name a monitor this one does not have, or a window
+## bigger than the screen it would open on, so the monitor, the size and the position are all
+## clamped against the displays actually attached (Core/Graphics/DisplayModePlan.gd) before
+## any call is made.
+##
+## Window and VSync calls are skipped on a headless DisplayServer, and the window calls are
+## also skipped when both records came from a scratch folder: the tooling runners pin a
+## 1280x720 window, park it off-screen and hold a fixed frame delta, so a record they own must
+## never move the window out from under the capture that is running.
 
 #region Constants
 const GRAPHICS_FILE_NAME: String = "graphics_settings.json"
@@ -28,7 +34,6 @@ const ACCESSIBILITY_FILE_NAME: String = "accessibility_settings.json"
 ## removed rather than restored, so the log keeps whatever the theme says unless the
 ## player opts in.
 const HIGH_CONTRAST_COLOR: Color = Color(1.0, 0.98, 0.86)
-const HEADLESS_DRIVER: String = "headless"
 ## Staged flag that bounds both pages (Data/json/features.json). Off hides the two
 ## pages and stops the stored records from being applied, so rollback is one JSON edit.
 const FLAG_NAME: String = "display_accessibility_settings"
@@ -47,6 +52,10 @@ var revert_dialog: DisplayRevertDialog
 ## How long the confirmation waits for an answer. A real run gets the shipped fifteen
 ## seconds; tooling and a test shorten it rather than sit through it.
 var revert_duration: float = DisplayRevertDialog.DEFAULT_DURATION
+## The engine calls a display change makes. Injectable so a test can record the sequence a
+## two-monitor machine would receive: a headless runner has one screen and never leaves
+## windowed mode, so that sequence cannot be exercised any other way.
+var window_backend: DisplayWindowBackend = DisplayWindowBackend.new()
 #endregion
 
 #region Private Variables
@@ -58,6 +67,11 @@ var _accessibility_snapshot: Dictionary = {}
 # it back without also undoing the VSync or MSAA the player changed earlier in the same visit.
 # Empty when no confirmation is open.
 var _pending_revert: Dictionary = {}
+# True when both records came from a scratch folder (BattleScene.display_settings_dir_override),
+# which means a tooling runner owns them. A runner pins its own window - the snapshot capture
+# asserts 1280x720 and the playtest parks the window off-screen - so a fake record must not be
+# made real on the desktop of whoever ran it.
+var _scratch_records: bool = false
 #endregion
 
 #region Lifecycle Methods
@@ -66,6 +80,7 @@ var _pending_revert: Dictionary = {}
 func setup(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> void:
 	_scene = scene
 	_popup = popup
+	_scratch_records = not scratch_dir.is_empty()
 	settings = GraphicsSettings.new(_path_in(scratch_dir, GraphicsSettings.DEFAULT_PATH, GRAPHICS_FILE_NAME))
 	accessibility = AccessibilitySettings.new(
 		_path_in(scratch_dir, AccessibilitySettings.DEFAULT_PATH, ACCESSIBILITY_FILE_NAME)
@@ -99,7 +114,7 @@ func refresh() -> void:
 	if _popup == null:
 		return
 	_popup.set_display_pages_visible(_feature_active())
-	_popup.refresh_graphics(settings, DisplayServer.get_screen_count())
+	_popup.refresh_graphics(settings, _screen_count())
 	_popup.refresh_accessibility(accessibility)
 
 
@@ -215,22 +230,19 @@ func _apply_graphics() -> void:
 
 
 func _apply_window() -> void:
-	if DisplayServer.get_name() == HEADLESS_DRIVER:
+	if window_backend == null or _scratch_records:
 		return
-	var screens: int = maxi(DisplayServer.get_screen_count(), 1)
-	DisplayServer.window_set_current_screen(clampi(settings.display_index, 0, screens - 1))
-	if settings.fullscreen:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-		return
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-	DisplayServer.window_set_size(settings.resolution)
-	DisplayServer.window_set_flag(
-		DisplayServer.WINDOW_FLAG_RESIZE_DISABLED, not settings.window_resizing
-	)
+	window_backend.apply_for(settings)
+
+
+func _screen_count() -> int:
+	if window_backend == null:
+		return 1
+	return window_backend.screen_count()
 
 
 func _apply_vsync() -> void:
-	if DisplayServer.get_name() == HEADLESS_DRIVER:
+	if window_backend == null or window_backend.is_headless():
 		return
 	DisplayServer.window_set_vsync_mode(_vsync_mode())
 
@@ -286,7 +298,7 @@ func _apply_log_contrast() -> void:
 
 
 func _apply_ui_scale() -> void:
-	if DisplayServer.get_name() == HEADLESS_DRIVER:
+	if window_backend == null or window_backend.is_headless():
 		return
 	if _scene == null or not _scene.is_inside_tree():
 		return
@@ -307,7 +319,7 @@ func _on_graphics_changed(snapshot: Dictionary) -> void:
 	settings.apply_dict(snapshot)
 	_apply_graphics()
 	refresh()
-	if GraphicsSettings.is_display_mode_change(before, settings.to_dict()):
+	if GraphicsSettings.is_display_mode_change(before, settings.to_dict(), _screen_count()):
 		_open_revert(before)
 
 
