@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/AccessibilitySettingsTest.gd` — `class_name AccessibilitySettingsTest` extends `GdUnitTestSuite`
 
-`199` lines · [back to the map](../../CODEBASE_MAP.md)
+`208` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the accessibility record and the static profile a leaf widget reads: the colour-blind table, the strength clamp, the UI-scale stepper, the JSON round-trip…
 
@@ -28,6 +28,7 @@ Public API:
 - L172-182 `test_the_profile_mirrors_the_record_it_is_handed() -> void`
 - L185-190 `test_the_profile_starts_at_the_shipped_behaviour() -> void`
 - L193-198 `test_reduced_motion_shortens_a_tween_without_erasing_it() -> void`
+- L203-207 `test_reduced_motion_removes_the_wait_before_an_animation() -> void` — A stagger is a wait, not a duration: a near-instant flight that still sat out the deal stagger would arrive as late as the full-length one. It is dropped to zer…
 
 Private:
 - L28-36 `_remove_tree`

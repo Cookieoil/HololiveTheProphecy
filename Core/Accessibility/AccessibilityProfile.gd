@@ -9,6 +9,13 @@ extends RefCounted
 ## it would animate. Every default is the shipped behaviour, so a widget that never
 ## asks behaves exactly as it did before the option existed.
 ##
+## Coverage is deliberately whole-screen rather than per-feature: `reduced_motion`
+## reaches every tween and stagger the player can watch (deals, merges, hovers, row
+## slides, intents, the tooltip, the result cutscene), `reduce_flashes` every bright
+## burst the board emits (hit and shield flashes, the cast ripple, the death beam),
+## and `high_contrast_text` every text surface the player has to read over art (the
+## battle log, the hover tooltip, the skill callout, an enemy's intent badge).
+##
 ## Static rather than an autoload on purpose: a test can set a flag, assert the
 ## widget's behaviour and call reset() without booting a scene tree or a battle.
 
@@ -52,5 +59,14 @@ static func reset() -> void:
 static func motion_duration(full_seconds: float) -> float:
 	if reduced_motion:
 		return NEAR_INSTANT
+	return full_seconds
+
+
+## The wait before an animation starts: a deal stagger, the beat between two parts of
+## a cutscene. A reduced-motion player gets none of it, so a near-instant flight is not
+## still held back by the pause that spaced the full-length one.
+static func motion_delay(full_seconds: float) -> float:
+	if reduced_motion:
+		return 0.0
 	return full_seconds
 #endregion

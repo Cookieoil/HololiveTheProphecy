@@ -65,6 +65,8 @@ const ENEMY_BEZEL_HOVER   := Color(0.68, 0.34, 0.35)
 const ENEMY_BEZEL_WARNING := Color(1.00, 0.74, 0.58)
 
 const BEZEL_DEFAULT_ALPHA := 0.94
+## The plasma's own rotation speed, matching the ring shader's shipped default.
+const RING_FLOW_SPEED: float = 0.42
 
 @export var ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE
 
@@ -263,7 +265,21 @@ func set_interactable(enabled: bool) -> void:
 
 
 func play_cast_burst() -> void:
+	if AccessibilityProfile.reduce_flashes:
+		return
 	_burst_timer = 0.50
+	queue_redraw()
+
+
+## Repaints the motion this orb owns from the accessibility profile: a reduced-motion
+## player gets a still ring and no cast ripple, so a gauge that fills on screen never
+## shimmers. Called by the options window right after it applies a record.
+func refresh_accessibility() -> void:
+	if AccessibilityProfile.reduce_flashes:
+		_burst_timer = 0.0
+	_sync_ring_shader()
+	if _glow != null:
+		_glow.refresh_motion()
 	queue_redraw()
 
 
@@ -297,6 +313,10 @@ func _should_show_glow() -> bool:
 func _sync_ring_shader() -> void:
 	if _ring_mat == null:
 		return
+
+	_ring_mat.set_shader_parameter(
+		"flow_speed", 0.0 if AccessibilityProfile.reduced_motion else RING_FLOW_SPEED
+	)
 
 	var is_dead := unit == null or unit.is_dead
 	var is_ally := unit == null or unit.is_ally
@@ -421,18 +441,7 @@ func _process(delta: float) -> void:
 		_was_dead = unit.is_dead
 		_preview_gain = 0
 
-	var target_moxie := float(unit.moxie)
-	var moxie_moving := absf(_display_moxie - target_moxie) > 0.01
-	if moxie_moving:
-		_display_moxie = lerpf(target_moxie, _display_moxie, exp(-10.0 * delta))
-	else:
-		_display_moxie = target_moxie
-
-	var target_ready := 1.0 if _should_show_glow() else 0.0
-	var target_hover := 1.0 if (_is_hovered and not unit.is_dead) else 0.0
-	var blend_moving := absf(_ready_blend - target_ready) > 0.005 or absf(_hover_blend - target_hover) > 0.005
-	_ready_blend = move_toward(_ready_blend, target_ready, delta * 5.5)
-	_hover_blend = move_toward(_hover_blend, target_hover, delta * 8.0)
+	var moving: bool = _step_motion(delta)
 
 	if _burst_timer > 0.0:
 		_burst_timer = maxf(0.0, _burst_timer - delta)
@@ -448,21 +457,50 @@ func _process(delta: float) -> void:
 			_portrait_mat.set_shader_parameter("saturation", 0.88)
 			_portrait_mat.set_shader_parameter("brightness", 0.94)
 
-	var target_scale := Vector2.ONE
-	if _is_pressed:
-		target_scale = Vector2(0.94, 0.94)
-	elif _is_hovered and not unit.is_dead:
-		target_scale = Vector2(1.06, 1.06) if _can_click_cast() else Vector2(1.03, 1.03)
-	pivot_offset = size * 0.5
-	scale = scale.lerp(target_scale, clampf(delta * 14.0, 0.0, 1.0))
+	scale = _next_scale(delta)
 
 	_sync_glow()
-	if moxie_moving or blend_moving or death_changed:
+	if moving or death_changed:
 		_sync_ring_shader()
 
 	var enemy_threat := (not unit.is_ally) and (unit.moxie + _preview_gain >= unit.max_moxie) and not unit.is_dead
-	if unit.can_cast_ultimate or enemy_threat or _preview_gain > 0 or _burst_timer > 0.0 or moxie_moving or death_changed:
+	if unit.can_cast_ultimate or enemy_threat or _preview_gain > 0 or _burst_timer > 0.0 or moving or death_changed:
 		queue_redraw()
+
+
+func _step_motion(delta: float) -> bool:
+	var target_moxie: float = float(unit.moxie)
+	var target_ready: float = 1.0 if _should_show_glow() else 0.0
+	var target_hover: float = 1.0 if (_is_hovered and not unit.is_dead) else 0.0
+	var moving: bool = (
+		absf(_display_moxie - target_moxie) > 0.01
+		or absf(_ready_blend - target_ready) > 0.005
+		or absf(_hover_blend - target_hover) > 0.005
+	)
+	if AccessibilityProfile.reduced_motion:
+		_display_moxie = target_moxie
+		_ready_blend = target_ready
+		_hover_blend = target_hover
+		return moving
+	if absf(_display_moxie - target_moxie) <= 0.01:
+		_display_moxie = target_moxie
+	else:
+		_display_moxie = lerpf(target_moxie, _display_moxie, exp(-10.0 * delta))
+	_ready_blend = move_toward(_ready_blend, target_ready, delta * 5.5)
+	_hover_blend = move_toward(_hover_blend, target_hover, delta * 8.0)
+	return moving
+
+
+func _next_scale(delta: float) -> Vector2:
+	var target := Vector2.ONE
+	if _is_pressed:
+		target = Vector2(0.94, 0.94)
+	elif _is_hovered and not unit.is_dead:
+		target = Vector2(1.06, 1.06) if _can_click_cast() else Vector2(1.03, 1.03)
+	pivot_offset = size * 0.5
+	if AccessibilityProfile.reduced_motion:
+		return target
+	return scale.lerp(target, clampf(delta * 14.0, 0.0, 1.0))
 
 
 func _draw() -> void:

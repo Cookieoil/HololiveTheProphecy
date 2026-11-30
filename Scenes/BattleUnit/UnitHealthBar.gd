@@ -375,9 +375,11 @@ func _draw_death_shatter(canvas: Control, unit: Unit) -> void:
 	var center: Vector2 = sz * 0.5
 	var wave_p: float = clampf(elapsed / SHATTER_WAVE_TIME, 0.0, 1.0)
 	var accent: Color = Color(0.95, 0.24, 0.28) if not unit.is_ally else Color(0.28, 0.90, 0.42)
-	_draw_shatter_beam(canvas, sz, center, elapsed, accent)
+	var bright: bool = not AccessibilityProfile.reduce_flashes
+	if bright:
+		_draw_shatter_beam(canvas, sz, center, elapsed, accent)
 	if wave_p < 1.0:
-		_draw_shatter_split(canvas, sz, center, sz.x * 0.5 * wave_p)
+		_draw_shatter_split(canvas, sz, center, sz.x * 0.5 * wave_p, bright)
 	_draw_shatter_shards(canvas, elapsed, accent)
 
 
@@ -398,15 +400,18 @@ func _draw_shatter_beam(
 	)
 
 
-func _draw_shatter_split(canvas: Control, sz: Vector2, center: Vector2, gap_half_w: float) -> void:
+func _draw_shatter_split(
+	canvas: Control, sz: Vector2, center: Vector2, gap_half_w: float, bright: bool
+) -> void:
 	var left_w: float = center.x - gap_half_w
 	if left_w > 1.0:
 		var l_rect := Rect2(0.0, 0.0, left_w, sz.y)
 		canvas.draw_rect(l_rect, Color(0.06, 0.05, 0.07, 0.95), true)
 		canvas.draw_rect(l_rect, Color(0.45, 0.35, 0.38, 0.9), false, 1.0)
-		canvas.draw_rect(
-			Rect2(left_w - 3.0, -1.0, 3.5, sz.y + 2.0), Color(1.0, 0.85, 0.85, 0.9), true
-		)
+		if bright:
+			canvas.draw_rect(
+				Rect2(left_w - 3.0, -1.0, 3.5, sz.y + 2.0), Color(1.0, 0.85, 0.85, 0.9), true
+			)
 
 	var right_x: float = center.x + gap_half_w
 	var right_w: float = sz.x - right_x
@@ -414,9 +419,10 @@ func _draw_shatter_split(canvas: Control, sz: Vector2, center: Vector2, gap_half
 		var r_rect := Rect2(right_x, 0.0, right_w, sz.y)
 		canvas.draw_rect(r_rect, Color(0.06, 0.05, 0.07, 0.95), true)
 		canvas.draw_rect(r_rect, Color(0.45, 0.35, 0.38, 0.9), false, 1.0)
-		canvas.draw_rect(
-			Rect2(right_x - 0.5, -1.0, 3.5, sz.y + 2.0), Color(1.0, 0.85, 0.85, 0.9), true
-		)
+		if bright:
+			canvas.draw_rect(
+				Rect2(right_x - 0.5, -1.0, 3.5, sz.y + 2.0), Color(1.0, 0.85, 0.85, 0.9), true
+			)
 
 
 func _draw_shatter_shards(canvas: Control, elapsed: float, accent: Color) -> void:

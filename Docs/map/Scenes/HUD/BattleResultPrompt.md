@@ -50,7 +50,7 @@ Private:
 - L158-161 `_on_mouse_exited`
 - L164-177 `_gui_input`
 
-Uses: —
+Uses: AccessibilityProfile
 Used by: GDTest/BattleEndTest.gd, Scenes/HUD/BattleResultOverlay.gd
 Loads: —
 

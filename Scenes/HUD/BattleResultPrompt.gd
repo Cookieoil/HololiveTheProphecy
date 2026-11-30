@@ -133,7 +133,7 @@ func _set_hovered(hovered: bool) -> void:
 		_set_hover_blend,
 		_hover_blend,
 		1.0 if hovered else 0.0,
-		HOVER_TIME
+		AccessibilityProfile.motion_duration(HOVER_TIME)
 	).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 
 

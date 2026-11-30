@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/BattleResultOverlay.gd` — `class_name BattleResultOverlay` extends `Control`
 
-`374` lines · [back to the map](../../../CODEBASE_MAP.md)
+`381` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > End-of-battle cutscene, staged like a big-budget result screen. The battle scene is the only scene, so the result screen is built in code and mounted on its own…
 
@@ -68,27 +68,27 @@ State:
 - L116 `_is_showing: bool = false`
 
 Public API:
-- L136-181 `play_cutscene(victory: bool) -> void` — Plays the cutscene for a finished battle and keeps the banner on screen until the player presses "Play Again". Callers may `await` it.
-- L185-186 `is_showing() -> bool` — True while the result banner owns the screen.
+- L136-188 `play_cutscene(victory: bool) -> void` — Plays the cutscene for a finished battle and keeps the banner on screen until the player presses "Play Again". Callers may `await` it.
+- L192-193 `is_showing() -> bool` — True while the result banner owns the screen.
 
 Private:
 - L121-130 `_init`
-- L190-222 `_build_ui`
-- L228-262 `_build_mark`
-- L265-273 `_build_title_label`
-- L276-291 `_configure`
-- L296-305 `_reset_cutscene_pose`
-- L311-325 `_start_ghost_tween`
-- L328-329 `_set_band_open`
-- L334-336 `_sync_screen_size`
-- L339-340 `_set_rule_wipe`
-- L343-344 `_set_title_tracking`
-- L347-349 `_sync_column_pivot`
-- L352-354 `_sync_ghost_pivot`
-- L357-363 `_kill_cutscene`
-- L368-372 `_on_restart_pressed`
+- L197-229 `_build_ui`
+- L235-269 `_build_mark`
+- L272-280 `_build_title_label`
+- L283-298 `_configure`
+- L303-312 `_reset_cutscene_pose`
+- L318-332 `_start_ghost_tween`
+- L335-336 `_set_band_open`
+- L341-343 `_sync_screen_size`
+- L346-347 `_set_rule_wipe`
+- L350-351 `_set_title_tracking`
+- L354-356 `_sync_column_pivot`
+- L359-361 `_sync_ghost_pivot`
+- L364-370 `_kill_cutscene`
+- L375-379 `_on_restart_pressed`
 
-Uses: BattleResultPrompt
-Used by: GDTest/BattleEndTest.gd, Scenes/BattleScene/BattleScene.gd
+Uses: AccessibilityProfile, BattleResultPrompt
+Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleEndTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: res://Scenes/HUD/BattleResultBackdrop.gdshader, res://Scenes/HUD/BattleResultEmblem.gdshader, res://Scenes/BattleScene/Assets/icon2.png, res://Scenes/BattleScene/Assets/icon.svg
 

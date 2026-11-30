@@ -172,9 +172,10 @@ func animate_hover(active: bool) -> void:
 	_hover_tween = _host.create_tween().set_parallel(true)
 	_hover_tween.set_ease(Tween.EASE_OUT)
 	_hover_tween.set_trans(Tween.TRANS_CUBIC)
-	_hover_tween.tween_property(_visual_root, "scale", target_scale, HOVER_TWEEN_TIME)
+	var hover_time: float = AccessibilityProfile.motion_duration(HOVER_TWEEN_TIME)
+	_hover_tween.tween_property(_visual_root, "scale", target_scale, hover_time)
 	_hover_tween.parallel().tween_property(
-		_visual_root, "position:y", target_y, HOVER_TWEEN_TIME
+		_visual_root, "position:y", target_y, hover_time
 	)
 
 
@@ -255,8 +256,9 @@ func play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0
 
 	_draw_tween = _host.create_tween()
 	_draw_tween.set_trans(Tween.TRANS_LINEAR)
-	if delay > 0.0:
-		_draw_tween.tween_interval(delay)
+	var wait: float = AccessibilityProfile.motion_delay(delay)
+	if wait > 0.0:
+		_draw_tween.tween_interval(wait)
 	_draw_tween.tween_method(
 		apply_draw_pose.bind(start_offset, arc), 0.0, 1.0, AccessibilityProfile.motion_duration(DRAW_FLIGHT_TIME)
 	)
@@ -561,7 +563,7 @@ func _start_brand_pop() -> void:
 	for target: Control in targets:
 		_brand_tween.tween_property(
 			target, "scale", Vector2.ONE, AccessibilityProfile.motion_duration(MERGE_BRAND_TIME)
-		).set_delay(MERGE_BRAND_DELAY)
+		).set_delay(AccessibilityProfile.motion_delay(MERGE_BRAND_DELAY))
 
 
 func _end_forge_state() -> void:

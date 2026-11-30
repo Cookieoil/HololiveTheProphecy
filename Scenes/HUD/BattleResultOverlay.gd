@@ -147,35 +147,42 @@ func play_cutscene(victory: bool) -> void:
 	# unfurls out of the middle of the frame.
 	_cutscene = create_tween()
 	_cutscene.set_parallel(true)
-	_cutscene.tween_property(_backdrop, "modulate:a", 1.0, BACKDROP_FADE_TIME)
-	_cutscene.tween_method(_set_band_open, 0.0, 1.0, BAND_OPEN_TIME) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_cutscene.tween_method(_set_rule_wipe, 0.0, 1.0, RULE_WIPE_TIME) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_cutscene.tween_property(
+		_backdrop, "modulate:a", 1.0, AccessibilityProfile.motion_duration(BACKDROP_FADE_TIME)
+	)
+	_cutscene.tween_method(
+		_set_band_open, 0.0, 1.0, AccessibilityProfile.motion_duration(BAND_OPEN_TIME)
+	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_cutscene.tween_method(
+		_set_rule_wipe, 0.0, 1.0, AccessibilityProfile.motion_duration(RULE_WIPE_TIME)
+	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	# Beat 2 - the stamp: the mark settles and the title's tracking condenses into
 	# lock, while the ghost imprint drifts out behind it.
+	var mark_in: float = AccessibilityProfile.motion_duration(MARK_IN_TIME)
 	_cutscene.set_parallel(false)
-	_cutscene.tween_interval(BEAT_GAP)
+	_cutscene.tween_interval(AccessibilityProfile.motion_delay(BEAT_GAP))
 	_cutscene.set_parallel(true)
-	_cutscene.tween_property(_column, "modulate:a", 1.0, MARK_IN_TIME) \
+	_cutscene.tween_property(_column, "modulate:a", 1.0, mark_in) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_cutscene.tween_property(_column, "scale", Vector2.ONE, MARK_IN_TIME) \
+	_cutscene.tween_property(_column, "scale", Vector2.ONE, mark_in) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_cutscene.tween_method(
 		_set_title_tracking,
 		float(TITLE_TRACK_FROM),
 		float(TITLE_TRACK_TO),
-		MARK_IN_TIME
+		mark_in
 	).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 
 	# Beat 3 - the prompt, once the banner has claimed the moment.
 	_cutscene.set_parallel(false)
-	_cutscene.tween_interval(PROMPT_GAP)
-	_cutscene.tween_property(_prompt, "modulate:a", 1.0, PROMPT_IN_TIME) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_cutscene.tween_interval(AccessibilityProfile.motion_delay(PROMPT_GAP))
+	_cutscene.tween_property(
+		_prompt, "modulate:a", 1.0, AccessibilityProfile.motion_duration(PROMPT_IN_TIME)
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
-	_start_ghost_tween()
+	if not AccessibilityProfile.reduced_motion:
+		_start_ghost_tween()
 
 	await _cutscene.finished
 	_prompt.set_interactive(true)

@@ -11,6 +11,17 @@ signal intent_hover_ended(unit: Unit)
 const PLACEHOLDER_ICON: Texture2D = preload("res://Scenes/BattleScene/Assets/icon.svg")
 const STAGGER_OFFSET_Y: float = 65.0
 const SPINE_BASE_DIR = "res://Scenes/BattleUnit/Spine/"
+## An enemy's intent badge, in the two readings it has: a roll that is merely coming,
+## and one that will trigger the enemy's Ultimate this turn.
+const INTENT_ACTION_COLOR: Color = Color(1.0, 0.55, 0.55, 1.0)
+const INTENT_WARNING_COLOR: Color = Color(1.0, 0.82, 0.40, 1.0)
+## The same two readings for a low-vision player: brighter ink and a thicker dark
+## outline, so the badge still separates from the portrait behind it.
+const INTENT_ACTION_CONTRAST: Color = Color(1.0, 0.88, 0.88, 1.0)
+const INTENT_WARNING_CONTRAST: Color = Color(1.0, 0.96, 0.74, 1.0)
+const INTENT_OUTLINE_SIZE: int = 3
+const INTENT_OUTLINE_SIZE_CONTRAST: int = 4
+const INTENT_OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.92)
 
 @export var icon_catalog: CardIconCatalog
 @export var status_icon_catalog: StatusIconCatalog
@@ -228,12 +239,27 @@ func _setup_intent_badge_style(ult_warning: bool) -> void:
 		_intent_style = StyleBoxEmpty.new()
 
 	intent_label.add_theme_stylebox_override("normal", _intent_style)
-	intent_label.add_theme_color_override(
-		"font_color",
-		Color(1.0, 0.82, 0.40, 1.0) if ult_warning else Color(1.0, 0.55, 0.55, 1.0)
+	var high_contrast: bool = AccessibilityProfile.high_contrast_text
+	var ink: Color = INTENT_WARNING_CONTRAST if high_contrast else INTENT_WARNING_COLOR
+	if not ult_warning:
+		ink = INTENT_ACTION_CONTRAST if high_contrast else INTENT_ACTION_COLOR
+	intent_label.add_theme_color_override("font_color", ink)
+	intent_label.add_theme_color_override("font_outline_color", INTENT_OUTLINE_COLOR)
+	intent_label.add_theme_constant_override(
+		"outline_size",
+		INTENT_OUTLINE_SIZE_CONTRAST if high_contrast else INTENT_OUTLINE_SIZE
 	)
-	intent_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.92))
-	intent_label.add_theme_constant_override("outline_size", 3)
+
+
+## Repaints the parts of this widget that read the accessibility profile. The options
+## window calls it after an apply, so switching High-Contrast Text repaints an intent
+## badge that is already on screen instead of waiting for the next turn.
+func refresh_accessibility() -> void:
+	if intent_label == null:
+		return
+	_setup_intent_badge_style(_ult_warning_active)
+	if _glow != null:
+		_glow.refresh_motion()
 
 
 func set_intent_ult_warning(warn: bool) -> void:
@@ -270,19 +296,22 @@ func show_intent(text: String, _categories: PackedStringArray, delay: float = 0.
 	var needs_swap := intent_label.text != text and intent_label.modulate.a > 0.01
 
 	_intent_tween = create_tween()
-	if delay > 0.0:
-		_intent_tween.tween_interval(delay)
+	var wait: float = AccessibilityProfile.motion_delay(delay)
+	if wait > 0.0:
+		_intent_tween.tween_interval(wait)
 
 	if needs_swap:
-		_intent_tween.tween_property(intent_label, "modulate:a", 0.0, intent_fade_out_time * 0.5) \
-			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		_intent_tween.tween_property(
+			intent_label, "modulate:a", 0.0, AccessibilityProfile.motion_duration(intent_fade_out_time * 0.5)
+		).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		_intent_tween.tween_callback(func() -> void: intent_label.text = text)
 	else:
 		intent_label.text = text
 
 	# Fades from the current alpha, so an interrupted fade-out turns back smoothly.
-	_intent_tween.tween_property(intent_label, "modulate:a", 1.0, intent_fade_in_time) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_intent_tween.tween_property(
+		intent_label, "modulate:a", 1.0, AccessibilityProfile.motion_duration(intent_fade_in_time)
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 ## animated = true fades out; false hides instantly.
@@ -303,8 +332,9 @@ func clear_intent(animated: bool = false) -> void:
 
 	# Text stays (invisible) so the layout doesn't jump mid-attack.
 	_intent_tween = create_tween()
-	_intent_tween.tween_property(intent_label, "modulate:a", 0.0, intent_fade_out_time) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_intent_tween.tween_property(
+		intent_label, "modulate:a", 0.0, AccessibilityProfile.motion_duration(intent_fade_out_time)
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 
 
 func _kill_intent_tween() -> void:
@@ -576,8 +606,9 @@ func _set_hud_hidden(is_hidden: bool, instant: bool = false, duration_override: 
 			n.modulate.a = target_alpha
 		return
 
-	var duration: float = duration_override if duration_override >= 0.0 \
+	var full_duration: float = duration_override if duration_override >= 0.0 \
 		else (hud_fade_out_time if is_hidden else hud_fade_in_time)
+	var duration: float = AccessibilityProfile.motion_duration(full_duration)
 	_hud_tween = create_tween().set_parallel(true)
 	_hud_tween.set_trans(Tween.TRANS_SINE)
 	_hud_tween.set_ease(Tween.EASE_IN if is_hidden else Tween.EASE_OUT)

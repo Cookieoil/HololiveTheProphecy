@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/OutlineGlow.gd` — `class_name OutlineGlow` extends `ColorRect`
 
-`239` lines · [back to the map](../../../CODEBASE_MAP.md)
+`262` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > outer light border with scrolling sub-surface energy texture.
 - L5-9 `enum Preset` = RUNETERRA_BLUE
@@ -9,38 +9,42 @@
 Constants:
 - L11 `GLOW_SHADER: Shader = preload(`
 - L14 `GROUP_GLOW_SHADER: Shader = preload(`
+- L25 `FADE_IN_TIME: float = 0.14` — How long the glow takes to bloom in and to fade out.
+- L26 `FADE_OUT_TIME: float = 0.12`
+- L28 `FLOW_SPEED: float = 0.20` — The scrolling energy texture's speed, matching both glow shaders' shipped default.
 
 State:
 - L18 `_shared_flow_tex: NoiseTexture2D`
 - L19 `_silhouette_mipmap_cache: Dictionary[Variant, Texture2D] = {}`
 - L21 `glow_bleed: float = 15.0`
 - L22 `frame_corner_radius: float = 8.0`
-- L24 `_mat: ShaderMaterial`
-- L25 `_canvas_group: CanvasGroup`
-- L26 `_fade_tween: Tween`
-- L27 `_active: bool = false`
+- L30 `_mat: ShaderMaterial`
+- L31 `_canvas_group: CanvasGroup`
+- L32 `_fade_tween: Tween`
+- L33 `_active: bool = false`
 
 Public API:
-- L33-45 `static attach_to(target_control: Control, p_corner_radius: float = 8.0, p_bleed: float = 15.0) -> OutlineGlow` — A glow framed around `target_control`. Attaching is what knows the control, so the attach call also owns the resize link: the glow follows the frame it was hung…
-- L62-74 `bind_canvas_group(group: CanvasGroup) -> void`
-- L123-145 `set_active(enabled: bool, preset: Preset = Preset.RUNETERRA_BLUE) -> void`
-- L148-161 `apply_preset(preset: Preset) -> void`
-- L164-166 `set_custom_flow_texture(tex: Texture2D) -> void`
-- L227-238 `set_silhouette(tex: Texture2D) -> void`
+- L39-51 `static attach_to(target_control: Control, p_corner_radius: float = 8.0, p_bleed: float = 15.0) -> OutlineGlow` — A glow framed around `target_control`. Attaching is what knows the control, so the attach call also owns the resize link: the glow follows the frame it was hung…
+- L69-82 `bind_canvas_group(group: CanvasGroup) -> void`
+- L88-93 `refresh_motion() -> void` — Freezes the scrolling energy texture for a reduced-motion player and restores it for everyone else. Colour and intensity are untouched: the glow still says what…
+- L142-168 `set_active(enabled: bool, preset: Preset = Preset.RUNETERRA_BLUE) -> void`
+- L171-184 `apply_preset(preset: Preset) -> void`
+- L187-189 `set_custom_flow_texture(tex: Texture2D) -> void`
+- L250-261 `set_silhouette(tex: Texture2D) -> void`
 
 Private:
-- L48-59 `_init`
-- L77-91 `_ready`
-- L94-97 `_exit_tree`
-- L100-105 `_apply_group_active_margins`
-- L108-115 `_on_fade_out_finished`
-- L118-120 `_sync_size`
-- L169-171 `_set_intensity`
-- L174-179 `_get_intensity`
-- L182-198 `_ensure_shared_resources`
-- L201-224 `_ensure_mipmapped_silhouette`
+- L54-66 `_init`
+- L96-110 `_ready`
+- L113-116 `_exit_tree`
+- L119-124 `_apply_group_active_margins`
+- L127-134 `_on_fade_out_finished`
+- L137-139 `_sync_size`
+- L192-194 `_set_intensity`
+- L197-202 `_get_intensity`
+- L205-221 `_ensure_shared_resources`
+- L224-247 `_ensure_mipmapped_silhouette`
 
-Uses: —
+Uses: AccessibilityProfile
 Used by: GDTest/CardUITest.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/MoxieOrbUI.gd
 Loads: res://Scenes/HUD/OutlineGlow.gdshader, res://Scenes/HUD/OutlineGlowGroup.gdshader
 

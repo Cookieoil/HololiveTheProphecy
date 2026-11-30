@@ -196,3 +196,12 @@ func test_reduced_motion_shortens_a_tween_without_erasing_it() -> void:
 	AccessibilityProfile.reduced_motion = true
 	assert_float(AccessibilityProfile.motion_duration(0.4)).is_equal(AccessibilityProfile.NEAR_INSTANT)
 	assert_bool(AccessibilityProfile.motion_duration(0.4) > 0.0).is_true()
+
+
+## A stagger is a wait, not a duration: a near-instant flight that still sat out the deal
+## stagger would arrive as late as the full-length one. It is dropped to zero instead.
+func test_reduced_motion_removes_the_wait_before_an_animation() -> void:
+	AccessibilityProfile.reset()
+	assert_float(AccessibilityProfile.motion_delay(0.068)).is_equal(0.068)
+	AccessibilityProfile.reduced_motion = true
+	assert_float(AccessibilityProfile.motion_delay(0.068)).is_equal(0.0)
