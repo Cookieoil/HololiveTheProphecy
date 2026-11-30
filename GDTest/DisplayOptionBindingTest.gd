@@ -15,6 +15,22 @@ class RecordingWindowBackend extends DisplayWindowBackend:
 	var fullscreen_now: bool = false
 	var screen_now: int = 0
 	var headless: bool = false
+	var size_now: Vector2i = Vector2i(1280, 720)
+	var position_now: Vector2i = Vector2i(0, 0)
+	## What the binding asked the window to letterbox with, and the UI scale it asked for. These
+	## are recorded rather than written: a headless runner has no real window to write to.
+	var aspects: PackedStringArray = PackedStringArray()
+	var ui_scales: PackedFloat32Array = PackedFloat32Array()
+	var oversamplings: PackedFloat32Array = PackedFloat32Array()
+
+	func set_content_aspect(_window: Window, aspect: String) -> void:
+		aspects.append(aspect)
+
+	func set_ui_scale(_window: Window, factor: float) -> void:
+		ui_scales.append(factor)
+
+	func set_oversampling(_window: Window, factor: float) -> void:
+		oversamplings.append(factor)
 
 	func is_headless() -> bool:
 		return headless
@@ -24,6 +40,23 @@ class RecordingWindowBackend extends DisplayWindowBackend:
 
 	func usable_rects() -> Array[Rect2i]:
 		return monitors
+
+	func usable_rect(screen: int) -> Rect2i:
+		if screen < 0 or screen >= monitors.size():
+			return Rect2i()
+		return monitors[screen]
+
+	func screen_size(screen: int) -> Vector2i:
+		return usable_rect(screen).size
+
+	func screen_scale(_screen: int) -> float:
+		return 1.0
+
+	func window_size() -> Vector2i:
+		return size_now
+
+	func window_position() -> Vector2i:
+		return position_now
 
 	func current_screen() -> int:
 		return screen_now
@@ -40,9 +73,11 @@ class RecordingWindowBackend extends DisplayWindowBackend:
 
 	func set_size(size: Vector2i) -> void:
 		calls.append("size:%dx%d" % [size.x, size.y])
+		size_now = size
 
 	func set_position(position: Vector2i) -> void:
 		calls.append("position:%d,%d" % [position.x, position.y])
+		position_now = position
 
 	func set_resizable(resizable: bool) -> void:
 		calls.append("resizable:%s" % resizable)
@@ -73,6 +108,15 @@ func _binding() -> DisplayOptionBinding:
 	binding.settings = GraphicsSettings.new(TEMP_DIR.path_join("graphics.json"))
 	binding.accessibility = AccessibilitySettings.new(TEMP_DIR.path_join("accessibility.json"))
 	return binding
+
+
+# A window the binding can write to without touching the one the test runner is using: it is
+# embedded in the test's own viewport, so no OS window is created.
+func _window() -> Window:
+	var window := Window.new()
+	add_child(window)
+	auto_free(window)
+	return window
 
 
 func test_the_whole_change_is_bounded_by_one_feature_flag() -> void:
@@ -151,7 +195,7 @@ func test_a_monitor_that_is_not_plugged_in_clamps_to_the_one_that_is() -> void:
 	binding.settings.resolution = Vector2i(1920, 1080)
 	binding.apply_all()
 	assert_array(backend.calls).contains_exactly([
-		"screen:0", "mode:windowed", "size:1366x768", "resizable:true",
+		"screen:0", "mode:windowed", "size:1365x768", "resizable:true",
 	])
 
 
@@ -194,4 +238,107 @@ func test_a_headless_runner_is_never_resized() -> void:
 	binding.settings.resolution = Vector2i(1280, 720)
 	binding.apply_all()
 	assert_array(backend.calls).is_empty()
+
+
+## The canvas contract lands on the Window, not on the DisplayServer: a fixed ratio letterboxes
+## the design frame inside whatever shape the window has.
+func test_a_fixed_ratio_letterboxes_the_canvas() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.window_override = _window()
+	binding.settings.aspect_ratio = GraphicsSettings.ASPECT_WIDE
+	binding.apply_all()
+	assert_array(backend.aspects).contains_exactly([DisplayModePlan.ASPECT_KEEP])
+	assert_array(backend.ui_scales).contains_exactly([1.0])
+
+
+## "Unconstrained" is the player asking for the canvas to fill the window instead.
+func test_unconstrained_fills_the_window() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.window_override = _window()
+	binding.settings.aspect_ratio = GraphicsSettings.ASPECT_FREE
+	binding.apply_all()
+	assert_array(backend.aspects).contains_exactly([DisplayModePlan.ASPECT_EXPAND])
+
+
+## The complaint this covers: the window is dragged onto a monitor that is narrower than it is,
+## the OS resizes nothing, and the game keeps a scale factor worked out for the old surface.
+## The resync adopts the monitor the window is really on and pulls it back inside.
+func test_a_window_dragged_onto_a_narrower_monitor_is_pulled_inside_it() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	backend.screen_now = 1
+	backend.size_now = Vector2i(1920, 1080)
+	binding.resync()
+	assert_int(binding.settings.display_index).is_equal(1)
+	assert_array(backend.calls).contains_exactly(["size:1280x720", "position:1920,0"])
+
+
+## A window that still fits where the player left it is not tidied up after: a resync is not a
+## reason to move somebody's window.
+func test_a_window_that_still_fits_is_left_where_the_player_put_it() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	backend.size_now = Vector2i(1280, 720)
+	backend.position_now = Vector2i(320, 180)
+	binding.resync()
+	assert_array(backend.calls).is_empty()
+
+
+func test_the_next_monitor_tool_cycles_and_wraps() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_NEXT_MONITOR, {})
+	assert_array(backend.calls).contains_exactly([
+		"screen:1", "mode:windowed", "size:1280x720", "position:1920,0", "resizable:true",
+	])
+	backend.calls.clear()
+	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_NEXT_MONITOR, {})
+	assert_array(backend.calls).contains_exactly([
+		"screen:0", "mode:windowed", "size:1280x720", "position:320,180", "resizable:true",
+	])
+
+
+## The portrait test is the reproduction a single-monitor machine needs: a screen-shaped window
+## gives the canvas the sub-1.0 scale a vertical monitor produces.
+func test_the_portrait_tool_opens_a_screen_shaped_window() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_PORTRAIT, {})
+	assert_array(backend.calls).contains_exactly([
+		"mode:windowed", "screen:0", "size:608x1080", "position:656,0",
+	])
+
+
+func test_the_oversampling_tool_forces_a_factor_and_clears_it_again() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.window_override = _window()
+	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_OVERSAMPLING, {"value": 1.5})
+	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_OVERSAMPLING, {"value": 0.0})
+	assert_array(backend.oversamplings).contains_exactly([1.5, 0.0])
+
+
+## The readout is what a tester judges a monitor hop by, so it has to describe the display the
+## binding is really attached to.
+func test_the_readout_describes_the_monitor_the_window_is_on() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	backend.screen_now = 1
+	var snapshot: Dictionary = binding.display_snapshot()
+	assert_that(snapshot.get("monitor_index")).is_equal(1)
+	assert_that(snapshot.get("monitors")).is_equal(2)
+	assert_str(str(snapshot.get("monitor_shape"))).is_equal("landscape")
+	assert_str(str(snapshot.get("content_aspect"))).is_equal(DisplayModePlan.ASPECT_KEEP)
+
+
+## A portrait panel is reported as one - the shape the readout exists to name, because that is
+## the monitor whose scale is below 1.0.
+func test_the_readout_names_a_portrait_monitor() -> void:
+	var backend: RecordingWindowBackend = RecordingWindowBackend.new()
+	backend.monitors.append(Rect2i(0, 0, 1080, 1920))
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	var shape: String = str(binding.display_snapshot().get("monitor_shape"))
+	assert_str(shape).is_equal("portrait")
 

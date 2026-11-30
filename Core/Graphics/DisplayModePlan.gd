@@ -1,8 +1,8 @@
 class_name DisplayModePlan
 extends RefCounted
 ## The window one display record asks for, worked out against the monitors this machine
-## actually has: which monitor, whether it is covered, how big the window is and where it
-## sits.
+## actually has: which monitor, whether it is covered, how big the window is, where it
+## sits and how the design frame letterboxes inside it.
 ##
 ## The record is a wish - "1920x1080, fullscreen, monitor 2" - and a machine with a single
 ## 1366x768 panel has to turn that wish into something the player can still see. That
@@ -14,6 +14,22 @@ extends RefCounted
 ## The subtlety is the hop. A fullscreen window cannot be moved between monitors - the engine
 ## only honours a screen change for a windowed one - so a fullscreen move has to come down to
 ## windowed, change screen and go back up, in that order.
+##
+## The second subtlety is the shape. The game is authored at 1280x720 and the canvas is
+## scaled to whatever window it is given, so a window whose shape does not match the frame is
+## not a cosmetic detail: the engine then scales the two axes by different amounts (measured
+## on a 1129x635 window: 0.88125 across, 0.88194 down) and every glyph is resampled
+## anisotropically. Cutting an oversized window down proportionally instead of clamping each
+## axis keeps the window the shape of the frame it shows.
+
+#region Constants
+## The canvas modes a record can ask for. A fixed ratio letterboxes the design frame; only
+## "Unconstrained" asks the canvas to fill whatever shape the window happens to be.
+const ASPECT_KEEP: String = "keep"
+const ASPECT_EXPAND: String = "expand"
+## Width over height of the screen-shaped panel the debug tools reproduce: a phone held up.
+const PORTRAIT_RATIO: float = 9.0 / 16.0
+#endregion
 
 #region Public Variables
 ## The monitor the window belongs on, clamped to one that exists.
@@ -32,6 +48,9 @@ var has_position: bool = false
 var resizable: bool = true
 ## True when the window has to drop to windowed before it can change monitor.
 var needs_windowed_hop: bool = false
+## How the canvas letterboxes inside the window: ASPECT_KEEP for a fixed ratio,
+## ASPECT_EXPAND for "Unconstrained".
+var content_aspect: String = ASPECT_KEEP
 #endregion
 
 #region Public Methods
@@ -49,17 +68,91 @@ static func of(
 	plan.screen = clampi(record.display_index, 0, maxi(usable_rects.size(), 1) - 1)
 	plan.fullscreen = record.fullscreen
 	plan.resizable = record.window_resizing
+	plan.content_aspect = aspect_for(record.aspect_ratio)
 	plan.needs_windowed_hop = (
 		current_fullscreen and plan.fullscreen and plan.screen != current_screen
 	)
 	var usable: Rect2i = _rect_at(usable_rects, plan.screen)
-	plan.size = _fit_in(record.resolution, usable)
+	plan.size = fit_in_monitor(record.resolution, usable)
 	var known: bool = usable.size.x > 0 and usable.size.y > 0
 	var reshaping: bool = plan.screen != current_screen or current_fullscreen
 	plan.has_position = known and not plan.fullscreen and reshaping
 	if plan.has_position:
-		plan.position = usable.position + (usable.size - plan.size) / 2
+		plan.position = centre(plan.size, usable)
 	return plan
+
+
+## The canvas mode a record's aspect ratio asks for. Every fixed ratio letterboxes, because
+## the frame is authored at one shape and stretching it is what makes the glyphs look wrong.
+static func aspect_for(aspect_ratio: String) -> String:
+	if aspect_ratio == GraphicsSettings.ASPECT_FREE:
+		return ASPECT_EXPAND
+	return ASPECT_KEEP
+
+
+## The engine's canvas-aspect value for a mode from `aspect_for()`. Kept next to the string
+## mapping so the two cannot drift, and unit-tested on its own: a Window cannot be written on a
+## headless runner, so the value it would be given is the only thing that can be checked there.
+static func window_aspect(mode: String) -> Window.ContentScaleAspect:
+	if mode == ASPECT_EXPAND:
+		return Window.CONTENT_SCALE_ASPECT_EXPAND
+	return Window.CONTENT_SCALE_ASPECT_KEEP
+
+
+## A window of `wanted` cut down to fit `usable`, scaled on both axes by the same factor so
+## the window keeps the shape of the frame it shows. Clamping each axis on its own handed a
+## 1600x900 window a 1080x900 slot on a portrait monitor - a window that was no longer 16:9
+## and so got its picture resampled at two different ratios.
+static func fit_in_monitor(wanted: Vector2i, usable: Rect2i) -> Vector2i:
+	var size: Vector2i = Vector2i(maxi(wanted.x, 1), maxi(wanted.y, 1))
+	if usable.size.x <= 0 or usable.size.y <= 0:
+		return size
+	var ratio: float = minf(
+		minf(float(usable.size.x) / float(size.x), float(usable.size.y) / float(size.y)), 1.0
+	)
+	if ratio >= 1.0:
+		return size
+	return Vector2i(maxi(roundi(float(size.x) * ratio), 1), maxi(roundi(float(size.y) * ratio), 1))
+
+
+## A window of `size` centred inside `usable`. A monitor left of the primary one has a
+## negative origin, which is exactly where unsigned arithmetic puts the window off the screen.
+static func centre(size: Vector2i, usable: Rect2i) -> Vector2i:
+	return usable.position + (usable.size - size) / 2
+
+
+## The nearest origin inside `usable` for a window of `size`. A window dragged onto a narrower
+## monitor keeps its size and place until the player lets go, and by then part of it - often
+## its title bar - can be outside the screen it is on.
+static func clamp_origin(origin: Vector2i, size: Vector2i, usable: Rect2i) -> Vector2i:
+	if usable.size.x <= 0 or usable.size.y <= 0:
+		return origin
+	var margin := Vector2i(
+		maxi(usable.size.x - size.x, 0), maxi(usable.size.y - size.y, 0)
+	)
+	return Vector2i(
+		clampi(origin.x, usable.position.x, usable.position.x + margin.x),
+		clampi(origin.y, usable.position.y, usable.position.y + margin.y)
+	)
+
+
+## A screen-shaped window that fits `usable` - what the debug tools open to reproduce a
+## vertical monitor on a landscape one, where a real one to drag onto is not available.
+static func portrait_window(usable: Rect2i) -> Vector2i:
+	if usable.size.y <= 0:
+		return Vector2i(roundi(1920.0 * PORTRAIT_RATIO), 1920)
+	var height: int = usable.size.y
+	var width: int = roundi(float(height) * PORTRAIT_RATIO)
+	if usable.size.x > 0 and width > usable.size.x:
+		width = usable.size.x
+		height = roundi(float(width) / PORTRAIT_RATIO)
+	return Vector2i(maxi(width, 1), maxi(height, 1))
+
+
+## Whether a monitor is taller than it is wide - the shape every scaling complaint in this
+## file comes from, because the design frame only fits across such a panel by shrinking.
+static func is_portrait(rect: Rect2i) -> bool:
+	return rect.size.y > rect.size.x
 #endregion
 
 
@@ -68,13 +161,4 @@ static func _rect_at(usable_rects: Array[Rect2i], index: int) -> Rect2i:
 	if index < 0 or index >= usable_rects.size():
 		return Rect2i()
 	return usable_rects[index]
-
-
-# A window taller or wider than the monitor it opens on puts its own title bar and its own
-# buttons off the screen, so the size is the one thing that is always cut down to fit.
-static func _fit_in(wanted: Vector2i, usable: Rect2i) -> Vector2i:
-	var size: Vector2i = Vector2i(maxi(wanted.x, 1), maxi(wanted.y, 1))
-	if usable.size.x <= 0 or usable.size.y <= 0:
-		return size
-	return Vector2i(clampi(size.x, 1, usable.size.x), clampi(size.y, 1, usable.size.y))
 #endregion

@@ -1,0 +1,14 @@
+key F1
+wait 30
+tab DebugMenuPopup:Screen
+wait 20
+shot 01_display_tab.png
+assert_clickable field:DebugMenuPopup:portrait_button
+click field:DebugMenuPopup:portrait_button
+wait 30
+shot 02_portrait_window.png
+assert_clickable field:DebugMenuPopup:reset_window_button
+click field:DebugMenuPopup:reset_window_button
+wait 30
+shot 03_reset_window.png
+dump

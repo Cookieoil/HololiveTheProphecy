@@ -34,8 +34,47 @@ func screen_count() -> int:
 func usable_rects() -> Array[Rect2i]:
 	var rects: Array[Rect2i] = []
 	for index: int in range(screen_count()):
-		rects.append(_usable_rect(index))
+		rects.append(usable_rect(index))
 	return rects
+
+
+## The usable area of one monitor. The debug tools and a resync after a monitor hop need one
+## monitor's rect rather than the whole list, so this is the primitive `usable_rects()` builds
+## on instead of the other way round.
+func usable_rect(screen: int) -> Rect2i:
+	if is_headless() or screen < 0 or screen >= DisplayServer.get_screen_count():
+		return Rect2i()
+	return DisplayServer.screen_get_usable_rect(screen)
+
+
+## The size of one monitor, in pixels.
+func screen_size(screen: int) -> Vector2i:
+	if is_headless() or screen < 0 or screen >= DisplayServer.get_screen_count():
+		return Vector2i.ZERO
+	return DisplayServer.screen_get_size(screen)
+
+
+## The OS scale factor of one monitor: 1.0 at 100%, 1.5 at 150%. A window dragged from a 150%
+## monitor onto a 100% one is resized under it, which is why the canvas contract has to be
+## re-applied rather than applied once at launch.
+func screen_scale(screen: int) -> float:
+	if is_headless() or screen < 0 or screen >= DisplayServer.get_screen_count():
+		return 1.0
+	return DisplayServer.screen_get_scale(screen)
+
+
+## The window's current size, in pixels.
+func window_size() -> Vector2i:
+	if is_headless():
+		return Vector2i.ZERO
+	return DisplayServer.window_get_size()
+
+
+## The window's top-left corner on the desktop.
+func window_position() -> Vector2i:
+	if is_headless():
+		return Vector2i.ZERO
+	return DisplayServer.window_get_position()
 
 
 ## The monitor the window is on right now.
@@ -104,12 +143,31 @@ func set_position(position: Vector2i) -> void:
 ## Lets the border resize the window, or takes that away.
 func set_resizable(resizable: bool) -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_RESIZE_DISABLED, not resizable)
-#endregion
 
 
-#region Private Methods
-func _usable_rect(screen: int) -> Rect2i:
-	if is_headless() or screen < 0 or screen >= DisplayServer.get_screen_count():
-		return Rect2i()
-	return DisplayServer.screen_get_usable_rect(screen)
+## How the canvas letterboxes inside the window: `keep` letterboxes the design frame,
+## `expand` fills whatever shape the window has.
+##
+## This is a property of the Window rather than of the DisplayServer, so the window is passed
+## in: the plan is pure and this class never holds state the engine already holds.
+func set_content_aspect(window: Window, aspect: String) -> void:
+	if is_headless() or window == null:
+		return
+	window.content_scale_aspect = DisplayModePlan.window_aspect(aspect)
+
+
+## How much the UI scale multiplies the canvas. Applied here rather than at the call site so
+## every window write this game makes is one of the calls on this class.
+func set_ui_scale(window: Window, factor: float) -> void:
+	if is_headless() or window == null:
+		return
+	window.content_scale_factor = clampf(factor, 0.5, 8.0)
+
+
+## Forces the font oversampling factor. Zero restores the automatic one, which is the canvas
+## scale the engine has measured - the value a tester wants to compare against.
+func set_oversampling(window: Window, factor: float) -> void:
+	if is_headless() or window == null:
+		return
+	window.oversampling_override = maxf(factor, 0.0)
 #endregion

@@ -17,6 +17,10 @@ signal debug_command_requested(command: String, args: Dictionary)
 ## The panel closed itself (its own close button), so the owner can re-label the
 ## button that toggles it.
 signal menu_closed()
+## A tester pressed a window and display tool. These do not touch GameState, so they travel
+## on their own signal: unlike `debug_command_requested` they stay usable while the board is
+## still animating, which is exactly when somebody is dragging the window between monitors.
+signal display_tool_requested(command: String, args: Dictionary)
 #endregion
 
 #region Enums
@@ -57,6 +61,14 @@ const CMD_CLEAR_WAVE: String = "clear_wave"               # {}
 const CMD_SHOW_VICTORY: String = "show_victory"           # {}
 const CMD_SHOW_DEFEAT: String = "show_defeat"             # {}
 const CMD_SET_FLAG: String = "set_flag"                   # { name: String, enabled: int }
+## Window and display tools. Sent on `display_tool_requested`, not on
+## `debug_command_requested`, because they move the window rather than the battle.
+## Payloads: next monitor `{}`, portrait test `{}`, reset window `{}`, oversampling
+## `{ value: float }` (0 restores the automatic factor).
+const CMD_DISPLAY_NEXT_MONITOR: String = "display_next_monitor"
+const CMD_DISPLAY_PORTRAIT: String = "display_portrait"
+const CMD_DISPLAY_RESET: String = "display_reset"
+const CMD_DISPLAY_OVERSAMPLING: String = "display_oversampling"
 
 ## Amounts the quick action buttons apply.
 const DAMAGE_STEP: int = 5
@@ -74,6 +86,10 @@ const PADDING: int = 10
 const CORNER_RADIUS: int = 0
 ## Accent border width, shared with the hover tooltip slab (HudTooltipTheme.tres).
 const BORDER_WIDTH: int = 2
+## Tab header size. The theme's 16 px does not fit five headers in the panel's width: the last
+## two were clipped into a scrolling strip, where they could not be clicked at all - and one of
+## them is the Screen tab, whose display tools are the reason to open the palette on a monitor.
+const TAB_FONT_SIZE: int = 12
 const ROW_SEPARATION: int = 5
 const BUTTON_MIN_SIZE: Vector2 = Vector2(0.0, 26.0)
 
@@ -86,6 +102,15 @@ const READOUT_COLOR: Color = Color(0.80, 0.85, 0.93)
 const OVERFLOW_COLOR: Color = Color(1.0, 0.55, 0.45)
 const READY_COLOR: Color = Color(0.55, 1.0, 0.68)
 const LOCKED_COLOR: Color = Color(1.0, 0.72, 0.35)
+#endregion
+
+#region Public Variables
+## The live display readout on the Screen tab, and the three buttons that move the window, all
+## exposed so tooling can read and click the real controls rather than a copy of them.
+var display_label: Label
+var next_monitor_button: Button
+var portrait_button: Button
+var reset_window_button: Button
 #endregion
 
 #region Private Variables
@@ -211,6 +236,19 @@ func show_tab(title: String) -> bool:
 			tabs.current_tab = index
 			return true
 	return false
+
+
+## Pushes the window's live display state down from the scene: which monitor it is on and
+## what shape that monitor and the window are, the scale the canvas is drawn at and the font
+## oversampling factor the engine is really rasterising with.
+##
+## Called whenever the window moves, resizes or lands on a monitor with a different DPI, so
+## the readout is the state the tester just produced rather than the one the game launched
+## with - which is the whole point of a palette for judging a monitor hop.
+func refresh_display(snapshot: Dictionary) -> void:
+	if display_label == null:
+		return
+	display_label.text = _display_text(snapshot)
 #endregion
 
 
@@ -290,6 +328,7 @@ func _build_layout() -> void:
 
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tabs.add_theme_font_size_override("font_size", TAB_FONT_SIZE)
 	column.add_child(tabs)
 
 	_build_cards_tab(tabs)
@@ -455,6 +494,27 @@ func _build_screen_tab(tabs: TabContainer) -> void:
 	result_row.add_child(_make_button("Preview victory", CMD_SHOW_VICTORY))
 	result_row.add_child(_make_button("Preview defeat", CMD_SHOW_DEFEAT))
 
+	page.add_child(_make_section("Monitor"))
+	display_label = _make_label("no display", 11, READOUT_COLOR)
+	page.add_child(display_label)
+	var hop_row := _make_row()
+	page.add_child(hop_row)
+	next_monitor_button = _make_tool_button("Next monitor", CMD_DISPLAY_NEXT_MONITOR)
+	portrait_button = _make_tool_button("Portrait test", CMD_DISPLAY_PORTRAIT)
+	reset_window_button = _make_tool_button("Reset window", CMD_DISPLAY_RESET)
+	hop_row.add_child(next_monitor_button)
+	hop_row.add_child(portrait_button)
+	hop_row.add_child(reset_window_button)
+
+	page.add_child(_make_section("Font oversampling"))
+	var factor_row := HBoxContainer.new()
+	factor_row.add_theme_constant_override("separation", 4)
+	page.add_child(factor_row)
+	factor_row.add_child(_make_tool_button("auto", CMD_DISPLAY_OVERSAMPLING, {"value": 0.0}))
+	factor_row.add_child(_make_tool_button("1.0", CMD_DISPLAY_OVERSAMPLING, {"value": 1.0}))
+	factor_row.add_child(_make_tool_button("1.5", CMD_DISPLAY_OVERSAMPLING, {"value": 1.5}))
+	factor_row.add_child(_make_tool_button("2.0", CMD_DISPLAY_OVERSAMPLING, {"value": 2.0}))
+
 
 # Staged feature flags (Core/FeatureFlags.gd): flip one for this run to see what it
 # does. The flip travels as a normal debug command, so the run is flagged as
@@ -599,6 +659,38 @@ func _make_button(label: String, command: String, args: Dictionary = {}) -> Butt
 	return _make_gated_button(label, _on_action_pressed.bind(command, args))
 
 
+func _make_tool_button(label: String, command: String, args: Dictionary = {}) -> Button:
+	var button := Button.new()
+	button.text = label
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = BUTTON_MIN_SIZE
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(_on_display_tool_pressed.bind(command, args))
+	return button
+
+
+func _display_text(snapshot: Dictionary) -> String:
+	if snapshot.is_empty():
+		return "no display"
+	var monitor: Vector2i = _snap_vec(snapshot, "monitor_size")
+	var window: Vector2i = _snap_vec(snapshot, "window_size")
+	var forced: bool = _snap_float(snapshot, "oversampling_override", 0.0) > 0.0
+	return "Monitor %d/%d  %s %dx%d\nWindow %dx%d  canvas %.2f  ui %.2f\noversampling %.2f %s  aspect %s" % [
+		_snap_int(snapshot, "monitor_index", 0) + 1,
+		_snap_int(snapshot, "monitors", 1),
+		str(snapshot.get("monitor_shape", "?")),
+		monitor.x,
+		monitor.y,
+		window.x,
+		window.y,
+		_snap_float(snapshot, "canvas_scale", 1.0),
+		_snap_float(snapshot, "ui_scale", 1.0),
+		_snap_float(snapshot, "oversampling", 0.0),
+		"forced" if forced else "auto",
+		str(snapshot.get("content_aspect", "?")),
+	]
+
+
 func _make_unit_button(label: String, command: String, args: Dictionary = {}) -> Button:
 	return _make_gated_button(label, _on_unit_action_pressed.bind(command, args))
 
@@ -647,6 +739,25 @@ func _snap_int(snapshot: Dictionary, key: String, fallback: int) -> int:
 		if text.is_valid_int():
 			return text.to_int()
 	return fallback
+
+
+func _snap_float(snapshot: Dictionary, key: String, fallback: float) -> float:
+	var raw: Variant = snapshot.get(key)
+	if raw is float:
+		var float_value: float = raw
+		return float_value
+	if raw is int:
+		var int_value: int = raw
+		return float(int_value)
+	return fallback
+
+
+func _snap_vec(snapshot: Dictionary, key: String) -> Vector2i:
+	var raw: Variant = snapshot.get(key)
+	if raw is Vector2i:
+		var vector: Vector2i = raw
+		return vector
+	return Vector2i.ZERO
 #endregion
 
 
@@ -669,6 +780,10 @@ func _on_close_pressed() -> void:
 
 func _on_action_pressed(command: String, args: Dictionary) -> void:
 	debug_command_requested.emit(command, args.duplicate())
+
+
+func _on_display_tool_pressed(command: String, args: Dictionary) -> void:
+	display_tool_requested.emit(command, args.duplicate())
 
 
 # Stamps the selected target onto the payload. Without a selection the tool does

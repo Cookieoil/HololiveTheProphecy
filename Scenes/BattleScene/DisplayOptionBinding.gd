@@ -22,6 +22,15 @@ extends RefCounted
 ## clamped against the displays actually attached (Core/Graphics/DisplayModePlan.gd) before
 ## any call is made.
 ##
+## The canvas contract is the other half of that translation, and it is not a stored preference
+## alone: how the design frame letterboxes (Keep for a fixed ratio, Expand for "Unconstrained")
+## and how much the accessibility scale multiplies it are written to the window, and re-written
+## whenever the window lands somewhere new (Scenes/BattleScene/DisplayScaleKeeper.gd). Glyph
+## rasterisation follows the window's own measured scale, so re-applying the pair after a
+## monitor hop is what makes the text rasterise for the surface it is on instead of keeping the
+## atlas the previous monitor produced. The two halves are written separately because the aspect
+## belongs to the display record and the UI scale to the accessibility record.
+##
 ## Window and VSync calls are skipped on a headless DisplayServer, and the window calls are
 ## also skipped when both records came from a scratch folder: the tooling runners pin a
 ## 1280x720 window, park it off-screen and hold a fixed frame delta, so a record they own must
@@ -56,6 +65,12 @@ var revert_duration: float = DisplayRevertDialog.DEFAULT_DURATION
 ## two-monitor machine would receive: a headless runner has one screen and never leaves
 ## windowed mode, so that sequence cannot be exercised any other way.
 var window_backend: DisplayWindowBackend = DisplayWindowBackend.new()
+## The node that notices the player moving the window to another monitor. Built in setup(),
+## so a change nobody asked for through the options window still re-applies the record.
+var scale_keeper: DisplayScaleKeeper
+## A window a test can point the binding at instead of the scene's real one. Null in a run,
+## which uses the viewport the battle scene is drawn on.
+var window_override: Window
 #endregion
 
 #region Private Variables
@@ -63,9 +78,10 @@ var _scene: BattleScene
 var _popup: SettingsPopup
 var _graphics_snapshot: Dictionary = {}
 var _accessibility_snapshot: Dictionary = {}
+# Re-entry guard: this class's own resize raises the same notification a player's drag does.
+var _applying: bool = false
 # The display record as it was before the mode change being confirmed, so the answer can put
 # it back without also undoing the VSync or MSAA the player changed earlier in the same visit.
-# Empty when no confirmation is open.
 var _pending_revert: Dictionary = {}
 # True when both records came from a scratch folder (BattleScene.display_settings_dir_override),
 # which means a tooling runner owns them. A runner pins its own window - the snapshot capture
@@ -77,6 +93,10 @@ var _scratch_records: bool = false
 #region Lifecycle Methods
 ## Wires the binding to its scene and popup, loads both records from `scratch_dir`
 ## (or their real `user://` paths) and connects the two pages' requests.
+##
+## The tester palette is built after this window in the battle scene's `_ready`, so the display
+## readout on its Screen tab is bound on a deferred call: at this point the panel does not exist
+## yet, and a binding made here would find nothing.
 func setup(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> void:
 	_scene = scene
 	_popup = popup
@@ -90,6 +110,7 @@ func setup(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> voi
 	overlay = ColorblindOverlay.new()
 	scene.add_child(overlay)
 	_build_revert_dialog(scene)
+	_build_scale_keeper(scene)
 	popup.graphics_changed.connect(_on_graphics_changed)
 	popup.accessibility_changed.connect(_on_accessibility_changed)
 	popup.opened.connect(_on_opened)
@@ -97,6 +118,7 @@ func setup(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> voi
 	popup.cancelled.connect(_on_cancelled)
 	popup.restore_defaults_requested.connect(_on_restore_defaults)
 	apply_all()
+	_bind_debug_menu.call_deferred()
 #endregion
 
 #region Public Methods
@@ -111,6 +133,7 @@ func open() -> void:
 
 ## Repaints both pages without emitting a change signal.
 func refresh() -> void:
+	_refresh_debug_menu()
 	if _popup == null:
 		return
 	_popup.set_display_pages_visible(_feature_active())
@@ -157,6 +180,92 @@ func restore_defaults() -> void:
 	accessibility.restore_defaults()
 	apply_all()
 	refresh()
+
+
+## Re-applies the display contract to the window as it is now, rather than to the record as
+## it was written.
+##
+## Called by the keeper when the player drags the window onto another monitor, and by the
+## debug tools after they move it. Only what is actually wrong is corrected: the monitor the
+## window is really on is adopted into the record, a window that no longer fits its monitor is
+## cut down to fit, and the canvas contract is written again so the text rasterises for the
+## surface it has landed on. A window that still fits where the player put it is left there.
+##
+## Cheap and idempotent - writing a value the window already has raises no notification - so
+## the keeper can call it on every burst without starting another one.
+func resync() -> void:
+	if _applying or _scratch_records or window_backend == null:
+		return
+	if not _feature_active() or window_backend.is_headless():
+		return
+	_applying = true
+	_reconcile_window()
+	_apply_content_aspect()
+	_apply_ui_scale()
+	_refresh_debug_menu()
+	_applying = false
+
+
+## The window's live display state, as the debug palette shows it: which monitor it is on,
+## what shape that monitor and the window are, the scale the canvas is drawn at, and the font
+## oversampling factor the engine is really rasterising with.
+func display_snapshot() -> Dictionary:
+	var window: Window = _window()
+	var monitor_index: int = 0
+	var monitors: int = 1
+	var monitor_size: Vector2i = Vector2i.ZERO
+	var monitor_scale: float = 1.0
+	if window_backend != null:
+		monitors = window_backend.screen_count()
+		monitor_index = clampi(window_backend.current_screen(), 0, monitors - 1)
+		monitor_size = window_backend.screen_size(monitor_index)
+		monitor_scale = window_backend.screen_scale(monitor_index)
+	var canvas_scale: float = 1.0
+	var oversampling: float = 0.0
+	if window != null and is_instance_valid(window):
+		canvas_scale = window.get_final_transform().get_scale().x
+		oversampling = window.get_oversampling()
+	var shape: String = "landscape"
+	if monitor_size.y > monitor_size.x:
+		shape = "portrait"
+	return {
+		"monitor_index": monitor_index,
+		"monitors": monitors,
+		"monitor_size": monitor_size,
+		"monitor_shape": shape,
+		"monitor_scale": monitor_scale,
+		"window_size": window.size if window != null else Vector2i.ZERO,
+		"canvas_scale": canvas_scale,
+		"ui_scale": accessibility.scale_factor(),
+		"oversampling": oversampling,
+		"oversampling_override": window.oversampling_override if window != null else 0.0,
+		"content_aspect": DisplayModePlan.aspect_for(settings.aspect_ratio),
+		"fullscreen": settings.fullscreen,
+	}
+
+
+## Applies one window or display tool from the tester palette. These are the tester's own
+## hand on the window, not a stored preference: they are honoured even on a run whose records
+## come from a scratch folder, because that is the run a tooling capture is made in.
+func handle_display_tool(command: String, args: Dictionary) -> void:
+	if window_backend == null:
+		return
+	if window_backend.is_headless():
+		return
+	match command:
+		DebugMenuPopup.CMD_DISPLAY_NEXT_MONITOR:
+			_hop_monitor()
+		DebugMenuPopup.CMD_DISPLAY_PORTRAIT:
+			_open_portrait_window()
+		DebugMenuPopup.CMD_DISPLAY_RESET:
+			window_backend.apply_for(settings)
+		DebugMenuPopup.CMD_DISPLAY_OVERSAMPLING:
+			window_backend.set_oversampling(_window(), _to_float(args.get("value"), 0.0))
+	if _feature_active():
+		_apply_content_aspect()
+		_apply_ui_scale()
+	_refresh_debug_menu()
+
 #endregion
 
 
@@ -224,6 +333,7 @@ func _restore_keyboard() -> void:
 
 func _apply_graphics() -> void:
 	_apply_window()
+	_apply_content_aspect()
 	_apply_vsync()
 	Engine.max_fps = settings.fps_limit
 	_apply_msaa()
@@ -304,17 +414,117 @@ func _apply_log_contrast() -> void:
 	_scene.log_label.remove_theme_color_override("default_color")
 
 
-func _apply_ui_scale() -> void:
-	if window_backend == null or window_backend.is_headless():
+func _apply_content_aspect() -> void:
+	if not _canvas_writable():
 		return
-	if _scene == null or not _scene.is_inside_tree():
-		return
-	var window: Window = _scene.get_window()
+	var window: Window = _window()
 	if window == null:
 		return
-	window.content_scale_factor = accessibility.scale_factor()
-#endregion
+	window_backend.set_content_aspect(window, DisplayModePlan.aspect_for(settings.aspect_ratio))
 
+
+func _apply_ui_scale() -> void:
+	if not _canvas_writable():
+		return
+	var window: Window = _window()
+	if window == null:
+		return
+	window_backend.set_ui_scale(window, accessibility.scale_factor())
+
+
+func _canvas_writable() -> bool:
+	if window_backend == null or _scratch_records:
+		return false
+	return not window_backend.is_headless()
+
+
+func _window() -> Window:
+	if window_override != null and is_instance_valid(window_override):
+		return window_override
+	if _scene == null or not is_instance_valid(_scene) or not _scene.is_inside_tree():
+		return null
+	return _scene.get_window()
+
+
+func _build_scale_keeper(scene: BattleScene) -> void:
+	scale_keeper = DisplayScaleKeeper.new()
+	scale_keeper.name = "DisplayScaleKeeper"
+	scale_keeper.resync_requested.connect(resync)
+	scene.add_child(scale_keeper)
+
+
+func _reconcile_window() -> void:
+	settings.display_index = clampi(
+		window_backend.current_screen(), 0, window_backend.screen_count() - 1
+	)
+	var usable: Rect2i = window_backend.usable_rect(settings.display_index)
+	if usable.size.x <= 0 or usable.size.y <= 0:
+		return
+	var size: Vector2i = window_backend.window_size()
+	var fitted: Vector2i = DisplayModePlan.fit_in_monitor(size, usable)
+	if fitted != size:
+		window_backend.set_size(fitted)
+	var origin: Vector2i = window_backend.window_position()
+	var clamped: Vector2i = DisplayModePlan.clamp_origin(origin, fitted, usable)
+	if clamped != origin:
+		window_backend.set_position(clamped)
+
+
+func _hop_monitor() -> void:
+	var monitors: int = window_backend.screen_count()
+	if monitors < 2:
+		return
+	settings.display_index = posmod(window_backend.current_screen() + 1, monitors)
+	window_backend.apply(DisplayModePlan.of(
+		settings, window_backend.usable_rects(), window_backend.is_fullscreen(),
+		window_backend.current_screen()
+	))
+
+
+func _open_portrait_window() -> void:
+	var screen: int = window_backend.current_screen()
+	var usable: Rect2i = window_backend.usable_rect(screen)
+	var size: Vector2i = DisplayModePlan.portrait_window(usable)
+	window_backend.set_mode(false)
+	window_backend.set_screen(screen)
+	window_backend.set_size(size)
+	window_backend.set_position(DisplayModePlan.centre(size, usable))
+
+
+func _debug_popup() -> DebugMenuPopup:
+	if _scene == null or not is_instance_valid(_scene):
+		return null
+	var popup: DebugMenuPopup = _scene.debug_menu
+	if popup == null or not is_instance_valid(popup):
+		return null
+	return popup
+
+
+func _bind_debug_menu() -> void:
+	var popup: DebugMenuPopup = _debug_popup()
+	if popup == null:
+		return
+	if not popup.display_tool_requested.is_connected(handle_display_tool):
+		popup.display_tool_requested.connect(handle_display_tool)
+	popup.refresh_display(display_snapshot())
+
+
+func _refresh_debug_menu() -> void:
+	var popup: DebugMenuPopup = _debug_popup()
+	if popup == null:
+		return
+	popup.refresh_display(display_snapshot())
+
+
+func _to_float(raw: Variant, fallback: float) -> float:
+	if raw is float:
+		var value: float = raw
+		return value
+	if raw is int:
+		var whole: int = raw
+		return float(whole)
+	return fallback
+#endregion
 
 #region Signal Handlers
 func _on_opened() -> void:
