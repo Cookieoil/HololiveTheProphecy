@@ -10,6 +10,10 @@ extends VBoxContainer
 ## Scenes/HUD/SettingsRowChrome.gd, so this page and the Accessibility page cannot
 ## drift into two different looking lists.
 ##
+## The monitor row names each screen's own size and says which one the OS calls primary,
+## because "Monitor (1)" was no help to a player whose desktop enumerates the vertical panel
+## first - that is the screen the game used to open on, shrinking its 1280x720 window to fit.
+##
 ## The window's own "Restore Defaults" puts both records back, so the page does not
 ## repeat it: a second reset button on two of the five pages was the loudest way the
 ## new pages announced they were bolted on.
@@ -77,6 +81,9 @@ var _embedded: bool = false
 # True when the renderer can anti-alias 2D. GL Compatibility cannot, so the MSAA stepper says
 # so and stays inert instead of stepping a value the renderer ignores.
 var _msaa_supported: bool = true
+# The monitor the OS calls primary, so the row that names it and the row the player picks
+# agree on what "primary" means.
+var _primary: int = 0
 #endregion
 
 #region Lifecycle Methods
@@ -90,20 +97,25 @@ func _init() -> void:
 ## Pushes a GraphicsSettings into the controls without emitting a change signal, so
 ## a refresh from the scene is never mistaken for a player edit.
 ##
+## `monitors` is one size per attached screen, in the order the display reports them, and
+## `primary_screen` names the one the OS calls primary. The monitor row shows both, so a player
+## can see which screen the game is about to open on before it moves there.
+##
 ## `embedded` says the game is running inside the editor's embedded game window, where the
 ## engine refuses every window call. The record is still rendered in full - a player switching
 ## to a floating window keeps the mode they picked - but the four controls that move the window
 ## are locked, and the notice above them says why. Without it every click landed on the record
 ## and nothing happened on screen, which reads as the page being broken.
 func refresh(
-	settings: GraphicsSettings, monitor_count: int, embedded: bool = false,
-	msaa_supported: bool = true
+	settings: GraphicsSettings, monitors: Array[Vector2i], primary_screen: int = 0,
+	embedded: bool = false, msaa_supported: bool = true
 ) -> void:
 	_source = settings
+	_primary = primary_screen
 	_embedded = embedded
 	_msaa_supported = msaa_supported
 	_syncing = true
-	_apply_monitors(monitor_count)
+	_apply_monitors(monitors, primary_screen)
 	_apply_fullscreen(settings)
 	_apply_aspect(settings)
 	_apply_resolution(settings)
@@ -207,18 +219,33 @@ func _build_msaa_row() -> void:
 	msaa_next = group.get_child(2) as Button
 
 
-func _apply_monitors(monitor_count: int) -> void:
+func _apply_monitors(monitors: Array[Vector2i], primary_screen: int) -> void:
 	if display_option == null:
 		return
 	display_option.clear()
-	var count: int = maxi(monitor_count, 1)
+	var count: int = maxi(monitors.size(), 1)
 	for index: int in range(count):
-		display_option.add_item("Monitor (%d)" % (index + 1))
+		display_option.add_item(_monitor_title(index, monitors, primary_screen))
 	var wanted: int = 0
 	if _source != null:
-		wanted = clampi(_source.display_index, 0, count - 1)
+		wanted = clampi(_source.resolved_display_index(primary_screen), 0, count - 1)
 	display_option.select(wanted)
 	display_option.disabled = count < 2 or _embedded
+
+
+# "Monitor 2 (1920x1080, Primary)" - the size is what tells a player which panel is which, and
+# the marker is what stops the row that opens the game on the right screen from being a guess.
+func _monitor_title(index: int, monitors: Array[Vector2i], primary_screen: int) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	if index >= 0 and index < monitors.size():
+		var size: Vector2i = monitors[index]
+		if size.x > 0 and size.y > 0:
+			parts.append("%d x %d" % [size.x, size.y])
+	if index == primary_screen:
+		parts.append("Primary")
+	if parts.is_empty():
+		return "Monitor %d" % (index + 1)
+	return "Monitor %d (%s)" % [index + 1, ", ".join(parts)]
 
 
 func _apply_fullscreen(settings: GraphicsSettings) -> void:
@@ -332,7 +359,7 @@ func _on_display_selected(index: int) -> void:
 	if _syncing or _source == null:
 		return
 	var next: GraphicsSettings = _source.copy()
-	next.display_index = index
+	next.display_index = GraphicsSettings.stored_index(index, _primary)
 	settings_changed.emit(next.to_dict())
 
 

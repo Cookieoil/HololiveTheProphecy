@@ -47,6 +47,15 @@ func screen_count() -> int:
 	return maxi(DisplayServer.get_screen_count(), 1)
 
 
+## The monitor the OS calls primary. A record that names "the primary monitor" is resolved
+## against this, so the game opens where the player's own desktop starts instead of on
+## whichever panel the enumeration happens to put first.
+func primary_screen() -> int:
+	if is_headless():
+		return 0
+	return clampi(DisplayServer.get_primary_screen(), 0, screen_count() - 1)
+
+
 ## The usable area of every monitor - the screen minus the taskbar and any panels - so a plan
 ## can keep the window inside it instead of under it.
 func usable_rects() -> Array[Rect2i]:
@@ -118,7 +127,9 @@ func effective_screen(index: int) -> int:
 
 ## Reads the display, works out the plan and applies it in one step.
 func apply_for(record: GraphicsSettings) -> void:
-	apply(DisplayModePlan.of(record, usable_rects(), is_fullscreen(), current_screen()))
+	apply(DisplayModePlan.of(
+		record, usable_rects(), is_fullscreen(), current_screen(), primary_screen()
+	))
 
 
 ## Applies one plan, in the order a multi-monitor machine needs.

@@ -61,7 +61,11 @@ const DISPLAY_MODE_KEYS: Array[String] = [
 ]
 
 const DEFAULT_FULLSCREEN: bool = false
-const DEFAULT_DISPLAY_INDEX: int = 0
+## The saved index that means "whichever monitor the OS calls primary". A desktop enumerates
+## its monitors in no useful order - the panel at index 0 is often the one plugged in last -
+## so the shipped default names the primary instead of guessing at a number.
+const DISPLAY_INDEX_PRIMARY: int = -1
+const DEFAULT_DISPLAY_INDEX: int = DISPLAY_INDEX_PRIMARY
 const DEFAULT_RESOLUTION: Vector2i = Vector2i(1280, 720)
 const DEFAULT_ASPECT: String = ASPECT_WIDE
 const DEFAULT_WINDOW_RESIZING: bool = true
@@ -117,15 +121,39 @@ static func resolutions_for(aspect: String) -> Array[Vector2i]:
 ## `screens` is how many monitors the display reports. A record written on a two-monitor
 ## desktop can name a monitor that is no longer plugged in; the page clamps its dropdown to
 ## the monitors that exist, so comparing the saved index as-is would read as a monitor move
-## and raise a countdown for an edit that never touched the monitor. Zero (the default)
-## compares the saved index untouched.
+## and raise a countdown for an edit that never touched the monitor. Zero (the default) skips
+## the clamp rather than treating every index as the first monitor.
+##
+## `primary_screen` is the monitor the OS calls primary, so the shipped default and the row
+## that names the primary monitor compare as the same monitor rather than as a move.
 static func is_display_mode_change(
-	before: Dictionary, after: Dictionary, screens: int = 0
+	before: Dictionary, after: Dictionary, screens: int = 0, primary_screen: int = 0
 ) -> bool:
 	for key: String in DISPLAY_MODE_KEYS:
-		if _mode_value(before, key, screens) != _mode_value(after, key, screens):
+		if _mode_value(before, key, screens, primary_screen) \
+			!= _mode_value(after, key, screens, primary_screen):
 			return true
 	return false
+
+
+## The monitor a saved index really means: a negative one names the monitor the OS calls
+## primary. Static because "is this the same monitor?" is asked about two snapshots that no
+## record owns.
+static func resolve_display_index(saved: int, primary: int) -> int:
+	return primary if saved < 0 else saved
+
+
+## The index a dropdown row stores. Picking the row of the primary monitor records
+## `DISPLAY_INDEX_PRIMARY` rather than that monitor's number, so the record keeps meaning
+## "the primary" when the desktop is rearranged or a docked laptop changes which panel is
+## primary - and picking it never reads as a monitor move.
+static func stored_index(row: int, primary: int) -> int:
+	return DISPLAY_INDEX_PRIMARY if row == primary else row
+
+
+## The monitor this record really means. See `resolve_display_index()`.
+func resolved_display_index(primary: int) -> int:
+	return resolve_display_index(display_index, primary)
 
 
 ## A detached copy, so a preview can be edited and thrown away without touching the
@@ -166,7 +194,7 @@ func to_dict() -> Dictionary:
 ## hand-edited or older file cannot break the window.
 func apply_dict(snapshot: Dictionary) -> void:
 	fullscreen = _read_bool(snapshot.get("fullscreen"), fullscreen)
-	display_index = maxi(0, _read_int(snapshot.get("display_index"), display_index))
+	display_index = maxi(DISPLAY_INDEX_PRIMARY, _read_int(snapshot.get("display_index"), display_index))
 	resolution = _read_resolution(snapshot.get("resolution"), resolution)
 	aspect_ratio = _read_aspect(snapshot.get("aspect_ratio"), aspect_ratio)
 	window_resizing = _read_bool(snapshot.get("window_resizing"), window_resizing)
@@ -303,13 +331,19 @@ static func _read_int(raw: Variant, fallback: int) -> int:
 	return fallback
 
 
-# A monitor that no longer exists reads as the last one that does, so a screen unplugged since
-# the record was written cannot be mistaken for a mode change the player asked for.
-static func _mode_value(snapshot: Dictionary, key: String, screens: int) -> Variant:
-	var raw: Variant = snapshot.get(key)
-	if screens < 1 or key != "display_index":
-		return raw
-	return clampi(_read_int(raw, DEFAULT_DISPLAY_INDEX), 0, screens - 1)
+# A monitor that no longer exists reads as the last one that does, and the shipped default
+# reads as the primary monitor, so neither a screen unplugged since the record was written nor
+# an untouched default can be mistaken for a mode change the player asked for.
+static func _mode_value(
+	snapshot: Dictionary, key: String, screens: int, primary_screen: int
+) -> Variant:
+	if key != "display_index":
+		return snapshot.get(key)
+	var saved: int = _read_int(snapshot.get(key), DEFAULT_DISPLAY_INDEX)
+	var index: int = resolve_display_index(saved, primary_screen)
+	if screens < 1:
+		return index
+	return clampi(index, 0, screens - 1)
 
 
 func _read_resolution(raw: Variant, fallback: Vector2i) -> Vector2i:

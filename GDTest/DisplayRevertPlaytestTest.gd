@@ -194,6 +194,28 @@ func test_a_rendering_option_never_asks_for_confirmation() -> void:
 	assert_bool(display.revert_dialog.is_open()).is_false()
 
 
+## The clue a player needs on the page itself: which panel the game opens on. "Monitor (1)" said
+## nothing about that, so each row now names its own size and the primary one says so - read back
+## from the row the pointer can actually reach, or from the row a single-screen machine locks.
+func test_the_graphics_page_names_the_monitor_it_opens_on() -> void:
+	var scene: BattleScene = await _open()
+	var graphics: GraphicsTabView = await _open_graphics_page(scene)
+	assert_object(graphics).is_not_null()
+	if graphics == null:
+		return
+	var option: OptionButton = graphics.display_option
+	assert_object(option).is_not_null()
+	if option == null:
+		return
+	var monitors: int = maxi(DisplayServer.get_screen_count(), 1)
+	var primary: int = clampi(DisplayServer.get_primary_screen(), 0, monitors - 1)
+	assert_int(option.item_count).is_equal(monitors)
+	assert_int(option.selected).is_equal(primary)
+	assert_str(option.get_item_text(primary)).contains("Primary")
+	if monitors > 1:
+		assert_bool(UiInteractionDriver.report_ok(_driver.interactable(option))).is_true()
+
+
 func _open() -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene

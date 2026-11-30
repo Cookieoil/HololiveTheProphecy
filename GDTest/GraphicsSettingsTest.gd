@@ -49,7 +49,7 @@ func _write_file(text: String) -> void:
 func test_the_shipped_defaults_are_the_ones_the_page_shows() -> void:
 	var settings: GraphicsSettings = _new_settings()
 	assert_bool(settings.fullscreen).is_false()
-	assert_int(settings.display_index).is_equal(0)
+	assert_int(settings.display_index).is_equal(GraphicsSettings.DISPLAY_INDEX_PRIMARY)
 	assert_bool(settings.resolution == GraphicsSettings.DEFAULT_RESOLUTION).is_true()
 	assert_str(settings.aspect_ratio).is_equal(GraphicsSettings.ASPECT_WIDE)
 	assert_bool(settings.window_resizing).is_true()
@@ -182,7 +182,43 @@ func test_a_hand_edited_file_cannot_describe_an_impossible_window() -> void:
 	assert_int(settings.fps_limit).is_equal(GraphicsSettings.FPS_UNLIMITED)
 	assert_str(settings.aspect_ratio).is_equal(GraphicsSettings.ASPECT_WIDE)
 	assert_bool(settings.resolution == GraphicsSettings.DEFAULT_RESOLUTION).is_true()
-	assert_int(settings.display_index).is_equal(0)
+	assert_int(settings.display_index).is_equal(GraphicsSettings.DISPLAY_INDEX_PRIMARY)
+
+
+## The shipped default names the monitor the OS calls primary rather than index 0: a desktop
+## enumerates its panels in no useful order, and the panel that happens to come first can be
+## the vertical one the game window is then shrunk onto.
+func test_the_default_record_follows_the_primary_monitor() -> void:
+	var settings: GraphicsSettings = _new_settings()
+	assert_int(settings.display_index).is_equal(GraphicsSettings.DISPLAY_INDEX_PRIMARY)
+	assert_int(settings.resolved_display_index(1)).is_equal(1)
+	settings.display_index = 0
+	assert_int(settings.resolved_display_index(1)).is_equal(0)
+
+
+## The row that opens the game on the monitor the OS calls primary stores "primary" rather than
+## that monitor's number, so the choice survives the desktop being rearranged - and it comes back
+## from the file as the same choice.
+func test_the_primary_row_stores_the_primary_choice() -> void:
+	assert_int(GraphicsSettings.stored_index(1, 1)).is_equal(GraphicsSettings.DISPLAY_INDEX_PRIMARY)
+	assert_int(GraphicsSettings.stored_index(0, 1)).is_equal(0)
+	var settings: GraphicsSettings = _new_settings()
+	settings.display_index = GraphicsSettings.DISPLAY_INDEX_PRIMARY
+	assert_bool(settings.save_to_path()).is_true()
+	var reloaded: GraphicsSettings = _new_settings()
+	reloaded.load_from_path()
+	assert_int(reloaded.display_index).is_equal(GraphicsSettings.DISPLAY_INDEX_PRIMARY)
+
+
+## Picking the row the record already follows is not a move, so it must not raise the countdown
+## that asks a player to judge a window which did not change.
+func test_picking_the_monitor_the_record_already_follows_is_not_a_change() -> void:
+	var before: Dictionary = {
+		"display_index": GraphicsSettings.DISPLAY_INDEX_PRIMARY, "fullscreen": false,
+	}
+	var after: Dictionary = {"display_index": 1, "fullscreen": false}
+	assert_bool(GraphicsSettings.is_display_mode_change(before, after, 2, 1)).is_false()
+	assert_bool(GraphicsSettings.is_display_mode_change(before, after, 2, 0)).is_true()
 
 
 func test_a_snapshot_rolls_every_edit_back() -> void:
@@ -209,7 +245,7 @@ func test_every_display_mode_field_is_a_change_that_has_to_be_confirmed() -> voi
 	settings.fullscreen = not settings.fullscreen
 	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_true()
 	settings.apply_dict(before)
-	settings.display_index = settings.display_index + 1
+	settings.display_index = 1
 	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_true()
 	settings.apply_dict(before)
 	settings.resolution = Vector2i(1600, 900)

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayModePlanTest.gd` — `class_name DisplayModePlanTest` extends `GdUnitTestSuite`
 
-`178` lines · [back to the map](../../CODEBASE_MAP.md)
+`198` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the translation from a display record to a window on a machine that may not have the monitor the record names: a monitor that exists, a size that fits the…
 
@@ -28,6 +28,8 @@ Public API:
 - L153-158 `test_a_monitor_left_of_the_primary_one_centres_at_its_own_origin() -> void` — A monitor to the left of the primary one has a negative origin, which is exactly where a window that is centred with unsigned arithmetic ends up off the screen.
 - L163-170 `test_an_unreadable_display_is_not_clamped() -> void` — A headless runner cannot describe its display, and a plan that invented a size for it would be guessing at the window the tooling pins.
 - L173-177 `test_the_resizing_choice_rides_along() -> void`
+- L182-187 `test_the_default_record_opens_on_the_monitor_the_os_calls_primary() -> void` — The shipped record names the monitor the OS calls primary, so a two-monitor desktop that enumerates the vertical panel first no longer shrinks the game's 1280x7…
+- L191-197 `test_a_named_monitor_ignores_which_one_is_primary() -> void` — A monitor the player named is the monitor they meant, whichever one the OS calls primary.
 
 Private:
 - L14-19 `_record`
