@@ -70,6 +70,6 @@ Private:
 - L325-326 `_on_msaa_next`
 
 Uses: GraphicsSettings, SettingsRowChrome
-Used by: GDTest/BattleScenePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

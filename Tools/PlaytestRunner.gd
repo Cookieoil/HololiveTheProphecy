@@ -248,6 +248,27 @@ func _step_display_pages() -> void:
 	_record("the VSync step marks the settings dirty",
 		_scene.settings_popup.is_dirty() and _scene.display_options.settings.vsync_mode != vsync_before, "")
 
+	var fullscreen_before: bool = _scene.display_options.settings.fullscreen
+	if not _check("tick Fullscreen", _driver.click_control(view.fullscreen_check)):
+		_driver.click_control(_scene.settings_popup.cancel_button)
+		return
+	await _frames(SETTLE_FRAMES)
+	var revert: DisplayRevertDialog = _scene.display_options.revert_dialog
+	_record("a display-mode change opens the revert countdown",
+		revert != null and revert.is_open(), "")
+	if revert == null:
+		_driver.click_control(_scene.settings_popup.cancel_button)
+		return
+	_record("the countdown covers the window it is asking about",
+		not UiInteractionDriver.report_ok(_driver.interactable(_scene.settings_popup.cancel_button)), "")
+	if not _check("revert the display mode", _driver.click_control(revert.revert_button)):
+		return
+	await _frames(SETTLE_FRAMES)
+	_record("Revert puts the previous display mode back",
+		not revert.is_open()
+			and _scene.display_options.settings.fullscreen == fullscreen_before
+			and _scene.settings_popup.is_open(), "")
+
 	if not _check("switch to the Accessibility tab",
 		_driver.click_tab(tabs, AccessibilityTabView.TAB_TITLE)):
 		_driver.click_control(_scene.settings_popup.cancel_button)
@@ -486,7 +507,10 @@ func _do_assert(action: String, step: Dictionary, expect_ok: bool) -> void:
 	var report: Dictionary = _driver.interactable(target)
 	var reached: bool = UiInteractionDriver.report_ok(report)
 	if reached == expect_ok:
-		_record_report(described, report)
+		# A blocked control is a pass, so the reason is kept as the evidence that says what
+		# blocked it - reporting reachability here would log every successful
+		# assert_blocked as a failure.
+		_record(described, true, "" if expect_ok else UiInteractionDriver.report_reason(report))
 		return
 	_record(action, false, "expected reachable=%s, got %s" % [expect_ok, reached])
 
@@ -627,7 +651,15 @@ func _field_of(text: String) -> Control:
 	var owner: Control = _popup_of(parts[0])
 	if owner == null:
 		return null
-	var raw: Variant = owner.get(parts[1])
+	# A dotted path walks into a public widget's own public widget - `graphics_view
+	# .fullscreen_check` - so a scenario can reach one control on one page without spelling
+	# out a node path that any layout change would break.
+	var raw: Variant = owner
+	for name: String in parts[1].split(".", false):
+		if not raw is Object:
+			return null
+		var host: Object = raw
+		raw = host.get(name)
 	if raw is Control:
 		var control: Control = raw
 		return control

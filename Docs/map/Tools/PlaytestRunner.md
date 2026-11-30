@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestRunner.gd` extends `Node`
 
-`796` lines · [back to the map](../../CODEBASE_MAP.md)
+`828` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Opens the real battle scene and plays it with real mouse and keyboard input, then reports every step. Usage: godot --audio-driver Dummy --position -4000,-4000 -…
 
@@ -47,54 +47,54 @@ Private:
 - L179-186 `_step_consent_gate`
 - L189-196 `_step_hover_stat`
 - L199-224 `_step_settings_window`
-- L227-273 `_step_display_pages`
-- L276-285 `_step_hotkey`
-- L288-318 `_step_hotkeys_page`
-- L321-333 `_step_cancelled_card_drag`
-- L336-352 `_step_card_merge`
-- L355-359 `_card_ui`
-- L362-370 `_card_ui_for`
-- L373-381 `_mergeable_pair`
-- L384-395 `_run_dump`
-- L398-401 `_dump_rows`
-- L404-409 `_blocked_count`
-- L412-427 `_run_scenario`
-- L430-434 `_answer_consent`
-- L437-465 `_run_step`
-- L468-477 `_do_target`
-- L480-491 `_do_assert`
-- L494-507 `_do_drag`
-- L510-518 `_do_drag_by`
-- L521-530 `_do_scrub`
-- L533-545 `_do_tab`
-- L548-556 `_do_key`
-- L559-563 `_keycode`
-- L566-567 `_record_report`
-- L570-575 `_resolve`
-- L581-600 `_resolve_widget`
-- L603-606 `_keycap_for`
-- L609-612 `_quick_cast_for`
-- L615-620 `_popup_of`
-- L623-634 `_field_of`
-- L637-647 `_orb_for_text`
-- L650-655 `_orb_for`
-- L658-663 `_settings_widget`
-- L666-672 `_tabs_of`
-- L675-679 `_point_of`
-- L684-690 `_grab_point`
-- L693-698 `_vector_of`
-- L701-704 `_reachable`
-- L707-710 `_container_child`
-- L716-720 `_path_of`
-- L723-734 `_shot`
-- L737-738 `_scenario_path`
-- L743-746 `_script_path`
-- L749-754 `_arg_value`
-- L757-770 `_write_manifest`
-- L773-778 `_failed_step_count`
-- L781-791 `_finish`
+- L227-294 `_step_display_pages`
+- L297-306 `_step_hotkey`
+- L309-339 `_step_hotkeys_page`
+- L342-354 `_step_cancelled_card_drag`
+- L357-373 `_step_card_merge`
+- L376-380 `_card_ui`
+- L383-391 `_card_ui_for`
+- L394-402 `_mergeable_pair`
+- L405-416 `_run_dump`
+- L419-422 `_dump_rows`
+- L425-430 `_blocked_count`
+- L433-448 `_run_scenario`
+- L451-455 `_answer_consent`
+- L458-486 `_run_step`
+- L489-498 `_do_target`
+- L501-515 `_do_assert`
+- L518-531 `_do_drag`
+- L534-542 `_do_drag_by`
+- L545-554 `_do_scrub`
+- L557-569 `_do_tab`
+- L572-580 `_do_key`
+- L583-587 `_keycode`
+- L590-591 `_record_report`
+- L594-599 `_resolve`
+- L605-624 `_resolve_widget`
+- L627-630 `_keycap_for`
+- L633-636 `_quick_cast_for`
+- L639-644 `_popup_of`
+- L647-666 `_field_of`
+- L669-679 `_orb_for_text`
+- L682-687 `_orb_for`
+- L690-695 `_settings_widget`
+- L698-704 `_tabs_of`
+- L707-711 `_point_of`
+- L716-722 `_grab_point`
+- L725-730 `_vector_of`
+- L733-736 `_reachable`
+- L739-742 `_container_child`
+- L748-752 `_path_of`
+- L755-766 `_shot`
+- L769-770 `_scenario_path`
+- L775-778 `_script_path`
+- L781-786 `_arg_value`
+- L789-802 `_write_manifest`
+- L805-810 `_failed_step_count`
+- L813-823 `_finish`
 
-Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, GameState, GraphicsTabView, HotkeySettings, HotkeysTabView, MoxieOrbUI, PlaytestActions, UiInteractionDriver, Unit
+Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, DisplayRevertDialog, GameState, GraphicsTabView, HotkeySettings, HotkeysTabView, MoxieOrbUI, PlaytestActions, UiInteractionDriver, Unit
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://reports/ui-playtest, res://
 

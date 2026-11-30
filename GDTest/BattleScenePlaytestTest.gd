@@ -161,6 +161,15 @@ func test_every_display_page_control_takes_a_real_click() -> void:
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(graphics.fullscreen_check))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(display.settings.fullscreen != fullscreen_before).is_true()
+	# Fullscreen is a mode change, so it is confirmed before it is kept: keep it, and the rest
+	# of the page stays clickable.
+	var dialog: DisplayRevertDialog = display.revert_dialog
+	assert_object(dialog).is_not_null()
+	if dialog != null:
+		assert_bool(dialog.is_open()).is_true()
+		assert_bool(UiInteractionDriver.report_ok(_driver.click_control(dialog.keep_button))).is_true()
+		await _frames(SETTLE_FRAMES)
+		assert_bool(dialog.is_open()).is_false()
 
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_tab(tabs, AccessibilityTabView.TAB_TITLE))).is_true()
 	await _frames(SETTLE_FRAMES)
