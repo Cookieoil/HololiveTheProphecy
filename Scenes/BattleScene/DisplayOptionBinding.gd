@@ -41,11 +41,13 @@ extends RefCounted
 ## followed by one that asks for `FontOversampling.for_scale()`, which supersamples the atlas
 ## instead of undersampling it (Core/Graphics/FontOversampling.gd carries the measurements).
 ##
-## The window's density stops at the window. A hover tooltip is drawn in an embedded `PopupPanel`
-## and a dropdown in a `PopupMenu`, each a Window the engine lays out on the canvas scale, so the
-## board behind a tooltip stayed sharp while the tooltip itself was rasterised at 0.9375. The same
-## write therefore drives `SubwindowOversamplingKeeper`, which holds those subwindows at the
-## window's density (Scenes/BattleScene/SubwindowOversamplingKeeper.gd has the engine calls).
+## The window's density stops at the window, and a tooltip is not drawn on the window. Godot puts
+## a hover tooltip in an embedded `PopupPanel`, a Window with a render target of its own that is
+## then composited onto the board at the canvas scale; no density can be written to it, because an
+## explicit `oversampling_override` caps an embedded window's render target at one atlas pixel per
+## canvas pixel (measured: 253x69 at both 0.9375 and 1.5, against 238x65 and 380x104 for the
+## engine's own value). So the top bar's tooltips are drawn on the board instead, by
+## `Scenes/HUD/HudTooltipOverlay.gd`, where this density already applies.
 ##
 ## Window and VSync calls are skipped on a headless DisplayServer, and the window calls are
 ## also skipped when both records came from a scratch folder: the tooling runners pin a
@@ -89,10 +91,6 @@ var window_backend: DisplayWindowBackend = DisplayWindowBackend.new()
 ## The node that notices the player moving the window to another monitor. Built in setup(),
 ## so a change nobody asked for through the options window still re-applies the record.
 var scale_keeper: DisplayScaleKeeper
-## The node that holds the engine's own subwindows - hover tooltips, dropdown menus - at the
-## window's atlas density. Built in setup(), so no tooltip is ever drawn softer than the board
-## behind it.
-var subwindow_keeper: SubwindowOversamplingKeeper
 ## A window a test can point the binding at instead of the scene's real one. Null in a run,
 ## which uses the viewport the battle scene is drawn on.
 var window_override: Window
@@ -137,7 +135,6 @@ func setup(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> voi
 	scene.add_child(overlay)
 	_build_revert_dialog(scene)
 	_build_scale_keeper(scene)
-	_build_subwindow_keeper(scene)
 	popup.graphics_changed.connect(_on_graphics_changed)
 	popup.accessibility_changed.connect(_on_accessibility_changed)
 	popup.opened.connect(_on_opened)
@@ -520,8 +517,6 @@ func _apply_oversampling() -> void:
 	var factor: float = FontOversampling.resolved(
 		_oversampling_choice, window.get_final_transform().get_scale().x
 	)
-	if subwindow_keeper != null:
-		subwindow_keeper.apply(window, factor)
 	if window_backend.is_headless():
 		return
 	if is_equal_approx(window.oversampling_override, factor):
@@ -554,12 +549,6 @@ func _build_scale_keeper(scene: BattleScene) -> void:
 	scale_keeper.name = "DisplayScaleKeeper"
 	scale_keeper.resync_requested.connect(resync)
 	scene.add_child(scale_keeper)
-
-
-func _build_subwindow_keeper(scene: BattleScene) -> void:
-	subwindow_keeper = SubwindowOversamplingKeeper.new()
-	subwindow_keeper.name = "SubwindowOversamplingKeeper"
-	scene.add_child(subwindow_keeper)
 
 
 func _reconcile_window() -> void:

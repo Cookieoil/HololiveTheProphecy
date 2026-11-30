@@ -9,9 +9,9 @@ extends Node
 ##   ... -- --output-dir reports/ui-playtest
 ##
 ## Three modes. With no arguments it plays a canonical smoke pass over the board: the
-## consent gate blocks the top bar and releases it, hovering a stat reaches it and the tooltip the
-## engine builds for that hover carries the board's atlas density (that tooltip is an embedded
-## Window of its own, the one surface the board's density does not reach), the
+## consent gate blocks the top bar and releases it, hovering a stat reaches it and opens a slab the
+## board draws on its own canvas (Godot's tooltip popup is an embedded Window, and the board cannot
+## hold its density), the
 ## Settings window opens from the top bar and its slider is dragged with a real pointer,
 ## F1 opens the tester palette, a card dragged into empty space is handed back, and a card
 ## dragged onto its partner merges. `--dump-ui` prints every interactive control with
@@ -197,13 +197,41 @@ func _step_hover_stat() -> void:
 	var reached: bool = hovered != null and (hovered == target or target.is_ancestor_of(hovered))
 	_record("the wave stat keeps its own hover", reached, _path_of(hovered))
 	await _frames(SETTLE_FRAMES)
-	var tooltip: Window = _tooltip_popup()
-	var density: float = FontOversampling.resolved(
-		0.0, _scene.get_window().get_final_transform().get_scale().x
-	)
-	_record("the hovered tooltip carries the board's atlas density",
-		tooltip != null and is_equal_approx(tooltip.oversampling_override, density),
-		"popup density %s, board %.4f" % [_tooltip_density(tooltip), density])
+	var overlay: HudTooltipOverlay = _tooltip_overlay()
+	if overlay == null:
+		_record("the hovered tooltip is drawn on the board", false, "there is no HudTooltipOverlay")
+		return
+	var on_board: bool = overlay.is_open() and overlay.slab() != null \
+		and overlay.slab().get_window() == _scene.get_window()
+	_record("the hovered tooltip is drawn on the board", on_board, _path_of(overlay.slab()))
+	_record("the hovered tooltip names the widget", _tooltip_says(overlay, "Wave"),
+		_tooltip_title(overlay))
+	_record("no embedded tooltip popup was built", _tooltip_popup() == null, "")
+
+
+func _tooltip_overlay() -> HudTooltipOverlay:
+	var stack: Array[Node] = [get_tree().root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is HudTooltipOverlay:
+			return node as HudTooltipOverlay
+		for child: Node in node.get_children(true):
+			stack.append(child)
+	return null
+
+
+func _tooltip_says(overlay: HudTooltipOverlay, title: String) -> bool:
+	return _tooltip_title(overlay) == title
+
+
+func _tooltip_title(overlay: HudTooltipOverlay) -> String:
+	if overlay == null or overlay.slab() == null:
+		return "no slab"
+	for node: Node in overlay.slab().find_children("*", "Label", true, false):
+		var label: Label = node as Label
+		if label != null:
+			return label.text
+	return "no label"
 
 
 func _tooltip_popup() -> Window:
@@ -215,12 +243,6 @@ func _tooltip_popup() -> Window:
 		for child: Node in node.get_children(true):
 			stack.append(child)
 	return null
-
-
-func _tooltip_density(tooltip: Window) -> String:
-	if tooltip == null:
-		return "no tooltip"
-	return "%.4f" % tooltip.oversampling_override
 
 
 func _step_settings_window() -> void:

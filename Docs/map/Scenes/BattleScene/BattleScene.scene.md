@@ -1,5 +1,5 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
-# `Scenes/BattleScene/BattleScene.tscn` — root `Main` (`Node`), 47 nodes
+# `Scenes/BattleScene/BattleScene.tscn` — root `Main` (`Node`), 49 nodes
 
 [back to the map](../../../CODEBASE_MAP.md)
 
@@ -52,5 +52,7 @@ Root script: `Scenes/BattleScene/BattleScene.gd`
           - CardsRow `HBoxContainer`
   - DebugLayer `CanvasLayer`
     - DebugButton `Button` — script `Scenes/HUD/HudTooltip.gd`
+  - HudTooltipLayer `CanvasLayer`
+    - HudTooltipOverlay `Control` — script `Scenes/HUD/HudTooltipOverlay.gd`
   - BattleOverlay `Node` — script `Scenes/HUD/BattleOverlayController.gd`
   - WorldEnvironment `WorldEnvironment`

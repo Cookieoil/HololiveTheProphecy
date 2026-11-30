@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/EventBus.gd` extends `Node`
 
-`40` lines · [back to the map](../../CODEBASE_MAP.md)
+`49` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > This is used as a global signal bus. Add as an Autoload. Used for UI logging and passive hooks, not game logic. depend on these signals — they are fire-and-forg…
 
-Sections: Turn / Wave · Card Events · Combat Events · Skill Events · Moxie · Status Events
+Sections: Turn / Wave · Card Events · Combat Events · Skill Events · Moxie · Status Events · Hover Tooltips
 
 Signals:
 - L7 `turn_started(turn_number: int)`
@@ -24,6 +24,8 @@ Signals:
 - L32 `moxie_changed(unit: Unit, current: int, maximum: int)`
 - L33 `ultimate_cast(caster: Unit, skill_name: String)`
 - L38 `unit_statuses_changed(unit: Unit)` — A unit's buff/debuff list changed (applied, stacked, ticked or expired).
+- L45 `hud_tooltip_requested(anchor: Control)` — A top-bar widget's hover began, so `HudTooltipOverlay` can draw its slab on the board's own canvas. A `HudTooltip` emits it instead of letting Godot build a too…
+- L47 `hud_tooltip_dismissed(anchor: Control)` — That hover ended, or the widget left the tree while its tooltip was up.
 
 Uses: Card, Unit
 Used by: —

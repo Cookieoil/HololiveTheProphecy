@@ -5,13 +5,12 @@ extends GdUnitTestSuite
 ##
 ## Every icon in the bar is the same placeholder logo, so each stat and each icon-only
 ## action button describes itself in a tooltip instead of printing a word on the button.
-## HudTooltip builds the content, but the hammer comes from the engine: it puts that
-## content inside its own TooltipPanel popup and paints the popup's own `TooltipPanel`
-## theme panel behind it. Left as the built-in theme that panel is 50% black with 8 px
-## horizontal and 2 px vertical content margins, so the slab appeared to sit on a dark
-## band that leaked past its outline - worse on the sides than on the top and bottom.
-## The project theme replaces that panel with the debug menu's chrome, which is what
-## these tests protect: same palette, square, evenly padded and never expanded.
+## HudTooltip builds the content and `HudTooltipOverlay` draws it, painting the project theme's
+## `TooltipPanel` panel behind it. Left as the built-in theme that panel is 50% black with 8 px
+## horizontal and 2 px vertical content margins, so the slab would sit on a dark band that leaks
+## past its outline - worse on the sides than on the top and bottom. The project theme replaces
+## that panel with the debug menu's chrome, which is what these tests protect: same palette,
+## square, evenly padded and never expanded.
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const SCRIPT_PATH: String = "res://Scenes/HUD/HudTooltip.gd"
@@ -68,7 +67,7 @@ func _labels(panel: Control) -> Array[Label]:
 	return labels
 
 
-# The slab the engine's tooltip popup paints behind the tooltip content.
+# The slab the overlay paints behind the tooltip content.
 func _tooltip_slab() -> StyleBoxFlat:
 	var theme: Theme = load(THEME_PATH) as Theme
 	assert_object(theme).is_not_null()
@@ -182,8 +181,7 @@ func test_one_line_is_a_description_only() -> void:
 
 
 ## The requested background: the debug menu's chrome, not Godot's built-in tooltip look.
-## Because the engine paints its own tooltip popup behind the content, the slab lives in
-## that popup's theme entry, so this is what the player actually sees behind a hover.
+## Because the overlay paints its own slab, this is what the player actually sees behind a hover.
 func test_slab_reuses_the_debug_menu_background() -> void:
 	var box: StyleBoxFlat = _tooltip_slab()
 	assert_bool(box != null).is_true()
@@ -238,9 +236,9 @@ func test_slab_never_grows_past_its_own_border() -> void:
 	assert_int(int(box.expand_margin_bottom)).is_equal(0)
 
 
-## Wiring: the theme only reaches the engine's tooltip popup as the *project* theme (a
-## theme on the scene or on the main window does not get that far), so the project
-## setting has to point at it and the slab has to resolve for any control.
+## Wiring: the overlay reads the slab as the *project* theme (a theme on the scene reaches only
+## Controls below it, and the overlay hangs off a CanvasLayer), so the project setting has to
+## point at it and the slab has to resolve for any control.
 func test_project_theme_reaches_the_tooltip_panel() -> void:
 	assert_str(str(ProjectSettings.get_setting(THEME_SETTING, ""))).is_equal(THEME_PATH)
 
@@ -252,6 +250,24 @@ func test_project_theme_reaches_the_tooltip_panel() -> void:
 	assert_bool(box.bg_color.is_equal_approx(DebugMenuPopup.PANEL_BG)).is_true()
 	assert_int(int(box.content_margin_left)).is_equal(DebugMenuPopup.PADDING)
 	assert_int(int(box.expand_margin_top)).is_equal(0)
+
+
+## The overlay's slab is the project theme's panel, so the chrome these tests measure is also
+## the chrome a hover paints on the board.
+func test_the_overlay_paints_the_project_tooltip_panel() -> void:
+	var overlay: HudTooltipOverlay = auto_free(HudTooltipOverlay.new())
+	add_child(overlay)
+	var slab: PanelContainer = overlay.slab()
+	assert_object(slab).is_not_null()
+	if slab == null:
+		return
+	var box: StyleBoxFlat = slab.get_theme_stylebox(HudTooltipOverlay.THEME_ITEM) as StyleBoxFlat
+	assert_bool(box != null).is_true()
+	if box == null:
+		return
+	assert_bool(box.bg_color.is_equal_approx(DebugMenuPopup.PANEL_BG)).is_true()
+	assert_int(int(box.content_margin_left)).is_equal(DebugMenuPopup.PADDING)
+	assert_int(box.border_width_top).is_equal(DebugMenuPopup.BORDER_WIDTH)
 
 
 ## Hovering a widget has to name it straight away: the engine's tooltip timer defaults to
@@ -266,19 +282,13 @@ func test_tooltip_has_no_hover_delay() -> void:
 	assert_bool(seconds == 0.0).is_true()
 
 
-## The engine hook: returning a Control from `_make_custom_tooltip()` is what makes
-## Godot show our content inside its tooltip popup.
-func test_hover_hook_returns_the_tooltip_content() -> void:
-	var widget: HudTooltip = auto_free(HudTooltip.new())
-	var tooltip: Object = widget._make_custom_tooltip("Actions\nActions left this turn.")
-
-	var content: Control = tooltip as Control
-	assert_bool(content != null).is_true()
-	if content == null:
-		return
-	add_child(content)
-	assert_int(_labels(content).size()).is_equal(2)
-	assert_int(content.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+## The opt-out: an empty `_get_tooltip()` is what stops Godot building its own tooltip popup -
+## the embedded Window whose label is the soft one in the report.
+func test_the_widget_opts_out_of_the_engine_tooltip_popup() -> void:
+	var tooltip: HudTooltip = auto_free(HudTooltip.new())
+	assert_str(tooltip._get_tooltip(Vector2.ZERO)).is_empty()
+	tooltip.tooltip_text = "Actions\nActions left this turn."
+	assert_str(tooltip.tooltip_text).is_not_empty()
 
 
 ## The tooltip is opened *by* a hover, so neither it nor its children may take that hover.
@@ -307,9 +317,8 @@ func test_top_bar_widgets_carry_the_hover_tooltip() -> void:
 		# Title on the first line, short description after it.
 		assert_bool(widget.tooltip_text.contains("\n")).is_true()
 
-		# Exactly what the engine asks the widget for on hover.
-		var tooltip: Object = widget._make_custom_tooltip(widget.tooltip_text)
-		var content: Control = tooltip as Control
+		# What the overlay builds when the hover arrives.
+		var content: Control = HudTooltip.build_tooltip_content(widget.tooltip_text)
 		assert_bool(content != null).is_true()
 		if content == null:
 			continue

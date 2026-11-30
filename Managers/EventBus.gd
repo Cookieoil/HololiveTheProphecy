@@ -37,3 +37,12 @@ signal ultimate_cast(caster: Unit, skill_name: String)
 ## A unit's buff/debuff list changed (applied, stacked, ticked or expired).
 signal unit_statuses_changed(unit: Unit)
 #endregion
+
+#region Hover Tooltips
+## A top-bar widget's hover began, so `HudTooltipOverlay` can draw its slab on the board's own
+## canvas. A `HudTooltip` emits it instead of letting Godot build a tooltip popup, because an
+## embedded popup window is resampled onto the board and loses its stems.
+signal hud_tooltip_requested(anchor: Control)
+## That hover ended, or the widget left the tree while its tooltip was up.
+signal hud_tooltip_dismissed(anchor: Control)
+#endregion

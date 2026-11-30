@@ -1,6 +1,6 @@
 class_name HudTooltip
 extends Control
-## Content of the hover tooltip for one top-bar widget.
+## Hover tooltip for one top-bar widget.
 ##
 ## Every icon in the top bar is the same placeholder logo, so the icon alone cannot say
 ## what the number beside it means. Instead of printing a word inside the widget, each
@@ -14,14 +14,11 @@ extends Control
 ## The first line becomes the title (accent colour), every following line the short
 ## description. A description is never wrapped, so it stays on one line that fits.
 ##
-## Only the *content* is built here. `_make_custom_tooltip()` hands it to the engine,
-## which owns the hover timing, the placement and the lifetime
-## (`Viewport::_gui_show_tooltip` wraps it in its own tooltip popup), so this script
-## holds no state, needs no signals and can never show a tooltip the cursor does not
-## own. That popup paints the slab behind this content, so the dark background, the
-## accent border and the padding are the tooltip theme's
-## (`Scenes/HUD/HudTooltipTheme.tres`, wired up as the project theme) instead of this
-## script's: the popup resolves that theme where a scene-level theme would not reach.
+## The slab is drawn on the board's own canvas by `HudTooltipOverlay`, which this widget
+## reaches through the EventBus. Godot's own tooltip popup is an embedded Window whose render
+## target is resampled onto the board, so its label is soft at every scale
+## (`Scenes/HUD/HudTooltipOverlay.gd` carries the measurements); the engine is therefore kept
+## out of it, and this script holds no state beyond the two hover connections.
 
 #region Constants
 const TITLE_FONT_SIZE: int = 13
@@ -40,11 +37,21 @@ const BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
 
 
 #region Lifecycle Methods
-# Engine hover hook: a Control that returns a Control here replaces the default theme
-# tooltip. The engine calls it every time it wants to show this widget's tooltip, so
-# the content is built fresh and is freed with the tooltip itself.
-func _make_custom_tooltip(for_text: String) -> Object:
-	return build_tooltip_content(for_text)
+func _ready() -> void:
+	mouse_entered.connect(_on_mouse_entered)
+	mouse_exited.connect(_on_mouse_exited)
+
+
+# A widget can leave the tree while its tooltip is up - a wave rebuild replaces the bar - so the
+# hover it owns is released here instead of being left on screen.
+func _exit_tree() -> void:
+	EventBus.hud_tooltip_dismissed.emit(self)
+
+
+# An empty answer is how a Control opts out of the engine's tooltip popup, which is the embedded
+# Window that made the label soft. The slab comes from HudTooltipOverlay instead.
+func _get_tooltip(_at_position: Vector2) -> String:
+	return ""
 #endregion
 
 
@@ -53,7 +60,7 @@ func _make_custom_tooltip(for_text: String) -> Object:
 ## title, every following line the description. A payload without a line break renders
 ## as a description only. Static so the layout can be checked without a scene tree.
 ## @param for_text - the widget's `tooltip_text`
-## @return a display-only Control the engine shows inside its tooltip popup
+## @return a display-only Control for the slab `HudTooltipOverlay` draws
 static func build_tooltip_content(for_text: String) -> Control:
 	var body: String = for_text.strip_edges()
 	var title: String = ""
@@ -80,9 +87,9 @@ static func build_tooltip_content(for_text: String) -> Control:
 
 
 #region Private Methods
-# One line of the tooltip content. Deliberately not wrapped: a wrapping Label reports
-# the wrong minimum height before it has been laid out, and the engine sizes the
-# tooltip from that minimum, so a long line would be clipped instead of wrapped.
+# One line of the tooltip content. Deliberately not wrapped: a wrapping Label reports the wrong
+# minimum height before it has been laid out, and the slab is sized from that minimum, so a long
+# line would be clipped instead of wrapped.
 static func _build_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
@@ -90,4 +97,14 @@ static func _build_label(text: String, font_size: int, color: Color) -> Label:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	return label
+#endregion
+
+
+#region Signal Handlers
+func _on_mouse_entered() -> void:
+	EventBus.hud_tooltip_requested.emit(self)
+
+
+func _on_mouse_exited() -> void:
+	EventBus.hud_tooltip_dismissed.emit(self)
 #endregion
