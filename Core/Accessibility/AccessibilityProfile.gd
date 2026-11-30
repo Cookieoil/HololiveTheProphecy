@@ -25,11 +25,15 @@ const NEAR_INSTANT: float = 0.01
 #endregion
 
 #region Public Variables
-## Skips the card-deal and merge glides for players who find the motion uncomfortable.
+## Skips the motion a player can watch: the card deal and merge, every hover and row
+## slide, the intent and HUD fades, the skill callout, the outline glow, and the result
+## cutscene.
 static var reduced_motion: bool = false
-## Suppresses the bright hit and auto-select flashes for photosensitive players.
+## Suppresses the bright bursts: the hit and shield flashes, the auto-select highlight,
+## the Moxie cast ripple and the death shatter's beam.
 static var reduce_flashes: bool = false
-## Draws the battle log in a brighter, easier-to-read colour.
+## Brightens the text a player has to read over art: the battle log, the top-bar
+## tooltip, the skill callout and an enemy's intent badge.
 static var high_contrast_text: bool = false
 ## UI text and control scale, as a multiplier of the shipped layout.
 static var ui_scale: float = 1.0
