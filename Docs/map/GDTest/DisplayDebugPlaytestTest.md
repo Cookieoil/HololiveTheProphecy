@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayDebugPlaytestTest.gd` — `class_name DisplayDebugPlaytestTest` extends `GdUnitTestSuite`
 
-`243` lines · [back to the map](../../CODEBASE_MAP.md)
+`287` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the tester's own route to a vertical-monitor reproduction. The point of the Screen tab's display tools is that somebody with a second, differently shaped…
 - L35 `class SpyBackend extends DisplayWindowBackend` (members are not indexed)
@@ -26,20 +26,22 @@ Public API:
 - L82-86 `before_test() -> void`
 - L89-99 `after_test() -> void`
 - L105-120 `test_the_screen_tab_reports_the_monitor_the_window_is_on() -> void` — The readout has to describe the display the game is on, because it is the thing a tester reads to tell a small soft picture from a wrong one.
-- L127-150 `test_the_portrait_tool_asks_for_a_screen_shaped_window_and_a_reset() -> void` — The reproduction: the click reaches the tool and the window is asked to become screen-shaped, which is what gives the canvas the sub-1.0 scale a vertical monito…
-- L155-163 `test_the_display_tools_are_not_gated_by_the_turn_loop() -> void` — Every display tool must stay usable while the board is still animating: the moment somebody wants to look at a monitor hop is not the moment the turn loop happe…
+- L127-154 `test_the_density_row_forces_the_factor_and_returns_to_the_policy() -> void` — The density row is the tester's own comparison - two atlases on one surface - and it sits at the bottom of the Screen tab, so a collapsed hit box or a popup foo…
+- L161-184 `test_the_portrait_tool_asks_for_a_screen_shaped_window_and_a_reset() -> void` — The reproduction: the click reaches the tool and the window is asked to become screen-shaped, which is what gives the canvas the sub-1.0 scale a vertical monito…
+- L189-197 `test_the_display_tools_are_not_gated_by_the_turn_loop() -> void` — Every display tool must stay usable while the board is still animating: the moment somebody wants to look at a monitor hop is not the moment the turn loop happe…
 
 Private:
-- L166-181 `_open`
-- L184-188 `_dismiss_consent`
-- L191-205 `_open_screen_tab`
-- L208-210 `_frames`
-- L214-219 `_canvas_scale`
-- L222-227 `_wait_for_player_action`
-- L230-233 `_tab_container`
-- L236-242 `_remove_tree`
+- L200-215 `_open`
+- L218-222 `_dismiss_consent`
+- L225-239 `_open_screen_tab`
+- L242-244 `_frames`
+- L248-253 `_canvas_scale`
+- L258-263 `_oversampling_button`
+- L266-271 `_wait_for_player_action`
+- L274-277 `_tab_container`
+- L280-286 `_remove_tree`
 
-Uses: AccessibilityProfile, BattleScene, DebugMenuPopup, DisplayOptionBinding, DisplayWindowBackend, GameState, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, BattleScene, DebugMenuPopup, DisplayOptionBinding, DisplayWindowBackend, FontOversampling, GameState, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

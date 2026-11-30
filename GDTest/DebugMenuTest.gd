@@ -312,6 +312,34 @@ func test_result_previews_live_in_their_own_tab() -> void:
 	assert_int(units_index).is_greater_equal(0)
 	if units_index >= 0:
 		assert_object(_find_button(tabs.get_child(units_index), "Preview victory")).is_null()
+
+
+## The atlas-density row is generated from OVERSAMPLING_TITLES, so a factor that is advertised
+## without a button - or a button whose payload names a different factor - is a row a tester
+## cannot actually compare. The real clicks are locked in DisplayDebugPlaytestTest; this pins
+## the row's contents.
+func test_the_density_row_offers_every_advertised_factor() -> void:
+	var popup: DebugMenuPopup = DebugMenuPopup.new()
+	add_child(popup)
+	popup.refresh(_snapshot(), _targets())
+	var tabs: TabContainer = _find_tab_container(popup)
+	assert_object(tabs).is_not_null()
+	if tabs == null:
+		return
+	var screen_index: int = _tab_index(tabs, "Screen")
+	assert_int(screen_index).is_greater_equal(0)
+	if screen_index < 0:
+		return
+	var screen_page: Node = tabs.get_child(screen_index)
+	assert_int(DebugMenuPopup.OVERSAMPLING_TITLES.size()).is_greater(1)
+	for factor: float in DebugMenuPopup.OVERSAMPLING_TITLES:
+		var title: String = str(DebugMenuPopup.OVERSAMPLING_TITLES[factor])
+		assert_object(_find_button(screen_page, title)).is_not_null()
+		var raw: Variant = popup.oversampling_buttons.get(factor)
+		assert_bool(raw is Button).is_true()
+		if raw is Button:
+			var advertised: Button = raw
+			assert_str(advertised.text).is_equal(title)
 #endregion
 
 

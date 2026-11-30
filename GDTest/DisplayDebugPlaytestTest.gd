@@ -120,6 +120,40 @@ func test_the_screen_tab_reports_the_monitor_the_window_is_on() -> void:
 	assert_bool(snapshot.has("oversampling")).is_true()
 
 
+## The density row is the tester's own comparison - two atlases on one surface - and it sits at
+## the bottom of the Screen tab, so a collapsed hit box or a popup footer drawn over it is
+## invisible to every gate but this one. The clicks are real pointer events and the factor is
+## read back from the window the engine is drawing.
+func test_the_density_row_forces_the_factor_and_returns_to_the_policy() -> void:
+	var scene: BattleScene = await _open()
+	var popup: DebugMenuPopup = await _open_screen_tab(scene)
+	assert_object(popup).is_not_null()
+	if popup == null:
+		return
+	var display: DisplayOptionBinding = scene.display_options
+	display.window_backend = SpyBackend.new()
+	var forced: Button = _oversampling_button(popup, 1.0)
+	var automatic: Button = _oversampling_button(popup, 0.0)
+	assert_object(forced).is_not_null()
+	assert_object(automatic).is_not_null()
+	if forced == null or automatic == null:
+		return
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(forced))).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(forced))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_float(get_tree().root.oversampling_override).is_equal(1.0)
+	assert_str(popup.display_label.text).contains("forced")
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(automatic))).is_true()
+	await _frames(SETTLE_FRAMES)
+	var expected: float = FontOversampling.for_scale(
+		get_tree().root.get_final_transform().get_scale().x
+	)
+	assert_float(get_tree().root.oversampling_override).is_equal(expected)
+	assert_str(popup.display_label.text).contains("auto")
+
+
 ## The reproduction: the click reaches the tool and the window is asked to become screen-shaped,
 ## which is what gives the canvas the sub-1.0 scale a vertical monitor produces. The display is
 ## a spy rather than the engine's own, so this holds on a headless runner and still proves the
@@ -217,6 +251,16 @@ func _canvas_scale(display: DisplayOptionBinding) -> float:
 		var value: float = raw
 		return value
 	return 0.0
+
+
+# The real button the Screen tab built for a factor, so the test clicks what a tester clicks
+# instead of reconstructing one from the payload.
+func _oversampling_button(popup: DebugMenuPopup, factor: float) -> Button:
+	var raw: Variant = popup.oversampling_buttons.get(factor)
+	if raw is Button:
+		var button: Button = raw
+		return button
+	return null
 
 
 func _wait_for_player_action() -> void:

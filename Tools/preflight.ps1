@@ -8,6 +8,7 @@
 #   pwsh -File Tools/preflight.ps1 -SkipIndexCheck    # leave Docs/ alone
 #   pwsh -File Tools/preflight.ps1 -Snapshots         # also render UI snapshots
 #   pwsh -File Tools/preflight.ps1 -Playtest          # also play the UI with real input
+#   pwsh -File Tools/preflight.ps1 -FontProbe         # also measure text sharpness at 0.9375
 #   pwsh -File Tools/preflight.ps1 -Review            # also review the branch vs origin/main
 #
 # Exits 0 when every gate is green, 1 otherwise.
@@ -17,6 +18,7 @@ param(
     [switch]$SkipIndexCheck,
     [switch]$Snapshots,
     [switch]$Playtest,
+    [switch]$FontProbe,
     [switch]$Review
 )
 
@@ -293,6 +295,26 @@ if ($Playtest) {
     }
     else {
         Write-Host 'PASSED: UI playtest (reports/ui-playtest/)' -ForegroundColor Green
+    }
+}
+
+# -FontProbe measures text sharpness where it goes wrong: a 1280-wide design canvas on a
+# 1200 px panel is drawn at 0.9375, and the engine's automatic font oversampling follows that
+# scale down, so a 12 px caption is rasterised below one physical pixel per stem. The probe
+# renders that shape twice - automatic density, then the shipped FontOversampling policy -
+# and fails unless the policy is clearly crisper. Off by default like -Snapshots, because it
+# opens a window; the CI `project` job runs `-- --gate` on every pull request.
+if ($FontProbe) {
+    Write-Host ''
+    Write-Host '=== Font sharpness (rendered) ===' -ForegroundColor Cyan
+    $probeArgs = @('--audio-driver', 'Dummy', '--position', '-4000,-4000', '--fixed-fps', '60', '--path', '.', 'res://Tools/font_probe.tscn', '--', '--gate')
+    $probe = Start-Process -FilePath $godotExe -ArgumentList $probeArgs -NoNewWindow -Wait -PassThru
+    if ($probe.ExitCode -ne 0) {
+        Write-Host ('FAILED (exit ' + $probe.ExitCode + '): Font sharpness') -ForegroundColor Red
+        $failed += 'Font sharpness'
+    }
+    else {
+        Write-Host 'PASSED: Font sharpness (reports/font-probe/)' -ForegroundColor Green
     }
 }
 

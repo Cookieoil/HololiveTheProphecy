@@ -64,11 +64,15 @@ const CMD_SET_FLAG: String = "set_flag"                   # { name: String, enab
 ## Window and display tools. Sent on `display_tool_requested`, not on
 ## `debug_command_requested`, because they move the window rather than the battle.
 ## Payloads: next monitor `{}`, portrait test `{}`, reset window `{}`, oversampling
-## `{ value: float }` (0 restores the automatic factor).
+## `{ value: float }` (0 restores the shipped atlas density policy).
 const CMD_DISPLAY_NEXT_MONITOR: String = "display_next_monitor"
 const CMD_DISPLAY_PORTRAIT: String = "display_portrait"
 const CMD_DISPLAY_RESET: String = "display_reset"
 const CMD_DISPLAY_OVERSAMPLING: String = "display_oversampling"
+## The atlas densities the Screen tab offers, with the label each button wears. The policy in
+## Core/Graphics/FontOversampling.gd picks one of these for the canvas by itself; the row exists
+## so a tester can hold two of them side by side on the same surface.
+const OVERSAMPLING_TITLES: Dictionary = {0.0: "auto", 1.0: "1.0", 1.5: "1.5", 2.0: "2.0"}
 
 ## Amounts the quick action buttons apply.
 const DAMAGE_STEP: int = 5
@@ -111,6 +115,9 @@ var display_label: Label
 var next_monitor_button: Button
 var portrait_button: Button
 var reset_window_button: Button
+## The Font oversampling row, keyed by the factor each button forces (0.0 = the shipped
+## policy), exposed for the same reason: a real click is the only proof the row is reachable.
+var oversampling_buttons: Dictionary = {}
 #endregion
 
 #region Private Variables
@@ -510,10 +517,14 @@ func _build_screen_tab(tabs: TabContainer) -> void:
 	var factor_row := HBoxContainer.new()
 	factor_row.add_theme_constant_override("separation", 4)
 	page.add_child(factor_row)
-	factor_row.add_child(_make_tool_button("auto", CMD_DISPLAY_OVERSAMPLING, {"value": 0.0}))
-	factor_row.add_child(_make_tool_button("1.0", CMD_DISPLAY_OVERSAMPLING, {"value": 1.0}))
-	factor_row.add_child(_make_tool_button("1.5", CMD_DISPLAY_OVERSAMPLING, {"value": 1.5}))
-	factor_row.add_child(_make_tool_button("2.0", CMD_DISPLAY_OVERSAMPLING, {"value": 2.0}))
+	for factor: float in DebugMenuPopup.OVERSAMPLING_TITLES:
+		var button := _make_tool_button(
+			str(DebugMenuPopup.OVERSAMPLING_TITLES[factor]),
+			CMD_DISPLAY_OVERSAMPLING,
+			{"value": factor}
+		)
+		factor_row.add_child(button)
+		oversampling_buttons[factor] = button
 
 
 # Staged feature flags (Core/FeatureFlags.gd): flip one for this run to see what it
@@ -674,7 +685,7 @@ func _display_text(snapshot: Dictionary) -> String:
 		return "no display"
 	var monitor: Vector2i = _snap_vec(snapshot, "monitor_size")
 	var window: Vector2i = _snap_vec(snapshot, "window_size")
-	var forced: bool = _snap_float(snapshot, "oversampling_override", 0.0) > 0.0
+	var forced: bool = _snap_float(snapshot, "oversampling_choice", 0.0) > 0.0
 	var locked: String = "  [editor]" if snapshot.get("embedded", false) == true else ""
 	return "Monitor %d/%d  %s %dx%d\nWindow %dx%d  canvas %.2f  ui %.2f\noversampling %.2f %s  aspect %s%s" % [
 		_snap_int(snapshot, "monitor_index", 0) + 1,

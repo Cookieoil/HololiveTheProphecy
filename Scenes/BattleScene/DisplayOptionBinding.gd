@@ -34,6 +34,13 @@ extends RefCounted
 ## atlas the previous monitor produced. The two halves are written separately because the aspect
 ## belongs to the display record and the UI scale to the accessibility record.
 ##
+## The third half is the atlas density. A canvas drawn below 1:1 - which is every resolution a
+## 1200 px wide panel accepts, because the design frame is 1280 wide - makes the engine
+## rasterise a 12 px caption at 11.25 px, and text that small has no room for a stem. So the
+## density is not left to the engine's automatic value: every write of the canvas contract is
+## followed by one that asks for `FontOversampling.for_scale()`, which supersamples the atlas
+## instead of undersampling it (Core/Graphics/FontOversampling.gd carries the measurements).
+##
 ## Window and VSync calls are skipped on a headless DisplayServer, and the window calls are
 ## also skipped when both records came from a scratch folder: the tooling runners pin a
 ## 1280x720 window, park it off-screen and hold a fixed frame delta, so a record they own must
@@ -91,12 +98,12 @@ var _applying: bool = false
 # The display record as it was before the mode change being confirmed, so the answer can put
 # it back without also undoing the VSync or MSAA the player changed earlier in the same visit.
 var _pending_revert: Dictionary = {}
-# True when both records came from a scratch folder (BattleScene.display_settings_dir_override),
-# which means a tooling runner owns them. A runner pins its own window - the snapshot capture
-# asserts 1280x720 and the playtest parks the window off-screen - so a fake record must not be
-# made real on the desktop of whoever ran it.
+# True when both records came from a scratch folder (BattleScene.display_settings_dir_override):
+# a tooling runner pins its own window, so the fake record it owns must not be made real.
 var _scratch_records: bool = false
 var _settle: bool = false
+# The tester's own atlas density, or FontOversampling.AUTOMATIC to let the policy decide.
+var _oversampling_choice: float = FontOversampling.AUTOMATIC
 #endregion
 
 #region Lifecycle Methods
@@ -201,7 +208,9 @@ func restore_defaults() -> void:
 ## debug tools after they move it. Only what is actually wrong is corrected: the monitor the
 ## window is really on is adopted into the record, a window that no longer fits its monitor is
 ## cut down to fit, and the canvas contract is written again so the text rasterises for the
-## surface it has landed on. A window that still fits where the player put it is left there.
+## surface it has landed on - the letterbox mode, the UI scale and the atlas density, all
+## re-derived for the scale the window came out at. A window that still fits where the player
+## put it is left there.
 ##
 ## Cheap and idempotent - writing a value the window already has raises no notification - so
 ## the keeper can call it on every burst without starting another one. The first resync after
@@ -224,13 +233,15 @@ func resync() -> void:
 	_reconcile_window()
 	_apply_content_aspect()
 	_apply_ui_scale()
+	_apply_oversampling()
 	_refresh_debug_menu()
 	_applying = false
 
 
 ## The window's live display state, as the debug palette shows it: which monitor it is on,
-## what shape that monitor and the window are, the scale the canvas is drawn at, and the font
-## oversampling factor the engine is really rasterising with.
+## what shape that monitor and the window are, the scale the canvas is drawn at, the font
+## oversampling factor the engine is really rasterising with, and whether that factor is the
+## tester's own choice or the one FontOversampling picked for this scale.
 func display_snapshot() -> Dictionary:
 	var window: Window = _window()
 	var monitor_index: int = 0
@@ -261,6 +272,7 @@ func display_snapshot() -> Dictionary:
 		"ui_scale": accessibility.scale_factor(),
 		"oversampling": oversampling,
 		"oversampling_override": window.oversampling_override if window != null else 0.0,
+		"oversampling_choice": _oversampling_choice,
 		"content_aspect": DisplayModePlan.aspect_for(settings.aspect_ratio),
 		"fullscreen": settings.fullscreen,
 		"embedded": _embedded(),
@@ -284,10 +296,11 @@ func handle_display_tool(command: String, args: Dictionary) -> void:
 		DebugMenuPopup.CMD_DISPLAY_RESET:
 			window_backend.apply_for(settings)
 		DebugMenuPopup.CMD_DISPLAY_OVERSAMPLING:
-			window_backend.set_oversampling(_window(), _to_float(args.get("value"), 0.0))
+			_oversampling_choice = _to_float(args.get("value"), FontOversampling.AUTOMATIC)
 	if _feature_active():
 		_apply_content_aspect()
 		_apply_ui_scale()
+	_apply_oversampling()
 	_refresh_debug_menu()
 
 #endregion
@@ -362,6 +375,7 @@ func _apply_graphics() -> void:
 	_apply_vsync()
 	Engine.max_fps = settings.fps_limit
 	_apply_msaa()
+	_apply_oversampling()
 	_applying = false
 
 
@@ -448,6 +462,7 @@ func _apply_accessibility() -> void:
 	AccessibilityProfile.apply(accessibility)
 	_apply_log_contrast()
 	_apply_ui_scale()
+	_apply_oversampling()
 	_refresh_unit_accessibility()
 
 
@@ -482,6 +497,21 @@ func _apply_ui_scale() -> void:
 	if window == null:
 		return
 	window_backend.set_ui_scale(window, accessibility.scale_factor())
+
+
+# Not gated on `_canvas_writable()`: it moves no window, and a capture must show the real text.
+func _apply_oversampling() -> void:
+	if window_backend == null or window_backend.is_headless():
+		return
+	var window: Window = _window()
+	if window == null or not is_instance_valid(window):
+		return
+	var factor: float = FontOversampling.resolved(
+		_oversampling_choice, window.get_final_transform().get_scale().x
+	)
+	if is_equal_approx(window.oversampling_override, factor):
+		return
+	window_backend.set_oversampling(window, factor)
 
 
 func _canvas_writable() -> bool:
