@@ -203,7 +203,7 @@ func test_the_graphics_page_names_the_monitor_it_opens_on() -> void:
 	assert_object(graphics).is_not_null()
 	if graphics == null:
 		return
-	var option: OptionButton = graphics.display_option
+	var option: CanvasDropdown = graphics.display_option
 	assert_object(option).is_not_null()
 	if option == null:
 		return

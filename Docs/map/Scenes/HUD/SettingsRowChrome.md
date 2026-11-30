@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsRowChrome.gd` — `class_name SettingsRowChrome` extends `RefCounted`
 
-`236` lines · [back to the map](../../../CODEBASE_MAP.md)
+`254` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Shared row chrome for the record-backed options pages. Graphics and Accessibility are two pages of one window, so a setting on either page has to be the same wi…
 
@@ -33,26 +33,28 @@ Constants:
 - L46 `INACTIVE_ALPHA: float = 0.4` — How far a control that is waiting on another setting is dimmed.
 - L47 `STEP_PREV_TEXT: String = "<"`
 - L48 `STEP_NEXT_TEXT: String = ">"`
+- L51 `ARROW_INSET: float = 16.0` — Room a dropdown keeps on its right for the arrow it draws, so a long entry elides before the arrow instead of running underneath it.
 
 Public API:
-- L53-60 `static add_section(page: VBoxContainer, title: String) -> Label` — Opens a group under a heading, the way the Hotkeys page opens one above its tiles.
-- L68-81 `static add_row(page: VBoxContainer, caption: String, tooltip: String) -> HBoxContainer` — Adds one setting row and returns it, so the caller puts its control in the column. The caption keeps the pointer (MOUSE_FILTER_PASS) instead of ignoring it: the…
-- L90-96 `static make_check(tooltip: String) -> CheckBox` — An on/off switch for a row's control column. The project theme has no checkbox icons of its own, and the built-in unchecked box is drawn in the panel's own near…
-- L100-106 `static make_dropdown(tooltip: String) -> OptionButton` — A dropdown sized to the control column and wearing the same chrome as the switches.
-- L111-122 `static make_stepper(row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer` — The `<` value `>` control every cyclic option uses, added to `row` and returned with its arrows at child 0 and 2 and its value label at child 1.
-- L126-134 `static make_step_button(text: String, tooltip: String, handler: Callable) -> Button` — One arrow of a stepper.
-- L138-145 `static make_readout(width: float) -> Label` — A right-aligned value label, the same shape the Sound page gives its readouts.
-- L163-174 `static wrap_scrollable(page: Control, title: String) -> ScrollContainer` — Wraps a page so its rows scroll instead of being clipped when the window is shorter than they are. The UI-scale setting offers 150%, which on a 720p screen leav…
-- L180-184 `static style_control(control: Control) -> void` — Gives a button-shaped control the panel's chrome, so it is the same surface as a keycap instead of a rounded widget from the built-in theme - and makes it a rea…
-- L190-191 `static attach_focus_ring(control: Control) -> void` — Puts the window's focus ring on a control built outside this file - a slider, an icon button, the window's own footer - so every focusable thing in the window i…
+- L56-63 `static add_section(page: VBoxContainer, title: String) -> Label` — Opens a group under a heading, the way the Hotkeys page opens one above its tiles.
+- L71-84 `static add_row(page: VBoxContainer, caption: String, tooltip: String) -> HBoxContainer` — Adds one setting row and returns it, so the caller puts its control in the column. The caption keeps the pointer (MOUSE_FILTER_PASS) instead of ignoring it: the…
+- L93-99 `static make_check(tooltip: String) -> CheckBox` — An on/off switch for a row's control column. The project theme has no checkbox icons of its own, and the built-in unchecked box is drawn in the panel's own near…
+- L108-114 `static make_dropdown(tooltip: String) -> CanvasDropdown` — A dropdown sized to the control column and wearing the same chrome as the switches. It is `CanvasDropdown` rather than an `OptionButton` because the engine's ow…
+- L119-124 `static style_dropdown(dropdown: CanvasDropdown) -> void` — The dropdown's chrome: the control box every other row uses, with the right margin widened so the arrow `CanvasDropdown` draws has room of its own and a long en…
+- L129-140 `static make_stepper(row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer` — The `<` value `>` control every cyclic option uses, added to `row` and returned with its arrows at child 0 and 2 and its value label at child 1.
+- L144-152 `static make_step_button(text: String, tooltip: String, handler: Callable) -> Button` — One arrow of a stepper.
+- L156-163 `static make_readout(width: float) -> Label` — A right-aligned value label, the same shape the Sound page gives its readouts.
+- L181-192 `static wrap_scrollable(page: Control, title: String) -> ScrollContainer` — Wraps a page so its rows scroll instead of being clipped when the window is shorter than they are. The UI-scale setting offers 150%, which on a 720p screen leav…
+- L198-202 `static style_control(control: Control) -> void` — Gives a button-shaped control the panel's chrome, so it is the same surface as a keycap instead of a rounded widget from the built-in theme - and makes it a rea…
+- L208-209 `static attach_focus_ring(control: Control) -> void` — Puts the window's focus ring on a control built outside this file - a slider, an icon button, the window's own footer - so every focusable thing in the window i…
 
 Private:
-- L196-203 `_make_value_label`
-- L206-216 `_control_box`
-- L219-226 `_control_fill`
-- L229-234 `_control_edge`
+- L214-221 `_make_value_label`
+- L224-234 `_control_box`
+- L237-244 `_control_fill`
+- L247-252 `_control_edge`
 
-Uses: DebugMenuPopup, HotkeysTabView
-Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd
+Uses: CanvasDropdown, DebugMenuPopup, HotkeysTabView
+Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 

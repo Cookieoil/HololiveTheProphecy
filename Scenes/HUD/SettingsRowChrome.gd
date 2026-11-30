@@ -46,6 +46,9 @@ const VALUE_COLOR: Color = DebugMenuPopup.READOUT_COLOR
 const INACTIVE_ALPHA: float = 0.4
 const STEP_PREV_TEXT: String = "<"
 const STEP_NEXT_TEXT: String = ">"
+## Room a dropdown keeps on its right for the arrow it draws, so a long entry elides before the
+## arrow instead of running underneath it.
+const ARROW_INSET: float = 16.0
 #endregion
 
 #region Public Methods
@@ -97,13 +100,28 @@ static func make_check(tooltip: String) -> CheckBox:
 
 
 ## A dropdown sized to the control column and wearing the same chrome as the switches.
-static func make_dropdown(tooltip: String) -> OptionButton:
-	var dropdown := OptionButton.new()
+##
+## It is `CanvasDropdown` rather than an `OptionButton` because the engine's own list is an embedded
+## popup window, resampled onto the board at whatever scale the canvas is drawn at - soft text on
+## any monitor that is not exactly the 1280x720 design frame. `Scenes/HUD/CanvasDropdown.gd` draws
+## the list on the board instead.
+static func make_dropdown(tooltip: String) -> CanvasDropdown:
+	var dropdown := CanvasDropdown.new()
 	dropdown.tooltip_text = tooltip
 	dropdown.custom_minimum_size = Vector2(CONTROL_WIDTH, 0.0)
 	dropdown.size_flags_horizontal = Control.SIZE_SHRINK_END
-	style_control(dropdown)
+	style_dropdown(dropdown)
 	return dropdown
+
+
+## The dropdown's chrome: the control box every other row uses, with the right margin widened so
+## the arrow `CanvasDropdown` draws has room of its own and a long entry elides before it.
+static func style_dropdown(dropdown: CanvasDropdown) -> void:
+	style_control(dropdown)
+	for state: String in CONTROL_STATES:
+		var box: StyleBoxFlat = _control_box(state)
+		box.content_margin_right = ARROW_INSET
+		dropdown.add_theme_stylebox_override(state, box)
 
 
 ## The `<` value `>` control every cyclic option uses, added to `row` and returned with

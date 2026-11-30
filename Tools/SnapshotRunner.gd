@@ -192,6 +192,12 @@ func _capture_graphics_tab(scene: BattleScene) -> void:
 		return
 	await _settle()
 	_shot("05f_settings_graphics.png")
+	# The list a page's dropdown draws on the board, captured open: it is judged by its type alone.
+	scene.settings_popup.graphics_view.aspect_option.open()
+	await _settle()
+	_shot("05h_settings_dropdown.png")
+	scene.settings_popup.graphics_view.aspect_option.close()
+	await _settle()
 
 
 func _capture_accessibility_tab(scene: BattleScene) -> void:
@@ -299,7 +305,6 @@ func _capture_unit_bars(scene: BattleScene) -> void:
 		_fail("the board has no ally UnitUI to drive the health bar with")
 		return
 
-	# The shipped board has three allies, so each of the three states gets its own bar.
 	_drive_shield_gain(allies[0])
 	_drive_heal_and_badges(allies[mini(1, allies.size() - 1)])
 	_drive_damage_chip(allies[mini(2, allies.size() - 1)])

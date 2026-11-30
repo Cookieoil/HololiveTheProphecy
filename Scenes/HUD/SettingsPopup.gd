@@ -92,6 +92,10 @@ const CORNER_RADIUS: int = 0
 const BORDER_WIDTH: int = 2
 const ROW_SEPARATION: int = 8
 const FOOTER_BUTTON_SIZE: Vector2 = Vector2(110.0, 30.0)
+## The canvas layer a page's dropdown list is drawn on. Above this window (25) so a list is never
+## cut off by the page that holds it, and below the result cutscene (30) and the consent gate (35),
+## because a list must never cover the two surfaces that own the screen.
+const DROPDOWN_LAYER: int = 27
 ## The thin outline the Apply button wears while the mix has unsaved changes.
 const APPLY_OUTLINE_WIDTH: int = 1
 const APPLY_OUTLINE_COLOR: Color = Color(1.0, 1.0, 1.0, 0.9)
@@ -137,6 +141,8 @@ var accessibility_view: AccessibilityTabView
 #region Private Variables
 var _tabs: TabContainer
 var _dragging: bool = false
+var _dropdown_layer: CanvasLayer
+var _dropdown_host: Control
 # True once the player has changed something, so the Apply button wears its
 # outline. Cleared when the window opens and when Apply is pressed.
 var _dirty: bool = false
@@ -152,6 +158,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_seat_centered()
 	_build_layout()
+	_build_dropdown_host()
 	_apply_chrome()
 
 
@@ -342,11 +349,8 @@ func _fit_to_viewport() -> void:
 	_settle_on_screen.call_deferred()
 
 
-# The size the panel ends up with is the container's answer, not the one `_fit_to_viewport()`
-# asked for: a page whose rows need more room than the target leaves the panel larger than
-# `custom_minimum_size`, and a centre-anchored panel that large hangs off both edges - taking the
-# X and the footer buttons with it. So the clamp is re-run against the panel's own rect once the
-# layout has run, which is the only moment that rect is real.
+# The page's rows decide the panel's real size, not `_fit_to_viewport()`, so the clamp runs again
+# once layout has settled - the only moment that rect is real.
 func _settle_on_screen() -> void:
 	if not visible or not is_inside_tree():
 		return
@@ -387,6 +391,26 @@ func _apply_chrome() -> void:
 	box.content_margin_top = float(PADDING)
 	box.content_margin_bottom = float(PADDING)
 	add_theme_stylebox_override("panel", box)
+
+
+# Built here, not by the widgets: the pages sit in a ScrollContainer that clips, so a list opened
+# near the bottom of the Graphics page would be cut in half. A CanvasLayer is not a Control.
+func _build_dropdown_host() -> void:
+	_dropdown_layer = CanvasLayer.new()
+	_dropdown_layer.name = "SettingsDropdownLayer"
+	_dropdown_layer.layer = DROPDOWN_LAYER
+	add_child(_dropdown_layer)
+	_dropdown_host = Control.new()
+	_dropdown_host.name = "SettingsDropdownHost"
+	_dropdown_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dropdown_layer.add_child(_dropdown_host)
+	_dropdown_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _tabs == null:
+		return
+	for node: Node in _tabs.find_children("*", "CanvasDropdown", true, false):
+		var dropdown: CanvasDropdown = node as CanvasDropdown
+		if dropdown != null:
+			dropdown.attach_host(_dropdown_host)
 
 
 func _tab_strip() -> TabBar:
@@ -565,8 +589,6 @@ func _set_page_hidden(title: String, hidden: bool) -> void:
 			return
 
 
-# Marks the mix as changed and repaints the Apply button, so the outline appears
-# the moment the player touches a slider and disappears once they have saved.
 func _set_dirty(value: bool) -> void:
 	if _dirty == value:
 		return
@@ -574,8 +596,6 @@ func _set_dirty(value: bool) -> void:
 	_style_apply_button()
 
 
-# A thin white outline, drawn on top of whatever the theme already gives the
-# button, so Apply reads as "there is something to save" without changing shape.
 func _style_apply_button() -> void:
 	if apply_button == null:
 		return

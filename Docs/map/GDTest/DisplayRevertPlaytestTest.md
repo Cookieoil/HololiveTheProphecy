@@ -42,7 +42,7 @@ Private:
 - L278-281 `_tab_container`
 - L284-292 `_remove_tree`
 
-Uses: AccessibilityProfile, BattleScene, DisplayOptionBinding, DisplayRevertDialog, GameState, GraphicsTabView, SettingsPopup, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, BattleScene, CanvasDropdown, DisplayOptionBinding, DisplayRevertDialog, GameState, GraphicsTabView, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

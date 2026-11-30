@@ -45,11 +45,11 @@ const EDITOR_NOTICE_TEXT: String = (
 ## The Fullscreen switch, exposed so tooling can click the real control.
 var fullscreen_check: CheckBox
 ## The monitor dropdown.
-var display_option: OptionButton
+var display_option: CanvasDropdown
 ## The windowed-resolution dropdown.
-var resolution_option: OptionButton
+var resolution_option: CanvasDropdown
 ## The aspect-ratio dropdown.
-var aspect_option: OptionButton
+var aspect_option: CanvasDropdown
 ## The window-resizing switch.
 var resizing_check: CheckBox
 ## The notice that explains why the window options are locked, shown only while the game runs

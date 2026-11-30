@@ -20,9 +20,9 @@ Constants:
 
 State:
 - L46 `fullscreen_check: CheckBox` — The Fullscreen switch, exposed so tooling can click the real control.
-- L48 `display_option: OptionButton` — The monitor dropdown.
-- L50 `resolution_option: OptionButton` — The windowed-resolution dropdown.
-- L52 `aspect_option: OptionButton` — The aspect-ratio dropdown.
+- L48 `display_option: CanvasDropdown` — The monitor dropdown.
+- L50 `resolution_option: CanvasDropdown` — The windowed-resolution dropdown.
+- L52 `aspect_option: CanvasDropdown` — The aspect-ratio dropdown.
 - L54 `resizing_check: CheckBox` — The window-resizing switch.
 - L57 `editor_notice: Label` — The notice that explains why the window options are locked, shown only while the game runs inside the editor's embedded game window. Exposed so a test can read…
 - L59 `vsync_prev: Button` — The VSync stepper's arrows and its value label.
@@ -79,7 +79,7 @@ Private:
 - L410-411 `_on_msaa_prev`
 - L414-415 `_on_msaa_next`
 
-Uses: GraphicsSettings, SettingsRowChrome
-Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Uses: CanvasDropdown, GraphicsSettings, SettingsRowChrome
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 
