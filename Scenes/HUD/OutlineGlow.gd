@@ -21,6 +21,12 @@ static var _silhouette_mipmap_cache: Dictionary[Variant, Texture2D] = {}
 var glow_bleed: float = 15.0
 var frame_corner_radius: float = 8.0
 
+## How long the glow takes to bloom in and to fade out.
+const FADE_IN_TIME: float = 0.14
+const FADE_OUT_TIME: float = 0.12
+## The scrolling energy texture's speed, matching both glow shaders' shipped default.
+const FLOW_SPEED: float = 0.20
+
 var _mat: ShaderMaterial
 var _canvas_group: CanvasGroup
 var _fade_tween: Tween
@@ -56,6 +62,7 @@ func _init() -> void:
 	_mat.shader = GLOW_SHADER
 	_mat.set_shader_parameter("flow_tex", _shared_flow_tex)
 	_mat.set_shader_parameter("intensity", 0.0)
+	refresh_motion()
 	material = _mat
 
 
@@ -68,10 +75,22 @@ func bind_canvas_group(group: CanvasGroup) -> void:
 	_mat.set_shader_parameter("flow_tex", _shared_flow_tex)
 	_mat.set_shader_parameter("glow_margin", glow_bleed)
 	_mat.set_shader_parameter("intensity", 0.0)
+	refresh_motion()
 
 	if _active and is_instance_valid(_canvas_group):
 		_apply_group_active_margins()
 		_canvas_group.material = _mat
+
+
+## Freezes the scrolling energy texture for a reduced-motion player and restores it for
+## everyone else. Colour and intensity are untouched: the glow still says what it always
+## said, it just stops moving. Re-applied after every accessibility change.
+func refresh_motion() -> void:
+	if _mat == null:
+		return
+	_mat.set_shader_parameter(
+		"flow_speed", 0.0 if AccessibilityProfile.reduced_motion else FLOW_SPEED
+	)
 
 
 func _ready() -> void:
@@ -138,10 +157,14 @@ func set_active(enabled: bool, preset: Preset = Preset.RUNETERRA_BLUE) -> void:
 			visible = true
 			_sync_size()
 		_fade_tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		_fade_tween.tween_method(_set_intensity, _get_intensity(), 1.0, 0.14)
+		_fade_tween.tween_method(
+			_set_intensity, _get_intensity(), 1.0, AccessibilityProfile.motion_duration(FADE_IN_TIME)
+		)
 	else:
 		_fade_tween = create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		_fade_tween.tween_method(_set_intensity, _get_intensity(), 0.0, 0.12)
+		_fade_tween.tween_method(
+			_set_intensity, _get_intensity(), 0.0, AccessibilityProfile.motion_duration(FADE_OUT_TIME)
+		)
 		_fade_tween.tween_callback(_on_fade_out_finished)
 
 

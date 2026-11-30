@@ -10,6 +10,17 @@ const SCREEN_MARGIN: float = 12.0
 ## Temporary toggle: category icon row in the tooltip header.
 const SHOW_CATEGORY_ICONS: bool = false
 
+## Shipped text colours. Kept as constants so the high-contrast pair below reads as a
+## deliberate second palette rather than a stray literal.
+const NORMAL_SUBTITLE: Color = Color(0.75, 0.80, 0.90)
+const NORMAL_BODY: Color = Color(0.93, 0.95, 0.98)
+const HIGH_CONTRAST_SUBTITLE: Color = Color(0.60, 0.96, 1.00)
+const HIGH_CONTRAST_BODY: Color = Color(1.00, 1.00, 1.00)
+## The slate's own alpha, lifted to fully opaque for a high-contrast reader so the
+## board behind the callout cannot tint the text.
+const PANEL_ALPHA: float = 0.97
+const PANEL_ALPHA_HIGH_CONTRAST: float = 1.0
+
 var icon_catalog: CardIconCatalog
 
 var _accent_color: Color = Color(0.49, 0.83, 0.99)
@@ -84,7 +95,7 @@ func _build_subtitle(content_w: float) -> Label:
 	_subtitle_label.custom_minimum_size = Vector2(content_w, 0.0)
 	_subtitle_label.size = Vector2(content_w, 0.0)
 	_subtitle_label.add_theme_font_size_override("font_size", 12)
-	_subtitle_label.add_theme_color_override("font_color", Color(0.75, 0.80, 0.90))
+	_subtitle_label.add_theme_color_override("font_color", NORMAL_SUBTITLE)
 	_subtitle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return _subtitle_label
 
@@ -110,7 +121,7 @@ func _build_body(content_w: float) -> RichTextLabel:
 	# Inline keyword icons ([img]) need a little vertical breathing room so the 16px glyph
 	# never touches the line above.
 	_body_rtl.add_theme_constant_override("line_separation", 3)
-	_body_rtl.add_theme_color_override("default_color", Color(0.93, 0.95, 0.98))
+	_body_rtl.add_theme_color_override("default_color", NORMAL_BODY)
 	_body_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return _body_rtl
 
@@ -163,7 +174,7 @@ func show_callout(data: Dictionary, anchor_rect: Rect2) -> void:
 
 	_accent_color = data.get("accent", Color(0.49, 0.83, 0.99))
 	_header_label.text = str(data.get("header", ""))
-	_header_label.add_theme_color_override("font_color", _accent_color.lightened(0.25))
+	_apply_text_contrast()
 
 	var sub := str(data.get("subtitle", ""))
 	_subtitle_label.text = sub
@@ -200,9 +211,8 @@ func show_callout(data: Dictionary, anchor_rect: Rect2) -> void:
 
 	queue_redraw()
 
-	if not was_visible:
-		if _open_tween != null and _open_tween.is_valid():
-			_open_tween.kill()
+	if not was_visible and not AccessibilityProfile.reduced_motion:
+		_kill_open_tween()
 		var slide_offset := -7.0 if _arrow_on_left else 7.0
 		position = Vector2(target_x + slide_offset, target_y)
 		modulate.a = 0.0
@@ -210,14 +220,45 @@ func show_callout(data: Dictionary, anchor_rect: Rect2) -> void:
 		_open_tween.tween_property(self, "position", Vector2(target_x, target_y), 0.11)
 		_open_tween.tween_property(self, "modulate:a", 1.0, 0.10)
 	else:
+		_kill_open_tween()
 		position = Vector2(target_x, target_y)
 		modulate.a = 1.0
 
 
 func hide_callout() -> void:
+	_kill_open_tween()
+	visible = false
+
+
+# One palette for the whole callout, so the four text surfaces can never disagree
+# about whether the player asked for high-contrast text. The footer carries no shipped
+# override, so it is handed one only while the option is on and dropped again after.
+func _apply_text_contrast() -> void:
+	var high_contrast: bool = AccessibilityProfile.high_contrast_text
+	_header_label.add_theme_color_override(
+		"font_color",
+		_accent_color.lightened(0.55) if high_contrast else _accent_color.lightened(0.25)
+	)
+	_subtitle_label.add_theme_color_override(
+		"font_color", HIGH_CONTRAST_SUBTITLE if high_contrast else NORMAL_SUBTITLE
+	)
+	_body_rtl.add_theme_color_override(
+		"default_color", HIGH_CONTRAST_BODY if high_contrast else NORMAL_BODY
+	)
+	if high_contrast:
+		_footer_rtl.add_theme_color_override("default_color", HIGH_CONTRAST_SUBTITLE)
+	else:
+		_footer_rtl.remove_theme_color_override("default_color")
+
+
+func _kill_open_tween() -> void:
 	if _open_tween != null and _open_tween.is_valid():
 		_open_tween.kill()
-	visible = false
+	_open_tween = null
+
+
+func _panel_alpha() -> float:
+	return PANEL_ALPHA_HIGH_CONTRAST if AccessibilityProfile.high_contrast_text else PANEL_ALPHA
 
 
 func _rebuild_category_icons(categories: PackedStringArray) -> void:
@@ -249,7 +290,7 @@ func _draw() -> void:
 	draw_rect(Rect2(box_rect.position + Vector2(0, 5), box_rect.size), Color(0, 0, 0, 0.48), true)
 
 	# Main slate panel + subtle top accent bar
-	var bg_col := Color(0.08, 0.09, 0.13, 0.97)
+	var bg_col := Color(0.08, 0.09, 0.13, _panel_alpha())
 	draw_rect(box_rect, bg_col, true)
 	draw_rect(Rect2(box_rect.position, Vector2(box_rect.size.x, 3.0)), _accent_color, true)
 	draw_rect(box_rect.grow(-1.0), Color(1.0, 1.0, 1.0, 0.06), false, 1.0)

@@ -32,6 +32,10 @@ const LINE_SEPARATION: int = 2
 ## Text colours. The slab itself is the tooltip theme's (HudTooltipTheme.tres).
 const TITLE_COLOR: Color = Color(0.55, 0.86, 1.0)
 const BODY_COLOR: Color = Color(0.80, 0.85, 0.93)
+## The same two for a high-contrast reader: both lines are lifted to near-white so the
+## description no longer sits close to the slab's own value.
+const TITLE_COLOR_CONTRAST: Color = Color(0.74, 0.96, 1.0)
+const BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
 #endregion
 
 
@@ -64,10 +68,13 @@ static func build_tooltip_content(for_text: String) -> Control:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", LINE_SEPARATION)
 
+	var high_contrast: bool = AccessibilityProfile.high_contrast_text
+	var title_color: Color = TITLE_COLOR_CONTRAST if high_contrast else TITLE_COLOR
+	var body_color: Color = BODY_COLOR_CONTRAST if high_contrast else BODY_COLOR
 	if not title.is_empty():
-		column.add_child(_build_label(title, TITLE_FONT_SIZE, TITLE_COLOR))
+		column.add_child(_build_label(title, TITLE_FONT_SIZE, title_color))
 	if not body.is_empty():
-		column.add_child(_build_label(body, BODY_FONT_SIZE, BODY_COLOR))
+		column.add_child(_build_label(body, BODY_FONT_SIZE, body_color))
 	return column
 #endregion
 

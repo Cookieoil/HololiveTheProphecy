@@ -19,7 +19,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
-| [`Core/Accessibility/AccessibilityProfile.gd`](map/Core/Accessibility/AccessibilityProfile.md) | `AccessibilityProfile` | 57 | The accessibility preferences currently in force, published… |
+| [`Core/Accessibility/AccessibilityProfile.gd`](map/Core/Accessibility/AccessibilityProfile.md) | `AccessibilityProfile` | 73 | The accessibility preferences currently in force, published… |
 | [`Core/Accessibility/AccessibilitySettings.gd`](map/Core/Accessibility/AccessibilitySettings.md) | `AccessibilitySettings` | 242 | The player's accessibility preferences: colour-blind correct… |
 | [`Core/Audio/AudioCue.gd`](map/Core/Audio/AudioCue.md) | `AudioCue` | 53 | One playable sound: the stream variants, the bus it belongs… |
 | [`Core/Audio/AudioSettings.gd`](map/Core/Audio/AudioSettings.md) | `AudioSettings` | 250 | The player's mixer settings, plus the maths that turns them… |
@@ -57,22 +57,22 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/BattleScene/BattleHotkeyController.gd`](map/Scenes/BattleScene/BattleHotkeyController.md) | `BattleHotkeyController` | 316 | Turns a key press into a battle decision, and keeps the keyb… |
 | [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 901 | extends GameUI, 2 signal(s), 17 export(s), 68 function(s) |
 | [`Scenes/BattleScene/ControllerOptionBinding.gd`](map/Scenes/BattleScene/ControllerOptionBinding.md) | `ControllerOptionBinding` | 144 | Owns the controller half of the options window: the Controll… |
-| [`Scenes/BattleScene/DisplayOptionBinding.gd`](map/Scenes/BattleScene/DisplayOptionBinding.md) | `DisplayOptionBinding` | 359 | Owns the display and accessibility halves of the options win… |
+| [`Scenes/BattleScene/DisplayOptionBinding.gd`](map/Scenes/BattleScene/DisplayOptionBinding.md) | `DisplayOptionBinding` | 366 | Owns the display and accessibility halves of the options win… |
 | [`Scenes/BattleScene/DisplayWindowBackend.gd`](map/Scenes/BattleScene/DisplayWindowBackend.md) | `DisplayWindowBackend` | 116 | Every window call one display change makes, in the one order… |
 | [`Scenes/BattleUnit/SpinePortrait.gd`](map/Scenes/BattleUnit/SpinePortrait.md) | `SpinePortrait` | 636 | extends Control, 3 signal(s), 28 export(s), 37 function(s) |
 | [`Scenes/BattleUnit/StatusIconCatalog.gd`](map/Scenes/BattleUnit/StatusIconCatalog.md) | `StatusIconCatalog` | 345 | Catalog for character buff/debuff status icons (separate fro… |
-| [`Scenes/BattleUnit/UnitHealthBar.gd`](map/Scenes/BattleUnit/UnitHealthBar.md) | `UnitHealthBar` | 553 | Owns the HP / shield bar of one `UnitUI`: the display lag be… |
+| [`Scenes/BattleUnit/UnitHealthBar.gd`](map/Scenes/BattleUnit/UnitHealthBar.md) | `UnitHealthBar` | 559 | Owns the HP / shield bar of one `UnitUI`: the display lag be… |
 | [`Scenes/BattleUnit/UnitStatusStrip.gd`](map/Scenes/BattleUnit/UnitStatusStrip.md) | `UnitStatusStrip` | 199 | Owns the status badge strip of one `UnitUI`: which statuses… |
-| [`Scenes/BattleUnit/UnitUI.gd`](map/Scenes/BattleUnit/UnitUI.md) | `UnitUI` | 868 | extends PanelContainer, 6 signal(s), 12 export(s), 57 functi… |
-| [`Scenes/Cards/CardAnimator.gd`](map/Scenes/Cards/CardAnimator.md) | `CardAnimator` | 578 | Owns the fake-3D deal flight and the two-card merge choreogr… |
+| [`Scenes/BattleUnit/UnitUI.gd`](map/Scenes/BattleUnit/UnitUI.md) | `UnitUI` | 899 | extends PanelContainer, 6 signal(s), 12 export(s), 58 functi… |
+| [`Scenes/Cards/CardAnimator.gd`](map/Scenes/Cards/CardAnimator.md) | `CardAnimator` | 580 | Owns the fake-3D deal flight and the two-card merge choreogr… |
 | [`Scenes/Cards/CardDrag.gd`](map/Scenes/Cards/CardDrag.md) | `CardDrag` | 12 | Payload for all card drag operations. Consumed by: CardUI (m… |
 | [`Scenes/Cards/CardIconCatalog.gd`](map/Scenes/Cards/CardIconCatalog.md) | `CardIconCatalog` | 14 | Central skill-type icon registry for cards / skill previews.… |
 | [`Scenes/Cards/CardUI.gd`](map/Scenes/Cards/CardUI.md) | `CardUI` | 871 | Visual representation of one Card in hand. Drag source (play… |
 | [`Scenes/Cards/ForgePlate.gd`](map/Scenes/Cards/ForgePlate.md) | `ForgePlate` | 137 | One of the two cards in a merge, drawn as a real fake-3D qua… |
 | [`Scenes/Cards/HandBar.gd`](map/Scenes/Cards/HandBar.md) | `HandBar` | 441 | Bottom-edge hand of cards. View-only: it animates, GameManag… |
 | [`Scenes/HUD/AccessibilityTabView.gd`](map/Scenes/HUD/AccessibilityTabView.md) | `AccessibilityTabView` | 245 | The Accessibility page of the options window: colour-blind c… |
-| [`Scenes/HUD/BattleOverlayController.gd`](map/Scenes/HUD/BattleOverlayController.md) | `BattleOverlayController` | 597 | Builds E1–E3 on the left, A1–A3 on the right, manages the to… |
-| [`Scenes/HUD/BattleResultOverlay.gd`](map/Scenes/HUD/BattleResultOverlay.md) | `BattleResultOverlay` | 374 | End-of-battle cutscene, staged like a big-budget result scre… |
+| [`Scenes/HUD/BattleOverlayController.gd`](map/Scenes/HUD/BattleOverlayController.md) | `BattleOverlayController` | 609 | Builds E1–E3 on the left, A1–A3 on the right, manages the to… |
+| [`Scenes/HUD/BattleResultOverlay.gd`](map/Scenes/HUD/BattleResultOverlay.md) | `BattleResultOverlay` | 381 | End-of-battle cutscene, staged like a big-budget result scre… |
 | [`Scenes/HUD/BattleResultPrompt.gd`](map/Scenes/HUD/BattleResultPrompt.md) | `BattleResultPrompt` | 179 | The end screen's action prompt, drawn the way big-budget men… |
 | [`Scenes/HUD/ColorblindOverlay.gd`](map/Scenes/HUD/ColorblindOverlay.md) | `ColorblindOverlay` | 72 | Full-screen colour-blind correction, drawn above every other… |
 | [`Scenes/HUD/ControllerTabView.gd`](map/Scenes/HUD/ControllerTabView.md) | `ControllerTabView` | 464 | The Controller page of the options window: the on/off switch… |
@@ -80,12 +80,12 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/HUD/DisplayRevertDialog.gd`](map/Scenes/HUD/DisplayRevertDialog.md) | `DisplayRevertDialog` | 306 | Confirms a display-mode change before keeping it. Fullscreen… |
 | [`Scenes/HUD/GraphicsTabView.gd`](map/Scenes/HUD/GraphicsTabView.md) | `GraphicsTabView` | 328 | The Graphics page of the options window: fullscreen, monitor… |
 | [`Scenes/HUD/HotkeysTabView.gd`](map/Scenes/HUD/HotkeysTabView.md) | `HotkeysTabView` | 523 | The Hotkeys page of the options window: one keycap per actio… |
-| [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 87 | Content of the hover tooltip for one top-bar widget. Every i… |
-| [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 564 | extends Control, 3 signal(s), 1 export(s), 27 function(s) |
-| [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 239 | outer light border with scrolling sub-surface energy texture… |
+| [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 94 | Content of the hover tooltip for one top-bar widget. Every i… |
+| [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 602 | extends Control, 3 signal(s), 1 export(s), 30 function(s) |
+| [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 262 | outer light border with scrolling sub-surface energy texture… |
 | [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 695 | The options window, opened from the top bar's Settings icon.… |
 | [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 236 | Shared row chrome for the record-backed options pages. Graph… |
-| [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 279 | extends Control, 13 function(s) |
+| [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 320 | extends Control, 16 function(s) |
 | [`Scenes/HUD/SoundTabView.gd`](map/Scenes/HUD/SoundTabView.md) | `SoundTabView` | 311 | The Sound page of the options window: one row per audio bus,… |
 | [`Scenes/HUD/TelemetryConsentPopup.gd`](map/Scenes/HUD/TelemetryConsentPopup.md) | `TelemetryConsentPopup` | 334 | First-launch disclosure for gameplay telemetry: a full-scree… |
 | [`Scenes/HUD/TooltipIconCatalog.gd`](map/Scenes/HUD/TooltipIconCatalog.md) | `TooltipIconCatalog` | 328 | Inline icon registry for tooltip descriptions (SkillTooltipP… |
@@ -118,11 +118,13 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 382 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 173 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## 2. Tests at a glance (52)
+## 2. Tests at a glance (54)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
-| [`GDTest/AccessibilitySettingsTest.gd`](map/GDTest/AccessibilitySettingsTest.md) | `AccessibilitySettingsTest` | 199 | Locks the accessibility record and the static profile a leaf… |
+| [`GDTest/AccessibilityPlaytestTest.gd`](map/GDTest/AccessibilityPlaytestTest.md) | `AccessibilityPlaytestTest` | 175 | Locks the three accessibility switches through the only rout… |
+| [`GDTest/AccessibilityProfileCoverageTest.gd`](map/GDTest/AccessibilityProfileCoverageTest.md) | `AccessibilityProfileCoverageTest` | 227 | Locks the reach of Core/Accessibility/AccessibilityProfile.g… |
+| [`GDTest/AccessibilitySettingsTest.gd`](map/GDTest/AccessibilitySettingsTest.md) | `AccessibilitySettingsTest` | 208 | Locks the accessibility record and the static profile a leaf… |
 | [`GDTest/AllyKitTest.gd`](map/GDTest/AllyKitTest.md) | `AllyKitTest` | 286 | Tests for the MOBA-style pure-skill rework of all ally kits.… |
 | [`GDTest/AudioSystemTest.gd`](map/GDTest/AudioSystemTest.md) | `AudioSystemTest` | 769 | Locks the audio system end to end: - the settings model: def… |
 | [`GDTest/BattleControllerPlaytestTest.gd`](map/GDTest/BattleControllerPlaytestTest.md) | `BattleControllerPlaytestTest` | 229 | Locks the player's own pad route through the battle scene: m… |
@@ -231,4 +233,4 @@ Top-level keys:
 
 ---
 
-Indexed 150 script(s) (98 game, 52 test), 7 scene(s), 6 data file(s).
+Indexed 152 script(s) (98 game, 54 test), 7 scene(s), 6 data file(s).

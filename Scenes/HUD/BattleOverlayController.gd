@@ -180,7 +180,7 @@ func retreat_for_result() -> void:
 	tween.set_parallel(true)
 	for rail: VBoxContainer in [_enemy_rail, _ally_rail]:
 		if rail != null:
-			tween.tween_property(rail, "modulate:a", 0.0, RAIL_RETREAT_TIME) \
+			tween.tween_property(rail, "modulate:a", 0.0, AccessibilityProfile.motion_duration(RAIL_RETREAT_TIME)) \
 				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await tween.finished
 
@@ -189,6 +189,18 @@ func retreat_for_result() -> void:
 ## populated tooltip without synthesising mouse hover.
 func get_skill_tooltip() -> SkillTooltipPopup:
 	return _tooltip
+
+
+## Repaints every widget this controller mounts from the accessibility profile, so a
+## contrast or motion switch in the options window reaches the board behind it instead
+## of waiting for the next wave to rebuild the rails.
+func refresh_accessibility() -> void:
+	for uui: UnitUI in _units_to_ui.values():
+		if _is_live_unit_ui(uui):
+			uui.refresh_accessibility()
+	for orb: MoxieOrbUI in _orbs_by_unit.values():
+		if orb != null and is_instance_valid(orb):
+			orb.refresh_accessibility()
 
 
 ## Shows the ally Ultimate callout for the unit at `index`, anchored on its orb, and

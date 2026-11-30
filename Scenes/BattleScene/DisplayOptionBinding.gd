@@ -286,6 +286,13 @@ func _apply_accessibility() -> void:
 	AccessibilityProfile.apply(accessibility)
 	_apply_log_contrast()
 	_apply_ui_scale()
+	_refresh_unit_accessibility()
+
+
+func _refresh_unit_accessibility() -> void:
+	if _scene == null or _scene.battle_overlay == null:
+		return
+	_scene.battle_overlay.refresh_accessibility()
 
 
 func _apply_log_contrast() -> void:

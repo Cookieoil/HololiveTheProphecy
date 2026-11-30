@@ -349,7 +349,7 @@ func _spawn_card(card: Card, animate: bool) -> CardUI:
 		# simply fades into the slot that opened up for it.
 		ui.modulate.a = 0.0
 		var fade: Tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		fade.tween_property(ui, "modulate:a", 1.0, ENTER_TWEEN_TIME)
+		fade.tween_property(ui, "modulate:a", 1.0, AccessibilityProfile.motion_duration(ENTER_TWEEN_TIME))
 		return ui
 
 	var slot: int = _next_deal_slot()

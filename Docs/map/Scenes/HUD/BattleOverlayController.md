@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/BattleOverlayController.gd` — `class_name BattleOverlayController` extends `Node`
 
-`597` lines · [back to the map](../../../CODEBASE_MAP.md)
+`609` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Builds E1–E3 on the left, A1–A3 on the right, manages the tooltip layer, and safely bridges UnitUI hover & wave transitions without freed-instance errors.
 
@@ -40,7 +40,8 @@ Public API:
 - L159-170 `clear_enemy_intent_previews() -> void`
 - L176-185 `retreat_for_result() -> void` — The battle is over: the rails are combat chrome, so they step off stage and leave the battlefield - and the result cutscene - alone on screen. Awaited by the ca…
 - L190-191 `get_skill_tooltip() -> SkillTooltipPopup` — Exposes the shared skill callout so tooling (the UI snapshot runner) can render a populated tooltip without synthesising mouse hover.
-- L196-204 `show_ally_ultimate_callout(index: int) -> bool` — Shows the ally Ultimate callout for the unit at `index`, anchored on its orb, and returns true once it was shown. Tooling/test seam: the real path is a hover.
+- L197-203 `refresh_accessibility() -> void` — Repaints every widget this controller mounts from the accessibility profile, so a contrast or motion switch in the options window reaches the board behind it in…
+- L208-216 `show_ally_ultimate_callout(index: int) -> bool` — Shows the ally Ultimate callout for the unit at `index`, anchored on its orb, and returns true once it was shown. Tooling/test seam: the real path is a hover.
 
 Private:
 - L37-48 `_ready`
@@ -48,40 +49,40 @@ Private:
 - L95-100 `_rebind_uis`
 - L103-107 `_units_of`
 - L110-129 `_sync_rail`
-- L209-217 `_is_live_unit_ui`
-- L220-227 `_get_valid_orb`
-- L230-247 `_get_valid_unit_ui`
-- L250-258 `_same_units_and_valid_orbs`
-- L261-278 `_auto_bind_scene_rows`
-- L281-282 `_on_row_children_changed`
-- L285-286 `_on_wave_or_turn_changed`
-- L289-293 `_queue_auto_sync`
-- L296-309 `_run_auto_sync`
-- L312-317 `_clear_container`
-- L325-360 `_build_rails`
-- L363-371 `_build_tooltip`
-- L374-381 `_spawn_orb`
-- L384-402 `_extract_unit_portrait`
-- L405-415 `_find_character_texture_in_node`
-- L421-426 `_is_chrome_node`
-- L429-436 `_texture_of`
-- L439-452 `_animation_frame`
-- L457-470 `_sprite_texture`
-- L473-476 `_rect_texture`
-- L479-490 `_bind_unit_ui`
-- L493-499 `_get_state`
-- L502-513 `_find_intent_for_enemy`
-- L516-524 `_on_unit_card_hover_started`
-- L527-531 `_on_unit_card_hover_ended`
-- L534-541 `_on_unit_intent_hover_started`
-- L544-545 `_on_unit_intent_hover_ended`
-- L548-559 `_on_orb_hover_started`
-- L562-566 `_on_orb_hover_ended`
-- L569-572 `_on_orb_activated`
-- L575-578 `_on_ultimate_cast`
-- L584-594 `_on_game_over`
+- L221-229 `_is_live_unit_ui`
+- L232-239 `_get_valid_orb`
+- L242-259 `_get_valid_unit_ui`
+- L262-270 `_same_units_and_valid_orbs`
+- L273-290 `_auto_bind_scene_rows`
+- L293-294 `_on_row_children_changed`
+- L297-298 `_on_wave_or_turn_changed`
+- L301-305 `_queue_auto_sync`
+- L308-321 `_run_auto_sync`
+- L324-329 `_clear_container`
+- L337-372 `_build_rails`
+- L375-383 `_build_tooltip`
+- L386-393 `_spawn_orb`
+- L396-414 `_extract_unit_portrait`
+- L417-427 `_find_character_texture_in_node`
+- L433-438 `_is_chrome_node`
+- L441-448 `_texture_of`
+- L451-464 `_animation_frame`
+- L469-482 `_sprite_texture`
+- L485-488 `_rect_texture`
+- L491-502 `_bind_unit_ui`
+- L505-511 `_get_state`
+- L514-525 `_find_intent_for_enemy`
+- L528-536 `_on_unit_card_hover_started`
+- L539-543 `_on_unit_card_hover_ended`
+- L546-553 `_on_unit_intent_hover_started`
+- L556-557 `_on_unit_intent_hover_ended`
+- L560-571 `_on_orb_hover_started`
+- L574-578 `_on_orb_hover_ended`
+- L581-584 `_on_orb_activated`
+- L587-590 `_on_ultimate_cast`
+- L596-606 `_on_game_over`
 
-Uses: Card, CardIconCatalog, EnemyIntent, GameState, MoxieOrbUI, SkillPreviewFormatter, SkillTooltipPopup, TooltipIconCatalog, Unit, UnitUI
+Uses: AccessibilityProfile, Card, CardIconCatalog, EnemyIntent, GameState, MoxieOrbUI, SkillPreviewFormatter, SkillTooltipPopup, TooltipIconCatalog, Unit, UnitUI
 Used by: GDTest/BattleOverlayControllerTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 

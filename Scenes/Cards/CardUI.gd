@@ -431,7 +431,7 @@ func slide_to(target: Vector2, duration: float) -> void:
 			position = from.lerp(target, weight),
 		0.0,
 		1.0,
-		duration
+		AccessibilityProfile.motion_duration(duration)
 	)
 
 

@@ -116,7 +116,7 @@ func _build_intensity_row() -> void:
 
 
 func _build_high_contrast_row() -> void:
-	var tip: String = "High-Contrast Text\nDraw the battle log in a brighter, easier-to-read colour."
+	var tip: String = "High-Contrast Text\nBrighten the battle log, tooltips and enemy intents."
 	var row: HBoxContainer = SettingsRowChrome.add_row(self, "High-Contrast Text", tip)
 	high_contrast_check = SettingsRowChrome.make_check(tip)
 	high_contrast_check.toggled.connect(_on_high_contrast_toggled)
@@ -135,7 +135,7 @@ func _build_scale_row() -> void:
 
 
 func _build_reduced_motion_row() -> void:
-	var tip: String = "Reduced Motion\nSkip the card deal and merge glides."
+	var tip: String = "Reduced Motion\nSkip the deal, merge, hover, slide and cutscene motion."
 	var row: HBoxContainer = SettingsRowChrome.add_row(self, "Reduced Motion", tip)
 	reduced_motion_check = SettingsRowChrome.make_check(tip)
 	reduced_motion_check.toggled.connect(_on_reduced_motion_toggled)
@@ -143,7 +143,7 @@ func _build_reduced_motion_row() -> void:
 
 
 func _build_reduce_flashes_row() -> void:
-	var tip: String = "Reduce Screen Flashes\nSuppress the hit and auto-select flashes."
+	var tip: String = "Reduce Screen Flashes\nSuppress the hit, shield, cast-burst and death flashes."
 	var row: HBoxContainer = SettingsRowChrome.add_row(self, "Reduce Screen Flashes", tip)
 	reduce_flashes_check = SettingsRowChrome.make_check(tip)
 	reduce_flashes_check.toggled.connect(_on_reduce_flashes_toggled)

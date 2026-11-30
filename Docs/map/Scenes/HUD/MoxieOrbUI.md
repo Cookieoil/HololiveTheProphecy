@@ -1,9 +1,9 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/MoxieOrbUI.gd` — `class_name MoxieOrbUI` extends `Control`
 
-`564` lines · [back to the map](../../../CODEBASE_MAP.md)
+`602` lines · [back to the map](../../../CODEBASE_MAP.md)
 
-> extends Control, 3 signal(s), 1 export(s), 27 function(s)
+> extends Control, 3 signal(s), 1 export(s), 30 function(s)
 
 Sections: Helper Methods
 
@@ -53,70 +53,74 @@ Constants:
 - L64 `ENEMY_BEZEL_HOVER = Color(0.68, 0.34, 0.35)`
 - L65 `ENEMY_BEZEL_WARNING = Color(1.00, 0.74, 0.58)`
 - L67 `BEZEL_DEFAULT_ALPHA = 0.94`
+- L69 `RING_FLOW_SPEED: float = 0.42` — The plasma's own rotation speed, matching the ring shader's shipped default.
 
 Exports:
-- L69 `ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE`
+- L71 `ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE`
 
 State:
-- L71 `unit: Unit`
-- L72 `badge_code: String = "A1"`
-- L73 `interactable: bool = true`
-- L75 `_orb_bounds: Control`
-- L76 `_glow: OutlineGlow`
-- L77 `_glow_active: bool = false`
-- L78 `_glow_is_ally: bool = true`
-- L79 `_has_cached_ally_colors: bool = false`
-- L80 `_enemy_colors_applied: bool = false`
-- L81 `_ally_glow_core: Color`
-- L82 `_ally_glow_mid: Color`
-- L83 `_ally_glow_deep: Color`
-- L85 `_portrait_rect: ColorRect`
-- L86 `_portrait_mat: ShaderMaterial`
-- L87 `_has_portrait: bool = false`
-- L89 `_ring_rect: ColorRect`
-- L90 `_ring_mat: ShaderMaterial`
-- L92 `_display_moxie: float = 0.0`
-- L93 `_ready_blend: float = 0.0`
-- L94 `_hover_blend: float = 0.0`
-- L95 `_preview_gain: int = 0`
-- L96 `_was_dead: bool = false`
-- L97 `_is_hovered: bool = false`
-- L98 `_is_pressed: bool = false`
-- L99 `_burst_timer: float = 0.0`
-- L100 `_anim_time: float = 0.0`
+- L73 `unit: Unit`
+- L74 `badge_code: String = "A1"`
+- L75 `interactable: bool = true`
+- L77 `_orb_bounds: Control`
+- L78 `_glow: OutlineGlow`
+- L79 `_glow_active: bool = false`
+- L80 `_glow_is_ally: bool = true`
+- L81 `_has_cached_ally_colors: bool = false`
+- L82 `_enemy_colors_applied: bool = false`
+- L83 `_ally_glow_core: Color`
+- L84 `_ally_glow_mid: Color`
+- L85 `_ally_glow_deep: Color`
+- L87 `_portrait_rect: ColorRect`
+- L88 `_portrait_mat: ShaderMaterial`
+- L89 `_has_portrait: bool = false`
+- L91 `_ring_rect: ColorRect`
+- L92 `_ring_mat: ShaderMaterial`
+- L94 `_display_moxie: float = 0.0`
+- L95 `_ready_blend: float = 0.0`
+- L96 `_hover_blend: float = 0.0`
+- L97 `_preview_gain: int = 0`
+- L98 `_was_dead: bool = false`
+- L99 `_is_hovered: bool = false`
+- L100 `_is_pressed: bool = false`
+- L101 `_burst_timer: float = 0.0`
+- L102 `_anim_time: float = 0.0`
 
 Public API:
-- L193-216 `bind_unit(p_unit: Unit, p_badge_code: String, p_portrait: Texture2D = null) -> void`
-- L219-246 `set_portrait(tex: Texture2D = null) -> void`
-- L249-255 `set_preview_gain(amount: int) -> void`
-- L258-262 `set_interactable(enabled: bool) -> void`
-- L265-267 `play_cast_burst() -> void`
+- L195-218 `bind_unit(p_unit: Unit, p_badge_code: String, p_portrait: Texture2D = null) -> void`
+- L221-248 `set_portrait(tex: Texture2D = null) -> void`
+- L251-257 `set_preview_gain(amount: int) -> void`
+- L260-264 `set_interactable(enabled: bool) -> void`
+- L267-271 `play_cast_burst() -> void`
+- L277-283 `refresh_accessibility() -> void` — Repaints the motion this orb owns from the accessibility profile: a reduced-motion player gets a still ring and no cast ripple, so a gauge that fills on screen…
 
 Private:
-- L103-112 `_init`
-- L115-119 `_ready`
-- L122-127 `_build_glow_node`
-- L130-141 `_build_portrait_node`
-- L144-157 `_build_ring_node`
-- L160-174 `_notification`
-- L177-190 `_layout_subrects`
-- L270-281 `_on_unit_moxie_changed`
-- L284-285 `_can_click_cast`
-- L288-294 `_should_show_glow`
-- L297-348 `_sync_ring_shader`
-- L351-385 `_sync_glow`
-- L388-389 `_update_cursor`
-- L392-407 `_gui_input`
-- L410-465 `_process`
-- L468-493 `_draw`
-- L496-508 `_draw_cast_ripple`
-- L513-524 `_draw_monogram_fallback`
-- L526-535 `_draw_bezels`
-- L540-551 `_bezel_color`
-- L554-557 `_bezel_alpha`
-- L561-562 `_tint`
+- L105-114 `_init`
+- L117-121 `_ready`
+- L124-129 `_build_glow_node`
+- L132-143 `_build_portrait_node`
+- L146-159 `_build_ring_node`
+- L162-176 `_notification`
+- L179-192 `_layout_subrects`
+- L286-297 `_on_unit_moxie_changed`
+- L300-301 `_can_click_cast`
+- L304-310 `_should_show_glow`
+- L313-368 `_sync_ring_shader`
+- L371-405 `_sync_glow`
+- L408-409 `_update_cursor`
+- L412-427 `_gui_input`
+- L430-468 `_process`
+- L471-491 `_step_motion`
+- L494-503 `_next_scale`
+- L506-531 `_draw`
+- L534-546 `_draw_cast_ripple`
+- L551-562 `_draw_monogram_fallback`
+- L564-573 `_draw_bezels`
+- L578-589 `_bezel_color`
+- L592-595 `_bezel_alpha`
+- L599-600 `_tint`
 
-Uses: OutlineGlow, Unit
-Used by: GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/EnemyUltAuraTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
+Uses: AccessibilityProfile, OutlineGlow, Unit
+Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/EnemyUltAuraTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
 Loads: res://Scenes/HUD/MoxieOrbPortrait.gdshader, res://Scenes/HUD/MoxieOrbRing.gdshader, res://Scenes/BattleScene/Assets/icon.svg
 
