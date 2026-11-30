@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayOptionBindingTest.gd` — `class_name DisplayOptionBindingTest` extends `GdUnitTestSuite`
 
-`586` lines · [back to the map](../../CODEBASE_MAP.md)
+`556` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the display binding: both records are saved together, the whole change is bounded by one staged feature flag, and the window calls a monitor move makes ar…
 - L12 `class RecordingWindowBackend extends DisplayWindowBackend` (members are not indexed)
@@ -31,17 +31,16 @@ Public API:
 - L366-372 `test_the_portrait_tool_opens_a_screen_shaped_window() -> void` — The portrait test is the reproduction a single-monitor machine needs: a screen-shaped window gives the canvas the sub-1.0 scale a vertical monitor produces.
 - L375-385 `test_the_oversampling_tool_forces_a_factor_and_clears_it_again() -> void`
 - L391-408 `test_the_atlas_density_follows_the_canvas_scale() -> void` — The density is derived from the surface, not remembered: the same binding asks for a denser atlas on a big canvas and a lighter one on a small canvas. This is t…
-- L414-438 `test_the_engine_subwindows_are_held_at_the_window_density() -> void` — The density has to reach the engine's own subwindows too. A hover tooltip is a `PopupPanel` and a dropdown is a `PopupMenu`, each a Window laid out on the canva…
-- L443-451 `test_the_readout_describes_the_monitor_the_window_is_on() -> void` — The readout is what a tester judges a monitor hop by, so it has to describe the display the binding is really attached to.
-- L456-461 `test_the_readout_names_a_portrait_monitor() -> void` — A portrait panel is reported as one - the shape the readout exists to name, because that is the monitor whose scale is below 1.0.
-- L467-474 `test_a_window_the_engine_will_not_move_is_never_moved() -> void` — The engine refuses every window call inside the editor's embedded game window. Writing them anyway filled the log with `Embedded window can't be resized.` while…
-- L477-482 `test_the_readout_says_when_the_window_is_locked_by_the_editor() -> void`
-- L485-491 `test_a_resync_is_skipped_while_the_window_cannot_move() -> void`
-- L494-500 `test_the_display_tools_do_nothing_while_the_window_cannot_move() -> void`
-- L506-516 `test_the_echo_of_the_records_own_change_is_not_re_applied() -> void` — Changing the record writes the window, and that write raises a size notification a frame later. The resync that notification causes is the echo of our own call,…
-- L522-546 `test_the_graphics_page_explains_the_lock_the_editor_puts_on_the_window() -> void` — The page the player is looking at has to say why its window options are locked, instead of rendering four controls that appear to do nothing. The driver is aske…
-- L552-565 `test_a_renderer_that_cannot_antialias_says_so_instead_of_offering_it() -> void` — The other switch that did nothing when clicked: this project ships on the GL Compatibility renderer, which cannot anti-alias 2D - `2D MSAA is not yet supported…
-- L571-584 `test_the_display_row_names_each_monitors_size_and_the_primary_one() -> void` — The row a player reads: "Monitor (1)" said nothing about which panel that was, so each row now names its own size and the one the OS calls primary says so. The…
+- L413-421 `test_the_readout_describes_the_monitor_the_window_is_on() -> void` — The readout is what a tester judges a monitor hop by, so it has to describe the display the binding is really attached to.
+- L426-431 `test_the_readout_names_a_portrait_monitor() -> void` — A portrait panel is reported as one - the shape the readout exists to name, because that is the monitor whose scale is below 1.0.
+- L437-444 `test_a_window_the_engine_will_not_move_is_never_moved() -> void` — The engine refuses every window call inside the editor's embedded game window. Writing them anyway filled the log with `Embedded window can't be resized.` while…
+- L447-452 `test_the_readout_says_when_the_window_is_locked_by_the_editor() -> void`
+- L455-461 `test_a_resync_is_skipped_while_the_window_cannot_move() -> void`
+- L464-470 `test_the_display_tools_do_nothing_while_the_window_cannot_move() -> void`
+- L476-486 `test_the_echo_of_the_records_own_change_is_not_re_applied() -> void` — Changing the record writes the window, and that write raises a size notification a frame later. The resync that notification causes is the echo of our own call,…
+- L492-516 `test_the_graphics_page_explains_the_lock_the_editor_puts_on_the_window() -> void` — The page the player is looking at has to say why its window options are locked, instead of rendering four controls that appear to do nothing. The driver is aske…
+- L522-535 `test_a_renderer_that_cannot_antialias_says_so_instead_of_offering_it() -> void` — The other switch that did nothing when clicked: this project ships on the GL Compatibility renderer, which cannot anti-alias 2D - `2D MSAA is not yet supported…
+- L541-554 `test_the_display_row_names_each_monitors_size_and_the_primary_one() -> void` — The row a player reads: "Monitor (1)" said nothing about which panel that was, so each row now names its own size and the one the OS calls primary says so. The…
 
 Private:
 - L104-110 `_remove_dir`
@@ -53,7 +52,7 @@ Private:
 - L171-174 `_laptop`
 - L177-180 `_bound_to`
 
-Uses: AccessibilitySettings, DebugMenuPopup, DisplayModePlan, DisplayOptionBinding, DisplayWindowBackend, FontOversampling, GraphicsSettings, GraphicsTabView, SubwindowOversamplingKeeper, UiInteractionDriver
+Uses: AccessibilitySettings, DebugMenuPopup, DisplayModePlan, DisplayOptionBinding, DisplayWindowBackend, FontOversampling, GraphicsSettings, GraphicsTabView, UiInteractionDriver
 Used by: —
 Loads: —
 

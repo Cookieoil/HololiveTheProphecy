@@ -9,6 +9,7 @@
 [ext_resource type="Resource" path="res://Scenes/BattleScene/Assets/TooltipIcons.tres" id="7_tooltip"]
 [ext_resource type="Script" path="res://Scenes/HUD/HudTooltip.gd" id="8_hudtip"]
 [ext_resource type="Resource" path="res://Data/Audio/SoundBank.tres" id="9_bank"]
+[ext_resource type="Script" path="res://Scenes/HUD/HudTooltipOverlay.gd" id="10_hudtip_overlay"]
 
 [sub_resource type="Environment" id="Environment_hqvvd"]
 background_mode = 3
@@ -332,6 +333,17 @@ grow_vertical = 0
 text = "Debug ▴"
 tooltip_text = "Debug\nOpen the tester debug menu (F1)."
 script = ExtResource("8_hudtip")
+
+[node name="HudTooltipLayer" type="CanvasLayer" parent="."]
+layer = 24
+
+[node name="HudTooltipOverlay" type="Control" parent="HudTooltipLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("10_hudtip_overlay")
 
 [node name="BattleOverlay" type="Node" parent="."]
 script = ExtResource("5_ovl")

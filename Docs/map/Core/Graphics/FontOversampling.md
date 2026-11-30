@@ -19,6 +19,6 @@ Public API:
 - L56-59 `static resolved(choice: float, canvas_scale: float) -> float` — The factor to write for a tester's own choice. Zero hands the decision back to `for_scale`, which is the shipped behaviour.
 
 Uses: —
-Used by: GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/FontOversamplingTest.gd, GDTest/TooltipAtlasDensityPlaytestTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Tools/FontProbe.gd, Tools/PlaytestRunner.gd
+Used by: GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/FontOversamplingTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Tools/FontProbe.gd
 Loads: —
 
