@@ -27,7 +27,7 @@
     "Scenes/BattleUnit/SpinePortrait.gd": 39,
     "Scenes/BattleUnit/UnitHealthBar.gd": 22,
     "Scenes/BattleUnit/UnitUI.gd": 35,
-    "Scenes/Cards/CardUI.gd": 87,
+    "Scenes/Cards/CardUI.gd": 71,
     "Scenes/Cards/HandBar.gd": 56,
     "Scenes/HUD/BattleOverlayController.gd": 25,
     "Scenes/HUD/DebugMenuPopup.gd": 66,

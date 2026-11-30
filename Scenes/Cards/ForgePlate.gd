@@ -14,17 +14,14 @@ extends Control
 ## neither of which is this node's own position in the hand.
 
 #region Constants
-const CARD_SIZE: Vector2 = Vector2(100, 145)
-const CARD_PADDING: Vector2 = Vector2(20, 20)
-const QUAD_SIZE: Vector2 = Vector2(140, 185)
-const CARD_CORNER_RADIUS: float = 6.0
-const FAKE_3D_SHADER: Shader = preload("res://Shaders/FakeCard3D.gdshader")
+## The face's layout, borrowed from the rig that composites it (Scenes/Cards/CardSurfaceRig.gd).
+const CARD_SIZE: Vector2 = CardSurfaceRig.CARD_SIZE
+const CARD_PADDING: Vector2 = CardSurfaceRig.CARD_PADDING
+const QUAD_SIZE: Vector2 = CardSurfaceRig.QUAD_SIZE
 #endregion
 
 #region Private Variables
-var _material: ShaderMaterial
-var _surface: SubViewport
-var _quad: TextureRect
+var _rig: CardSurfaceRig
 #endregion
 
 #region Lifecycle Methods
@@ -44,64 +41,35 @@ func _ready() -> void:
 	# Set here rather than in `_init`, because a control can only be detached
 	# from its parent transform once it is in the tree.
 	top_level = true
+	if _rig != null:
+		_rig.apply_density()
+	# Connected from this Node, not from the rig: a plate is freed when its merge ends, and a
+	# Node frees its own connections instead of leaving one on the window.
+	var viewport: Viewport = get_viewport()
+	if viewport != null and not viewport.size_changed.is_connected(_on_viewport_resized):
+		viewport.size_changed.connect(_on_viewport_resized)
 
 
 func _exit_tree() -> void:
-	if _surface != null:
-		_surface.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if _rig != null:
+		_rig.surface.render_target_update_mode = SubViewport.UPDATE_DISABLED
 #endregion
 
 #region Public Methods
 ## Builds the warp around a flat copy of one card's face. The face is reparented
 ## into the offscreen surface, so the caller must not keep using the node it
 ## passes in.
+##
+## The two cards fold edge on and are done at that point, so the printed back has no part to
+## play: drawing it would flash a card back at the seam the merged card is about to come out of.
 func setup(face: Control) -> void:
-	_material = ShaderMaterial.new()
-	_material.shader = FAKE_3D_SHADER
-	_material.set_shader_parameter("quad_size", QUAD_SIZE)
-	_material.set_shader_parameter("card_size", CARD_SIZE)
-	_material.set_shader_parameter("corner_radius", CARD_CORNER_RADIUS)
-	# The two cards fold edge on and are done at that point, so the printed back
-	# has no part to play: drawing it would flash a card back at the seam the
-	# merged card is about to come out of.
-	_material.set_shader_parameter("draw_back", false)
-	_material.set_shader_parameter("x_rot", 0.0)
-	_material.set_shader_parameter("y_rot", 0.0)
-
-	# Always, not once: a plate only lives for one merge and a blank surface would
-	# show as a hole where a card should be. Two small offscreen passes for a few
-	# tenths of a second cost nothing.
-	_surface = SubViewport.new()
-	_surface.name = "PlateSurface"
-	_surface.transparent_bg = true
-	_surface.gui_disable_input = true
-	_surface.disable_3d = true
-	_surface.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_surface.size = Vector2i(int(QUAD_SIZE.x), int(QUAD_SIZE.y))
-	add_child(_surface)
-
-	face.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	face.position = CARD_PADDING
-	face.size = CARD_SIZE
+	_rig = CardSurfaceRig.new()
+	_rig.build(self, face, false)
 	face.pivot_offset = Vector2.ZERO
 	face.scale = Vector2.ONE
 	face.rotation = 0.0
-	_surface.add_child(face)
-
-	# The quad maps the surface back onto the card's own pixels: the face sits at
-	# CARD_PADDING inside quad space, so a quad at -CARD_PADDING lines the card up
-	# exactly with the slot it is posing over.
-	_quad = TextureRect.new()
-	_quad.name = "PlateQuad"
-	_quad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quad.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_quad.stretch_mode = TextureRect.STRETCH_SCALE
-	_quad.texture = _surface.get_texture()
-	_quad.material = _material
-	_quad.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_quad.position = -CARD_PADDING
-	_quad.size = QUAD_SIZE
-	add_child(_quad)
+	if is_inside_tree():
+		_rig.apply_density()
 
 
 ## Puts this card's centre at `target_centre` in viewport coordinates, whatever size
@@ -119,18 +87,26 @@ func centre() -> Vector2:
 
 ## Banks and folds the card in fake 3D, the same way a card being dealt does.
 func set_tilt(yaw: float, pitch: float) -> void:
-	if _material != null:
-		_material.set_shader_parameter("y_rot", yaw)
-		_material.set_shader_parameter("x_rot", pitch)
+	if _rig == null:
+		return
+	_rig.material.set_shader_parameter("y_rot", yaw)
+	_rig.material.set_shader_parameter("x_rot", pitch)
 
 
 ## How far the card is banked and folded right now, in degrees.
 func tilt() -> Vector2:
-	if _material == null:
+	if _rig == null:
 		return Vector2.ZERO
-	var raw_yaw: Variant = _material.get_shader_parameter("y_rot")
-	var raw_pitch: Variant = _material.get_shader_parameter("x_rot")
+	var raw_yaw: Variant = _rig.material.get_shader_parameter("y_rot")
+	var raw_pitch: Variant = _rig.material.get_shader_parameter("x_rot")
 	var yaw: float = raw_yaw
 	var pitch: float = raw_pitch
 	return Vector2(yaw, pitch)
+#endregion
+
+
+#region Signal Handlers
+func _on_viewport_resized() -> void:
+	if _rig != null:
+		_rig.apply_density.call_deferred()
 #endregion
