@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsPopup.gd` — `class_name SettingsPopup` extends `PanelContainer`
 
-`696` lines · [back to the map](../../../CODEBASE_MAP.md)
+`700` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The options window, opened from the top bar's Settings icon. Built in code and drawn in the debug palette's chrome - the same background, border, corner and pad…
 
@@ -66,63 +66,63 @@ Public API:
 - L185-188 `refresh(snapshot: Dictionary) -> void` — Pushes a snapshot (AudioSettings.to_dict()) into the widgets without emitting any change signal, so a refresh from the scene is never mistaken for a player edit…
 - L193-196 `refresh_hotkeys(settings: HotkeySettings) -> void` — Pushes a HotkeySettings into the Hotkeys page without emitting any change signal, so a refresh from the scene is never mistaken for a player edit.
 - L201-204 `refresh_controller(settings: ControllerSettings, steam_status: Dictionary) -> void` — Pushes a ControllerSettings and the Steam Input status into the Controller page without emitting any change signal.
-- L210-213 `refresh_graphics(settings: GraphicsSettings, monitor_count: int, embedded: bool = false) -> void` — Pushes a GraphicsSettings and the monitor count into the Graphics page without emitting any change signal. `embedded` says whether the game is running inside th…
-- L218-221 `refresh_accessibility(settings: AccessibilitySettings) -> void` — Pushes an AccessibilitySettings into the Accessibility page without emitting any change signal.
-- L226-228 `set_display_pages_visible(is_visible: bool) -> void` — Hides or shows the Graphics and Accessibility pages. A staged flag that is off for this run leaves the options window exactly as it shipped, without the two new…
-- L233-239 `open_with(snapshot: Dictionary) -> void` — Shows the window with a snapshot of the current mix. Nothing has been changed yet, so the Apply button starts without its outline.
-- L243-244 `is_open() -> bool` — True while the window is on screen.
-- L248-249 `is_dirty() -> bool` — True while the mix holds changes the player has not saved yet.
-- L253-259 `accept() -> void` — Keeps the changes and closes.
-- L263-269 `cancel() -> void` — Puts the mix back the way it was when the window opened, and closes.
-- L274-281 `show_tab(title: String) -> bool` — Selects a tab by its title. Tooling seam: the UI snapshot runner captures each tab, and a tester can jump straight to one.
-- L285-288 `current_tab_title() -> String` — The title of the tab on screen, so a test can prove which page is showing.
-- L298-307 `focus_first_control() -> Control` — Puts the keyboard on the page that is showing and returns the control that took it. Godot focuses nothing when a Control becomes visible, so a window opened wit…
+- L211-217 `refresh_graphics(settings: GraphicsSettings, monitor_count: int, embedded: bool = false, msaa_supported: bool = true) -> void` — Pushes a GraphicsSettings and the monitor count into the Graphics page without emitting any change signal. `embedded` says the game runs inside the editor's emb…
+- L222-225 `refresh_accessibility(settings: AccessibilitySettings) -> void` — Pushes an AccessibilitySettings into the Accessibility page without emitting any change signal.
+- L230-232 `set_display_pages_visible(is_visible: bool) -> void` — Hides or shows the Graphics and Accessibility pages. A staged flag that is off for this run leaves the options window exactly as it shipped, without the two new…
+- L237-243 `open_with(snapshot: Dictionary) -> void` — Shows the window with a snapshot of the current mix. Nothing has been changed yet, so the Apply button starts without its outline.
+- L247-248 `is_open() -> bool` — True while the window is on screen.
+- L252-253 `is_dirty() -> bool` — True while the mix holds changes the player has not saved yet.
+- L257-263 `accept() -> void` — Keeps the changes and closes.
+- L267-273 `cancel() -> void` — Puts the mix back the way it was when the window opened, and closes.
+- L278-285 `show_tab(title: String) -> bool` — Selects a tab by its title. Tooling seam: the UI snapshot runner captures each tab, and a tester can jump straight to one.
+- L289-292 `current_tab_title() -> String` — The title of the tab on screen, so a test can prove which page is showing.
+- L302-311 `focus_first_control() -> Control` — Puts the keyboard on the page that is showing and returns the control that took it. Godot focuses nothing when a Control becomes visible, so a window opened wit…
 
 Private:
 - L146-155 `_init`
 - L158-162 `_ready`
 - L165-177 `_input`
-- L312-320 `_seat_centered`
-- L323-334 `_fit_to_viewport`
-- L340-352 `_move_by`
-- L355-365 `_apply_chrome`
-- L368-371 `_tab_strip`
-- L374-377 `_current_page`
-- L380-387 `_shift_tab`
-- L390-402 `_first_focusable`
-- L405-411 `_release_focus`
-- L414-434 `_build_layout`
-- L437-470 `_build_header`
-- L473-479 `_build_sound_tab`
-- L482-485 `_build_graphics_tab`
-- L488-491 `_build_accessibility_tab`
-- L494-501 `_build_hotkeys_tab`
-- L504-509 `_build_controller_tab`
-- L512-532 `_build_footer`
-- L535-541 `_set_page_hidden`
-- L546-550 `_set_dirty`
-- L555-569 `_style_apply_button`
-- L572-581 `_percent_of`
-- L584-594 `_truthy`
-- L599-601 `_on_sound_volume_changed`
-- L604-606 `_on_sound_mute_toggled`
-- L609-611 `_on_sound_mute_all_toggled`
-- L614-616 `_on_sound_mute_unfocused_toggled`
-- L619-621 `_on_restore_pressed`
-- L624-625 `_on_apply_pressed`
-- L628-629 `_on_cancel_pressed`
-- L632-633 `_on_close_pressed`
-- L636-638 `_on_hotkey_bound`
-- L641-643 `_on_hotkey_quick_cast_toggled`
-- L646-648 `_on_hotkey_quick_cast_all`
-- L651-653 `_on_hotkey_indicator_toggled`
-- L656-658 `_on_hotkey_switch_on_press_toggled`
-- L661-663 `_on_controller_enabled_toggled`
-- L666-668 `_on_controller_bound`
-- L671-672 `_on_steam_configurator_requested`
-- L675-677 `_on_graphics_changed`
-- L680-682 `_on_accessibility_changed`
-- L687-694 `_on_header_gui_input`
+- L316-324 `_seat_centered`
+- L327-338 `_fit_to_viewport`
+- L344-356 `_move_by`
+- L359-369 `_apply_chrome`
+- L372-375 `_tab_strip`
+- L378-381 `_current_page`
+- L384-391 `_shift_tab`
+- L394-406 `_first_focusable`
+- L409-415 `_release_focus`
+- L418-438 `_build_layout`
+- L441-474 `_build_header`
+- L477-483 `_build_sound_tab`
+- L486-489 `_build_graphics_tab`
+- L492-495 `_build_accessibility_tab`
+- L498-505 `_build_hotkeys_tab`
+- L508-513 `_build_controller_tab`
+- L516-536 `_build_footer`
+- L539-545 `_set_page_hidden`
+- L550-554 `_set_dirty`
+- L559-573 `_style_apply_button`
+- L576-585 `_percent_of`
+- L588-598 `_truthy`
+- L603-605 `_on_sound_volume_changed`
+- L608-610 `_on_sound_mute_toggled`
+- L613-615 `_on_sound_mute_all_toggled`
+- L618-620 `_on_sound_mute_unfocused_toggled`
+- L623-625 `_on_restore_pressed`
+- L628-629 `_on_apply_pressed`
+- L632-633 `_on_cancel_pressed`
+- L636-637 `_on_close_pressed`
+- L640-642 `_on_hotkey_bound`
+- L645-647 `_on_hotkey_quick_cast_toggled`
+- L650-652 `_on_hotkey_quick_cast_all`
+- L655-657 `_on_hotkey_indicator_toggled`
+- L660-662 `_on_hotkey_switch_on_press_toggled`
+- L665-667 `_on_controller_enabled_toggled`
+- L670-672 `_on_controller_bound`
+- L675-676 `_on_steam_configurator_requested`
+- L679-681 `_on_graphics_changed`
+- L684-686 `_on_accessibility_changed`
+- L691-698 `_on_header_gui_input`
 
 Uses: AccessibilitySettings, AccessibilityTabView, AudioSettings, ControllerSettings, ControllerTabView, DebugMenuPopup, GraphicsSettings, GraphicsTabView, HotkeySettings, HotkeysTabView, SettingsRowChrome, SoundTabView
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AudioSystemTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd

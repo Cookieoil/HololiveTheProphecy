@@ -205,12 +205,16 @@ func refresh_controller(settings: ControllerSettings, steam_status: Dictionary) 
 
 
 ## Pushes a GraphicsSettings and the monitor count into the Graphics page without
-## emitting any change signal. `embedded` says whether the game is running inside the
-## editor's embedded window, where the engine refuses every window call.
-func refresh_graphics(settings: GraphicsSettings, monitor_count: int, embedded: bool = false) -> void:
+## emitting any change signal. `embedded` says the game runs inside the editor's embedded
+## window, where the engine refuses every window call, and `msaa_supported` says whether the
+## renderer can anti-alias 2D at all.
+func refresh_graphics(
+	settings: GraphicsSettings, monitor_count: int, embedded: bool = false,
+	msaa_supported: bool = true
+) -> void:
 	if graphics_view == null:
 		return
-	graphics_view.refresh(settings, monitor_count, embedded)
+	graphics_view.refresh(settings, monitor_count, embedded, msaa_supported)
 
 
 ## Pushes an AccessibilitySettings into the Accessibility page without emitting any

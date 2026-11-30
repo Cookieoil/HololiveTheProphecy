@@ -155,7 +155,7 @@ func test_every_display_page_control_takes_a_real_click() -> void:
 	var graphics: GraphicsTabView = popup.graphics_view
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(graphics.fullscreen_check))).is_true()
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(graphics.aspect_option))).is_true()
-	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(graphics.msaa_next))).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(graphics.msaa_next))).is_false()
 
 	var fullscreen_before: bool = display.settings.fullscreen
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(graphics.fullscreen_check))).is_true()
@@ -176,6 +176,9 @@ func test_every_display_page_control_takes_a_real_click() -> void:
 	var page: AccessibilityTabView = popup.accessibility_view
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(page.high_contrast_check))).is_true()
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(page.scale_next))).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(page.intensity_slider))).is_false()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(page.colorblind_next))).is_true()
+	await _frames(SETTLE_FRAMES)
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(page.intensity_slider))).is_true()
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(page.high_contrast_check))).is_true()
 	await _frames(SETTLE_FRAMES)

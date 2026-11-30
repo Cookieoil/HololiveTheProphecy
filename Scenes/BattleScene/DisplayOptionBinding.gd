@@ -143,7 +143,7 @@ func refresh() -> void:
 	if _popup == null:
 		return
 	_popup.set_display_pages_visible(_feature_active())
-	_popup.refresh_graphics(settings, _screen_count(), _embedded())
+	_popup.refresh_graphics(settings, _screen_count(), _embedded(), supports_msaa())
 	_popup.refresh_accessibility(accessibility)
 
 
@@ -391,8 +391,15 @@ func _vsync_mode() -> DisplayServer.VSyncMode:
 			return DisplayServer.VSYNC_ENABLED
 
 
+## Whether the renderer can anti-alias 2D at all. The GL Compatibility renderer cannot -
+## `2D MSAA is not yet supported for GLES3.` is the only thing the call produces there - so the
+## option is reported as unavailable instead of being one more switch that does nothing.
+func supports_msaa() -> bool:
+	return RenderingServer.get_rendering_device() != null
+
+
 func _apply_msaa() -> void:
-	if _scene == null:
+	if _scene == null or not supports_msaa():
 		return
 	var viewport: Viewport = _scene.get_viewport()
 	if viewport == null:

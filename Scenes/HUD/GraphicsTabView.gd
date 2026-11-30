@@ -24,6 +24,9 @@ const TAB_TITLE: String = "Graphics"
 const DISPLAY_SECTION: String = "Display"
 const RENDERING_SECTION: String = "Rendering"
 const NONE_TEXT: String = "N/A"
+## What the MSAA stepper reads when the renderer cannot anti-alias 2D - the GL Compatibility
+## renderer this project ships on cannot.
+const MSAA_UNAVAILABLE_TEXT: String = "N/A (renderer)"
 ## Shown while the game runs inside the editor's embedded game window, where the engine
 ## refuses every window call. Says what is locked and how to unlock it, because the alternative
 ## is a page whose switches all appear to do nothing.
@@ -71,6 +74,9 @@ var _syncing: bool = false
 # window call there, so the four controls that move the window are shown locked rather than
 # silently doing nothing.
 var _embedded: bool = false
+# True when the renderer can anti-alias 2D. GL Compatibility cannot, so the MSAA stepper says
+# so and stays inert instead of stepping a value the renderer ignores.
+var _msaa_supported: bool = true
 #endregion
 
 #region Lifecycle Methods
@@ -89,9 +95,13 @@ func _init() -> void:
 ## to a floating window keeps the mode they picked - but the four controls that move the window
 ## are locked, and the notice above them says why. Without it every click landed on the record
 ## and nothing happened on screen, which reads as the page being broken.
-func refresh(settings: GraphicsSettings, monitor_count: int, embedded: bool = false) -> void:
+func refresh(
+	settings: GraphicsSettings, monitor_count: int, embedded: bool = false,
+	msaa_supported: bool = true
+) -> void:
 	_source = settings
 	_embedded = embedded
+	_msaa_supported = msaa_supported
 	_syncing = true
 	_apply_monitors(monitor_count)
 	_apply_fullscreen(settings)
@@ -263,8 +273,18 @@ func _apply_steppers(settings: GraphicsSettings) -> void:
 		vsync_label.text = settings.vsync_title()
 	if fps_label != null:
 		fps_label.text = settings.fps_title()
-	if msaa_label != null:
-		msaa_label.text = settings.msaa_title()
+	_apply_msaa_stepper(settings)
+
+
+func _apply_msaa_stepper(settings: GraphicsSettings) -> void:
+	if msaa_label == null:
+		return
+	msaa_label.text = settings.msaa_title() if _msaa_supported else MSAA_UNAVAILABLE_TEXT
+	msaa_label.tooltip_text = MSAA_UNAVAILABLE_TEXT if not _msaa_supported else ""
+	if msaa_prev != null:
+		msaa_prev.disabled = not _msaa_supported
+	if msaa_next != null:
+		msaa_next.disabled = not _msaa_supported
 
 
 func _apply_resizing(settings: GraphicsSettings) -> void:

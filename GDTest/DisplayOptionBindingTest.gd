@@ -114,6 +114,11 @@ func _binding() -> DisplayOptionBinding:
 	return binding
 
 
+func _frames(count: int) -> void:
+	for i: int in range(count):
+		await get_tree().process_frame
+
+
 # A window the binding can write to without touching the one the test runner is using: it is
 # embedded in the test's own viewport, so no OS window is created.
 func _window() -> Window:
@@ -414,24 +419,50 @@ func test_the_echo_of_the_records_own_change_is_not_re_applied() -> void:
 
 
 ## The page the player is looking at has to say why its window options are locked, instead of
-## rendering four controls that appear to do nothing.
+## rendering four controls that appear to do nothing. The driver is asked as a player's pointer
+## would find out: a locked control must report itself unusable, with the reason.
 func test_the_graphics_page_explains_the_lock_the_editor_puts_on_the_window() -> void:
 	var view: GraphicsTabView = GraphicsTabView.new()
 	add_child(view)
 	auto_free(view)
 	var settings: GraphicsSettings = GraphicsSettings.new(TEMP_DIR.path_join("page.json"))
 	view.refresh(settings, 2, true)
+	await _frames(2)
 	assert_object(view.editor_notice).is_not_null()
 	assert_bool(view.editor_notice.visible).is_true()
 	assert_bool(view.fullscreen_check.disabled).is_true()
 	assert_bool(view.display_option.disabled).is_true()
 	assert_bool(view.resolution_option.disabled).is_true()
 	assert_bool(view.resizing_check.disabled).is_true()
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(view)
+	var locked: Dictionary = driver.interactable(view.fullscreen_check)
+	assert_bool(UiInteractionDriver.report_ok(locked)).is_false()
+	assert_str(UiInteractionDriver.report_reason(locked)).contains("disabled")
 
 	view.refresh(settings, 2, false)
+	await _frames(2)
 	assert_bool(view.editor_notice.visible).is_false()
 	assert_bool(view.fullscreen_check.disabled).is_false()
 	assert_bool(view.display_option.disabled).is_false()
 	assert_bool(view.resolution_option.disabled).is_false()
 	assert_bool(view.resizing_check.disabled).is_false()
+
+
+## The other switch that did nothing when clicked: this project ships on the GL Compatibility
+## renderer, which cannot anti-alias 2D - `2D MSAA is not yet supported for GLES3.` The stepper
+## says so and stops stepping rather than offering four values the renderer ignores.
+func test_a_renderer_that_cannot_antialias_says_so_instead_of_offering_it() -> void:
+	var view: GraphicsTabView = GraphicsTabView.new()
+	add_child(view)
+	auto_free(view)
+	var settings: GraphicsSettings = GraphicsSettings.new(TEMP_DIR.path_join("msaa.json"))
+	view.refresh(settings, 1, false, false)
+	assert_bool(view.msaa_next.disabled).is_true()
+	assert_bool(view.msaa_prev.disabled).is_true()
+	assert_str(view.msaa_label.text).is_equal(GraphicsTabView.MSAA_UNAVAILABLE_TEXT)
+
+	view.refresh(settings, 1, false, true)
+	assert_bool(view.msaa_next.disabled).is_false()
+	assert_bool(view.msaa_prev.disabled).is_false()
+	assert_str(view.msaa_label.text).is_equal(settings.msaa_title())
 
