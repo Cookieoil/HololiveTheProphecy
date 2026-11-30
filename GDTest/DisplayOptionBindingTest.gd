@@ -73,7 +73,10 @@ class RecordingWindowBackend extends DisplayWindowBackend:
 		return fullscreen_now
 
 	func set_mode(fullscreen: bool) -> void:
+		if fullscreen_now == fullscreen:
+			return
 		calls.append("mode:fullscreen" if fullscreen else "mode:windowed")
+		fullscreen_now = fullscreen
 
 	func set_screen(screen: int) -> void:
 		calls.append("screen:%d" % screen)
@@ -181,7 +184,8 @@ func _bound_to(backend: RecordingWindowBackend) -> DisplayOptionBinding:
 
 
 ## Fullscreen on one monitor to fullscreen on another: the engine only honours a screen change
-## for a windowed window, so the window has to come down before it goes back up.
+## for a windowed window, so the window has to come down before it goes back up - and be placed
+## inside the new monitor while it is down, or the mode lands on the monitor it came from.
 func test_a_fullscreen_monitor_move_drops_to_windowed_first() -> void:
 	var backend: RecordingWindowBackend = _two_monitors()
 	backend.fullscreen_now = true
@@ -191,7 +195,8 @@ func test_a_fullscreen_monitor_move_drops_to_windowed_first() -> void:
 	binding.settings.display_index = 1
 	binding.apply_all()
 	assert_array(backend.calls).contains_exactly([
-		"mode:windowed", "screen:1", "mode:fullscreen", "resizable:true",
+		"mode:windowed", "screen:1", "size:1280x720", "position:1920,0",
+		"mode:fullscreen", "resizable:true",
 	])
 
 
@@ -204,7 +209,7 @@ func test_a_windowed_move_reopens_the_window_inside_the_new_monitor() -> void:
 	binding.settings.display_index = 1
 	binding.apply_all()
 	assert_array(backend.calls).contains_exactly([
-		"screen:1", "mode:windowed", "size:1280x720", "position:1920,0", "resizable:true",
+		"screen:1", "size:1280x720", "position:1920,0", "resizable:true",
 	])
 
 
@@ -216,7 +221,7 @@ func test_a_monitor_that_is_not_plugged_in_clamps_to_the_one_that_is() -> void:
 	binding.settings.resolution = Vector2i(1920, 1080)
 	binding.apply_all()
 	assert_array(backend.calls).contains_exactly([
-		"screen:0", "mode:windowed", "size:1365x768", "resizable:true",
+		"screen:0", "size:1365x768", "resizable:true",
 	])
 
 
@@ -231,7 +236,7 @@ func test_the_default_record_opens_on_the_primary_monitor_at_its_own_size() -> v
 	var binding: DisplayOptionBinding = _bound_to(backend)
 	binding.apply_all()
 	assert_array(backend.calls).contains_exactly([
-		"screen:1", "mode:windowed", "size:1280x720", "position:320,419", "resizable:true",
+		"screen:1", "size:1280x720", "position:320,419", "resizable:true",
 	])
 	assert_int(binding.settings.display_index).is_equal(GraphicsSettings.DISPLAY_INDEX_PRIMARY)
 
@@ -251,7 +256,8 @@ func test_a_window_that_lands_on_the_primary_monitor_keeps_following_it() -> voi
 
 ## What the countdown's Revert really does to the window: fullscreen on the second monitor goes
 ## back to the windowed mode the player had on the first, centred there rather than wherever
-## fullscreen left it.
+## fullscreen left it. The window cannot be sent anywhere while it covers a monitor, so it comes
+## down first - the rectangle the engine restores is the one from before fullscreen.
 func test_a_revert_reopens_the_previous_window_on_the_previous_monitor() -> void:
 	var backend: RecordingWindowBackend = _two_monitors()
 	var binding: DisplayOptionBinding = _bound_to(backend)
@@ -264,7 +270,37 @@ func test_a_revert_reopens_the_previous_window_on_the_previous_monitor() -> void
 	binding.settings.apply_dict(before)
 	binding.apply_all()
 	assert_array(backend.calls).contains_exactly([
-		"screen:0", "mode:windowed", "size:1280x720", "position:320,180", "resizable:true",
+		"mode:windowed", "screen:0", "size:1280x720", "position:320,180", "resizable:true",
+	])
+
+
+## Fullscreen on the second monitor, the monitor changed while it stays fullscreen: the window
+## comes down, is placed inside the new monitor, and only then covers it.
+func test_leaving_fullscreen_on_another_monitor_comes_down_before_the_move() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	backend.fullscreen_now = true
+	backend.screen_now = 1
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.settings.display_index = 0
+	binding.settings.resolution = Vector2i(1280, 720)
+	binding.apply_all()
+	assert_array(backend.calls).contains_exactly([
+		"mode:windowed", "screen:0", "size:1280x720", "position:320,180", "resizable:true",
+	])
+
+
+## A windowed window asked to go fullscreen on another monitor is placed inside that monitor
+## while it is still windowed: a window wider than the panel it is moving to would otherwise be
+## resolved back to the monitor it came from when it goes fullscreen.
+func test_going_fullscreen_on_another_monitor_places_the_window_first() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.settings.fullscreen = true
+	binding.settings.display_index = 1
+	binding.settings.resolution = Vector2i(1920, 1080)
+	binding.apply_all()
+	assert_array(backend.calls).contains_exactly([
+		"screen:1", "size:1280x720", "position:1920,0", "mode:fullscreen", "resizable:true",
 	])
 
 
@@ -275,7 +311,7 @@ func test_an_edit_that_does_not_touch_the_monitor_leaves_the_window_alone() -> v
 	binding.settings.vsync_mode = GraphicsSettings.VSYNC_OFF
 	binding.apply_all()
 	assert_array(backend.calls).contains_exactly([
-		"screen:0", "mode:windowed", "size:1280x720", "resizable:true",
+		"screen:0", "size:1280x720", "resizable:true",
 	])
 
 
@@ -352,12 +388,12 @@ func test_the_next_monitor_tool_cycles_and_wraps() -> void:
 	var binding: DisplayOptionBinding = _bound_to(backend)
 	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_NEXT_MONITOR, {})
 	assert_array(backend.calls).contains_exactly([
-		"screen:1", "mode:windowed", "size:1280x720", "position:1920,0", "resizable:true",
+		"screen:1", "size:1280x720", "position:1920,0", "resizable:true",
 	])
 	backend.calls.clear()
 	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_NEXT_MONITOR, {})
 	assert_array(backend.calls).contains_exactly([
-		"screen:0", "mode:windowed", "size:1280x720", "position:320,180", "resizable:true",
+		"screen:0", "size:1280x720", "position:320,180", "resizable:true",
 	])
 
 
@@ -368,7 +404,7 @@ func test_the_portrait_tool_opens_a_screen_shaped_window() -> void:
 	var binding: DisplayOptionBinding = _bound_to(backend)
 	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_PORTRAIT, {})
 	assert_array(backend.calls).contains_exactly([
-		"mode:windowed", "screen:0", "size:608x1080", "position:656,0",
+		"screen:0", "size:608x1080", "position:656,0",
 	])
 
 
@@ -484,6 +520,29 @@ func test_the_echo_of_the_records_own_change_is_not_re_applied() -> void:
 	assert_array(backend.calls).is_empty()
 	binding.resync()
 	assert_array(backend.calls).contains_exactly(["size:1280x720", "position:1920,0"])
+
+
+## The echo is also the first frame the new surface's scale can be read from, so it re-derives
+## the canvas contract even though it leaves the placement alone. Without that a monitor hop
+## keeps the letterbox and the UI scale the monitor the window came from needed.
+func test_the_echo_of_the_records_own_change_re_derives_the_canvas_contract() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	var window: Window = _window()
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	window.content_scale_size = Vector2i(1280, 720)
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	binding.window_override = window
+	binding.settings.aspect_ratio = GraphicsSettings.ASPECT_WIDE
+	binding.apply_all()
+	backend.calls.clear()
+	backend.aspects.clear()
+	backend.ui_scales.clear()
+	backend.screen_now = 1
+	binding.resync()
+	assert_array(backend.calls).is_empty()
+	assert_array(backend.aspects).contains_exactly([DisplayModePlan.ASPECT_KEEP])
+	assert_array(backend.ui_scales).contains_exactly([1.0])
 
 
 ## The page the player is looking at has to say why its window options are locked, instead of

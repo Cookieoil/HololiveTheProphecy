@@ -229,11 +229,17 @@ func restore_defaults() -> void:
 ## A fullscreen window keeps the monitor's size: only the canvas contract is re-applied while it
 ## covers the screen, because cutting it down to the usable rect would fight the mode it is
 ## meant to be in.
+##
+## The frame the OS finishes the write on is also the first one the new surface's scale can be
+## read from, so the echo re-derives the canvas contract even though it leaves the placement
+## alone: otherwise the atlas and the letterbox keep the scale of the monitor the window came
+## from until something else asks for a resync.
 func resync() -> void:
 	if _applying or _scratch_records or window_backend == null:
 		return
 	if _settle:
 		_settle = false
+		_reapply_canvas_contract()
 		return
 	if not _feature_active() or not window_backend.can_move_window():
 		return
@@ -549,6 +555,15 @@ func _build_scale_keeper(scene: BattleScene) -> void:
 	scale_keeper.name = "DisplayScaleKeeper"
 	scale_keeper.resync_requested.connect(resync)
 	scene.add_child(scale_keeper)
+
+
+func _reapply_canvas_contract() -> void:
+	_applying = true
+	_apply_content_aspect()
+	_apply_ui_scale()
+	_apply_oversampling()
+	_refresh_debug_menu()
+	_applying = false
 
 
 func _reconcile_window() -> void:

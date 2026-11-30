@@ -13,7 +13,10 @@ extends RefCounted
 ##
 ## The subtlety is the hop. A fullscreen window cannot be moved between monitors - the engine
 ## only honours a screen change for a windowed one - so a fullscreen move has to come down to
-## windowed, change screen and go back up, in that order.
+## windowed, change screen and go back up, in that order. Leaving fullscreen is the same hop
+## without the way back up: the engine restores the windowed rectangle the player had before
+## fullscreen, which can be on the monitor they are leaving, so the window has to be placed
+## inside the monitor it lands on while it is still windowed.
 ##
 ## The second subtlety is the shape. The game is authored at 1280x720 and the canvas is
 ## scaled to whatever window it is given, so a window whose shape does not match the frame is
@@ -41,12 +44,15 @@ var size: Vector2i = Vector2i.ZERO
 ## Where the window is centred. Only meaningful when `has_position` is true.
 var position: Vector2i = Vector2i.ZERO
 ## Whether this plan has an opinion about where the window sits. It does when the display
-## could describe the monitor and the window is changing shape - a window that keeps its
-## monitor and its mode is left where the player put it.
+## could describe the monitor and the window is changing monitor or leaving fullscreen - a
+## window that keeps its monitor and its mode is left where the player put it.
 var has_position: bool = false
 ## Whether the border may resize the window.
 var resizable: bool = true
-## True when the window has to drop to windowed before it can change monitor.
+## True when the window has to be windowed, and already inside the target monitor, before the
+## final mode lands. A screen change is only honoured for a windowed window, and a window wider
+## than the monitor it is moving to would otherwise be resolved back to the monitor it came
+## from the moment it goes fullscreen there.
 var needs_windowed_hop: bool = false
 ## How the canvas letterboxes inside the window: ASPECT_KEEP for a fixed ratio,
 ## ASPECT_EXPAND for "Unconstrained".
@@ -77,13 +83,13 @@ static func of(
 	plan.resizable = record.window_resizing
 	plan.content_aspect = aspect_for(record.aspect_ratio)
 	plan.needs_windowed_hop = (
-		current_fullscreen and plan.fullscreen and plan.screen != current_screen
+		plan.screen != current_screen or (current_fullscreen and not plan.fullscreen)
 	)
 	var usable: Rect2i = _rect_at(usable_rects, plan.screen)
 	plan.size = fit_in_monitor(record.resolution, usable)
 	var known: bool = usable.size.x > 0 and usable.size.y > 0
 	var reshaping: bool = plan.screen != current_screen or current_fullscreen
-	plan.has_position = known and not plan.fullscreen and reshaping
+	plan.has_position = known and reshaping
 	if plan.has_position:
 		plan.position = centre(plan.size, usable)
 	return plan

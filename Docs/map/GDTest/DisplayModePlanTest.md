@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayModePlanTest.gd` — `class_name DisplayModePlanTest` extends `GdUnitTestSuite`
 
-`198` lines · [back to the map](../../CODEBASE_MAP.md)
+`248` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the translation from a display record to a window on a machine that may not have the monitor the record names: a monitor that exists, a size that fits the…
 
@@ -30,6 +30,10 @@ Public API:
 - L173-177 `test_the_resizing_choice_rides_along() -> void`
 - L182-187 `test_the_default_record_opens_on_the_monitor_the_os_calls_primary() -> void` — The shipped record names the monitor the OS calls primary, so a two-monitor desktop that enumerates the vertical panel first no longer shrinks the game's 1280x7…
 - L191-197 `test_a_named_monitor_ignores_which_one_is_primary() -> void` — A monitor the player named is the monitor they meant, whichever one the OS calls primary.
+- L204-213 `test_leaving_fullscreen_on_another_monitor_comes_down_first() -> void` — Leaving fullscreen is the hop without the way back up: the engine drops a screen change while the window covers one, and the rectangle it restores is the one th…
+- L218-223 `test_leaving_fullscreen_on_the_same_monitor_comes_down_first_too() -> void` — The same hop on one monitor: the restored windowed rectangle is not the record's size, so it still has to be written while the window is windowed.
+- L229-237 `test_going_fullscreen_on_another_monitor_places_the_window_first() -> void` — A windowed window asked to go fullscreen on another monitor is placed inside that monitor while it is still windowed: a window wider than the panel it is moving…
+- L242-247 `test_going_fullscreen_where_the_window_already_is_moves_nothing() -> void` — Going fullscreen on the monitor the window is already on moves nothing: there is no monitor to place it inside, and the record has no say in where the window si…
 
 Private:
 - L14-19 `_record`
