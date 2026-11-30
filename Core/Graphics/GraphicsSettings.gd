@@ -113,9 +113,17 @@ static func resolutions_for(aspect: String) -> Array[Vector2i]:
 ## different way of drawing the one that is already there. The four keys are exactly the
 ## ones that can leave a player unable to see or reach the window, so they are the ones a
 ## change has to confirm before it is kept (Scenes/HUD/DisplayRevertDialog.gd).
-static func is_display_mode_change(before: Dictionary, after: Dictionary) -> bool:
+##
+## `screens` is how many monitors the display reports. A record written on a two-monitor
+## desktop can name a monitor that is no longer plugged in; the page clamps its dropdown to
+## the monitors that exist, so comparing the saved index as-is would read as a monitor move
+## and raise a countdown for an edit that never touched the monitor. Zero (the default)
+## compares the saved index untouched.
+static func is_display_mode_change(
+	before: Dictionary, after: Dictionary, screens: int = 0
+) -> bool:
 	for key: String in DISPLAY_MODE_KEYS:
-		if before.get(key) != after.get(key):
+		if _mode_value(before, key, screens) != _mode_value(after, key, screens):
 			return true
 	return false
 
@@ -283,7 +291,9 @@ func _read_bool(raw: Variant, fallback: bool) -> bool:
 	return fallback
 
 
-func _read_int(raw: Variant, fallback: int) -> int:
+# The one reader that is static: whether a mode change needs confirming is a question about
+# two snapshots, so it has to be answerable without a record.
+static func _read_int(raw: Variant, fallback: int) -> int:
 	if raw is int:
 		var value: int = raw
 		return value
@@ -291,6 +301,15 @@ func _read_int(raw: Variant, fallback: int) -> int:
 		var number: float = raw
 		return int(roundf(number))
 	return fallback
+
+
+# A monitor that no longer exists reads as the last one that does, so a screen unplugged since
+# the record was written cannot be mistaken for a mode change the player asked for.
+static func _mode_value(snapshot: Dictionary, key: String, screens: int) -> Variant:
+	var raw: Variant = snapshot.get(key)
+	if screens < 1 or key != "display_index":
+		return raw
+	return clampi(_read_int(raw, DEFAULT_DISPLAY_INDEX), 0, screens - 1)
 
 
 func _read_resolution(raw: Variant, fallback: Vector2i) -> Vector2i:

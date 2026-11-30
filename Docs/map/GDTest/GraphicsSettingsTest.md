@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GraphicsSettingsTest.gd` — `class_name GraphicsSettingsTest` extends `GdUnitTestSuite`
 
-`233` lines · [back to the map](../../CODEBASE_MAP.md)
+`246` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the display record: the shipped defaults, the resolution table every aspect ratio offers, the stepper maths that must wrap instead of running off the end,…
 
@@ -27,6 +27,7 @@ Public API:
 - L188-201 `test_a_snapshot_rolls_every_edit_back() -> void`
 - L206-219 `test_every_display_mode_field_is_a_change_that_has_to_be_confirmed() -> void` — The four fields the confirmation exists for, one at a time: each one can put the window somewhere the player cannot see or reach it, so each has to reach the co…
 - L224-232 `test_a_rendering_option_is_not_a_display_mode_change() -> void` — Drawing options cannot hide the window - a wrong VSync, frame cap or MSAA level still leaves the picture - so they must not interrupt the player with a countdow…
+- L238-244 `test_an_unplugged_monitor_does_not_read_as_a_move() -> void` — A record written on a two-monitor desktop still names monitor 2 after the second screen is unplugged. The page clamps its dropdown to the monitors that exist, s…
 
 Private:
 - L27-35 `_remove_tree`

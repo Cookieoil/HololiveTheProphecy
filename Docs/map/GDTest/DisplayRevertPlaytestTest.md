@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayRevertPlaytestTest.gd` — `class_name DisplayRevertPlaytestTest` extends `GdUnitTestSuite`
 
-`267` lines · [back to the map](../../CODEBASE_MAP.md)
+`271` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the display-change countdown and the revert behind it. Fullscreen, the monitor, the resolution and the aspect ratio can each leave a player looking at a b…
 
@@ -25,21 +25,21 @@ Public API:
 - L36-38 `before_test() -> void`
 - L41-47 `after_test() -> void`
 - L50-52 `test_the_shipped_countdown_is_fifteen_seconds() -> void`
-- L58-85 `test_a_fullscreen_change_covers_the_window_until_a_button_is_clicked() -> void` — The gesture the confirmation exists for: flip fullscreen, and the picture the player is judging is the one they just asked for - so the dialog has to cover the…
-- L90-114 `test_keeping_the_new_mode_leaves_the_window_open_and_cancellable() -> void` — Keeping the change is a normal edit from then on: the window stays open and dirty, and Cancel still puts the whole visit back, because the new mode was never a…
-- L119-146 `test_an_unanswered_change_reverts_itself_when_the_countdown_runs_out() -> void` — Doing nothing is the third answer, and it is the one a player who cannot see the screen gives: the countdown spends itself and the previous mode comes back on i…
-- L152-171 `test_escape_reverts_the_mode_without_closing_the_window() -> void` — Escape is the key a panicking player presses, and it must undo the mode change without also closing the window they were working in - the second half is what Ba…
-- L175-190 `test_a_rendering_option_never_asks_for_confirmation() -> void` — VSync cannot hide the window, so it must not interrupt the player with a countdown either.
+- L58-89 `test_a_fullscreen_change_covers_the_window_until_a_button_is_clicked() -> void` — The gesture the confirmation exists for: flip fullscreen, and the picture the player is judging is the one they just asked for - so the dialog has to cover the…
+- L94-118 `test_keeping_the_new_mode_leaves_the_window_open_and_cancellable() -> void` — Keeping the change is a normal edit from then on: the window stays open and dirty, and Cancel still puts the whole visit back, because the new mode was never a…
+- L123-150 `test_an_unanswered_change_reverts_itself_when_the_countdown_runs_out() -> void` — Doing nothing is the third answer, and it is the one a player who cannot see the screen gives: the countdown spends itself and the previous mode comes back on i…
+- L156-175 `test_escape_reverts_the_mode_without_closing_the_window() -> void` — Escape is the key a panicking player presses, and it must undo the mode change without also closing the window they were working in - the second half is what Ba…
+- L179-194 `test_a_rendering_option_never_asks_for_confirmation() -> void` — VSync cannot hide the window, so it must not interrupt the player with a countdown either.
 
 Private:
-- L193-210 `_open`
-- L213-223 `_open_graphics_page`
-- L226-230 `_dismiss_consent`
-- L233-235 `_frames`
-- L238-241 `_focused`
-- L244-249 `_wait_for_player_action`
-- L252-255 `_tab_container`
-- L258-266 `_remove_tree`
+- L197-214 `_open`
+- L217-227 `_open_graphics_page`
+- L230-234 `_dismiss_consent`
+- L237-239 `_frames`
+- L242-245 `_focused`
+- L248-253 `_wait_for_player_action`
+- L256-259 `_tab_container`
+- L262-270 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, DisplayOptionBinding, DisplayRevertDialog, GameState, GraphicsTabView, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —
