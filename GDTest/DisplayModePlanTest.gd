@@ -175,3 +175,23 @@ func test_the_resizing_choice_rides_along() -> void:
 	record.window_resizing = false
 	var plan: DisplayModePlan = DisplayModePlan.of(record, _one_monitor(), false, 0)
 	assert_bool(plan.resizable).is_false()
+
+
+## The shipped record names the monitor the OS calls primary, so a two-monitor desktop that
+## enumerates the vertical panel first no longer shrinks the game's 1280x720 window onto it.
+func test_the_default_record_opens_on_the_monitor_the_os_calls_primary() -> void:
+	var rects: Array[Rect2i] = [PORTRAIT_PANEL, LAPTOP]
+	var record: GraphicsSettings = GraphicsSettings.new(RECORD_PATH)
+	var plan: DisplayModePlan = DisplayModePlan.of(record, rects, false, 0, 1)
+	assert_int(plan.screen).is_equal(1)
+	assert_that(plan.size).is_equal(Vector2i(1280, 720))
+
+
+## A monitor the player named is the monitor they meant, whichever one the OS calls primary.
+func test_a_named_monitor_ignores_which_one_is_primary() -> void:
+	var rects: Array[Rect2i] = [PORTRAIT_PANEL, LAPTOP]
+	var plan: DisplayModePlan = DisplayModePlan.of(
+		_record(false, 0, Vector2i(1280, 720)), rects, false, 1, 1
+	)
+	assert_int(plan.screen).is_equal(0)
+	assert_that(plan.size).is_equal(Vector2i(1080, 608))

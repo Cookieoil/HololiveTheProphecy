@@ -18,6 +18,10 @@ class RecordingWindowBackend extends DisplayWindowBackend:
 	var size_now: Vector2i = Vector2i(1280, 720)
 	var position_now: Vector2i = Vector2i(0, 0)
 	var embedded: bool = false
+	var primary_index: int = 0
+
+	func primary_screen() -> int:
+		return primary_index
 
 	func is_embedded() -> bool:
 		return embedded
@@ -156,6 +160,14 @@ func _two_monitors() -> RecordingWindowBackend:
 	return backend
 
 
+# One size per screen the page is told about: a landscape panel first, a vertical one second.
+func _sizes(count: int) -> Array[Vector2i]:
+	var sizes: Array[Vector2i] = []
+	for index: int in range(maxi(count, 1)):
+		sizes.append(Vector2i(1920, 1080) if index == 0 else Vector2i(1200, 1920))
+	return sizes
+
+
 func _laptop() -> RecordingWindowBackend:
 	var backend: RecordingWindowBackend = RecordingWindowBackend.new()
 	backend.monitors.append(Rect2i(0, 0, 1366, 768))
@@ -206,6 +218,35 @@ func test_a_monitor_that_is_not_plugged_in_clamps_to_the_one_that_is() -> void:
 	assert_array(backend.calls).contains_exactly([
 		"screen:0", "mode:windowed", "size:1365x768", "resizable:true",
 	])
+
+
+## The desktop this was reported on: the 1200x1920 panel enumerates first and the 1920x1080 one
+## is the primary monitor, so the shipped default used to open the game on the vertical panel and
+## shrink its 1280x720 window to 1200x675 - a fractional scale that softens every glyph in it.
+func test_the_default_record_opens_on_the_primary_monitor_at_its_own_size() -> void:
+	var backend: RecordingWindowBackend = RecordingWindowBackend.new()
+	backend.monitors.append(Rect2i(1920, 0, 1200, 1920))
+	backend.monitors.append(Rect2i(0, 239, 1920, 1080))
+	backend.primary_index = 1
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.apply_all()
+	assert_array(backend.calls).contains_exactly([
+		"screen:1", "mode:windowed", "size:1280x720", "position:320,419", "resizable:true",
+	])
+	assert_int(binding.settings.display_index).is_equal(GraphicsSettings.DISPLAY_INDEX_PRIMARY)
+
+
+## A window that lands on the monitor the OS calls primary keeps following it, so a docked
+## laptop that moves which panel is primary reopens the game where the desktop starts.
+func test_a_window_that_lands_on_the_primary_monitor_keeps_following_it() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	backend.primary_index = 0
+	backend.size_now = Vector2i(1280, 720)
+	backend.position_now = Vector2i(320, 180)
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.resync()
+	assert_int(binding.settings.display_index).is_equal(GraphicsSettings.DISPLAY_INDEX_PRIMARY)
+	assert_array(backend.calls).is_empty()
 
 
 ## What the countdown's Revert really does to the window: fullscreen on the second monitor goes
@@ -426,7 +467,7 @@ func test_the_graphics_page_explains_the_lock_the_editor_puts_on_the_window() ->
 	add_child(view)
 	auto_free(view)
 	var settings: GraphicsSettings = GraphicsSettings.new(TEMP_DIR.path_join("page.json"))
-	view.refresh(settings, 2, true)
+	view.refresh(settings, _sizes(2), 0, true)
 	await _frames(2)
 	assert_object(view.editor_notice).is_not_null()
 	assert_bool(view.editor_notice.visible).is_true()
@@ -439,7 +480,7 @@ func test_the_graphics_page_explains_the_lock_the_editor_puts_on_the_window() ->
 	assert_bool(UiInteractionDriver.report_ok(locked)).is_false()
 	assert_str(UiInteractionDriver.report_reason(locked)).contains("disabled")
 
-	view.refresh(settings, 2, false)
+	view.refresh(settings, _sizes(2), 0, false)
 	await _frames(2)
 	assert_bool(view.editor_notice.visible).is_false()
 	assert_bool(view.fullscreen_check.disabled).is_false()
@@ -456,13 +497,32 @@ func test_a_renderer_that_cannot_antialias_says_so_instead_of_offering_it() -> v
 	add_child(view)
 	auto_free(view)
 	var settings: GraphicsSettings = GraphicsSettings.new(TEMP_DIR.path_join("msaa.json"))
-	view.refresh(settings, 1, false, false)
+	view.refresh(settings, _sizes(1), 0, false, false)
 	assert_bool(view.msaa_next.disabled).is_true()
 	assert_bool(view.msaa_prev.disabled).is_true()
 	assert_str(view.msaa_label.text).is_equal(GraphicsTabView.MSAA_UNAVAILABLE_TEXT)
 
-	view.refresh(settings, 1, false, true)
+	view.refresh(settings, _sizes(1), 0, false, true)
 	assert_bool(view.msaa_next.disabled).is_false()
 	assert_bool(view.msaa_prev.disabled).is_false()
 	assert_str(view.msaa_label.text).is_equal(settings.msaa_title())
+
+
+## The row a player reads: "Monitor (1)" said nothing about which panel that was, so each row now
+## names its own size and the one the OS calls primary says so. The marked row is the row the
+## record follows, even though the record stores "primary" rather than a number.
+func test_the_display_row_names_each_monitors_size_and_the_primary_one() -> void:
+	var view: GraphicsTabView = GraphicsTabView.new()
+	add_child(view)
+	auto_free(view)
+	var settings: GraphicsSettings = GraphicsSettings.new(TEMP_DIR.path_join("rows.json"))
+	view.refresh(settings, _sizes(2), 1)
+	await _frames(2)
+	assert_object(view.display_option).is_not_null()
+	if view.display_option == null:
+		return
+	assert_int(view.display_option.item_count).is_equal(2)
+	assert_str(view.display_option.get_item_text(0)).is_equal("Monitor 1 (1920 x 1080)")
+	assert_str(view.display_option.get_item_text(1)).is_equal("Monitor 2 (1200 x 1920, Primary)")
+	assert_int(view.display_option.selected).is_equal(1)
 

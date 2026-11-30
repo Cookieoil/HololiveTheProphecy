@@ -58,14 +58,21 @@ var content_aspect: String = ASPECT_KEEP
 ## order the display reports them, so the monitor, the size and the position are all checked
 ## against the surface the window will really open on. An empty array means the display could
 ## not be read, and then nothing is clamped and nothing is moved.
+##
+## `primary_screen` is the monitor the OS calls primary, which is the monitor the shipped
+## record names instead of a number: the panel a desktop enumerates first can be a vertical
+## one, and opening a 1280x720 window there shrinks it - and everything drawn in it - to a
+## fraction of its size.
 static func of(
 	record: GraphicsSettings,
 	usable_rects: Array[Rect2i],
 	current_fullscreen: bool,
-	current_screen: int
+	current_screen: int,
+	primary_screen: int = 0
 ) -> DisplayModePlan:
 	var plan: DisplayModePlan = new()
-	plan.screen = clampi(record.display_index, 0, maxi(usable_rects.size(), 1) - 1)
+	var wanted: int = record.resolved_display_index(primary_screen)
+	plan.screen = clampi(wanted, 0, maxi(usable_rects.size(), 1) - 1)
 	plan.fullscreen = record.fullscreen
 	plan.resizable = record.window_resizing
 	plan.content_aspect = aspect_for(record.aspect_ratio)

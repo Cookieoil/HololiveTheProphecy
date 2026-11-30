@@ -20,7 +20,10 @@ extends RefCounted
 ## A record written on another machine can name a monitor this one does not have, or a window
 ## bigger than the screen it would open on, so the monitor, the size and the position are all
 ## clamped against the displays actually attached (Core/Graphics/DisplayModePlan.gd) before
-## any call is made.
+## any call is made. The shipped record names the monitor the OS calls primary rather than a
+## number, because a desktop enumerates its panels in no useful order: the panel at index 0 is
+## often the vertical one the game then shrinks its 1280x720 window onto, and every glyph in a
+## fractionally scaled window is resampled.
 ##
 ## The canvas contract is the other half of that translation, and it is not a stored preference
 ## alone: how the design frame letterboxes (Keep for a fixed ratio, Expand for "Unconstrained")
@@ -143,7 +146,9 @@ func refresh() -> void:
 	if _popup == null:
 		return
 	_popup.set_display_pages_visible(_feature_active())
-	_popup.refresh_graphics(settings, _screen_count(), _embedded(), supports_msaa())
+	_popup.refresh_graphics(
+		settings, _monitor_sizes(), _primary_screen(), _embedded(), supports_msaa()
+	)
 	_popup.refresh_accessibility(accessibility)
 
 
@@ -177,8 +182,10 @@ func restore() -> void:
 
 ## Puts both records back where they shipped. Called by Restore Defaults.
 ##
-## Deliberately unconfirmed: the default display mode is windowed 1280x720 on the first
-## monitor, which is the one thing that cannot lock a player out.
+## Deliberately unconfirmed: the default display mode is windowed 1280x720 on the monitor the
+## OS calls primary, which is the one thing that cannot lock a player out - the primary monitor
+## is the one their own desktop starts on, and moving the window there is where every other
+## window on the machine already opens.
 func restore_defaults() -> void:
 	_drop_pending()
 	settings.restore_defaults()
@@ -373,6 +380,22 @@ func _screen_count() -> int:
 	return window_backend.screen_count()
 
 
+func _monitor_sizes() -> Array[Vector2i]:
+	var sizes: Array[Vector2i] = []
+	if window_backend == null:
+		sizes.append(Vector2i.ZERO)
+		return sizes
+	for index: int in range(window_backend.screen_count()):
+		sizes.append(window_backend.screen_size(index))
+	return sizes
+
+
+func _primary_screen() -> int:
+	if window_backend == null:
+		return 0
+	return window_backend.primary_screen()
+
+
 func _apply_vsync() -> void:
 	if window_backend == null or window_backend.is_headless():
 		return
@@ -491,10 +514,9 @@ func _build_scale_keeper(scene: BattleScene) -> void:
 func _reconcile_window() -> void:
 	if window_backend.is_fullscreen():
 		return
-	settings.display_index = clampi(
-		window_backend.current_screen(), 0, window_backend.screen_count() - 1
-	)
-	var usable: Rect2i = window_backend.usable_rect(settings.display_index)
+	var screen: int = window_backend.effective_screen(window_backend.current_screen())
+	settings.display_index = GraphicsSettings.stored_index(screen, window_backend.primary_screen())
+	var usable: Rect2i = window_backend.usable_rect(screen)
 	if usable.size.x <= 0 or usable.size.y <= 0:
 		return
 	var size: Vector2i = window_backend.window_size()
@@ -514,7 +536,7 @@ func _hop_monitor() -> void:
 	settings.display_index = posmod(window_backend.current_screen() + 1, monitors)
 	window_backend.apply(DisplayModePlan.of(
 		settings, window_backend.usable_rects(), window_backend.is_fullscreen(),
-		window_backend.current_screen()
+		window_backend.current_screen(), window_backend.primary_screen()
 	))
 
 
@@ -575,7 +597,9 @@ func _on_graphics_changed(snapshot: Dictionary) -> void:
 	refresh()
 	if _embedded():
 		return
-	if GraphicsSettings.is_display_mode_change(before, settings.to_dict(), _screen_count()):
+	if GraphicsSettings.is_display_mode_change(
+		before, settings.to_dict(), _screen_count(), _primary_screen()
+	):
 		_open_revert(before)
 
 

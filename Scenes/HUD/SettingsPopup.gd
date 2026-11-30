@@ -204,17 +204,20 @@ func refresh_controller(settings: ControllerSettings, steam_status: Dictionary) 
 	controller_view.refresh(settings, steam_status)
 
 
-## Pushes a GraphicsSettings and the monitor count into the Graphics page without
-## emitting any change signal. `embedded` says the game runs inside the editor's embedded
-## window, where the engine refuses every window call, and `msaa_supported` says whether the
-## renderer can anti-alias 2D at all.
+## Pushes a GraphicsSettings, the size of every attached monitor and the index of the primary
+## one into the Graphics page without emitting any change signal.
+##
+## `primary_screen` is the monitor the OS calls primary: the page names it, and picking that
+## row records "primary" rather than the number the desktop happens to enumerate it as.
+## `embedded` says the game runs inside the editor's embedded window, where the engine refuses
+## every window call, and `msaa_supported` says whether the renderer can anti-alias 2D at all.
 func refresh_graphics(
-	settings: GraphicsSettings, monitor_count: int, embedded: bool = false,
-	msaa_supported: bool = true
+	settings: GraphicsSettings, monitors: Array[Vector2i], primary_screen: int = 0,
+	embedded: bool = false, msaa_supported: bool = true
 ) -> void:
 	if graphics_view == null:
 		return
-	graphics_view.refresh(settings, monitor_count, embedded, msaa_supported)
+	graphics_view.refresh(settings, monitors, primary_screen, embedded, msaa_supported)
 
 
 ## Pushes an AccessibilitySettings into the Accessibility page without emitting any

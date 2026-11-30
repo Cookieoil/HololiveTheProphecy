@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayRevertPlaytestTest.gd` — `class_name DisplayRevertPlaytestTest` extends `GdUnitTestSuite`
 
-`271` lines · [back to the map](../../CODEBASE_MAP.md)
+`293` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the display-change countdown and the revert behind it. Fullscreen, the monitor, the resolution and the aspect ratio can each leave a player looking at a b…
 
@@ -30,16 +30,17 @@ Public API:
 - L123-150 `test_an_unanswered_change_reverts_itself_when_the_countdown_runs_out() -> void` — Doing nothing is the third answer, and it is the one a player who cannot see the screen gives: the countdown spends itself and the previous mode comes back on i…
 - L156-175 `test_escape_reverts_the_mode_without_closing_the_window() -> void` — Escape is the key a panicking player presses, and it must undo the mode change without also closing the window they were working in - the second half is what Ba…
 - L179-194 `test_a_rendering_option_never_asks_for_confirmation() -> void` — VSync cannot hide the window, so it must not interrupt the player with a countdown either.
+- L200-216 `test_the_graphics_page_names_the_monitor_it_opens_on() -> void` — The clue a player needs on the page itself: which panel the game opens on. "Monitor (1)" said nothing about that, so each row now names its own size and the pri…
 
 Private:
-- L197-214 `_open`
-- L217-227 `_open_graphics_page`
-- L230-234 `_dismiss_consent`
-- L237-239 `_frames`
-- L242-245 `_focused`
-- L248-253 `_wait_for_player_action`
-- L256-259 `_tab_container`
-- L262-270 `_remove_tree`
+- L219-236 `_open`
+- L239-249 `_open_graphics_page`
+- L252-256 `_dismiss_consent`
+- L259-261 `_frames`
+- L264-267 `_focused`
+- L270-275 `_wait_for_player_action`
+- L278-281 `_tab_container`
+- L284-292 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, DisplayOptionBinding, DisplayRevertDialog, GameState, GraphicsTabView, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —
