@@ -15,7 +15,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 - **Balancing:** section 5 lists each JSON file's shape, entry count and keys, so the file rarely has to be opened.
 - **Measure it:** `check_navigation.gd -- --benchmark` prints what each recipe above costs to read.
 
-## 1. Game scripts at a glance (102)
+## 1. Game scripts at a glance (103)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -58,9 +58,10 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/BattleScene/BattleHotkeyController.gd`](map/Scenes/BattleScene/BattleHotkeyController.md) | `BattleHotkeyController` | 316 | Turns a key press into a battle decision, and keeps the keyb… |
 | [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 901 | extends GameUI, 2 signal(s), 17 export(s), 68 function(s) |
 | [`Scenes/BattleScene/ControllerOptionBinding.gd`](map/Scenes/BattleScene/ControllerOptionBinding.md) | `ControllerOptionBinding` | 144 | Owns the controller half of the options window: the Controll… |
-| [`Scenes/BattleScene/DisplayOptionBinding.gd`](map/Scenes/BattleScene/DisplayOptionBinding.md) | `DisplayOptionBinding` | 669 | Owns the display and accessibility halves of the options win… |
+| [`Scenes/BattleScene/DisplayOptionBinding.gd`](map/Scenes/BattleScene/DisplayOptionBinding.md) | `DisplayOptionBinding` | 690 | Owns the display and accessibility halves of the options win… |
 | [`Scenes/BattleScene/DisplayScaleKeeper.gd`](map/Scenes/BattleScene/DisplayScaleKeeper.md) | `DisplayScaleKeeper` | 99 | Notices the player moving the game window to another monitor… |
 | [`Scenes/BattleScene/DisplayWindowBackend.gd`](map/Scenes/BattleScene/DisplayWindowBackend.md) | `DisplayWindowBackend` | 214 | Every window call one display change makes, in the one order… |
+| [`Scenes/BattleScene/SubwindowOversamplingKeeper.gd`](map/Scenes/BattleScene/SubwindowOversamplingKeeper.md) | `SubwindowOversamplingKeeper` | 118 | Holds the engine's own subwindows - a hover tooltip, a dropd… |
 | [`Scenes/BattleUnit/SpinePortrait.gd`](map/Scenes/BattleUnit/SpinePortrait.md) | `SpinePortrait` | 636 | extends Control, 3 signal(s), 28 export(s), 37 function(s) |
 | [`Scenes/BattleUnit/StatusIconCatalog.gd`](map/Scenes/BattleUnit/StatusIconCatalog.md) | `StatusIconCatalog` | 345 | Catalog for character buff/debuff status icons (separate fro… |
 | [`Scenes/BattleUnit/UnitHealthBar.gd`](map/Scenes/BattleUnit/UnitHealthBar.md) | `UnitHealthBar` | 559 | Owns the HP / shield bar of one `UnitUI`: the display lag be… |
@@ -105,7 +106,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Tools/FontProbe.gd`](map/Tools/FontProbe.md) | — | 480 | Measures how sharp the project's UI text is at each canvas s… |
 | [`Tools/GameDataValidator.gd`](map/Tools/GameDataValidator.md) | `GameDataValidator` | 871 | Pure schema and semantic rules for the game data in res://Da… |
 | [`Tools/PlaytestActions.gd`](map/Tools/PlaytestActions.md) | `PlaytestActions` | 290 | Pure parser for a playtest action script: a list of things a… |
-| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 828 | Opens the real battle scene and plays it with real mouse and… |
+| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 855 | Opens the real battle scene and plays it with real mouse and… |
 | [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 555 | Renders the canonical battle screens to PNGs for the "align… |
 | [`Tools/TriageParser.gd`](map/Tools/TriageParser.md) | `TriageParser` | 477 | Pure task-intake layer behind Tools/triage.gd: "forward pres… |
 | [`Tools/UiInteractionDriver.gd`](map/Tools/UiInteractionDriver.md) | `UiInteractionDriver` | 484 | Drives a live UI with real pointer and keyboard events and r… |
@@ -122,7 +123,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 382 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 173 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## 2. Tests at a glance (57)
+## 2. Tests at a glance (59)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -152,7 +153,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/DiffReviewTest.gd`](map/GDTest/DiffReviewTest.md) | `DiffReviewTest` | 831 | Fixture tests for the review layer behind Tools/review_diff.… |
 | [`GDTest/DisplayDebugPlaytestTest.gd`](map/GDTest/DisplayDebugPlaytestTest.md) | `DisplayDebugPlaytestTest` | 287 | Locks the tester's own route to a vertical-monitor reproduct… |
 | [`GDTest/DisplayModePlanTest.gd`](map/GDTest/DisplayModePlanTest.md) | `DisplayModePlanTest` | 198 | Locks the translation from a display record to a window on a… |
-| [`GDTest/DisplayOptionBindingTest.gd`](map/GDTest/DisplayOptionBindingTest.md) | `DisplayOptionBindingTest` | 556 | Locks the display binding: both records are saved together,… |
+| [`GDTest/DisplayOptionBindingTest.gd`](map/GDTest/DisplayOptionBindingTest.md) | `DisplayOptionBindingTest` | 586 | Locks the display binding: both records are saved together,… |
 | [`GDTest/DisplayRevertPlaytestTest.gd`](map/GDTest/DisplayRevertPlaytestTest.md) | `DisplayRevertPlaytestTest` | 293 | Locks the display-change countdown and the revert behind it.… |
 | [`GDTest/DisplayScaleKeeperTest.gd`](map/GDTest/DisplayScaleKeeperTest.md) | `DisplayScaleKeeperTest` | 93 | Locks the node that notices the player moving the window bet… |
 | [`GDTest/EffectBlockMessageTest.gd`](map/GDTest/EffectBlockMessageTest.md) | `EffectBlockMessageTest` | 117 | Locks the colours of the battle-log lines EffectBlock writes… |
@@ -172,11 +173,13 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 351 | Locks Managers/SkillContextFactory.gd directly: the callable… |
 | [`GDTest/StatusCatalogTest.gd`](map/GDTest/StatusCatalogTest.md) | `StatusCatalogTest` | 137 | Tests for the buff/debuff status system: Unit.statuses + Sta… |
 | [`GDTest/SteamInputDetectorTest.gd`](map/GDTest/SteamInputDetectorTest.md) | `SteamInputDetectorTest` | 140 | Locks the Steam Input rules (Core/Input/SteamInputDetector.g… |
+| [`GDTest/SubwindowOversamplingKeeperTest.gd`](map/GDTest/SubwindowOversamplingKeeperTest.md) | `SubwindowOversamplingKeeperTest` | 114 | Locks the density the engine's own subwindows are held at. A… |
 | [`GDTest/TelemetryConsentTest.gd`](map/GDTest/TelemetryConsentTest.md) | `TelemetryConsentTest` | 358 | Locks the telemetry opt-in gate: - an unanswered consent is… |
 | [`GDTest/TelemetryDecisionTest.gd`](map/GDTest/TelemetryDecisionTest.md) | `TelemetryDecisionTest` | 189 | Locks Core/Telemetry/TelemetryDecision.gd directly. GDTest/T… |
 | [`GDTest/TelemetryFoundationTest.gd`](map/GDTest/TelemetryFoundationTest.md) | `TelemetryFoundationTest` | 57 | Locks the data foundation the telemetry system keys on: ever… |
 | [`GDTest/TelemetryTest.gd`](map/GDTest/TelemetryTest.md) | `TelemetryTest` | 692 | Locks the gameplay recorder end to end: a real battle throug… |
 | [`GDTest/TelemetryUploaderTest.gd`](map/GDTest/TelemetryUploaderTest.md) | `TelemetryUploaderTest` | 332 | Locks the uploader's delivery rules (Managers/TelemetryUploa… |
+| [`GDTest/TooltipAtlasDensityPlaytestTest.gd`](map/GDTest/TooltipAtlasDensityPlaytestTest.md) | `TooltipAtlasDensityPlaytestTest` | 115 | Locks the atlas density of the popup the engine builds for a… |
 | [`GDTest/TooltipIconCatalogTest.gd`](map/GDTest/TooltipIconCatalogTest.md) | `TooltipIconCatalogTest` | 167 | Tests for the inline tooltip icon system (TooltipIconCatalog… |
 | [`GDTest/TriageParserTest.gd`](map/GDTest/TriageParserTest.md) | `TriageParserTest` | 194 | Locks the task-intake rules (Tools/TriageParser.gd): every t… |
 | [`GDTest/TurnLoopTest.gd`](map/GDTest/TurnLoopTest.md) | `TurnLoopTest` | 728 | Locks the turn machine in Managers/GameManager.gd: the eight… |
@@ -241,4 +244,4 @@ Top-level keys:
 
 ---
 
-Indexed 159 script(s) (102 game, 57 test), 8 scene(s), 6 data file(s).
+Indexed 162 script(s) (103 game, 59 test), 8 scene(s), 6 data file(s).

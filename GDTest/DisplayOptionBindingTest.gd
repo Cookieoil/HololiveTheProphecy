@@ -408,6 +408,36 @@ func test_the_atlas_density_follows_the_canvas_scale() -> void:
 	assert_array(backend.oversamplings).contains_exactly([4.0, 2.0])
 
 
+## The density has to reach the engine's own subwindows too. A hover tooltip is a `PopupPanel` and
+## a dropdown is a `PopupMenu`, each a Window laid out on the canvas scale, so the board behind a
+## tooltip stayed sharp while the tooltip was rasterised at 0.9375 - the blur in the report.
+func test_the_engine_subwindows_are_held_at_the_window_density() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	var window: Window = _window()
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	window.content_scale_size = Vector2i(1280, 720)
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	binding.window_override = window
+	var keeper: SubwindowOversamplingKeeper = SubwindowOversamplingKeeper.new()
+	add_child(keeper)
+	auto_free(keeper)
+	binding.subwindow_keeper = keeper
+
+	window.size = Vector2i(1200, 675)
+	await _frames(2)
+	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_OVERSAMPLING, {"value": 0.0})
+	assert_float(keeper.held_density()).is_equal(
+		FontOversampling.for_scale(window.get_final_transform().get_scale().x)
+	)
+
+	var tooltip: PopupPanel = PopupPanel.new()
+	window.add_child(tooltip)
+	auto_free(tooltip)
+	tooltip.size = Vector2i(320, 90)
+	assert_float(tooltip.oversampling_override).is_equal(keeper.held_density())
+
+
 ## The readout is what a tester judges a monitor hop by, so it has to describe the display the
 ## binding is really attached to.
 func test_the_readout_describes_the_monitor_the_window_is_on() -> void:
