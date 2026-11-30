@@ -245,3 +245,23 @@ func test_going_fullscreen_where_the_window_already_is_moves_nothing() -> void:
 	)
 	assert_bool(plan.needs_windowed_hop).is_false()
 	assert_bool(plan.has_position).is_false()
+
+
+## The plan carries the monitor it resolved against, so a window that starts outside that monitor
+## can be pulled back inside without reading the display a second time.
+func test_the_plan_carries_the_monitor_it_resolved_against() -> void:
+	var rects: Array[Rect2i] = [LAPTOP, PORTRAIT_PANEL]
+	var plan: DisplayModePlan = DisplayModePlan.of(
+		_record(false, 1, Vector2i(1280, 720)), rects, false, 0
+	)
+	assert_that(plan.usable).is_equal(PORTRAIT_PANEL)
+
+
+## A display that cannot be read carries no rect, which is the one case where a caller must not
+## clamp a window against it: the rect would read as an origin at zero with no size.
+func test_an_unreadable_display_carries_no_usable_rect() -> void:
+	var rects: Array[Rect2i] = []
+	var plan: DisplayModePlan = DisplayModePlan.of(
+		_record(false, 0, Vector2i(1280, 720)), rects, false, 0
+	)
+	assert_that(plan.usable).is_equal(Rect2i())

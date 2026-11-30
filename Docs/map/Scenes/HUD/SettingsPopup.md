@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsPopup.gd` — `class_name SettingsPopup` extends `PanelContainer`
 
-`703` lines · [back to the map](../../../CODEBASE_MAP.md)
+`720` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The options window, opened from the top bar's Settings icon. Built in code and drawn in the debug palette's chrome - the same background, border, corner and pad…
 
@@ -83,46 +83,48 @@ Private:
 - L158-162 `_ready`
 - L165-177 `_input`
 - L319-327 `_seat_centered`
-- L330-341 `_fit_to_viewport`
-- L347-359 `_move_by`
-- L362-372 `_apply_chrome`
-- L375-378 `_tab_strip`
-- L381-384 `_current_page`
-- L387-394 `_shift_tab`
-- L397-409 `_first_focusable`
-- L412-418 `_release_focus`
-- L421-441 `_build_layout`
-- L444-477 `_build_header`
-- L480-486 `_build_sound_tab`
-- L489-492 `_build_graphics_tab`
-- L495-498 `_build_accessibility_tab`
-- L501-508 `_build_hotkeys_tab`
-- L511-516 `_build_controller_tab`
-- L519-539 `_build_footer`
-- L542-548 `_set_page_hidden`
-- L553-557 `_set_dirty`
-- L562-576 `_style_apply_button`
-- L579-588 `_percent_of`
-- L591-601 `_truthy`
-- L606-608 `_on_sound_volume_changed`
-- L611-613 `_on_sound_mute_toggled`
-- L616-618 `_on_sound_mute_all_toggled`
-- L621-623 `_on_sound_mute_unfocused_toggled`
-- L626-628 `_on_restore_pressed`
-- L631-632 `_on_apply_pressed`
-- L635-636 `_on_cancel_pressed`
-- L639-640 `_on_close_pressed`
-- L643-645 `_on_hotkey_bound`
-- L648-650 `_on_hotkey_quick_cast_toggled`
-- L653-655 `_on_hotkey_quick_cast_all`
-- L658-660 `_on_hotkey_indicator_toggled`
-- L663-665 `_on_hotkey_switch_on_press_toggled`
-- L668-670 `_on_controller_enabled_toggled`
-- L673-675 `_on_controller_bound`
-- L678-679 `_on_steam_configurator_requested`
-- L682-684 `_on_graphics_changed`
-- L687-689 `_on_accessibility_changed`
-- L694-701 `_on_header_gui_input`
+- L330-342 `_fit_to_viewport`
+- L350-353 `_settle_on_screen`
+- L356-358 `_focus_and_settle`
+- L364-376 `_move_by`
+- L379-389 `_apply_chrome`
+- L392-395 `_tab_strip`
+- L398-401 `_current_page`
+- L404-411 `_shift_tab`
+- L414-426 `_first_focusable`
+- L429-435 `_release_focus`
+- L438-458 `_build_layout`
+- L461-494 `_build_header`
+- L497-503 `_build_sound_tab`
+- L506-509 `_build_graphics_tab`
+- L512-515 `_build_accessibility_tab`
+- L518-525 `_build_hotkeys_tab`
+- L528-533 `_build_controller_tab`
+- L536-556 `_build_footer`
+- L559-565 `_set_page_hidden`
+- L570-574 `_set_dirty`
+- L579-593 `_style_apply_button`
+- L596-605 `_percent_of`
+- L608-618 `_truthy`
+- L623-625 `_on_sound_volume_changed`
+- L628-630 `_on_sound_mute_toggled`
+- L633-635 `_on_sound_mute_all_toggled`
+- L638-640 `_on_sound_mute_unfocused_toggled`
+- L643-645 `_on_restore_pressed`
+- L648-649 `_on_apply_pressed`
+- L652-653 `_on_cancel_pressed`
+- L656-657 `_on_close_pressed`
+- L660-662 `_on_hotkey_bound`
+- L665-667 `_on_hotkey_quick_cast_toggled`
+- L670-672 `_on_hotkey_quick_cast_all`
+- L675-677 `_on_hotkey_indicator_toggled`
+- L680-682 `_on_hotkey_switch_on_press_toggled`
+- L685-687 `_on_controller_enabled_toggled`
+- L690-692 `_on_controller_bound`
+- L695-696 `_on_steam_configurator_requested`
+- L699-701 `_on_graphics_changed`
+- L704-706 `_on_accessibility_changed`
+- L711-718 `_on_header_gui_input`
 
 Uses: AccessibilitySettings, AccessibilityTabView, AudioSettings, ControllerSettings, ControllerTabView, DebugMenuPopup, GraphicsSettings, GraphicsTabView, HotkeySettings, HotkeysTabView, SettingsRowChrome, SoundTabView
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AudioSystemTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd

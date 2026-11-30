@@ -61,8 +61,15 @@ func test_settings_window_stays_on_screen_at_150_percent_ui_scale() -> void:
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(screen.encloses(popup.get_global_rect())).is_true()
+	# The window's own edges are where the ways out of it live: the X and Restore at the top,
+	# Apply and Cancel at the bottom. A panel that is merely "mostly on screen" is a panel a
+	# player on a small screen cannot close.
+	assert_bool(screen.encloses(popup.header.get_global_rect())).is_true()
+	assert_bool(screen.encloses(popup.close_button.get_global_rect())).is_true()
+	assert_bool(screen.encloses(popup.restore_button.get_global_rect())).is_true()
 	assert_bool(screen.encloses(popup.apply_button.get_global_rect())).is_true()
 	assert_bool(screen.encloses(popup.cancel_button.get_global_rect())).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(popup.close_button))).is_true()
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(popup.cancel_button))).is_true()
 
 	var tabs: TabContainer = _tab_container(popup)
