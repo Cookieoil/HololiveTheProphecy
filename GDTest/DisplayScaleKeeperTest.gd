@@ -8,10 +8,12 @@ extends GdUnitTestSuite
 ## resize the window three times, so the burst has to collapse into one request.
 
 var _resyncs: int = 0
+var _screen: int = 0
 
 
 func before_test() -> void:
 	_resyncs = 0
+	_screen = 0
 
 
 ## The complaint itself: a window dragged onto another monitor reports several changes at once,
@@ -48,12 +50,42 @@ func test_an_unrelated_notification_is_ignored() -> void:
 	assert_int(_resyncs).is_equal(0)
 
 
+## The case the size and DPI notifications cannot see: two monitors at the same OS scale, one
+## landscape and one portrait. Dragging a 1280x720 window onto the taller-but-narrower panel
+## changes neither its size nor its scale - only where it is - so the position notification is
+## the only evidence the record now describes the wrong monitor.
+func test_a_move_between_monitors_of_the_same_scale_asks_for_a_resync() -> void:
+	var keeper: DisplayScaleKeeper = await _keeper()
+	assert_int(keeper.current_screen()).is_equal(0)
+	_screen = 1
+	keeper.notification(Node.NOTIFICATION_WM_POSITION_CHANGED)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_int(_resyncs).is_equal(1)
+
+
+## Moving the window around the monitor it is already on is not a monitor change: a resync
+## there would be a resync per mouse motion.
+func test_moving_within_one_monitor_asks_for_nothing() -> void:
+	var keeper: DisplayScaleKeeper = await _keeper()
+	keeper.notification(Node.NOTIFICATION_WM_POSITION_CHANGED)
+	keeper.notification(Node.NOTIFICATION_WM_POSITION_CHANGED)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_int(_resyncs).is_equal(0)
+
+
 func _keeper() -> DisplayScaleKeeper:
 	var keeper: DisplayScaleKeeper = DisplayScaleKeeper.new()
+	keeper.screen_probe = _probe_screen
 	add_child(keeper)
 	auto_free(keeper)
 	keeper.resync_requested.connect(_count_resync)
 	return keeper
+
+
+func _probe_screen() -> int:
+	return _screen
 
 
 func _count_resync() -> void:

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/BattleScenePlaytestTest.gd` — `class_name BattleScenePlaytestTest` extends `GdUnitTestSuite`
 
-`893` lines · [back to the map](../../CODEBASE_MAP.md)
+`896` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own route through the battle scene: mount the shipped scene, then drive it the way a person does. Nothing here opens a panel through `open_me…
 
@@ -27,51 +27,51 @@ Public API:
 - L47-53 `after_test() -> void`
 - L67-94 `test_player_moves_the_settings_window_and_cancels_its_edits() -> void`
 - L97-136 `test_player_previews_the_display_pages_then_cancels_both() -> void`
-- L143-187 `test_every_display_page_control_takes_a_real_click() -> void` — Every control on the display pages has to take a real click at its own coordinates, not merely be on screen: the row caption keeps the pointer instead of ignori…
-- L195-233 `test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() -> void` — The pointer is only used for the icon that opens the window. Everything after that is Tab, Left/Right and Space, which is the only route a player without a mous…
-- L236-260 `test_player_opens_moves_and_tabs_the_tester_palette() -> void`
-- L263-285 `test_player_cancels_a_card_drag_then_merges_two_cards() -> void`
-- L288-305 `test_player_plays_a_card_on_striker_and_answers_the_target_prompt() -> void`
-- L308-323 `test_player_casts_an_ally_ultimate_by_clicking_its_orb() -> void`
-- L326-360 `test_player_opens_the_hotkeys_page_and_rebinds_a_key() -> void`
-- L363-388 `test_escape_drops_a_rebind_and_backspace_unbinds_a_slot() -> void`
-- L391-421 `test_player_lights_a_quick_cast_bolt_on_the_hotkeys_page() -> void`
-- L424-442 `test_player_selects_a_card_and_plays_it_by_keyboard() -> void`
-- L445-458 `test_player_converts_and_ends_the_turn_by_keyboard() -> void`
-- L461-476 `test_player_quick_casts_a_card_onto_the_hovered_ally() -> void`
-- L488-526 `test_every_control_on_the_hotkeys_page_is_reachable_and_framed() -> void` — The page has to be reachable *and* look reachable: every keycap and every quick-cast chip hit-testable, the chip's glyph centred, its box framed on every state,…
-- L531-554 `test_a_rebind_through_apply_ends_the_turn_on_the_new_key_only() -> void` — A rebind is only worth anything if it reaches the board: Apply, then the new key ends the turn and the old one does nothing at all.
-- L559-581 `test_a_shifted_slot_key_merges_two_cards() -> void` — The chord a physical keyboard sends for `Shift+2` is `!` on key `2`; reading only the character made the merge work in a synthetic test and do nothing for a pla…
-- L587-617 `test_turning_off_switch_on_press_makes_a_second_slot_merge() -> void` — The two option checkboxes have to change the keyboard, or they are decoration. They sit at the bottom of a page that is taller than the window, so the page is s…
-- L620-639 `test_the_indicator_option_decides_what_a_missed_quick_cast_does() -> void`
-- L642-659 `test_escape_gives_back_a_held_card_before_it_opens_settings() -> void`
-- L662-683 `test_a_ready_ultimate_previews_then_casts_on_the_second_press() -> void`
+- L143-190 `test_every_display_page_control_takes_a_real_click() -> void` — Every control on the display pages has to take a real click at its own coordinates, not merely be on screen: the row caption keeps the pointer instead of ignori…
+- L198-236 `test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() -> void` — The pointer is only used for the icon that opens the window. Everything after that is Tab, Left/Right and Space, which is the only route a player without a mous…
+- L239-263 `test_player_opens_moves_and_tabs_the_tester_palette() -> void`
+- L266-288 `test_player_cancels_a_card_drag_then_merges_two_cards() -> void`
+- L291-308 `test_player_plays_a_card_on_striker_and_answers_the_target_prompt() -> void`
+- L311-326 `test_player_casts_an_ally_ultimate_by_clicking_its_orb() -> void`
+- L329-363 `test_player_opens_the_hotkeys_page_and_rebinds_a_key() -> void`
+- L366-391 `test_escape_drops_a_rebind_and_backspace_unbinds_a_slot() -> void`
+- L394-424 `test_player_lights_a_quick_cast_bolt_on_the_hotkeys_page() -> void`
+- L427-445 `test_player_selects_a_card_and_plays_it_by_keyboard() -> void`
+- L448-461 `test_player_converts_and_ends_the_turn_by_keyboard() -> void`
+- L464-479 `test_player_quick_casts_a_card_onto_the_hovered_ally() -> void`
+- L491-529 `test_every_control_on_the_hotkeys_page_is_reachable_and_framed() -> void` — The page has to be reachable *and* look reachable: every keycap and every quick-cast chip hit-testable, the chip's glyph centred, its box framed on every state,…
+- L534-557 `test_a_rebind_through_apply_ends_the_turn_on_the_new_key_only() -> void` — A rebind is only worth anything if it reaches the board: Apply, then the new key ends the turn and the old one does nothing at all.
+- L562-584 `test_a_shifted_slot_key_merges_two_cards() -> void` — The chord a physical keyboard sends for `Shift+2` is `!` on key `2`; reading only the character made the merge work in a synthetic test and do nothing for a pla…
+- L590-620 `test_turning_off_switch_on_press_makes_a_second_slot_merge() -> void` — The two option checkboxes have to change the keyboard, or they are decoration. They sit at the bottom of a page that is taller than the window, so the page is s…
+- L623-642 `test_the_indicator_option_decides_what_a_missed_quick_cast_does() -> void`
+- L645-662 `test_escape_gives_back_a_held_card_before_it_opens_settings() -> void`
+- L665-686 `test_a_ready_ultimate_previews_then_casts_on_the_second_press() -> void`
 
 Private:
 - L56-64 `_remove_tree`
-- L686-705 `_open`
-- L710-714 `_dismiss_consent`
-- L717-719 `_frames`
-- L722-725 `_focused`
-- L728-734 `_press_until_tab`
-- L737-743 `_tab_until`
-- L746-751 `_wait_for_player_action`
-- L754-760 `_wait_for_turn`
-- L763-764 `_press_slot_key`
-- L767-773 `_open_hotkeys_page`
-- L776-791 `_answer_target_prompts_by_key`
-- L794-799 `_music_slider`
-- L802-805 `_tab_container`
-- L808-815 `_tab_page`
-- L818-825 `_audit_paths`
-- L828-832 `_tab_index`
-- L835-839 `_card_ui`
-- L842-850 `_card_ui_for`
-- L853-861 `_mergeable_pair`
-- L864-865 `_ally_control`
-- L868-874 `_click_living_enemies`
-- L877-883 `_enemy_fingerprint`
-- L886-891 `_orb_for`
+- L689-708 `_open`
+- L713-717 `_dismiss_consent`
+- L720-722 `_frames`
+- L725-728 `_focused`
+- L731-737 `_press_until_tab`
+- L740-746 `_tab_until`
+- L749-754 `_wait_for_player_action`
+- L757-763 `_wait_for_turn`
+- L766-767 `_press_slot_key`
+- L770-776 `_open_hotkeys_page`
+- L779-794 `_answer_target_prompts_by_key`
+- L797-802 `_music_slider`
+- L805-808 `_tab_container`
+- L811-818 `_tab_page`
+- L821-828 `_audit_paths`
+- L831-835 `_tab_index`
+- L838-842 `_card_ui`
+- L845-853 `_card_ui_for`
+- L856-864 `_mergeable_pair`
+- L867-868 `_ally_control`
+- L871-877 `_click_living_enemies`
+- L880-886 `_enemy_fingerprint`
+- L889-894 `_orb_for`
 
 Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, DebugMenuPopup, DisplayOptionBinding, DisplayRevertDialog, GameState, GraphicsTabView, HotkeySettings, HotkeysTabView, MoxieOrbUI, SettingsPopup, TelemetryConsent, UiInteractionDriver, Unit
 Used by: —

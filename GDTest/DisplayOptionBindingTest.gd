@@ -17,6 +17,10 @@ class RecordingWindowBackend extends DisplayWindowBackend:
 	var headless: bool = false
 	var size_now: Vector2i = Vector2i(1280, 720)
 	var position_now: Vector2i = Vector2i(0, 0)
+	var embedded: bool = false
+
+	func is_embedded() -> bool:
+		return embedded
 	## What the binding asked the window to letterbox with, and the UI scale it asked for. These
 	## are recorded rather than written: a headless runner has no real window to write to.
 	var aspects: PackedStringArray = PackedStringArray()
@@ -108,6 +112,11 @@ func _binding() -> DisplayOptionBinding:
 	binding.settings = GraphicsSettings.new(TEMP_DIR.path_join("graphics.json"))
 	binding.accessibility = AccessibilitySettings.new(TEMP_DIR.path_join("accessibility.json"))
 	return binding
+
+
+func _frames(count: int) -> void:
+	for i: int in range(count):
+		await get_tree().process_frame
 
 
 # A window the binding can write to without touching the one the test runner is using: it is
@@ -352,4 +361,108 @@ func test_the_readout_names_a_portrait_monitor() -> void:
 	var binding: DisplayOptionBinding = _bound_to(backend)
 	var shape: String = str(binding.display_snapshot().get("monitor_shape"))
 	assert_str(shape).is_equal("portrait")
+
+
+## The engine refuses every window call inside the editor's embedded game window. Writing them
+## anyway filled the log with `Embedded window can't be resized.` while the player watched a
+## page that appeared to do nothing, so nothing is written at all.
+func test_a_window_the_engine_will_not_move_is_never_moved() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	backend.embedded = true
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.settings.resolution = Vector2i(1920, 1080)
+	binding.settings.display_index = 1
+	binding.apply_all()
+	assert_array(backend.calls).is_empty()
+
+
+func test_the_readout_says_when_the_window_is_locked_by_the_editor() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	assert_bool(binding.display_snapshot().get("embedded", false) == true).is_false()
+	backend.embedded = true
+	assert_bool(binding.display_snapshot().get("embedded", false) == true).is_true()
+
+
+func test_a_resync_is_skipped_while_the_window_cannot_move() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	backend.embedded = true
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	backend.size_now = Vector2i(1920, 1080)
+	binding.resync()
+	assert_array(backend.calls).is_empty()
+
+
+func test_the_display_tools_do_nothing_while_the_window_cannot_move() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	backend.embedded = true
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_NEXT_MONITOR, {})
+	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_PORTRAIT, {})
+	assert_array(backend.calls).is_empty()
+
+
+## Changing the record writes the window, and that write raises a size notification a frame
+## later. The resync that notification causes is the echo of our own call, not the player
+## dragging the window, so it is spent instead of sizing the window a second time.
+func test_the_echo_of_the_records_own_change_is_not_re_applied() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.apply_all()
+	backend.calls.clear()
+	backend.screen_now = 1
+	backend.size_now = Vector2i(1920, 1080)
+	binding.resync()
+	assert_array(backend.calls).is_empty()
+	binding.resync()
+	assert_array(backend.calls).contains_exactly(["size:1280x720", "position:1920,0"])
+
+
+## The page the player is looking at has to say why its window options are locked, instead of
+## rendering four controls that appear to do nothing. The driver is asked as a player's pointer
+## would find out: a locked control must report itself unusable, with the reason.
+func test_the_graphics_page_explains_the_lock_the_editor_puts_on_the_window() -> void:
+	var view: GraphicsTabView = GraphicsTabView.new()
+	add_child(view)
+	auto_free(view)
+	var settings: GraphicsSettings = GraphicsSettings.new(TEMP_DIR.path_join("page.json"))
+	view.refresh(settings, 2, true)
+	await _frames(2)
+	assert_object(view.editor_notice).is_not_null()
+	assert_bool(view.editor_notice.visible).is_true()
+	assert_bool(view.fullscreen_check.disabled).is_true()
+	assert_bool(view.display_option.disabled).is_true()
+	assert_bool(view.resolution_option.disabled).is_true()
+	assert_bool(view.resizing_check.disabled).is_true()
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(view)
+	var locked: Dictionary = driver.interactable(view.fullscreen_check)
+	assert_bool(UiInteractionDriver.report_ok(locked)).is_false()
+	assert_str(UiInteractionDriver.report_reason(locked)).contains("disabled")
+
+	view.refresh(settings, 2, false)
+	await _frames(2)
+	assert_bool(view.editor_notice.visible).is_false()
+	assert_bool(view.fullscreen_check.disabled).is_false()
+	assert_bool(view.display_option.disabled).is_false()
+	assert_bool(view.resolution_option.disabled).is_false()
+	assert_bool(view.resizing_check.disabled).is_false()
+
+
+## The other switch that did nothing when clicked: this project ships on the GL Compatibility
+## renderer, which cannot anti-alias 2D - `2D MSAA is not yet supported for GLES3.` The stepper
+## says so and stops stepping rather than offering four values the renderer ignores.
+func test_a_renderer_that_cannot_antialias_says_so_instead_of_offering_it() -> void:
+	var view: GraphicsTabView = GraphicsTabView.new()
+	add_child(view)
+	auto_free(view)
+	var settings: GraphicsSettings = GraphicsSettings.new(TEMP_DIR.path_join("msaa.json"))
+	view.refresh(settings, 1, false, false)
+	assert_bool(view.msaa_next.disabled).is_true()
+	assert_bool(view.msaa_prev.disabled).is_true()
+	assert_str(view.msaa_label.text).is_equal(GraphicsTabView.MSAA_UNAVAILABLE_TEXT)
+
+	view.refresh(settings, 1, false, true)
+	assert_bool(view.msaa_next.disabled).is_false()
+	assert_bool(view.msaa_prev.disabled).is_false()
+	assert_str(view.msaa_label.text).is_equal(settings.msaa_title())
 

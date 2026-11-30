@@ -1,0 +1,16 @@
+click #SettingsButton
+wait 30
+tab SettingsPopup:Graphics
+wait 20
+shot 01_graphics_page.png
+assert_clickable field:SettingsPopup:graphics_view.fullscreen_check
+assert_clickable field:SettingsPopup:graphics_view.aspect_option
+assert_blocked field:SettingsPopup:graphics_view.msaa_next
+assert_clickable field:SettingsPopup:graphics_view.vsync_next
+click field:SettingsPopup:graphics_view.vsync_next
+wait 20
+shot 02_vsync_stepped.png
+key Escape
+wait 20
+assert_clickable #EndTurnButton
+dump

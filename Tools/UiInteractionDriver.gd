@@ -166,6 +166,11 @@ func hover_control(control: Control) -> Control:
 ## Can a player actually reach `control` with the pointer? Returns `{ok, reason, hit}`:
 ## `ok` is false and `reason` names the blocker when a backdrop, a collapsed layout or a
 ## higher canvas layer sits in the way.
+##
+## A disabled control is reported as unreachable even though the pointer lands on it: the click
+## arrives and nothing happens, which is precisely the failure that looks like a working page
+## with broken settings. Reporting it is what turns "I clicked everything and nothing changed"
+## into a named reason.
 func interactable(control: Control) -> Dictionary:
 	if control == null or not is_instance_valid(control):
 		return _report(false, "the control does not exist", null)
@@ -175,6 +180,8 @@ func interactable(control: Control) -> Dictionary:
 		return _report(false, "the control is hidden", null)
 	if control.mouse_filter == Control.MOUSE_FILTER_IGNORE:
 		return _report(false, "mouse_filter is IGNORE, so it never receives input", null)
+	if _is_disabled(control):
+		return _report(false, "it is disabled, so a click does nothing", control)
 	if control.size.x < MIN_TARGET_SIZE or control.size.y < MIN_TARGET_SIZE:
 		return _report(false, "the hit box collapsed to %s" % str(control.size), null)
 	var centre: Vector2 = control.get_global_rect().get_center()
@@ -456,7 +463,20 @@ func _interactive_controls(root: Node) -> Array[Control]:
 	return found
 
 
+# A control that exists but cannot be operated: a switch, a button or a slider the page locked.
+func _is_disabled(control: Control) -> bool:
+	var button: BaseButton = control as BaseButton
+	if button != null:
+		return button.disabled
+	var slider: Slider = control as Slider
+	if slider != null:
+		return not slider.editable
+	return false
+
+
 func _is_interactive(control: Control) -> bool:
+	if _is_disabled(control):
+		return false
 	return control is BaseButton or control is Slider or control is SpinBox \
 		or control is TabBar or control is CardUI or control is UnitUI \
 		or control is MoxieOrbUI
