@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/SettingsViewportPlaytestTest.gd` — `class_name SettingsViewportPlaytestTest` extends `GdUnitTestSuite`
 
-`145` lines · [back to the map](../../CODEBASE_MAP.md)
+`152` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Holds the options window inside the screen the player is actually using. The UI scale the Accessibility page offers tops out at 150%, which on a 720p screen lea…
 
@@ -24,16 +24,16 @@ State:
 Public API:
 - L34-36 `before_test() -> void`
 - L39-46 `after_test() -> void`
-- L49-81 `test_settings_window_stays_on_screen_at_150_percent_ui_scale() -> void`
+- L49-88 `test_settings_window_stays_on_screen_at_150_percent_ui_scale() -> void`
 
 Private:
-- L84-100 `_open`
-- L103-107 `_dismiss_consent`
-- L110-112 `_frames`
-- L115-120 `_wait_for_player_action`
-- L123-126 `_tab_container`
-- L129-133 `_tab_index`
-- L136-144 `_remove_tree`
+- L91-107 `_open`
+- L110-114 `_dismiss_consent`
+- L117-119 `_frames`
+- L122-127 `_wait_for_player_action`
+- L130-133 `_tab_container`
+- L136-140 `_tab_index`
+- L143-151 `_remove_tree`
 
 Uses: BattleScene, GameState, HotkeysTabView, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —

@@ -372,6 +372,45 @@ func test_a_window_that_still_fits_is_left_where_the_player_put_it() -> void:
 	assert_array(backend.calls).is_empty()
 
 
+## The complaint this covers: the options window opened with part of itself - and with it Apply,
+## Cancel and the X - off the screen. The record keeps its monitor and its mode, so the plan says
+## nothing about where the window sits, and the window was still parked at a corner from a bigger
+## desktop. Opening the game pulls it back inside the monitor, because a window nobody can see is
+## a window nobody can fix.
+func test_a_window_parked_outside_its_monitor_is_pulled_inside_on_startup() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	backend.position_now = Vector2i(4000, 3000)
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.apply_all()
+	assert_array(backend.calls).contains_exactly([
+		"screen:0", "size:1280x720", "position:640,360", "resizable:true",
+	])
+
+
+## The same apply on a window that already sits inside its monitor writes no position at all, so
+## a placement the player chose survives every launch.
+func test_a_window_that_already_fits_keeps_its_place_when_the_record_is_applied() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	backend.position_now = Vector2i(320, 180)
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.apply_all()
+	assert_array(backend.calls).contains_exactly([
+		"screen:0", "size:1280x720", "resizable:true",
+	])
+
+
+## A fullscreen window's rectangle belongs to the monitor, so the startup apply must not drag it
+## inside the usable rect and fight the mode it is in.
+func test_a_fullscreen_window_is_not_pulled_by_the_startup_apply() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	backend.fullscreen_now = true
+	backend.position_now = Vector2i(4000, 3000)
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.settings.fullscreen = true
+	binding.apply_all()
+	assert_array(backend.calls).contains_exactly(["screen:0", "resizable:true"])
+
+
 ## A fullscreen window's size belongs to the monitor, not to the record: a resync while it
 ## covers the screen must not cut it down to the usable rect and fight the mode.
 func test_a_fullscreen_window_is_never_resized_by_a_resync() -> void:

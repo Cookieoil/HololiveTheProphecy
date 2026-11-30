@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayModePlanTest.gd` — `class_name DisplayModePlanTest` extends `GdUnitTestSuite`
 
-`248` lines · [back to the map](../../CODEBASE_MAP.md)
+`268` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the translation from a display record to a window on a machine that may not have the monitor the record names: a monitor that exists, a size that fits the…
 
@@ -34,6 +34,8 @@ Public API:
 - L218-223 `test_leaving_fullscreen_on_the_same_monitor_comes_down_first_too() -> void` — The same hop on one monitor: the restored windowed rectangle is not the record's size, so it still has to be written while the window is windowed.
 - L229-237 `test_going_fullscreen_on_another_monitor_places_the_window_first() -> void` — A windowed window asked to go fullscreen on another monitor is placed inside that monitor while it is still windowed: a window wider than the panel it is moving…
 - L242-247 `test_going_fullscreen_where_the_window_already_is_moves_nothing() -> void` — Going fullscreen on the monitor the window is already on moves nothing: there is no monitor to place it inside, and the record has no say in where the window si…
+- L252-257 `test_the_plan_carries_the_monitor_it_resolved_against() -> void` — The plan carries the monitor it resolved against, so a window that starts outside that monitor can be pulled back inside without reading the display a second ti…
+- L262-267 `test_an_unreadable_display_carries_no_usable_rect() -> void` — A display that cannot be read carries no rect, which is the one case where a caller must not clamp a window against it: the rect would read as an origin at zero…
 
 Private:
 - L14-19 `_record`

@@ -243,7 +243,7 @@ func open_with(snapshot: Dictionary) -> void:
 	_fit_to_viewport()
 	visible = true
 	opened.emit()
-	focus_first_control.call_deferred()
+	_focus_and_settle.call_deferred()
 
 
 ## True while the window is on screen.
@@ -339,6 +339,23 @@ func _fit_to_viewport() -> void:
 		custom_minimum_size = target
 		_seat_centered()
 	_move_by(Vector2.ZERO, target)
+	_settle_on_screen.call_deferred()
+
+
+# The size the panel ends up with is the container's answer, not the one `_fit_to_viewport()`
+# asked for: a page whose rows need more room than the target leaves the panel larger than
+# `custom_minimum_size`, and a centre-anchored panel that large hangs off both edges - taking the
+# X and the footer buttons with it. So the clamp is re-run against the panel's own rect once the
+# layout has run, which is the only moment that rect is real.
+func _settle_on_screen() -> void:
+	if not visible or not is_inside_tree():
+		return
+	_move_by(Vector2.ZERO)
+
+
+func _focus_and_settle() -> void:
+	focus_first_control()
+	_settle_on_screen()
 
 
 # Slides the panel by a mouse delta, clamped so the window always stays inside the

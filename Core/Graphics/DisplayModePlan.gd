@@ -41,8 +41,13 @@ var screen: int = 0
 var fullscreen: bool = false
 ## The windowed size, clamped to fit the monitor it opens on.
 var size: Vector2i = Vector2i.ZERO
-## Where the window is centred. Only meaningful when `has_position` is true.
+## Where the window sits. Only meaningful when `has_position` is true - a window that keeps its
+## monitor and its mode is left where the player put it.
 var position: Vector2i = Vector2i.ZERO
+## The usable area of the monitor this plan resolved against, so a caller can pull a window that
+## starts outside it back in without reading the display a second time. Empty when the display
+## could not be read, which is the one case where nothing may be clamped.
+var usable: Rect2i = Rect2i()
 ## Whether this plan has an opinion about where the window sits. It does when the display
 ## could describe the monitor and the window is changing monitor or leaving fullscreen - a
 ## window that keeps its monitor and its mode is left where the player put it.
@@ -85,13 +90,14 @@ static func of(
 	plan.needs_windowed_hop = (
 		plan.screen != current_screen or (current_fullscreen and not plan.fullscreen)
 	)
-	var usable: Rect2i = _rect_at(usable_rects, plan.screen)
-	plan.size = fit_in_monitor(record.resolution, usable)
-	var known: bool = usable.size.x > 0 and usable.size.y > 0
+	var monitor: Rect2i = _rect_at(usable_rects, plan.screen)
+	plan.usable = monitor
+	plan.size = fit_in_monitor(record.resolution, monitor)
+	var known: bool = monitor.size.x > 0 and monitor.size.y > 0
 	var reshaping: bool = plan.screen != current_screen or current_fullscreen
 	plan.has_position = known and reshaping
 	if plan.has_position:
-		plan.position = centre(plan.size, usable)
+		plan.position = centre(plan.size, monitor)
 	return plan
 
 

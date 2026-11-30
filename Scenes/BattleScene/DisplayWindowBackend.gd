@@ -139,6 +139,11 @@ func apply_for(record: GraphicsSettings) -> void:
 ## still on. So a plan that leaves fullscreen or changes monitor comes down first, is sized and
 ## placed inside the monitor it is going to, and only then takes its final mode - a fullscreen
 ## window that is bigger than its new monitor would otherwise resolve back to the old one.
+##
+## A plan with no opinion about where the window sits - the record kept its monitor and its mode -
+## still owns the monitor it opens on, so a window left on a panel that is no longer attached (or
+## remembered at a corner no longer on any screen) is pulled back inside. Nothing that actually
+## fits is moved: that is the player's placement, not the game's to tidy up.
 func apply(plan: DisplayModePlan) -> void:
 	if not can_move_window():
 		return
@@ -149,6 +154,8 @@ func apply(plan: DisplayModePlan) -> void:
 		set_size(plan.size)
 		if plan.has_position:
 			set_position(plan.position)
+		else:
+			_pull_inside(plan)
 	set_mode(plan.fullscreen)
 	set_resizable(plan.resizable)
 
@@ -220,4 +227,17 @@ func set_oversampling(window: Window, factor: float) -> void:
 	if is_headless() or window == null:
 		return
 	window.oversampling_override = maxf(factor, 0.0)
+#endregion
+
+
+#region Private Methods
+# A window is only written when it really is outside: a corner that still fits is where the
+# player put it. An unreadable display carries no rect to clamp against, so nothing is moved.
+func _pull_inside(plan: DisplayModePlan) -> void:
+	if is_headless() or plan.usable.size.x <= 0 or plan.usable.size.y <= 0:
+		return
+	var origin: Vector2i = window_position()
+	var clamped: Vector2i = DisplayModePlan.clamp_origin(origin, plan.size, plan.usable)
+	if clamped != origin:
+		set_position(clamped)
 #endregion
