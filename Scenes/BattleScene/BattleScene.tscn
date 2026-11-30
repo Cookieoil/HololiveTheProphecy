@@ -335,7 +335,7 @@ tooltip_text = "Debug\nOpen the tester debug menu (F1)."
 script = ExtResource("8_hudtip")
 
 [node name="HudTooltipLayer" type="CanvasLayer" parent="."]
-layer = 24
+layer = 38
 
 [node name="HudTooltipOverlay" type="Control" parent="HudTooltipLayer"]
 anchors_preset = 15

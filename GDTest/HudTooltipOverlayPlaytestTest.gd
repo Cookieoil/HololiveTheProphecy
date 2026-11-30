@@ -13,6 +13,8 @@ extends GdUnitTestSuite
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const OVERLAY_PATH: String = "HudTooltipLayer/HudTooltipOverlay"
+## The layer the overlay hangs off, read by path: a child must not walk up to its own parent.
+const OVERLAY_LAYER_PATH: String = "HudTooltipLayer"
 const MERGES_PATH: String = "HUD/TopBar/Margin/HBox/CenterGroup/MergesStat"
 const WAVE_PATH: String = "HUD/TopBar/Margin/HBox/LeftGroup/WaveStat"
 ## A fixed seed, so the deal behind the tooltip is the same on every run.
@@ -30,6 +32,13 @@ const DISPLAY_DIR: String = "user://_playtest_display"
 const OFF_BAR: Vector2 = Vector2(640.0, 400.0)
 const MERGES_TITLE: String = "Merges"
 const MERGES_BODY: String = "Merges left this turn. A merge fuses two cards into a stronger one."
+const SETTINGS_BUTTON_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup/SettingsButton"
+## What the Master slider of the Sound page says: the two-line shape a `HudTooltip` widget uses,
+## built by code this time.
+const MASTER_TITLE: String = "Master Volume"
+const MASTER_BODY: String = "Drag to set the Master channel."
+## The one-line shape: every mute button and most tester-palette controls carry it.
+const MUTE_MASTER: String = "Mute Master"
 
 var _scene: BattleScene
 var _driver: UiInteractionDriver
@@ -134,6 +143,101 @@ func test_leaving_the_bar_closes_the_slab() -> void:
 	_driver.hover_at(OFF_BAR)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(overlay.is_open()).is_false()
+
+
+## The Settings window builds its own controls in code, and none of them can answer `_get_tooltip()`
+## the way a top-bar `HudTooltip` does - which is exactly the report this suite answers. The overlay
+## follows the pointer instead, and its slab has to be painted above the window it belongs to,
+## because a tooltip for a control inside that window is otherwise hidden behind it.
+func test_a_settings_slider_gets_its_slab_above_the_window() -> void:
+	var scene: BattleScene = await _open()
+	var slider: HSlider = await _open_settings_master_slider(scene)
+	if slider == null:
+		return
+
+	_driver.hover_control(slider)
+	await _frames(SETTLE_FRAMES)
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	assert_bool(overlay.is_open()).is_true()
+	assert_object(overlay.current_anchor()).is_equal(slider)
+	assert_array(_texts(overlay.slab())).contains_exactly([MASTER_TITLE, MASTER_BODY])
+	assert_object(overlay.slab().get_window()).is_equal(scene.get_window())
+	assert_int((scene.get_node(OVERLAY_LAYER_PATH) as CanvasLayer).layer).is_greater(
+		scene.settings_layer.layer)
+	assert_object(_engine_popup()).is_null()
+
+
+## A payload without a line break is a description only - the shape every mute button wears - so
+## the slab must not demand a title line to lay out.
+func test_a_single_line_payload_draws_one_line() -> void:
+	var scene: BattleScene = await _open()
+	var slider: HSlider = await _open_settings_master_slider(scene)
+	if slider == null:
+		return
+	var mute_raw: Variant = scene.settings_popup.sound_view.mute_buttons.get(AudioSettings.BUS_MASTER)
+	assert_bool(mute_raw is Button).is_true()
+	if not mute_raw is Button:
+		return
+	var mute: Button = mute_raw
+
+	_driver.hover_control(mute)
+	await _frames(SETTLE_FRAMES)
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	assert_array(_texts(overlay.slab())).contains_exactly([MUTE_MASTER])
+
+
+## Scrubbing a slider must not drag along the slab that describes it: a held button is a gesture,
+## and the tooltip comes back once the pointer is released over the same control.
+func test_a_held_button_takes_the_tooltip_away() -> void:
+	var scene: BattleScene = await _open()
+	var slider: HSlider = await _open_settings_master_slider(scene)
+	if slider == null:
+		return
+	_driver.hover_control(slider)
+	await _frames(SETTLE_FRAMES)
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	assert_bool(overlay.is_open()).is_true()
+
+	var centre: Vector2 = slider.get_global_rect().get_center()
+	_driver.press_button_at(MOUSE_BUTTON_LEFT, centre)
+	await _frames(2)
+	assert_bool(overlay.is_open()).is_false()
+
+	_driver.release_button_at(MOUSE_BUTTON_LEFT, centre)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(overlay.is_open()).is_true()
+	# The press moved the slider, so Cancel rolls the previewed mix back into the throwaway file.
+	_driver.click_control(scene.settings_popup.cancel_button)
+	await _frames(SETTLE_FRAMES)
+
+
+func _overlay(scene: BattleScene) -> HudTooltipOverlay:
+	return scene.get_node_or_null(OVERLAY_PATH) as HudTooltipOverlay
+
+
+# Opens the window with the button a player uses, which is also the only way the page is built.
+func _open_settings_master_slider(scene: BattleScene) -> HSlider:
+	var button: Control = scene.get_node_or_null(SETTINGS_BUTTON_PATH) as Control
+	assert_object(button).is_not_null()
+	if button == null:
+		return null
+	_driver.click_control(button)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.settings_popup.is_open()).is_true()
+	var raw: Variant = scene.settings_popup.sound_view.sliders.get(AudioSettings.BUS_MASTER)
+	assert_bool(raw is HSlider).is_true()
+	if not raw is HSlider:
+		return null
+	return raw
 
 
 func _open() -> BattleScene:
