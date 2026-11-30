@@ -19,7 +19,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
-| [`Core/Accessibility/AccessibilityProfile.gd`](map/Core/Accessibility/AccessibilityProfile.md) | `AccessibilityProfile` | 73 | The accessibility preferences currently in force, published… |
+| [`Core/Accessibility/AccessibilityProfile.gd`](map/Core/Accessibility/AccessibilityProfile.md) | `AccessibilityProfile` | 77 | The accessibility preferences currently in force, published… |
 | [`Core/Accessibility/AccessibilitySettings.gd`](map/Core/Accessibility/AccessibilitySettings.md) | `AccessibilitySettings` | 242 | The player's accessibility preferences: colour-blind correct… |
 | [`Core/Audio/AudioCue.gd`](map/Core/Audio/AudioCue.md) | `AudioCue` | 53 | One playable sound: the stream variants, the bus it belongs… |
 | [`Core/Audio/AudioSettings.gd`](map/Core/Audio/AudioSettings.md) | `AudioSettings` | 250 | The player's mixer settings, plus the maths that turns them… |
