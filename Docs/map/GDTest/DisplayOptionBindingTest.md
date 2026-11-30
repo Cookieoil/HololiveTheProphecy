@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayOptionBindingTest.gd` — `class_name DisplayOptionBindingTest` extends `GdUnitTestSuite`
 
-`345` lines · [back to the map](../../CODEBASE_MAP.md)
+`356` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the display binding: both records are saved together, the whole change is bounded by one staged feature flag, and the window calls a monitor move makes ar…
 - L12 `class RecordingWindowBackend extends DisplayWindowBackend` (members are not indexed)
@@ -24,11 +24,12 @@ Public API:
 - L256-262 `test_unconstrained_fills_the_window() -> void` — "Unconstrained" is the player asking for the canvas to fill the window instead.
 - L268-275 `test_a_window_dragged_onto_a_narrower_monitor_is_pulled_inside_it() -> void` — The complaint this covers: the window is dragged onto a monitor that is narrower than it is, the OS resizes nothing, and the game keeps a scale factor worked ou…
 - L280-286 `test_a_window_that_still_fits_is_left_where_the_player_put_it() -> void` — A window that still fits where the player left it is not tidied up after: a resync is not a reason to move somebody's window.
-- L289-300 `test_the_next_monitor_tool_cycles_and_wraps() -> void`
-- L305-311 `test_the_portrait_tool_opens_a_screen_shaped_window() -> void` — The portrait test is the reproduction a single-monitor machine needs: a screen-shaped window gives the canvas the sub-1.0 scale a vertical monitor produces.
-- L314-320 `test_the_oversampling_tool_forces_a_factor_and_clears_it_again() -> void`
-- L325-333 `test_the_readout_describes_the_monitor_the_window_is_on() -> void` — The readout is what a tester judges a monitor hop by, so it has to describe the display the binding is really attached to.
-- L338-343 `test_the_readout_names_a_portrait_monitor() -> void` — A portrait panel is reported as one - the shape the readout exists to name, because that is the monitor whose scale is below 1.0.
+- L291-297 `test_a_fullscreen_window_is_never_resized_by_a_resync() -> void` — A fullscreen window's size belongs to the monitor, not to the record: a resync while it covers the screen must not cut it down to the usable rect and fight the…
+- L300-311 `test_the_next_monitor_tool_cycles_and_wraps() -> void`
+- L316-322 `test_the_portrait_tool_opens_a_screen_shaped_window() -> void` — The portrait test is the reproduction a single-monitor machine needs: a screen-shaped window gives the canvas the sub-1.0 scale a vertical monitor produces.
+- L325-331 `test_the_oversampling_tool_forces_a_factor_and_clears_it_again() -> void`
+- L336-344 `test_the_readout_describes_the_monitor_the_window_is_on() -> void` — The readout is what a tester judges a monitor hop by, so it has to describe the display the binding is really attached to.
+- L349-354 `test_the_readout_names_a_portrait_monitor() -> void` — A portrait panel is reported as one - the shape the readout exists to name, because that is the monitor whose scale is below 1.0.
 
 Private:
 - L96-102 `_remove_dir`

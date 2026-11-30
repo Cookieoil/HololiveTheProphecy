@@ -286,6 +286,17 @@ func test_a_window_that_still_fits_is_left_where_the_player_put_it() -> void:
 	assert_array(backend.calls).is_empty()
 
 
+## A fullscreen window's size belongs to the monitor, not to the record: a resync while it
+## covers the screen must not cut it down to the usable rect and fight the mode.
+func test_a_fullscreen_window_is_never_resized_by_a_resync() -> void:
+	var backend: RecordingWindowBackend = _two_monitors()
+	backend.fullscreen_now = true
+	backend.size_now = Vector2i(1920, 1080)
+	var binding: DisplayOptionBinding = _bound_to(backend)
+	binding.resync()
+	assert_array(backend.calls).is_empty()
+
+
 func test_the_next_monitor_tool_cycles_and_wraps() -> void:
 	var backend: RecordingWindowBackend = _two_monitors()
 	var binding: DisplayOptionBinding = _bound_to(backend)

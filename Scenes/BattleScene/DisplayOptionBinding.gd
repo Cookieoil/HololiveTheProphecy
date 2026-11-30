@@ -193,6 +193,10 @@ func restore_defaults() -> void:
 ##
 ## Cheap and idempotent - writing a value the window already has raises no notification - so
 ## the keeper can call it on every burst without starting another one.
+##
+## A fullscreen window keeps the monitor's size: only the canvas contract is re-applied while it
+## covers the screen, because cutting it down to the usable rect would fight the mode it is
+## meant to be in.
 func resync() -> void:
 	if _applying or _scratch_records or window_backend == null:
 		return
@@ -454,6 +458,8 @@ func _build_scale_keeper(scene: BattleScene) -> void:
 
 
 func _reconcile_window() -> void:
+	if window_backend.is_fullscreen():
+		return
 	settings.display_index = clampi(
 		window_backend.current_screen(), 0, window_backend.screen_count() - 1
 	)
