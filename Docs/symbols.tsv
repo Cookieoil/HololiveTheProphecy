@@ -546,6 +546,7 @@ DisplayOptionBindingTest	class	GDTest/DisplayOptionBindingTest.gd:1-1	extends Gd
 DisplayRevertDialog	class	Scenes/HUD/DisplayRevertDialog.gd:1-1	extends Control
 DisplayRevertPlaytestTest	class	GDTest/DisplayRevertPlaytestTest.gd:1-1	extends GdUnitTestSuite
 DisplayScaleKeeper	class	Scenes/BattleScene/DisplayScaleKeeper.gd:1-1	extends Node
+DisplayScaleKeeperTest	class	GDTest/DisplayScaleKeeperTest.gd:1-1	extends GdUnitTestSuite
 DisplayWindowBackend	class	Scenes/BattleScene/DisplayWindowBackend.gd:1-1	extends RefCounted
 EFFECT_DEFAULTS	const	Tools/dataBuilder.gd:61-61	: Dictionary = {
 EFFECT_SETTLE_FRAMES	const	Tools/SnapshotRunner.gd:59-59	: int = 12
@@ -1840,6 +1841,7 @@ _cooldown_elapsed	func	Managers/AudioManager.gd:252-260	(id: StringName, cue: Au
 _core_fixture	func	GDTest/DiffReviewTest.gd:86-102	() -> String
 _count	func	Tools/ValidationReporter.gd:101-109	static (counts: Dictionary, key: String) -> int
 _count_kind	func	Tools/TriageParser.gd:402-407	static (tasks: Array[Dictionary], kind: String) -> int
+_count_resync	func	GDTest/DisplayScaleKeeperTest.gd:59-60	() -> void
 _count_runs	func	GDTest/TelemetryUploaderTest.gd:84-92	(dir_path: String) -> int
 _coverage_tasks	func	Tools/TriageParser.gd:201-229	static (report: Dictionary) -> Array[Dictionary]
 _create_badge	func	Scenes/BattleUnit/UnitStatusStrip.gd:141-197	(tex: Texture2D, count: int, is_debuff: bool) -> Control
@@ -2337,6 +2339,7 @@ _join_paths	func	Tools/gen_code_index.gd:408-411	(values: PackedStringArray) -> 
 _joy_axis	func	Tools/UiInteractionDriver.gd:396-401	(axis: JoyAxis, value: float, device: int) -> InputEventJoypadMotion
 _joy_button	func	Tools/UiInteractionDriver.gd:387-393	(button: JoyButton, pressed: bool, device: int) -> InputEventJoypadButton
 _joypad_marker	func	Core/Input/SteamInputDetector.gd:230-237	static (probe_data: Dictionary) -> String
+_keeper	func	GDTest/DisplayScaleKeeperTest.gd:51-56	() -> DisplayScaleKeeper
 _key	func	Tools/UiInteractionDriver.gd:370-375	(keycode: Key, pressed: bool) -> InputEventKey
 _key_event	func	GDTest/HotkeySettingsTest.gd:61-67	(keycode: Key, pressed: bool = true, echo: bool = false) -> InputEventKey
 _keyboard_card	var	Scenes/Cards/HandBar.gd:38-38	: Card
@@ -3036,6 +3039,7 @@ _restore_hover_if_wanted	var	Scenes/Cards/CardAnimator.gd:82-82	: Callable
 _restore_if_unconsumed	func	Scenes/Cards/CardUI.gd:713-719	() -> void
 _restore_keyboard	func	Scenes/BattleScene/DisplayOptionBinding.gd:328-331	() -> void
 _resync	func	Scenes/BattleScene/DisplayScaleKeeper.gd:55-57	() -> void
+_resyncs	var	GDTest/DisplayScaleKeeperTest.gd:10-10	: int = 0
 _retry_delay	var	Managers/TelemetryUploader.gd:89-89	: float = RETRY_DELAY
 _retry_timer	func	GDTest/TelemetryUploaderTest.gd:95-96	(uploader: TelemetryUploader) -> Timer
 _retry_timer	var	Managers/TelemetryUploader.gd:80-80	: Timer
@@ -3710,6 +3714,7 @@ before_test	func	GDTest/ControllerSettingsTest.gd:35-37	() -> void
 before_test	func	GDTest/DebugMenuTest.gd:728-729	() -> void
 before_test	func	GDTest/DisplayDebugPlaytestTest.gd:82-86	() -> void
 before_test	func	GDTest/DisplayRevertPlaytestTest.gd:36-38	() -> void
+before_test	func	GDTest/DisplayScaleKeeperTest.gd:13-14	() -> void
 before_test	func	GDTest/GraphicsSettingsTest.gd:21-24	() -> void
 before_test	func	GDTest/HotkeySettingsTest.gd:35-37	() -> void
 before_test	func	GDTest/SettingsViewportPlaytestTest.gd:34-36	() -> void
@@ -4744,6 +4749,7 @@ test_a_blank_line_inside_a_new_test_does_not_hide_its_assertion	func	GDTest/Diff
 test_a_boolean_where_a_number_belongs_is_an_error	func	GDTest/GameDataValidatorTest.gd:204-207	() -> void
 test_a_broken_json_script_is_refused	func	GDTest/PlaytestActionsTest.gd:74-77	() -> void
 test_a_build_without_godotsteam_has_no_singleton	func	GDTest/SteamInputDetectorTest.gd:136-139	() -> void
+test_a_burst_of_window_notifications_asks_for_one_resync	func	GDTest/DisplayScaleKeeperTest.gd:19-29	() -> void
 test_a_card_action_ignoring_unit_targets_is_a_warning	func	GDTest/GameDataValidatorTest.gd:367-370	() -> void
 test_a_card_action_without_a_card_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:359-364	() -> void
 test_a_card_at_the_fold_angle_is_not_drawn_at_all	func	GDTest/CardMergeAnimationTest.gd:309-319	() -> void
@@ -4801,6 +4807,7 @@ test_a_divisor_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:303-30
 test_a_doc_block_on_a_private_declaration_is_flagged	func	GDTest/DiffReviewTest.gd:786-808	() -> void
 test_a_docs_mention_of_the_flag_registry_is_not_a_feature_gate	func	GDTest/DiffReviewTest.gd:484-515	() -> void
 test_a_double_merge_merges_a_free_play_card	func	GDTest/CardMergeAnimationTest.gd:461-486	() -> void
+test_a_dpi_change_alone_asks_for_a_resync	func	GDTest/DisplayScaleKeeperTest.gd:32-37	() -> void
 test_a_drag_can_be_held_open_before_it_is_released	func	GDTest/UiInteractionTest.gd:348-368	() -> void
 test_a_drag_runs_godots_real_drag_and_drop_lifecycle	func	GDTest/UiInteractionTest.gd:197-214	() -> void
 test_a_duplicate_effect_id_across_skills_is_a_warning	func	GDTest/GameDataValidatorTest.gd:280-286	() -> void
@@ -5040,6 +5047,7 @@ test_an_unreadable_display_is_not_clamped	func	GDTest/DisplayModePlanTest.gd:163
 test_an_unreadable_rollout_percent_fails_closed	func	GDTest/FeatureFlagsTest.gd:169-181	() -> void
 test_an_unreferenced_skill_is_a_warning	func	GDTest/GameDataValidatorTest.gd:424-429	() -> void
 test_an_unrelated_annotation_cancels_the_pending_export	func	GDTest/CodeIndexTest.gd:193-205	() -> void
+test_an_unrelated_notification_is_ignored	func	GDTest/DisplayScaleKeeperTest.gd:42-48	() -> void
 test_apply_saves_and_cancel_reverts	func	GDTest/AudioSystemTest.gd:649-681	() -> void
 test_apply_status_with_an_empty_status_is_an_error	func	GDTest/GameDataValidatorTest.gd:379-382	() -> void
 test_apply_status_with_an_unknown_status_is_an_error	func	GDTest/GameDataValidatorTest.gd:373-376	() -> void

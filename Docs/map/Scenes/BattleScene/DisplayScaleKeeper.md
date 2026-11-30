@@ -22,6 +22,6 @@ Private:
 - L55-57 `_resync`
 
 Uses: —
-Used by: Scenes/BattleScene/DisplayOptionBinding.gd
+Used by: GDTest/DisplayScaleKeeperTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd
 Loads: —
 
