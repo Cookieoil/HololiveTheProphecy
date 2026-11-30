@@ -65,6 +65,6 @@ Private:
 - L459-462 `_is_interactive`
 
 Uses: CardUI, MoxieOrbUI, UnitUI
-Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/UiInteractionTest.gd, Tools/PlaytestRunner.gd
+Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/UiInteractionTest.gd, Tools/PlaytestRunner.gd
 Loads: —
 

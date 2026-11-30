@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayModePlanTest.gd` — `class_name DisplayModePlanTest` extends `GdUnitTestSuite`
 
-`106` lines · [back to the map](../../CODEBASE_MAP.md)
+`178` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the translation from a display record to a window on a machine that may not have the monitor the record names: a monitor that exists, a size that fits the…
 
@@ -9,21 +9,29 @@ Constants:
 - L8 `RECORD_PATH: String = "user://display_mode_plan_test.json"`
 - L9 `LAPTOP: Rect2i = Rect2i(0, 0, 1366, 768)`
 - L10 `LEFT_OF_PRIMARY: Rect2i = Rect2i(-1600, 0, 1600, 900)`
+- L11 `PORTRAIT_PANEL: Rect2i = Rect2i(0, 0, 1080, 1920)`
 
 Public API:
-- L27-31 `test_a_monitor_this_machine_does_not_have_falls_back_to_the_one_it_has() -> void` — A record written on a two-monitor desktop must open on this laptop, not nowhere.
-- L35-39 `test_a_window_larger_than_the_monitor_is_cut_down_to_fit() -> void` — A 1920x1080 window on a 1366x768 panel puts its own title bar off the screen.
-- L44-50 `test_a_fullscreen_move_between_monitors_has_to_come_down_first() -> void` — The engine only honours a screen change for a windowed window, so a fullscreen move has to come down, change screen and go back up.
-- L53-57 `test_fullscreen_on_the_same_monitor_never_hops() -> void`
-- L62-67 `test_leaving_fullscreen_lands_the_window_centred() -> void` — Coming out of fullscreen leaves the window at the fullscreen size in the fullscreen place, so the one thing that must happen is putting it back inside the scree…
-- L72-76 `test_a_window_that_keeps_its_monitor_is_left_where_it_is() -> void` — A window that keeps its monitor and its mode is where the player put it; moving it would be the game tidying up after somebody who did not ask.
-- L81-86 `test_a_monitor_left_of_the_primary_one_centres_at_its_own_origin() -> void` — A monitor to the left of the primary one has a negative origin, which is exactly where a window that is centred with unsigned arithmetic ends up off the screen.
-- L91-98 `test_an_unreadable_display_is_not_clamped() -> void` — A headless runner cannot describe its display, and a plan that invented a size for it would be guessing at the window the tooling pins.
-- L101-105 `test_the_resizing_choice_rides_along() -> void`
+- L28-32 `test_a_monitor_this_machine_does_not_have_falls_back_to_the_one_it_has() -> void` — A record written on a two-monitor desktop must open on this laptop, not nowhere.
+- L38-42 `test_a_window_larger_than_the_monitor_is_cut_down_to_fit() -> void` — A 1920x1080 window on a 1366x768 panel puts its own title bar off the screen, and it is cut down on both axes by the same factor: one pixel narrower than the pa…
+- L48-55 `test_a_wide_window_on_a_portrait_panel_keeps_the_frames_shape() -> void` — A portrait panel is the case every scaling complaint comes from: a 1600x900 window used to be handed a 1080x900 slot - clamped on each axis, so no longer 16:9 a…
+- L58-65 `test_a_fixed_ratio_letterboxes_the_canvas() -> void`
+- L70-74 `test_unconstrained_fills_the_window() -> void` — "Unconstrained" is the one choice that asks the canvas to fill the window it is given, which is why it is the one choice that is not letterboxed.
+- L79-85 `test_the_canvas_mode_maps_onto_the_engines_own_value() -> void` — The mode a record asks for is one call away from the value the window is given, and the two mappings sit next to each other so a "Unconstrained" window can neve…
+- L90-95 `test_the_portrait_test_window_is_screen_shaped_and_fits() -> void` — The debug tools open a screen-shaped window to reproduce a vertical monitor on a landscape one, so the shape they produce is the thing that has to hold.
+- L98-100 `test_a_portrait_panel_is_reported_as_one() -> void`
+- L105-111 `test_an_origin_outside_the_monitor_is_pulled_inside() -> void` — A window dragged onto a narrower monitor can keep a corner outside it; the nearest origin inside the screen is what the resync moves it to.
+- L116-122 `test_a_fullscreen_move_between_monitors_has_to_come_down_first() -> void` — The engine only honours a screen change for a windowed window, so a fullscreen move has to come down, change screen and go back up.
+- L125-129 `test_fullscreen_on_the_same_monitor_never_hops() -> void`
+- L134-139 `test_leaving_fullscreen_lands_the_window_centred() -> void` — Coming out of fullscreen leaves the window at the fullscreen size in the fullscreen place, so the one thing that must happen is putting it back inside the scree…
+- L144-148 `test_a_window_that_keeps_its_monitor_is_left_where_it_is() -> void` — A window that keeps its monitor and its mode is where the player put it; moving it would be the game tidying up after somebody who did not ask.
+- L153-158 `test_a_monitor_left_of_the_primary_one_centres_at_its_own_origin() -> void` — A monitor to the left of the primary one has a negative origin, which is exactly where a window that is centred with unsigned arithmetic ends up off the screen.
+- L163-170 `test_an_unreadable_display_is_not_clamped() -> void` — A headless runner cannot describe its display, and a plan that invented a size for it would be guessing at the window the tooling pins.
+- L173-177 `test_the_resizing_choice_rides_along() -> void`
 
 Private:
-- L13-18 `_record`
-- L21-23 `_one_monitor`
+- L14-19 `_record`
+- L22-24 `_one_monitor`
 
 Uses: DisplayModePlan, GraphicsSettings
 Used by: —

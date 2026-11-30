@@ -120,7 +120,7 @@ func _build_resolution_row() -> void:
 
 
 func _build_aspect_row() -> void:
-	var tip: String = "Aspect Ratio\nWhich window shapes the resolution list offers."
+	var tip: String = "Aspect Ratio\nWhich window shapes the resolution list offers. A fixed\nratio letterboxes the game frame; Unconstrained fills\nthe window instead."
 	var row: HBoxContainer = SettingsRowChrome.add_row(self, "Aspect Ratio", tip)
 	aspect_option = SettingsRowChrome.make_dropdown(tip)
 	aspect_option.item_selected.connect(_on_aspect_selected)
