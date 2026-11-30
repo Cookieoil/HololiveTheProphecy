@@ -34,6 +34,7 @@ var _window_position: Vector2i = Vector2i.ZERO
 ## binding makes, so the chain a player starts with a click is proven from end to end.
 class SpyBackend extends DisplayWindowBackend:
 	var calls: PackedStringArray = PackedStringArray()
+	var fullscreen_now: bool = false
 
 	func is_headless() -> bool:
 		return false
@@ -55,7 +56,7 @@ class SpyBackend extends DisplayWindowBackend:
 		return 0
 
 	func is_fullscreen() -> bool:
-		return false
+		return fullscreen_now
 
 	func window_size() -> Vector2i:
 		return Vector2i(1280, 720)
@@ -64,7 +65,10 @@ class SpyBackend extends DisplayWindowBackend:
 		return Vector2i(320, 180)
 
 	func set_mode(fullscreen: bool) -> void:
+		if fullscreen_now == fullscreen:
+			return
 		calls.append("mode:fullscreen" if fullscreen else "mode:windowed")
+		fullscreen_now = fullscreen
 
 	func set_screen(screen: int) -> void:
 		calls.append("screen:%d" % screen)
@@ -172,7 +176,7 @@ func test_the_portrait_tool_asks_for_a_screen_shaped_window_and_a_reset() -> voi
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.portrait_button))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_array(spy.calls).contains_exactly([
-		"mode:windowed", "screen:0", "size:608x1080", "position:656,0",
+		"screen:0", "size:608x1080", "position:656,0",
 	])
 	assert_str(popup.display_label.text).contains("oversampling")
 
@@ -180,7 +184,7 @@ func test_the_portrait_tool_asks_for_a_screen_shaped_window_and_a_reset() -> voi
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.reset_window_button))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_array(spy.calls).contains_exactly([
-		"screen:0", "mode:windowed", "size:1280x720", "resizable:true",
+		"screen:0", "size:1280x720", "resizable:true",
 	])
 
 

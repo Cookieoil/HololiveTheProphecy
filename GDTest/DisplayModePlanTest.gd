@@ -195,3 +195,53 @@ func test_a_named_monitor_ignores_which_one_is_primary() -> void:
 	)
 	assert_int(plan.screen).is_equal(0)
 	assert_that(plan.size).is_equal(Vector2i(1080, 608))
+
+
+## Leaving fullscreen is the hop without the way back up: the engine drops a screen change while
+## the window covers one, and the rectangle it restores is the one the player had before
+## fullscreen - which can be on the monitor they are leaving. So the window comes down first and
+## is placed inside the monitor it lands on.
+func test_leaving_fullscreen_on_another_monitor_comes_down_first() -> void:
+	var rects: Array[Rect2i] = [LAPTOP, PORTRAIT_PANEL]
+	var plan: DisplayModePlan = DisplayModePlan.of(
+		_record(false, 1, Vector2i(1280, 720)), rects, true, 0
+	)
+	assert_bool(plan.needs_windowed_hop).is_true()
+	assert_int(plan.screen).is_equal(1)
+	assert_bool(plan.has_position).is_true()
+	assert_that(plan.size).is_equal(Vector2i(1080, 608))
+	assert_that(plan.position).is_equal(Vector2i(0, 656))
+
+
+## The same hop on one monitor: the restored windowed rectangle is not the record's size, so it
+## still has to be written while the window is windowed.
+func test_leaving_fullscreen_on_the_same_monitor_comes_down_first_too() -> void:
+	var plan: DisplayModePlan = DisplayModePlan.of(
+		_record(false, 0, Vector2i(1280, 720)), _one_monitor(), true, 0
+	)
+	assert_bool(plan.needs_windowed_hop).is_true()
+	assert_bool(plan.has_position).is_true()
+
+
+## A windowed window asked to go fullscreen on another monitor is placed inside that monitor
+## while it is still windowed: a window wider than the panel it is moving to would otherwise be
+## resolved back to the monitor it came from the moment it goes fullscreen.
+func test_going_fullscreen_on_another_monitor_places_the_window_first() -> void:
+	var rects: Array[Rect2i] = [LAPTOP, PORTRAIT_PANEL]
+	var plan: DisplayModePlan = DisplayModePlan.of(
+		_record(true, 1, Vector2i(1280, 720)), rects, false, 0
+	)
+	assert_bool(plan.needs_windowed_hop).is_true()
+	assert_bool(plan.has_position).is_true()
+	assert_that(plan.size).is_equal(Vector2i(1080, 608))
+	assert_that(plan.position).is_equal(Vector2i(0, 656))
+
+
+## Going fullscreen on the monitor the window is already on moves nothing: there is no monitor
+## to place it inside, and the record has no say in where the window sits.
+func test_going_fullscreen_where_the_window_already_is_moves_nothing() -> void:
+	var plan: DisplayModePlan = DisplayModePlan.of(
+		_record(true, 0, Vector2i(1280, 720)), _one_monitor(), false, 0
+	)
+	assert_bool(plan.needs_windowed_hop).is_false()
+	assert_bool(plan.has_position).is_false()

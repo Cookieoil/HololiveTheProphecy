@@ -133,23 +133,33 @@ func apply_for(record: GraphicsSettings) -> void:
 
 
 ## Applies one plan, in the order a multi-monitor machine needs.
+##
+## The window is never sent to a monitor while it covers one: the engine drops that screen
+## change, and the size and position that follow are written against the monitor the window is
+## still on. So a plan that leaves fullscreen or changes monitor comes down first, is sized and
+## placed inside the monitor it is going to, and only then takes its final mode - a fullscreen
+## window that is bigger than its new monitor would otherwise resolve back to the old one.
 func apply(plan: DisplayModePlan) -> void:
 	if not can_move_window():
 		return
 	if plan.needs_windowed_hop:
 		set_mode(false)
 	set_screen(plan.screen)
-	set_mode(plan.fullscreen)
-	if not plan.fullscreen:
+	if plan.needs_windowed_hop or not plan.fullscreen:
 		set_size(plan.size)
 		if plan.has_position:
 			set_position(plan.position)
+	set_mode(plan.fullscreen)
 	set_resizable(plan.resizable)
 
 
-## Turns fullscreen on or off for the window.
+## Turns fullscreen on or off for the window. A mode the window already has is not written
+## again: it would be the only change a redundant plan made, and one display change can send
+## several plans in a single frame.
 func set_mode(fullscreen: bool) -> void:
 	if not can_move_window():
+		return
+	if is_fullscreen() == fullscreen:
 		return
 	if fullscreen:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)

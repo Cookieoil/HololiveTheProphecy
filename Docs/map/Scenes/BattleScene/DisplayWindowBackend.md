@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/DisplayWindowBackend.gd` — `class_name DisplayWindowBackend` extends `RefCounted`
 
-`214` lines · [back to the map](../../../CODEBASE_MAP.md)
+`224` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Every window call one display change makes, in the one order that survives a monitor move. The order is the reason this is a class and not four lines inside the…
 
@@ -26,15 +26,15 @@ Public API:
 - L114-118 `is_fullscreen() -> bool` — Whether the window is currently covering its monitor.
 - L124-125 `effective_screen(index: int) -> int` — The monitor a saved index really means. A record written on a two-monitor desktop can name a monitor this machine does not have - the second screen was unplugge…
 - L129-132 `apply_for(record: GraphicsSettings) -> void` — Reads the display, works out the plan and applies it in one step.
-- L136-147 `apply(plan: DisplayModePlan) -> void` — Applies one plan, in the order a multi-monitor machine needs.
-- L151-157 `set_mode(fullscreen: bool) -> void` — Turns fullscreen on or off for the window.
-- L161-164 `set_screen(screen: int) -> void` — Sends the window to a monitor. Only honoured while the window is windowed.
-- L168-171 `set_size(size: Vector2i) -> void` — Sets the windowed size, in pixels.
-- L175-178 `set_position(position: Vector2i) -> void` — Puts the window's top-left corner at a point on the desktop.
-- L182-185 `set_resizable(resizable: bool) -> void` — Lets the border resize the window, or takes that away.
-- L193-196 `set_content_aspect(window: Window, aspect: String) -> void` — How the canvas letterboxes inside the window: `keep` letterboxes the design frame, `expand` fills whatever shape the window has. This is a property of the Windo…
-- L201-204 `set_ui_scale(window: Window, factor: float) -> void` — How much the UI scale multiplies the canvas. Applied here rather than at the call site so every window write this game makes is one of the calls on this class.
-- L209-212 `set_oversampling(window: Window, factor: float) -> void` — Forces the font oversampling factor. Zero restores the automatic one, which is the canvas scale the engine has measured - the value a tester wants to compare ag…
+- L142-153 `apply(plan: DisplayModePlan) -> void` — Applies one plan, in the order a multi-monitor machine needs. The window is never sent to a monitor while it covers one: the engine drops that screen change, an…
+- L159-167 `set_mode(fullscreen: bool) -> void` — Turns fullscreen on or off for the window. A mode the window already has is not written again: it would be the only change a redundant plan made, and one displa…
+- L171-174 `set_screen(screen: int) -> void` — Sends the window to a monitor. Only honoured while the window is windowed.
+- L178-181 `set_size(size: Vector2i) -> void` — Sets the windowed size, in pixels.
+- L185-188 `set_position(position: Vector2i) -> void` — Puts the window's top-left corner at a point on the desktop.
+- L192-195 `set_resizable(resizable: bool) -> void` — Lets the border resize the window, or takes that away.
+- L203-206 `set_content_aspect(window: Window, aspect: String) -> void` — How the canvas letterboxes inside the window: `keep` letterboxes the design frame, `expand` fills whatever shape the window has. This is a property of the Windo…
+- L211-214 `set_ui_scale(window: Window, factor: float) -> void` — How much the UI scale multiplies the canvas. Applied here rather than at the call site so every window write this game makes is one of the calls on this class.
+- L219-222 `set_oversampling(window: Window, factor: float) -> void` — Forces the font oversampling factor. Zero restores the automatic one, which is the canvas scale the engine has measured - the value a tester wants to compare ag…
 
 Uses: DisplayModePlan, GraphicsSettings
 Used by: GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd
