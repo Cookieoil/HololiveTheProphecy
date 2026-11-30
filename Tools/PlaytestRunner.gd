@@ -31,6 +31,8 @@ extends Node
 
 #region Constants
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+## The layer `HudTooltipOverlay` hangs off, so a step can check it paints above the Settings window.
+const TOOLTIP_LAYER_PATH: String = "HudTooltipLayer"
 const OUTPUT_DIR: String = "res://reports/ui-playtest"
 const MANIFEST_NAME: String = "manifest.json"
 ## Throwaway consent/audio/bind files: playing the game must never overwrite a real
@@ -103,8 +105,7 @@ func _open_scene() -> BattleScene:
 	scene.display_settings_dir_override = _output_abs.path_join(DISPLAY_DIR_NAME)
 	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
 	scene.steam_input_override = 0
-	# The combat hotkeys stay behind a kill switch, and this pass plays the key
-	# path deliberately, so it forces the flag on for the run.
+	# The combat hotkeys are behind a kill switch and this pass plays that key path on purpose.
 	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true}
 	add_child(scene)
 	return scene
@@ -115,8 +116,8 @@ func _frames(count: int) -> void:
 		await RenderingServer.frame_post_draw
 
 
-# A scratch file per run, never a leftover: a rebind saved by an earlier scenario
-# would otherwise change the keycaps (and the pixels) this run captures.
+# A scratch file per run, never a leftover: a rebind saved by an earlier scenario would otherwise
+# change the keycaps (and the pixels) this run captures.
 func _fresh_scratch_path(file_name: String) -> String:
 	var path: String = _output_abs.path_join(file_name)
 	if FileAccess.file_exists(path):
@@ -220,6 +221,25 @@ func _tooltip_overlay() -> HudTooltipOverlay:
 	return null
 
 
+# The Sound page is built in code, so the engine would have drawn its own popup over it.
+func _step_settings_tooltip(slider: HSlider) -> void:
+	_driver.hover_control(slider)
+	await _frames(SETTLE_FRAMES)
+	var overlay: HudTooltipOverlay = _tooltip_overlay()
+	if overlay == null:
+		_record("a Settings row gets a tooltip", false, "there is no HudTooltipOverlay")
+		return
+	var on_board: bool = overlay.is_open() and overlay.slab() != null \
+		and overlay.slab().get_window() == _scene.get_window()
+	_record("the Settings tooltip is drawn on the board", on_board, _path_of(overlay.slab()))
+	_record("the Settings tooltip names the slider", _tooltip_says(overlay, "Music Volume"),
+		_tooltip_title(overlay))
+	var layer: CanvasLayer = _scene.get_node_or_null(TOOLTIP_LAYER_PATH) as CanvasLayer
+	var above: bool = layer != null and layer.layer > _scene.settings_layer.layer
+	_record("the Settings tooltip is painted above the window", above, "")
+	_record("no embedded tooltip popup was built in Settings", _tooltip_popup() == null, "")
+
+
 func _tooltip_says(overlay: HudTooltipOverlay, title: String) -> bool:
 	return _tooltip_title(overlay) == title
 
@@ -258,6 +278,7 @@ func _step_settings_window() -> void:
 		_record("drag the Music slider", false, "there is no Music slider")
 		return
 	var slider: HSlider = raw
+	await _step_settings_tooltip(slider)
 	if not _check("drag the Music slider", _driver.interactable(slider)):
 		return
 	var rect: Rect2 = slider.get_global_rect()

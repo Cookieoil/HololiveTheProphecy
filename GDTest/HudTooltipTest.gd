@@ -270,16 +270,17 @@ func test_the_overlay_paints_the_project_tooltip_panel() -> void:
 	assert_int(box.border_width_top).is_equal(DebugMenuPopup.BORDER_WIDTH)
 
 
-## Hovering a widget has to name it straight away: the engine's tooltip timer defaults to
-## half a second, so the project overrides it. The setting is asserted explicitly (an
-## absent setting would fall back to that 0.5 s default, not to 0).
-func test_tooltip_has_no_hover_delay() -> void:
-	var delay: Variant = ProjectSettings.get_setting(TOOLTIP_DELAY_SETTING, -1.0)
-	assert_bool(delay is float).is_true()
-	if not delay is float:
+## The engine's own tooltip popup must never be built: it would paint a second, soft slab over the
+## one the board draws. Its timer is parked beyond any session rather than shortened, because the
+## slab has to appear instantly *and* the engine has to stay out of the way. An absent setting
+## would fall back to the engine's 0.5 s default, which is one more reason it is asserted here.
+func test_the_engine_tooltip_popup_is_parked() -> void:
+	var parked: Variant = ProjectSettings.get_setting(TOOLTIP_DELAY_SETTING, -1.0)
+	assert_bool(parked is float).is_true()
+	if not parked is float:
 		return
-	var seconds: float = delay
-	assert_bool(seconds == 0.0).is_true()
+	var seconds: float = parked
+	assert_bool(seconds >= HudTooltipOverlay.ENGINE_TOOLTIP_DELAY_SEC).is_true()
 
 
 ## The opt-out: an empty `_get_tooltip()` is what stops Godot building its own tooltip popup -

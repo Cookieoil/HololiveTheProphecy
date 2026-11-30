@@ -73,7 +73,11 @@ folder_colors={
 
 [gui]
 
-timers/tooltip_delay_sec=0.0
+; No engine tooltip popup: HudTooltipOverlay draws every tooltip on the board's own canvas, because
+; an embedded popup window is resampled onto it and its label loses its stems at every scale. The
+; delay is parked beyond a session so the engine never builds one; HudTooltipOverlay.ENGINE_TOOLTIP_DELAY_SEC
+; and GDTest/HudTooltipTest.gd keep this value in step.
+timers/tooltip_delay_sec=3600.0
 theme/custom="res://Scenes/HUD/HudTooltipTheme.tres"
 
 [rendering]

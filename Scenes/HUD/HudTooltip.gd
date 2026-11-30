@@ -1,24 +1,24 @@
 class_name HudTooltip
 extends Control
-## Hover tooltip for one top-bar widget.
+## Marks a top-bar widget (or the Debug button) as one that describes itself on hover.
 ##
-## Every icon in the top bar is the same placeholder logo, so the icon alone cannot say
-## what the number beside it means. Instead of printing a word inside the widget, each
-## stat and each icon-only button carries a short `tooltip_text` and this script turns it
-## into a tooltip:
+## Every icon in the top bar is the same placeholder logo, so the icon alone cannot say what
+## the number beside it means. Instead of printing a word inside the widget, each stat and each
+## icon-only button carries a short `tooltip_text`:
 ##
 ## [codeblock]
 ## tooltip_text = "End Turn\nEnd your turn to start the enemy turn."
 ## [endcodeblock]
 ##
-## The first line becomes the title (accent colour), every following line the short
-## description. A description is never wrapped, so it stays on one line that fits.
+## `build_tooltip_content()` turns that payload into the slab `HudTooltipOverlay` draws. The
+## first line becomes the title (accent colour), every following line the short description. A
+## description is never wrapped, so it stays on one line that fits.
 ##
-## The slab is drawn on the board's own canvas by `HudTooltipOverlay`, which this widget
-## reaches through the EventBus. Godot's own tooltip popup is an embedded Window whose render
-## target is resampled onto the board, so its label is soft at every scale
-## (`Scenes/HUD/HudTooltipOverlay.gd` carries the measurements); the engine is therefore kept
-## out of it, and this script holds no state beyond the two hover connections.
+## Godot's own tooltip popup is an embedded Window whose render target is resampled onto the
+## board, so its label is soft at every scale (`Scenes/HUD/HudTooltipOverlay.gd` carries the
+## measurements). The engine is therefore out of the path for every control, and the overlay
+## finds these widgets by following the pointer - which is why this script holds no state and no
+## connections, only the payload it was handed.
 
 #region Constants
 const TITLE_FONT_SIZE: int = 13
@@ -37,19 +37,8 @@ const BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
 
 
 #region Lifecycle Methods
-func _ready() -> void:
-	mouse_entered.connect(_on_mouse_entered)
-	mouse_exited.connect(_on_mouse_exited)
-
-
-# A widget can leave the tree while its tooltip is up - a wave rebuild replaces the bar - so the
-# hover it owns is released here instead of being left on screen.
-func _exit_tree() -> void:
-	EventBus.hud_tooltip_dismissed.emit(self)
-
-
-# An empty answer is how a Control opts out of the engine's tooltip popup, which is the embedded
-# Window that made the label soft. The slab comes from HudTooltipOverlay instead.
+# An empty answer is the second lock on the engine's tooltip popup, after the parked delay in
+# project.godot: if that delay is ever shortened, this widget still never builds one.
 func _get_tooltip(_at_position: Vector2) -> String:
 	return ""
 #endregion
@@ -97,14 +86,4 @@ static func _build_label(text: String, font_size: int, color: Color) -> Label:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	return label
-#endregion
-
-
-#region Signal Handlers
-func _on_mouse_entered() -> void:
-	EventBus.hud_tooltip_requested.emit(self)
-
-
-func _on_mouse_exited() -> void:
-	EventBus.hud_tooltip_dismissed.emit(self)
 #endregion
