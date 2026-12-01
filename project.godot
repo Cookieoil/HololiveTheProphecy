@@ -78,7 +78,7 @@ folder_colors={
 ; delay is parked beyond a session so the engine never builds one; HudTooltipOverlay.ENGINE_TOOLTIP_DELAY_SEC
 ; and GDTest/HudTooltipTest.gd keep this value in step.
 timers/tooltip_delay_sec=3600.0
-theme/custom="res://Scenes/HUD/HudTooltipTheme.tres"
+theme/custom="res://Scenes/HUD/UiTheme.tres"
 
 [rendering]
 

@@ -15,7 +15,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 - **Balancing:** section 5 lists each JSON file's shape, entry count and keys, so the file rarely has to be opened.
 - **Measure it:** `check_navigation.gd -- --benchmark` prints what each recipe above costs to read.
 
-## 1. Game scripts at a glance (105)
+## 1. Game scripts at a glance (107)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -37,6 +37,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Core/Input/ControllerSettings.gd`](map/Core/Input/ControllerSettings.md) | `ControllerSettings` | 421 | The player's gamepad bindings, plus the switch that turns ga… |
 | [`Core/Input/HotkeySettings.gd`](map/Core/Input/HotkeySettings.md) | `HotkeySettings` | 511 | The player's keyboard bindings, plus the quick-cast rules th… |
 | [`Core/Input/SteamInputDetector.gd`](map/Core/Input/SteamInputDetector.md) | `SteamInputDetector` | 327 | Answers one question: does Steam Input own this player's con… |
+| [`Core/Localization/FontFallbackPlan.gd`](map/Core/Localization/FontFallbackPlan.md) | `FontFallbackPlan` | 147 | The scripts the interface has to draw, and the font layers t… |
 | [`Core/Telemetry/HttpBatchSink.gd`](map/Core/Telemetry/HttpBatchSink.md) | `HttpBatchSink` | 51 | Stage 2 telemetry sink: the same crash-safe, per-event spool… |
 | [`Core/Telemetry/JsonlFileSink.gd`](map/Core/Telemetry/JsonlFileSink.md) | `JsonlFileSink` | 91 | Stage 1 telemetry sink: appends one JSON object per line to… |
 | [`Core/Telemetry/TelemetryConsent.gd`](map/Core/Telemetry/TelemetryConsent.md) | `TelemetryConsent` | 197 | Explicit opt-in gate for gameplay telemetry. The player is a… |
@@ -89,12 +90,12 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 203 | Draws every hover tooltip in the game on the board's own can… |
 | [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 602 | extends Control, 3 signal(s), 1 export(s), 30 function(s) |
 | [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 262 | outer light border with scrolling sub-surface energy texture… |
-| [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 769 | The options window, opened from the top bar's Settings icon.… |
-| [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 249 | Shared row chrome for the record-backed options pages. Graph… |
+| [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 786 | The options window, opened from the top bar's Settings icon.… |
+| [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 250 | Shared row chrome for the record-backed options pages. Graph… |
 | [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 320 | extends Control, 16 function(s) |
 | [`Scenes/HUD/SoundTabView.gd`](map/Scenes/HUD/SoundTabView.md) | `SoundTabView` | 312 | The Sound page of the options window: one row per audio bus,… |
 | [`Scenes/HUD/TelemetryConsentPopup.gd`](map/Scenes/HUD/TelemetryConsentPopup.md) | `TelemetryConsentPopup` | 334 | First-launch disclosure for gameplay telemetry: a full-scree… |
-| [`Scenes/HUD/TooltipIconCatalog.gd`](map/Scenes/HUD/TooltipIconCatalog.md) | `TooltipIconCatalog` | 328 | Inline icon registry for tooltip descriptions (SkillTooltipP… |
+| [`Scenes/HUD/TooltipIconCatalog.gd`](map/Scenes/HUD/TooltipIconCatalog.md) | `TooltipIconCatalog` | 375 | Inline icon registry for tooltip descriptions (SkillTooltipP… |
 | [`Scenes/HUD/TooltipIconEntry.gd`](map/Scenes/HUD/TooltipIconEntry.md) | `TooltipIconEntry` | 129 | One tooltip keyword/icon rule, consumed by TooltipIconCatalo… |
 | [`Skills/EffectBlock.gd`](map/Skills/EffectBlock.md) | `EffectBlock` | 653 | The universal data skill effect component Use configureble r… |
 | [`Skills/SkillContext.gd`](map/Skills/SkillContext.md) | `SkillContext` | 44 | Runtime context passed to every EffectBlock.execute(). Three… |
@@ -119,13 +120,14 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Tools/dataBuilder.gd`](map/Tools/dataBuilder.md) | `DataBuilder` | 830 | Converts the bulk-entry workbook (res://Data/xlsx/game_data.… |
 | [`Tools/export_xlsx_to_json.gd`](map/Tools/export_xlsx_to_json.md) | — | 35 | Headless Excel -> JSON exporter for the game data pipeline.… |
 | [`Tools/gen_code_index.gd`](map/Tools/gen_code_index.md) | — | 801 | Headless symbol-index generator for this repository. Parses… |
+| [`Tools/gen_ui_theme.gd`](map/Tools/gen_ui_theme.md) | — | 140 | Writes `res://Scenes/HUD/UiTheme.tres`: the project theme, w… |
 | [`Tools/review_diff.gd`](map/Tools/review_diff.md) | — | 155 | Second-pass reviewer for a branch: summarises the diff and f… |
 | [`Tools/simulate_runs.gd`](map/Tools/simulate_runs.md) | — | 172 | Replays a run seed headlessly, or sweeps a range of seeds, a… |
 | [`Tools/triage.gd`](map/Tools/triage.md) | — | 212 | Forward pressure: turns evidence into agent-ready task issue… |
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 382 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 173 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## 2. Tests at a glance (60)
+## 2. Tests at a glance (61)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -174,7 +176,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/MessageLogTest.gd`](map/GDTest/MessageLogTest.md) | `MessageLogTest` | 43 | Locks the battle message log: the game authors it in BBCode… |
 | [`GDTest/PlaytestActionsTest.gd`](map/GDTest/PlaytestActionsTest.md) | `PlaytestActionsTest` | 132 | Locks the playtest action-script parser (Tools/PlaytestActio… |
 | [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 147 | Locks the chrome the options window wears above and around i… |
-| [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 152 | Holds the options window inside the screen the player is act… |
+| [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 188 | Holds the options window inside the screen the player is act… |
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 351 | Locks Managers/SkillContextFactory.gd directly: the callable… |
 | [`GDTest/StatusCatalogTest.gd`](map/GDTest/StatusCatalogTest.md) | `StatusCatalogTest` | 137 | Tests for the buff/debuff status system: Unit.statuses + Sta… |
 | [`GDTest/SteamInputDetectorTest.gd`](map/GDTest/SteamInputDetectorTest.md) | `SteamInputDetectorTest` | 140 | Locks the Steam Input rules (Core/Input/SteamInputDetector.g… |
@@ -183,9 +185,10 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/TelemetryFoundationTest.gd`](map/GDTest/TelemetryFoundationTest.md) | `TelemetryFoundationTest` | 57 | Locks the data foundation the telemetry system keys on: ever… |
 | [`GDTest/TelemetryTest.gd`](map/GDTest/TelemetryTest.md) | `TelemetryTest` | 692 | Locks the gameplay recorder end to end: a real battle throug… |
 | [`GDTest/TelemetryUploaderTest.gd`](map/GDTest/TelemetryUploaderTest.md) | `TelemetryUploaderTest` | 332 | Locks the uploader's delivery rules (Managers/TelemetryUploa… |
-| [`GDTest/TooltipIconCatalogTest.gd`](map/GDTest/TooltipIconCatalogTest.md) | `TooltipIconCatalogTest` | 167 | Tests for the inline tooltip icon system (TooltipIconCatalog… |
+| [`GDTest/TooltipIconCatalogTest.gd`](map/GDTest/TooltipIconCatalogTest.md) | `TooltipIconCatalogTest` | 208 | Tests for the inline tooltip icon system (TooltipIconCatalog… |
 | [`GDTest/TriageParserTest.gd`](map/GDTest/TriageParserTest.md) | `TriageParserTest` | 194 | Locks the task-intake rules (Tools/TriageParser.gd): every t… |
 | [`GDTest/TurnLoopTest.gd`](map/GDTest/TurnLoopTest.md) | `TurnLoopTest` | 728 | Locks the turn machine in Managers/GameManager.gd: the eight… |
+| [`GDTest/UiFontCoverageTest.gd`](map/GDTest/UiFontCoverageTest.md) | `UiFontCoverageTest` | 163 | Locks the interface's font chain: the project theme must dra… |
 | [`GDTest/UiInteractionTest.gd`](map/GDTest/UiInteractionTest.md) | `UiInteractionTest` | 369 | Locks the real-input driver (Tools/UiInteractionDriver.gd):… |
 | [`GDTest/UiSnapshotTest.gd`](map/GDTest/UiSnapshotTest.md) | `UiSnapshotTest` | 79 | Locks the seams the UI snapshot pipeline (Tools/snapshot_run… |
 | [`GDTest/UnitHealthBarTest.gd`](map/GDTest/UnitHealthBarTest.md) | `UnitHealthBarTest` | 299 | Locks the HP / shield bar down before and after it moved out… |
@@ -247,4 +250,4 @@ Top-level keys:
 
 ---
 
-Indexed 165 script(s) (105 game, 60 test), 8 scene(s), 6 data file(s).
+Indexed 168 script(s) (107 game, 61 test), 8 scene(s), 6 data file(s).

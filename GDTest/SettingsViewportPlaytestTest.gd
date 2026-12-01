@@ -88,6 +88,42 @@ func test_settings_window_stays_on_screen_at_150_percent_ui_scale() -> void:
 	assert_bool(popup.is_open()).is_false()
 
 
+## A translation is longer than the English it replaced, and the window has to grow to fit
+## the controls a player needs while still stopping at the screen's edge. A panel pinned to
+## its shipped 560 px would clip Apply and Cancel in German, Russian or Vietnamese, which is
+## the one failure a translated build cannot recover from: the ways out of the window are
+## gone. The strings are set on the real buttons and the panel is re-fitted, so this reads
+## the same rule the window applies when a translated page opens.
+func test_a_long_translation_widens_the_window_and_keeps_its_buttons_reachable() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	var window: Window = scene.get_window()
+	assert_object(window).is_not_null()
+	if window == null:
+		return
+	window.content_scale_factor = UI_SCALE
+	await _frames(SETTLE_FRAMES)
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	var shipped_width: float = popup.custom_minimum_size.x
+
+	popup.apply_button.text = "Übernehmen und schließen"
+	popup.cancel_button.text = "Alle Änderungen verwerfen"
+	popup.restore_button.text = "Standardeinstellungen wiederherstellen"
+	await _frames(2)
+	popup._fit_to_viewport()
+	await _frames(SETTLE_FRAMES)
+
+	var screen := Rect2(Vector2.ZERO, popup.get_viewport_rect().size)
+	assert_bool(screen.encloses(popup.get_global_rect())).is_true()
+	assert_bool(screen.encloses(popup.apply_button.get_global_rect())).is_true()
+	assert_bool(screen.encloses(popup.cancel_button.get_global_rect())).is_true()
+	assert_bool(screen.encloses(popup.restore_button.get_global_rect())).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(popup.apply_button))).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(popup.cancel_button))).is_true()
+	assert_float(popup.custom_minimum_size.x).is_greater_equal(shipped_width)
+
+
 func _open() -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene

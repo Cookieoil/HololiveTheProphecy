@@ -1,7 +1,7 @@
 class_name HudTooltipTest
 extends GdUnitTestSuite
 ## Locks the top-bar hover tooltips (HudTooltip) and the slab they are drawn on (the
-## tooltip theme in HudTooltipTheme.tres).
+## project theme in UiTheme.tres, which also carries the interface's font chain).
 ##
 ## Every icon in the bar is the same placeholder logo, so each stat and each icon-only
 ## action button describes itself in a tooltip instead of printing a word on the button.
@@ -14,7 +14,7 @@ extends GdUnitTestSuite
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const SCRIPT_PATH: String = "res://Scenes/HUD/HudTooltip.gd"
-const THEME_PATH: String = "res://Scenes/HUD/HudTooltipTheme.tres"
+const THEME_PATH: String = "res://Scenes/HUD/UiTheme.tres"
 ## Project setting that puts the theme in charge of the engine's tooltip popup.
 const THEME_SETTING: String = "gui/theme/custom"
 ## Project setting for how long a hover has to last before the tooltip appears.
