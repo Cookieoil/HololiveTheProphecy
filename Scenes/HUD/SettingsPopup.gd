@@ -31,6 +31,12 @@ extends PanelContainer
 ## re-applies its theme items to the internal TabBar and would paint over a box placed
 ## there, and a hidden page is skipped rather than becoming a stop that shows nothing.
 ##
+## The ring waits for the first key or pad press. Godot focuses nothing when a Control
+## becomes visible, so `open_with()` puts the keyboard on the strip itself - but a window
+## opened with a mouse should not be greeted by an outline around a tab the pointer already
+## points at, so the ring is attached the moment the strip is navigated from a key or a pad
+## and never before.
+##
 ## The window also fits the screen it is on. The UI scale the Accessibility page offers tops
 ## out at 150%, which on a 720p screen leaves an 853x480 logical viewport: 40 px shorter
 ## than this panel ships as, so the header and the footer - and with them Apply and Cancel -
@@ -146,6 +152,9 @@ var _dropdown_host: Control
 # True once the player has changed something, so the Apply button wears its
 # outline. Cleared when the window opens and when Apply is pressed.
 var _dirty: bool = false
+# True once the strip has been navigated from a key or a pad, which is the only thing the
+# ring above it is there to say.
+var _tab_ring: bool = false
 #endregion
 
 #region Lifecycle Methods
@@ -175,6 +184,8 @@ func _input(event: InputEvent) -> void:
 	var strip: TabBar = _tab_strip()
 	if strip == null or not strip.has_focus():
 		return
+	if _is_navigation_event(event):
+		_attach_tab_ring()
 	if event.is_action_pressed("ui_left"):
 		_shift_tab(-1)
 	elif event.is_action_pressed("ui_right"):
@@ -419,6 +430,21 @@ func _tab_strip() -> TabBar:
 	return _tabs.get_tab_bar()
 
 
+# A pointer already shows where the next press lands; the ring only adds to a key or a pad.
+func _is_navigation_event(event: InputEvent) -> bool:
+	var key: InputEventKey = event as InputEventKey
+	if key != null:
+		return key.pressed and not key.echo
+	return event is InputEventJoypadButton or event is InputEventJoypadMotion
+
+
+func _attach_tab_ring() -> void:
+	if _tab_ring:
+		return
+	_tab_ring = true
+	_tabs.add_theme_stylebox_override("tab_focus", HotkeysTabView.make_focus_box())
+
+
 func _current_page() -> Control:
 	if _tabs == null or _tabs.get_tab_count() == 0:
 		return null
@@ -469,7 +495,10 @@ func _build_layout() -> void:
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_tabs)
-	_tabs.add_theme_stylebox_override("tab_focus", HotkeysTabView.make_focus_box())
+	HudOptionsChrome.style_tabs(_tabs)
+	# Never the engine's own focus box: it boxes the tab the window opens on, before the
+	# player has chosen anything.
+	_tabs.add_theme_stylebox_override("tab_focus", StyleBoxEmpty.new())
 	var strip: TabBar = _tab_strip()
 	if strip != null:
 		strip.focus_mode = Control.FOCUS_ALL

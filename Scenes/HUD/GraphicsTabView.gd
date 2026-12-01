@@ -89,7 +89,7 @@ var _primary: int = 0
 #region Lifecycle Methods
 func _init() -> void:
 	name = TAB_TITLE
-	add_theme_constant_override("separation", SettingsRowChrome.ROW_SEPARATION)
+	add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
 	_build_layout()
 #endregion
 

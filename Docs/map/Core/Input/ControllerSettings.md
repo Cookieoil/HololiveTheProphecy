@@ -79,6 +79,6 @@ Private:
 - L409-419 `_to_bool`
 
 Uses: —
-Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/ControllerSettingsTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd
+Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/ControllerSettingsTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 

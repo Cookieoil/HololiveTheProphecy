@@ -410,8 +410,13 @@ func test_player_lights_a_quick_cast_bolt_on_the_hotkeys_page() -> void:
 	assert_bool(scene.hotkey_settings.is_quick_cast(HotkeySettings.ACTION_CARD_1)).is_true()
 	assert_bool(popup.is_dirty()).is_true()
 
-	# A turn action has nothing to cast, so it has no bolt to click.
-	assert_object(view.quick_cast_for(HotkeySettings.ACTION_END_TURN)).is_null()
+	# A turn action wears a bolt like every other slot, and it is a real click target.
+	var turn_bolt: Button = view.quick_cast_for(HotkeySettings.ACTION_END_TURN)
+	assert_object(turn_bolt).is_not_null()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(turn_bolt))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.hotkey_settings.is_quick_cast(HotkeySettings.ACTION_END_TURN)).is_true()
+	assert_int(int(scene.hotkey_settings.get_key(HotkeySettings.ACTION_END_TURN))).is_equal(int(KEY_F))
 
 	var all_bolt: Button = view.quick_cast_all_button
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(all_bolt))).is_true()
