@@ -26,6 +26,9 @@ const DISPLAY_DIR: String = "user://_general_display"
 const LANGUAGE_PATH: String = "user://_general_language.json"
 ## The battle's intro and deal are animation-driven, and a headless run has no vsync.
 const TIME_SCALE: float = 8.0
+## `体`, a codepoint every CJK script draws as a different glyph, so the face that supplies it
+## says which language the interface is actually rendering in.
+const SHARED_HANZI: int = 0x4F53
 
 var _scene: BattleScene
 var _driver: UiInteractionDriver
@@ -41,6 +44,9 @@ func before_test() -> void:
 func after_test() -> void:
 	Engine.time_scale = 1.0
 	TranslationServer.set_locale(LanguageSettings.DEFAULT_LOCALE)
+	# A test that picked a CJK language moved the project theme's fallback order, and the theme
+	# is one resource for the whole run: put it back where it shipped.
+	FontFallbackPlan.apply_locale(ThemeDB.get_project_theme(), LanguageSettings.DEFAULT_LOCALE)
 	for path: String in [HOTKEY_PATH, LANGUAGE_PATH]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -158,6 +164,39 @@ func test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void
 	)
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
 	await _frames(SETTLE_FRAMES)
+
+
+## A language pick reaches the font chain and not only the labels. Han unification means `体`
+## is a different glyph in Japanese and Chinese, so a chain that always tried Japanese first
+## drew most of a Simplified Chinese sentence out of `Yu Gothic` and the rest out of
+## `Microsoft YaHei` - two families whose Regular cuts are different weights, which is what made
+## the preview read as half of it blurred. Cancel puts the shipped chain back.
+func test_picking_simplified_chinese_draws_it_in_the_chinese_face() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	assert_bool(await _pick(scene, "zh_CN")).is_true()
+	assert_str(String(_drawer_of_the_live_chain(SHARED_HANZI))).is_equal("sc")
+	assert_bool(TranslationServer.get_locale().begins_with("zh")).is_true()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_false()
+	assert_str(String(_drawer_of_the_live_chain(SHARED_HANZI))).is_equal("ja")
+
+
+# The script whose face the running project theme would draw `code` with first.
+func _drawer_of_the_live_chain(code: int) -> StringName:
+	var theme: Theme = ThemeDB.get_project_theme()
+	if theme == null:
+		return &""
+	var raw: Font = theme.get_font(&"normal_font", FontFallbackPlan.RICH_TEXT_TYPE)
+	var chain: FontVariation = raw as FontVariation
+	if chain == null:
+		return &""
+	for layer: Font in chain.fallbacks:
+		if layer.has_char(code):
+			return FontFallbackPlan.script_of(layer)
+	return &""
 
 
 func _pick(scene: BattleScene, locale: String) -> bool:

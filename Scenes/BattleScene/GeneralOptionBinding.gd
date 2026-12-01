@@ -63,8 +63,13 @@ func refresh() -> void:
 ## Points the engine at the stored locale. Called after every preview and after a
 ## rollback, so the words on screen and the locale the engine would translate with are
 ## never two different languages.
+##
+## The theme's CJK layers move with it. Han unification means the same codepoint is a
+## different glyph in each CJK script, so a chain that always tried Japanese first drew half
+## a Chinese sentence in the Japanese face and the rest in the Chinese one.
 func apply_locale() -> void:
 	TranslationServer.set_locale(settings.locale)
+	FontFallbackPlan.apply_locale(ThemeDB.get_project_theme(), settings.locale)
 #endregion
 
 #region Private Methods

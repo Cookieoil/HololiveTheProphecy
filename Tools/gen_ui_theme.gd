@@ -102,11 +102,19 @@ func _chain_for(weight: int, with_symbols: bool) -> Font:
 	var variation := FontVariation.new()
 	variation.base_font = base
 	variation.variation_opentype = {"wght": float(weight)}
-	variation.fallbacks = _fallbacks(with_symbols)
+	variation.fallbacks = _fallbacks(with_symbols, _system_weight(weight))
 	return variation
 
 
-func _fallbacks(with_symbols: bool) -> Array[Font]:
+# A platform CJK family ships a Regular and a Bold cut, so the layer asks for the cut that
+# exists on the chain it belongs to instead of for the variation's own 600.
+func _system_weight(weight: int) -> int:
+	if weight >= FontFallbackPlan.BOLD_WEIGHT:
+		return FontFallbackPlan.SYSTEM_BOLD_WEIGHT
+	return FontFallbackPlan.SYSTEM_WEIGHT
+
+
+func _fallbacks(with_symbols: bool, weight: int) -> Array[Font]:
 	var layers: Array[Font] = []
 	if with_symbols:
 		var symbols: FontFile = _load_face(FontFallbackPlan.MARK_FONT_PATH)
@@ -114,7 +122,7 @@ func _fallbacks(with_symbols: bool) -> Array[Font]:
 			return layers
 		layers.append(symbols)
 	for script_id: StringName in FontFallbackPlan.SYSTEM_SCRIPTS:
-		layers.append(FontFallbackPlan.system_layer(script_id))
+		layers.append(FontFallbackPlan.system_layer(script_id, weight))
 	return layers
 
 

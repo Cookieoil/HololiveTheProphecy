@@ -18,6 +18,9 @@ extends GdUnitTestSuite
 const THEME_PATH: String = "res://Scenes/HUD/UiTheme.tres"
 const THEME_SETTING: String = "gui/theme/custom"
 const BASE_FACE_NAME: String = "Noto Sans"
+## `体`, one codepoint that every CJK script draws as a different glyph: Han unification is
+## why the chain has to lead with the language's own face instead of always with Japanese.
+const SHARED_HANZI: int = 0x4F53
 
 
 # The saved theme, with a failed load reported as the assertion it is instead of a null
@@ -160,3 +163,86 @@ func test_every_cjk_script_declares_its_platform_families() -> void:
 				"%s is not a fallback layer of the saved theme; regenerate it with Tools/gen_ui_theme.gd"
 					% family
 			).is_true()
+
+
+## Every CJK layer asks the platform for the weight of the chain it sits in. A layer that
+## asked for nothing drew at its own 400 default, so `[b]偶像[/b]` came out exactly like
+## `偶像` and - worse - the Japanese half of a Simplified Chinese sentence was visibly thinner
+## than the Chinese half, because the two families' Regular cuts are not the same weight.
+func test_every_cjk_layer_asks_for_the_weight_of_its_chain() -> void:
+	var theme: Theme = _theme()
+	if theme == null:
+		return
+	var items: Array[StringName] = [&"normal_font", &"bold_font"]
+	for item: StringName in items:
+		var expected: int = FontFallbackPlan.SYSTEM_WEIGHT
+		if item == &"bold_font":
+			expected = FontFallbackPlan.SYSTEM_BOLD_WEIGHT
+		var chain: FontVariation = _rich_text_font(theme, item) as FontVariation
+		assert_object(chain).is_not_null()
+		if chain == null:
+			continue
+		for layer: Font in chain.fallbacks:
+			var platform_layer: SystemFont = layer as SystemFont
+			if platform_layer == null:
+				continue
+			assert_int(platform_layer.font_weight).override_failure_message(
+				"RichTextLabel/%s asks %s for weight %d instead of %d; regenerate the theme"
+					% [item, platform_layer.font_names, platform_layer.font_weight, expected]
+			).is_equal(expected)
+
+
+## A locale puts its own face first and keeps every other layer behind it, so the result is the
+## same chain in a different order and no script can lose its family to the reorder.
+func test_a_locale_leads_with_its_own_face_and_keeps_every_other() -> void:
+	var expected: Dictionary = {
+		"en": "ja", "ru": "ja", "vi": "ja", "ja": "ja", "ko": "ko",
+		"zh_CN": "sc", "zh_SG": "sc", "zh_TW": "tc", "zh_HK": "tc",
+	}
+	for locale: String in expected.keys():
+		var order: Array[StringName] = FontFallbackPlan.scripts_for_locale(locale)
+		var leading: String = str(expected[locale])
+		assert_int(order.size()).override_failure_message(
+			"%s reorders to %d layers instead of %d"
+				% [locale, order.size(), FontFallbackPlan.SYSTEM_SCRIPTS.size()]
+		).is_equal(FontFallbackPlan.SYSTEM_SCRIPTS.size())
+		assert_str(str(order[0])).override_failure_message(
+			"%s does not lead with its own face" % locale
+		).is_equal(leading)
+		for script_id: StringName in FontFallbackPlan.SYSTEM_SCRIPTS:
+			assert_bool(order.has(script_id)).override_failure_message(
+				"%s dropped the %s layer" % [locale, script_id]
+			).is_true()
+
+
+## The layer that draws a shared codepoint follows the locale, which is the whole point: `体`
+## has to come out of the Chinese face in a Chinese interface and out of the Japanese face in a
+## Japanese one. Read from an uncached copy of the saved theme, so the project theme every other
+## test measures is left exactly as it shipped.
+func test_applying_a_locale_moves_the_layer_that_draws_a_shared_character() -> void:
+	var local: Theme = ResourceLoader.load(
+		THEME_PATH, "Theme", ResourceLoader.CACHE_MODE_IGNORE
+	) as Theme
+	assert_object(local).is_not_null()
+	if local == null:
+		return
+	var expected: Dictionary = {"zh_CN": "sc", "ja": "ja", "ko": "ko"}
+	for locale: String in expected.keys():
+		FontFallbackPlan.apply_locale(local, locale)
+		var chain: FontVariation = _rich_text_font(local, &"normal_font") as FontVariation
+		assert_object(chain).is_not_null()
+		if chain == null:
+			return
+		assert_int(chain.fallbacks.size()).is_equal(FontFallbackPlan.SYSTEM_SCRIPTS.size() + 1)
+		assert_str(String(_drawer_of(chain, SHARED_HANZI))).override_failure_message(
+			"%s draws a shared Hanzi out of the wrong face" % locale
+		).is_equal(str(expected[locale]))
+
+
+# The script whose face would draw `code` first, which is the order the engine consults the
+# chain in.
+func _drawer_of(chain: FontVariation, code: int) -> StringName:
+	for layer: Font in chain.fallbacks:
+		if layer.has_char(code):
+			return FontFallbackPlan.script_of(layer)
+	return &""
