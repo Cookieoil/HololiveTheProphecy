@@ -219,6 +219,9 @@ func test_a_locale_leads_with_its_own_face_and_keeps_every_other() -> void:
 ## has to come out of the Chinese face in a Chinese interface and out of the Japanese face in a
 ## Japanese one. Read from an uncached copy of the saved theme, so the project theme every other
 ## test measures is left exactly as it shipped.
+##
+## The chain order is asserted on every machine; the glyph itself only where the platform ships
+## a family that can draw it, because this repository cannot install one the OS does not have.
 func test_applying_a_locale_moves_the_layer_that_draws_a_shared_character() -> void:
 	var local: Theme = ResourceLoader.load(
 		THEME_PATH, "Theme", ResourceLoader.CACHE_MODE_IGNORE
@@ -233,10 +236,42 @@ func test_applying_a_locale_moves_the_layer_that_draws_a_shared_character() -> v
 		assert_object(chain).is_not_null()
 		if chain == null:
 			return
-		assert_int(chain.fallbacks.size()).is_equal(FontFallbackPlan.SYSTEM_SCRIPTS.size() + 1)
+		assert_str(_chain_order(chain)).override_failure_message(
+			"%s did not reorder the chain to its plan" % locale
+		).is_equal(_planned_order(locale))
+		var wanted: String = str(expected[locale])
+		var wanted_layer: Font = _layer_for(chain, wanted)
+		if wanted_layer == null or not wanted_layer.has_char(SHARED_HANZI):
+			print("UiFontCoverageTest: SKIPPED %s - no installed family draws 体" % locale)
+			continue
 		assert_str(String(_drawer_of(chain, SHARED_HANZI))).override_failure_message(
 			"%s draws a shared Hanzi out of the wrong face" % locale
-		).is_equal(str(expected[locale]))
+		).is_equal(wanted)
+
+
+# The platform scripts the chain tries, in order, with the bundled symbol layer left out - it
+# carries the star and the arrow, not a CJK script.
+func _chain_order(chain: FontVariation) -> String:
+	var order: PackedStringArray = PackedStringArray()
+	for layer: Font in chain.fallbacks:
+		var script_id: StringName = FontFallbackPlan.script_of(layer)
+		if script_id != &"":
+			order.append(String(script_id))
+	return ",".join(order)
+
+
+func _planned_order(locale: String) -> String:
+	var order: PackedStringArray = PackedStringArray()
+	for script_id: StringName in FontFallbackPlan.scripts_for_locale(locale):
+		order.append(String(script_id))
+	return ",".join(order)
+
+
+func _layer_for(chain: FontVariation, script_id: String) -> Font:
+	for layer: Font in chain.fallbacks:
+		if String(FontFallbackPlan.script_of(layer)) == script_id:
+			return layer
+	return null
 
 
 # The script whose face would draw `code` first, which is the order the engine consults the

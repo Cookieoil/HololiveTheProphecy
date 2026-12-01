@@ -171,32 +171,63 @@ func test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void
 ## drew most of a Simplified Chinese sentence out of `Yu Gothic` and the rest out of
 ## `Microsoft YaHei` - two families whose Regular cuts are different weights, which is what made
 ## the preview read as half of it blurred. Cancel puts the shipped chain back.
+##
+## The order is asserted on every machine. The glyph itself only where the platform ships a
+## Chinese family, because this repository cannot install one the OS does not have.
 func test_picking_simplified_chinese_draws_it_in_the_chinese_face() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
 	assert_bool(await _pick(scene, "zh_CN")).is_true()
-	assert_str(String(_drawer_of_the_live_chain(SHARED_HANZI))).is_equal("sc")
+	assert_str(_live_chain_order()).is_equal("sc,ja,ko,tc")
 	assert_bool(TranslationServer.get_locale().begins_with("zh")).is_true()
+	var chinese_layer: Font = _live_layer(&"sc")
+	if chinese_layer != null and chinese_layer.has_char(SHARED_HANZI):
+		assert_str(String(_live_drawer_of(SHARED_HANZI))).is_equal("sc")
+	else:
+		print("GeneralTabPlaytestTest: SKIPPED 体 - no installed family draws it")
 
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(popup.is_open()).is_false()
-	assert_str(String(_drawer_of_the_live_chain(SHARED_HANZI))).is_equal("ja")
+	assert_str(_live_chain_order()).is_equal("ja,ko,sc,tc")
+
+
+# The platform scripts the running project theme tries, in order, with the bundled symbol layer
+# left out - it carries the star and the arrow, not a CJK script.
+func _live_chain_order() -> String:
+	var order: PackedStringArray = PackedStringArray()
+	for layer: Font in _live_fallbacks():
+		var script_id: StringName = FontFallbackPlan.script_of(layer)
+		if script_id != &"":
+			order.append(String(script_id))
+	return ",".join(order)
+
+
+func _live_layer(script_id: StringName) -> Font:
+	for layer: Font in _live_fallbacks():
+		if FontFallbackPlan.script_of(layer) == script_id:
+			return layer
+	return null
 
 
 # The script whose face the running project theme would draw `code` with first.
-func _drawer_of_the_live_chain(code: int) -> StringName:
-	var theme: Theme = ThemeDB.get_project_theme()
-	if theme == null:
-		return &""
-	var raw: Font = theme.get_font(&"normal_font", FontFallbackPlan.RICH_TEXT_TYPE)
-	var chain: FontVariation = raw as FontVariation
-	if chain == null:
-		return &""
-	for layer: Font in chain.fallbacks:
+func _live_drawer_of(code: int) -> StringName:
+	for layer: Font in _live_fallbacks():
 		if layer.has_char(code):
 			return FontFallbackPlan.script_of(layer)
 	return &""
+
+
+func _live_fallbacks() -> Array[Font]:
+	var empty: Array[Font] = []
+	var theme: Theme = ThemeDB.get_project_theme()
+	if theme == null:
+		return empty
+	var raw: Font = theme.get_font(&"normal_font", FontFallbackPlan.RICH_TEXT_TYPE)
+	var chain: FontVariation = raw as FontVariation
+	if chain == null:
+		return empty
+	return chain.fallbacks
 
 
 func _pick(scene: BattleScene, locale: String) -> bool:
