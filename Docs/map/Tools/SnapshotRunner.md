@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/SnapshotRunner.gd` extends `Node`
 
-`555` lines · [back to the map](../../CODEBASE_MAP.md)
+`560` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Renders the canonical battle screens to PNGs for the "align visually" loop. Every normal gate is headless, and Godot's headless display driver is the dummy rend…
 
@@ -43,38 +43,38 @@ Private:
 - L104-165 `_capture`
 - L168-176 `_capture_unsaved_settings`
 - L179-186 `_capture_hotkeys_tab`
-- L189-194 `_capture_graphics_tab`
-- L197-202 `_capture_accessibility_tab`
-- L205-210 `_capture_controller_tab`
-- L213-231 `_capture_orb_states`
-- L234-244 `_capture_cast_effects`
-- L250-264 `_capture_card_flight`
-- L267-282 `_capture_card_merge`
-- L285-292 `_mergeable_pair`
-- L295-315 `_capture_unit_bars`
-- L318-321 `_drive_shield_gain`
-- L324-331 `_drive_heal_and_badges`
-- L336-340 `_drive_damage_chip`
-- L348-353 `_drive_death_shatter`
-- L356-374 `_open_scene`
-- L377-381 `_fresh_scratch_path`
-- L384-386 `_wait_frames`
-- L389-390 `_settle`
-- L393-398 `_wait_for_consent`
-- L401-406 `_wait_for_board`
-- L409-412 `_board_is_ready`
-- L415-420 `_show_ultimate_callout`
-- L423-432 `_unit_uis`
-- L437-443 `_orbs`
-- L446-450 `_orb_for`
-- L453-456 `_fill_moxie`
-- L461-468 `_callout_data`
-- L472-502 `_shot`
-- L505-514 `_distinct_colors`
-- L517-523 `_file_size`
-- L526-538 `_write_manifest`
-- L541-543 `_fail`
-- L546-553 `_finish`
+- L189-200 `_capture_graphics_tab`
+- L203-208 `_capture_accessibility_tab`
+- L211-216 `_capture_controller_tab`
+- L219-237 `_capture_orb_states`
+- L240-250 `_capture_cast_effects`
+- L256-270 `_capture_card_flight`
+- L273-288 `_capture_card_merge`
+- L291-298 `_mergeable_pair`
+- L301-320 `_capture_unit_bars`
+- L323-326 `_drive_shield_gain`
+- L329-336 `_drive_heal_and_badges`
+- L341-345 `_drive_damage_chip`
+- L353-358 `_drive_death_shatter`
+- L361-379 `_open_scene`
+- L382-386 `_fresh_scratch_path`
+- L389-391 `_wait_frames`
+- L394-395 `_settle`
+- L398-403 `_wait_for_consent`
+- L406-411 `_wait_for_board`
+- L414-417 `_board_is_ready`
+- L420-425 `_show_ultimate_callout`
+- L428-437 `_unit_uis`
+- L442-448 `_orbs`
+- L451-455 `_orb_for`
+- L458-461 `_fill_moxie`
+- L466-473 `_callout_data`
+- L477-507 `_shot`
+- L510-519 `_distinct_colors`
+- L522-528 `_file_size`
+- L531-543 `_write_manifest`
+- L546-548 `_fail`
+- L551-558 `_finish`
 
 Uses: AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, ControllerTabView, GameState, GraphicsTabView, HotkeySettings, HotkeysTabView, MoxieOrbUI, Unit, UnitUI
 Used by: —
