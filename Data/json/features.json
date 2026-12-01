@@ -17,9 +17,9 @@
 		},
 		"general_language_settings": {
 			"enabled": true,
-			"rollout_percent": 25,
-			"description": "The General page in the options window: a language selector for English, Simplified Chinese, Russian, Spanish, Portuguese, German, French, Japanese, Korean and Vietnamese, plus a preview block that draws placeholder words in the chosen script. Canaried rather than shipped to every run because the page is a rendering probe - it finds a font face or fallback layer that cannot draw a script before a translation does - and because it becomes the window's landing tab. The `enabled` switch stays as the kill switch, and turning it off hides the tab and leaves the window exactly as it shipped."
-		}
+			"rollout_percent": 100,
+			"description": "The General page in the options window: a language selector for English, Simplified Chinese, Russian, Spanish, Portuguese, German, French, Japanese, Korean and Vietnamese, plus a preview block that draws placeholder words in the chosen script. Rolled out to every run after the canary, because the page is the only route to a readable options window for a player whose script the interface does not render yet - a control group denied it would be a control group denied the sample that proves a glyph can be drawn. The `enabled` switch stays as the kill switch, and turning it off hides the tab and leaves the window exactly as it shipped."
+		},
 	}
 }
 
