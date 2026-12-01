@@ -89,8 +89,8 @@ const BOLT_TOOLTIP: String = "Quick Cast\nPlay on the hovered ally without a sec
 const TURN_BOLT_TOOLTIP: String = "Quick Cast\nStored with this slot, so both cast modes cover every action.\nThis key acts on a single press either way. Press to turn %s."
 ## One line of why per option button, keyed by its own label.
 const OPTION_HINTS: Dictionary = {
-	QUICK_CAST_ALL_TEXT: "Turns quick cast on for every slot at once. A quick cast plays the slot's card on the ally under the cursor, without a second key press.",
-	NORMAL_CAST_ALL_TEXT: "Turns quick cast off for every slot at once. A slot then takes two presses: one to pick it, one to send it.",
+	QUICK_CAST_ALL_TEXT: "Turns quick cast on for every cast at once.",
+	NORMAL_CAST_ALL_TEXT: "Turns quick cast off for every cast at once.",
 	INDICATOR_TEXT: "A quick cast that finds no ally under the cursor selects and highlights the card instead of doing nothing.",
 	SWITCH_ON_PRESS_TEXT: "Pressing another slot moves the selection to it. Unchecked, the two slots are merged instead.",
 }
