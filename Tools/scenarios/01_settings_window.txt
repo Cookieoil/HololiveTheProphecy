@@ -4,6 +4,8 @@ shot 01_settings_open.png
 drag_by field:SettingsPopup:header 160,60
 wait 20
 shot 02_settings_moved.png
+tab SettingsPopup:Sound
+wait 20
 scrub slider:Music 0.75
 scrub slider:SFX 0.3
 click mute:SFX

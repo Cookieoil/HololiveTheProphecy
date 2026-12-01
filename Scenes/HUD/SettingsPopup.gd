@@ -11,11 +11,12 @@ extends PanelContainer
 ## AudioSettings and the AudioManager, so a slider drag previews the mix live
 ## while Cancel can still put the previous one back.
 ##
-## Five pages so far. Sound renders the mixer; Graphics renders the display record
-## (Scenes/HUD/GraphicsTabView.gd); Accessibility renders the colour-blind and
-## comfort record (Scenes/HUD/AccessibilityTabView.gd); Hotkeys renders the keyboard
-## bindings (Scenes/HUD/HotkeysTabView.gd) and asks for a rebind the same way, so
-## Cancel puts every new key back too; Controller renders the gamepad bindings
+## Six pages so far. General opens the window: it renders the language record and the words
+## each script draws (Scenes/HUD/GeneralTabView.gd); Sound renders the mixer; Graphics
+## renders the display record (Scenes/HUD/GraphicsTabView.gd); Accessibility renders the
+## colour-blind and comfort record (Scenes/HUD/AccessibilityTabView.gd); Hotkeys renders
+## the keyboard bindings (Scenes/HUD/HotkeysTabView.gd) and asks for a rebind the same
+## way, so Cancel puts every new key back too; Controller renders the gamepad bindings
 ## (Scenes/HUD/ControllerTabView.gd), the pad's on/off switch and whatever Steam
 ## Input is doing to the pad. The tab strip is a TabContainer, so a Game page is one
 ## builder call away.
@@ -77,6 +78,9 @@ signal graphics_changed(snapshot: Dictionary)
 ## An Accessibility page control changed. The payload is a fresh
 ## AccessibilitySettings.to_dict().
 signal accessibility_changed(snapshot: Dictionary)
+## The General page's language selector changed. `locale` is a locale id from
+## LanguageSettings.ALL_LOCALES.
+signal language_changed(locale: String)
 ## The window just became visible. DisplayOptionBinding snapshots its two records
 ## here so Cancel can put them back, and repaints both pages from the live engine.
 signal opened()
@@ -131,6 +135,9 @@ var close_button: Button
 ## The header bar, which doubles as the drag handle: exposed so tooling can move the window
 ## with a real pointer drag instead of poking its offsets.
 var header: HBoxContainer
+## The General page, exposed so a test can open the real selector and read the sample
+## words back.
+var general_view: GeneralTabView
 ## The Sound page, exposed so a test can drive a real slider, click a real mute button or
 ## read a readout back.
 var sound_view: SoundTabView
@@ -251,11 +258,30 @@ func refresh_accessibility(settings: AccessibilitySettings) -> void:
 	accessibility_view.refresh(settings)
 
 
+## Pushes a LanguageSettings into the General page without emitting any change signal.
+func refresh_general(settings: LanguageSettings) -> void:
+	if general_view == null:
+		return
+	general_view.refresh(settings)
+
+
 ## Hides or shows the Graphics and Accessibility pages. A staged flag that is off for
 ## this run leaves the options window exactly as it shipped, without the two new pages.
 func set_display_pages_visible(is_visible: bool) -> void:
 	_set_page_hidden(GraphicsTabView.TAB_TITLE, not is_visible)
 	_set_page_hidden(AccessibilityTabView.TAB_TITLE, not is_visible)
+
+
+## Hides or shows the General page. A staged flag that is off for this run leaves the
+## options window reading as it shipped, and the window moves off a hidden page so the
+## strip never opens on a tab nobody can see.
+func set_general_tab_visible(is_visible: bool) -> void:
+	_set_page_hidden(GeneralTabView.TAB_TITLE, not is_visible)
+	if is_visible or _tabs == null:
+		return
+	if _tabs.get_tab_count() == 0 or not _tabs.is_tab_hidden(_tabs.current_tab):
+		return
+	_tabs.current_tab = _first_visible_tab()
 
 
 ## Shows the window with a snapshot of the current mix. Nothing has been changed
@@ -478,6 +504,13 @@ func _shift_tab(direction: int) -> void:
 			return
 
 
+func _first_visible_tab() -> int:
+	for index: int in range(_tabs.get_tab_count()):
+		if not _tabs.is_tab_hidden(index):
+			return index
+	return 0
+
+
 func _first_focusable(node: Node) -> Control:
 	if node == null:
 		return null
@@ -519,6 +552,7 @@ func _build_layout() -> void:
 	var strip: TabBar = _tab_strip()
 	if strip != null:
 		strip.focus_mode = Control.FOCUS_ALL
+	_build_general_tab(_tabs)
 	_build_sound_tab(_tabs)
 	_build_graphics_tab(_tabs)
 	_build_accessibility_tab(_tabs)
@@ -562,6 +596,12 @@ func _build_header() -> HBoxContainer:
 	SettingsRowChrome.attach_focus_ring(close_button)
 	header.add_child(close_button)
 	return header
+
+
+func _build_general_tab(tabs: TabContainer) -> void:
+	general_view = GeneralTabView.new()
+	general_view.language_changed.connect(_on_language_changed)
+	tabs.add_child(SettingsRowChrome.wrap_scrollable(general_view, GeneralTabView.TAB_TITLE))
 
 
 func _build_sound_tab(tabs: TabContainer) -> void:
@@ -770,6 +810,11 @@ func _on_graphics_changed(snapshot: Dictionary) -> void:
 func _on_accessibility_changed(snapshot: Dictionary) -> void:
 	_set_dirty(true)
 	accessibility_changed.emit(snapshot)
+
+
+func _on_language_changed(locale: String) -> void:
+	_set_dirty(true)
+	language_changed.emit(locale)
 
 
 # Header drag. Godot keeps routing motion to the control that was pressed while a

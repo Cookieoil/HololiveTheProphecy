@@ -233,11 +233,27 @@ func _open_settings_master_slider(scene: BattleScene) -> HSlider:
 	_driver.click_control(button)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(scene.settings_popup.is_open()).is_true()
+	if not await _show_sound_page(scene.settings_popup):
+		return null
 	var raw: Variant = scene.settings_popup.sound_view.sliders.get(AudioSettings.BUS_MASTER)
 	assert_bool(raw is HSlider).is_true()
 	if not raw is HSlider:
 		return null
 	return raw
+
+
+# The mixer lives on its own page, and the window opens on General, so the tab is clicked the
+# way a player reaches it - the slider is not on screen until it is.
+func _show_sound_page(popup: SettingsPopup) -> bool:
+	for node: Node in popup.find_children("*", "TabContainer", true, false):
+		var tabs: TabContainer = node as TabContainer
+		if tabs == null:
+			continue
+		assert_bool(UiInteractionDriver.report_ok(
+			_driver.click_tab(tabs, SoundTabView.TAB_TITLE))).is_true()
+		await _frames(SETTLE_FRAMES)
+		return true
+	return false
 
 
 func _open() -> BattleScene:

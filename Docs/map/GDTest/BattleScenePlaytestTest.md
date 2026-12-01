@@ -25,17 +25,17 @@ State:
 Public API:
 - L42-44 `before_test() -> void`
 - L47-53 `after_test() -> void`
-- L67-94 `test_player_moves_the_settings_window_and_cancels_its_edits() -> void`
-- L97-136 `test_player_previews_the_display_pages_then_cancels_both() -> void`
-- L143-190 `test_every_display_page_control_takes_a_real_click() -> void` — Every control on the display pages has to take a real click at its own coordinates, not merely be on screen: the row caption keeps the pointer instead of ignori…
-- L198-236 `test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() -> void` — The pointer is only used for the icon that opens the window. Everything after that is Tab, Left/Right and Space, which is the only route a player without a mous…
-- L239-263 `test_player_opens_moves_and_tabs_the_tester_palette() -> void`
-- L266-288 `test_player_cancels_a_card_drag_then_merges_two_cards() -> void`
-- L291-308 `test_player_plays_a_card_on_striker_and_answers_the_target_prompt() -> void`
-- L311-326 `test_player_casts_an_ally_ultimate_by_clicking_its_orb() -> void`
-- L329-363 `test_player_opens_the_hotkeys_page_and_rebinds_a_key() -> void`
-- L366-391 `test_escape_drops_a_rebind_and_backspace_unbinds_a_slot() -> void`
-- L394-429 `test_player_lights_a_quick_cast_bolt_on_the_hotkeys_page() -> void`
+- L67-97 `test_player_moves_the_settings_window_and_cancels_its_edits() -> void`
+- L100-139 `test_player_previews_the_display_pages_then_cancels_both() -> void`
+- L146-193 `test_every_display_page_control_takes_a_real_click() -> void` — Every control on the display pages has to take a real click at its own coordinates, not merely be on screen: the row caption keeps the pointer instead of ignori…
+- L201-237 `test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() -> void` — The pointer is only used for the icon that opens the window. Everything after that is Tab, Left/Right and Space, which is the only route a player without a mous…
+- L240-264 `test_player_opens_moves_and_tabs_the_tester_palette() -> void`
+- L267-289 `test_player_cancels_a_card_drag_then_merges_two_cards() -> void`
+- L292-309 `test_player_plays_a_card_on_striker_and_answers_the_target_prompt() -> void`
+- L312-327 `test_player_casts_an_ally_ultimate_by_clicking_its_orb() -> void`
+- L330-364 `test_player_opens_the_hotkeys_page_and_rebinds_a_key() -> void`
+- L367-392 `test_escape_drops_a_rebind_and_backspace_unbinds_a_slot() -> void`
+- L395-429 `test_player_lights_a_quick_cast_bolt_on_the_hotkeys_page() -> void`
 - L432-450 `test_player_selects_a_card_and_plays_it_by_keyboard() -> void`
 - L453-466 `test_player_converts_and_ends_the_turn_by_keyboard() -> void`
 - L469-484 `test_player_quick_casts_a_card_onto_the_hovered_ally() -> void`
@@ -73,7 +73,7 @@ Private:
 - L885-891 `_enemy_fingerprint`
 - L894-899 `_orb_for`
 
-Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, DebugMenuPopup, DisplayOptionBinding, DisplayRevertDialog, GameState, GraphicsTabView, HotkeySettings, HotkeysTabView, MoxieOrbUI, SettingsPopup, TelemetryConsent, UiInteractionDriver, Unit
+Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, DebugMenuPopup, DisplayOptionBinding, DisplayRevertDialog, GameState, GraphicsTabView, HotkeySettings, HotkeysTabView, MoxieOrbUI, SettingsPopup, SoundTabView, TelemetryConsent, UiInteractionDriver, Unit
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

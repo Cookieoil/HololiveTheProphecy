@@ -28,6 +28,6 @@ Public API:
 - L133-145 `static missing_codepoints(font: Font, script_id: StringName) -> PackedStringArray` — The characters of `script_id`'s sample that `font` cannot draw. An empty answer means the face covers that script.
 
 Uses: —
-Used by: GDTest/UiFontCoverageTest.gd, Tools/gen_ui_theme.gd
+Used by: GDTest/LanguageSettingsTest.gd, GDTest/UiFontCoverageTest.gd, Tools/gen_ui_theme.gd
 Loads: res://Data/Fonts/NotoSans-Variable.ttf, res://Data/Fonts/NotoSansMath-Regular.ttf
 

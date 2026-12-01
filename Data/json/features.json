@@ -14,6 +14,11 @@
 			"enabled": true,
 			"rollout_percent": 100,
 			"description": "The Graphics and Accessibility pages in the options window: fullscreen, monitor, resolution, aspect ratio, window resizing, VSync, frame cap and MSAA, plus colour-blind correction (protanopia/deuteranopia/tritanopia with a strength slider), UI scale, reduced motion, reduced screen flashes and high-contrast text. Rolled out to every run rather than a canary on purpose: a colour-blind or photosensitive player cannot be told to wait for a cohort assignment, and a control group denied the correction is a control group denied the ability to play. The `enabled` switch stays as the kill switch, and turning it off hides both pages and stops applying the stored records."
+		},
+		"general_language_settings": {
+			"enabled": true,
+			"rollout_percent": 25,
+			"description": "The General page in the options window: a language selector for English, Simplified Chinese, Russian, Spanish, Portuguese, German, French, Japanese, Korean and Vietnamese, plus a preview block that draws placeholder words in the chosen script. Canaried rather than shipped to every run because the page is a rendering probe - it finds a font face or fallback layer that cannot draw a script before a translation does - and because it becomes the window's landing tab. The `enabled` switch stays as the kill switch, and turning it off hides the tab and leaves the window exactly as it shipped."
 		}
 	}
 }
