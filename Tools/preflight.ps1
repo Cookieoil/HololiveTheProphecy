@@ -133,6 +133,34 @@ else {
 # was the only Python tool in the repository with no gate at all. `python` was resolved
 # above for the anti-slop gate; if it is missing, that gate has already reported it, so
 # this one is skipped rather than failed three times.
+# Localization: the catalogs must still match the strings the game draws, and every
+# translation must keep the tokens the runtime resolves ([Value], %d/%s, {icon:...}) and
+# the BBCode balanced. Each of those failures is silent at runtime - the game keeps
+# running and shows the player a blank number or a literal "[color=" - so the gate is the
+# only place they are caught. Same two commands the CI `validate` job runs.
+Write-Host ''
+Write-Host '=== Localization catalogs ===' -ForegroundColor Cyan
+if (-not $python) {
+    Write-Host 'SKIPPED: python not found (reported by the anti-slop gate above)' -ForegroundColor Red
+}
+else {
+    $localizationGates = @(
+        @{ Name = 'Localization catalogs are current'; Script = 'Tools/extract_localization.py'; Extra = @('--check') },
+        @{ Name = 'Localization catalogs valid'; Script = 'Tools/validate_localization.py'; Extra = @() }
+    )
+    foreach ($gate in $localizationGates) {
+        $a = [string[]](@($gate.Script) + $gate.Extra)
+        $proc = Start-Process -FilePath $python.Source -ArgumentList $a -NoNewWindow -Wait -PassThru
+        if ($proc.ExitCode -ne 0) {
+            Write-Host ('FAILED (exit ' + $proc.ExitCode + '): ' + $gate.Name) -ForegroundColor Red
+            $failed += ('Localization (' + $gate.Name + ')')
+        }
+        else {
+            Write-Host ('PASSED: ' + $gate.Name) -ForegroundColor Green
+        }
+    }
+}
+
 Write-Host ''
 Write-Host '=== Python tooling tests ===' -ForegroundColor Cyan
 if (-not $python) {
@@ -146,7 +174,13 @@ else {
         # The only tool that can see a UI regression, so its decoder is pinned before it is
         # trusted: a comparison whose PNG reader is wrong reports "no change" for two
         # images that differ, which is a green tick over something nobody looked at.
-        @{ Name = 'Snapshot comparator'; Script = 'Tools/compare_snapshots_test.py' }
+        @{ Name = 'Snapshot comparator'; Script = 'Tools/compare_snapshots_test.py' },
+        # The localization tooling is what a translator's pull request is built on, so it
+        # is tested in the same shape: the parser and the merge as units, then the whole
+        # extractor and validator end to end against a repository the suite writes itself.
+        @{ Name = 'Localization library'; Script = 'Tools/localization_test.py' },
+        @{ Name = 'Localization extractor'; Script = 'Tools/extract_localization_test.py' },
+        @{ Name = 'Localization validator'; Script = 'Tools/validate_localization_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         $suites = Start-Process -FilePath $python.Source -ArgumentList $suite.Script -NoNewWindow -Wait -PassThru

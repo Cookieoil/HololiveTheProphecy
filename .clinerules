@@ -28,7 +28,7 @@ work through a branch and a pull request:
 5. `git switch main; git pull --ff-only` and confirm `git status -sb` shows no ahead/behind
 
 ## Pre-flight gates (required before every commit)
-Run all nine gates from the repo root — they are exactly the gates CI runs:
+Run all ten gates from the repo root — they are exactly the gates CI runs:
 
 1. Validate game data (errors **and** warnings are fatal):
    `godot --headless --path . "res://Tools/validator.tscn" -- --strict`
@@ -56,10 +56,22 @@ Run all nine gates from the repo root — they are exactly the gates CI runs:
    `python Tools/analyze_telemetry_test.py`
    `python Tools/rig_combat_actor_test.py`
    `python Tools/compare_snapshots_test.py`
-7. Replay a seed — the CLI a telemetry or bug report's seed is reproduced with, over the
+   `python Tools/localization_test.py`
+   `python Tools/extract_localization_test.py`
+   `python Tools/validate_localization_test.py`
+7. Localization parity — the catalogs in `Data/Localization/` must still describe the text
+   the game draws, and every translation must keep the tokens the runtime resolves
+   (`[Value]`, `%d`/`%s`/`%+d`, `{icon:...}`) with its BBCode balanced and closed. Each of
+   those is silent at runtime — a dropped `%d` raises only on the path that formats it, an
+   unbalanced `[color=` paints the rest of the tooltip — so this gate is the only place
+   they are caught. The first command also fails when a data edit forgot to regenerate the
+   catalogs, which is how a translator ends up working from text the game no longer shows.
+   `python Tools/extract_localization.py --check`
+   `python Tools/validate_localization.py`
+8. Replay a seed — the CLI a telemetry or bug report's seed is reproduced with, over the
    shipped battle, asserting the board's invariants at every decision:
    `godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 3`
-8. Migration parity — applies `Server/supabase/migrations/001`–`006` in order to a real
+9. Migration parity — applies `Server/supabase/migrations/001`–`006` in order to a real
    PostgreSQL server and then asserts what every view answers, so a migration that
    cannot be pushed fails here instead of at deploy time. It is how `004`'s
    `create or replace view` column-order bug was found: `create or replace view` may
@@ -67,7 +79,7 @@ Run all nine gates from the repo root — they are exactly the gates CI runs:
    push` stopped there. Skipped with a printed notice when `psql` is absent; CI always
    runs it:
    `psql -v ON_ERROR_STOP=1 -d <scratch-db> -f Server/supabase/tests/migrations_test.sql`
-9. Play the UI with real input — the only gate that can see an *interaction* bug. It opens
+10. Play the UI with real input — the only gate that can see an *interaction* bug. It opens
    the real battle scene and drives it with real mouse and keyboard events, asserting what
    each event actually reached: the consent gate blocks the top bar and releases it, a
    hovered stat keeps its own hover, the Settings slider is dragged with a pointer, `F1`

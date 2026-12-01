@@ -109,7 +109,9 @@ static func build_enemy_intent_data(
 	if intent.will_trigger_ultimate() and enemy.data.ultimate != null:
 		var ult := enemy.data.ultimate
 		var ult_lines := _resolve_description_lines(ult, enemy, 0, false, state, tooltip_catalog)
-		body_lines.append("\n[b][color=%s]CHAINS ULTIMATE — %s:[/color][/b]" % [COL_ULT, ult.skill_name])
+		body_lines.append("\n[b][color=%s]CHAINS ULTIMATE — %s:[/color][/b]" % [
+			COL_ULT, _localized(ult, "name", ult.skill_name)
+		])
 		body_lines.append_array(ult_lines)
 
 	var next_moxie := mini(enemy.max_moxie, enemy.moxie + val)
@@ -151,7 +153,7 @@ static func build_orb_ultimate_data(
 			"accent": Color(0.6, 0.65, 0.75),
 		}
 
-	var subtitle := "%s  •  %d Moxie" % [ult.skill_name, unit.max_moxie]
+	var subtitle := "%s  •  %d Moxie" % [_localized(ult, "name", ult.skill_name), unit.max_moxie]
 	var body_lines := _resolve_description_lines(ult, unit, 0, false, state, tooltip_catalog)
 
 	var footer: String
@@ -207,11 +209,12 @@ static func _resolve_description_lines(
 		base_val = _estimate_post_blocks_value(skill.merged_effects, initial_val, state)
 
 	var base_txt := _substitute_tokens(
-		skill.description.strip_edges(), base_val, state, skill.base_effects, caster, tooltip_catalog, 0, exclude_card
+		_localized(skill, "desc", skill.description).strip_edges(), base_val, state,
+		skill.base_effects, caster, tooltip_catalog, 0, exclude_card
 	)
 	var merged_txt := _substitute_tokens(
-		skill.merged_description.strip_edges(), merged_val, state, skill.merged_effects, caster,
-		tooltip_catalog, 0, exclude_card
+		_localized(skill, "merged_desc", skill.merged_description).strip_edges(), merged_val, state,
+		skill.merged_effects, caster, tooltip_catalog, 0, exclude_card
 	)
 
 	if not is_merged:
@@ -232,8 +235,14 @@ static func _resolve_description_lines(
 					out.append(sep + "[color=#FDE68A]%s[/color]" % merged_txt)
 
 	if out.is_empty():
-		out.append("No description.")
+		out.append(TranslationLoader.translate_key("ui.skill.no_description", "No description."))
 	return out
+
+
+static func _localized(skill: SkillData, suffix: String, english: String) -> String:
+	if skill == null or skill.skill_id.is_empty():
+		return english
+	return TranslationLoader.translate_key("skill.%s.%s" % [skill.skill_id, suffix], english)
 
 
 static func _estimate_post_blocks_value(blocks: Array[SkillEffect], start_val: int, _state: GameState) -> int:

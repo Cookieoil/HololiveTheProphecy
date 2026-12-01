@@ -36,6 +36,6 @@ Private:
 - L208-213 `_read_locale`
 
 Uses: —
-Used by: GDTest/GeneralTabPlaytestTest.gd, GDTest/LanguageSettingsTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/SettingsPopup.gd, Tools/SnapshotRunner.gd
+Used by: Core/Localization/TranslationLoader.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/LanguageSettingsTest.gd, GDTest/TranslationLoaderTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/SettingsPopup.gd, Tools/SnapshotRunner.gd
 Loads: —
 

@@ -20,6 +20,11 @@
 			"rollout_percent": 100,
 			"description": "The General page in the options window: a language selector for English, Simplified Chinese, Russian, Spanish, Portuguese, German, French, Japanese, Korean and Vietnamese, plus a preview block that draws placeholder words in the chosen script. Rolled out to every run after the canary, because the page is the only route to a readable options window for a player whose script the interface does not render yet - a control group denied it would be a control group denied the sample that proves a glyph can be drawn. The `enabled` switch stays as the kill switch, and turning it off hides the tab and leaves the window exactly as it shipped."
 		},
+		"live_translations": {
+			"enabled": true,
+			"rollout_percent": 100,
+			"description": "The runtime translation pipeline: Core/Localization/TranslationLoader.gd registers the catalogs in Data/Localization/ with TranslationServer, so the copy the game draws resolves through Data/Localization/<locale>.po instead of the English source. Rolled out to every run rather than a canary on purpose, for the reason general_language_settings is: a control group denied translations is a control group denied the ability to read the game in their own language, and there is nothing to compare while the catalogs ship empty and fall back to English until a translator fills them in. The `enabled` switch stays as the kill switch; turning it off stops the catalogs loading and leaves every string exactly as it shipped."
+		}
 	}
 }
 
