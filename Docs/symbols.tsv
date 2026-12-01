@@ -128,7 +128,7 @@ AUDIO_PATH	const	GDTest/BattleScenePlaytestTest.gd:25-25	: String = "user://_pla
 AUDIO_PATH	const	GDTest/CanvasDropdownPlaytestTest.gd:21-21	: String = "user://_dropdown_audio.json"
 AUDIO_PATH	const	GDTest/DisplayDebugPlaytestTest.gd:22-22	: String = "user://_display_debug_audio.json"
 AUDIO_PATH	const	GDTest/DisplayRevertPlaytestTest.gd:24-24	: String = "user://_revert_audio.json"
-AUDIO_PATH	const	GDTest/GeneralTabPlaytestTest.gd:23-23	: String = "user://_general_audio.json"
+AUDIO_PATH	const	GDTest/GeneralTabPlaytestTest.gd:24-24	: String = "user://_general_audio.json"
 AUDIO_PATH	const	GDTest/HudTooltipOverlayPlaytestTest.gd:29-29	: String = "user://_playtest_audio.json"
 AUDIO_PATH	const	GDTest/SettingsChromePlaytestTest.gd:11-11	: String = "user://_chrome_playtest_audio.json"
 AUDIO_PATH	const	GDTest/SettingsViewportPlaytestTest.gd:22-22	: String = "user://_viewtest_audio.json"
@@ -376,7 +376,7 @@ CONSENT_PATH	const	GDTest/BattleScenePlaytestTest.gd:24-24	: String = "user://_p
 CONSENT_PATH	const	GDTest/CanvasDropdownPlaytestTest.gd:20-20	: String = "user://_dropdown_consent.json"
 CONSENT_PATH	const	GDTest/DisplayDebugPlaytestTest.gd:21-21	: String = "user://_display_debug_consent.json"
 CONSENT_PATH	const	GDTest/DisplayRevertPlaytestTest.gd:23-23	: String = "user://_revert_consent.json"
-CONSENT_PATH	const	GDTest/GeneralTabPlaytestTest.gd:22-22	: String = "user://_general_consent.json"
+CONSENT_PATH	const	GDTest/GeneralTabPlaytestTest.gd:23-23	: String = "user://_general_consent.json"
 CONSENT_PATH	const	GDTest/HudTooltipOverlayPlaytestTest.gd:28-28	: String = "user://_playtest_consent.json"
 CONSENT_PATH	const	GDTest/SettingsViewportPlaytestTest.gd:21-21	: String = "user://_viewtest_consent.json"
 CONSENT_VERSION	const	Core/Telemetry/TelemetryConsent.gd:29-29	: int = 2
@@ -539,7 +539,7 @@ DISPLAY_DIR	const	GDTest/BattleScenePlaytestTest.gd:27-27	: String = "user://_pl
 DISPLAY_DIR	const	GDTest/CanvasDropdownPlaytestTest.gd:23-23	: String = "user://_dropdown_display"
 DISPLAY_DIR	const	GDTest/DisplayDebugPlaytestTest.gd:23-23	: String = "user://_display_debug_display"
 DISPLAY_DIR	const	GDTest/DisplayRevertPlaytestTest.gd:26-26	: String = "user://_revert_display"
-DISPLAY_DIR	const	GDTest/GeneralTabPlaytestTest.gd:25-25	: String = "user://_general_display"
+DISPLAY_DIR	const	GDTest/GeneralTabPlaytestTest.gd:26-26	: String = "user://_general_display"
 DISPLAY_DIR	const	GDTest/HudTooltipOverlayPlaytestTest.gd:30-30	: String = "user://_playtest_display"
 DISPLAY_DIR	const	GDTest/SettingsViewportPlaytestTest.gd:24-24	: String = "user://_viewtest_display"
 DISPLAY_DIR_NAME	const	Tools/PlaytestRunner.gd:40-40	: String = "display"
@@ -770,7 +770,7 @@ HOTKEY_PATH	const	GDTest/BattleControllerPlaytestTest.gd:21-21	: String = "user:
 HOTKEY_PATH	const	GDTest/BattleScenePlaytestTest.gd:26-26	: String = "user://_playtest_hotkeys.json"
 HOTKEY_PATH	const	GDTest/CanvasDropdownPlaytestTest.gd:22-22	: String = "user://_dropdown_hotkeys.json"
 HOTKEY_PATH	const	GDTest/DisplayRevertPlaytestTest.gd:25-25	: String = "user://_revert_hotkeys.json"
-HOTKEY_PATH	const	GDTest/GeneralTabPlaytestTest.gd:24-24	: String = "user://_general_hotkeys.json"
+HOTKEY_PATH	const	GDTest/GeneralTabPlaytestTest.gd:25-25	: String = "user://_general_hotkeys.json"
 HOTKEY_PATH	const	GDTest/SettingsChromePlaytestTest.gd:12-12	: String = "user://_chrome_playtest_hotkeys.json"
 HOTKEY_PATH	const	GDTest/SettingsViewportPlaytestTest.gd:23-23	: String = "user://_viewtest_hotkeys.json"
 HOVER_AT	const	GDTest/UiInteractionTest.gd:20-20	: Vector2 = Vector2(120.0, 520.0)
@@ -854,7 +854,7 @@ KNOWN_BUFF_PROPERTIES	const	Scenes/BattleUnit/StatusIconCatalog.gd:36-36	: Array
 LABEL_TEXT	const	Scenes/HUD/BattleResultPrompt.gd:16-16	: String = "PLAY AGAIN"
 LANGUAGE_FILE_NAME	const	Tools/PlaytestRunner.gd:39-39	: String = "_playtest_language.json"
 LANGUAGE_FILE_NAME	const	Tools/SnapshotRunner.gd:43-43	: String = "_snapshot_language.json"
-LANGUAGE_PATH	const	GDTest/GeneralTabPlaytestTest.gd:26-26	: String = "user://_general_language.json"
+LANGUAGE_PATH	const	GDTest/GeneralTabPlaytestTest.gd:27-27	: String = "user://_general_language.json"
 LANGUAGE_SECTION	const	Scenes/HUD/GeneralTabView.gd:27-27	: String = "Language"
 LANGUAGE_TITLES	const	Core/Localization/LanguageSettings.gd:27-27	: Dictionary = {
 LAPTOP	const	GDTest/DisplayModePlanTest.gd:9-9	: Rect2i = Rect2i(0, 0, 1366, 768)
@@ -927,7 +927,7 @@ MAX_WAIT_FRAMES	const	GDTest/BattleScenePlaytestTest.gd:19-19	: int = 900
 MAX_WAIT_FRAMES	const	GDTest/CanvasDropdownPlaytestTest.gd:18-18	: int = 900
 MAX_WAIT_FRAMES	const	GDTest/DisplayDebugPlaytestTest.gd:18-18	: int = 900
 MAX_WAIT_FRAMES	const	GDTest/DisplayRevertPlaytestTest.gd:20-20	: int = 900
-MAX_WAIT_FRAMES	const	GDTest/GeneralTabPlaytestTest.gd:18-18	: int = 900
+MAX_WAIT_FRAMES	const	GDTest/GeneralTabPlaytestTest.gd:19-19	: int = 900
 MAX_WAIT_FRAMES	const	GDTest/HudTooltipOverlayPlaytestTest.gd:23-23	: int = 900
 MAX_WAIT_FRAMES	const	GDTest/SettingsViewportPlaytestTest.gd:18-18	: int = 900
 MAX_WAIT_FRAMES	const	Tools/PlaytestRunner.gd:45-45	: int = 600
@@ -1235,7 +1235,7 @@ SEED	const	GDTest/CanvasDropdownPlaytestTest.gd:17-17	: int = 424242
 SEED	const	GDTest/DeterminismTest.gd:22-22	: int = 20260101
 SEED	const	GDTest/DisplayDebugPlaytestTest.gd:17-17	: int = 424242
 SEED	const	GDTest/DisplayRevertPlaytestTest.gd:19-19	: int = 424242
-SEED	const	GDTest/GeneralTabPlaytestTest.gd:17-17	: int = 424242
+SEED	const	GDTest/GeneralTabPlaytestTest.gd:18-18	: int = 424242
 SEED	const	GDTest/HudTooltipOverlayPlaytestTest.gd:21-21	: int = 424242
 SEED	const	GDTest/SettingsViewportPlaytestTest.gd:17-17	: int = 424242
 SEED	const	GDTest/TelemetryTest.gd:10-10	: int = 12345
@@ -1252,7 +1252,7 @@ SETTLE_FRAMES	const	GDTest/BattleScenePlaytestTest.gd:20-20	: int = 24
 SETTLE_FRAMES	const	GDTest/CanvasDropdownPlaytestTest.gd:19-19	: int = 24
 SETTLE_FRAMES	const	GDTest/DisplayDebugPlaytestTest.gd:19-19	: int = 24
 SETTLE_FRAMES	const	GDTest/DisplayRevertPlaytestTest.gd:21-21	: int = 24
-SETTLE_FRAMES	const	GDTest/GeneralTabPlaytestTest.gd:19-19	: int = 24
+SETTLE_FRAMES	const	GDTest/GeneralTabPlaytestTest.gd:20-20	: int = 24
 SETTLE_FRAMES	const	GDTest/HudTooltipOverlayPlaytestTest.gd:22-22	: int = 24
 SETTLE_FRAMES	const	GDTest/SettingsChromePlaytestTest.gd:14-14	: int = 12
 SETTLE_FRAMES	const	GDTest/SettingsViewportPlaytestTest.gd:19-19	: int = 24
@@ -1425,6 +1425,7 @@ TEXT_REST	const	Scenes/HUD/BattleResultPrompt.gd:37-37	: Color = Color(0.82, 0.8
 TEXT_TYPES	const	Core/Localization/FontFallbackPlan.gd:88-88	: Array[StringName] = [
 THEME_ITEM	const	GDTest/HudTooltipTest.gd:24-24	: String = "panel"
 THEME_ITEM	const	Scenes/HUD/HudTooltipOverlay.gd:44-44	: String = "panel"
+THEME_PATH	const	GDTest/GeneralTabPlaytestTest.gd:17-17	: String = "res://Scenes/HUD/UiTheme.tres"
 THEME_PATH	const	GDTest/HudTooltipTest.gd:17-17	: String = "res://Scenes/HUD/UiTheme.tres"
 THEME_PATH	const	GDTest/LanguageSettingsTest.gd:12-12	: String = "res://Scenes/HUD/UiTheme.tres"
 THEME_PATH	const	GDTest/UiFontCoverageTest.gd:18-18	: String = "res://Scenes/HUD/UiTheme.tres"
@@ -1443,7 +1444,7 @@ TIME_SCALE	const	GDTest/BattleScenePlaytestTest.gd:32-32	: float = 8.0
 TIME_SCALE	const	GDTest/CanvasDropdownPlaytestTest.gd:24-24	: float = 8.0
 TIME_SCALE	const	GDTest/DisplayDebugPlaytestTest.gd:24-24	: float = 8.0
 TIME_SCALE	const	GDTest/DisplayRevertPlaytestTest.gd:30-30	: float = 8.0
-TIME_SCALE	const	GDTest/GeneralTabPlaytestTest.gd:28-28	: float = 8.0
+TIME_SCALE	const	GDTest/GeneralTabPlaytestTest.gd:29-29	: float = 8.0
 TIME_SCALE	const	GDTest/HudTooltipOverlayPlaytestTest.gd:26-26	: float = 8.0
 TIME_SCALE	const	GDTest/SettingsViewportPlaytestTest.gd:28-28	: float = 8.0
 TITLE_COLOR	const	Scenes/HUD/DebugMenuPopup.gd:106-106	: Color = Color(0.55, 0.86, 1.0)
@@ -1954,6 +1955,7 @@ _cell	func	Tools/gen_code_index.gd:404-405	(text: String) -> String
 _cell_text	func	Tools/dataBuilder.gd:455-460	(raw: String, spec: Dictionary) -> String
 _center	var	Scenes/HUD/BattleResultOverlay.gd:103-103	: CenterContainer
 _chain_for	func	Tools/gen_ui_theme.gd:98-106	(weight: int, with_symbols: bool) -> Font
+_chain_order	func	GDTest/GeneralTabPlaytestTest.gd:203-215	(theme: Theme) -> String
 _chain_order	func	GDTest/UiFontCoverageTest.gd:254-260	(chain: FontVariation) -> String
 _change_findings	func	Tools/DiffReviewParser.gd:742-752	static (changed: PackedStringArray, files: Array[Dictionary]) -> Array[Dictionary]
 _charges_count	func	Scenes/BattleUnit/StatusIconCatalog.gd:201-212	(unit: Object, charges_prop: String, fallback: int) -> int
@@ -2158,7 +2160,7 @@ _dismiss_consent	func	GDTest/BattleScenePlaytestTest.gd:718-722	() -> void
 _dismiss_consent	func	GDTest/CanvasDropdownPlaytestTest.gd:166-170	() -> void
 _dismiss_consent	func	GDTest/DisplayDebugPlaytestTest.gd:222-226	() -> void
 _dismiss_consent	func	GDTest/DisplayRevertPlaytestTest.gd:252-256	() -> void
-_dismiss_consent	func	GDTest/GeneralTabPlaytestTest.gd:261-265	() -> void
+_dismiss_consent	func	GDTest/GeneralTabPlaytestTest.gd:266-270	() -> void
 _dismiss_consent	func	GDTest/HudTooltipOverlayPlaytestTest.gd:279-283	() -> void
 _dismiss_consent	func	GDTest/SettingsViewportPlaytestTest.gd:146-150	() -> void
 _dispatch	func	Scenes/BattleScene/BattleControllerInput.gd:182-200	(action_id: String) -> void
@@ -2211,7 +2213,7 @@ _driver	var	GDTest/BattleScenePlaytestTest.gd:39-39	: UiInteractionDriver
 _driver	var	GDTest/CanvasDropdownPlaytestTest.gd:27-27	: UiInteractionDriver
 _driver	var	GDTest/DisplayDebugPlaytestTest.gd:27-27	: UiInteractionDriver
 _driver	var	GDTest/DisplayRevertPlaytestTest.gd:33-33	: UiInteractionDriver
-_driver	var	GDTest/GeneralTabPlaytestTest.gd:31-31	: UiInteractionDriver
+_driver	var	GDTest/GeneralTabPlaytestTest.gd:32-32	: UiInteractionDriver
 _driver	var	GDTest/HudTooltipOverlayPlaytestTest.gd:44-44	: UiInteractionDriver
 _driver	var	GDTest/SettingsChromePlaytestTest.gd:17-17	: UiInteractionDriver
 _driver	var	GDTest/SettingsViewportPlaytestTest.gd:31-31	: UiInteractionDriver
@@ -2299,7 +2301,7 @@ _failures	var	Tools/simulate_runs.gd:40-40	: PackedStringArray = PackedStringArr
 _fallback	var	Scenes/BattleUnit/SpinePortrait.gd:60-60	: TextureRect
 _fallbacks	func	Tools/gen_ui_theme.gd:117-126	(with_symbols: bool, weight: int) -> Array[Font]
 _feature_active	func	Scenes/BattleScene/DisplayOptionBinding.gd:333-337	() -> bool
-_feature_active	func	Scenes/BattleScene/GeneralOptionBinding.gd:79-83	() -> bool
+_feature_active	func	Scenes/BattleScene/GeneralOptionBinding.gd:84-88	() -> bool
 _feature_fixture	func	GDTest/DiffReviewTest.gd:418-436	(staged: bool) -> String
 _feature_gated	func	Tools/DiffReviewParser.gd:316-326	static (files: Array[Dictionary]) -> bool
 _field_of	func	Tools/PlaytestRunner.gd:719-738	(text: String) -> Control
@@ -2384,7 +2386,7 @@ _frames	func	GDTest/CardDrawAnimationTest.gd:81-83	(count: int) -> void
 _frames	func	GDTest/DisplayDebugPlaytestTest.gd:246-248	(count: int) -> void
 _frames	func	GDTest/DisplayOptionBindingTest.gd:124-126	(count: int) -> void
 _frames	func	GDTest/DisplayRevertPlaytestTest.gd:259-261	(count: int) -> void
-_frames	func	GDTest/GeneralTabPlaytestTest.gd:276-278	(count: int) -> void
+_frames	func	GDTest/GeneralTabPlaytestTest.gd:281-283	(count: int) -> void
 _frames	func	GDTest/HudTooltipOverlayPlaytestTest.gd:317-319	(count: int) -> void
 _frames	func	GDTest/SettingsChromePlaytestTest.gd:124-126	(count: int) -> void
 _frames	func	GDTest/SettingsViewportPlaytestTest.gd:153-155	(count: int) -> void
@@ -2671,8 +2673,6 @@ _list_files	func	Managers/TelemetryUploader.gd:178-186	(dir_path: String) -> Pac
 _lit_ally	func	Scenes/BattleScene/BattleControllerInput.gd:391-398	(unit: Unit) -> void
 _lit_card	func	Scenes/BattleScene/BattleControllerInput.gd:386-388	(card: Card) -> void
 _live_card_uis	func	Scenes/Cards/HandBar.gd:385-391	() -> Array[CardUI]
-_live_chain_order	func	GDTest/GeneralTabPlaytestTest.gd:192-198	() -> String
-_live_fallbacks	func	GDTest/GeneralTabPlaytestTest.gd:201-210	() -> Array[Font]
 _live_uis	func	Scenes/HUD/BattleOverlayController.gd:85-90	(candidates: Array[UnitUI]) -> Array[UnitUI]
 _living_enemy_ids	func	Managers/TelemetryManager.gd:658-663	(state: GameState) -> Array
 _load_and_bump_run_number	func	Managers/TelemetryManager.gd:690-706	() -> int
@@ -2876,7 +2876,7 @@ _num_bb	func	Skills/SkillPreviewFormatter.gd:421-422	static (n: int) -> String
 _number	func	Tools/PlaytestActions.gd:263-270	static (value: Variant) -> float
 _object_bool	func	Scenes/BattleUnit/StatusIconCatalog.gd:245-252	(target: Object, prop_name: String, fallback: bool) -> bool
 _on_accepted	func	Scenes/BattleScene/DisplayOptionBinding.gd:667-668	() -> void
-_on_accepted	func	Scenes/BattleScene/GeneralOptionBinding.gd:106-108	() -> void
+_on_accepted	func	Scenes/BattleScene/GeneralOptionBinding.gd:111-113	() -> void
 _on_accessibility_changed	func	Scenes/BattleScene/DisplayOptionBinding.gd:661-664	(snapshot: Dictionary) -> void
 _on_accessibility_changed	func	Scenes/HUD/SettingsPopup.gd:810-812	(snapshot: Dictionary) -> void
 _on_action_pressed	func	Scenes/HUD/DebugMenuPopup.gd:798-799	(command: String, args: Dictionary) -> void
@@ -2887,7 +2887,7 @@ _on_aspect_selected	func	Scenes/HUD/GraphicsTabView.gd:378-383	(index: int) -> v
 _on_bound	func	Scenes/BattleScene/ControllerOptionBinding.gd:131-133	(action_id: String, button: JoyButton) -> void
 _on_cancel_pressed	func	Scenes/HUD/SettingsPopup.gd:758-759	() -> void
 _on_cancelled	func	Scenes/BattleScene/DisplayOptionBinding.gd:671-672	() -> void
-_on_cancelled	func	Scenes/BattleScene/GeneralOptionBinding.gd:111-116	() -> void
+_on_cancelled	func	Scenes/BattleScene/GeneralOptionBinding.gd:116-121	() -> void
 _on_card_discarded	func	Managers/AudioManager.gd:337-338	(_card: Card) -> void
 _on_card_discarded	func	Managers/TelemetryManager.gd:824-825	(_card: Card) -> void
 _on_card_drawn	func	Managers/AudioManager.gd:333-334	(_card: Card) -> void
@@ -2943,7 +2943,7 @@ _on_intent_mouse_entered	func	Scenes/BattleUnit/UnitUI.gd:271-273	() -> void
 _on_intent_mouse_exited	func	Scenes/BattleUnit/UnitUI.gd:276-278	() -> void
 _on_keep_pressed	func	Scenes/HUD/DisplayRevertDialog.gd:299-300	() -> void
 _on_keycap_pressed	func	Scenes/HUD/HotkeysTabView.gd:505-509	(action_id: String) -> void
-_on_language_changed	func	Scenes/BattleScene/GeneralOptionBinding.gd:95-98	(locale: String) -> void
+_on_language_changed	func	Scenes/BattleScene/GeneralOptionBinding.gd:100-103	(locale: String) -> void
 _on_language_changed	func	Scenes/HUD/SettingsPopup.gd:815-817	(locale: String) -> void
 _on_language_selected	func	Scenes/HUD/GeneralTabView.gd:185-188	(index: int) -> void
 _on_merge_folded	func	Scenes/Cards/CardAnimator.gd:528-539	() -> void
@@ -2956,7 +2956,7 @@ _on_mute_all_toggled	func	Scenes/HUD/SoundTabView.gd:301-304	(pressed: bool) -> 
 _on_mute_toggled	func	Scenes/HUD/SoundTabView.gd:294-298	(pressed: bool, bus: String) -> void
 _on_mute_unfocused_toggled	func	Scenes/HUD/SoundTabView.gd:307-310	(pressed: bool) -> void
 _on_opened	func	Scenes/BattleScene/DisplayOptionBinding.gd:644-645	() -> void
-_on_opened	func	Scenes/BattleScene/GeneralOptionBinding.gd:101-103	() -> void
+_on_opened	func	Scenes/BattleScene/GeneralOptionBinding.gd:106-108	() -> void
 _on_orb_activated	func	Scenes/HUD/BattleOverlayController.gd:581-584	(unit: Unit) -> void
 _on_orb_hover_ended	func	Scenes/HUD/BattleOverlayController.gd:574-578	(_orb: MoxieOrbUI, unit: Unit) -> void
 _on_orb_hover_started	func	Scenes/HUD/BattleOverlayController.gd:560-571	(orb: MoxieOrbUI, unit: Unit) -> void
@@ -2972,7 +2972,7 @@ _on_resolution_selected	func	Scenes/HUD/GraphicsTabView.gd:366-375	(index: int) 
 _on_restart_pressed	func	Scenes/HUD/BattleResultOverlay.gd:375-379	() -> void
 _on_restart_requested	func	Scenes/BattleScene/BattleScene.gd:832-834	() -> void
 _on_restore_defaults	func	Scenes/BattleScene/DisplayOptionBinding.gd:675-676	() -> void
-_on_restore_defaults	func	Scenes/BattleScene/GeneralOptionBinding.gd:119-122	() -> void
+_on_restore_defaults	func	Scenes/BattleScene/GeneralOptionBinding.gd:124-127	() -> void
 _on_restore_pressed	func	Scenes/HUD/SettingsPopup.gd:749-751	() -> void
 _on_return_finished	func	Scenes/Cards/CardUI.gd:722-733	(layer: CanvasLayer) -> void
 _on_revert_kept	func	Scenes/BattleScene/DisplayOptionBinding.gd:679-681	() -> void
@@ -3044,7 +3044,7 @@ _open	func	GDTest/BattleScenePlaytestTest.gd:694-713	() -> BattleScene
 _open	func	GDTest/CanvasDropdownPlaytestTest.gd:147-163	() -> BattleScene
 _open	func	GDTest/DisplayDebugPlaytestTest.gd:204-219	() -> BattleScene
 _open	func	GDTest/DisplayRevertPlaytestTest.gd:219-236	() -> BattleScene
-_open	func	GDTest/GeneralTabPlaytestTest.gd:239-258	() -> BattleScene
+_open	func	GDTest/GeneralTabPlaytestTest.gd:244-263	() -> BattleScene
 _open	func	GDTest/HudTooltipOverlayPlaytestTest.gd:259-274	() -> BattleScene
 _open	func	GDTest/SettingsViewportPlaytestTest.gd:127-143	() -> BattleScene
 _open	var	Scenes/HUD/CanvasDropdown.gd:74-74	: bool = false
@@ -3131,7 +3131,7 @@ _pending_ultimate_slot	var	Scenes/BattleScene/BattleHotkeyController.gd:21-21	: 
 _percent_of	func	Scenes/HUD/SettingsPopup.gd:702-711	(raw: Variant) -> int
 _percent_of	func	Scenes/HUD/SoundTabView.gd:259-268	(raw: Variant) -> int
 _physical_key	func	Tools/UiInteractionDriver.gd:385-391	(physical: Key, shift_held: bool, pressed: bool) -> InputEventKey
-_pick	func	GDTest/GeneralTabPlaytestTest.gd:213-236	(scene: BattleScene, locale: String) -> bool
+_pick	func	GDTest/GeneralTabPlaytestTest.gd:218-241	(scene: BattleScene, locale: String) -> bool
 _pick_active	var	Scenes/Cards/HandBar.gd:36-36	: bool = false
 _pick_candidates	func	Scenes/BattleScene/BattleControllerInput.gd:466-469	() -> Array[Card]
 _pick_candidates	var	Scenes/Cards/HandBar.gd:37-37	: Array[Card] = []
@@ -3163,7 +3163,7 @@ _pointer	var	Scenes/HUD/HudTooltipOverlay.gd:64-64	: Vector2 = Vector2.ZERO
 _policy_at	func	Tools/FontProbe.gd:456-457	(target: float) -> ProbeRow
 _popup	var	GDTest/SettingsChromePlaytestTest.gd:16-16	: SettingsPopup
 _popup	var	Scenes/BattleScene/DisplayOptionBinding.gd:101-101	: SettingsPopup
-_popup	var	Scenes/BattleScene/GeneralOptionBinding.gd:31-31	: SettingsPopup
+_popup	var	Scenes/BattleScene/GeneralOptionBinding.gd:35-35	: SettingsPopup
 _popup_of	func	Tools/PlaytestRunner.gd:711-716	(name: String) -> Control
 _portrait_mat	var	Scenes/HUD/MoxieOrbUI.gd:88-88	: ShaderMaterial
 _portrait_rect	var	Scenes/HUD/MoxieOrbUI.gd:87-87	: ColorRect
@@ -3339,7 +3339,7 @@ _remove_tree	func	GDTest/CanvasDropdownPlaytestTest.gd:192-200	(path: String) ->
 _remove_tree	func	GDTest/ControllerSettingsTest.gd:40-47	(path: String) -> void
 _remove_tree	func	GDTest/DisplayDebugPlaytestTest.gd:284-290	(path: String) -> void
 _remove_tree	func	GDTest/DisplayRevertPlaytestTest.gd:284-292	(path: String) -> void
-_remove_tree	func	GDTest/GeneralTabPlaytestTest.gd:281-289	(path: String) -> void
+_remove_tree	func	GDTest/GeneralTabPlaytestTest.gd:286-294	(path: String) -> void
 _remove_tree	func	GDTest/GraphicsSettingsTest.gd:27-35	(path: String) -> void
 _remove_tree	func	GDTest/HotkeySettingsTest.gd:40-47	(path: String) -> void
 _remove_tree	func	GDTest/SettingsViewportPlaytestTest.gd:179-187	(path: String) -> void
@@ -3478,14 +3478,14 @@ _scene	var	GDTest/BattleScenePlaytestTest.gd:38-38	: BattleScene
 _scene	var	GDTest/CanvasDropdownPlaytestTest.gd:26-26	: BattleScene
 _scene	var	GDTest/DisplayDebugPlaytestTest.gd:26-26	: BattleScene
 _scene	var	GDTest/DisplayRevertPlaytestTest.gd:32-32	: BattleScene
-_scene	var	GDTest/GeneralTabPlaytestTest.gd:30-30	: BattleScene
+_scene	var	GDTest/GeneralTabPlaytestTest.gd:31-31	: BattleScene
 _scene	var	GDTest/HudTooltipOverlayPlaytestTest.gd:43-43	: BattleScene
 _scene	var	GDTest/SettingsViewportPlaytestTest.gd:30-30	: BattleScene
 _scene	var	Scenes/BattleScene/BattleControllerInput.gd:28-28	: BattleScene
 _scene	var	Scenes/BattleScene/BattleHotkeyController.gd:17-17	: BattleScene
 _scene	var	Scenes/BattleScene/ControllerOptionBinding.gd:26-26	: BattleScene
 _scene	var	Scenes/BattleScene/DisplayOptionBinding.gd:100-100	: BattleScene
-_scene	var	Scenes/BattleScene/GeneralOptionBinding.gd:30-30	: BattleScene
+_scene	var	Scenes/BattleScene/GeneralOptionBinding.gd:34-34	: BattleScene
 _scene	var	Tools/PlaytestRunner.gd:61-61	: BattleScene
 _scene_fixture	func	GDTest/CodeIndexTest.gd:77-94	() -> String
 _scene_page_path	func	Tools/gen_code_index.gd:263-264	(repo_path_value: String) -> String
@@ -3610,7 +3610,7 @@ _snap_vec	func	Scenes/HUD/DebugMenuPopup.gd:772-777	(snapshot: Dictionary, key: 
 _snapshot	func	GDTest/DebugFlagsTest.gd:10-15	() -> Dictionary
 _snapshot	func	GDTest/DebugMenuTest.gd:79-92	(hand: int = 3, max_hand: int = 7) -> Dictionary
 _snapshot	var	Scenes/BattleScene/ControllerOptionBinding.gd:27-27	: Dictionary = {}
-_snapshot	var	Scenes/BattleScene/GeneralOptionBinding.gd:32-32	: Dictionary = {}
+_snapshot	var	Scenes/BattleScene/GeneralOptionBinding.gd:36-36	: Dictionary = {}
 _snapshot_slots	func	Scenes/Cards/HandBar.gd:302-306	() -> Dictionary[CardUI, Vector2]
 _sort_tasks	func	Tools/TriageParser.gd:364-365	static (tasks: Array[Dictionary]) -> void
 _sorted_effects	func	Core/DataLoader.gd:317-339	static (entry: Dictionary) -> Array
@@ -3637,7 +3637,7 @@ _state	func	Scenes/BattleScene/BattleControllerInput.gd:525-530	() -> GameState
 _state	func	Scenes/BattleScene/BattleHotkeyController.gd:309-312	() -> GameState
 _state	func	Scenes/BattleScene/ControllerOptionBinding.gd:115-120	() -> GameState
 _state	func	Scenes/BattleScene/DisplayOptionBinding.gd:324-327	() -> GameState
-_state	func	Scenes/BattleScene/GeneralOptionBinding.gd:86-91	() -> GameState
+_state	func	Scenes/BattleScene/GeneralOptionBinding.gd:91-96	() -> GameState
 _state	var	Managers/TelemetryManager.gd:71-71	: GameState = null
 _state_with_flags	func	GDTest/FeatureFlagsTest.gd:9-18	() -> GameState
 _stats	func	Tools/DiffReviewParser.gd:785-801	static (files: Array[Dictionary], changed: PackedStringArray) -> Dictionary
@@ -3923,7 +3923,7 @@ _wait_for_player_action	func	GDTest/BattleScenePlaytestTest.gd:754-759	() -> voi
 _wait_for_player_action	func	GDTest/CanvasDropdownPlaytestTest.gd:178-183	() -> void
 _wait_for_player_action	func	GDTest/DisplayDebugPlaytestTest.gd:270-275	() -> void
 _wait_for_player_action	func	GDTest/DisplayRevertPlaytestTest.gd:270-275	() -> void
-_wait_for_player_action	func	GDTest/GeneralTabPlaytestTest.gd:268-273	() -> void
+_wait_for_player_action	func	GDTest/GeneralTabPlaytestTest.gd:273-278	() -> void
 _wait_for_player_action	func	GDTest/HudTooltipOverlayPlaytestTest.gd:286-291	() -> void
 _wait_for_player_action	func	GDTest/SettingsViewportPlaytestTest.gd:158-163	() -> void
 _wait_for_player_action	func	Tools/PlaytestRunner.gd:134-140	(state: GameState) -> bool
@@ -4037,7 +4037,7 @@ after_test	func	GDTest/CardMergeAnimationTest.gd:65-66	() -> void
 after_test	func	GDTest/DebugMenuTest.gd:760-761	() -> void
 after_test	func	GDTest/DisplayDebugPlaytestTest.gd:93-103	() -> void
 after_test	func	GDTest/DisplayRevertPlaytestTest.gd:41-47	() -> void
-after_test	func	GDTest/GeneralTabPlaytestTest.gd:41-50	() -> void
+after_test	func	GDTest/GeneralTabPlaytestTest.gd:42-51	() -> void
 after_test	func	GDTest/HudTooltipOverlayPlaytestTest.gd:52-54	() -> void
 after_test	func	GDTest/LanguageSettingsTest.gd:19-21	() -> void
 after_test	func	GDTest/SettingsChromePlaytestTest.gd:20-23	() -> void
@@ -4093,7 +4093,7 @@ apply_draw_pose	func	Scenes/Cards/CardAnimator.gd:289-301	(t: float, start_offse
 apply_flat_pose	func	Scenes/Cards/CardAnimator.gd:306-315	() -> void
 apply_for	func	Scenes/BattleScene/DisplayWindowBackend.gd:129-132	(record: GraphicsSettings) -> void
 apply_locale	func	Core/Localization/FontFallbackPlan.gd:195-201	static (theme: Theme, locale: String) -> void
-apply_locale	func	Scenes/BattleScene/GeneralOptionBinding.gd:70-72	() -> void
+apply_locale	func	Scenes/BattleScene/GeneralOptionBinding.gd:75-77	() -> void
 apply_preset	func	Scenes/HUD/OutlineGlow.gd:171-184	(preset: Preset) -> void
 apply_settings	func	Managers/AudioManager.gd:113-121	() -> void
 apply_status	func	Core/Unit.gd:209-223	(status_id: String, amount: int = 1) -> int
@@ -4152,7 +4152,7 @@ before_test	func	GDTest/DebugMenuTest.gd:756-757	() -> void
 before_test	func	GDTest/DisplayDebugPlaytestTest.gd:86-90	() -> void
 before_test	func	GDTest/DisplayRevertPlaytestTest.gd:36-38	() -> void
 before_test	func	GDTest/DisplayScaleKeeperTest.gd:14-16	() -> void
-before_test	func	GDTest/GeneralTabPlaytestTest.gd:34-38	() -> void
+before_test	func	GDTest/GeneralTabPlaytestTest.gd:35-39	() -> void
 before_test	func	GDTest/GraphicsSettingsTest.gd:21-24	() -> void
 before_test	func	GDTest/HotkeySettingsTest.gd:35-37	() -> void
 before_test	func	GDTest/HudTooltipOverlayPlaytestTest.gd:47-49	() -> void
@@ -4472,6 +4472,7 @@ focus_input	func	Core/GameUI.gd:23-25	() -> void
 focused_ally	func	Scenes/BattleScene/BattleControllerInput.gd:71-72	() -> Unit
 focused_card	func	Scenes/BattleScene/BattleControllerInput.gd:66-67	() -> Card
 fold_visibility	func	Scenes/Cards/CardAnimator.gd:446-447	static (yaw: float) -> float
+font_theme	var	Scenes/BattleScene/GeneralOptionBinding.gd:30-30	: Theme
 for_scale	func	Core/Graphics/FontOversampling.gd:48-51	static (canvas_scale: float) -> float
 for_scene	func	Tools/UiInteractionDriver.gd:44-47	static (node: Node) -> UiInteractionDriver
 format_button	func	Core/Input/ControllerSettings.gd:303-310	static (button: JoyButton) -> String
@@ -4936,7 +4937,7 @@ reduced_motion	var	Core/Accessibility/AccessibilitySettings.gd:61-61	: bool = DE
 reduced_motion_check	var	Scenes/HUD/AccessibilityTabView.gd:43-43	: CheckBox
 refresh	func	Scenes/BattleScene/ControllerOptionBinding.gd:72-78	() -> void
 refresh	func	Scenes/BattleScene/DisplayOptionBinding.gd:159-167	() -> void
-refresh	func	Scenes/BattleScene/GeneralOptionBinding.gd:56-60	() -> void
+refresh	func	Scenes/BattleScene/GeneralOptionBinding.gd:61-65	() -> void
 refresh	func	Scenes/BattleUnit/UnitStatusStrip.gd:98-125	(unit: Unit) -> void
 refresh	func	Scenes/HUD/AccessibilityTabView.gd:64-68	(settings: AccessibilitySettings) -> void
 refresh	func	Scenes/HUD/ControllerTabView.gd:104-114	(settings: ControllerSettings, steam_status: Dictionary) -> void
@@ -5125,7 +5126,7 @@ setup	func	Scenes/BattleScene/BattleControllerInput.gd:44-46	(scene: BattleScene
 setup	func	Scenes/BattleScene/BattleHotkeyController.gd:27-29	(scene: BattleScene, settings: HotkeySettings) -> void
 setup	func	Scenes/BattleScene/ControllerOptionBinding.gd:34-48	(scene: BattleScene, path_override: String, steam_override: int) -> void
 setup	func	Scenes/BattleScene/DisplayOptionBinding.gd:124-145	(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> void
-setup	func	Scenes/BattleScene/GeneralOptionBinding.gd:39-51	(scene: BattleScene, popup: SettingsPopup, path_override: String) -> void
+setup	func	Scenes/BattleScene/GeneralOptionBinding.gd:43-56	(scene: BattleScene, popup: SettingsPopup, path_override: String) -> void
 setup	func	Scenes/BattleUnit/UnitUI.gd:173-199	(p_unit: Unit, p_card_catalog: CardIconCatalog, p_status_catalog: StatusIconCatalog = null) -> void
 setup	func	Scenes/Cards/CardUI.gd:495-498	(p_card: Card, p_hand_bar: HandBar = null) -> void
 setup	func	Scenes/Cards/ForgePlate.gd:65-72	(face: Control) -> void
@@ -5595,7 +5596,7 @@ test_apply_status_with_an_empty_status_is_an_error	func	GDTest/GameDataValidator
 test_apply_status_with_an_unknown_status_is_an_error	func	GDTest/GameDataValidatorTest.gd:373-376	() -> void
 test_apply_wears_an_outline_only_while_there_are_unsaved_changes	func	GDTest/AudioSystemTest.gd:556-578	() -> void
 test_applying_a_locale_moves_the_layer_that_draws_a_shared_character	func	GDTest/UiFontCoverageTest.gd:225-249	() -> void
-test_applying_the_language_keeps_it_and_defaults_put_english_back	func	GDTest/GeneralTabPlaytestTest.gd:134-163	() -> void
+test_applying_the_language_keeps_it_and_defaults_put_english_back	func	GDTest/GeneralTabPlaytestTest.gd:135-164	() -> void
 test_arguments_arrive_as_floats_bools_and_strings	func	GDTest/DebugCommandRunnerTest.gd:93-103	() -> void
 test_aura_drops_when_the_roll_lands_short	func	GDTest/EnemyUltAuraTest.gd:103-114	() -> void
 test_aura_warns_before_the_roll_then_releases_on_the_cast	func	GDTest/EnemyUltAuraTest.gd:82-100	() -> void
@@ -5889,7 +5890,7 @@ test_the_atlas_density_follows_the_canvas_scale	func	GDTest/DisplayOptionBinding
 test_the_audit_reports_a_control_a_backdrop_covers	func	GDTest/UiInteractionTest.gd:256-273	() -> void
 test_the_bar_rescales_for_shield_and_chip_and_back	func	GDTest/UnitHealthBarTest.gd:133-145	() -> void
 test_the_battle_scene_mounts_the_cutscene_above_every_other_layer	func	GDTest/BattleEndTest.gd:633-653	() -> void
-test_the_binding_points_the_font_chain_at_the_chosen_language	func	GDTest/GeneralTabPlaytestTest.gd:176-187	() -> void
+test_the_binding_points_the_font_chain_at_the_chosen_language	func	GDTest/GeneralTabPlaytestTest.gd:177-198	() -> void
 test_the_board_holds_its_invariants_across_many_seeds	func	GDTest/DeterminismTest.gd:246-249	() -> void
 test_the_bulk_cast_buttons_explain_themselves	func	GDTest/SettingsChromePlaytestTest.gd:96-107	() -> void
 test_the_bundled_faces_cover_every_script_they_carry	func	GDTest/UiFontCoverageTest.gd:95-112	() -> void
@@ -5970,7 +5971,7 @@ test_the_overview_role_is_capped_without_touching_short_roles	func	GDTest/CodeIn
 test_the_per_kind_cap_holds	func	GDTest/TriageParserTest.gd:152-157	() -> void
 test_the_pinned_tags_are_the_colour_utils_palette	func	GDTest/EffectBlockMessageTest.gd:56-59	() -> void
 test_the_plan_carries_the_monitor_it_resolved_against	func	GDTest/DisplayModePlanTest.gd:252-257	() -> void
-test_the_player_picks_a_language_from_the_list	func	GDTest/GeneralTabPlaytestTest.gd:81-128	() -> void
+test_the_player_picks_a_language_from_the_list	func	GDTest/GeneralTabPlaytestTest.gd:82-129	() -> void
 test_the_portrait_lookup_ignores_the_intent_and_status_chrome	func	GDTest/BattleOverlayControllerTest.gd:85-117	() -> void
 test_the_portrait_lookup_understands_every_row_shape	func	GDTest/BattleOverlayControllerTest.gd:51-82	() -> void
 test_the_portrait_test_window_is_screen_shaped_and_fits	func	GDTest/DisplayModePlanTest.gd:90-95	() -> void
@@ -6034,7 +6035,7 @@ test_the_whole_change_is_bounded_by_one_feature_flag	func	GDTest/DisplayOptionBi
 test_the_widget_opts_out_of_the_engine_tooltip_popup	func	GDTest/HudTooltipTest.gd:288-292	() -> void
 test_the_window_builds_one_row_per_bus	func	GDTest/AudioSystemTest.gd:376-395	() -> void
 test_the_window_centres_itself_and_stays_inside_the_viewport	func	GDTest/AudioSystemTest.gd:518-544	() -> void
-test_the_window_opens_on_the_general_page	func	GDTest/GeneralTabPlaytestTest.gd:55-76	() -> void
+test_the_window_opens_on_the_general_page	func	GDTest/GeneralTabPlaytestTest.gd:56-77	() -> void
 test_the_window_shows_the_mix_it_is_handed	func	GDTest/AudioSystemTest.gd:411-434	() -> void
 test_the_winning_skill_does_not_charge_the_casters_moxie	func	GDTest/BattleEndTest.gd:206-218	() -> void
 test_tick_spacing_steps_with_the_bar_width	func	GDTest/UnitHealthBarTest.gd:148-155	() -> void

@@ -14,6 +14,7 @@ extends GdUnitTestSuite
 ## so the samples are read back from the labels a player is looking at.
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+const THEME_PATH: String = "res://Scenes/HUD/UiTheme.tres"
 const SEED: int = 424242
 const MAX_WAIT_FRAMES: int = 900
 const SETTLE_FRAMES: int = 24
@@ -169,45 +170,49 @@ func test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void
 ## `Microsoft YaHei` - two families whose Regular cuts are different weights, which is what made
 ## the preview read as half of it blurred.
 ##
-## The seam is what this locks, not a rendered glyph. A headless runner may have no family for a
-## script at all (`UiFontCoverageTest` reports that case rather than failing on it), so the
-## preview is left alone here and the snapshot runner, which draws on a machine with the faces,
-## carries the pixels.
+## The binding is handed a copy of the theme rather than the project one. Reordering the chain
+## every control in the tree draws from means reshaping all of it, and that stalls a headless
+## runner for the whole step's timeout; the copy proves the same seam, and the snapshot runner -
+## which draws on a machine that has the faces - carries the pixels.
 func test_the_binding_points_the_font_chain_at_the_chosen_language() -> void:
 	var scene: BattleScene = await _open()
 	var binding: GeneralOptionBinding = scene.general_options
+	assert_bool(binding.font_theme == ThemeDB.get_project_theme()).override_failure_message(
+		"the binding does not follow the project theme, so a pick would change nothing on screen"
+	).is_true()
+	binding.font_theme = ResourceLoader.load(
+		THEME_PATH, "Theme", ResourceLoader.CACHE_MODE_IGNORE
+	) as Theme
+	assert_object(binding.font_theme).is_not_null()
+	if binding.font_theme == null:
+		return
+
 	binding.settings.set_locale("zh_CN")
 	binding.apply_locale()
-	assert_str(_live_chain_order()).is_equal("sc,ja,ko,tc")
+	assert_str(_chain_order(binding.font_theme)).is_equal("sc,ja,ko,tc")
 	assert_bool(TranslationServer.get_locale().begins_with("zh")).is_true()
 
 	binding.settings.restore_defaults()
 	binding.apply_locale()
-	assert_str(_live_chain_order()).is_equal("ja,ko,sc,tc")
+	assert_str(_chain_order(binding.font_theme)).is_equal("ja,ko,sc,tc")
 	assert_bool(TranslationServer.get_locale().begins_with(LanguageSettings.DEFAULT_LOCALE)).is_true()
 
 
-# The platform scripts the running project theme tries, in order, with the bundled symbol layer
+# The platform scripts the theme's ordinary chain tries, in order, with the bundled symbol layer
 # left out - it carries the star and the arrow, not a CJK script.
-func _live_chain_order() -> String:
+func _chain_order(theme: Theme) -> String:
 	var order: PackedStringArray = PackedStringArray()
-	for layer: Font in _live_fallbacks():
+	if theme == null:
+		return ""
+	var raw: Font = theme.get_font(&"normal_font", FontFallbackPlan.RICH_TEXT_TYPE)
+	var chain: FontVariation = raw as FontVariation
+	if chain == null:
+		return ""
+	for layer: Font in chain.fallbacks:
 		var script_id: StringName = FontFallbackPlan.script_of(layer)
 		if script_id != &"":
 			order.append(String(script_id))
 	return ",".join(order)
-
-
-func _live_fallbacks() -> Array[Font]:
-	var empty: Array[Font] = []
-	var theme: Theme = ThemeDB.get_project_theme()
-	if theme == null:
-		return empty
-	var raw: Font = theme.get_font(&"normal_font", FontFallbackPlan.RICH_TEXT_TYPE)
-	var chain: FontVariation = raw as FontVariation
-	if chain == null:
-		return empty
-	return chain.fallbacks
 
 
 func _pick(scene: BattleScene, locale: String) -> bool:
