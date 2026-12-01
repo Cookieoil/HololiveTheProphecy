@@ -83,6 +83,9 @@ func test_player_moves_the_settings_window_and_cancels_its_edits() -> void:
 
 	var slider: HSlider = _music_slider(popup)
 	assert_object(slider).is_not_null()
+	assert_bool(UiInteractionDriver.report_ok(
+		_driver.click_tab(_tab_container(popup), SoundTabView.TAB_TITLE))).is_true()
+	await _frames(SETTLE_FRAMES)
 	var scrubbed: Dictionary = _driver.drag_slider_to(slider, 0.35)
 	assert_bool(UiInteractionDriver.report_ok(scrubbed)).is_true()
 	assert_bool(popup.is_dirty()).is_true()
@@ -213,8 +216,6 @@ func test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() ->
 	assert_bool(holder != null and popup.is_ancestor_of(holder)).is_true()
 	assert_bool(tabs.get_tab_bar().has_focus()).is_true()
 
-	# Left and Right on the strip change page, so every page is reachable from the one the
-	# window opens on.
 	assert_bool(await _press_until_tab(popup, AccessibilityTabView.TAB_TITLE)).is_true()
 
 	var page: AccessibilityTabView = popup.accessibility_view
@@ -410,7 +411,6 @@ func test_player_lights_a_quick_cast_bolt_on_the_hotkeys_page() -> void:
 	assert_bool(scene.hotkey_settings.is_quick_cast(HotkeySettings.ACTION_CARD_1)).is_true()
 	assert_bool(popup.is_dirty()).is_true()
 
-	# A turn action wears a bolt like every other slot, and it is a real click target.
 	var turn_bolt: Button = view.quick_cast_for(HotkeySettings.ACTION_END_TURN)
 	assert_object(turn_bolt).is_not_null()
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(turn_bolt))).is_true()

@@ -63,6 +63,6 @@ Private:
 - L307-310 `_on_mute_unfocused_toggled`
 
 Uses: AudioSettings, DebugMenuPopup, HudOptionsChrome, SettingsRowChrome
-Used by: GDTest/AudioSystemTest.gd, Scenes/HUD/SettingsPopup.gd
+Used by: GDTest/AudioSystemTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleScene/Assets/icon2.png
 

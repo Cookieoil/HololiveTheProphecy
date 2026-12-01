@@ -4,24 +4,19 @@ extends Node
 ##
 ## Usage:
 ##   godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
-##   ... -- --dump-ui
-##   ... -- --scenario Tools/playtest_scenario.txt
-##   ... -- --output-dir reports/ui-playtest
+##   ... -- --dump-ui | -- --scenario Tools/playtest_scenario.txt | -- --output-dir reports/ui-playtest
 ##
-## Three modes. With no arguments it plays a canonical smoke pass over the board: the
-## consent gate blocks the top bar and releases it, hovering a stat reaches it and opens a slab the
-## board draws on its own canvas (Godot's tooltip popup is an embedded Window, and the board cannot
-## hold its density), the
-## Settings window opens from the top bar and its slider is dragged with a real pointer,
-## F1 opens the tester palette, a card dragged into empty space is handed back, and a card
-## dragged onto its partner merges. `--dump-ui` prints every interactive control with
-## whether a pointer can actually reach it. `--scenario <file>` runs an action script
-## (Tools/PlaytestActions.gd), so a new feature can be poked at without writing a test.
+## Three modes. With no arguments it plays a canonical smoke pass over the board: the consent
+## gate blocks the top bar and releases it, hovering a stat opens a tooltip slab the board
+## draws on its own canvas, the Settings window opens from the top bar and a page slider is
+## dragged with a real pointer, F1 opens the tester palette, a card dragged into empty space
+## is handed back, and a card dragged onto its partner merges. `--dump-ui` prints every
+## interactive control with whether a pointer can actually reach it, and `--scenario <file>`
+## runs an action script (Tools/PlaytestActions.gd), so a new gesture needs no test.
 ##
-## Every step goes through Tools/UiInteractionDriver.gd: real events at real coordinates,
-## read back with the engine's own hit test. That is the layer the headless gates and the
-## pixel snapshots cannot see, which is why a UI that looked right in a screenshot still
-## shipped with a backdrop over the buttons.
+## Every step goes through Tools/UiInteractionDriver.gd: real events at real coordinates, read
+## back with the engine's own hit test - the layer the headless gates and the pixel snapshots
+## cannot see, which is why a UI that looked right still shipped with a backdrop over it.
 ##
 ## It is a scene on purpose, not a `--script`: a main-loop script compiles its dependencies
 ## before the autoload singletons exist, and BattleScene needs EventBus and ColorUtils.
@@ -35,12 +30,13 @@ const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const TOOLTIP_LAYER_PATH: String = "HudTooltipLayer"
 const OUTPUT_DIR: String = "res://reports/ui-playtest"
 const MANIFEST_NAME: String = "manifest.json"
-## Throwaway consent/audio/bind files: playing the game must never overwrite a real
-## `user://` answer, mix or set of keybinds.
+## Throwaway consent/audio/bind/language files: playing the game must never overwrite a real
+## `user://` answer, mix, set of keybinds or language choice.
 const CONSENT_FILE_NAME: String = "_playtest_consent.json"
 const AUDIO_FILE_NAME: String = "_playtest_audio.json"
 const HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"
 const CONTROLLER_FILE_NAME: String = "_playtest_controller.json"
+const LANGUAGE_FILE_NAME: String = "_playtest_language.json"
 const DISPLAY_DIR_NAME: String = "display"
 ## A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs -
 ## a step that fails then fails for the same reason twice.
@@ -104,9 +100,10 @@ func _open_scene() -> BattleScene:
 	scene.controller_settings_path_override = _fresh_scratch_path(CONTROLLER_FILE_NAME)
 	scene.display_settings_dir_override = _output_abs.path_join(DISPLAY_DIR_NAME)
 	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
+	scene.language_settings_path_override = _fresh_scratch_path(LANGUAGE_FILE_NAME)
 	scene.steam_input_override = 0
-	# The combat hotkeys are behind a kill switch and this pass plays that key path on purpose.
-	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true}
+	# Hotkeys, the pad and the General page sit behind kill switches; this pass plays them on purpose.
+	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true}
 	add_child(scene)
 	return scene
 
@@ -270,9 +267,14 @@ func _step_settings_window() -> void:
 		return
 	await _frames(SETTLE_FRAMES)
 	var opened: bool = _scene.settings_popup.is_open()
-	_record("the Settings window opens", opened, "")
+	_record("the Settings window opens on the General page",
+		opened and _scene.settings_popup.current_tab_title() == GeneralTabView.TAB_TITLE, "")
 	if not opened:
 		return
+	if not _check("switch to the Sound tab",
+			_driver.click_tab(_tabs_of("SettingsPopup"), SoundTabView.TAB_TITLE)):
+		return
+	await _frames(SETTLE_FRAMES)
 	var raw: Variant = _scene.settings_popup.sound_view.sliders.get(AudioSettings.BUS_MUSIC)
 	if not raw is HSlider:
 		_record("drag the Music slider", false, "there is no Music slider")

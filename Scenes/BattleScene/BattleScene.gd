@@ -40,6 +40,10 @@ extends GameUI
 ## Forces Steam Input detection off (0) or on (1) for this battle; -1 keeps the real
 ## probe. A tooling seam, so a snapshot can photograph both halves of the Controller page.
 @export var steam_input_override: int = -1
+## Points the language record at a throwaway file instead of the player's real
+## `user://` answer. Set by the tooling runners so a capture or a playtest never
+## overwrites the developer's stored language. Empty keeps the normal path.
+@export var language_settings_path_override: String = ""
 ## Tester/tooling seam: forces staged flags on or off for this battle, on top of the
 ## rollout in features.json (see Core/FeatureFlags.gd). Empty in a normal run.
 @export var flag_overrides: Dictionary = {}
@@ -94,6 +98,8 @@ var hotkeys: BattleHotkeyController
 var controller_options: ControllerOptionBinding = ControllerOptionBinding.new()
 ## The display and accessibility halves of the options window: both records and the overlay.
 var display_options: DisplayOptionBinding = DisplayOptionBinding.new()
+## The General page of the options window: the language record and its preview copy.
+var general_options: GeneralOptionBinding = GeneralOptionBinding.new()
 ## The options window, built in code and mounted on its own layer (25): above the
 ## HUD and the debug palette, below the result cutscene and the consent gate.
 var settings_popup: SettingsPopup
@@ -290,7 +296,6 @@ func show_enemy_intents(intents: Array[EnemyIntent]) -> void:
 		}
 	_apply_cached_intents()
 
-	# mirror the same intents onto the overlay E1–E3 previews
 	battle_overlay.sync_enemy_intent_previews()
 
 
@@ -323,13 +328,10 @@ func _apply_intent_to(u_ui: UnitUI) -> void:
 		)
 
 
-# NOTE: GameUI calls this `ask_player_action` in the wiring brief;
-# in this file it is already named `get_player_action`. Behaviour is unchanged.
 func get_player_action(state: GameState) -> Dictionary:
 	end_turn_button.disabled = false
 	convert_button.disabled = false
 
-	# enable A1/A2/A3 orbs while awaiting player input
 	battle_overlay.set_player_turn_interactive(true)
 	# Debug tools unlock here and nowhere else: this is the one moment the turn
 	# loop is parked on the action queue and can accept another action.
@@ -431,14 +433,10 @@ func _on_unit_clicked(unit: Unit) -> void:
 	unit_selected_for_target.emit(unit)
 
 
-# overlay A1/A2/A3 orb clicked → submit as a normal action
-# This scene has no `_submit_player_action`; the existing resolution signal is
-# `action_decided`, so we emit through that (same path as Convert / End Turn).
 func _on_ally_ultimate_requested(ally: Unit) -> void:
 	action_decided.emit({"type": "ultimate", "caster": ally})
 
 
-# push current UnitUI children into the overlay rails
 func _sync_overlay_units() -> void:
 	var ally_uis: Array[UnitUI] = []
 	for child in allies_container.get_children():
@@ -581,6 +579,7 @@ func _setup_settings_menu() -> void:
 	settings_popup.hotkey_switch_on_press_toggled.connect(_on_settings_hotkey_switch_on_press_toggled)
 	settings_layer.add_child(settings_popup)
 	display_options.setup(self, settings_popup, display_settings_dir_override)
+	general_options.setup(self, settings_popup, language_settings_path_override)
 
 	settings_button.pressed.connect(_on_settings_button_pressed)
 
@@ -792,6 +791,14 @@ func _build_debug_targets(state: GameState) -> Array[Dictionary]:
 	for i: int in state.enemies.size():
 		targets.append(_debug_target_entry("E%d" % (i + 1), state.enemies[i], i, false))
 	return targets
+
+
+func _debug_target_entry(code: String, unit: Unit, slot: int, is_ally: bool) -> Dictionary:
+	return {
+		"label": "%s %s%s" % [code, unit.data.display_name, " (dead)" if unit.is_dead else ""],
+		"scope": DebugMenuPopup.Scope.ALLIES if is_ally else DebugMenuPopup.Scope.ENEMIES,
+		"slot": slot,
+	}
 #endregion
 
 
@@ -825,15 +832,6 @@ func _setup_result_overlay() -> void:
 func _on_restart_requested() -> void:
 	_awaiting_player_action = false
 	get_tree().reload_current_scene()
-#endregion
-
-
-func _debug_target_entry(code: String, unit: Unit, slot: int, is_ally: bool) -> Dictionary:
-	return {
-		"label": "%s %s%s" % [code, unit.data.display_name, " (dead)" if unit.is_dead else ""],
-		"scope": DebugMenuPopup.Scope.ALLIES if is_ally else DebugMenuPopup.Scope.ENEMIES,
-		"slot": slot,
-	}
 #endregion
 
 

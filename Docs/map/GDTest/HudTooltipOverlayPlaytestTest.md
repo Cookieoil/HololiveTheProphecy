@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/HudTooltipOverlayPlaytestTest.gd` — `class_name HudTooltipOverlayPlaytestTest` extends `GdUnitTestSuite`
 
-`304` lines · [back to the map](../../CODEBASE_MAP.md)
+`320` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks where a hovered top-bar widget's tooltip is drawn, through the route a player takes: a real pointer at the widget, then the slab that hover opened. Godot…
 
@@ -43,15 +43,16 @@ Public API:
 
 Private:
 - L223-224 `_overlay`
-- L228-240 `_open_settings_master_slider`
-- L243-258 `_open`
-- L263-267 `_dismiss_consent`
-- L270-275 `_wait_for_player_action`
-- L278-286 `_texts`
-- L290-298 `_engine_popup`
-- L301-303 `_frames`
+- L228-242 `_open_settings_master_slider`
+- L247-256 `_show_sound_page`
+- L259-274 `_open`
+- L279-283 `_dismiss_consent`
+- L286-291 `_wait_for_player_action`
+- L294-302 `_texts`
+- L306-314 `_engine_popup`
+- L317-319 `_frames`
 
-Uses: AccessibilityProfile, AudioSettings, BattleScene, GameState, HudTooltipOverlay, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, AudioSettings, BattleScene, GameState, HudTooltipOverlay, SettingsPopup, SoundTabView, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

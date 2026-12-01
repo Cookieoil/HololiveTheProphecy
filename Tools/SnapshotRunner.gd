@@ -39,6 +39,8 @@ const AUDIO_FILE_NAME: String = "_snapshot_audio.json"
 const HOTKEY_FILE_NAME: String = "_snapshot_hotkeys.json"
 ## Throwaway pad bindings, for the same reason as the keybinds above.
 const CONTROLLER_FILE_NAME: String = "_snapshot_controller.json"
+## Throwaway language choice: a capture must never overwrite the real `user://` answer.
+const LANGUAGE_FILE_NAME: String = "_snapshot_language.json"
 const DISPLAY_DIR_NAME: String = "display"
 ## A fixed seed makes the dealt hand, the rolls and the enemy intents identical on
 ## every machine, so two captures of the same code are comparable.
@@ -141,7 +143,12 @@ func _capture() -> void:
 
 	scene.open_settings()
 	await _settle()
-	_shot("05b_settings_sound.png")
+	await _capture_general_tab(scene)
+	if scene.settings_popup.show_tab(SoundTabView.TAB_TITLE):
+		await _settle()
+		_shot("05b_settings_sound.png")
+	else:
+		_fail("the settings window has no Sound tab")
 	await _capture_graphics_tab(scene)
 	await _capture_accessibility_tab(scene)
 	await _capture_hotkeys_tab(scene)
@@ -184,6 +191,30 @@ func _capture_hotkeys_tab(scene: BattleScene) -> void:
 	scene.settings_popup.refresh_hotkeys(scene.hotkey_settings)
 	await _settle()
 	_shot("05d_settings_hotkeys.png")
+
+
+func _capture_general_tab(scene: BattleScene) -> void:
+	if not scene.settings_popup.show_tab(GeneralTabView.TAB_TITLE):
+		_fail("the settings window has no General tab")
+		return
+	await _settle()
+	_shot("05a_settings_general.png")
+	scene.settings_popup.general_view.language_dropdown.open()
+	await _settle()
+	_shot("05i_settings_language_list.png")
+	scene.settings_popup.general_view.language_dropdown.close()
+	await _settle()
+	await _capture_general_preview(scene, "ja", "05j_settings_preview_japanese.png")
+	await _capture_general_preview(scene, LanguageSettings.DEFAULT_LOCALE, "")
+
+
+func _capture_general_preview(scene: BattleScene, locale: String, file_name: String) -> void:
+	scene.general_options.settings.set_locale(locale)
+	scene.general_options.apply_locale()
+	scene.general_options.refresh()
+	await _settle()
+	if not file_name.is_empty():
+		_shot(file_name)
 
 
 func _capture_graphics_tab(scene: BattleScene) -> void:
@@ -373,6 +404,9 @@ func _open_scene() -> BattleScene:
 	scene.hotkey_settings_path_override = _fresh_scratch_path(HOTKEY_FILE_NAME)
 	scene.controller_settings_path_override = _fresh_scratch_path(CONTROLLER_FILE_NAME)
 	scene.display_settings_dir_override = _output_abs.path_join(DISPLAY_DIR_NAME)
+	scene.language_settings_path_override = _fresh_scratch_path(LANGUAGE_FILE_NAME)
+	# The General page is canaried, and a capture must not depend on the seed's bucket.
+	scene.flag_overrides = {GeneralOptionBinding.FLAG_NAME: true}
 	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
 	scene.steam_input_override = 0
 	add_child(scene)
@@ -437,8 +471,7 @@ func _unit_uis(scene: BattleScene, allies: bool) -> Array[UnitUI]:
 	return found
 
 
-# Every orb on the board, in tree order. Found by class rather than by walking the
-# overlay's private rails, so the search does not depend on how the rails are built.
+# Every orb on the board, found by class so the search does not depend on how the rails are built.
 func _orbs(scene: BattleScene) -> Array[MoxieOrbUI]:
 	var found: Array[MoxieOrbUI] = []
 	for node: Node in scene.battle_overlay.find_children("*", "MoxieOrbUI", true, false):

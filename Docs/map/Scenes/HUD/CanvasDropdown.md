@@ -77,6 +77,6 @@ Private:
 - L387-391 `_on_catcher_gui_input`
 
 Uses: DebugMenuPopup, SettingsRowChrome
-Used by: GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd
+Used by: GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd
 Loads: —
 
