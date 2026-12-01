@@ -25,8 +25,6 @@ signal steam_configurator_requested
 ## The tab title, and the node name the TabContainer shows as the tab label.
 const TAB_TITLE: String = "Controller"
 const ENABLE_TEXT: String = "Enable Controller"
-## The page's own heading, so the switch below is not repeating a title.
-const GAMEPAD_TITLE: String = "Gamepad"
 const STEAM_TITLE: String = "Steam Input"
 const STEAM_BUTTON_TEXT: String = "Configure in Steam"
 const STEAM_OVERLAY_HINT: String = "Open the Steam overlay (Shift+Tab) and use Controller Configuration."
@@ -43,14 +41,10 @@ const CHIP_SIZE: Vector2 = HotkeysTabView.KEYCAP_SIZE
 const CHIP_BORDER_WIDTH: int = HotkeysTabView.KEYCAP_BORDER_WIDTH
 const CHIP_FONT_SIZE: int = HotkeysTabView.KEYCAP_FONT_SIZE
 const CAPTION_FONT_SIZE: int = HotkeysTabView.CAPTION_FONT_SIZE
-const SECTION_FONT_SIZE: int = HotkeysTabView.SECTION_FONT_SIZE
-const TITLE_FONT_SIZE: int = HotkeysTabView.TITLE_FONT_SIZE
 const TILE_SEPARATION: int = HotkeysTabView.TILE_SEPARATION
 const ROW_SEPARATION: int = HotkeysTabView.ROW_SEPARATION
 const CORNER_RADIUS: int = HotkeysTabView.CORNER_RADIUS
 const BUTTON_STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
-const TITLE_COLOR: Color = HotkeysTabView.TITLE_COLOR
-const SECTION_COLOR: Color = HotkeysTabView.SECTION_COLOR
 const CAPTION_COLOR: Color = HotkeysTabView.CAPTION_COLOR
 const CAPTURE_COLOR: Color = HotkeysTabView.CAPTURE_COLOR
 const CHIP_BG: Color = HotkeysTabView.KEYCAP_BG
@@ -93,7 +87,7 @@ var _syncing: bool = false
 #region Lifecycle Methods
 func _init() -> void:
 	name = TAB_TITLE
-	add_theme_constant_override("separation", ROW_SEPARATION)
+	add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
 	_build_layout()
 
 
@@ -158,7 +152,6 @@ func steam_active() -> bool:
 
 #region Private Methods
 func _build_layout() -> void:
-	add_child(_make_label(GAMEPAD_TITLE, TITLE_FONT_SIZE, TITLE_COLOR))
 	enabled_check = _make_check(ENABLE_TEXT)
 	enabled_check.toggled.connect(_on_enabled_toggled)
 	add_child(enabled_check)
@@ -174,21 +167,16 @@ func _build_layout() -> void:
 # The Steam block is the page's headline when it is active and one quiet line when
 # it is not, so a player never has to work out which of the two layouts they got.
 func _build_steam_row() -> void:
+	HudOptionsChrome.add_section(self, STEAM_TITLE)
 	var row := HBoxContainer.new()
 	row.name = "SteamRow"
 	row.add_theme_constant_override("separation", ROW_SEPARATION)
 	add_child(row)
 
-	var column := VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", 0)
-	row.add_child(column)
-
-	column.add_child(_make_label(STEAM_TITLE, SECTION_FONT_SIZE, SECTION_COLOR))
 	steam_status_label = _make_label("", STATUS_FONT_SIZE, STEAM_OFF_COLOR)
 	steam_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	steam_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_child(steam_status_label)
+	row.add_child(steam_status_label)
 
 	steam_button = Button.new()
 	steam_button.name = "SteamConfigurator"
@@ -209,9 +197,9 @@ func _actions_of(navigation: bool) -> PackedStringArray:
 
 
 func _build_group(title: String, actions: PackedStringArray) -> void:
-	add_child(_make_label(title, SECTION_FONT_SIZE, SECTION_COLOR))
+	HudOptionsChrome.add_section(self, title)
 	var row := HFlowContainer.new()
-	row.name = "Group" + title.replace(" ", "")
+	row.name = "Group" + HudOptionsChrome.node_suffix(title)
 	row.add_theme_constant_override("h_separation", TILE_SEPARATION)
 	row.add_theme_constant_override("v_separation", TILE_SEPARATION)
 	add_child(row)

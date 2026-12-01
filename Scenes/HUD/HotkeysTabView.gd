@@ -40,8 +40,6 @@ const KEYCAP_BORDER_WIDTH: int = 2
 const BOLT_BORDER_WIDTH: int = 1
 const KEYCAP_FONT_SIZE: int = 15
 const CAPTION_FONT_SIZE: int = 10
-const SECTION_FONT_SIZE: int = 12
-const TITLE_FONT_SIZE: int = 13
 const BUTTON_STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
 ## A toggle button draws `pressed` while it is on and `hover_pressed` while it is
 ## on *and* hovered, so both need a style or the lit chip loses its hover.
@@ -66,8 +64,6 @@ const BOLT_ON_BORDER: Color = Color(0.45, 0.95, 1.0)
 ## control the next press will hit.
 const FOCUS_BORDER: Color = KEYCAP_ACTIVE_BORDER
 const FOCUS_BORDER_WIDTH: int = 2
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
 const CAPTION_COLOR: Color = Color(0.58, 0.66, 0.78)
 const CAPTURE_COLOR: Color = Color(1.0, 0.75, 0.38)
 ## A lit quick-cast chip is bright cyan; an off one reads as inert slate.
@@ -75,9 +71,11 @@ const QUICK_CAST_ON_COLOR: Color = Color(0.45, 0.95, 1.0)
 const QUICK_CAST_OFF_COLOR: Color = Color(0.46, 0.55, 0.66)
 const QUICK_CAST_OFF_HOVER_COLOR: Color = Color(0.66, 0.78, 0.90)
 
-const PRIMARY_TITLE: String = "Primary Hotkeys"
 ## The tab title, and the node name the TabContainer shows as the tab label.
 const TAB_TITLE: String = "Hotkeys"
+const ALLY_GROUP_TITLE: String = "Allies & Ultimates"
+const TURN_GROUP_TITLE: String = "Turn Actions"
+const CARD_GROUP_TITLE: String = "Hand Cards"
 const OPTIONS_TITLE: String = "Quick Cast Options"
 const QUICK_CAST_ALL_TEXT: String = "Quick Cast All"
 const NORMAL_CAST_ALL_TEXT: String = "Normal Cast All"
@@ -86,8 +84,13 @@ const SWITCH_ON_PRESS_TEXT: String = "Switch selected card upon pressing another
 const CAPTURE_GLYPH: String = "…"
 ## Hover text for a quick-cast bolt. `%s` is the state the press would switch to.
 const BOLT_TOOLTIP: String = "Quick Cast\nPlay on the hovered ally without a second key press.\nPress to turn %s."
-## One line of why per option checkbox, keyed by its own label.
+## Hover text for a turn action's bolt. Those keys have no target to pick, so the flag is
+## stored with the slot rather than promising a second press it will never take.
+const TURN_BOLT_TOOLTIP: String = "Quick Cast\nStored with this slot, so both cast modes cover every action.\nThis key acts on a single press either way. Press to turn %s."
+## One line of why per option button, keyed by its own label.
 const OPTION_HINTS: Dictionary = {
+	QUICK_CAST_ALL_TEXT: "Turns quick cast on for every slot at once. A quick cast plays the slot's card on the ally under the cursor, without a second key press.",
+	NORMAL_CAST_ALL_TEXT: "Turns quick cast off for every slot at once. A slot then takes two presses: one to pick it, one to send it.",
 	INDICATOR_TEXT: "A quick cast that finds no ally under the cursor selects and highlights the card instead of doing nothing.",
 	SWITCH_ON_PRESS_TEXT: "Pressing another slot moves the selection to it. Unchecked, the two slots are merged instead.",
 }
@@ -122,7 +125,7 @@ var _syncing: bool = false
 #region Lifecycle Methods
 func _init() -> void:
 	name = TAB_TITLE
-	add_theme_constant_override("separation", ROW_SEPARATION)
+	add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
 	_build_layout()
 
 
@@ -209,12 +212,11 @@ static func attach_focus_ring(control: Control) -> void:
 
 #region Private Methods
 func _build_layout() -> void:
-	add_child(_make_label(PRIMARY_TITLE, TITLE_FONT_SIZE, TITLE_COLOR))
 	add_child(_build_bulk_row())
-	_build_group("Allies & Ultimates", HotkeySettings.ALLY_ACTIONS)
-	_build_group("Turn Actions", HotkeySettings.TURN_ACTIONS)
-	_build_group("Hand Cards", HotkeySettings.CARD_ACTIONS)
-	add_child(_make_label(OPTIONS_TITLE, SECTION_FONT_SIZE, SECTION_COLOR))
+	_build_group(ALLY_GROUP_TITLE, HotkeySettings.ALLY_ACTIONS)
+	_build_group(TURN_GROUP_TITLE, HotkeySettings.TURN_ACTIONS)
+	_build_group(CARD_GROUP_TITLE, HotkeySettings.CARD_ACTIONS)
+	HudOptionsChrome.add_section(self, OPTIONS_TITLE)
 	indicator_check = _make_check(INDICATOR_TEXT)
 	indicator_check.toggled.connect(_on_indicator_toggled)
 	add_child(indicator_check)
@@ -240,9 +242,9 @@ func _build_bulk_row() -> HBoxContainer:
 
 
 func _build_group(title: String, actions: PackedStringArray) -> void:
-	add_child(_make_label(title, SECTION_FONT_SIZE, SECTION_COLOR))
+	HudOptionsChrome.add_section(self, title)
 	var row := HFlowContainer.new()
-	row.name = "Group" + title.replace(" ", "").replace("&", "")
+	row.name = "Group" + HudOptionsChrome.node_suffix(title)
 	row.add_theme_constant_override("h_separation", TILE_SEPARATION)
 	row.add_theme_constant_override("v_separation", TILE_SEPARATION)
 	add_child(row)
@@ -286,11 +288,19 @@ func _build_bolt(action_id: String) -> Button:
 	# tile's own left edge instead of sitting centred under its keycap.
 	bolt.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bolt.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-	bolt.tooltip_text = BOLT_TOOLTIP % "on"
+	bolt.tooltip_text = _bolt_tooltip(action_id, false)
 	_apply_bolt_style(bolt)
 	bolt.toggled.connect(_on_quick_cast_toggled.bind(action_id))
 	quick_cast_buttons[action_id] = bolt
 	return bolt
+
+
+# The bolt means a different thing under a turn action, which has no target to pick.
+func _bolt_tooltip(action_id: String, quick: bool) -> String:
+	var state: String = "off" if quick else "on"
+	if HotkeySettings.slot_of(action_id) < 0:
+		return TURN_BOLT_TOOLTIP % state
+	return BOLT_TOOLTIP % state
 
 
 func _apply_bolt_style(button: Button) -> void:
@@ -441,7 +451,7 @@ func _render_bolt(action_id: String) -> void:
 		return
 	var quick: bool = _source.is_quick_cast(action_id)
 	bolt.button_pressed = quick
-	bolt.tooltip_text = BOLT_TOOLTIP % ("off" if quick else "on")
+	bolt.tooltip_text = _bolt_tooltip(action_id, quick)
 
 
 func _render_capture_label() -> void:

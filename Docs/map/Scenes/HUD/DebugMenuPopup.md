@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/DebugMenuPopup.gd` — `class_name DebugMenuPopup` extends `PanelContainer`
 
-`821` lines · [back to the map](../../../CODEBASE_MAP.md)
+`825` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Tester-only tool palette for the battle scene. Every button here is a *request*: it emits `debug_command_requested` upward and the turn loop performs the mutati…
 
@@ -60,91 +60,92 @@ Constants:
 - L90 `CORNER_RADIUS: int = 0` — Square corners (0 px): the panel and the hover tooltip slabs are one flat surface.
 - L92 `BORDER_WIDTH: int = 2` — Accent border width, shared with the hover tooltip slab (HudTooltipTheme.tres).
 - L96 `TAB_FONT_SIZE: int = 12` — Tab header size. The theme's 16 px does not fit five headers in the panel's width: the last two were clipped into a scrolling strip, where they could not be cli…
-- L97 `ROW_SEPARATION: int = 5`
-- L98 `BUTTON_MIN_SIZE: Vector2 = Vector2(0.0, 26.0)`
-- L101 `PANEL_BG: Color = Color(0.07, 0.08, 0.11, 0.97)` — Palette lifted from SkillTooltipPopup so the tools read as part of the HUD.
-- L102 `PANEL_BORDER: Color = Color(0.45, 0.78, 0.95, 0.5)`
-- L103 `TITLE_COLOR: Color = Color(0.55, 0.86, 1.0)`
-- L104 `SECTION_COLOR: Color = Color(0.62, 0.72, 0.85)`
-- L105 `READOUT_COLOR: Color = Color(0.80, 0.85, 0.93)`
-- L106 `OVERFLOW_COLOR: Color = Color(1.0, 0.55, 0.45)`
-- L107 `READY_COLOR: Color = Color(0.55, 1.0, 0.68)`
-- L108 `LOCKED_COLOR: Color = Color(1.0, 0.72, 0.35)`
+- L99 `TAB_PADDING: float = 5.0` — The palette fits five tabs into 336 px, so its tabs keep a tighter horizontal padding than the options window's.
+- L100 `ROW_SEPARATION: int = 5`
+- L101 `BUTTON_MIN_SIZE: Vector2 = Vector2(0.0, 26.0)`
+- L104 `PANEL_BG: Color = Color(0.07, 0.08, 0.11, 0.97)` — Palette lifted from SkillTooltipPopup so the tools read as part of the HUD.
+- L105 `PANEL_BORDER: Color = Color(0.45, 0.78, 0.95, 0.5)`
+- L106 `TITLE_COLOR: Color = Color(0.55, 0.86, 1.0)`
+- L107 `SECTION_COLOR: Color = Color(0.62, 0.72, 0.85)`
+- L108 `READOUT_COLOR: Color = Color(0.80, 0.85, 0.93)`
+- L109 `OVERFLOW_COLOR: Color = Color(1.0, 0.55, 0.45)`
+- L110 `READY_COLOR: Color = Color(0.55, 1.0, 0.68)`
+- L111 `LOCKED_COLOR: Color = Color(1.0, 0.72, 0.35)`
 
 State:
-- L114 `display_label: Label` — The live display readout on the Screen tab, and the three buttons that move the window, all exposed so tooling can read and click the real controls rather than…
-- L115 `next_monitor_button: Button`
-- L116 `portrait_button: Button`
-- L117 `reset_window_button: Button`
-- L120 `oversampling_buttons: Dictionary = {}` — The Font oversampling row, keyed by the factor each button forces (0.0 = the shipped policy), exposed for the same reason: a real click is the only proof the ro…
-- L124 `_status_label: Label`
-- L125 `_hand_label: Label`
-- L126 `_deck_label: Label`
-- L127 `_turn_label: Label`
-- L128 `_hand_cap_label: Label`
-- L129 `_target_selector: OptionButton`
-- L130 `_tier_selector: OptionButton`
-- L131 `_value_spin: SpinBox`
-- L132 `_close_button: Button`
-- L135 `header: HBoxContainer` — The header bar, which doubles as the drag handle: exposed so tooling can move the panel with a real pointer drag instead of poking its offsets.
-- L136 `_dragging: bool = false`
-- L139 `_gated_buttons: Array[Button] = []`
-- L140 `_target_entries: Array[Dictionary] = []`
-- L142 `_target_labels: PackedStringArray = PackedStringArray()`
-- L145 `_flags_hint: Label`
-- L146 `_flags_list: VBoxContainer`
-- L147 `_flag_labels: PackedStringArray = PackedStringArray()`
-- L148 `_flag_toggles: Dictionary[String, CheckButton] = {}`
+- L117 `display_label: Label` — The live display readout on the Screen tab, and the three buttons that move the window, all exposed so tooling can read and click the real controls rather than…
+- L118 `next_monitor_button: Button`
+- L119 `portrait_button: Button`
+- L120 `reset_window_button: Button`
+- L123 `oversampling_buttons: Dictionary = {}` — The Font oversampling row, keyed by the factor each button forces (0.0 = the shipped policy), exposed for the same reason: a real click is the only proof the ro…
+- L127 `_status_label: Label`
+- L128 `_hand_label: Label`
+- L129 `_deck_label: Label`
+- L130 `_turn_label: Label`
+- L131 `_hand_cap_label: Label`
+- L132 `_target_selector: OptionButton`
+- L133 `_tier_selector: OptionButton`
+- L134 `_value_spin: SpinBox`
+- L135 `_close_button: Button`
+- L138 `header: HBoxContainer` — The header bar, which doubles as the drag handle: exposed so tooling can move the panel with a real pointer drag instead of poking its offsets.
+- L139 `_dragging: bool = false`
+- L142 `_gated_buttons: Array[Button] = []`
+- L143 `_target_entries: Array[Dictionary] = []`
+- L145 `_target_labels: PackedStringArray = PackedStringArray()`
+- L148 `_flags_hint: Label`
+- L149 `_flags_list: VBoxContainer`
+- L150 `_flag_labels: PackedStringArray = PackedStringArray()`
+- L151 `_flag_toggles: Dictionary[String, CheckButton] = {}`
 
 Public API:
-- L173-195 `refresh(snapshot: Dictionary, targets: Array[Dictionary]) -> void` — Pushes live readouts and the unit list down from the scene. Called whenever the state changes (every action, every turn), never by this panel itself. turn/wave/…
-- L200-209 `set_gameplay_enabled(enabled: bool) -> void` — Enables or greys out every state-mutating tool. The scene locks the panel while the game is animating and unlocks it as soon as it waits for a player action.
-- L212-213 `is_open() -> bool`
-- L216-217 `open_menu() -> void`
-- L220-222 `close_menu() -> void`
-- L225-229 `toggle_menu() -> void`
-- L234-245 `show_tab(title: String) -> bool` — Selects a tab by its title. Tooling seam: the UI snapshot runner captures each tab, and a tester can jump straight to one.
-- L255-258 `refresh_display(snapshot: Dictionary) -> void` — Pushes the window's live display state down from the scene: which monitor it is on and what shape that monitor and the window are, the scale the canvas is drawn…
+- L176-198 `refresh(snapshot: Dictionary, targets: Array[Dictionary]) -> void` — Pushes live readouts and the unit list down from the scene. Called whenever the state changes (every action, every turn), never by this panel itself. turn/wave/…
+- L203-212 `set_gameplay_enabled(enabled: bool) -> void` — Enables or greys out every state-mutating tool. The scene locks the panel while the game is animating and unlocks it as soon as it waits for a player action.
+- L215-216 `is_open() -> bool`
+- L219-220 `open_menu() -> void`
+- L223-225 `close_menu() -> void`
+- L228-232 `toggle_menu() -> void`
+- L237-248 `show_tab(title: String) -> bool` — Selects a tab by its title. Tooling seam: the UI snapshot runner captures each tab, and a tester can jump straight to one.
+- L258-261 `refresh_display(snapshot: Dictionary) -> void` — Pushes the window's live display state down from the scene: which monitor it is on and what shape that monitor and the window are, the scale the canvas is drawn…
 
 Private:
-- L153-164 `_init`
-- L263-271 `_seat_above_bottom_left`
-- L277-289 `_move_by`
-- L292-302 `_apply_chrome`
-- L305-345 `_build_layout`
-- L350-397 `_build_cards_tab`
-- L400-435 `_build_resources_tab`
-- L438-489 `_build_units_tab`
-- L495-527 `_build_screen_tab`
-- L533-541 `_build_flags_tab`
-- L546-561 `_rebuild_flags`
-- L564-588 `_build_flag_rows`
-- L591-595 `_sync_flag_values`
-- L598-607 `_flag_enabled`
-- L610-618 `_flag_tooltip`
-- L621-625 `_on_flag_toggled`
-- L628-633 `_make_tab`
-- L636-642 `_make_label`
-- L645-646 `_make_section`
-- L649-654 `_make_row`
-- L658-666 `_make_gated_button`
-- L669-670 `_make_button`
-- L673-680 `_make_tool_button`
-- L683-704 `_display_text`
-- L707-708 `_make_unit_button`
-- L711-715 `_current_target_args`
-- L720-734 `_rebuild_targets`
-- L739-754 `_snap_int`
-- L757-765 `_snap_float`
-- L768-773 `_snap_vec`
-- L780-787 `_on_header_gui_input`
-- L790-791 `_on_close_pressed`
-- L794-795 `_on_action_pressed`
-- L798-799 `_on_display_tool_pressed`
-- L804-810 `_on_unit_action_pressed`
-- L813-817 `_on_spawn_custom_pressed`
+- L156-167 `_init`
+- L266-274 `_seat_above_bottom_left`
+- L280-292 `_move_by`
+- L295-305 `_apply_chrome`
+- L308-349 `_build_layout`
+- L354-401 `_build_cards_tab`
+- L404-439 `_build_resources_tab`
+- L442-493 `_build_units_tab`
+- L499-531 `_build_screen_tab`
+- L537-545 `_build_flags_tab`
+- L550-565 `_rebuild_flags`
+- L568-592 `_build_flag_rows`
+- L595-599 `_sync_flag_values`
+- L602-611 `_flag_enabled`
+- L614-622 `_flag_tooltip`
+- L625-629 `_on_flag_toggled`
+- L632-637 `_make_tab`
+- L640-646 `_make_label`
+- L649-650 `_make_section`
+- L653-658 `_make_row`
+- L662-670 `_make_gated_button`
+- L673-674 `_make_button`
+- L677-684 `_make_tool_button`
+- L687-708 `_display_text`
+- L711-712 `_make_unit_button`
+- L715-719 `_current_target_args`
+- L724-738 `_rebuild_targets`
+- L743-758 `_snap_int`
+- L761-769 `_snap_float`
+- L772-777 `_snap_vec`
+- L784-791 `_on_header_gui_input`
+- L794-795 `_on_close_pressed`
+- L798-799 `_on_action_pressed`
+- L802-803 `_on_display_tool_pressed`
+- L808-814 `_on_unit_action_pressed`
+- L817-821 `_on_spawn_custom_pressed`
 
-Uses: —
-Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
+Uses: HudOptionsChrome
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 

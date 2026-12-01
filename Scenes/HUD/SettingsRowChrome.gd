@@ -20,7 +20,6 @@ extends RefCounted
 const CONTROL_WIDTH: float = 190.0
 const CAPTION_SIZE: int = 12
 const VALUE_SIZE: int = 12
-const SECTION_SIZE: int = HotkeysTabView.SECTION_FONT_SIZE
 ## A switch tall enough to be a real pointer target beside a 12 px caption.
 const CHECK_SIZE: Vector2 = Vector2(22.0, 22.0)
 const STEP_BUTTON_SIZE: Vector2 = Vector2(26.0, 22.0)
@@ -52,15 +51,11 @@ const ARROW_INSET: float = 16.0
 #endregion
 
 #region Public Methods
-## Opens a group under a heading, the way the Hotkeys page opens one above its tiles.
+## Opens a group under a highlighted heading band, the way the Hotkeys page opens one above
+## its tiles. The band and its gap live in HudOptionsChrome, so every page of the window -
+## and the tab strips above them - draw the same heading.
 static func add_section(page: VBoxContainer, title: String) -> Label:
-	var label := Label.new()
-	label.text = title
-	label.add_theme_font_size_override("font_size", SECTION_SIZE)
-	label.add_theme_color_override("font_color", SECTION_COLOR)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	page.add_child(label)
-	return label
+	return HudOptionsChrome.add_section(page, title)
 
 
 ## Adds one setting row and returns it, so the caller puts its control in the column.

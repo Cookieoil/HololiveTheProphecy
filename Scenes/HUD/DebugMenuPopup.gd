@@ -94,6 +94,9 @@ const BORDER_WIDTH: int = 2
 ## two were clipped into a scrolling strip, where they could not be clicked at all - and one of
 ## them is the Screen tab, whose display tools are the reason to open the palette on a monitor.
 const TAB_FONT_SIZE: int = 12
+## The palette fits five tabs into 336 px, so its tabs keep a tighter horizontal padding
+## than the options window's.
+const TAB_PADDING: float = 5.0
 const ROW_SEPARATION: int = 5
 const BUTTON_MIN_SIZE: Vector2 = Vector2(0.0, 26.0)
 
@@ -337,6 +340,7 @@ func _build_layout() -> void:
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.add_theme_font_size_override("font_size", TAB_FONT_SIZE)
 	column.add_child(tabs)
+	HudOptionsChrome.style_tabs(tabs, TAB_PADDING)
 
 	_build_cards_tab(tabs)
 	_build_resources_tab(tabs)

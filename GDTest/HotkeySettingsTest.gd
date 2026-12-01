@@ -158,23 +158,40 @@ func test_an_explicit_binding_wins_over_the_physical_fallback() -> void:
 	assert_str(settings.action_for_event(shifted)).is_equal(BOARD)
 
 
-func test_quick_cast_is_per_slot_and_only_the_cast_slots_have_one() -> void:
+func test_quick_cast_is_per_slot_and_every_listed_action_has_one() -> void:
+	assert_int(HotkeySettings.CAST_ACTIONS.size()).is_equal(HotkeySettings.ACTIONS.size())
 	var settings: HotkeySettings = _new_settings()
 	settings.set_quick_cast(CARD_1, true)
 	assert_bool(settings.is_quick_cast(CARD_1)).is_true()
 	assert_bool(settings.is_quick_cast(HotkeySettings.ACTION_CARD_2)).is_false()
 	assert_bool(settings.any_quick_cast()).is_true()
+	# The options window draws a bolt under every keycap, so a turn action has one too.
 	settings.set_quick_cast(BOARD, true)
-	assert_bool(settings.is_quick_cast(BOARD)).is_false()
-	assert_bool(HotkeySettings.has_quick_cast(BOARD)).is_false()
+	assert_bool(settings.is_quick_cast(BOARD)).is_true()
+	assert_bool(HotkeySettings.has_quick_cast(BOARD)).is_true()
 	assert_bool(HotkeySettings.has_quick_cast(ALLY_1)).is_true()
-	assert_int(HotkeySettings.CAST_ACTIONS.size()).is_equal(10)
 
 	settings.set_all_quick_cast(true)
 	for action_id: String in HotkeySettings.CAST_ACTIONS:
 		assert_bool(settings.is_quick_cast(action_id)).is_true()
 	settings.set_all_quick_cast(false)
 	assert_bool(settings.any_quick_cast()).is_false()
+
+
+## A turn action's toggle is stored with the slot, but it must never reach the keycap tooltip:
+## "Quick Cast: on" under End Turn would promise a second press the key never takes.
+func test_a_turn_action_stores_its_toggle_without_claiming_a_cast_mode() -> void:
+	var settings: HotkeySettings = _new_settings()
+	settings.set_quick_cast(BOARD, true)
+	assert_bool(settings.is_quick_cast(BOARD)).is_true()
+	var tooltip: String = HotkeySettings.action_tooltip(BOARD, settings.get_key(BOARD), true)
+	assert_bool(tooltip.contains("[F]")).is_true()
+	assert_bool(tooltip.contains("Quick Cast")).is_false()
+
+	var snapshot: Dictionary = settings.to_dict()
+	settings.set_quick_cast(BOARD, false)
+	settings.apply_dict(snapshot)
+	assert_bool(settings.is_quick_cast(BOARD)).is_true()
 
 
 func test_a_slot_action_id_round_trips_through_its_index() -> void:

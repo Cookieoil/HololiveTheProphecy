@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/HotkeysTabView.gd` — `class_name HotkeysTabView` extends `VBoxContainer`
 
-`523` lines · [back to the map](../../../CODEBASE_MAP.md)
+`533` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Hotkeys page of the options window: one keycap per action, with a quick-cast toggle underneath every slot that can cast or play something. View-only, like e…
 
@@ -25,99 +25,99 @@ Constants:
 - L40 `BOLT_BORDER_WIDTH: int = 1`
 - L41 `KEYCAP_FONT_SIZE: int = 15`
 - L42 `CAPTION_FONT_SIZE: int = 10`
-- L43 `SECTION_FONT_SIZE: int = 12`
-- L44 `TITLE_FONT_SIZE: int = 13`
-- L45 `BUTTON_STATES: Array[String]`
-- L48 `BOLT_STATES: Array[String]` — A toggle button draws `pressed` while it is on and `hover_pressed` while it is on *and* hovered, so both need a style or the lit chip loses its hover.
-- L50 `KEYCAP_BG: Color = Color(0.11, 0.14, 0.20, 1.0)`
-- L51 `KEYCAP_HOVER_BG: Color = Color(0.16, 0.21, 0.29, 1.0)`
-- L52 `KEYCAP_PRESSED_BG: Color = Color(0.09, 0.13, 0.19, 1.0)`
-- L53 `KEYCAP_BORDER: Color = Color(0.34, 0.62, 0.80, 0.9)`
-- L54 `KEYCAP_ACTIVE_BORDER: Color = Color(0.62, 0.88, 1.0)`
-- L55 `BOLT_BG: Color = Color(0.07, 0.09, 0.13, 1.0)`
-- L56 `BOLT_HOVER_BG: Color = Color(0.12, 0.17, 0.23, 1.0)`
-- L57 `BOLT_ON_BG: Color = Color(0.10, 0.26, 0.34, 1.0)`
-- L58 `BOLT_BORDER: Color = Color(0.26, 0.42, 0.54, 0.9)`
-- L59 `BOLT_HOVER_BORDER: Color = Color(0.45, 0.70, 0.88)`
-- L60 `BOLT_ON_BORDER: Color = Color(0.45, 0.95, 1.0)`
-- L67 `FOCUS_BORDER: Color = KEYCAP_ACTIVE_BORDER` — The ring a focused control draws, in the tone a hovered keycap already uses. It lives on this page because this is where the window's control chrome and its lit…
-- L68 `FOCUS_BORDER_WIDTH: int = 2`
-- L69 `TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR`
-- L70 `SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR`
-- L71 `CAPTION_COLOR: Color = Color(0.58, 0.66, 0.78)`
-- L72 `CAPTURE_COLOR: Color = Color(1.0, 0.75, 0.38)`
-- L74 `QUICK_CAST_ON_COLOR: Color = Color(0.45, 0.95, 1.0)` — A lit quick-cast chip is bright cyan; an off one reads as inert slate.
-- L75 `QUICK_CAST_OFF_COLOR: Color = Color(0.46, 0.55, 0.66)`
-- L76 `QUICK_CAST_OFF_HOVER_COLOR: Color = Color(0.66, 0.78, 0.90)`
-- L78 `PRIMARY_TITLE: String = "Primary Hotkeys"`
-- L80 `TAB_TITLE: String = "Hotkeys"` — The tab title, and the node name the TabContainer shows as the tab label.
-- L81 `OPTIONS_TITLE: String = "Quick Cast Options"`
-- L82 `QUICK_CAST_ALL_TEXT: String = "Quick Cast All"`
-- L83 `NORMAL_CAST_ALL_TEXT: String = "Normal Cast All"`
-- L84 `INDICATOR_TEXT: String = "Quick Cast With Indicator"`
-- L85 `SWITCH_ON_PRESS_TEXT: String`
-- L86 `CAPTURE_GLYPH: String = "…"`
-- L88 `BOLT_TOOLTIP: String` — Hover text for a quick-cast bolt. `%s` is the state the press would switch to.
-- L90 `OPTION_HINTS: Dictionary = {` — One line of why per option checkbox, keyed by its own label.
-- L94 `CAPTURE_PROMPT: String`
-- L95 `RESERVED_PROMPT: String`
-- L98 `QUICK_CAST_ICON: Texture2D` — Placeholder art for the quick-cast bolt, the same stand-in the mute buttons use.
+- L43 `BUTTON_STATES: Array[String]`
+- L46 `BOLT_STATES: Array[String]` — A toggle button draws `pressed` while it is on and `hover_pressed` while it is on *and* hovered, so both need a style or the lit chip loses its hover.
+- L48 `KEYCAP_BG: Color = Color(0.11, 0.14, 0.20, 1.0)`
+- L49 `KEYCAP_HOVER_BG: Color = Color(0.16, 0.21, 0.29, 1.0)`
+- L50 `KEYCAP_PRESSED_BG: Color = Color(0.09, 0.13, 0.19, 1.0)`
+- L51 `KEYCAP_BORDER: Color = Color(0.34, 0.62, 0.80, 0.9)`
+- L52 `KEYCAP_ACTIVE_BORDER: Color = Color(0.62, 0.88, 1.0)`
+- L53 `BOLT_BG: Color = Color(0.07, 0.09, 0.13, 1.0)`
+- L54 `BOLT_HOVER_BG: Color = Color(0.12, 0.17, 0.23, 1.0)`
+- L55 `BOLT_ON_BG: Color = Color(0.10, 0.26, 0.34, 1.0)`
+- L56 `BOLT_BORDER: Color = Color(0.26, 0.42, 0.54, 0.9)`
+- L57 `BOLT_HOVER_BORDER: Color = Color(0.45, 0.70, 0.88)`
+- L58 `BOLT_ON_BORDER: Color = Color(0.45, 0.95, 1.0)`
+- L65 `FOCUS_BORDER: Color = KEYCAP_ACTIVE_BORDER` — The ring a focused control draws, in the tone a hovered keycap already uses. It lives on this page because this is where the window's control chrome and its lit…
+- L66 `FOCUS_BORDER_WIDTH: int = 2`
+- L67 `CAPTION_COLOR: Color = Color(0.58, 0.66, 0.78)`
+- L68 `CAPTURE_COLOR: Color = Color(1.0, 0.75, 0.38)`
+- L70 `QUICK_CAST_ON_COLOR: Color = Color(0.45, 0.95, 1.0)` — A lit quick-cast chip is bright cyan; an off one reads as inert slate.
+- L71 `QUICK_CAST_OFF_COLOR: Color = Color(0.46, 0.55, 0.66)`
+- L72 `QUICK_CAST_OFF_HOVER_COLOR: Color = Color(0.66, 0.78, 0.90)`
+- L75 `TAB_TITLE: String = "Hotkeys"` — The tab title, and the node name the TabContainer shows as the tab label.
+- L76 `ALLY_GROUP_TITLE: String = "Allies & Ultimates"`
+- L77 `TURN_GROUP_TITLE: String = "Turn Actions"`
+- L78 `CARD_GROUP_TITLE: String = "Hand Cards"`
+- L79 `OPTIONS_TITLE: String = "Quick Cast Options"`
+- L80 `QUICK_CAST_ALL_TEXT: String = "Quick Cast All"`
+- L81 `NORMAL_CAST_ALL_TEXT: String = "Normal Cast All"`
+- L82 `INDICATOR_TEXT: String = "Quick Cast With Indicator"`
+- L83 `SWITCH_ON_PRESS_TEXT: String`
+- L84 `CAPTURE_GLYPH: String = "…"`
+- L86 `BOLT_TOOLTIP: String` — Hover text for a quick-cast bolt. `%s` is the state the press would switch to.
+- L89 `TURN_BOLT_TOOLTIP: String` — Hover text for a turn action's bolt. Those keys have no target to pick, so the flag is stored with the slot rather than promising a second press it will never t…
+- L91 `OPTION_HINTS: Dictionary = {` — One line of why per option button, keyed by its own label.
+- L97 `CAPTURE_PROMPT: String`
+- L98 `RESERVED_PROMPT: String`
+- L101 `QUICK_CAST_ICON: Texture2D` — Placeholder art for the quick-cast bolt, the same stand-in the mute buttons use.
 
 State:
-- L103 `keycap_buttons: Dictionary = {}` — Keycap buttons, keyed by action id. Exposed so a test can click a real one.
-- L105 `quick_cast_buttons: Dictionary = {}` — Quick-cast toggles, keyed by action id (only the cast/play slots have one).
-- L106 `quick_cast_all_button: Button`
-- L107 `normal_cast_all_button: Button`
-- L108 `indicator_check: CheckBox`
-- L109 `switch_card_check: CheckBox`
-- L110 `capture_label: Label`
-- L114 `_source: HotkeySettings`
-- L115 `_capturing_action: String = ""`
-- L116 `_hint_override: String = ""`
-- L119 `_syncing: bool = false`
+- L106 `keycap_buttons: Dictionary = {}` — Keycap buttons, keyed by action id. Exposed so a test can click a real one.
+- L108 `quick_cast_buttons: Dictionary = {}` — Quick-cast toggles, keyed by action id (only the cast/play slots have one).
+- L109 `quick_cast_all_button: Button`
+- L110 `normal_cast_all_button: Button`
+- L111 `indicator_check: CheckBox`
+- L112 `switch_card_check: CheckBox`
+- L113 `capture_label: Label`
+- L117 `_source: HotkeySettings`
+- L118 `_capturing_action: String = ""`
+- L119 `_hint_override: String = ""`
+- L122 `_syncing: bool = false`
 
 Public API:
-- L139-143 `refresh(settings: HotkeySettings) -> void` — Pushes a snapshot (HotkeySettings) into the widgets without emitting any change signal, so a refresh from the scene is never mistaken for a player edit.
-- L147-148 `is_capturing() -> bool` — True while the page is waiting for the player to press a key.
-- L152-153 `capturing_action() -> String` — The action a capture is currently bound to, or `""` when none is.
-- L158-165 `cancel_capture() -> void` — Drops a capture without applying anything, so a key press outside the page is never swallowed.
-- L169-174 `keycap_for(action_id: String) -> Button` — The keycap button for one action, or null when the id is unknown.
-- L178-183 `quick_cast_for(action_id: String) -> Button` — The quick-cast toggle for one action, or null when it has none.
-- L188-195 `static make_focus_box() -> StyleBoxFlat` — The square ring a focused control draws, drawn on top of its own state box and outside its edge, so the control keeps its hit box and its fill and only gains an…
-- L201-207 `static attach_focus_ring(control: Control) -> void` — Makes one control reachable with a keyboard and a pad, and gives it the cue that shows where they are: the ring stylebox for a button-shaped control, and an out…
+- L142-146 `refresh(settings: HotkeySettings) -> void` — Pushes a snapshot (HotkeySettings) into the widgets without emitting any change signal, so a refresh from the scene is never mistaken for a player edit.
+- L150-151 `is_capturing() -> bool` — True while the page is waiting for the player to press a key.
+- L155-156 `capturing_action() -> String` — The action a capture is currently bound to, or `""` when none is.
+- L161-168 `cancel_capture() -> void` — Drops a capture without applying anything, so a key press outside the page is never swallowed.
+- L172-177 `keycap_for(action_id: String) -> Button` — The keycap button for one action, or null when the id is unknown.
+- L181-186 `quick_cast_for(action_id: String) -> Button` — The quick-cast toggle for one action, or null when it has none.
+- L191-198 `static make_focus_box() -> StyleBoxFlat` — The square ring a focused control draws, drawn on top of its own state box and outside its edge, so the control keeps its hit box and its fill and only gains an…
+- L204-210 `static attach_focus_ring(control: Control) -> void` — Makes one control reachable with a keyboard and a pad, and gives it the cue that shows where they are: the ring stylebox for a button-shaped control, and an out…
 
 Private:
-- L123-126 `_init`
-- L129-133 `_notification`
-- L211-227 `_build_layout`
-- L230-239 `_build_bulk_row`
-- L242-250 `_build_group`
-- L253-275 `_build_tile`
-- L278-293 `_build_bolt`
-- L296-314 `_apply_bolt_style`
-- L317-322 `_bolt_fill`
-- L325-330 `_bolt_edge`
-- L333-346 `_apply_keycap_style`
-- L349-354 `_keycap_fill`
-- L357-360 `_keycap_edge`
-- L365-376 `_mark_slider_focus`
-- L379-385 `_make_bulk_button`
-- L388-393 `_make_check`
-- L396-400 `_make_spacer`
-- L403-409 `_make_label`
-- L412-422 `_render`
-- L425-435 `_render_keycap`
-- L438-444 `_render_bolt`
-- L447-454 `_render_capture_label`
-- L457-460 `_begin_capture`
-- L465-492 `_input`
-- L495-499 `_on_keycap_pressed`
-- L502-505 `_on_quick_cast_toggled`
-- L508-509 `_on_quick_cast_all_pressed`
-- L512-515 `_on_indicator_toggled`
-- L518-521 `_on_switch_on_press_toggled`
+- L126-129 `_init`
+- L132-136 `_notification`
+- L214-229 `_build_layout`
+- L232-241 `_build_bulk_row`
+- L244-252 `_build_group`
+- L255-277 `_build_tile`
+- L280-295 `_build_bolt`
+- L299-303 `_bolt_tooltip`
+- L306-324 `_apply_bolt_style`
+- L327-332 `_bolt_fill`
+- L335-340 `_bolt_edge`
+- L343-356 `_apply_keycap_style`
+- L359-364 `_keycap_fill`
+- L367-370 `_keycap_edge`
+- L375-386 `_mark_slider_focus`
+- L389-395 `_make_bulk_button`
+- L398-403 `_make_check`
+- L406-410 `_make_spacer`
+- L413-419 `_make_label`
+- L422-432 `_render`
+- L435-445 `_render_keycap`
+- L448-454 `_render_bolt`
+- L457-464 `_render_capture_label`
+- L467-470 `_begin_capture`
+- L475-502 `_input`
+- L505-509 `_on_keycap_pressed`
+- L512-515 `_on_quick_cast_toggled`
+- L518-519 `_on_quick_cast_all_pressed`
+- L522-525 `_on_indicator_toggled`
+- L528-531 `_on_switch_on_press_toggled`
 
-Uses: DebugMenuPopup, HotkeySettings
-Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Uses: HotkeySettings, HudOptionsChrome
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: res://Scenes/BattleScene/Assets/icon2.png
 

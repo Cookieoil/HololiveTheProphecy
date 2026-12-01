@@ -89,6 +89,6 @@ Private:
 - L383-388 `_read_msaa`
 
 Uses: —
-Used by: Core/Graphics/DisplayModePlan.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayModePlanTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/GraphicsSettingsTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/DisplayWindowBackend.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd
+Used by: Core/Graphics/DisplayModePlan.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayModePlanTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/GraphicsSettingsTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/DisplayWindowBackend.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 

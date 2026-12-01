@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SoundTabView.gd` — `class_name SoundTabView` extends `VBoxContainer`
 
-`311` lines · [back to the map](../../../CODEBASE_MAP.md)
+`312` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Sound page of the options window: one row per audio bus, with the readout the reference options screen shows, a mute button beside each slider, and the two…
 
@@ -45,24 +45,24 @@ Public API:
 Private:
 - L70-73 `_init`
 - L89-109 `_build_layout`
-- L112-161 `_build_channel_row`
-- L164-169 `_make_check`
-- L172-178 `_make_label`
-- L181-186 `_bus_title`
-- L189-194 `_slider_for`
-- L197-202 `_mute_button_for`
-- L205-217 `_apply_volumes`
-- L220-235 `_apply_mutes`
-- L238-243 `_apply_readout`
-- L246-255 `_style_mute_button`
-- L258-267 `_percent_of`
-- L270-280 `_truthy`
-- L285-290 `_on_slider_changed`
-- L293-297 `_on_mute_toggled`
-- L300-303 `_on_mute_all_toggled`
-- L306-309 `_on_mute_unfocused_toggled`
+- L112-162 `_build_channel_row`
+- L165-170 `_make_check`
+- L173-179 `_make_label`
+- L182-187 `_bus_title`
+- L190-195 `_slider_for`
+- L198-203 `_mute_button_for`
+- L206-218 `_apply_volumes`
+- L221-236 `_apply_mutes`
+- L239-244 `_apply_readout`
+- L247-256 `_style_mute_button`
+- L259-268 `_percent_of`
+- L271-281 `_truthy`
+- L286-291 `_on_slider_changed`
+- L294-298 `_on_mute_toggled`
+- L301-304 `_on_mute_all_toggled`
+- L307-310 `_on_mute_unfocused_toggled`
 
-Uses: AudioSettings, DebugMenuPopup, SettingsRowChrome
+Uses: AudioSettings, DebugMenuPopup, HudOptionsChrome, SettingsRowChrome
 Used by: GDTest/AudioSystemTest.gd, Scenes/HUD/SettingsPopup.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleScene/Assets/icon2.png
 

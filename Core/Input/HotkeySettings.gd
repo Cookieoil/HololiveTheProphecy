@@ -54,10 +54,13 @@ const ACTIONS: PackedStringArray = [
 	ACTION_CARD_1, ACTION_CARD_2, ACTION_CARD_3, ACTION_CARD_4,
 	ACTION_CARD_5, ACTION_CARD_6, ACTION_CARD_7,
 ]
-## The actions a quick-cast toggle applies to: everything that selects a target or
-## plays a card. Convert, End Turn and the settings key have nothing to quick-cast.
+## The actions a quick-cast toggle applies to: every slot the options window lists, so the
+## Hotkeys page draws one bolt under every keycap. On a turn action the flag is a stored
+## preference only - Convert, End Turn and the settings key have no target to pick and
+## already fire on a single press.
 const CAST_ACTIONS: PackedStringArray = [
 	ACTION_ALLY_1, ACTION_ALLY_2, ACTION_ALLY_3,
+	ACTION_CONVERT, ACTION_END_TURN, ACTION_SETTINGS,
 	ACTION_CARD_1, ACTION_CARD_2, ACTION_CARD_3, ACTION_CARD_4,
 	ACTION_CARD_5, ACTION_CARD_6, ACTION_CARD_7,
 ]
@@ -234,8 +237,8 @@ func is_quick_cast(action_id: String) -> bool:
 	return _to_bool(_quick_cast.get(action_id, DEFAULT_QUICK_CAST), DEFAULT_QUICK_CAST)
 
 
-## Sets one slot's quick-cast toggle. An action without a toggle (Convert, End
-## Turn, the settings key) is ignored rather than inventing one.
+## Sets one slot's quick-cast toggle. An id outside `CAST_ACTIONS` is ignored rather than
+## inventing a slot the options window does not draw.
 func set_quick_cast(action_id: String, enabled: bool) -> void:
 	if has_quick_cast(action_id):
 		_quick_cast[action_id] = enabled
@@ -382,7 +385,10 @@ static func action_hint(action_id: String) -> String:
 static func action_tooltip(action_id: String, keycode: Key, quick_cast: bool) -> String:
 	var state: String = UNBOUND_TITLE if keycode == KEY_NONE else format_keycode(keycode)
 	var cast: String = ""
-	if has_quick_cast(action_id):
+	# Only a slot that picks a target has a cast mode to report: a turn action's toggle is a
+	# stored preference, and saying "Quick Cast: on" under End Turn would promise a step the
+	# key does not take.
+	if has_quick_cast(action_id) and slot_of(action_id) >= 0:
 		cast = "\nQuick Cast: %s" % ("on" if quick_cast else "off")
 	return "%s [%s]\n%s%s" % [action_title(action_id), state, action_hint(action_id), cast]
 

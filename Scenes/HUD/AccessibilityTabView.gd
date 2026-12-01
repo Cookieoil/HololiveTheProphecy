@@ -55,7 +55,7 @@ var _syncing: bool = false
 #region Lifecycle Methods
 func _init() -> void:
 	name = TAB_TITLE
-	add_theme_constant_override("separation", SettingsRowChrome.ROW_SEPARATION)
+	add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
 	_build_layout()
 #endregion
 
@@ -106,6 +106,7 @@ func _build_intensity_row() -> void:
 	intensity_slider.max_value = 100.0
 	intensity_slider.step = 1.0
 	SettingsRowChrome.attach_focus_ring(intensity_slider)
+	HudOptionsChrome.style_slider(intensity_slider)
 	intensity_slider.custom_minimum_size = Vector2(SLIDER_MIN_WIDTH, 0.0)
 	intensity_slider.tooltip_text = tip
 	intensity_slider.value_changed.connect(_on_intensity_changed)
