@@ -131,6 +131,31 @@ func _apply_preview(locale: String) -> void:
 	preview_heading.text = "%s · %s" % [native, heading]
 	preview_tags.text = _sample_text(sample, "tags")
 	preview_body.text = _sample_text(sample, "body")
+	_apply_face(locale)
+
+
+# The three preview controls take a copy of the theme's chain with this script's own face first.
+# `体`, `言` and `直` are one codepoint each whose glyph differs per CJK script, so the chain the
+# rest of the interface draws with mixes the Japanese and Chinese faces inside one sentence - and
+# on Windows the two Regular cuts are different weights, which is what made half of it look
+# blurred. The copy is local to this page on purpose: the game has no other CJK copy, and
+# reassigning the fallbacks of the shared project chain stalls the engine at runtime.
+func _apply_face(locale: String) -> void:
+	var theme: Theme = ThemeDB.get_project_theme()
+	if theme == null:
+		return
+	var normal: Font = FontFallbackPlan.ordered(
+		theme.get_font(&"normal_font", FontFallbackPlan.RICH_TEXT_TYPE) as FontVariation, locale
+	)
+	var bold: Font = FontFallbackPlan.ordered(
+		theme.get_font(&"bold_font", FontFallbackPlan.RICH_TEXT_TYPE) as FontVariation, locale
+	)
+	if normal == null or bold == null:
+		return
+	preview_heading.add_theme_font_override(&"font", normal)
+	preview_tags.add_theme_font_override(&"font", normal)
+	preview_body.add_theme_font_override(&"normal_font", normal)
+	preview_body.add_theme_font_override(&"bold_font", bold)
 
 
 func _make_label(size: int, color: Color) -> Label:

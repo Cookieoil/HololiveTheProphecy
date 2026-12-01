@@ -160,6 +160,56 @@ func test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void
 	await _frames(SETTLE_FRAMES)
 
 
+## The preview takes a copy of the theme's chain with the chosen script's face first, and the
+## chain the rest of the window draws with is left alone. `体` is a different glyph in Japanese
+## and Chinese, so a chain that always tried Japanese first drew most of a Simplified Chinese
+## sentence out of `Yu Gothic` and the rest out of `Microsoft YaHei` - two families whose Regular
+## cuts are different weights, which is what made the preview read as half of it blurred.
+##
+## The pick is Japanese: the runner may have no Chinese family at all, and a script it cannot draw
+## is reported by `UiFontCoverageTest` rather than rendered here.
+func test_the_preview_draws_with_the_chosen_scripts_own_face() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	assert_bool(await _pick(scene, "ja")).is_true()
+	var view: GeneralTabView = popup.general_view
+	assert_object(view).is_not_null()
+	if view == null:
+		return
+	var theme: Theme = ThemeDB.get_project_theme()
+	assert_object(theme).is_not_null()
+	if theme == null:
+		return
+	var shipped: Font = theme.get_font(&"normal_font", FontFallbackPlan.RICH_TEXT_TYPE)
+	assert_bool(view.preview_heading.get_theme_font(&"font") != shipped).override_failure_message(
+		"the preview still draws with the window's own chain"
+	).is_true()
+	assert_bool(view.preview_body.get_theme_font(&"bold_font") != theme.get_font(
+		&"bold_font", FontFallbackPlan.RICH_TEXT_TYPE
+	)).override_failure_message("a [b] run still draws with the window's own chain").is_true()
+	assert_str(_face_order(view.preview_heading.get_theme_font(&"font"))).is_equal("ja,ko,sc,tc")
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_str(_face_order(shipped)).override_failure_message(
+		"the page rewrote the chain the rest of the window draws with"
+	).is_equal("ja,ko,sc,tc")
+
+
+# The platform scripts a font tries, in order, with the bundled symbol layer left out - it
+# carries the star and the arrow, not a CJK script.
+func _face_order(font: Font) -> String:
+	var order: PackedStringArray = PackedStringArray()
+	var chain: FontVariation = font as FontVariation
+	if chain == null:
+		return ""
+	for layer: Font in chain.fallbacks:
+		var script_id: StringName = FontFallbackPlan.script_of(layer)
+		if script_id != &"":
+			order.append(String(script_id))
+	return ",".join(order)
+
+
 func _pick(scene: BattleScene, locale: String) -> bool:
 	var popup: SettingsPopup = scene.settings_popup
 	if not UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button)):

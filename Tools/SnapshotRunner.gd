@@ -205,6 +205,7 @@ func _capture_general_tab(scene: BattleScene) -> void:
 	scene.settings_popup.general_view.language_dropdown.close()
 	await _settle()
 	await _capture_general_preview(scene, "ja", "05j_settings_preview_japanese.png")
+	await _capture_general_preview(scene, "zh_CN", "05k_settings_preview_chinese.png")
 	await _capture_general_preview(scene, LanguageSettings.DEFAULT_LOCALE, "")
 
 

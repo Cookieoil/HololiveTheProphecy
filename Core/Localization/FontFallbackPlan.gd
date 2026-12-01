@@ -37,6 +37,17 @@ const MARK_FONT_PATH: String = "res://Data/Fonts/NotoSansMath-Regular.ttf"
 const UI_WEIGHT: int = 600
 ## The weight a `[b]` run draws at, because a bold run is a separate font in a theme.
 const BOLD_WEIGHT: int = 700
+## The weight a CJK fallback layer is asked for by the ordinary chain. The platform families
+## ship a Regular and a Bold cut and nothing between, so asking for the Latin chain's 600
+## snaps every translated line to Bold; 400 is the cut that exists. It is not the thin cut it
+## used to be either: `Yu Gothic UI`, which now leads the Japanese list, resolves its 400 to
+## the Medium face, where plain `Yu Gothic` resolved a Regular that dissolved into the
+## background at 12-14 px.
+const SYSTEM_WEIGHT: int = 400
+## The weight a `[b]` run's CJK layer is asked for. Measured: a layer left at its 400 default
+## drew `[b]偶像[/b]` exactly like `偶像`, because the variation's own weight never reached
+## the platform face.
+const SYSTEM_BOLD_WEIGHT: int = 700
 ## Script ids of every bundled face's own coverage, in the order the coverage test checks
 ## them.
 const BUNDLED_SCRIPTS: Array[StringName] = [&"latin_vi", &"cyrillic", &"symbols"]
@@ -47,8 +58,8 @@ const SYSTEM_SCRIPTS: Array[StringName] = [&"ja", &"ko", &"sc", &"tc"]
 ## the other scripts normally instead of the whole interface failing.
 const SYSTEM_FAMILIES: Dictionary = {
 	&"ja": [
-		"Yu Gothic", "Meiryo", "MS Gothic", "Noto Sans CJK JP", "Hiragino Sans",
-		"Noto Sans JP",
+		"Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic", "Noto Sans CJK JP",
+		"Hiragino Sans", "Noto Sans JP",
 	],
 	&"ko": [
 		"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR",
@@ -121,11 +132,64 @@ static func families_for(script_id: StringName) -> PackedStringArray:
 
 ## A ready fallback layer for one script: a `SystemFont` the engine resolves against the
 ## platform, so the theme carries no CJK bytes of its own.
-static func system_layer(script_id: StringName) -> SystemFont:
+##
+## `weight` is asked of the platform face itself. A `SystemFont` left at its own default
+## declares nothing, so a layer under a 700-weight variation still drew the Regular cut.
+static func system_layer(script_id: StringName, weight: int = SYSTEM_WEIGHT) -> SystemFont:
 	var layer := SystemFont.new()
 	layer.font_names = families_for(script_id)
+	layer.font_weight = weight
 	layer.allow_system_fallback = true
 	return layer
+
+
+## The order the CJK layers are tried for `locale`, the language's own face first.
+##
+## Han unification is why this exists: `体`, `言`, `直` and `骨` are one codepoint each with a
+## different glyph in every CJK script, so a chain that always tries Japanese first drew most
+## of a Simplified Chinese sentence out of the Japanese face and the rest out of the Chinese
+## one. On Windows the two ends landed in different families at different weights, which read
+## as half the sentence being blurred.
+static func scripts_for_locale(locale: String) -> Array[StringName]:
+	var language: String = locale.to_lower()
+	if language.begins_with("ja"):
+		return _leading_with(&"ja")
+	if language.begins_with("ko"):
+		return _leading_with(&"ko")
+	if language.begins_with("zh"):
+		return _leading_with(&"tc" if _is_traditional(language) else &"sc")
+	return _leading_with(&"ja")
+
+
+## Which script a fallback layer was built for, or an empty id for a layer that is not one of
+## the platform's CJK layers (the bundled symbols face, say).
+static func script_of(layer: Font) -> StringName:
+	var platform_layer: SystemFont = layer as SystemFont
+	if platform_layer == null:
+		return &""
+	for script_id: StringName in SYSTEM_SCRIPTS:
+		if platform_layer.font_names == families_for(script_id):
+			return script_id
+	return &""
+
+
+## `chain` with its CJK layers reordered for `locale`, as a new font.
+##
+## The chain it came from is left exactly as it was. A page hands this copy to the controls that
+## draw another script, so a window previewing ten languages does not have to rewrite the font
+## every other control in the tree is drawing with - which is not a detail: measured, reassigning
+## the fallbacks of the shared project chain stalls the engine for minutes on a machine whose
+## font set is slow to enumerate, where building this copy is free.
+static func ordered(chain: FontVariation, locale: String) -> FontVariation:
+	if chain == null:
+		return null
+	var copy := FontVariation.new()
+	copy.base_font = chain.base_font
+	copy.variation_opentype = chain.variation_opentype
+	copy.variation_embolden = chain.variation_embolden
+	copy.opentype_features = chain.opentype_features
+	copy.fallbacks = _in_order(chain.fallbacks, scripts_for_locale(locale))
+	return copy
 
 
 ## The characters of `script_id`'s sample that `font` cannot draw. An empty answer means
@@ -143,4 +207,50 @@ static func missing_codepoints(font: Font, script_id: StringName) -> PackedStrin
 		if not font.has_char(code):
 			missing.append(sample.substr(index, 1))
 	return missing
+#endregion
+
+
+#region Private Methods
+# The declared order with one script moved to the front: every layer is kept, so the result is
+# a permutation of SYSTEM_SCRIPTS and never a shorter chain.
+static func _leading_with(first: StringName) -> Array[StringName]:
+	var order: Array[StringName] = [first]
+	for script_id: StringName in SYSTEM_SCRIPTS:
+		if script_id != first:
+			order.append(script_id)
+	return order
+
+
+static func _is_traditional(language: String) -> bool:
+	return (
+		language.contains("tw") or language.contains("hk")
+		or language.contains("mo") or language.contains("hant")
+	)
+
+
+# The bundled symbol layer stays where it is - it carries the star and the arrow, and it is
+# not a CJK face - and the platform layers follow it in `order`. A layer the order does not
+# name is kept at the end rather than dropped, so an extra family in a hand-built theme is
+# reordered instead of lost.
+static func _in_order(layers: Array[Font], order: Array[StringName]) -> Array[Font]:
+	var ordered: Array[Font] = []
+	var carried: Dictionary = {}
+	for layer: Font in layers:
+		var script_id: StringName = script_of(layer)
+		if script_id == &"":
+			ordered.append(layer)
+		else:
+			carried[script_id] = layer
+	for script_id: StringName in order:
+		var raw: Variant = carried.get(script_id)
+		if not (raw is Font):
+			continue
+		var leading: Font = raw
+		ordered.append(leading)
+		carried.erase(script_id)
+	for raw: Variant in carried.values():
+		if raw is Font:
+			var leftover: Font = raw
+			ordered.append(leftover)
+	return ordered
 #endregion

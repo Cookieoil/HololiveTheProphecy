@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/GeneralTabView.gd` — `class_name GeneralTabView` extends `VBoxContainer`
 
-`190` lines · [back to the map](../../../CODEBASE_MAP.md)
+`215` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The General page of the options window: the interface language and the sample words it draws. View-only, like every other page here: it renders the LanguageSett…
 
@@ -41,14 +41,15 @@ Private:
 - L89-99 `_build_language_row`
 - L102-118 `_build_preview_block`
 - L121-124 `_build_note`
-- L127-133 `_apply_preview`
-- L136-142 `_make_label`
-- L148-159 `_make_body`
-- L162-172 `_preview_box`
-- L175-180 `_sample_text`
-- L185-188 `_on_language_selected`
+- L127-134 `_apply_preview`
+- L143-158 `_apply_face`
+- L161-167 `_make_label`
+- L173-184 `_make_body`
+- L187-197 `_preview_box`
+- L200-205 `_sample_text`
+- L210-213 `_on_language_selected`
 
-Uses: CanvasDropdown, HudOptionsChrome, LanguageSettings, SettingsRowChrome
+Uses: CanvasDropdown, FontFallbackPlan, HudOptionsChrome, LanguageSettings, SettingsRowChrome
 Used by: GDTest/GeneralTabPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

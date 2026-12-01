@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GeneralTabPlaytestTest.gd` — `class_name GeneralTabPlaytestTest` extends `GdUnitTestSuite`
 
-`241` lines · [back to the map](../../CODEBASE_MAP.md)
+`291` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the General page the way a player reaches it: the window opens on it, the language list is opened with a real click, an entry is taken from the list the d…
 
@@ -27,16 +27,18 @@ Public API:
 - L52-73 `test_the_window_opens_on_the_general_page() -> void` — The window opens on the page a player looking for the language would start from, and the words on it are the shipped sample copy for English.
 - L78-125 `test_the_player_picks_a_language_from_the_list() -> void` — The list a player opens holds every shipped language, fits the window it is drawn over, and the entry the pointer lands on is the language the preview redraws i…
 - L131-160 `test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void` — Apply keeps the choice - the record's file names the language and the next window reads it back - and Restore Defaults puts English back without closing the win…
+- L171-196 `test_the_preview_draws_with_the_chosen_scripts_own_face() -> void` — The preview takes a copy of the theme's chain with the chosen script's face first, and the chain the rest of the window draws with is left alone. `体` is a diffe…
 
 Private:
-- L163-186 `_pick`
-- L189-208 `_open`
-- L211-215 `_dismiss_consent`
-- L218-223 `_wait_for_player_action`
-- L226-228 `_frames`
-- L231-239 `_remove_tree`
+- L201-210 `_face_order`
+- L213-236 `_pick`
+- L239-258 `_open`
+- L261-265 `_dismiss_consent`
+- L268-273 `_wait_for_player_action`
+- L276-278 `_frames`
+- L281-289 `_remove_tree`
 
-Uses: BattleScene, GameState, GeneralOptionBinding, GeneralTabView, LanguageSettings, SettingsPopup, TelemetryConsent, UiInteractionDriver
+Uses: BattleScene, FontFallbackPlan, GameState, GeneralOptionBinding, GeneralTabView, LanguageSettings, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

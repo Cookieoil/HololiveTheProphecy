@@ -63,6 +63,11 @@ func refresh() -> void:
 ## Points the engine at the stored locale. Called after every preview and after a
 ## rollback, so the words on screen and the locale the engine would translate with are
 ## never two different languages.
+##
+## The page draws its own sample with the chosen script's face
+## (Scenes/HUD/GeneralTabView.gd); the chain every other control draws with is left alone,
+## because the game has no other CJK copy and rewriting that chain at runtime stalls the
+## engine on a machine whose font set is slow to enumerate.
 func apply_locale() -> void:
 	TranslationServer.set_locale(settings.locale)
 #endregion
