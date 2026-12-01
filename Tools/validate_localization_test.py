@@ -96,11 +96,16 @@ def write_catalog(locale: str, entries: list[dict]) -> None:
     write(f"Data/Localization/{locale}.po", localization.render_po(locale, converted))
 
 
-def mark_fuzzy(locale: str, key: str) -> None:
-    """Inserts the ``#, fuzzy`` flag above an entry, the way a re-merge would."""
+def mark_flag(locale: str, key: str, flag: str) -> None:
+    """Inserts a ``#, <flag>`` line above an entry, the way a gettext tool would."""
     path = WORK / f"Data/Localization/{locale}.po"
     text = path.read_text(encoding="utf-8")
-    path.write_text(text.replace(f'msgctxt "{key}"', f'#, fuzzy\nmsgctxt "{key}"', 1), encoding="utf-8")
+    path.write_text(text.replace(f'msgctxt "{key}"', f'#, {flag}\nmsgctxt "{key}"', 1), encoding="utf-8")
+
+
+def mark_fuzzy(locale: str, key: str) -> None:
+    """Inserts the ``#, fuzzy`` flag above an entry, the way a re-merge would."""
+    mark_flag(locale, key, "fuzzy")
 
 
 # ------------------------------------------------------------------- a clean tree
@@ -159,6 +164,24 @@ mark_fuzzy("ja", "skill.striker_1.desc")
 code, output = run()
 check("a fuzzy entry is skipped, not failed", code == 0, output)
 check("a fuzzy entry is reported as such", re.search(r"ja\s+\d+/\d+.*1 fuzzy", output) is not None, output)
+
+
+# ------------------------------------------- a gettext flag is metadata, not a verdict
+# Weblate and Crowdin attach `#, c-format` to exactly the strings that carry `%d`. Treating
+# any flag as "no translation here" both hid a broken token from this gate and reported a
+# finished locale as 0% translated.
+scene()
+translate("ja", "skill.striker_1.desc", "Deal damage. %d cards left.")
+mark_flag("ja", "skill.striker_1.desc", "c-format")
+code, output = run()
+check("a c-format flag does not hide a dropped [Value]", code == 1 and "game token" in output, output)
+
+scene()
+translate("ja", "skill.striker_1.desc", "Deal [Value] damage. %d cards left.")
+mark_flag("ja", "skill.striker_1.desc", "c-format")
+code, output = run()
+check("a c-format entry counts as translated",
+      code == 0 and re.search(r"ja\s+1/\d+ translated", output) is not None, output)
 
 
 # ------------------------------------------------------------------ structural drift

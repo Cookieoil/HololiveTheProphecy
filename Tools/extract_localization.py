@@ -12,7 +12,9 @@ Weblate/Crowdin always pull the copy the merge actually shipped.
 
 ``--check`` is the CI guard: it re-renders in memory and compares against the committed
 files, so a data edit that forgot to regenerate the catalogs fails the build instead of
-leaving translators working from text the game no longer shows.
+leaving translators working from text the game no longer shows. For a ``<locale>.po`` the
+comparison is on the *entries* rather than the bytes, because the bytes belong to whatever
+editor the translator used - see ``_describes_sources``.
 
 Exit codes: 0 up to date (or written), 1 stale under ``--check``.
 """
@@ -32,6 +34,10 @@ def build(root: pathlib.Path) -> dict[str, str]:
     Returning the whole set rather than writing as it goes is what lets ``--check`` be
     the same code path as the write: a guard that computes the answer differently from
     the writer is a guard that can disagree with it.
+
+    A catalog that already exists is read first, so the regeneration can hand back the
+    header its tooling added and every block whose string did not move. A sync should land
+    as a diff for the one string that changed, not for all ten files.
     """
     json_dir = root / localization.DEFAULT_JSON_DIR
     locales_dir = root / localization.DEFAULT_LOCALIZATION_DIR
@@ -40,13 +46,44 @@ def build(root: pathlib.Path) -> dict[str, str]:
     )
     generated = {str(locales_dir.relative_to(root) / localization.POT_NAME): localization.render_pot(sources)}
     for locale in localization.read_locales(str(root / localization.LOCALE_SETTINGS_PATH)):
-        existing: list[dict] = []
-        path = locales_dir / f"{locale}.po"
-        if path.is_file():
-            existing = localization.parse_po(path.read_text(encoding="utf-8"))
-        merged = localization.merge_catalog(existing, sources)
-        generated[str(path.relative_to(root))] = localization.render_po(locale, merged)
+        path = locales_dir / f"{locale}{localization.PO_EXTENSION}"
+        existing = path.read_text(encoding="utf-8") if path.is_file() else ""
+        merged = localization.merge_catalog(localization.parse_po(existing), sources)
+        generated[str(path.relative_to(root))] = localization.render_po(
+            locale, merged, localization.parse_header(existing)
+        )
     return generated
+
+
+def _describes_sources(current: str, expected: str) -> bool:
+    """True when a committed catalog answers the same strings as the freshly generated one.
+
+    ``--check`` exists to catch a data edit that forgot to regenerate the catalogs, not to
+    police how a translator's editor wrote the file. Crowdin, Weblate and Poedit each stamp
+    their own header, re-wrap long lines at their own column and leave translator notes
+    behind, so comparing bytes failed a pull request whose translations were perfect - and
+    the only way a contributor could clear it was to regenerate, which throws that work
+    away. Comparing entries keeps the guard and drops the false alarm.
+    """
+    return localization.skeleton(localization.parse_po(current)) == localization.skeleton(
+        localization.parse_po(expected)
+    )
+
+
+def _up_to_date(relative: str, current: str | None, expected: str, check: bool) -> bool:
+    """True when the committed file already satisfies this run.
+
+    A missing file is never up to date. An identical file always is. Anything else is up to
+    date only under ``--check``, where a ``.po`` is judged on the entries it describes; the
+    ``.pot`` is generated text no translator touches, so it stays byte-for-byte.
+    """
+    if current is None:
+        return False
+    if current == expected:
+        return True
+    if not check or not relative.endswith(localization.PO_EXTENSION):
+        return False
+    return _describes_sources(current, expected)
 
 
 def run(root: pathlib.Path, check: bool) -> int:
@@ -56,7 +93,7 @@ def run(root: pathlib.Path, check: bool) -> int:
     for relative, text in generated.items():
         path = root / relative
         current = path.read_text(encoding="utf-8") if path.is_file() else None
-        if current == text:
+        if _up_to_date(relative, current, text, check):
             print(f"  ok      {relative}")
             continue
         if check:
@@ -64,7 +101,7 @@ def run(root: pathlib.Path, check: bool) -> int:
             stale.append(relative)
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="\n")
         print(f"  wrote   {relative}")
     if stale:
         print(

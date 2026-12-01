@@ -58,9 +58,16 @@ def _load_pot(root: pathlib.Path) -> tuple[list[dict], list[str]]:
 
 
 def _check_translation(locale: str, key: str, source: str, entry: dict) -> list[str]:
-    """Token and BBCode problems in one translated entry, empty unless it is translated."""
+    """Token and BBCode problems in one translated entry, empty unless it is translated.
+
+    Only ``fuzzy`` skips the checks, because only ``fuzzy`` means the text is unconfirmed
+    and therefore not shown. Every other flag is metadata a tool attached - ``c-format``
+    sits on exactly the strings that contain ``%d`` - so treating any flag as "no
+    translation here" both hid a broken token from the gate and reported a finished locale
+    as 0% done.
+    """
     target = entry.get("msgstr", "")
-    if not target or entry.get("flags"):
+    if not target or "fuzzy" in entry.get("flags", []):
         return []
     problems = [f"{locale}: '{key}' {issue}" for issue in localization.check_invariants(source, target)]
     problems += [f"{locale}: '{key}' {issue}" for issue in localization.check_bbcode(target)]

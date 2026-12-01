@@ -49,8 +49,8 @@ static func build_card_on_ally_data(
 	if not is_merged and skill.merged_description.strip_edges() != "":
 		var no_blocks: Array[SkillEffect] = []
 		var merged_preview := _substitute_tokens(
-			skill.merged_description, skill_val, state, no_blocks, ally,
-			tooltip_catalog, MUTED_ICON_SIZE
+			_localized(skill, "merged_desc", skill.merged_description), skill_val, state, no_blocks,
+			ally, tooltip_catalog, MUTED_ICON_SIZE
 		)
 		body_lines.append("\n[color=%s][font_size=12]%s[/font_size][/color]" % [COL_MUTED, merged_preview])
 

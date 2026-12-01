@@ -27,10 +27,26 @@ const CATALOG: String = (
 	+ "\"Pioche une carte.\"\n"
 	+ "\n"
 	+ "#, fuzzy\n"
+	+ "#, c-format\n"
 	+ "msgctxt \"skill.striker_2.desc\"\n"
 	+ "msgid \"Heal 3.\"\n"
 	+ "msgstr \"Soigne 3.\"\n"
 	+ "\n"
+	+ "msgctxt \"ui.options.title\"\n"
+	+ "msgid \"SETTINGS\"\n"
+	+ "msgstr \"RÉGLAGES\"\n"
+	+ "\n"
+	+ "#, fuzzy\n"
+	+ "#| msgid \"Old source text.\"\n"
+	+ "msgctxt \"skill.striker_3.desc\"\n"
+	+ "msgid \"Break 4 Shield.\"\n"
+	+ "msgstr \"Brise 4 boucliers.\"\n"
+)
+
+## A catalog saved by an editor that writes a byte-order mark, with no header block in front
+## of it - so the mark sits directly on the first `msgctxt` the parser has to read.
+const BOM_CATALOG: String = (
+	TranslationLoader.BOM
 	+ "msgctxt \"ui.options.title\"\n"
 	+ "msgid \"SETTINGS\"\n"
 	+ "msgstr \"RÉGLAGES\"\n"
@@ -80,6 +96,27 @@ func test_a_fuzzy_entry_is_not_registered() -> void:
 	assert_str(TranslationLoader.translate_key("skill.striker_2.desc", "Heal 3.")).is_equal("Heal 3.")
 
 
+## A `#, fuzzy` entry also carries a `#| msgid` line, which is what a re-merge writes to
+## show the source it replaced. Only a `#,` line may set the flag: letting any other comment
+## clear it is how a stale translation ends up in front of a player.
+func test_a_fuzzy_entry_with_a_previous_msgid_is_not_registered() -> void:
+	_write(true)
+	TranslationLoader.load_all(SCRATCH_DIR, PackedStringArray(["xx"]))
+	TranslationServer.set_locale("xx")
+	assert_str(TranslationLoader.translate_key("skill.striker_3.desc", "Break 4 Shield.")).is_equal(
+		"Break 4 Shield."
+	)
+
+
+## A byte-order mark is not whitespace to `strip_edges`, so a parser that does not drop it
+## reads the first line as garbage and loses the entry that line belonged to.
+func test_a_byte_order_mark_does_not_hide_the_first_entry() -> void:
+	_write_text(BOM_CATALOG)
+	TranslationLoader.load_all(SCRATCH_DIR, PackedStringArray(["xx"]))
+	TranslationServer.set_locale("xx")
+	assert_str(TranslationLoader.translate_key("ui.options.title", "SETTINGS")).is_equal("RÉGLAGES")
+
+
 ## A catalog with no translations registers nothing, so `load_all` reports that honestly
 ## rather than counting ten empty files as a successful load.
 func test_an_untranslated_catalog_registers_nothing() -> void:
@@ -118,11 +155,14 @@ func test_the_shipped_catalogs_parse() -> void:
 
 
 func _write(translated: bool) -> void:
-	var path: String = SCRATCH_DIR.path_join("xx.po")
-	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	_write_text(CATALOG if translated else _untranslated())
+
+
+func _write_text(text: String) -> void:
+	var file: FileAccess = FileAccess.open(SCRATCH_DIR.path_join("xx.po"), FileAccess.WRITE)
 	if file == null:
 		return
-	file.store_string(CATALOG if translated else _untranslated())
+	file.store_string(text)
 	file.close()
 
 

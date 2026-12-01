@@ -93,6 +93,9 @@ check("adjacent chunks join into one value", multi["msgid"] == "line one\nline t
 check("a multi-line translation joins too", multi["msgstr"] == "translated\ntoo", repr(multi["msgstr"]))
 check("fuzzy is read off the entry",
       "fuzzy" in localization.parse_po('#, fuzzy\nmsgctxt "k"\nmsgid "a"\nmsgstr "b"\n')[0]["flags"])
+check("two flag lines accumulate",
+      localization.parse_po(
+          '#, fuzzy\n#, c-format\nmsgctxt "k"\nmsgid "a"\nmsgstr "b"\n')[0]["flags"] == ["fuzzy", "c-format"])
 
 long_source = "word " * 40
 long_text = localization.render_po("fr", [
@@ -156,6 +159,92 @@ check("a mismatched close is reported", bool(localization.check_bbcode("[b]x[/i]
 check("a close with no opener is reported", bool(localization.check_bbcode("x[/b]")))
 check("an unknown tag is reported", bool(localization.check_bbcode("[bold]x[/bold]")))
 check("plain text has no problem", not localization.check_bbcode("just words"))
+
+
+# ------------------------------------------------- the tokens a literal-led source uses
+# `[8 + Highest Card in Hand]` starts with a digit, not a capitalised word, and used to be
+# invisible to every check - so a translation could drop it and still pass the gate.
+check("a literal-led bracket expression is a token",
+      localization.tokens_of("Deal [8 + Highest Card in Hand] damage.") == ["[8 + Highest Card in Hand]"])
+check("a literal-led bracket expression is not read as BBCode",
+      not localization.check_bbcode("Deal [8 + Highest Card in Hand] damage."))
+check("a dropped literal-led bracket expression is reported",
+      bool(localization.check_invariants(
+          "Draw 2 cards. Deal [8 + Highest Card in Hand] True Damage to an enemy.",
+          "Draw 2 cards. Deal True Damage to an enemy.")))
+check("a translated literal-led bracket expression passes",
+      not localization.check_invariants(
+          "Deal [8 + Highest Card in Hand] True Damage to an enemy.",
+          "敵に [8 + Highest Card in Hand] のトゥルーダメージ。"))
+check("prose percent is not a printf specifier", not localization.tokens_of("100% of the time"))
+check("a literal percent in a translation is not a specifier",
+      not localization.check_invariants("Deal 5 damage.", "5% of the damage dealt."))
+check("a real percent conversion is still a specifier",
+      localization.tokens_of("100%% done") == ["%%"])
+
+# Named tokens are substituted by name, so word order is the translator's business.
+check("reordering two named [Value] phrases passes",
+      not localization.check_invariants(
+          "Gain [Value / 2 + 1] Shield. Deal [Value / 2] damage to an ally.",
+          "Ally [Value / 2] damage. Gain [Value / 2 + 1] Shield."))
+check("duplicating a named phrase is still reported",
+      bool(localization.check_invariants("Gain [Value] Shield.", "Gain [Value] and [Value] Shield.")))
+check("reordering two icon tokens passes",
+      not localization.check_invariants("{icon:gloom} then {icon:shield}",
+                                        "{icon:shield} then {icon:gloom}"))
+check("reordering printf specifiers is still reported",
+      bool(localization.check_invariants("%d then %s", "%s then %d")))
+
+
+# ------------------------------------------------------------ what a translator's file is
+quoted_chunks = (
+    'msgctxt "k"\n'
+    'msgid "Er sagte \\"Hallo\\" und dann noch mehr Text."\n'
+    'msgstr ""\n'
+    '"Er sagte \\"Hallo\\""\n'
+    '" und mehr."\n'
+)
+check("a chunk ending in an escaped quote keeps its quote",
+      localization.parse_po(quoted_chunks)[0]["msgstr"] == 'Er sagte "Hallo" und mehr.',
+      repr(localization.parse_po(quoted_chunks)[0]["msgstr"]))
+
+check("a byte-order mark does not hide the first line",
+      localization.parse_po("\ufeff" + 'msgctxt "k"\nmsgid "a"\nmsgstr "b"\n')[0]["msgctxt"] == "k")
+
+check("a generated header carries no extras", localization.parse_header(text) == [])
+check("a tool's header fields are kept",
+      localization.parse_header(
+          '# x\nmsgid ""\nmsgstr ""\n"Language: ja\\n"\n"X-Generator: Crowdin 2026.1\\n"\n\n'
+          'msgctxt "k"\nmsgid "a"\nmsgstr ""\n') == ['"X-Generator: Crowdin 2026.1\\n"'])
+check("the skeleton is the key/source shape",
+      localization.skeleton(localization.parse_po(text)) == [("skill.striker_1.desc", "Deal [Value] damage.")])
+
+check("an entry carries the block it was written in",
+      localization.parse_po(text)[0]["raw"][0] == "#. Skill striker_1.")
+
+# A sync must hand an unchanged block back byte-for-byte, or every in-flight translation
+# pull request rebases against a file the sync re-wrapped for no reason.
+one_source = [{"key": "skill.striker_1.desc", "source": "Deal [Value] damage.",
+               "comment": "Skill striker_1.", "reference": "Data/json/skills.json"}]
+check("an unchanged block round-trips byte-for-byte",
+      localization.render_po("ja", localization.merge_catalog(localization.parse_po(text), one_source)) == text)
+moved_note = localization.merge_catalog(
+    localization.parse_po(text),
+    [dict(one_source[0], comment="A different note.")])
+check("a moved translator note drops the stale block", moved_note[0]["raw"] == [])
+check("a moved translator note does not un-translate the entry", moved_note[0]["flags"] == [])
+
+
+# --------------------------------------------------------- a flag is not a translation state
+check("a fuzzy flag a translator set survives a merge",
+      localization.merge_catalog(
+          [{"msgctxt": "a", "msgid": "Alpha", "msgstr": "Aaa", "flags": ["fuzzy"], "raw": []}],
+          [sources[0]])[0]["flags"] == ["fuzzy"])
+check("a non-fuzzy gettext flag is not a translation state",
+      localization.completeness([{"msgstr": "x", "flags": ["c-format"]}])
+      == {"total": 1, "translated": 1, "fuzzy": 0, "untranslated": 0})
+check("c-format is not counted as fuzzy",
+      localization.completeness([{"msgstr": "x", "flags": ["c-format"]}])["fuzzy"] == 0)
 
 
 # ------------------------------------------------------------------ the record
