@@ -3,12 +3,12 @@
 
 `380` lines · [back to the map](../../CODEBASE_MAP.md)
 
-> Locks the top-bar hover tooltips (HudTooltip) and the slab they are drawn on (the tooltip theme in HudTooltipTheme.tres). Every icon in the bar is the same plac…
+> Locks the top-bar hover tooltips (HudTooltip) and the slab they are drawn on (the project theme in UiTheme.tres, which also carries the interface's font chain).…
 
 Constants:
 - L15 `SCENE_PATH: String`
 - L16 `SCRIPT_PATH: String = "res://Scenes/HUD/HudTooltip.gd"`
-- L17 `THEME_PATH: String = "res://Scenes/HUD/HudTooltipTheme.tres"`
+- L17 `THEME_PATH: String = "res://Scenes/HUD/UiTheme.tres"`
 - L19 `THEME_SETTING: String = "gui/theme/custom"` — Project setting that puts the theme in charge of the engine's tooltip popup.
 - L21 `TOOLTIP_DELAY_SETTING: String = "gui/timers/tooltip_delay_sec"` — Project setting for how long a hover has to last before the tooltip appears.
 - L23 `THEME_TYPE: String = "TooltipPanel"` — Theme type and item the engine's tooltip popup asks for its background.
@@ -41,5 +41,5 @@ Private:
 
 Uses: DebugMenuPopup, HudTooltip, HudTooltipOverlay, SkillTooltipPopup
 Used by: —
-Loads: res://Scenes/BattleScene/BattleScene.tscn, res://Scenes/HUD/HudTooltip.gd, res://Scenes/HUD/HudTooltipTheme.tres
+Loads: res://Scenes/BattleScene/BattleScene.tscn, res://Scenes/HUD/HudTooltip.gd, res://Scenes/HUD/UiTheme.tres
 

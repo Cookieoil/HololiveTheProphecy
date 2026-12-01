@@ -32,6 +32,13 @@ const BBC_TAG_NAMES: PackedStringArray = [
 ]
 ## Explicit token palette: {icon:id} / {kw:id} / {icon_only:id}.
 const TOKEN_PATTERN: String = "\\{(icon_only|icon|kw):([A-Za-z0-9_\\- ]+)\\}"
+
+## The two shapes a prose keyword is matched in. A spaced script is bounded by a letter or
+## digit on each side, which is what `\b` does for English and what keeps "Gloom" from
+## linking inside "Glooms"; a CJK sentence has no spaces at all, so a keyword written in it
+## has to match as a plain substring or it never links.
+const BOUNDED_PATTERN: String = "(?<![\\p{L}\\p{N}])(%s)(?![\\p{L}\\p{N}])"
+const UNBOUNDED_PATTERN: String = "(%s)"
 const TAG_OPEN: String = "img"
 const TAG_CLOSE: String = "[/img]"
 #endregion
@@ -193,7 +200,7 @@ func _apply_keyword_links(text: String, icon_size: int) -> String:
 	if pattern == "":
 		return text
 	var keyword_rx: RegEx = RegEx.new()
-	if keyword_rx.compile("(?i)\\b(%s)\\b" % pattern) != OK:
+	if keyword_rx.compile("(?i)(?:%s)" % pattern) != OK:
 		return text
 
 	var out: String = ""
@@ -244,7 +251,7 @@ func _link_plain_run(
 	for match_result: RegExMatch in matches:
 		out += run.substr(cursor, match_result.get_start() - cursor)
 		var matched_text: String = match_result.get_string(0)
-		var entry: TooltipIconEntry = _lookup_index(index, match_result.get_string(1))
+		var entry: TooltipIconEntry = _entry_for_match(match_result, index)
 		if entry == null:
 			out += matched_text
 		else:
@@ -252,6 +259,19 @@ func _link_plain_run(
 		cursor = match_result.get_end()
 	out += run.substr(cursor)
 	return out
+
+
+# The keyword a match named. Both match shapes are one alternation, so the entry is
+# whichever capture group actually holds text; a bounded branch leaves the other empty.
+func _entry_for_match(match_result: RegExMatch, index: Dictionary[String, TooltipIconEntry]) -> TooltipIconEntry:
+	for group: int in range(1, match_result.get_group_count() + 1):
+		var captured: String = match_result.get_string(group)
+		if captured.is_empty():
+			continue
+		var entry: TooltipIconEntry = _lookup_index(index, captured)
+		if entry != null:
+			return entry
+	return null
 
 
 func _lookup_index(index: Dictionary[String, TooltipIconEntry], key: String) -> TooltipIconEntry:
@@ -279,10 +299,37 @@ func _build_keyword_pattern(index: Dictionary[String, TooltipIconEntry]) -> Stri
 	for key: String in index.keys():
 		keys.append(key)
 	keys.sort_custom(_is_longer_key)
-	var parts: PackedStringArray = PackedStringArray()
+	var spaced: PackedStringArray = PackedStringArray()
+	var unspaced: PackedStringArray = PackedStringArray()
 	for key: String in keys:
-		parts.append(_escape_regex(key))
-	return "|".join(parts)
+		if _has_unspaced_script(key):
+			unspaced.append(_escape_regex(key))
+		else:
+			spaced.append(_escape_regex(key))
+	var branches: PackedStringArray = PackedStringArray()
+	if not spaced.is_empty():
+		branches.append(BOUNDED_PATTERN % "|".join(spaced))
+	if not unspaced.is_empty():
+		branches.append(UNBOUNDED_PATTERN % "|".join(unspaced))
+	return "|".join(branches)
+
+
+# A script written without spaces between words: Han, Kana and Hangul. A keyword in one of
+# those cannot be bounded by its neighbours, because its neighbours are letters too.
+static func _has_unspaced_script(text: String) -> bool:
+	for index: int in range(text.length()):
+		if _is_unspaced_codepoint(text.unicode_at(index)):
+			return true
+	return false
+
+
+static func _is_unspaced_codepoint(code: int) -> bool:
+	return (code >= 0x3040 and code <= 0x30FF) \
+		or (code >= 0x3400 and code <= 0x4DBF) \
+		or (code >= 0x4E00 and code <= 0x9FFF) \
+		or (code >= 0xAC00 and code <= 0xD7AF) \
+		or (code >= 0xF900 and code <= 0xFAFF) \
+		or (code >= 0x20000 and code <= 0x2FA1F)
 
 
 static func _is_longer_key(a: String, b: String) -> bool:

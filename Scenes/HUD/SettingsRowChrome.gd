@@ -74,6 +74,7 @@ static func add_row(page: VBoxContainer, caption: String, tooltip: String) -> HB
 	label.add_theme_font_size_override("font_size", CAPTION_SIZE)
 	label.add_theme_color_override("font_color", CAPTION_COLOR)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(label)
 	return row

@@ -129,7 +129,6 @@ func test_existing_bbcode_and_image_paths_are_never_rewritten() -> void:
 func test_output_is_consumed_by_a_rich_text_label() -> void:
 	var catalog: TooltipIconCatalog = _fresh_catalog()
 	var formatted: String = catalog.format_description("Inflict 2 Gloom on it.")
-
 	var label: RichTextLabel = RichTextLabel.new()
 	label.bbcode_enabled = true
 	label.text = formatted
@@ -139,6 +138,48 @@ func test_output_is_consumed_by_a_rich_text_label() -> void:
 	# Tags were consumed by the parser (no raw BBCode left in the visible text).
 	assert_bool(parsed.contains("[img")).is_false()
 	assert_str(parsed).contains("Gloom")
+
+
+# A catalog carrying one extra prose keyword, so a script the shipped samples do not cover
+# can be exercised without touching a shared .tres.
+func _catalog_with_keyword(label: String) -> TooltipIconCatalog:
+	var catalog: TooltipIconCatalog = TooltipIconCatalog.new()
+	var entry: TooltipIconEntry = TooltipIconEntry.new()
+	entry.id = label.to_lower()
+	entry.display_name = label
+	entry.match_plain_keyword = true
+	entry.icon = null
+	entry.use_custom_color = true
+	entry.keyword_color = Color("#C084FC")
+	catalog.entries.append(entry)
+	return catalog
+
+
+## A CJK sentence has no spaces, so a translated keyword inside one has to match as a
+## substring: the `\b` boundary a Latin keyword relies on never fires between two Han
+## characters, and the keyword silently stopped linking in every translation.
+func test_a_han_keyword_links_inside_a_sentence_without_spaces() -> void:
+	var catalog: TooltipIconCatalog = _catalog_with_keyword("傷害")
+	var out: String = catalog.format_description("敵1体に3の傷害を与える。")
+	assert_str(out).contains("[color=#c084fc]傷害[/color]")
+
+
+## The same for a katakana keyword sitting inside kana prose.
+func test_a_kana_keyword_links_inside_prose() -> void:
+	var catalog: TooltipIconCatalog = _catalog_with_keyword("リジェネ")
+	var out: String = catalog.format_description("味方全員にリジェネを付与する")
+	assert_str(out).contains("リジェネ[/color]")
+
+
+## A keyword written with accents links, and still refuses to link inside a longer word:
+## the two things the ASCII boundary already got right for English.
+func test_an_accented_keyword_links_and_stays_whole_word() -> void:
+	var catalog: TooltipIconCatalog = _catalog_with_keyword("Régénération")
+	var linked: String = catalog.format_description("Gagnez 3 Régénération.")
+	assert_bool(linked.contains("[/color]")).is_true()
+	var inside_word: String = catalog.format_description("Régénérations en cours.")
+	assert_bool(inside_word.contains("[/color]")).is_false()
+
 
 
 func test_formatter_threads_the_catalog_into_the_tooltip_body() -> void:

@@ -88,7 +88,11 @@ signal cancelled()
 
 #region Constants
 const PANEL_WIDTH: float = 560.0
-const PANEL_HEIGHT: float = 520.0
+## Tall enough for the tallest page's fold - the Hotkeys page's card bolts - after the
+## interface moved to a face whose line box is taller than the engine's own. It grew from
+## 520 for 16 px of headroom rather than by shrinking the page, because a translated page
+## needs that room too.
+const PANEL_HEIGHT: float = 536.0
 ## Screen space the panel keeps clear on every edge when the screen is smaller than it is.
 const VIEWPORT_MARGIN: float = 16.0
 const PADDING: int = 12
@@ -149,6 +153,7 @@ var _tabs: TabContainer
 var _dragging: bool = false
 var _dropdown_layer: CanvasLayer
 var _dropdown_host: Control
+var _column: VBoxContainer
 # True once the player has changed something, so the Apply button wears its
 # outline. Cleared when the window opens and when Apply is pressed.
 var _dirty: bool = false
@@ -255,6 +260,10 @@ func set_display_pages_visible(is_visible: bool) -> void:
 
 ## Shows the window with a snapshot of the current mix. Nothing has been changed
 ## yet, so the Apply button starts without its outline.
+##
+## The window is fitted to the screen and to its own content here, so a page whose
+## translated labels are longer than the English ones widens the window instead of
+## clipping the footer: Apply and Cancel are the only way out of it.
 func open_with(snapshot: Dictionary) -> void:
 	refresh(snapshot)
 	_set_dirty(false)
@@ -349,15 +358,23 @@ func _fit_to_viewport() -> void:
 	var screen: Vector2 = get_viewport_rect().size
 	if screen.x <= 0.0 or screen.y <= 0.0:
 		return
+	var wanted: Vector2 = Vector2(maxf(PANEL_WIDTH, _content_width()), PANEL_HEIGHT)
 	var target := Vector2(
-		minf(PANEL_WIDTH, maxf(0.0, screen.x - VIEWPORT_MARGIN * 2.0)),
-		minf(PANEL_HEIGHT, maxf(0.0, screen.y - VIEWPORT_MARGIN * 2.0))
+		minf(wanted.x, maxf(0.0, screen.x - VIEWPORT_MARGIN * 2.0)),
+		minf(wanted.y, maxf(0.0, screen.y - VIEWPORT_MARGIN * 2.0))
 	)
 	if not target.is_equal_approx(custom_minimum_size):
 		custom_minimum_size = target
 		_seat_centered()
 	_move_by(Vector2.ZERO, target)
 	_settle_on_screen.call_deferred()
+
+
+func _content_width() -> float:
+	if _column == null:
+		return PANEL_WIDTH
+	var inset: float = float((PADDING + BORDER_WIDTH) * 2)
+	return _column.get_combined_minimum_size().x + inset
 
 
 # The page's rows decide the panel's real size, not `_fit_to_viewport()`, so the clamp runs again
@@ -486,15 +503,15 @@ func _release_focus() -> void:
 
 
 func _build_layout() -> void:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", ROW_SEPARATION)
-	add_child(column)
+	_column = VBoxContainer.new()
+	_column.add_theme_constant_override("separation", ROW_SEPARATION)
+	add_child(_column)
 
-	column.add_child(_build_header())
+	_column.add_child(_build_header())
 
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(_tabs)
+	_column.add_child(_tabs)
 	HudOptionsChrome.style_tabs(_tabs)
 	# Never the engine's own focus box: it boxes the tab the window opens on, before the
 	# player has chosen anything.
@@ -508,7 +525,7 @@ func _build_layout() -> void:
 	_build_hotkeys_tab(_tabs)
 	_build_controller_tab(_tabs)
 
-	column.add_child(_build_footer())
+	_column.add_child(_build_footer())
 
 
 func _build_header() -> HBoxContainer:
