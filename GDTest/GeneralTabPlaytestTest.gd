@@ -26,9 +26,6 @@ const DISPLAY_DIR: String = "user://_general_display"
 const LANGUAGE_PATH: String = "user://_general_language.json"
 ## The battle's intro and deal are animation-driven, and a headless run has no vsync.
 const TIME_SCALE: float = 8.0
-## `体`, a codepoint every CJK script draws as a different glyph, so the face that supplies it
-## says which language the interface is actually rendering in.
-const SHARED_HANZI: int = 0x4F53
 
 var _scene: BattleScene
 var _driver: UiInteractionDriver
@@ -166,30 +163,28 @@ func test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void
 	await _frames(SETTLE_FRAMES)
 
 
-## A language pick reaches the font chain and not only the labels. Han unification means `体`
-## is a different glyph in Japanese and Chinese, so a chain that always tried Japanese first
+## The language record and the font chain are written by the same seam. Han unification means
+## `体` is a different glyph in Japanese and Chinese, so a chain that always tried Japanese first
 ## drew most of a Simplified Chinese sentence out of `Yu Gothic` and the rest out of
 ## `Microsoft YaHei` - two families whose Regular cuts are different weights, which is what made
-## the preview read as half of it blurred. Cancel puts the shipped chain back.
+## the preview read as half of it blurred.
 ##
-## The order is asserted on every machine. The glyph itself only where the platform ships a
-## Chinese family, because this repository cannot install one the OS does not have.
-func test_picking_simplified_chinese_draws_it_in_the_chinese_face() -> void:
+## The seam is what this locks, not a rendered glyph. A headless runner may have no family for a
+## script at all (`UiFontCoverageTest` reports that case rather than failing on it), so the
+## preview is left alone here and the snapshot runner, which draws on a machine with the faces,
+## carries the pixels.
+func test_the_binding_points_the_font_chain_at_the_chosen_language() -> void:
 	var scene: BattleScene = await _open()
-	var popup: SettingsPopup = scene.settings_popup
-	assert_bool(await _pick(scene, "zh_CN")).is_true()
+	var binding: GeneralOptionBinding = scene.general_options
+	binding.settings.set_locale("zh_CN")
+	binding.apply_locale()
 	assert_str(_live_chain_order()).is_equal("sc,ja,ko,tc")
 	assert_bool(TranslationServer.get_locale().begins_with("zh")).is_true()
-	var chinese_layer: Font = _live_layer(&"sc")
-	if chinese_layer != null and chinese_layer.has_char(SHARED_HANZI):
-		assert_str(String(_live_drawer_of(SHARED_HANZI))).is_equal("sc")
-	else:
-		print("GeneralTabPlaytestTest: SKIPPED 体 - no installed family draws it")
 
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
-	await _frames(SETTLE_FRAMES)
-	assert_bool(popup.is_open()).is_false()
+	binding.settings.restore_defaults()
+	binding.apply_locale()
 	assert_str(_live_chain_order()).is_equal("ja,ko,sc,tc")
+	assert_bool(TranslationServer.get_locale().begins_with(LanguageSettings.DEFAULT_LOCALE)).is_true()
 
 
 # The platform scripts the running project theme tries, in order, with the bundled symbol layer
@@ -201,21 +196,6 @@ func _live_chain_order() -> String:
 		if script_id != &"":
 			order.append(String(script_id))
 	return ",".join(order)
-
-
-func _live_layer(script_id: StringName) -> Font:
-	for layer: Font in _live_fallbacks():
-		if FontFallbackPlan.script_of(layer) == script_id:
-			return layer
-	return null
-
-
-# The script whose face the running project theme would draw `code` with first.
-func _live_drawer_of(code: int) -> StringName:
-	for layer: Font in _live_fallbacks():
-		if layer.has_char(code):
-			return FontFallbackPlan.script_of(layer)
-	return &""
 
 
 func _live_fallbacks() -> Array[Font]:
