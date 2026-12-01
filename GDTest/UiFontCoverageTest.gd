@@ -215,38 +215,43 @@ func test_a_locale_leads_with_its_own_face_and_keeps_every_other() -> void:
 			).is_true()
 
 
-## The layer that draws a shared codepoint follows the locale, which is the whole point: `体`
-## has to come out of the Chinese face in a Chinese interface and out of the Japanese face in a
-## Japanese one. Read from an uncached copy of the saved theme, so the project theme every other
-## test measures is left exactly as it shipped.
-##
-## The chain order is asserted on every machine; the glyph itself only where the platform ships
-## a family that can draw it, because this repository cannot install one the OS does not have.
-func test_applying_a_locale_moves_the_layer_that_draws_a_shared_character() -> void:
-	var local: Theme = ResourceLoader.load(
-		THEME_PATH, "Theme", ResourceLoader.CACHE_MODE_IGNORE
-	) as Theme
-	assert_object(local).is_not_null()
-	if local == null:
+## A copy of the chain leads with the locale's own face, and the chain it came from is left
+## exactly as it was. That second half is the load-bearing one: `体` has to come out of the
+## Chinese face in a Chinese preview *without* the font every other control in the window draws
+## with being rewritten while the window is open.
+func test_the_ordered_copy_leads_with_the_locale_and_leaves_the_original_alone() -> void:
+	var theme: Theme = _theme()
+	if theme == null:
 		return
+	var chain: FontVariation = _rich_text_font(theme, &"normal_font") as FontVariation
+	assert_object(chain).is_not_null()
+	if chain == null:
+		return
+	var before: String = _chain_order(chain)
 	var expected: Dictionary = {"zh_CN": "sc", "ja": "ja", "ko": "ko"}
 	for locale: String in expected.keys():
-		FontFallbackPlan.apply_locale(local, locale)
-		var chain: FontVariation = _rich_text_font(local, &"normal_font") as FontVariation
-		assert_object(chain).is_not_null()
-		if chain == null:
-			return
-		assert_str(_chain_order(chain)).override_failure_message(
-			"%s did not reorder the chain to its plan" % locale
+		var copy: FontVariation = FontFallbackPlan.ordered(chain, locale)
+		assert_object(copy).is_not_null()
+		if copy == null:
+			continue
+		assert_bool(copy != chain).override_failure_message(
+			"ordering the chain for %s handed back the shared chain" % locale
+		).is_true()
+		assert_int(copy.fallbacks.size()).is_equal(FontFallbackPlan.SYSTEM_SCRIPTS.size() + 1)
+		assert_str(_chain_order(copy)).override_failure_message(
+			"%s did not order the copy to its plan" % locale
 		).is_equal(_planned_order(locale))
 		var wanted: String = str(expected[locale])
-		var wanted_layer: Font = _layer_for(chain, wanted)
+		var wanted_layer: Font = _layer_for(copy, wanted)
 		if wanted_layer == null or not wanted_layer.has_char(SHARED_HANZI):
 			print("UiFontCoverageTest: SKIPPED %s - no installed family draws 体" % locale)
 			continue
-		assert_str(String(_drawer_of(chain, SHARED_HANZI))).override_failure_message(
+		assert_str(String(_drawer_of(copy, SHARED_HANZI))).override_failure_message(
 			"%s draws a shared Hanzi out of the wrong face" % locale
 		).is_equal(wanted)
+	assert_str(_chain_order(chain)).override_failure_message(
+		"ordering a copy rewrote the chain it came from"
+	).is_equal(before)
 
 
 # The platform scripts the chain tries, in order, with the bundled symbol layer left out - it

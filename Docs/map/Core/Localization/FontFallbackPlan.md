@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Localization/FontFallbackPlan.gd` — `class_name FontFallbackPlan` extends `RefCounted`
 
-`275` lines · [back to the map](../../../CODEBASE_MAP.md)
+`257` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The scripts the interface has to draw, and the font layers that carry them. The audience is the languages Steam players actually read, plus Vietnamese: English,…
 
@@ -29,17 +29,15 @@ Public API:
 - L138-143 `static system_layer(script_id: StringName, weight: int = SYSTEM_WEIGHT) -> SystemFont` — A ready fallback layer for one script: a `SystemFont` the engine resolves against the platform, so the theme carries no CJK bytes of its own. `weight` is asked…
 - L153-161 `static scripts_for_locale(locale: String) -> Array[StringName]` — The order the CJK layers are tried for `locale`, the language's own face first. Han unification is why this exists: `体`, `言`, `直` and `骨` are one codepoint each…
 - L166-173 `static script_of(layer: Font) -> StringName` — Which script a fallback layer was built for, or an empty id for a layer that is not one of the platform's CJK layers (the bundled symbols face, say).
-- L178-187 `static chains_of(theme: Theme) -> Array[FontVariation]` — Every weight-and-style chain the theme holds, each once. A theme shares one chain across all its text types, so reordering it here moves every label, button and…
-- L195-201 `static apply_locale(theme: Theme, locale: String) -> void` — Points every chain in `theme` at the face `locale` writes in. The layers themselves are untouched - this is the same chain in a different order - so no script l…
-- L206-218 `static missing_codepoints(font: Font, script_id: StringName) -> PackedStringArray` — The characters of `script_id`'s sample that `font` cannot draw. An empty answer means the face covers that script.
+- L183-192 `static ordered(chain: FontVariation, locale: String) -> FontVariation` — `chain` with its CJK layers reordered for `locale`, as a new font. The chain it came from is left exactly as it was. A page hands this copy to the controls that…
+- L197-209 `static missing_codepoints(font: Font, script_id: StringName) -> PackedStringArray` — The characters of `script_id`'s sample that `font` cannot draw. An empty answer means the face covers that script.
 
 Private:
-- L225-230 `_leading_with`
-- L233-237 `_is_traditional`
-- L240-246 `_remember`
-- L253-273 `_in_order`
+- L216-221 `_leading_with`
+- L224-228 `_is_traditional`
+- L235-255 `_in_order`
 
 Uses: —
-Used by: GDTest/GeneralTabPlaytestTest.gd, GDTest/LanguageSettingsTest.gd, GDTest/UiFontCoverageTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Tools/gen_ui_theme.gd
+Used by: GDTest/GeneralTabPlaytestTest.gd, GDTest/LanguageSettingsTest.gd, GDTest/UiFontCoverageTest.gd, Scenes/HUD/GeneralTabView.gd, Tools/gen_ui_theme.gd
 Loads: res://Data/Fonts/NotoSans-Variable.ttf, res://Data/Fonts/NotoSansMath-Regular.ttf
 

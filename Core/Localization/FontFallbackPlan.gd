@@ -173,32 +173,23 @@ static func script_of(layer: Font) -> StringName:
 	return &""
 
 
-## Every weight-and-style chain the theme holds, each once. A theme shares one chain across
-## all its text types, so reordering it here moves every label, button and rich-text run.
-static func chains_of(theme: Theme) -> Array[FontVariation]:
-	var found: Array[FontVariation] = []
-	if theme == null:
-		return found
-	_remember(found, theme.default_font)
-	for type_name: StringName in TEXT_TYPES:
-		_remember(found, theme.get_font(&"font", type_name))
-	for item: StringName in RICH_TEXT_ITEMS:
-		_remember(found, theme.get_font(item, RICH_TEXT_TYPE))
-	return found
-
-
-## Points every chain in `theme` at the face `locale` writes in.
+## `chain` with its CJK layers reordered for `locale`, as a new font.
 ##
-## The layers themselves are untouched - this is the same chain in a different order - so no
-## script loses its face and no glyph becomes a missing box. Called whenever the interface
-## language changes, and once at start-up with the stored one.
-static func apply_locale(theme: Theme, locale: String) -> void:
-	var order: Array[StringName] = scripts_for_locale(locale)
-	for chain: FontVariation in chains_of(theme):
-		var reordered: Array[Font] = _in_order(chain.fallbacks, order)
-		if reordered == chain.fallbacks:
-			continue
-		chain.fallbacks = reordered
+## The chain it came from is left exactly as it was. A page hands this copy to the controls that
+## draw another script, so a window previewing ten languages does not have to rewrite the font
+## every other control in the tree is drawing with - which is not a detail: measured, reassigning
+## the fallbacks of the shared project chain stalls the engine for minutes on a machine whose
+## font set is slow to enumerate, where building this copy is free.
+static func ordered(chain: FontVariation, locale: String) -> FontVariation:
+	if chain == null:
+		return null
+	var copy := FontVariation.new()
+	copy.base_font = chain.base_font
+	copy.variation_opentype = chain.variation_opentype
+	copy.variation_embolden = chain.variation_embolden
+	copy.opentype_features = chain.opentype_features
+	copy.fallbacks = _in_order(chain.fallbacks, scripts_for_locale(locale))
+	return copy
 
 
 ## The characters of `script_id`'s sample that `font` cannot draw. An empty answer means
@@ -235,15 +226,6 @@ static func _is_traditional(language: String) -> bool:
 		language.contains("tw") or language.contains("hk")
 		or language.contains("mo") or language.contains("hant")
 	)
-
-
-static func _remember(found: Array[FontVariation], font: Font) -> void:
-	if font == null:
-		return
-	var chain: FontVariation = font as FontVariation
-	if chain == null or found.has(chain):
-		return
-	found.append(chain)
 
 
 # The bundled symbol layer stays where it is - it carries the star and the arrow, and it is

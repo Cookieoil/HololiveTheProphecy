@@ -24,10 +24,6 @@ const FLAG_NAME: String = "general_language_settings"
 #region Public Variables
 ## The language record. The General page renders it.
 var settings: LanguageSettings
-## The theme whose font chain follows the chosen language. The project theme, so the words on
-## screen and the locale the engine would translate with never disagree; injectable so tooling
-## can hand it a copy instead of the one resource every control in the tree draws from.
-var font_theme: Theme
 #endregion
 
 #region Private Variables
@@ -46,7 +42,6 @@ func setup(scene: BattleScene, popup: SettingsPopup, path_override: String) -> v
 	var path: String = path_override if not path_override.is_empty() else LanguageSettings.DEFAULT_PATH
 	settings = LanguageSettings.new(path)
 	settings.load_from_path()
-	font_theme = ThemeDB.get_project_theme()
 	apply_locale()
 	popup.language_changed.connect(_on_language_changed)
 	popup.opened.connect(_on_opened)
@@ -69,12 +64,12 @@ func refresh() -> void:
 ## rollback, so the words on screen and the locale the engine would translate with are
 ## never two different languages.
 ##
-## The theme's CJK layers move with it. Han unification means the same codepoint is a
-## different glyph in each CJK script, so a chain that always tried Japanese first drew half
-## a Chinese sentence in the Japanese face and the rest in the Chinese one.
+## The page draws its own sample with the chosen script's face
+## (Scenes/HUD/GeneralTabView.gd); the chain every other control draws with is left alone,
+## because the game has no other CJK copy and rewriting that chain at runtime stalls the
+## engine on a machine whose font set is slow to enumerate.
 func apply_locale() -> void:
 	TranslationServer.set_locale(settings.locale)
-	FontFallbackPlan.apply_locale(font_theme, settings.locale)
 #endregion
 
 #region Private Methods
