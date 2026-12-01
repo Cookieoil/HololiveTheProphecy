@@ -19,6 +19,9 @@ extends RefCounted
 ## Staged flag that bounds the page (Data/json/features.json). Off hides the General
 ## tab and leaves the options window exactly as it shipped, so rollback is one JSON edit.
 const FLAG_NAME: String = "general_language_settings"
+## Staged flag that bounds loading the translation catalogs (Data/json/features.json).
+## Off means the `.po` files are never read, so every string stays the English source.
+const LIVE_FLAG_NAME: String = "live_translations"
 #endregion
 
 #region Public Variables
@@ -70,9 +73,20 @@ func refresh() -> void:
 ## engine on a machine whose font set is slow to enumerate.
 func apply_locale() -> void:
 	TranslationServer.set_locale(settings.locale)
+	if _translation_active():
+		TranslationLoader.load_all()
 #endregion
 
 #region Private Methods
+# Loading the catalogs is what turns the locale above into visible text; with the flag
+# off nothing is registered and every translation falls back to its English source.
+func _translation_active() -> bool:
+	var state: GameState = _state()
+	if state == null:
+		return true
+	return FeatureFlags.is_active(state.flags, LIVE_FLAG_NAME)
+
+
 # Before the battle starts there is no flag set to consult, so the page stays available:
 # hiding a language selector because the flag set is not ready yet would leave the player
 # with no way to read the window in their own script.

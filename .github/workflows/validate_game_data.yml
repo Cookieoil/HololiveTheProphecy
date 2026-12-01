@@ -102,6 +102,18 @@ jobs:
         timeout-minutes: 2
         run: python3 Tools/line_godot_slop.py --strict
 
+      # The translation catalogs have to match the strings the game actually draws, and
+      # every translation has to keep the tokens the runtime resolves ([Value], %d/%s,
+      # {icon:...}) with its BBCode balanced. Each of those is silent at runtime - a
+      # dropped %d raises only on the path that formats it, an unbalanced [color= paints
+      # the rest of the tooltip - so this gate is the only place they are caught. The
+      # first command also fails when a data edit forgot to regenerate the catalogs.
+      - name: Localization catalogs
+        timeout-minutes: 5
+        run: |
+          python3 Tools/extract_localization.py --check
+          python3 Tools/validate_localization.py
+
       # Every Python tool is covered by its own dependency-free suite, in the same shape as
       # rig_combat_actor_test.py: the lint's rules (a gate nobody tests is a gate that
       # silently stops gating), the balance report's maths (where a wrong denominator would
@@ -115,6 +127,9 @@ jobs:
           python3 Tools/analyze_telemetry_test.py
           python3 Tools/rig_combat_actor_test.py
           python3 Tools/compare_snapshots_test.py
+          python3 Tools/localization_test.py
+          python3 Tools/extract_localization_test.py
+          python3 Tools/validate_localization_test.py
 
       # The telemetry-ingest Edge Function is TypeScript, and its row shapes, HTTP
       # rules and table write order are unit tested on the Node the runner already
