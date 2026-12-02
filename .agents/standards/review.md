@@ -1,0 +1,67 @@
+# Standard — reviewing a diff
+
+This is the judgement a reviewer applies. The mechanical rules (typing, comment shapes,
+banned patterns) belong to the gates — do not re-raise what a gate already enforces; raise
+what no gate can see.
+
+## Two axes, reported separately
+
+A change can pass one and fail the other, so review it on both and never let one axis mask
+the other:
+
+- **Standards** — does the code follow this repository's documented standards (`AGENTS.md`,
+  this folder, the ADRs)?
+- **Spec** — does the code faithfully implement what the originating issue or task asked for,
+  with no scope creep?
+
+Report them under separate headings. Do not merge or rerank findings across axes.
+
+## Depth follows blast radius, not habit
+
+`godot --headless --path . --script res://Tools/review_diff.gd -- --base origin/main`
+leads with the tier (and the fan-in, read off `Docs/map/<path>.md`):
+
+- **Trunk** (`high`) — `Core/`, `Managers/`, the EventBus, `Data/json/config.json`,
+  `project.godot`, CI, or any script the map shows many others depend on. Read every line and
+  check the callers under `Used by`.
+- **Leaf** (`medium`) — an isolated scene or component, one skill, one data entry. Skim it
+  once the gates are green and confirm the flag-off path.
+- **`low`** — tests, tools, docs. The gates are the reviewer.
+
+## Fowler smell baseline (judgement calls, always)
+
+Applies even where the repo documents nothing. The repo's own standard always wins; each
+smell is a labelled heuristic ("possible Feature Envy"), never a hard violation; skip
+anything tooling enforces.
+
+- **Mysterious Name** — a name that hides what it does or holds → rename; if no honest name
+  comes, the design is murky.
+- **Duplicated Code** — the same shape in more than one hunk → extract the shared shape.
+- **Feature Envy** — a method reaching into another object's data more than its own → move it.
+- **Data Clumps** — the same few fields travel together → bundle them into one type.
+- **Primitive Obsession** — a primitive standing in for a domain concept → give it a type
+  (see `GLOSSARY.md` for the concepts that already have names).
+- **Repeated Switches** — the same `if`/`match` cascade on the same type recurs → one shared
+  map or polymorphism.
+- **Shotgun Surgery** — one logical change forces scattered edits → gather what changes
+  together.
+- **Divergent Change** — one file edited for unrelated reasons → split it.
+- **Speculative Generality** — hooks for needs the spec does not have → delete and inline.
+- **Message Chains** — long `a.b().c().d()` navigation → hide the walk behind one method.
+- **Middle Man** — a class that only delegates → call the real target.
+- **Refused Bequest** — a subclass ignoring most of what it inherits → composition.
+
+## The adversarial pass
+
+For a trunk change, hand a **fresh** reviewer (one that never saw the authoring conversation)
+only the diff, the touched `Docs/map/` pages, `GLOSSARY.md` and the invariants from
+`review_diff.gd -- --adversarial`, and ask it to *break* the change. An author defends the
+shortcuts it took; a fresh reader has nothing to defend. Pair the report with the
+`Spec` axis — the adversarial brief attacks correctness, the two axes attack fit.
+
+## Before you push
+
+Commit first (the reviewer diffs the branch against the base), then
+`pwsh -File Tools/preflight.ps1 -Review` runs every gate plus this review. Fix `--strict`
+failures (`undocumented_api`, `core_purity`, `assertionless_test`) before opening a PR and
+read the advisory list.

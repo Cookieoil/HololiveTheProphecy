@@ -18,9 +18,10 @@ const MAX_REPORTED_FINDINGS: int = 30
 ## rasterises nothing, so a review that touches one of these needs the rendered snapshot
 ## as its proof rather than just a green gate.
 const UI_PREFIXES: Array[String] = ["Scenes/", "Shaders/"]
-## The adversarial pass attacks invariants the linter cannot see. Style, naming and
-## typing are deliberately absent: the gates own them, so re-raising them only adds noise
-## and buries the one thing that matters.
+## The adversarial pass attacks invariants the linter cannot see. Style, typing and naming
+## conventions are deliberately absent: the gates own them, so re-raising them only adds
+## noise and buries the one thing that matters. Domain vocabulary is the exception - it is
+## checked against GLOSSARY.md, because no gate can see a synonym.
 const ADVERSARIAL_QUESTIONS: Array[String] = [
 	"Does a new path mutate `GameState` / `Unit` outside a method whose result a UI reacts to?",
 	"Can the change make a run non-deterministic (a global RNG, `Time`, or an ordering a fixed `run_seed` no longer pins)?",
@@ -28,6 +29,8 @@ const ADVERSARIAL_QUESTIONS: Array[String] = [
 	"Can a signal be emitted twice, or after the node is freed, on the new path?",
 	"Does it move a turn / action / Moxie invariant without a test that would catch the regression?",
 	"Does it add a test that cannot fail (no assertion, or an assertion on a constant)?",
+	"Does the change do more than the originating issue asked (scope creep), or leave part of it unimplemented?",
+	"Does it introduce a domain concept that `GLOSSARY.md` already names differently?",
 ]
 #endregion
 
@@ -98,8 +101,11 @@ static func adversarial_section(result: Dictionary, collapsible: bool = false) -
 		out.append("")
 	out.append("#### Adversarial review (context-isolated)")
 	out.append("")
-	out.append("Feed a **fresh** reviewer only this report, the diff, those `Docs/map/` pages and `AGENTS.md`.")
+	out.append("Feed a **fresh** reviewer only this report, the diff, those `Docs/map/` pages, `AGENTS.md` and `GLOSSARY.md`.")
 	out.append("It must not see the authoring conversation: ask it to break the change, not to defend it.")
+	out.append("Read `.agents/standards/review.md` and keep the two axes apart - **Standards** (does the diff follow")
+	out.append("the repo's rules and the ADRs?) and **Spec** (does it match the originating issue, with no scope")
+	out.append("creep?) - so one axis cannot mask the other.")
 	out.append("")
 	var trunk: PackedStringArray = CodeIndexParser.dict_string_array(result, "trunk_paths")
 	if trunk.is_empty():

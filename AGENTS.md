@@ -5,6 +5,11 @@
 - Never use Godot 3 syntax (`yield`, `KinematicBody2D`, `Spatial`, string-based `connect()`). Use `await`, `CharacterBody2D`/`CharacterBody3D`, and `signal_name.connect(_on_handler)`.
 - The project uses an **EventBus** autoload for global signals. Use it instead of creating hard references between unrelated nodes.
 
+## Agent reference library (read on demand, not every turn)
+- **`GLOSSARY.md`** — the canonical domain vocabulary. Name a symbol, test, branch or issue the way it does; if a word you need is missing, resolve it there first.
+- **`.agents/`** — the disclosed reference library, routed by branch in `.agents/README.md`: `adr/` (the load-bearing decisions — read before re-litigating one), `runbooks/` (the UI-proof and Windows recipes), `standards/` (the review and testing judgement calls), and `skills/` (repeatable workflows: grill-with-docs, tdd, diagnose, code-review, improve-architecture, retro). The steering files carry a pointer; the detail lives there so this file stays a cheap read.
+
+
 ## Project Map
 - `res://Core/` — Core game loops and base classes, including `GameUI.gd` (the abstract UI contract `BattleScene` implements).
 - `res://Data/` — Game data, resources, and configuration.
@@ -101,7 +106,7 @@
 Agent-written code arrives faster than anyone can read it line by line, so review depth follows *blast radius* instead of being uniform:
 - **Trunk** — `Core/`, `Managers/`, the EventBus, `Data/json/config.json`, `project.godot`, CI, and any script the generated map shows many others depend on. A wrong line here reaches every player: read it line by line and check the callers listed under `Used by`.
 - **Leaf** — an isolated scene/component, one skill or data entry. Skim it once the gates are green and the proof below exists.
-`Tools/review_diff.gd` reports the tier for a branch (and the fan-in behind it, measured from `Docs/map/<path>.md`), so the decision is stated rather than guessed.
+`Tools/review_diff.gd` reports the tier for a branch (and the fan-in behind it, measured from `Docs/map/<path>.md`), so the decision is stated rather than guessed. The two axes a reviewer keeps apart — **Standards** and **Spec** — and the Fowler smell baseline live in `.agents/standards/review.md`; write new tests to `.agents/standards/testing.md`.
 - **Plan new behaviour behind a feature flag.** A gameplay/UI change goes in behind `FeatureFlags.is_active(...)` with an entry in `Data/json/features.json` *before* it is written: the control path stays untouched, rollback is one JSON edit, and a cohort comparison (`python Tools/analyze_telemetry.py`) decides the rollout. A flag enabled at 100 in the same diff that adds it is flagged `unstaged_rollout` — canary it first.
 - **Merge-Ready is not Launch-Ready.** Green gates plus a merge is roughly the first 80% of the work; the last 20% is the audit before the flag graduates to 100% (or is deleted): re-check performance and edge cases, replay the seeded run, look at the UI snapshots for taste, then remove the dead branch the flag guarded.
 - **Pull requests use `.github/PULL_REQUEST_TEMPLATE.md`.** Keep it to one screen and paste proof (gate result, the test and its assertion, the seed, the snapshot) instead of describing it; state the blast radius, the rollback and a confidence level with the one risk you are least sure of.
