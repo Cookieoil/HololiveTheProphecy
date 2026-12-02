@@ -359,9 +359,12 @@ if ($Review) {
     Write-Host ''
     Write-Host '=== Second-pass review (-Review) ===' -ForegroundColor Cyan
     $reviewArgs = @('--headless', '--path', '.', '--script', 'res://Tools/review_diff.gd', '--', '--base', 'origin/main', '--strict')
-    $review = Start-Process -FilePath $godotExe -ArgumentList $reviewArgs -NoNewWindow -Wait -PassThru
-    if ($review.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $review.ExitCode + '): Second-pass review') -ForegroundColor Red
+    # The process handle must not be named `$review`: PowerShell variables are
+    # case-insensitive, so `$review` is the `-Review` switch itself, and assigning a
+    # Process to a SwitchParameter throws before the exit code can be read.
+    $reviewRun = Start-Process -FilePath $godotExe -ArgumentList $reviewArgs -NoNewWindow -Wait -PassThru
+    if ($reviewRun.ExitCode -ne 0) {
+        Write-Host ('FAILED (exit ' + $reviewRun.ExitCode + '): Second-pass review') -ForegroundColor Red
         $failed += 'Second-pass review'
     }
     else {
