@@ -1,4 +1,4 @@
--- Executes migrations 001-006 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-007 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -35,6 +35,7 @@ begin;
 do $$
 declare
     view_name text;
+    tbl       text;
 begin
     foreach view_name in array array[
         'v_skill_pick_rates', 'v_ultimate_rates', 'v_card_rates', 'v_chose_instead',
@@ -44,7 +45,7 @@ begin
         'v_replayable_runs', 'v_flag_cohorts'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-006 did not create the view %', view_name;
+            raise exception 'migrations 001-007 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -58,6 +59,19 @@ begin
     ) then
         raise exception '003_run_flags.sql did not add telemetry_runs.flags';
     end if;
+
+    -- 007 adds a server-side receive stamp to every telemetry table, so operational
+    -- queries never lean on the client clock.
+    foreach tbl in array array['telemetry_runs', 'telemetry_turns', 'telemetry_decisions'] loop
+        if not exists (
+            select 1 from information_schema.columns
+            where table_schema = 'public'
+              and table_name = tbl
+              and column_name = 'received_at'
+        ) then
+            raise exception '007 did not add %.received_at', tbl;
+        end if;
+    end loop;
 end $$;
 
 -- ===========================================================================
@@ -299,6 +313,28 @@ begin
     end if;
 end $$;
 
+-- ------------------------------------------------------------- received_at (007)
+-- The receive stamp is the database's own clock. a1 was inserted with a client-supplied
+-- `started_at` three hours in the past, so the two must differ - if they agree, the
+-- column is not the server clock and a wrong client clock would flow straight into it.
+do $$
+declare
+    received       timestamptz;
+    client_started timestamptz;
+begin
+    select received_at, started_at into received, client_started
+      from telemetry_runs where run_id = '00000000-0000-4000-8000-0000000000a1';
+    if received is null then
+        raise exception '007: received_at must default to now() on insert';
+    end if;
+    if now() - received > interval '5 minutes' then
+        raise exception '007: received_at must be the ingest time, got a skew of %', now() - received;
+    end if;
+    if received <= client_started then
+        raise exception '007: received_at must be the server clock, independent of the client started_at';
+    end if;
+end $$;
+
 truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions;
 
 -- ===========================================================================
@@ -535,5 +571,5 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-006 made it.
+-- The test reverts its own fixtures: the database is left exactly as 001-007 made it.
 rollback;
