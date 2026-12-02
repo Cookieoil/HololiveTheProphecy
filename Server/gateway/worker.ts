@@ -99,11 +99,36 @@ export const DEFAULT_EDGE_MAX_REQUESTS = 60;
  */
 export const UPSTREAM_TIMEOUT_MS = 25_000;
 
+/**
+ * The one JSON response shape. Every response the gateway builds itself carries
+ * `cache-control: no-store` (a telemetry answer is per-request and must never be cached by
+ * an intermediary) and `x-content-type-options: nosniff` (the type is declared here, so a
+ * browser must not re-sniff it). The caller's own headers win, so a `429` keeps its
+ * `Retry-After`.
+ */
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json", ...headers },
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      ...headers,
+    },
   });
+
+/**
+ * Whether a request declares a JSON body.
+ *
+ * The game client always sends `application/json`, so anything else is refused at the edge
+ * before it spends a Supabase Edge Function invocation - a proxy whose only job is to shed
+ * traffic should not forward a body the function cannot use. The charset parameter is
+ * allowed (`application/json; charset=utf-8`) and the type is matched case-insensitively.
+ */
+export const isJsonContentType = (raw: string | null): boolean => {
+  if (raw === null) return false;
+  return (raw.split(";", 1)[0] ?? "").trim().toLowerCase() === "application/json";
+};
 
 const intEnv = (raw: string | undefined, fallback: number): number => {
   if (raw === undefined || raw.trim() === "") return fallback;
@@ -373,6 +398,13 @@ export const createGateway =
   async (request: Request): Promise<Response> => {
     if (request.method !== "POST") return json({ error: "POST only" }, 405);
 
+    // A body that is not JSON can never be a valid batch, so it is refused here - before it
+    // costs a Supabase invocation and before it is counted against the rate limit. Like the
+    // 405 above and the size cap below, this is a stateless guard on the request itself.
+    if (!isJsonContentType(request.headers.get("content-type"))) {
+      return json({ error: "unsupported media type" }, 415);
+    }
+
     const requestId = requestIdOf(request);
 
     // The cheap rejections come first, before the body is ever read: the volume shed here
@@ -421,11 +453,30 @@ export const createGateway =
 
     // A hung or failing upstream must not hang the client: the wait is bounded
     // (UPSTREAM_TIMEOUT_MS, applied in the default export's fetch) and any rejection is
-    // turned into a clean 502 the client reads as transient and retries.
+    // turned into a clean 502 the client reads as transient and retries. Either way one
+    // line records what the upstream answered and how long it took, so a latency
+    // regression is visible in the logs before the client's own timeout starts firing.
+    const forwardStarted = deps.now();
     try {
-      return await deps.fetch(new Request(env.SUPABASE_INGEST_URL, { method: "POST", headers, body }));
+      const upstream = await deps.fetch(
+        new Request(env.SUPABASE_INGEST_URL, { method: "POST", headers, body }),
+      );
+      deps.log?.({
+        stage: "forward",
+        outcome: "ok",
+        status: upstream.status,
+        duration_ms: deps.now() - forwardStarted,
+        request_id: requestId,
+      });
+      return upstream;
     } catch (error) {
-      deps.log?.({ stage: "forward", outcome: "error", request_id: requestId, message: String(error) });
+      deps.log?.({
+        stage: "forward",
+        outcome: "error",
+        duration_ms: deps.now() - forwardStarted,
+        request_id: requestId,
+        message: String(error),
+      });
       return json({ error: "upstream unavailable" }, 502);
     }
   };

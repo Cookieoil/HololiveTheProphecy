@@ -316,7 +316,13 @@ else {
 # rather than eyeballed. Server/gateway/worker.ts is checked in the same pass: it is
 # the other Deno-runtime entrypoint, and the Node suite can only reach its pure
 # helpers, so its `Env` bindings and request-handler types would otherwise never be
-# typechecked at all. Install with:
+# typechecked at all.
+#
+# The lockfile (functions/telemetry-ingest/deno.lock) pins the whole esm.sh dependency
+# graph by integrity hash, and --frozen-lockfile makes a stale one fail here instead of
+# resolving to whatever esm.sh serves that day. Regenerate it with:
+#   deno cache --lock=Server/supabase/functions/telemetry-ingest/deno.lock Server/supabase/functions/telemetry-ingest/index.ts
+# Install deno with:
 #   curl.exe -sSL -o deno.zip https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip
 #   Expand-Archive deno.zip -DestinationPath "$env:USERPROFILE\Tools\bin" -Force
 Write-Host ''
@@ -330,6 +336,8 @@ if (-not $deno) {
 else {
     $denoArgs = @(
         'check',
+        '--lock=Server/supabase/functions/telemetry-ingest/deno.lock',
+        '--frozen-lockfile',
         'Server/supabase/functions/telemetry-ingest/index.ts',
         'Server/gateway/worker.ts'
     )
@@ -414,9 +422,9 @@ else {
 # view` cannot add a column in the middle of a view, so
 # Server/supabase/migrations/004_flag_cohorts_by_balance.sql never applied to a fresh
 # database at all - `supabase db push` stopped there, before 005 or 006 ran. This
-# applies 001-016 in order to a real PostgreSQL server and then asserts what the views
+# applies 001-017 in order to a real PostgreSQL server and then asserts what the views
 # answer, that the ingest RPC writes each half of a record once, in one transaction, and
-# that the rate-limit counter (010) counts and resets, using the fixtures
+# that the rate-limit counter (010, 017) counts and resets, using the fixtures
 # Tools/analyze_telemetry_test.py already covers. Same gate the CI `validate` job runs.
 #
 # `psql` is not part of the toolchain this repo installs, and the assertion file runs in

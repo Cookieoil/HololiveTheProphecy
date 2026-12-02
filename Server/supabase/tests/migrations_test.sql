@@ -1,4 +1,4 @@
--- Executes migrations 001-016 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-017 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -47,7 +47,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-016 did not create the view %', view_name;
+            raise exception 'migrations 001-017 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -154,19 +154,23 @@ begin
 end $$;
 
 -- ===========================================================================
--- 1d. The rate-limit store exists, is throwaway, and is locked down (010).
+-- 1d. The rate-limit store exists, is throwaway, and is locked down (010, 017).
 --
--- The Edge Function consults public.check_ingest_rate_limit before it writes anything, so
--- the counter table and the function are both part of what 010 promises. The table must be
--- UNLOGGED (the counters are operational state, not data worth a WAL write) and carry RLS;
--- the function must run as the caller and must not be executable by PUBLIC, or an
--- anon-key holder reaching /rest/v1/rpc directly could call it for arbitrary buckets.
+-- The Edge Function consults the counter before it writes anything, so the table and the
+-- function are both part of what these migrations promise. The table must be UNLOGGED (the
+-- counters are operational state, not data worth a WAL write) and carry RLS; the function
+-- must run as the caller and must not be executable by PUBLIC, or an anon-key holder
+-- reaching /rest/v1/rpc directly could call it for arbitrary buckets.
+--
+-- 017 replaces 010's single-bucket function with the two-bucket one the Edge Function now
+-- calls in one round-trip, so this checks the combined function and that the old name is
+-- gone - nothing calls it once the Edge Function moved over.
 -- ===========================================================================
 do $$
 declare
     persistence     text;
     rls             boolean;
-    fn              oid := to_regprocedure('public.check_ingest_rate_limit(text, int, int, int, int)');
+    fn              oid := to_regprocedure('public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)');
     public_execute  int;
 begin
     if to_regclass('public.telemetry_rate_limits') is null then
@@ -183,10 +187,10 @@ begin
     end if;
 
     if fn is null then
-        raise exception '010 did not create public.check_ingest_rate_limit(...)';
+        raise exception '017 did not create public.check_ingest_rate_limits(...)';
     end if;
     if (select prosecdef from pg_proc where oid = fn) then
-        raise exception '010: check_ingest_rate_limit must run with the caller privileges (security invoker)';
+        raise exception '017: check_ingest_rate_limits must run with the caller privileges (security invoker)';
     end if;
     select count(*) into public_execute
       from pg_proc p
@@ -195,70 +199,101 @@ begin
        and acl.grantee = 0
        and acl.privilege_type = 'EXECUTE';
     if public_execute > 0 then
-        raise exception '010: PUBLIC must not hold EXECUTE on check_ingest_rate_limit';
+        raise exception '017: PUBLIC must not hold EXECUTE on check_ingest_rate_limits';
+    end if;
+
+    if to_regprocedure('public.check_ingest_rate_limit(text, int, int, int, int)') is not null then
+        raise exception '017 must drop the superseded single-bucket check_ingest_rate_limit';
     end if;
 end $$;
 
 -- ===========================================================================
--- 1e. The counter actually counts (010).
+-- 1e. The combined counter counts, and orders the two windows (017).
 --
--- Each fixture uses its own bucket key, because the counter accumulates. The fixed-window
--- reset is asserted by seeding a bucket whose window has already closed and checking that
--- the next call is counted afresh rather than blocked forever.
+-- Each fixture uses its own bucket keys, because the counter accumulates. The two things
+-- 010 could not promise are asserted here: both windows are decided in one call, and a
+-- request already over its own per-IP window never advances the shared breaker - so one
+-- abusive client cannot drag the whole endpoint toward the global cap. The fixed-window
+-- reset is asserted by seeding a bucket whose window has already closed.
 -- ===========================================================================
 do $$
 declare
     decision jsonb;
 begin
-    -- A fresh bucket, cost 10, capped at 5 requests / 100 events: allowed, budget reported.
-    decision := public.check_ingest_rate_limit('010-a', 10, 5, 100, 60);
+    -- A fresh bucket, cost 10, capped at 5 requests / 100 events per IP, with a generous
+    -- breaker: allowed, no scope, and the reported budget is the breaker's (the field 010
+    -- returned on the allowed path).
+    decision := public.check_ingest_rate_limits('017-a', '017-g', 10, 5, 100, 1000, 10000, 60);
     if (decision ->> 'allowed')::boolean is not true then
-        raise exception '010: a first request under the limit must be allowed';
+        raise exception '017: a first request under the limit must be allowed';
     end if;
-    if (decision ->> 'remaining_requests')::int <> 4
-       or (decision ->> 'remaining_events')::int <> 90 then
-        raise exception '010: the remaining budget was not reported (%).', decision;
+    if (decision ->> 'scope') is not null then
+        raise exception '017: an allowed request must report no scope, got %', decision ->> 'scope';
+    end if;
+    if (decision ->> 'remaining_requests')::int <> 999 then
+        raise exception '017: the allowed path must report the breaker budget, got %', decision ->> 'remaining_requests';
     end if;
 
-    -- Over the request cap: the second request on a 1-request window is refused, and the
-    -- Retry-After points at the end of the window.
-    perform public.check_ingest_rate_limit('010-b', 1, 1, 0, 60);
-    decision := public.check_ingest_rate_limit('010-b', 1, 1, 0, 60);
-    if (decision ->> 'allowed')::boolean is not false then
-        raise exception '010: a request over the window cap must be refused';
+    -- Over the per-IP request cap: refused with scope 'ip' and a Retry-After in the window.
+    perform public.check_ingest_rate_limits('017-b', '017-g', 1, 1, 0, 0, 0, 60);
+    decision := public.check_ingest_rate_limits('017-b', '017-g', 1, 1, 0, 0, 0, 60);
+    if (decision ->> 'allowed')::boolean is not false or (decision ->> 'scope') <> 'ip' then
+        raise exception '017: a request over the per-IP cap must be refused with scope ip, got %', decision;
     end if;
     if (decision ->> 'retry_after_seconds')::int not between 1 and 60 then
-        raise exception '010: a refusal must carry a positive Retry-After (%).', decision;
+        raise exception '017: a refusal must carry a positive Retry-After (%)', decision;
     end if;
 
-    -- Over the event cap, on a single request that carries too many events.
-    decision := public.check_ingest_rate_limit('010-c', 50, 0, 40, 60);
-    if (decision ->> 'allowed')::boolean is not false then
-        raise exception '010: a batch over the event cap must be refused';
+    -- The ordering guarantee: a per-IP bucket already at its cap refuses before the breaker
+    -- is reached, so a fresh breaker key is never even created by that request.
+    insert into public.telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('017-c-ip', now(), 999, 999)
+    on conflict (bucket_key) do update set request_count = 999, event_count = 999;
+    perform public.check_ingest_rate_limits('017-c-ip', '017-c-global', 1, 1, 0, 1000, 0, 60);
+    if exists (select 1 from public.telemetry_rate_limits where bucket_key = '017-c-global') then
+        raise exception '017: a request over its per-IP cap must not advance the global breaker';
+    end if;
+
+    -- Over the event cap on a single request, with a fresh per-IP bucket.
+    decision := public.check_ingest_rate_limits('017-d', '017-g', 50, 0, 40, 0, 0, 60);
+    if (decision ->> 'allowed')::boolean is not false or (decision ->> 'scope') <> 'ip' then
+        raise exception '017: a batch over the per-IP event cap must be refused with scope ip, got %', decision;
+    end if;
+
+    -- Over the *global* cap: a fresh per-IP bucket, so only the shared breaker can refuse it.
+    perform public.check_ingest_rate_limits('017-e1', '017-g2', 1, 0, 0, 1, 0, 60);
+    decision := public.check_ingest_rate_limits('017-e2', '017-g2', 1, 0, 0, 1, 0, 60);
+    if (decision ->> 'allowed')::boolean is not false or (decision ->> 'scope') <> 'global' then
+        raise exception '017: a request over the global cap must be refused with scope global, got %', decision;
     end if;
 
     -- A limit of 0 means "not enforced" for that dimension.
-    decision := public.check_ingest_rate_limit('010-d', 1, 0, 0, 60);
+    decision := public.check_ingest_rate_limits('017-f', '017-g', 1, 0, 0, 0, 0, 60);
     if (decision ->> 'allowed')::boolean is not true then
-        raise exception '010: a 0 limit must mean unlimited, not blocked';
+        raise exception '017: a 0 limit must mean unlimited, not blocked';
     end if;
 
-    -- A missing bucket key fails open rather than taking the endpoint down.
-    decision := public.check_ingest_rate_limit('', 1, 1, 1, 60);
-    if (decision ->> 'allowed')::boolean is not true then
-        raise exception '010: an empty bucket key must fail open';
+    -- An empty per-IP key skips that bucket: the breaker alone decides, so a header-less
+    -- caller is not throttled through one shared per-IP key, and no empty-key row appears.
+    perform public.check_ingest_rate_limits('', '017-g3', 1, 0, 0, 1, 0, 60);
+    decision := public.check_ingest_rate_limits('', '017-g3', 1, 0, 0, 1, 0, 60);
+    if (decision ->> 'allowed')::boolean is not false or (decision ->> 'scope') <> 'global' then
+        raise exception '017: an empty per-IP key must be bounded by the breaker alone, got %', decision;
+    end if;
+    if exists (select 1 from public.telemetry_rate_limits where bucket_key = '') then
+        raise exception '017: an empty per-IP key must not create a bucket';
     end if;
 
     -- A window that has already closed resets instead of counting forever.
     insert into public.telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
-    values ('010-e', now() - interval '5 minutes', 999, 999)
+    values ('017-h', now() - interval '5 minutes', 999, 999)
     on conflict (bucket_key) do update
         set window_start = now() - interval '5 minutes',
             request_count = 999,
             event_count = 999;
-    decision := public.check_ingest_rate_limit('010-e', 1, 1, 10, 60);
+    decision := public.check_ingest_rate_limits('017-h', '017-g', 1, 1, 10, 0, 0, 60);
     if (decision ->> 'allowed')::boolean is not true then
-        raise exception '010: a closed window must reset, not stay blocked forever';
+        raise exception '017: a closed window must reset, not stay blocked forever';
     end if;
 end $$;
 
@@ -1901,5 +1936,5 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-016 made it.
+-- The test reverts its own fixtures: the database is left exactly as 001-017 made it.
 rollback;

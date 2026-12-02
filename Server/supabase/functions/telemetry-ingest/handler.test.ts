@@ -149,7 +149,7 @@ const TURN_END_COLUMNS = [
  */
 class FakeDb {
   calls: Call[] = [];
-  /** Every `check_ingest_rate_limit` call, so a test can assert the handler consulted it. */
+  /** Every `check_ingest_rate_limits` call, so a test can assert the handler consulted it. */
   rateCalls: Record<string, unknown>[] = [];
   tables: Record<string, Map<string, Row>> = {};
   /** When set to a section name (e.g. "turn_starts"), that section's write fails. */
@@ -168,10 +168,10 @@ class FakeDb {
   asClient(): DbClient {
     return {
       rpc: async (fn: string, args: Record<string, unknown>) => {
-        // The limiter's counter RPC (migration 010) is emulated here too, so a handler test
-        // can turn rate limiting on and see the real 429 path: a fixed window that resets
-        // when it expires, advanced atomically on each call.
-        if (fn === "check_ingest_rate_limit") {
+        // The limiter's combined counter RPC (migration 017) is emulated here too, so a
+        // handler test can turn rate limiting on and see the real 429 path: a fixed window
+        // per bucket that resets when it expires, advanced atomically on each call.
+        if (fn === "check_ingest_rate_limits") {
           this.rateCalls.push(args);
           return { data: this.checkRateLimit(args), error: null };
         }
@@ -189,13 +189,48 @@ class FakeDb {
     };
   }
 
-  /** The fixed-window decision `check_ingest_rate_limit` would return for these args. */
+  /**
+   * The combined decision `check_ingest_rate_limits` (migration 017) would return: the
+   * per-IP bucket first, and the shared breaker only once that bucket is under its cap, so
+   * a request already over its own window never advances the breaker.
+   */
   private checkRateLimit(args: Record<string, unknown>): Record<string, unknown> {
-    const key = String(args.p_bucket_key);
     const windowMs = Number(args.p_window_seconds) * 1000;
     const cost = Number(args.p_event_cost);
-    const maxRequests = Number(args.p_max_requests);
-    const maxEvents = Number(args.p_max_events);
+
+    const ipKey = String(args.p_ip_key ?? "");
+    if (ipKey !== "") {
+      const ip = this.countBucket(ipKey, windowMs, cost, Number(args.p_max_requests), Number(args.p_max_events));
+      if (!ip.allowed) {
+        return this.rateRefusal("ip", ip, Number(args.p_max_requests), Number(args.p_max_events));
+      }
+    }
+
+    const globalKey = String(args.p_global_key ?? "");
+    const global = this.countBucket(
+      globalKey, windowMs, cost,
+      Number(args.p_global_max_requests), Number(args.p_global_max_events),
+    );
+    if (!global.allowed) {
+      return this.rateRefusal("global", global, Number(args.p_global_max_requests), Number(args.p_global_max_events));
+    }
+    return {
+      allowed: true,
+      scope: null,
+      remaining_requests: Math.max(Number(args.p_global_max_requests) - global.requests, 0),
+      remaining_events: Math.max(Number(args.p_global_max_events) - global.events, 0),
+      retry_after_seconds: 0,
+    };
+  }
+
+  /** Advances one bucket's fixed window and reports whether it is still under its caps. */
+  private countBucket(
+    key: string,
+    windowMs: number,
+    cost: number,
+    maxRequests: number,
+    maxEvents: number,
+  ): { allowed: boolean; requests: number; events: number; retry: number } {
     const existing = this.rateBuckets.get(key);
     const fresh = !existing || existing.windowStart + windowMs <= this.rateNow;
     const bucket = fresh
@@ -205,11 +240,22 @@ class FakeDb {
     const allowed = (maxRequests === 0 || bucket.requests <= maxRequests)
       && (maxEvents === 0 || bucket.events <= maxEvents);
     const retry = allowed ? 0 : Math.max(1, Math.ceil((bucket.windowStart + windowMs - this.rateNow) / 1000));
+    return { allowed, requests: bucket.requests, events: bucket.events, retry };
+  }
+
+  /** The refusal `check_ingest_rate_limits` returns, in the shape `decisionOf` reads. */
+  private rateRefusal(
+    scope: "ip" | "global",
+    bucket: { requests: number; events: number; retry: number },
+    maxRequests: number,
+    maxEvents: number,
+  ): Record<string, unknown> {
     return {
-      allowed,
+      allowed: false,
+      scope,
       remaining_requests: Math.max(maxRequests - bucket.requests, 0),
       remaining_events: Math.max(maxEvents - bucket.events, 0),
-      retry_after_seconds: retry,
+      retry_after_seconds: bucket.retry,
     };
   }
 
@@ -360,14 +406,25 @@ const CONFIGURED: Record<string, string | undefined> = {
   SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
 };
 
+/**
+ * A clock that returns each of `times` in turn and then repeats the last, so a log line's
+ * `duration_ms` is a value the test chose rather than a real elapsed time.
+ */
+const clockOf = (...times: number[]): (() => number) => {
+  let index = 0;
+  return () => times[Math.min(index++, times.length - 1)];
+};
+
 const deps = (
   db: FakeDb,
   env: Record<string, string | undefined> = CONFIGURED,
   log?: (event: Record<string, unknown>) => void,
+  now?: () => number,
 ): IngestDeps => ({
   getEnv: (name: string) => env[name],
   createDb: () => db.asClient(),
   ...(log ? { log } : {}),
+  ...(now ? { now } : {}),
 });
 
 const post = (events: unknown): Request =>
@@ -446,14 +503,16 @@ test("an over-large body is refused before it is parsed", async () => {
 test("a stored batch is logged with its counts", async () => {
   const db = new FakeDb();
   const logged: Record<string, unknown>[] = [];
-  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(
-    post([runStarted(), decision()]),
-  );
+  const response = await createIngestHandler(
+    // A deterministic clock, so the `duration_ms` on the line is a value the test chose.
+    deps(db, CONFIGURED, (event) => logged.push(event), clockOf(1000, 1007)),
+  )(post([runStarted(), decision()]));
   assert.equal(response.status, 200);
   assert.deepEqual(logged, [
     {
       stage: "stored",
       events: 2,
+      duration_ms: 7,
       balance_versions: 1,
       run_skeletons: 0,
       run_starts: 1,
@@ -523,9 +582,9 @@ test("a failed batch is logged with the real error, rolled back, and not leaked"
   const db = new FakeDb();
   db.failOn = "turn_starts";
   const logged: Record<string, unknown>[] = [];
-  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(
-    post([runStarted(), turnStarted(0), runEnded(), decision()]),
-  );
+  const response = await createIngestHandler(
+    deps(db, CONFIGURED, (event) => logged.push(event), clockOf(1000, 1007)),
+  )(post([runStarted(), turnStarted(0), runEnded(), decision()]));
 
   // The client gets a generic message; the real one names a table and a constraint, and
   // the client is holding the public anon key.
@@ -537,6 +596,7 @@ test("a failed batch is logged with the real error, rolled back, and not leaked"
     fn: INGEST_RPC,
     message: "write failed: telemetry_turns",
     events: 4,
+    duration_ms: 7,
   }]);
   // The balance row, the run and its start half would all have been written before the
   // failing statement - but the whole call is one transaction, so it commits nothing.
@@ -1074,5 +1134,28 @@ test("a request id that is not a safe token is not logged", async () => {
   // rather than written; there is no other candidate, so no id is logged at all.
   assert.equal(response.status, 200);
   assert.equal("request_id" in logged[0], false);
+});
+
+test("a stored batch's log line reports how long the request took", async () => {
+  const db = new FakeDb();
+  const logged: Record<string, unknown>[] = [];
+  const response = await createIngestHandler(
+    deps(db, CONFIGURED, (event) => logged.push(event), clockOf(5000, 5123)),
+  )(post([runStarted()]));
+
+  assert.equal(response.status, 200);
+  // The completion line carries the elapsed time, so a slow ingest shows up in the logs
+  // instead of only as a client-side timeout.
+  assert.equal(logged[0].stage, "stored");
+  assert.equal(logged[0].duration_ms, 123);
+});
+
+test("every response is uncacheable and declares its own content type", async () => {
+  const db = new FakeDb();
+  const response = await createIngestHandler(deps(db))(post([runStarted()]));
+
+  assert.equal(response.headers.get("content-type"), "application/json");
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
 });
 

@@ -1,7 +1,7 @@
 // Behaviour tests for the telemetry-ingest rate limiter (./rate_limit.ts).
 //
 // They drive the real `enforceRateLimit` path against a stateful in-memory stand-in for
-// `public.check_ingest_rate_limit` (migration 010), so the whole limiter contract is
+// `public.check_ingest_rate_limits` (migration 017), so the whole limiter contract is
 // executable offline with no Deno, no network and no database:
 //
 // - the client address is read from the proxy headers, most trustworthy first;
@@ -17,6 +17,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   clientIpFrom,
+  DEFAULT_GLOBAL_MAX_EVENTS,
+  DEFAULT_GLOBAL_MAX_REQUESTS,
   DEFAULT_MAX_EVENTS,
   DEFAULT_MAX_REQUESTS,
   DEFAULT_WINDOW_SECONDS,
@@ -31,10 +33,28 @@ import {
 
 type Bucket = { windowStart: number; requests: number; events: number };
 
+/** One bucket's post-increment state, and whether it is still under its caps. */
+type Counted = { allowed: boolean; requests: number; events: number; retry: number };
+
+/** The refusal the SQL function returns, in the shape `decisionOf` reads. */
+const refusal = (
+  scope: "ip" | "global",
+  bucket: Counted,
+  maxReq: number,
+  maxEvt: number,
+): Record<string, unknown> => ({
+  allowed: false,
+  scope,
+  remaining_requests: Math.max(maxReq - bucket.requests, 0),
+  remaining_events: Math.max(maxEvt - bucket.events, 0),
+  retry_after_seconds: bucket.retry,
+});
+
 /**
- * An in-memory stand-in for `public.check_ingest_rate_limit`, reproducing the two
- * behaviours the limiter relies on: a fixed window that resets when it expires, and an
- * atomic increment so a request over the limit comes back `allowed: false`.
+ * An in-memory stand-in for `public.check_ingest_rate_limits` (migration 017), reproducing
+ * the behaviours the limiter relies on: a fixed window per bucket that resets when it
+ * expires, an atomic increment, and the ordering that makes a request already over its own
+ * per-IP window leave the shared breaker untouched.
  */
 class FakeLimitDb {
   buckets: Map<string, Bucket> = new Map();
@@ -49,31 +69,58 @@ class FakeLimitDb {
       rpc: async (fn: string, args: Record<string, unknown>) => {
         this.calls.push({ fn, ...args });
         if (this.fail) return { error: { message: "database down" } };
-        const key = String(args.p_bucket_key);
-        const windowMs = Number(args.p_window_seconds) * 1000;
-        const cost = Number(args.p_event_cost);
-        const maxReq = Number(args.p_max_requests);
-        const maxEvt = Number(args.p_max_events);
-        const existing = this.buckets.get(key);
-        const fresh = !existing || existing.windowStart + windowMs <= this.now;
-        const bucket: Bucket = fresh
-          ? { windowStart: this.now, requests: 1, events: cost }
-          : { windowStart: existing.windowStart, requests: existing.requests + 1, events: existing.events + cost };
-        this.buckets.set(key, bucket);
-        const allowed = (maxReq === 0 || bucket.requests <= maxReq)
-          && (maxEvt === 0 || bucket.events <= maxEvt);
-        const retry = allowed ? 0 : Math.max(1, Math.ceil((bucket.windowStart + windowMs - this.now) / 1000));
-        return {
-          data: {
-            allowed,
-            remaining_requests: Math.max(maxReq - bucket.requests, 0),
-            remaining_events: Math.max(maxEvt - bucket.events, 0),
-            retry_after_seconds: retry,
-          },
-          error: null,
-        };
+        return { data: this.decide(args), error: null };
       },
     };
+  }
+
+  /** The combined decision the SQL function would return for these arguments. */
+  private decide(args: Record<string, unknown>): Record<string, unknown> {
+    const windowMs = Number(args.p_window_seconds) * 1000;
+    const cost = Number(args.p_event_cost);
+
+    // The per-IP bucket first, returned from early when it is over, so the breaker below is
+    // never advanced for a request that was already refused.
+    const ipKey = String(args.p_ip_key ?? "");
+    if (ipKey !== "") {
+      const ip = this.count(ipKey, windowMs, cost, Number(args.p_max_requests), Number(args.p_max_events));
+      if (!ip.allowed) {
+        return refusal("ip", ip, Number(args.p_max_requests), Number(args.p_max_events));
+      }
+    }
+
+    const globalKey = String(args.p_global_key ?? "");
+    if (globalKey !== "") {
+      const global = this.count(
+        globalKey, windowMs, cost,
+        Number(args.p_global_max_requests), Number(args.p_global_max_events),
+      );
+      if (!global.allowed) {
+        return refusal("global", global, Number(args.p_global_max_requests), Number(args.p_global_max_events));
+      }
+      return {
+        allowed: true,
+        scope: null,
+        remaining_requests: Math.max(Number(args.p_global_max_requests) - global.requests, 0),
+        remaining_events: Math.max(Number(args.p_global_max_events) - global.events, 0),
+        retry_after_seconds: 0,
+      };
+    }
+    return { allowed: true, scope: null, remaining_requests: 0, remaining_events: 0, retry_after_seconds: 0 };
+  }
+
+  /** Advances one bucket's fixed window and reports whether it is still under its caps. */
+  private count(key: string, windowMs: number, cost: number, maxReq: number, maxEvt: number): Counted {
+    const existing = this.buckets.get(key);
+    const fresh = !existing || existing.windowStart + windowMs <= this.now;
+    const bucket: Bucket = fresh
+      ? { windowStart: this.now, requests: 1, events: cost }
+      : { windowStart: existing.windowStart, requests: existing.requests + 1, events: existing.events + cost };
+    this.buckets.set(key, bucket);
+    const allowed = (maxReq === 0 || bucket.requests <= maxReq)
+      && (maxEvt === 0 || bucket.events <= maxEvt);
+    const retry = allowed ? 0 : Math.max(1, Math.ceil((bucket.windowStart + windowMs - this.now) / 1000));
+    return { allowed, requests: bucket.requests, events: bucket.events, retry };
   }
 }
 
@@ -297,10 +344,11 @@ test("a counter that cannot be reached fails open and is logged", async () => {
   // A record must not be lost because the counter blipped; the ingest RPC it guards would
   // fail on the same blip, so failing open here loses nothing that would have survived.
   assert.equal(outcome.ok, true);
-  assert.deepEqual(logged, [{ stage: "rate_limit", scope: "global", outcome: "fail_open" }]);
+  // One call now covers both windows, so the fail-open line carries no scope to get wrong.
+  assert.deepEqual(logged, [{ stage: "rate_limit", outcome: "fail_open" }]);
 });
 
-test("the limiter asks the atomic counter for its own limits", async () => {
+test("the limiter decides both windows in a single call, keyed by a hash", async () => {
   const db = new FakeLimitDb();
   const config = configWith({
     RATE_LIMIT_SALT: "pepper",
@@ -311,14 +359,21 @@ test("the limiter asks the atomic counter for its own limits", async () => {
 
   await enforceRateLimit(db.asClient(), "203.0.113.7", 42, config);
 
-  const first = db.calls[0];
-  assert.equal(first.fn, RATE_LIMIT_RPC);
-  assert.equal(first.p_event_cost, 42);
-  assert.equal(first.p_max_requests, 7);
-  assert.equal(first.p_max_events, 300);
-  assert.equal(first.p_window_seconds, 30);
-  // The key sent to the database is the hash, never the address.
-  assert.equal(String(first.p_bucket_key).startsWith("ip:"), true);
-  assert.equal(String(first.p_bucket_key).includes("203.0.113.7"), false);
+  // One round-trip, not the two 010 needed: the per-IP window and the breaker are decided
+  // together, so a burst cannot queue twice on the connection pool for one batch.
+  assert.equal(db.calls.length, 1);
+  const call = db.calls[0];
+  assert.equal(call.fn, RATE_LIMIT_RPC);
+  assert.equal(call.p_event_cost, 42);
+  assert.equal(call.p_max_requests, 7);
+  assert.equal(call.p_max_events, 300);
+  assert.equal(call.p_window_seconds, 30);
+  // The breaker's own bucket key and caps travel in the same call.
+  assert.equal(call.p_global_key, GLOBAL_BUCKET);
+  assert.equal(call.p_global_max_requests, DEFAULT_GLOBAL_MAX_REQUESTS);
+  assert.equal(call.p_global_max_events, DEFAULT_GLOBAL_MAX_EVENTS);
+  // The per-IP key sent to the database is the hash, never the address.
+  assert.equal(String(call.p_ip_key).startsWith("ip:"), true);
+  assert.equal(String(call.p_ip_key).includes("203.0.113.7"), false);
 });
 

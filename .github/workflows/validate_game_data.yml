@@ -216,15 +216,29 @@ jobs:
       # request handler the fake-KV tests only cover as pure helpers. `deno check`
       # typechecks both against the real types, so the entrypoints are verified rather
       # than eyeballed. It is the only job that needs Deno.
+      #
+      # Pinned to the exact version that produced the committed lockfile rather than a
+      # floating `v2.x`: the two have to agree, because `--frozen-lockfile` below fails
+      # the build when the lock no longer describes the dependency graph - and a routine
+      # Deno minor that reshaped the lock would then red the build for a reason that has
+      # nothing to do with this change. Bump this and regenerate the lock together.
       - name: Setup Deno
         uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
-          deno-version: v2.x
+          deno-version: v2.9.8
 
+      # `--frozen-lockfile` is the gate: the lockfile pins the whole esm.sh dependency
+      # graph by integrity hash, so a dependency that moved under the same version string
+      # (or a new import nobody pinned) fails here instead of resolving to whatever
+      # esm.sh served that day. Regenerate with:
+      #   deno cache --lock=Server/supabase/functions/telemetry-ingest/deno.lock \
+      #     Server/supabase/functions/telemetry-ingest/index.ts
       - name: Deno entrypoint types
         timeout-minutes: 5
         run: |
           deno check \
+            --lock=Server/supabase/functions/telemetry-ingest/deno.lock \
+            --frozen-lockfile \
             Server/supabase/functions/telemetry-ingest/index.ts \
             Server/gateway/worker.ts
 
@@ -233,7 +247,7 @@ jobs:
       # to a fresh database at all - `supabase db push` stops there, before 005 or 006
       # run. No amount of review surfaces that; executing the chain does.
       #
-      # This applies 001-016 in order to a real PostgreSQL server and then asserts what
+      # This applies 001-017 in order to a real PostgreSQL server and then asserts what
       # the views answer, plus that the ingest RPC writes each half of a record once and
       # rolls a failed batch back, using the same fixtures Tools/analyze_telemetry_test.py
       # covers locally (the lopsided lift, the snapshot-less decision, the abandoned
