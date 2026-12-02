@@ -1,232 +1,65 @@
-# Git Workflow
-After you have completed a task and all tests/verifications pass, you MUST:
-1. Run `git add .`
-2. Generate a commit message using the Conventional Commits format.
-3. Run `git commit -m "your generated message"`
+# Repository rules for Cline
 
-## Commit hygiene
-- Run `git status --short` before `git add .` and confirm every staged path is intentional.
-  Untracked scratch files (logs, temp exports, download leftovers) must be deleted or added
-  to `.gitignore` — never committed.
-- One logical change per commit.
-- `reports/` (gdUnit4 output) and Godot `~*` atomic-write temp files are gitignored. Never
-  `git add -f` them.
+The always-loaded steering cost is paid every turn, so this file is the operational core:
+how to finish a task, the gates to run, and where the detail lives. **`AGENTS.md` is the
+canonical repo doc** (engine rules, coding conventions, data pipeline, review posture);
+**`.agents/`** holds the disclosed recipes and standards, read only when their branch fires;
+**`GLOSSARY.md`** holds the domain vocabulary. Do not restate a rule that lives in one of
+those — point at it.
 
-## Pushing (main is protected — never push to it directly)
-`main` requires the `validate` and `Scripts and tests` status checks, and a required check
-must be *reported* before `main` accepts a commit — so `git push origin main` fails with
-`GH006: 2 of 2 required status checks are expected`. The checks cannot exist for a commit
-that has never been pushed, and `enforce_admins` is on, so do not try to force it. Land the
-work through a branch and a pull request:
+## Finish a task
+After the task and all gates pass:
+1. `git status --short` — confirm every staged path is intentional; delete or gitignore
+   scratch files (logs, temp exports). Never commit `reports/` or Godot `~*` temp files.
+2. `git add .`
+3. `git commit -m "<conventional-commit message>"`
 
+One logical change per commit.
+
+## Gates (never commit past a red one — fix the root cause, do not weaken the gate)
+Run from the repo root; these are exactly the gates CI runs.
+1. Data (errors **and** warnings fatal): `godot --headless --path . "res://Tools/validator.tscn" -- --strict`
+2. Compile every script: `godot --headless --path . --script res://Tools/check_scripts.gd`
+3. Symbol index current: `godot --headless --path . --script res://Tools/check_navigation.gd`
+4. Unit tests: `godot --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest -c --ignoreHeadlessMode`
+5. Anti-slop lint: `python Tools/line_godot_slop.py --strict`
+6. Python tooling tests: `python Tools/line_godot_slop_test.py` plus the other `Tools/<module>_test.py` suites
+7. Localization parity: `python Tools/extract_localization.py --check` then `python Tools/validate_localization.py`
+8. Replay a seed: `godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 3`
+9. Migration parity: `psql -v ON_ERROR_STOP=1 -d <scratch-db> -f Server/supabase/tests/migrations_test.sql` (skipped when `psql` is absent)
+10. Play the UI with real input — **required for any change under `Scenes/` or `Shaders/`**: `godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn`
+
+One-shot on Windows: `pwsh -File Tools/preflight.ps1` (`-FixIndex` regenerates `Docs/` first;
+`-SkipIndexCheck` leaves it alone). `Docs/` is generated — never hand-edit it; if gate 3 is
+stale, regenerate with `godot --headless --path . --script res://Tools/gen_code_index.gd`. The
+full gate narrative is in `AGENTS.md`; the UI-proof recipe and its scenario language are in
+`.agents/runbooks/ui-proof.md`.
+
+## Before pushing (main is protected — land through a branch and a pull request)
+Commit first, run the second-pass review, then open the PR:
 1. `git switch -c <type>/<short-name>` then `git push -u origin <type>/<short-name>`
-2. `gh pr create --base main --head <type>/<short-name> --title "<subject>" --body "<summary>"`
-3. `gh pr checks <n>` until `validate` and `Scripts and tests` are green (`Resolve Godot
-   version` also runs, but it is not a required context)
-4. `gh pr merge <n> --merge --delete-branch` — `--merge`, not `--squash`, so every
-   Conventional Commit stays its own commit on `main` (linear history is not required)
-5. `git switch main; git pull --ff-only` and confirm `git status -sb` shows no ahead/behind
+2. `gh pr create --base main --head <branch> --title "<subject>" --body "<summary>"`
+3. `gh pr checks <n>` until `validate` and `Scripts and tests` are green
+4. `gh pr merge <n> --merge --delete-branch` (`--merge`, not `--squash`)
+5. `git switch main; git pull --ff-only`
 
-## Pre-flight gates (required before every commit)
-Run all ten gates from the repo root — they are exactly the gates CI runs:
+Second-pass review (commit first — it diffs the branch against the base; `--strict` fails the
+high-signal rules): `pwsh -File Tools/preflight.ps1 -Review`. The standards it applies (the
+Standards/Spec axes, the Fowler smell baseline, the blast-radius tiers) are in
+`.agents/standards/review.md`; the workflow is in `.agents/skills/code-review.md`.
 
-1. Validate game data (errors **and** warnings are fatal):
-   `godot --headless --path . "res://Tools/validator.tscn" -- --strict`
-2. Compile every script:
-   `godot --headless --path . --script res://Tools/check_scripts.gd`
-3. Navigation index checks — coverage, ranges, links, scenes, signals, data, staleness,
-   plus a read-cost benchmark:
-   `godot --headless --path . --script res://Tools/check_navigation.gd`
-4. Unit tests:
-   `godot --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest -c --ignoreHeadlessMode`
-5. Anti-slop lint — bans `create_timer()`, frame pumps and upward tree walks,
-   keeps `Core/` pure logic, bans the comment shapes that always rot (a file-path
-   header, a divider banner, `@author`/`@version`, a hack rationalisation,
-   commented-out code, a `##` doc on a private declaration) and ratchets file lines,
-   function lines, a function's branch score (1 + one point per
-   `if`/`elif`/`for`/`while`/`match`), `get_parent()` calls and `#` comment lines per
-   file against `Tools/slop_baseline.json` (baseline entries may only shrink).
-   `--strict` makes a stale entry fail instead of warn:
-   `python Tools/line_godot_slop.py --strict`
-6. Python tooling tests — one dependency-free `Tools/<module>_test.py` suite per Python
-   tool, each in the shape of `Tools/rig_combat_actor_test.py`. A gate nobody tests is a
-   gate that silently stops gating, and a wrong denominator in the report would not
-   crash — it would answer the wrong question convincingly:
-   `python Tools/line_godot_slop_test.py`
-   `python Tools/analyze_telemetry_test.py`
-   `python Tools/rig_combat_actor_test.py`
-   `python Tools/compare_snapshots_test.py`
-   `python Tools/localization_test.py`
-   `python Tools/extract_localization_test.py`
-   `python Tools/validate_localization_test.py`
-7. Localization parity — the catalogs in `Data/Localization/` must still describe the text
-   the game draws, and every translation must keep the tokens the runtime resolves
-   (`[Value]`, `%d`/`%s`/`%+d`, `{icon:...}`) with its BBCode balanced and closed. Each of
-   those is silent at runtime — a dropped `%d` raises only on the path that formats it, an
-   unbalanced `[color=` paints the rest of the tooltip — so this gate is the only place
-   they are caught. The first command also fails when a data edit forgot to regenerate the
-   catalogs, which is how a translator ends up working from text the game no longer shows.
-   `python Tools/extract_localization.py --check`
-   `python Tools/validate_localization.py`
-8. Replay a seed — the CLI a telemetry or bug report's seed is reproduced with, over the
-   shipped battle, asserting the board's invariants at every decision:
-   `godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 3`
-9. Migration parity — applies `Server/supabase/migrations/001`–`006` in order to a real
-   PostgreSQL server and then asserts what every view answers, so a migration that
-   cannot be pushed fails here instead of at deploy time. It is how `004`'s
-   `create or replace view` column-order bug was found: `create or replace view` may
-   only *append* columns, so `004` never applied to a fresh database and `supabase db
-   push` stopped there. Skipped with a printed notice when `psql` is absent; CI always
-   runs it:
-   `psql -v ON_ERROR_STOP=1 -d <scratch-db> -f Server/supabase/tests/migrations_test.sql`
-10. Play the UI with real input — the only gate that can see an *interaction* bug. It opens
-   the real battle scene and drives it with real mouse and keyboard events, asserting what
-   each event actually reached: the consent gate blocks the top bar and releases it, a
-   hovered stat keeps its own hover, the Settings slider is dragged with a pointer, `F1`
-   opens the tester palette, a cancelled drag hands its card back, and a dropped card
-   merges. A backdrop left over the buttons, a hit box collapsed to nothing, or a modal
-   that never unblocks the board fails here and nowhere else — a snapshot proves the screen
-   looks right and cannot prove a click lands. `-- --dump-ui` prints every interactive
-   control with whether a pointer can reach it, and `-- --scenario <file>` runs a script of
-   hovers/clicks/drags/keys (`Tools/PlaytestActions.gd`) so a new feature can be poked at
-   without writing a test. **Required for any change under `Scenes/` or `Shaders/`**:
-   `godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn`
+## Explore without reading everything
+Read **`Docs/CODEBASE_MAP.md`** first, then a per-script page under `Docs/map/`; find a symbol
+with `rg -n '^name\t' Docs/symbols.tsv` and read only the line range it gives. Never open
+`addons/` or `Trash/` unless the task is about them.
 
-Never commit past a red gate. If a gate fails, fix the root cause — do not weaken the gate.
-If gate 3 fails because the index is stale, regenerate it (`Docs/` is generated — never
-hand-edit it); on Windows `pwsh -File Tools/preflight.ps1 -FixIndex` regenerates it and then
-runs every gate.
+## Shell (Windows / PowerShell 7)
+Steam's `godot.exe` is GUI-subsystem, so PowerShell never waits for it and `$LASTEXITCODE`
+stays empty — judge a gate by `.ExitCode` via `Start-Process -Wait -PassThru`, which is what
+`Tools/preflight.ps1` does. PATH and detached-run / `Start-Process` quoting gotchas:
+`.agents/runbooks/windows-terminal.md`.
 
-Before changing UI or scenes, look at the pixels (the headless gates cannot):
-`godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/snapshot_runner.tscn`
-renders nine canonical screens to `reports/ui-snapshots/` (seeded battle, real OpenGL,
-`manifest.json`) — the board, the ultimate callout, the debug palette, a charged orb beside
-an enemy one roll from its Ultimate, a cast ripple with the flipped tooltip, a hand caught
-mid-deal, and the victory cutscene. `--fixed-fps 60` pins the frame delta, so the same code
-produces the same pixels every time (measured: 0 changed pixels across two runs).
-
-Then play it, because a snapshot cannot show a click that never lands:
-`godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn`
-(or `pwsh -File Tools/preflight.ps1 -Playtest`) drives the same seeded battle through
-`Tools/UiInteractionDriver.gd` — every step is a real `InputEvent` at the coordinates a
-player would aim at, and every assertion reads `Viewport.gui_get_hovered_control()`, the
-engine's own hit test. It writes a step list and every control's reachability to
-`reports/ui-playtest/manifest.json`. **Any task that touches `Scenes/` or `Shaders/` must
-run it, read the step list, and lock the interaction in `GDTest/` with a
-`UiInteractionDriver` case** — never by calling `pressed.emit()` or a `_gui_input` handler
-directly, which is exactly the shortcut that hides an occlusion behind a green test.
-`-- --scenario Tools/playtest_scenario.txt` runs an ad-hoc script
-(`click #SettingsButton`, `drag card:0 -> card:1`, `key F1`, `assert_blocked #EndTurnButton`,
-`shot step1.png`) so the feature can be played before a test exists.
-
-Three worked examples live in `Tools/scenarios/` — copy one and edit it to play a new feature:
-`01_settings_window.txt` (open Settings, drag its header, scrub two channel sliders, mute one,
-cancel), `02_card_drag_and_end_turn.txt` (hover a card, cancel its drag, end the turn) and
-`03_debug_palette.txt` (`F1`, move the palette, click a tab header, confirm the board behind it
-still takes clicks). Run one with
-`godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn -- --scenario Tools/scenarios/01_settings_window.txt`.
-Targets are named the way a player sees them, not as a node tree: `#NodeName`, `$NodePath`,
-`card:N`, `ally:N` / `enemy:N`, `orb:ally:N`, `slider:<Bus>`, `mute:<Bus>`,
-`field:<Popup>:<property>` (a popup's public widget, e.g. `field:SettingsPopup:header`), and
-`@x,y` for a board point to drop a card on. `drag_by <target> <dx,dy>` moves a panel by its
-header, and `scrub slider:Music 0.75` puts a slider at a normalised level — a screenshot taken
-on the same frame as a `hover` catches the tween at zero, so leave a `wait` before a `shot` of
-anything that animates in. `GDTest/BattleScenePlaytestTest.gd` is the reference for locking a
-gesture in a `GDTest/` case.
-
-For a UI refactor that must not change what the player sees, capture both sides and let the
-comparator prove it instead of asserting it:
-
-```
-godot ... --fixed-fps 60 ... res://Tools/snapshot_runner.tscn -- --output-dir reports/ui-snapshots/before
-# ...refactor...
-godot ... --fixed-fps 60 ... res://Tools/snapshot_runner.tscn -- --output-dir reports/ui-snapshots/after
-python Tools/compare_snapshots.py --before reports/ui-snapshots/before --after reports/ui-snapshots/after --write-diff reports/ui-snapshots/diffs
-```
-
-It prints changed pixels, the worst channel delta, the RMSE and the bounding box per screen,
-writes a red-marked diff image per screen that moved, and exits `1` on any difference (both
-thresholds default to `0`). Paste that table into the PR body — it is the `Visual proof:
-required` line. `Tools/compare_snapshots_test.py` pins its PNG decoder against fixtures
-built by hand, because a comparison whose reader is wrong reports "no change" for images
-that differ.
-
-## Second-pass review (required before opening a PR)
-Run the diff reviewer and fix what it flags before you push — do not open a PR and let
-the human be the first reader of your own diff:
-
-`godot --headless --path . --script res://Tools/review_diff.gd -- --base origin/main --strict`
-
-It leads with the **blast radius**: `high` when trunk code moved (`Core/`, `Managers/`, the
-EventBus, `Data/json/config.json`, `project.godot`, CI, or any script the generated map shows
-many others depend on — the fan-in is read off `Docs/map/<path>.md`), `medium` for leaf game
-code, `low` for tests/tools/docs only. Read the high tier line by line; skim the low one once
-the gates are green. It also reports whether a staged feature flag bounds the change.
-
-`--strict` fails on `undocumented_api`, `core_purity` and `assertionless_test` (a newly added
-`GDTest/` `test_*` method with no assertion — a test that cannot fail is coverage theatre).
-`untested_change`, `banned_pattern`, `todo_added`, `unstaged_rollout`, `oversize_diff` and
-`large_file_change` are advisory: this repo names suites by behaviour, so a filename match for
-"did this change come with a test" would be wrong as often as it is right. Read the advisory
-list before pushing and decide.
-Commit first: the reviewer diffs the branch against the base, so it reads what is committed.
-CI runs the same reviewer without `--strict` and posts it as a sticky PR comment.
-Add `--adversarial` to append the context-isolated brief — the invariants a *fresh* reviewer
-should attack plus the files whose map pages belong in its context; hand that, the diff and
-`AGENTS.md` to a reviewer that never saw the authoring conversation. CI passes it too,
-collapsed inside `<details>` so the sticky comment stays one screenful. A change that touches
-`Scenes/` or `Shaders/` also carries a `Visual proof: required` line, because the headless
-gates rasterise nothing — the snapshot is the proof.
-`pwsh -File Tools/preflight.ps1 -Review` runs every gate plus this review.
-
-## Forward pressure (task intake)
-Turn evidence into work instead of noticing it by hand. One command prints
-agent-ready task specs (title, evidence, repro, acceptance):
-
-`godot --headless --path . --script res://Tools/triage.gd`
-
-Add `--report report.json` (written by `python Tools/analyze_telemetry.py --json report.json`)
-for the telemetry signals, `--json tasks.json` to dump them, and `--create` to file
-them as `agent-task` issues. Filing is idempotent: every spec carries a stable marker.
-The weekly `Task Intake` workflow runs the repo-side sources only, and files nothing
-unless it is dispatched with `file_issues`.
-
-## Context budget (explore without reading everything)
-- **Read `Docs/CODEBASE_MAP.md` first.** It is generated and deliberately small: section 1 lists
-  every game script, section 2 every test, section 3 every `EventBus` signal with its emitters and
-  listeners, section 4 the scenes, and section 5 the JSON data shapes and keys.
-- **Per-script detail is one page:** `Docs/map/<path>.md` holds signals, constants, exports,
-  onready nodes and the public API with line ranges plus `Uses` / `Used by`; the `*.scene.md`
-  pages hold the scene node trees.
-- **Look symbols up instead of grepping blindly:**
-  `rg -n '^my_symbol\t' Docs/symbols.tsv` returns `path:start-end` in a single line.
-- **Then open only that range** — never read a whole file to find one function, and never read
-  `addons/` or `Trash/` unless the task is about them.
-- **Regenerate after any code, scene or data change:**
-  `godot --headless --path . --script res://Tools/gen_code_index.gd`
-- **Measure the recipes instead of guessing:**
-  `godot --headless --path . --script res://Tools/check_navigation.gd -- --benchmark` prints the
-  bytes and estimated tokens each documented recipe reads versus opening the source files.
-
-## Terminal environment (Windows / PowerShell 7)
-- The default integrated terminal is PowerShell 7 from `$env:USERPROFILE\Tools\PowerShell7`
-  (upgraded from PS 5.1, whose shell integration never reported command completion).
-- A freshly opened shell may carry a stale PATH. If `pwsh`, `rg`, `fd`, `uv`, `gh`, `node`,
-  `gdformat` or `jq` are "not recognized", prepend the user-space toolchain:
-  `$env:Path = "$env:USERPROFILE\Tools\PowerShell7;$env:USERPROFILE\Tools\bin;$env:USERPROFILE\.local\bin;C:\Program Files\GitHub CLI;C:\Program Files\nodejs;C:\ffmpeg;" + [Environment]::GetEnvironmentVariable('Path','Machine')`
-- `gh` is installed **and authenticated** as `Cookieoil` (token scopes `gist`, `read:org`,
-  `repo`, `workflow`), so `gh pr create`, `gh pr checks`, `gh pr merge`, `gh run list` and
-  `gh api` work as-is; re-run `gh auth login` only if `gh auth status` reports otherwise.
-- For long-running installs/downloads, start a detached process that logs to a file:
-  `Start-Process -WindowStyle Hidden -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','<script.ps1>'`
-  then poll the log with the read tool. Do not block the terminal; it has no reliable
-  completion signal for long commands.
-- **`Start-Process -ArgumentList` never quotes.** It joins array elements with spaces, so an
-  argument containing a space is silently split — passing `'-Godot','C:\Program Files (x86)\...\godot.exe'`
-  reaches the child as `-Godot C:\Program`, and `Tools/preflight.ps1` exits with
-  `Godot executable not found: C:\Program`. Give the path element its own quotes instead:
-  `$g = '"C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.exe"'; Start-Process pwsh -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','Tools/preflight.ps1','-Godot',$g`
-- **A detached child inherits the *session* PATH.** Prepending the user-space toolchain above
-  drops Steam's `godot.exe` entry, so a detached `pwsh -File Tools/preflight.ps1` exits at once
-  with `Godot executable not found: godot`; pass `-Godot` explicitly to sidestep it.
-- Prefer `curl.exe` over `Invoke-WebRequest` (PS 5.1 uses the IE engine and can hang).
+## Workflows
+When a task has real design branches, a hard bug, or a test-first build, use a skill from
+`.agents/skills/` (grill-with-docs, tdd, diagnose, code-review, improve-architecture, retro)
+rather than improvising.
