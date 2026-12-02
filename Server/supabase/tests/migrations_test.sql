@@ -1,4 +1,4 @@
--- Executes migrations 001-013 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-014 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -47,7 +47,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-013 did not create the view %', view_name;
+            raise exception 'migrations 001-014 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -299,6 +299,40 @@ begin
 
     if to_regclass('public.telemetry_runs_noise_idx') is null then
         raise exception '011 did not create telemetry_runs_noise_idx';
+    end if;
+end $$;
+
+-- ===========================================================================
+-- 1g. The player erasure exists, runs as the caller, and is not public (014).
+--
+-- A player who withdraws consent has to be erasable, and 001 indexes `player_anon_id` for
+-- exactly this. The function must run with the *caller's* privileges, and it must NOT be
+-- executable by PUBLIC - Supabase publishes every public function under /rest/v1/rpc, so an
+-- anon-key holder reaching it directly could erase any player's runs on demand.
+-- ===========================================================================
+do $$
+declare
+    fn             oid := to_regprocedure('public.purge_player_data(uuid, boolean)');
+    public_execute int;
+begin
+    if fn is null then
+        raise exception '014 did not create public.purge_player_data(uuid, boolean)';
+    end if;
+
+    if (select prosecdef from pg_proc where oid = fn) then
+        raise exception '014: purge_player_data must run with the caller privileges (security invoker)';
+    end if;
+
+    -- acldefault('f', owner) is the default a function starts with (owner + PUBLIC), so a
+    -- missing revoke (a NULL proacl) is caught just like an explicit PUBLIC grant.
+    select count(*) into public_execute
+      from pg_proc p
+      cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+     where p.oid = fn
+       and acl.grantee = 0
+       and acl.privilege_type = 'EXECUTE';
+    if public_execute > 0 then
+        raise exception '014: PUBLIC must not hold EXECUTE on purge_player_data';
     end if;
 end $$;
 
@@ -1282,5 +1316,179 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-013 made it.
+-- ===========================================================================
+-- 9. One player's data can be erased on request, and only that player's (014).
+--
+-- The erase looks like one statement and is really three: turns and decisions reach their run
+-- through `on delete cascade`, so a purge that forgot them would leave a player's decisions
+-- behind while reporting success - and a decision row is the most identifying thing in the
+-- store (the full offered set, the board before it, the outcome). This section executes the
+-- purge and asserts what actually left.
+--
+--   f1  two runs, each with a turn and a decision  -> erased
+--   f2  one run, with a turn and a decision        -> must survive untouched
+--
+-- `bal_purge` is shared by both players, so it must survive: a balance fingerprint is a hash of
+-- the shipped JSON files and names nobody.
+-- ===========================================================================
+truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions;
+
+insert into balance_versions (balance_hash, game_version) values ('bal_purge', '0.1');
+
+insert into telemetry_runs (run_id, player_anon_id, balance_hash, game_version, victory, run_seed)
+values
+    ('00000000-0000-4000-8000-000000000081', '00000000-0000-4000-8000-0000000000f1',
+     'bal_purge', '0.1', true,  801),
+    ('00000000-0000-4000-8000-000000000082', '00000000-0000-4000-8000-0000000000f1',
+     'bal_purge', '0.1', false, 802),
+    ('00000000-0000-4000-8000-000000000083', '00000000-0000-4000-8000-0000000000f2',
+     'bal_purge', '0.1', true,  803);
+
+insert into telemetry_turns (run_id, turn_number) values
+    ('00000000-0000-4000-8000-000000000081', 1),
+    ('00000000-0000-4000-8000-000000000082', 1),
+    ('00000000-0000-4000-8000-000000000083', 1);
+
+insert into telemetry_decisions (event_id, run_id, decision_type, skill_id) values
+    ('10000000-0000-4000-8000-000000000081', '00000000-0000-4000-8000-000000000081',
+     'play_card', 's_erase'),
+    ('10000000-0000-4000-8000-000000000082', '00000000-0000-4000-8000-000000000082',
+     'play_card', 's_erase'),
+    ('10000000-0000-4000-8000-000000000083', '00000000-0000-4000-8000-000000000083',
+     'play_card', 's_keep');
+
+-- A dry run reports what would go and changes nothing - the call an operator makes first,
+-- because an erasure cannot be undone.
+do $$
+declare
+    report jsonb;
+    kept   int;
+begin
+    report := public.purge_player_data('00000000-0000-4000-8000-0000000000f1', true);
+
+    if (report ->> 'runs')::int <> 2
+       or (report ->> 'turns')::int <> 2
+       or (report ->> 'decisions')::int <> 2 then
+        raise exception '014 dry run: f1 has 2 runs / 2 turns / 2 decisions, got %', report;
+    end if;
+    if (report ->> 'dry_run')::boolean is not true then
+        raise exception '014 dry run: the report must say it was a dry run, got %', report;
+    end if;
+
+    select count(*) into kept from telemetry_runs;
+    if kept <> 3 then
+        raise exception '014: a dry run must not delete anything, got % runs left', kept;
+    end if;
+    select count(*) into kept from telemetry_decisions;
+    if kept <> 3 then
+        raise exception '014: a dry run must not delete decisions, got % left', kept;
+    end if;
+end $$;
+
+-- A null is a caller bug: it must fail loudly rather than silently erase nothing (or, worse,
+-- everything), and it must touch nothing on the way out.
+do $$
+declare
+    refused boolean := false;
+    kept    int;
+begin
+    begin
+        perform public.purge_player_data(null, false);
+    exception
+        when others then
+            refused := true;
+    end;
+
+    if not refused then
+        raise exception '014: a null player id must be refused, not treated as "erase nothing"';
+    end if;
+
+    select count(*) into kept from telemetry_runs;
+    if kept <> 3 then
+        raise exception '014: a refused purge must not have deleted anything, got % runs', kept;
+    end if;
+end $$;
+
+-- An unknown player is a normal answer, not an error: the request is already satisfied.
+do $$
+declare
+    report jsonb;
+begin
+    report := public.purge_player_data('00000000-0000-4000-8000-0000000000ff', false);
+    if (report ->> 'runs')::int <> 0
+       or (report ->> 'turns')::int <> 0
+       or (report ->> 'decisions')::int <> 0 then
+        raise exception '014: an unknown player must report zeroes, got %', report;
+    end if;
+end $$;
+
+-- The real erasure.
+do $$
+declare
+    report jsonb;
+    kept   int;
+begin
+    report := public.purge_player_data('00000000-0000-4000-8000-0000000000f1', false);
+    if (report ->> 'runs')::int <> 2
+       or (report ->> 'turns')::int <> 2
+       or (report ->> 'decisions')::int <> 2 then
+        raise exception '014: the erasure should report 2 runs / 2 turns / 2 decisions, got %', report;
+    end if;
+
+    if exists (select 1 from telemetry_runs where player_anon_id = '00000000-0000-4000-8000-0000000000f1') then
+        raise exception '014: the erased player still has a run row';
+    end if;
+
+    -- The cascade: the assertion a diff cannot make. One decision left behind is the erasure
+    -- failing quietly, because a decision row is the most identifying thing in the store.
+    if exists (select 1 from telemetry_turns where run_id in (
+            '00000000-0000-4000-8000-000000000081',
+            '00000000-0000-4000-8000-000000000082')) then
+        raise exception '014: an erased run must take its turns with it (cascade)';
+    end if;
+    if exists (select 1 from telemetry_decisions where event_id in (
+            '10000000-0000-4000-8000-000000000081',
+            '10000000-0000-4000-8000-000000000082')) then
+        raise exception '014: an erased run must take its decisions with it (cascade)';
+    end if;
+
+    -- The other player is untouched, down to their turn and decision.
+    if not exists (select 1 from telemetry_runs
+                    where run_id = '00000000-0000-4000-8000-000000000083') then
+        raise exception '014: erasing one player must not touch another''s run';
+    end if;
+    if not exists (select 1 from telemetry_turns
+                    where run_id = '00000000-0000-4000-8000-000000000083') then
+        raise exception '014: erasing one player must not touch another''s turn';
+    end if;
+    if not exists (select 1 from telemetry_decisions
+                    where event_id = '10000000-0000-4000-8000-000000000083') then
+        raise exception '014: erasing one player must not touch another''s decision';
+    end if;
+
+    -- A balance fingerprint is a hash of the shipped JSON, shared by every player on the patch,
+    -- so it names nobody and must outlive the erasure.
+    if not exists (select 1 from balance_versions where balance_hash = 'bal_purge') then
+        raise exception '014: a balance fingerprint is not personal data and must be kept';
+    end if;
+
+    -- Only f2 survives the erasure.
+    select count(*) into kept from telemetry_runs;
+    if kept <> 1 then
+        raise exception '014: only the other player''s run should survive, got %', kept;
+    end if;
+end $$;
+
+-- Erasing twice is a no-op, not an error: a retried request is not a failure.
+do $$
+declare
+    report jsonb;
+begin
+    report := public.purge_player_data('00000000-0000-4000-8000-0000000000f1', false);
+    if (report ->> 'runs')::int <> 0 then
+        raise exception '014: a second erasure must be a no-op, got %', report;
+    end if;
+end $$;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-014 made it.
 rollback;
