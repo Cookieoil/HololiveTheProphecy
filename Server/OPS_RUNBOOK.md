@@ -13,6 +13,7 @@ dedicated role), never the shipped anon key.
 | the migrations applied | `supabase db push`, then `psql -f Server/supabase/tests/migrations_test.sql` | the test exits 0 (it rolls itself back) |
 | the function is live | `select count(*) from v_ops_ingest_daily;` | rows, not an error |
 | the edge limiter is on | look for `{"stage":"rate_limit","outcome":"misconfigured"}` in the function logs | absent — if present, `RATE_LIMIT_SALT` is unset and the limiter is **off** |
+| the edge counter is running | look for `{"stage":"edge_rate_limit","outcome":"misconfigured"}` in the Worker logs | absent — if present, `RATE_LIMIT_SALT` is unset, or no `[[ratelimit]]` / KV binding is configured, and the edge counter is **off** (the function and database layers still enforce every limit) |
 | the gateway secret is wired | `curl` the `*.supabase.co` URL directly with a valid anon key | `403 gateway required` (only the gateway sends `X-Gateway-Secret`) |
 | retention is scheduled | `select * from cron.job where jobname = 'telemetry-retention';` | one row, `schedule = '0 3 * * *'` |
 
@@ -61,6 +62,13 @@ sweep is not keeping up — the window is too generous, or the schedule is missi
 
 `select * from v_ops_rate_limit_pressure;` lists the buckets still inside their window, keyed
 by a salted hash (never an address). Many buckets at once, or a few at the cap, is a script.
+
+A Worker line with `{"stage":"edge_rate_limit","outcome":"fail_open"}` means the edge counter
+itself is down (`reason: limiter_error` on the native binding, `kv_error` on the fallback) —
+the function's per-IP window and the database breaker are still enforcing, so this is a
+degradation to note, not a gap. A KV `kv_error` under a flood is the known limit of the
+fallback counter (one write per second per key); binding Cloudflare's native Rate Limiting API
+(`[[ratelimit]]`) removes it.
 
 1. Tighten the edge first (`wrangler.toml`): lower `EDGE_MAX_REQUESTS`, redeploy the worker.
 2. Tighten the function: `supabase secrets set RATE_LIMIT_MAX_REQUESTS=10 RATE_LIMIT_MAX_EVENTS=2000`, then redeploy it.

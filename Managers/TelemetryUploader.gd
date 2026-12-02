@@ -15,6 +15,12 @@ extends Node
 ## queued behind it: that file is quarantined in user://telemetry/rejected/ instead and
 ## the drain carries on with the next one.
 ##
+## A retry wait is spread by a small random fraction (`retry_jitter`), so a fleet that all
+## failed at the same moment - a server restart, a shared outage - does not retry in lockstep
+## and re-create the very spike it is backing off from. The spread comes from this node's own
+## generator, seeded from the clock in `_ready()`, never from the global RNG the determinism
+## audit protects: upload jitter has no business being a function of a battle's run seed.
+##
 ## Configure with the project settings `telemetry/endpoint` and `telemetry/anon_key`;
 ## the key is sent as both `apikey` and `Authorization: Bearer`, which are the two the
 ## Supabase gateway and the Edge function's JWT check read. With no endpoint the game
@@ -41,6 +47,11 @@ const REQUEST_TIMEOUT: float = 20.0
 ## the exponential backoff climbs to.
 const RETRY_DELAY: float = 60.0
 const RETRY_MAX_DELAY: float = 600.0
+## Fraction of the exponential backoff that is randomised. A fleet that all failed at the
+## same moment (a server restart, a shared outage) would otherwise retry in lockstep and
+## re-create the spike it is backing off from; spreading each client's wait by up to this
+## much breaks that. It never applies to a server's own `Retry-After`, which is a directive.
+const RETRY_JITTER: float = 0.25
 ## How many delivered runs the local archive keeps. The archive is a diagnostic
 ## trail, not the record (the server holds that), so it is capped rather than left
 ## to grow until it fills the player's disk.
@@ -72,6 +83,9 @@ var archive_keep: int = ARCHIVE_KEEP
 var rejected_keep: int = REJECTED_KEEP
 ## How many undelivered runs the outbox keeps (see OUTBOX_KEEP).
 var outbox_keep: int = OUTBOX_KEEP
+## Fraction of the exponential backoff that is randomised (see RETRY_JITTER). A suite sets it
+## to 0 so the deterministic backoff assertions stay exact.
+var retry_jitter: float = RETRY_JITTER
 ## Test seam: when set, replaces the HTTPRequest so a suite can drive response codes
 ## without a socket. `Callable(url: String, anon_key: String, body: String) -> Array`
 ## returning `[HTTPRequest.Result, int]` (transport result, HTTP status).
@@ -88,6 +102,7 @@ var _http: HTTPRequest
 # One-shot retry clock. A Timer node (not SceneTreeTimer) so it pauses with the
 # scene and is freed with the uploader instead of firing into a dead node.
 var _retry_timer: Timer
+var _jitter_rng: RandomNumberGenerator
 var _busy: bool = false
 var _pending_files: PackedStringArray = PackedStringArray()
 var _current_file: String = ""
@@ -112,6 +127,8 @@ func _ready() -> void:
 	_retry_timer.wait_time = RETRY_DELAY
 	_retry_timer.timeout.connect(drain)
 	add_child(_retry_timer)
+	_jitter_rng = RandomNumberGenerator.new()
+	_jitter_rng.seed = int(Time.get_unix_time_from_system() * 1000.0) ^ Time.get_ticks_usec()
 	# No drain here on purpose: BattleScene drives it once the disclosure has been
 	# answered this launch, so a queued run is never uploaded before the player has
 	# had the chance to see (or change) their answer. Sweeping the spool is safe
@@ -185,13 +202,15 @@ func drain() -> void:
 
 ## Waits, then tries the whole outbox again (a dropped connection is temporary).
 ## The wait doubles after each failed pass so a server that is down is not hammered
-## once a minute, and resets as soon as a batch lands. `min_delay` lets a throttling
-## server's own `Retry-After` raise a single wait above the current backoff, so the client
-## honours the gateway instead of retrying a 429 or 503 early.
+## once a minute, and resets as soon as a batch lands. Each wait carries a small random
+## spread (see RETRY_JITTER) so a fleet that failed together does not retry together.
+## `min_delay` lets a throttling server's own `Retry-After` raise a single wait above the
+## current backoff - un-jittered, because it is an instruction - so the client honours the
+## gateway instead of retrying a 429 or 503 early.
 func retry_later(min_delay: float = 0.0) -> void:
 	if not is_inside_tree() or _retry_timer == null:
 		return
-	_retry_timer.wait_time = maxf(_retry_delay, min_delay)
+	_retry_timer.wait_time = maxf(_jittered_delay(_retry_delay), min_delay)
 	_retry_timer.start()
 	_retry_delay = minf(_retry_delay * 2.0, RETRY_MAX_DELAY)
 
@@ -456,6 +475,14 @@ func _finish() -> void:
 
 func _reset_backoff() -> void:
 	_retry_delay = RETRY_DELAY
+
+
+func _jittered_delay(base: float) -> float:
+	if retry_jitter <= 0.0:
+		return base
+	if _jitter_rng == null:
+		_jitter_rng = RandomNumberGenerator.new()
+	return base * (1.0 + retry_jitter * _jitter_rng.randf())
 
 
 # Keeps one telemetry directory bounded: the oldest runs are dropped once there are

@@ -55,6 +55,9 @@ func _new_uploader(responses: Array, calls: Array[String]) -> TelemetryUploader:
 	uploader.endpoint_override = ENDPOINT
 	uploader.ignore_gates = true
 	uploader.archive_keep = 3
+	# Jitter off by default, so a case that asserts an exact backoff is not a coin flip; the
+	# jitter itself is covered by its own cases below.
+	uploader.retry_jitter = 0.0
 	var queue: Array = responses.duplicate(true)
 	uploader.transport_override = func(_url: String, _key: String, body: String) -> Array:
 		calls.append(body)
@@ -211,6 +214,52 @@ func test_a_timeout_a_throttle_and_a_credential_error_are_retried_not_quarantine
 	var quarantined: Array[int] = _quarantined_codes(RETRYABLE_CODES)
 
 	assert_array(quarantined).is_empty()
+
+
+## A fleet that all failed at the same moment must not retry in lockstep: each wait carries a
+## random spread of up to `RETRY_JITTER` of the backoff, and never drops below it (a jitter
+## that shortened the wait could retry before the server was ready).
+func test_the_retry_backoff_is_spread_but_never_shortened() -> void:
+	var uploader: TelemetryUploader = _new_uploader([], [])
+	uploader.retry_jitter = TelemetryUploader.RETRY_JITTER
+	auto_free(uploader)
+
+	var base: float = TelemetryUploader.RETRY_DELAY
+	var upper: float = base * (1.0 + TelemetryUploader.RETRY_JITTER)
+	var seen_spread: bool = false
+	for _attempt: int in 200:
+		var delay: float = uploader._jittered_delay(base)
+		assert_bool(delay >= base).is_true()
+		assert_bool(delay <= upper).is_true()
+		if delay > base:
+			seen_spread = true
+	# 200 draws from [0, 1) cannot all land on 0, so the spread really is applied.
+	assert_bool(seen_spread).is_true()
+
+	# Jitter disabled is the exact backoff, which is what the deterministic cases rely on.
+	uploader.retry_jitter = 0.0
+	assert_bool(is_equal_approx(uploader._jittered_delay(base), base)).is_true()
+
+
+## The jitter is wired into the timer, not merely available: a transient failure with jitter
+## on leaves a wait inside [RETRY_DELAY, RETRY_DELAY * (1 + RETRY_JITTER)].
+func test_a_transient_failure_with_jitter_waits_within_the_jittered_band() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([[HTTPRequest.RESULT_SUCCESS, 503]], calls)
+	uploader.retry_jitter = TelemetryUploader.RETRY_JITTER
+	_write_run(uploader.outbox_path(), "run_jitter.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+
+	var timer: Timer = _retry_timer(uploader)
+	assert_object(timer).is_not_null()
+	if timer == null:
+		return
+	assert_bool(timer.wait_time >= TelemetryUploader.RETRY_DELAY).is_true()
+	assert_bool(
+		timer.wait_time <= TelemetryUploader.RETRY_DELAY * (1.0 + TelemetryUploader.RETRY_JITTER)
+	).is_true()
 
 
 ## A throttling gateway's Retry-After is honoured: the client waits the server's own time

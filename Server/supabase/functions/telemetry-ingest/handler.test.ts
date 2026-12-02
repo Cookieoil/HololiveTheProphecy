@@ -956,3 +956,123 @@ test("a request carrying the previous gateway secret is accepted mid-rotation", 
   assert.equal((await handler(withPrevious("wrong"))).status, 403);
 });
 
+test("a batch that drops events logs why, so a schema drift is visible", async () => {
+  const db = new FakeDb();
+  const logged: Record<string, unknown>[] = [];
+  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(post([
+    { ...runStarted(), schema_version: 99 },
+    { ...runStarted(), run_id: "not-a-uuid" },
+    { ...decision(), event_id: "nope" },
+    { ...runStarted(), type: "run_endedd" },
+    runStarted(),
+  ]));
+
+  assert.equal(response.status, 200);
+  // The batch is still stored (its one valid event), and the drops are reported beside the
+  // counts. Without this line a client whose events the server cannot use reads as healthy.
+  assert.equal(logged[0].stage, "stored");
+  assert.equal(logged[0].events, 5);
+  assert.equal(logged[0].dropped_schema, 1);
+  assert.equal(logged[0].dropped_run_id, 1);
+  assert.equal(logged[0].dropped_event_id, 1);
+  assert.equal(logged[0].dropped_unknown_type, 1);
+});
+
+test("a batch whose every event was dropped still logs the drops", async () => {
+  const db = new FakeDb();
+  const logged: Record<string, unknown>[] = [];
+  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(post([
+    { ...runStarted(), schema_version: 99 },
+  ]));
+
+  // Nothing is written, but the reason is not lost: this is exactly the case a bumped
+  // schema_version produces, and it must be visible in the logs.
+  assert.equal(response.status, 200);
+  assert.equal(db.calls.length, 0);
+  assert.equal(logged[0].stage, "stored");
+  assert.equal(logged[0].dropped_schema, 1);
+});
+
+/** A POST that carries both the gateway's stamp and headers a client could have set itself. */
+const postThroughGateway = (
+  events: unknown,
+  clientIp: string,
+  spoofed: string,
+): Request =>
+  new Request(URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-gateway-secret": "s3cret",
+      "x-client-ip": clientIp,
+      "cf-connecting-ip": spoofed,
+      "x-forwarded-for": spoofed,
+    },
+    body: JSON.stringify({ events }),
+  });
+
+test("with a gateway configured the client address comes from its x-client-ip stamp", async () => {
+  const db = new FakeDb();
+  const env = {
+    ...CONFIGURED,
+    INGEST_GATEWAY_SECRET: "s3cret",
+    RATE_LIMIT_SALT: "pepper",
+    RATE_LIMIT_MAX_REQUESTS: "1",
+    RATE_LIMIT_GLOBAL_MAX_REQUESTS: "0", // the global breaker is unlimited here
+  };
+  const handler = createIngestHandler(deps(db, env));
+
+  // The same stamped address with two different spoofed chains shares one bucket, so the
+  // second request is throttled - which only holds if the stamped address was counted.
+  assert.equal((await handler(postThroughGateway([runStarted()], "203.0.113.7", "10.0.0.1"))).status, 200);
+  assert.equal((await handler(postThroughGateway([runStarted()], "203.0.113.7", "10.0.0.2"))).status, 429);
+
+  // A different stamped address is under its own window.
+  assert.equal((await handler(postThroughGateway([runStarted()], "198.51.100.9", "10.0.0.1"))).status, 200);
+});
+
+test("without a gateway a caller-supplied x-client-ip is ignored", async () => {
+  const db = new FakeDb();
+  const env = {
+    ...CONFIGURED,
+    RATE_LIMIT_SALT: "pepper",
+    RATE_LIMIT_MAX_REQUESTS: "1",
+    RATE_LIMIT_GLOBAL_MAX_REQUESTS: "0",
+  };
+  const handler = createIngestHandler(deps(db, env));
+
+  const withSpoof = (clientIp: string): Request =>
+    new Request(URL, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-client-ip": clientIp,
+        "cf-connecting-ip": "203.0.113.7",
+      },
+      body: JSON.stringify({ events: [runStarted()] }),
+    });
+
+  // The real address is the same in both, so they share a bucket and the second is throttled
+  // even though each claimed a different x-client-ip: the header is not trusted without the
+  // gateway secret that proves the request came through the gateway.
+  assert.equal((await handler(withSpoof("1.1.1.1"))).status, 200);
+  assert.equal((await handler(withSpoof("2.2.2.2"))).status, 429);
+});
+
+test("a request id that is not a safe token is not logged", async () => {
+  const db = new FakeDb();
+  const logged: Record<string, unknown>[] = [];
+  const request = new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-request-id": "not a token @#$" },
+    body: JSON.stringify({ events: [runStarted()] }),
+  });
+
+  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(request);
+
+  // The value would end up in a log line, so anything outside the safe shape is discarded
+  // rather than written; there is no other candidate, so no id is logged at all.
+  assert.equal(response.status, 200);
+  assert.equal("request_id" in logged[0], false);
+});
+

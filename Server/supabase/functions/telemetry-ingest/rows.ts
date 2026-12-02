@@ -312,7 +312,44 @@ export type BatchRows = {
   turnStarts: Row[];
   turnEnds: Row[];
   decisions: Row[];
+  /** Events skipped at the door, by reason, so a schema drift is visible rather than silent. */
+  dropped: DroppedEvents;
 };
+
+/**
+ * The events `collectBatch` skipped, counted by the reason it skipped them.
+ *
+ * Every one of these is silent by design - a bad uuid or an unknown `type` is dropped so a
+ * single unusable event cannot stall a whole outbox file - which is exactly why they are
+ * counted: a client that bumps `schema_version` before the server is redeployed would
+ * otherwise lose 100% of its telemetry while every response still read `200 OK`.
+ */
+export type DroppedEvents = {
+  /** A `schema_version` this server does not speak: a newer client, an older server. */
+  schema: number;
+  /** A `run_id` that is not a uuid, which a uuid column would reject with `22P02`. */
+  runId: number;
+  /** A `decision` whose `event_id` is not a uuid (it is the decisions primary key). */
+  eventId: number;
+  /** A `type` this server does not handle at all: a typo, or a newer event kind. */
+  type: number;
+};
+
+/**
+ * The event types the ingest knows.
+ *
+ * `wave_started` is here on purpose: the client emits it (`Managers/TelemetryManager.gd`)
+ * but the schema has no columns for it, so it is dropped without being reported as unknown.
+ * A type outside this list is a genuine signal - a typo or an unshipped event kind.
+ */
+export const KNOWN_EVENT_TYPES: readonly string[] = [
+  "run_started",
+  "run_ended",
+  "wave_started",
+  "turn_started",
+  "turn_ended",
+  "decision",
+];
 
 /**
  * Every row one POST batch produces, grouped by the part of the record that owns it.
@@ -339,19 +376,33 @@ export const collectBatch = (events: Event[]): BatchRows => {
   const decisions: Row[] = [];
   /** Every run this batch mentions, so a child row can always find its parent. */
   const referenced = new Set<string>();
+  const dropped: DroppedEvents = { schema: 0, runId: 0, eventId: 0, type: 0 };
 
   for (const event of events) {
-    if (num(event.schema_version, 0) !== SCHEMA_VERSION) continue;
+    if (num(event.schema_version, 0) !== SCHEMA_VERSION) {
+      dropped.schema += 1;
+      continue;
+    }
     // `run_id` is a uuid column: a malformed one is a Postgres error (22P02) that
     // reaches the client as a 500, which it reads as transient and retries forever.
     // Dropping it here costs one event instead of stalling the whole outbox. It is
     // lower-cased so that two case variants of the same uuid are one key, not two rows
     // the upsert would then try to update twice in one statement (21000).
     const runId = str(event.run_id).toLowerCase();
-    if (!isUuid(runId)) continue;
+    if (!isUuid(runId)) {
+      dropped.runId += 1;
+      continue;
+    }
     const type = str(event.type);
+    if (!KNOWN_EVENT_TYPES.includes(type)) {
+      dropped.type += 1;
+      continue;
+    }
     // `event_id` is the decisions primary key (also a uuid), so the same rule applies.
-    if (type === "decision" && !isUuid(str(event.event_id))) continue;
+    if (type === "decision" && !isUuid(str(event.event_id))) {
+      dropped.eventId += 1;
+      continue;
+    }
     referenced.add(runId);
     if (type === "run_started") {
       // Bounded exactly like the run row it accompanies: `balance_hash` is the foreign
@@ -422,5 +473,6 @@ export const collectBatch = (events: Event[]): BatchRows => {
     turnStarts,
     turnEnds,
     decisions,
+    dropped,
   };
 };

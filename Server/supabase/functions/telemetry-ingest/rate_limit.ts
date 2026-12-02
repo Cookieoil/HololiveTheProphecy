@@ -43,13 +43,25 @@ export const RATE_LIMIT_RPC = "check_ingest_rate_limit";
 export const GLOBAL_BUCKET = "global";
 
 /**
- * The headers a client address is read from, most trustworthy first.
+ * The headers a client address is read from, most trustworthy first, when no gateway is
+ * configured.
  *
  * `cf-connecting-ip` is the edge proxy's own stamp and cannot be spoofed by the client;
  * `x-forwarded-for` is a comma-separated chain whose first entry is the client. The
  * function cannot see a socket address, which is why it reads a proxy header at all.
  */
 export const CLIENT_IP_HEADERS: readonly string[] = ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"];
+
+/**
+ * The header the edge gateway stamps with the real client address (Server/gateway/worker.ts).
+ *
+ * Cloudflare rewrites `cf-connecting-ip` on a Worker's subrequest, so the Edge Function
+ * cannot read the original client from it once a gateway sits in front. The gateway
+ * therefore forwards the address it saw in `x-client-ip`, and this module trusts that
+ * header only when the gateway secret verified - i.e. the request provably came through the
+ * gateway - never on a direct hit, where a caller could set it itself.
+ */
+export const TRUSTED_CLIENT_IP_HEADER = "x-client-ip";
 
 /** A single player syncs at most a handful of runs a minute; these allow a real backlog. */
 export const DEFAULT_WINDOW_SECONDS = 60;
@@ -135,8 +147,20 @@ export const loadRateLimitConfig = (
   };
 };
 
-/** The client address from the proxy headers, or "" when none was present. */
-export const clientIpFrom = (headers: Headers): string => {
+/**
+ * The client address, read from the proxy headers.
+ *
+ * With `trustedGateway` (the request carried the gateway secret, so it provably came through
+ * the gateway) the gateway's own `x-client-ip` stamp is the only source consulted: it is the
+ * address the edge actually saw, and falling through to a client-supplied `x-forwarded-for`
+ * would let a caller pick its own bucket. Without a gateway the proxy headers are read
+ * most-trustworthy first.
+ */
+export const clientIpFrom = (headers: Headers, trustedGateway = false): string => {
+  if (trustedGateway) {
+    const stamped = headers.get(TRUSTED_CLIENT_IP_HEADER);
+    return stamped ? stamped.split(",")[0].trim() : "";
+  }
   for (const name of CLIENT_IP_HEADERS) {
     const raw = headers.get(name);
     if (!raw) continue;

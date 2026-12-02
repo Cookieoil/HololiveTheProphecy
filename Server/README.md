@@ -159,11 +159,11 @@ The function is four modules, and that split is what makes it testable:
 
 | file | what it owns | verified by |
 | --- | --- | --- |
-| `functions/telemetry-ingest/rows.ts` | the event → database row shapes, plus the input bounds (id caps, JSONB size cap, uuid check) and the unix → ISO timestamp coercion | `node --test` (43 tests) |
-| `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation, the rate-limit and gateway-secret checks, the correlation id it logs, and the single `ingest_telemetry_batch` RPC the whole batch is handed to | `node --test` (32 tests) |
-| `functions/telemetry-ingest/rate_limit.ts` | the per-IP window and the global circuit breaker: how a client address is hashed, how a request is counted, the rotating gateway secret, and the `429` it answers with | `node --test` (13 tests) |
+| `functions/telemetry-ingest/rows.ts` | the event → database row shapes, the input bounds (id caps, JSONB size cap, uuid check), the unix → ISO timestamp coercion, and the per-batch drop counters a schema drift shows up in | `node --test` (46 tests) |
+| `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation, the rate-limit and gateway-secret checks, the trusted-client-IP and correlation-id handling it logs, and the single `ingest_telemetry_batch` RPC the whole batch is handed to | `node --test` (37 tests) |
+| `functions/telemetry-ingest/rate_limit.ts` | the per-IP window and the global circuit breaker: how a client address is hashed (and trusted from the gateway's stamp), how a request is counted, the rotating gateway secret, and the `429` it answers with | `node --test` (14 tests) |
 | `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the pinned `esm.sh` import, the `Deno.serve` call and the log sink | `deno check` |
-| `gateway/worker.ts` | the edge proxy in front of Supabase: the per-IP edge limit, the streamed size guard, the bounded upstream wait, the correlation id, and the `X-Gateway-Secret` it stamps | `node --test` (19 tests) |
+| `gateway/worker.ts` | the edge proxy in front of Supabase: the per-IP edge limit (native Rate Limiting binding, KV fallback), the streamed size guard, the bounded upstream wait, the correlation id, and the `X-Gateway-Secret` + `X-Client-IP` it stamps | `node --test` (25 tests) |
 
 ```powershell
 node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"   # behaviour
@@ -226,9 +226,21 @@ layers**, each catching what the one above it lets through:
 
 | layer | what it does | where | configured by |
 | --- | --- | --- | --- |
-| edge gateway | an approximate per-IP fixed window, a streamed size guard, a bounded upstream wait, and the `X-Gateway-Secret` + `X-Request-Id` stamps; refuses the bulk of a flood before a Supabase invocation is spent, and fails **open** if its KV counter blips | `gateway/worker.ts` (Cloudflare Worker) | `wrangler.toml`, `EDGE_*` vars |
+| edge gateway | an approximate per-IP fixed window (Cloudflare's native Rate Limiting binding, or KV as a fallback), a streamed size guard, a bounded upstream wait, and the `X-Gateway-Secret` + `X-Client-IP` + `X-Request-Id` stamps; refuses the bulk of a flood before a Supabase invocation is spent, and fails **open** if its counter blips | `gateway/worker.ts` (Cloudflare Worker) | `wrangler.toml` (`[[ratelimit]]`, or `[[kv_namespaces]]` as a fallback), `EDGE_*` vars |
 | function | a per-IP window **and** a global circuit breaker, checked before the ingest RPC; accepts either the current or the previous `INGEST_GATEWAY_SECRET` so it can be rotated without downtime | `rate_limit.ts` + migration `010` | `RATE_LIMIT_*` vars, `INGEST_GATEWAY_SECRET`, `INGEST_GATEWAY_SECRET_PREVIOUS` |
 | database | the atomic fixed-window counter `check_ingest_rate_limit`, so two concurrent requests cannot both read "under the limit" | `010_ingest_rate_limits.sql` | the limits the function passes per call |
+
+The edge layer prefers Cloudflare's native Rate Limiting binding (`[[ratelimit]]`) and falls
+back to a KV namespace when one is not bound: KV allows roughly one write per second per key,
+so a flood can make its `put` throw and the edge counter then fails open, whereas the native
+binding is atomic and has no per-key write limit. Either way the edge is an approximate outer
+filter and the two layers below it are authoritative.
+
+Because Cloudflare rewrites `cf-connecting-ip` on a Worker's subrequest, the gateway cannot
+pass the original address through that header. It re-stamps the address it saw as
+`X-Client-IP`, and the function trusts that header **only** when the request also carried the
+gateway secret (so it provably came through the gateway) - on a direct hit the header is
+client-supplied and ignored, or a caller could pick its own rate-limit bucket.
 
 Set the secrets before the endpoint takes real traffic:
 
@@ -257,14 +269,15 @@ the salt is what enables the limiter, a deployment that forgets it logs
 `{"stage":"rate_limit","outcome":"misconfigured"}` and passes traffic through unchanged -
 so check the function logs right after enabling it.
 
-**Privacy:** the game never collects an IP address, and neither limiter keeps one — the
-function salts and hashes the address into a bucket key (`hashedClientKey`), and the gateway
-stores `rl:<sha-256 of the address + RATE_LIMIT_SALT>:<window>`, so the counter table, the KV
-namespace and every log line hold only a hash. Set `RATE_LIMIT_SALT` on both (the same value
-is fine): it is what switches the limiter on in each layer, and on the gateway it is also what
-makes the stored key one-way. A deployment that omits it does **not** fall back to a bare
-SHA-256 of an address — the edge counter is skipped and the gateway logs `misconfigured`, the
-same line the function logs, which leaves the volume filtering to the layers below.
+**Privacy:** the game never collects an IP address, and no counter keeps one — the function
+salts and hashes the address into a bucket key (`hashedClientKey`), and the gateway keys its
+counter by `rl:<sha-256 of the address + RATE_LIMIT_SALT>` (plus the window index for the KV
+fallback), so the counter table, the native limiter, the KV namespace and every log line hold
+only a hash. Set `RATE_LIMIT_SALT` on both (the same value is fine): it is what switches the
+limiter on in each layer, and on the gateway it is also what makes the key one-way. A
+deployment that omits it does **not** fall back to a bare SHA-256 of an address — the edge
+counter is skipped and the gateway logs `misconfigured`, the same line the function logs,
+which leaves the volume filtering to the layers below.
 
 Both the gateway and the secret are optional: with no gateway, requests reach the function
 directly and the function/database layers still enforce every limit. With a gateway, a
@@ -275,8 +288,10 @@ configuration and drops the caller's `Host` on the way through, so neither a spo
 
 Also worth an alert: a spike in `429` responses, a spike in `was_debug_tainted` runs,
 unknown `game_version` / `balance_hash` values (a tampered or stale build), the
-`misconfigured` log line above, and `ingest failed` log lines (the one place a real error
-is visible).
+`misconfigured` log line above, `ingest failed` log lines (the one place a real error is
+visible), and a `stored` line carrying any `dropped_schema` / `dropped_run_id` /
+`dropped_event_id` / `dropped_unknown_type` field — a client whose events the server cannot
+use, which otherwise reads as a perfectly healthy `200 OK`.
 
 ## Retention and operations
 
