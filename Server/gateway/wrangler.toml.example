@@ -4,6 +4,7 @@
 #
 #   wrangler kv namespace create RATE_LIMIT          # prints the id to paste below
 #   wrangler secret put INGEST_GATEWAY_SECRET        # the same value the Edge Function holds
+#   wrangler secret put RATE_LIMIT_SALT              # salts the hashed counter key
 #   wrangler deploy
 #
 # Then point the game client (`telemetry/endpoint` in project.godot) at this Worker's route
@@ -31,6 +32,8 @@ EDGE_WINDOW_SECONDS = "60"
 EDGE_MAX_REQUESTS = "60"
 
 # Replace <kv-id> with the id `wrangler kv namespace create RATE_LIMIT` prints.
+# The keys stored here are `rl:<sha-256 of the address + RATE_LIMIT_SALT>:<window>`, so the
+# namespace never holds a client address - which is why the salt above has to be set.
 [[kv_namespaces]]
 binding = "RATE_LIMIT"
 id = "<kv-id>"

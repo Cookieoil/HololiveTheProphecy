@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/TelemetryUploaderTest.gd` — `class_name TelemetryUploaderTest` extends `GdUnitTestSuite`
 
-`415` lines · [back to the map](../../CODEBASE_MAP.md)
+`424` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the uploader's delivery rules (Managers/TelemetryUploader.gd), which decide whether a finished run reaches the metric server or is lost: - a batch the ser…
 
@@ -20,15 +20,15 @@ Public API:
 - L219-236 `test_a_retry_after_header_raises_the_wait_to_the_servers_value() -> void` — A throttling gateway's Retry-After is honoured: the client waits the server's own time rather than the shorter default, so a rate-limited client backs off exact…
 - L241-256 `test_a_retry_after_past_the_ceiling_is_clamped() -> void` — A hostile or mistaken Retry-After cannot park the outbox for days: it is clamped to the same ceiling the exponential backoff climbs to.
 - L261-277 `test_an_unreadable_retry_after_falls_back_to_the_default_backoff() -> void` — A Retry-After the client cannot read - the HTTP-date form, or a typo - falls back to the ordinary backoff rather than a made-up wait.
-- L282-295 `test_retry_after_from_reads_only_the_delta_seconds_form() -> void` — The pure reader behind the three behaviours above: it takes the delta-seconds form, case-insensitively, and nothing else.
-- L301-304 `test_a_batch_the_server_calls_malformed_is_quarantined() -> void` — The other side of the boundary, so the rule above cannot be satisfied by never quarantining anything: a 400/413/422 *is* the batch, so the drain parks it.
-- L313-323 `test_requests_carry_the_anon_key_as_a_bearer_token_too() -> void` — Supabase reads the anon key as `apikey` at the gateway and as `Authorization: Bearer` at the Edge function's JWT check. Sending only `apikey` is a 401 on the de…
-- L328-335 `test_no_credential_header_is_invented_without_a_key() -> void` — With no key configured there is nothing to authenticate with, so no credential header is invented. (A local, endpoint-less build never gets here: `is_enabled()`…
-- L342-354 `test_a_multi_batch_run_is_posted_in_pieces_then_archived() -> void` — A run with more events than one POST carries is uploaded in pieces, and the file is only archived once the last piece has landed.
-- L359-368 `test_an_empty_run_file_is_archived_without_a_request() -> void` — A half-written or truncated file carries nothing worth sending, so it is archived without a request rather than blocking the queue.
-- L376-384 `test_a_crash_orphan_in_the_spool_is_promoted_when_a_server_is_configured() -> void` — With a server configured the sink is HttpBatchSink, which only promotes a run to the outbox in `close()`, so a run still in the spool is a crash orphan: it is r…
-- L389-398 `test_the_spool_is_left_alone_without_a_server() -> void` — Without an endpoint the spool *is* the record - Tools/analyze_telemetry.py reads it - so the sweep must leave it exactly where it is.
-- L403-413 `test_the_archive_is_pruned_to_the_cap() -> void` — The archive is a diagnostic trail, not the record, so it is capped instead of growing until it fills the player's disk.
+- L282-304 `test_retry_after_from_reads_only_the_delta_seconds_form() -> void` — The pure reader behind the three behaviours above: it takes the delta-seconds form, case-insensitively, and nothing else.
+- L310-313 `test_a_batch_the_server_calls_malformed_is_quarantined() -> void` — The other side of the boundary, so the rule above cannot be satisfied by never quarantining anything: a 400/413/422 *is* the batch, so the drain parks it.
+- L322-332 `test_requests_carry_the_anon_key_as_a_bearer_token_too() -> void` — Supabase reads the anon key as `apikey` at the gateway and as `Authorization: Bearer` at the Edge function's JWT check. Sending only `apikey` is a 401 on the de…
+- L337-344 `test_no_credential_header_is_invented_without_a_key() -> void` — With no key configured there is nothing to authenticate with, so no credential header is invented. (A local, endpoint-less build never gets here: `is_enabled()`…
+- L351-363 `test_a_multi_batch_run_is_posted_in_pieces_then_archived() -> void` — A run with more events than one POST carries is uploaded in pieces, and the file is only archived once the last piece has landed.
+- L368-377 `test_an_empty_run_file_is_archived_without_a_request() -> void` — A half-written or truncated file carries nothing worth sending, so it is archived without a request rather than blocking the queue.
+- L385-393 `test_a_crash_orphan_in_the_spool_is_promoted_when_a_server_is_configured() -> void` — With a server configured the sink is HttpBatchSink, which only promotes a run to the outbox in `close()`, so a run still in the spool is a crash orphan: it is r…
+- L398-407 `test_the_spool_is_left_alone_without_a_server() -> void` — Without an endpoint the spool *is* the record - Tools/analyze_telemetry.py reads it - so the sweep must leave it exactly where it is.
+- L412-422 `test_the_archive_is_pruned_to_the_cap() -> void` — The archive is a diagnostic trail, not the record, so it is capped instead of growing until it fills the player's disk.
 
 Private:
 - L37-44 `_remove_tree`

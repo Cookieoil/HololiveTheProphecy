@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/TelemetryUploader.gd` — `class_name TelemetryUploader` extends `Node`
 
-`476` lines · [back to the map](../../CODEBASE_MAP.md)
+`482` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drains the telemetry outbox to the metric server, in the background. It picks up the per-run JSONL files HttpBatchSink leaves in user://telemetry/outbox/, POSTs…
 
@@ -53,32 +53,32 @@ Public API:
 - L153-154 `rejected_path() -> String` — Where a batch the server refused outright is parked (see `_reject_current`).
 - L158-159 `spool_path() -> String` — The Stage 1 spool, swept for crash orphans when a server is configured.
 - L164-172 `drain() -> void` — Starts one drain pass. Safe to call often: a second call while a pass is in flight is ignored, and a disabled uploader does nothing.
-- L414-419 `retry_later(min_delay: float = 0.0) -> void` — Waits, then tries the whole outbox again (a dropped connection is temporary). The wait doubles after each failed pass so a server that is down is not hammered o…
-- L427-436 `retry_after_from(headers: PackedStringArray) -> float` — The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none. Only the delta-seconds form is read: the HTTP-date form is rare for a rate limi…
+- L180-185 `retry_later(min_delay: float = 0.0) -> void` — Waits, then tries the whole outbox again (a dropped connection is temporary). The wait doubles after each failed pass so a server that is down is not hammered o…
+- L196-208 `retry_after_from(headers: PackedStringArray) -> float` — The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none. Only the delta-seconds form (RFC 9110 `1*DIGIT`) is read: the HTTP-date form is…
 
 Private:
 - L93-110 `_ready`
-- L178-186 `_list_files`
-- L193-197 `_promote_orphans`
-- L200-215 `_next_file`
-- L218-243 `_read_batches`
-- L246-257 `_post_current`
-- L265-273 `_headers`
-- L278-288 `_apply_transport`
-- L291-302 `_coerce_headers`
-- L305-315 `_coerce_int`
-- L318-325 `_apply_response`
-- L328-329 `_is_success`
-- L341-348 `_is_transient`
-- L351-361 `_advance_batch`
-- L366-370 `_archive`
-- L375-381 `_reject_current`
-- L386-392 `_move_to`
-- L396-400 `_fail_current`
-- L403-406 `_finish`
-- L439-440 `_reset_backoff`
-- L445-462 `_prune_archive`
-- L467-473 `_on_request_completed`
+- L214-222 `_list_files`
+- L229-233 `_promote_orphans`
+- L236-251 `_next_file`
+- L254-279 `_read_batches`
+- L282-293 `_post_current`
+- L301-309 `_headers`
+- L314-324 `_apply_transport`
+- L327-338 `_coerce_headers`
+- L341-351 `_coerce_int`
+- L354-361 `_apply_response`
+- L364-365 `_is_success`
+- L377-384 `_is_transient`
+- L387-397 `_advance_batch`
+- L402-406 `_archive`
+- L411-417 `_reject_current`
+- L422-428 `_move_to`
+- L432-436 `_fail_current`
+- L439-442 `_finish`
+- L445-446 `_reset_backoff`
+- L451-468 `_prune_archive`
+- L473-479 `_on_request_completed`
 
 Uses: JsonlFileSink, TelemetryConsent
 Used by: GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd

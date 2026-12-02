@@ -293,6 +293,15 @@ func test_retry_after_from_reads_only_the_delta_seconds_form() -> void:
 			TelemetryUploader.RETRY_MAX_DELAY
 		)
 	).is_true()
+	# A value that merely *starts* with digits, or one that is not an integer at all, is not
+	# a delta-seconds the server sent: `to_float()` would silently read 12 of `12abc` and
+	# back off for a number nobody wrote.
+	assert_bool(
+		is_equal_approx(uploader.retry_after_from(PackedStringArray(["Retry-After: 12abc"])), 0.0)
+	).is_true()
+	assert_bool(
+		is_equal_approx(uploader.retry_after_from(PackedStringArray(["Retry-After: 1.5"])), 0.0)
+	).is_true()
 
 
 

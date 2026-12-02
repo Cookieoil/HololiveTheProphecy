@@ -243,14 +243,19 @@ the salt is what enables the limiter, a deployment that forgets it logs
 `{"stage":"rate_limit","outcome":"misconfigured"}` and passes traffic through unchanged -
 so check the function logs right after enabling it.
 
-**Privacy:** the game never collects an IP address, and neither does the limiter — the raw
-address is salted and hashed into a bucket key (`hashedClientKey`) and is never stored or
-logged, so neither the counter table nor a log line holds an address.
+**Privacy:** the game never collects an IP address, and neither limiter keeps one — the
+function salts and hashes the address into a bucket key (`hashedClientKey`), and the gateway
+stores `rl:<sha-256 of the address + RATE_LIMIT_SALT>:<window>`, so the counter table, the KV
+namespace and every log line hold only a hash. Set `RATE_LIMIT_SALT` on both (the same value
+is fine) — without it the gateway's key is a bare SHA-256 of an address, and the whole IPv4
+space is small enough to enumerate.
 
 Both the gateway and the secret are optional: with no gateway, requests reach the function
 directly and the function/database layers still enforce every limit. With a gateway, a
 request aimed straight at the `*.supabase.co` URL cannot present the secret and is refused
-`403`, so the edge limit cannot be sidestepped.
+`403`, so the edge limit cannot be sidestepped. The gateway rebuilds that header from its own
+configuration and drops the caller's `Host` on the way through, so neither a spoofed
+`X-Gateway-Secret` nor the gateway's own hostname reaches the function.
 
 Also worth an alert: a spike in `429` responses, a spike in `was_debug_tainted` runs,
 unknown `game_version` / `balance_hash` values (a tampered or stale build), the
@@ -260,7 +265,7 @@ is visible).
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`009` in order to a real PostgreSQL server and
+`tests/migrations_test.sql` applies `001`–`010` in order to a real PostgreSQL server and
 then asserts what each view answers, using the fixtures `Tools/analyze_telemetry_test.py`
 already covers: the lopsided-stratum lift (0.125, not 0.25), a decision with no board
 snapshot (bucketed `desperate`, never `winning`), the abandoned run that must not count
@@ -272,6 +277,11 @@ replayed run or turn keeps the values that landed first (the write-once seals), 
 batch whose second write fails — or whose turn points at a missing run — rolls the whole
 call back so nothing partial is ever committed. It also pins that the function runs
 `security invoker` and that `PUBLIC` cannot execute it.
+`010` is asserted the same way: the counter table is `UNLOGGED` with RLS on, the function
+runs `security invoker` with no `PUBLIC` grant, and the counter really counts — a first
+request under the limit is allowed and reports its budget, the request over the cap and the
+batch over the event cap are refused, a limit of `0` means "not enforced", a missing bucket
+key fails open, and a window that has already closed resets instead of blocking forever.
 Everything runs in one transaction that is rolled back, so the database is left as the
 migrations made it.
 

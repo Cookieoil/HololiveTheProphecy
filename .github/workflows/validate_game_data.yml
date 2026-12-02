@@ -171,7 +171,7 @@ jobs:
       # to a fresh database at all - `supabase db push` stops there, before 005 or 006
       # run. No amount of review surfaces that; executing the chain does.
       #
-      # This applies 001-009 in order to a real PostgreSQL server and then asserts what
+      # This applies 001-010 in order to a real PostgreSQL server and then asserts what
       # the views answer, plus that the ingest RPC writes each half of a record once and
       # rolls a failed batch back, using the same fixtures Tools/analyze_telemetry_test.py
       # covers locally (the lopsided lift, the snapshot-less decision, the abandoned

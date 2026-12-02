@@ -170,6 +170,42 @@ func drain() -> void:
 	_pending_files = _list_files(outbox_path())
 	_busy = true
 	_next_file()
+
+
+## Waits, then tries the whole outbox again (a dropped connection is temporary).
+## The wait doubles after each failed pass so a server that is down is not hammered
+## once a minute, and resets as soon as a batch lands. `min_delay` lets a throttling
+## server's own `Retry-After` raise a single wait above the current backoff, so the client
+## honours the gateway instead of retrying a 429 or 503 early.
+func retry_later(min_delay: float = 0.0) -> void:
+	if not is_inside_tree() or _retry_timer == null:
+		return
+	_retry_timer.wait_time = maxf(_retry_delay, min_delay)
+	_retry_timer.start()
+	_retry_delay = minf(_retry_delay * 2.0, RETRY_MAX_DELAY)
+
+
+## The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none.
+##
+## Only the delta-seconds form (RFC 9110 `1*DIGIT`) is read: the HTTP-date form is rare for
+## a rate limit, and anything else must fall back to the ordinary backoff rather than a wild
+## wait. The value is validated as a whole integer, because `to_float()` would silently keep
+## the leading digits of `12abc` and back off for a number the server never sent. The result
+## is clamped to `RETRY_MAX_DELAY`, so a hostile or mistaken header cannot park the outbox
+## for days.
+func retry_after_from(headers: PackedStringArray) -> float:
+	for header: String in headers:
+		var parts: PackedStringArray = header.split(":", true, 1)
+		if parts.size() < 2 or parts[0].strip_edges().to_lower() != "retry-after":
+			continue
+		var value: String = parts[1].strip_edges()
+		if not value.is_valid_int():
+			return 0.0
+		var seconds: int = value.to_int()
+		if seconds <= 0:
+			return 0.0
+		return clampf(float(seconds), 1.0, RETRY_MAX_DELAY)
+	return 0.0
 #endregion
 
 
@@ -404,36 +440,6 @@ func _finish() -> void:
 	_busy = false
 	last_rejected = _rejected
 	drain_finished.emit(_sent, _failed, _rejected)
-
-
-## Waits, then tries the whole outbox again (a dropped connection is temporary).
-## The wait doubles after each failed pass so a server that is down is not hammered
-## once a minute, and resets as soon as a batch lands. `min_delay` lets a throttling
-## server's own `Retry-After` raise a single wait above the current backoff, so the client
-## honours the gateway instead of retrying a 429 or 503 early.
-func retry_later(min_delay: float = 0.0) -> void:
-	if not is_inside_tree() or _retry_timer == null:
-		return
-	_retry_timer.wait_time = maxf(_retry_delay, min_delay)
-	_retry_timer.start()
-	_retry_delay = minf(_retry_delay * 2.0, RETRY_MAX_DELAY)
-
-
-## The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none.
-## Only the delta-seconds form is read: the HTTP-date form is rare for a rate limit, and an
-## unparseable value must fall back to the ordinary backoff rather than a wild wait. The
-## result is clamped to `RETRY_MAX_DELAY`, so a hostile or mistaken header cannot park the
-## outbox for days.
-func retry_after_from(headers: PackedStringArray) -> float:
-	for header: String in headers:
-		var parts: PackedStringArray = header.split(":", true, 1)
-		if parts.size() < 2 or parts[0].strip_edges().to_lower() != "retry-after":
-			continue
-		var seconds: float = parts[1].strip_edges().to_float()
-		if seconds <= 0.0:
-			return 0.0
-		return clampf(seconds, 1.0, RETRY_MAX_DELAY)
-	return 0.0
 
 
 func _reset_backoff() -> void:

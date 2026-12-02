@@ -8,6 +8,8 @@
 // - a request over the edge window is answered 429 with a `Retry-After`, without spending
 //   a Supabase invocation;
 // - a request under the window is forwarded with the `X-Gateway-Secret` stamped on it.
+// - the KV counter is keyed by a hash, so the client address is never stored, and a
+//   caller-supplied `X-Gateway-Secret` / `Host` is replaced or dropped on the way through.
 //
 // Run with:  node --test "Server/gateway/*.test.ts"
 
@@ -28,12 +30,17 @@ class FakeKv implements EdgeStore {
   async get(key: string): Promise<string | null> {
     return this.store.get(key) ?? null;
   }
-  async put(key: string, value: string): Promise<void> {
+  async put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> {
+    // The real KV rejects an expirationTtl below 60s, so this one does too: a gateway that
+    // forgets to floor its TTL fails here instead of throwing on every request in production.
+    if (options?.expirationTtl !== undefined && options.expirationTtl < 60) {
+      throw new Error(`KV expirationTtl must be at least 60 seconds, got ${options.expirationTtl}`);
+    }
     this.store.set(key, value);
   }
 }
 
-type Outbound = { url: string; secret: string | null; body: string };
+type Outbound = { url: string; secret: string | null; host: string | null; body: string };
 
 /** A gateway whose clock and outbound fetch are driven by the test. */
 const gatewayFor = (
@@ -53,6 +60,7 @@ const gatewayFor = (
       forwarded.push({
         url: request.url,
         secret: request.headers.get("x-gateway-secret"),
+        host: request.headers.get("host"),
         body: await request.text(),
       });
       return new Response(JSON.stringify({ stored: { decisions: 0 } }), { status: 200 });
@@ -133,4 +141,65 @@ test("no secret configured means no header is invented", async () => {
 
   assert.equal(forwarded.length, 1);
   assert.equal(forwarded[0].secret, null);
+});
+
+test("the counter is keyed by a hash, so KV never holds the client address", async () => {
+  const kv = new FakeKv();
+  const { handler } = gatewayFor({ kv });
+  await handler(post({ events: [] }));
+
+  const keys = [...kv.store.keys()];
+  assert.equal(keys.length, 1);
+  // The address the request came from never appears in the store: the key is `rl:<hash>`.
+  assert.ok(!keys[0].includes("203.0.113.7"), `the raw address leaked into the KV key: ${keys[0]}`);
+  assert.match(keys[0], /^rl:[0-9a-f]{64}:\d+$/);
+});
+
+test("the salt is what makes the stored key one-way", async () => {
+  const salted = new FakeKv();
+  await gatewayFor({ kv: salted, env: { RATE_LIMIT_SALT: "pepper" } })
+    .handler(post({ events: [] }));
+  const unsalted = new FakeKv();
+  await gatewayFor({ kv: unsalted, env: { RATE_LIMIT_SALT: undefined } })
+    .handler(post({ events: [] }));
+
+  // Same address, same window: a different salt has to produce a different bucket, or the
+  // salt would not be part of the hash at all.
+  assert.notEqual([...salted.store.keys()][0], [...unsalted.store.keys()][0]);
+});
+
+test("a caller-supplied gateway secret cannot be smuggled through", async () => {
+  const { handler, forwarded } = gatewayFor();
+  await handler(post({ events: [] }, { "x-gateway-secret": "forged" }));
+
+  // The header is rebuilt from this deployment's own configuration, never passed through.
+  assert.equal(forwarded[0].secret, "s3cret");
+});
+
+test("with no secret configured a spoofed gateway header is dropped, not forwarded", async () => {
+  const { handler, forwarded } = gatewayFor({ env: { INGEST_GATEWAY_SECRET: undefined } });
+  await handler(post({ events: [] }, { "x-gateway-secret": "forged" }));
+
+  assert.equal(forwarded[0].secret, null);
+});
+
+test("the inbound Host is not carried to the upstream function", async () => {
+  const { handler, forwarded } = gatewayFor();
+  const inbound = post({ events: [] }, { host: "metrics.example.com" });
+  // The fixture really did carry the gateway's own hostname, so the assertion below is
+  // about the forward, not about a header the test forgot to set.
+  assert.equal(inbound.headers.get("host"), "metrics.example.com");
+
+  await handler(inbound);
+
+  assert.equal(forwarded[0].host, null);
+});
+
+test("a window shorter than KV's TTL floor still counts and forwards", async () => {
+  // 10s * 2 is under the 60s the KV put accepts, so the gateway has to floor the TTL; the
+  // fake throws if it does not, which is exactly what production would do.
+  const { handler, forwarded } = gatewayFor({ env: { EDGE_WINDOW_SECONDS: "10" } });
+
+  assert.equal((await handler(post({ events: [] }))).status, 200);
+  assert.equal(forwarded.length, 1);
 });

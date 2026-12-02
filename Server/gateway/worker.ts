@@ -9,9 +9,10 @@
 // It does three things, and no business logic:
 //
 //   1. refuses a non-POST, or a body past MAX_BODY_BYTES, before forwarding;
-//   2. applies an approximate per-IP fixed-window request limit with a `RATE_LIMIT` KV
-//      namespace (the authoritative limits still live in the function and the database -
-//      see migration 010 - so an edge miss is not a gap);
+//   2. applies an approximate per-IP fixed-window request limit in a `RATE_LIMIT` KV
+//      namespace, keyed by a salted hash of the address so the store never holds one (the
+//      authoritative limits still live in the function and the database - see migration
+//      010 - so an edge miss is not a gap);
 //   3. forwards to the Edge Function with the `X-Gateway-Secret` header the function
 //      requires, so traffic that skips the gateway by hitting the *.supabase.co URL
 //      directly is refused there.
@@ -38,6 +39,12 @@ export type GatewayEnv = {
   INGEST_GATEWAY_SECRET?: string;
   /** The KV namespace holding the per-IP counters. */
   RATE_LIMIT: EdgeStore;
+  /**
+   * Salt for the hashed counter key (`wrangler secret put RATE_LIMIT_SALT`). Without it the
+   * key is a bare SHA-256 of an address, which the whole IPv4 space is small enough to
+   * enumerate - so a deployment should always set it.
+   */
+  RATE_LIMIT_SALT?: string;
   EDGE_WINDOW_SECONDS?: string;
   EDGE_MAX_REQUESTS?: string;
 };
@@ -79,10 +86,32 @@ export const clientKeyOf = (request: Request): string => {
 };
 
 /**
+ * The KV key for one client in one window: a salted SHA-256 of the normalised address.
+ *
+ * The raw address is never written to KV - the counter store holds only a hash, so nothing
+ * in it names a player (Server/README.md, "Privacy"). The salt is what makes that hash
+ * one-way in practice; without `RATE_LIMIT_SALT` it degrades to a plain SHA-256 of an
+ * address, so a deployment should always set it.
+ */
+export const clientBucketKey = async (
+  address: string,
+  salt: string,
+  windowIndex: number,
+): Promise<string> => {
+  const material = `${salt}:${address.trim().toLowerCase()}`;
+  const digest = await globalThis.crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(material),
+  );
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `rl:${hex}:${windowIndex}`;
+};
+
+/**
  * Builds the request handler from its bindings and seams.
  *
- * The counter is a fixed window keyed by the client address and the window index, so it
- * needs no cleanup - the KV entry expires (`expirationTtl`) once the window and a grace
+ * The counter is a fixed window keyed by a hash of the address plus the window index, so
+ * it needs no cleanup - the KV entry expires (`expirationTtl`) once the window and a grace
  * window have passed. KV is only eventually consistent, so this is an *approximate*
  * filter: it reliably stops a script, and the exact limits are enforced again inside the
  * function (migration 010). That trade is deliberate - the edge exists to shed volume, not
@@ -104,7 +133,9 @@ export const createGateway =
     const maxRequests = intEnv(env.EDGE_MAX_REQUESTS, DEFAULT_EDGE_MAX_REQUESTS);
     const nowSeconds = Math.floor(deps.now() / 1000);
     const windowIndex = Math.floor(nowSeconds / windowSeconds);
-    const key = `rl:${clientKeyOf(request)}:${windowIndex}`;
+    const key = await clientBucketKey(
+      clientKeyOf(request), env.RATE_LIMIT_SALT ?? "", windowIndex,
+    );
 
     const seenRaw = await env.RATE_LIMIT.get(key);
     const seen = Number(seenRaw ?? "0");
@@ -117,7 +148,10 @@ export const createGateway =
         { "Retry-After": String(retryAfter) },
       );
     }
-    await env.RATE_LIMIT.put(key, String(counted + 1), { expirationTtl: windowSeconds * 2 });
+    // Cloudflare KV rejects an `expirationTtl` under 60s, so a window shorter than that is
+    // floored - otherwise the put throws and turns every forwarded request into a 500.
+    const ttl = Math.max(60, windowSeconds * 2);
+    await env.RATE_LIMIT.put(key, String(counted + 1), { expirationTtl: ttl });
 
     // One more byte-count guard for a chunked body with no `Content-Length`.
     const body = await request.text();
@@ -125,9 +159,14 @@ export const createGateway =
       return json({ error: "payload too large" }, 413);
     }
 
-    // Stamp the shared secret, so the Edge Function can tell a request that came through
-    // the gateway from one aimed straight at the *.supabase.co URL.
+    // The header is this gateway's own proof of origin, so it is always rebuilt from this
+    // deployment's configuration - a caller-supplied value is deleted first, or a client
+    // could forward its own guess while the gateway itself had none configured. `Host` is
+    // dropped for the same reason: it names the gateway, and the upstream host comes from
+    // `SUPABASE_INGEST_URL`.
     const headers = new Headers(request.headers);
+    headers.delete("host");
+    headers.delete("x-gateway-secret");
     if (env.INGEST_GATEWAY_SECRET) headers.set("x-gateway-secret", env.INGEST_GATEWAY_SECRET);
     return deps.fetch(new Request(env.SUPABASE_INGEST_URL, { method: "POST", headers, body }));
   };
