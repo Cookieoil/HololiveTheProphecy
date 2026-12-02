@@ -625,6 +625,20 @@ func test_adversarial_section_names_the_deep_context_and_the_invariants() -> voi
 	assert_bool(leaf.contains("leaf-only change")).is_true()
 
 
+## The brief hands a fresh reviewer the repo's rules and its vocabulary, not only the
+## invariants, and names both axes: a scope-creep or vocabulary miss is a fit failure the
+## invariant list alone cannot catch.
+func test_the_adversarial_brief_points_at_the_glossary_and_the_two_axes() -> void:
+	var section: String = DiffReviewFormatter.adversarial_section(_review(_trunk_fixture()))
+	assert_bool(section.contains("GLOSSARY.md")).is_true()
+	assert_bool(section.contains(".agents/standards/review.md")).is_true()
+	assert_bool(section.contains("Standards")).is_true()
+	assert_bool(section.contains("Spec")).is_true()
+	var questions: String = "\n".join(DiffReviewFormatter.ADVERSARIAL_QUESTIONS)
+	assert_bool(questions.contains("scope creep")).is_true()
+	assert_bool(questions.contains("GLOSSARY.md")).is_true()
+
+
 ## The brief is collapsed in the pull-request comment so the report stays a screenful.
 func test_a_collapsible_adversarial_brief_is_wrapped_in_details() -> void:
 	var section: String = DiffReviewFormatter.adversarial_section(_review(_trunk_fixture()), true)
