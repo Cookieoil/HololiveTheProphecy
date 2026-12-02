@@ -18,12 +18,18 @@ project_id = "hololive-the-prophecy"
 
 # The telemetry ingest Edge Function.
 #
-# `verify_jwt = true` is the CLI's default and is stated anyway, because it is
-# load-bearing: the client sends the shipped anon key as both `apikey` and
-# `Authorization: Bearer` (Managers/TelemetryUploader.gd), and the anon key *is* a JWT, so
-# the verified deployment accepts it without `--no-verify-jwt`. Declaring it here means the
-# deployed check is the one the repository states rather than the default of whichever
-# command line happened to run.
+# `verify_jwt = true` is the CLI's default and is stated anyway, so the deployment is judged on
+# the setting the repository declares rather than on the default of whichever command line
+# happened to run.
+#
+# It is worth being precise about what that check does here, because the project's key is a
+# *publishable* key (`sb_publishable_...`): publishable keys are not JWTs, so the platform check
+# accepts one for migration compatibility and passes the caller through unverified (Supabase,
+# "API keys" -> Known limitations). A request still needs *a* key - without one the gateway
+# answers `401 UNAUTHORIZED_NO_AUTH_HEADER` - but that key ships inside the game, so it
+# identifies nobody. What actually bounds the endpoint is the function's own: the body cap and
+# the envelope validation in handler.ts, the per-IP window and global breaker in rate_limit.ts,
+# and the `X-Gateway-Secret` check that only a deployed edge gateway can satisfy.
 #
 # The other keys the CLI knows (enabled, entrypoint, import_map, static_files, env) are left
 # at their defaults: the function is index.ts in its own directory, and its secrets are set

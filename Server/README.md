@@ -143,17 +143,24 @@ Deploy:
 cd Server
 supabase link --project-ref <ref>
 supabase db push                                     # applies every migration in order
-supabase functions deploy telemetry-ingest           # JWT-verified - config.toml says so
+supabase functions deploy telemetry-ingest           # settings from config.toml
 ```
 
-`supabase/config.toml` is committed, so the function's JWT check is the one the repository
-declares rather than a flag on the command line: `[functions.telemetry-ingest]` with
-`verify_jwt = true` is the CLI's default stated explicitly, and it is what the client
-satisfies. The client sends the anon key as **both** `apikey` and `Authorization: Bearer`
-(`Managers/TelemetryUploader.gd`), which are the two headers Supabase's gateway and the
-Edge function's JWT check read, and the anon key is itself a JWT. The only reason to deploy
-with `--no-verify-jwt` is an endpoint gated somewhere else - a private network or a proxy
-that authenticates - and there is no such gate here.
+`supabase/config.toml` is committed, so the function's settings are the ones the repository
+declares rather than flags on the command line: `[functions.telemetry-ingest]` with
+`verify_jwt = true` is the CLI's default stated explicitly.
+
+It is worth being precise about what that check does here, because the shipped key is a
+Supabase **publishable** key (`sb_publishable_...`): publishable keys are not JWTs, so the
+platform check accepts one for migration compatibility and passes the caller through
+**unverified** (Supabase, *API keys* → Known limitations). A request still needs *a* key —
+without one the gateway answers `401 UNAUTHORIZED_NO_AUTH_HEADER` — but the key ships inside
+the game, so it identifies nobody. What actually bounds this endpoint is the function's own:
+the 1 MiB body cap and the envelope validation (`handler.ts`), the per-IP window and the
+global breaker (`rate_limit.ts`), and the `X-Gateway-Secret` check that only a deployed edge
+gateway can satisfy. The client sends the key as **both** `apikey` and `Authorization: Bearer`
+(`Managers/TelemetryUploader.gd`), which is what makes it work with a publishable key and with
+a legacy anon JWT alike.
 
 That deploy also runs on its own: `.github/workflows/deploy_server.yml` applies the pending
 migrations and redeploys the function on every merge to `main` that touches
@@ -175,7 +182,9 @@ anon-key holder reaching `/rest/v1/rpc` directly would skip the Edge function's 
 its event cap and every `rows.ts` bound.
 
 Point the client at it by setting the project settings `telemetry/endpoint` and
-`telemetry/anon_key` (the `[telemetry]` section of `project.godot`). With an
+`telemetry/anon_key` (the `[telemetry]` section of `project.godot`) - the value is the
+project's **publishable** key, which is public and safe to commit (`.gitleaks.toml` records
+why the secret scan allows that one prefix and nothing else). With an
 endpoint set, runs spool into `user://telemetry/outbox/` via
 `Core/Telemetry/HttpBatchSink.gd` and `Managers/TelemetryUploader.gd` drains
 them in background batches; with no endpoint the game stays entirely local.

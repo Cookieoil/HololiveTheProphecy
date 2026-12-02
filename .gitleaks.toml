@@ -1,0 +1,30 @@
+# gitleaks configuration.
+#
+# The default ruleset is the whole of the policy here. Exactly one allowlist is added, and it
+# is scoped as tightly as it can be.
+#
+# `minVersion` is pinned to the version CI installs (by SHA, in
+# .github/workflows/validate_game_data.yml) rather than left open. An older gitleaks could read
+# this allowlist differently, and an allowlist that silently widens is precisely the failure a
+# secret scan exists to prevent - so refusing to run is the honest outcome.
+
+minVersion = "8.30.1"
+
+[extend]
+useDefault = true
+
+# A Supabase *publishable* key is public by design: it ships inside the game client
+# (`project.godot` -> `[telemetry] anon_key`), where anyone can read it, and the API only lets
+# it reach what its rules allow. gitleaks has no rule for the format, so the key's entropy
+# lands on `generic-api-key` and the telemetry endpoint could never be configured without
+# failing the secret scan.
+#
+# The allowlist is keyed on the *value's* prefix, and nothing else, because gitleaks ORs an
+# allowlist's conditions together - a `paths` entry alongside `regexes` allows every finding in
+# that file, which was verified to hide a planted secret. Matching the prefix alone is the one
+# precise thing available: `sb_publishable_` is public by definition, while a `sb_secret_` key,
+# an anon JWT, or any other credential still fails the scan wherever it is committed.
+[[allowlists]]
+description = "Supabase publishable keys are public and ship inside the client"
+regexTarget = "secret"
+regexes = ['''^sb_publishable_[A-Za-z0-9_.\-]+$''']

@@ -22,7 +22,7 @@
     "GDTest/TurnLoopTest.gd": 44,
     "Managers/GameManager.gd": 133,
     "Managers/TelemetryManager.gd": 52,
-    "Managers/TelemetryUploader.gd": 39,
+    "Managers/TelemetryUploader.gd": 38,
     "Scenes/BattleScene/BattleScene.gd": 69,
     "Scenes/BattleUnit/SpinePortrait.gd": 39,
     "Scenes/BattleUnit/UnitHealthBar.gd": 22,
