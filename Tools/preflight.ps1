@@ -194,6 +194,32 @@ else {
     }
 }
 
+# The Python tooling is a gate suite in its own right - 15 scripts whose output is read
+# as evidence - and until this gate existed nothing checked them statically, so an
+# undefined name or a comma that went missing between two string literals only surfaced
+# when the tool ran. The rule set is Tools/ruff.toml and is scoped to defects rather
+# than taste (the comment there says why the style rules are out of scope). It sits at
+# zero findings, so a new one fails the run instead of joining an ignore list.
+# Install with: `uv tool install ruff` or `python -m pip install ruff==0.17.6`.
+Write-Host ''
+Write-Host '=== Python lint (ruff) ===' -ForegroundColor Cyan
+$ruff = Get-Command ruff -ErrorAction SilentlyContinue
+if (-not $ruff) {
+    Write-Host 'SKIPPED: ruff not found. Install with `uv tool install ruff` to run this locally; CI installs the pinned version on every pull request.' -ForegroundColor Yellow
+    $skipped += 'Python lint'
+}
+else {
+    $ruffArgs = @('check', 'Tools/', '--config', 'Tools/ruff.toml')
+    $ruffRun = Start-Process -FilePath $ruff.Source -ArgumentList $ruffArgs -NoNewWindow -Wait -PassThru
+    if ($ruffRun.ExitCode -ne 0) {
+        Write-Host ('FAILED (exit ' + $ruffRun.ExitCode + '): Python lint') -ForegroundColor Red
+        $failed += 'Python lint'
+    }
+    else {
+        Write-Host 'PASSED: Python lint' -ForegroundColor Green
+    }
+}
+
 # The telemetry-ingest Edge Function is TypeScript, and its row shapes, HTTP rules and
 # the single ingest RPC call are unit tested with the Node the toolchain already has (no
 # Deno, no network, no database). Same command the CI `validate` job runs.
@@ -241,26 +267,85 @@ else {
 # index.ts is the one file the Node suite cannot import: it owns the
 # `https://esm.sh/@supabase/supabase-js@2` import and the `Deno.serve` call. `deno
 # check` typechecks it against the real client types, so the entrypoint is verified
-# rather than eyeballed. Install with:
+# rather than eyeballed. Server/gateway/worker.ts is checked in the same pass: it is
+# the other Deno-runtime entrypoint, and the Node suite can only reach its pure
+# helpers, so its `Env` bindings and request-handler types would otherwise never be
+# typechecked at all. Install with:
 #   curl.exe -sSL -o deno.zip https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip
 #   Expand-Archive deno.zip -DestinationPath "$env:USERPROFILE\Tools\bin" -Force
 Write-Host ''
-Write-Host '=== Telemetry ingest types (deno check) ===' -ForegroundColor Cyan
+Write-Host '=== Deno entrypoint types (deno check) ===' -ForegroundColor Cyan
 $deno = Get-Command deno -ErrorAction SilentlyContinue
 if (-not $deno) {
-    Write-Host 'FAILED: deno not found (required for `deno check` on the ingest entrypoint).' -ForegroundColor Red
+    Write-Host 'FAILED: deno not found (required for `deno check` on the two Deno entrypoints).' -ForegroundColor Red
     Write-Host '       See the install command in the comment above this gate.' -ForegroundColor DarkGray
-    $failed += 'Telemetry ingest types'
+    $failed += 'Deno entrypoint types'
 }
 else {
-    $denoArgs = @('check', 'Server/supabase/functions/telemetry-ingest/index.ts')
+    $denoArgs = @(
+        'check',
+        'Server/supabase/functions/telemetry-ingest/index.ts',
+        'Server/gateway/worker.ts'
+    )
     $denoCheck = Start-Process -FilePath $deno.Source -ArgumentList $denoArgs -NoNewWindow -Wait -PassThru
     if ($denoCheck.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $denoCheck.ExitCode + '): Telemetry ingest types') -ForegroundColor Red
-        $failed += 'Telemetry ingest types'
+        Write-Host ('FAILED (exit ' + $denoCheck.ExitCode + '): Deno entrypoint types') -ForegroundColor Red
+        $failed += 'Deno entrypoint types'
     }
     else {
-        Write-Host 'PASSED: Telemetry ingest types' -ForegroundColor Green
+        Write-Host 'PASSED: Deno entrypoint types' -ForegroundColor Green
+    }
+}
+
+# .github/workflows/ is the pipeline that guards main, and a mistake in it is invisible
+# until GitHub refuses to run the job: a `needs.<job>.outputs` that does not exist, an
+# expression that never resolves, a `run:` line that is not valid bash. actionlint parses
+# the YAML, the expression grammar and the embedded shell, so a broken workflow fails
+# here instead of on the pull request that depends on it. It reads .github/workflows/
+# from the working directory, so it takes no arguments.
+# Install with: `scoop install actionlint`, or
+#   go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+Write-Host ''
+Write-Host '=== Workflow lint (actionlint) ===' -ForegroundColor Cyan
+$actionlint = Get-Command actionlint -ErrorAction SilentlyContinue
+if (-not $actionlint) {
+    Write-Host 'SKIPPED: actionlint not found. Install with `scoop install actionlint` to run this locally; CI downloads the pinned release on every pull request.' -ForegroundColor Yellow
+    $skipped += 'Workflow lint'
+}
+else {
+    $actionlintRun = Start-Process -FilePath $actionlint.Source -NoNewWindow -Wait -PassThru
+    if ($actionlintRun.ExitCode -ne 0) {
+        Write-Host ('FAILED (exit ' + $actionlintRun.ExitCode + '): Workflow lint') -ForegroundColor Red
+        $failed += 'Workflow lint'
+    }
+    else {
+        Write-Host 'PASSED: Workflow lint' -ForegroundColor Green
+    }
+}
+
+# Nothing scanned for committed secrets before this gate. The repository carries a
+# Supabase service-role key, a Cloudflare Worker secret and a telemetry endpoint, and a
+# key pasted into a config or a test fixture is a live credential the moment it lands -
+# a review reads a diff for intent, not for a 40-character string. `git` mode walks the
+# whole history, so a secret deleted in a later commit is still caught. `--redact` keeps
+# the value itself out of the log.
+# Install with: `scoop install gitleaks`.
+Write-Host ''
+Write-Host '=== Secret scan (gitleaks) ===' -ForegroundColor Cyan
+$gitleaks = Get-Command gitleaks -ErrorAction SilentlyContinue
+if (-not $gitleaks) {
+    Write-Host 'SKIPPED: gitleaks not found. Install with `scoop install gitleaks` to run this locally; CI downloads the pinned release on every pull request.' -ForegroundColor Yellow
+    $skipped += 'Secret scan'
+}
+else {
+    $gitleaksArgs = @('git', '.', '--no-banner', '--redact')
+    $gitleaksRun = Start-Process -FilePath $gitleaks.Source -ArgumentList $gitleaksArgs -NoNewWindow -Wait -PassThru
+    if ($gitleaksRun.ExitCode -ne 0) {
+        Write-Host ('FAILED (exit ' + $gitleaksRun.ExitCode + '): Secret scan') -ForegroundColor Red
+        $failed += 'Secret scan'
+    }
+    else {
+        Write-Host 'PASSED: Secret scan' -ForegroundColor Green
     }
 }
 

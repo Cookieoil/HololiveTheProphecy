@@ -65,6 +65,7 @@ def run_cli(*args: str) -> tuple[int, str]:
         text=True,
         encoding="utf-8",
         errors="replace",
+        check=False,
     )
     return proc.returncode, proc.stdout + proc.stderr
 
@@ -106,7 +107,7 @@ for bad in (float("nan"), float("inf"), float("-inf")):
     try:
         text = rca.dumps_spine({"a": bad})
         ok = json.loads(text)["a"] is not None
-    except Exception as exc:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         check(f"dumps_spine({bad!r}) stays valid JSON", True)
         continue
     check(f"dumps_spine({bad!r}) stays valid JSON", ok, text.replace("\n", " "))

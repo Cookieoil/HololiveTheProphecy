@@ -1,4 +1,3 @@
-# tools/prepare_spine_portrait.py
 #!/usr/bin/env python3
 """
 Validate a Spine binary skeleton, normalize its atlas to the supplied PNG,
@@ -365,7 +364,7 @@ atlas_res = ExtResource("2_atlas")
                         print(f"Detected animations ({len(animations)}): {', '.join(animations)}")
                     else:
                         print("JSON provided, but no animations found inside.")
-            except Exception as e:
+            except (OSError, ValueError) as e:
                 print(f"Warning: Could not parse JSON file: {e}")
         else:
             print(f"Warning: Provided JSON file not found at {args.json}")

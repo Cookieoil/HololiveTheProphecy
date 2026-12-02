@@ -5,9 +5,10 @@ name: Validate Game Data
 # res://Data/xlsx/game_data.xlsx is only a bulk-entry authoring tool. Both are
 # checked here, together with the GDScript compile gate, the generated symbol
 # index in Docs/, the gdUnit4 suite, the anti-slop lint, the telemetry-ingest and
-# edge-gateway TypeScript suites and the SQL migration chain applied to a real PostgreSQL, so a
-# broken data edit, a typing regression, a stale code map or an unappliable
-# migration cannot reach main.
+# edge-gateway TypeScript suites, the SQL migration chain applied to a real PostgreSQL,
+# the secret scan, the workflow lint and the Python lint over Tools/, so a broken data
+# edit, a typing regression, a stale code map, an unappliable migration or a committed
+# credential cannot reach main.
 #
 # Actions are pinned to commit SHAs on purpose: a moving major tag is a supply
 # chain risk. The trailing comment records the version each SHA was verified at.
@@ -72,6 +73,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # gitleaks below walks the whole history, not just the tip, so the clone has
+          # to carry it. The repository is small enough that this costs nothing.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Godot
@@ -84,6 +88,28 @@ jobs:
       - name: Import project
         timeout-minutes: 5
         run: godot --headless --path . --import
+
+      # Nothing scanned for committed secrets before this step. The repository carries a
+      # Supabase service-role key, a Cloudflare Worker secret and a telemetry endpoint,
+      # and a key pasted into a config or a test fixture is a live credential the moment
+      # it lands - a review reads a diff for intent, not for a 40-character string.
+      # `--redact` keeps the value itself out of the log.
+      #
+      # Pinned by version and verified against the published checksum rather than pulled
+      # through a third-party action: the release is then the same artefact on every run,
+      # and a mismatch fails here instead of scanning with something unexpected.
+      - name: Secret scan (gitleaks)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          GITLEAKS_VERSION=8.30.1
+          GITLEAKS_SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          curl -sSfL -o /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks version
+          /tmp/gitleaks git . --no-banner --redact
 
       # Validates the raw JSON schema/semantics, the DataLoader path and the
       # workbook. Errors and warnings are annotated inline on the PR and
@@ -101,6 +127,25 @@ jobs:
       - name: Anti-slop lint
         timeout-minutes: 2
         run: python3 Tools/line_godot_slop.py --strict
+
+      # .github/workflows/ is the pipeline that guards main, and a mistake in it is
+      # invisible until GitHub refuses to run the job: a `needs.<job>.outputs` that does
+      # not exist, an expression that never resolves, a `run:` line that is not valid
+      # bash. actionlint parses the YAML, the expression grammar and the embedded shell,
+      # so a broken workflow fails on the change that broke it. Same command
+      # Tools/preflight.ps1 runs.
+      - name: Workflow lint (actionlint)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          ACTIONLINT_VERSION=1.7.12
+          ACTIONLINT_SHA256=8aca8db96f1b94770f1b0d72b6dddcb1bb8123cb3712530b08cc387b349a3d8
+          curl -sSfL -o /tmp/actionlint.tar.gz \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  /tmp/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          /tmp/actionlint -version
+          /tmp/actionlint
 
       # The translation catalogs have to match the strings the game actually draws, and
       # every translation has to keep the tokens the runtime resolves ([Value], %d/%s,
@@ -131,6 +176,18 @@ jobs:
           python3 Tools/extract_localization_test.py
           python3 Tools/validate_localization_test.py
 
+      # The Python tooling is a gate suite in its own right - 15 scripts whose output is
+      # read as evidence - and nothing checked it statically: an undefined name or a
+      # comma that went missing between two string literals only surfaced when the tool
+      # ran. The rule set is Tools/ruff.toml, scoped to defects rather than taste, and it
+      # sits at zero findings, so a new one fails the build instead of joining an ignore
+      # list. Pinned by version so the gate cannot move under a merge.
+      - name: Python lint (ruff)
+        timeout-minutes: 5
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check ruff==0.17.6
+          ruff check Tools/ --config Tools/ruff.toml
+
       # The telemetry-ingest Edge Function and the edge gateway (Server/gateway/) are both
       # TypeScript, and their row shapes, HTTP rules, the single ingest RPC call and the
       # edge rate-limit/secret logic are unit tested on the Node the runner already has -
@@ -153,18 +210,23 @@ jobs:
         timeout-minutes: 5
         run: node --test "Server/gateway/*.test.ts"
 
-      # index.ts is the one file that suite cannot import: it owns the
-      # `https://esm.sh/@supabase/supabase-js@2` import and the `Deno.serve` call.
-      # `deno check` typechecks it against the real client types, so the entrypoint is
-      # verified rather than eyeballed. It is the only job that needs Deno.
+      # index.ts and worker.ts are the two files the Node suites cannot import: index.ts
+      # owns the `https://esm.sh/@supabase/supabase-js@2` import and the `Deno.serve`
+      # call, and Server/gateway/worker.ts owns the Cloudflare `Env` bindings and the
+      # request handler the fake-KV tests only cover as pure helpers. `deno check`
+      # typechecks both against the real types, so the entrypoints are verified rather
+      # than eyeballed. It is the only job that needs Deno.
       - name: Setup Deno
         uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: v2.x
 
-      - name: Telemetry ingest types
+      - name: Deno entrypoint types
         timeout-minutes: 5
-        run: deno check Server/supabase/functions/telemetry-ingest/index.ts
+        run: |
+          deno check \
+            Server/supabase/functions/telemetry-ingest/index.ts \
+            Server/gateway/worker.ts
 
       # The migrations were, until this gate existed, only ever *read*. `create or
       # replace view` cannot add a column in the middle of a view, so 004 never applied
