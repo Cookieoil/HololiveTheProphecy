@@ -3,6 +3,25 @@
 The game ships ten locales (see `LanguageSettings.ALL_LOCALES`). This folder holds the
 translation catalogs translators edit; the English they translate lives somewhere else.
 
+**Translators, start here.** Pick your language for a one-page guide — the edit link, the
+download link, and the rules a translation has to keep:
+
+| Language | Guide | Catalog |
+| --- | --- | --- |
+| English | [`Translating/en.md`](../../Translating/en.md) | `en.po` |
+| Simplified Chinese | [`Translating/zh_CN.md`](../../Translating/zh_CN.md) | `zh_CN.po` |
+| Russian | [`Translating/ru.md`](../../Translating/ru.md) | `ru.po` |
+| Spanish | [`Translating/es.md`](../../Translating/es.md) | `es.po` |
+| Portuguese | [`Translating/pt.md`](../../Translating/pt.md) | `pt.po` |
+| German | [`Translating/de.md`](../../Translating/de.md) | `de.po` |
+| French | [`Translating/fr.md`](../../Translating/fr.md) | `fr.po` |
+| Japanese | [`Translating/ja.md`](../../Translating/ja.md) | `ja.po` |
+| Korean | [`Translating/ko.md`](../../Translating/ko.md) | `ko.po` |
+| Vietnamese | [`Translating/vi.md`](../../Translating/vi.md) | `vi.po` |
+
+The full reference — file layout, the token rules, the sync behaviour and the Crowdin/Weblate
+setup — is [`../../TRANSLATING.md`](../../TRANSLATING.md).
+
 ## How the files fit together
 
 | File | Who writes it | What it is |
