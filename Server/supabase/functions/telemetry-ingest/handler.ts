@@ -1,16 +1,22 @@
 // HTTP handler for the telemetry-ingest Edge Function.
 //
 // index.ts is only the Deno entrypoint: it owns `Deno.serve` and the Supabase client
-// import. Every rule - the status codes, the envelope validation and the exact order
-// the tables are written in - lives here, behind a two-method dependency seam:
+// import. Every rule - the status codes, the body cap, the envelope validation and the
+// exact order the tables are written in - lives here, behind a three-method dependency
+// seam:
 //
-//   getEnv(name)       -> string | undefined   (Deno.env.get in production)
-//   createDb(url, key) -> DbClient             (createClient in production)
+//   getEnv(name)        -> string | undefined   (Deno.env.get in production)
+//   createDb(url, key)  -> DbClient             (createClient in production)
+//   log(event)          -> void                 (console.log in production; optional)
 //
-// That seam is what lets handler.test.ts drive the real request/response path with
-// `node --test`: every status code, the upsert order, and a stateful fake that
-// replays two batches of one run to prove neither half erases the other. No Deno, no
-// network, no database.
+// A database error is logged with its real message through that seam and answered with
+// a generic 500, so a Postgres/PostgREST message never reaches a client that is holding
+// the public anon key.
+//
+// The seam is what lets handler.test.ts drive the real request/response path with
+// `node --test`: every status code, the upsert order, the body cap, and a stateful fake
+// that replays two batches of one run to prove neither half erases the other. No Deno,
+// no network, no database.
 //
 //   node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"
 //   deno check  Server/supabase/functions/telemetry-ingest/index.ts
@@ -41,10 +47,22 @@ export type DbClient = {
 export type IngestDeps = {
   getEnv: (name: string) => string | undefined;
   createDb: (url: string, key: string) => DbClient;
+  /** Structured server-side log line. Optional, so a test can omit or capture it. */
+  log?: (event: Record<string, unknown>) => void;
 };
 
 /** The batch size the Edge function accepts, re-exported so a test can pin it. */
 export const MAX_BATCH: number = MAX_EVENTS;
+
+/**
+ * The largest request body the function will read, in characters of JSON text.
+ *
+ * The anon key ships inside the client, so the endpoint is reachable by anyone. A batch
+ * of 500 events is a few hundred KB at the very most, so a body past this bound is
+ * refused before it is parsed - a multi-megabyte body cannot be turned into rows, and
+ * reading it only to reject it is the thing the cap exists to avoid.
+ */
+export const MAX_BODY_BYTES: number = 1_048_576;
 
 /** One ordered write: the table, its conflict target, and whether a retry may update. */
 export type Write = {
@@ -129,9 +147,25 @@ export const createIngestHandler =
     const key = deps.getEnv("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) return json({ error: "server not configured" }, 500);
 
+    // Refuse an over-large body before reading it into memory. `Content-Length` is the
+    // cheap check; the length of the text actually read is the backstop when the header
+    // is absent (a streamed body) or a lie.
+    const declared = Number(request.headers.get("content-length") ?? Number.NaN);
+    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+      return json({ error: "payload too large" }, 413);
+    }
+
+    let raw: string;
+    try {
+      raw = await request.text();
+    } catch {
+      return json({ error: "unreadable body" }, 400);
+    }
+    if (raw.length > MAX_BODY_BYTES) return json({ error: "payload too large" }, 413);
+
     let payload: { events?: unknown };
     try {
-      payload = await request.json();
+      payload = JSON.parse(raw) as { events?: unknown };
     } catch {
       return json({ error: "invalid JSON body" }, 400);
     }
@@ -146,18 +180,32 @@ export const createIngestHandler =
     for (const write of writesFor(rows)) {
       if (write.rows.length === 0) continue;
       const { error } = await db.from(write.table).upsert(write.rows, write.options);
-      if (error) return json({ error: error.message }, 500);
+      if (error) {
+        // Log the real error server-side; answer the client with a generic 500 so a
+        // Postgres/PostgREST message (schema names, constraint names) is never
+        // reflected back to whoever holds the public key. A 500 is transient to the
+        // client, so the file stays queued and is retried - which is why a *permanent*
+        // failure (a bad id, an over-large field) is dropped in rows.ts, not left to
+        // surface here.
+        deps.log?.({
+          stage: "write",
+          table: write.table,
+          message: error.message,
+          events: events.length,
+        });
+        return json({ error: "ingest failed" }, 500);
+      }
     }
 
-    return json({
-      stored: {
-        balance_versions: rows.balance.length,
-        run_skeletons: rows.runSkeletons.length,
-        run_starts: rows.runStarts.length,
-        run_ends: rows.runEnds.length,
-        turn_starts: rows.turnStarts.length,
-        turn_ends: rows.turnEnds.length,
-        decisions: rows.decisions.length,
-      },
-    });
+    const stored = {
+      balance_versions: rows.balance.length,
+      run_skeletons: rows.runSkeletons.length,
+      run_starts: rows.runStarts.length,
+      run_ends: rows.runEnds.length,
+      turn_starts: rows.turnStarts.length,
+      turn_ends: rows.turnEnds.length,
+      decisions: rows.decisions.length,
+    };
+    deps.log?.({ stage: "stored", events: events.length, ...stored });
+    return json({ stored });
   };

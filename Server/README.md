@@ -86,8 +86,10 @@ Server/supabase/
                                          # abandoned run as a loss
   migrations/006_view_parity_with_the_local_report.sql  # v_replayable_runs production
                                          # only, and the missing-metrics stratum
+  migrations/007_received_at.sql         # telemetry_runs/turns/decisions.received_at, a
+                                         # server-side stamp a client clock cannot fake
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
-  tests/migrations_test.sql              # 001-006 applied to a real PostgreSQL, then
+  tests/migrations_test.sql              # 001-007 applied to a real PostgreSQL, then
                                          # the views asserted against the local report
 ```
 
@@ -130,20 +132,20 @@ The function is three modules, and that split is what makes it testable:
 
 | file | what it owns | verified by |
 | --- | --- | --- |
-| `functions/telemetry-ingest/rows.ts` | the event → database row shapes | `node --test` (16 tests) |
-| `functions/telemetry-ingest/handler.ts` | the status codes, the envelope validation and the table write order | `node --test` (11 tests) |
-| `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the `esm.sh` import and the `Deno.serve` call | `deno check` |
+| `functions/telemetry-ingest/rows.ts` | the event → database row shapes, plus the input bounds (id caps, JSONB size cap, uuid check) and the unix → ISO timestamp coercion | `node --test` (32 tests) |
+| `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation and the table write order | `node --test` (20 tests) |
+| `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the `esm.sh` import, the `Deno.serve` call and the log sink | `deno check` |
 
 ```powershell
 node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"   # behaviour
 deno check  Server/supabase/functions/telemetry-ingest/index.ts     # types
 ```
 
-`handler.ts` takes its environment through a two-method seam (`getEnv`, `createDb`), so
-the suite drives the real `Request`/`Response` path against a stateful in-memory database
-that reproduces `ON CONFLICT DO NOTHING` and a column-level `DO UPDATE`, and enforces the
-same foreign keys Postgres does. That is what lets it assert the rules this pipeline
-exists to protect:
+`handler.ts` takes its environment through a three-method seam (`getEnv`, `createDb`, and an
+optional `log`), so the suite drives the real `Request`/`Response` path against a stateful
+in-memory database that reproduces `ON CONFLICT DO NOTHING` and a column-level `DO UPDATE`,
+and enforces the same foreign keys Postgres does. That is what lets it assert the rules
+this pipeline exists to protect:
 
 - A run's events are POSTed in batches of at most `MAX_EVENTS` (500), so one batch can
   carry only the `run_started` part of a run while a later one carries only its
@@ -159,20 +161,52 @@ exists to protect:
   write fails its foreign key, and a 500 is *transient* to the client, so that file would
   retry forever and starve every run queued behind it. A start part arriving later updates
   the row's own columns, so a healing batch still fills the metadata in.
+- The endpoint is reachable by anyone holding the client's public anon key, so untrusted
+  input is bounded before it reaches a column: a body past `MAX_BODY_BYTES` (1 MiB) is
+  refused *before* it is parsed, id-like strings are capped, a JSONB field that serialises
+  past `MAX_JSON_CHARS` is dropped, and an event whose `run_id` / `event_id` is not a uuid
+  is skipped at the door (Postgres answers `22P02`, which reaches the client as a retryable
+  500). A database error is answered with a generic `500` while the real message is logged
+  server-side, so a schema or constraint name is never reflected back to a key holder.
 
 Both commands are gates: `Tools/preflight.ps1` runs them locally (they need `node` and
 `deno`, and the script prints the Deno install command when it is missing), and the CI
 `validate` job runs them on every pull request with pinned `actions/setup-node` and
 `denoland/setup-deno`.
 
+### Abuse limits
+
+The client ships the public anon key, so the endpoint is reachable by anyone and has to
+defend itself. What the function already enforces:
+
+| limit | value | where |
+| --- | --- | --- |
+| events per POST | `MAX_EVENTS` (500) | `handler.ts` |
+| request body | `MAX_BODY_BYTES` (1 MiB), before parsing | `handler.ts` |
+| id-like string length | `MAX_ID_LENGTH` (128) | `rows.ts` |
+| one JSONB field | `MAX_JSON_CHARS` (64 KiB), dropped if larger | `rows.ts` |
+| id shape | `run_id` / `event_id` must be a uuid, else the event is skipped | `rows.ts` |
+
+What is **not** in code and must be configured on the platform before the endpoint takes
+real traffic: **rate limiting**. Supabase's API gateway does not throttle by default, and
+the function cannot see the client IP without a proxy header, so enable a per-IP or
+per-key rate limit at the gateway (or in front of it with Cloudflare) and cap the
+project's request volume. Without it, a single script holding the anon key can flood
+`synthetic` runs, poison the balance views and burn database quota - the idempotency and
+size caps make that *bounded*, not *impossible*. Also worth an alert: a spike in
+`was_debug_tainted` runs, unknown `game_version` / `balance_hash` values (a tampered or
+stale build), and `ingest failed` log lines (the one place a real error is visible).
+
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`006` in order to a real PostgreSQL server and
+`tests/migrations_test.sql` applies `001`–`007` in order to a real PostgreSQL server and
 then asserts what each view answers, using the fixtures `Tools/analyze_telemetry_test.py`
 already covers: the lopsided-stratum lift (0.125, not 0.25), a decision with no board
 snapshot (bucketed `desperate`, never `winning`), the abandoned run that must not count
-as a loss, and the `sub_prompts` a target-picking skill wrote into `offered_options`.
+as a loss, the `sub_prompts` a target-picking skill wrote into `offered_options`, and the
+server-set `received_at` that `007` adds — on all three tables, with the index the
+retention sweep needs, and left untouched by an upsert that names other columns.
 Everything runs in one transaction that is rolled back, so the database is left as the
 migrations made it.
 

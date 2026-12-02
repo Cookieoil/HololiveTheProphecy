@@ -1,4 +1,4 @@
--- Executes migrations 001-006 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-007 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -35,6 +35,7 @@ begin;
 do $$
 declare
     view_name text;
+    tbl       text;
 begin
     foreach view_name in array array[
         'v_skill_pick_rates', 'v_ultimate_rates', 'v_card_rates', 'v_chose_instead',
@@ -44,7 +45,7 @@ begin
         'v_replayable_runs', 'v_flag_cohorts'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-006 did not create the view %', view_name;
+            raise exception 'migrations 001-007 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -57,6 +58,25 @@ begin
           and column_name = 'flags'
     ) then
         raise exception '003_run_flags.sql did not add telemetry_runs.flags';
+    end if;
+
+    -- 007 adds a server-side receive stamp to every telemetry table, so operational
+    -- queries never lean on the client clock.
+    foreach tbl in array array['telemetry_runs', 'telemetry_turns', 'telemetry_decisions'] loop
+        if not exists (
+            select 1 from information_schema.columns
+            where table_schema = 'public'
+              and table_name = tbl
+              and column_name = 'received_at'
+        ) then
+            raise exception '007 did not add %.received_at', tbl;
+        end if;
+    end loop;
+
+    -- Retention and "received lately" both scan by receive time, so the index is part of
+    -- what 007 promises rather than an optional optimisation.
+    if to_regclass('public.telemetry_runs_received_idx') is null then
+        raise exception '007 did not create telemetry_runs_received_idx';
     end if;
 end $$;
 
@@ -299,6 +319,66 @@ begin
     end if;
 end $$;
 
+-- ------------------------------------------------------------- received_at (007)
+-- The receive stamp is the database's own clock. a1 was inserted with a client-supplied
+-- `started_at` three hours in the past, so the two must differ - if they agree, the
+-- column is not the server clock and a wrong client clock would flow straight into it.
+do $$
+declare
+    received       timestamptz;
+    client_started timestamptz;
+    decision_stamp timestamptz;
+    turn_stamp     timestamptz;
+    reingested     timestamptz;
+begin
+    select received_at, started_at into received, client_started
+      from telemetry_runs where run_id = '00000000-0000-4000-8000-0000000000a1';
+    if received is null then
+        raise exception '007: received_at must default to now() on insert';
+    end if;
+    if now() - received > interval '5 minutes' then
+        raise exception '007: received_at must be the ingest time, got a skew of %', now() - received;
+    end if;
+    if received <= client_started then
+        raise exception '007: received_at must be the server clock, independent of the client started_at';
+    end if;
+
+    -- The stamp is on all three tables, not only the run: a decision or a turn written
+    -- without it would leave an operational query that joins them with nothing to read.
+    select received_at into decision_stamp from telemetry_decisions
+     where event_id = '10000000-0000-4000-8000-0000000000a1';
+    if decision_stamp is null then
+        raise exception '007: telemetry_decisions.received_at must default to now()';
+    end if;
+
+    insert into telemetry_turns (run_id, turn_number)
+    values ('00000000-0000-4000-8000-0000000000a1', 99);
+    select received_at into turn_stamp from telemetry_turns
+     where run_id = '00000000-0000-4000-8000-0000000000a1' and turn_number = 99;
+    if turn_stamp is null then
+        raise exception '007: telemetry_turns.received_at must default to now()';
+    end if;
+
+    -- This script is one transaction, so `now()` is frozen at transaction_timestamp() and
+    -- a stamp rewritten to now() would read back unchanged - the assertion would pass on a
+    -- column that had in fact been overwritten. Backdate the row first, so the old value
+    -- survives only if nothing touches it.
+    update telemetry_runs set received_at = received - interval '10 minutes'
+     where run_id = '00000000-0000-4000-8000-0000000000a1';
+
+    -- The ingest never names the column, so the ON CONFLICT DO UPDATE a run's end half
+    -- sends must leave the stamp alone instead of rewriting it.
+    insert into telemetry_runs (run_id, total_decisions)
+    values ('00000000-0000-4000-8000-0000000000a1', 41)
+    on conflict (run_id) do update set total_decisions = excluded.total_decisions;
+    select received_at into reingested
+      from telemetry_runs where run_id = '00000000-0000-4000-8000-0000000000a1';
+    if reingested is distinct from received - interval '10 minutes' then
+        raise exception '007: an upsert of other columns must not rewrite received_at (want %, got %)',
+            received - interval '10 minutes', reingested;
+    end if;
+end $$;
+
 truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions;
 
 -- ===========================================================================
@@ -535,5 +615,5 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-006 made it.
+-- The test reverts its own fixtures: the database is left exactly as 001-007 made it.
 rollback;
