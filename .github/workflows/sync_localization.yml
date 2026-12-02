@@ -51,6 +51,12 @@ jobs:
 
       # A no-op sync is the common case and must stay quiet: only a change to a string
       # the game actually draws opens a pull request.
+      #
+      # `persist-credentials: false` on the checkout above is deliberate - it keeps the token
+      # out of the git config, so no later step can read it - which also means git has no
+      # credential of its own here. `gh auth setup-git` installs gh as the credential helper
+      # for github.com using the token in this step's environment; without it the push dies
+      # with "could not read Username for 'https://github.com'", and the catalogs never sync.
       - name: Open a pull request when the catalogs moved
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -60,6 +66,7 @@ jobs:
             echo "Catalogs already match the sources; nothing to do."
             exit 0
           fi
+          gh auth setup-git
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch --create chore/sync-localization
