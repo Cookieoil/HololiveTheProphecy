@@ -16,19 +16,20 @@ at the other end tells you exactly where to click:
 
 | Language | Translation guide | Catalog file |
 | --- | --- | --- |
-| English | [English](Translating/en.md) | [`en.po`](Data/Localization/en.po) |
-| 简体中文 | [简体中文](Translating/zh_CN.md) | [`zh_CN.po`](Data/Localization/zh_CN.po) |
-| Русский | [Русский](Translating/ru.md) | [`ru.po`](Data/Localization/ru.po) |
-| Español | [Español](Translating/es.md) | [`es.po`](Data/Localization/es.po) |
-| Português | [Português](Translating/pt.md) | [`pt.po`](Data/Localization/pt.po) |
-| Deutsch | [Deutsch](Translating/de.md) | [`de.po`](Data/Localization/de.po) |
-| Français | [Français](Translating/fr.md) | [`fr.po`](Data/Localization/fr.po) |
-| 日本語 | [日本語](Translating/ja.md) | [`ja.po`](Data/Localization/ja.po) |
-| 한국어 | [한국어](Translating/ko.md) | [`ko.po`](Data/Localization/ko.po) |
-| Tiếng Việt | [Tiếng Việt](Translating/vi.md) | [`vi.po`](Data/Localization/vi.po) |
+| English | [en](Translating/en.md) | [`en.po`](Data/Localization/en.po) |
+| 简体中文 · Simplified Chinese | [zh_CN](Translating/zh_CN.md) | [`zh_CN.po`](Data/Localization/zh_CN.po) |
+| Русский · Russian | [ru](Translating/ru.md) | [`ru.po`](Data/Localization/ru.po) |
+| Español · Spanish | [es](Translating/es.md) | [`es.po`](Data/Localization/es.po) |
+| Português · Portuguese | [pt](Translating/pt.md) | [`pt.po`](Data/Localization/pt.po) |
+| Deutsch · German | [de](Translating/de.md) | [`de.po`](Data/Localization/de.po) |
+| Français · French | [fr](Translating/fr.md) | [`fr.po`](Data/Localization/fr.po) |
+| 日本語 · Japanese | [ja](Translating/ja.md) | [`ja.po`](Data/Localization/ja.po) |
+| 한국어 · Korean | [ko](Translating/ko.md) | [`ko.po`](Data/Localization/ko.po) |
+| Tiếng Việt · Vietnamese | [vi](Translating/vi.md) | [`vi.po`](Data/Localization/vi.po) |
 
-Each guide is written in its own language and is self-contained — the one-click edit link, the
-Poedit download link, the rules a translation has to keep, and how to send it back.
+Each guide is self-contained and written in **English**: the one-click edit link for that locale's
+catalog, the Poedit download link, the rules a translation has to keep, and how to send it back. It is
+the page to hand a volunteer who is working on that locale.
 
 The English hub with the full picture (file layout, the token rules, the sync behaviour and the
 FAQ) is **[TRANSLATING.md](TRANSLATING.md)**.

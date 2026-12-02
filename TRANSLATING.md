@@ -8,7 +8,8 @@ whole job is filling in text in one file, and you can start in under a minute.
 > [Deutsch](Translating/de.md) · [Français](Translating/fr.md) · [日本語](Translating/ja.md) ·
 > [한국어](Translating/ko.md) · [Tiếng Việt](Translating/vi.md)
 >
-> Each of those pages repeats the essentials in that language. This page is the full reference.
+> Each of those pages repeats the essentials and links straight to that locale's catalog. This page is
+> the full reference.
 
 ---
 
