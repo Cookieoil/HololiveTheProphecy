@@ -220,6 +220,52 @@ else {
     }
 }
 
+# ruff only runs its `EXE` rules on Unix, so on Windows nothing in the gate above sees the
+# pair CI fails on: a `Tools/*.py` with `#!` on line 1 that git stores as 100644. The
+# promise is real - `./Tools/line_godot_slop.py` is a permission error on any Unix checkout
+# - and the fact is in the index, so it is read straight out of `git ls-files -s` with no
+# tool of its own. CI needs none of this: ruff checks it there, on the platform where it
+# applies.
+Write-Host ''
+Write-Host '=== Python shebangs (exec bit) ===' -ForegroundColor Cyan
+$git = Get-Command git -ErrorAction SilentlyContinue
+if (-not $git) {
+    Write-Host 'SKIPPED: git not found (the exec bit is recorded in the git index)' -ForegroundColor Yellow
+    $skipped += 'Python shebangs'
+}
+else {
+    # The arguments go in one literal at a time on purpose: a comma-separated array reaches
+    # a native command as a single joined argument, so `& git 'ls-files', '-s'` fails with
+    # "not a git command" and prints nothing at all - which would read as "no findings".
+    $tracked = & $git.Source 'ls-files' '-s' '--' 'Tools/'
+    $checked = 0
+    $notExecutable = @()
+    foreach ($entry in $tracked) {
+        # `<mode> <sha> <stage>\t<path>`, and the path keeps its own spaces in field 4.
+        $field = $entry -split '\s+', 4
+        if ($field.Count -lt 4) { continue }
+        if (-not $field[3].EndsWith('.py')) { continue }
+        $checked++
+        if ($field[0] -eq '100755') { continue }
+        if ((Get-Content -LiteralPath $field[3] -TotalCount 1 -ErrorAction SilentlyContinue) -like '#!*') {
+            $notExecutable += $field[3]
+        }
+    }
+    if ($checked -eq 0) {
+        Write-Host 'FAILED: no tracked Tools/*.py could be read - the exec bit was never checked.' -ForegroundColor Red
+        $failed += 'Python shebangs (exec bit)'
+    }
+    elseif ($notExecutable.Count -eq 0) {
+        Write-Host ('PASSED: Python shebangs (exec bit) - ' + $checked + ' tool(s) checked') -ForegroundColor Green
+    }
+    else {
+        Write-Host ('FAILED: ' + $notExecutable.Count + ' tool(s) carry a shebang that git does not mark executable:') -ForegroundColor Red
+        foreach ($path in $notExecutable) { Write-Host ('  ' + $path) -ForegroundColor Red }
+        Write-Host '  Fix: git update-index --chmod=+x <path>' -ForegroundColor DarkGray
+        $failed += 'Python shebangs (exec bit)'
+    }
+}
+
 # The telemetry-ingest Edge Function is TypeScript, and its row shapes, HTTP rules and
 # the single ingest RPC call are unit tested with the Node the toolchain already has (no
 # Deno, no network, no database). Same command the CI `validate` job runs.
@@ -303,16 +349,31 @@ else {
 # the YAML, the expression grammar and the embedded shell, so a broken workflow fails
 # here instead of on the pull request that depends on it. It reads .github/workflows/
 # from the working directory, so it takes no arguments.
-# Install with: `scoop install actionlint`, or
-#   go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+# Install the upstream build CI pins, not `scoop install actionlint` (the scoop manifest
+# resolves to the kjanat/actionlint fork, a different binary from the one CI verifies):
+#   $v = '1.7.12'
+#   curl.exe -sSL -o "$env:TEMP\actionlint.zip" "https://github.com/rhysd/actionlint/releases/download/v$v/actionlint_${v}_windows_amd64.zip"
+#   curl.exe -sSL -o "$env:TEMP\actionlint_sums.txt" "https://github.com/rhysd/actionlint/releases/download/v$v/actionlint_${v}_checksums.txt"
+#   # check the zip against the published `windows_amd64` line before extracting
+#   Expand-Archive "$env:TEMP\actionlint.zip" -DestinationPath "$env:USERPROFILE\Tools\bin" -Force
 Write-Host ''
 Write-Host '=== Workflow lint (actionlint) ===' -ForegroundColor Cyan
 $actionlint = Get-Command actionlint -ErrorAction SilentlyContinue
 if (-not $actionlint) {
-    Write-Host 'SKIPPED: actionlint not found. Install with `scoop install actionlint` to run this locally; CI downloads the pinned release on every pull request.' -ForegroundColor Yellow
+    Write-Host 'SKIPPED: actionlint not found. Use the curl.exe recipe in the comment above to run this locally; CI downloads the pinned release on every pull request.' -ForegroundColor Yellow
     $skipped += 'Workflow lint'
 }
 else {
+    # actionlint hands the shell embedded in a `run:` block to shellcheck, and checks only
+    # the YAML and the expression grammar when shellcheck is not on PATH - silently, which
+    # is how an `SC2024`-class finding (a redirect that `sudo` never sees) reached CI. The
+    # gap is reported as a skip so a trimmed run can never be read as a fully green one.
+    $shellcheck = Get-Command shellcheck -ErrorAction SilentlyContinue
+    if (-not $shellcheck) {
+        Write-Host 'WARNING: shellcheck not found - the shell embedded in a `run:` block is NOT being checked.' -ForegroundColor Yellow
+        Write-Host '         Install with `scoop install shellcheck` to get the answer CI gives.' -ForegroundColor DarkGray
+        $skipped += 'Workflow lint (shellcheck)'
+    }
     $actionlintRun = Start-Process -FilePath $actionlint.Source -NoNewWindow -Wait -PassThru
     if ($actionlintRun.ExitCode -ne 0) {
         Write-Host ('FAILED (exit ' + $actionlintRun.ExitCode + '): Workflow lint') -ForegroundColor Red

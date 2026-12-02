@@ -59,14 +59,44 @@ not installed — a skipped gate is not a passing gate, and CI runs all of them 
 | --- | --- | --- |
 | `psql` + a server | Migration parity | `scoop install postgresql` |
 | `gitleaks` | Secret scan | `scoop install gitleaks` |
-| `actionlint` | Workflow lint | `scoop install actionlint` |
+| `actionlint` | Workflow lint | the checksum-verified recipe below — **not** `scoop install actionlint` |
 | `shellcheck` | (the shell inside those workflows) | `scoop install shellcheck` |
 | `ruff` | Python lint | `uv tool install ruff` |
 | `deno` | Deno entrypoint types | the `curl.exe` recipe in the comment above that gate |
 
-`actionlint` only runs shellcheck's checks over the shell embedded in a `run:` block when
-`shellcheck` is on `PATH`. Without it a workflow passes locally and fails in CI on a
-`SC2024`-class finding, which is exactly how the `sudo`/redirect issue above got in.
+### Two gates are weaker locally than in CI, and neither used to say so
+
+`actionlint` hands the shell embedded in a `run:` block to `shellcheck`, and when
+`shellcheck` is not on `PATH` it checks the YAML and the expression grammar and reports
+nothing about the shell — silently. That is the half CI fails on: an `SC2024`-class finding
+(a redirect that `sudo` never sees) reached a branch exactly that way. `Tools/preflight.ps1`
+now prints the missing half as a `SKIPPED` line, so a trimmed run cannot be read as a fully
+green one, but installing `shellcheck` is what actually closes the gap.
+
+`ruff` only runs its `EXE` rules on Unix, so on Windows nothing sees a `Tools/*.py` whose
+`#!` line git stores as `100644` — a permission error on any Unix checkout, and invisible
+here. `Tools/preflight.ps1` re-checks that pair straight out of `git ls-files -s`, which
+needs no extra tool and gives the same answer on every platform.
+
+### `scoop install actionlint` installs a fork
+
+The scoop manifest resolves to `kjanat/actionlint`, a different binary from the
+`rhysd/actionlint` release CI downloads and checksum-verifies. Install the pinned upstream
+build instead, into the `Tools\bin` directory the `deno` recipe already uses (it precedes
+`scoop\shims` on `PATH`, so it shadows a leftover fork):
+
+```powershell
+$v = '1.7.12'
+curl.exe -sSL -o "$env:TEMP\actionlint.zip" "https://github.com/rhysd/actionlint/releases/download/v$v/actionlint_${v}_windows_amd64.zip"
+curl.exe -sSL -o "$env:TEMP\actionlint_sums.txt" "https://github.com/rhysd/actionlint/releases/download/v$v/actionlint_${v}_checksums.txt"
+Select-String -Path "$env:TEMP\actionlint_sums.txt" -Pattern 'windows_amd64'   # must match the hash below
+(Get-FileHash "$env:TEMP\actionlint.zip" -Algorithm SHA256).Hash.ToLower()
+Expand-Archive "$env:TEMP\actionlint.zip" -DestinationPath "$env:USERPROFILE\Tools\bin" -Force
+actionlint -version   # 1.7.12, "installed by downloading from release page"
+```
+
+For `1.7.12` the `windows_amd64` digest is
+`6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9`.
 
 The PostgreSQL package initializes its cluster for the `postgres` role, not the Windows
 user, so a shell needs `$env:PGUSER = 'postgres'` before `psql` will connect. `pg_ctl -D
