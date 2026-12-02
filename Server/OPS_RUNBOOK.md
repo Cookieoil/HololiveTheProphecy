@@ -15,13 +15,16 @@ dedicated role), never the shipped anon key.
 | the edge limiter is on | look for `{"stage":"rate_limit","outcome":"misconfigured"}` in the function logs | absent — if present, `RATE_LIMIT_SALT` is unset and the limiter is **off** |
 | the edge counter is running | look for `{"stage":"edge_rate_limit","outcome":"misconfigured"}` in the Worker logs | absent — if present, `RATE_LIMIT_SALT` is unset, or no `[[ratelimit]]` / KV binding is configured, and the edge counter is **off** (the function and database layers still enforce every limit) |
 | the gateway secret is wired | `curl` the `*.supabase.co` URL directly with a valid anon key | `403 gateway required` (only the gateway sends `X-Gateway-Secret`) |
-| retention is scheduled | `select * from cron.job where jobname = 'telemetry-retention';` | one row, `schedule = '0 3 * * *'`. Migration `013` creates it, but only where `pg_cron` is enabled (**Dashboard → Database → Extensions**) — a migration applies once, so enabling the extension afterwards will not re-apply `013`; run the `cron.schedule` snippet in `Server/README.md` instead |
+| retention is scheduled | `select * from cron.job where jobname = 'telemetry-retention';` | one row, `schedule = '0 * * * *'`. Migration `013` creates it and `016` sets it to hourly, but only where `pg_cron` is enabled (**Dashboard → Database → Extensions**) — a migration applies once, so enabling the extension afterwards will not re-apply either; run the `cron.schedule` snippet in `Server/README.md` instead |
+| the prune is succeeding | `select status, start_time from cron.job_run_details order by start_time desc limit 5;` | the recent rows are `succeeded`. A `failed` row is the store growing while every other check stays green — `check_telemetry_health()` reports it as `retention_ran` (`016`), and `cron.job_run_details.return_message` says why |
 
 ## 2. Retention policy
 
-Migration `013` runs `public.prune_telemetry_data()` daily at 03:00 as the `telemetry-retention`
-cron job; everything below is how to inspect, tune or hand-drive it. The function bounds the
-store on the **server clock** (`received_at`), never the client's `t`:
+Migration `013` runs `public.prune_telemetry_data()` as the `telemetry-retention` cron job, and
+`016` sets its interval to **hourly** — a single daily call retires at most `p_batch_limit` rows,
+which a run's 30-40 decisions outrun, so the store would grow while every check stayed green.
+Everything below is how to inspect, tune or hand-drive it. The function bounds the store on the
+**server clock** (`received_at`), never the client's `t`:
 
 | tier | default | what it removes | why |
 | --- | --- | --- | --- |
@@ -84,7 +87,14 @@ TOAST bytes per relation. If `telemetry_decisions` (usually its TOAST) dominates
 1. `select public.prune_telemetry_data(p_dry_run => true);` to see what a normal sweep would take.
 2. If that is not enough, shorten the raw-context window for one pass:
    `select public.prune_telemetry_data(p_raw_context_days => 14);`
-3. `vacuum (verbose, analyze) telemetry_decisions;` to return the space to the OS after a large delete.
+3. `vacuum (verbose, analyze) telemetry_decisions;` lets the pages the delete freed be **reused** by
+   later writes and refreshes the planner's statistics. It does **not** return the space to the OS:
+   `pg_total_relation_size` — the number `v_ops_storage_footprint` reports and `storage_growth`
+   thresholds — stays where it was, so a quota alert that keys on disk will not clear. To actually
+   shrink the file, run `vacuum full telemetry_decisions;` (it takes an `access exclusive` lock, so
+   pick a maintenance window) or `pg_repack` for the same result without the long lock. The ongoing
+   answer is to let the scheduled prune keep the table bounded (§2) rather than reclaim after the
+   fact.
 
 ### 3c. Rotate a secret (no downtime)
 
@@ -167,6 +177,7 @@ psql -v ON_ERROR_STOP=1 -d "$DB" -f Server/check_health.sql
 | --- | --- | --- |
 | `ingest_stalled` | critical | no run in the window while the window before it had some — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet) |
 | `retention_scheduled` | critical | `pg_cron` is installed and there is no `telemetry-retention` job — the store is unbounded |
+| `retention_ran` | critical | the most recent `telemetry-retention` run **failed** — a scheduled-but-throwing prune leaves the store growing while every other check stays green (`016`) |
 | `clock_skew` | warning | a run's client clock is more than `p_clock_skew_secs` (default 1 day) off the server's |
 | `debug_share` | warning | more than `p_debug_share_pct` (default 25%) of the window's runs are a developer build or tester-tainted |
 | `storage_growth` | warning | the telemetry relations hold more than `p_storage_bytes` (default 2 GiB) |
