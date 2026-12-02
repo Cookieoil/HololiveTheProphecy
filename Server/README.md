@@ -98,11 +98,13 @@ Server/supabase/
                                          # (noise / raw-context / age) + its partial index
   migrations/012_ops_views.sql           # v_ops_ingest_daily, v_ops_versions,
                                          # v_ops_storage_footprint, v_ops_rate_limit_pressure
+  migrations/013_schedule_telemetry_retention.sql  # the pg_cron job that runs the prune daily;
+                                         # a no-op where pg_cron is not installed
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/rate_limit.ts  # per-IP window + global circuit breaker
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
-  tests/migrations_test.sql              # 001-012 applied to a real PostgreSQL, then
+  tests/migrations_test.sql              # 001-013 applied to a real PostgreSQL, then
                                          # the views, the RPC, the counter and the prune
                                          # asserted
 ```
@@ -302,7 +304,11 @@ older than 60 days while keeping every promoted scalar column, and (3) deletes w
 past 180 days. Every delete is bounded by a batch limit, and a `p_dry_run` call reports the
 same counts without touching anything, so a scheduler can log one line and commit the next.
 
-Schedule it once a day in Supabase (SQL editor):
+`013_schedule_telemetry_retention.sql` creates that daily job for you, so a fresh deploy is
+bounded without a manual step — but only where `pg_cron` is enabled (**Dashboard → Database →
+Extensions → pg_cron**); on a plain PostgreSQL, or before the extension is turned on, the
+migration is a deliberate no-op. Because a migration applies once, enabling `pg_cron` *after*
+`013` has run does not re-apply it — run this in the SQL editor in that case:
 
 ```sql
 select cron.schedule('telemetry-retention', '0 3 * * *',
@@ -318,7 +324,7 @@ read them.
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`012` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`013` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
 `desperate`, never `winning`), the abandoned run that must not count as a loss, the
@@ -335,6 +341,9 @@ runs `security invoker` with no `PUBLIC` grant, and the counter really counts �
 request under the limit is allowed and reports its budget, the request over the cap and the
 batch over the event cap are refused, a limit of `0` means "not enforced", a missing bucket
 key fails open, and a window that has already closed resets instead of blocking forever.
+`013` is asserted conditionally in the same spirit: the `telemetry-retention` job and its
+schedule are checked wherever `pg_cron` is installed, and the section reports that it has
+nothing to check on a plain PostgreSQL instead of passing as though it had.
 Everything runs in one transaction that is rolled back, so the database is left as the
 migrations made it.
 

@@ -414,7 +414,7 @@ else {
 # view` cannot add a column in the middle of a view, so
 # Server/supabase/migrations/004_flag_cohorts_by_balance.sql never applied to a fresh
 # database at all - `supabase db push` stopped there, before 005 or 006 ran. This
-# applies 001-010 in order to a real PostgreSQL server and then asserts what the views
+# applies 001-013 in order to a real PostgreSQL server and then asserts what the views
 # answer, that the ingest RPC writes each half of a record once, in one transaction, and
 # that the rate-limit counter (010) counts and resets, using the fixtures
 # Tools/analyze_telemetry_test.py already covers. Same gate the CI `validate` job runs.
