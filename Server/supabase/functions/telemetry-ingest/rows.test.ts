@@ -11,10 +11,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  boundedStrList,
   collectBatch,
   decisionRow,
+  intOrNull,
+  killedByLabel,
   MAX_ID_LENGTH,
   MAX_JSON_CHARS,
+  MAX_LIST_ITEMS,
+  realOrNull,
   runEndRow,
   runStartRow,
   SCHEMA_VERSION,
@@ -425,4 +430,128 @@ test("no row carries received_at: the stamp belongs to the database, not the cli
   for (const row of [...batch.balance, ...batch.runStarts, ...batch.runEnds, ...batch.decisions]) {
     assert.equal("received_at" in row, false, "received_at is the database's clock");
   }
+});
+
+test("an integer column with a float or out-of-range value is nulled, not sent to Postgres", () => {
+  // `int` / `smallint` / `bigint` reject 1.5, 2^40 and "many" with 22P02/22003, which
+  // reaches the client as a 500 it retries forever - so the value is dropped here.
+  assert.equal(runEndRow(RUN_ID, { ...runEnded(), final_wave: 1.5 }).final_wave, null);
+  assert.equal(runEndRow(RUN_ID, { ...runEnded(), total_turns: 2 ** 40 }).total_turns, null);
+  assert.equal(runEndRow(RUN_ID, { ...runEnded(), total_decisions: "many" }).total_decisions, null);
+  assert.equal(
+    runStartRow(RUN_ID, { ...runStarted(), player_run_number: -1.5 }).player_run_number,
+    null,
+  );
+  // A whole number typed as a JSON float is still an integer, and is kept.
+  assert.equal(runEndRow(RUN_ID, { ...runEnded(), total_turns: 5.0 }).total_turns, 5);
+  // intOrNull is the shared rule: a string that is a number is coerced, a bad one is null.
+  assert.equal(intOrNull("42"), 42);
+  assert.equal(intOrNull("4.2"), null);
+});
+
+test("a bigint seed inside the safe range survives; one past it is dropped", () => {
+  assert.equal(runStartRow(RUN_ID, { ...runStarted(), run_seed: 4242 }).run_seed, 4242);
+  assert.equal(
+    runStartRow(RUN_ID, { ...runStarted(), run_seed: Number.MAX_SAFE_INTEGER + 2 }).run_seed,
+    null,
+  );
+});
+
+test("a merge rank past the smallint range is dropped", () => {
+  const over = decisionRow({
+    ...decision(),
+    chosen: { skill_id: "s", card: { key: "3", merge_rank: 70000 } },
+  });
+  assert.equal(over.card_merge_rank, null);
+  const ok = decisionRow({
+    ...decision(),
+    chosen: { skill_id: "s", card: { key: "3", merge_rank: 1 } },
+  });
+  assert.equal(ok.card_merge_rank, 1);
+});
+
+test("a real column drops NaN and Infinity but keeps a genuine float", () => {
+  const nan = turnStartRow(RUN_ID, { ...turnStarted(0), metrics: { ally_hp_pct: Number.NaN } });
+  assert.equal(nan.ally_hp_pct_start, null);
+  const inf = turnStartRow(RUN_ID, {
+    ...turnStarted(0),
+    metrics: { threat_ratio: Number.POSITIVE_INFINITY },
+  });
+  assert.equal(inf.threat_ratio, null);
+  const real = turnStartRow(RUN_ID, { ...turnStarted(0), metrics: { threat_ratio: 0.25 } });
+  assert.equal(real.threat_ratio, 0.25);
+  assert.equal(realOrNull("0.5"), 0.5);
+  assert.equal(realOrNull(Number.NaN), null);
+});
+
+test("a timestamp string the parser cannot read is dropped, a real one is normalised", () => {
+  assert.equal(timestampOf("not-a-date"), null);
+  assert.equal(runEndRow(RUN_ID, { ...runEnded(), t: "yesterday" }).ended_at, null);
+  // A parseable but non-ISO shape travels as ISO, the one form Postgres coerces cleanly.
+  assert.equal(timestampOf("2026-01-01T00:00:00Z"), "2026-01-01T00:00:00.000Z");
+});
+
+test("an array column caps its length and keeps only id-like entries", () => {
+  const long = Array.from({ length: MAX_LIST_ITEMS + 20 }, (_v, index) => `enemy_${index}`);
+  const capped = turnStartRow(RUN_ID, { ...turnStarted(0), active_enemy_ids: long });
+  assert.equal((capped.active_enemy_ids as string[]).length, MAX_LIST_ITEMS);
+
+  const mixed = turnStartRow(RUN_ID, {
+    ...turnStarted(0),
+    active_enemy_ids: ["a", { nope: true }, 7, null],
+  });
+  assert.deepEqual(mixed.active_enemy_ids, ["a", "7"]);
+  assert.equal(boundedStrList("not-an-array").length, 0);
+});
+
+test("killed_by ids are capped like every other id-like string", () => {
+  const label = killedByLabel({
+    kind: "enemy_skill",
+    source_unit_id: "x".repeat(500),
+    source_skill_id: "ult",
+  }) as string;
+  assert.equal(label.split(" / ")[0].length, MAX_ID_LENGTH);
+  assert.equal(killedByLabel({ kind: "status", status_id: "poison" }), "status: poison");
+});
+
+test("two turn numbers that both coerce to the sentinel merge onto one row", () => {
+  // The upsert onto telemetry_turns is ON CONFLICT (run_id, turn_number) DO UPDATE, so a
+  // batch that writes the same (run_id, turn_number) twice fails with 21000 ("cannot
+  // affect row a second time"), which the client retries forever. turn_number is coerced
+  // to the -1 sentinel when it is not an integer, so the dedup key must use the same
+  // coercion as the row writer - keying on the raw value would split 1.5 and "later" into
+  // two cells that both write -1.
+  const rows = collectBatch([
+    { ...turnStarted(0), turn_number: 1.5 },
+    { ...turnStarted(1), turn_number: "later" },
+  ]);
+  assert.equal(rows.turnStarts.length, 1);
+  assert.equal(rows.turnStarts[0].turn_number, -1);
+});
+
+test("a run id that arrives in another case is the same run, not a second row", () => {
+  // Postgres normalises a uuid, so `11111111-...` and `11111111-...` upper-cased are one
+  // row - but a JS Map keys on the raw string, so two case variants would emit one upsert
+  // touching the same row twice (21000). The id is lower-cased to make them one key.
+  const rows = collectBatch([
+    { ...runStarted(), run_id: RUN_ID.toUpperCase() },
+    { ...runStarted(), run_id: RUN_ID, player_run_number: 9 },
+  ]);
+  assert.equal(rows.runStarts.length, 1);
+  assert.equal(rows.runStarts[0].run_id, RUN_ID);
+  assert.equal(rows.runStarts[0].player_run_number, 9);
+});
+
+test("a decision id is lower-cased so case variants cannot collide on the primary key", () => {
+  const mixed = decisionRow({ ...decision(), event_id: "99999999-8888-7777-6666-555555555555".toUpperCase() });
+  assert.equal(mixed.event_id, "99999999-8888-7777-6666-555555555555");
+  assert.equal(mixed.run_id, RUN_ID);
+});
+
+test("a blank string for a real column is null, not a silent zero", () => {
+  // `Number("")` is 0, so an empty string would record an unknown metric as 0.0.
+  assert.equal(realOrNull(""), null);
+  assert.equal(realOrNull("   "), null);
+  assert.equal(realOrNull("0"), 0);
+  assert.equal(turnStartRow(RUN_ID, { ...turnStarted(0), metrics: { ally_hp_pct: "" } }).ally_hp_pct_start, null);
 });

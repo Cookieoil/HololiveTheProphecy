@@ -64,6 +64,53 @@ export const MAX_BATCH: number = MAX_EVENTS;
  */
 export const MAX_BODY_BYTES: number = 1_048_576;
 
+/** The outcome of reading a capped request body. */
+type BodyResult =
+  | { ok: true; text: string }
+  | { ok: false; reason: "too_large" | "unreadable" };
+
+/**
+ * Reads the request body while counting *bytes*, so a hostile streamed body - one sent
+ * with `Transfer-Encoding: chunked` and no `Content-Length` - cannot be buffered past
+ * MAX_BODY_BYTES before it is refused. `request.text()` would read the whole payload
+ * into memory first, which is the cost this cap exists to avoid. A `Content-Length`
+ * header, when present and honest, is the cheap fast path.
+ */
+const readBodyCapped = async (request: Request): Promise<BodyResult> => {
+  const declared = Number(request.headers.get("content-length") ?? Number.NaN);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return { ok: false, reason: "too_large" };
+  }
+  if (request.body === null) return { ok: true, text: "" };
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return { ok: false, reason: "too_large" };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, reason: "unreadable" };
+  }
+
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(merged) };
+};
+
 /** One ordered write: the table, its conflict target, and whether a retry may update. */
 export type Write = {
   table: string;
@@ -148,20 +195,15 @@ export const createIngestHandler =
     if (!url || !key) return json({ error: "server not configured" }, 500);
 
     // Refuse an over-large body before reading it into memory. `Content-Length` is the
-    // cheap check; the length of the text actually read is the backstop when the header
-    // is absent (a streamed body) or a lie.
-    const declared = Number(request.headers.get("content-length") ?? Number.NaN);
-    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
-      return json({ error: "payload too large" }, 413);
+    // cheap check; the byte count of the stream actually read is the backstop when the
+    // header is absent (a chunked body) or a lie.
+    const body = await readBodyCapped(request);
+    if (!body.ok) {
+      return body.reason === "too_large"
+        ? json({ error: "payload too large" }, 413)
+        : json({ error: "unreadable body" }, 400);
     }
-
-    let raw: string;
-    try {
-      raw = await request.text();
-    } catch {
-      return json({ error: "unreadable body" }, 400);
-    }
-    if (raw.length > MAX_BODY_BYTES) return json({ error: "payload too large" }, 413);
+    const raw: string = body.text;
 
     let payload: { events?: unknown };
     try {

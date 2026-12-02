@@ -522,3 +522,43 @@ test("a replayed batch never writes received_at", async () => {
     assert.equal("received_at" in row, false, "007's stamp is the database's to set");
   }
 });
+
+test("a chunked body with no Content-Length is capped while it is read", async () => {
+  const db = new FakeDb();
+  // No `content-length` header, so the only guard is the byte counter as the stream is
+  // read - `request.text()` would have buffered the whole hostile payload first.
+  const request = new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(MAX_BODY_BYTES + 10));
+        controller.close();
+      },
+    }),
+    duplex: "half",
+  });
+  const response = await createIngestHandler(deps(db))(request);
+  assert.equal(response.status, 413);
+  assert.equal(await errorOf(response), "payload too large");
+  assert.equal(db.calls.length, 0);
+});
+
+test("a small streamed body with no Content-Length is read and stored", async () => {
+  const db = new FakeDb();
+  const payload = JSON.stringify({ events: [runStarted()] });
+  const request = new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(payload));
+        controller.close();
+      },
+    }),
+    duplex: "half",
+  });
+  const response = await createIngestHandler(deps(db))(request);
+  assert.equal(response.status, 200);
+  assert.equal((await stored(response)).run_starts, 1);
+});
