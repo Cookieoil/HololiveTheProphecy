@@ -40,7 +40,7 @@ export type EdgeStore = {
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
 };
 
-/** The slice of Cloudflare's native Rate Limiting binding (`[[ratelimit]]`) this gateway uses. */
+/** The slice of Cloudflare's native Rate Limiting binding (`[[ratelimits]]`) this gateway uses. */
 export type EdgeRateLimiter = {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 };
@@ -280,7 +280,7 @@ const spendEdgeWindow = async (
 /**
  * The preferred counter: Cloudflare's native Rate Limiting binding.
  *
- * The window and the limit are configured on the binding (`[[ratelimit]]` in
+ * The window and the limit are configured on the binding (`[[ratelimits]]` in
  * wrangler.toml), so this only keys the request and reads the verdict. The binding is atomic
  * per edge location and imposes no per-key write limit, which is what keeps it counting
  * through a flood - the exact case a KV counter gives up on (one write per second per key,

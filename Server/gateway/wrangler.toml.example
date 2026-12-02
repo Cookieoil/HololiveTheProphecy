@@ -40,12 +40,19 @@ EDGE_MAX_REQUESTS = "60"
 # The preferred counter: Cloudflare's native Rate Limiting API. `period` is 10 or 60 seconds
 # and `limit` is the requests allowed per key per period; `namespace_id` is any unique
 # integer you pick for this binding. Remove this block to fall back to the KV namespace below.
-[[ratelimit]]
+#
+# The key is `ratelimits`, plural. A singular `[[ratelimit]]` is not a field wrangler knows:
+# it warns once and then deploys *without* the binding, so the edge counter is silently off.
+# `wrangler deploy --dry-run` prints `env.RATE_LIMITER ... Rate Limit` when it is wired up.
+[[ratelimits]]
 name = "RATE_LIMITER"
 namespace_id = "1001"
-simple = { limit = 60, period = 60 }
 
-# The fallback counter, used only when no `[[ratelimit]]` binding is present. Replace <kv-id>
+[ratelimits.simple]
+limit = 60
+period = 60
+
+# The fallback counter, used only when no `[[ratelimits]]` binding is present. Replace <kv-id>
 # with the id `wrangler kv namespace create RATE_LIMIT` prints.
 # The keys stored here are `rl:<sha-256 of the address + RATE_LIMIT_SALT>:<window>`, so the
 # namespace never holds a client address - which is why the salt above has to be set. Without

@@ -269,11 +269,11 @@ layers**, each catching what the one above it lets through:
 
 | layer | what it does | where | configured by |
 | --- | --- | --- | --- |
-| edge gateway | an approximate per-IP fixed window (Cloudflare's native Rate Limiting binding, or KV as a fallback), a JSON content-type guard, a streamed size guard, a bounded upstream wait, and the `X-Gateway-Secret` + `X-Client-IP` + `X-Request-Id` stamps; refuses the bulk of a flood before a Supabase invocation is spent, and fails **open** if its counter blips | `gateway/worker.ts` (Cloudflare Worker) | `wrangler.toml` (`[[ratelimit]]`, or `[[kv_namespaces]]` as a fallback), `EDGE_*` vars |
+| edge gateway | an approximate per-IP fixed window (Cloudflare's native Rate Limiting binding, or KV as a fallback), a JSON content-type guard, a streamed size guard, a bounded upstream wait, and the `X-Gateway-Secret` + `X-Client-IP` + `X-Request-Id` stamps; refuses the bulk of a flood before a Supabase invocation is spent, and fails **open** if its counter blips | `gateway/worker.ts` (Cloudflare Worker) | `wrangler.toml` (`[[ratelimits]]`, or `[[kv_namespaces]]` as a fallback), `EDGE_*` vars |
 | function | a per-IP window **and** a global circuit breaker, checked before the ingest RPC; accepts either the current or the previous `INGEST_GATEWAY_SECRET` so it can be rotated without downtime | `rate_limit.ts` + migration `017` | `RATE_LIMIT_*` vars, `INGEST_GATEWAY_SECRET`, `INGEST_GATEWAY_SECRET_PREVIOUS` |
 | database | the atomic fixed-window counter `check_ingest_rate_limits`, which decides both windows in one transaction so two concurrent requests cannot both read "under the limit" | `017_combined_rate_limit.sql` | the limits the function passes per call |
 
-The edge layer prefers Cloudflare's native Rate Limiting binding (`[[ratelimit]]`) and falls
+The edge layer prefers Cloudflare's native Rate Limiting binding (`[[ratelimits]]`) and falls
 back to a KV namespace when one is not bound: KV allows roughly one write per second per key,
 so a flood can make its `put` throw and the edge counter then fails open, whereas the native
 binding is atomic and has no per-key write limit. Either way the edge is an approximate outer
