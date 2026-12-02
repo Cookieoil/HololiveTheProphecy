@@ -182,6 +182,15 @@ direct `db.<ref>.supabase.co` host resolves to IPv6 only. A repository without t
 skips the run with a notice rather than failing. Key a pager on the run status, or run the
 command above from any cron that can reach the database.
 
+Percent-encode the password inside that URI. A URI has no quoting, so an unencoded `@` in the
+password moves the host boundary and psql fails with `could not translate host name` naming a
+domain that contains the rest of the password; only `A-Za-z0-9-._~` may appear raw (`@` is
+`%40`, `:` is `%3A`, `/` is `%2F`, `#` is `%23`, `?` is `%3F`, `[` is `%5B`, `]` is `%5D`). The
+simpler fix is a database password that needs no encoding at all — the deploy reads the same
+password through `SUPABASE_DB_PASSWORD`, where no encoding applies. The workflow's
+`Validate the connection string` step fails fast on the extra `@` instead of leaving that DNS
+error to be decoded by hand.
+
 | check | severity | fires when |
 | --- | --- | --- |
 | `ingest_stalled` | critical | no run in the window while the window before it had some — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet) |

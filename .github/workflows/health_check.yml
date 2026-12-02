@@ -16,6 +16,13 @@ name: Telemetry Health Check
 # Actions: the connection string from the project's Connect panel, password already in it.
 # Take the **Session pooler** URI rather than the direct `db.<ref>.supabase.co` host - a
 # GitHub runner has no IPv6 route, and a newer project's direct host resolves to IPv6 only.
+#
+# The password inside that URI has to be percent-encoded, because a URI has no quoting: an
+# unencoded `@` moves the host boundary, and psql then fails resolving a domain that contains
+# the rest of the password (`could not translate host name "gmail.Com]@aws-1-..."`). Only
+# `A-Za-z0-9-._~` may appear raw. The `Validate the connection string` step below catches the
+# common case with a message that says what to do, rather than leaving that DNS error to be
+# decoded by hand.
 on:
   schedule:
     # Hourly, at :17. Off the hour on purpose: the deploy runs on a merge, the retention
@@ -67,6 +74,25 @@ jobs:
             sudo apt-get install -y -qq postgresql-client
           fi
           psql --version
+
+      # A URI has no quoting, so an unencoded `@` in the password moves the host boundary: psql
+      # then resolves a domain that contains the rest of the password and fails with a DNS
+      # error naming something nobody typed. That is a one-line config mistake with a
+      # twenty-minute error message, so it is worth four lines to name it. Everything outside
+      # the authority is dropped first, so a `@` in the query string cannot trip it.
+      - name: Validate the connection string
+        if: steps.config.outputs.configured == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          authority="${SUPABASE_DB_URL#*://}"
+          authority="${authority%%/*}"
+          ats="${authority//[^@]/}"
+          if [ "${#ats}" -gt 1 ]; then
+            echo "::error::SUPABASE_DB_URL has more than one '@' in its authority, so the password is not percent-encoded. Encode everything outside A-Za-z0-9-._~ (@ is %40, : is %3A, / is %2F, # is %23, ? is %3F, [ is %5B, ] is %5D), or reset the database password to one that needs no encoding. See Server/OPS_RUNBOOK.md section 4."
+            exit 1
+          fi
 
       # Exits non-zero on a critical finding, which is what makes the red run the alert. The
       # notices it prints on the way - one line per check, healthy or not, so a check that
