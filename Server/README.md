@@ -132,8 +132,8 @@ The function is three modules, and that split is what makes it testable:
 
 | file | what it owns | verified by |
 | --- | --- | --- |
-| `functions/telemetry-ingest/rows.ts` | the event → database row shapes, plus the input bounds (id caps, JSONB size cap, uuid check) | `node --test` (21 tests) |
-| `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation and the table write order | `node --test` (13 tests) |
+| `functions/telemetry-ingest/rows.ts` | the event → database row shapes, plus the input bounds (id caps, JSONB size cap, uuid check) and the unix → ISO timestamp coercion | `node --test` (32 tests) |
+| `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation and the table write order | `node --test` (20 tests) |
 | `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the `esm.sh` import, the `Deno.serve` call and the log sink | `deno check` |
 
 ```powershell
@@ -205,8 +205,10 @@ then asserts what each view answers, using the fixtures `Tools/analyze_telemetry
 already covers: the lopsided-stratum lift (0.125, not 0.25), a decision with no board
 snapshot (bucketed `desperate`, never `winning`), the abandoned run that must not count
 as a loss, the `sub_prompts` a target-picking skill wrote into `offered_options`, and the
-server-set `received_at` that `007` adds. Everything runs in one transaction that is
-rolled back, so the database is left as the migrations made it.
+server-set `received_at` that `007` adds — on all three tables, with the index the
+retention sweep needs, and left untouched by an upsert that names other columns.
+Everything runs in one transaction that is rolled back, so the database is left as the
+migrations made it.
 
 It found the reason it was worth writing the first time it ran: `004` adds
 `balance_hash` as the *second* column of `v_flag_cohorts`, and `create or replace view`

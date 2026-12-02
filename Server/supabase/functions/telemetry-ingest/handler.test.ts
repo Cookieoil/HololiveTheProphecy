@@ -422,3 +422,103 @@ test("a run start that arrives after the end half still fills in the start colum
   assert.equal(run.victory, true);
   assert.equal(run.ended_at, iso(200));
 });
+
+test("a body that declares itself over-large is refused without being read", async () => {
+  const db = new FakeDb();
+  // The Content-Length fast path, on its own: the body below is tiny, so only the header
+  // can trigger the refusal - which is the point, because reading a hostile multi-megabyte
+  // body just to reject it is the cost the cap exists to avoid.
+  const request = new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-length": String(MAX_BODY_BYTES + 1) },
+    body: JSON.stringify({ events: [] }),
+  });
+  const response = await createIngestHandler(deps(db))(request);
+  assert.equal(response.status, 413);
+  assert.equal(await errorOf(response), "payload too large");
+  assert.equal(db.calls.length, 0);
+});
+
+test("a batch at exactly the event cap is accepted", async () => {
+  const db = new FakeDb();
+  const response = await createIngestHandler(deps(db))(
+    post(Array.from({ length: MAX_BATCH }, () => decision())),
+  );
+  // The cap is a bound, not an off-by-one: MAX_BATCH events arrive, MAX_BATCH + 1 do not.
+  assert.equal(response.status, 200);
+  assert.equal((await stored(response)).decisions, MAX_BATCH);
+});
+
+test("a body with no events array stores nothing and touches no table", async () => {
+  const db = new FakeDb();
+  const raw = (body: unknown) =>
+    new Request(URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  for (const body of [{}, { events: "nope" }, { events: null }]) {
+    const response = await createIngestHandler(deps(db))(raw(body));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await stored(response), { decisions: 0 });
+  }
+  assert.equal(db.calls.length, 0);
+});
+
+test("a url without a service key is still an unconfigured server", async () => {
+  const db = new FakeDb();
+  const response = await createIngestHandler(deps(db, { SUPABASE_URL: "https://db.invalid" }))(
+    post([runStarted()]),
+  );
+  assert.equal(response.status, 500);
+  assert.equal(await errorOf(response), "server not configured");
+  assert.equal(db.calls.length, 0);
+});
+
+test("a batch whose every event is malformed succeeds with nothing written", async () => {
+  const db = new FakeDb();
+  const response = await createIngestHandler(deps(db))(post([
+    { ...runStarted(), run_id: "not-a-uuid" },
+    { ...decision(), event_id: "nope" },
+  ]));
+
+  // A 500 would be transient to the client and retried forever, so a permanently
+  // unusable batch has to come back as a success that stored nothing.
+  assert.equal(response.status, 200);
+  assert.deepEqual(await stored(response), {
+    balance_versions: 0,
+    run_skeletons: 0,
+    run_starts: 0,
+    run_ends: 0,
+    turn_starts: 0,
+    turn_ends: 0,
+    decisions: 0,
+  });
+  assert.equal(db.calls.length, 0);
+});
+
+test("a database error without a log sink still answers the client", async () => {
+  const db = new FakeDb();
+  db.failOn = "telemetry_decisions";
+  // `log` is optional, so the failure path must not depend on a sink being wired up.
+  const response = await createIngestHandler(deps(db))(post([runStarted(), decision()]));
+  assert.equal(response.status, 500);
+  assert.equal(await errorOf(response), "ingest failed");
+});
+
+test("a replayed batch never writes received_at", async () => {
+  const db = new FakeDb();
+  const handler = createIngestHandler(deps(db));
+  const batch = [runStarted(), turnStarted(0), turnEnded(0), runEnded(), decision()];
+
+  await handler(post(batch));
+  // ...and again, the way the client replays a file after a transient failure.
+  await handler(post(batch));
+
+  const written = Object.values(db.tables).flatMap((table) => [...table.values()]);
+  assert.ok(written.length > 0);
+  for (const row of written) {
+    assert.equal("received_at" in row, false, "007's stamp is the database's to set");
+  }
+});

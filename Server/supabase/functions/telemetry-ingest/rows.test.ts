@@ -13,10 +13,12 @@ import { test } from "node:test";
 import {
   collectBatch,
   decisionRow,
+  MAX_ID_LENGTH,
   MAX_JSON_CHARS,
   runEndRow,
   runStartRow,
   SCHEMA_VERSION,
+  timestampOf,
   turnEndRow,
   turnStartRow,
 } from "./rows.ts";
@@ -282,4 +284,145 @@ test("a json field larger than the cap is dropped, not stored", () => {
   const huge = { blob: "x".repeat(MAX_JSON_CHARS + 1) };
   assert.equal(decisionRow({ ...decision(), chosen: huge }).chosen_payload, null);
   assert.equal(runStartRow(RUN_ID, { ...runStarted(), config: huge }).config_snapshot, null);
+});
+
+test("an over-long id-like string is capped before it reaches the column", () => {
+  const long = "x".repeat(MAX_ID_LENGTH + 50);
+
+  const start = runStartRow(RUN_ID, { ...runStarted(), balance_hash: long, game_version: long });
+  assert.equal((start.balance_hash as string).length, MAX_ID_LENGTH);
+  assert.equal((start.game_version as string).length, MAX_ID_LENGTH);
+
+  const ended = runEndRow(RUN_ID, { ...runEnded(), end_reason: long });
+  assert.equal((ended.end_reason as string).length, MAX_ID_LENGTH);
+
+  const row = decisionRow({
+    ...decision(),
+    decision_type: long,
+    chosen: { skill_id: long, target_ally_id: long },
+  });
+  assert.equal((row.decision_type as string).length, MAX_ID_LENGTH);
+  assert.equal((row.skill_id as string).length, MAX_ID_LENGTH);
+  assert.equal((row.actor_unit_id as string).length, MAX_ID_LENGTH);
+});
+
+test("the balance_versions row is bounded like the run row it accompanies", () => {
+  // balance_versions repeats the run's balance_hash / game_version / config, and the two
+  // tables join on balance_hash - so the cap has to be applied in both places, or the
+  // pair disagrees (and a hostile config lands unbounded in a table nothing capped).
+  const rows = collectBatch([{
+    ...runStarted(),
+    balance_hash: "h".repeat(MAX_ID_LENGTH + 10),
+    config: { blob: "x".repeat(MAX_JSON_CHARS + 1) },
+  }]);
+
+  assert.equal(rows.balance.length, 1);
+  assert.equal((rows.balance[0].balance_hash as string).length, MAX_ID_LENGTH);
+  assert.equal(rows.balance[0].config_snapshot, null);
+  // The foreign key the two writes are joined by must still match.
+  assert.equal(rows.runStarts[0].balance_hash, rows.balance[0].balance_hash);
+});
+
+test("every bounded json column drops an oversized payload", () => {
+  const huge = { blob: "x".repeat(MAX_JSON_CHARS + 1) };
+
+  const start = turnStartRow(RUN_ID, { ...turnStarted(0), intents: [huge], hand: [huge] });
+  assert.equal(start.intents_json, null);
+  assert.equal(start.hand_start_json, null);
+
+  const end = turnEndRow(RUN_ID, { ...turnEnded(0), outcome: { enemy_damage_events: [huge] } });
+  assert.equal(end.enemy_damage_json, null);
+
+  assert.equal(decisionRow({ ...decision(), offered: huge, sub_prompts: [huge] }).offered_options, null);
+});
+
+test("an oversized flags blob keeps the empty object the column's default expects", () => {
+  // flags is `jsonb not null default '{}'`, so dropping it to null would fail the insert
+  // rather than leaving the client's flags off the row.
+  const row = runStartRow(RUN_ID, { ...runStarted(), flags: { blob: "x".repeat(MAX_JSON_CHARS + 1) } });
+  assert.deepEqual(row.flags, {});
+});
+
+test("a timestamp that cannot be a real date is null, never a thrown RangeError", () => {
+  // `t` comes from whoever holds the anon key, and a finite number can still sit outside
+  // Date's range - where toISOString() throws, turning one bad field into a 500 for the
+  // whole batch (which the client then retries forever).
+  assert.equal(timestampOf(1e20), null);
+  assert.equal(timestampOf(-1e20), null);
+  assert.equal(timestampOf(Number.NaN), null);
+  assert.equal(timestampOf(Number.POSITIVE_INFINITY), null);
+  assert.equal(timestampOf(""), null);
+  assert.equal(timestampOf(null), null);
+  assert.equal(timestampOf(undefined), null);
+});
+
+test("an ISO-8601 string is passed through untouched", () => {
+  const iso = "2026-01-01T00:00:00.000Z";
+  assert.equal(timestampOf(iso), iso);
+  assert.equal(runEndRow(RUN_ID, { ...runEnded(), t: iso }).ended_at, iso);
+});
+
+test("fractional unix seconds keep their millisecond precision", () => {
+  // Time.get_unix_time_from_system() is a float, so `t` is almost never a whole second.
+  assert.equal(timestampOf(1700000000.125), "2023-11-14T22:13:20.125Z");
+  assert.equal(
+    runStartRow(RUN_ID, { ...runStarted(), t: 1700000000.125 }).started_at,
+    "2023-11-14T22:13:20.125Z",
+  );
+});
+
+test("a turn number that is not a number falls back to the sentinel, not NaN", () => {
+  // JSON numbers parse as floats and a hostile body can send a string: neither may leak
+  // NaN into an int column.
+  assert.equal(turnStartRow(RUN_ID, { ...turnStarted(0), turn_number: Number.NaN }).turn_number, -1);
+  assert.equal(turnEndRow(RUN_ID, { ...turnEnded(0), turn_number: "later" }).turn_number, -1);
+  assert.equal(turnEndRow(RUN_ID, { ...turnEnded(0), turn_number: Number.POSITIVE_INFINITY }).turn_number, -1);
+  assert.equal(decisionRow({ ...decision(), turn_number: Number.NaN }).turn_number, 0);
+});
+
+test("a malformed event is dropped without disturbing the rest of the batch", () => {
+  const rows = collectBatch([
+    { ...runStarted(), run_id: "not-a-uuid" },
+    { ...decision(), event_id: "nope" },
+    runStarted(),
+    decision(),
+  ]);
+
+  assert.equal(rows.runStarts.length, 1);
+  assert.equal(rows.decisions.length, 1);
+  assert.equal(rows.runSkeletons.length, 0);
+  assert.equal(rows.runStarts[0].run_id, RUN_ID);
+  assert.equal(rows.decisions[0].event_id, "99999999-8888-7777-6666-555555555555");
+});
+
+test("a dropped decision leaves no orphan skeleton behind", () => {
+  // The decision is skipped before its run is recorded as referenced, so a batch of
+  // nothing but malformed decisions makes no write at all - no parent row inserted for
+  // a child that will never arrive.
+  const rows = collectBatch([{ ...decision(), event_id: "nope" }]);
+  assert.equal(rows.runSkeletons.length, 0);
+  assert.equal(rows.decisions.length, 0);
+});
+
+test("no row carries received_at: the stamp belongs to the database, not the client", () => {
+  // 007 declares `received_at ... default now()`, and the ingest must never name the
+  // column - an upsert's DO UPDATE would otherwise let a client overwrite the one
+  // timestamp the server controls.
+  const spoof = { received_at: "1999-01-01T00:00:00.000Z" };
+  const rows = [
+    runStartRow(RUN_ID, { ...runStarted(), ...spoof }),
+    runEndRow(RUN_ID, { ...runEnded(), ...spoof }),
+    turnStartRow(RUN_ID, { ...turnStarted(0), ...spoof }),
+    turnEndRow(RUN_ID, { ...turnEnded(0), ...spoof }),
+    decisionRow({ ...decision(), ...spoof }),
+  ];
+  for (const row of rows) {
+    assert.equal("received_at" in row, false, "received_at is the database's clock");
+  }
+
+  // The batch path builds the same rows, so the field cannot slip through it either.
+  const batch = collectBatch([{ ...runStarted(), ...spoof }, { ...decision(), ...spoof }]);
+  for (const row of [...batch.balance, ...batch.runStarts, ...batch.runEnds, ...batch.decisions]) {
+    assert.equal("received_at" in row, false, "received_at is the database's clock");
+  }
 });

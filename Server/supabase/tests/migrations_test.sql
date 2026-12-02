@@ -72,6 +72,12 @@ begin
             raise exception '007 did not add %.received_at', tbl;
         end if;
     end loop;
+
+    -- Retention and "received lately" both scan by receive time, so the index is part of
+    -- what 007 promises rather than an optional optimisation.
+    if to_regclass('public.telemetry_runs_received_idx') is null then
+        raise exception '007 did not create telemetry_runs_received_idx';
+    end if;
 end $$;
 
 -- ===========================================================================
@@ -321,6 +327,9 @@ do $$
 declare
     received       timestamptz;
     client_started timestamptz;
+    decision_stamp timestamptz;
+    turn_stamp     timestamptz;
+    reingested     timestamptz;
 begin
     select received_at, started_at into received, client_started
       from telemetry_runs where run_id = '00000000-0000-4000-8000-0000000000a1';
@@ -332,6 +341,34 @@ begin
     end if;
     if received <= client_started then
         raise exception '007: received_at must be the server clock, independent of the client started_at';
+    end if;
+
+    -- The stamp is on all three tables, not only the run: a decision or a turn written
+    -- without it would leave an operational query that joins them with nothing to read.
+    select received_at into decision_stamp from telemetry_decisions
+     where event_id = '10000000-0000-4000-8000-0000000000a1';
+    if decision_stamp is null then
+        raise exception '007: telemetry_decisions.received_at must default to now()';
+    end if;
+
+    insert into telemetry_turns (run_id, turn_number)
+    values ('00000000-0000-4000-8000-0000000000a1', 99);
+    select received_at into turn_stamp from telemetry_turns
+     where run_id = '00000000-0000-4000-8000-0000000000a1' and turn_number = 99;
+    if turn_stamp is null then
+        raise exception '007: telemetry_turns.received_at must default to now()';
+    end if;
+
+    -- The ingest never names the column, so the ON CONFLICT DO UPDATE a run's end half
+    -- sends must leave the original stamp alone instead of moving it to "now".
+    insert into telemetry_runs (run_id, total_decisions)
+    values ('00000000-0000-4000-8000-0000000000a1', 41)
+    on conflict (run_id) do update set total_decisions = excluded.total_decisions;
+    select received_at into reingested
+      from telemetry_runs where run_id = '00000000-0000-4000-8000-0000000000a1';
+    if reingested is distinct from received then
+        raise exception '007: an upsert of other columns must not move received_at (% -> %)',
+            received, reingested;
     end if;
 end $$;
 

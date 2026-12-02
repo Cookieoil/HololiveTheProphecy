@@ -81,7 +81,10 @@ export const timestampOf = (value: unknown): string | null => {
   if (typeof value === "string") return value.length > 0 ? value : null;
   const seconds = num(value, Number.NaN);
   if (!Number.isFinite(seconds)) return null;
-  return new Date(Math.round(seconds * 1000)).toISOString();
+  // A finite number can still sit outside Date's range, where toISOString() throws
+  // RangeError - one absurd `t` would then take the whole batch down as a 500.
+  const date = new Date(Math.round(seconds * 1000));
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
 /** The value only while it serialises within MAX_JSON_CHARS; null otherwise. */
@@ -284,12 +287,15 @@ export const collectBatch = (events: Event[]): BatchRows => {
     if (type === "decision" && !isUuid(str(event.event_id))) continue;
     referenced.add(runId);
     if (type === "run_started") {
-      const hash = str(event.balance_hash);
+      // Bounded exactly like the run row it accompanies: `balance_hash` is the foreign
+      // key the two rows join on, so an unbounded value here would defeat the cap that
+      // runStartRow applies (and leave the pair disagreeing).
+      const hash = boundedStr(event.balance_hash);
       if (hash) {
         balance.set(hash, {
           balance_hash: hash,
-          game_version: str(event.game_version),
-          config_snapshot: event.config ?? null,
+          game_version: boundedStr(event.game_version),
+          config_snapshot: boundedJson(event.config ?? null),
         });
       }
       runs.set(runId, { ...(runs.get(runId) ?? {}), started: event });
