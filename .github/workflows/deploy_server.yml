@@ -128,6 +128,8 @@ jobs:
       # ([functions.telemetry-ingest] verify_jwt = true), so the deployed setting is the one
       # the repository declares rather than the default of the command that happened to run.
       # `functions deploy` takes no `--remote`: it is remote-only and uses the linked project.
+      # It does need `--yes`, for the same no-TTY reason as `db push` above - the CLI asks for
+      # confirmation before changing a hosted project and aborts with "stdout is not a terminal".
       - name: Deploy the Edge Function
         if: steps.config.outputs.configured == 'true'
-        run: supabase functions deploy telemetry-ingest
+        run: supabase functions deploy telemetry-ingest --yes
