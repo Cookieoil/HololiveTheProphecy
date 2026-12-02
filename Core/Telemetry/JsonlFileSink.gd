@@ -11,12 +11,19 @@ extends TelemetrySink
 const DEFAULT_DIR: String = "user://telemetry/spool"
 const FILE_PREFIX: String = "run_"
 const FILE_SUFFIX: String = ".jsonl"
+## How many runs the local spool keeps. A run bound for the server is promoted to the
+## outbox in `close()`, so this only bites a local-only player, whose spool is the
+## record: it bounds the folder instead of letting a long play history fill the disk.
+const SPOOL_KEEP: int = 200
 #endregion
 
 #region Public Variables
 var dir_path: String = DEFAULT_DIR
 var file_path: String = ""
 var event_count: int = 0
+## How many runs the spool keeps (see SPOOL_KEEP); a suite lowers it instead of
+## creating hundreds of files.
+var spool_keep: int = SPOOL_KEEP
 #endregion
 
 #region Private Variables
@@ -35,6 +42,7 @@ func _init(p_dir_path: String = DEFAULT_DIR, run_id: String = "") -> void:
 func open(run_id: String) -> void:
 	close()
 	_ensure_dir()
+	_prune_spool()
 	file_path = "%s/%s%s%s" % [dir_path, FILE_PREFIX, run_id, FILE_SUFFIX]
 	_file = FileAccess.open(file_path, FileAccess.WRITE)
 	event_count = 0
@@ -83,6 +91,35 @@ func read_all() -> Array:
 #endregion
 
 #region Private Methods
+# Bounds the spool: the oldest runs are dropped once there are more than `spool_keep`,
+# so a local-only player's history cannot grow until it fills the disk. The count is
+# clamped so a cap of 0 (keep only the run being opened) can never index past the end.
+func _prune_spool() -> void:
+	var dir: DirAccess = DirAccess.open(dir_path)
+	if dir == null:
+		return
+	var names: PackedStringArray = PackedStringArray()
+	for file_name: String in dir.get_files():
+		if file_name.begins_with(FILE_PREFIX) and file_name.ends_with(FILE_SUFFIX):
+			names.append(file_name)
+	if names.size() < spool_keep:
+		return
+	var modified: Dictionary[String, int] = {}
+	for file_name: String in names:
+		modified[file_name] = FileAccess.get_modified_time(dir_path + "/" + file_name)
+	var ordered: Array[String] = []
+	for file_name: String in modified:
+		ordered.append(file_name)
+	ordered.sort_custom(func(a: String, b: String) -> bool:
+		return modified[a] < modified[b]
+	)
+	var excess: int = clampi(ordered.size() - spool_keep + 1, 0, ordered.size())
+	for index: int in excess:
+		var _removed: int = DirAccess.remove_absolute(
+			ProjectSettings.globalize_path(dir_path + "/" + ordered[index])
+		)
+
+
 func _ensure_dir() -> void:
 	var global_dir: String = ProjectSettings.globalize_path(dir_path)
 	if not DirAccess.dir_exists_absolute(global_dir):

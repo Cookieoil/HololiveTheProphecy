@@ -45,6 +45,12 @@ const RETRY_MAX_DELAY: float = 600.0
 ## trail, not the record (the server holds that), so it is capped rather than left
 ## to grow until it fills the player's disk.
 const ARCHIVE_KEEP: int = 200
+## How many quarantined runs the rejected folder keeps, so a permanently bad batch
+## cannot grow that folder without bound.
+const REJECTED_KEEP: int = 50
+## How many undelivered runs the outbox keeps. A player who returns after a long
+## time offline must not hand the server an unbounded backlog (or fill their disk).
+const OUTBOX_KEEP: int = 200
 #endregion
 
 #region Exports
@@ -62,6 +68,10 @@ var telemetry_root: String = "user://telemetry"
 ## How many delivered runs the archive keeps (see ARCHIVE_KEEP); a suite lowers it
 ## instead of creating hundreds of files.
 var archive_keep: int = ARCHIVE_KEEP
+## How many quarantined runs the rejected folder keeps (see REJECTED_KEEP).
+var rejected_keep: int = REJECTED_KEEP
+## How many undelivered runs the outbox keeps (see OUTBOX_KEEP).
+var outbox_keep: int = OUTBOX_KEEP
 ## Test seam: when set, replaces the HTTPRequest so a suite can drive response codes
 ## without a socket. `Callable(url: String, anon_key: String, body: String) -> Array`
 ## returning `[HTTPRequest.Result, int]` (transport result, HTTP status).
@@ -167,9 +177,46 @@ func drain() -> void:
 	_sent = 0
 	_failed = 0
 	_rejected = 0
+	_prune_dir(outbox_path(), outbox_keep)
 	_pending_files = _list_files(outbox_path())
 	_busy = true
 	_next_file()
+
+
+## Waits, then tries the whole outbox again (a dropped connection is temporary).
+## The wait doubles after each failed pass so a server that is down is not hammered
+## once a minute, and resets as soon as a batch lands. `min_delay` lets a throttling
+## server's own `Retry-After` raise a single wait above the current backoff, so the client
+## honours the gateway instead of retrying a 429 or 503 early.
+func retry_later(min_delay: float = 0.0) -> void:
+	if not is_inside_tree() or _retry_timer == null:
+		return
+	_retry_timer.wait_time = maxf(_retry_delay, min_delay)
+	_retry_timer.start()
+	_retry_delay = minf(_retry_delay * 2.0, RETRY_MAX_DELAY)
+
+
+## The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none.
+##
+## Only the delta-seconds form (RFC 9110 `1*DIGIT`) is read: the HTTP-date form is rare for
+## a rate limit, and anything else must fall back to the ordinary backoff rather than a wild
+## wait. The value is validated as a whole integer, because `to_float()` would silently keep
+## the leading digits of `12abc` and back off for a number the server never sent. The result
+## is clamped to `RETRY_MAX_DELAY`, so a hostile or mistaken header cannot park the outbox
+## for days.
+func retry_after_from(headers: PackedStringArray) -> float:
+	for header: String in headers:
+		var parts: PackedStringArray = header.split(":", true, 1)
+		if parts.size() < 2 or parts[0].strip_edges().to_lower() != "retry-after":
+			continue
+		var value: String = parts[1].strip_edges()
+		if not value.is_valid_int():
+			return 0.0
+		var seconds: int = value.to_int()
+		if seconds <= 0:
+			return 0.0
+		return clampf(float(seconds), 1.0, RETRY_MAX_DELAY)
+	return 0.0
 #endregion
 
 
@@ -283,8 +330,23 @@ func _apply_transport(url: String, body: String) -> void:
 	var response: Array = raw
 	_apply_response(
 		_coerce_int(response, 0, HTTPRequest.RESULT_CANT_CONNECT),
-		_coerce_int(response, 1, 0)
+		_coerce_int(response, 1, 0),
+		_coerce_headers(response)
 	)
+
+
+func _coerce_headers(values: Array) -> PackedStringArray:
+	if values.size() <= 2:
+		return PackedStringArray()
+	var headers: Variant = values[2]
+	if headers is PackedStringArray:
+		return headers
+	if headers is Array:
+		var built: PackedStringArray = PackedStringArray()
+		for entry: Variant in headers:
+			built.append(str(entry))
+		return built
+	return PackedStringArray()
 
 
 func _coerce_int(values: Array, index: int, fallback: int) -> int:
@@ -300,12 +362,12 @@ func _coerce_int(values: Array, index: int, fallback: int) -> int:
 	return fallback
 
 
-func _apply_response(result: int, code: int) -> void:
+func _apply_response(result: int, code: int, headers: PackedStringArray) -> void:
 	if _is_success(result, code):
 		_advance_batch()
 		return
 	if _is_transient(result, code):
-		_fail_current()
+		_fail_current(retry_after_from(headers))
 		return
 	_reject_current()
 
@@ -351,7 +413,7 @@ func _advance_batch() -> void:
 func _archive(file_name: String) -> bool:
 	if not _move_to(archive_path(), file_name, outbox_path()):
 		return false
-	_prune_archive()
+	_prune_dir(archive_path(), archive_keep)
 	return true
 
 
@@ -362,6 +424,7 @@ func _reject_current() -> void:
 		_fail_current()
 		return
 	_rejected += 1
+	_prune_dir(rejected_path(), rejected_keep)
 	_reset_backoff()
 	_next_file()
 
@@ -378,11 +441,11 @@ func _move_to(target_dir: String, file_name: String, source_dir: String) -> bool
 
 
 # A failed request keeps the file in the outbox so the next pass retries it.
-func _fail_current() -> void:
+func _fail_current(min_delay: float = 0.0) -> void:
 	_failed += 1
 	_pending_files = PackedStringArray()
 	_busy = false
-	retry_later()
+	retry_later(min_delay)
 
 
 func _finish() -> void:
@@ -391,40 +454,29 @@ func _finish() -> void:
 	drain_finished.emit(_sent, _failed, _rejected)
 
 
-## Waits, then tries the whole outbox again (a dropped connection is temporary).
-## The wait doubles after each failed pass so a server that is down is not hammered
-## once a minute, and resets as soon as a batch lands.
-func retry_later() -> void:
-	if not is_inside_tree() or _retry_timer == null:
-		return
-	_retry_timer.wait_time = _retry_delay
-	_retry_timer.start()
-	_retry_delay = minf(_retry_delay * 2.0, RETRY_MAX_DELAY)
-
-
 func _reset_backoff() -> void:
 	_retry_delay = RETRY_DELAY
 
 
-# Keeps the local diagnostic archive bounded: the server holds the record, so the
-# oldest delivered runs are dropped once there are more than `archive_keep`.
-func _prune_archive() -> void:
-	var names: PackedStringArray = _list_files(archive_path())
-	if names.size() <= archive_keep:
+# Keeps one telemetry directory bounded: the oldest runs are dropped once there are
+# more than `keep`, so no folder (archive, rejected, outbox) can grow without bound.
+func _prune_dir(dir_path: String, keep: int) -> void:
+	var names: PackedStringArray = _list_files(dir_path)
+	if names.size() <= keep:
 		return
 	var modified: Dictionary[String, int] = {}
 	for file_name: String in names:
-		modified[file_name] = FileAccess.get_modified_time(archive_path() + "/" + file_name)
+		modified[file_name] = FileAccess.get_modified_time(dir_path + "/" + file_name)
 	var ordered: Array[String] = []
 	for file_name: String in modified:
 		ordered.append(file_name)
 	ordered.sort_custom(func(a: String, b: String) -> bool:
 		return modified[a] < modified[b]
 	)
-	var excess: int = ordered.size() - archive_keep
+	var excess: int = ordered.size() - keep
 	for index: int in excess:
 		var _removed: int = DirAccess.remove_absolute(
-			ProjectSettings.globalize_path(archive_path() + "/" + ordered[index])
+			ProjectSettings.globalize_path(dir_path + "/" + ordered[index])
 		)
 #endregion
 
@@ -433,9 +485,9 @@ func _prune_archive() -> void:
 func _on_request_completed(
 	result: int,
 	response_code: int,
-	_response_headers: PackedStringArray,
+	response_headers: PackedStringArray,
 	_body: PackedByteArray
 ) -> void:
-	_apply_response(result, response_code)
+	_apply_response(result, response_code, response_headers)
 #endregion
 

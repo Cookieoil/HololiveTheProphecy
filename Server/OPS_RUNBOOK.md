@@ -1,0 +1,102 @@
+# Ops runbook — telemetry
+
+The metric server's health, in the order a maintainer needs it: verify a deploy, know what
+retention does, then act on the four things that actually go wrong. Every query reads a
+`v_ops_*` view (migration `012`) with the **service role** — the views revoke SELECT from the
+API roles on purpose (`008`/`012`), so a dashboard or `psql` needs the service role (or a
+dedicated role), never the shipped anon key.
+
+## 1. After a deploy
+
+| check | how | expected |
+| --- | --- | --- |
+| the migrations applied | `supabase db push`, then `psql -f Server/supabase/tests/migrations_test.sql` | the test exits 0 (it rolls itself back) |
+| the function is live | `select count(*) from v_ops_ingest_daily;` | rows, not an error |
+| the edge limiter is on | look for `{"stage":"rate_limit","outcome":"misconfigured"}` in the function logs | absent — if present, `RATE_LIMIT_SALT` is unset and the limiter is **off** |
+| the gateway secret is wired | `curl` the `*.supabase.co` URL directly with a valid anon key | `403 gateway required` (only the gateway sends `X-Gateway-Secret`) |
+| retention is scheduled | `select * from cron.job where jobname = 'telemetry-retention';` | one row, `schedule = '0 3 * * *'` |
+
+## 2. Retention policy
+
+`public.prune_telemetry_data(p_debug_retention_days, p_raw_context_days,
+p_run_retention_days, p_batch_limit, p_dry_run)` bounds the store on the **server clock**
+(`received_at`), never the client's `t`:
+
+| tier | default | what it removes | why |
+| --- | --- | --- | --- |
+| noise | 14 days | developer builds, tester-tainted runs, orphan skeletons | debris, not balance data |
+| raw context | 60 days | `offered_options` / `immediate_outcome` (decisions) and `intents_json` / `hand_start_json` / `enemy_damage_json` (turns) | the bulk of the bytes; the promoted scalar columns stay, so the balance views keep answering |
+| age | 180 days | whole runs, cascading to turns and decisions | a run older than a balance patch has answered its question |
+| housekeeping | — | expired `telemetry_rate_limits` buckets, unreferenced `balance_versions` | throwaway state |
+
+A window of `0` turns that tier off. `chosen_payload` is deliberately **never** blanked:
+`v_win_loss_presence` reads it.
+
+**Always dry-run first** — it returns the exact counts the real call would act on and changes
+nothing:
+
+```sql
+select public.prune_telemetry_data(p_dry_run => true);
+```
+
+Then commit, and re-check the footprint:
+
+```sql
+select public.prune_telemetry_data();
+select * from v_ops_storage_footprint;
+```
+
+Tune with a smaller batch (a busy database) or a longer age (a longer history):
+
+```sql
+select public.prune_telemetry_data(p_batch_limit => 500, p_run_retention_days => 365);
+```
+
+A batch limit of `1000` bounds one call's WAL. If `expired_runs` stays high across days the
+sweep is not keeping up — the window is too generous, or the schedule is missing.
+
+## 3. Incident playbooks
+
+### 3a. Flood / a spike in 429s
+
+`select * from v_ops_rate_limit_pressure;` lists the buckets still inside their window, keyed
+by a salted hash (never an address). Many buckets at once, or a few at the cap, is a script.
+
+1. Tighten the edge first (`wrangler.toml`): lower `EDGE_MAX_REQUESTS`, redeploy the worker.
+2. Tighten the function: `supabase secrets set RATE_LIMIT_MAX_REQUESTS=10 RATE_LIMIT_MAX_EVENTS=2000`, then redeploy it.
+3. Confirm the client honours it — `Managers/TelemetryUploader.gd` reads `Retry-After`, so a
+   throttled player backs off instead of retrying early; a wave of `429`s with no backoff
+   means the header is missing, not that the limit is wrong.
+
+### 3b. Quota / storage alert
+
+`select * from v_ops_storage_footprint order by total_bytes desc;` shows the table, index and
+TOAST bytes per relation. If `telemetry_decisions` (usually its TOAST) dominates:
+
+1. `select public.prune_telemetry_data(p_dry_run => true);` to see what a normal sweep would take.
+2. If that is not enough, shorten the raw-context window for one pass:
+   `select public.prune_telemetry_data(p_raw_context_days => 14);`
+3. `vacuum (verbose, analyze) telemetry_decisions;` to return the space to the OS after a large delete.
+
+### 3c. Rotate a secret (no downtime)
+
+Two secrets are shared: `RATE_LIMIT_SALT` (function + gateway) and `INGEST_GATEWAY_SECRET`
+(function + gateway). A rotation is a two-sided change, so order it:
+
+1. Set the new value on **both** sides before either reads it — the gateway stamps what it is
+   configured with and the function checks the same string, so a half-rotation refuses real
+   traffic with `403`.
+2. Rotating `RATE_LIMIT_SALT` starts a fresh window for every client (the bucket keys change);
+   that is expected and harmless.
+3. Confirm with `v_ops_rate_limit_pressure` that buckets are being written again.
+
+### 3d. A bad or stale build
+
+`select * from v_ops_versions order by last_seen_at desc;` is one row per
+`(game_version, balance_hash)`. A hash that only ever arrives tainted, or a `game_version`
+that stopped appearing days ago, is a tampered or stale client.
+
+1. If one hash is poisoning the balance views, delete its runs:
+   `delete from telemetry_runs where balance_hash = '<hash>';` (cascades).
+2. If the version is simply old, leave it — `v_ops_versions.last_seen_at` is how you tell
+   "nobody ships this any more" from "someone is on a build they should not be".

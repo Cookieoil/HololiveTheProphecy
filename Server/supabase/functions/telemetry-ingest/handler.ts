@@ -23,6 +23,12 @@
 
 import { collectBatch, MAX_EVENTS } from "./rows.ts";
 import type { Event, Row } from "./rows.ts";
+import {
+  clientIpFrom,
+  enforceRateLimit,
+  gatewaySecretOk,
+  loadRateLimitConfig,
+} from "./rate_limit.ts";
 
 /**
  * The one method of `SupabaseClient` this function uses, so a test can pass an
@@ -106,10 +112,10 @@ const readBodyCapped = async (request: Request): Promise<BodyResult> => {
   return { ok: true, text: new TextDecoder().decode(merged) };
 };
 
-const json = (body: unknown, status = 200): Response =>
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
   });
 
 /** The RPC the Edge Function calls. Its write order and write-once rule live in 009. */
@@ -185,6 +191,21 @@ export const createIngestHandler =
     const key = deps.getEnv("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) return json({ error: "server not configured" }, 500);
 
+    // Rate limiting is enforced before anything expensive happens. The gateway secret is
+    // checked first and cheaply: when the deployment puts an edge gateway in front (see
+    // Server/gateway/), a request that skips it by hitting the *.supabase.co URL directly
+    // cannot present the secret, so it is refused here without reading its body.
+    const rateConfig = loadRateLimitConfig(deps.getEnv);
+    if (rateConfig.wanted && !rateConfig.enabled) {
+      // Asked for but incomplete: without a salt the client address would be hashed with a
+      // guessable constant, so the limiter stays off. Log it rather than silently pass.
+      deps.log?.({ stage: "rate_limit", outcome: "misconfigured", reason: "missing_salt" });
+    }
+    if (!gatewaySecretOk(request.headers, rateConfig.gatewaySecret)) {
+      deps.log?.({ stage: "rate_limit", scope: "gateway", outcome: "rejected" });
+      return json({ error: "gateway required" }, 403);
+    }
+
     // Refuse an over-large body before reading it into memory. `Content-Length` is the
     // cheap check; the byte count of the stream actually read is the backstop when the
     // header is absent (a chunked body) or a lie.
@@ -207,6 +228,30 @@ export const createIngestHandler =
     if (events.length === 0) return json({ stored: { decisions: 0 } });
     if (events.length > MAX_BATCH) return json({ error: "batch too large" }, 413);
 
+    const db = deps.createDb(url, key);
+
+    // Bound the request volume before the write. Every non-empty batch costs its event
+    // count against the per-IP window and the global breaker (migration 010), so an
+    // anon-key holder cannot flood synthetic runs or burn database quota. The check is one
+    // atomic RPC; a counter that cannot be reached fails open (logged) so a database blip
+    // never turns into data loss, since the ingest RPC below would fail on the same blip.
+    if (rateConfig.enabled) {
+      const outcome = await enforceRateLimit(
+        db,
+        clientIpFrom(request.headers),
+        events.length,
+        rateConfig,
+        deps.log,
+      );
+      if (!outcome.ok) {
+        return json(
+          { error: "rate limited", scope: outcome.scope, retry_after: outcome.retryAfterSeconds },
+          429,
+          outcome.headers,
+        );
+      }
+    }
+
     const batch = payloadFor(collectBatch(events));
 
     // A batch whose every event was unusable - a bad uuid, an unknown schema version -
@@ -217,7 +262,6 @@ export const createIngestHandler =
       return json({ stored: zeroStored() });
     }
 
-    const db = deps.createDb(url, key);
     // One RPC for the whole batch. The database writes the sections in the documented
     // order and seals each half of a record, so a failure here rolls every write back
     // and a replayed batch updates nothing. The real error is logged server-side and

@@ -213,6 +213,98 @@ func test_a_timeout_a_throttle_and_a_credential_error_are_retried_not_quarantine
 	assert_array(quarantined).is_empty()
 
 
+## A throttling gateway's Retry-After is honoured: the client waits the server's own time
+## rather than the shorter default, so a rate-limited client backs off exactly as told
+## instead of hammering the endpoint and being throttled again.
+func test_a_retry_after_header_raises_the_wait_to_the_servers_value() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader(
+		[[HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_TOO_MANY_REQUESTS, ["Retry-After: 180"]]],
+		calls
+	)
+	_write_run(uploader.outbox_path(), "run_throttled.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+
+	var timer: Timer = _retry_timer(uploader)
+	assert_object(timer).is_not_null()
+	if timer == null:
+		return
+	assert_bool(is_equal_approx(timer.wait_time, 180.0)).is_true()
+	# The run is still queued: a 429 is temporary, not a reason to throw the data away.
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(1)
+
+
+## A hostile or mistaken Retry-After cannot park the outbox for days: it is clamped to the
+## same ceiling the exponential backoff climbs to.
+func test_a_retry_after_past_the_ceiling_is_clamped() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader(
+		[[HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_TOO_MANY_REQUESTS, ["Retry-After: 100000"]]],
+		calls
+	)
+	_write_run(uploader.outbox_path(), "run_huge.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+
+	var timer: Timer = _retry_timer(uploader)
+	assert_object(timer).is_not_null()
+	if timer == null:
+		return
+	assert_bool(is_equal_approx(timer.wait_time, TelemetryUploader.RETRY_MAX_DELAY)).is_true()
+
+
+## A Retry-After the client cannot read - the HTTP-date form, or a typo - falls back to the
+## ordinary backoff rather than a made-up wait.
+func test_an_unreadable_retry_after_falls_back_to_the_default_backoff() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader(
+		[[HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_TOO_MANY_REQUESTS,
+			["Retry-After: Wed, 21 Oct 2026 07:28:00 GMT"]]],
+		calls
+	)
+	_write_run(uploader.outbox_path(), "run_date.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+
+	var timer: Timer = _retry_timer(uploader)
+	assert_object(timer).is_not_null()
+	if timer == null:
+		return
+	assert_bool(is_equal_approx(timer.wait_time, TelemetryUploader.RETRY_DELAY)).is_true()
+
+
+## The pure reader behind the three behaviours above: it takes the delta-seconds form,
+## case-insensitively, and nothing else.
+func test_retry_after_from_reads_only_the_delta_seconds_form() -> void:
+	var uploader: TelemetryUploader = _new_uploader([], [])
+	auto_free(uploader)
+
+	assert_bool(is_equal_approx(uploader.retry_after_from(PackedStringArray(["retry-after: 30"])), 30.0)).is_true()
+	assert_bool(is_equal_approx(uploader.retry_after_from(PackedStringArray(["Retry-After: 0"])), 0.0)).is_true()
+	assert_bool(is_equal_approx(uploader.retry_after_from(PackedStringArray(["Content-Type: application/json"])), 0.0)).is_true()
+	assert_bool(is_equal_approx(uploader.retry_after_from(PackedStringArray()), 0.0)).is_true()
+	assert_bool(
+		is_equal_approx(
+			uploader.retry_after_from(PackedStringArray(["Retry-After: 100000"])),
+			TelemetryUploader.RETRY_MAX_DELAY
+		)
+	).is_true()
+	# A value that merely *starts* with digits, or one that is not an integer at all, is not
+	# a delta-seconds the server sent: `to_float()` would silently read 12 of `12abc` and
+	# back off for a number nobody wrote.
+	assert_bool(
+		is_equal_approx(uploader.retry_after_from(PackedStringArray(["Retry-After: 12abc"])), 0.0)
+	).is_true()
+	assert_bool(
+		is_equal_approx(uploader.retry_after_from(PackedStringArray(["Retry-After: 1.5"])), 0.0)
+	).is_true()
+
+
+
 ## The other side of the boundary, so the rule above cannot be satisfied by never
 ## quarantining anything: a 400/413/422 *is* the batch, so the drain parks it.
 func test_a_batch_the_server_calls_malformed_is_quarantined() -> void:
@@ -328,4 +420,74 @@ func test_the_archive_is_pruned_to_the_cap() -> void:
 	uploader.drain()
 
 	assert_int(_count_runs(uploader.archive_path())).is_equal(uploader.archive_keep)
+
+
+## The outbox is bounded too: a player who returns after a long time offline must not
+## hand the server an unbounded backlog (or fill their own disk). The prune runs at the
+## start of a pass, so the cap holds even when the drain cannot deliver anything.
+func test_the_outbox_is_pruned_to_the_cap() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader(
+		[[HTTPRequest.RESULT_SUCCESS, 503]],
+		calls
+	)
+	uploader.outbox_keep = 3
+	for index: int in uploader.outbox_keep:
+		_write_run(uploader.outbox_path(), "run_old_%d.jsonl" % index, 1)
+	_write_run(uploader.outbox_path(), "run_new.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(uploader.outbox_keep)
+
+
+## The rejected folder is bounded too: a permanently bad batch that keeps being produced
+## cannot grow it without bound.
+func test_the_rejected_folder_is_pruned_to_the_cap() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader(
+		[[HTTPRequest.RESULT_SUCCESS, 400]],
+		calls
+	)
+	uploader.rejected_keep = 2
+	for index: int in uploader.rejected_keep:
+		_write_run(uploader.rejected_path(), "run_bad_%d.jsonl" % index, 1)
+	_write_run(uploader.outbox_path(), "run_bad_new.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+
+	assert_int(_count_runs(uploader.rejected_path())).is_equal(uploader.rejected_keep)
+
+
+## The local spool is bounded too: a local-only player's spool *is* the record
+## (Tools/analyze_telemetry.py reads it), so the oldest runs are dropped rather than
+## letting a long play history fill the disk.
+func test_the_local_spool_is_pruned_to_the_cap() -> void:
+	var dir_path: String = "%s/%s/spool" % [TEMP_ROOT, TelemetrySchema.new_id()]
+	for index: int in 4:
+		_write_run(dir_path, "run_old_%d.jsonl" % index, 1)
+	var sink: JsonlFileSink = JsonlFileSink.new(dir_path)
+	sink.spool_keep = 3
+
+	sink.open("run_new")
+
+	assert_int(_count_runs(dir_path)).is_equal(3)
+	sink.close()
+
+
+## A cap of 0 means "keep only the run being opened": the folder is emptied without an
+## out-of-bounds index, which is what the un-clamped count would have produced.
+func test_a_zero_spool_cap_keeps_only_the_new_run() -> void:
+	var dir_path: String = "%s/%s/spool_zero" % [TEMP_ROOT, TelemetrySchema.new_id()]
+	for index: int in 2:
+		_write_run(dir_path, "run_old_%d.jsonl" % index, 1)
+	var sink: JsonlFileSink = JsonlFileSink.new(dir_path)
+	sink.spool_keep = 0
+
+	sink.open("run_new")
+
+	assert_int(_count_runs(dir_path)).is_equal(1)
+	sink.close()
 #endregion

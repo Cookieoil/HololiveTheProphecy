@@ -92,9 +92,19 @@ Server/supabase/
                                          # revoked from anon/authenticated
   migrations/009_ingest_telemetry_batch.sql  # one write-once, transactional RPC replaces
                                          # the seven per-table upserts
+  migrations/010_ingest_rate_limits.sql  # an UNLOGGED counter table + the atomic
+                                         # check_ingest_rate_limit the function calls
+  migrations/011_telemetry_retention.sql  # the batched, dry-runnable prune_telemetry_data
+                                         # (noise / raw-context / age) + its partial index
+  migrations/012_ops_views.sql           # v_ops_ingest_daily, v_ops_versions,
+                                         # v_ops_storage_footprint, v_ops_rate_limit_pressure
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
-  tests/migrations_test.sql              # 001-009 applied to a real PostgreSQL, then
-                                         # the views and the RPC asserted
+  functions/telemetry-ingest/rate_limit.ts  # per-IP window + global circuit breaker
+  gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
+  gateway/wrangler.toml.example          # how to deploy the edge gateway
+  tests/migrations_test.sql              # 001-012 applied to a real PostgreSQL, then
+                                         # the views, the RPC, the counter and the prune
+                                         # asserted
 ```
 
 `telemetry_runs.flags` holds the staged flags that were ON for a run (see
@@ -145,16 +155,19 @@ service role or a dedicated role, because `008` revokes SELECT on the views from
 
 ## Testing the ingest
 
-The function is three modules, and that split is what makes it testable:
+The function is four modules, and that split is what makes it testable:
 
 | file | what it owns | verified by |
 | --- | --- | --- |
 | `functions/telemetry-ingest/rows.ts` | the event → database row shapes, plus the input bounds (id caps, JSONB size cap, uuid check) and the unix → ISO timestamp coercion | `node --test` (43 tests) |
-| `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation, and the single `ingest_telemetry_batch` RPC the whole batch is handed to | `node --test` (25 tests) |
+| `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation, the rate-limit and gateway-secret checks, and the single `ingest_telemetry_batch` RPC the whole batch is handed to | `node --test` (29 tests) |
+| `functions/telemetry-ingest/rate_limit.ts` | the per-IP window and the global circuit breaker: how a client address is hashed, how a request is counted, and the `429` it answers with | `node --test` (11 tests) |
 | `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the `esm.sh` import, the `Deno.serve` call and the log sink | `deno check` |
+| `gateway/worker.ts` | the edge proxy in front of Supabase: the per-IP edge limit, the size guard, and the `X-Gateway-Secret` it stamps | `node --test` (14 tests) |
 
 ```powershell
 node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"   # behaviour
+node --test "Server/gateway/*.test.ts"                              # edge gateway
 deno check  Server/supabase/functions/telemetry-ingest/index.ts     # types
 ```
 
@@ -189,8 +202,8 @@ assert the rules this pipeline exists to protect:
   500). A database error is answered with a generic `500` while the real message is logged
   server-side, so a schema or constraint name is never reflected back to a key holder.
 
-Both commands are gates: `Tools/preflight.ps1` runs them locally (they need `node` and
-`deno`, and the script prints the Deno install command when it is missing), and the CI
+All of those commands are gates: `Tools/preflight.ps1` runs them locally (they need `node`
+and `deno`, and the script prints the Deno install command when it is missing), and the CI
 `validate` job runs them on every pull request with pinned `actions/setup-node` and
 `denoland/setup-deno`.
 
@@ -207,24 +220,85 @@ defend itself. What the function already enforces:
 | one JSONB field | `MAX_JSON_CHARS` (64 KiB), dropped if larger | `rows.ts` |
 | id shape | `run_id` / `event_id` must be a uuid, else the event is skipped | `rows.ts` |
 
-What is **not** in code and must be configured on the platform before the endpoint takes
-real traffic: **rate limiting**. Supabase's API gateway does not throttle by default, and
-the function cannot see the client IP without a proxy header, so enable a per-IP or
-per-key rate limit at the gateway (or in front of it with Cloudflare) and cap the
-project's request volume. Without it, a single script holding the anon key can flood
-`synthetic` runs, poison the balance views and burn database quota - the idempotency and
-size caps make that *bounded*, not *impossible*. Also worth an alert: a spike in
-`was_debug_tainted` runs, unknown `game_version` / `balance_hash` values (a tampered or
-stale build), and `ingest failed` log lines (the one place a real error is visible).
+**Rate limiting** is the one limit a single request cannot express, so it is **three
+layers**, each catching what the one above it lets through:
+
+| layer | what it does | where | configured by |
+| --- | --- | --- | --- |
+| edge gateway | an approximate per-IP fixed window, a size guard, and the `X-Gateway-Secret` stamp; refuses the bulk of a flood before a Supabase invocation is spent | `gateway/worker.ts` (Cloudflare Worker) | `wrangler.toml`, `EDGE_*` vars |
+| function | a per-IP window **and** a global circuit breaker, checked before the ingest RPC | `rate_limit.ts` + migration `010` | `RATE_LIMIT_*` vars, `INGEST_GATEWAY_SECRET` |
+| database | the atomic fixed-window counter `check_ingest_rate_limit`, so two concurrent requests cannot both read "under the limit" | `010_ingest_rate_limits.sql` | the limits the function passes per call |
+
+Set the secrets before the endpoint takes real traffic:
+
+```powershell
+# A random salt is what turns the limiter on; without it the limiter stays off, because a
+# hash of an address salted with a guessable constant is a privacy leak, not a defence.
+supabase secrets set RATE_LIMIT_SALT="<random 32+ bytes>"
+# The shared secret the edge gateway stamps and the function checks; both must match.
+supabase secrets set INGEST_GATEWAY_SECRET="<random 32+ bytes>"
+```
+
+The defaults (`RATE_LIMIT_WINDOW_SECONDS` 60, `RATE_LIMIT_MAX_REQUESTS` 30,
+`RATE_LIMIT_MAX_EVENTS` 6000, and the looser `RATE_LIMIT_GLOBAL_*` circuit breaker) let a
+legitimate player sync a backlog of offline runs while stopping a script. A throttled
+request is answered `429` with a `Retry-After`, which `Managers/TelemetryUploader.gd`
+honours, so the client backs off exactly as told instead of hammering the endpoint. Because
+the salt is what enables the limiter, a deployment that forgets it logs
+`{"stage":"rate_limit","outcome":"misconfigured"}` and passes traffic through unchanged -
+so check the function logs right after enabling it.
+
+**Privacy:** the game never collects an IP address, and neither limiter keeps one — the
+function salts and hashes the address into a bucket key (`hashedClientKey`), and the gateway
+stores `rl:<sha-256 of the address + RATE_LIMIT_SALT>:<window>`, so the counter table, the KV
+namespace and every log line hold only a hash. Set `RATE_LIMIT_SALT` on both (the same value
+is fine): it is what switches the limiter on in each layer, and on the gateway it is also what
+makes the stored key one-way. A deployment that omits it does **not** fall back to a bare
+SHA-256 of an address — the edge counter is skipped and the gateway logs `misconfigured`, the
+same line the function logs, which leaves the volume filtering to the layers below.
+
+Both the gateway and the secret are optional: with no gateway, requests reach the function
+directly and the function/database layers still enforce every limit. With a gateway, a
+request aimed straight at the `*.supabase.co` URL cannot present the secret and is refused
+`403`, so the edge limit cannot be sidestepped. The gateway rebuilds that header from its own
+configuration and drops the caller's `Host` on the way through, so neither a spoofed
+`X-Gateway-Secret` nor the gateway's own hostname reaches the function.
+
+Also worth an alert: a spike in `429` responses, a spike in `was_debug_tainted` runs,
+unknown `game_version` / `balance_hash` values (a tampered or stale build), the
+`misconfigured` log line above, and `ingest failed` log lines (the one place a real error
+is visible).
+
+## Retention and operations
+
+The store grows forever unless something bounds it, so `011_telemetry_retention.sql` adds
+`public.prune_telemetry_data(...)`: one call that (1) drops developer builds, tester-tainted
+runs and orphan skeletons older than 14 days, (2) blanks the verbose JSONB context on runs
+older than 60 days while keeping every promoted scalar column, and (3) deletes whole runs
+past 180 days. Every delete is bounded by a batch limit, and a `p_dry_run` call reports the
+same counts without touching anything, so a scheduler can log one line and commit the next.
+
+Schedule it once a day in Supabase (SQL editor):
+
+```sql
+select cron.schedule('telemetry-retention', '0 3 * * *',
+                     $$select public.prune_telemetry_data()$$);
+```
+
+`012_ops_views.sql` adds the four views that make the store's health legible -
+`v_ops_ingest_daily`, `v_ops_versions`, `v_ops_storage_footprint` and
+`v_ops_rate_limit_pressure` - and `Server/OPS_RUNBOOK.md` is the deploy checklist, the
+retention policy and the incident playbooks (flood, quota, secret rotation, bad build) that
+read them.
 
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`009` in order to a real PostgreSQL server and
-then asserts what each view answers, using the fixtures `Tools/analyze_telemetry_test.py`
-already covers: the lopsided-stratum lift (0.125, not 0.25), a decision with no board
-snapshot (bucketed `desperate`, never `winning`), the abandoned run that must not count
-as a loss, the `sub_prompts` a target-picking skill wrote into `offered_options`, and the
+`tests/migrations_test.sql` applies `001`–`012` in order and then asserts what each view
+answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
+lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
+`desperate`, never `winning`), the abandoned run that must not count as a loss, the
+`sub_prompts` a target-picking skill wrote into `offered_options`, and the
 server-set `received_at` that `007` adds — on all three tables, with the index the
 retention sweep needs, and left untouched by an upsert that names other columns.
 `009` is asserted the same way, because its two promises are invisible in a diff: a
@@ -232,6 +306,11 @@ replayed run or turn keeps the values that landed first (the write-once seals), 
 batch whose second write fails — or whose turn points at a missing run — rolls the whole
 call back so nothing partial is ever committed. It also pins that the function runs
 `security invoker` and that `PUBLIC` cannot execute it.
+`010` is asserted the same way: the counter table is `UNLOGGED` with RLS on, the function
+runs `security invoker` with no `PUBLIC` grant, and the counter really counts — a first
+request under the limit is allowed and reports its budget, the request over the cap and the
+batch over the event cap are refused, a limit of `0` means "not enforced", a missing bucket
+key fails open, and a window that has already closed resets instead of blocking forever.
 Everything runs in one transaction that is rolled back, so the database is left as the
 migrations made it.
 

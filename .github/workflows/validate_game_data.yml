@@ -4,8 +4,8 @@ name: Validate Game Data
 # res://Data/json/ is the single source of truth the game loads at runtime and
 # res://Data/xlsx/game_data.xlsx is only a bulk-entry authoring tool. Both are
 # checked here, together with the GDScript compile gate, the generated symbol
-# index in Docs/, the gdUnit4 suite, the anti-slop lint, the telemetry-ingest
-# TypeScript suite and the SQL migration chain applied to a real PostgreSQL, so a
+# index in Docs/, the gdUnit4 suite, the anti-slop lint, the telemetry-ingest and
+# edge-gateway TypeScript suites and the SQL migration chain applied to a real PostgreSQL, so a
 # broken data edit, a typing regression, a stale code map or an unappliable
 # migration cannot reach main.
 #
@@ -131,9 +131,10 @@ jobs:
           python3 Tools/extract_localization_test.py
           python3 Tools/validate_localization_test.py
 
-      # The telemetry-ingest Edge Function is TypeScript, and its row shapes, HTTP
-      # rules and the single ingest RPC call are unit tested on the Node the runner
-      # already has - no Deno, no network, no database. Same command Tools/preflight.ps1
+      # The telemetry-ingest Edge Function and the edge gateway (Server/gateway/) are both
+      # TypeScript, and their row shapes, HTTP rules, the single ingest RPC call and the
+      # edge rate-limit/secret logic are unit tested on the Node the runner already has -
+      # no Deno, no Cloudflare, no network, no database. Same commands Tools/preflight.ps1
       # runs.
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -143,6 +144,14 @@ jobs:
       - name: Telemetry ingest tests
         timeout-minutes: 5
         run: node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"
+
+      # The edge gateway (Server/gateway/) is the outermost rate-limit layer, and it is
+      # TypeScript too: a fake KV namespace and a fake `fetch` stand in for the Cloudflare
+      # runtime, so its request-handling logic is verified on the same Node - no Cloudflare,
+      # no network, no KV.
+      - name: Edge gateway tests
+        timeout-minutes: 5
+        run: node --test "Server/gateway/*.test.ts"
 
       # index.ts is the one file that suite cannot import: it owns the
       # `https://esm.sh/@supabase/supabase-js@2` import and the `Deno.serve` call.
@@ -162,7 +171,7 @@ jobs:
       # to a fresh database at all - `supabase db push` stops there, before 005 or 006
       # run. No amount of review surfaces that; executing the chain does.
       #
-      # This applies 001-009 in order to a real PostgreSQL server and then asserts what
+      # This applies 001-010 in order to a real PostgreSQL server and then asserts what
       # the views answer, plus that the ingest RPC writes each half of a record once and
       # rolls a failed batch back, using the same fixtures Tools/analyze_telemetry_test.py
       # covers locally (the lopsided lift, the snapshot-less decision, the abandoned

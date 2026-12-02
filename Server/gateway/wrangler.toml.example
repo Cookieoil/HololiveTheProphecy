@@ -1,0 +1,43 @@
+# Template for the telemetry-ingest edge gateway (Server/gateway/worker.ts).
+#
+# Copy to `wrangler.toml`, fill in the ids, then:
+#
+#   wrangler kv namespace create RATE_LIMIT          # prints the id to paste below
+#   wrangler secret put INGEST_GATEWAY_SECRET        # the same value the Edge Function holds
+#   wrangler secret put RATE_LIMIT_SALT              # enables the salted edge counter
+#   wrangler deploy
+#
+# Then point the game client (`telemetry/endpoint` in project.godot) at this Worker's route
+# instead of the *.supabase.co URL, and set INGEST_GATEWAY_SECRET on the Supabase project so
+# the Edge Function refuses anything that does not carry it:
+#
+#   supabase secrets set INGEST_GATEWAY_SECRET=<same value>
+#
+# The KV namespace is only for the approximate edge counter; losing it just resets a window.
+
+name = "telemetry-ingest-gateway"
+main = "worker.ts"
+compatibility_date = "2025-01-01"
+
+# The public route the client posts to. Replace with a hostname you control.
+routes = [
+  { pattern = "metrics.example.com/telemetry-ingest", zone_name = "example.com" }
+]
+
+# The Edge Function to forward to. Set per environment with `wrangler deploy --env`.
+[vars]
+SUPABASE_INGEST_URL = "https://<project-ref>.supabase.co/functions/v1/telemetry-ingest"
+# Loose outer limits; the authoritative caps live in the function (migration 010).
+EDGE_WINDOW_SECONDS = "60"
+EDGE_MAX_REQUESTS = "60"
+
+# Replace <kv-id> with the id `wrangler kv namespace create RATE_LIMIT` prints.
+# The keys stored here are `rl:<sha-256 of the address + RATE_LIMIT_SALT>:<window>`, so the
+# namespace never holds a client address - which is why the salt above has to be set. Without
+# it the worker counts nothing at all (and logs a `misconfigured` line) rather than key a
+# counter by a bare hash of an address.
+[[kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "<kv-id>"
+
+# Never commit a real secret here: set it with `wrangler secret put INGEST_GATEWAY_SECRET`.

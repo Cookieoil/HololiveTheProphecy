@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/TelemetryUploader.gd` — `class_name TelemetryUploader` extends `Node`
 
-`442` lines · [back to the map](../../CODEBASE_MAP.md)
+`494` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drains the telemetry outbox to the metric server, in the background. It picks up the per-run JSONL files HttpBatchSink leaves in user://telemetry/outbox/, POSTs…
 
@@ -21,62 +21,68 @@ Constants:
 - L42 `RETRY_DELAY: float = 60.0` — Seconds to wait before retrying the outbox after a failed drain, and the ceiling the exponential backoff climbs to.
 - L43 `RETRY_MAX_DELAY: float = 600.0`
 - L47 `ARCHIVE_KEEP: int = 200` — How many delivered runs the local archive keeps. The archive is a diagnostic trail, not the record (the server holds that), so it is capped rather than left to…
+- L50 `REJECTED_KEEP: int = 50` — How many quarantined runs the rejected folder keeps, so a permanently bad batch cannot grow that folder without bound.
+- L53 `OUTBOX_KEEP: int = 200` — How many undelivered runs the outbox keeps. A player who returns after a long time offline must not hand the server an unbounded backlog (or fill their disk).
 
 Exports:
-- L52 `endpoint_override: String = ""` — Overrides the `telemetry/endpoint` project setting when set (tests use this).
-- L54 `anon_key_override: String = ""` — Overrides the `telemetry/anon_key` project setting when set (tests use this).
+- L58 `endpoint_override: String = ""` — Overrides the `telemetry/endpoint` project setting when set (tests use this).
+- L60 `anon_key_override: String = ""` — Overrides the `telemetry/anon_key` project setting when set (tests use this).
 
 State:
-- L61 `telemetry_root: String = "user://telemetry"` — The folder the telemetry subdirectories live in. Defaults to the real `user://telemetry`; a suite points it at a scratch folder so it never reads or moves the p…
-- L64 `archive_keep: int = ARCHIVE_KEEP` — How many delivered runs the archive keeps (see ARCHIVE_KEEP); a suite lowers it instead of creating hundreds of files.
-- L68 `transport_override: Callable = Callable()` — Test seam: when set, replaces the HTTPRequest so a suite can drive response codes without a socket. `Callable(url: String, anon_key: String, body: String) -> Ar…
-- L71 `ignore_gates: bool = false` — Test seam: skips the headless / consent gates so a suite can exercise the drain state machine. Never set in game code.
-- L73 `last_rejected: int = 0` — Diagnostics only: files quarantined by the most recent drain pass.
-- L77 `_http: HTTPRequest`
-- L80 `_retry_timer: Timer`
-- L81 `_busy: bool = false`
-- L82 `_pending_files: PackedStringArray = PackedStringArray()`
-- L83 `_current_file: String = ""`
-- L84 `_current_batches: Array = []`
-- L85 `_current_index: int = 0`
-- L86 `_sent: int = 0`
-- L87 `_failed: int = 0`
-- L88 `_rejected: int = 0`
-- L89 `_retry_delay: float = RETRY_DELAY`
+- L67 `telemetry_root: String = "user://telemetry"` — The folder the telemetry subdirectories live in. Defaults to the real `user://telemetry`; a suite points it at a scratch folder so it never reads or moves the p…
+- L70 `archive_keep: int = ARCHIVE_KEEP` — How many delivered runs the archive keeps (see ARCHIVE_KEEP); a suite lowers it instead of creating hundreds of files.
+- L72 `rejected_keep: int = REJECTED_KEEP` — How many quarantined runs the rejected folder keeps (see REJECTED_KEEP).
+- L74 `outbox_keep: int = OUTBOX_KEEP` — How many undelivered runs the outbox keeps (see OUTBOX_KEEP).
+- L78 `transport_override: Callable = Callable()` — Test seam: when set, replaces the HTTPRequest so a suite can drive response codes without a socket. `Callable(url: String, anon_key: String, body: String) -> Ar…
+- L81 `ignore_gates: bool = false` — Test seam: skips the headless / consent gates so a suite can exercise the drain state machine. Never set in game code.
+- L83 `last_rejected: int = 0` — Diagnostics only: files quarantined by the most recent drain pass.
+- L87 `_http: HTTPRequest`
+- L90 `_retry_timer: Timer`
+- L91 `_busy: bool = false`
+- L92 `_pending_files: PackedStringArray = PackedStringArray()`
+- L93 `_current_file: String = ""`
+- L94 `_current_batches: Array = []`
+- L95 `_current_index: int = 0`
+- L96 `_sent: int = 0`
+- L97 `_failed: int = 0`
+- L98 `_rejected: int = 0`
+- L99 `_retry_delay: float = RETRY_DELAY`
 
 Public API:
-- L116-125 `is_enabled() -> bool` — True when an endpoint is configured and the player agreed to telemetry during this launch (a stored answer from an earlier session is not enough).
-- L128-131 `endpoint() -> String`
-- L134-137 `anon_key() -> String`
-- L143-144 `outbox_path() -> String` — The four telemetry directories, resolved from `telemetry_root` so a suite only has to redirect one path. Each is derived from the same constant the game uses (H…
-- L148-149 `archive_path() -> String` — Where a delivered run is parked (see `_archive`).
-- L153-154 `rejected_path() -> String` — Where a batch the server refused outright is parked (see `_reject_current`).
-- L158-159 `spool_path() -> String` — The Stage 1 spool, swept for crash orphans when a server is configured.
-- L164-172 `drain() -> void` — Starts one drain pass. Safe to call often: a second call while a pass is in flight is ignored, and a disabled uploader does nothing.
-- L397-402 `retry_later() -> void` — Waits, then tries the whole outbox again (a dropped connection is temporary). The wait doubles after each failed pass so a server that is down is not hammered o…
+- L126-135 `is_enabled() -> bool` — True when an endpoint is configured and the player agreed to telemetry during this launch (a stored answer from an earlier session is not enough).
+- L138-141 `endpoint() -> String`
+- L144-147 `anon_key() -> String`
+- L153-154 `outbox_path() -> String` — The four telemetry directories, resolved from `telemetry_root` so a suite only has to redirect one path. Each is derived from the same constant the game uses (H…
+- L158-159 `archive_path() -> String` — Where a delivered run is parked (see `_archive`).
+- L163-164 `rejected_path() -> String` — Where a batch the server refused outright is parked (see `_reject_current`).
+- L168-169 `spool_path() -> String` — The Stage 1 spool, swept for crash orphans when a server is configured.
+- L174-183 `drain() -> void` — Starts one drain pass. Safe to call often: a second call while a pass is in flight is ignored, and a disabled uploader does nothing.
+- L191-196 `retry_later(min_delay: float = 0.0) -> void` — Waits, then tries the whole outbox again (a dropped connection is temporary). The wait doubles after each failed pass so a server that is down is not hammered o…
+- L207-219 `retry_after_from(headers: PackedStringArray) -> float` — The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none. Only the delta-seconds form (RFC 9110 `1*DIGIT`) is read: the HTTP-date form is…
 
 Private:
-- L93-110 `_ready`
-- L178-186 `_list_files`
-- L193-197 `_promote_orphans`
-- L200-215 `_next_file`
-- L218-243 `_read_batches`
-- L246-257 `_post_current`
-- L265-273 `_headers`
-- L278-287 `_apply_transport`
-- L290-300 `_coerce_int`
-- L303-310 `_apply_response`
-- L313-314 `_is_success`
-- L326-333 `_is_transient`
-- L336-346 `_advance_batch`
-- L351-355 `_archive`
-- L360-366 `_reject_current`
-- L371-377 `_move_to`
-- L381-385 `_fail_current`
-- L388-391 `_finish`
-- L405-406 `_reset_backoff`
-- L411-428 `_prune_archive`
-- L433-439 `_on_request_completed`
+- L103-120 `_ready`
+- L225-233 `_list_files`
+- L240-244 `_promote_orphans`
+- L247-262 `_next_file`
+- L265-290 `_read_batches`
+- L293-304 `_post_current`
+- L312-320 `_headers`
+- L325-335 `_apply_transport`
+- L338-349 `_coerce_headers`
+- L352-362 `_coerce_int`
+- L365-372 `_apply_response`
+- L375-376 `_is_success`
+- L388-395 `_is_transient`
+- L398-408 `_advance_batch`
+- L413-417 `_archive`
+- L422-429 `_reject_current`
+- L434-440 `_move_to`
+- L444-448 `_fail_current`
+- L451-454 `_finish`
+- L457-458 `_reset_backoff`
+- L463-480 `_prune_dir`
+- L485-491 `_on_request_completed`
 
 Uses: JsonlFileSink, TelemetryConsent
 Used by: GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd
