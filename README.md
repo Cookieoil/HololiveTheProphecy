@@ -1,14 +1,3 @@
-# Hololive: The Prophecy
-
-A turn-based card battler: a squad of idols against waves of enemies, on a board where every
-card you play is an action and every roll is public.
-
-- **Engine:** Godot 4.7, GDScript, GL Compatibility renderer.
-- **Data-driven:** every skill, unit and wave lives in `Data/json/`, so balancing is a JSON
-  edit and never a code change.
-- **Ten languages:** English, Simplified Chinese, Russian, Spanish, Portuguese, German,
-  French, Japanese, Korean and Vietnamese.
-
 ## 🌍 Translating the game
 
 **You do not need Godot, Python, or a single line of code.** Pick your language and the guide
@@ -42,14 +31,3 @@ translation is ever lost by a data change.
 
 1. Install [Godot 4.7](https://godotengine.org/download).
 2. Import this folder as a project and press **F5**.
-
-## For developers
-
-- **Read [`AGENTS.md`](AGENTS.md) first** — the engine rules, the coding conventions and the
-  ten pre-flight gates CI runs.
-- **Read [`Docs/CODEBASE_MAP.md`](Docs/CODEBASE_MAP.md)** — the generated overview: every script,
-  every test, every `EventBus` signal with its emitters and listeners, every scene and every JSON
-  data shape. Per-script detail lives in `Docs/map/`. `Docs/` is generated — never hand-edit it;
-  run `godot --headless --path . --script res://Tools/gen_code_index.gd` after a change.
-- **One-shot local pre-flight:** `pwsh -File Tools/preflight.ps1` runs every gate and exits `1`
-  on the first red one.
