@@ -18,6 +18,11 @@
 #
 # `target-version` only gates version-specific rules; nothing selected here is
 # version-sensitive, and the tools are standard library only on any Python 3.9+.
+#
+# The two `EXE` rules that fire on a shebang are Unix-only checks, so a Windows run
+# cannot see them at all - CI is where they surface. All fifteen tools carry a shebang
+# and are committed `100755` for exactly that reason: the marker is meant to be honoured,
+# not decorative.
 
 target-version = "py39"
 
