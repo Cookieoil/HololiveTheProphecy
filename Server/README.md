@@ -158,8 +158,10 @@ that authenticates - and there is no such gate here.
 That deploy also runs on its own: `.github/workflows/deploy_server.yml` applies the pending
 migrations and redeploys the function on every merge to `main` that touches
 `Server/supabase/`. It prints a notice instead of failing on a repository with no project
-configured; its header lists the one repository variable and two secrets it reads, all of
-them per-environment and none of them in the repository.
+configured; its header lists the project ref and the two secrets it reads, all of them
+per-environment and none of them in the repository. The ref is read from the Variables tab
+or the Secrets tab, whichever it was filed under, and every command runs from `Server/` —
+where the CLI finds `./supabase/`.
 
 The Edge function no longer writes tables one at a time: it hands the whole batch to
 `public.ingest_telemetry_batch` (migration `009`), which writes the sections inside **one

@@ -13,9 +13,15 @@ name: Deploy Server
 # job everyone learns to ignore. Configure once, under Settings -> Secrets and variables ->
 # Actions:
 #
-#   variable  SUPABASE_PROJECT_REF      the project ref (Variables tab)
+#   variable  SUPABASE_PROJECT_REF      the project ref (Variables tab; Secrets works too -
+#                                       the ref is not sensitive, and a repository that filed
+#                                       it under the other tab should not skip the job over it)
 #   secret    SUPABASE_ACCESS_TOKEN     a `supabase login` personal access token
 #   secret    SUPABASE_DB_PASSWORD      the project's database password
+#
+# Every command runs from Server/, because the CLI resolves `./supabase/` against the working
+# directory and this repository keeps its project at Server/supabase/. From the repository root
+# `supabase link` finds no config to link and the deploy has nothing to read.
 #
 # The Cloudflare edge gateway is deliberately NOT deployed here: `wrangler.toml` is
 # per-zone (a route pattern, a KV namespace id, a ratelimit namespace id) and is not
@@ -46,10 +52,18 @@ jobs:
     name: Deploy migrations and the Edge Function
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A job default rather than a per-step setting, so a step added later inherits it: the CLI
+    # discovers the project from `./supabase/` relative to the working directory.
+    defaults:
+      run:
+        working-directory: Server
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      # The Variables tab is the documented home for the ref (it is not a secret), but a
+      # repository that filed it under Secrets is read too: the alternative is a job that
+      # skips with a notice nobody reads while the deploy silently never happens.
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=""
-          [ -n "${SUPABASE_PROJECT_REF}" ] || missing="${missing} SUPABASE_PROJECT_REF(variable)"
+          [ -n "${SUPABASE_PROJECT_REF}" ] || missing="${missing} SUPABASE_PROJECT_REF(variable or secret)"
           [ -n "${SUPABASE_ACCESS_TOKEN}" ] || missing="${missing} SUPABASE_ACCESS_TOKEN(secret)"
           [ -n "${SUPABASE_DB_PASSWORD}" ] || missing="${missing} SUPABASE_DB_PASSWORD(secret)"
           if [ -n "${missing}" ]; then
@@ -83,7 +97,7 @@ jobs:
         with:
           version: 3.5.0
 
-      # The ref comes from the variable rather than a committed file: it names one
+      # The ref comes from the repository rather than a committed file: it names one
       # environment, and `supabase link` caches it in .temp/ (gitignored).
       - name: Link the project
         if: steps.config.outputs.configured == 'true'
