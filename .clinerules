@@ -23,11 +23,14 @@ Run from the repo root; these are exactly the gates CI runs.
 3. Symbol index current: `godot --headless --path . --script res://Tools/check_navigation.gd`
 4. Unit tests: `godot --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest -c --ignoreHeadlessMode`
 5. Anti-slop lint: `python Tools/line_godot_slop.py --strict`
-6. Python tooling tests: `python Tools/line_godot_slop_test.py` plus the other `Tools/<module>_test.py` suites
-7. Localization parity: `python Tools/extract_localization.py --check` then `python Tools/validate_localization.py`
-8. Replay a seed: `godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 3`
-9. Migration parity: `psql -v ON_ERROR_STOP=1 -d <scratch-db> -f Server/supabase/tests/migrations_test.sql` (skipped when `psql` is absent)
-10. Play the UI with real input — **required for any change under `Scenes/` or `Shaders/`**: `godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn`
+6. Python lint: `ruff check Tools/ --config Tools/ruff.toml` — defect rules only, held at zero; `Tools/ruff.toml` says why the style rules are out
+7. Python tooling tests: `python Tools/line_godot_slop_test.py` plus the other `Tools/<module>_test.py` suites
+8. Localization parity: `python Tools/extract_localization.py --check` then `python Tools/validate_localization.py`
+9. Secret scan: `gitleaks git . --no-banner --redact` — the whole history, not just the working tree
+10. Workflow lint: `actionlint` — the YAML, the expressions and the shell embedded in `.github/workflows/`
+11. Replay a seed: `godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 3`
+12. Migration parity: `psql -v ON_ERROR_STOP=1 -d <scratch-db> -f Server/supabase/tests/migrations_test.sql` (skipped when `psql` is absent)
+13. Play the UI with real input — **required for any change under `Scenes/` or `Shaders/`**: `godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn`
 
 One-shot on Windows: `pwsh -File Tools/preflight.ps1` (`-FixIndex` regenerates `Docs/` first;
 `-SkipIndexCheck` leaves it alone). `Docs/` is generated — never hand-edit it; if gate 3 is

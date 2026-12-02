@@ -49,3 +49,22 @@ Start-Process -WindowStyle Hidden -FilePath powershell.exe -ArgumentList '-NoPro
 ```
 
 Prefer `curl.exe` over `Invoke-WebRequest` (PS 5.1 uses the IE engine and can hang).
+
+## Optional gate tooling
+
+`Tools/preflight.ps1` runs every gate it can and prints a `SKIPPED` line for a tool that is
+not installed — a skipped gate is not a passing gate, and CI runs all of them regardless.
+
+| Tool | Gate | Install (Windows) |
+| --- | --- | --- |
+| `psql` + a server | Migration parity | `scoop install postgresql` |
+| `gitleaks` | Secret scan | `scoop install gitleaks` |
+| `actionlint` | Workflow lint | `scoop install actionlint` |
+| `ruff` | Python lint | `uv tool install ruff` |
+| `deno` | Deno entrypoint types | the `curl.exe` recipe in the comment above that gate |
+
+The PostgreSQL package initializes its cluster for the `postgres` role, not the Windows
+user, so a shell needs `$env:PGUSER = 'postgres'` before `psql` will connect. `pg_ctl -D
+"$env:USERPROFILE\scoop\apps\postgresql\current\data" start` also never returns — the server
+inherits the terminal — so launch it the detached way described above, or leave it to a
+shell you do not need back.
