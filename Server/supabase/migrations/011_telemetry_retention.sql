@@ -20,10 +20,12 @@
 --   3. age    - a run past `p_run_retention_days` (default 180) is deleted outright, in
 --               batches, cascading to its turns and decisions.
 --
--- Every delete is bounded by `p_batch_limit`, so one call cannot take a long lock or blow
--- up the WAL, and `p_dry_run` reports what each tier would touch without touching it -
--- the call a scheduler makes first, and the call the migration test makes to prove the
--- counters are real. A retention window of 0 turns that tier off.
+-- The run, decision and turn tiers are bounded by `p_batch_limit` - deletes and compaction
+-- alike - so one call cannot take a long lock or blow up the WAL; the balance-fingerprint
+-- and rate-limit cleanups act on tiny tables and are not. `p_dry_run` reports what each tier
+-- would touch without touching it - the call a scheduler makes first, and the call the
+-- migration test makes to prove the counters are real. A retention window of 0 turns that
+-- tier off.
 --
 -- Apply with: supabase db push   (or psql -f 011_telemetry_retention.sql)
 
@@ -37,8 +39,10 @@ create index if not exists telemetry_runs_noise_idx
 
 
 -- ---------------------------------------------------------------------------
--- The prune. Returns the counts each tier touched (or would touch under
--- `p_dry_run`), so a scheduler can log one line and an alert can key on it.
+-- The prune. Returns the counts each tier touched (or would touch under `p_dry_run`), so a
+-- scheduler can log one line and an alert can key on it. A committed call reports the rows
+-- it actually acted on - bounded by `p_batch_limit` - while a dry run reports how many rows
+-- are eligible in total, the backlog the next calls have to chew through.
 -- ---------------------------------------------------------------------------
 create or replace function public.prune_telemetry_data(
     p_debug_retention_days int     default 14,
@@ -86,6 +90,8 @@ begin
                  order by received_at
                  limit v_batch
              );
+            -- Report what this call cleared, not the whole backlog the count above saw.
+            get diagnostics v_noise = row_count;
         end if;
     end if;
 
@@ -111,24 +117,38 @@ begin
            );
 
         if not p_dry_run then
+            -- Batched by `ctid`, because neither table has a single-column key: a first
+            -- sweep over a large backlog must not rewrite the whole table in one transaction.
             update telemetry_decisions d
                set offered_options = null, immediate_outcome = null
-             where (d.offered_options is not null or d.immediate_outcome is not null)
-               and exists (
-                   select 1 from telemetry_runs r
-                    where r.run_id = d.run_id
-                      and r.received_at < v_now - make_interval(days => v_raw_days)
-               );
+             where d.ctid in (
+                select b.ctid
+                  from telemetry_decisions b
+                 where (b.offered_options is not null or b.immediate_outcome is not null)
+                   and exists (
+                       select 1 from telemetry_runs r
+                        where r.run_id = b.run_id
+                          and r.received_at < v_now - make_interval(days => v_raw_days)
+                   )
+                 limit v_batch
+             );
+            get diagnostics v_decisions = row_count;
 
             update telemetry_turns t
                set intents_json = null, hand_start_json = null, enemy_damage_json = null
-             where (t.intents_json is not null or t.hand_start_json is not null
-                    or t.enemy_damage_json is not null)
-               and exists (
-                   select 1 from telemetry_runs r
-                    where r.run_id = t.run_id
-                      and r.received_at < v_now - make_interval(days => v_raw_days)
-               );
+             where t.ctid in (
+                select b.ctid
+                  from telemetry_turns b
+                 where (b.intents_json is not null or b.hand_start_json is not null
+                        or b.enemy_damage_json is not null)
+                   and exists (
+                       select 1 from telemetry_runs r
+                        where r.run_id = b.run_id
+                          and r.received_at < v_now - make_interval(days => v_raw_days)
+                   )
+                 limit v_batch
+             );
+            get diagnostics v_turns = row_count;
         end if;
     end if;
 
@@ -146,6 +166,7 @@ begin
                  order by received_at
                  limit v_batch
              );
+            get diagnostics v_expired = row_count;
         end if;
 
         -- A balance fingerprint no surviving run references is dead weight.

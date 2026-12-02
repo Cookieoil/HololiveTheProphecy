@@ -92,7 +92,8 @@ func read_all() -> Array:
 
 #region Private Methods
 # Bounds the spool: the oldest runs are dropped once there are more than `spool_keep`,
-# so a local-only player's history cannot grow until it fills the disk.
+# so a local-only player's history cannot grow until it fills the disk. The count is
+# clamped so a cap of 0 (keep only the run being opened) can never index past the end.
 func _prune_spool() -> void:
 	var dir: DirAccess = DirAccess.open(dir_path)
 	if dir == null:
@@ -112,7 +113,7 @@ func _prune_spool() -> void:
 	ordered.sort_custom(func(a: String, b: String) -> bool:
 		return modified[a] < modified[b]
 	)
-	var excess: int = ordered.size() - spool_keep + 1
+	var excess: int = clampi(ordered.size() - spool_keep + 1, 0, ordered.size())
 	for index: int in excess:
 		var _removed: int = DirAccess.remove_absolute(
 			ProjectSettings.globalize_path(dir_path + "/" + ordered[index])

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/TelemetryUploaderTest.gd` — `class_name TelemetryUploaderTest` extends `GdUnitTestSuite`
 
-`479` lines · [back to the map](../../CODEBASE_MAP.md)
+`494` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the uploader's delivery rules (Managers/TelemetryUploader.gd), which decide whether a finished run reaches the metric server or is lost: - a batch the ser…
 
@@ -32,6 +32,7 @@ Public API:
 - L428-442 `test_the_outbox_is_pruned_to_the_cap() -> void` — The outbox is bounded too: a player who returns after a long time offline must not hand the server an unbounded backlog (or fill their own disk). The prune runs…
 - L447-461 `test_the_rejected_folder_is_pruned_to_the_cap() -> void` — The rejected folder is bounded too: a permanently bad batch that keeps being produced cannot grow it without bound.
 - L467-477 `test_the_local_spool_is_pruned_to_the_cap() -> void` — The local spool is bounded too: a local-only player's spool *is* the record (Tools/analyze_telemetry.py reads it), so the oldest runs are dropped rather than le…
+- L482-492 `test_a_zero_spool_cap_keeps_only_the_new_run() -> void` — A cap of 0 means "keep only the run being opened": the folder is emptied without an out-of-bounds index, which is what the un-clamped count would have produced.
 
 Private:
 - L37-44 `_remove_tree`

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Telemetry/JsonlFileSink.gd` — `class_name JsonlFileSink` extends `TelemetrySink`
 
-`127` lines · [back to the map](../../../CODEBASE_MAP.md)
+`128` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Stage 1 telemetry sink: appends one JSON object per line to a per-run file under user://telemetry/spool/. Every line is flushed as it is written, so a crash or…
 
@@ -30,8 +30,8 @@ Public API:
 
 Private:
 - L34-37 `_init`
-- L96-119 `_prune_spool`
-- L122-125 `_ensure_dir`
+- L97-120 `_prune_spool`
+- L123-126 `_ensure_dir`
 
 Uses: TelemetrySink
 Used by: Core/Telemetry/HttpBatchSink.gd, GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, Managers/TelemetryManager.gd, Managers/TelemetryUploader.gd

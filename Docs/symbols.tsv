@@ -2279,7 +2279,7 @@ _enemy_skill_ids	var	Tools/GameDataValidator.gd:91-91	: Dictionary = {}
 _engine_popup	func	GDTest/HudTooltipOverlayPlaytestTest.gd:306-314	() -> Window
 _engine_popups	func	GDTest/CanvasDropdownPlaytestTest.gd:126-130	(scene: BattleScene) -> Array[Node]
 _ensure_canvas_group	func	Scenes/BattleUnit/SpinePortrait.gd:627-634	() -> CanvasGroup
-_ensure_dir	func	Core/Telemetry/JsonlFileSink.gd:122-125	() -> void
+_ensure_dir	func	Core/Telemetry/JsonlFileSink.gd:123-126	() -> void
 _ensure_label	func	Tools/triage.gd:170-177	(label: String) -> void
 _ensure_mipmapped_silhouette	func	Scenes/HUD/OutlineGlow.gd:224-247	static (tex: Texture2D) -> Texture2D
 _ensure_shared_resources	func	Scenes/HUD/OutlineGlow.gd:205-221	static () -> void
@@ -3245,7 +3245,7 @@ _prompt_active	func	Scenes/BattleScene/BattleControllerInput.gd:453-458	() -> bo
 _prompt_active	func	Scenes/BattleScene/BattleHotkeyController.gd:251-256	() -> bool
 _prune_dir	func	Managers/TelemetryUploader.gd:463-480	(dir_path: String, keep: int) -> void
 _prune_empty_map_dirs	func	Tools/gen_code_index.gd:278-288	() -> void
-_prune_spool	func	Core/Telemetry/JsonlFileSink.gd:96-119	() -> void
+_prune_spool	func	Core/Telemetry/JsonlFileSink.gd:97-120	() -> void
 _public_function_line	func	Tools/gen_code_index.gd:704-719	(record: Dictionary, name_value: String) -> String
 _pull_inside	func	Scenes/BattleScene/DisplayWindowBackend.gd:236-242	(plan: DisplayModePlan) -> void
 _pump_action_queue	func	Scenes/BattleUnit/SpinePortrait.gd:263-295	() -> void
@@ -5577,6 +5577,7 @@ test_a_window_that_still_fits_is_left_where_the_player_put_it	func	GDTest/Displa
 test_a_window_the_engine_will_not_move_is_never_moved	func	GDTest/DisplayOptionBindingTest.gd:512-519	() -> void
 test_a_windowed_move_reopens_the_window_inside_the_new_monitor	func	GDTest/DisplayOptionBindingTest.gd:205-213	() -> void
 test_a_wrapped_test_signature_still_finds_its_assertion	func	GDTest/DiffReviewTest.gd:558-571	() -> void
+test_a_zero_spool_cap_keeps_only_the_new_run	func	GDTest/TelemetryUploaderTest.gd:482-492	() -> void
 test_a_zero_strength_keeps_the_layer_hidden_whatever_the_mode	func	GDTest/ColorblindOverlayTest.gd:41-44	() -> void
 test_a_zero_value_cap_is_a_warning	func	GDTest/GameDataValidatorTest.gd:321-324	() -> void
 test_absorbed_damage_still_names_the_attempted_number_in_hp_colour	func	GDTest/EffectBlockMessageTest.gd:79-89	() -> void

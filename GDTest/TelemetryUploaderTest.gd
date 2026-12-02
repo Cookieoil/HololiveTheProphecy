@@ -475,4 +475,19 @@ func test_the_local_spool_is_pruned_to_the_cap() -> void:
 
 	assert_int(_count_runs(dir_path)).is_equal(3)
 	sink.close()
+
+
+## A cap of 0 means "keep only the run being opened": the folder is emptied without an
+## out-of-bounds index, which is what the un-clamped count would have produced.
+func test_a_zero_spool_cap_keeps_only_the_new_run() -> void:
+	var dir_path: String = "%s/%s/spool_zero" % [TEMP_ROOT, TelemetrySchema.new_id()]
+	for index: int in 2:
+		_write_run(dir_path, "run_old_%d.jsonl" % index, 1)
+	var sink: JsonlFileSink = JsonlFileSink.new(dir_path)
+	sink.spool_keep = 0
+
+	sink.open("run_new")
+
+	assert_int(_count_runs(dir_path)).is_equal(1)
+	sink.close()
 #endregion
