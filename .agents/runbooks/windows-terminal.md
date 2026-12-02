@@ -60,8 +60,13 @@ not installed — a skipped gate is not a passing gate, and CI runs all of them 
 | `psql` + a server | Migration parity | `scoop install postgresql` |
 | `gitleaks` | Secret scan | `scoop install gitleaks` |
 | `actionlint` | Workflow lint | `scoop install actionlint` |
+| `shellcheck` | (the shell inside those workflows) | `scoop install shellcheck` |
 | `ruff` | Python lint | `uv tool install ruff` |
 | `deno` | Deno entrypoint types | the `curl.exe` recipe in the comment above that gate |
+
+`actionlint` only runs shellcheck's checks over the shell embedded in a `run:` block when
+`shellcheck` is on `PATH`. Without it a workflow passes locally and fails in CI on a
+`SC2024`-class finding, which is exactly how the `sudo`/redirect issue above got in.
 
 The PostgreSQL package initializes its cluster for the `postgres` role, not the Windows
 user, so a shell needs `$env:PGUSER = 'postgres'` before `psql` will connect. `pg_ctl -D

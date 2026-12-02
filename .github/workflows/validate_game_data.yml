@@ -254,12 +254,15 @@ jobs:
             -c 'drop database if exists telemetry_test with (force)'
           sudo -u postgres psql -v ON_ERROR_STOP=1 -d postgres -q \
             -c 'create database telemetry_test'
+          # `cat … |` rather than `< …`: a redirect is performed by this (unprivileged)
+          # shell, so `sudo` would not affect it - which is the confusion SC2024 warns
+          # about, and it reads as a bug even in the cases where it happens to work.
           for migration in Server/supabase/migrations/*.sql; do
             echo "applying $migration"
-            sudo -u postgres psql -v ON_ERROR_STOP=1 -d telemetry_test -q < "$migration"
+            cat "$migration" | sudo -u postgres psql -v ON_ERROR_STOP=1 -d telemetry_test -q
           done
-          sudo -u postgres psql -v ON_ERROR_STOP=1 -d telemetry_test \
-            < Server/supabase/tests/migrations_test.sql
+          cat Server/supabase/tests/migrations_test.sql \
+            | sudo -u postgres psql -v ON_ERROR_STOP=1 -d telemetry_test
 
   project:
     name: Scripts and tests
