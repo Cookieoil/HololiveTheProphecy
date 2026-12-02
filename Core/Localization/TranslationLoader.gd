@@ -19,6 +19,9 @@ const DEFAULT_DIR: String = "res://Data/Localization"
 const PO_EXTENSION: String = ".po"
 ## The three gettext keywords an entry is built from, in the order a reader may meet them.
 const KEYWORDS: Array[String] = ["msgctxt", "msgid", "msgstr"]
+## A byte-order mark a Windows editor may leave in front of the file. `strip_edges()` does
+## not treat it as whitespace, so left in place it makes the first line unreadable.
+const BOM: String = "\uFEFF"
 ## The escapes a `.po` file may carry. A backslash that is not one of these is passed
 ## through rather than swallowing the character after it.
 const ESCAPES: Dictionary = {"n": "\n", "t": "\t", "r": "\r", "\"": "\"", "\\": "\\"}
@@ -109,19 +112,23 @@ static func _as_bool(raw: Variant) -> bool:
 # One entry per `msgctxt`/`msgid`/`msgstr` group. A comment line closes whatever is being
 # assembled, so a `#, fuzzy` written above an entry belongs to that entry and not to the
 # one before it - the mistake that would ship a stale translation as if it were current.
+# Only a `#,` line may *set* the flag, though: `#|` carries the previous msgid a re-merge
+# leaves behind and every tool writes it directly under `#, fuzzy`, so clearing the flag on
+# any other comment would drop the one signal that says the text is unconfirmed.
 static func _parse(text: String) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	var current: Dictionary = {}
 	var field: String = ""
 	var pending_fuzzy: bool = false
 	var after_msgstr: bool = false
-	for raw: String in text.split("\n", true):
+	for raw: String in text.trim_prefix(BOM).split("\n", true):
 		var line: String = raw.strip_edges()
 		if line.begins_with("#"):
 			if not current.is_empty():
 				_append(entries, current)
 				current = {}
-			pending_fuzzy = line.begins_with("#,") and line.contains("fuzzy")
+			if line.begins_with("#,"):
+				pending_fuzzy = pending_fuzzy or line.contains("fuzzy")
 			field = ""
 			after_msgstr = false
 			continue

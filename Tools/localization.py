@@ -37,15 +37,31 @@ DEFAULT_LOCALIZATION_DIR = "Data/Localization"
 POT_NAME = "messages.pot"
 UI_STRINGS_NAME = "ui_strings.json"
 LOCALE_SETTINGS_PATH = "Core/Localization/LanguageSettings.gd"
+PO_EXTENSION = ".po"
+## A byte-order mark a Windows editor may leave in front of the file. It is not whitespace
+## to a stripper, so left in place it makes the first line unparseable and silently drops
+## the header - or, for a single-entry file, the only entry.
+BOM = "\ufeff"
+## The header fields ``render_po`` writes itself. Anything else a catalog carries is the
+## translator's tool talking, and is carried through a regeneration untouched.
+GENERATED_HEADER_KEYS = (
+    '"Language:', '"Plural-Forms:', '"Content-Type:', '"MIME-Version:', '"Content-Transfer-Encoding:',
+)
 
-## A game token the copy uses to stand in for a resolved number. The bracketed
-## arithmetic forms (``[Value]``, ``[Value + 2]``, ``[Value / 2 + 2]``) all start with a
-## capitalised word, which is what keeps them from colliding with a lowercase BBCode tag.
-GAME_TOKEN = re.compile(r"\[([A-Z][^\[\]]*)\]")
+## A game token the copy uses to stand in for a resolved number: ``[Value]``, the
+## bracketed arithmetic forms ``[Value + 2]`` / ``[Value / 2 + 2]``, and the literal-led
+## ``[8 + Highest Card in Hand]``. All three are substituted by ``SkillPreviewFormatter``,
+## so all three have to be recognised - ``[8 + Highest Card in Hand]`` used to be invisible
+## here, which meant a translation could drop it and pass every gate. Matching a ``Value``
+## or a digit right after the bracket is what keeps them from colliding with lowercase
+## BBCode.
+GAME_TOKEN = re.compile(r"\[((?:[Vv]alue|\d+)[^\[\]]*)\]")
 ## A printf conversion the runtime resolves with ``"%d" % [...]``. The conversion
 ## letter (and any ``%`` escape) is the part that matters; the flags/width only decide
-## padding. ``%%`` is matched so a literal percent is not read as a conversion.
-PRINTF_TOKEN = re.compile(r"%(?:[-+ #0]*\d*(?:\.\d+)?[diouxXeEfFgGscb%])")
+## padding. ``%%`` is matched so a literal percent is not read as a conversion, and the
+## space flag is deliberately not accepted: prose writes "100% of the time", and reading
+## the ``% o`` in it as an octal conversion would reject a correct translation.
+PRINTF_TOKEN = re.compile(r"%(?:[-+#0]*\d*(?:\.\d+)?[diouxXeEfFgGscb%])")
 ## An inline tooltip icon token consumed by ``TooltipIconCatalog``. The type and the id
 ## are both significant: ``{icon:gloom}`` and ``{icon_only:gloom}`` render differently.
 ICON_TOKEN = re.compile(r"\{(icon_only|icon|kw):([^{}]+)\}")
@@ -289,47 +305,103 @@ def render_pot(entries: list[dict]) -> str:
 
 
 def parse_po(text: str) -> list[dict]:
-    """Reads a ``.po`` file into entries, comments and flags intact.
+    """Reads a ``.po`` file into entries, comments, flags and raw blocks intact.
 
     ``msgid``/``msgstr``/``msgctxt`` may be written as several adjacent quoted chunks,
     which this joins back together (``"ab" "cd"`` -> ``abcd``). An entry ends at the next
     comment or keyword, so a ``#, fuzzy`` line written above an entry belongs to *that*
     entry rather than to the one before it - the mistake a naive reader makes, and the
     reason a stale translation would otherwise be shipped as if it were current.
+
+    Two things exist for files this did not write. A leading ``BOM`` is dropped, because it
+    makes the first line unparseable and silently loses whatever it held. And each entry
+    carries the ``raw`` lines it was read from, so a regeneration can hand a translator's
+    own block back untouched instead of re-wrapping it and dropping their comments.
     """
     entries: list[dict] = []
     current: dict | None = None
     field: str | None = None
     pending: list[str] = []
+    block: list[str] = []
     after_msgstr = False
-    for raw in text.splitlines():
-        line = raw.strip()
+    for source_line in text.lstrip(BOM).splitlines():
+        line = source_line.strip()
         if line.startswith("#"):
             if current is not None:
+                current["raw"] = list(block)
                 _flush(entries, current)
                 current = None
+                block = []
             flags = line[2:] if line.startswith("#,") else ""
             pending += [flag.strip() for flag in flags.split(",") if flag.strip()]
             field = None
             after_msgstr = False
+            block.append(line)
             continue
         match = re.match(r"(msgid|msgstr|msgctxt)\s+(.*)$", line)
         if match is None:
             if line.startswith('"') and current is not None and field is not None:
-                current[field] += _unescape(line.strip('"'))
+                current[field] += _unescape(_unquote(line))
+                block.append(line)
             continue
         name, rest = match.group(1), match.group(2)
         if current is not None and (name == "msgctxt" or (name == "msgid" and after_msgstr)):
+            current["raw"] = list(block)
             _flush(entries, current)
             current = None
+            block = []
         if current is None:
             current = {"msgid": "", "msgstr": "", "msgctxt": "", "flags": list(pending)}
             pending.clear()
-        current[name] = _unescape(re.sub(r'^"|"$', "", rest))
+        current[name] = _unescape(_unquote(rest))
         field = name
         after_msgstr = name == "msgstr"
+        block.append(line)
+    if current is not None:
+        current["raw"] = list(block)
     _flush(entries, current)
     return entries
+
+
+def _unquote(text: str) -> str:
+    """Strips the one opening and one closing quote a ``.po`` line is wrapped in.
+
+    ``str.strip('"')`` is the obvious spelling and the wrong one: it removes *every*
+    leading and trailing quote, so a chunk that ends in an escaped quote (``"say \\""``)
+    loses the backslash too and the next line reads a stray escape.
+    """
+    return re.sub(r'^"|"$', "", text.strip())
+
+
+def parse_header(text: str) -> list[str]:
+    """The extra ``"Key: value\\n"`` header lines a translator's tool added to a catalog.
+
+    Crowdin, Weblate and Poedit all stamp a file with ``PO-Revision-Date``,
+    ``Last-Translator``, ``X-Generator`` and friends. The game never reads them, but
+    dropping them on every sync would put a diff nobody asked for in front of the next
+    reviewer, so a regeneration carries them through verbatim.
+    """
+    extras: list[str] = []
+    for raw in text.lstrip(BOM + "\r\n").split("\n"):
+        line = raw.strip()
+        if not line:
+            break
+        if not line.startswith('"'):
+            continue
+        if any(line.startswith(key) for key in GENERATED_HEADER_KEYS):
+            continue
+        extras.append(line)
+    return extras
+
+
+def skeleton(entries: list[dict]) -> list[tuple[str, str]]:
+    """The ``(key, source)`` pairs a catalog answers, in order: its shape, not its answers.
+
+    ``extract_localization --check`` compares this rather than the bytes, so a pull request
+    is judged on whether the catalog still describes the strings the game draws, and not on
+    how the translator's editor chose to wrap or annotate them.
+    """
+    return [(entry["msgctxt"] or entry["msgid"], entry["msgid"]) for entry in entries]
 
 
 def _flush(entries: list[dict], current: dict | None) -> None:
@@ -341,8 +413,13 @@ def _flush(entries: list[dict], current: dict | None) -> None:
     entries.append(current)
 
 
-def render_po(locale: str, entries: list[dict]) -> str:
-    """Writes a locale catalog: header, then one block per entry, in the given key order."""
+def render_po(locale: str, entries: list[dict], header: list[str] | None = None) -> str:
+    """Writes a locale catalog: header, then one block per entry, in the given key order.
+
+    An entry carrying ``raw`` is emitted exactly as it was read, because it had not changed
+    and re-rendering it would re-wrap the translator's lines and drop their comments for no
+    reason. ``header`` carries through whatever a translator's tool added to the file.
+    """
     plural = PLURAL_ONE if locale in SINGLE_PLURAL_LOCALES else PLURAL_TWO
     lines = [
         "# Hololive: The Prophecy localization catalog.",
@@ -353,11 +430,16 @@ def render_po(locale: str, entries: list[dict]) -> str:
         f'"Language: {locale}\\n"',
         f'"Plural-Forms: {plural}\\n"',
         '"Content-Type: text/plain; charset=UTF-8\\n"',
+        *(header or []),
         '"MIME-Version: 1.0\\n"',
         '"Content-Transfer-Encoding: 8bit\\n"',
     ]
     for entry in entries:
         lines.append("")
+        raw = entry.get("raw")
+        if raw:
+            lines.extend(raw)
+            continue
         for comment in entry.get("comments", []):
             lines.append(f"#. {comment}")
         if entry.get("reference"):
@@ -370,12 +452,30 @@ def render_po(locale: str, entries: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _block_comment(raw: list[str]) -> str | None:
+    """The ``#.`` translator note inside a raw block, or ``None`` when the block has none."""
+    for line in raw:
+        if line.startswith("#. "):
+            return line[3:]
+    return None
+
+
 def merge_catalog(existing: list[dict], sources: list[dict]) -> list[dict]:
     """Merges the current source list into a locale catalog without dropping a translation.
 
-    A key whose English source is unchanged keeps its ``msgstr`` verbatim. A key whose
-    source changed keeps the old ``msgstr`` but gains ``, fuzzy`` and the new source, so
-    the translator sees exactly what moved and the runtime ignores the stale text.
+    A key whose English source is unchanged keeps its ``msgstr`` verbatim, keeps whatever
+    ``#, fuzzy`` a translator put on it, and keeps the block it was written in - so a sync
+    produces a diff for the one string that moved rather than for the whole file. A key
+    whose source changed keeps the old ``msgstr`` but gains ``, fuzzy`` and the new source,
+    so the translator sees exactly what moved and the runtime ignores the stale text.
+
+    Carrying an existing ``fuzzy`` forward matters as much as setting it: a translator marks
+    an entry "needs work" in Weblate or Crowdin, and a merge that only *adds* the flag would
+    clear it on the next unrelated data change and serve unconfirmed text to players.
+
+    The one thing that forces a block to be re-rendered without touching the translation is
+    a moved ``#.`` note - the line that names the tokens to keep. That note is generated, so
+    a stale one has to give way, but it is not a reason to fall back to English.
     """
     by_key = {entry["msgctxt"]: entry for entry in existing}
     merged: list[dict] = []
@@ -383,10 +483,16 @@ def merge_catalog(existing: list[dict], sources: list[dict]) -> list[dict]:
         previous = by_key.get(source["key"])
         msgstr = ""
         flags: list[str] = []
+        raw: list[str] = []
         if previous is not None:
             msgstr = previous.get("msgstr", "")
-            if previous.get("msgid", "") != source["source"] and msgstr:
+            raw = list(previous.get("raw") or [])
+            source_changed = previous.get("msgid", "") != source["source"]
+            if "fuzzy" in previous.get("flags", []) or (source_changed and msgstr):
                 flags = ["fuzzy"]
+            note = _block_comment(raw)
+            if source_changed or (note is not None and note != source["comment"]):
+                raw = []
         merged.append({
             "key": source["key"],
             "source": source["source"],
@@ -394,6 +500,7 @@ def merge_catalog(existing: list[dict], sources: list[dict]) -> list[dict]:
             "reference": source["reference"],
             "msgstr": msgstr,
             "flags": flags,
+            "raw": raw,
         })
     return merged
 
@@ -402,18 +509,27 @@ def check_invariants(source: str, target: str) -> list[str]:
     """Every token the source resolves that the translation changed or dropped.
 
     Returns human-readable problems; empty means the translation is safe to format.
-    The runtime resolves the tokens in order, so a reordered ``%d``/``%s`` pair is a
-    real failure and not a cosmetic one.
+
+    The two families are compared differently on purpose. ``%d``/``%s`` are positional -
+    GDScript's ``%`` reads them left to right - so a swapped pair is a real failure. A
+    ``[Value ...]`` phrase and a ``{icon:...}`` are looked up by name, so a translation that
+    moves one to suit its own word order (SOV languages have to) is still correct, and is
+    compared as a multiset instead. Comparing named tokens in order would have rejected a
+    perfectly good Japanese sentence for reordering two ``[Value]`` phrases.
     """
     problems: list[str] = []
-    for label, pattern in (("game token", GAME_TOKEN), ("printf specifier", PRINTF_TOKEN)):
+    for label, pattern, ordered in (
+        ("game token", GAME_TOKEN, False),
+        ("printf specifier", PRINTF_TOKEN, True),
+    ):
         expected = pattern.findall(source)
         found = pattern.findall(target)
-        if expected != found:
+        differs = expected != found if ordered else sorted(expected) != sorted(found)
+        if differs:
             problems.append(f"{label} mismatch: source {expected} vs translation {found}")
     expected_icons = ICON_TOKEN.findall(source)
     found_icons = ICON_TOKEN.findall(target)
-    if expected_icons != found_icons:
+    if sorted(expected_icons) != sorted(found_icons):
         problems.append(f"icon token mismatch: source {expected_icons} vs translation {found_icons}")
     return problems
 
@@ -444,9 +560,16 @@ def check_bbcode(text: str) -> list[str]:
 
 
 def completeness(entries: list[dict]) -> dict:
-    """Translated / fuzzy / untranslated counts, for the report CI prints per locale."""
-    translated = sum(1 for entry in entries if entry.get("msgstr") and not entry.get("flags"))
+    """Translated / fuzzy / untranslated counts, for the report CI prints per locale.
+
+    Only ``fuzzy`` is an opinion about the *quality* of a translation. Every other gettext
+    flag says something about how to format or route the string - ``c-format`` is what
+    Weblate and Crowdin attach to a string containing ``%d`` - so treating the mere
+    presence of a flag as "not a real translation" reported a finished locale as 0%
+    translated and made the validator skip its checks.
+    """
     fuzzy = sum(1 for entry in entries if "fuzzy" in entry.get("flags", []))
+    translated = sum(1 for entry in entries if entry.get("msgstr") and "fuzzy" not in entry.get("flags", []))
     return {
         "total": len(entries),
         "translated": translated,

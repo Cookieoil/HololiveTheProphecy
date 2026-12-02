@@ -251,7 +251,7 @@ msgctxt "skill.striker_2.name"
 msgid "Skill 2 (even)"
 msgstr ""
 
-#. Skill 'striker_ult' description.
+#. Skill 'striker_ult' description. Keep these tokens unchanged: [8 + Highest Card in Hand]
 #: Data/json/skills.json
 msgctxt "skill.striker_ult.desc"
 msgid "Draw 2 cards. Deal [8 + Highest Card in Hand] True Damage to an enemy."
