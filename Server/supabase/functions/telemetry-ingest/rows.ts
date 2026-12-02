@@ -90,6 +90,9 @@ export const intOrNull = (
 /** A finite number (int or float) for a `real` column; null otherwise, so NaN/Infinity never leak. */
 export const realOrNull = (value: unknown): number | null => {
   if (typeof value !== "number" && typeof value !== "string") return null;
+  // `Number("")` and `Number("  ")` are 0, so a blank string would silently record a
+  // real column as zero rather than "unknown"; drop it like any other bad value.
+  if (typeof value === "string" && value.trim() === "") return null;
   const coerced = typeof value === "number" ? value : Number(value);
   return Number.isFinite(coerced) ? coerced : null;
 };
@@ -120,7 +123,9 @@ export const isUuid = (value: string): boolean => UUID_PATTERN.test(value);
 /** The id when it is a uuid, else null: a uuid column rejects anything else with a 500. */
 export const uuidOrNull = (value: unknown): string | null => {
   const text = str(value);
-  return isUuid(text) ? text : null;
+  // Lower-cased so the same uuid in either case is the same row: Postgres normalises a
+  // uuid, but a JS Map keys on the raw string.
+  return isUuid(text) ? text.toLowerCase() : null;
 };
 
 /**
@@ -268,8 +273,8 @@ export const decisionRow = (event: Event): Row => {
   const chosen = obj(event.chosen);
   const card = obj(chosen.card);
   return {
-    event_id: boundedStr(event.event_id),
-    run_id: str(event.run_id),
+    event_id: boundedStr(event.event_id).toLowerCase(),
+    run_id: str(event.run_id).toLowerCase(),
     turn_number: intOrNull(event.turn_number) ?? 0,
     wave_index: intOrNull(event.wave_index),
     decision_index: intOrNull(event.decision_index),
@@ -339,8 +344,10 @@ export const collectBatch = (events: Event[]): BatchRows => {
     if (num(event.schema_version, 0) !== SCHEMA_VERSION) continue;
     // `run_id` is a uuid column: a malformed one is a Postgres error (22P02) that
     // reaches the client as a 500, which it reads as transient and retries forever.
-    // Dropping it here costs one event instead of stalling the whole outbox.
-    const runId = str(event.run_id);
+    // Dropping it here costs one event instead of stalling the whole outbox. It is
+    // lower-cased so that two case variants of the same uuid are one key, not two rows
+    // the upsert would then try to update twice in one statement (21000).
+    const runId = str(event.run_id).toLowerCase();
     if (!isUuid(runId)) continue;
     const type = str(event.type);
     // `event_id` is the decisions primary key (also a uuid), so the same rule applies.
@@ -362,8 +369,13 @@ export const collectBatch = (events: Event[]): BatchRows => {
     } else if (type === "run_ended") {
       runs.set(runId, { ...(runs.get(runId) ?? {}), ended: event });
     } else if (type === "turn_started" || type === "turn_ended") {
-      // One cell per (run, turn): the two events are merged onto a single row.
-      const key = `${runId}|${num(event.turn_number, -1)}`;
+      // One cell per (run, turn): the two events are merged onto a single row. The key
+      // uses the same coercion the row writer does (intOrNull -> -1), not the raw value:
+      // a turn number that is not an integer (1.5, "later") is written as -1, so keying
+      // on the raw value would put two such events in two cells that both write
+      // turn_number = -1 - one upsert updating the same row twice, which Postgres
+      // rejects with 21000 (a 500 the client retries forever).
+      const key = `${runId}|${intOrNull(event.turn_number) ?? -1}`;
       const cell = turns.get(key) ?? {};
       if (type === "turn_started") {
         cell.started = event;
@@ -386,7 +398,7 @@ export const collectBatch = (events: Event[]): BatchRows => {
   const turnStarts: Row[] = [];
   const turnEnds: Row[] = [];
   for (const cell of turns.values()) {
-    const runId = str(cell.started?.run_id ?? cell.ended?.run_id);
+    const runId = str(cell.started?.run_id ?? cell.ended?.run_id).toLowerCase();
     if (!runId) continue;
     if (cell.started) turnStarts.push(turnStartRow(runId, cell.started));
     if (cell.ended) turnEnds.push(turnEndRow(runId, cell.ended));

@@ -513,3 +513,45 @@ test("killed_by ids are capped like every other id-like string", () => {
   assert.equal(label.split(" / ")[0].length, MAX_ID_LENGTH);
   assert.equal(killedByLabel({ kind: "status", status_id: "poison" }), "status: poison");
 });
+
+test("two turn numbers that both coerce to the sentinel merge onto one row", () => {
+  // The upsert onto telemetry_turns is ON CONFLICT (run_id, turn_number) DO UPDATE, so a
+  // batch that writes the same (run_id, turn_number) twice fails with 21000 ("cannot
+  // affect row a second time"), which the client retries forever. turn_number is coerced
+  // to the -1 sentinel when it is not an integer, so the dedup key must use the same
+  // coercion as the row writer - keying on the raw value would split 1.5 and "later" into
+  // two cells that both write -1.
+  const rows = collectBatch([
+    { ...turnStarted(0), turn_number: 1.5 },
+    { ...turnStarted(1), turn_number: "later" },
+  ]);
+  assert.equal(rows.turnStarts.length, 1);
+  assert.equal(rows.turnStarts[0].turn_number, -1);
+});
+
+test("a run id that arrives in another case is the same run, not a second row", () => {
+  // Postgres normalises a uuid, so `11111111-...` and `11111111-...` upper-cased are one
+  // row - but a JS Map keys on the raw string, so two case variants would emit one upsert
+  // touching the same row twice (21000). The id is lower-cased to make them one key.
+  const rows = collectBatch([
+    { ...runStarted(), run_id: RUN_ID.toUpperCase() },
+    { ...runStarted(), run_id: RUN_ID, player_run_number: 9 },
+  ]);
+  assert.equal(rows.runStarts.length, 1);
+  assert.equal(rows.runStarts[0].run_id, RUN_ID);
+  assert.equal(rows.runStarts[0].player_run_number, 9);
+});
+
+test("a decision id is lower-cased so case variants cannot collide on the primary key", () => {
+  const mixed = decisionRow({ ...decision(), event_id: "99999999-8888-7777-6666-555555555555".toUpperCase() });
+  assert.equal(mixed.event_id, "99999999-8888-7777-6666-555555555555");
+  assert.equal(mixed.run_id, RUN_ID);
+});
+
+test("a blank string for a real column is null, not a silent zero", () => {
+  // `Number("")` is 0, so an empty string would record an unknown metric as 0.0.
+  assert.equal(realOrNull(""), null);
+  assert.equal(realOrNull("   "), null);
+  assert.equal(realOrNull("0"), 0);
+  assert.equal(turnStartRow(RUN_ID, { ...turnStarted(0), metrics: { ally_hp_pct: "" } }).ally_hp_pct_start, null);
+});
