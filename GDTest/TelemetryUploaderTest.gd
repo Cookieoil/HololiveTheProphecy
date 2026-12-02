@@ -84,6 +84,20 @@ func _write_run(dir_path: String, file_name: String, event_count: int) -> void:
 	file.close()
 
 
+# A run whose every event is padded to the same length, so a case can prove the byte budget
+# splits a run that is nowhere near MAX_EVENTS. `pad_len` is chosen by the caller, so the
+# serialised size of each event is exactly predictable.
+func _write_padded_run(dir_path: String, file_name: String, event_count: int, pad_len: int) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_path))
+	var file: FileAccess = FileAccess.open(dir_path + "/" + file_name, FileAccess.WRITE)
+	if file == null:
+		return
+	var padding: String = "x".repeat(maxi(pad_len, 1))
+	for index: int in event_count:
+		file.store_line(JSON.stringify({"i": index, "pad": padding}))
+	file.close()
+
+
 func _count_runs(dir_path: String) -> int:
 	var dir: DirAccess = DirAccess.open(dir_path)
 	if dir == null:
@@ -410,6 +424,48 @@ func test_a_multi_batch_run_is_posted_in_pieces_then_archived() -> void:
 	assert_int(_sent_events(calls[1]).size()).is_equal(1)
 	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
 	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
+
+
+## The event count is only half the bound: the server refuses a body past 1 MiB with a 413,
+## and a 413 is *permanent* to this uploader, so a batch split only by MAX_EVENTS could still
+## be refused outright and take the whole run to the rejected folder. The byte budget is
+## lowered here so the split is provable with small fixtures.
+func test_a_run_is_split_by_the_byte_budget_and_not_only_by_the_event_count() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	# Five ~112-byte events against a ~300-byte budget: two fit, and the third would overflow.
+	uploader.max_batch_bytes = 300
+	_write_padded_run(uploader.outbox_path(), "run_wide.jsonl", 5, 96)
+	_mount(uploader)
+
+	uploader.drain()
+
+	assert_int(calls.size()).is_equal(3)
+	assert_int(_sent_events(calls[0]).size()).is_equal(2)
+	assert_int(_sent_events(calls[1]).size()).is_equal(2)
+	assert_int(_sent_events(calls[2]).size()).is_equal(1)
+	for body: String in calls:
+		assert_bool(body.to_utf8_buffer().size() <= uploader.max_batch_bytes).is_true()
+	# The whole run still lands: a split is not a loss.
+	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
+
+
+## One event larger than the whole budget still gets its own batch rather than the split
+## looping forever trying to fit it inside a batch that can never hold it.
+func test_an_event_larger_than_the_budget_becomes_its_own_batch() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	uploader.max_batch_bytes = 64
+	_write_padded_run(uploader.outbox_path(), "run_giant.jsonl", 3, 200)
+	_mount(uploader)
+
+	uploader.drain()
+
+	assert_int(calls.size()).is_equal(3)
+	for body: String in calls:
+		assert_int(_sent_events(body).size()).is_equal(1)
+	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
 
 
 ## A half-written or truncated file carries nothing worth sending, so it is archived
