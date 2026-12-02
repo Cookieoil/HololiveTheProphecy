@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DiffReviewTest.gd` — `class_name DiffReviewTest` extends `GdUnitTestSuite`
 
-`831` lines · [back to the map](../../CODEBASE_MAP.md)
+`845` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Fixture tests for the review layer behind Tools/review_diff.gd: the rules in Tools/DiffReviewParser.gd and the rendering in Tools/DiffReviewFormatter.gd. Each f…
 
@@ -35,20 +35,21 @@ Public API:
 - L575-586 `test_a_comment_mentioning_assert_does_not_count_as_an_assertion() -> void` — A test whose only mention of the word is a comment still cannot fail.
 - L591-609 `test_an_empty_test_does_not_borrow_the_next_tests_assertion() -> void` — Two tests added back to back: the first one's empty body must not borrow the second one's assertion.
 - L619-625 `test_adversarial_section_names_the_deep_context_and_the_invariants() -> void`
-- L629-632 `test_a_collapsible_adversarial_brief_is_wrapped_in_details() -> void` — The brief is collapsed in the pull-request comment so the report stays a screenful.
-- L637-642 `test_fan_in_counts_runtime_dependents_only() -> void` — Only what ships decides the fan-in: otherwise adding unit tests to an isolated leaf widget would promote it to trunk and demand a line-by-line read of a HUD too…
-- L647-652 `test_a_scene_or_shader_change_asks_for_visual_proof() -> void` — A flagged change that touches scenes or shaders needs the rendered snapshot: the headless gates rasterise nothing.
-- L657-672 `test_the_report_caps_its_finding_list() -> void` — A report longer than the cap is cut with a footer, not dumped: the reviewer exists to lower review cost.
-- L676-686 `test_a_comment_naming_the_flag_api_is_not_a_feature_gate() -> void` — A note-to-self that names a flag is prose: only a real read counts as a gate.
-- L690-700 `test_a_banned_pattern_in_a_comment_is_not_flagged() -> void` — Documenting a ban in a comment is not a call to the banned API.
-- L705-730 `test_unstaged_rollout_is_judged_per_flag() -> void` — Each enabled flag is judged on its own rollout, so a second one cannot hide behind the first, and a staged value already on an unchanged line still counts as st…
-- L733-739 `test_a_feature_gated_change_is_reported_and_an_unstaged_rollout_is_flagged() -> void`
-- L742-750 `test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() -> void`
-- L766-774 `test_junk_comments_are_flagged_on_the_added_line() -> void`
-- L778-782 `test_a_why_comment_is_not_junk() -> void` — A `#` line that states a real constraint is the point of the rule, not a victim of it.
-- L786-808 `test_a_doc_block_on_a_private_declaration_is_flagged() -> void` — The generator drops a private function's doc, so publishing one is writing to /dev/null.
-- L812-822 `test_a_comment_inside_a_string_literal_is_not_flagged() -> void` — A fixture that feeds the parser a comment-shaped *string* is data, not a comment.
-- L825-830 `test_junk_comment_is_advisory_until_strict() -> void`
+- L631-639 `test_the_adversarial_brief_points_at_the_glossary_and_the_two_axes() -> void` — The brief hands a fresh reviewer the repo's rules and its vocabulary, not only the invariants, and names both axes: a scope-creep or vocabulary miss is a fit fa…
+- L643-646 `test_a_collapsible_adversarial_brief_is_wrapped_in_details() -> void` — The brief is collapsed in the pull-request comment so the report stays a screenful.
+- L651-656 `test_fan_in_counts_runtime_dependents_only() -> void` — Only what ships decides the fan-in: otherwise adding unit tests to an isolated leaf widget would promote it to trunk and demand a line-by-line read of a HUD too…
+- L661-666 `test_a_scene_or_shader_change_asks_for_visual_proof() -> void` — A flagged change that touches scenes or shaders needs the rendered snapshot: the headless gates rasterise nothing.
+- L671-686 `test_the_report_caps_its_finding_list() -> void` — A report longer than the cap is cut with a footer, not dumped: the reviewer exists to lower review cost.
+- L690-700 `test_a_comment_naming_the_flag_api_is_not_a_feature_gate() -> void` — A note-to-self that names a flag is prose: only a real read counts as a gate.
+- L704-714 `test_a_banned_pattern_in_a_comment_is_not_flagged() -> void` — Documenting a ban in a comment is not a call to the banned API.
+- L719-744 `test_unstaged_rollout_is_judged_per_flag() -> void` — Each enabled flag is judged on its own rollout, so a second one cannot hide behind the first, and a staged value already on an unchanged line still counts as st…
+- L747-753 `test_a_feature_gated_change_is_reported_and_an_unstaged_rollout_is_flagged() -> void`
+- L756-764 `test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() -> void`
+- L780-788 `test_junk_comments_are_flagged_on_the_added_line() -> void`
+- L792-796 `test_a_why_comment_is_not_junk() -> void` — A `#` line that states a real constraint is the point of the rule, not a victim of it.
+- L800-822 `test_a_doc_block_on_a_private_declaration_is_flagged() -> void` — The generator drops a private function's doc, so publishing one is writing to /dev/null.
+- L826-836 `test_a_comment_inside_a_string_literal_is_not_flagged() -> void` — A fixture that feeds the parser a comment-shaped *string* is data, not a comment.
+- L839-844 `test_junk_comment_is_advisory_until_strict() -> void`
 
 Private:
 - L8-16 `_rules`
@@ -65,7 +66,7 @@ Private:
 - L439-449 `_test_fixture`
 - L464-474 `_bulk_fixture`
 - L612-616 `_finding_of`
-- L754-763 `_comment_fixture`
+- L768-777 `_comment_fixture`
 
 Uses: CodeIndexParser, DiffReviewFormatter, DiffReviewParser
 Used by: —
