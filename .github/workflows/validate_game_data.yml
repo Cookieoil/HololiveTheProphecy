@@ -132,8 +132,9 @@ jobs:
           python3 Tools/validate_localization_test.py
 
       # The telemetry-ingest Edge Function is TypeScript, and its row shapes, HTTP
-      # rules and table write order are unit tested on the Node the runner already
-      # has - no Deno, no network, no database. Same command Tools/preflight.ps1 runs.
+      # rules and the single ingest RPC call are unit tested on the Node the runner
+      # already has - no Deno, no network, no database. Same command Tools/preflight.ps1
+      # runs.
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -161,8 +162,9 @@ jobs:
       # to a fresh database at all - `supabase db push` stops there, before 005 or 006
       # run. No amount of review surfaces that; executing the chain does.
       #
-      # This applies 001-008 in order to a real PostgreSQL server and then asserts what
-      # the views answer, using the same fixtures Tools/analyze_telemetry_test.py
+      # This applies 001-009 in order to a real PostgreSQL server and then asserts what
+      # the views answer, plus that the ingest RPC writes each half of a record once and
+      # rolls a failed batch back, using the same fixtures Tools/analyze_telemetry_test.py
       # covers locally (the lopsided lift, the snapshot-less decision, the abandoned
       # run). The server is the one the runner image already ships, so there is no
       # service container, no npm dependency and no Deno. Same script

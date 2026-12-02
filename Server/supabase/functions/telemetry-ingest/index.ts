@@ -22,9 +22,9 @@ import type { DbClient } from "./handler.ts";
 Deno.serve(
   createIngestHandler({
     getEnv: (name: string) => Deno.env.get(name),
-    // The handler uses `from(...).upsert(...)` and nothing else, so it depends on that
-    // narrow shape instead of on the whole client. Asserting it here keeps this file
-    // free of supabase-js generics and the rest of the function testable with a fake.
+    // The handler uses `rpc(...)` and nothing else, so it depends on that narrow shape
+    // instead of on the whole client. Asserting it here keeps this file free of
+    // supabase-js generics and the rest of the function testable with a fake.
     createDb: (url: string, key: string) =>
       createClient(url, key, { auth: { persistSession: false } }) as unknown as DbClient,
     // One JSON line per batch: the summary a stored batch carries, or the real error a
