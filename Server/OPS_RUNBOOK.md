@@ -150,3 +150,36 @@ be matched here; it ages out through §2 instead.
 
 Only the service role can call it — `014` revokes EXECUTE from PUBLIC and the API roles — so an
 anon-key holder reaching `/rest/v1/rpc` cannot erase anyone.
+
+## 4. Alerting
+
+Section 1's checks are what a human runs *after* a deploy; this is what tells them to. Migration
+`015` adds `public.check_telemetry_health(...)`, which turns the `v_ops_*` numbers into verdicts
+against named thresholds, and `Server/check_health.sql` polls it and **exits non-zero on a
+critical finding** — so cron, CI or a monitor can key on the process status instead of parsing
+text.
+
+```powershell
+psql -v ON_ERROR_STOP=1 -d "$DB" -f Server/check_health.sql
+```
+
+| check | severity | fires when |
+| --- | --- | --- |
+| `ingest_stalled` | critical | no run in the window while the window before it had some — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet) |
+| `retention_scheduled` | critical | `pg_cron` is installed and there is no `telemetry-retention` job — the store is unbounded |
+| `clock_skew` | warning | a run's client clock is more than `p_clock_skew_secs` (default 1 day) off the server's |
+| `debug_share` | warning | more than `p_debug_share_pct` (default 25%) of the window's runs are a developer build or tester-tainted |
+| `storage_growth` | warning | the telemetry relations hold more than `p_storage_bytes` (default 2 GiB) |
+
+Every check returns a row whether or not it fires, so the healthy picture is visible too — a check
+that only speaks when it is angry cannot be told apart from one that stopped running. Tune a
+threshold for one call without editing anything:
+
+```sql
+select * from public.check_telemetry_health(p_window_hours => 6, p_storage_bytes => 1073741824);
+```
+
+Only the service role can execute it (`015` revokes EXECUTE from the API roles). The one signal
+this cannot see is a client whose `schema_version` outran the server: `rows.ts` drops those events
+before a row is written, so that one is the `dropped_*` counters on the function's `stored` log
+line, not a query.

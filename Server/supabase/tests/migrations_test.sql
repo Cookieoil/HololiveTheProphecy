@@ -1,4 +1,4 @@
--- Executes migrations 001-014 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-015 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -47,7 +47,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-014 did not create the view %', view_name;
+            raise exception 'migrations 001-015 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -333,6 +333,39 @@ begin
        and acl.privilege_type = 'EXECUTE';
     if public_execute > 0 then
         raise exception '014: PUBLIC must not hold EXECUTE on purge_player_data';
+    end if;
+end $$;
+
+-- ===========================================================================
+-- 1h. The health check exists, runs as the caller, and is not public (015).
+--
+-- It reads no personal data - only counts and byte sizes - but it does report the operational
+-- picture, so it is locked down like 011/014 rather than left open for an anon-key holder to
+-- poll.
+-- ===========================================================================
+do $$
+declare
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint)');
+    public_execute int;
+begin
+    if fn is null then
+        raise exception '015 did not create public.check_telemetry_health(int, int, numeric, bigint)';
+    end if;
+
+    if (select prosecdef from pg_proc where oid = fn) then
+        raise exception '015: check_telemetry_health must run with the caller privileges (security invoker)';
+    end if;
+
+    -- acldefault('f', owner) is the default a function starts with (owner + PUBLIC), so a
+    -- missing revoke (a NULL proacl) is caught just like an explicit PUBLIC grant.
+    select count(*) into public_execute
+      from pg_proc p
+      cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+     where p.oid = fn
+       and acl.grantee = 0
+       and acl.privilege_type = 'EXECUTE';
+    if public_execute > 0 then
+        raise exception '015: PUBLIC must not hold EXECUTE on check_telemetry_health';
     end if;
 end $$;
 
@@ -1490,5 +1523,170 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-014 made it.
+-- ===========================================================================
+-- 10. The health checks answer "is anything wrong?", and answer it correctly (015).
+--
+-- 012's views and the runbook's playbooks both assume a human decides when to look, which is
+-- the one part of monitoring a runbook cannot do - and every failure this store has is silent.
+-- 015 turns the views' numbers into verdicts, so the point of this section is to prove the
+-- thresholds are live rather than decoration: each check is made to fire on a crafted window,
+-- and then silenced by widening its own threshold.
+-- ===========================================================================
+truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions;
+
+-- A store that has never had traffic must not page anyone: both windows are empty, so a fresh
+-- deploy is quiet rather than critical.
+do $$
+declare
+    sev text;
+begin
+    select severity into sev from public.check_telemetry_health() where check_name = 'ingest_stalled';
+    if sev <> 'ok' then
+        raise exception '015: an empty store must not report a stalled ingest, got %', sev;
+    end if;
+end $$;
+
+-- Two runs thirty hours ago and nothing since: the signature of a pipeline that broke, not of a
+-- game nobody played.
+insert into telemetry_runs (run_id, game_version, victory, run_seed, started_at, received_at)
+values
+    ('00000000-0000-4000-8000-000000000091', '0.1', true, 901,
+     now() - interval '30 hours', now() - interval '30 hours'),
+    ('00000000-0000-4000-8000-000000000092', '0.1', true, 902,
+     now() - interval '29 hours', now() - interval '29 hours');
+
+do $$
+declare
+    sev        text;
+    v_observed text;
+begin
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'ingest_stalled';
+    if sev <> 'critical' then
+        raise exception '015: 0 runs now after 2 in the previous window is a stalled ingest, got %', sev;
+    end if;
+    if v_observed not like '%0 run(s)%' then
+        raise exception '015: the stalled check should report the empty window, got %', v_observed;
+    end if;
+end $$;
+
+-- A run that arrives now ends the stall - and, started three days ago, trips the clock check.
+insert into telemetry_runs (run_id, game_version, victory, run_seed, started_at, received_at)
+values ('00000000-0000-4000-8000-000000000093', '0.1', true, 903,
+        now() - interval '3 days', now());
+
+do $$
+declare
+    sev text;
+begin
+    select severity into sev from public.check_telemetry_health() where check_name = 'ingest_stalled';
+    if sev <> 'ok' then
+        raise exception '015: one run in the window is not a stalled ingest, got %', sev;
+    end if;
+
+    select severity into sev from public.check_telemetry_health() where check_name = 'clock_skew';
+    if sev <> 'warning' then
+        raise exception '015: a run three days off the server clock is a skew warning, got %', sev;
+    end if;
+
+    -- The threshold is a parameter, not a constant: widening it past the skew must silence it.
+    select severity into sev
+      from public.check_telemetry_health(p_clock_skew_secs => 86400 * 30)
+     where check_name = 'clock_skew';
+    if sev <> 'ok' then
+        raise exception '015: widening the skew threshold must silence the check, got %', sev;
+    end if;
+end $$;
+
+-- Three more runs in the window, two of them developer builds: half the window is debris, the
+-- signature of a build pipeline that shipped the wrong binary.
+insert into telemetry_runs (run_id, game_version, victory, run_seed, is_debug_build, received_at)
+values
+    ('00000000-0000-4000-8000-000000000094', '0.1', true, 904, true,  now()),
+    ('00000000-0000-4000-8000-000000000095', '0.1', true, 905, true,  now()),
+    ('00000000-0000-4000-8000-000000000096', '0.1', true, 906, false, now());
+
+do $$
+declare
+    sev text;
+begin
+    -- Four runs in the window, two of them debug: 50%, over the 25% default.
+    select severity into sev from public.check_telemetry_health() where check_name = 'debug_share';
+    if sev <> 'warning' then
+        raise exception '015: half the window being developer builds is a warning, got %', sev;
+    end if;
+
+    select severity into sev
+      from public.check_telemetry_health(p_debug_share_pct => 90) where check_name = 'debug_share';
+    if sev <> 'ok' then
+        raise exception '015: raising the debug share threshold must silence the check, got %', sev;
+    end if;
+end $$;
+
+-- The byte threshold is a parameter too, so a threshold of 0 proves the check reads real sizes
+-- rather than reporting a constant.
+do $$
+declare
+    sev text;
+begin
+    select severity into sev from public.check_telemetry_health() where check_name = 'storage_growth';
+    if sev <> 'ok' then
+        raise exception '015: a freshly migrated store must not trip the storage check, got %', sev;
+    end if;
+
+    select severity into sev
+      from public.check_telemetry_health(p_storage_bytes => 0) where check_name = 'storage_growth';
+    if sev <> 'warning' then
+        raise exception '015: a threshold of 0 bytes must trip the storage check, got %', sev;
+    end if;
+end $$;
+
+-- retention_scheduled is the one check that cannot fire here: a plain PostgreSQL has no pg_cron,
+-- and the check says so rather than pretending retention is scheduled. Where pg_cron *is*
+-- installed, 013 creates the job and this is quiet for the same reason - which is the whole point
+-- of the check, because that is the deploy step a migration cannot force.
+do $$
+declare
+    sev        text;
+    v_observed text;
+begin
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'retention_scheduled';
+    if sev <> 'ok' then
+        raise exception '015: retention_scheduled must be quiet here, got % (%)', sev, v_observed;
+    end if;
+    if v_observed is null or v_observed = '' then
+        raise exception '015: a quiet check must still say what it saw';
+    end if;
+end $$;
+
+-- The shape of the report is part of the contract: five named checks, a severity a caller can
+-- branch on, and a threshold + advice on every row - an alert that fires without saying what to
+-- do about it is half an alert.
+do $$
+declare
+    names text;
+    bad   text;
+begin
+    select string_agg(check_name, ',' order by check_name) into names
+      from public.check_telemetry_health();
+    if names is distinct from 'clock_skew,debug_share,ingest_stalled,retention_scheduled,storage_growth' then
+        raise exception '015: the report should carry the five named checks, got %', coalesce(names, '(nothing)');
+    end if;
+
+    select string_agg(distinct severity, ',') into bad
+      from public.check_telemetry_health() where severity not in ('ok', 'warning', 'critical');
+    if bad is not null then
+        raise exception '015: an unknown severity was reported: %', bad;
+    end if;
+
+    select string_agg(check_name, ',') into bad
+      from public.check_telemetry_health()
+     where observed is null or threshold is null or advice is null;
+    if bad is not null then
+        raise exception '015: a check reported no observed/threshold/advice: %', bad;
+    end if;
+end $$;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-015 made it.
 rollback;

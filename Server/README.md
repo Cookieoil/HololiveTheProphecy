@@ -102,11 +102,13 @@ Server/supabase/
                                          # a no-op where pg_cron is not installed
   migrations/014_purge_player_data.sql   # the revocable, dry-runnable erase of one player's
                                          # telemetry, and the cascade the test proves
+  migrations/015_ops_health_check.sql    # check_telemetry_health(): the v_ops_* numbers turned
+                                         # into ok / warning / critical verdicts
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/rate_limit.ts  # per-IP window + global circuit breaker
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
-  tests/migrations_test.sql              # 001-014 applied to a real PostgreSQL, then
+  tests/migrations_test.sql              # 001-015 applied to a real PostgreSQL, then
                                          # the views, the RPC, the counter and the prune
                                          # asserted
 ```
@@ -297,6 +299,10 @@ visible), and a `stored` line carrying any `dropped_schema` / `dropped_run_id` /
 `dropped_event_id` / `dropped_unknown_type` field — a client whose events the server cannot
 use, which otherwise reads as a perfectly healthy `200 OK`.
 
+Those are the signals the *schema* cannot see. The ones it can are answered by
+`public.check_telemetry_health()` (`015`) — see **Health checks** under "Retention and
+operations" below.
+
 ## Retention and operations
 
 The store grows forever unless something bounds it, so `011_telemetry_retention.sql` adds
@@ -331,10 +337,32 @@ nothing else. A balance fingerprint is a hash of the shipped JSON and names nobo
 rate-limit bucket holds only a salted hash of an address the game never collects, so neither is
 touched. `Server/OPS_RUNBOOK.md` §3e is the step-by-step.
 
+### Health checks
+
+`015_ops_health_check.sql` is the other half of `012`: the views answer the operational
+questions, and `public.check_telemetry_health(...)` says whether any of the answers is bad. It
+returns one row per check — `check_name`, `severity` (`ok` / `warning` / `critical`), `observed`,
+`threshold`, `advice` — whether or not it fires, so a quiet report is visible too: a check that
+only speaks when it is angry cannot be told apart from one that stopped running.
+
+| check | severity | fires when |
+| --- | --- | --- |
+| `ingest_stalled` | critical | no run in the window while the window before it had some — the pipeline broke, not "nobody played" |
+| `retention_scheduled` | critical | `pg_cron` is installed and there is no `telemetry-retention` job, so the store is unbounded |
+| `clock_skew` | warning | a run's client clock is more than a day off the server's |
+| `debug_share` | warning | more than 25% of the window's runs are a developer build or tester-tainted |
+| `storage_growth` | warning | the telemetry relations hold more than 2 GiB |
+
+`Server/check_health.sql` polls it and **exits non-zero on a critical finding**, which is what
+makes it usable from cron, CI or a monitor: the alert keys on the process status rather than on
+parsing text. The thresholds are parameters with defaults, exactly like
+`prune_telemetry_data`'s windows, so an operator can tighten one call without a migration. See
+`Server/OPS_RUNBOOK.md` §4.
+
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`014` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`015` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
 `desperate`, never `winning`), the abandoned run that must not count as a loss, the
@@ -357,6 +385,8 @@ nothing to check on a plain PostgreSQL instead of passing as though it had.
 `014` is asserted by *executing* it, because that is the only way to see a cascade: the erase
 really removes the player's runs **and** their turns and decisions, the other player's rows are
 untouched to the row, a dry run and a refused null change nothing, and a second call is a no-op.
+`015` is asserted by making each check fire on a crafted window and then silencing it through its
+own threshold, so the thresholds are proven live rather than decorative.
 Everything runs in one transaction that is rolled back, so the database is left as the
 migrations made it.
 
