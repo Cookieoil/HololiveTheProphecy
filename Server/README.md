@@ -100,11 +100,13 @@ Server/supabase/
                                          # v_ops_storage_footprint, v_ops_rate_limit_pressure
   migrations/013_schedule_telemetry_retention.sql  # the pg_cron job that runs the prune daily;
                                          # a no-op where pg_cron is not installed
+  migrations/014_purge_player_data.sql   # the revocable, dry-runnable erase of one player's
+                                         # telemetry, and the cascade the test proves
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/rate_limit.ts  # per-IP window + global circuit breaker
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
-  tests/migrations_test.sql              # 001-013 applied to a real PostgreSQL, then
+  tests/migrations_test.sql              # 001-014 applied to a real PostgreSQL, then
                                          # the views, the RPC, the counter and the prune
                                          # asserted
 ```
@@ -321,10 +323,18 @@ select cron.schedule('telemetry-retention', '0 3 * * *',
 retention policy and the incident playbooks (flood, quota, secret rotation, bad build) that
 read them.
 
+`014_purge_player_data.sql` is the other half of the store's lifecycle. `011` bounds it by
+*age*, which can never answer "whose is this?", so `014` adds
+`public.purge_player_data(player_anon_id, dry_run)` for the player who asks to be forgotten: it
+deletes that player's runs and - through `on delete cascade` - their turns and decisions, and
+nothing else. A balance fingerprint is a hash of the shipped JSON and names nobody, and a
+rate-limit bucket holds only a salted hash of an address the game never collects, so neither is
+touched. `Server/OPS_RUNBOOK.md` §3e is the step-by-step.
+
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`013` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`014` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
 `desperate`, never `winning`), the abandoned run that must not count as a loss, the
@@ -344,6 +354,9 @@ key fails open, and a window that has already closed resets instead of blocking 
 `013` is asserted conditionally in the same spirit: the `telemetry-retention` job and its
 schedule are checked wherever `pg_cron` is installed, and the section reports that it has
 nothing to check on a plain PostgreSQL instead of passing as though it had.
+`014` is asserted by *executing* it, because that is the only way to see a cascade: the erase
+really removes the player's runs **and** their turns and decisions, the other player's rows are
+untouched to the row, a dry run and a refused null change nothing, and a second call is a no-op.
 Everything runs in one transaction that is rolled back, so the database is left as the
 migrations made it.
 
@@ -388,6 +401,10 @@ PostgreSQL 13 or newer, because the scratch database is dropped `with (force)` a
   answer belongs to.
 - The only identifier is a random local UUID in `user://telemetry/player_id.txt`.
   No name, email, account, IP address or device identifier is ever collected.
+- That identifier can be erased on request: `public.purge_player_data(player_anon_id, dry_run)`
+  (migration `014`) deletes one player's runs and — through `on delete cascade` — their turns
+  and decisions, and nothing else. It is not reachable with the shipped anon key (`014` revokes
+  EXECUTE from the API roles), and `Server/OPS_RUNBOOK.md` §3e is the step-by-step.
 - Headless runs never collect, and any run touched by the tester debug tools is
   flagged `was_debug_tainted` and excluded from every balance view by default.
 - A run the player restarts or quits mid-battle is closed as `abandoned` and

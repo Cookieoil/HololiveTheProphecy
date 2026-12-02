@@ -122,3 +122,31 @@ that stopped appearing days ago, is a tampered or stale client.
    `delete from telemetry_runs where balance_hash = '<hash>';` (cascades).
 2. If the version is simply old, leave it — `v_ops_versions.last_seen_at` is how you tell
    "nobody ships this any more" from "someone is on a build they should not be".
+
+### 3e. Erase one player on request
+
+A player who withdraws consent, or asks to be forgotten, is erased with
+`public.purge_player_data(p_player_anon_id, p_dry_run)` (migration `014`): one player's runs,
+and through `on delete cascade` their turns and decisions. Nothing else — a balance fingerprint
+(`balance_versions`) is a SHA-256 of the shipped JSON files, identical for every player on that
+patch, and a rate-limit bucket holds only a salted hash of an address the game never collects.
+
+**Always dry-run first** — an erasure cannot be undone:
+
+```sql
+select public.purge_player_data('<uuid>', p_dry_run => true);
+```
+
+It reports `runs`, `turns` and `decisions`. Commit it by calling it again without the dry run:
+
+```sql
+select public.purge_player_data('<uuid>');
+```
+
+A second call is a no-op (it reports zeroes), so a retried request is safe. A null id is refused
+rather than treated as "erase nothing" — a silent no-op on a legal request is the one outcome
+worse than an error. A run whose `player_anon_id` is null (the ingest nulls a non-uuid) can never
+be matched here; it ages out through §2 instead.
+
+Only the service role can call it — `014` revokes EXECUTE from PUBLIC and the API roles — so an
+anon-key holder reaching `/rest/v1/rpc` cannot erase anyone.
