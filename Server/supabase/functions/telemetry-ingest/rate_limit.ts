@@ -8,10 +8,11 @@
 //     events per `RATE_LIMIT_WINDOW_SECONDS`), so one abusive client is stopped first;
 //   * a global circuit breaker, so a distributed flood still cannot burn database quota.
 //
-// The counting itself is atomic and lives in the database (migration 010,
-// `public.check_ingest_rate_limit`), so two concurrent requests cannot both read "under
-// the limit". This file only decides *what* to count and *how* to answer, which keeps it
-// pure and testable with `node --test`, exactly like rows.ts:
+// The counting itself is atomic and lives in the database (migration 017,
+// `public.check_ingest_rate_limits`), so two concurrent requests cannot both read "under
+// the limit" - and both windows are decided in one round-trip, not two. This file only
+// decides *what* to count and *how* to answer, which keeps it pure and testable with
+// `node --test`, exactly like rows.ts:
 //
 //   node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"
 //
@@ -36,8 +37,8 @@ export type RateLimitDb = {
   ): PromiseLike<{ data?: unknown; error: { message: string } | null }>;
 };
 
-/** The atomic fixed-window counter the limiter calls (migration 010). */
-export const RATE_LIMIT_RPC = "check_ingest_rate_limit";
+/** The atomic, combined fixed-window counter the limiter calls (migration 017). */
+export const RATE_LIMIT_RPC = "check_ingest_rate_limits";
 
 /** The bucket key the global circuit breaker uses, shared by every caller. */
 export const GLOBAL_BUCKET = "global";
@@ -212,39 +213,51 @@ export const gatewaySecretOk = (headers: Headers, expected: string, previous = "
     || (previous !== "" && constantTimeEqual(provided, previous));
 };
 
-/** The limiter's own read of one RPC answer. */
-type Decision = { allowed: boolean; remaining: number; retryAfter: number };
+/** The limiter's own read of one RPC answer: allowed, or a refusal with the window it hit. */
+type Allowed = { allowed: true; remaining: number };
+type Refusal = { allowed: false; scope: "ip" | "global"; remaining: number; retryAfter: number };
+type Decision = Allowed | Refusal;
 
 const decisionOf = (data: unknown): Decision | null => {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
   const record = data as Record<string, unknown>;
   if (typeof record.allowed !== "boolean") return null;
   const remaining = typeof record.remaining_requests === "number" ? record.remaining_requests : 0;
+  if (record.allowed) return { allowed: true, remaining };
   const retryAfter = typeof record.retry_after_seconds === "number" ? record.retry_after_seconds : 0;
-  return { allowed: record.allowed, remaining, retryAfter };
+  // The RPC always sets `scope` on a refusal; anything unexpected is read as the tighter
+  // per-IP window rather than silently allowing the request.
+  return { allowed: false, scope: record.scope === "global" ? "global" : "ip", remaining, retryAfter };
 };
 
-/** One atomic counter check, or null when the database could not be reached. */
-const checkBucket = async (
+/**
+ * One atomic check of both windows, or null when the database could not be reached.
+ *
+ * The per-IP key is empty for a caller that presented no address, and the RPC then skips
+ * that bucket and lets the breaker alone decide; `GLOBAL_BUCKET` names the one bucket every
+ * caller shares.
+ */
+const checkBuckets = async (
   db: RateLimitDb,
-  bucketKey: string,
+  ipKey: string,
   eventCost: number,
-  maxRequests: number,
-  maxEvents: number,
-  windowSeconds: number,
+  config: RateLimitConfig,
 ): Promise<Decision | null> => {
   const { data, error } = await db.rpc(RATE_LIMIT_RPC, {
-    p_bucket_key: bucketKey,
+    p_ip_key: ipKey,
+    p_global_key: GLOBAL_BUCKET,
     p_event_cost: eventCost,
-    p_max_requests: maxRequests,
-    p_max_events: maxEvents,
-    p_window_seconds: windowSeconds,
+    p_max_requests: config.maxRequests,
+    p_max_events: config.maxEvents,
+    p_global_max_requests: config.globalMaxRequests,
+    p_global_max_events: config.globalMaxEvents,
+    p_window_seconds: config.windowSeconds,
   });
   return error ? null : decisionOf(data);
 };
 
 /** The headers a throttled response carries, so the client can back off honestly. */
-const throttleHeaders = (limit: number, decision: Decision): Record<string, string> => ({
+const throttleHeaders = (limit: number, decision: Refusal): Record<string, string> => ({
   "Retry-After": String(Math.max(1, Math.ceil(decision.retryAfter))),
   "X-RateLimit-Limit": String(limit),
   "X-RateLimit-Remaining": String(decision.remaining),
@@ -257,7 +270,7 @@ const allowed = (headers: Record<string, string> = {}): RateLimitOutcome => ({
   headers,
 });
 
-const blocked = (scope: "ip" | "global", limit: number, decision: Decision): RateLimitOutcome => ({
+const blocked = (scope: "ip" | "global", limit: number, decision: Refusal): RateLimitOutcome => ({
   ok: false,
   scope,
   retryAfterSeconds: Math.max(1, Math.ceil(decision.retryAfter)),
@@ -265,11 +278,18 @@ const blocked = (scope: "ip" | "global", limit: number, decision: Decision): Rat
 });
 
 /**
- * Checks a request against the per-IP window and the global breaker.
+ * Checks a request against the per-IP window and the global breaker, in one round-trip.
+ *
+ * The database decides both windows in a single transaction, in this order: the per-IP
+ * bucket first (the tighter limit, and the one that identifies an abusive client), and the
+ * shared breaker only once that bucket is under its cap - so a request already over its own
+ * window never advances the breaker. With no client header there is no address to bucket
+ * on, so an empty key is passed and the breaker alone bounds the request rather than
+ * penalising every header-less caller through one shared per-IP key.
  *
  * A database error fails *open* (logged, then allowed): a transient counter failure must
- * not reject real telemetry, and the ingest RPC it guards would fail anyway, so failing
- * closed would only convert a database blip into data loss.
+ * not reject real telemetry, and the ingest RPC it guards would fail on the same blip, so
+ * failing closed would only convert a database blip into data loss.
  */
 export const enforceRateLimit = async (
   db: RateLimitDb,
@@ -280,36 +300,24 @@ export const enforceRateLimit = async (
 ): Promise<RateLimitOutcome> => {
   if (!config.enabled) return allowed();
 
-  // The per-IP window first, because it is the tighter limit and the one that identifies
-  // an abusive client. With no client header there is no address to bucket on, so the
-  // global breaker alone bounds it instead of penalising every header-less caller.
-  let ipErrored = false;
-  if (ip !== "") {
-    const key = await hashedClientKey(ip, config.salt);
-    const decision = await checkBucket(
-      db, key, eventCost, config.maxRequests, config.maxEvents, config.windowSeconds,
-    );
-    if (decision === null) {
-      ipErrored = true;
-    } else if (!decision.allowed) {
-      log?.({ stage: "rate_limit", scope: "ip", retry_after: Math.max(1, Math.ceil(decision.retryAfter)) });
-      return blocked("ip", config.maxRequests, decision);
-    }
-  }
+  const ipKey = ip !== "" ? await hashedClientKey(ip, config.salt) : "";
+  const decision = await checkBuckets(db, ipKey, eventCost, config);
 
-  const globalDecision = await checkBucket(
-    db, GLOBAL_BUCKET, eventCost, config.globalMaxRequests, config.globalMaxEvents, config.windowSeconds,
-  );
-  if (globalDecision === null) {
-    log?.({ stage: "rate_limit", scope: "global", outcome: "fail_open" });
+  if (decision === null) {
+    log?.({ stage: "rate_limit", outcome: "fail_open" });
     return allowed();
   }
-  if (!globalDecision.allowed) {
-    log?.({ stage: "rate_limit", scope: "global", retry_after: Math.max(1, Math.ceil(globalDecision.retryAfter)) });
-    return blocked("global", config.globalMaxRequests, globalDecision);
-  }
-  if (ipErrored) log?.({ stage: "rate_limit", scope: "ip", outcome: "fail_open" });
 
-  return allowed({ "X-RateLimit-Remaining": String(globalDecision.remaining) });
+  if (!decision.allowed) {
+    const limit = decision.scope === "global" ? config.globalMaxRequests : config.maxRequests;
+    log?.({
+      stage: "rate_limit",
+      scope: decision.scope,
+      retry_after: Math.max(1, Math.ceil(decision.retryAfter)),
+    });
+    return blocked(decision.scope, limit, decision);
+  }
+
+  return allowed({ "X-RateLimit-Remaining": String(decision.remaining) });
 };
 

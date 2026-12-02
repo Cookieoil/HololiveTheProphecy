@@ -93,7 +93,7 @@ Server/supabase/
   migrations/009_ingest_telemetry_batch.sql  # one write-once, transactional RPC replaces
                                          # the seven per-table upserts
   migrations/010_ingest_rate_limits.sql  # an UNLOGGED counter table + the atomic
-                                         # check_ingest_rate_limit the function calls
+                                         # check_ingest_rate_limit (superseded by 017)
   migrations/011_telemetry_retention.sql  # the batched, dry-runnable prune_telemetry_data
                                          # (noise / raw-context / age) + its partial index
   migrations/012_ops_views.sql           # v_ops_ingest_daily, v_ops_versions,
@@ -108,13 +108,17 @@ Server/supabase/
                                          # retires fewer rows than a run's decisions produce),
                                          # + the partial indexes the compaction scans need
                                          # + the `retention_ran` health check
+  migrations/017_combined_rate_limit.sql  # one atomic check of the per-IP window and the
+                                         # global breaker, so the Edge Function's two counter
+                                         # calls collapse to one round-trip; drops 010's
+                                         # single-bucket check_ingest_rate_limit
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
   functions/telemetry-ingest/rate_limit.ts  # per-IP window + global circuit breaker
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
-  tests/migrations_test.sql              # 001-016 applied to a real PostgreSQL, then
+  tests/migrations_test.sql              # 001-017 applied to a real PostgreSQL, then
                                          # the views, the RPC, the counter and the prune
                                          # asserted
 ```
@@ -243,8 +247,8 @@ layers**, each catching what the one above it lets through:
 | layer | what it does | where | configured by |
 | --- | --- | --- | --- |
 | edge gateway | an approximate per-IP fixed window (Cloudflare's native Rate Limiting binding, or KV as a fallback), a JSON content-type guard, a streamed size guard, a bounded upstream wait, and the `X-Gateway-Secret` + `X-Client-IP` + `X-Request-Id` stamps; refuses the bulk of a flood before a Supabase invocation is spent, and fails **open** if its counter blips | `gateway/worker.ts` (Cloudflare Worker) | `wrangler.toml` (`[[ratelimit]]`, or `[[kv_namespaces]]` as a fallback), `EDGE_*` vars |
-| function | a per-IP window **and** a global circuit breaker, checked before the ingest RPC; accepts either the current or the previous `INGEST_GATEWAY_SECRET` so it can be rotated without downtime | `rate_limit.ts` + migration `010` | `RATE_LIMIT_*` vars, `INGEST_GATEWAY_SECRET`, `INGEST_GATEWAY_SECRET_PREVIOUS` |
-| database | the atomic fixed-window counter `check_ingest_rate_limit`, so two concurrent requests cannot both read "under the limit" | `010_ingest_rate_limits.sql` | the limits the function passes per call |
+| function | a per-IP window **and** a global circuit breaker, checked before the ingest RPC; accepts either the current or the previous `INGEST_GATEWAY_SECRET` so it can be rotated without downtime | `rate_limit.ts` + migration `017` | `RATE_LIMIT_*` vars, `INGEST_GATEWAY_SECRET`, `INGEST_GATEWAY_SECRET_PREVIOUS` |
+| database | the atomic fixed-window counter `check_ingest_rate_limits`, which decides both windows in one transaction so two concurrent requests cannot both read "under the limit" | `017_combined_rate_limit.sql` | the limits the function passes per call |
 
 The edge layer prefers Cloudflare's native Rate Limiting binding (`[[ratelimit]]`) and falls
 back to a KV namespace when one is not bound: KV allows roughly one write per second per key,
@@ -381,7 +385,7 @@ parsing text. The thresholds are parameters with defaults, exactly like
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`016` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`017` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
 `desperate`, never `winning`), the abandoned run that must not count as a loss, the
@@ -393,11 +397,14 @@ replayed run or turn keeps the values that landed first (the write-once seals), 
 batch whose second write fails — or whose turn points at a missing run — rolls the whole
 call back so nothing partial is ever committed. It also pins that the function runs
 `security invoker` and that `PUBLIC` cannot execute it.
-`010` is asserted the same way: the counter table is `UNLOGGED` with RLS on, the function
-runs `security invoker` with no `PUBLIC` grant, and the counter really counts — a first
-request under the limit is allowed and reports its budget, the request over the cap and the
-batch over the event cap are refused, a limit of `0` means "not enforced", a missing bucket
-key fails open, and a window that has already closed resets instead of blocking forever.
+`010`/`017` are asserted the same way: the counter table is `UNLOGGED` with RLS on, the
+combined function runs `security invoker` with no `PUBLIC` grant (and 010's single-bucket
+name is gone), and the counter really counts — a first request under the limit is allowed
+and reports its budget, a request over the per-IP cap and a batch over the event cap are
+refused with scope `ip`, a request over the global cap with scope `global`, a limit of `0`
+means "not enforced", an empty per-IP key is bounded by the breaker alone, and a window that
+has already closed resets instead of blocking forever. It also pins the ordering 017 exists
+for: a request already over its per-IP cap never advances the global breaker.
 `013` is asserted conditionally in the same spirit: the `telemetry-retention` job and its
 schedule are checked wherever `pg_cron` is installed, and the section reports that it has
 nothing to check on a plain PostgreSQL instead of passing as though it had.
