@@ -10,8 +10,9 @@
 //
 //   1. refuses a non-POST, or a body past MAX_BODY_BYTES, before forwarding;
 //   2. applies an approximate per-IP fixed-window request limit in a `RATE_LIMIT` KV
-//      namespace, keyed by a salted hash of the address so the store never holds one (the
-//      authoritative limits still live in the function and the database - see migration
+//      namespace, keyed by a salted hash of the address so the store never holds one - and
+//      skipped altogether when no salt is configured, because that key would be a bare hash
+//      (the authoritative limits still live in the function and the database - see migration
 //      010 - so an edge miss is not a gap);
 //   3. forwards to the Edge Function with the `X-Gateway-Secret` header the function
 //      requires, so traffic that skips the gateway by hitting the *.supabase.co URL
@@ -41,8 +42,9 @@ export type GatewayEnv = {
   RATE_LIMIT: EdgeStore;
   /**
    * Salt for the hashed counter key (`wrangler secret put RATE_LIMIT_SALT`). Without it the
-   * key is a bare SHA-256 of an address, which the whole IPv4 space is small enough to
-   * enumerate - so a deployment should always set it.
+   * key would be a bare SHA-256 of an address, which the whole IPv4 space is small enough to
+   * enumerate - so the counter is skipped rather than written that way, and a
+   * `misconfigured` line is logged (the same posture the function takes without its salt).
    */
   RATE_LIMIT_SALT?: string;
   EDGE_WINDOW_SECONDS?: string;
@@ -53,6 +55,8 @@ export type GatewayEnv = {
 export type GatewayDeps = {
   fetch: (request: Request) => Promise<Response>;
   now: () => number;
+  /** Structured server-side log line. Optional, so a test can omit or capture it. */
+  log?: (event: Record<string, unknown>) => void;
 };
 
 /** Matches the Edge Function's own cap, so the two never disagree on "too large". */
@@ -90,8 +94,8 @@ export const clientKeyOf = (request: Request): string => {
  *
  * The raw address is never written to KV - the counter store holds only a hash, so nothing
  * in it names a player (Server/README.md, "Privacy"). The salt is what makes that hash
- * one-way in practice; without `RATE_LIMIT_SALT` it degrades to a plain SHA-256 of an
- * address, so a deployment should always set it.
+ * one-way in practice, which is why `spendEdgeWindow` refuses to count without one instead
+ * of calling this with an empty salt.
  */
 export const clientBucketKey = async (
   address: string,
@@ -108,6 +112,53 @@ export const clientBucketKey = async (
 };
 
 /**
+ * Spends one request against the approximate per-IP fixed window, answering `429` when the
+ * client is over it and `null` when the request may proceed.
+ *
+ * A salt is what makes the counter key one-way, so without one this returns `null` without
+ * touching KV at all: the key would be a bare SHA-256 of an address, and the whole IPv4
+ * space is small enough to enumerate, so not counting is the lesser evil. The
+ * misconfiguration is logged rather than passed over silently, and everything that does not
+ * depend on the address still runs - the stateless guards in `createGateway`, and the two
+ * layers below it (the function's own window, the database counter in migration 010).
+ */
+const spendEdgeWindow = async (
+  env: GatewayEnv,
+  deps: GatewayDeps,
+  request: Request,
+): Promise<Response | null> => {
+  const salt = (env.RATE_LIMIT_SALT ?? "").trim();
+  if (salt === "") {
+    deps.log?.({ stage: "edge_rate_limit", outcome: "misconfigured", reason: "missing_salt" });
+    return null;
+  }
+
+  const windowSeconds = intEnv(env.EDGE_WINDOW_SECONDS, DEFAULT_EDGE_WINDOW_SECONDS);
+  const maxRequests = intEnv(env.EDGE_MAX_REQUESTS, DEFAULT_EDGE_MAX_REQUESTS);
+  const nowSeconds = Math.floor(deps.now() / 1000);
+  const windowIndex = Math.floor(nowSeconds / windowSeconds);
+  const key = await clientBucketKey(clientKeyOf(request), salt, windowIndex);
+
+  const seenRaw = await env.RATE_LIMIT.get(key);
+  const seen = Number(seenRaw ?? "0");
+  const counted = Number.isFinite(seen) ? seen : 0;
+  if (counted >= maxRequests) {
+    const retryAfter = Math.max(1, windowSeconds - (nowSeconds - windowIndex * windowSeconds));
+    return json(
+      { error: "rate limited", retry_after: retryAfter },
+      429,
+      { "Retry-After": String(retryAfter) },
+    );
+  }
+
+  // Cloudflare KV rejects an `expirationTtl` under 60s, so a window shorter than that is
+  // floored - otherwise the put throws and turns every forwarded request into a 500.
+  const ttl = Math.max(60, windowSeconds * 2);
+  await env.RATE_LIMIT.put(key, String(counted + 1), { expirationTtl: ttl });
+  return null;
+};
+
+/**
  * Builds the request handler from its bindings and seams.
  *
  * The counter is a fixed window keyed by a hash of the address plus the window index, so
@@ -115,7 +166,8 @@ export const clientBucketKey = async (
  * window have passed. KV is only eventually consistent, so this is an *approximate*
  * filter: it reliably stops a script, and the exact limits are enforced again inside the
  * function (migration 010). That trade is deliberate - the edge exists to shed volume, not
- * to be the source of truth.
+ * to be the source of truth. The window is also the only salted part: with no
+ * `RATE_LIMIT_SALT` the request is forwarded uncounted (see `spendEdgeWindow`).
  */
 export const createGateway =
   (env: GatewayEnv, deps: GatewayDeps) =>
@@ -129,29 +181,8 @@ export const createGateway =
       return json({ error: "payload too large" }, 413);
     }
 
-    const windowSeconds = intEnv(env.EDGE_WINDOW_SECONDS, DEFAULT_EDGE_WINDOW_SECONDS);
-    const maxRequests = intEnv(env.EDGE_MAX_REQUESTS, DEFAULT_EDGE_MAX_REQUESTS);
-    const nowSeconds = Math.floor(deps.now() / 1000);
-    const windowIndex = Math.floor(nowSeconds / windowSeconds);
-    const key = await clientBucketKey(
-      clientKeyOf(request), env.RATE_LIMIT_SALT ?? "", windowIndex,
-    );
-
-    const seenRaw = await env.RATE_LIMIT.get(key);
-    const seen = Number(seenRaw ?? "0");
-    const counted = Number.isFinite(seen) ? seen : 0;
-    if (counted >= maxRequests) {
-      const retryAfter = Math.max(1, windowSeconds - (nowSeconds - windowIndex * windowSeconds));
-      return json(
-        { error: "rate limited", retry_after: retryAfter },
-        429,
-        { "Retry-After": String(retryAfter) },
-      );
-    }
-    // Cloudflare KV rejects an `expirationTtl` under 60s, so a window shorter than that is
-    // floored - otherwise the put throws and turns every forwarded request into a 500.
-    const ttl = Math.max(60, windowSeconds * 2);
-    await env.RATE_LIMIT.put(key, String(counted + 1), { expirationTtl: ttl });
+    const throttled = await spendEdgeWindow(env, deps, request);
+    if (throttled) return throttled;
 
     // One more byte-count guard for a chunked body with no `Content-Length`.
     const body = await request.text();
@@ -176,6 +207,8 @@ export default {
     createGateway(env, {
       fetch: (outbound: Request) => fetch(outbound),
       now: () => Date.now(),
+      // The one line a deployer can alert on: it means the edge counter is not running.
+      log: (event: Record<string, unknown>) => console.log(JSON.stringify(event)),
     })(request),
 };
 

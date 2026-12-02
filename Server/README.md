@@ -158,7 +158,7 @@ The function is four modules, and that split is what makes it testable:
 | `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation, the rate-limit and gateway-secret checks, and the single `ingest_telemetry_batch` RPC the whole batch is handed to | `node --test` (29 tests) |
 | `functions/telemetry-ingest/rate_limit.ts` | the per-IP window and the global circuit breaker: how a client address is hashed, how a request is counted, and the `429` it answers with | `node --test` (11 tests) |
 | `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the `esm.sh` import, the `Deno.serve` call and the log sink | `deno check` |
-| `gateway/worker.ts` | the edge proxy in front of Supabase: the per-IP edge limit, the size guard, and the `X-Gateway-Secret` it stamps | `node --test` (6 tests) |
+| `gateway/worker.ts` | the edge proxy in front of Supabase: the per-IP edge limit, the size guard, and the `X-Gateway-Secret` it stamps | `node --test` (14 tests) |
 
 ```powershell
 node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"   # behaviour
@@ -247,8 +247,10 @@ so check the function logs right after enabling it.
 function salts and hashes the address into a bucket key (`hashedClientKey`), and the gateway
 stores `rl:<sha-256 of the address + RATE_LIMIT_SALT>:<window>`, so the counter table, the KV
 namespace and every log line hold only a hash. Set `RATE_LIMIT_SALT` on both (the same value
-is fine) — without it the gateway's key is a bare SHA-256 of an address, and the whole IPv4
-space is small enough to enumerate.
+is fine): it is what switches the limiter on in each layer, and on the gateway it is also what
+makes the stored key one-way. A deployment that omits it does **not** fall back to a bare
+SHA-256 of an address — the edge counter is skipped and the gateway logs `misconfigured`, the
+same line the function logs, which leaves the volume filtering to the layers below.
 
 Both the gateway and the secret are optional: with no gateway, requests reach the function
 directly and the function/database layers still enforce every limit. With a gateway, a

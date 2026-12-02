@@ -10,6 +10,8 @@
 // - a request under the window is forwarded with the `X-Gateway-Secret` stamped on it.
 // - the KV counter is keyed by a hash, so the client address is never stored, and a
 //   caller-supplied `X-Gateway-Secret` / `Host` is replaced or dropped on the way through.
+// - with no `RATE_LIMIT_SALT` the counter is skipped rather than keyed by a bare hash, and
+//   the misconfiguration is logged instead of being passed over silently.
 //
 // Run with:  node --test "Server/gateway/*.test.ts"
 
@@ -42,20 +44,27 @@ class FakeKv implements EdgeStore {
 
 type Outbound = { url: string; secret: string | null; host: string | null; body: string };
 
-/** A gateway whose clock and outbound fetch are driven by the test. */
+type LogEvent = Record<string, unknown>;
+
+/** A gateway whose clock, log sink and outbound fetch are driven by the test. */
 const gatewayFor = (
   options: { env?: Partial<GatewayEnv>; kv?: EdgeStore; outbound?: Outbound[]; now?: number } = {},
 ) => {
   const forwarded: Outbound[] = options.outbound ?? [];
   const kv = options.kv ?? new FakeKv();
+  const logs: LogEvent[] = [];
   const env: GatewayEnv = {
     SUPABASE_INGEST_URL: INGEST_URL,
     INGEST_GATEWAY_SECRET: "s3cret",
+    // A salt by default, because a gateway without one does not count at all: the tests
+    // that cover the unconfigured case pass `RATE_LIMIT_SALT: undefined` themselves.
+    RATE_LIMIT_SALT: "test-salt",
     RATE_LIMIT: kv,
     ...options.env,
   };
   const handler = createGateway(env, {
     now: () => options.now ?? 1_000_000,
+    log: (event: LogEvent) => logs.push(event),
     fetch: async (request: Request) => {
       forwarded.push({
         url: request.url,
@@ -66,7 +75,7 @@ const gatewayFor = (
       return new Response(JSON.stringify({ stored: { decisions: 0 } }), { status: 200 });
     },
   });
-  return { handler, kv, forwarded };
+  return { handler, kv, forwarded, logs };
 };
 
 const post = (body: unknown, headers: Record<string, string> = {}): Request =>
@@ -156,16 +165,47 @@ test("the counter is keyed by a hash, so KV never holds the client address", asy
 });
 
 test("the salt is what makes the stored key one-way", async () => {
-  const salted = new FakeKv();
-  await gatewayFor({ kv: salted, env: { RATE_LIMIT_SALT: "pepper" } })
+  const pepper = new FakeKv();
+  await gatewayFor({ kv: pepper, env: { RATE_LIMIT_SALT: "pepper" } })
     .handler(post({ events: [] }));
-  const unsalted = new FakeKv();
-  await gatewayFor({ kv: unsalted, env: { RATE_LIMIT_SALT: undefined } })
+  const paprika = new FakeKv();
+  await gatewayFor({ kv: paprika, env: { RATE_LIMIT_SALT: "paprika" } })
     .handler(post({ events: [] }));
 
   // Same address, same window: a different salt has to produce a different bucket, or the
   // salt would not be part of the hash at all.
-  assert.notEqual([...salted.store.keys()][0], [...unsalted.store.keys()][0]);
+  assert.notEqual([...pepper.store.keys()][0], [...paprika.store.keys()][0]);
+});
+
+test("no salt means no KV counter, not a counter keyed by a bare hash", async () => {
+  const kv = new FakeKv();
+  const { handler, forwarded, logs } = gatewayFor({ kv, env: { RATE_LIMIT_SALT: undefined } });
+
+  // Far past any window: not one of these is counted, because a key without the salt is a
+  // hash of an address the whole IPv4 space is small enough to enumerate.
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await handler(post({ events: [] }))).status, 200);
+  }
+
+  assert.equal(forwarded.length, 10);
+  assert.equal(kv.store.size, 0);
+  // The stateless part of the edge is unaffected: a gateway with no salt is still a proxy,
+  // and the function's own window and the database counter still enforce every limit.
+  assert.equal(forwarded[0].secret, "s3cret");
+  assert.deepEqual(logs[0], {
+    stage: "edge_rate_limit",
+    outcome: "misconfigured",
+    reason: "missing_salt",
+  });
+});
+
+test("a whitespace-only salt counts as no salt", async () => {
+  const kv = new FakeKv();
+  const { handler, logs } = gatewayFor({ kv, env: { RATE_LIMIT_SALT: "   " } });
+
+  assert.equal((await handler(post({ events: [] }))).status, 200);
+  assert.equal(kv.store.size, 0);
+  assert.equal(logs.length, 1);
 });
 
 test("a caller-supplied gateway secret cannot be smuggled through", async () => {
