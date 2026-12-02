@@ -78,6 +78,8 @@
   - `project` — compiles every script, verifies the generated symbol index in `Docs/` still matches the sources, replays a shipped seed (`res://Tools/simulate_runs.tscn -- --seeds 3`), renders the UI snapshots, and runs the gdUnit4 suite.
   - `review` — the second-pass review: `Tools/review_diff.gd` summarises the diff and posts it as one sticky pull-request comment. Advisory only (it never blocks a merge and never fails a fork build, which gets a read-only token); the branch-protection blockers stay `validate` and `Scripts and tests`.
   Errors/warnings are annotated inline on the PR, summarised on the job page, and the JUnit/HTML report is kept as the `gdunit4-reports` artifact. A red job means bad game data or a broken script — never merge past it.
+- **The deploy and the health poll are workflows too, and neither is a gate.** `.github/workflows/deploy_server.yml` applies the pending migrations and redeploys the Edge Function on a merge to `main` that touches `Server/supabase/`, and `.github/workflows/health_check.yml` runs `Server/check_health.sql` hourly and goes red on a critical finding — that red run *is* the alert (`Server/OPS_RUNBOOK.md` §4). Both print a `::notice::` and skip on a repository with no project configured, both read their credentials from repository variables and secrets and never from a file, and `Server/supabase/config.toml` is committed precisely because it holds no secret.
+
 - **Local pre-flight before pushing** (the same gates CI runs, all headless):
   - Validate data: `godot --headless --path . "res://Tools/validator.tscn" -- --strict`
   - Compile every script: `godot --headless --path . --script res://Tools/check_scripts.gd`

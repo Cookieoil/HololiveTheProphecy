@@ -174,6 +174,14 @@ text.
 psql -v ON_ERROR_STOP=1 -d "$DB" -f Server/check_health.sql
 ```
 
+`.github/workflows/health_check.yml` runs exactly that hourly against the hosted project and
+goes red on a critical finding, which is the alert - the run page carries the check lines. It
+needs one repository secret, `SUPABASE_DB_URL`: the **Session pooler** connection string from
+the project's Connect panel, because a GitHub runner has no IPv6 route and a newer project's
+direct `db.<ref>.supabase.co` host resolves to IPv6 only. A repository without the secret
+skips the run with a notice rather than failing. Key a pager on the run status, or run the
+command above from any cron that can reach the database.
+
 | check | severity | fires when |
 | --- | --- | --- |
 | `ingest_stalled` | critical | no run in the window while the window before it had some — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet) |

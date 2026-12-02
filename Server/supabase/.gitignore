@@ -1,0 +1,8 @@
+# Supabase CLI local state. `supabase link` writes the linked project ref into .temp/ and
+# branch state lands in .branches/ - both name one environment, so neither belongs in the
+# repository. The root .gitignore already covers .env; it is repeated here so the rule
+# travels with the directory that needs it.
+.temp/
+.branches/
+.env
+.env.*
