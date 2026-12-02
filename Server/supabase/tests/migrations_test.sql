@@ -359,16 +359,23 @@ begin
         raise exception '007: telemetry_turns.received_at must default to now()';
     end if;
 
+    -- This script is one transaction, so `now()` is frozen at transaction_timestamp() and
+    -- a stamp rewritten to now() would read back unchanged - the assertion would pass on a
+    -- column that had in fact been overwritten. Backdate the row first, so the old value
+    -- survives only if nothing touches it.
+    update telemetry_runs set received_at = received - interval '10 minutes'
+     where run_id = '00000000-0000-4000-8000-0000000000a1';
+
     -- The ingest never names the column, so the ON CONFLICT DO UPDATE a run's end half
-    -- sends must leave the original stamp alone instead of moving it to "now".
+    -- sends must leave the stamp alone instead of rewriting it.
     insert into telemetry_runs (run_id, total_decisions)
     values ('00000000-0000-4000-8000-0000000000a1', 41)
     on conflict (run_id) do update set total_decisions = excluded.total_decisions;
     select received_at into reingested
       from telemetry_runs where run_id = '00000000-0000-4000-8000-0000000000a1';
-    if reingested is distinct from received then
-        raise exception '007: an upsert of other columns must not move received_at (% -> %)',
-            received, reingested;
+    if reingested is distinct from received - interval '10 minutes' then
+        raise exception '007: an upsert of other columns must not rewrite received_at (want %, got %)',
+            received - interval '10 minutes', reingested;
     end if;
 end $$;
 
