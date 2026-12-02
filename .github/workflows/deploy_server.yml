@@ -107,19 +107,27 @@ jobs:
       # `db push` rests on, and the first thing to read when the two disagree. The migrations
       # are named 001..017, and the CLI's own parser (`^([0-9]+)_(.*)\.sql$`) is what turns
       # that prefix into the version it compares.
+      #
+      # `--remote` on every command that reaches the database, because the CLI defaults to a
+      # *local* stack: without it `db push` dials 127.0.0.1:54322 and dies on ECONNREFUSED
+      # telling the runner to start Docker. `--linked` is the old spelling of this flag and
+      # 3.5.0 warns that v4 removes it.
       - name: Show the migrations
         if: steps.config.outputs.configured == 'true'
-        run: supabase migration list --linked
+        run: supabase migration list --remote
 
-      # `--yes` because there is no TTY: the CLI also confirms its security warnings (RLS and
-      # friends) before applying, and an unanswered prompt in CI is a hung job, not a red one.
+      # `--remote` targets the linked project - see the note above. `--yes` because there is
+      # no TTY: the CLI also confirms its security warnings (RLS and friends) before applying,
+      # and an unanswered prompt in CI is a hung job, not a red one. The database password
+      # comes from SUPABASE_DB_PASSWORD, which the CLI reads itself.
       - name: Apply the migrations
         if: steps.config.outputs.configured == 'true'
-        run: supabase db push --yes
+        run: supabase db push --yes --remote
 
       # The JWT check comes from Server/supabase/config.toml
       # ([functions.telemetry-ingest] verify_jwt = true), so the deployed setting is the one
       # the repository declares rather than the default of the command that happened to run.
+      # `functions deploy` takes no `--remote`: it is remote-only and uses the linked project.
       - name: Deploy the Edge Function
         if: steps.config.outputs.configured == 'true'
         run: supabase functions deploy telemetry-ingest
