@@ -1140,7 +1140,7 @@ do $$
 declare
     report   jsonb;
     kept     int;
-    verbose  int;
+    verbose_decisions int;
     buckets  int;
     balances int;
 begin
@@ -1165,9 +1165,9 @@ begin
     if kept <> 6 then
         raise exception '011: a dry run must not delete anything, got % runs left', kept;
     end if;
-    select count(*) into verbose from telemetry_decisions where offered_options is not null;
-    if verbose <> 3 then
-        raise exception '011: a dry run must not compact anything, got % verbose decisions', verbose;
+    select count(*) into verbose_decisions from telemetry_decisions where offered_options is not null;
+    if verbose_decisions <> 3 then
+        raise exception '011: a dry run must not compact anything, got % verbose decisions', verbose_decisions;
     end if;
     select count(*) into buckets from telemetry_rate_limits where bucket_key = '011-bucket';
     if buckets <> 1 then
