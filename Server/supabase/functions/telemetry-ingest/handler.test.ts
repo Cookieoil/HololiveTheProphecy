@@ -16,13 +16,16 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createIngestHandler, MAX_BATCH } from "./handler.ts";
+import { createIngestHandler, MAX_BATCH, MAX_BODY_BYTES } from "./handler.ts";
 import type { DbClient, IngestDeps, UpsertOptions } from "./handler.ts";
 import { SCHEMA_VERSION } from "./rows.ts";
 import type { Event, Row } from "./rows.ts";
 
 const RUN_ID = "11111111-2222-3333-4444-555555555555";
 const URL = "https://fn.invalid/functions/v1/telemetry-ingest";
+
+/** The ISO-8601 string an event's unix-seconds `t` must be stored as. */
+const iso = (seconds: number): string => new Date(seconds * 1000).toISOString();
 
 const runStarted = (): Event => ({
   type: "run_started",
@@ -181,9 +184,14 @@ const CONFIGURED: Record<string, string | undefined> = {
   SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
 };
 
-const deps = (db: FakeDb, env: Record<string, string | undefined> = CONFIGURED): IngestDeps => ({
+const deps = (
+  db: FakeDb,
+  env: Record<string, string | undefined> = CONFIGURED,
+  log?: (event: Record<string, unknown>) => void,
+): IngestDeps => ({
   getEnv: (name: string) => env[name],
   createDb: () => db.asClient(),
+  ...(log ? { log } : {}),
 });
 
 const post = (events: unknown): Request =>
@@ -244,6 +252,43 @@ test("an oversized batch is refused", async () => {
   assert.equal(db.calls.length, 0);
 });
 
+test("an over-large body is refused before it is parsed", async () => {
+  const db = new FakeDb();
+  // The anon key ships in the client, so the endpoint is reachable by anyone: a body
+  // past MAX_BODY_BYTES is turned away instead of being read into memory and parsed.
+  const request = new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ events: [], padding: "x".repeat(MAX_BODY_BYTES + 1) }),
+  });
+  const response = await createIngestHandler(deps(db))(request);
+  assert.equal(response.status, 413);
+  assert.equal(await errorOf(response), "payload too large");
+  assert.equal(db.calls.length, 0);
+});
+
+test("a stored batch is logged with its counts", async () => {
+  const db = new FakeDb();
+  const logged: Record<string, unknown>[] = [];
+  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(
+    post([runStarted(), decision()]),
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(logged, [
+    {
+      stage: "stored",
+      events: 2,
+      balance_versions: 1,
+      run_skeletons: 0,
+      run_starts: 1,
+      run_ends: 0,
+      turn_starts: 0,
+      turn_ends: 0,
+      decisions: 1,
+    },
+  ]);
+});
+
 test("the tables are written in the documented order", async () => {
   const db = new FakeDb();
   const response = await createIngestHandler(deps(db))(
@@ -283,11 +328,11 @@ test("one run split across two batches keeps every column", async () => {
   assert.equal(run.run_seed, 4242);
   assert.equal(run.player_anon_id, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
   assert.deepEqual(run.flags, { exp: true });
-  assert.equal(run.started_at, 100);
+  assert.equal(run.started_at, iso(100));
   // ...and the end half still landed.
   assert.equal(run.victory, true);
   assert.equal(run.end_reason, "final_wave_cleared");
-  assert.equal(run.ended_at, 200);
+  assert.equal(run.ended_at, iso(200));
 
   const turn = db.row("telemetry_turns", `${RUN_ID}|0`);
   assert.equal(turn.ally_hp_pct_start, 0.8);
@@ -297,15 +342,25 @@ test("one run split across two batches keeps every column", async () => {
   assert.deepEqual(turn.enemy_damage_json, [{ enemy_id: "normal_enemy" }]);
 });
 
-test("a database error aborts the batch with a 500 and stops the pipeline", async () => {
+test("a database error is logged but not leaked to the client", async () => {
   const db = new FakeDb();
   db.failOn = "telemetry_turns";
-  const response = await createIngestHandler(deps(db))(
+  const logged: Record<string, unknown>[] = [];
+  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(
     post([runStarted(), turnStarted(0), runEnded(), decision()]),
   );
 
+  // The client gets a generic message; the real one names a table and a constraint, and
+  // the client is holding the public anon key.
   assert.equal(response.status, 500);
-  assert.equal(await errorOf(response), "write failed: telemetry_turns");
+  assert.equal(await errorOf(response), "ingest failed");
+  // The real error is still recorded server-side, where an operator can read it.
+  assert.deepEqual(logged, [{
+    stage: "write",
+    table: "telemetry_turns",
+    message: "write failed: telemetry_turns",
+    events: 4,
+  }]);
   // The writes before the failure ran; nothing after it did.
   assert.deepEqual(db.calls.map((call) => call.table), [
     "balance_versions",
@@ -365,5 +420,5 @@ test("a run start that arrives after the end half still fills in the start colum
   assert.deepEqual(run.flags, { exp: true });
   // ...without touching the result the end half already wrote.
   assert.equal(run.victory, true);
-  assert.equal(run.ended_at, 200);
+  assert.equal(run.ended_at, iso(200));
 });

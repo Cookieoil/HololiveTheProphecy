@@ -27,5 +27,8 @@ Deno.serve(
     // free of supabase-js generics and the rest of the function testable with a fake.
     createDb: (url: string, key: string) =>
       createClient(url, key, { auth: { persistSession: false } }) as unknown as DbClient,
+    // One JSON line per batch: the summary a stored batch carries, or the real error a
+    // generic 500 hides from the client. Deno's console goes to the function logs.
+    log: (event: Record<string, unknown>) => console.log(JSON.stringify(event)),
   }),
 );

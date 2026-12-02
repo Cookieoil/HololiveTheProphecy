@@ -13,6 +13,7 @@ import { test } from "node:test";
 import {
   collectBatch,
   decisionRow,
+  MAX_JSON_CHARS,
   runEndRow,
   runStartRow,
   SCHEMA_VERSION,
@@ -246,4 +247,39 @@ test("a decision with neither an offer nor prompts stores nothing", () => {
     event_id: "eeeeeeee-0000-0000-0000-000000000000",
   };
   assert.equal(decisionRow(bare).offered_options, null);
+});
+
+test("a timestamp is stored as the ISO-8601 string a timestamptz column takes", () => {
+  // The recorder stamps `t` with unix seconds (a float); a JSON number handed to a
+  // timestamptz column's input function is rejected, so it must travel as ISO-8601.
+  assert.equal(runStartRow(RUN_ID, runStarted()).started_at, new Date(100 * 1000).toISOString());
+  assert.equal(runEndRow(RUN_ID, runEnded()).ended_at, new Date(200 * 1000).toISOString());
+  assert.equal(decisionRow(decision()).recorded_at, new Date(150 * 1000).toISOString());
+});
+
+test("an event whose run id is not a uuid is dropped", () => {
+  // run_id is a uuid column: a malformed one is a Postgres error (22P02), which reaches
+  // the client as a 500 it retries forever - dropped at the door instead.
+  const rows = collectBatch([{ ...runStarted(), run_id: "not-a-uuid" }]);
+  assert.equal(rows.runStarts.length, 0);
+  assert.equal(rows.runSkeletons.length, 0);
+  assert.equal(rows.balance.length, 0);
+});
+
+test("a decision whose event id is not a uuid is dropped", () => {
+  const rows = collectBatch([{ ...decision(), event_id: "nope" }]);
+  assert.equal(rows.decisions.length, 0);
+});
+
+test("a non-uuid player id is nulled rather than sent to a uuid column", () => {
+  const row = runStartRow(RUN_ID, { ...runStarted(), player_anon_id: "not-a-uuid" });
+  assert.equal(row.player_anon_id, null);
+  // ...and the rest of the start row is untouched.
+  assert.equal(row.balance_hash, "hash-a");
+});
+
+test("a json field larger than the cap is dropped, not stored", () => {
+  const huge = { blob: "x".repeat(MAX_JSON_CHARS + 1) };
+  assert.equal(decisionRow({ ...decision(), chosen: huge }).chosen_payload, null);
+  assert.equal(runStartRow(RUN_ID, { ...runStarted(), config: huge }).config_snapshot, null);
 });
