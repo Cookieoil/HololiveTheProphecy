@@ -1,4 +1,4 @@
--- Executes migrations 001-015 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-016 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -47,7 +47,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-015 did not create the view %', view_name;
+            raise exception 'migrations 001-016 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -1323,7 +1323,9 @@ end $$;
 -- A prune nobody runs does not bound the store, and the runbook used to tell a maintainer
 -- to create the job by hand - a step that leaves no trace in the repository, so "is
 -- retention actually running?" had no answer a reviewer could check. 013 makes the job part
--- of the chain, and this section asserts the job really exists and really runs daily.
+-- of the chain, and this section asserts the job really exists. 016 supersedes 013's daily
+-- interval with an hourly one, so what is asserted here is the schedule in force after the whole
+-- chain has been applied - the schedule the store is actually swept on.
 --
 -- pg_cron is a Supabase-managed extension, so a plain PostgreSQL (this test) has neither the
 -- extension nor the `cron` schema, and 013 is a deliberate no-op there. The assertion is
@@ -1344,8 +1346,8 @@ begin
     if scheduled is null then
         raise exception '013 did not schedule the telemetry-retention job';
     end if;
-    if scheduled <> '0 3 * * *' then
-        raise exception '013: telemetry-retention must run daily at 03:00, got %', scheduled;
+    if scheduled <> '0 * * * *' then
+        raise exception '013/016: telemetry-retention must run hourly, got %', scheduled;
     end if;
 end $$;
 
@@ -1670,8 +1672,8 @@ declare
 begin
     select string_agg(check_name, ',' order by check_name) into names
       from public.check_telemetry_health();
-    if names is distinct from 'clock_skew,debug_share,ingest_stalled,retention_scheduled,storage_growth' then
-        raise exception '015: the report should carry the five named checks, got %', coalesce(names, '(nothing)');
+    if names is distinct from 'clock_skew,debug_share,ingest_stalled,retention_ran,retention_scheduled,storage_growth' then
+        raise exception '015/016: the report should carry the six named checks, got %', coalesce(names, '(nothing)');
     end if;
 
     select string_agg(distinct severity, ',') into bad
@@ -1688,5 +1690,81 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-015 made it.
+-- ===========================================================================
+-- 11. The retention sweep keeps up, and the health check notices when it does not (016).
+--
+-- Two failures 011-015 could not see: a prune whose per-call bound is smaller than the daily
+-- arrival rate (the store grows while every check stays green), and a scheduled job that is
+-- *failing* rather than missing. 016 reschedules the job hourly, adds the partial indexes the
+-- compaction scans need, and adds the `retention_ran` check.
+-- ===========================================================================
+do $$
+declare
+    def text;
+begin
+    -- The compaction scans select the rows that still carry their verbose JSONB, so the indexes
+    -- are part of what 016 promises rather than an optional optimisation.
+    foreach def in array array['telemetry_decisions_verbose_idx', 'telemetry_turns_verbose_idx'] loop
+        if to_regclass('public.' || def) is null then
+            raise exception '016 did not create %', def;
+        end if;
+        -- A *partial* index: a plain one over every row would not be the bounded scan the schema
+        -- documents, and it would not shrink as the compaction proceeds.
+        if not exists (
+            select 1 from pg_index i
+              join pg_class c on c.oid = i.indexrelid
+             where c.relname = def and i.indpred is not null
+        ) then
+            raise exception '016: % must be a partial index (it has no predicate)', def;
+        end if;
+    end loop;
+end $$;
+
+-- The new check reports on every call, whether or not it can see a run: a check that only speaks
+-- when it is angry cannot be told apart from one that stopped running. On a plain PostgreSQL
+-- there is no `cron.job_run_details`, so this asserts the quiet, honest branch.
+do $$
+declare
+    sev        text;
+    v_observed text;
+begin
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'retention_ran';
+    if sev is null then
+        raise exception '016: check_telemetry_health must report a retention_ran check';
+    end if;
+    if sev <> 'ok' then
+        raise exception '016: retention_ran must be quiet where no run is recorded, got %', sev;
+    end if;
+    if v_observed is null or v_observed = '' then
+        raise exception '016: a quiet check must still say what it saw';
+    end if;
+end $$;
+
+-- The health function still runs as the caller and is still not executable by PUBLIC after the
+-- `create or replace` that added the check. Replacing a function keeps its ACL, so this is the
+-- assertion that would catch a future signature change quietly handing out a fresh default.
+do $$
+declare
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint)');
+    public_execute int;
+begin
+    if fn is null then
+        raise exception '016 left no public.check_telemetry_health(int, int, numeric, bigint)';
+    end if;
+    if (select prosecdef from pg_proc where oid = fn) then
+        raise exception '016: check_telemetry_health must still run with the caller privileges';
+    end if;
+    select count(*) into public_execute
+      from pg_proc p
+      cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+     where p.oid = fn
+       and acl.grantee = 0
+       and acl.privilege_type = 'EXECUTE';
+    if public_execute > 0 then
+        raise exception '016: PUBLIC must not hold EXECUTE on check_telemetry_health';
+    end if;
+end $$;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-016 made it.
 rollback;

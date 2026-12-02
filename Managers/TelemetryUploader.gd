@@ -42,6 +42,19 @@ const ENDPOINT_SETTING: String = "telemetry/endpoint"
 const ANON_KEY_SETTING: String = "telemetry/anon_key"
 ## Events per POST; the Edge function rejects larger batches.
 const MAX_EVENTS: int = 500
+## The largest request body the client will build, in UTF-8 bytes. The Edge function and the
+## edge gateway both refuse a body past their own `MAX_BODY_BYTES` (1 MiB) with a `413`, and
+## `_is_transient` reads a `413` as permanently undeliverable - so one oversized batch would
+## park a whole run in `REJECTED_DIR` and never retry it. This cap sits below the server's so
+## the two can never disagree: a run is split by `MAX_EVENTS` and by this budget, whichever
+## binds first. A single event larger than the budget still gets its own batch, so the split
+## is a bound and never a rejection.
+const MAX_BATCH_BYTES: int = 786432
+## The `{"events":[...]}` envelope, charged to `MAX_BATCH_BYTES` so the budget bounds the bytes
+## that go on the wire rather than the events alone.
+const BATCH_ENVELOPE_BYTES: int = 16
+## The comma the serialiser puts between two events in the array.
+const BATCH_SEPARATOR_BYTES: int = 1
 const REQUEST_TIMEOUT: float = 20.0
 ## Seconds to wait before retrying the outbox after a failed drain, and the ceiling
 ## the exponential backoff climbs to.
@@ -83,6 +96,9 @@ var archive_keep: int = ARCHIVE_KEEP
 var rejected_keep: int = REJECTED_KEEP
 ## How many undelivered runs the outbox keeps (see OUTBOX_KEEP).
 var outbox_keep: int = OUTBOX_KEEP
+## The POST byte budget (see MAX_BATCH_BYTES); a suite lowers it instead of building hundreds
+## of kilobytes of events to prove a run is split by size.
+var max_batch_bytes: int = MAX_BATCH_BYTES
 ## Fraction of the exponential backoff that is randomised (see RETRY_JITTER). A suite sets it
 ## to 0 so the deterministic backoff assertions stay exact.
 var retry_jitter: float = RETRY_JITTER
@@ -301,11 +317,26 @@ func _read_batches(path: String) -> Array:
 		if parsed is Dictionary:
 			events.append(parsed)
 	file.close()
+	return _split_batches(events)
+
+
+func _split_batches(events: Array) -> Array:
 	var batches: Array = []
-	var index: int = 0
-	while index < events.size():
-		batches.append(events.slice(index, mini(index + MAX_EVENTS, events.size())))
-		index += MAX_EVENTS
+	var current: Array = []
+	var current_bytes: int = BATCH_ENVELOPE_BYTES
+	for event: Variant in events:
+		var event_bytes: int = JSON.stringify(event).to_utf8_buffer().size()
+		var separator: int = BATCH_SEPARATOR_BYTES if not current.is_empty() else 0
+		if not current.is_empty() and (current.size() >= MAX_EVENTS
+				or current_bytes + separator + event_bytes > max_batch_bytes):
+			batches.append(current)
+			current = []
+			current_bytes = BATCH_ENVELOPE_BYTES
+			separator = 0
+		current.append(event)
+		current_bytes += separator + event_bytes
+	if not current.is_empty():
+		batches.append(current)
 	return batches
 
 
