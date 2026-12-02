@@ -1,0 +1,111 @@
+# .github/workflows/deploy_server.yml
+name: Deploy Server
+
+# Continuous deployment for the telemetry server. A merge to main that touches
+# Server/supabase/ applies the pending migrations and redeploys the Edge Function, so the
+# deployed schema and the deployed function are the ones the merge was validated with - the
+# `validate` job has already applied 001-017 to a real PostgreSQL, and this is the same
+# chain against the real project.
+#
+# It skips, loudly, on a repository that has not been given a project. The credentials are
+# per-environment and are not in the repository (gitleaks walks every commit), so with none
+# of them set there is nowhere to deploy to - and a job that fails red on every merge is a
+# job everyone learns to ignore. Configure once, under Settings -> Secrets and variables ->
+# Actions:
+#
+#   variable  SUPABASE_PROJECT_REF      the project ref (Variables tab)
+#   secret    SUPABASE_ACCESS_TOKEN     a `supabase login` personal access token
+#   secret    SUPABASE_DB_PASSWORD      the project's database password
+#
+# The Cloudflare edge gateway is deliberately NOT deployed here: `wrangler.toml` is
+# per-zone (a route pattern, a KV namespace id, a ratelimit namespace id) and is not
+# committed, so the gateway stays a manual `wrangler deploy`.
+# Server/gateway/wrangler.toml.example is the template and Server/README.md is the steps.
+#
+# Actions are pinned to commit SHAs on purpose: a moving major tag is a supply chain risk.
+# The trailing comment records the version each SHA was verified at.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Server/supabase/**"
+      - ".github/workflows/deploy_server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a deploy part-way: a cancelled `db push` leaves a half-applied chain, and the
+# next run would have to work out where it stopped. Queue behind it instead.
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+jobs:
+  supabase:
+    name: Deploy migrations and the Edge Function
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A job-level `if:` cannot read the `secrets` context, so the gate is a step and every
+      # real step below keys on its output. An unconfigured repository gets a notice rather
+      # than a red run.
+      - name: Check configuration
+        id: config
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "${SUPABASE_PROJECT_REF}" ] || missing="${missing} SUPABASE_PROJECT_REF(variable)"
+          [ -n "${SUPABASE_ACCESS_TOKEN}" ] || missing="${missing} SUPABASE_ACCESS_TOKEN(secret)"
+          [ -n "${SUPABASE_DB_PASSWORD}" ] || missing="${missing} SUPABASE_DB_PASSWORD(secret)"
+          if [ -n "${missing}" ]; then
+            echo "::notice::Nothing to deploy to - not configured:${missing}"
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Pinned to the CLI version the deploy was verified against, not a floating range: the
+      # migration and function commands below are the CLI's interface, and the pin is what
+      # holds that interface still. Bump it deliberately, with a run to check the commands.
+      - name: Setup Supabase CLI
+        if: steps.config.outputs.configured == 'true'
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
+        with:
+          version: 3.5.0
+
+      # The ref comes from the variable rather than a committed file: it names one
+      # environment, and `supabase link` caches it in .temp/ (gitignored).
+      - name: Link the project
+        if: steps.config.outputs.configured == 'true'
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+
+      # What the CLI reads locally next to what the project already has - the evidence a
+      # `db push` rests on, and the first thing to read when the two disagree. The migrations
+      # are named 001..017, and the CLI's own parser (`^([0-9]+)_(.*)\.sql$`) is what turns
+      # that prefix into the version it compares.
+      - name: Show the migrations
+        if: steps.config.outputs.configured == 'true'
+        run: supabase migration list --linked
+
+      # `--yes` because there is no TTY: the CLI also confirms its security warnings (RLS and
+      # friends) before applying, and an unanswered prompt in CI is a hung job, not a red one.
+      - name: Apply the migrations
+        if: steps.config.outputs.configured == 'true'
+        run: supabase db push --yes
+
+      # The JWT check comes from Server/supabase/config.toml
+      # ([functions.telemetry-ingest] verify_jwt = true), so the deployed setting is the one
+      # the repository declares rather than the default of the command that happened to run.
+      - name: Deploy the Edge Function
+        if: steps.config.outputs.configured == 'true'
+        run: supabase functions deploy telemetry-ingest

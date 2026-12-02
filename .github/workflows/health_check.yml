@@ -1,0 +1,95 @@
+# .github/workflows/health_check.yml
+name: Telemetry Health Check
+
+# The alerting half of Server/OPS_RUNBOOK.md section 4. `public.check_telemetry_health()`
+# (migration 015) turns the v_ops_* numbers into verdicts against named thresholds, and
+# Server/check_health.sql raises an exception - a non-zero psql exit - when any of them is
+# `critical`. So this job going red *is* the alert: nothing parses text, and a monitor can
+# key on the run status the same way.
+#
+# It is deliberately NOT a CI gate. It reads a live deployment's data, and on an empty
+# database every check is legitimately quiet, so a green run on a pull request would prove
+# nothing. A schedule is the trigger that can see "the ingest stopped three hours ago",
+# which is the failure the runbook cannot catch on its own.
+#
+# Configure one secret, `SUPABASE_DB_URL`, under Settings -> Secrets and variables ->
+# Actions: the connection string from the project's Connect panel, password already in it.
+# Take the **Session pooler** URI rather than the direct `db.<ref>.supabase.co` host - a
+# GitHub runner has no IPv6 route, and a newer project's direct host resolves to IPv6 only.
+on:
+  schedule:
+    # Hourly, at :17. Off the hour on purpose: the deploy runs on a merge, the retention
+    # sweep runs on the hour inside the database, and nothing needs to queue behind either.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health-check
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: Poll the telemetry store
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A job-level `if:` cannot read the `secrets` context, so the gate is a step. An
+      # unconfigured repository gets a notice instead of a red run every hour.
+      - name: Check configuration
+        id: config
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_DB_URL}" ]; then
+            echo "::notice::SUPABASE_DB_URL is not set - skipping the health check."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # psql is what check_health.sql is written for and the runner image already ships the
+      # client; install it only if a future image drops it.
+      - name: Ensure psql
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql --version
+
+      # Exits non-zero on a critical finding, which is what makes the red run the alert. The
+      # notices it prints on the way - one line per check, healthy or not, so a check that
+      # stopped running is visible too - are kept for the summary below.
+      - name: Poll the health checks
+        if: steps.config.outputs.configured == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -d "$SUPABASE_DB_URL" -f Server/check_health.sql 2>&1 | tee health.log
+
+      # The check lines land on the run's own page, so a red run says what fired without
+      # anyone opening the raw log.
+      - name: Summarise
+        if: always() && steps.config.outputs.configured == 'true'
+        run: |
+          if [ -f health.log ]; then
+            {
+              echo '### Telemetry health'
+              echo ''
+              echo '```'
+              cat health.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

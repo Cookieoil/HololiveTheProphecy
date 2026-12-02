@@ -1,0 +1,32 @@
+# Supabase CLI project configuration.
+#
+# `supabase init` writes this file, and it is committed because a deploy is otherwise
+# whatever the deploying machine happens to hold. `supabase db push` takes the migration
+# order from migrations/ - the CLI parses a filename with `^([0-9]+)_(.*)\.sql$`, so the
+# 001..017 prefixes are the versions it compares against the project's history table - and
+# `supabase functions deploy` takes the per-function settings below.
+#
+# The project *ref* is deliberately absent: it names one environment, `supabase link`
+# supplies it, and the CLI caches it in .temp/ (gitignored). The deploy workflow passes it
+# from a repository variable - see .github/workflows/deploy_server.yml.
+#
+# Never put a secret in this file. It is committed, and gitleaks walks every commit.
+
+# The local stack's identity. `supabase init` would default this to the containing
+# directory's name ("supabase"), which every project on a machine would then share.
+project_id = "hololive-the-prophecy"
+
+# The telemetry ingest Edge Function.
+#
+# `verify_jwt = true` is the CLI's default and is stated anyway, because it is
+# load-bearing: the client sends the shipped anon key as both `apikey` and
+# `Authorization: Bearer` (Managers/TelemetryUploader.gd), and the anon key *is* a JWT, so
+# the verified deployment accepts it without `--no-verify-jwt`. Declaring it here means the
+# deployed check is the one the repository states rather than the default of whichever
+# command line happened to run.
+#
+# The other keys the CLI knows (enabled, entrypoint, import_map, static_files, env) are left
+# at their defaults: the function is index.ts in its own directory, and its secrets are set
+# with `supabase secrets set`, never in a committed file.
+[functions.telemetry-ingest]
+verify_jwt = true

@@ -72,6 +72,9 @@ balance number.
 
 ```
 Server/supabase/
+  config.toml                            # the CLI project config: `supabase db push` and
+                                         # `functions deploy` read it, and it states the Edge
+                                         # Function's verify_jwt = true
   migrations/001_telemetry_tables.sql    # tables + indexes + RLS
   migrations/002_analytics_views.sql     # v_skill_pick_rates, v_ultimate_rates,
                                          # v_card_rates, v_chose_instead,
@@ -140,14 +143,23 @@ Deploy:
 cd Server
 supabase link --project-ref <ref>
 supabase db push                                     # applies every migration in order
-supabase functions deploy telemetry-ingest           # JWT-verified, the default
-supabase functions deploy telemetry-ingest --no-verify-jwt   # only if you gate client-side
+supabase functions deploy telemetry-ingest           # JWT-verified - config.toml says so
 ```
 
-The client sends the anon key as **both** `apikey` and `Authorization: Bearer`
+`supabase/config.toml` is committed, so the function's JWT check is the one the repository
+declares rather than a flag on the command line: `[functions.telemetry-ingest]` with
+`verify_jwt = true` is the CLI's default stated explicitly, and it is what the client
+satisfies. The client sends the anon key as **both** `apikey` and `Authorization: Bearer`
 (`Managers/TelemetryUploader.gd`), which are the two headers Supabase's gateway and the
-Edge function's JWT check read, so the default JWT-verified deployment accepts it without
-the `--no-verify-jwt` flag.
+Edge function's JWT check read, and the anon key is itself a JWT. The only reason to deploy
+with `--no-verify-jwt` is an endpoint gated somewhere else - a private network or a proxy
+that authenticates - and there is no such gate here.
+
+That deploy also runs on its own: `.github/workflows/deploy_server.yml` applies the pending
+migrations and redeploys the function on every merge to `main` that touches
+`Server/supabase/`. It prints a notice instead of failing on a repository with no project
+configured; its header lists the one repository variable and two secrets it reads, all of
+them per-environment and none of them in the repository.
 
 The Edge function no longer writes tables one at a time: it hands the whole batch to
 `public.ingest_telemetry_batch` (migration `009`), which writes the sections inside **one
@@ -381,6 +393,11 @@ makes it usable from cron, CI or a monitor: the alert keys on the process status
 parsing text. The thresholds are parameters with defaults, exactly like
 `prune_telemetry_data`'s windows, so an operator can tighten one call without a migration. See
 `Server/OPS_RUNBOOK.md` §4.
+
+`.github/workflows/health_check.yml` is that cron, so nobody has to remember it: it runs the
+same file hourly against the project and goes red on a critical finding, which is the alert.
+It reads one secret, `SUPABASE_DB_URL` - the **Session pooler** connection string from the
+project's Connect panel - and prints a notice instead of failing where it is not set.
 
 ## Testing the migrations
 
