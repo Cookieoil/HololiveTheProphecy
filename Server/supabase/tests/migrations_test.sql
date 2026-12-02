@@ -1,4 +1,4 @@
--- Executes migrations 001-008 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-009 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -111,6 +111,41 @@ begin
                 raise exception '008: view % must run with security_invoker so RLS applies', view_name;
             end if;
         end loop;
+    end if;
+end $$;
+
+-- ===========================================================================
+-- 1c. The batch ingest function exists, runs as the caller, and is not public (009).
+--
+-- The Edge Function calls public.ingest_telemetry_batch instead of writing seven times.
+-- It must run with the *caller's* privileges (the service role already bypasses RLS), and
+-- it must NOT be executable by PUBLIC - Supabase publishes every public function under
+-- /rest/v1/rpc, so an anon-key holder reaching it directly would skip the Edge Function's
+-- 1 MiB body cap, its 500 event cap and every rows.ts bound, and write straight to tables.
+-- ===========================================================================
+do $$
+declare
+    fn             oid := to_regprocedure('public.ingest_telemetry_batch(jsonb)');
+    public_execute int;
+begin
+    if fn is null then
+        raise exception '009 did not create public.ingest_telemetry_batch(jsonb)';
+    end if;
+
+    if (select prosecdef from pg_proc where oid = fn) then
+        raise exception '009: ingest_telemetry_batch must run with the caller privileges (security invoker)';
+    end if;
+
+    -- acldefault('f', owner) is the default a function starts with (owner + PUBLIC), so a
+    -- missing revoke (a NULL proacl) is caught just like an explicit PUBLIC grant.
+    select count(*) into public_execute
+      from pg_proc p
+      cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+     where p.oid = fn
+       and acl.grantee = 0
+       and acl.privilege_type = 'EXECUTE';
+    if public_execute > 0 then
+        raise exception '009: PUBLIC must not hold EXECUTE on ingest_telemetry_batch';
     end if;
 end $$;
 
@@ -649,5 +684,242 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-008 made it.
+-- ===========================================================================
+-- 6. The batch ingest is one transaction, and each half of a record lands once (009).
+--
+-- The Edge Function no longer writes seven times; it hands the whole batch to
+-- public.ingest_telemetry_batch, which writes the sections in order and seals each half
+-- of a record with a server stamp. Two things have to be true for that to be safe, and
+-- both are asserted here because neither is visible in a diff:
+--
+--   * a replayed half (the same run_id or turn, a second time) must NOT overwrite what
+--     landed first - otherwise anyone holding the public anon key could rewrite a
+--     finished run;
+--   * a failure part-way through must roll the whole batch back, so a partial batch can
+--     never leave a run without its seed, or a turn without its outcome.
+-- ===========================================================================
+do $$
+declare
+    stored      jsonb;
+    stored2     jsonb;
+    run_hash    text;
+    seed_value  bigint;
+    run_victory boolean;
+    reason_text text;
+    dice        int;
+    damage      int;
+    found       int;
+    flags_text  jsonb;
+    debug_flag  boolean;
+    lineup_arr  text[];
+begin
+    -- One batch: a run's start and end, a turn's start and end, a balance row and a
+    -- decision - written through the RPC exactly as the Edge Function would.
+    stored := public.ingest_telemetry_batch(jsonb_build_object(
+        'balance_versions', jsonb_build_array(jsonb_build_object(
+            'balance_hash', 'bal_rpc', 'game_version', '0.1', 'config_snapshot', '{}'::jsonb)),
+        'run_skeletons', '[]'::jsonb,
+        'run_starts', jsonb_build_array(jsonb_build_object(
+            'run_id', '00000000-0000-4000-8000-0000000000e1',
+            'player_anon_id', '00000000-0000-4000-8000-0000000000f1',
+            'balance_hash', 'bal_rpc', 'game_version', '0.1', 'is_debug_build', false,
+            'ally_lineup', jsonb_build_array('striker'), 'starting_deck', null,
+            'config_snapshot', null, 'flags', jsonb_build_object('exp', true),
+            'run_seed', 4242, 'player_run_number', 3,
+            'started_at', to_jsonb('2024-01-01T00:00:00Z'::timestamptz))),
+        'run_ends', jsonb_build_array(jsonb_build_object(
+            'run_id', '00000000-0000-4000-8000-0000000000e1',
+            'was_debug_tainted', false, 'abandoned', false, 'victory', true,
+            'end_reason', 'final_wave_cleared', 'final_wave', 3, 'total_turns', 5,
+            'total_decisions', 12, 'killed_by', null,
+            'ended_at', to_jsonb('2024-01-01T01:00:00Z'::timestamptz))),
+        'turn_starts', jsonb_build_array(jsonb_build_object(
+            'run_id', '00000000-0000-4000-8000-0000000000e1', 'turn_number', 1,
+            'wave_index', 0, 'dice_sides', 6,
+            'active_enemy_ids', jsonb_build_array('normal_enemy'),
+            'ally_hp_pct_start', 0.8, 'enemy_hp_pct_start', 1.0,
+            'incoming_intent_damage', 3, 'threat_ratio', 0.2,
+            'intents_json', '[]'::jsonb, 'hand_start_json', '[]'::jsonb)),
+        'turn_ends', jsonb_build_array(jsonb_build_object(
+            'run_id', '00000000-0000-4000-8000-0000000000e1', 'turn_number', 1,
+            'unused_actions', 1, 'unused_merges', 0, 'damage_dealt', 9, 'hp_lost', 2,
+            'shield_blocked', 4, 'merges_made', 1, 'converts_made', 0,
+            'player_skills_used', jsonb_build_array('striker_1'),
+            'player_ultimates_cast', '[]'::jsonb, 'enemy_damage_json', '[]'::jsonb)),
+        'decisions', jsonb_build_array(jsonb_build_object(
+            'event_id', '00000000-0000-4000-8000-0000000000d1',
+            'run_id', '00000000-0000-4000-8000-0000000000e1', 'turn_number', 1,
+            'decision_type', 'play_card', 'skill_id', 'striker_1',
+            'offered_skills', jsonb_build_array('striker_1'),
+            'active_enemy_ids', jsonb_build_array('normal_enemy'),
+            'chosen_payload', jsonb_build_object('applied', true, 'skill_id', 'striker_1')))
+    ));
+
+    if (stored ->> 'balance_versions')::int <> 1 or (stored ->> 'run_starts')::int <> 1
+       or (stored ->> 'run_ends')::int <> 1 or (stored ->> 'turn_starts')::int <> 1
+       or (stored ->> 'turn_ends')::int <> 1 or (stored ->> 'decisions')::int <> 1 then
+        raise exception '009: a full batch should write one row per section, got %', stored;
+    end if;
+
+    select balance_hash, run_seed, victory, end_reason
+      into run_hash, seed_value, run_victory, reason_text
+      from telemetry_runs where run_id = '00000000-0000-4000-8000-0000000000e1';
+    if run_hash <> 'bal_rpc' or seed_value <> 4242 or run_victory is not true
+       or reason_text <> 'final_wave_cleared' then
+        raise exception '009: the run row did not land (hash %, seed %, victory %, reason %)',
+            run_hash, seed_value, run_victory, reason_text;
+    end if;
+
+    select dice_sides, damage_dealt into dice, damage from telemetry_turns
+     where run_id = '00000000-0000-4000-8000-0000000000e1' and turn_number = 1;
+    if dice <> 6 or damage <> 9 then
+        raise exception '009: both halves of the turn must merge onto one row (dice %, damage %)', dice, damage;
+    end if;
+
+    -- The same batch again, with tampered values: the seals must ignore it, and the
+    -- response must report zeros rather than a phantom "stored everything".
+    stored2 := public.ingest_telemetry_batch(jsonb_build_object(
+        'balance_versions', '[]'::jsonb, 'run_skeletons', '[]'::jsonb,
+        'run_starts', jsonb_build_array(jsonb_build_object(
+            'run_id', '00000000-0000-4000-8000-0000000000e1',
+            'balance_hash', 'bal_rpc', 'run_seed', 9999, 'flags', jsonb_build_object('cheat', true))),
+        'run_ends', jsonb_build_array(jsonb_build_object(
+            'run_id', '00000000-0000-4000-8000-0000000000e1',
+            'victory', false, 'end_reason', 'tampered')),
+        'turn_starts', jsonb_build_array(jsonb_build_object(
+            'run_id', '00000000-0000-4000-8000-0000000000e1', 'turn_number', 1, 'dice_sides', 20)),
+        'turn_ends', jsonb_build_array(jsonb_build_object(
+            'run_id', '00000000-0000-4000-8000-0000000000e1', 'turn_number', 1,
+            'unused_actions', 99, 'damage_dealt', 1234)),
+        'decisions', jsonb_build_array(jsonb_build_object(
+            'event_id', '00000000-0000-4000-8000-0000000000d1',
+            'run_id', '00000000-0000-4000-8000-0000000000e1', 'turn_number', 1,
+            'decision_type', 'play_card'))
+    ));
+
+    if (stored2 ->> 'run_starts')::int <> 0 or (stored2 ->> 'run_ends')::int <> 0
+       or (stored2 ->> 'turn_starts')::int <> 0 or (stored2 ->> 'turn_ends')::int <> 0
+       or (stored2 ->> 'decisions')::int <> 0 then
+        raise exception '009: a replayed half must write nothing, got %', stored2;
+    end if;
+
+    select run_seed, victory, end_reason into seed_value, run_victory, reason_text
+      from telemetry_runs where run_id = '00000000-0000-4000-8000-0000000000e1';
+    if seed_value <> 4242 or run_victory is not true or reason_text <> 'final_wave_cleared' then
+        raise exception '009: a replay overwrote the run (seed %, victory %, reason %)',
+            seed_value, run_victory, reason_text;
+    end if;
+
+    select dice_sides, damage_dealt into dice, damage from telemetry_turns
+     where run_id = '00000000-0000-4000-8000-0000000000e1' and turn_number = 1;
+    if dice <> 6 or damage <> 9 then
+        raise exception '009: a replay overwrote the turn (dice %, damage %)', dice, damage;
+    end if;
+
+    -- A run whose end half arrives first, then its (richer) start half: the start must
+    -- heal the row without touching the result the end half already wrote.
+    perform public.ingest_telemetry_batch(jsonb_build_object(
+        'balance_versions', '[]'::jsonb, 'run_skeletons', '[]'::jsonb, 'run_starts', '[]'::jsonb,
+        'turn_starts', '[]'::jsonb, 'turn_ends', '[]'::jsonb, 'decisions', '[]'::jsonb,
+        'run_ends', jsonb_build_array(jsonb_build_object(
+            'run_id', '00000000-0000-4000-8000-0000000000e2', 'victory', false, 'end_reason', 'defeat'))
+    ));
+    perform public.ingest_telemetry_batch(jsonb_build_object(
+        'balance_versions', '[]'::jsonb, 'run_skeletons', '[]'::jsonb, 'run_ends', '[]'::jsonb,
+        'turn_starts', '[]'::jsonb, 'turn_ends', '[]'::jsonb, 'decisions', '[]'::jsonb,
+        'run_starts', jsonb_build_array(jsonb_build_object(
+            'run_id', '00000000-0000-4000-8000-0000000000e2', 'balance_hash', 'bal_rpc', 'run_seed', 77))
+    ));
+    select run_seed, victory, balance_hash into seed_value, run_victory, run_hash
+      from telemetry_runs where run_id = '00000000-0000-4000-8000-0000000000e2';
+    if seed_value <> 77 or run_hash <> 'bal_rpc' or run_victory is not false then
+        raise exception '009: a late start half must heal without blanking the end (seed %, hash %, victory %)',
+            seed_value, run_hash, run_victory;
+    end if;
+
+    -- A start half whose every column is NULL still counts as "the start landed", which is
+    -- the whole reason the seal is a server column and not one of the payload columns: a
+    -- client field that can itself be NULL is no marker at all.
+    perform public.ingest_telemetry_batch(jsonb_build_object(
+        'balance_versions', '[]'::jsonb, 'run_skeletons', '[]'::jsonb, 'run_ends', '[]'::jsonb,
+        'turn_starts', '[]'::jsonb, 'turn_ends', '[]'::jsonb, 'decisions', '[]'::jsonb,
+        'run_starts', jsonb_build_array(jsonb_build_object('run_id', '00000000-0000-4000-8000-0000000000e3'))
+    ));
+    perform public.ingest_telemetry_batch(jsonb_build_object(
+        'balance_versions', '[]'::jsonb, 'run_skeletons', '[]'::jsonb, 'run_ends', '[]'::jsonb,
+        'turn_starts', '[]'::jsonb, 'turn_ends', '[]'::jsonb, 'decisions', '[]'::jsonb,
+        'run_starts', jsonb_build_array(jsonb_build_object(
+            'run_id', '00000000-0000-4000-8000-0000000000e3', 'run_seed', 55))
+    ));
+    select coalesce(run_seed, -1), flags, is_debug_build, ally_lineup
+      into seed_value, flags_text, debug_flag, lineup_arr
+      from telemetry_runs where run_id = '00000000-0000-4000-8000-0000000000e3';
+    if seed_value <> -1 then
+        raise exception '009: a null-only start half must still seal the start (seed %)', seed_value;
+    end if;
+    -- Naming a `not null default ...` column with a NULL bypasses the default and trips
+    -- 23502, so the function coalesces each one: the row must carry the table defaults.
+    if flags_text <> '{}'::jsonb or debug_flag is not false or lineup_arr <> '{}'::text[] then
+        raise exception '009: an omitted column must take its table default (flags %, debug %, lineup %)',
+            flags_text, debug_flag, lineup_arr;
+    end if;
+
+    -- A batch of decisions alone, with no run start, must create the parent skeleton in the
+    -- same call and not fail its foreign key.
+    perform public.ingest_telemetry_batch(jsonb_build_object(
+        'balance_versions', '[]'::jsonb, 'run_starts', '[]'::jsonb, 'run_ends', '[]'::jsonb,
+        'turn_starts', '[]'::jsonb, 'turn_ends', '[]'::jsonb,
+        'run_skeletons', jsonb_build_array(jsonb_build_object('run_id', '00000000-0000-4000-8000-0000000000e4')),
+        'decisions', jsonb_build_array(jsonb_build_object(
+            'event_id', '00000000-0000-4000-8000-0000000000d4',
+            'run_id', '00000000-0000-4000-8000-0000000000e4', 'decision_type', 'end_turn'))
+    ));
+    select count(*) into found from telemetry_decisions
+     where event_id = '00000000-0000-4000-8000-0000000000d4';
+    if found <> 1 then
+        raise exception '009: a decisions-only batch must create its run skeleton, then store the decision';
+    end if;
+end $$;
+
+
+-- A batch that fails part-way leaves nothing behind: the balance row and the run are
+-- written before the statement that fails, and both must be gone afterwards.
+do $$
+declare
+    raised   boolean := false;
+    leftover int;
+begin
+    begin
+        perform public.ingest_telemetry_batch(jsonb_build_object(
+            'balance_versions', jsonb_build_array(
+                jsonb_build_object('balance_hash', 'bal_rollback', 'game_version', '0.1')),
+            'run_skeletons', '[]'::jsonb,
+            'run_starts', jsonb_build_array(jsonb_build_object(
+                'run_id', '00000000-0000-4000-8000-0000000000e9', 'balance_hash', 'bal_rollback')),
+            'run_ends', '[]'::jsonb, 'turn_starts', '[]'::jsonb, 'decisions', '[]'::jsonb,
+            -- No run with this id was created in this call, so the foreign key rejects it.
+            'turn_ends', jsonb_build_array(jsonb_build_object(
+                'run_id', '00000000-0000-4000-8000-0000000000e8', 'turn_number', 1, 'damage_dealt', 1))
+        ));
+    exception when foreign_key_violation then
+        raised := true;
+    end;
+
+    if not raised then
+        raise exception '009: a turn whose run is missing must fail its foreign key';
+    end if;
+
+    select count(*) into leftover from telemetry_runs
+     where run_id in ('00000000-0000-4000-8000-0000000000e8', '00000000-0000-4000-8000-0000000000e9');
+    if leftover <> 0 then
+        raise exception '009: a failed batch must roll back the run it wrote first (% row(s) left)', leftover;
+    end if;
+
+    select count(*) into leftover from balance_versions where balance_hash = 'bal_rollback';
+    if leftover <> 0 then
+        raise exception '009: a failed batch must roll back the balance row it wrote first';
+    end if;
+end $$;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-009 made it.
 rollback;

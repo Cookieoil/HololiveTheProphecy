@@ -90,9 +90,11 @@ Server/supabase/
                                          # server-side stamp a client clock cannot fake
   migrations/008_lock_down_analytics_views.sql  # views run security_invoker + SELECT
                                          # revoked from anon/authenticated
+  migrations/009_ingest_telemetry_batch.sql  # one write-once, transactional RPC replaces
+                                         # the seven per-table upserts
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
-  tests/migrations_test.sql              # 001-008 applied to a real PostgreSQL, then
-                                         # the views asserted against the local report
+  tests/migrations_test.sql              # 001-009 applied to a real PostgreSQL, then
+                                         # the views and the RPC asserted
 ```
 
 `telemetry_runs.flags` holds the staged flags that were ON for a run (see
@@ -121,6 +123,17 @@ The client sends the anon key as **both** `apikey` and `Authorization: Bearer`
 Edge function's JWT check read, so the default JWT-verified deployment accepts it without
 the `--no-verify-jwt` flag.
 
+The Edge function no longer writes tables one at a time: it hands the whole batch to
+`public.ingest_telemetry_batch` (migration `009`), which writes the sections inside **one
+transaction** — so a batch commits or rolls back as a unit, instead of leaving the first
+few tables written when a later write fails. Each half of a record (a run's start vs its
+end, a turn's start vs its end) is **write-once**: a server-side seal (`start_received_at`
+/ `end_received_at`) is set the first time that half lands, and a replayed or hostile
+second copy is ignored rather than overwriting it. The function runs `security invoker`
+and EXECUTE is revoked from `public` / `anon` / `authenticated` (like `008`), because an
+anon-key holder reaching `/rest/v1/rpc` directly would skip the Edge function's body cap,
+its event cap and every `rows.ts` bound.
+
 Point the client at it by setting the project settings `telemetry/endpoint` and
 `telemetry/anon_key` (the `[telemetry]` section of `project.godot`). With an
 endpoint set, runs spool into `user://telemetry/outbox/` via
@@ -136,8 +149,8 @@ The function is three modules, and that split is what makes it testable:
 
 | file | what it owns | verified by |
 | --- | --- | --- |
-| `functions/telemetry-ingest/rows.ts` | the event → database row shapes, plus the input bounds (id caps, JSONB size cap, uuid check) and the unix → ISO timestamp coercion | `node --test` (32 tests) |
-| `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation and the table write order | `node --test` (20 tests) |
+| `functions/telemetry-ingest/rows.ts` | the event → database row shapes, plus the input bounds (id caps, JSONB size cap, uuid check) and the unix → ISO timestamp coercion | `node --test` (43 tests) |
+| `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation, and the single `ingest_telemetry_batch` RPC the whole batch is handed to | `node --test` (25 tests) |
 | `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the `esm.sh` import, the `Deno.serve` call and the log sink | `deno check` |
 
 ```powershell
@@ -147,18 +160,21 @@ deno check  Server/supabase/functions/telemetry-ingest/index.ts     # types
 
 `handler.ts` takes its environment through a three-method seam (`getEnv`, `createDb`, and an
 optional `log`), so the suite drives the real `Request`/`Response` path against a stateful
-in-memory database that reproduces `ON CONFLICT DO NOTHING` and a column-level `DO UPDATE`,
-and enforces the same foreign keys Postgres does. That is what lets it assert the rules
-this pipeline exists to protect:
+in-memory database that reproduces `ON CONFLICT DO NOTHING`, the write-once seal each half
+obeys, the foreign keys Postgres enforces and a transaction rollback. That is what lets it
+assert the rules this pipeline exists to protect:
 
+- The whole batch is a single `ingest_telemetry_batch` RPC, so the seven writes and the
+  write-once rule execute in one transaction: a failure rolls every one of them back, and a
+  replayed run or turn keeps the values that landed first.
 - A run's events are POSTed in batches of at most `MAX_EVENTS` (500), so one batch can
   carry only the `run_started` part of a run while a later one carries only its
   `run_ended` part. Each part writes only the columns it owns, so neither can blank the
-  other. (Before this, a full-row upsert from an end-only batch blanked the run's
-  `balance_hash`, `run_seed`, `flags` and `player_anon_id`, detaching it from its balance
-  patch, while a start-only batch recorded a battle that was still being played as
-  `victory = false` — the flag `v_flag_cohorts` and `v_run_overview` use to tell a
-  finished run from an abandoned one.)
+  other, and each half is sealed the first time it lands. (Before this, a full-row upsert
+  from an end-only batch blanked the run's `balance_hash`, `run_seed`, `flags` and
+  `player_anon_id`, detaching it from its balance patch, while a start-only batch recorded
+  a battle that was still being played as `victory = false` — the flag `v_flag_cohorts`
+  and `v_run_overview` use to tell a finished run from an abandoned one.)
 - A batch that carries only turns or decisions — a run longer than 500 events, or a file
   whose first line was truncated and skipped — inserts a bare `{ run_id }` parent first,
   so `telemetry_turns.run_id` and `telemetry_decisions.run_id` resolve. Without it the
@@ -204,13 +220,18 @@ stale build), and `ingest failed` log lines (the one place a real error is visib
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`008` in order to a real PostgreSQL server and
+`tests/migrations_test.sql` applies `001`–`009` in order to a real PostgreSQL server and
 then asserts what each view answers, using the fixtures `Tools/analyze_telemetry_test.py`
 already covers: the lopsided-stratum lift (0.125, not 0.25), a decision with no board
 snapshot (bucketed `desperate`, never `winning`), the abandoned run that must not count
 as a loss, the `sub_prompts` a target-picking skill wrote into `offered_options`, and the
 server-set `received_at` that `007` adds — on all three tables, with the index the
 retention sweep needs, and left untouched by an upsert that names other columns.
+`009` is asserted the same way, because its two promises are invisible in a diff: a
+replayed run or turn keeps the values that landed first (the write-once seals), and a
+batch whose second write fails — or whose turn points at a missing run — rolls the whole
+call back so nothing partial is ever committed. It also pins that the function runs
+`security invoker` and that `PUBLIC` cannot execute it.
 Everything runs in one transaction that is rolled back, so the database is left as the
 migrations made it.
 

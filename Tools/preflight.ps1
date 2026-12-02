@@ -195,8 +195,8 @@ else {
 }
 
 # The telemetry-ingest Edge Function is TypeScript, and its row shapes, HTTP rules and
-# write order are unit tested with the Node the toolchain already has (no Deno, no
-# network, no database). Same command the CI `validate` job runs.
+# the single ingest RPC call are unit tested with the Node the toolchain already has (no
+# Deno, no network, no database). Same command the CI `validate` job runs.
 Write-Host ''
 Write-Host '=== Telemetry ingest tests (Node) ===' -ForegroundColor Cyan
 $node = Get-Command node -ErrorAction SilentlyContinue
@@ -246,9 +246,10 @@ else {
 # view` cannot add a column in the middle of a view, so
 # Server/supabase/migrations/004_flag_cohorts_by_balance.sql never applied to a fresh
 # database at all - `supabase db push` stopped there, before 005 or 006 ran. This
-# applies 001-008 in order to a real PostgreSQL server and then asserts what the views
-# answer, using the fixtures Tools/analyze_telemetry_test.py already covers. Same gate
-# the CI `validate` job runs.
+# applies 001-009 in order to a real PostgreSQL server and then asserts what the views
+# answer and that the ingest RPC writes each half of a record once, in one transaction,
+# using the fixtures Tools/analyze_telemetry_test.py already covers. Same gate the CI
+# `validate` job runs.
 #
 # `psql` is not part of the toolchain this repo installs, and the assertion file runs in
 # CI on every pull request, so a machine without it reports a SKIP rather than a failure
