@@ -45,6 +45,12 @@ const RETRY_MAX_DELAY: float = 600.0
 ## trail, not the record (the server holds that), so it is capped rather than left
 ## to grow until it fills the player's disk.
 const ARCHIVE_KEEP: int = 200
+## How many quarantined runs the rejected folder keeps, so a permanently bad batch
+## cannot grow that folder without bound.
+const REJECTED_KEEP: int = 50
+## How many undelivered runs the outbox keeps. A player who returns after a long
+## time offline must not hand the server an unbounded backlog (or fill their disk).
+const OUTBOX_KEEP: int = 200
 #endregion
 
 #region Exports
@@ -62,6 +68,10 @@ var telemetry_root: String = "user://telemetry"
 ## How many delivered runs the archive keeps (see ARCHIVE_KEEP); a suite lowers it
 ## instead of creating hundreds of files.
 var archive_keep: int = ARCHIVE_KEEP
+## How many quarantined runs the rejected folder keeps (see REJECTED_KEEP).
+var rejected_keep: int = REJECTED_KEEP
+## How many undelivered runs the outbox keeps (see OUTBOX_KEEP).
+var outbox_keep: int = OUTBOX_KEEP
 ## Test seam: when set, replaces the HTTPRequest so a suite can drive response codes
 ## without a socket. `Callable(url: String, anon_key: String, body: String) -> Array`
 ## returning `[HTTPRequest.Result, int]` (transport result, HTTP status).
@@ -167,6 +177,7 @@ func drain() -> void:
 	_sent = 0
 	_failed = 0
 	_rejected = 0
+	_prune_dir(outbox_path(), outbox_keep)
 	_pending_files = _list_files(outbox_path())
 	_busy = true
 	_next_file()
@@ -402,7 +413,7 @@ func _advance_batch() -> void:
 func _archive(file_name: String) -> bool:
 	if not _move_to(archive_path(), file_name, outbox_path()):
 		return false
-	_prune_archive()
+	_prune_dir(archive_path(), archive_keep)
 	return true
 
 
@@ -413,6 +424,7 @@ func _reject_current() -> void:
 		_fail_current()
 		return
 	_rejected += 1
+	_prune_dir(rejected_path(), rejected_keep)
 	_reset_backoff()
 	_next_file()
 
@@ -446,25 +458,25 @@ func _reset_backoff() -> void:
 	_retry_delay = RETRY_DELAY
 
 
-# Keeps the local diagnostic archive bounded: the server holds the record, so the
-# oldest delivered runs are dropped once there are more than `archive_keep`.
-func _prune_archive() -> void:
-	var names: PackedStringArray = _list_files(archive_path())
-	if names.size() <= archive_keep:
+# Keeps one telemetry directory bounded: the oldest runs are dropped once there are
+# more than `keep`, so no folder (archive, rejected, outbox) can grow without bound.
+func _prune_dir(dir_path: String, keep: int) -> void:
+	var names: PackedStringArray = _list_files(dir_path)
+	if names.size() <= keep:
 		return
 	var modified: Dictionary[String, int] = {}
 	for file_name: String in names:
-		modified[file_name] = FileAccess.get_modified_time(archive_path() + "/" + file_name)
+		modified[file_name] = FileAccess.get_modified_time(dir_path + "/" + file_name)
 	var ordered: Array[String] = []
 	for file_name: String in modified:
 		ordered.append(file_name)
 	ordered.sort_custom(func(a: String, b: String) -> bool:
 		return modified[a] < modified[b]
 	)
-	var excess: int = ordered.size() - archive_keep
+	var excess: int = ordered.size() - keep
 	for index: int in excess:
 		var _removed: int = DirAccess.remove_absolute(
-			ProjectSettings.globalize_path(archive_path() + "/" + ordered[index])
+			ProjectSettings.globalize_path(dir_path + "/" + ordered[index])
 		)
 #endregion
 

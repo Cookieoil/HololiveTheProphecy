@@ -94,12 +94,17 @@ Server/supabase/
                                          # the seven per-table upserts
   migrations/010_ingest_rate_limits.sql  # an UNLOGGED counter table + the atomic
                                          # check_ingest_rate_limit the function calls
+  migrations/011_telemetry_retention.sql  # the batched, dry-runnable prune_telemetry_data
+                                         # (noise / raw-context / age) + its partial index
+  migrations/012_ops_views.sql           # v_ops_ingest_daily, v_ops_versions,
+                                         # v_ops_storage_footprint, v_ops_rate_limit_pressure
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/rate_limit.ts  # per-IP window + global circuit breaker
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
-  tests/migrations_test.sql              # 001-010 applied to a real PostgreSQL, then
-                                         # the views, the RPC and the counter asserted
+  tests/migrations_test.sql              # 001-012 applied to a real PostgreSQL, then
+                                         # the views, the RPC, the counter and the prune
+                                         # asserted
 ```
 
 `telemetry_runs.flags` holds the staged flags that were ON for a run (see
@@ -264,14 +269,36 @@ unknown `game_version` / `balance_hash` values (a tampered or stale build), the
 `misconfigured` log line above, and `ingest failed` log lines (the one place a real error
 is visible).
 
+## Retention and operations
+
+The store grows forever unless something bounds it, so `011_telemetry_retention.sql` adds
+`public.prune_telemetry_data(...)`: one call that (1) drops developer builds, tester-tainted
+runs and orphan skeletons older than 14 days, (2) blanks the verbose JSONB context on runs
+older than 60 days while keeping every promoted scalar column, and (3) deletes whole runs
+past 180 days. Every delete is bounded by a batch limit, and a `p_dry_run` call reports the
+same counts without touching anything, so a scheduler can log one line and commit the next.
+
+Schedule it once a day in Supabase (SQL editor):
+
+```sql
+select cron.schedule('telemetry-retention', '0 3 * * *',
+                     $$select public.prune_telemetry_data()$$);
+```
+
+`012_ops_views.sql` adds the four views that make the store's health legible -
+`v_ops_ingest_daily`, `v_ops_versions`, `v_ops_storage_footprint` and
+`v_ops_rate_limit_pressure` - and `Server/OPS_RUNBOOK.md` is the deploy checklist, the
+retention policy and the incident playbooks (flood, quota, secret rotation, bad build) that
+read them.
+
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`010` in order to a real PostgreSQL server and
-then asserts what each view answers, using the fixtures `Tools/analyze_telemetry_test.py`
-already covers: the lopsided-stratum lift (0.125, not 0.25), a decision with no board
-snapshot (bucketed `desperate`, never `winning`), the abandoned run that must not count
-as a loss, the `sub_prompts` a target-picking skill wrote into `offered_options`, and the
+`tests/migrations_test.sql` applies `001`–`012` in order and then asserts what each view
+answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
+lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
+`desperate`, never `winning`), the abandoned run that must not count as a loss, the
+`sub_prompts` a target-picking skill wrote into `offered_options`, and the
 server-set `received_at` that `007` adds — on all three tables, with the index the
 retention sweep needs, and left untouched by an upsert that names other columns.
 `009` is asserted the same way, because its two promises are invisible in a diff: a

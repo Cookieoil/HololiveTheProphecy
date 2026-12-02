@@ -420,4 +420,59 @@ func test_the_archive_is_pruned_to_the_cap() -> void:
 	uploader.drain()
 
 	assert_int(_count_runs(uploader.archive_path())).is_equal(uploader.archive_keep)
+
+
+## The outbox is bounded too: a player who returns after a long time offline must not
+## hand the server an unbounded backlog (or fill their own disk). The prune runs at the
+## start of a pass, so the cap holds even when the drain cannot deliver anything.
+func test_the_outbox_is_pruned_to_the_cap() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader(
+		[[HTTPRequest.RESULT_SUCCESS, 503]],
+		calls
+	)
+	uploader.outbox_keep = 3
+	for index: int in uploader.outbox_keep:
+		_write_run(uploader.outbox_path(), "run_old_%d.jsonl" % index, 1)
+	_write_run(uploader.outbox_path(), "run_new.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(uploader.outbox_keep)
+
+
+## The rejected folder is bounded too: a permanently bad batch that keeps being produced
+## cannot grow it without bound.
+func test_the_rejected_folder_is_pruned_to_the_cap() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader(
+		[[HTTPRequest.RESULT_SUCCESS, 400]],
+		calls
+	)
+	uploader.rejected_keep = 2
+	for index: int in uploader.rejected_keep:
+		_write_run(uploader.rejected_path(), "run_bad_%d.jsonl" % index, 1)
+	_write_run(uploader.outbox_path(), "run_bad_new.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+
+	assert_int(_count_runs(uploader.rejected_path())).is_equal(uploader.rejected_keep)
+
+
+## The local spool is bounded too: a local-only player's spool *is* the record
+## (Tools/analyze_telemetry.py reads it), so the oldest runs are dropped rather than
+## letting a long play history fill the disk.
+func test_the_local_spool_is_pruned_to_the_cap() -> void:
+	var dir_path: String = "%s/%s/spool" % [TEMP_ROOT, TelemetrySchema.new_id()]
+	for index: int in 4:
+		_write_run(dir_path, "run_old_%d.jsonl" % index, 1)
+	var sink: JsonlFileSink = JsonlFileSink.new(dir_path)
+	sink.spool_keep = 3
+
+	sink.open("run_new")
+
+	assert_int(_count_runs(dir_path)).is_equal(3)
+	sink.close()
 #endregion

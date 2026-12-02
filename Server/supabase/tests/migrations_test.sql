@@ -1,4 +1,4 @@
--- Executes migrations 001-009 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-012 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -42,10 +42,12 @@ begin
         'v_win_loss_presence', 'v_run_overview', 'v_situational_matchup',
         'v_enemy_strategy', 'v_target_priority', 'v_roster_coverage',
         'v_wasted_resources', 'v_cohort_pick_rates', 'v_defeat_causes',
-        'v_replayable_runs', 'v_flag_cohorts'
+        'v_replayable_runs', 'v_flag_cohorts',
+        'v_ops_ingest_daily', 'v_ops_versions', 'v_ops_storage_footprint',
+        'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-008 did not create the view %', view_name;
+            raise exception 'migrations 001-012 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -100,7 +102,9 @@ begin
             'v_win_loss_presence', 'v_run_overview', 'v_situational_matchup',
             'v_enemy_strategy', 'v_target_priority', 'v_roster_coverage',
             'v_wasted_resources', 'v_cohort_pick_rates', 'v_defeat_causes',
-            'v_replayable_runs', 'v_flag_cohorts'
+            'v_replayable_runs', 'v_flag_cohorts',
+            'v_ops_ingest_daily', 'v_ops_versions', 'v_ops_storage_footprint',
+            'v_ops_rate_limit_pressure'
         ] loop
             select reloptions into relopts
               from pg_class
@@ -255,6 +259,46 @@ begin
     decision := public.check_ingest_rate_limit('010-e', 1, 1, 10, 60);
     if (decision ->> 'allowed')::boolean is not true then
         raise exception '010: a closed window must reset, not stay blocked forever';
+    end if;
+end $$;
+
+-- ===========================================================================
+-- 1f. The retention function exists, runs as the caller, and is not public (011).
+--
+-- The scheduler (pg_cron or a privileged psql) calls public.prune_telemetry_data to bound
+-- the store. It must run with the *caller's* privileges, and it must NOT be executable by
+-- PUBLIC - Supabase publishes every public function under /rest/v1/rpc, so an anon-key
+-- holder reaching it directly could delete runs or blank their context on demand. The
+-- partial index the noise sweep leans on is part of what 011 promises, not an optional
+-- optimisation, so it is asserted too.
+-- ===========================================================================
+do $$
+declare
+    fn             oid := to_regprocedure('public.prune_telemetry_data(int, int, int, int, boolean)');
+    public_execute int;
+begin
+    if fn is null then
+        raise exception '011 did not create public.prune_telemetry_data(int, int, int, int, boolean)';
+    end if;
+
+    if (select prosecdef from pg_proc where oid = fn) then
+        raise exception '011: prune_telemetry_data must run with the caller privileges (security invoker)';
+    end if;
+
+    -- acldefault('f', owner) is the default a function starts with (owner + PUBLIC), so a
+    -- missing revoke (a NULL proacl) is caught just like an explicit PUBLIC grant.
+    select count(*) into public_execute
+      from pg_proc p
+      cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+     where p.oid = fn
+       and acl.grantee = 0
+       and acl.privilege_type = 'EXECUTE';
+    if public_execute > 0 then
+        raise exception '011: PUBLIC must not hold EXECUTE on prune_telemetry_data';
+    end if;
+
+    if to_regclass('public.telemetry_runs_noise_idx') is null then
+        raise exception '011 did not create telemetry_runs_noise_idx';
     end if;
 end $$;
 
@@ -1031,5 +1075,180 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-009 made it.
+-- ===========================================================================
+-- 7. The retention sweep bounds the store (011).
+--
+-- The whole point of the function is what it *removes*, and a diff cannot show that a
+-- predicate matches the rows it should. The fixture is one row per reason to keep or drop:
+--
+--   recent  clean, arrived now                     -> survives every tier
+--   old     clean, 40 days ago                     -> survives, raw context compacted
+--   debug   a developer build, 40 days ago         -> noise, dropped at 14 days
+--   tainted a tester tool touched it, 40 days ago  -> noise, dropped at 14 days
+--   orphan  a parent with neither half sealed      -> noise, dropped at 14 days
+--   ancient clean, 400 days ago                    -> aged out at 180 days
+--
+-- The dry run runs first: it must report the same counts and change nothing, because that
+-- is the call a scheduler makes before it commits.
+-- ===========================================================================
+truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions;
+
+insert into balance_versions (balance_hash, game_version, first_seen_at)
+values ('bal_keep', '0.1', now() - interval '400 days'),
+       ('bal_orphan', '0.1', now() - interval '400 days');
+
+insert into telemetry_runs (
+    run_id, balance_hash, game_version, is_debug_build, was_debug_tainted, abandoned,
+    victory, run_seed, started_at, received_at, start_received_at, end_received_at
+) values
+    ('00000000-0000-4000-8000-000000000071', 'bal_keep', '0.1', false, false, false,
+     true, 701, now() - interval '1 hour', now(), now(), now()),
+    ('00000000-0000-4000-8000-000000000072', null, '0.1', false, false, false,
+     true, 702, now() - interval '40 days', now() - interval '40 days',
+     now() - interval '40 days', now() - interval '40 days'),
+    ('00000000-0000-4000-8000-000000000073', null, '0.1', true, false, false,
+     true, 703, now() - interval '40 days', now() - interval '40 days',
+     now() - interval '40 days', now() - interval '40 days'),
+    ('00000000-0000-4000-8000-000000000074', null, '0.1', false, true, false,
+     true, 704, now() - interval '40 days', now() - interval '40 days',
+     now() - interval '40 days', now() - interval '40 days'),
+    ('00000000-0000-4000-8000-000000000075', null, '0.1', false, false, false,
+     null, null, null, now() - interval '40 days', null, null),
+    ('00000000-0000-4000-8000-000000000076', null, '0.1', false, false, false,
+     true, 706, now() - interval '400 days', now() - interval '400 days',
+     now() - interval '400 days', now() - interval '400 days');
+
+insert into telemetry_decisions (
+    event_id, run_id, decision_type, skill_id, offered_options, immediate_outcome
+) values
+    ('10000000-0000-4000-8000-000000000071', '00000000-0000-4000-8000-000000000071',
+     'play_card', 's_recent', '{"sub_prompts": []}', '{"damage": 3}'),
+    ('10000000-0000-4000-8000-000000000072', '00000000-0000-4000-8000-000000000072',
+     'play_card', 's_old', '{"sub_prompts": []}', '{"damage": 4}'),
+    ('10000000-0000-4000-8000-000000000076', '00000000-0000-4000-8000-000000000076',
+     'play_card', 's_ancient', '{"sub_prompts": []}', '{"damage": 5}');
+
+insert into telemetry_turns (run_id, turn_number, intents_json, hand_start_json) values
+    ('00000000-0000-4000-8000-000000000071', 1, '[]', '[]'),
+    ('00000000-0000-4000-8000-000000000072', 1, '[]', '[]'),
+    ('00000000-0000-4000-8000-000000000076', 1, '[]', '[]');
+
+insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+values ('011-bucket', now() - interval '2 days', 5, 50);
+
+do $$
+declare
+    report   jsonb;
+    kept     int;
+    verbose  int;
+    buckets  int;
+    balances int;
+begin
+    -- The dry run: the counts a scheduler would log, with nothing actually changed.
+    report := public.prune_telemetry_data(14, 30, 180, 1000, true);
+    if (report ->> 'noise_runs')::int <> 3 then
+        raise exception '011 dry run: 3 runs are debris (debug, tainted, orphan), got %', report ->> 'noise_runs';
+    end if;
+    if (report ->> 'compacted_decisions')::int <> 2
+       or (report ->> 'compacted_turns')::int <> 2 then
+        raise exception '011 dry run: the two old runs'' context should be compacted, got %', report;
+    end if;
+    if (report ->> 'expired_runs')::int <> 1 then
+        raise exception '011 dry run: 1 run is past 180 days, got %', report ->> 'expired_runs';
+    end if;
+    if (report ->> 'orphan_balance_versions')::int <> 1
+       or (report ->> 'rate_limit_buckets')::int <> 1 then
+        raise exception '011 dry run: housekeeping counts wrong, got %', report;
+    end if;
+
+    select count(*) into kept from telemetry_runs;
+    if kept <> 6 then
+        raise exception '011: a dry run must not delete anything, got % runs left', kept;
+    end if;
+    select count(*) into verbose from telemetry_decisions where offered_options is not null;
+    if verbose <> 3 then
+        raise exception '011: a dry run must not compact anything, got % verbose decisions', verbose;
+    end if;
+    select count(*) into buckets from telemetry_rate_limits where bucket_key = '011-bucket';
+    if buckets <> 1 then
+        raise exception '011: a dry run must not delete rate-limit buckets';
+    end if;
+    select count(*) into balances from balance_versions where balance_hash = 'bal_orphan';
+    if balances <> 1 then
+        raise exception '011: a dry run must not delete balance fingerprints';
+    end if;
+end $$;
+
+-- The real run: the same windows, now committed.
+do $$
+declare
+    report jsonb;
+    kept   int;
+begin
+    report := public.prune_telemetry_data(14, 30, 180, 1000, false);
+    if (report ->> 'noise_runs')::int <> 3
+       or (report ->> 'expired_runs')::int <> 1
+       or (report ->> 'orphan_balance_versions')::int <> 1
+       or (report ->> 'rate_limit_buckets')::int <> 1 then
+        raise exception '011: the committed run reported the wrong counts, got %', report;
+    end if;
+
+    -- Only the recent and the old clean run survive; the debris and the ancient one are gone.
+    select count(*) into kept from telemetry_runs;
+    if kept <> 2 then
+        raise exception '011: only the recent and the old clean run survive, got %', kept;
+    end if;
+    if not exists (select 1 from telemetry_runs where run_id = '00000000-0000-4000-8000-000000000071')
+       or not exists (select 1 from telemetry_runs where run_id = '00000000-0000-4000-8000-000000000072') then
+        raise exception '011: a clean run was dropped by the wrong tier';
+    end if;
+    if exists (select 1 from telemetry_runs where run_id in (
+            '00000000-0000-4000-8000-000000000073',
+            '00000000-0000-4000-8000-000000000074',
+            '00000000-0000-4000-8000-000000000075',
+            '00000000-0000-4000-8000-000000000076')) then
+        raise exception '011: the noise or the aged-out run was not pruned';
+    end if;
+
+    -- The old run keeps its promoted scalar columns but loses the verbose JSONB; the
+    -- recent run keeps everything.
+    if (select offered_options from telemetry_decisions
+         where event_id = '10000000-0000-4000-8000-000000000072') is not null then
+        raise exception '011: an old run''s verbose context should be compacted away';
+    end if;
+    if (select immediate_outcome from telemetry_decisions
+         where event_id = '10000000-0000-4000-8000-000000000072') is not null then
+        raise exception '011: an old run''s outcome should be compacted away';
+    end if;
+    if (select skill_id from telemetry_decisions
+         where event_id = '10000000-0000-4000-8000-000000000072') is distinct from 's_old' then
+        raise exception '011: compaction must keep the promoted scalar columns';
+    end if;
+    if (select offered_options from telemetry_decisions
+         where event_id = '10000000-0000-4000-8000-000000000071') is null then
+        raise exception '011: a recent run''s context must not be touched';
+    end if;
+
+    -- The aged-out run took its turns and decisions with it (cascade).
+    if exists (select 1 from telemetry_decisions
+                where event_id = '10000000-0000-4000-8000-000000000076') then
+        raise exception '011: an aged-out run must cascade to its decisions';
+    end if;
+    if exists (select 1 from telemetry_turns
+                where run_id = '00000000-0000-4000-8000-000000000076') then
+        raise exception '011: an aged-out run must cascade to its turns';
+    end if;
+
+    if exists (select 1 from balance_versions where balance_hash = 'bal_orphan') then
+        raise exception '011: an unreferenced balance fingerprint should be dropped';
+    end if;
+    if not exists (select 1 from balance_versions where balance_hash = 'bal_keep') then
+        raise exception '011: a referenced balance fingerprint must be kept';
+    end if;
+    if exists (select 1 from telemetry_rate_limits where bucket_key = '011-bucket') then
+        raise exception '011: an expired rate-limit bucket should be dropped';
+    end if;
+end $$;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-012 made it.
 rollback;
