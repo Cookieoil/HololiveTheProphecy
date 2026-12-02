@@ -1,0 +1,268 @@
+// Rate limiting for the telemetry-ingest Edge Function.
+//
+// The anon key ships inside the game client, so the endpoint is reachable by anyone who
+// extracts it. handler.ts already bounds the *size* of a request; this module bounds the
+// *volume* of them, before the (much heavier) ingest RPC is called:
+//
+//   * a per-IP fixed window (`RATE_LIMIT_MAX_REQUESTS` requests / `RATE_LIMIT_MAX_EVENTS`
+//     events per `RATE_LIMIT_WINDOW_SECONDS`), so one abusive client is stopped first;
+//   * a global circuit breaker, so a distributed flood still cannot burn database quota.
+//
+// The counting itself is atomic and lives in the database (migration 010,
+// `public.check_ingest_rate_limit`), so two concurrent requests cannot both read "under
+// the limit". This file only decides *what* to count and *how* to answer, which keeps it
+// pure and testable with `node --test`, exactly like rows.ts:
+//
+//   node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"
+//
+// Privacy: the game never collects an IP address (Server/README.md, "Privacy"). The raw
+// address never reaches the database or a log line - it is salted and hashed here, and
+// only the hash is ever sent or recorded.
+//
+// The layer above this one is the edge gateway (Server/gateway/), which stops the bulk of
+// a flood before it reaches Supabase at all and stamps `X-Gateway-Secret`. When
+// `INGEST_GATEWAY_SECRET` is set, a request that does not carry the matching header is
+// refused, so traffic cannot bypass the gateway by hitting the *.supabase.co URL directly.
+
+/**
+ * The one method of `SupabaseClient` the limiter uses, so a test can pass an in-memory
+ * fake and production can pass the real client (structurally identical to handler.ts's
+ * `DbClient`).
+ */
+export type RateLimitDb = {
+  rpc(
+    fn: string,
+    args: Record<string, unknown>,
+  ): PromiseLike<{ data?: unknown; error: { message: string } | null }>;
+};
+
+/** The atomic fixed-window counter the limiter calls (migration 010). */
+export const RATE_LIMIT_RPC = "check_ingest_rate_limit";
+
+/** The bucket key the global circuit breaker uses, shared by every caller. */
+export const GLOBAL_BUCKET = "global";
+
+/**
+ * The headers a client address is read from, most trustworthy first.
+ *
+ * `cf-connecting-ip` is the edge proxy's own stamp and cannot be spoofed by the client;
+ * `x-forwarded-for` is a comma-separated chain whose first entry is the client. The
+ * function cannot see a socket address, which is why it reads a proxy header at all.
+ */
+export const CLIENT_IP_HEADERS: readonly string[] = ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"];
+
+/** A single player syncs at most a handful of runs a minute; these allow a real backlog. */
+export const DEFAULT_WINDOW_SECONDS = 60;
+export const DEFAULT_MAX_REQUESTS = 30;
+export const DEFAULT_MAX_EVENTS = 6000;
+export const DEFAULT_GLOBAL_MAX_REQUESTS = 2000;
+export const DEFAULT_GLOBAL_MAX_EVENTS = 400000;
+
+/** The resolved limiter settings, read once per request from the function environment. */
+export type RateLimitConfig = {
+  /** Whether the limiter is actually enforced (requested *and* a salt is configured). */
+  enabled: boolean;
+  /** Whether it was asked for, so the caller can log a missing-salt misconfiguration. */
+  wanted: boolean;
+  salt: string;
+  windowSeconds: number;
+  maxRequests: number;
+  maxEvents: number;
+  globalMaxRequests: number;
+  globalMaxEvents: number;
+  /** When non-empty, requests must carry `X-Gateway-Secret` matching it. */
+  gatewaySecret: string;
+};
+
+/** The result of a rate-limit check: allowed, or blocked with a `Retry-After`. */
+export type RateLimitOutcome =
+  | { ok: true; scope: null; retryAfterSeconds: 0; headers: Record<string, string> }
+  | { ok: false; scope: "ip" | "global"; retryAfterSeconds: number; headers: Record<string, string> };
+
+const boolEnv = (raw: string | undefined): boolean | null => {
+  if (raw === undefined) return null;
+  const value = raw.trim().toLowerCase();
+  if (value === "1" || value === "true" || value === "yes" || value === "on") return true;
+  if (value === "0" || value === "false" || value === "no" || value === "off") return false;
+  return null;
+};
+
+const intEnv = (
+  getEnv: (name: string) => string | undefined,
+  name: string,
+  fallback: number,
+): number => {
+  const raw = getEnv(name);
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+};
+
+/**
+ * Resolves the limiter settings from the function environment.
+ *
+ * It is enabled when `RATE_LIMIT_ENABLED` asks for it, or automatically once
+ * `RATE_LIMIT_SALT` is set - the salt is what makes hashing the client address
+ * privacy-preserving, so without it the limiter cannot run and stays off rather than
+ * hashing an address with a guessable constant.
+ */
+export const loadRateLimitConfig = (
+  getEnv: (name: string) => string | undefined,
+): RateLimitConfig => {
+  const salt = (getEnv("RATE_LIMIT_SALT") ?? "").trim();
+  const requested = boolEnv(getEnv("RATE_LIMIT_ENABLED"));
+  const wanted = requested ?? salt !== "";
+  return {
+    wanted,
+    enabled: wanted && salt !== "",
+    salt,
+    windowSeconds: intEnv(getEnv, "RATE_LIMIT_WINDOW_SECONDS", DEFAULT_WINDOW_SECONDS),
+    maxRequests: intEnv(getEnv, "RATE_LIMIT_MAX_REQUESTS", DEFAULT_MAX_REQUESTS),
+    maxEvents: intEnv(getEnv, "RATE_LIMIT_MAX_EVENTS", DEFAULT_MAX_EVENTS),
+    globalMaxRequests: intEnv(getEnv, "RATE_LIMIT_GLOBAL_MAX_REQUESTS", DEFAULT_GLOBAL_MAX_REQUESTS),
+    globalMaxEvents: intEnv(getEnv, "RATE_LIMIT_GLOBAL_MAX_EVENTS", DEFAULT_GLOBAL_MAX_EVENTS),
+    gatewaySecret: (getEnv("INGEST_GATEWAY_SECRET") ?? "").trim(),
+  };
+};
+
+/** The client address from the proxy headers, or "" when none was present. */
+export const clientIpFrom = (headers: Headers): string => {
+  for (const name of CLIENT_IP_HEADERS) {
+    const raw = headers.get(name);
+    if (!raw) continue;
+    const first = raw.split(",")[0].trim();
+    if (first !== "") return first;
+  }
+  return "";
+};
+
+/**
+ * The bucket key for a client address: a salted SHA-256 of the normalised address, so the
+ * stored key never reveals the address and two launches of the same address still bucket
+ * together for the retention window. An empty address hashes to a fixed key rather than
+ * throwing - the caller decides whether to use it.
+ */
+export const hashedClientKey = async (ip: string, salt: string): Promise<string> => {
+  const material = `${salt}:${ip.trim().toLowerCase()}`;
+  const bytes = new TextEncoder().encode(material);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `ip:${hex}`;
+};
+
+/**
+ * A constant-time comparison, so a gateway secret cannot be recovered by timing a
+ * character-by-character guess. An unset expected secret means "no gateway configured".
+ */
+export const gatewaySecretOk = (headers: Headers, expected: string): boolean => {
+  if (expected === "") return true;
+  const provided = headers.get("x-gateway-secret") ?? "";
+  if (provided.length !== expected.length) return false;
+  let diff = 0;
+  for (let index = 0; index < expected.length; index += 1) {
+    diff |= expected.charCodeAt(index) ^ provided.charCodeAt(index);
+  }
+  return diff === 0;
+};
+
+/** The limiter's own read of one RPC answer. */
+type Decision = { allowed: boolean; remaining: number; retryAfter: number };
+
+const decisionOf = (data: unknown): Decision | null => {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const record = data as Record<string, unknown>;
+  if (typeof record.allowed !== "boolean") return null;
+  const remaining = typeof record.remaining_requests === "number" ? record.remaining_requests : 0;
+  const retryAfter = typeof record.retry_after_seconds === "number" ? record.retry_after_seconds : 0;
+  return { allowed: record.allowed, remaining, retryAfter };
+};
+
+/** One atomic counter check, or null when the database could not be reached. */
+const checkBucket = async (
+  db: RateLimitDb,
+  bucketKey: string,
+  eventCost: number,
+  maxRequests: number,
+  maxEvents: number,
+  windowSeconds: number,
+): Promise<Decision | null> => {
+  const { data, error } = await db.rpc(RATE_LIMIT_RPC, {
+    p_bucket_key: bucketKey,
+    p_event_cost: eventCost,
+    p_max_requests: maxRequests,
+    p_max_events: maxEvents,
+    p_window_seconds: windowSeconds,
+  });
+  return error ? null : decisionOf(data);
+};
+
+/** The headers a throttled response carries, so the client can back off honestly. */
+const throttleHeaders = (limit: number, decision: Decision): Record<string, string> => ({
+  "Retry-After": String(Math.max(1, Math.ceil(decision.retryAfter))),
+  "X-RateLimit-Limit": String(limit),
+  "X-RateLimit-Remaining": String(decision.remaining),
+});
+
+const allowed = (headers: Record<string, string> = {}): RateLimitOutcome => ({
+  ok: true,
+  scope: null,
+  retryAfterSeconds: 0,
+  headers,
+});
+
+const blocked = (scope: "ip" | "global", limit: number, decision: Decision): RateLimitOutcome => ({
+  ok: false,
+  scope,
+  retryAfterSeconds: Math.max(1, Math.ceil(decision.retryAfter)),
+  headers: throttleHeaders(limit, decision),
+});
+
+/**
+ * Checks a request against the per-IP window and the global breaker.
+ *
+ * A database error fails *open* (logged, then allowed): a transient counter failure must
+ * not reject real telemetry, and the ingest RPC it guards would fail anyway, so failing
+ * closed would only convert a database blip into data loss.
+ */
+export const enforceRateLimit = async (
+  db: RateLimitDb,
+  ip: string,
+  eventCost: number,
+  config: RateLimitConfig,
+  log?: (event: Record<string, unknown>) => void,
+): Promise<RateLimitOutcome> => {
+  if (!config.enabled) return allowed();
+
+  // The per-IP window first, because it is the tighter limit and the one that identifies
+  // an abusive client. With no client header there is no address to bucket on, so the
+  // global breaker alone bounds it instead of penalising every header-less caller.
+  let ipErrored = false;
+  if (ip !== "") {
+    const key = await hashedClientKey(ip, config.salt);
+    const decision = await checkBucket(
+      db, key, eventCost, config.maxRequests, config.maxEvents, config.windowSeconds,
+    );
+    if (decision === null) {
+      ipErrored = true;
+    } else if (!decision.allowed) {
+      log?.({ stage: "rate_limit", scope: "ip", retry_after: Math.max(1, Math.ceil(decision.retryAfter)) });
+      return blocked("ip", config.maxRequests, decision);
+    }
+  }
+
+  const globalDecision = await checkBucket(
+    db, GLOBAL_BUCKET, eventCost, config.globalMaxRequests, config.globalMaxEvents, config.windowSeconds,
+  );
+  if (globalDecision === null) {
+    log?.({ stage: "rate_limit", scope: "global", outcome: "fail_open" });
+    return allowed();
+  }
+  if (!globalDecision.allowed) {
+    log?.({ stage: "rate_limit", scope: "global", retry_after: Math.max(1, Math.ceil(globalDecision.retryAfter)) });
+    return blocked("global", config.globalMaxRequests, globalDecision);
+  }
+  if (ipErrored) log?.({ stage: "rate_limit", scope: "ip", outcome: "fail_open" });
+
+  return allowed({ "X-RateLimit-Remaining": String(globalDecision.remaining) });
+};
+

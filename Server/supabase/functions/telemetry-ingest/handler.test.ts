@@ -149,9 +149,14 @@ const TURN_END_COLUMNS = [
  */
 class FakeDb {
   calls: Call[] = [];
+  /** Every `check_ingest_rate_limit` call, so a test can assert the handler consulted it. */
+  rateCalls: Record<string, unknown>[] = [];
   tables: Record<string, Map<string, Row>> = {};
   /** When set to a section name (e.g. "turn_starts"), that section's write fails. */
   failOn: string | null = null;
+
+  private rateBuckets: Map<string, { windowStart: number; requests: number; events: number }> = new Map();
+  private rateNow = 1_000_000;
 
   private keyColumns: Record<string, string[]> = {
     balance_versions: ["balance_hash"],
@@ -163,6 +168,13 @@ class FakeDb {
   asClient(): DbClient {
     return {
       rpc: async (fn: string, args: Record<string, unknown>) => {
+        // The limiter's counter RPC (migration 010) is emulated here too, so a handler test
+        // can turn rate limiting on and see the real 429 path: a fixed window that resets
+        // when it expires, advanced atomically on each call.
+        if (fn === "check_ingest_rate_limit") {
+          this.rateCalls.push(args);
+          return { data: this.checkRateLimit(args), error: null };
+        }
         const payload = (args.payload ?? {}) as Record<string, Row[]>;
         this.calls.push({ fn, payload });
         const snapshot = this.snapshot();
@@ -174,6 +186,30 @@ class FakeDb {
           return { error: { message: (error as Error).message } };
         }
       },
+    };
+  }
+
+  /** The fixed-window decision `check_ingest_rate_limit` would return for these args. */
+  private checkRateLimit(args: Record<string, unknown>): Record<string, unknown> {
+    const key = String(args.p_bucket_key);
+    const windowMs = Number(args.p_window_seconds) * 1000;
+    const cost = Number(args.p_event_cost);
+    const maxRequests = Number(args.p_max_requests);
+    const maxEvents = Number(args.p_max_events);
+    const existing = this.rateBuckets.get(key);
+    const fresh = !existing || existing.windowStart + windowMs <= this.rateNow;
+    const bucket = fresh
+      ? { windowStart: this.rateNow, requests: 1, events: cost }
+      : { windowStart: existing.windowStart, requests: existing.requests + 1, events: existing.events + cost };
+    this.rateBuckets.set(key, bucket);
+    const allowed = (maxRequests === 0 || bucket.requests <= maxRequests)
+      && (maxEvents === 0 || bucket.events <= maxEvents);
+    const retry = allowed ? 0 : Math.max(1, Math.ceil((bucket.windowStart + windowMs - this.rateNow) / 1000));
+    return {
+      allowed,
+      remaining_requests: Math.max(maxRequests - bucket.requests, 0),
+      remaining_events: Math.max(maxEvents - bucket.events, 0),
+      retry_after_seconds: retry,
     };
   }
 
@@ -778,3 +814,89 @@ test("a small streamed body with no Content-Length is read and stored", async ()
   assert.equal(response.status, 200);
   assert.equal((await stored(response)).run_starts, 1);
 });
+
+/** A POST that carries a client address, the way the edge proxy stamps one. */
+const postFrom = (events: unknown, ip: string): Request =>
+  new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+    body: JSON.stringify({ events }),
+  });
+
+test("rate limiting is off unless a salt makes hashing privacy-preserving", async () => {
+  // The default deployment ships no RATE_LIMIT_SALT, so no counter is consulted and the
+  // ingest path is byte-for-byte the one every other test in this file exercises.
+  const db = new FakeDb();
+  const response = await createIngestHandler(deps(db))(postFrom([runStarted()], "203.0.113.7"));
+
+  assert.equal(response.status, 200);
+  assert.equal(db.rateCalls.length, 0);
+});
+
+test("a batch over the per-IP window is refused with a 429 and a Retry-After", async () => {
+  const db = new FakeDb();
+  const env = {
+    ...CONFIGURED,
+    RATE_LIMIT_SALT: "pepper",
+    RATE_LIMIT_MAX_REQUESTS: "1",
+    RATE_LIMIT_GLOBAL_MAX_REQUESTS: "0", // the global breaker is unlimited here
+  };
+  const handler = createIngestHandler(deps(db, env));
+
+  const first = await handler(postFrom([runStarted()], "203.0.113.7"));
+  assert.equal(first.status, 200);
+
+  // The same client, a second batch inside the window: refused, with the backoff a client
+  // needs to honour so it does not hammer the endpoint (the client reads this header).
+  const second = await handler(postFrom([runStarted()], "203.0.113.7"));
+  assert.equal(second.status, 429);
+  assert.equal(second.headers.get("retry-after"), "60");
+  assert.equal(second.headers.get("x-ratelimit-limit"), "1");
+  assert.equal(await errorOf(second), "rate limited");
+
+  // The throttled batch never reached the ingest RPC, so no writes happened for it.
+  assert.equal(db.calls.length, 1);
+
+  // A different address is under its own window, so it still gets through.
+  const other = await handler(postFrom([runStarted()], "198.51.100.9"));
+  assert.equal(other.status, 200);
+});
+
+test("a request that bypasses the gateway is refused when a secret is configured", async () => {
+  const db = new FakeDb();
+  const env = { ...CONFIGURED, INGEST_GATEWAY_SECRET: "s3cret" };
+  const handler = createIngestHandler(deps(db, env));
+
+  // A direct hit on the *.supabase.co URL cannot present the gateway's secret.
+  const direct = await handler(post([runStarted()]));
+  assert.equal(direct.status, 403);
+  assert.equal(await errorOf(direct), "gateway required");
+  assert.equal(db.calls.length, 0);
+  assert.equal(db.rateCalls.length, 0);
+
+  // Through the gateway, the same batch is stored.
+  const through = await handler(new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-gateway-secret": "s3cret" },
+    body: JSON.stringify({ events: [runStarted()] }),
+  }));
+  assert.equal(through.status, 200);
+  assert.equal((await stored(through)).run_starts, 1);
+});
+
+test("a limiter asked for without a salt logs the misconfiguration and stays off", async () => {
+  const db = new FakeDb();
+  // RATE_LIMIT_ENABLED alone cannot run the limiter: without a salt the client address
+  // would be hashed with a guessable constant, so it is refused rather than degraded.
+  const env = { ...CONFIGURED, RATE_LIMIT_ENABLED: "true" };
+  const logged: Record<string, unknown>[] = [];
+  const response = await createIngestHandler(deps(db, env, (event) => logged.push(event)))(
+    post([runStarted()]),
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(db.rateCalls.length, 0);
+  assert.deepEqual(logged[0], { stage: "rate_limit", outcome: "misconfigured", reason: "missing_salt" });
+  assert.equal(logged.length, 2, "the batch is still stored after the warning");
+});
+

@@ -283,8 +283,23 @@ func _apply_transport(url: String, body: String) -> void:
 	var response: Array = raw
 	_apply_response(
 		_coerce_int(response, 0, HTTPRequest.RESULT_CANT_CONNECT),
-		_coerce_int(response, 1, 0)
+		_coerce_int(response, 1, 0),
+		_coerce_headers(response)
 	)
+
+
+func _coerce_headers(values: Array) -> PackedStringArray:
+	if values.size() <= 2:
+		return PackedStringArray()
+	var headers: Variant = values[2]
+	if headers is PackedStringArray:
+		return headers
+	if headers is Array:
+		var built: PackedStringArray = PackedStringArray()
+		for entry: Variant in headers:
+			built.append(str(entry))
+		return built
+	return PackedStringArray()
 
 
 func _coerce_int(values: Array, index: int, fallback: int) -> int:
@@ -300,12 +315,12 @@ func _coerce_int(values: Array, index: int, fallback: int) -> int:
 	return fallback
 
 
-func _apply_response(result: int, code: int) -> void:
+func _apply_response(result: int, code: int, headers: PackedStringArray) -> void:
 	if _is_success(result, code):
 		_advance_batch()
 		return
 	if _is_transient(result, code):
-		_fail_current()
+		_fail_current(retry_after_from(headers))
 		return
 	_reject_current()
 
@@ -378,11 +393,11 @@ func _move_to(target_dir: String, file_name: String, source_dir: String) -> bool
 
 
 # A failed request keeps the file in the outbox so the next pass retries it.
-func _fail_current() -> void:
+func _fail_current(min_delay: float = 0.0) -> void:
 	_failed += 1
 	_pending_files = PackedStringArray()
 	_busy = false
-	retry_later()
+	retry_later(min_delay)
 
 
 func _finish() -> void:
@@ -393,13 +408,32 @@ func _finish() -> void:
 
 ## Waits, then tries the whole outbox again (a dropped connection is temporary).
 ## The wait doubles after each failed pass so a server that is down is not hammered
-## once a minute, and resets as soon as a batch lands.
-func retry_later() -> void:
+## once a minute, and resets as soon as a batch lands. `min_delay` lets a throttling
+## server's own `Retry-After` raise a single wait above the current backoff, so the client
+## honours the gateway instead of retrying a 429 or 503 early.
+func retry_later(min_delay: float = 0.0) -> void:
 	if not is_inside_tree() or _retry_timer == null:
 		return
-	_retry_timer.wait_time = _retry_delay
+	_retry_timer.wait_time = maxf(_retry_delay, min_delay)
 	_retry_timer.start()
 	_retry_delay = minf(_retry_delay * 2.0, RETRY_MAX_DELAY)
+
+
+## The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none.
+## Only the delta-seconds form is read: the HTTP-date form is rare for a rate limit, and an
+## unparseable value must fall back to the ordinary backoff rather than a wild wait. The
+## result is clamped to `RETRY_MAX_DELAY`, so a hostile or mistaken header cannot park the
+## outbox for days.
+func retry_after_from(headers: PackedStringArray) -> float:
+	for header: String in headers:
+		var parts: PackedStringArray = header.split(":", true, 1)
+		if parts.size() < 2 or parts[0].strip_edges().to_lower() != "retry-after":
+			continue
+		var seconds: float = parts[1].strip_edges().to_float()
+		if seconds <= 0.0:
+			return 0.0
+		return clampf(seconds, 1.0, RETRY_MAX_DELAY)
+	return 0.0
 
 
 func _reset_backoff() -> void:
@@ -433,9 +467,9 @@ func _prune_archive() -> void:
 func _on_request_completed(
 	result: int,
 	response_code: int,
-	_response_headers: PackedStringArray,
+	response_headers: PackedStringArray,
 	_body: PackedByteArray
 ) -> void:
-	_apply_response(result, response_code)
+	_apply_response(result, response_code, response_headers)
 #endregion
 

@@ -1634,7 +1634,7 @@ _add_bonus	func	Skills/EffectBlock.gd:425-431	(ctx: SkillContext, value: int) ->
 _add_default_entry	func	Scenes/HUD/TooltipIconCatalog.gd:103-115	(status_id: String, label: String, texture: Texture2D, keyword_color: Color) -> void
 _add_effects	func	Core/DataLoader.gd:298-312	static (skill: SkillData, entry: Dictionary, skill_id: String) -> void
 _added_texts	func	Tools/DiffReviewParser.gd:340-346	static (file: Dictionary) -> PackedStringArray
-_advance_batch	func	Managers/TelemetryUploader.gd:336-346	() -> void
+_advance_batch	func	Managers/TelemetryUploader.gd:351-361	() -> void
 _all_errors	func	Tools/validate_gameData.gd:151-154	() -> PackedStringArray
 _all_warnings	func	Tools/validate_gameData.gd:156-159	() -> PackedStringArray
 _allies	func	Scenes/BattleScene/BattleControllerInput.gd:479-483	() -> Array[Unit]
@@ -1738,7 +1738,7 @@ _apply_preview	func	Scenes/HUD/GeneralTabView.gd:127-134	(locale: String) -> voi
 _apply_readout	func	Scenes/HUD/SoundTabView.gd:239-244	(bus: String, percent: int) -> void
 _apply_resizing	func	Scenes/HUD/GraphicsTabView.gd:317-321	(settings: GraphicsSettings) -> void
 _apply_resolution	func	Scenes/HUD/GraphicsTabView.gd:277-295	(settings: GraphicsSettings) -> void
-_apply_response	func	Managers/TelemetryUploader.gd:303-310	(result: int, code: int) -> void
+_apply_response	func	Managers/TelemetryUploader.gd:318-325	(result: int, code: int, headers: PackedStringArray) -> void
 _apply_sample_texture	func	Scenes/BattleUnit/UnitUI.gd:870-889	(texture_rect: TextureRect, display_name: String) -> void
 _apply_side_margins	func	Scenes/HUD/SkillTooltipPopup.gd:143-151	() -> float
 _apply_spine_portrait	func	Scenes/BattleUnit/UnitUI.gd:842-848	(target_sprite: Control, display_name: String) -> void
@@ -1746,7 +1746,7 @@ _apply_status	func	Managers/DebugCommandRunner.gd:369-378	(ui: GameUI, units: Ar
 _apply_status	func	Skills/EffectBlock.gd:563-579	(ctx: SkillContext, targets: Array[Unit], value: int) -> void
 _apply_steppers	func	Scenes/HUD/GraphicsTabView.gd:298-303	(settings: GraphicsSettings) -> void
 _apply_text_contrast	func	Scenes/HUD/SkillTooltipPopup.gd:236-251	() -> void
-_apply_transport	func	Managers/TelemetryUploader.gd:278-287	(url: String, body: String) -> void
+_apply_transport	func	Managers/TelemetryUploader.gd:278-288	(url: String, body: String) -> void
 _apply_ui_scale	func	Scenes/BattleScene/DisplayOptionBinding.gd:507-513	() -> void
 _apply_unit_command	func	Managers/DebugCommandRunner.gd:109-143	(command: String, args: Dictionary, state: GameState, ui: GameUI) -> bool
 _apply_values	func	Scenes/HUD/AccessibilityTabView.gd:154-172	(settings: AccessibilitySettings) -> void
@@ -1756,7 +1756,7 @@ _apply_vsync	func	Scenes/BattleScene/DisplayOptionBinding.gd:427-430	() -> void
 _apply_window	func	Scenes/BattleScene/DisplayOptionBinding.gd:396-402	() -> void
 _applying	var	Scenes/BattleScene/DisplayOptionBinding.gd:105-105	: bool = false
 _approach	func	Scenes/BattleUnit/UnitHealthBar.gd:307-311	(display: float, target: float, speed: float, delta: float) -> float
-_archive	func	Managers/TelemetryUploader.gd:351-355	(file_name: String) -> bool
+_archive	func	Managers/TelemetryUploader.gd:366-370	(file_name: String) -> bool
 _area	func	Tools/DiffReviewParser.gd:804-815	static (path_value: String) -> String
 _area	var	Scenes/BattleScene/BattleControllerInput.gd:30-30	: Area = Area.HAND
 _arg	func	Tools/FontProbe.gd:141-146	(name: String, fallback: String) -> String
@@ -2034,9 +2034,10 @@ _coerce	func	Tools/dataBuilder.gd:436-452	(raw: String, spec: Dictionary, enums:
 _coerce_bool	func	Tools/dataBuilder.gd:483-490	(value: String, location: String) -> Variant
 _coerce_enum_or_unknown	func	Tools/dataBuilder.gd:512-518	(value: String, type_name: String, enums: Dictionary, location: String) -> Variant
 _coerce_float	func	Tools/dataBuilder.gd:475-480	(value: String, location: String) -> Variant
+_coerce_headers	func	Managers/TelemetryUploader.gd:291-302	(values: Array) -> PackedStringArray
 _coerce_int	func	Core/GameState.gd:561-577	static (value: Variant, fallback: int) -> int
 _coerce_int	func	Core/Unit.gd:363-379	(value: Variant, fallback: int) -> int
-_coerce_int	func	Managers/TelemetryUploader.gd:290-300	(values: Array, index: int, fallback: int) -> int
+_coerce_int	func	Managers/TelemetryUploader.gd:305-315	(values: Array, index: int, fallback: int) -> int
 _coerce_int	func	Tools/dataBuilder.gd:465-472	(value: String, location: String) -> Variant
 _coerce_list	func	Tools/dataBuilder.gd:496-509	(value: String, spec: Dictionary, enums: Dictionary, location: String) -> Variant
 _collapse_repeated_spaces	func	Scenes/HUD/TooltipIconCatalog.gd:369-373	(text: String) -> String
@@ -2316,7 +2317,7 @@ _fail	func	Tools/PlaytestRunner.gd:167-169	(message: String) -> void
 _fail	func	Tools/SnapshotRunner.gd:580-582	(message: String) -> void
 _fail	func	Tools/simulate_runs.gd:158-159	(message: String) -> void
 _fail	func	Tools/validate_gameData.gd:141-142	(message: String) -> void
-_fail_current	func	Managers/TelemetryUploader.gd:381-385	() -> void
+_fail_current	func	Managers/TelemetryUploader.gd:396-400	(min_delay: float = 0.0) -> void
 _failed	var	Managers/TelemetryUploader.gd:87-87	: int = 0
 _failed_step_count	func	Tools/PlaytestRunner.gd:877-882	() -> int
 _failures	var	Tools/FontProbe.gd:100-100	: PackedStringArray = PackedStringArray()
@@ -2350,7 +2351,7 @@ _find_intent_for_enemy	func	Scenes/HUD/BattleOverlayController.gd:514-525	(enemy
 _find_tab_container	func	GDTest/DebugMenuTest.gd:119-127	(root: Node) -> TabContainer
 _finding	func	Tools/DiffReviewParser.gd:834-843	static (rule: String, path_value: String, line: int, detail: String) -> Dictionary
 _finding_of	func	GDTest/DiffReviewTest.gd:612-616	(raw: Variant) -> Dictionary
-_finish	func	Managers/TelemetryUploader.gd:388-391	() -> void
+_finish	func	Managers/TelemetryUploader.gd:403-406	() -> void
 _finish	func	Tools/FontProbe.gd:477-478	() -> void
 _finish	func	Tools/PlaytestRunner.gd:885-895	() -> void
 _finish	func	Tools/SnapshotRunner.gd:585-592	() -> void
@@ -2643,10 +2644,10 @@ _is_public_function	func	Tools/DiffReviewParser.gd:729-731	static (text: String)
 _is_showing	var	Scenes/HUD/BattleResultOverlay.gd:116-116	: bool = false
 _is_skill_anim	func	Scenes/BattleUnit/UnitUI.gd:556-560	(anim: StringName) -> bool
 _is_snake_case_id	func	Tools/GameDataValidator.gd:216-219	(text: String) -> bool
-_is_success	func	Managers/TelemetryUploader.gd:313-314	(result: int, code: int) -> bool
+_is_success	func	Managers/TelemetryUploader.gd:328-329	(result: int, code: int) -> bool
 _is_target_highlighted	var	Scenes/BattleUnit/UnitUI.gd:90-90	: bool = false
 _is_traditional	func	Core/Localization/FontFallbackPlan.gd:224-228	static (language: String) -> bool
-_is_transient	func	Managers/TelemetryUploader.gd:326-333	(result: int, code: int) -> bool
+_is_transient	func	Managers/TelemetryUploader.gd:341-348	(result: int, code: int) -> bool
 _is_unspaced_codepoint	func	Scenes/HUD/TooltipIconCatalog.gd:326-332	static (code: int) -> bool
 _is_valid_name	func	Core/FeatureFlags.gd:182-186	static (flag_name: String) -> bool
 _join	func	Tools/check_navigation.gd:308-312	(values: PackedStringArray) -> String
@@ -2854,7 +2855,7 @@ _mounted_panel	func	GDTest/DebugMenuTest.gd:348-354	() -> DebugMenuPopup
 _move_by	func	Scenes/HUD/DebugMenuPopup.gd:280-292	(delta: Vector2) -> void
 _move_by	func	Scenes/HUD/SettingsPopup.gd:422-434	(delta: Vector2, panel_size: Vector2 = Vector2.ZERO) -> void
 _move_highlight	func	Scenes/HUD/CanvasDropdown.gd:303-307	(delta: int) -> void
-_move_to	func	Managers/TelemetryUploader.gd:371-377	(target_dir: String, file_name: String, source_dir: String) -> bool
+_move_to	func	Managers/TelemetryUploader.gd:386-392	(target_dir: String, file_name: String, source_dir: String) -> bool
 _msaa_level	func	Scenes/BattleScene/DisplayOptionBinding.gd:461-470	() -> Viewport.MSAA
 _msaa_supported	var	Scenes/HUD/GraphicsTabView.gd:83-83	: bool = true
 _msdf_font	func	Tools/FontProbe.gd:257-267	() -> Font
@@ -2997,7 +2998,7 @@ _on_quick_cast_all_pressed	func	Scenes/HUD/HotkeysTabView.gd:518-519	(enabled: b
 _on_quick_cast_toggled	func	Scenes/HUD/HotkeysTabView.gd:512-515	(pressed: bool, action_id: String) -> void
 _on_reduce_flashes_toggled	func	Scenes/HUD/AccessibilityTabView.gd:239-244	(pressed: bool) -> void
 _on_reduced_motion_toggled	func	Scenes/HUD/AccessibilityTabView.gd:231-236	(pressed: bool) -> void
-_on_request_completed	func	Managers/TelemetryUploader.gd:433-439	(result: int, response_code: int, _response_headers: PackedStringArray, _body: PackedByteArray) -> void
+_on_request_completed	func	Managers/TelemetryUploader.gd:467-473	(result: int, response_code: int, response_headers: PackedStringArray, _body: PackedByteArray) -> void
 _on_resizing_toggled	func	Scenes/HUD/GraphicsTabView.gd:386-391	(pressed: bool) -> void
 _on_resolution_selected	func	Scenes/HUD/GraphicsTabView.gd:366-375	(index: int) -> void
 _on_restart_pressed	func	Scenes/HUD/BattleResultOverlay.gd:375-379	() -> void
@@ -3239,7 +3240,7 @@ _promote_strict	func	Tools/DiffReviewParser.gd:820-831	static (result: Dictionar
 _prompt	var	Scenes/HUD/BattleResultOverlay.gd:113-113	: BattleResultPrompt
 _prompt_active	func	Scenes/BattleScene/BattleControllerInput.gd:453-458	() -> bool
 _prompt_active	func	Scenes/BattleScene/BattleHotkeyController.gd:251-256	() -> bool
-_prune_archive	func	Managers/TelemetryUploader.gd:411-428	() -> void
+_prune_archive	func	Managers/TelemetryUploader.gd:445-462	() -> void
 _prune_empty_map_dirs	func	Tools/gen_code_index.gd:278-288	() -> void
 _public_function_line	func	Tools/gen_code_index.gd:704-719	(record: Dictionary, name_value: String) -> String
 _pull_inside	func	Scenes/BattleScene/DisplayWindowBackend.gd:236-242	(plan: DisplayModePlan) -> void
@@ -3352,7 +3353,7 @@ _refresh_glow	var	Scenes/Cards/CardAnimator.gd:81-81	: Callable
 _refresh_outline_glow	func	Scenes/BattleUnit/UnitUI.gd:375-386	() -> void
 _refresh_text	func	Scenes/HUD/CanvasDropdown.gd:344-345	() -> void
 _refresh_unit_accessibility	func	Scenes/BattleScene/DisplayOptionBinding.gd:483-486	() -> void
-_reject_current	func	Managers/TelemetryUploader.gd:360-366	() -> void
+_reject_current	func	Managers/TelemetryUploader.gd:375-381	() -> void
 _rejected	var	Managers/TelemetryUploader.gd:88-88	: int = 0
 _release	func	GDTest/UiSnapshotTest.gd:46-49	(scene: BattleScene) -> void
 _release_card	var	Scenes/Cards/HandBar.gd:44-44	: Card
@@ -3409,7 +3410,7 @@ _report_staleness	func	Tools/gen_code_index.gd:214-235	(artifacts: Dictionary) -
 _require_effect_keys	func	Tools/GameDataValidator.gd:337-340	(effect: Dictionary, context: String) -> void
 _reroll_and_show_intents	func	Managers/GameManager.gd:554-556	() -> void
 _reset_and_discard	func	Core/GameState.gd:188-197	(card: Card) -> void
-_reset_backoff	func	Managers/TelemetryUploader.gd:405-406	() -> void
+_reset_backoff	func	Managers/TelemetryUploader.gd:439-440	() -> void
 _reset_cutscene_pose	func	Scenes/HUD/BattleResultOverlay.gd:303-312	() -> void
 _reset_deal_slots	func	Scenes/Cards/HandBar.gd:371-373	() -> void
 _reset_enemy_shields	func	Managers/GameManager.gd:205-208	() -> void
@@ -5054,7 +5055,8 @@ result_request	var	Managers/DebugCommandRunner.gd:50-50	: int = RESULT_NONE
 resync	func	Scenes/BattleScene/DisplayOptionBinding.gd:237-252	() -> void
 resync_requested	signal	Scenes/BattleScene/DisplayScaleKeeper.gd:23-23	
 retreat_for_result	func	Scenes/HUD/BattleOverlayController.gd:176-185	() -> void
-retry_later	func	Managers/TelemetryUploader.gd:397-402	() -> void
+retry_after_from	func	Managers/TelemetryUploader.gd:427-436	(headers: PackedStringArray) -> float
+retry_later	func	Managers/TelemetryUploader.gd:414-419	(min_delay: float = 0.0) -> void
 revert	func	Scenes/HUD/DisplayRevertDialog.gd:165-169	() -> void
 revert_button	var	Scenes/HUD/DisplayRevertDialog.gd:68-68	: Button
 revert_dialog	var	Scenes/BattleScene/DisplayOptionBinding.gd:83-83	: DisplayRevertDialog
@@ -5300,7 +5302,7 @@ test_a_backdrop_blocks_the_button_and_releasing_it_unblocks_it	func	GDTest/UiInt
 test_a_banned_pattern_documented_in_markdown_is_not_flagged	func	GDTest/DiffReviewTest.gd:348-358	() -> void
 test_a_banned_pattern_in_a_comment_is_not_flagged	func	GDTest/DiffReviewTest.gd:704-714	() -> void
 test_a_banned_pattern_inside_a_string_literal_is_not_flagged	func	GDTest/DiffReviewTest.gd:324-344	() -> void
-test_a_batch_the_server_calls_malformed_is_quarantined	func	GDTest/TelemetryUploaderTest.gd:218-221	() -> void
+test_a_batch_the_server_calls_malformed_is_quarantined	func	GDTest/TelemetryUploaderTest.gd:301-304	() -> void
 test_a_battle_started_after_the_answer_uses_it	func	GDTest/TelemetryConsentTest.gd:234-247	() -> void
 test_a_blank_ally_id_is_dropped_without_a_diagnostic	func	GDTest/DataLoaderTest.gd:219-224	() -> void
 test_a_blank_line_inside_a_new_test_does_not_hide_its_assertion	func	GDTest/DiffReviewTest.gd:539-554	() -> void
@@ -5338,7 +5340,7 @@ test_a_corrupt_file_leaves_the_shipped_defaults_alone	func	GDTest/AccessibilityS
 test_a_corrupt_file_leaves_the_shipped_defaults_alone	func	GDTest/GraphicsSettingsTest.gd:159-166	() -> void
 test_a_corrupt_file_needs_the_prompt_and_never_grants	func	GDTest/TelemetryConsentTest.gd:119-126	() -> void
 test_a_count_the_target_mode_ignores_is_a_warning	func	GDTest/GameDataValidatorTest.gd:353-356	() -> void
-test_a_crash_orphan_in_the_spool_is_promoted_when_a_server_is_configured	func	GDTest/TelemetryUploaderTest.gd:293-301	() -> void
+test_a_crash_orphan_in_the_spool_is_promoted_when_a_server_is_configured	func	GDTest/TelemetryUploaderTest.gd:376-384	() -> void
 test_a_cue_draws_its_variation_from_the_generator_it_is_given	func	GDTest/AudioSystemTest.gd:211-234	() -> void
 test_a_cue_never_exceeds_its_polyphony_cap	func	GDTest/AudioSystemTest.gd:299-308	() -> void
 test_a_cue_plays_and_its_cooldown_throttles_a_burst	func	GDTest/AudioSystemTest.gd:285-296	() -> void
@@ -5438,7 +5440,7 @@ test_a_monitor_left_of_the_primary_one_centres_at_its_own_origin	func	GDTest/Dis
 test_a_monitor_that_is_not_plugged_in_clamps_to_the_one_that_is	func	GDTest/DisplayOptionBindingTest.gd:217-225	() -> void
 test_a_monitor_this_machine_does_not_have_falls_back_to_the_one_it_has	func	GDTest/DisplayModePlanTest.gd:28-32	() -> void
 test_a_move_between_monitors_of_the_same_scale_asks_for_a_resync	func	GDTest/DisplayScaleKeeperTest.gd:57-64	() -> void
-test_a_multi_batch_run_is_posted_in_pieces_then_archived	func	GDTest/TelemetryUploaderTest.gd:259-271	() -> void
+test_a_multi_batch_run_is_posted_in_pieces_then_archived	func	GDTest/TelemetryUploaderTest.gd:342-354	() -> void
 test_a_multiline_catalog_round_trips	func	GDTest/TranslationLoaderTest.gd:71-78	() -> void
 test_a_mutual_round_end_wipe_resolves_as_a_defeat	func	GDTest/TurnLoopTest.gd:673-690	() -> void
 test_a_named_monitor_ignores_which_one_is_primary	func	GDTest/DisplayModePlanTest.gd:191-197	() -> void
@@ -5489,6 +5491,8 @@ test_a_reserved_key_is_refused_and_changes_nothing	func	GDTest/HotkeySettingsTes
 test_a_resting_card_renders_on_the_pixel_grid_of_its_slot	func	GDTest/CardDrawAnimationTest.gd:220-234	() -> void
 test_a_result_preview_is_remembered_for_the_turn_loop	func	GDTest/DebugCommandRunnerTest.gd:134-139	() -> void
 test_a_resync_is_skipped_while_the_window_cannot_move	func	GDTest/DisplayOptionBindingTest.gd:530-536	() -> void
+test_a_retry_after_header_raises_the_wait_to_the_servers_value	func	GDTest/TelemetryUploaderTest.gd:219-236	() -> void
+test_a_retry_after_past_the_ceiling_is_clamped	func	GDTest/TelemetryUploaderTest.gd:241-256	() -> void
 test_a_reveal_reaches_the_ui_and_an_empty_reveal_never_does	func	GDTest/SkillContextFactoryTest.gd:243-257	() -> void
 test_a_revert_reopens_the_previous_window_on_the_previous_monitor	func	GDTest/DisplayOptionBindingTest.gd:261-274	() -> void
 test_a_revival_clears_the_shards_and_refills_from_empty	func	GDTest/UnitHealthBarTest.gd:194-214	() -> void
@@ -5593,7 +5597,7 @@ test_an_empty_dice_progression_is_an_error	func	GDTest/GameDataValidatorTest.gd:
 test_an_empty_dice_progression_is_reported	func	GDTest/DataLoaderTest.gd:197-202	() -> void
 test_an_empty_registry_leaves_the_tab_without_toggles	func	GDTest/DebugFlagsTest.gd:48-54	() -> void
 test_an_empty_report_produces_nothing	func	GDTest/TriageParserTest.gd:178-179	() -> void
-test_an_empty_run_file_is_archived_without_a_request	func	GDTest/TelemetryUploaderTest.gd:276-285	() -> void
+test_an_empty_run_file_is_archived_without_a_request	func	GDTest/TelemetryUploaderTest.gd:359-368	() -> void
 test_an_empty_script_is_refused	func	GDTest/PlaytestActionsTest.gd:42-45	() -> void
 test_an_empty_subtitle_or_footer_collapses_its_slot	func	GDTest/HudTooltipTest.gd:138-163	() -> void
 test_an_empty_test_does_not_borrow_the_next_tests_assertion	func	GDTest/DiffReviewTest.gd:591-609	() -> void
@@ -5636,6 +5640,7 @@ test_an_unowned_parent_does_not_supply_the_rows	func	GDTest/BattleOverlayControl
 test_an_unplugged_monitor_does_not_read_as_a_move	func	GDTest/GraphicsSettingsTest.gd:274-280	() -> void
 test_an_unreadable_display_carries_no_usable_rect	func	GDTest/DisplayModePlanTest.gd:262-267	() -> void
 test_an_unreadable_display_is_not_clamped	func	GDTest/DisplayModePlanTest.gd:163-170	() -> void
+test_an_unreadable_retry_after_falls_back_to_the_default_backoff	func	GDTest/TelemetryUploaderTest.gd:261-277	() -> void
 test_an_unreadable_rollout_percent_fails_closed	func	GDTest/FeatureFlagsTest.gd:169-181	() -> void
 test_an_unreferenced_skill_is_a_warning	func	GDTest/GameDataValidatorTest.gd:424-429	() -> void
 test_an_unrelated_annotation_cancels_the_pending_export	func	GDTest/CodeIndexTest.gd:193-205	() -> void
@@ -5842,7 +5847,7 @@ test_mute_all_and_unfocused_mute_reach_the_server	func	GDTest/AudioSystemTest.gd
 test_mute_rules_cover_the_bus_the_switch_and_the_focus	func	GDTest/AudioSystemTest.gd:144-160	() -> void
 test_negating_a_none_condition_is_a_warning	func	GDTest/GameDataValidatorTest.gd:391-394	() -> void
 test_next_skill_bonus_accumulates	func	GDTest/DebugMenuTest.gd:561-567	() -> void
-test_no_credential_header_is_invented_without_a_key	func	GDTest/TelemetryUploaderTest.gd:245-252	() -> void
+test_no_credential_header_is_invented_without_a_key	func	GDTest/TelemetryUploaderTest.gd:328-335	() -> void
 test_no_shipped_script_reaches_for_the_global_rng	func	GDTest/DeterminismTest.gd:368-379	() -> void
 test_no_stray_brackets_after_substitution	func	GDTest/EnemySkillBalanceTest.gd:249-264	() -> void
 test_normal_enemy_odd_gate_is_reachable_on_turn_one	func	GDTest/EnemySkillBalanceTest.gd:65-71	() -> void
@@ -5896,7 +5901,7 @@ test_regeneration_counts_down_and_heals	func	GDTest/StatusCatalogTest.gd:26-37	(
 test_regeneration_icon_is_placed_left_of_the_keyword	func	GDTest/TooltipIconCatalogTest.gd:50-58	() -> void
 test_regions_and_two_line_annotations_are_collected	func	GDTest/CodeIndexTest.gd:159-176	() -> void
 test_removed_card_leaves_the_row_at_once	func	GDTest/CardDrawAnimationTest.gd:278-292	() -> void
-test_requests_carry_the_anon_key_as_a_bearer_token_too	func	GDTest/TelemetryUploaderTest.gd:230-240	() -> void
+test_requests_carry_the_anon_key_as_a_bearer_token_too	func	GDTest/TelemetryUploaderTest.gd:313-323	() -> void
 test_reroll_and_respawn_are_requests_not_calls	func	GDTest/DebugCommandRunnerTest.gd:116-131	() -> void
 test_reroll_intents_skips_defeated_enemies	func	GDTest/DebugMenuTest.gd:718-724	() -> void
 test_resource_refs_are_deduplicated_and_skip_addons	func	GDTest/CodeIndexTest.gd:381-392	() -> void
@@ -5907,6 +5912,7 @@ test_restore_defaults_puts_every_key_and_toggle_back	func	GDTest/HotkeySettingsT
 test_restore_defaults_refreshes_the_window	func	GDTest/AudioSystemTest.gd:751-767	() -> void
 test_result_preview_tools_emit_their_commands	func	GDTest/DebugMenuTest.gd:267-286	() -> void
 test_result_previews_live_in_their_own_tab	func	GDTest/DebugMenuTest.gd:291-314	() -> void
+test_retry_after_from_reads_only_the_delta_seconds_form	func	GDTest/TelemetryUploaderTest.gd:282-295	() -> void
 test_review_tier_covers_folders_files_and_measured_fan_in	func	GDTest/DiffReviewTest.gd:452-461	() -> void
 test_save_writes_both_records_together	func	GDTest/DisplayOptionBindingTest.gd:142-156	() -> void
 test_scene_node_depths_and_instance	func	GDTest/CodeIndexTest.gd:291-300	() -> void
@@ -5938,7 +5944,7 @@ test_tags_come_from_the_type_itself	func	GDTest/ColorUtilsTest.gd:8-14	() -> voi
 test_test_suite_methods_are_not_treated_as_public_api	func	GDTest/DiffReviewTest.gd:362-372	() -> void
 test_the_adversarial_brief_points_at_the_glossary_and_the_two_axes	func	GDTest/DiffReviewTest.gd:631-639	() -> void
 test_the_ally_outline_goes_out_when_the_pad_cursor_returns_to_the_hand	func	GDTest/BattleControllerPlaytestTest.gd:140-157	() -> void
-test_the_archive_is_pruned_to_the_cap	func	GDTest/TelemetryUploaderTest.gd:320-330	() -> void
+test_the_archive_is_pruned_to_the_cap	func	GDTest/TelemetryUploaderTest.gd:403-413	() -> void
 test_the_atlas_density_follows_the_canvas_scale	func	GDTest/DisplayOptionBindingTest.gd:466-483	() -> void
 test_the_audit_reports_a_control_a_backdrop_covers	func	GDTest/UiInteractionTest.gd:256-273	() -> void
 test_the_bar_rescales_for_shield_and_chip_and_back	func	GDTest/UnitHealthBarTest.gd:133-145	() -> void
@@ -6068,7 +6074,7 @@ test_the_shipped_defaults_are_the_ones_the_page_shows	func	GDTest/GraphicsSettin
 test_the_shipped_defaults_change_nothing	func	GDTest/AccessibilitySettingsTest.gd:50-60	() -> void
 test_the_shipped_features_file_is_valid	func	GDTest/FeatureFlagsTest.gd:54-57	() -> void
 test_the_skill_callout_slides_in_normally_and_snaps_for_a_reduced_motion_player	func	GDTest/AccessibilityProfileCoverageTest.gd:100-111	() -> void
-test_the_spool_is_left_alone_without_a_server	func	GDTest/TelemetryUploaderTest.gd:306-315	() -> void
+test_the_spool_is_left_alone_without_a_server	func	GDTest/TelemetryUploaderTest.gd:389-398	() -> void
 test_the_status_order_does_not_change_the_fingerprint	func	GDTest/DeterminismTest.gd:303-313	() -> void
 test_the_steam_api_with_a_connected_pad_wins	func	GDTest/SteamInputDetectorTest.gd:55-64	() -> void
 test_the_step_summary_reports_the_result_and_the_counts	func	GDTest/GameDataValidatorTest.gd:760-772	() -> void

@@ -216,6 +216,28 @@ else {
     }
 }
 
+# The edge gateway (Server/gateway/) is the outermost rate-limit layer and is TypeScript
+# too, so its request-handling logic is unit tested on the same Node - a fake KV namespace
+# and a fake `fetch` stand in for the Cloudflare runtime. Same command the CI `validate`
+# job runs.
+Write-Host ''
+Write-Host '=== Edge gateway tests (Node) ===' -ForegroundColor Cyan
+if (-not $node) {
+    Write-Host 'FAILED: node not found (required for the edge gateway suite)' -ForegroundColor Red
+    $failed += 'Edge gateway tests'
+}
+else {
+    $gatewayArgs = @('--test', 'Server/gateway/*.test.ts')
+    $gatewayTests = Start-Process -FilePath $node.Source -ArgumentList $gatewayArgs -NoNewWindow -Wait -PassThru
+    if ($gatewayTests.ExitCode -ne 0) {
+        Write-Host ('FAILED (exit ' + $gatewayTests.ExitCode + '): Edge gateway tests') -ForegroundColor Red
+        $failed += 'Edge gateway tests'
+    }
+    else {
+        Write-Host 'PASSED: Edge gateway tests' -ForegroundColor Green
+    }
+}
+
 # index.ts is the one file the Node suite cannot import: it owns the
 # `https://esm.sh/@supabase/supabase-js@2` import and the `Deno.serve` call. `deno
 # check` typechecks it against the real client types, so the entrypoint is verified
@@ -246,10 +268,10 @@ else {
 # view` cannot add a column in the middle of a view, so
 # Server/supabase/migrations/004_flag_cohorts_by_balance.sql never applied to a fresh
 # database at all - `supabase db push` stopped there, before 005 or 006 ran. This
-# applies 001-009 in order to a real PostgreSQL server and then asserts what the views
-# answer and that the ingest RPC writes each half of a record once, in one transaction,
-# using the fixtures Tools/analyze_telemetry_test.py already covers. Same gate the CI
-# `validate` job runs.
+# applies 001-010 in order to a real PostgreSQL server and then asserts what the views
+# answer, that the ingest RPC writes each half of a record once, in one transaction, and
+# that the rate-limit counter (010) counts and resets, using the fixtures
+# Tools/analyze_telemetry_test.py already covers. Same gate the CI `validate` job runs.
 #
 # `psql` is not part of the toolchain this repo installs, and the assertion file runs in
 # CI on every pull request, so a machine without it reports a SKIP rather than a failure

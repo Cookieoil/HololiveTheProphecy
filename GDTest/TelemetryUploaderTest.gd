@@ -213,6 +213,89 @@ func test_a_timeout_a_throttle_and_a_credential_error_are_retried_not_quarantine
 	assert_array(quarantined).is_empty()
 
 
+## A throttling gateway's Retry-After is honoured: the client waits the server's own time
+## rather than the shorter default, so a rate-limited client backs off exactly as told
+## instead of hammering the endpoint and being throttled again.
+func test_a_retry_after_header_raises_the_wait_to_the_servers_value() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader(
+		[[HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_TOO_MANY_REQUESTS, ["Retry-After: 180"]]],
+		calls
+	)
+	_write_run(uploader.outbox_path(), "run_throttled.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+
+	var timer: Timer = _retry_timer(uploader)
+	assert_object(timer).is_not_null()
+	if timer == null:
+		return
+	assert_bool(is_equal_approx(timer.wait_time, 180.0)).is_true()
+	# The run is still queued: a 429 is temporary, not a reason to throw the data away.
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(1)
+
+
+## A hostile or mistaken Retry-After cannot park the outbox for days: it is clamped to the
+## same ceiling the exponential backoff climbs to.
+func test_a_retry_after_past_the_ceiling_is_clamped() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader(
+		[[HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_TOO_MANY_REQUESTS, ["Retry-After: 100000"]]],
+		calls
+	)
+	_write_run(uploader.outbox_path(), "run_huge.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+
+	var timer: Timer = _retry_timer(uploader)
+	assert_object(timer).is_not_null()
+	if timer == null:
+		return
+	assert_bool(is_equal_approx(timer.wait_time, TelemetryUploader.RETRY_MAX_DELAY)).is_true()
+
+
+## A Retry-After the client cannot read - the HTTP-date form, or a typo - falls back to the
+## ordinary backoff rather than a made-up wait.
+func test_an_unreadable_retry_after_falls_back_to_the_default_backoff() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader(
+		[[HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_TOO_MANY_REQUESTS,
+			["Retry-After: Wed, 21 Oct 2026 07:28:00 GMT"]]],
+		calls
+	)
+	_write_run(uploader.outbox_path(), "run_date.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+
+	var timer: Timer = _retry_timer(uploader)
+	assert_object(timer).is_not_null()
+	if timer == null:
+		return
+	assert_bool(is_equal_approx(timer.wait_time, TelemetryUploader.RETRY_DELAY)).is_true()
+
+
+## The pure reader behind the three behaviours above: it takes the delta-seconds form,
+## case-insensitively, and nothing else.
+func test_retry_after_from_reads_only_the_delta_seconds_form() -> void:
+	var uploader: TelemetryUploader = _new_uploader([], [])
+	auto_free(uploader)
+
+	assert_bool(is_equal_approx(uploader.retry_after_from(PackedStringArray(["retry-after: 30"])), 30.0)).is_true()
+	assert_bool(is_equal_approx(uploader.retry_after_from(PackedStringArray(["Retry-After: 0"])), 0.0)).is_true()
+	assert_bool(is_equal_approx(uploader.retry_after_from(PackedStringArray(["Content-Type: application/json"])), 0.0)).is_true()
+	assert_bool(is_equal_approx(uploader.retry_after_from(PackedStringArray()), 0.0)).is_true()
+	assert_bool(
+		is_equal_approx(
+			uploader.retry_after_from(PackedStringArray(["Retry-After: 100000"])),
+			TelemetryUploader.RETRY_MAX_DELAY
+		)
+	).is_true()
+
+
+
 ## The other side of the boundary, so the rule above cannot be satisfied by never
 ## quarantining anything: a 400/413/422 *is* the batch, so the drain parks it.
 func test_a_batch_the_server_calls_malformed_is_quarantined() -> void:

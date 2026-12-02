@@ -150,6 +150,116 @@ begin
 end $$;
 
 -- ===========================================================================
+-- 1d. The rate-limit store exists, is throwaway, and is locked down (010).
+--
+-- The Edge Function consults public.check_ingest_rate_limit before it writes anything, so
+-- the counter table and the function are both part of what 010 promises. The table must be
+-- UNLOGGED (the counters are operational state, not data worth a WAL write) and carry RLS;
+-- the function must run as the caller and must not be executable by PUBLIC, or an
+-- anon-key holder reaching /rest/v1/rpc directly could call it for arbitrary buckets.
+-- ===========================================================================
+do $$
+declare
+    persistence     text;
+    rls             boolean;
+    fn              oid := to_regprocedure('public.check_ingest_rate_limit(text, int, int, int, int)');
+    public_execute  int;
+begin
+    if to_regclass('public.telemetry_rate_limits') is null then
+        raise exception '010 did not create public.telemetry_rate_limits';
+    end if;
+
+    select relpersistence::text, relrowsecurity into persistence, rls
+      from pg_class where oid = 'public.telemetry_rate_limits'::regclass;
+    if persistence <> 'u' then
+        raise exception '010: telemetry_rate_limits must be UNLOGGED, got %', persistence;
+    end if;
+    if not rls then
+        raise exception '010: telemetry_rate_limits must have row level security enabled';
+    end if;
+
+    if fn is null then
+        raise exception '010 did not create public.check_ingest_rate_limit(...)';
+    end if;
+    if (select prosecdef from pg_proc where oid = fn) then
+        raise exception '010: check_ingest_rate_limit must run with the caller privileges (security invoker)';
+    end if;
+    select count(*) into public_execute
+      from pg_proc p
+      cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+     where p.oid = fn
+       and acl.grantee = 0
+       and acl.privilege_type = 'EXECUTE';
+    if public_execute > 0 then
+        raise exception '010: PUBLIC must not hold EXECUTE on check_ingest_rate_limit';
+    end if;
+end $$;
+
+-- ===========================================================================
+-- 1e. The counter actually counts (010).
+--
+-- Each fixture uses its own bucket key, because the counter accumulates. The fixed-window
+-- reset is asserted by seeding a bucket whose window has already closed and checking that
+-- the next call is counted afresh rather than blocked forever.
+-- ===========================================================================
+do $$
+declare
+    decision jsonb;
+begin
+    -- A fresh bucket, cost 10, capped at 5 requests / 100 events: allowed, budget reported.
+    decision := public.check_ingest_rate_limit('010-a', 10, 5, 100, 60);
+    if (decision ->> 'allowed')::boolean is not true then
+        raise exception '010: a first request under the limit must be allowed';
+    end if;
+    if (decision ->> 'remaining_requests')::int <> 4
+       or (decision ->> 'remaining_events')::int <> 90 then
+        raise exception '010: the remaining budget was not reported (%).', decision;
+    end if;
+
+    -- Over the request cap: the second request on a 1-request window is refused, and the
+    -- Retry-After points at the end of the window.
+    perform public.check_ingest_rate_limit('010-b', 1, 1, 0, 60);
+    decision := public.check_ingest_rate_limit('010-b', 1, 1, 0, 60);
+    if (decision ->> 'allowed')::boolean is not false then
+        raise exception '010: a request over the window cap must be refused';
+    end if;
+    if (decision ->> 'retry_after_seconds')::int not between 1 and 60 then
+        raise exception '010: a refusal must carry a positive Retry-After (%).', decision;
+    end if;
+
+    -- Over the event cap, on a single request that carries too many events.
+    decision := public.check_ingest_rate_limit('010-c', 50, 0, 40, 60);
+    if (decision ->> 'allowed')::boolean is not false then
+        raise exception '010: a batch over the event cap must be refused';
+    end if;
+
+    -- A limit of 0 means "not enforced" for that dimension.
+    decision := public.check_ingest_rate_limit('010-d', 1, 0, 0, 60);
+    if (decision ->> 'allowed')::boolean is not true then
+        raise exception '010: a 0 limit must mean unlimited, not blocked';
+    end if;
+
+    -- A missing bucket key fails open rather than taking the endpoint down.
+    decision := public.check_ingest_rate_limit('', 1, 1, 1, 60);
+    if (decision ->> 'allowed')::boolean is not true then
+        raise exception '010: an empty bucket key must fail open';
+    end if;
+
+    -- A window that has already closed resets instead of counting forever.
+    insert into public.telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('010-e', now() - interval '5 minutes', 999, 999)
+    on conflict (bucket_key) do update
+        set window_start = now() - interval '5 minutes',
+            request_count = 999,
+            event_count = 999;
+    decision := public.check_ingest_rate_limit('010-e', 1, 1, 10, 60);
+    if (decision ->> 'allowed')::boolean is not true then
+        raise exception '010: a closed window must reset, not stay blocked forever';
+    end if;
+end $$;
+
+
+-- ===========================================================================
 -- 2. Every balance view is production-only, and the "clean" set is exactly the one
 --    Tools/analyze_telemetry.py calls --production-only plus its abandoned rule.
 --
