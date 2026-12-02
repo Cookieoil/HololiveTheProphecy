@@ -414,9 +414,12 @@ func test_requests_carry_the_anon_key_as_a_bearer_token_too() -> void:
 
 ## With no key configured there is nothing to authenticate with, so no credential header
 ## is invented. (A local, endpoint-less build never gets here: `is_enabled()` is false.)
+## The overrides are made authoritative so "no key" is stated by the case rather than
+## inherited from the shipped project.godot, which now names a real one.
 func test_no_credential_header_is_invented_without_a_key() -> void:
 	var calls: Array[String] = []
 	var uploader: TelemetryUploader = _new_uploader([], calls)
+	uploader.overrides_are_authoritative = true
 	_mount(uploader)
 
 	for header: String in uploader._headers():
@@ -569,10 +572,13 @@ func test_a_crash_orphan_in_the_spool_is_promoted_when_a_server_is_configured() 
 
 
 ## Without an endpoint the spool *is* the record - Tools/analyze_telemetry.py reads
-## it - so the sweep must leave it exactly where it is.
+## it - so the sweep must leave it exactly where it is. An empty `endpoint_override` cannot
+## say "no endpoint" on its own: it falls back to the project setting, which now names a
+## server, so the overrides are made authoritative as well.
 func test_the_spool_is_left_alone_without_a_server() -> void:
 	var calls: Array[String] = []
 	var uploader: TelemetryUploader = _new_uploader([], calls)
+	uploader.overrides_are_authoritative = true
 	uploader.endpoint_override = ""
 	_write_run(uploader.spool_path(), "run_local.jsonl", 1)
 

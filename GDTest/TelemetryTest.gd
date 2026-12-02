@@ -549,10 +549,13 @@ func test_http_batch_sink_promotes_only_after_close() -> void:
 
 
 ## With no endpoint configured the uploader must be completely inert: a local-only
-## build never opens a socket.
+## build never opens a socket. The overrides are made authoritative so "no endpoint"
+## is stated by the case rather than inherited from the shipped project.godot, which
+## now names a server.
 func test_uploader_is_inert_without_an_endpoint() -> void:
 	var uploader: TelemetryUploader = TelemetryUploader.new()
 	uploader.name = "TestTelemetryUploader"
+	uploader.overrides_are_authoritative = true
 	add_child(uploader)
 	auto_free(uploader)
 	assert_bool(uploader.endpoint().is_empty()).is_true()

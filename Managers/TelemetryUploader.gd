@@ -106,6 +106,11 @@ var retry_jitter: float = RETRY_JITTER
 ## without a socket. `Callable(url: String, anon_key: String, body: String) -> Array`
 ## returning `[HTTPRequest.Result, int]` (transport result, HTTP status).
 var transport_override: Callable = Callable()
+## Test seam: makes `endpoint_override` and `anon_key_override` the whole configuration, so an
+## empty override means "none" rather than "fall back to the project setting". A suite needs it
+## to prove the unconfigured path at all, because the shipped `project.godot` names a server.
+## Never set in game code.
+var overrides_are_authoritative: bool = false
 ## Test seam: skips the headless / consent gates so a suite can exercise the drain
 ## state machine. Never set in game code.
 var ignore_gates: bool = false
@@ -169,12 +174,16 @@ func is_enabled() -> bool:
 
 
 func endpoint() -> String:
+	if overrides_are_authoritative:
+		return endpoint_override
 	if not endpoint_override.is_empty():
 		return endpoint_override
 	return str(ProjectSettings.get_setting(ENDPOINT_SETTING, ""))
 
 
 func anon_key() -> String:
+	if overrides_are_authoritative:
+		return anon_key_override
 	if not anon_key_override.is_empty():
 		return anon_key_override
 	return str(ProjectSettings.get_setting(ANON_KEY_SETTING, ""))
@@ -354,10 +363,9 @@ func _post_current() -> void:
 		_fail_current()
 
 
-# Supabase reads the anon key twice: `apikey` at the API gateway and
-# `Authorization: Bearer` at the Edge function's JWT check. Sending only `apikey` is a
-# 401 on the default deployment (`supabase functions deploy telemetry-ingest`), which is
-# why both are sent. Both carry the same public, client-safe key - the service role key
+# Supabase reads the key on two headers: `apikey` at the API gateway, and, for a legacy anon
+# JWT, `Authorization: Bearer` at the Edge function's JWT check. Both are sent so the client
+# works with either key type. Both carry the same public, client-safe key - the secret key
 # never leaves the server - so neither header is a secret.
 func _headers() -> PackedStringArray:
 	var key: String = anon_key()
