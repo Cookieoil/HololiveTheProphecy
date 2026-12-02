@@ -194,6 +194,78 @@ else {
     }
 }
 
+# The Python tooling is a gate suite in its own right - 15 scripts whose output is read
+# as evidence - and until this gate existed nothing checked them statically, so an
+# undefined name or a comma that went missing between two string literals only surfaced
+# when the tool ran. The rule set is Tools/ruff.toml and is scoped to defects rather
+# than taste (the comment there says why the style rules are out of scope). It sits at
+# zero findings, so a new one fails the run instead of joining an ignore list.
+# Install with: `uv tool install ruff` or `python -m pip install ruff==0.17.6`.
+Write-Host ''
+Write-Host '=== Python lint (ruff) ===' -ForegroundColor Cyan
+$ruff = Get-Command ruff -ErrorAction SilentlyContinue
+if (-not $ruff) {
+    Write-Host 'SKIPPED: ruff not found. Install with `uv tool install ruff` to run this locally; CI installs the pinned version on every pull request.' -ForegroundColor Yellow
+    $skipped += 'Python lint'
+}
+else {
+    $ruffArgs = @('check', 'Tools/', '--config', 'Tools/ruff.toml')
+    $ruffRun = Start-Process -FilePath $ruff.Source -ArgumentList $ruffArgs -NoNewWindow -Wait -PassThru
+    if ($ruffRun.ExitCode -ne 0) {
+        Write-Host ('FAILED (exit ' + $ruffRun.ExitCode + '): Python lint') -ForegroundColor Red
+        $failed += 'Python lint'
+    }
+    else {
+        Write-Host 'PASSED: Python lint' -ForegroundColor Green
+    }
+}
+
+# ruff only runs its `EXE` rules on Unix, so on Windows nothing in the gate above sees the
+# pair CI fails on: a `Tools/*.py` with `#!` on line 1 that git stores as 100644. The
+# promise is real - `./Tools/line_godot_slop.py` is a permission error on any Unix checkout
+# - and the fact is in the index, so it is read straight out of `git ls-files -s` with no
+# tool of its own. CI needs none of this: ruff checks it there, on the platform where it
+# applies.
+Write-Host ''
+Write-Host '=== Python shebangs (exec bit) ===' -ForegroundColor Cyan
+$git = Get-Command git -ErrorAction SilentlyContinue
+if (-not $git) {
+    Write-Host 'SKIPPED: git not found (the exec bit is recorded in the git index)' -ForegroundColor Yellow
+    $skipped += 'Python shebangs'
+}
+else {
+    # The arguments go in one literal at a time on purpose: a comma-separated array reaches
+    # a native command as a single joined argument, so `& git 'ls-files', '-s'` fails with
+    # "not a git command" and prints nothing at all - which would read as "no findings".
+    $tracked = & $git.Source 'ls-files' '-s' '--' 'Tools/'
+    $checked = 0
+    $notExecutable = @()
+    foreach ($entry in $tracked) {
+        # `<mode> <sha> <stage>\t<path>`, and the path keeps its own spaces in field 4.
+        $field = $entry -split '\s+', 4
+        if ($field.Count -lt 4) { continue }
+        if (-not $field[3].EndsWith('.py')) { continue }
+        $checked++
+        if ($field[0] -eq '100755') { continue }
+        if ((Get-Content -LiteralPath $field[3] -TotalCount 1 -ErrorAction SilentlyContinue) -like '#!*') {
+            $notExecutable += $field[3]
+        }
+    }
+    if ($checked -eq 0) {
+        Write-Host 'FAILED: no tracked Tools/*.py could be read - the exec bit was never checked.' -ForegroundColor Red
+        $failed += 'Python shebangs (exec bit)'
+    }
+    elseif ($notExecutable.Count -eq 0) {
+        Write-Host ('PASSED: Python shebangs (exec bit) - ' + $checked + ' tool(s) checked') -ForegroundColor Green
+    }
+    else {
+        Write-Host ('FAILED: ' + $notExecutable.Count + ' tool(s) carry a shebang that git does not mark executable:') -ForegroundColor Red
+        foreach ($path in $notExecutable) { Write-Host ('  ' + $path) -ForegroundColor Red }
+        Write-Host '  Fix: git update-index --chmod=+x <path>' -ForegroundColor DarkGray
+        $failed += 'Python shebangs (exec bit)'
+    }
+}
+
 # The telemetry-ingest Edge Function is TypeScript, and its row shapes, HTTP rules and
 # the single ingest RPC call are unit tested with the Node the toolchain already has (no
 # Deno, no network, no database). Same command the CI `validate` job runs.
@@ -241,26 +313,100 @@ else {
 # index.ts is the one file the Node suite cannot import: it owns the
 # `https://esm.sh/@supabase/supabase-js@2` import and the `Deno.serve` call. `deno
 # check` typechecks it against the real client types, so the entrypoint is verified
-# rather than eyeballed. Install with:
+# rather than eyeballed. Server/gateway/worker.ts is checked in the same pass: it is
+# the other Deno-runtime entrypoint, and the Node suite can only reach its pure
+# helpers, so its `Env` bindings and request-handler types would otherwise never be
+# typechecked at all. Install with:
 #   curl.exe -sSL -o deno.zip https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip
 #   Expand-Archive deno.zip -DestinationPath "$env:USERPROFILE\Tools\bin" -Force
 Write-Host ''
-Write-Host '=== Telemetry ingest types (deno check) ===' -ForegroundColor Cyan
+Write-Host '=== Deno entrypoint types (deno check) ===' -ForegroundColor Cyan
 $deno = Get-Command deno -ErrorAction SilentlyContinue
 if (-not $deno) {
-    Write-Host 'FAILED: deno not found (required for `deno check` on the ingest entrypoint).' -ForegroundColor Red
+    Write-Host 'FAILED: deno not found (required for `deno check` on the two Deno entrypoints).' -ForegroundColor Red
     Write-Host '       See the install command in the comment above this gate.' -ForegroundColor DarkGray
-    $failed += 'Telemetry ingest types'
+    $failed += 'Deno entrypoint types'
 }
 else {
-    $denoArgs = @('check', 'Server/supabase/functions/telemetry-ingest/index.ts')
+    $denoArgs = @(
+        'check',
+        'Server/supabase/functions/telemetry-ingest/index.ts',
+        'Server/gateway/worker.ts'
+    )
     $denoCheck = Start-Process -FilePath $deno.Source -ArgumentList $denoArgs -NoNewWindow -Wait -PassThru
     if ($denoCheck.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $denoCheck.ExitCode + '): Telemetry ingest types') -ForegroundColor Red
-        $failed += 'Telemetry ingest types'
+        Write-Host ('FAILED (exit ' + $denoCheck.ExitCode + '): Deno entrypoint types') -ForegroundColor Red
+        $failed += 'Deno entrypoint types'
     }
     else {
-        Write-Host 'PASSED: Telemetry ingest types' -ForegroundColor Green
+        Write-Host 'PASSED: Deno entrypoint types' -ForegroundColor Green
+    }
+}
+
+# .github/workflows/ is the pipeline that guards main, and a mistake in it is invisible
+# until GitHub refuses to run the job: a `needs.<job>.outputs` that does not exist, an
+# expression that never resolves, a `run:` line that is not valid bash. actionlint parses
+# the YAML, the expression grammar and the embedded shell, so a broken workflow fails
+# here instead of on the pull request that depends on it. It reads .github/workflows/
+# from the working directory, so it takes no arguments.
+# Install the upstream build CI pins, not `scoop install actionlint` (the scoop manifest
+# resolves to the kjanat/actionlint fork, a different binary from the one CI verifies):
+#   $v = '1.7.12'
+#   curl.exe -sSL -o "$env:TEMP\actionlint.zip" "https://github.com/rhysd/actionlint/releases/download/v$v/actionlint_${v}_windows_amd64.zip"
+#   curl.exe -sSL -o "$env:TEMP\actionlint_sums.txt" "https://github.com/rhysd/actionlint/releases/download/v$v/actionlint_${v}_checksums.txt"
+#   # check the zip against the published `windows_amd64` line before extracting
+#   Expand-Archive "$env:TEMP\actionlint.zip" -DestinationPath "$env:USERPROFILE\Tools\bin" -Force
+Write-Host ''
+Write-Host '=== Workflow lint (actionlint) ===' -ForegroundColor Cyan
+$actionlint = Get-Command actionlint -ErrorAction SilentlyContinue
+if (-not $actionlint) {
+    Write-Host 'SKIPPED: actionlint not found. Use the curl.exe recipe in the comment above to run this locally; CI downloads the pinned release on every pull request.' -ForegroundColor Yellow
+    $skipped += 'Workflow lint'
+}
+else {
+    # actionlint hands the shell embedded in a `run:` block to shellcheck, and checks only
+    # the YAML and the expression grammar when shellcheck is not on PATH - silently, which
+    # is how an `SC2024`-class finding (a redirect that `sudo` never sees) reached CI. The
+    # gap is reported as a skip so a trimmed run can never be read as a fully green one.
+    $shellcheck = Get-Command shellcheck -ErrorAction SilentlyContinue
+    if (-not $shellcheck) {
+        Write-Host 'WARNING: shellcheck not found - the shell embedded in a `run:` block is NOT being checked.' -ForegroundColor Yellow
+        Write-Host '         Install with `scoop install shellcheck` to get the answer CI gives.' -ForegroundColor DarkGray
+        $skipped += 'Workflow lint (shellcheck)'
+    }
+    $actionlintRun = Start-Process -FilePath $actionlint.Source -NoNewWindow -Wait -PassThru
+    if ($actionlintRun.ExitCode -ne 0) {
+        Write-Host ('FAILED (exit ' + $actionlintRun.ExitCode + '): Workflow lint') -ForegroundColor Red
+        $failed += 'Workflow lint'
+    }
+    else {
+        Write-Host 'PASSED: Workflow lint' -ForegroundColor Green
+    }
+}
+
+# Nothing scanned for committed secrets before this gate. The repository carries a
+# Supabase service-role key, a Cloudflare Worker secret and a telemetry endpoint, and a
+# key pasted into a config or a test fixture is a live credential the moment it lands -
+# a review reads a diff for intent, not for a 40-character string. `git` mode walks the
+# whole history, so a secret deleted in a later commit is still caught. `--redact` keeps
+# the value itself out of the log.
+# Install with: `scoop install gitleaks`.
+Write-Host ''
+Write-Host '=== Secret scan (gitleaks) ===' -ForegroundColor Cyan
+$gitleaks = Get-Command gitleaks -ErrorAction SilentlyContinue
+if (-not $gitleaks) {
+    Write-Host 'SKIPPED: gitleaks not found. Install with `scoop install gitleaks` to run this locally; CI downloads the pinned release on every pull request.' -ForegroundColor Yellow
+    $skipped += 'Secret scan'
+}
+else {
+    $gitleaksArgs = @('git', '.', '--no-banner', '--redact')
+    $gitleaksRun = Start-Process -FilePath $gitleaks.Source -ArgumentList $gitleaksArgs -NoNewWindow -Wait -PassThru
+    if ($gitleaksRun.ExitCode -ne 0) {
+        Write-Host ('FAILED (exit ' + $gitleaksRun.ExitCode + '): Secret scan') -ForegroundColor Red
+        $failed += 'Secret scan'
+    }
+    else {
+        Write-Host 'PASSED: Secret scan' -ForegroundColor Green
     }
 }
 

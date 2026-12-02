@@ -70,8 +70,8 @@ def default_spool_dirs() -> list[Path]:
 
 def load_events(paths: list[Path]) -> list[dict]:
     events: list[dict] = []
-    for path in paths:
-        path = path.resolve()
+    for candidate in paths:
+        path = candidate.resolve()
         if not path.exists():
             # A typo'd path is the same class of bad input as a half-written line: the
             # report should say it found nothing, not traceback on the way there.
@@ -79,8 +79,8 @@ def load_events(paths: list[Path]) -> list[dict]:
         files = sorted(path.glob("*.jsonl")) if path.is_dir() else [path]
         for file in files:
             with file.open("r", encoding="utf-8") as handle:
-                for line in handle:
-                    line = line.strip()
+                for raw_line in handle:
+                    line = raw_line.strip()
                     if not line:
                         continue
                     try:
@@ -309,15 +309,15 @@ def substitution(decisions: list[dict]) -> dict[str, dict]:
         else:
             action = "rejected" if dtype == "play_card" else dtype
 
-        for skill_id in offer.get("playable_skill_ids") or []:
-            skill_id = str(skill_id)
+        for raw_skill_id in offer.get("playable_skill_ids") or []:
+            skill_id = str(raw_skill_id)
             if dtype == "play_card" and chosen_skill == skill_id:
                 table[skill_id]["chosen"] += 1
             else:
                 table[skill_id][action] += 1
 
-        for ult_id in offer.get("ready_ultimate_skills") or []:
-            ult_id = str(ult_id)
+        for raw_ult_id in offer.get("ready_ultimate_skills") or []:
+            ult_id = str(raw_ult_id)
             if dtype == "cast_ultimate" and chosen_ult == ult_id:
                 table[ult_id]["chosen"] += 1
             else:

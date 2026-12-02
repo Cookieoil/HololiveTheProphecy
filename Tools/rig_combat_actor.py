@@ -1,4 +1,3 @@
-# Tools/rig_combat_actor.py
 #!/usr/bin/env python3
 """
 Give a Spine JSON export the combat rig the game expects (task I-1) without

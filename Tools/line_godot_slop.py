@@ -53,21 +53,27 @@ FRAME_PUMP_EXEMPT_PARTS = {"GDTest"}
 BANNED_PATTERNS = [
     (
         re.compile(r"create_timer\s*\("),
-        "banned `create_timer()`. Imperative timers race scene teardown and ignore "
-        "Engine.time_scale. Use a Timer node, an AnimationPlayer track or a "
-        "deterministic delta counter instead.",
+        (
+            "banned `create_timer()`. Imperative timers race scene teardown and ignore "
+            "Engine.time_scale. Use a Timer node, an AnimationPlayer track or a "
+            "deterministic delta counter instead."
+        ),
     ),
     (
         re.compile(r"await\s+get_tree\(\)\.process_frame"),
-        "banned `await get_tree().process_frame` frame pump. Fix initialization order "
-        "explicitly via `_ready()`, dependency injection or signal readiness instead "
-        "of waiting an arbitrary number of frames. (Tests are exempt.)",
+        (
+            "banned `await get_tree().process_frame` frame pump. Fix initialization order "
+            "explicitly via `_ready()`, dependency injection or signal readiness instead "
+            "of waiting an arbitrary number of frames. (Tests are exempt.)"
+        ),
     ),
     (
         re.compile(r"""get_node\s*\(\s*["']\.\."""),
-        "banned relative parent lookup `get_node(\"..\")`. Scenes must not reach "
-        "upward into parent trees. Emit a typed signal upward or pass a reference "
-        "downward via `@export`.",
+        (
+            "banned relative parent lookup `get_node(\"..\")`. Scenes must not reach "
+            "upward into parent trees. Emit a typed signal upward or pass a reference "
+            "downward via `@export`."
+        ),
     ),
 ]
 

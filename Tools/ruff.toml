@@ -1,0 +1,40 @@
+# Ruff configuration for the Python tooling in Tools/.
+#
+# The scripts here are gate scripts: their output is read as evidence, so the
+# rules selected below are the ones that catch a defect rather than a matter of
+# taste - an undefined name, an import or variable nobody uses, a missing comma
+# that silently glues two strings together, a `subprocess.run` whose exit code is
+# never inspected, an `except Exception` that swallows the real error.
+#
+# Style rules are deliberately out of scope. `UP031` alone fires 55 times in
+# Tools/analyze_telemetry.py because the report tables are built with `%`-format
+# alignment; rewriting them to f-strings would churn the diff of a formatter
+# without making a single answer more correct. Same for `max()` instead of an
+# `if`, `re.S` instead of `re.DOTALL`, and the shebang/blank-line layout rules.
+#
+# The selected set sits at zero findings - keep it there. Fix a new finding at
+# the source instead of adding it to an ignore list, the same way a stale entry in
+# Tools/slop_baseline.json is fixed rather than raised.
+#
+# `target-version` only gates version-specific rules; nothing selected here is
+# version-sensitive, and the tools are standard library only on any Python 3.9+.
+#
+# The two `EXE` rules that fire on a shebang are Unix-only checks, so a Windows run cannot
+# see them at all - CI is where they surface, and Tools/preflight.ps1 reads the same pair
+# (a `#!` line on a file git stores as 100644) straight out of the git index so the local
+# run is not blind to it either. All fifteen tools carry a shebang and are committed
+# `100755` for exactly that reason: the marker is meant to be honoured, not decorative.
+
+target-version = "py39"
+
+[lint]
+select = [
+    "E4",  # import errors
+    "E7",  # statement errors - a bare `except`, an assignment to a literal
+    "E9",  # runtime errors - the file cannot even be executed
+    "F",   # pyflakes: undefined names, unused imports and variables
+    "ISC", # implicit string concatenation, i.e. a comma that went missing
+    "EXE", # a shebang that is not on the first line, so it is never honoured
+    "PLW", # pylint warnings, including subprocess.run without an explicit check
+    "BLE", # a blind `except Exception`
+]

@@ -51,8 +51,10 @@ def _load_pot(root: pathlib.Path) -> tuple[list[dict], list[str]]:
     )
     if pot_path.read_text(encoding="utf-8") != localization.render_pot(sources):
         return entries, [
-            f"{localization.POT_NAME} is stale; run Tools/extract_localization.py "
-            "(Data/json or ui_strings.json changed)"
+            (
+                f"{localization.POT_NAME} is stale; run Tools/extract_localization.py "
+                "(Data/json or ui_strings.json changed)"
+            )
         ]
     return entries, []
 

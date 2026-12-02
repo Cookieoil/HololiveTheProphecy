@@ -249,9 +249,9 @@ check("this repository passes its own localization gate",
 
 # -------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
-for name, ok, detail in results:
+for name, ok, raw_detail in results:
     if not ok:
-        detail = " | ".join(line.strip() for line in detail.splitlines() if line.strip())
+        detail = " | ".join(line.strip() for line in raw_detail.splitlines() if line.strip())
         print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
 print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
 raise SystemExit(1 if failures else 0)
