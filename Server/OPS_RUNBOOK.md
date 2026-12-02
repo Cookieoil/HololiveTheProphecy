@@ -81,14 +81,28 @@ TOAST bytes per relation. If `telemetry_decisions` (usually its TOAST) dominates
 ### 3c. Rotate a secret (no downtime)
 
 Two secrets are shared: `RATE_LIMIT_SALT` (function + gateway) and `INGEST_GATEWAY_SECRET`
-(function + gateway). A rotation is a two-sided change, so order it:
+(function + gateway). A rotation is a two-sided change — the gateway stamps what it is
+configured with and the function checks the same string — so a half-rotation refuses real
+traffic with `403`. `INGEST_GATEWAY_SECRET` has a grace value to make that window safe:
 
-1. Set the new value on **both** sides before either reads it — the gateway stamps what it is
-   configured with and the function checks the same string, so a half-rotation refuses real
-   traffic with `403`.
-2. Rotating `RATE_LIMIT_SALT` starts a fresh window for every client (the bucket keys change);
-   that is expected and harmless.
-3. Confirm with `v_ops_rate_limit_pressure` that buckets are being written again.
+**`INGEST_GATEWAY_SECRET`** — use the previous-secret overlap, so the two sides can be
+redeployed one at a time:
+
+1. On Supabase, set the **new** secret and move the old one to the previous slot:
+   `supabase secrets set INGEST_GATEWAY_SECRET="<new>" INGEST_GATEWAY_SECRET_PREVIOUS="<old>"`,
+   then redeploy the function. It now accepts a request stamped with **either** value, so the
+   gateway can still be running the old one.
+2. Point the gateway at the new value (`wrangler secret put INGEST_GATEWAY_SECRET`) and
+   redeploy the Worker. Traffic is accepted throughout — no `403` window.
+3. Once the gateway has been on the new value for a deploy, clear the grace value:
+   `supabase secrets unset INGEST_GATEWAY_SECRET_PREVIOUS` and redeploy the function.
+
+**`RATE_LIMIT_SALT`** — a one-sided change per layer (it only keys the counter), so set the
+new value on both the function and the gateway; it starts a fresh window for every client (the
+bucket keys change), which is expected and harmless.
+
+Confirm either rotation with `select * from v_ops_rate_limit_pressure;` — buckets being written
+again means both layers are counting.
 
 ### 3d. A bad or stale build
 

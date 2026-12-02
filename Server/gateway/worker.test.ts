@@ -42,7 +42,23 @@ class FakeKv implements EdgeStore {
   }
 }
 
-type Outbound = { url: string; secret: string | null; host: string | null; body: string };
+/** A KV namespace whose every call rejects, to exercise the fail-open path. */
+class ThrowingKv implements EdgeStore {
+  async get(): Promise<string | null> {
+    throw new Error("KV is down");
+  }
+  async put(): Promise<void> {
+    throw new Error("KV is down");
+  }
+}
+
+type Outbound = {
+  url: string;
+  secret: string | null;
+  host: string | null;
+  requestId: string | null;
+  body: string;
+};
 
 type LogEvent = Record<string, unknown>;
 
@@ -70,6 +86,7 @@ const gatewayFor = (
         url: request.url,
         secret: request.headers.get("x-gateway-secret"),
         host: request.headers.get("host"),
+        requestId: request.headers.get("x-request-id"),
         body: await request.text(),
       });
       return new Response(JSON.stringify({ stored: { decisions: 0 } }), { status: 200 });
@@ -184,7 +201,7 @@ test("no salt means no KV counter, not a counter keyed by a bare hash", async ()
   // Far past any window: not one of these is counted, because a key without the salt is a
   // hash of an address the whole IPv4 space is small enough to enumerate.
   for (let i = 0; i < 10; i++) {
-    assert.equal((await handler(post({ events: [] }))).status, 200);
+    assert.equal((await handler(post({ events: [] }, { "cf-ray": "ray-123" }))).status, 200);
   }
 
   assert.equal(forwarded.length, 10);
@@ -192,10 +209,13 @@ test("no salt means no KV counter, not a counter keyed by a bare hash", async ()
   // The stateless part of the edge is unaffected: a gateway with no salt is still a proxy,
   // and the function's own window and the database counter still enforce every limit.
   assert.equal(forwarded[0].secret, "s3cret");
+  // The misconfiguration is logged with this request's own correlation id, so the line can
+  // be joined to the Edge Function's line for the same request.
   assert.deepEqual(logs[0], {
     stage: "edge_rate_limit",
     outcome: "misconfigured",
     reason: "missing_salt",
+    request_id: "ray-123",
   });
 });
 
@@ -242,4 +262,72 @@ test("a window shorter than KV's TTL floor still counts and forwards", async () 
 
   assert.equal((await handler(post({ events: [] }))).status, 200);
   assert.equal(forwarded.length, 1);
+});
+
+test("a chunked body over the cap is refused while it is read, not buffered whole", async () => {
+  const { handler, forwarded } = gatewayFor();
+  // No `content-length` header, so the only guard is the byte counter as the stream is read -
+  // `request.text()` would have buffered the whole hostile payload first.
+  const request = new Request(INGEST_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.7" },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(MAX_BODY_BYTES + 10));
+        controller.close();
+      },
+    }),
+    duplex: "half",
+  });
+  const response = await handler(request);
+
+  assert.equal(response.status, 413);
+  assert.equal(forwarded.length, 0);
+});
+
+test("a KV failure fails open and is logged, not answered as a 500", async () => {
+  // The counter is a network hop and can blip; the authoritative limits live in the function
+  // and the database, so an edge miss must forward the request rather than drop it.
+  const { handler, forwarded, logs } = gatewayFor({ kv: new ThrowingKv() });
+  const response = await handler(post({ events: [] }));
+
+  assert.equal(response.status, 200);
+  assert.equal(forwarded.length, 1);
+  assert.equal(forwarded[0].secret, "s3cret");
+  assert.equal(logs[0].outcome, "fail_open");
+  assert.equal(logs[0].reason, "kv_error");
+});
+
+test("a failing upstream is answered 502 instead of hanging the client", async () => {
+  const logs: LogEvent[] = [];
+  const handler = createGateway(
+    { SUPABASE_INGEST_URL: INGEST_URL, RATE_LIMIT_SALT: "test-salt", RATE_LIMIT: new FakeKv() },
+    {
+      now: () => 1_000_000,
+      log: (event: LogEvent) => logs.push(event),
+      fetch: async () => {
+        throw new Error("upstream down");
+      },
+    },
+  );
+
+  const response = await handler(post({ events: [] }));
+  assert.equal(response.status, 502);
+  assert.equal(logs[0].stage, "forward");
+  assert.equal(logs[0].outcome, "error");
+});
+
+test("the gateway stamps the upstream request with its correlation id", async () => {
+  const { handler, forwarded } = gatewayFor();
+  await handler(post({ events: [] }, { "cf-ray": "ray-abc" }));
+
+  // The Edge Function reads this back so its own log line carries the same id.
+  assert.equal(forwarded[0].requestId, "ray-abc");
+});
+
+test("with no cf-ray a fresh correlation id is generated for the forward", async () => {
+  const { handler, forwarded } = gatewayFor();
+  await handler(post({ events: [] }));
+
+  assert.match(String(forwarded[0].requestId), /^[0-9a-f-]{36}$/);
 });

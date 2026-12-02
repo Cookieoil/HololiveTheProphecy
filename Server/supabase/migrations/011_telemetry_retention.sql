@@ -74,13 +74,16 @@ declare
 begin
     -- 1. Operational debris: developer builds, tester-tainted runs and orphan skeletons.
     if v_debug_days > 0 then
-        select count(*) into v_noise
-          from telemetry_runs
-         where received_at < v_now - make_interval(days => v_debug_days)
-           and (is_debug_build or was_debug_tainted
-                or (start_received_at is null and end_received_at is null));
-
-        if not p_dry_run then
+        if p_dry_run then
+            -- A dry run reports the whole eligible backlog, the number a scheduler logs
+            -- before it commits. The committed path below reports what it actually cleared
+            -- instead, so this full-table count is not paid twice on the live path.
+            select count(*) into v_noise
+              from telemetry_runs
+             where received_at < v_now - make_interval(days => v_debug_days)
+               and (is_debug_build or was_debug_tainted
+                    or (start_received_at is null and end_received_at is null));
+        else
             delete from telemetry_runs
              where run_id in (
                 select run_id from telemetry_runs
@@ -90,33 +93,36 @@ begin
                  order by received_at
                  limit v_batch
              );
-            -- Report what this call cleared, not the whole backlog the count above saw.
+            -- Report what this call cleared, not the whole backlog.
             get diagnostics v_noise = row_count;
         end if;
     end if;
 
     -- 2. Compact the verbose JSONB on older runs, keeping every promoted scalar column.
     if v_raw_days > 0 then
-        select count(*) into v_decisions
-          from telemetry_decisions d
-         where (d.offered_options is not null or d.immediate_outcome is not null)
-           and exists (
-               select 1 from telemetry_runs r
-                where r.run_id = d.run_id
-                  and r.received_at < v_now - make_interval(days => v_raw_days)
-           );
+        if p_dry_run then
+            -- Only a dry run needs the eligible backlog, so the two EXISTS probes over the
+            -- decisions and turns tables run on that path alone; the committed path reports
+            -- the rows it actually compacted (below) rather than counting them first.
+            select count(*) into v_decisions
+              from telemetry_decisions d
+             where (d.offered_options is not null or d.immediate_outcome is not null)
+               and exists (
+                   select 1 from telemetry_runs r
+                    where r.run_id = d.run_id
+                      and r.received_at < v_now - make_interval(days => v_raw_days)
+               );
 
-        select count(*) into v_turns
-          from telemetry_turns t
-         where (t.intents_json is not null or t.hand_start_json is not null
-                or t.enemy_damage_json is not null)
-           and exists (
-               select 1 from telemetry_runs r
-                where r.run_id = t.run_id
-                  and r.received_at < v_now - make_interval(days => v_raw_days)
-           );
-
-        if not p_dry_run then
+            select count(*) into v_turns
+              from telemetry_turns t
+             where (t.intents_json is not null or t.hand_start_json is not null
+                    or t.enemy_damage_json is not null)
+               and exists (
+                   select 1 from telemetry_runs r
+                    where r.run_id = t.run_id
+                      and r.received_at < v_now - make_interval(days => v_raw_days)
+               );
+        else
             -- Batched by `ctid`, because neither table has a single-column key: a first
             -- sweep over a large backlog must not rewrite the whole table in one transaction.
             update telemetry_decisions d
@@ -154,11 +160,11 @@ begin
 
     -- 3. Age out whole runs, in batches, cascading to their turns and decisions.
     if v_run_days > 0 then
-        select count(*) into v_expired
-          from telemetry_runs
-         where received_at < v_now - make_interval(days => v_run_days);
-
-        if not p_dry_run then
+        if p_dry_run then
+            select count(*) into v_expired
+              from telemetry_runs
+             where received_at < v_now - make_interval(days => v_run_days);
+        else
             delete from telemetry_runs
              where run_id in (
                 select run_id from telemetry_runs
@@ -169,7 +175,8 @@ begin
             get diagnostics v_expired = row_count;
         end if;
 
-        -- A balance fingerprint no surviving run references is dead weight.
+        -- A balance fingerprint no surviving run references is dead weight. The count is the
+        -- number reported on both paths (the delete below is not batched), so it always runs.
         select count(*) into v_balances
           from balance_versions bv
          where bv.first_seen_at < v_now - make_interval(days => v_run_days)
