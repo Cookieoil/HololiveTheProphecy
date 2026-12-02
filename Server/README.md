@@ -160,10 +160,10 @@ The function is four modules, and that split is what makes it testable:
 | file | what it owns | verified by |
 | --- | --- | --- |
 | `functions/telemetry-ingest/rows.ts` | the event → database row shapes, plus the input bounds (id caps, JSONB size cap, uuid check) and the unix → ISO timestamp coercion | `node --test` (43 tests) |
-| `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation, the rate-limit and gateway-secret checks, and the single `ingest_telemetry_batch` RPC the whole batch is handed to | `node --test` (29 tests) |
-| `functions/telemetry-ingest/rate_limit.ts` | the per-IP window and the global circuit breaker: how a client address is hashed, how a request is counted, and the `429` it answers with | `node --test` (11 tests) |
-| `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the `esm.sh` import, the `Deno.serve` call and the log sink | `deno check` |
-| `gateway/worker.ts` | the edge proxy in front of Supabase: the per-IP edge limit, the size guard, and the `X-Gateway-Secret` it stamps | `node --test` (14 tests) |
+| `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation, the rate-limit and gateway-secret checks, the correlation id it logs, and the single `ingest_telemetry_batch` RPC the whole batch is handed to | `node --test` (32 tests) |
+| `functions/telemetry-ingest/rate_limit.ts` | the per-IP window and the global circuit breaker: how a client address is hashed, how a request is counted, the rotating gateway secret, and the `429` it answers with | `node --test` (13 tests) |
+| `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the pinned `esm.sh` import, the `Deno.serve` call and the log sink | `deno check` |
+| `gateway/worker.ts` | the edge proxy in front of Supabase: the per-IP edge limit, the streamed size guard, the bounded upstream wait, the correlation id, and the `X-Gateway-Secret` it stamps | `node --test` (19 tests) |
 
 ```powershell
 node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"   # behaviour
@@ -215,7 +215,8 @@ defend itself. What the function already enforces:
 | limit | value | where |
 | --- | --- | --- |
 | events per POST | `MAX_EVENTS` (500) | `handler.ts` |
-| request body | `MAX_BODY_BYTES` (1 MiB), before parsing | `handler.ts` |
+| request body | `MAX_BODY_BYTES` (1 MiB), counted **as the stream is read**, so a chunked body with no `Content-Length` is refused without being buffered | `handler.ts`, `gateway/worker.ts` |
+| upstream wait | `UPSTREAM_TIMEOUT_MS` (25s), then a `502` the client retries | `gateway/worker.ts` |
 | id-like string length | `MAX_ID_LENGTH` (128) | `rows.ts` |
 | one JSONB field | `MAX_JSON_CHARS` (64 KiB), dropped if larger | `rows.ts` |
 | id shape | `run_id` / `event_id` must be a uuid, else the event is skipped | `rows.ts` |
@@ -225,8 +226,8 @@ layers**, each catching what the one above it lets through:
 
 | layer | what it does | where | configured by |
 | --- | --- | --- | --- |
-| edge gateway | an approximate per-IP fixed window, a size guard, and the `X-Gateway-Secret` stamp; refuses the bulk of a flood before a Supabase invocation is spent | `gateway/worker.ts` (Cloudflare Worker) | `wrangler.toml`, `EDGE_*` vars |
-| function | a per-IP window **and** a global circuit breaker, checked before the ingest RPC | `rate_limit.ts` + migration `010` | `RATE_LIMIT_*` vars, `INGEST_GATEWAY_SECRET` |
+| edge gateway | an approximate per-IP fixed window, a streamed size guard, a bounded upstream wait, and the `X-Gateway-Secret` + `X-Request-Id` stamps; refuses the bulk of a flood before a Supabase invocation is spent, and fails **open** if its KV counter blips | `gateway/worker.ts` (Cloudflare Worker) | `wrangler.toml`, `EDGE_*` vars |
+| function | a per-IP window **and** a global circuit breaker, checked before the ingest RPC; accepts either the current or the previous `INGEST_GATEWAY_SECRET` so it can be rotated without downtime | `rate_limit.ts` + migration `010` | `RATE_LIMIT_*` vars, `INGEST_GATEWAY_SECRET`, `INGEST_GATEWAY_SECRET_PREVIOUS` |
 | database | the atomic fixed-window counter `check_ingest_rate_limit`, so two concurrent requests cannot both read "under the limit" | `010_ingest_rate_limits.sql` | the limits the function passes per call |
 
 Set the secrets before the endpoint takes real traffic:
@@ -238,6 +239,14 @@ supabase secrets set RATE_LIMIT_SALT="<random 32+ bytes>"
 # The shared secret the edge gateway stamps and the function checks; both must match.
 supabase secrets set INGEST_GATEWAY_SECRET="<random 32+ bytes>"
 ```
+
+Rotating `INGEST_GATEWAY_SECRET` is a two-sided change, so it needs a grace value to stay
+zero-downtime: set the new value as `INGEST_GATEWAY_SECRET`, move the old one to
+`INGEST_GATEWAY_SECRET_PREVIOUS`, redeploy both the gateway and the function (in either
+order — the function accepts both while the previous value is set), then clear the previous
+one. `RATE_LIMIT_SALT` rotates the same way but has no previous-secret counterpart: it only
+resets every client's window, which is harmless. The step-by-step is in
+`Server/OPS_RUNBOOK.md` §3c.
 
 The defaults (`RATE_LIMIT_WINDOW_SECONDS` 60, `RATE_LIMIT_MAX_REQUESTS` 30,
 `RATE_LIMIT_MAX_EVENTS` 6000, and the looser `RATE_LIMIT_GLOBAL_*` circuit breaker) let a

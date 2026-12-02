@@ -118,6 +118,20 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
     headers: { "content-type": "application/json", ...headers },
   });
 
+/**
+ * The correlation id the edge gateway stamped, or "" when the request arrived without one.
+ *
+ * The gateway forwards its own `cf-ray` as `x-request-id` (Server/gateway/worker.ts), so a
+ * request that came through it can be followed across both log streams; a direct hit on the
+ * *.supabase.co URL carries neither and logs without an id.
+ */
+const requestIdOf = (headers: Headers): string => {
+  const given = headers.get("x-request-id");
+  if (given && given.trim() !== "") return given.trim();
+  const ray = headers.get("cf-ray");
+  return ray && ray.trim() !== "" ? ray.trim() : "";
+};
+
 /** The RPC the Edge Function calls. Its write order and write-once rule live in 009. */
 export const INGEST_RPC = "ingest_telemetry_batch";
 
@@ -187,6 +201,13 @@ export const createIngestHandler =
   async (request: Request): Promise<Response> => {
     if (request.method !== "POST") return json({ error: "POST only" }, 405);
 
+    // Every log line for this request carries the gateway's correlation id, when it sent
+    // one, so an operator can join a Worker line to the function line for the same request.
+    const requestId = requestIdOf(request.headers);
+    const log = (event: Record<string, unknown>): void => {
+      deps.log?.(requestId ? { ...event, request_id: requestId } : event);
+    };
+
     const url = deps.getEnv("SUPABASE_URL");
     const key = deps.getEnv("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) return json({ error: "server not configured" }, 500);
@@ -199,10 +220,10 @@ export const createIngestHandler =
     if (rateConfig.wanted && !rateConfig.enabled) {
       // Asked for but incomplete: without a salt the client address would be hashed with a
       // guessable constant, so the limiter stays off. Log it rather than silently pass.
-      deps.log?.({ stage: "rate_limit", outcome: "misconfigured", reason: "missing_salt" });
+      log({ stage: "rate_limit", outcome: "misconfigured", reason: "missing_salt" });
     }
-    if (!gatewaySecretOk(request.headers, rateConfig.gatewaySecret)) {
-      deps.log?.({ stage: "rate_limit", scope: "gateway", outcome: "rejected" });
+    if (!gatewaySecretOk(request.headers, rateConfig.gatewaySecret, rateConfig.gatewaySecretPrevious)) {
+      log({ stage: "rate_limit", scope: "gateway", outcome: "rejected" });
       return json({ error: "gateway required" }, 403);
     }
 
@@ -241,7 +262,7 @@ export const createIngestHandler =
         clientIpFrom(request.headers),
         events.length,
         rateConfig,
-        deps.log,
+        log,
       );
       if (!outcome.ok) {
         return json(
@@ -269,7 +290,7 @@ export const createIngestHandler =
     // constraint names) is never reflected back to whoever holds the public key.
     const { data, error } = await db.rpc(INGEST_RPC, { payload: batch });
     if (error) {
-      deps.log?.({
+      log({
         stage: "rpc",
         fn: INGEST_RPC,
         message: error.message,
@@ -279,6 +300,6 @@ export const createIngestHandler =
     }
 
     const stored = storedCounts(batch, data);
-    deps.log?.({ stage: "stored", events: events.length, ...stored });
+    log({ stage: "stored", events: events.length, ...stored });
     return json({ stored });
   };

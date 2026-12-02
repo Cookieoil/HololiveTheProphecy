@@ -121,6 +121,35 @@ test("the gateway secret is compared, and an unset secret means no gateway", () 
   assert.equal(gatewaySecretOk(headers({}), "s3cret"), false, "a direct hit carries no secret");
 });
 
+test("a rotating gateway secret accepts the previous value during the overlap", () => {
+  const newSecret = headers({ "x-gateway-secret": "new" });
+  const oldSecret = headers({ "x-gateway-secret": "old" });
+  const wrong = headers({ "x-gateway-secret": "wrong" });
+
+  // Mid-rotation both sides of the change are accepted, so redeploying the gateway and the
+  // function one at a time never opens a window of 403s for real players.
+  assert.equal(gatewaySecretOk(newSecret, "new", "old"), true);
+  assert.equal(gatewaySecretOk(oldSecret, "new", "old"), true);
+  assert.equal(gatewaySecretOk(wrong, "new", "old"), false);
+
+  // Once the previous value is cleared, only the new one is accepted.
+  assert.equal(gatewaySecretOk(newSecret, "new"), true);
+  assert.equal(gatewaySecretOk(oldSecret, "new"), false);
+  // An empty previous value must never become a wildcard that accepts anything.
+  assert.equal(gatewaySecretOk(headers({}), "new", ""), false);
+});
+
+test("the previous gateway secret is read from the environment", () => {
+  const config = configWith({
+    INGEST_GATEWAY_SECRET: "new",
+    INGEST_GATEWAY_SECRET_PREVIOUS: "old",
+  });
+  assert.equal(config.gatewaySecret, "new");
+  assert.equal(config.gatewaySecretPrevious, "old");
+  // Unset means "", so the extra check is skipped entirely.
+  assert.equal(configWith({ INGEST_GATEWAY_SECRET: "new" }).gatewaySecretPrevious, "");
+});
+
 test("the limiter is off until a salt makes hashing privacy-preserving", () => {
   const off = configWith({});
   assert.equal(off.enabled, false);

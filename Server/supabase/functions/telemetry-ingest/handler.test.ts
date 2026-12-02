@@ -900,3 +900,59 @@ test("a limiter asked for without a salt logs the misconfiguration and stays off
   assert.equal(logged.length, 2, "the batch is still stored after the warning");
 });
 
+test("a request through the gateway logs the correlation id it carried", async () => {
+  const db = new FakeDb();
+  const logged: Record<string, unknown>[] = [];
+  // The gateway forwards its `cf-ray` as `x-request-id`, so the function's line can be
+  // joined to the Worker's line for the same request.
+  const request = new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-request-id": "ray-9" },
+    body: JSON.stringify({ events: [runStarted()] }),
+  });
+
+  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(request);
+
+  assert.equal(response.status, 200);
+  assert.equal(logged[0].stage, "stored");
+  assert.equal(logged[0].request_id, "ray-9");
+});
+
+test("a direct hit with no correlation header logs no request id", async () => {
+  const db = new FakeDb();
+  const logged: Record<string, unknown>[] = [];
+  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(
+    post([runStarted()]),
+  );
+
+  assert.equal(response.status, 200);
+  // No id to add, so the log line is exactly what it was before the id existed.
+  assert.equal("request_id" in logged[0], false);
+});
+
+test("a request carrying the previous gateway secret is accepted mid-rotation", async () => {
+  const db = new FakeDb();
+  const env = {
+    ...CONFIGURED,
+    INGEST_GATEWAY_SECRET: "new",
+    INGEST_GATEWAY_SECRET_PREVIOUS: "old",
+  };
+  const handler = createIngestHandler(deps(db, env));
+
+  const withPrevious = (secret: string): Request =>
+    new Request(URL, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-gateway-secret": secret },
+      body: JSON.stringify({ events: [runStarted()] }),
+    });
+
+  // The old value still works while it is the configured previous one...
+  const old = await handler(withPrevious("old"));
+  assert.equal(old.status, 200);
+  assert.equal((await stored(old)).run_starts, 1);
+
+  // ...the new value works too, and anything else is still refused.
+  assert.equal((await handler(withPrevious("new"))).status, 200);
+  assert.equal((await handler(withPrevious("wrong"))).status, 403);
+});
+

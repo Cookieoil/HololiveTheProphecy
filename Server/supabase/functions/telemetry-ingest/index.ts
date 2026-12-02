@@ -15,7 +15,10 @@
 //
 // Deploy:  supabase functions deploy telemetry-ingest
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+// Pinned to an exact version rather than a floating `@2`: the function is deployed from
+// this file, and a breaking upstream minor release would otherwise change what ships
+// without a commit here. Bump deliberately, then re-run `deno check` and the node suites.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 import { createIngestHandler } from "./handler.ts";
 import type { DbClient } from "./handler.ts";
 

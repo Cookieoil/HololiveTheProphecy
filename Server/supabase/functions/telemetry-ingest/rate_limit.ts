@@ -70,8 +70,17 @@ export type RateLimitConfig = {
   maxEvents: number;
   globalMaxRequests: number;
   globalMaxEvents: number;
-  /** When non-empty, requests must carry `X-Gateway-Secret` matching it. */
+  /** When non-empty, requests must carry `X-Gateway-Secret` matching it or the previous one. */
   gatewaySecret: string;
+  /**
+   * The gateway secret being rotated *out*, still accepted while it is set.
+   *
+   * A rotation is a two-sided change - the gateway stamps one value and the function checks
+   * it - so without a grace value every request in the window between the two deploys is
+   * refused `403`. Set the new value as `INGEST_GATEWAY_SECRET`, move the old one here,
+   * redeploy the gateway and the function, then clear it. See Server/OPS_RUNBOOK.md §3c.
+   */
+  gatewaySecretPrevious: string;
 };
 
 /** The result of a rate-limit check: allowed, or blocked with a `Retry-After`. */
@@ -122,6 +131,7 @@ export const loadRateLimitConfig = (
     globalMaxRequests: intEnv(getEnv, "RATE_LIMIT_GLOBAL_MAX_REQUESTS", DEFAULT_GLOBAL_MAX_REQUESTS),
     globalMaxEvents: intEnv(getEnv, "RATE_LIMIT_GLOBAL_MAX_EVENTS", DEFAULT_GLOBAL_MAX_EVENTS),
     gatewaySecret: (getEnv("INGEST_GATEWAY_SECRET") ?? "").trim(),
+    gatewaySecretPrevious: (getEnv("INGEST_GATEWAY_SECRET_PREVIOUS") ?? "").trim(),
   };
 };
 
@@ -151,18 +161,31 @@ export const hashedClientKey = async (ip: string, salt: string): Promise<string>
 };
 
 /**
- * A constant-time comparison, so a gateway secret cannot be recovered by timing a
- * character-by-character guess. An unset expected secret means "no gateway configured".
+ * A constant-time string comparison, so a gateway secret cannot be recovered by timing a
+ * character-by-character guess. The length is not secret, so an early mismatch is fine.
  */
-export const gatewaySecretOk = (headers: Headers, expected: string): boolean => {
-  if (expected === "") return true;
-  const provided = headers.get("x-gateway-secret") ?? "";
+const constantTimeEqual = (provided: string, expected: string): boolean => {
   if (provided.length !== expected.length) return false;
   let diff = 0;
   for (let index = 0; index < expected.length; index += 1) {
     diff |= expected.charCodeAt(index) ^ provided.charCodeAt(index);
   }
   return diff === 0;
+};
+
+/**
+ * Whether the request carries the gateway secret the function expects.
+ *
+ * `previous` is the secret being rotated out: while it is set, a request matching either
+ * value is accepted, so the gateway and the function can be redeployed one side at a time
+ * without a window of `403`s. An unset `expected` means "no gateway configured", so nothing
+ * is checked at all.
+ */
+export const gatewaySecretOk = (headers: Headers, expected: string, previous = ""): boolean => {
+  if (expected === "") return true;
+  const provided = headers.get("x-gateway-secret") ?? "";
+  return constantTimeEqual(provided, expected)
+    || (previous !== "" && constantTimeEqual(provided, previous));
 };
 
 /** The limiter's own read of one RPC answer. */
