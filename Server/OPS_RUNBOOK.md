@@ -203,3 +203,23 @@ Only the service role can execute it (`015` revokes EXECUTE from the API roles).
 this cannot see is a client whose `schema_version` outran the server: `rows.ts` drops those events
 before a row is written, so that one is the `dropped_*` counters on the function's `stored` log
 line, not a query.
+
+## 5. Capacity
+
+The store's size is bounded by retention (§2), so it reaches a steady state instead of growing
+without limit — and the reads stay flat once it does. Measured on a 90-day store at 200 runs/day
+(18,000 runs, 540,000 turns, 540,000 decisions, 510 MB): every `v_ops_*` view answers in 1–20 ms,
+`check_telemetry_health()` in ~11 ms, a dry-run prune in ~50 ms, and the slowest balance view
+(`v_chose_instead`) in ~213 ms.
+
+That is why the three big tables are deliberately **not** partitioned by `received_at`: it would
+not be a tuning change but a redesign of the write path, and it would break the ingest's write-once
+seal. The reasoning, the measurements and the trigger that would reopen the question are in
+[ADR 0006](../../.agents/adr/0006-no-partitioning-of-the-telemetry-tables.md) — read it before
+proposing partitions or a rollup table.
+
+Re-measure when that trigger fires, and measure the **real** store: restore a copy and run the
+queries above against it. A synthetic fixture only reproduces the JSON shapes its author
+remembered, and a view reading a field the fixture shaped wrongly either errors or quietly
+answers a different question.
+

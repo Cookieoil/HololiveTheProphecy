@@ -371,6 +371,16 @@ nothing else. A balance fingerprint is a hash of the shipped JSON and names nobo
 rate-limit bucket holds only a salted hash of an address the game never collects, so neither is
 touched. `Server/OPS_RUNBOOK.md` §3e is the step-by-step.
 
+The store's size is bounded by those retention windows, so it reaches a steady state rather than
+growing without limit: measured on a 90-day store at 200 runs/day (18,000 runs, 540,000 turns,
+540,000 decisions, 510 MB) every `v_ops_*` view answers in 1-20 ms and the slowest balance view in
+~213 ms. That is why the three big tables are deliberately **not** partitioned by `received_at` -
+a partition key has to appear in every unique index, which would force
+`on conflict (run_id, received_at)` and silently break the write-once seal, because `received_at`
+is a server stamp that differs on a replay. The full reasoning, the numbers and the trigger to
+revisit are in `.agents/adr/0006-no-partitioning-of-the-telemetry-tables.md`; `Server/OPS_RUNBOOK.md`
+§5 is the operational half.
+
 ### Health checks
 
 `015_ops_health_check.sql` is the other half of `012`: the views answer the operational

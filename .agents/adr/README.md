@@ -17,6 +17,7 @@ constraint, a refactor that breaks it has to reopen the ADR, not silently ignore
 | [0003](0003-runtime-po-loading.md) | Catalogs load at runtime from `.po` via `FileAccess`, generated from the JSON |
 | [0004](0004-real-input-ui-verification.md) | UI changes are proven with real input and pixels, not synthetic emits |
 | [0005](0005-event-bus-decoupling.md) | `EventBus` decouples UI; game logic flows through the `GameUI` contract |
+| [0006](0006-no-partitioning-of-the-telemetry-tables.md) | Retention bounds the telemetry store; the tables are not partitioned by `received_at` |
 
 ## Writing one
 
