@@ -161,7 +161,7 @@ jobs:
       # to a fresh database at all - `supabase db push` stops there, before 005 or 006
       # run. No amount of review surfaces that; executing the chain does.
       #
-      # This applies 001-007 in order to a real PostgreSQL server and then asserts what
+      # This applies 001-008 in order to a real PostgreSQL server and then asserts what
       # the views answer, using the same fixtures Tools/analyze_telemetry_test.py
       # covers locally (the lopsided lift, the snapshot-less decision, the abandoned
       # run). The server is the one the runner image already ships, so there is no

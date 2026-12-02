@@ -30,6 +30,8 @@ export const MAX_EVENTS = 500;
 export const MAX_ID_LENGTH = 128;
 /** Longest a JSONB field may serialise to, so one event cannot bloat a row (or its TOAST). */
 export const MAX_JSON_CHARS = 65536;
+/** Most entries one text[] column may hold, so a hostile list cannot grow a row without bound. */
+export const MAX_LIST_ITEMS = 64;
 
 export type Event = Record<string, unknown>;
 export type Row = Record<string, unknown>;
@@ -59,6 +61,58 @@ export const boundedStr = (value: unknown, fallback = ""): string => {
   return text.length > MAX_ID_LENGTH ? text.slice(0, MAX_ID_LENGTH) : text;
 };
 
+/**
+ * An integer inside [min, max]; null for anything else.
+ *
+ * Every `int`/`smallint`/`bigint` column is a place a hostile body can land a value
+ * that is a perfectly valid JSON number but not a valid integer for that column -
+ * `1.5` on an `int`, `70000` on a `smallint`, `1e30` on a `bigint`. Postgres answers
+ * `22P02` / `22003`, which reaches the client as a 500 it retries forever, so the
+ * value is coerced here or dropped, exactly like a malformed uuid.
+ */
+export const intOrNull = (
+  value: unknown,
+  min = -2147483648,
+  max = 2147483647,
+): number | null => {
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= min && value <= max ? value : null;
+  }
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (!/^-?\d+$/.test(text)) return null;
+    const parsed = Number(text);
+    return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : null;
+  }
+  return null;
+};
+
+/** A finite number (int or float) for a `real` column; null otherwise, so NaN/Infinity never leak. */
+export const realOrNull = (value: unknown): number | null => {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const coerced = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(coerced) ? coerced : null;
+};
+
+/**
+ * An array of id-like strings for a text[] column: each entry capped at
+ * MAX_ID_LENGTH and the list itself at MAX_LIST_ITEMS, so one event cannot grow a
+ * row (or its TOAST) without bound. Numbers are stringified; anything else is dropped.
+ */
+export const boundedStrList = (value: unknown): string[] => {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    if (out.length >= MAX_LIST_ITEMS) break;
+    if (typeof item === "string") {
+      out.push(boundedStr(item));
+    } else if (typeof item === "number" && Number.isFinite(item)) {
+      out.push(boundedStr(String(item)));
+    }
+  }
+  return out;
+};
+
 /** RFC-4122 shape, so a malformed id is caught before a uuid column rejects it. */
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: string): boolean => UUID_PATTERN.test(value);
@@ -74,11 +128,17 @@ export const uuidOrNull = (value: unknown): string | null => {
  *
  * The recorder stamps `t` with `Time.get_unix_time_from_system()` - a float of seconds -
  * and an ISO-8601 string is the one form Postgres coerces from JSON without ambiguity,
- * so a number is converted and a string is passed through untouched.
+ * so a number is converted and a string is validated and normalised. A string the
+ * date parser cannot read (`"not-a-date"`) is dropped rather than sent to a
+ * `timestamptz` column, where it would be `22007` and a retried 500.
  */
 export const timestampOf = (value: unknown): string | null => {
   if (value === null || value === undefined) return null;
-  if (typeof value === "string") return value.length > 0 ? value : null;
+  if (typeof value === "string") {
+    if (value.length === 0) return null;
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
+  }
   const seconds = num(value, Number.NaN);
   if (!Number.isFinite(seconds)) return null;
   // A finite number can still sit outside Date's range, where toISOString() throws
@@ -102,15 +162,15 @@ export const killedByLabel = (cause: unknown): string | null => {
   const row = obj(cause);
   const kind = str(row.kind);
   if (kind === "enemy_skill") {
-    return `${str(row.source_unit_id) || "?"} / ${str(row.source_skill_id) || "?"}`;
+    return `${boundedStr(row.source_unit_id) || "?"} / ${boundedStr(row.source_skill_id) || "?"}`;
   }
   if (kind === "status") {
-    return `status: ${str(row.status_id) || "?"}`;
+    return `status: ${boundedStr(row.status_id) || "?"}`;
   }
   return null;
 };
 
-/** The columns a `run_started` event owns. Immutable, so it is insert-only. */
+/** The columns a `run_started` event owns (the start half of a run, disjoint from the end half). */
 export const runStartRow = (runId: string, started: Event): Row => ({
   run_id: runId,
   // A non-uuid player id would be rejected by the uuid column, so it is nulled here.
@@ -118,13 +178,13 @@ export const runStartRow = (runId: string, started: Event): Row => ({
   balance_hash: boundedStr(started.balance_hash) || null,
   game_version: boundedStr(started.game_version) || null,
   is_debug_build: bool(started.is_debug_build),
-  ally_lineup: list(started.ally_lineup),
+  ally_lineup: boundedStrList(started.ally_lineup),
   starting_deck: boundedJson(started.decklist ?? null),
   config_snapshot: boundedJson(started.config ?? null),
   // {} keeps the column's default when a client from before the flag registry uploads.
   flags: boundedJson(started.flags && typeof started.flags === "object" ? started.flags : {}) ?? {},
-  run_seed: started.run_seed ?? null,
-  player_run_number: started.player_run_number ?? null,
+  run_seed: intOrNull(started.run_seed, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER),
+  player_run_number: intOrNull(started.player_run_number),
   started_at: timestampOf(started.t),
 });
 
@@ -135,9 +195,9 @@ export const runEndRow = (runId: string, ended: Event): Row => ({
   abandoned: bool(ended.abandoned),
   victory: bool(ended.victory),
   end_reason: boundedStr(ended.end_reason) || null,
-  final_wave: ended.final_wave ?? null,
-  total_turns: ended.total_turns ?? null,
-  total_decisions: ended.total_decisions ?? null,
+  final_wave: intOrNull(ended.final_wave),
+  total_turns: intOrNull(ended.total_turns),
+  total_decisions: intOrNull(ended.total_decisions),
   killed_by: killedByLabel(ended.killed_by),
   ended_at: timestampOf(ended.t),
 });
@@ -147,14 +207,14 @@ export const turnStartRow = (runId: string, started: Event): Row => {
   const metrics = obj(started.metrics);
   return {
     run_id: runId,
-    turn_number: num(started.turn_number, -1),
-    wave_index: started.wave_index ?? null,
-    dice_sides: started.dice_sides ?? null,
-    active_enemy_ids: list(started.active_enemy_ids),
-    ally_hp_pct_start: metrics.ally_hp_pct ?? null,
-    enemy_hp_pct_start: metrics.enemy_hp_pct ?? null,
-    incoming_intent_damage: metrics.incoming_intent_damage ?? null,
-    threat_ratio: metrics.threat_ratio ?? null,
+    turn_number: intOrNull(started.turn_number) ?? -1,
+    wave_index: intOrNull(started.wave_index),
+    dice_sides: intOrNull(started.dice_sides),
+    active_enemy_ids: boundedStrList(started.active_enemy_ids),
+    ally_hp_pct_start: realOrNull(metrics.ally_hp_pct),
+    enemy_hp_pct_start: realOrNull(metrics.enemy_hp_pct),
+    incoming_intent_damage: intOrNull(metrics.incoming_intent_damage),
+    threat_ratio: realOrNull(metrics.threat_ratio),
     intents_json: boundedJson(started.intents ?? null),
     hand_start_json: boundedJson(started.hand ?? null),
   };
@@ -165,16 +225,16 @@ export const turnEndRow = (runId: string, ended: Event): Row => {
   const outcome = obj(ended.outcome);
   return {
     run_id: runId,
-    turn_number: num(ended.turn_number, -1),
-    unused_actions: ended.unused_actions ?? null,
-    unused_merges: ended.unused_merges ?? null,
-    damage_dealt: outcome.damage_dealt ?? null,
-    hp_lost: outcome.hp_lost ?? null,
-    shield_blocked: outcome.shield_gained ?? null,
-    merges_made: outcome.merges_made ?? null,
-    converts_made: outcome.converts_made ?? null,
-    player_skills_used: list(outcome.player_skills_used),
-    player_ultimates_cast: list(outcome.player_ultimates_cast),
+    turn_number: intOrNull(ended.turn_number) ?? -1,
+    unused_actions: intOrNull(ended.unused_actions),
+    unused_merges: intOrNull(ended.unused_merges),
+    damage_dealt: intOrNull(outcome.damage_dealt),
+    hp_lost: intOrNull(outcome.hp_lost),
+    shield_blocked: intOrNull(outcome.shield_gained),
+    merges_made: intOrNull(outcome.merges_made),
+    converts_made: intOrNull(outcome.converts_made),
+    player_skills_used: boundedStrList(outcome.player_skills_used),
+    player_ultimates_cast: boundedStrList(outcome.player_ultimates_cast),
     enemy_damage_json: boundedJson(
       Array.isArray(outcome.enemy_damage_events) ? outcome.enemy_damage_events : null,
     ),
@@ -210,27 +270,27 @@ export const decisionRow = (event: Event): Row => {
   return {
     event_id: boundedStr(event.event_id),
     run_id: str(event.run_id),
-    turn_number: num(event.turn_number),
-    wave_index: event.wave_index ?? null,
-    decision_index: event.decision_index ?? null,
+    turn_number: intOrNull(event.turn_number) ?? 0,
+    wave_index: intOrNull(event.wave_index),
+    decision_index: intOrNull(event.decision_index),
     decision_type: boundedStr(event.decision_type),
-    thinking_time_ms: event.thinking_time_ms ?? null,
+    thinking_time_ms: intOrNull(event.thinking_time_ms),
     actor_unit_id: boundedStr(chosen.target_ally_id || chosen.caster_id) || null,
     skill_id: boundedStr(chosen.skill_id || chosen.ultimate_skill_id) || null,
     card_key: boundedStr(card.key) || null,
-    card_effective_value: card.effective_value ?? null,
+    card_effective_value: intOrNull(card.effective_value),
     card_is_odd: card.parity ? str(card.parity) === "odd" : null,
-    card_merge_rank: card.merge_rank ?? null,
-    offered_skills: list(offered.playable_skill_ids),
-    offered_card_keys: list(offered.offered_card_keys),
-    ready_ultimate_skills: list(offered.ready_ultimate_skills),
-    active_enemy_ids: list(offered.active_enemy_ids),
-    intent_max_roll: offered.intent_max_roll ?? null,
+    card_merge_rank: intOrNull(card.merge_rank, -32768, 32767),
+    offered_skills: boundedStrList(offered.playable_skill_ids),
+    offered_card_keys: boundedStrList(offered.offered_card_keys),
+    ready_ultimate_skills: boundedStrList(offered.ready_ultimate_skills),
+    active_enemy_ids: boundedStrList(offered.active_enemy_ids),
+    intent_max_roll: intOrNull(offered.intent_max_roll),
     intent_condition_met: bool(offered.intent_condition_met),
     intent_ult_imminent: bool(offered.intent_ultimate_imminent),
-    ally_hp_pct_before: metrics.ally_hp_pct ?? null,
-    enemy_hp_pct_before: metrics.enemy_hp_pct ?? null,
-    threat_ratio_before: metrics.threat_ratio ?? null,
+    ally_hp_pct_before: realOrNull(metrics.ally_hp_pct),
+    enemy_hp_pct_before: realOrNull(metrics.enemy_hp_pct),
+    threat_ratio_before: realOrNull(metrics.threat_ratio),
     offered_options: boundedJson(offeredOptions(event)),
     chosen_payload: boundedJson(event.chosen ?? null),
     immediate_outcome: boundedJson(event.outcome ?? null),

@@ -88,8 +88,10 @@ Server/supabase/
                                          # only, and the missing-metrics stratum
   migrations/007_received_at.sql         # telemetry_runs/turns/decisions.received_at, a
                                          # server-side stamp a client clock cannot fake
+  migrations/008_lock_down_analytics_views.sql  # views run security_invoker + SELECT
+                                         # revoked from anon/authenticated
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
-  tests/migrations_test.sql              # 001-007 applied to a real PostgreSQL, then
+  tests/migrations_test.sql              # 001-008 applied to a real PostgreSQL, then
                                          # the views asserted against the local report
 ```
 
@@ -124,7 +126,9 @@ Point the client at it by setting the project settings `telemetry/endpoint` and
 endpoint set, runs spool into `user://telemetry/outbox/` via
 `Core/Telemetry/HttpBatchSink.gd` and `Managers/TelemetryUploader.gd` drains
 them in background batches; with no endpoint the game stays entirely local.
-Connect Metabase / Grafana / Supabase Studio straight to the views above.
+Connect Metabase / Grafana / Supabase Studio straight to the views above — with the
+service role or a dedicated role, because `008` revokes SELECT on the views from the
+`anon` / `authenticated` API roles and makes them run with the caller's privileges.
 
 ## Testing the ingest
 
@@ -200,7 +204,7 @@ stale build), and `ingest failed` log lines (the one place a real error is visib
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`007` in order to a real PostgreSQL server and
+`tests/migrations_test.sql` applies `001`–`008` in order to a real PostgreSQL server and
 then asserts what each view answers, using the fixtures `Tools/analyze_telemetry_test.py`
 already covers: the lopsided-stratum lift (0.125, not 0.25), a decision with no board
 snapshot (bucketed `desperate`, never `winning`), the abandoned run that must not count

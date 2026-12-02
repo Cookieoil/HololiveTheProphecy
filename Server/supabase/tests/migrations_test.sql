@@ -1,4 +1,4 @@
--- Executes migrations 001-007 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-008 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -45,7 +45,7 @@ begin
         'v_replayable_runs', 'v_flag_cohorts'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-007 did not create the view %', view_name;
+            raise exception 'migrations 001-008 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -77,6 +77,40 @@ begin
     -- what 007 promises rather than an optional optimisation.
     if to_regclass('public.telemetry_runs_received_idx') is null then
         raise exception '007 did not create telemetry_runs_received_idx';
+    end if;
+end $$;
+
+-- ===========================================================================
+-- 1b. The analytics views are locked down (008).
+--
+-- A view without `security_invoker` runs as its owner and bypasses RLS, and Supabase
+-- grants anon/authenticated SELECT on the public schema by default - so without 008 a
+-- client holding the shipped anon key could read every view over PostgREST. Assert the
+-- setting is present wherever the server supports it (PostgreSQL 15+).
+-- ===========================================================================
+do $$
+declare
+    view_name  text;
+    relopts    text[];
+    invoker_ok boolean := current_setting('server_version_num')::int >= 150000;
+begin
+    if invoker_ok then
+        foreach view_name in array array[
+            'v_skill_pick_rates', 'v_ultimate_rates', 'v_card_rates', 'v_chose_instead',
+            'v_win_loss_presence', 'v_run_overview', 'v_situational_matchup',
+            'v_enemy_strategy', 'v_target_priority', 'v_roster_coverage',
+            'v_wasted_resources', 'v_cohort_pick_rates', 'v_defeat_causes',
+            'v_replayable_runs', 'v_flag_cohorts'
+        ] loop
+            select reloptions into relopts
+              from pg_class
+             where relname = view_name
+               and relkind = 'v'
+               and relnamespace = 'public'::regnamespace;
+            if relopts is null or not ('security_invoker=true' = any(relopts)) then
+                raise exception '008: view % must run with security_invoker so RLS applies', view_name;
+            end if;
+        end loop;
     end if;
 end $$;
 
@@ -615,5 +649,5 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-007 made it.
+-- The test reverts its own fixtures: the database is left exactly as 001-008 made it.
 rollback;
