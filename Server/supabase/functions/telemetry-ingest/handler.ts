@@ -22,7 +22,7 @@
 //   deno check  Server/supabase/functions/telemetry-ingest/index.ts
 
 import { collectBatch, MAX_EVENTS } from "./rows.ts";
-import type { Event, Row } from "./rows.ts";
+import type { DroppedEvents, Event, Row } from "./rows.ts";
 import {
   clientIpFrom,
   enforceRateLimit,
@@ -125,11 +125,18 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
  * request that came through it can be followed across both log streams; a direct hit on the
  * *.supabase.co URL carries neither and logs without an id.
  */
+/**
+ * The shape a correlation id may take. The value ends up in a log line, so a hostile header
+ * could otherwise bloat it, or inject a newline that forges a second line; anything that is
+ * not this shape is discarded in favour of the next candidate (or a fresh uuid).
+ */
+const SAFE_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
+
 const requestIdOf = (headers: Headers): string => {
   const given = headers.get("x-request-id");
-  if (given && given.trim() !== "") return given.trim();
+  if (given && SAFE_REQUEST_ID.test(given.trim())) return given.trim();
   const ray = headers.get("cf-ray");
-  return ray && ray.trim() !== "" ? ray.trim() : "";
+  return ray && SAFE_REQUEST_ID.test(ray.trim()) ? ray.trim() : "";
 };
 
 /** The RPC the Edge Function calls. Its write order and write-once rule live in 009. */
@@ -170,6 +177,21 @@ export const STORED_KEYS = [
 /** Every section at zero, for a batch that carries nothing the database can store. */
 const zeroStored = (): Record<string, number> =>
   Object.fromEntries(STORED_KEYS.map((key) => [key, 0] as const)) as Record<string, number>;
+
+/**
+ * The drop counters worth logging: only the non-zero ones, so a clean batch's `stored` line
+ * stays byte-for-byte what it was before this existed. A non-empty result is the signal an
+ * operator alerts on - a client whose events the server cannot use, which otherwise reads
+ * as a perfectly healthy `200 OK`.
+ */
+const droppedFields = (dropped: DroppedEvents): Record<string, number> => {
+  const fields: Record<string, number> = {};
+  if (dropped.schema > 0) fields.dropped_schema = dropped.schema;
+  if (dropped.runId > 0) fields.dropped_run_id = dropped.runId;
+  if (dropped.eventId > 0) fields.dropped_event_id = dropped.eventId;
+  if (dropped.type > 0) fields.dropped_unknown_type = dropped.type;
+  return fields;
+};
 
 /**
  * The count to report per section: what the RPC actually wrote (its `GET DIAGNOSTICS
@@ -259,7 +281,7 @@ export const createIngestHandler =
     if (rateConfig.enabled) {
       const outcome = await enforceRateLimit(
         db,
-        clientIpFrom(request.headers),
+        clientIpFrom(request.headers, rateConfig.gatewaySecret !== ""),
         events.length,
         rateConfig,
         log,
@@ -273,13 +295,16 @@ export const createIngestHandler =
       }
     }
 
-    const batch = payloadFor(collectBatch(events));
+    const rows = collectBatch(events);
+    const batch = payloadFor(rows);
 
     // A batch whose every event was unusable - a bad uuid, an unknown schema version -
     // leaves nothing to write, so it succeeds with zero counts and never reaches the
     // database. That is deliberate: a 500 would read as transient and be retried, so a
-    // permanently unusable batch has to come back as a success that stored nothing.
+    // permanently unusable batch has to come back as a success that stored nothing. The
+    // drop counts are still logged, which is the only place a schema drift becomes visible.
     if (STORED_KEYS.every((section) => batch[section].length === 0)) {
+      log({ stage: "stored", events: events.length, ...zeroStored(), ...droppedFields(rows.dropped) });
       return json({ stored: zeroStored() });
     }
 
@@ -300,6 +325,6 @@ export const createIngestHandler =
     }
 
     const stored = storedCounts(batch, data);
-    log({ stage: "stored", events: events.length, ...stored });
+    log({ stage: "stored", events: events.length, ...stored, ...droppedFields(rows.dropped) });
     return json({ stored });
   };

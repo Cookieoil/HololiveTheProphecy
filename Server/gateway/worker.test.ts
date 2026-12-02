@@ -20,6 +20,7 @@ import { test } from "node:test";
 import {
   createGateway,
   MAX_BODY_BYTES,
+  type EdgeRateLimiter,
   type EdgeStore,
   type GatewayEnv,
 } from "./worker.ts";
@@ -52,11 +53,32 @@ class ThrowingKv implements EdgeStore {
   }
 }
 
+/** A minimal stand-in for Cloudflare's native Rate Limiting binding. */
+class FakeRateLimiter implements EdgeRateLimiter {
+  /** The keys it has seen, so a test can assert the counter is keyed by a hash. */
+  keys: string[] = [];
+  /** How many calls are admitted before it starts refusing (Infinity admits everything). */
+  allow: number = Number.POSITIVE_INFINITY;
+  /** When true, every call rejects, to exercise the fail-open path. */
+  fail: boolean = false;
+  private seen: Map<string, number> = new Map();
+
+  async limit(options: { key: string }): Promise<{ success: boolean }> {
+    if (this.fail) throw new Error("limiter down");
+    this.keys.push(options.key);
+    const count = (this.seen.get(options.key) ?? 0) + 1;
+    this.seen.set(options.key, count);
+    return { success: count <= this.allow };
+  }
+}
+
 type Outbound = {
   url: string;
   secret: string | null;
   host: string | null;
   requestId: string | null;
+  clientIp: string | null;
+  connectingIp: string | null;
   body: string;
 };
 
@@ -87,6 +109,8 @@ const gatewayFor = (
         secret: request.headers.get("x-gateway-secret"),
         host: request.headers.get("host"),
         requestId: request.headers.get("x-request-id"),
+        clientIp: request.headers.get("x-client-ip"),
+        connectingIp: request.headers.get("cf-connecting-ip"),
         body: await request.text(),
       });
       return new Response(JSON.stringify({ stored: { decisions: 0 } }), { status: 200 });
@@ -330,4 +354,87 @@ test("with no cf-ray a fresh correlation id is generated for the forward", async
   await handler(post({ events: [] }));
 
   assert.match(String(forwarded[0].requestId), /^[0-9a-f-]{36}$/);
+});
+
+test("an unsafe x-request-id is not forwarded verbatim", async () => {
+  const { handler, forwarded } = gatewayFor();
+  await handler(post({ events: [] }, { "x-request-id": "not a token" }));
+
+  // A value outside the safe shape is replaced by a fresh uuid rather than forwarded, so a
+  // hostile header cannot bloat or forge the log line it becomes.
+  assert.match(String(forwarded[0].requestId), /^[0-9a-f-]{36}$/);
+});
+
+test("the edge forwards the client address as x-client-ip and drops the spoofable ones", async () => {
+  const { handler, forwarded } = gatewayFor();
+  await handler(post({ events: [] }, { "x-client-ip": "1.2.3.4", "x-forwarded-for": "9.9.9.9" }));
+
+  // The address the edge actually saw (cf-connecting-ip, set by `post`) is re-stamped, and a
+  // caller-supplied x-client-ip is discarded so a client cannot choose its own bucket.
+  assert.equal(forwarded[0].clientIp, "203.0.113.7");
+  // cf-connecting-ip is not carried: Cloudflare would rewrite it on the subrequest anyway,
+  // and the function reads x-client-ip.
+  assert.equal(forwarded[0].connectingIp, null);
+});
+
+test("a request with no client address forwards no x-client-ip", async () => {
+  const { handler, forwarded } = gatewayFor();
+  const request = new Request(INGEST_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ events: [] }),
+  });
+  await handler(request);
+
+  // An absent address must not become a shared literal bucket the function would throttle.
+  assert.equal(forwarded[0].clientIp, null);
+});
+
+test("the native limiter is preferred over KV and keyed by a hash", async () => {
+  const limiter = new FakeRateLimiter();
+  limiter.allow = 2;
+  const { handler, forwarded, kv } = gatewayFor({ env: { RATE_LIMITER: limiter } });
+
+  assert.equal((await handler(post({ events: [] }))).status, 200);
+  assert.equal((await handler(post({ events: [] }))).status, 200);
+  const third = await handler(post({ events: [] }));
+
+  assert.equal(third.status, 429);
+  assert.equal(third.headers.get("retry-after"), "60");
+  // The KV fallback was never consulted: the native binding is the primary counter.
+  assert.equal(kv.store.size, 0);
+  // The key the limiter saw is a hash, so it never holds the client address.
+  assert.ok(limiter.keys.length > 0);
+  assert.match(limiter.keys[0], /^rl:[0-9a-f]{64}$/);
+  assert.ok(!limiter.keys[0].includes("203.0.113.7"));
+  // Only the two admitted requests reached the upstream function.
+  assert.equal(forwarded.length, 2);
+});
+
+test("a native limiter error fails open and is logged", async () => {
+  const limiter = new FakeRateLimiter();
+  limiter.fail = true;
+  const { handler, forwarded, logs } = gatewayFor({ env: { RATE_LIMITER: limiter } });
+
+  const response = await handler(post({ events: [] }));
+
+  // The native binding is a network call too, so a blip must forward rather than 500; the
+  // authoritative limits live in the function and the database.
+  assert.equal(response.status, 200);
+  assert.equal(forwarded.length, 1);
+  assert.equal(logs[0].outcome, "fail_open");
+  assert.equal(logs[0].reason, "limiter_error");
+});
+
+test("a salt with no counter store is logged, not passed over silently", async () => {
+  const { handler, forwarded, logs } = gatewayFor({
+    env: { RATE_LIMIT: undefined, RATE_LIMITER: undefined },
+  });
+
+  assert.equal((await handler(post({ events: [] }))).status, 200);
+  // The request is still forwarded (the layers below enforce the real limits), but a
+  // deployment that bound no counter should see why its edge limiter is doing nothing.
+  assert.equal(forwarded.length, 1);
+  assert.equal(logs[0].outcome, "misconfigured");
+  assert.equal(logs[0].reason, "no_store");
 });

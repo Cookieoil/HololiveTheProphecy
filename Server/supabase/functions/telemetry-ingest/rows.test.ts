@@ -200,6 +200,37 @@ test("events from another schema version are ignored", () => {
   assert.equal(rows.decisions.length, 0);
 });
 
+test("a batch reports why each event was dropped", () => {
+  const rows = collectBatch([
+    { ...runStarted(), schema_version: 99 },
+    { ...runStarted(), run_id: "not-a-uuid" },
+    { ...decision(), event_id: "nope" },
+    { ...runStarted(), type: "run_endedd" },
+    runStarted(),
+  ]);
+
+  // One of each reason, and the valid event still lands: a drop is counted, never fatal. The
+  // count is the only place a client/server schema drift is visible - every response is 200.
+  assert.deepEqual(rows.dropped, { schema: 1, runId: 1, eventId: 1, type: 1 });
+  assert.equal(rows.runStarts.length, 1);
+});
+
+test("a clean batch reports no drops", () => {
+  const rows = collectBatch([runStarted(), turnStarted(0), turnEnded(0), runEnded(), decision()]);
+  assert.deepEqual(rows.dropped, { schema: 0, runId: 0, eventId: 0, type: 0 });
+});
+
+test("wave_started is a known type, not an unknown one", () => {
+  // The client emits it (Managers/TelemetryManager.gd) and the schema has no columns for it,
+  // so it is dropped without being reported - otherwise every run would log a false drop.
+  const rows = collectBatch([
+    { type: "wave_started", schema_version: SCHEMA_VERSION, run_id: RUN_ID },
+  ]);
+  assert.equal(rows.dropped.type, 0);
+  // It still counts as a referenced run, so a wave-only batch keeps a parent for its siblings.
+  assert.deepEqual(rows.runSkeletons, [{ run_id: RUN_ID }]);
+});
+
 test("a decision carries its event id and the offered set", () => {
   const rows = collectBatch([decision()]);
   assert.equal(rows.decisions.length, 1);

@@ -11,16 +11,18 @@
 //   1. refuses a non-POST, or a body past MAX_BODY_BYTES, before forwarding - the byte
 //      count is taken while the stream is read, so a chunked body with no `Content-Length`
 //      is refused without being buffered whole;
-//   2. applies an approximate per-IP fixed-window request limit in a `RATE_LIMIT` KV
-//      namespace, keyed by a salted hash of the address so the store never holds one - and
-//      skipped altogether when no salt is configured, because that key would be a bare hash
-//      (the authoritative limits still live in the function and the database - see migration
-//      010 - so an edge miss is not a gap); a KV error fails *open*, so a counter blip never
-//      turns a forwarded request into a 500;
+//   2. applies an approximate per-IP fixed-window request limit, keyed by a salted hash of
+//      the address so the store never holds one: on Cloudflare's native Rate Limiting
+//      binding when one is bound (`RATE_LIMITER`), and on a `RATE_LIMIT` KV namespace
+//      otherwise. It is skipped altogether when no salt is configured, because that key
+//      would be a bare hash (the authoritative limits still live in the function and the
+//      database - see migration 010 - so an edge miss is not a gap); a counter error fails
+//      *open*, so a blip never turns a forwarded request into a 500;
 //   3. forwards to the Edge Function with the `X-Gateway-Secret` header the function
 //      requires, so traffic that skips the gateway by hitting the *.supabase.co URL
-//      directly is refused there, and with an `X-Request-Id` (`cf-ray`) so the gateway's log
-//      line and the function's can be joined;
+//      directly is refused there, with an `X-Client-IP` (the address the edge saw, which
+//      Cloudflare would otherwise lose on the subrequest) and an `X-Request-Id` (`cf-ray`)
+//      so the gateway's log line and the function's can be joined;
 //   4. bounds the wait for the upstream (UPSTREAM_TIMEOUT_MS) and turns a failed forward
 //      into a clean 502, so a hung Supabase invocation cannot hold the Worker open.
 //
@@ -38,14 +40,31 @@ export type EdgeStore = {
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
 };
 
+/** The slice of Cloudflare's native Rate Limiting binding (`[[ratelimit]]`) this gateway uses. */
+export type EdgeRateLimiter = {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+};
+
 /** The bindings and vars the gateway reads (see wrangler.toml.example). */
 export type GatewayEnv = {
   /** The full URL of the deployed Edge Function. */
   SUPABASE_INGEST_URL: string;
   /** Shared secret the Edge Function checks; must match INGEST_GATEWAY_SECRET there. */
   INGEST_GATEWAY_SECRET?: string;
-  /** The KV namespace holding the per-IP counters. */
-  RATE_LIMIT: EdgeStore;
+  /**
+   * Cloudflare's native Rate Limiting binding. Preferred over `RATE_LIMIT` when present:
+   * its counter is atomic per edge location and carries no per-key write limit, so it keeps
+   * counting during a flood - where a KV counter throws on the second write to one key
+   * within a second and the gateway then fails open. Optional, so a deployment on a plan
+   * without the binding keeps the KV path below.
+   */
+  RATE_LIMITER?: EdgeRateLimiter;
+  /**
+   * The KV namespace holding the per-IP counters, used when no native `RATE_LIMITER` is
+   * bound. Cloudflare KV allows roughly one write per second per key, so under a flood this
+   * path can fail open; it is the fallback, not the recommended primary.
+   */
+  RATE_LIMIT?: EdgeStore;
   /**
    * Salt for the hashed counter key (`wrangler secret put RATE_LIMIT_SALT`). Without it the
    * key would be a bare SHA-256 of an address, which the whole IPv4 space is small enough to
@@ -92,7 +111,7 @@ const intEnv = (raw: string | undefined, fallback: number): number => {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
 };
 
-/** The client address from the Cloudflare headers, or "unknown" when none was present. */
+/** The client address from the Cloudflare headers, or "" when none was present. */
 export const clientKeyOf = (request: Request): string => {
   const direct = request.headers.get("cf-connecting-ip");
   if (direct && direct.trim() !== "") return direct.trim();
@@ -101,8 +120,15 @@ export const clientKeyOf = (request: Request): string => {
     const first = forwarded.split(",")[0].trim();
     if (first !== "") return first;
   }
-  return "unknown";
+  return "";
 };
+
+/**
+ * The shape a correlation id may take. It is logged and forwarded, so a hostile header could
+ * otherwise bloat the log or inject a newline that forges a line; anything else is dropped in
+ * favour of the next candidate (or a fresh uuid).
+ */
+const SAFE_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
 /**
  * The id that ties this request's gateway log line to the Edge Function's own.
@@ -114,9 +140,9 @@ export const clientKeyOf = (request: Request): string => {
  */
 export const requestIdOf = (request: Request): string => {
   const ray = request.headers.get("cf-ray");
-  if (ray && ray.trim() !== "") return ray.trim();
+  if (ray && SAFE_REQUEST_ID.test(ray.trim())) return ray.trim();
   const given = request.headers.get("x-request-id");
-  if (given && given.trim() !== "") return given.trim();
+  if (given && SAFE_REQUEST_ID.test(given.trim())) return given.trim();
   return globalThis.crypto.randomUUID();
 };
 
@@ -168,37 +194,45 @@ const readBodyCapped = async (request: Request): Promise<BodyResult> => {
 };
 
 /**
- * The KV key for one client in one window: a salted SHA-256 of the normalised address.
+ * The one-way key for a client address: a salted SHA-256 of the normalised address.
  *
- * The raw address is never written to KV - the counter store holds only a hash, so nothing
- * in it names a player (Server/README.md, "Privacy"). The salt is what makes that hash
- * one-way in practice, which is why `spendEdgeWindow` refuses to count without one instead
- * of calling this with an empty salt.
+ * The raw address is never stored - neither KV nor the native limiter holds anything but a
+ * hash, so nothing there names a player (Server/README.md, "Privacy"). The salt is what makes
+ * that hash one-way in practice, which is why `spendEdgeWindow` refuses to count without one
+ * instead of calling this with an empty salt.
  */
-export const clientBucketKey = async (
-  address: string,
-  salt: string,
-  windowIndex: number,
-): Promise<string> => {
+export const clientHash = async (address: string, salt: string): Promise<string> => {
   const material = `${salt}:${address.trim().toLowerCase()}`;
   const digest = await globalThis.crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(material),
   );
   const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-  return `rl:${hex}:${windowIndex}`;
+  return `rl:${hex}`;
 };
 
 /**
- * Spends one request against the approximate per-IP fixed window, answering `429` when the
- * client is over it and `null` when the request may proceed.
+ * The KV key for one client in one window: the client hash plus the fixed-window index, so a
+ * new window is a new key and the entry expires (`expirationTtl`) once the window is over.
+ */
+export const clientBucketKey = async (
+  address: string,
+  salt: string,
+  windowIndex: number,
+): Promise<string> => `${await clientHash(address, salt)}:${windowIndex}`;
+
+/**
+ * Spends one request against the edge rate limit, answering `429` when the client is over it
+ * and `null` when the request may proceed.
  *
- * A salt is what makes the counter key one-way, so without one this returns `null` without
- * touching KV at all: the key would be a bare SHA-256 of an address, and the whole IPv4
- * space is small enough to enumerate, so not counting is the lesser evil. The
- * misconfiguration is logged rather than passed over silently, and everything that does not
- * depend on the address still runs - the stateless guards in `createGateway`, and the two
- * layers below it (the function's own window, the database counter in migration 010).
+ * The counter runs on Cloudflare's native Rate Limiting binding when one is bound (atomic,
+ * no per-key write limit), and on the `RATE_LIMIT` KV namespace otherwise. A salt is what
+ * makes the counter key one-way, so without one this returns `null` without counting at all:
+ * the key would be a bare SHA-256 of an address, and the whole IPv4 space is small enough to
+ * enumerate, so not counting is the lesser evil. The misconfiguration is logged rather than
+ * passed over silently, and everything that does not depend on the address still runs - the
+ * stateless guards in `createGateway`, and the two layers below it (the function's own
+ * window, the database counter in migration 010).
  */
 const spendEdgeWindow = async (
   env: GatewayEnv,
@@ -211,6 +245,72 @@ const spendEdgeWindow = async (
     deps.log?.({ stage: "edge_rate_limit", outcome: "misconfigured", reason: "missing_salt", request_id: requestId });
     return null;
   }
+  if (env.RATE_LIMITER) return spendNativeWindow(env, deps, request, requestId, salt);
+  if (env.RATE_LIMIT) return spendKvWindow(env, deps, request, requestId, salt);
+  // A salt but no store: the counter cannot run, and saying so beats a silent pass-through.
+  deps.log?.({ stage: "edge_rate_limit", outcome: "misconfigured", reason: "no_store", request_id: requestId });
+  return null;
+};
+
+/**
+ * The preferred counter: Cloudflare's native Rate Limiting binding.
+ *
+ * The window and the limit are configured on the binding (`[[ratelimit]]` in
+ * wrangler.toml), so this only keys the request and reads the verdict. The binding is atomic
+ * per edge location and imposes no per-key write limit, which is what keeps it counting
+ * through a flood - the exact case a KV counter gives up on (one write per second per key,
+ * then a throw and a fail-open). A binding error fails *open* (logged), the same posture as
+ * the KV path, because the authoritative limits live in the function and the database.
+ */
+const spendNativeWindow = async (
+  env: GatewayEnv,
+  deps: GatewayDeps,
+  request: Request,
+  requestId: string,
+  salt: string,
+): Promise<Response | null> => {
+  const limiter = env.RATE_LIMITER;
+  if (!limiter) return null;
+  const key = await clientHash(clientKeyOf(request), salt);
+  let decision: { success: boolean };
+  try {
+    decision = await limiter.limit({ key });
+  } catch {
+    deps.log?.({ stage: "edge_rate_limit", outcome: "fail_open", reason: "limiter_error", request_id: requestId });
+    return null;
+  }
+  if (decision.success) return null;
+
+  const windowSeconds = intEnv(env.EDGE_WINDOW_SECONDS, DEFAULT_EDGE_WINDOW_SECONDS);
+  const maxRequests = intEnv(env.EDGE_MAX_REQUESTS, DEFAULT_EDGE_MAX_REQUESTS);
+  return json(
+    { error: "rate limited", retry_after: windowSeconds },
+    429,
+    {
+      "Retry-After": String(windowSeconds),
+      "X-RateLimit-Limit": String(maxRequests),
+      "X-RateLimit-Remaining": "0",
+    },
+  );
+};
+
+/**
+ * The fallback counter: an approximate per-IP fixed window in the `RATE_LIMIT` KV namespace.
+ *
+ * KV allows roughly one write per second per key, so a flood can make the `put` throw and
+ * this path then fails open - which is why the native binding above is preferred wherever a
+ * deployment can bind one. Where it cannot, this still sheds a script's traffic, and the
+ * function's own window and the database counter remain the authoritative limits.
+ */
+const spendKvWindow = async (
+  env: GatewayEnv,
+  deps: GatewayDeps,
+  request: Request,
+  requestId: string,
+  salt: string,
+): Promise<Response | null> => {
+  const store = env.RATE_LIMIT;
+  if (!store) return null;
 
   const windowSeconds = intEnv(env.EDGE_WINDOW_SECONDS, DEFAULT_EDGE_WINDOW_SECONDS);
   const maxRequests = intEnv(env.EDGE_MAX_REQUESTS, DEFAULT_EDGE_MAX_REQUESTS);
@@ -224,7 +324,7 @@ const spendEdgeWindow = async (
   // miss is not a gap.
   let counted: number;
   try {
-    const seenRaw = await env.RATE_LIMIT.get(key);
+    const seenRaw = await store.get(key);
     const seen = Number(seenRaw ?? "0");
     counted = Number.isFinite(seen) ? seen : 0;
   } catch {
@@ -249,7 +349,7 @@ const spendEdgeWindow = async (
   // floored - otherwise the put throws and turns every forwarded request into a 500.
   const ttl = Math.max(60, windowSeconds * 2);
   try {
-    await env.RATE_LIMIT.put(key, String(counted + 1), { expirationTtl: ttl });
+    await store.put(key, String(counted + 1), { expirationTtl: ttl });
   } catch {
     deps.log?.({ stage: "edge_rate_limit", outcome: "fail_open", reason: "kv_error", request_id: requestId });
     return null;
@@ -300,10 +400,21 @@ export const createGateway =
     // could forward its own guess while the gateway itself had none configured. `Host` is
     // dropped for the same reason: it names the gateway, and the upstream host comes from
     // `SUPABASE_INGEST_URL`.
+    //
+    // The client address is captured from the inbound request before the headers are rebuilt
+    // and re-stamped as `x-client-ip`: Cloudflare rewrites `cf-connecting-ip` on a Worker's
+    // subrequest, so the Edge Function cannot recover the original from it and would bucket
+    // every player behind this PoP together. The function trusts `x-client-ip` only when the
+    // gateway secret verified, and a caller-supplied one is deleted here first so it cannot
+    // choose its own bucket.
+    const clientIp = clientKeyOf(request);
     const headers = new Headers(request.headers);
     headers.delete("host");
     headers.delete("x-gateway-secret");
+    headers.delete("cf-connecting-ip");
+    headers.delete("x-client-ip");
     if (env.INGEST_GATEWAY_SECRET) headers.set("x-gateway-secret", env.INGEST_GATEWAY_SECRET);
+    if (clientIp !== "") headers.set("x-client-ip", clientIp);
     // The correlation id this gateway logged, so the Edge Function's lines carry the same
     // value and an incident can be followed across both.
     headers.set("x-request-id", requestId);

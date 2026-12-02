@@ -100,6 +100,20 @@ test("the client address is read from the most trustworthy proxy header first", 
   assert.equal(clientIpFrom(headers({})), "");
 });
 
+test("a trusted gateway stamp is the only source once the gateway secret verified", () => {
+  // The gateway forwards the address it saw in `x-client-ip` (Cloudflare rewrites
+  // `cf-connecting-ip` on a subrequest, so the function cannot read the original from it).
+  assert.equal(
+    clientIpFrom(headers({ "x-client-ip": "203.0.113.7", "cf-connecting-ip": "10.0.0.1" }), true),
+    "203.0.113.7",
+  );
+  // With the stamp absent, a client-supplied chain must NOT be used: it would let a caller
+  // pick its own bucket.
+  assert.equal(clientIpFrom(headers({ "x-forwarded-for": "10.0.0.1" }), true), "");
+  // Without the gateway the stamp is client-supplied, so it is ignored.
+  assert.equal(clientIpFrom(headers({ "x-client-ip": "203.0.113.7" }), false), "");
+});
+
 test("the bucket key is a salted hash that never contains the raw address", async () => {
   const hashed = await hashedClientKey("203.0.113.7", "salt-a");
 
