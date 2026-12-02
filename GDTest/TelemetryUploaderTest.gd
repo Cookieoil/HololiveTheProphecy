@@ -27,6 +27,13 @@ const RETRYABLE_CODES: Array[int] = [
 	HTTPClient.RESPONSE_UNAUTHORIZED,
 	HTTPClient.RESPONSE_FORBIDDEN,
 ]
+## One character of the multi-byte padding used by the byte-budget case, U+65E5: one character, three
+## UTF-8 bytes. The budget is measured in bytes precisely because those two numbers differ on every
+## event a player sends in a non-Latin script.
+const WIDE_CODEPOINT: int = 0x65E5
+## Characters of `WIDE_CODEPOINT` in that padding. Twelve is enough for three padded events to fit a
+## budget of 100 counted in characters and not even two counted in bytes.
+const WIDE_PAD_CHARS: int = 12
 
 
 #region Helpers
@@ -95,6 +102,16 @@ func _write_padded_run(dir_path: String, file_name: String, event_count: int, pa
 	var padding: String = "x".repeat(maxi(pad_len, 1))
 	for index: int in event_count:
 		file.store_line(JSON.stringify({"i": index, "pad": padding}))
+	file.close()
+
+
+func _write_wide_run(dir_path: String, file_name: String, event_count: int, pad: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_path))
+	var file: FileAccess = FileAccess.open(dir_path + "/" + file_name, FileAccess.WRITE)
+	if file == null:
+		return
+	for _index: int in event_count:
+		file.store_line(JSON.stringify({"pad": pad}))
 	file.close()
 
 
@@ -466,6 +483,59 @@ func test_an_event_larger_than_the_budget_becomes_its_own_batch() -> void:
 	for body: String in calls:
 		assert_int(_sent_events(body).size()).is_equal(1)
 	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
+
+
+## The budget is counted in UTF-8 *bytes*, because that is what the server's 1 MiB cap counts. A
+## character count under-reads every event a player sends in a non-Latin script - one CJK character
+## is three bytes - so a run that looked comfortably inside the budget would still be refused with a
+## permanent 413 and quarantined. The padding below is deliberately wider in bytes than in
+## characters, so the two readings cannot agree about how many events fit one POST: at a budget of
+## 100, one event fits either way, all three fit a character reading, and not even two fit a byte
+## one. The premise assertions below state that, so a failure on them is not mistaken for a failure
+## of the split, and 3 POSTs of one event each is what only the byte reading produces.
+##
+## `_write_wide_run` writes the fixture, and its events deliberately carry no numeric field: the
+## parser returns a number as a float, which re-serialises two bytes longer than this case measured,
+## and that is enough to blur the boundary the budget is set against.
+func test_the_byte_budget_measures_utf8_bytes_and_not_characters() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	var wide_char: String = String.chr(WIDE_CODEPOINT)
+	var pad: String = wide_char.repeat(WIDE_PAD_CHARS)
+	var event: Dictionary = {"pad": pad}
+	var event_chars: int = JSON.stringify(event).length()
+	var event_bytes: int = JSON.stringify(event).to_utf8_buffer().size()
+
+	assert_int(wide_char.length()).is_equal(1)
+	assert_int(wide_char.to_utf8_buffer().size()).is_equal(3)
+	assert_bool(event_bytes > event_chars).override_failure_message(
+		"the fixture is not multi-byte: %d byte(s) against %d character(s)" % [event_bytes, event_chars]
+	).is_true()
+
+	var envelope: int = TelemetryUploader.BATCH_ENVELOPE_BYTES
+	var separator: int = TelemetryUploader.BATCH_SEPARATOR_BYTES
+	uploader.max_batch_bytes = 100
+	assert_bool(envelope + event_bytes <= uploader.max_batch_bytes).override_failure_message(
+		"one event must fit the budget, or this case tests the over-budget rule instead"
+	).is_true()
+	assert_bool(envelope + 2 * event_bytes + separator > uploader.max_batch_bytes).override_failure_message(
+		"two events must not fit this budget in bytes, or the split is not the thing under test"
+	).is_true()
+	assert_bool(envelope + 3 * event_chars + 2 * separator <= uploader.max_batch_bytes).override_failure_message(
+		"three events must fit this budget in characters, or the two readings would not differ"
+	).is_true()
+
+	_write_wide_run(uploader.outbox_path(), "run_wide.jsonl", 3, pad)
+	_mount(uploader)
+
+	uploader.drain()
+
+	assert_int(calls.size()).is_equal(3)
+	for body: String in calls:
+		assert_int(_sent_events(body).size()).is_equal(1)
+		assert_bool(body.to_utf8_buffer().size() <= uploader.max_batch_bytes).is_true()
+	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
 
 
 ## A half-written or truncated file carries nothing worth sending, so it is archived

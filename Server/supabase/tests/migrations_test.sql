@@ -1766,5 +1766,140 @@ begin
     end if;
 end $$;
 
+-- The branch of `retention_ran` that fires *critical*, and the four that must not.
+--
+-- The block above only reaches the quiet branch, because `cron.job_run_details` does not exist
+-- here: `pg_cron` is absent locally and in CI alike (CI installs `postgresql-contrib`, which does
+-- not ship it), so 013/016 schedule nothing and the join that decides `retention_ran` - the one
+-- line that notices a failing prune - would go unexecuted everywhere this suite runs. The two
+-- relations are therefore stubbed below. `retention_ran` reads them only through
+-- `to_regclass('cron.job_run_details')` and a schema-qualified join, so a stub carrying the
+-- columns it names is exactly what the real extension presents to it.
+--
+-- What the stub cannot do is fake a *schedule*: `retention_scheduled` keys on `pg_extension`, not
+-- on `cron.job`, and that is asserted below rather than assumed. The stub is also dropped again at
+-- the end, which is what proves the `to_regclass` guard is live rather than decoration.
+--
+-- The steps run in strictly increasing time and are appended one at a time, so each step's "most
+-- recent run" is unambiguous:
+--
+--   A  scheduled, never run            -> quiet, and still says what it saw
+--   B  a failure superseded by success -> quiet (only the *latest* run decides)
+--   C  the latest run failed           -> critical, with advice pointing at the run details
+--   D  the latest run is still running -> quiet (an in-flight sweep is not a failure)
+--   E  a different job failed, later   -> quiet (the join on jobname is what separates them)
+--   F  the stub is dropped             -> back to the honest no-run-details branch
+do $$
+declare
+    sev        text;
+    v_observed text;
+    v_advice   text;
+begin
+    -- A real `pg_cron` (a Supabase stack, say) already has both relations and the migrations
+    -- scheduled a real job against them, so this scenario has nothing to add and must not collide
+    -- with them. Skip rather than fail: the point is coverage, not a second opinion.
+    if to_regclass('cron.job_run_details') is not null then
+        raise notice 'cron.job_run_details already exists: the 016 run-outcome scenario is skipped (pg_cron is installed, so 013/016 scheduled a real job)';
+        return;
+    end if;
+
+    create schema cron;
+    create table cron.job (
+        jobid    bigint primary key,
+        jobname  text,
+        schedule text
+    );
+    create table cron.job_run_details (
+        jobid          bigint,
+        status         text,
+        start_time     timestamptz,
+        return_message text
+    );
+    insert into cron.job (jobid, jobname, schedule) values (1, 'telemetry-retention', '0 * * * *');
+
+    -- A. Scheduled but not yet due. There is nothing to judge, so this must be quiet - and it must
+    --    still report something, because a check that only speaks when it is angry cannot be told
+    --    apart from one that stopped running.
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'retention_ran';
+    if sev <> 'ok' or v_observed not like '%has not run yet%' then
+        raise exception '016: a job that has not run yet must be quiet and say so, got % / %',
+            sev, v_observed;
+    end if;
+
+    -- The stub must not be able to fake a schedule: retention_scheduled reads pg_extension, so it
+    -- still reports the honest "pg_cron is not installed" while cron.job exists.
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'retention_scheduled';
+    if sev <> 'ok' or v_observed not like '%pg_cron is not installed%' then
+        raise exception '016: a stubbed cron.job must not fake a schedule, got % / %', sev, v_observed;
+    end if;
+
+    -- B. A failure a later success superseded. This is the regression guard for the ordering: a
+    --    rewrite as `exists (select 1 ... where status = 'failed')` would latch critical on one bad
+    --    night and never clear, so the *latest* run is what decides.
+    insert into cron.job_run_details (jobid, status, start_time, return_message) values
+        (1, 'failed',    now() - interval '2 hours', 'permission denied for table telemetry_decisions'),
+        (1, 'succeeded', now() - interval '1 hour',  null);
+
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'retention_ran';
+    if sev <> 'ok' or v_observed not like '%succeeded%' then
+        raise exception '016: a failure a later success superseded is not a live failure, got % / %',
+            sev, v_observed;
+    end if;
+
+    -- C. The latest run failed: the store is growing while the schedule looks perfect. This is the
+    --    check's whole reason to exist, and the advice has to say where the message is.
+    insert into cron.job_run_details (jobid, status, start_time, return_message)
+    values (1, 'failed', now() - interval '10 minutes', 'deadlock detected');
+
+    select severity, advice into sev, v_advice
+      from public.check_telemetry_health() where check_name = 'retention_ran';
+    if sev <> 'critical' then
+        raise exception '016: a failing prune must be critical, got %', sev;
+    end if;
+    if v_advice not like '%cron.job_run_details%' then
+        raise exception '016: the failure advice must say where to look, got %', v_advice;
+    end if;
+
+    -- D. A run still in progress. pg_cron records 'running' while the job executes, so a health
+    --    check polled at the wrong minute would otherwise page on every scheduled sweep.
+    insert into cron.job_run_details (jobid, status, start_time, return_message)
+    values (1, 'running', now() - interval '1 minute', null);
+
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'retention_ran';
+    if sev <> 'ok' or v_observed not like '%run is running%' then
+        raise exception '016: a sweep that is still running is not a failure, got % / %',
+            sev, v_observed;
+    end if;
+
+    -- E. Somebody else's job failed, more recently than retention's own last run. The join on
+    --    `jobname` is the only thing keeping the two apart, and a check that blamed retention for
+    --    another job's error would send an operator to the wrong playbook.
+    insert into cron.job (jobid, jobname, schedule) values (2, 'some-other-job', '* * * * *');
+    insert into cron.job_run_details (jobid, status, start_time, return_message)
+    values (2, 'failed', now(), 'x');
+
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'retention_ran';
+    if sev <> 'ok' or v_observed not like '%run is running%' then
+        raise exception '016: another job''s failure must not be attributed to retention, got % / %',
+            sev, v_observed;
+    end if;
+
+    -- F. With the stub gone the check is back on the branch a plain PostgreSQL takes: it says there
+    --    is no run to read rather than erroring on a missing relation.
+    drop schema cron cascade;
+
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'retention_ran';
+    if sev <> 'ok' or v_observed not like '%no cron.job_run_details%' then
+        raise exception '016: without cron.job_run_details the check must say so, got % / %',
+            sev, v_observed;
+    end if;
+end $$;
+
 -- The test reverts its own fixtures: the database is left exactly as 001-016 made it.
 rollback;
