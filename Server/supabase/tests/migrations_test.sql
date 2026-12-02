@@ -1,4 +1,4 @@
--- Executes migrations 001-012 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-013 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -47,7 +47,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-012 did not create the view %', view_name;
+            raise exception 'migrations 001-013 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -1250,5 +1250,37 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-012 made it.
+-- ===========================================================================
+-- 8. The retention sweep is scheduled, not merely documented (013).
+--
+-- A prune nobody runs does not bound the store, and the runbook used to tell a maintainer
+-- to create the job by hand - a step that leaves no trace in the repository, so "is
+-- retention actually running?" had no answer a reviewer could check. 013 makes the job part
+-- of the chain, and this section asserts the job really exists and really runs daily.
+--
+-- pg_cron is a Supabase-managed extension, so a plain PostgreSQL (this test) has neither the
+-- extension nor the `cron` schema, and 013 is a deliberate no-op there. The assertion is
+-- therefore conditional, exactly like the `security_invoker` check in 1b: it holds the
+-- migration to its promise wherever the promise can be kept, and says out loud where it
+-- cannot rather than passing as though it had checked.
+-- ===========================================================================
+do $$
+declare
+    scheduled text;
+begin
+    if not exists (select 1 from pg_extension where extname = 'pg_cron') then
+        raise notice 'pg_cron is not installed: 013 has nothing to schedule here (expected on a plain PostgreSQL)';
+        return;
+    end if;
+
+    select schedule into scheduled from cron.job where jobname = 'telemetry-retention';
+    if scheduled is null then
+        raise exception '013 did not schedule the telemetry-retention job';
+    end if;
+    if scheduled <> '0 3 * * *' then
+        raise exception '013: telemetry-retention must run daily at 03:00, got %', scheduled;
+    end if;
+end $$;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-013 made it.
 rollback;

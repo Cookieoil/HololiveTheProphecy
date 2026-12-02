@@ -15,13 +15,13 @@ dedicated role), never the shipped anon key.
 | the edge limiter is on | look for `{"stage":"rate_limit","outcome":"misconfigured"}` in the function logs | absent — if present, `RATE_LIMIT_SALT` is unset and the limiter is **off** |
 | the edge counter is running | look for `{"stage":"edge_rate_limit","outcome":"misconfigured"}` in the Worker logs | absent — if present, `RATE_LIMIT_SALT` is unset, or no `[[ratelimit]]` / KV binding is configured, and the edge counter is **off** (the function and database layers still enforce every limit) |
 | the gateway secret is wired | `curl` the `*.supabase.co` URL directly with a valid anon key | `403 gateway required` (only the gateway sends `X-Gateway-Secret`) |
-| retention is scheduled | `select * from cron.job where jobname = 'telemetry-retention';` | one row, `schedule = '0 3 * * *'` |
+| retention is scheduled | `select * from cron.job where jobname = 'telemetry-retention';` | one row, `schedule = '0 3 * * *'`. Migration `013` creates it, but only where `pg_cron` is enabled (**Dashboard → Database → Extensions**) — a migration applies once, so enabling the extension afterwards will not re-apply `013`; run the `cron.schedule` snippet in `Server/README.md` instead |
 
 ## 2. Retention policy
 
-`public.prune_telemetry_data(p_debug_retention_days, p_raw_context_days,
-p_run_retention_days, p_batch_limit, p_dry_run)` bounds the store on the **server clock**
-(`received_at`), never the client's `t`:
+Migration `013` runs `public.prune_telemetry_data()` daily at 03:00 as the `telemetry-retention`
+cron job; everything below is how to inspect, tune or hand-drive it. The function bounds the
+store on the **server clock** (`received_at`), never the client's `t`:
 
 | tier | default | what it removes | why |
 | --- | --- | --- | --- |
