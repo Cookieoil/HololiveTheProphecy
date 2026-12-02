@@ -249,7 +249,9 @@ test("a whitespace-only salt counts as no salt", async () => {
 
   assert.equal((await handler(post({ events: [] }))).status, 200);
   assert.equal(kv.store.size, 0);
-  assert.equal(logs.length, 1);
+  // The misconfiguration is logged and the request is still forwarded - only the counter is
+  // skipped - so the line to look for is the warning, not the absence of any log at all.
+  assert.equal(logs.filter((event) => event.outcome === "misconfigured").length, 1);
 });
 
 test("a caller-supplied gateway secret cannot be smuggled through", async () => {
@@ -437,4 +439,79 @@ test("a salt with no counter store is logged, not passed over silently", async (
   assert.equal(forwarded.length, 1);
   assert.equal(logs[0].outcome, "misconfigured");
   assert.equal(logs[0].reason, "no_store");
+});
+
+test("a body that is not JSON is refused before it is forwarded", async () => {
+  const { handler, forwarded } = gatewayFor();
+  const request = new Request(INGEST_URL, {
+    method: "POST",
+    headers: { "content-type": "text/plain", "cf-connecting-ip": "203.0.113.7" },
+    body: "not json at all",
+  });
+
+  const response = await handler(request);
+  assert.equal(response.status, 415);
+  // Nothing was spent on it: the refusal happens before the upstream call and before the
+  // (stateful) rate-limit counter, exactly like the 405 and the size cap.
+  assert.equal(forwarded.length, 0);
+});
+
+test("a POST with no content type is refused", async () => {
+  const { handler, forwarded } = gatewayFor();
+  const request = new Request(INGEST_URL, {
+    method: "POST",
+    headers: { "cf-connecting-ip": "203.0.113.7" },
+    body: JSON.stringify({ events: [] }),
+  });
+
+  const response = await handler(request);
+  assert.equal(response.status, 415);
+  assert.equal(forwarded.length, 0);
+});
+
+test("a JSON content type with a charset parameter is accepted", async () => {
+  const { handler, forwarded } = gatewayFor();
+  const response = await handler(
+    post({ events: [] }, { "content-type": "application/json; charset=utf-8" }),
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(forwarded.length, 1);
+});
+
+test("a forwarded request is logged with its status and how long it took", async () => {
+  const logs: LogEvent[] = [];
+  let tick = 0;
+  const handler = createGateway(
+    { SUPABASE_INGEST_URL: INGEST_URL, RATE_LIMIT_SALT: "test-salt", RATE_LIMIT: new FakeKv() },
+    {
+      now: () => (tick += 5),
+      log: (event: LogEvent) => logs.push(event),
+      fetch: async () => new Response(JSON.stringify({ stored: {} }), { status: 200 }),
+    },
+  );
+
+  const response = await handler(post({ events: [] }));
+  assert.equal(response.status, 200);
+
+  const forward = logs.find((event) => event.stage === "forward");
+  assert.ok(forward !== undefined, "the gateway logs one line per forward");
+  assert.equal(forward.outcome, "ok");
+  assert.equal(forward.status, 200);
+  // Measured across the upstream call, so a slow Supabase is visible here rather than only
+  // as a client-side timeout.
+  assert.equal(typeof forward.duration_ms, "number");
+  assert.ok(Number(forward.duration_ms) > 0);
+});
+
+test("a response the gateway builds itself is uncacheable and cannot be sniffed", async () => {
+  const { handler } = gatewayFor();
+  // A 405 is a response the gateway builds itself (a forwarded response carries whatever the
+  // function set), so it is the one that shows the shared JSON shape.
+  const response = await handler(new Request(INGEST_URL, { method: "GET" }));
+
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("content-type"), "application/json");
 });

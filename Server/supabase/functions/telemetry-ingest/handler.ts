@@ -50,6 +50,12 @@ export type IngestDeps = {
   createDb: (url: string, key: string) => DbClient;
   /** Structured server-side log line. Optional, so a test can omit or capture it. */
   log?: (event: Record<string, unknown>) => void;
+  /**
+   * A millisecond clock, so a completion log line can carry how long the request took.
+   * Optional: production uses `Date.now()`, and a test injects a deterministic one so the
+   * `duration_ms` it asserts is a value the test chose rather than a real elapsed time.
+   */
+  now?: () => number;
 };
 
 /** The batch size the Edge function accepts, re-exported so a test can pin it. */
@@ -112,10 +118,21 @@ const readBodyCapped = async (request: Request): Promise<BodyResult> => {
   return { ok: true, text: new TextDecoder().decode(merged) };
 };
 
+/**
+ * The one JSON response shape. Every response carries `cache-control: no-store` (a telemetry
+ * answer is per-request and must never be cached by an intermediary) and
+ * `x-content-type-options: nosniff` (the type is declared here, so a browser must not
+ * re-sniff it). The caller's own headers win, so a `429` keeps its `Retry-After`.
+ */
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json", ...headers },
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      ...headers,
+    },
   });
 
 /**
@@ -226,6 +243,10 @@ export const createIngestHandler =
     // Every log line for this request carries the gateway's correlation id, when it sent
     // one, so an operator can join a Worker line to the function line for the same request.
     const requestId = requestIdOf(request.headers);
+    // The clock is read once at the start, so a completion line's `duration_ms` measures the
+    // whole request (validation, rate limit and the ingest RPC) rather than just the RPC.
+    const now = deps.now ?? (() => Date.now());
+    const started = now();
     const log = (event: Record<string, unknown>): void => {
       deps.log?.(requestId ? { ...event, request_id: requestId } : event);
     };
@@ -304,7 +325,13 @@ export const createIngestHandler =
     // permanently unusable batch has to come back as a success that stored nothing. The
     // drop counts are still logged, which is the only place a schema drift becomes visible.
     if (STORED_KEYS.every((section) => batch[section].length === 0)) {
-      log({ stage: "stored", events: events.length, ...zeroStored(), ...droppedFields(rows.dropped) });
+      log({
+        stage: "stored",
+        events: events.length,
+        duration_ms: now() - started,
+        ...zeroStored(),
+        ...droppedFields(rows.dropped),
+      });
       return json({ stored: zeroStored() });
     }
 
@@ -320,11 +347,18 @@ export const createIngestHandler =
         fn: INGEST_RPC,
         message: error.message,
         events: events.length,
+        duration_ms: now() - started,
       });
       return json({ error: "ingest failed" }, 500);
     }
 
     const stored = storedCounts(batch, data);
-    log({ stage: "stored", events: events.length, ...stored, ...droppedFields(rows.dropped) });
+    log({
+      stage: "stored",
+      events: events.length,
+      duration_ms: now() - started,
+      ...stored,
+      ...droppedFields(rows.dropped),
+    });
     return json({ stored });
   };

@@ -316,7 +316,13 @@ else {
 # rather than eyeballed. Server/gateway/worker.ts is checked in the same pass: it is
 # the other Deno-runtime entrypoint, and the Node suite can only reach its pure
 # helpers, so its `Env` bindings and request-handler types would otherwise never be
-# typechecked at all. Install with:
+# typechecked at all.
+#
+# The lockfile (functions/telemetry-ingest/deno.lock) pins the whole esm.sh dependency
+# graph by integrity hash, and --frozen-lockfile makes a stale one fail here instead of
+# resolving to whatever esm.sh serves that day. Regenerate it with:
+#   deno cache --lock=Server/supabase/functions/telemetry-ingest/deno.lock Server/supabase/functions/telemetry-ingest/index.ts
+# Install deno with:
 #   curl.exe -sSL -o deno.zip https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip
 #   Expand-Archive deno.zip -DestinationPath "$env:USERPROFILE\Tools\bin" -Force
 Write-Host ''
@@ -330,6 +336,8 @@ if (-not $deno) {
 else {
     $denoArgs = @(
         'check',
+        '--lock=Server/supabase/functions/telemetry-ingest/deno.lock',
+        '--frozen-lockfile',
         'Server/supabase/functions/telemetry-ingest/index.ts',
         'Server/gateway/worker.ts'
     )
