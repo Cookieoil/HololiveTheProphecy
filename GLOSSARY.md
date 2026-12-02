@@ -1,0 +1,152 @@
+# GLOSSARY — Hololive: The Prophecy
+
+The one vocabulary this repository speaks. Code, tests, commit messages, issues and specs
+all name the same thing the same way, so an agent arriving with no memory (which is every
+agent) reads the same words a maintainer does.
+
+**This file is a glossary and nothing else.** No implementation detail, no design, no
+scratch notes — those belong in the generated `Docs/` or in `.agents/adr/`. When a term is
+resolved during a session, add it here immediately; when a term drifts, fix it here first.
+When a word is overloaded, put the canonical term in the heading and the others under
+*Avoid*.
+
+## Gameplay
+
+**Card** — one playing card: it carries a **Value** and, when played, fires a **Skill**.
+A card is an instance created and destroyed as the deck is built and spent.
+*Avoid*: token, chip.
+
+**Value** — the number printed on a **Card**. A skill that reads a card reads its
+**effective value**.
+
+**Rank** — a card's merge tier: base, merged (MV) or double merged (DMV). Two merged
+copies of the same Value are the same Rank; two cards of different Rank are not.
+*Avoid*: tier, level, star.
+
+**Merge** — the action that fuses two cards in hand into one of higher **Rank**. It spends
+one **Merge**, not one **Action**.
+
+**Convert** — the action that rewrites a single card in hand instead of playing it. It
+spends one **Action**.
+
+**Play** — the action that puts a **Card** on an **Ally** and fires that card's **Skill**.
+It spends one **Action**.
+
+**Action** — one spend of the turn's `actions_per_turn` budget, used by **Play** and
+**Convert**.
+
+**Merge budget** — the `merges_per_turn` spends of the turn, used by **Merge**.
+
+**Turn** — one player decision phase, then the **Enemy** resolution.
+*Avoid*: round (a different concept that does not exist here).
+
+**Wave** — an ordered set of **Enemy** units cleared before the next wave; a run is a list
+of waves.
+
+**Board** — the battle surface (`Scenes/BattleScene/BattleScene.tscn`) the HUD draws over.
+
+**Ally** — a member of the player's squad (striker / healer / buff).
+*Avoid*: hero, player unit.
+
+**Enemy** — a hostile unit, normal or boss.
+
+**Unit** — any figure on the board, **Ally** or **Enemy**.
+*Avoid*: character, actor.
+
+**HP** / **Shield** — the two damage pools; **Shield** absorbs damage before **HP**.
+
+**Status** — a buff or debuff riding on a **Unit** (an id plus a count).
+
+**Skill** — an ability a **Unit** owns: Skill 1, Skill 2 and the **Ultimate**.
+
+**Effect** — one atomic instruction inside a **Skill**, resolved as data.
+*Avoid*: action, ability.
+
+**Moxie** — the gauge a **Unit** charges; at full, its **Ultimate** can be cast.
+
+**Ultimate** — the third **Skill**, cast when **Moxie** is full. It spends no **Action**.
+*Avoid*: super, limit break.
+
+**Dice** / **Roll** — the public randomiser. An **Enemy**'s dice size sets the **Moxie** it
+charges.
+
+**Enemy Intent** — the pre-rolled action an **Enemy** will take this turn, shown before it
+resolves.
+
+**Run Seed** — the seed that pins the deal, the **Dice** and the **Enemy Intent**s, so a
+run replays exactly.
+
+**Decklist** — the `[value, count]` composition of the starting deck.
+
+**Wave Transition** — how the board changes between waves (`full_turn` or
+`immediate_skip`).
+
+## Codebase
+
+**Core** — the pure-logic layer under `res://Core/`: `RefCounted`/`Resource` only, no
+nodes, no rendering.
+*Avoid*: engine (that is Godot).
+
+**GameState** — the single mutable battle state, held as pure data.
+
+**UnitData** — the template a **Unit** is built from (max HP, Moxie, its three Skill slots).
+
+**EventBus** — the global signal bus for UI logging and passive hooks. Game logic never
+depends on it.
+*Avoid*: message queue, pubsub.
+
+**GameManager** — the orchestrator that holds the **GameState** and the **GameUI** and
+runs the loop.
+
+**GameUI** — the abstract UI contract the **GameManager** talks to. **BattleScene**
+implements it; **BattleSimulator** fakes it headlessly.
+
+**BattleScene** — the one real battle scene: the presentation layer that implements
+**GameUI**.
+
+**Determinism** — the property that a run replays exactly from its **Run Seed**.
+
+**Telemetry** — the opt-in gameplay recording pipeline: Consent → Decision → Sink/Spool →
+Uploader.
+
+**Feature Flag** — a staged on/off switch plus a rollout share for new behaviour, declared
+in `Data/json/features.json`.
+
+**Seam** — the public boundary a test observes behaviour through, never an internal.
+
+**Gate** — one of the mandated pre-flight checks (see `AGENTS.md`).
+
+**Ratchet** — a metric that may only shrink, recorded in `Tools/slop_baseline.json`.
+
+**Slop** — the patterns the linter bans outright (imperative timers, frame pumps, upward
+tree walks, rotting comment shapes).
+
+**Generated map** — the script / scene / signal / data index under `Docs/`, produced by
+`Tools/gen_code_index.gd`. Never hand-edited.
+
+**Blast radius** — how deep a change reaches: **trunk** (a human reads every line) or
+**leaf** (skim once the gates are green).
+
+## Relationships
+
+- A **Wave** holds many **Enemy** units; a **Unit** is an **Ally** or an **Enemy**.
+- A **Unit** owns three **Skill**s (Skill 1, Skill 2, **Ultimate**); a **Skill** owns
+  **Effect**s.
+- A **Card** is **Play**ed onto an **Ally**, or **Merge**d or **Convert**ed instead.
+- A **Turn** spends **Action**s and **Merge**s, then resolves **Enemy Intent**s.
+- A **Run Seed** pins the deal, the **Dice** and the **Enemy Intent**s.
+- **GameManager** drives the **GameState** through the **GameUI** and announces **EventBus**
+  signals.
+
+## Flagged ambiguities
+
+- *"action"* named both a turn budget spend (Play / Convert) and a Skill's atomic
+  instruction. Resolved: the budget spend is an **Action**; the instruction inside a Skill
+  is an **Effect**.
+- *"merge"* named both the player action and the resulting card's tier. Resolved: the
+  action is **Merge**; the tier is **Rank**.
+- *"value"* named both the printed number and the modifier-adjusted number a skill uses.
+  Resolved: the printed number is the **Value**; the adjusted one is the **effective
+  value**.
+- *"unit"* named both the template and the live figure. Resolved: the template is
+  **UnitData**; the live figure is a **Unit**.

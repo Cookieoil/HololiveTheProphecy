@@ -1,0 +1,38 @@
+# `.agents/` — the agent reference library
+
+The always-loaded steering files (`AGENTS.md`, `.clinerules`) stay small on purpose: they
+name this folder and the condition for reaching each document, and the detail lives here.
+This is **progressive disclosure** — an agent reads a pointer every turn but pays the full
+cost of a document only when its branch fires.
+
+Nothing in this folder is compiled or indexed: the navigation index (`Tools/gen_code_index.gd`)
+parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
+
+## Start here, by branch
+
+| You are about to… | Read |
+| --- | --- |
+| name a domain concept (a mechanic, a module, a test) | [`../GLOSSARY.md`](../GLOSSARY.md) |
+| wonder *why* the code is shaped this way | [`adr/`](adr/README.md) |
+| change UI or a shader and need visual / interaction proof | [`runbooks/ui-proof.md`](runbooks/ui-proof.md) |
+| run a command from a shell | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) |
+| review a diff before pushing | [`standards/review.md`](standards/review.md) |
+| write or fix a test | [`standards/testing.md`](standards/testing.md) |
+| run a repeatable workflow (grill, tdd, diagnose, retro…) | [`skills/`](skills/README.md) |
+
+## Layout
+
+- `adr/` — Architecture Decision Records: the choices that are hard to reverse, surprising
+  without context, and the result of a real trade-off. Read before re-litigating.
+- `runbooks/` — step-by-step procedures for the long recipes the steering files summarise.
+- `standards/` — the judgement calls a reviewer applies (they are read during review, not
+  during implementation).
+- `skills/` — small, composable workflows an agent follows on demand.
+
+## Keeping this honest
+
+A document here earns its place only while it changes agent behaviour. When a rule can be
+checked by a tool, build the check and delete the prose (that is the `retro` skill); when a
+document stops bearing on the work, delete it rather than let it sit. Keep each meaning in a
+single place — if two files describe the same rule, one of them is a cache that will go
+stale.
