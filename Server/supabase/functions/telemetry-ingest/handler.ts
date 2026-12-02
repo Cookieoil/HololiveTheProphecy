@@ -56,7 +56,7 @@ export type IngestDeps = {
 export const MAX_BATCH: number = MAX_EVENTS;
 
 /**
- * The largest request body the function will read, in characters of JSON text.
+ * The largest request body the function will read, in UTF-8 bytes of JSON text.
  *
  * The anon key ships inside the client, so the endpoint is reachable by anyone. A batch
  * of 500 events is a few hundred KB at the very most, so a body past this bound is
