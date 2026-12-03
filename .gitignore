@@ -47,6 +47,13 @@ Server/gateway/wrangler.toml
 Server/gateway/.dev.vars
 .wrangler/
 
+# The Supabase CLI writes its link state to `.temp/` beside whatever directory it runs from.
+# The project lives at Server/supabase/ (which ignores its own), so a run from the repository
+# root - `supabase secrets set ...` while editing project.godot, for instance - leaves a
+# scratch copy here. Never committed: it holds the project ref and the org id.
+/supabase/.temp/
+/supabase/.branches/
+
 # Secrets and signing material. Godot writes Android keystores, macOS/iOS signing
 # identities and PCK encryption keys into export_presets.cfg (already ignored above)
 # and .godot/export_credentials.cfg (covered by .godot/). These patterns are the belt
