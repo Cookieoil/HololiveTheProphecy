@@ -40,7 +40,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Core/Localization/FontFallbackPlan.gd`](map/Core/Localization/FontFallbackPlan.md) | `FontFallbackPlan` | 257 | The scripts the interface has to draw, and the font layers t… |
 | [`Core/Localization/LanguageSettings.gd`](map/Core/Localization/LanguageSettings.md) | `LanguageSettings` | 215 | The player's interface language and the sample copy the Gene… |
 | [`Core/Localization/TranslationLoader.gd`](map/Core/Localization/TranslationLoader.md) | `TranslationLoader` | 188 | Registers the catalogs in `Data/Localization/` with Godot's… |
-| [`Core/PileSummary.gd`](map/Core/PileSummary.md) | `PileSummary` | 87 | Read-only views of the cards a battle is holding, for the pi… |
+| [`Core/PileSummary.gd`](map/Core/PileSummary.md) | `PileSummary` | 152 | Read-only views of the cards a battle is holding, for the pi… |
 | [`Core/RunRng.gd`](map/Core/RunRng.md) | `RunRng` | 67 | Named, deterministic random streams: one generator per purpo… |
 | [`Core/Telemetry/HttpBatchSink.gd`](map/Core/Telemetry/HttpBatchSink.md) | `HttpBatchSink` | 51 | Stage 2 telemetry sink: the same crash-safe, per-event spool… |
 | [`Core/Telemetry/JsonlFileSink.gd`](map/Core/Telemetry/JsonlFileSink.md) | `JsonlFileSink` | 128 | Stage 1 telemetry sink: appends one JSON object per line to… |
@@ -75,7 +75,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/BattleUnit/UnitUI.gd`](map/Scenes/BattleUnit/UnitUI.md) | `UnitUI` | 899 | extends PanelContainer, 6 signal(s), 12 export(s), 58 functi… |
 | [`Scenes/Cards/CardAnimator.gd`](map/Scenes/Cards/CardAnimator.md) | `CardAnimator` | 580 | Owns the fake-3D deal flight and the two-card merge choreogr… |
 | [`Scenes/Cards/CardDrag.gd`](map/Scenes/Cards/CardDrag.md) | `CardDrag` | 12 | Payload for all card drag operations. Consumed by: CardUI (m… |
-| [`Scenes/Cards/CardFace.gd`](map/Scenes/Cards/CardFace.md) | `CardFace` | 186 | The drawn half of a card: one frame, one value line, one sta… |
+| [`Scenes/Cards/CardFace.gd`](map/Scenes/Cards/CardFace.md) | `CardFace` | 213 | The drawn half of a card: one frame, one value line, one sta… |
 | [`Scenes/Cards/CardIconCatalog.gd`](map/Scenes/Cards/CardIconCatalog.md) | `CardIconCatalog` | 14 | Central skill-type icon registry for cards / skill previews.… |
 | [`Scenes/Cards/CardSurfaceRig.gd`](map/Scenes/Cards/CardSurfaceRig.md) | `CardSurfaceRig` | 135 | The offscreen half of a fake-3D card: a SubViewport holding… |
 | [`Scenes/Cards/CardUI.gd`](map/Scenes/Cards/CardUI.md) | `CardUI` | 757 | Visual representation of one Card in hand. Drag source (play… |
@@ -98,7 +98,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 203 | Draws every hover tooltip in the game on the board's own can… |
 | [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 602 | extends Control, 3 signal(s), 1 export(s), 30 function(s) |
 | [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 262 | outer light border with scrolling sub-surface energy texture… |
-| [`Scenes/HUD/PileViewerPopup.gd`](map/Scenes/HUD/PileViewerPopup.md) | `PileViewerPopup` | 474 | The Deck / Discard pile viewer, opened from the two top-bar… |
+| [`Scenes/HUD/PileViewerPopup.gd`](map/Scenes/HUD/PileViewerPopup.md) | `PileViewerPopup` | 781 | The Deck / Discard pile viewer, opened from the two top-bar… |
 | [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 831 | The options window, opened from the top bar's Settings icon.… |
 | [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 250 | Shared row chrome for the record-backed options pages. Graph… |
 | [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 320 | extends Control, 16 function(s) |
@@ -119,7 +119,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Tools/GameDataValidator.gd`](map/Tools/GameDataValidator.md) | `GameDataValidator` | 871 | Pure schema and semantic rules for the game data in res://Da… |
 | [`Tools/PlaytestActions.gd`](map/Tools/PlaytestActions.md) | `PlaytestActions` | 290 | Pure parser for a playtest action script: a list of things a… |
 | [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 900 | Opens the real battle scene and plays it with real mouse and… |
-| [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 608 | Renders the canonical battle screens to PNGs for the "align… |
+| [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 618 | Renders the canonical battle screens to PNGs for the "align… |
 | [`Tools/TriageParser.gd`](map/Tools/TriageParser.md) | `TriageParser` | 477 | Pure task-intake layer behind Tools/triage.gd: "forward pres… |
 | [`Tools/UiInteractionDriver.gd`](map/Tools/UiInteractionDriver.md) | `UiInteractionDriver` | 485 | Drives a live UI with real pointer and keyboard events and r… |
 | [`Tools/ValidationReporter.gd`](map/Tools/ValidationReporter.md) | `ValidationReporter` | 225 | GitHub Actions reporting for the game-data validator: workfl… |
@@ -187,8 +187,8 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 380 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
 | [`GDTest/LanguageSettingsTest.gd`](map/GDTest/LanguageSettingsTest.md) | `LanguageSettingsTest` | 149 | Locks the language record: the ten shipped locales, the samp… |
 | [`GDTest/MessageLogTest.gd`](map/GDTest/MessageLogTest.md) | `MessageLogTest` | 43 | Locks the battle message log: the game authors it in BBCode… |
-| [`GDTest/PileSummaryTest.gd`](map/GDTest/PileSummaryTest.md) | `PileSummaryTest` | 58 | Locks the read-only views the pile viewer renders (Core/Pile… |
-| [`GDTest/PileViewerPlaytestTest.gd`](map/GDTest/PileViewerPlaytestTest.md) | `PileViewerPlaytestTest` | 267 | Locks the player's own route into the Deck / Discard pile vi… |
+| [`GDTest/PileSummaryTest.gd`](map/GDTest/PileSummaryTest.md) | `PileSummaryTest` | 128 | Locks the read-only views the pile viewer renders (Core/Pile… |
+| [`GDTest/PileViewerPlaytestTest.gd`](map/GDTest/PileViewerPlaytestTest.md) | `PileViewerPlaytestTest` | 410 | Locks the player's own route into the Deck / Discard pile vi… |
 | [`GDTest/PlaytestActionsTest.gd`](map/GDTest/PlaytestActionsTest.md) | `PlaytestActionsTest` | 132 | Locks the playtest action-script parser (Tools/PlaytestActio… |
 | [`GDTest/RunRngTest.gd`](map/GDTest/RunRngTest.md) | `RunRngTest` | 225 | Locks the named-stream split (Core/RunRng.gd): a purpose's s… |
 | [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 147 | Locks the chrome the options window wears above and around i… |

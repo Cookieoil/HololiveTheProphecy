@@ -23,6 +23,8 @@ const HOTKEY_PATH: String = "user://_pile_playtest_hotkeys.json"
 const CONTROLLER_PATH: String = "user://_pile_playtest_controller.json"
 const LANGUAGE_PATH: String = "user://_pile_playtest_language.json"
 const DISPLAY_DIR: String = "user://_pile_playtest_display"
+## How far the two margins around the grid may differ before the list reads as lopsided.
+const CENTRE_TOLERANCE: float = 1.5
 
 var _scene: BattleScene
 var _driver: UiInteractionDriver
@@ -224,6 +226,147 @@ func test_hovering_a_stat_lifts_it_and_the_open_pile_keeps_it_lifted() -> void:
 	assert_bool(deck_stat.scale.is_equal_approx(Vector2.ONE)).is_true()
 	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
 
+
+func _tile_ids(grid: GridContainer) -> Array[int]:
+	var ids: Array[int] = []
+	for child: Node in grid.get_children():
+		var tile: Control = child as Control
+		if tile != null:
+			ids.append(int(tile.name.trim_prefix("Card")))
+	return ids
+
+
+func _card_ids(cards: Array[Card]) -> Array[int]:
+	var ids: Array[int] = []
+	for card: Card in cards:
+		ids.append(card.id)
+	return ids
+
+
+## A tile answers a hover the way a card in hand does - it grows about its own centre and
+## draws over its neighbours - and it settles back down when the pointer leaves it.
+func test_a_hovered_tile_lifts_and_settles_back() -> void:
+	var scene: BattleScene = await _open(true)
+	var popup: PileViewerPopup = scene.battle_overlay.pile_viewer.popup
+	assert_object(popup).is_not_null()
+	if popup == null:
+		return
+	assert_bool(
+		UiInteractionDriver.report_ok(_driver.click_control(_stat(scene, "DeckStat")))
+	).is_true()
+	await _frames(SETTLE_FRAMES)
+
+	var tile: Control = popup.deck_grid.get_child(0) as Control
+	assert_object(tile).is_not_null()
+	if tile == null:
+		return
+	assert_bool(tile.scale.is_equal_approx(Vector2.ONE)).is_true()
+
+	_driver.hover_control(tile)
+	await _frames(SETTLE_FRAMES)
+	assert_float(tile.scale.x).is_greater(1.0)
+	assert_int(tile.z_index).is_equal(PileViewerPopup.TILE_HOVER_Z_INDEX)
+
+	_driver.move_to(Vector2(4.0, 4.0))
+	await _frames(SETTLE_FRAMES)
+	assert_bool(tile.scale.is_equal_approx(Vector2.ONE)).is_true()
+	assert_int(tile.z_index).is_equal(0)
+
+
+## The sort bar re-reads the page it sits on: choosing Value turns the draw pile around, and
+## choosing it a second time turns it back.
+func test_the_value_sort_button_reads_the_draw_pile_from_either_end() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = scene.game_manager.state
+	var popup: PileViewerPopup = scene.battle_overlay.pile_viewer.popup
+	assert_object(popup).is_not_null()
+	if popup == null:
+		return
+	assert_bool(
+		UiInteractionDriver.report_ok(_driver.click_control(_stat(scene, "DeckStat")))
+	).is_true()
+	await _frames(SETTLE_FRAMES)
+
+	var button: Button = popup.sort_button(PileViewerPopup.TAB_DECK, PileSummary.SortKey.VALUE)
+	assert_object(button).is_not_null()
+	if button == null:
+		return
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.sort_is_ascending(PileViewerPopup.TAB_DECK)).is_false()
+	assert_array(_tile_ids(popup.deck_grid)).is_equal(
+		_card_ids(PileSummary.sort_cards(state.deck, PileSummary.SortKey.VALUE, false))
+	)
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.sort_is_ascending(PileViewerPopup.TAB_DECK)).is_true()
+	assert_array(_tile_ids(popup.deck_grid)).is_equal(
+		_card_ids(PileSummary.ordered_deck(state.deck))
+	)
+
+
+## The one fold the draw pile may never offer is the order it draws in, so its bar carries no
+## Recent button; the discard pile's own chronology is exactly what a player plans against.
+func test_only_the_discard_page_offers_the_chronology() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = scene.game_manager.state
+	var popup: PileViewerPopup = scene.battle_overlay.pile_viewer.popup
+	assert_object(popup).is_not_null()
+	if popup == null:
+		return
+	assert_bool(
+		UiInteractionDriver.report_ok(_driver.click_control(_stat(scene, "DeckStat")))
+	).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_int(popup.sort_buttons_for(PileViewerPopup.TAB_DECK).size()).is_equal(3)
+	assert_object(popup.sort_button(PileViewerPopup.TAB_DECK, PileSummary.SortKey.RECENT)).is_null()
+
+	var discard_title: String = "Discard (%d)" % state.discard.size()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_tab(popup.tabs, discard_title))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_int(popup.sort_buttons_for(PileViewerPopup.TAB_DISCARD).size()).is_equal(4)
+
+	var recent: Button = popup.sort_button(PileViewerPopup.TAB_DISCARD, PileSummary.SortKey.RECENT)
+	assert_object(recent).is_not_null()
+	if recent == null:
+		return
+	assert_bool(popup.sort_is_ascending(PileViewerPopup.TAB_DISCARD)).is_false()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(recent))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.sort_is_ascending(PileViewerPopup.TAB_DISCARD)).is_true()
+	assert_array(_tile_ids(popup.discard_grid)).is_equal(
+		_card_ids(PileSummary.sort_cards(state.discard, PileSummary.SortKey.RECENT, true, true))
+	)
+
+
+## The list hangs from the middle of its page with the same slack on both sides, instead of
+## sitting against the left edge with the rest of the width left empty.
+func test_the_grid_is_centred_in_its_page() -> void:
+	var scene: BattleScene = await _open(true)
+	var popup: PileViewerPopup = scene.battle_overlay.pile_viewer.popup
+	assert_object(popup).is_not_null()
+	if popup == null:
+		return
+	assert_bool(
+		UiInteractionDriver.report_ok(_driver.click_control(_stat(scene, "DeckStat")))
+	).is_true()
+	await _frames(SETTLE_FRAMES)
+
+	var grid: GridContainer = popup.deck_grid
+	assert_object(grid).is_not_null()
+	if grid == null:
+		return
+	var scroll: ScrollContainer = popup.deck_scroll
+	assert_object(scroll).is_not_null()
+	if scroll == null:
+		return
+	var grid_rect: Rect2 = grid.get_global_rect()
+	var page_rect: Rect2 = scroll.get_global_rect()
+	var left: float = grid_rect.position.x - page_rect.position.x
+	var right: float = page_rect.end.x - grid_rect.end.x
+	assert_float(left).is_greater(float(PileViewerPopup.GRID_HOVER_PADDING) - CENTRE_TOLERANCE)
+	assert_float(absf(right - left)).is_less_equal(CENTRE_TOLERANCE)
 
 ## A tile in a list is the hand's own card face: the same frame, the same size, the same
 ## value line, the same stars and the same parity word, so a pile never draws a card

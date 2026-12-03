@@ -360,6 +360,16 @@ func _capture_pile_viewer(scene: BattleScene) -> void:
 		return
 	await _settle()
 	_shot("13_pile_viewer.png")
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(scene)
+	var tile: Control = viewer.popup.deck_grid.get_child(0) as Control
+	if tile == null:
+		_fail("the draw pile rendered no tile to hover")
+		return
+	driver.hover_control(tile)
+	await _settle()
+	_shot("14_pile_viewer_hover.png")
+	driver.move_to(Vector2(2.0, 2.0))
+	await _settle()
 	viewer.close_if_open()
 	await _settle()
 

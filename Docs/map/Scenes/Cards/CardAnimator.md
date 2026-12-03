@@ -116,6 +116,6 @@ Private:
 - L569-578 `_end_forge_state`
 
 Uses: AccessibilityProfile, ForgePlate, OutlineGlow
-Used by: Scenes/Cards/CardUI.gd
+Used by: Scenes/Cards/CardUI.gd, Scenes/HUD/PileViewerPopup.gd
 Loads: res://Scenes/BattleScene/Assets/icon2.png
 

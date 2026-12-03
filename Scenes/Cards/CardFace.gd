@@ -139,6 +139,33 @@ static func set_passthrough(control: Control) -> void:
 	for child: Node in control.get_children():
 		if child is Control:
 			set_passthrough(child as Control)
+
+
+## The same face, except the face itself keeps the pointer, so a tile in a list can own a
+## hover of its own. `PASS` rather than `STOP` on purpose: the children ignore the pointer and
+## the tile's own rect is the whole target, while a mouse wheel still reaches the scroll
+## container the list sits in.
+## @param control - the face to make hoverable
+static func set_hoverable(control: Control) -> void:
+	if control == null:
+		return
+	control.mouse_filter = Control.MOUSE_FILTER_PASS
+	centre_pivot(control)
+	if not control.resized.is_connected(centre_pivot.bind(control)):
+		control.resized.connect(centre_pivot.bind(control))
+	for child: Node in control.get_children():
+		if child is Control:
+			set_passthrough(child as Control)
+
+
+## Puts the transform origin in the middle of the control, so a hover scales a face out from
+## its own centre instead of pushing it up or sideways out of its slot.
+## @param control - the control to re-centre
+static func centre_pivot(control: Control) -> void:
+	if control == null or not is_instance_valid(control):
+		return
+	control.pivot_offset = control.size * 0.5
+
 #endregion
 
 

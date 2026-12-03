@@ -38,11 +38,15 @@
 		"ui.pile_viewer.title.discard": "DISCARD PILE",
 		"ui.pile_viewer.tab.deck": "Deck (%d)",
 		"ui.pile_viewer.tab.discard": "Discard (%d)",
-		"ui.pile_viewer.hint.deck": "Cards left to draw, sorted by value - this is not the draw order.",
-		"ui.pile_viewer.hint.discard": "Cards played or discarded this cycle, most recent first.",
+		"ui.pile_viewer.hint.deck": "Cards left to draw - sorted for reading, never in draw order.",
+		"ui.pile_viewer.hint.discard": "Cards played or discarded this cycle.",
 		"ui.pile_viewer.empty.deck": "The draw pile is empty.",
 		"ui.pile_viewer.empty.discard": "The discard pile is empty.",
 		"ui.pile_viewer.summary": "%d cards   •   %d Odd / %d Even",
-		"ui.pile_viewer.close": "Close"
+		"ui.pile_viewer.close": "Close",
+		"ui.pile_viewer.sort.value": "Value",
+		"ui.pile_viewer.sort.parity": "Odd / Even",
+		"ui.pile_viewer.sort.merge": "Merge",
+		"ui.pile_viewer.sort.recent": "Recent"
 	}
 }

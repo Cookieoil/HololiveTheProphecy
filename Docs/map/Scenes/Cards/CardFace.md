@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/CardFace.gd` — `class_name CardFace` extends `RefCounted`
 
-`186` lines · [back to the map](../../../CODEBASE_MAP.md)
+`213` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The drawn half of a card: one frame, one value line, one star row, one parity word - drawn the same way wherever a card is shown. The face is the `Bounds/HoverV…
 
@@ -40,10 +40,12 @@ Public API:
 - L123-124 `static parity_text(p_card: Card) -> String` — The parity word a face draws: the rule the card's value is read against.
 - L128-129 `static parity_color(p_card: Card) -> Color` — The colour that parity word is drawn in.
 - L135-141 `static set_passthrough(control: Control) -> void` — Makes a control and everything under it blind to the pointer, so a face drawn inside a widget never steals the press from the widget that owns the handler.
+- L149-158 `static set_hoverable(control: Control) -> void` — The same face, except the face itself keeps the pointer, so a tile in a list can own a hover of its own. `PASS` rather than `STOP` on purpose: the children igno…
+- L164-167 `static centre_pivot(control: Control) -> void` — Puts the transform origin in the middle of the control, so a hover scales a face out from its own centre instead of pushing it up or sideways out of its slot.
 
 Private:
-- L149-163 `_detached_face`
-- L166-183 `_build_icons`
+- L176-190 `_detached_face`
+- L193-210 `_build_icons`
 
 Uses: Card, CardSurfaceRig
 Used by: GDTest/PileViewerPlaytestTest.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/PileViewerPopup.gd

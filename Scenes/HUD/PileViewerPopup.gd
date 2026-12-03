@@ -3,8 +3,14 @@ extends Control
 ## The Deck / Discard pile viewer, opened from the two top-bar stat widgets.
 ##
 ## Built in code like the options window and the tester palette, so no `.tscn` has to be
-## hand-edited for it. Two pages under one heading: the draw pile, sorted by value so the
-## viewer never reveals draw order, and the discard pile, most recent first.
+## hand-edited for it. Two pages under one heading, each with its own sort bar: the draw pile
+## can be read by value, by parity or by merge depth, and the discard pile adds the one fold
+## the draw pile must never offer - the order the cards arrived in. Whatever is chosen, the
+## draw pile is never printed in draw order.
+##
+## A tile is the hand's own card face (Scenes/Cards/CardFace.gd) and answers a hover the way a
+## card in hand does: it scales up about its own centre and settles back when the pointer
+## leaves. The grid is centred with slack on every side, so the lift is never clipped.
 ##
 ## View-only: it renders the cards it is handed and *asks* for nothing. The stat widgets in
 ## Scenes/BattleScene/BattleScene.tscn stay plain HudTooltip Controls; the click is attached
@@ -57,10 +63,38 @@ const EMPTY_FONT_SIZE: int = 12
 const CLOSE_BUTTON_SIZE: Vector2 = Vector2(28.0, 24.0)
 const TAB_FONT_SIZE: int = 12
 const TAB_PADDING: float = 10.0
-## Six to a row: the width of a card in hand (CardUI.CARD_SIZE) times six plus its
+## Six to a row: the width of a card in hand (CardUI.CARD_SIZE) times six plus the grid's own
 ## separations still fits inside PANEL_WIDTH, so a 15-card pile is three rows instead of a
 ## wall and every tile is the same size as the card it describes.
 const GRID_COLUMNS: int = 6
+## The gap between two tiles. Wide enough that a hovered tile, lifted by TILE_HOVER_SCALE,
+## never touches the one beside it.
+const GRID_SEPARATION: int = 14
+## Slack kept between the grid and the scroll container's edge, so the top, bottom and side
+## tiles are not clipped while they are lifted.
+const GRID_HOVER_PADDING: int = GRID_SEPARATION
+
+## A tile answers a hover exactly like a card in hand: it scales about its own centre and draws
+## over its neighbours, then settles back when the pointer leaves.
+const TILE_HOVER_SCALE: float = CardAnimator.HOVER_SCALE
+const TILE_HOVER_TIME: float = CardAnimator.HOVER_TWEEN_TIME
+const TILE_HOVER_Z_INDEX: int = CardAnimator.HOVER_Z_INDEX
+
+## The sort bar above each list: one small button per key, the chosen one carrying the accent
+## fill and an arrow saying which end the list reads from.
+const SORT_FONT_SIZE: int = 11
+const SORT_MIN_HEIGHT: float = 22.0
+const SORT_SEPARATION: int = 6
+const SORT_PADDING_H: float = 8.0
+const SORT_ARROW_UP: String = " ▲"
+const SORT_ARROW_DOWN: String = " ▼"
+const SORT_TEXT_ACTIVE: Color = DebugMenuPopup.TITLE_COLOR
+const SORT_TEXT_IDLE: Color = DebugMenuPopup.SECTION_COLOR
+const SORT_BG_ACTIVE: Color = HudOptionsChrome.SECTION_BG
+const SORT_BG_HOVER: Color = Color(0.12, 0.16, 0.22, 1.0)
+const SORT_BG_IDLE: Color = Color(0.0, 0.0, 0.0, 0.0)
+const SORT_BORDER_ACTIVE: Color = HudOptionsChrome.ACCENT
+
 const FADE_TIME: float = 0.12
 
 ## Interface copy, from Data/Localization/ui_strings.json. The English source is the
@@ -74,9 +108,9 @@ const SOURCE_TAB_DECK: String = "Deck (%d)"
 const KEY_TAB_DISCARD: String = "ui.pile_viewer.tab.discard"
 const SOURCE_TAB_DISCARD: String = "Discard (%d)"
 const KEY_HINT_DECK: String = "ui.pile_viewer.hint.deck"
-const SOURCE_HINT_DECK: String = "Cards left to draw, sorted by value - this is not the draw order."
+const SOURCE_HINT_DECK: String = "Cards left to draw - sorted for reading, never in draw order."
 const KEY_HINT_DISCARD: String = "ui.pile_viewer.hint.discard"
-const SOURCE_HINT_DISCARD: String = "Cards played or discarded this cycle, most recent first."
+const SOURCE_HINT_DISCARD: String = "Cards played or discarded this cycle."
 const KEY_EMPTY_DECK: String = "ui.pile_viewer.empty.deck"
 const SOURCE_EMPTY_DECK: String = "The draw pile is empty."
 const KEY_EMPTY_DISCARD: String = "ui.pile_viewer.empty.discard"
@@ -85,6 +119,14 @@ const KEY_SUMMARY: String = "ui.pile_viewer.summary"
 const SOURCE_SUMMARY: String = "%d cards   •   %d Odd / %d Even"
 const KEY_CLOSE: String = "ui.pile_viewer.close"
 const SOURCE_CLOSE: String = "Close"
+const KEY_SORT_VALUE: String = "ui.pile_viewer.sort.value"
+const SOURCE_SORT_VALUE: String = "Value"
+const KEY_SORT_PARITY: String = "ui.pile_viewer.sort.parity"
+const SOURCE_SORT_PARITY: String = "Odd / Even"
+const KEY_SORT_MERGE: String = "ui.pile_viewer.sort.merge"
+const SOURCE_SORT_MERGE: String = "Merge"
+const KEY_SORT_RECENT: String = "ui.pile_viewer.sort.recent"
+const SOURCE_SORT_RECENT: String = "Recent"
 #endregion
 
 #region Public Variables
@@ -99,16 +141,32 @@ var deck_grid: GridContainer
 var discard_grid: GridContainer
 var deck_empty: Label
 var discard_empty: Label
+## The scroll view a page's grid hangs in. Exposed with the grid: a list's own margins are
+## read from it, and a test needs them without walking up the tree it does not own.
+var deck_scroll: ScrollContainer
+var discard_scroll: ScrollContainer
 #endregion
 
 #region Private Variables
 var _backdrop: ColorRect
 var _panel: PanelContainer
-var _deck_scroll: ScrollContainer
-var _discard_scroll: ScrollContainer
+var _deck_source: Array[Card] = []
+var _discard_source: Array[Card] = []
 var _deck_cards: Array[Card] = []
 var _discard_cards: Array[Card] = []
+var _sort_keys: Dictionary = {
+	PileViewerPopup.TAB_DECK: PileSummary.SortKey.VALUE,
+	PileViewerPopup.TAB_DISCARD: PileSummary.SortKey.RECENT,
+}
+var _sort_directions: Dictionary = {
+	PileViewerPopup.TAB_DECK: true,
+	PileViewerPopup.TAB_DISCARD: false,
+}
+var _sort_rows: Dictionary = {}
+var _tile_tweens: Dictionary = {}
 #endregion
+
+
 
 
 #region Lifecycle Methods
@@ -167,16 +225,63 @@ func open_with(deck: Array[Card], discard: Array[Card]) -> void:
 ## @param discard - the discard pile, left untouched
 ## @param tab     - the tab to select, or empty to keep the current one
 func refresh(deck: Array[Card], discard: Array[Card], tab: String = "") -> void:
-	_deck_cards = PileSummary.ordered_deck(deck)
-	_discard_cards = PileSummary.ordered_discard(discard)
-	_fill_grid(deck_grid, _deck_cards)
-	_fill_grid(discard_grid, _discard_cards)
+	_deck_source = _cards_of(deck)
+	_discard_source = _cards_of(discard)
+	_render_piles()
 	_sync_tab_titles()
 	_sync_empty_states()
 	if tab.is_empty():
 		_apply_copy()
 	else:
 		show_tab(tab)
+
+
+## The sort buttons of one page, in the order they are drawn, so tooling can click a real one
+## with real pointer input rather than calling the handler.
+## @param tab - TAB_DECK or TAB_DISCARD
+## @return Array[Button] - that page's buttons, possibly empty
+func sort_buttons_for(tab: String) -> Array[Button]:
+	var buttons: Array[Button] = []
+	var row: Variant = _sort_rows.get(tab)
+	if row is Dictionary:
+		var by_key: Dictionary = row
+		for raw: Variant in by_key.values():
+			var button: Button = raw
+			if button != null and is_instance_valid(button):
+				buttons.append(button)
+	return buttons
+
+
+## The key one page is read with.
+## @param tab - TAB_DECK or TAB_DISCARD
+## @return PileSummary.SortKey - the sort currently applied
+func sort_key_of(tab: String) -> PileSummary.SortKey:
+	var key: PileSummary.SortKey = _sort_keys.get(tab, PileSummary.SortKey.VALUE)
+	return key
+
+
+## One page's button for a given sort, so a test can press the real one instead of calling
+## `_on_sort_pressed`.
+## @param tab - TAB_DECK or TAB_DISCARD
+## @param key - the sort that button applies
+## @return Button - the button, or null when the page does not offer that sort
+func sort_button(tab: String, key: PileSummary.SortKey) -> Button:
+	var row: Variant = _sort_rows.get(tab)
+	if not (row is Dictionary):
+		return null
+	var by_key: Dictionary = row
+	var button: Button = by_key.get(key)
+	return button
+
+
+## True while one page reads its key from its low end (lowest value, odd first, unmerged
+## first, or the oldest discard).
+## @param tab - TAB_DECK or TAB_DISCARD
+## @return bool - the direction currently applied
+func sort_is_ascending(tab: String) -> bool:
+	var ascending: bool = _sort_directions.get(tab, true)
+	return ascending
+
 
 
 ## Selects a pile by its id. Tooling seam: the binding and a test both land here.
@@ -284,15 +389,17 @@ func _build_tabs(column: VBoxContainer) -> void:
 	HudOptionsChrome.style_tabs(tabs, TAB_PADDING)
 	tabs.tab_changed.connect(_on_tab_changed)
 
-	deck_grid = _build_page("DeckPage", "Deck")
-	discard_grid = _build_page("DiscardPage", "Discard")
+	deck_grid = _build_page("DeckPage", TAB_DECK)
+	discard_grid = _build_page("DiscardPage", TAB_DISCARD)
 
 
-func _build_page(page_name: String, title: String) -> GridContainer:
+func _build_page(page_name: String, tab: String) -> GridContainer:
 	var page := VBoxContainer.new()
 	page.name = page_name
 	page.add_theme_constant_override("separation", ROW_SEPARATION)
 	tabs.add_child(page)
+
+	_build_sort_bar(page, tab)
 
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
@@ -300,13 +407,31 @@ func _build_page(page_name: String, title: String) -> GridContainer:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(scroll)
 
+	# Slack on all four sides, so a lifted edge tile is never cropped by the scroll container.
+	var pad := MarginContainer.new()
+	pad.name = "Pad"
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_left", GRID_HOVER_PADDING)
+	pad.add_theme_constant_override("margin_right", GRID_HOVER_PADDING)
+	pad.add_theme_constant_override("margin_top", GRID_HOVER_PADDING)
+	pad.add_theme_constant_override("margin_bottom", GRID_HOVER_PADDING)
+	scroll.add_child(pad)
+
+	var centre := HBoxContainer.new()
+	centre.name = "Centre"
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	centre.alignment = BoxContainer.ALIGNMENT_CENTER
+	pad.add_child(centre)
+
 	var grid := GridContainer.new()
 	grid.name = "Grid"
 	grid.columns = GRID_COLUMNS
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", ROW_SEPARATION)
-	grid.add_theme_constant_override("v_separation", ROW_SEPARATION)
-	scroll.add_child(grid)
+	grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	grid.add_theme_constant_override("h_separation", GRID_SEPARATION)
+	grid.add_theme_constant_override("v_separation", GRID_SEPARATION)
+	centre.add_child(grid)
 
 	var empty := _make_label(EMPTY_FONT_SIZE, SECTION_COLOR)
 	empty.name = "Empty"
@@ -317,14 +442,28 @@ func _build_page(page_name: String, title: String) -> GridContainer:
 	empty.visible = false
 	page.add_child(empty)
 
-	tabs.set_tab_title(tabs.get_tab_count() - 1, title)
-	if title == "Deck":
-		_deck_scroll = scroll
+	tabs.set_tab_title(tabs.get_tab_count() - 1, tab.capitalize())
+	if tab == TAB_DECK:
+		deck_scroll = scroll
 		deck_empty = empty
 	else:
-		_discard_scroll = scroll
+		discard_scroll = scroll
 		discard_empty = empty
 	return grid
+
+
+func _build_sort_bar(page: VBoxContainer, tab: String) -> void:
+	var row := HBoxContainer.new()
+	row.name = "SortBar"
+	row.add_theme_constant_override("separation", SORT_SEPARATION)
+	page.add_child(row)
+	var buttons: Dictionary = {}
+	for key: PileSummary.SortKey in _sort_keys_for(tab):
+		var button := _make_sort_button(tab, key)
+		row.add_child(button)
+		buttons[key] = button
+	_sort_rows[tab] = buttons
+
 
 
 func _build_summary(column: VBoxContainer) -> void:
@@ -332,11 +471,24 @@ func _build_summary(column: VBoxContainer) -> void:
 	column.add_child(summary_label)
 
 
+func _render_piles() -> void:
+	_deck_cards = PileSummary.sort_cards(
+		_deck_source, sort_key_of(TAB_DECK), sort_is_ascending(TAB_DECK)
+	)
+	_discard_cards = PileSummary.sort_cards(
+		_discard_source, sort_key_of(TAB_DISCARD), sort_is_ascending(TAB_DISCARD), true
+	)
+	_fill_grid(deck_grid, _deck_cards)
+	_fill_grid(discard_grid, _discard_cards)
+	_sync_sort_buttons()
+
+
 func _fill_grid(grid: GridContainer, cards: Array[Card]) -> void:
 	if grid == null:
 		return
 	for child: Node in grid.get_children():
 		grid.remove_child(child)
+		_release_tile_tween(child as Control)
 		child.queue_free()
 	for card: Card in cards:
 		grid.add_child(_make_card_tile(card))
@@ -354,7 +506,143 @@ func _make_card_tile(card: Card) -> Control:
 		fallback.text = str(card.get_effective_value())
 		return fallback
 	tile.name = "Card%d" % card.id
+	CardFace.set_hoverable(tile)
+	tile.mouse_entered.connect(_on_tile_mouse_entered.bind(tile))
+	tile.mouse_exited.connect(_on_tile_mouse_exited.bind(tile))
 	return tile
+
+
+
+func _sort_keys_for(tab: String) -> Array[PileSummary.SortKey]:
+	var keys: Array[PileSummary.SortKey] = [
+		PileSummary.SortKey.VALUE, PileSummary.SortKey.PARITY, PileSummary.SortKey.MERGE
+	]
+	if tab == TAB_DISCARD:
+		keys.append(PileSummary.SortKey.RECENT)
+	return keys
+
+
+func _make_sort_button(tab: String, key: PileSummary.SortKey) -> Button:
+	var button := Button.new()
+	button.name = "Sort" + _sort_id(key)
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.custom_minimum_size = Vector2(0.0, SORT_MIN_HEIGHT)
+	button.add_theme_font_size_override("font_size", SORT_FONT_SIZE)
+	button.pressed.connect(_on_sort_pressed.bind(tab, key))
+	return button
+
+
+static func _sort_id(key: PileSummary.SortKey) -> String:
+	match key:
+		PileSummary.SortKey.PARITY:
+			return "Parity"
+		PileSummary.SortKey.MERGE:
+			return "Merge"
+		PileSummary.SortKey.RECENT:
+			return "Recent"
+	return "Value"
+
+
+func _sort_label(key: PileSummary.SortKey) -> String:
+	match key:
+		PileSummary.SortKey.PARITY:
+			return _copy(KEY_SORT_PARITY, SOURCE_SORT_PARITY)
+		PileSummary.SortKey.MERGE:
+			return _copy(KEY_SORT_MERGE, SOURCE_SORT_MERGE)
+		PileSummary.SortKey.RECENT:
+			return _copy(KEY_SORT_RECENT, SOURCE_SORT_RECENT)
+	return _copy(KEY_SORT_VALUE, SOURCE_SORT_VALUE)
+
+
+# The chosen key wears the accent and an arrow; the rest stay quiet.
+func _sync_sort_buttons() -> void:
+	for tab: String in _sort_rows.keys():
+		var row: Variant = _sort_rows.get(tab)
+		if not (row is Dictionary):
+			continue
+		var buttons: Dictionary = row
+		var active: PileSummary.SortKey = sort_key_of(tab)
+		var ascending: bool = sort_is_ascending(tab)
+		for raw_key: Variant in buttons.keys():
+			var key: PileSummary.SortKey = raw_key
+			var button: Button = buttons.get(key)
+			if button == null or not is_instance_valid(button):
+				continue
+			var lit: bool = key == active
+			button.text = _sort_label(key)
+			if lit:
+				button.text += SORT_ARROW_UP if ascending else SORT_ARROW_DOWN
+			_style_sort_button(button, lit)
+
+
+static func _style_sort_button(button: Button, lit: bool) -> void:
+	button.add_theme_color_override("font_color", SORT_TEXT_ACTIVE if lit else SORT_TEXT_IDLE)
+	button.add_theme_color_override(
+		"font_hover_color", Color.WHITE if lit else SORT_TEXT_ACTIVE
+	)
+	button.add_theme_color_override(
+		"font_pressed_color", Color.WHITE if lit else SORT_TEXT_ACTIVE
+	)
+	button.add_theme_color_override(
+		"font_focus_color", Color.WHITE if lit else SORT_TEXT_ACTIVE
+	)
+	button.add_theme_stylebox_override("normal", _sort_box(lit, false))
+	button.add_theme_stylebox_override("hover", _sort_box(lit, true))
+	button.add_theme_stylebox_override("pressed", _sort_box(lit, true))
+	button.add_theme_stylebox_override("focus", _sort_focus_box())
+
+
+static func _sort_box(lit: bool, hovered: bool) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = SORT_BG_IDLE
+	if lit:
+		box.bg_color = SORT_BG_ACTIVE
+	elif hovered:
+		box.bg_color = SORT_BG_HOVER
+	box.border_color = SORT_BORDER_ACTIVE if lit else SORT_BG_IDLE
+	box.border_width_bottom = BORDER_WIDTH if lit else 0
+	box.set_corner_radius_all(CORNER_RADIUS)
+	box.content_margin_left = SORT_PADDING_H
+	box.content_margin_right = SORT_PADDING_H
+	return box
+
+
+static func _sort_focus_box() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.draw_center = false
+	box.border_color = SORT_BORDER_ACTIVE
+	box.set_border_width_all(1)
+	return box
+
+
+static func _cards_of(cards: Array[Card]) -> Array[Card]:
+	var copy: Array[Card] = []
+	copy.assign(cards)
+	return copy
+
+
+# A tile grows about its own centre on hover, the way a card in hand does.
+func _fade_tile(tile: Control, hovered: bool) -> void:
+	if tile == null or not is_instance_valid(tile):
+		return
+	_release_tile_tween(tile)
+	tile.z_index = TILE_HOVER_Z_INDEX if hovered else 0
+	CardFace.centre_pivot(tile)
+	var target: Vector2 = Vector2.ONE * TILE_HOVER_SCALE if hovered else Vector2.ONE
+	var tween: Tween = tile.create_tween()
+	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(tile, "scale", target, AccessibilityProfile.motion_duration(TILE_HOVER_TIME))
+	_tile_tweens[tile] = tween
+
+
+func _release_tile_tween(tile: Control) -> void:
+	if tile == null:
+		return
+	var tween: Tween = _tile_tweens.get(tile)
+	if tween != null and tween.is_valid():
+		tween.kill()
+	_tile_tweens.erase(tile)
 
 
 func _sync_tab_titles() -> void:
@@ -367,10 +655,10 @@ func _sync_tab_titles() -> void:
 
 
 func _sync_empty_states() -> void:
-	if _deck_scroll != null:
-		_deck_scroll.visible = not _deck_cards.is_empty()
-	if _discard_scroll != null:
-		_discard_scroll.visible = not _discard_cards.is_empty()
+	if deck_scroll != null:
+		deck_scroll.visible = not _deck_cards.is_empty()
+	if discard_scroll != null:
+		discard_scroll.visible = not _discard_cards.is_empty()
 	if deck_empty != null:
 		deck_empty.visible = _deck_cards.is_empty()
 		deck_empty.text = _copy(KEY_EMPTY_DECK, SOURCE_EMPTY_DECK)
@@ -468,6 +756,25 @@ func _on_backdrop_gui_input(event: InputEvent) -> void:
 
 
 func _on_tab_changed(_tab: int) -> void:
+	_apply_copy()
+
+
+func _on_tile_mouse_entered(tile: Control) -> void:
+	_fade_tile(tile, true)
+
+
+func _on_tile_mouse_exited(tile: Control) -> void:
+	_fade_tile(tile, false)
+
+
+# Choosing a sort re-reads the page; choosing it again turns the list around.
+func _on_sort_pressed(tab: String, key: PileSummary.SortKey) -> void:
+	if sort_key_of(tab) == key:
+		_sort_directions[tab] = not sort_is_ascending(tab)
+	else:
+		_sort_keys[tab] = key
+		_sort_directions[tab] = PileSummary.opens_ascending(key)
+	_render_piles()
 	_apply_copy()
 #endregion
 

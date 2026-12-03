@@ -422,13 +422,37 @@ msgstr ""
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.pile_viewer.hint.deck"
-msgid "Cards left to draw, sorted by value - this is not the draw order."
+msgid "Cards left to draw - sorted for reading, never in draw order."
 msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.pile_viewer.hint.discard"
-msgid "Cards played or discarded this cycle, most recent first."
+msgid "Cards played or discarded this cycle."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.sort.merge"
+msgid "Merge"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.sort.parity"
+msgid "Odd / Even"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.sort.recent"
+msgid "Recent"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.sort.value"
+msgid "Value"
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %d

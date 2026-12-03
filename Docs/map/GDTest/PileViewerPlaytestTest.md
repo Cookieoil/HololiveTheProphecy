@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/PileViewerPlaytestTest.gd` — `class_name PileViewerPlaytestTest` extends `GdUnitTestSuite`
 
-`267` lines · [back to the map](../../CODEBASE_MAP.md)
+`410` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own route into the Deck / Discard pile viewer: mount the shipped scene, then click the two top-bar stats with real pointer input and press Es…
 
@@ -17,27 +17,34 @@ Constants:
 - L23 `CONTROLLER_PATH: String = "user://_pile_playtest_controller.json"`
 - L24 `LANGUAGE_PATH: String = "user://_pile_playtest_language.json"`
 - L25 `DISPLAY_DIR: String = "user://_pile_playtest_display"`
+- L27 `CENTRE_TOLERANCE: float = 1.5` — How far the two margins around the grid may differ before the list reads as lopsided.
 
 State:
-- L27 `_scene: BattleScene`
-- L28 `_driver: UiInteractionDriver`
+- L29 `_scene: BattleScene`
+- L30 `_driver: UiInteractionDriver`
 
 Public API:
-- L31-33 `before_test() -> void`
-- L36-42 `after_test() -> void`
-- L110-128 `test_the_deck_stat_opens_the_draw_pile_and_escape_closes_it() -> void` — The Deck stat opens the draw pile, the list is the deck's own size, and Escape closes it again without leaking the press to the board behind the viewer.
-- L133-153 `test_the_discard_tab_switches_the_page_and_the_close_button_shuts_it() -> void` — The viewer is modal, so the other pile is reached from its own tab strip; the close button is a real target the player can press.
-- L158-180 `test_a_click_does_nothing_when_the_flag_is_off() -> void` — The flag is the kill switch: off for this run, the stat keeps its tooltip but a click on it does nothing at all and the pointer stays an arrow.
-- L186-225 `test_hovering_a_stat_lifts_it_and_the_open_pile_keeps_it_lifted() -> void` — A stat that opens something has to say so before the click lands: a hovered stat lifts the way a Moxie orb does, the other stat stays flat, and the stat whose p…
-- L231-265 `test_the_list_tiles_are_the_hand_card_face() -> void` — A tile in a list is the hand's own card face: the same frame, the same size, the same value line, the same stars and the same parity word, so a pile never draws…
+- L33-35 `before_test() -> void`
+- L38-44 `after_test() -> void`
+- L112-130 `test_the_deck_stat_opens_the_draw_pile_and_escape_closes_it() -> void` — The Deck stat opens the draw pile, the list is the deck's own size, and Escape closes it again without leaking the press to the board behind the viewer.
+- L135-155 `test_the_discard_tab_switches_the_page_and_the_close_button_shuts_it() -> void` — The viewer is modal, so the other pile is reached from its own tab strip; the close button is a real target the player can press.
+- L160-182 `test_a_click_does_nothing_when_the_flag_is_off() -> void` — The flag is the kill switch: off for this run, the stat keeps its tooltip but a click on it does nothing at all and the pointer stays an arrow.
+- L188-227 `test_hovering_a_stat_lifts_it_and_the_open_pile_keeps_it_lifted() -> void` — A stat that opens something has to say so before the click lands: a hovered stat lifts the way a Moxie orb does, the other stat stays flat, and the stat whose p…
+- L248-273 `test_a_hovered_tile_lifts_and_settles_back() -> void` — A tile answers a hover the way a card in hand does - it grows about its own centre and draws over its neighbours - and it settles back down when the pointer lea…
+- L278-306 `test_the_value_sort_button_reads_the_draw_pile_from_either_end() -> void` — The sort bar re-reads the page it sits on: choosing Value turns the draw pile around, and choosing it a second time turns it back.
+- L311-340 `test_only_the_discard_page_offers_the_chronology() -> void` — The one fold the draw pile may never offer is the order it draws in, so its bar carries no Recent button; the discard pile's own chronology is exactly what a pl…
+- L345-369 `test_the_grid_is_centred_in_its_page() -> void` — The list hangs from the middle of its page with the same slack on both sides, instead of sitting against the left edge with the rest of the width left empty.
+- L374-408 `test_the_list_tiles_are_the_hand_card_face() -> void` — A tile in a list is the hand's own card face: the same frame, the same size, the same value line, the same stars and the same parity word, so a pile never draws…
 
 Private:
-- L45-53 `_remove_tree`
-- L56-78 `_open`
-- L81-85 `_dismiss_consent`
-- L88-90 `_frames`
-- L93-98 `_wait_for_player_action`
-- L103-105 `_stat`
+- L47-55 `_remove_tree`
+- L58-80 `_open`
+- L83-87 `_dismiss_consent`
+- L90-92 `_frames`
+- L95-100 `_wait_for_player_action`
+- L105-107 `_stat`
+- L230-236 `_tile_ids`
+- L239-243 `_card_ids`
 
 Uses: AccessibilityProfile, BattleScene, Card, CardFace, CardUI, GameState, PileSummary, PileViewerBinding, PileViewerPopup, TelemetryConsent, UiInteractionDriver
 Used by: —
