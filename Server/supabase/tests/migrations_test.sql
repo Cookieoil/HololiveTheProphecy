@@ -1,4 +1,4 @@
--- Executes migrations 001-017 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-018 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -47,7 +47,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-017 did not create the view %', view_name;
+            raise exception 'migrations 001-018 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -402,6 +402,58 @@ begin
     if public_execute > 0 then
         raise exception '015: PUBLIC must not hold EXECUTE on check_telemetry_health';
     end if;
+end $$;
+
+-- ===========================================================================
+-- 1i. The ingest role may write the telemetry tables, and the API roles may not (018).
+--
+-- 009's RPC runs `security invoker`, so it writes as whatever the Edge Function connects
+-- as - `service_role`. If that role holds no privilege on the tables 001 created, every
+-- batch fails `42501 permission denied for table balance_versions`; the Edge Function
+-- answers a generic 500 and the client (reading 5xx as transient) retries the same run
+-- forever, so ingest silently stops while every other check stays green. That is the
+-- failure 018 removes, and it is invisible in a migration's text - only an ACL shows it.
+--
+-- `service_role` need not exist on the plain PostgreSQL this test runs against (008-017
+-- are all guarded that way), so the check is skipped there and says so, rather than
+-- passing as though it had run.
+-- ===========================================================================
+do $$
+declare
+    tbl     text;
+    missing text := '';
+begin
+    if not exists (select 1 from pg_roles where rolname = 'service_role') then
+        raise notice '018: no service_role on this server; skipping the ingest-privilege check (expected on a plain PostgreSQL)';
+        return;
+    end if;
+
+    -- The RPC inserts every section, then updates the run and turn start/end halves, so
+    -- INSERT on all four tables and UPDATE on the ones a half seals are what it needs.
+    foreach tbl in array array[
+        'balance_versions', 'telemetry_runs', 'telemetry_turns', 'telemetry_decisions'
+    ] loop
+        if not has_table_privilege('service_role', 'public.' || tbl, 'INSERT') then
+            missing := missing || tbl || ' INSERT; ';
+        end if;
+        if not has_table_privilege('service_role', 'public.' || tbl, 'UPDATE') then
+            missing := missing || tbl || ' UPDATE; ';
+        end if;
+    end loop;
+
+    if missing <> '' then
+        raise exception '018: service_role is missing a table privilege the ingest needs: %', missing;
+    end if;
+
+    -- The grant never widens what a player can reach: RLS on all four tables (001) is the
+    -- reason a leak stays impossible even where a grant exists, so it must still be on.
+    foreach tbl in array array[
+        'balance_versions', 'telemetry_runs', 'telemetry_turns', 'telemetry_decisions'
+    ] loop
+        if not (select relrowsecurity from pg_class where oid = ('public.' || tbl)::regclass) then
+            raise exception '018: % must keep row level security enabled', tbl;
+        end if;
+    end loop;
 end $$;
 
 
@@ -1936,5 +1988,5 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-017 made it.
+-- The test reverts its own fixtures: the database is left exactly as 001-018 made it.
 rollback;
