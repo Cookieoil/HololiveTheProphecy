@@ -398,6 +398,48 @@ scene({"Managers/Thing.gd": CLEAN_SCRIPT}, {"comments": {"Managers/Gone.gd": 3}}
 check("a stale comment entry warns too", "Gone.gd" in run_lint()[1])
 
 
+# --------------------------------------------------- end to end: region balance
+# The markers are read as the file's structure, so an unmatched pair silently mislabels
+# every section below it - and no other gate in the set looks at them.
+BALANCED = (
+    "extends RefCounted\n\n\n#region Constants\nconst A: int = 1\n#endregion\n"
+    "\n\n#region Methods\nfunc f() -> void:\n\tpass\n#endregion\n"
+)
+unit_errors: list = []
+slop._check_region_balance("x.gd", BALANCED.splitlines(), unit_errors)
+check("a balanced pair raises nothing", not unit_errors, str(unit_errors))
+
+stray: list = []
+slop._check_region_balance(
+    "x.gd", ["#region Constants", "const A: int = 1", "#endregion", "#endregion"], stray
+)
+check("a stray #endregion is an error", len(stray) == 1 and "no open" in stray[0], str(stray))
+check("the stray #endregion reports its own line", ":4:" in stray[0], str(stray))
+
+unclosed: list = []
+slop._check_region_balance("x.gd", ["#region Constants", "const A: int = 1"], unclosed)
+check("an unclosed #region is an error", len(unclosed) == 1 and "never closed" in unclosed[0],
+      str(unclosed))
+check("the unclosed #region reports its opening line", ":1:" in unclosed[0], str(unclosed))
+
+scene({"Managers/Thing.gd": BALANCED})
+code, output = run_lint()
+check("a balanced file passes the gate", code == 0, output)
+
+scene({"Managers/Thing.gd": "extends RefCounted\n\n\n#region Methods\nfunc f() -> void:\n\tpass\n"})
+code, output = run_lint()
+check("an unclosed region fails the gate", code == 1 and "never closed" in output, output)
+
+scene({"Managers/Thing.gd": CLEAN_SCRIPT + "\n\n#endregion\n"})
+code, output = run_lint()
+check("a stray close fails the gate", code == 1 and "no open" in output, output)
+
+clicky = "## A doc line that mentions #region is prose, not a marker.\n"
+scene({"Managers/Thing.gd": clicky + CLEAN_SCRIPT})
+code, output = run_lint()
+check("a region word inside a doc line is not a marker", code == 0, output)
+
+
 # -------------------------------------------------------- the repository itself
 clear()
 shutil.rmtree(WORK, ignore_errors=True)

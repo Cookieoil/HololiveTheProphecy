@@ -311,5 +311,3 @@ func _state() -> GameState:
 		return null
 	return _scene.game_manager.state
 #endregion
-
-#endregion

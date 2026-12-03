@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/TurnLoopTest.gd` — `class_name TurnLoopTest` extends `GdUnitTestSuite`
 
-`728` lines · [back to the map](../../CODEBASE_MAP.md)
+`727` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the turn machine in Managers/GameManager.gd: the eight round steps in order, where each side's shields and the once-per-turn Ultimate lock are cleared, wh…
 

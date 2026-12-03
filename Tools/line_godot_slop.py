@@ -21,7 +21,10 @@ Docs/ is built from. It is that a comment has to earn its place: the shapes that
 always rot are banned outright (a file-path header, a divider banner, a doc tag
 git already owns, a hack rationalisation, commented-out code, and a `##` block on
 a private declaration, which the generator drops and so publishes nowhere), and
-the remaining `#` lines are ratcheted per file so they cannot grow back.
+the remaining `#` lines are ratcheted per file so they cannot grow back. The
+`#region` / `#endregion` pairs themselves are checked for balance, because they
+are read as the file's structure and an unmatched marker mislabels everything
+below it.
 
 Usage:
     python Tools/line_godot_slop.py            # repo root inferred from this file
@@ -140,6 +143,9 @@ COMMENTED_OUT_CODE = re.compile(
 PRIVATE_DECLARATION = re.compile(r"^(?:static\s+)?(?:func|var|const)\s+_")
 ANNOTATION_LINE = re.compile(r"^\s*@")
 REGION_MARKERS = ("#region", "#endregion")
+## The two halves, separately, for the balance check below.
+REGION_OPEN = "#region"
+REGION_CLOSE = "#endregion"
 DOC_PREFIX = "##"
 
 FUNC_START = re.compile(r"^(?:static )?func ([A-Za-z_][A-Za-z0-9_]*)\s*\(")
@@ -422,6 +428,34 @@ def _check_banned_lines(rel: str, path: pathlib.Path, lines: list[str], errors: 
             errors.append(f"{rel}:{line_no}: ERROR: {message}")
 
 
+def _check_region_balance(rel: str, lines: list[str], errors: list[str]) -> None:
+    """Every `#region` needs exactly one `#endregion`.
+
+    The generated map lists regions as the file's structure, so a pair that does not
+    balance silently mislabels every section after the mistake - and a region that is
+    never closed makes the next one look nested when it is not. Nothing else in the gate
+    set reads these markers, so an imbalance survives every compile and every test.
+    """
+    open_lines: list[int] = []
+    for line_no, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if stripped.startswith(REGION_CLOSE):
+            if not open_lines:
+                errors.append(
+                    f"{rel}:{line_no}: ERROR: `#endregion` with no open `#region`. Remove "
+                    "the stray marker, or open a region for the code it closes."
+                )
+            else:
+                open_lines.pop()
+        elif stripped.startswith(REGION_OPEN):
+            open_lines.append(line_no)
+    for line_no in open_lines:
+        errors.append(
+            f"{rel}:{line_no}: ERROR: `#region` is never closed. Add `#endregion` after "
+            "its last member, before the next region starts."
+        )
+
+
 def _check_core_purity(rel: str, path: pathlib.Path, lines: list[str], errors: list[str]) -> None:
     if "Core" not in path.parts or rel in CORE_EXTENDS_EXCEPTIONS:
         return
@@ -469,6 +503,7 @@ def lint(root: pathlib.Path, strict: bool) -> int:
 
         _check_banned_lines(rel, path, lines, errors)
         _check_core_purity(rel, path, lines, errors)
+        _check_region_balance(rel, lines, errors)
         _check_ratchet(
             rel,
             len(lines),

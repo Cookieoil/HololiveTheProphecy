@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/AllyKitTest.gd` — `class_name AllyKitTest` extends `GdUnitTestSuite`
 
-`286` lines · [back to the map](../../CODEBASE_MAP.md)
+`285` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Tests for the MOBA-style pure-skill rework of all ally kits. Covers: shield-slam, hand-scaling, value-positive buff, self-shield cleave, and the corrected Skill…
 

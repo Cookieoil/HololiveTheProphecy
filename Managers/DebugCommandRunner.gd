@@ -162,7 +162,6 @@ func _apply_loop_command(command: String, args: Dictionary, state: GameState, ui
 		_:
 			return false
 	return true
-#endregion
 
 
 ## Writes one-line confirmation into the message log, so a tester can see what a tool

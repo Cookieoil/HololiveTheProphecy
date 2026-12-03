@@ -724,4 +724,3 @@ func test_a_wave_cleared_during_the_enemy_turn_still_ticks_the_round() -> void:
 	assert_bool(_victory(sink)).is_true()
 	assert_str(_reason(sink)).is_equal(TelemetryManager.REASON_FINAL_WAVE)
 #endregion
-#endregion

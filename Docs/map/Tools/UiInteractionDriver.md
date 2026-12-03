@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/UiInteractionDriver.gd` — `class_name UiInteractionDriver` extends `RefCounted`
 
-`484` lines · [back to the map](../../CODEBASE_MAP.md)
+`485` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drives a live UI with real pointer and keyboard events and reports what actually received them. Synthetic input is the only way to catch what a method-call test…
 
@@ -46,24 +46,24 @@ Public API:
 - L306-316 `audit_interactables(root: Node) -> Array[Dictionary]` — Every interactive control under `root`, each with whether a pointer can reach it. This is the "what can I click here" map, and it turns a silent occlusion into…
 
 Private:
-- L320-323 `_hovered`
-- L326-331 `_press_and_move`
-- L334-338 `_point_across`
-- L341-345 `_range_ratio`
-- L348-352 `_tab_index`
-- L355-362 `_motion`
-- L365-374 `_button`
-- L377-382 `_key`
-- L385-391 `_physical_key`
-- L394-400 `_joy_button`
-- L403-408 `_joy_axis`
-- L411-428 `_push`
-- L431-432 `_report`
-- L435-442 `_describe`
-- L445-448 `_path_of`
-- L451-463 `_interactive_controls`
-- L467-474 `_is_disabled`
-- L477-482 `_is_interactive`
+- L321-324 `_hovered`
+- L327-332 `_press_and_move`
+- L335-339 `_point_across`
+- L342-346 `_range_ratio`
+- L349-353 `_tab_index`
+- L356-363 `_motion`
+- L366-375 `_button`
+- L378-383 `_key`
+- L386-392 `_physical_key`
+- L395-401 `_joy_button`
+- L404-409 `_joy_axis`
+- L412-429 `_push`
+- L432-433 `_report`
+- L436-443 `_describe`
+- L446-449 `_path_of`
+- L452-464 `_interactive_controls`
+- L468-475 `_is_disabled`
+- L478-483 `_is_interactive`
 
 Uses: CardUI, MoxieOrbUI, UnitUI
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/UiInteractionTest.gd, Tools/PlaytestRunner.gd
