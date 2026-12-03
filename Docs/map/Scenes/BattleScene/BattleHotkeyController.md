@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/BattleHotkeyController.gd` — `class_name BattleHotkeyController` extends `RefCounted`
 
-`316` lines · [back to the map](../../../CODEBASE_MAP.md)
+`314` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns a key press into a battle decision, and keeps the keyboard's own card selection. Every decision goes out through the signals BattleScene already exposes:…
 

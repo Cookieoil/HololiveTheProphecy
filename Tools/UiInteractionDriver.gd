@@ -314,6 +314,7 @@ func audit_interactables(root: Node) -> Array[Dictionary]:
 			"reason": report_reason(report),
 		})
 	return rows
+#endregion
 
 
 #region Private Methods

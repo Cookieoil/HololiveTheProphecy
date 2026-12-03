@@ -409,6 +409,7 @@ func ask_pick_cards(cards: Array[Card], count: int) -> Array[Card]:
 
 	hand_bar.set_pick_candidates([], false)
 	return chosen
+#endregion
 
 
 #region Helpers & Interaction Handlers

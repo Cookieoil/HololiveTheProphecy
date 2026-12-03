@@ -432,6 +432,11 @@ else {
 # - but the skip is always printed. Connection settings come from libpq's own
 # environment (PGHOST / PGUSER / PGPASSWORD); the scratch database is dropped and
 # recreated, so nothing else on the server is touched.
+#
+# libpq defaults PGUSER to the operating-system account, which is usually not a role on a
+# stock local PostgreSQL - the installer creates `postgres` - so an unset PGUSER fails with
+# `role "<you>" does not exist` rather than anything that names the real problem. An
+# explicit PGUSER still wins; otherwise the calls pass `-U postgres` and say so.
 Write-Host ''
 Write-Host '=== Migration parity (PostgreSQL) ===' -ForegroundColor Cyan
 $psql = Get-Command psql -ErrorAction SilentlyContinue
@@ -441,22 +446,27 @@ if (-not $psql) {
 }
 else {
     $scratchDb = 'telemetry_test'
+    $psqlArgs = @('-v', 'ON_ERROR_STOP=1')
+    if ([string]::IsNullOrWhiteSpace($env:PGUSER)) {
+        $psqlArgs += @('-U', 'postgres')
+        Write-Host '  PGUSER is not set, so psql connects as `postgres`. Set PGUSER to use another role.' -ForegroundColor DarkGray
+    }
     $migrationOk = $true
-    & $psql.Source '-v' 'ON_ERROR_STOP=1' '-d' 'postgres' '-q' '-c' ("drop database if exists $scratchDb with (force)")
+    & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("drop database if exists $scratchDb with (force)")
     if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
     if ($migrationOk) {
-        & $psql.Source '-v' 'ON_ERROR_STOP=1' '-d' 'postgres' '-q' '-c' ("create database $scratchDb")
+        & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("create database $scratchDb")
         if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
     }
     if ($migrationOk) {
         foreach ($migration in (Get-ChildItem -LiteralPath 'Server/supabase/migrations' -Filter '*.sql' | Sort-Object Name)) {
             Write-Host ('  applying ' + $migration.Name) -ForegroundColor DarkGray
-            & $psql.Source '-v' 'ON_ERROR_STOP=1' '-d' $scratchDb '-q' '-f' $migration.FullName
+            & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' $migration.FullName
             if ($LASTEXITCODE -ne 0) { $migrationOk = $false; break }
         }
     }
     if ($migrationOk) {
-        & $psql.Source '-v' 'ON_ERROR_STOP=1' '-d' $scratchDb '-f' 'Server/supabase/tests/migrations_test.sql'
+        & $psql.Source @psqlArgs '-d' $scratchDb '-f' 'Server/supabase/tests/migrations_test.sql'
         if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
     }
     if ($migrationOk) {

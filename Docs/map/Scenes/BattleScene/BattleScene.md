@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/BattleScene.gd` — `class_name BattleScene` extends `GameUI`
 
-`899` lines · [back to the map](../../../CODEBASE_MAP.md)
+`900` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > extends GameUI, 2 signal(s), 18 export(s), 68 function(s)
 
@@ -93,9 +93,9 @@ Public API:
 - L331-352 `get_player_action(state: GameState) -> Dictionary`
 - L355-380 `ask_pick_targets(units: Array[Unit], count: int) -> Array[Unit]`
 - L383-411 `ask_pick_cards(cards: Array[Card], count: int) -> Array[Card]`
-- L508-515 `open_settings() -> void` — Opens the options window with the current mix, exactly as the top-bar icon does. Tooling seam: the UI snapshot runner captures it without synthesising a click.
-- L521-522 `toggle_settings() -> void` — Opens the options window when it is closed and cancels out of it when it is open. The settings hotkey and the top-bar icon both land here, so the two routes can…
-- L527-528 `is_awaiting_player_action() -> bool` — True only while GameManager is parked on the player-action queue: the one window in which the keyboard may submit an action.
+- L509-516 `open_settings() -> void` — Opens the options window with the current mix, exactly as the top-bar icon does. Tooling seam: the UI snapshot runner captures it without synthesising a click.
+- L522-523 `toggle_settings() -> void` — Opens the options window when it is closed and cancels out of it when it is open. The settings hotkey and the top-bar icon both land here, so the two routes can…
+- L528-529 `is_awaiting_player_action() -> bool` — True only while GameManager is parked on the player-action queue: the one window in which the keyboard may submit an action.
 
 Private:
 - L134-185 `_ready`
@@ -103,52 +103,52 @@ Private:
 - L283-285 `_setup_icon_button_hover`
 - L309-313 `_apply_cached_intents`
 - L316-328 `_apply_intent_to`
-- L416-421 `_on_merge_requested`
-- L424-429 `_on_card_dropped_on_unit`
-- L432-433 `_on_unit_clicked`
-- L436-437 `_on_ally_ultimate_requested`
-- L440-449 `_sync_overlay_units`
-- L452-456 `_highlight_target_candidates`
-- L459-466 `_get_unit_ui`
-- L469-500 `_sync_unit_row`
-- L531-537 `_setup_hotkeys`
-- L540-541 `_setup_controller`
-- L544-548 `_combat_hotkeys_active`
-- L551-557 `_setup_audio`
-- L560-584 `_setup_settings_menu`
-- L587-593 `_on_settings_button_pressed`
-- L596-598 `_on_settings_volume_changed`
-- L601-603 `_on_settings_bus_mute_toggled`
-- L606-608 `_on_settings_mute_all_toggled`
-- L611-613 `_on_settings_mute_unfocused_toggled`
-- L616-622 `_on_settings_restore_defaults`
-- L625-630 `_on_settings_accepted`
-- L633-641 `_on_settings_cancelled`
-- L644-646 `_on_settings_hotkey_bound`
-- L649-651 `_on_settings_hotkey_quick_cast_toggled`
-- L654-656 `_on_settings_hotkey_quick_cast_all`
-- L659-660 `_on_settings_hotkey_indicator_toggled`
-- L663-664 `_on_settings_hotkey_switch_on_press_toggled`
-- L677-678 `_debug_tools_allowed`
-- L681-697 `_unhandled_key_input`
-- L700-703 `_unhandled_input`
-- L708-719 `_setup_debug_menu`
-- L722-727 `_on_debug_button_pressed`
-- L731-734 `_sync_debug_toggle`
-- L737-739 `_set_debug_interactive`
-- L742-745 `_on_debug_command_requested`
-- L748-754 `_refresh_debug_menu`
-- L757-760 `_debug_state`
-- L764-778 `_debug_snapshot`
-- L784-793 `_build_debug_targets`
-- L796-801 `_debug_target_entry`
-- L811-826 `_setup_result_overlay`
-- L832-834 `_on_restart_requested`
-- L841-853 `_setup_consent_gate`
-- L859-867 `_run_consent_gate`
-- L872-878 `_setup_telemetry_uploader`
-- L883-885 `_on_game_over_drain`
-- L892-897 `_should_prompt_consent`
+- L417-422 `_on_merge_requested`
+- L425-430 `_on_card_dropped_on_unit`
+- L433-434 `_on_unit_clicked`
+- L437-438 `_on_ally_ultimate_requested`
+- L441-450 `_sync_overlay_units`
+- L453-457 `_highlight_target_candidates`
+- L460-467 `_get_unit_ui`
+- L470-501 `_sync_unit_row`
+- L532-538 `_setup_hotkeys`
+- L541-542 `_setup_controller`
+- L545-549 `_combat_hotkeys_active`
+- L552-558 `_setup_audio`
+- L561-585 `_setup_settings_menu`
+- L588-594 `_on_settings_button_pressed`
+- L597-599 `_on_settings_volume_changed`
+- L602-604 `_on_settings_bus_mute_toggled`
+- L607-609 `_on_settings_mute_all_toggled`
+- L612-614 `_on_settings_mute_unfocused_toggled`
+- L617-623 `_on_settings_restore_defaults`
+- L626-631 `_on_settings_accepted`
+- L634-642 `_on_settings_cancelled`
+- L645-647 `_on_settings_hotkey_bound`
+- L650-652 `_on_settings_hotkey_quick_cast_toggled`
+- L655-657 `_on_settings_hotkey_quick_cast_all`
+- L660-661 `_on_settings_hotkey_indicator_toggled`
+- L664-665 `_on_settings_hotkey_switch_on_press_toggled`
+- L678-679 `_debug_tools_allowed`
+- L682-698 `_unhandled_key_input`
+- L701-704 `_unhandled_input`
+- L709-720 `_setup_debug_menu`
+- L723-728 `_on_debug_button_pressed`
+- L732-735 `_sync_debug_toggle`
+- L738-740 `_set_debug_interactive`
+- L743-746 `_on_debug_command_requested`
+- L749-755 `_refresh_debug_menu`
+- L758-761 `_debug_state`
+- L765-779 `_debug_snapshot`
+- L785-794 `_build_debug_targets`
+- L797-802 `_debug_target_entry`
+- L812-827 `_setup_result_overlay`
+- L833-835 `_on_restart_requested`
+- L842-854 `_setup_consent_gate`
+- L860-868 `_run_consent_gate`
+- L873-879 `_setup_telemetry_uploader`
+- L884-886 `_on_game_over_drain`
+- L893-898 `_should_prompt_consent`
 
 Uses: AudioManager, BattleHotkeyController, BattleOverlayController, BattleResultOverlay, Card, CardIconCatalog, ControllerOptionBinding, DataLoader, DebugMenuPopup, DisplayOptionBinding, EnemyIntent, FeatureFlags, GameDatabase, GameManager, GameState, GameUI, GeneralOptionBinding, HandBar, HotkeySettings, SettingsPopup, SoundBank, StatusIconCatalog, TelemetryConsent, TelemetryConsentPopup, TelemetryUploader, TooltipIconCatalog, Unit, UnitData, UnitUI
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AudioSystemTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/MessageLogTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/UiSnapshotTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd

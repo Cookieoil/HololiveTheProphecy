@@ -282,4 +282,3 @@ func test_build_striker_2_shows_shield_category() -> void:
 	var data: Dictionary = SkillPreviewFormatter.build_card_on_ally_data(ally, card, state, null)
 	assert_array(data.get("categories", [])).contains(["damage", "shield"])
 #endregion
-#endregion
