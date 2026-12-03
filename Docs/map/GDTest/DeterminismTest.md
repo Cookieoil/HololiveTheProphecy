@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DeterminismTest.gd` — `class_name DeterminismTest` extends `GdUnitTestSuite`
 
-`398` lines · [back to the map](../../CODEBASE_MAP.md)
+`418` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the property the whole telemetry story rests on: a battle is reproducible from its run seed. If it is not, "replay this seed to see the bug" is a lie, and…
 
@@ -19,18 +19,19 @@ Public API:
 - L197-210 `test_the_same_seed_replays_the_same_battle() -> void` — The core promise: the same seed and the same decisions produce the same battle. Both runs are fingerprinted at every decision, so a divergence is caught at the…
 - L215-222 `test_a_different_seed_deals_a_different_battle() -> void` — Guards against the failure mode where the test above passes because nothing in the battle is random at all.
 - L228-239 `test_a_recorded_plan_replays_against_a_fresh_board() -> void` — The seed alone is not enough: if any path reached for the global RNG, the decisions recorded from one run would not fit a fresh board. Replaying them is what pr…
-- L246-249 `test_the_board_holds_its_invariants_across_many_seeds() -> void` — A sweep rather than a single battle, because an invariant that only breaks on one deck order is exactly the bug a single scripted run would miss.
-- L257-260 `test_the_shipped_battle_holds_its_invariants_across_seeds() -> void` — The same invariants against the battle the game actually ships, not just the fixture: real skills draw cards, buff values and pick targets in ways a two-card de…
-- L265-272 `test_a_swept_battle_is_a_real_battle() -> void` — The sweep is only meaningful if the runs are real: a battle that ended on turn one would satisfy every invariant above by never reaching the interesting states.
-- L281-289 `test_a_status_shows_up_in_the_fingerprint() -> void` — The fingerprint is only worth comparing if it covers what a later decision depends on. A status that ticks at the end of the round changes the board as much as…
-- L292-298 `test_a_pending_skill_bonus_shows_up_in_the_fingerprint() -> void`
-- L303-313 `test_the_status_order_does_not_change_the_fingerprint() -> void` — The order two statuses arrived in is not part of the board, so the digest sorts them: two units holding the same badges must fingerprint the same either way.
-- L319-323 `test_a_status_at_zero_stacks_is_a_broken_invariant() -> void` — A badge with nothing left on it is a leak, not a state: it would render, and tick, forever. `tick_round_end_statuses` erases a spent duration status, so 0 is un…
-- L326-330 `test_a_negative_skill_bonus_is_a_broken_invariant() -> void`
-- L335-339 `test_a_unit_without_statuses_reads_as_healthy() -> void` — The two checks above are only meaningful if the healthy case is quiet, and if a statusless unit says so rather than being assumed healthy.
-- L344-360 `test_a_roll_is_reproducible_from_its_generator() -> void`
-- L368-379 `test_no_shipped_script_reaches_for_the_global_rng() -> void` — The check that keeps this file honest over time: a new global-RNG call in shipped code would break replays without failing any other test, so it fails this one…
-- L385-395 `test_every_rng_allowlist_entry_is_still_needed() -> void` — The allowlist is a decision, so it is checked rather than trusted: every entry must name a script that exists and really does use the global RNG. A stale entry…
+- L247-259 `test_the_named_streams_flag_replays_the_shipped_battle() -> void` — The split-generator rollout must not cost the property above: with `named_rng_streams` forced on, the shipped battle still replays from its seed. The draws now…
+- L266-269 `test_the_board_holds_its_invariants_across_many_seeds() -> void` — A sweep rather than a single battle, because an invariant that only breaks on one deck order is exactly the bug a single scripted run would miss.
+- L277-280 `test_the_shipped_battle_holds_its_invariants_across_seeds() -> void` — The same invariants against the battle the game actually ships, not just the fixture: real skills draw cards, buff values and pick targets in ways a two-card de…
+- L285-292 `test_a_swept_battle_is_a_real_battle() -> void` — The sweep is only meaningful if the runs are real: a battle that ended on turn one would satisfy every invariant above by never reaching the interesting states.
+- L301-309 `test_a_status_shows_up_in_the_fingerprint() -> void` — The fingerprint is only worth comparing if it covers what a later decision depends on. A status that ticks at the end of the round changes the board as much as…
+- L312-318 `test_a_pending_skill_bonus_shows_up_in_the_fingerprint() -> void`
+- L323-333 `test_the_status_order_does_not_change_the_fingerprint() -> void` — The order two statuses arrived in is not part of the board, so the digest sorts them: two units holding the same badges must fingerprint the same either way.
+- L339-343 `test_a_status_at_zero_stacks_is_a_broken_invariant() -> void` — A badge with nothing left on it is a leak, not a state: it would render, and tick, forever. `tick_round_end_statuses` erases a spent duration status, so 0 is un…
+- L346-350 `test_a_negative_skill_bonus_is_a_broken_invariant() -> void`
+- L355-359 `test_a_unit_without_statuses_reads_as_healthy() -> void` — The two checks above are only meaningful if the healthy case is quiet, and if a statusless unit says so rather than being assumed healthy.
+- L364-380 `test_a_roll_is_reproducible_from_its_generator() -> void`
+- L388-399 `test_no_shipped_script_reaches_for_the_global_rng() -> void` — The check that keeps this file honest over time: a new global-RNG call in shipped code would break replays without failing any other test, so it fails this one…
+- L405-415 `test_every_rng_allowlist_entry_is_still_needed() -> void` — The allowlist is a decision, so it is checked rather than trusted: every entry must name a script that exists and really does use the global RNG. A stale entry…
 
 Private:
 - L45-57 `_damage_skill`
@@ -46,7 +47,7 @@ Private:
 - L165-176 `_collect_scripts`
 - L179-189 `_rng_calls`
 
-Uses: BattleSimulator, DiceRoller, EffectBlock, GameState, SkillData, SkillEffect, Unit, UnitData
+Uses: BattleSimulator, DiceRoller, EffectBlock, FeatureFlags, GameState, RunRng, SkillData, SkillEffect, Unit, UnitData
 Used by: —
 Loads: res://GDTest, res://Tools, res://addons, res://reports, res://Trash, res://bin, res://.godot, res://
 

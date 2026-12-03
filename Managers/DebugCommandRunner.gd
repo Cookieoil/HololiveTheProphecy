@@ -241,7 +241,7 @@ func _hp_summary(units: Array[Unit]) -> String:
 func _spawn_random(state: GameState, ui: GameUI, count: int) -> void:
 	var spawned: int = 0
 	for _i: int in maxi(0, count):
-		state.hand.append(state.spawn_debug_card(state.rng.randi_range(1, 6)))
+		state.hand.append(state.spawn_debug_card(state.rng_for(RunRng.STREAM_DEBUG).randi_range(1, 6)))
 		spawned += 1
 	if spawned == 0:
 		return

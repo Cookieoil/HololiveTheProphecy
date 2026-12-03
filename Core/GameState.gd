@@ -59,6 +59,7 @@ var turn_number: int = 0
 ## cannot be reproduced after the fact).
 var run_seed: int = 0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _rng_streams: Dictionary = {}
 ## The staged feature flags that are ON for this run (name -> true), resolved by
 ## apply_config() from res://Data/json/features.json. Empty means no experiment is
 ## active, and an unknown flag is never active. See Core/FeatureFlags.gd.
@@ -73,12 +74,30 @@ var _flag_overrides: Dictionary = {}
 func set_run_seed(value: int) -> void:
 	run_seed = value
 	rng.seed = value
+	_rng_streams.clear()
+
+
+## The generator `stream` draws from, cached per stream name so a purpose keeps its place in
+## its own sequence. Returns the run's single `rng` - the pre-flag behaviour, byte for byte -
+## unless the staged `named_rng_streams` flag is on for this run; a new seed (set_run_seed)
+## derives every stream again.
+func rng_for(stream: String) -> RandomNumberGenerator:
+	if not FeatureFlags.is_active(flags, RunRng.FLAG):
+		return rng
+	var cached: Variant = _rng_streams.get(stream, null)
+	if cached is RandomNumberGenerator:
+		var existing: RandomNumberGenerator = cached
+		return existing
+	var created: RandomNumberGenerator = RunRng.make_stream(run_seed, stream)
+	_rng_streams[stream] = created
+	return created
 
 
 ## Seeded Fisher-Yates so a shuffle is reproducible from `run_seed`.
 func shuffle_cards(cards: Array[Card]) -> void:
+	var generator: RandomNumberGenerator = rng_for(RunRng.STREAM_DECK)
 	for index: int in range(cards.size() - 1, 0, -1):
-		var swap_index: int = rng.randi_range(0, index)
+		var swap_index: int = generator.randi_range(0, index)
 		var held: Card = cards[index]
 		cards[index] = cards[swap_index]
 		cards[swap_index] = held
@@ -86,8 +105,9 @@ func shuffle_cards(cards: Array[Card]) -> void:
 
 ## Seeded Fisher-Yates for units (enemy targeting), mirroring shuffle_cards.
 func shuffle_units(units: Array[Unit]) -> void:
+	var generator: RandomNumberGenerator = rng_for(RunRng.STREAM_ENEMY_TARGET)
 	for index: int in range(units.size() - 1, 0, -1):
-		var swap_index: int = rng.randi_range(0, index)
+		var swap_index: int = generator.randi_range(0, index)
 		var held: Unit = units[index]
 		units[index] = units[swap_index]
 		units[swap_index] = held
