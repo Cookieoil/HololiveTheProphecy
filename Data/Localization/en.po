@@ -453,18 +453,6 @@ msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
-msgctxt "ui.pile_viewer.tag.even"
-msgid "Even"
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
-msgctxt "ui.pile_viewer.tag.odd"
-msgid "Odd"
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
 msgctxt "ui.pile_viewer.title.deck"
 msgid "DRAW PILE"
 msgstr ""

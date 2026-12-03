@@ -21,6 +21,16 @@ const FLAG_NAME: String = "pile_viewer"
 ## window the player opened on purpose still covers it.
 const LAYER: int = 24
 const POPUP_NAME: String = "PileViewerPopup"
+## The node inside a stat widget that carries the icon.
+const ICON_NAME: String = "Icon"
+## The light a stat wears while the pointer is on it or its pile is open: a warm lift past
+## white, so the tell reads on the bar without repainting its chrome.
+const HIGHLIGHT_TINT: Color = Color(1.45, 1.34, 1.05, 1.0)
+## How much the icon grows under the pointer. Small on purpose: a stat is chrome, and a jump
+## big enough to nudge the bar would be a worse tell than the one it adds.
+const HIGHLIGHT_ICON_SCALE: float = 1.14
+## Cross-fade into and out of the highlight.
+const HIGHLIGHT_FADE_TIME: float = 0.09
 #endregion
 
 #region Public Variables
@@ -36,6 +46,17 @@ var game_manager: GameManager
 var _root: Node
 var _deck_stat: Control
 var _discard_stat: Control
+var _deck_icon: TextureRect
+var _discard_icon: TextureRect
+# True when this run's flag lets the stats be clicked at all.
+var _interactive: bool = false
+var _deck_hovered: bool = false
+var _discard_hovered: bool = false
+# The pile the viewer is showing, or empty when it is closed. A stat whose pile is open keeps
+# its highlight after the pointer leaves it for the panel.
+var _open_tab: String = ""
+var _deck_tween: Tween
+var _discard_tween: Tween
 #endregion
 
 
@@ -57,11 +78,22 @@ func setup(root: Node, deck_stat: Control, discard_stat: Control) -> void:
 	popup = PileViewerPopup.new()
 	popup.name = POPUP_NAME
 	layer.add_child(popup)
+	popup.closed.connect(_on_popup_closed)
 
 	_make_clickable(_deck_stat)
 	_make_clickable(_discard_stat)
+	_deck_icon = _icon_of(_deck_stat)
+	_discard_icon = _icon_of(_discard_stat)
 	_deck_stat.gui_input.connect(_on_stat_gui_input.bind(PileViewerPopup.TAB_DECK))
 	_discard_stat.gui_input.connect(_on_stat_gui_input.bind(PileViewerPopup.TAB_DISCARD))
+	_deck_stat.mouse_entered.connect(_on_stat_mouse_entered.bind(PileViewerPopup.TAB_DECK))
+	_deck_stat.mouse_exited.connect(_on_stat_mouse_exited.bind(PileViewerPopup.TAB_DECK))
+	_discard_stat.mouse_entered.connect(
+		_on_stat_mouse_entered.bind(PileViewerPopup.TAB_DISCARD)
+	)
+	_discard_stat.mouse_exited.connect(
+		_on_stat_mouse_exited.bind(PileViewerPopup.TAB_DISCARD)
+	)
 	_apply_interaction(false)
 #endregion
 
@@ -127,9 +159,12 @@ func _on_stat_gui_input(event: InputEvent, tab: String) -> void:
 	if state == null or not _active(state):
 		return
 	if popup != null and popup.is_open() and popup.current_tab_key() == tab:
+		# The stat showing its pile closes it again.
+		_open_tab = ""
 		popup.close_popup()
 	else:
-		open(tab)
+		_open_tab = tab if open(tab) else ""
+	_refresh_highlights()
 	if _root != null and is_instance_valid(_root) and _root.is_inside_tree():
 		_root.get_viewport().set_input_as_handled()
 
@@ -138,11 +173,22 @@ func _active(state: GameState) -> bool:
 	return FeatureFlags.is_active(state.flags, FLAG_NAME)
 
 
+# Turns the click, the cursor and the highlight on or off together, so a run whose flag is
+# off cannot inherit a lit stat from the run before it - and closes a viewer a player still
+# has open when the flag goes off underneath them.
 func _apply_interaction(active: bool) -> void:
+	if not active:
+		_deck_hovered = false
+		_discard_hovered = false
+		_open_tab = ""
+		if popup != null and popup.is_open():
+			popup.close_popup()
+	_interactive = active
 	var shape: Control.CursorShape = Control.CURSOR_POINTING_HAND if active \
 		else Control.CURSOR_ARROW
 	_apply_cursor(_deck_stat, shape)
 	_apply_cursor(_discard_stat, shape)
+	_refresh_highlights(true)
 
 
 func _apply_cursor(control: Control, shape: Control.CursorShape) -> void:
@@ -151,8 +197,93 @@ func _apply_cursor(control: Control, shape: Control.CursorShape) -> void:
 	control.mouse_default_cursor_shape = shape
 
 
+func _icon_of(stat: Control) -> TextureRect:
+	if stat == null or not is_instance_valid(stat):
+		return null
+	var icon: TextureRect = stat.get_node_or_null(ICON_NAME) as TextureRect
+	if icon == null:
+		return null
+	# Grown from its own centre, or the highlight would drift the icon out of its row.
+	_centre_pivot(icon)
+	if not icon.resized.is_connected(_centre_pivot.bind(icon)):
+		icon.resized.connect(_centre_pivot.bind(icon))
+	return icon
+
+
+func _centre_pivot(icon: TextureRect) -> void:
+	if icon == null or not is_instance_valid(icon):
+		return
+	icon.pivot_offset = icon.size * 0.5
+
+
+# A stat is lit while the pointer is on it, or while the pile it opens is the one on screen.
+func _refresh_highlights(instant: bool = false) -> void:
+	var deck_lit: bool = _interactive and (_deck_hovered or _open_tab == PileViewerPopup.TAB_DECK)
+	var discard_lit: bool = _interactive \
+		and (_discard_hovered or _open_tab == PileViewerPopup.TAB_DISCARD)
+	_fade_stat(_deck_stat, _deck_icon, deck_lit, instant)
+	_fade_stat(_discard_stat, _discard_icon, discard_lit, instant)
+
+
+func _fade_stat(stat: Control, icon: TextureRect, lit: bool, instant: bool) -> void:
+	if stat == null or not is_instance_valid(stat):
+		return
+
+	var animation: Tween = _deck_tween if stat == _deck_stat else _discard_tween
+	if animation != null and animation.is_valid():
+		animation.kill()
+	if instant:
+		animation = null
+		stat.modulate = HIGHLIGHT_TINT if lit else Color.WHITE
+		if icon != null and is_instance_valid(icon):
+			icon.scale = Vector2.ONE * (HIGHLIGHT_ICON_SCALE if lit else 1.0)
+	else:
+		var duration: float = AccessibilityProfile.motion_duration(HIGHLIGHT_FADE_TIME)
+		animation = stat.create_tween()
+		animation.set_parallel(true)
+		animation.tween_property(
+			stat, "modulate", HIGHLIGHT_TINT if lit else Color.WHITE, duration
+		)
+		if icon != null and is_instance_valid(icon):
+			animation.tween_property(
+				icon, "scale", Vector2.ONE * (HIGHLIGHT_ICON_SCALE if lit else 1.0), duration
+			)
+
+	if stat == _deck_stat:
+		_deck_tween = animation
+	else:
+		_discard_tween = animation
+
+
 func _state() -> GameState:
 	if game_manager == null or not is_instance_valid(game_manager):
 		return null
 	return game_manager.state
+#endregion
+
+
+#region Signal Handlers
+func _on_stat_mouse_entered(tab: String) -> void:
+	if not _interactive:
+		return
+	if tab == PileViewerPopup.TAB_DECK:
+		_deck_hovered = true
+	else:
+		_discard_hovered = true
+	_refresh_highlights()
+
+
+func _on_stat_mouse_exited(tab: String) -> void:
+	if not _interactive:
+		return
+	if tab == PileViewerPopup.TAB_DECK:
+		_deck_hovered = false
+	else:
+		_discard_hovered = false
+	_refresh_highlights()
+
+
+func _on_popup_closed() -> void:
+	_open_tab = ""
+	_refresh_highlights()
 #endregion

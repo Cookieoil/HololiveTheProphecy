@@ -167,8 +167,101 @@ func test_a_click_does_nothing_when_the_flag_is_off() -> void:
 	assert_bool(scene.battle_overlay.pile_viewer.is_open()).is_false()
 	assert_int(int(deck_stat.mouse_default_cursor_shape)).is_equal(int(Control.CURSOR_ARROW))
 
+	# The tell is part of the feature, not the chrome: with the flag off a hover leaves the
+	# stat exactly as it shipped.
+	_driver.hover_control(deck_stat)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
+
 	for i: int in range(MAX_WAIT_FRAMES):
 		var state: GameState = _scene.game_manager.state
 		if state != null and state.hand.size() > 0 and state.actions_left > 0:
 			return
 		await get_tree().process_frame
+
+
+## A stat that opens something has to say so before the click lands: a hovered stat
+## brightens and its icon grows, the other stat stays plain, and the stat whose pile is open
+## stays lit while the pointer sits on the panel instead of over it.
+func test_hovering_a_stat_lights_it_and_the_open_pile_keeps_it_lit() -> void:
+	var scene: BattleScene = await _open(true)
+	var binding: PileViewerBinding = scene.battle_overlay.pile_viewer
+	var deck_stat: Control = _stat(scene, "DeckStat")
+	var discard_stat: Control = _stat(scene, "DiscardStat")
+	assert_object(deck_stat).is_not_null()
+	assert_object(discard_stat).is_not_null()
+	if deck_stat == null or discard_stat == null:
+		return
+	var icon: TextureRect = deck_stat.get_node_or_null("Icon") as TextureRect
+	assert_object(icon).is_not_null()
+	if icon == null:
+		return
+
+	# At rest the two stats read as plain chrome, the same as the stats beside them.
+	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
+	assert_float(icon.scale.x).is_equal_approx(1.0, 0.001)
+
+	_driver.hover_control(deck_stat)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_false()
+	assert_float(icon.scale.x).is_greater(1.0)
+	# Only the stat under the pointer lights: the pair are separate targets.
+	assert_bool(discard_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(deck_stat))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(binding.popup.is_open()).is_true()
+
+	# The click leaves the pointer on the panel, so from here the open pile is the only
+	# reason the stat may stay lit - and the other stat must not join in.
+	_driver.move_to(Vector2(4.0, 4.0))
+	await _frames(SETTLE_FRAMES)
+	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_false()
+	assert_bool(discard_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
+
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(binding.popup.is_open()).is_false()
+	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
+	assert_float(icon.scale.x).is_equal_approx(1.0, 0.001)
+
+
+## A tile in a list is the hand's own card face: the same frame, the same size, the same
+## value line, the same stars and the same parity word, so a pile never draws a card
+## differently from the hand it came from.
+func test_the_list_tiles_are_the_hand_card_face() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = scene.game_manager.state
+	var popup: PileViewerPopup = scene.battle_overlay.pile_viewer.popup
+	assert_object(popup).is_not_null()
+	if popup == null:
+		return
+
+	assert_bool(
+		UiInteractionDriver.report_ok(_driver.click_control(_stat(scene, "DeckStat")))
+	).is_true()
+	await _frames(SETTLE_FRAMES)
+
+	# The tiles are the deck sorted by value, so the order is the list's own promise.
+	var ordered: Array[Card] = PileSummary.ordered_deck(state.deck)
+	assert_int(popup.deck_grid.get_child_count()).is_equal(ordered.size())
+	for index: int in ordered.size():
+		var tile: Control = popup.deck_grid.get_child(index) as Control
+		assert_object(tile).is_not_null()
+		if tile == null:
+			continue
+		assert_bool(tile.custom_minimum_size.is_equal_approx(CardUI.CARD_SIZE)).is_true()
+		var value: Label = tile.get_node_or_null("Margin/VBox/ValueLabel") as Label
+		assert_object(value).is_not_null()
+		if value != null:
+			assert_str(value.text).is_equal(CardFace.value_text(ordered[index]))
+		var art: TextureRect = tile.get_node_or_null("Margin/VBox/Art") as TextureRect
+		assert_object(art).is_not_null()
+		if art != null:
+			assert_object(art.texture).is_not_null()
+		var row: HBoxContainer = tile.get_node_or_null("Margin/VBox/IconRow") as HBoxContainer
+		assert_object(row).is_not_null()
+		if row != null:
+			# The star row and the parity word, the same two labels the hand draws.
+			assert_int(row.get_child_count()).is_equal(2)
+

@@ -1,3 +1,6 @@
+hover #DeckStat
+wait 20
+shot 00_deck_hover.png
 click #DeckStat
 wait 30
 shot 01_draw_pile.png

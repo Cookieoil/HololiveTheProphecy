@@ -55,13 +55,12 @@ const MERGE_FADE_FROM_YAW: float = CardAnimator.MERGE_FADE_FROM_YAW
 #endregion
 
 #region Card frame
-## Every card wears the same frame, whatever it has been through. Merging used to
-## repaint the frame (gilded for a merge, cyan for a free-play card), which made a
-## merged card look like a different object rather than the card it came from.
-const CARD_BG_COLOR: Color = Color(0.16, 0.18, 0.22, 0.96)
-const CARD_BORDER_COLOR: Color = Color(0.75, 0.78, 0.85, 1.0)
-const CARD_BORDER_WIDTH: int = 2
-const CARD_BOX_RADIUS: int = 6
+## The frame every card wears, borrowed from the painter in Scenes/Cards/CardFace.gd: the hand
+## and a pile list draw the same frame, so the numbers live in one place.
+const CARD_BG_COLOR: Color = CardFace.FRAME_BG_COLOR
+const CARD_BORDER_COLOR: Color = CardFace.FRAME_BORDER_COLOR
+const CARD_BORDER_WIDTH: int = CardFace.FRAME_BORDER_WIDTH
+const CARD_BOX_RADIUS: int = CardFace.FRAME_CORNER_RADIUS
 #endregion
 
 #region Card back
@@ -139,8 +138,8 @@ func _ready() -> void:
 	# None of the visual children should participate in GUI hit-testing.
 	# Consequently, the enlarged / tilted drawing cannot obstruct neighbouring
 	# cards.
-	_set_mouse_filter_recursive(_visual_root)
-	_set_mouse_filter_recursive(hover_visual)
+	CardFace.set_passthrough(_visual_root)
+	CardFace.set_passthrough(hover_visual)
 
 	_animator.update_hover_pivot()
 	_visual_root.resized.connect(_animator.update_hover_pivot)
@@ -262,20 +261,7 @@ func _exit_tree() -> void:
 func _style_card_panel() -> void:
 	# Prevent the unscaled root from drawing a second card background.
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-
-	var box := StyleBoxFlat.new()
-	box.bg_color = CARD_BG_COLOR
-	box.border_width_left = CARD_BORDER_WIDTH
-	box.border_width_top = CARD_BORDER_WIDTH
-	box.border_width_right = CARD_BORDER_WIDTH
-	box.border_width_bottom = CARD_BORDER_WIDTH
-	box.border_color = CARD_BORDER_COLOR
-	box.corner_radius_top_left = CARD_BOX_RADIUS
-	box.corner_radius_top_right = CARD_BOX_RADIUS
-	box.corner_radius_bottom_left = CARD_BOX_RADIUS
-	box.corner_radius_bottom_right = CARD_BOX_RADIUS
-
-	hover_visual.add_theme_stylebox_override("panel", box)
+	hover_visual.add_theme_stylebox_override("panel", CardFace.face_style())
 
 
 ## The frame this card is drawn with. The same one for every card: a merge is
@@ -499,43 +485,9 @@ func setup(p_card: Card, p_hand_bar: HandBar = null) -> void:
 
 
 func _refresh() -> void:
-	if card == null:
-		return
-
-	var suffix: String = (
-		"DMV" if card.is_double_merged
-		else ("MV" if card.is_merged else "V")
-	)
-	value_label.text = "%d %s" % [card.get_effective_value(), suffix]
-	_build_stars_and_indicators()
+	CardFace.paint_face(hover_visual, card)
 
 
-func _build_stars_and_indicators() -> void:
-	for child: Node in icon_row.get_children():
-		child.queue_free()
-
-	var star_count: int = 1
-	if card.is_double_merged:
-		star_count = 3
-	elif card.is_merged:
-		star_count = 2
-
-	var stars_label := Label.new()
-	stars_label.text = "★".repeat(star_count) + "☆".repeat(3 - star_count)
-	stars_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	stars_label.add_theme_font_size_override("font_size", 12)
-	stars_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon_row.add_child(stars_label)
-
-	var parity_label := Label.new()
-	parity_label.text = "ODD" if card.is_odd() else "EVEN"
-	parity_label.add_theme_color_override(
-		"font_color",
-		Color(0.6, 0.8, 1.0) if card.is_odd() else Color(1.0, 0.6, 0.8)
-	)
-	parity_label.add_theme_font_size_override("font_size", 11)
-	parity_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon_row.add_child(parity_label)
 #endregion
 
 #region Drag source
@@ -613,16 +565,8 @@ func _make_visual_copy() -> PanelContainer:
 	if copied_merge != null:
 		copied_merge.hide()
 
-	_set_mouse_filter_recursive(visual)
+	CardFace.set_passthrough(visual)
 	return visual
-
-
-func _set_mouse_filter_recursive(control: Control) -> void:
-	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	for child: Node in control.get_children():
-		if child is Control:
-			_set_mouse_filter_recursive(child as Control)
 #endregion
 
 #region Drag completion and cancellation

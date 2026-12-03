@@ -18,6 +18,6 @@ Private:
 - L78-85 `_to_int`
 
 Uses: Card
-Used by: GDTest/PileSummaryTest.gd, Scenes/HUD/PileViewerPopup.gd
+Used by: GDTest/PileSummaryTest.gd, GDTest/PileViewerPlaytestTest.gd, Scenes/HUD/PileViewerPopup.gd
 Loads: —
 

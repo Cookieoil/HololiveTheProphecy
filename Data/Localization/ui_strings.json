@@ -43,8 +43,6 @@
 		"ui.pile_viewer.empty.deck": "The draw pile is empty.",
 		"ui.pile_viewer.empty.discard": "The discard pile is empty.",
 		"ui.pile_viewer.summary": "%d cards   •   %d Odd / %d Even",
-		"ui.pile_viewer.tag.odd": "Odd",
-		"ui.pile_viewer.tag.even": "Even",
 		"ui.pile_viewer.close": "Close"
 	}
 }

@@ -49,28 +49,18 @@ const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
 const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
 const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
 const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
-## The value a card plays with, in the card colour rather than the readout's grey.
-const VALUE_COLOR: Color = Color(0.96, 0.86, 0.53, 1.0)
-## The same two for a high-contrast reader: both lines are lifted to near-white.
-const VALUE_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0, 1.0)
-const SECTION_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0, 1.0)
 
 const TITLE_FONT_SIZE: int = 14
 const HINT_FONT_SIZE: int = 12
 const SUMMARY_FONT_SIZE: int = 12
 const EMPTY_FONT_SIZE: int = 12
-const CARD_VALUE_FONT_SIZE: int = 26
-const CARD_TAG_FONT_SIZE: int = 11
 const CLOSE_BUTTON_SIZE: Vector2 = Vector2(28.0, 24.0)
 const TAB_FONT_SIZE: int = 12
 const TAB_PADDING: float = 10.0
-## Five tiles to a row: wide enough to read a value at a glance, narrow enough that a
-## 15-card pile is three rows instead of a wall.
-const GRID_COLUMNS: int = 5
-const CARD_SIZE: Vector2 = Vector2(112.0, 148.0)
-const CARD_BORDER_WIDTH: int = 2
-const CARD_BOX_RADIUS: int = 6
-const CARD_PADDING: int = 6
+## Six to a row: the width of a card in hand (CardUI.CARD_SIZE) times six plus its
+## separations still fits inside PANEL_WIDTH, so a 15-card pile is three rows instead of a
+## wall and every tile is the same size as the card it describes.
+const GRID_COLUMNS: int = 6
 const FADE_TIME: float = 0.12
 
 ## Interface copy, from Data/Localization/ui_strings.json. The English source is the
@@ -93,10 +83,6 @@ const KEY_EMPTY_DISCARD: String = "ui.pile_viewer.empty.discard"
 const SOURCE_EMPTY_DISCARD: String = "The discard pile is empty."
 const KEY_SUMMARY: String = "ui.pile_viewer.summary"
 const SOURCE_SUMMARY: String = "%d cards   •   %d Odd / %d Even"
-const KEY_TAG_ODD: String = "ui.pile_viewer.tag.odd"
-const SOURCE_TAG_ODD: String = "Odd"
-const KEY_TAG_EVEN: String = "ui.pile_viewer.tag.even"
-const SOURCE_TAG_EVEN: String = "Even"
 const KEY_CLOSE: String = "ui.pile_viewer.close"
 const SOURCE_CLOSE: String = "Close"
 #endregion
@@ -356,33 +342,18 @@ func _fill_grid(grid: GridContainer, cards: Array[Card]) -> void:
 		grid.add_child(_make_card_tile(card))
 
 
+# One tile in a list is the hand's own card face: Scenes/Cards/CardFace.gd builds it from
+# CardUI.tscn, so a pile can never draw a card the hand would draw differently - the same
+# frame, the same value line, the same stars and the same parity word, at the same size.
 func _make_card_tile(card: Card) -> Control:
-	var tile := PanelContainer.new()
+	var tile: Control = CardFace.build_face(card)
+	if tile == null:
+		# A missing face is a broken scene, not a reason to drop a card: the list still has
+		# to account for every card in the pile.
+		var fallback := Label.new()
+		fallback.text = str(card.get_effective_value())
+		return fallback
 	tile.name = "Card%d" % card.id
-	tile.custom_minimum_size = CARD_SIZE
-	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_theme_stylebox_override("panel", _card_box())
-
-	var column := VBoxContainer.new()
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_child(column)
-
-	var value := Label.new()
-	value.text = str(card.get_effective_value())
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	value.add_theme_font_size_override("font_size", CARD_VALUE_FONT_SIZE)
-	value.add_theme_color_override("font_color", _value_color())
-	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(value)
-
-	var tag := Label.new()
-	tag.text = "%s  %s" % [_rank_text(card), _parity_text(card)]
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.add_theme_font_size_override("font_size", CARD_TAG_FONT_SIZE)
-	tag.add_theme_color_override("font_color", _section_color())
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(tag)
 	return tile
 
 
@@ -446,15 +417,6 @@ func _fit_to_viewport() -> void:
 	)
 
 
-static func _rank_text(card: Card) -> String:
-	return card.get_suffix().strip_edges()
-
-
-static func _parity_text(card: Card) -> String:
-	return _copy(KEY_TAG_ODD, SOURCE_TAG_ODD) if card.is_odd() \
-		else _copy(KEY_TAG_EVEN, SOURCE_TAG_EVEN)
-
-
 static func _copy(key: String, source: String) -> String:
 	return TranslationLoader.translate_key(key, source)
 
@@ -484,14 +446,6 @@ static func _make_label(font_size: int, color: Color) -> Label:
 	return label
 
 
-static func _value_color() -> Color:
-	return VALUE_COLOR_CONTRAST if AccessibilityProfile.high_contrast_text else VALUE_COLOR
-
-
-static func _section_color() -> Color:
-	return SECTION_COLOR_CONTRAST if AccessibilityProfile.high_contrast_text else SECTION_COLOR
-
-
 static func _panel_box() -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = PANEL_BG
@@ -502,16 +456,6 @@ static func _panel_box() -> StyleBoxFlat:
 	box.content_margin_right = float(PADDING)
 	box.content_margin_top = float(PADDING)
 	box.content_margin_bottom = float(PADDING)
-	return box
-
-
-static func _card_box() -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = CardUI.CARD_BG_COLOR
-	box.border_color = CardUI.CARD_BORDER_COLOR
-	box.set_border_width_all(CARD_BORDER_WIDTH)
-	box.set_corner_radius_all(CARD_BOX_RADIUS)
-	box.set_content_margin_all(float(CARD_PADDING))
 	return box
 #endregion
 
