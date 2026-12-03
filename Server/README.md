@@ -115,13 +115,18 @@ Server/supabase/
                                          # global breaker, so the Edge Function's two counter
                                          # calls collapse to one round-trip; drops 010's
                                          # single-bucket check_ingest_rate_limit
+  migrations/018_grant_service_role_to_the_telemetry_tables.sql  # explicit service_role
+                                         # privileges on the 001 tables (and SELECT on the
+                                         # views): the ingest RPC runs security invoker, so
+                                         # without them every batch is a 42501 the client
+                                         # retries forever
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
   functions/telemetry-ingest/rate_limit.ts  # per-IP window + global circuit breaker
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
-  tests/migrations_test.sql              # 001-017 applied to a real PostgreSQL, then
+  tests/migrations_test.sql              # 001-018 applied to a real PostgreSQL, then
                                          # the views, the RPC, the counter and the prune
                                          # asserted
 ```
@@ -179,7 +184,13 @@ end, a turn's start vs its end) is **write-once**: a server-side seal (`start_re
 second copy is ignored rather than overwriting it. The function runs `security invoker`
 and EXECUTE is revoked from `public` / `anon` / `authenticated` (like `008`), because an
 anon-key holder reaching `/rest/v1/rpc` directly would skip the Edge function's body cap,
-its event cap and every `rows.ts` bound.
+its event cap and every `rows.ts` bound. `018` states the matching **positive** half of
+that pair: because the RPC is `security invoker`, `service_role` must actually hold
+INSERT/UPDATE on the four tables `001` created (and SELECT on the views), or every batch
+fails `42501 permission denied for table balance_versions` — which the Edge function turns
+into a generic `500` that `Managers/TelemetryUploader.gd` reads as transient and retries
+forever. That is a failure no diff shows and no other gate catches, so `018` grants the
+privileges explicitly rather than leaning on a platform default it does not set.
 
 Point the client at it by setting the project settings `telemetry/endpoint` and
 `telemetry/anon_key` (the `[telemetry]` section of `project.godot`) - the value is the
@@ -423,7 +434,7 @@ project's Connect panel - and prints a notice instead of failing where it is not
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`017` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`018` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
 `desperate`, never `winning`), the abandoned run that must not count as a loss, the
@@ -451,6 +462,10 @@ really removes the player's runs **and** their turns and decisions, the other pl
 untouched to the row, a dry run and a refused null change nothing, and a second call is a no-op.
 `015` is asserted by making each check fire on a crafted window and then silencing it through its
 own threshold, so the thresholds are proven live rather than decorative.
+`018` is asserted by reading the ACL the failure hid behind: wherever `service_role` exists it
+must hold INSERT and UPDATE on the four tables `001` created (the privileges a `security
+invoker` ingest needs), the four tables must keep RLS on, and on a plain PostgreSQL — which has
+no `service_role` — the section says it skipped rather than passing as though it had checked.
 Everything runs in one transaction that is rolled back, so the database is left as the
 migrations made it.
 
