@@ -200,8 +200,10 @@ func test_hovering_a_stat_lifts_it_and_the_open_pile_keeps_it_lifted() -> void:
 	_driver.hover_control(deck_stat)
 	await _frames(SETTLE_FRAMES)
 	assert_float(deck_stat.scale.x).is_greater(1.0)
-	# No colour is laid over the art - the tell is the lift, not a filter.
-	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
+	# A slight white lift, neutral: the three channels rise together, so no hue is cast.
+	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_false()
+	assert_bool(is_equal_approx(deck_stat.modulate.r, deck_stat.modulate.g)).is_true()
+	assert_bool(is_equal_approx(deck_stat.modulate.g, deck_stat.modulate.b)).is_true()
 	# Only the stat under the pointer lifts: the pair are separate targets.
 	assert_bool(discard_stat.scale.is_equal_approx(Vector2.ONE)).is_true()
 
@@ -220,6 +222,7 @@ func test_hovering_a_stat_lifts_it_and_the_open_pile_keeps_it_lifted() -> void:
 	await _frames(SETTLE_FRAMES)
 	assert_bool(binding.popup.is_open()).is_false()
 	assert_bool(deck_stat.scale.is_equal_approx(Vector2.ONE)).is_true()
+	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
 
 
 ## A tile in a list is the hand's own card face: the same frame, the same size, the same

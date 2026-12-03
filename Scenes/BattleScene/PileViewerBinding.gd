@@ -5,10 +5,11 @@ extends RefCounted
 ## View-only, like every other panel here: it reads `GameState.deck` and `GameState.discard`
 ## and never writes to either, so opening the viewer cannot change the next draw.
 ##
-## A stat that opens something says so the way a Moxie orb does: it lifts 6% under the pointer
-## and settles back when the pointer leaves. No colour is laid over the art. The lift is also
-## the viewer's own state - the stat stays lifted while its pile is on screen, so the player
-## can see which of the two lists is open after the pointer has moved onto the panel.
+## A stat that opens something says so the way a Moxie orb does: it lifts 6% and takes a slight
+## white lift under the pointer, and settles back when the pointer leaves. The brightening is
+## neutral, so the art keeps its own colour. The lift is also the viewer's own state - the stat
+## stays up while its pile is on screen, so the player can see which of the two lists is open
+## after the pointer has moved onto the panel.
 ##
 ## Behind a staged flag: `pile_viewer` in `Data/json/features.json`. Off for a run means a
 ## click on a stat does nothing and the pointing-hand cue never lights, so the bar reads
@@ -30,6 +31,10 @@ const POPUP_NAME: String = "PileViewerPopup"
 ## orb gives under the pointer - the bar has one hover language, and it is a size change, not
 ## a colour filter over the art.
 const HOVER_SCALE: float = 1.06
+## A slight white lift while the stat is up, the way a Moxie orb's rim brightens under the
+## pointer. Neutral on purpose: all three channels rise together, so the art keeps its own
+## colour instead of picking up a cast.
+const HOVER_TINT: Color = Color(1.12, 1.12, 1.12, 1.0)
 ## How long the lift takes to settle in and out.
 const HOVER_FADE_TIME: float = 0.09
 #endregion
@@ -219,8 +224,8 @@ func _refresh_lift(instant: bool = false) -> void:
 	_fade_stat(_discard_stat, discard_lit, instant)
 
 
-# The same hop a Moxie orb gives under the pointer: a size change, never a colour laid over
-# the art.
+# The same hop a Moxie orb gives under the pointer - a size change plus a slight white lift -
+# never a hue laid over the art.
 func _fade_stat(stat: Control, lit: bool, instant: bool) -> void:
 	if stat == null or not is_instance_valid(stat):
 		return
@@ -228,17 +233,22 @@ func _fade_stat(stat: Control, lit: bool, instant: bool) -> void:
 	var animation: Tween = _deck_tween if stat == _deck_stat else _discard_tween
 	if animation != null and animation.is_valid():
 		animation.kill()
-	var target: Vector2 = Vector2.ONE * (HOVER_SCALE if lit else 1.0)
+	var target_scale: Vector2 = Vector2.ONE * (HOVER_SCALE if lit else 1.0)
+	var target_tint: Color = HOVER_TINT if lit else Color.WHITE
 	# Re-centred every time: the bar's own layout can settle after the binding is wired.
 	_centre_pivot(stat)
 	if instant:
 		animation = null
-		stat.scale = target
+		stat.scale = target_scale
+		stat.modulate = target_tint
 	else:
+		var duration: float = AccessibilityProfile.motion_duration(HOVER_FADE_TIME)
 		animation = stat.create_tween()
-		animation.tween_property(
-			stat, "scale", target, AccessibilityProfile.motion_duration(HOVER_FADE_TIME)
-		).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		animation.set_parallel(true)
+		animation.tween_property(stat, "scale", target_scale, duration) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		animation.tween_property(stat, "modulate", target_tint, duration) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	if stat == _deck_stat:
 		_deck_tween = animation
