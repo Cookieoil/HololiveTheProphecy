@@ -576,7 +576,6 @@ func _apply_status(ctx: SkillContext, targets: Array[Unit], value: int) -> void:
 		ctx.log("%s gains %s %s (total: %s)" % [
 			target_name, amount_str, id.capitalize(), total_str
 		])
-		EventBus.unit_statuses_changed.emit(target)
 
 
 func _raise_max_hp(ctx: SkillContext, targets: Array[Unit], value: int) -> void:

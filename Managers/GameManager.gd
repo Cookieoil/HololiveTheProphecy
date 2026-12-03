@@ -429,7 +429,6 @@ func _handle_play(card: Card, ally: Unit) -> void:
 
 	var moxie_gained: int = ally.gain_moxie(card.get_effective_value())
 	if moxie_gained > 0:
-		EventBus.moxie_changed.emit(ally, ally.moxie, ally.max_moxie)
 		var moxie_str: String = ColorUtils.colorize(
 			"+%d Moxie (%d/%d)" % [moxie_gained, ally.moxie, ally.max_moxie],
 			ColorUtils.COLOR_CARD
@@ -447,7 +446,6 @@ func _handle_ally_ultimate(ally: Unit) -> void:
 
 	var ult: SkillData = ally.data.ultimate
 	ally.consume_moxie()
-	EventBus.moxie_changed.emit(ally, ally.moxie, ally.max_moxie)
 	EventBus.ultimate_cast.emit(ally, ult.skill_name)
 
 	var ally_str: String = ColorUtils.unit_name(ally.data.display_name, ally.is_ally)
@@ -592,8 +590,6 @@ func _resolve_skill(skill: SkillData, ctx: SkillContext) -> void:
 	else:
 		for effect: SkillEffect in skill.base_effects:
 			await effect.execute(ctx)
-
-	EventBus.skill_resolved.emit(ctx.caster, skill.skill_name)
 #endregion
 
 
@@ -655,9 +651,7 @@ func _resolve_enemy_turns() -> void:
 			break
 			
 		if not intent.enemy.is_dead:
-			var gained: int = intent.enemy.gain_moxie(intent.effective_value)
-			if gained > 0:
-				EventBus.moxie_changed.emit(intent.enemy, intent.enemy.moxie, intent.enemy.max_moxie)
+			intent.enemy.gain_moxie(intent.effective_value)
 			if intent.enemy.can_cast_ultimate:
 				await _execute_enemy_ultimate(intent.enemy)
 				telemetry.end_enemy_action()
@@ -670,7 +664,6 @@ func _resolve_enemy_turns() -> void:
 func _execute_enemy_ultimate(enemy: Unit) -> void:
 	var ult: SkillData = enemy.data.ultimate
 	enemy.consume_moxie()
-	EventBus.moxie_changed.emit(enemy, enemy.moxie, enemy.max_moxie)
 	EventBus.ultimate_cast.emit(enemy, ult.skill_name)
 	
 	var enemy_name: String = ColorUtils.unit_name(enemy.data.display_name, enemy.is_ally)
@@ -787,8 +780,8 @@ func _end_of_turn_cleanup() -> void:
 			_log_status_event(unit, event)
 
 
-# Formats one status tick result and mirrors it onto the EventBus. The tick's numbers
-# are read back out of the event Dictionary, so they arrive as Variants.
+# Formats one status tick result for the battle log. The tick's numbers are read
+# back out of the event Dictionary, so they arrive as Variants.
 func _log_status_event(unit: Unit, event: Dictionary) -> void:
 	var status_id: String = str(event.get("status_id", ""))
 	var kind: String = str(event.get("kind", ""))
@@ -826,6 +819,5 @@ func _log_status_event(unit: Unit, event: Dictionary) -> void:
 			ui.show_message("  %s: %s expired on %s." % [
 				label, status_id.capitalize(), unit_name
 			])
-	EventBus.unit_statuses_changed.emit(unit)
 
 #endregion

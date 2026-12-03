@@ -308,7 +308,6 @@ func _clear_hand(state: GameState, ui: GameUI) -> void:
 func _set_moxie(ui: GameUI, units: Array[Unit], fill: bool) -> void:
 	for unit: Unit in units:
 		unit.set_moxie(unit.max_moxie if fill else 0)
-		EventBus.moxie_changed.emit(unit, unit.moxie, unit.max_moxie)
 	log_line(ui,
 		("Filled Moxie (Ultimates ready) on %d unit(s)." if fill else "Zeroed Moxie on %d unit(s).")
 		% units.size()
@@ -370,7 +369,6 @@ func _apply_status(ui: GameUI, units: Array[Unit], status_id: String, amount: in
 	var applied: int = 0
 	for unit: Unit in units:
 		if unit.apply_status(status_id, amount) > 0:
-			EventBus.unit_statuses_changed.emit(unit)
 			applied += 1
 	if applied == 0:
 		log_line(ui, "No %s applied (defeated units reject statuses)." % status_id)
@@ -381,6 +379,5 @@ func _apply_status(ui: GameUI, units: Array[Unit], status_id: String, amount: in
 func _clear_statuses(ui: GameUI, units: Array[Unit]) -> void:
 	for unit: Unit in units:
 		unit.clear_statuses()
-		EventBus.unit_statuses_changed.emit(unit)
 	log_line(ui, "Cleared statuses on %d unit(s)." % units.size())
 #endregion
