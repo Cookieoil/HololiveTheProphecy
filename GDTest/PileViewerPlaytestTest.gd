@@ -171,7 +171,7 @@ func test_a_click_does_nothing_when_the_flag_is_off() -> void:
 	# stat exactly as it shipped.
 	_driver.hover_control(deck_stat)
 	await _frames(SETTLE_FRAMES)
-	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
+	assert_bool(deck_stat.scale.is_equal_approx(Vector2.ONE)).is_true()
 
 	for i: int in range(MAX_WAIT_FRAMES):
 		var state: GameState = _scene.game_manager.state
@@ -180,10 +180,10 @@ func test_a_click_does_nothing_when_the_flag_is_off() -> void:
 		await get_tree().process_frame
 
 
-## A stat that opens something has to say so before the click lands: a hovered stat
-## brightens and its icon grows, the other stat stays plain, and the stat whose pile is open
-## stays lit while the pointer sits on the panel instead of over it.
-func test_hovering_a_stat_lights_it_and_the_open_pile_keeps_it_lit() -> void:
+## A stat that opens something has to say so before the click lands: a hovered stat lifts the
+## way a Moxie orb does, the other stat stays flat, and the stat whose pile is open stays
+## lifted while the pointer sits on the panel instead of over it.
+func test_hovering_a_stat_lifts_it_and_the_open_pile_keeps_it_lifted() -> void:
 	var scene: BattleScene = await _open(true)
 	var binding: PileViewerBinding = scene.battle_overlay.pile_viewer
 	var deck_stat: Control = _stat(scene, "DeckStat")
@@ -192,38 +192,34 @@ func test_hovering_a_stat_lights_it_and_the_open_pile_keeps_it_lit() -> void:
 	assert_object(discard_stat).is_not_null()
 	if deck_stat == null or discard_stat == null:
 		return
-	var icon: TextureRect = deck_stat.get_node_or_null("Icon") as TextureRect
-	assert_object(icon).is_not_null()
-	if icon == null:
-		return
 
 	# At rest the two stats read as plain chrome, the same as the stats beside them.
+	assert_bool(deck_stat.scale.is_equal_approx(Vector2.ONE)).is_true()
 	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
-	assert_float(icon.scale.x).is_equal_approx(1.0, 0.001)
 
 	_driver.hover_control(deck_stat)
 	await _frames(SETTLE_FRAMES)
-	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_false()
-	assert_float(icon.scale.x).is_greater(1.0)
-	# Only the stat under the pointer lights: the pair are separate targets.
-	assert_bool(discard_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
+	assert_float(deck_stat.scale.x).is_greater(1.0)
+	# No colour is laid over the art - the tell is the lift, not a filter.
+	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
+	# Only the stat under the pointer lifts: the pair are separate targets.
+	assert_bool(discard_stat.scale.is_equal_approx(Vector2.ONE)).is_true()
 
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(deck_stat))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(binding.popup.is_open()).is_true()
 
 	# The click leaves the pointer on the panel, so from here the open pile is the only
-	# reason the stat may stay lit - and the other stat must not join in.
+	# reason the stat may stay lifted - and the other stat must not join in.
 	_driver.move_to(Vector2(4.0, 4.0))
 	await _frames(SETTLE_FRAMES)
-	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_false()
-	assert_bool(discard_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
+	assert_float(deck_stat.scale.x).is_greater(1.0)
+	assert_bool(discard_stat.scale.is_equal_approx(Vector2.ONE)).is_true()
 
 	_driver.press_key(KEY_ESCAPE)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(binding.popup.is_open()).is_false()
-	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
-	assert_float(icon.scale.x).is_equal_approx(1.0, 0.001)
+	assert_bool(deck_stat.scale.is_equal_approx(Vector2.ONE)).is_true()
 
 
 ## A tile in a list is the hand's own card face: the same frame, the same size, the same

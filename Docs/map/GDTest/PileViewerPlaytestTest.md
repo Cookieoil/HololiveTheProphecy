@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/PileViewerPlaytestTest.gd` — `class_name PileViewerPlaytestTest` extends `GdUnitTestSuite`
 
-`268` lines · [back to the map](../../CODEBASE_MAP.md)
+`264` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own route into the Deck / Discard pile viewer: mount the shipped scene, then click the two top-bar stats with real pointer input and press Es…
 
@@ -28,8 +28,8 @@ Public API:
 - L110-128 `test_the_deck_stat_opens_the_draw_pile_and_escape_closes_it() -> void` — The Deck stat opens the draw pile, the list is the deck's own size, and Escape closes it again without leaking the press to the board behind the viewer.
 - L133-153 `test_the_discard_tab_switches_the_page_and_the_close_button_shuts_it() -> void` — The viewer is modal, so the other pile is reached from its own tab strip; the close button is a real target the player can press.
 - L158-180 `test_a_click_does_nothing_when_the_flag_is_off() -> void` — The flag is the kill switch: off for this run, the stat keeps its tooltip but a click on it does nothing at all and the pointer stays an arrow.
-- L186-226 `test_hovering_a_stat_lights_it_and_the_open_pile_keeps_it_lit() -> void` — A stat that opens something has to say so before the click lands: a hovered stat brightens and its icon grows, the other stat stays plain, and the stat whose pi…
-- L232-266 `test_the_list_tiles_are_the_hand_card_face() -> void` — A tile in a list is the hand's own card face: the same frame, the same size, the same value line, the same stars and the same parity word, so a pile never draws…
+- L186-222 `test_hovering_a_stat_lifts_it_and_the_open_pile_keeps_it_lifted() -> void` — A stat that opens something has to say so before the click lands: a hovered stat lifts the way a Moxie orb does, the other stat stays flat, and the stat whose p…
+- L228-262 `test_the_list_tiles_are_the_hand_card_face() -> void` — A tile in a list is the hand's own card face: the same frame, the same size, the same value line, the same stars and the same parity word, so a pile never draws…
 
 Private:
 - L45-53 `_remove_tree`
