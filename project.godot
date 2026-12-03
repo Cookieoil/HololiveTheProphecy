@@ -88,5 +88,5 @@ viewport/hdr_2d=true
 
 [telemetry]
 
-endpoint="https://afaujhwvkynksvtduetz.supabase.co/functions/v1/telemetry-ingest"
+endpoint="https://telemetry-ingest-gateway.hololiveprophecy.workers.dev/telemetry-ingest"
 anon_key="sb_publishable_QdM3JMC5RXQwVvH54bu1mQ_aAcAqJi4"
