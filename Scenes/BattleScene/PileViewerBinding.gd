@@ -5,11 +5,11 @@ extends RefCounted
 ## View-only, like every other panel here: it reads `GameState.deck` and `GameState.discard`
 ## and never writes to either, so opening the viewer cannot change the next draw.
 ##
-## A stat that opens something says so the way a Moxie orb does: it lifts 6% and takes a slight
-## white lift under the pointer, and settles back when the pointer leaves. The brightening is
-## neutral, so the art keeps its own colour. The lift is also the viewer's own state - the stat
-## stays up while its pile is on screen, so the player can see which of the two lists is open
-## after the pointer has moved onto the panel.
+## A stat that opens something says so the way the bar's icon buttons do: it takes a slight
+## white tint and lifts 6% under the pointer, and settles back when the pointer leaves. The
+## brightening is neutral, so the art keeps its own colour. The lift is also the viewer's own
+## state - the stat stays up while its pile is on screen, so the player can see which of the
+## two lists is open after the pointer has moved onto the panel.
 ##
 ## Behind a staged flag: `pile_viewer` in `Data/json/features.json`. Off for a run means a
 ## click on a stat does nothing and the pointing-hand cue never lights, so the bar reads
@@ -28,13 +28,14 @@ const FLAG_NAME: String = "pile_viewer"
 const LAYER: int = 24
 const POPUP_NAME: String = "PileViewerPopup"
 ## The lift a stat wears while the pointer is on it or its pile is open. Same 6% hop a Moxie
-## orb gives under the pointer - the bar has one hover language, and it is a size change, not
-## a colour filter over the art.
+## orb gives under the pointer, so the bar has one hover language.
 const HOVER_SCALE: float = 1.06
-## A slight white lift while the stat is up, the way a Moxie orb's rim brightens under the
-## pointer. Neutral on purpose: all three channels rise together, so the art keeps its own
-## colour instead of picking up a cast.
-const HOVER_TINT: Color = Color(1.12, 1.12, 1.12, 1.0)
+## A slight white tint while the stat is up - the same neutral lift the top-bar icon buttons
+## wear under the pointer (BattleScene's ICON_BUTTON_HOVER_TINT). Kept as a literal here
+## because BattleScene already reaches this binding through BattleOverlayController, and
+## reading its const would close that loop into a cyclic class reference. The two values must
+## stay the same.
+const HOVER_TINT: Color = Color(1.25, 1.25, 1.25, 1.0)
 ## How long the lift takes to settle in and out.
 const HOVER_FADE_TIME: float = 0.09
 #endregion
@@ -224,8 +225,8 @@ func _refresh_lift(instant: bool = false) -> void:
 	_fade_stat(_discard_stat, discard_lit, instant)
 
 
-# The same hop a Moxie orb gives under the pointer - a size change plus a slight white lift -
-# never a hue laid over the art.
+# The same tell the bar's icon buttons give: a slight white tint and a 6% lift, never a hue
+# laid over the art.
 func _fade_stat(stat: Control, lit: bool, instant: bool) -> void:
 	if stat == null or not is_instance_valid(stat):
 		return
