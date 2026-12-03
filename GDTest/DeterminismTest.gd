@@ -237,6 +237,26 @@ func test_a_recorded_plan_replays_against_a_fresh_board() -> void:
 	assert_str("|".join(replayed.recorder.trace)).is_equal("|".join(recorded.recorder.trace))
 	# It replayed the plan rather than falling back to the policy.
 	assert_array(replayed.recorder.decisions).is_empty()
+
+
+## The split-generator rollout must not cost the property above: with `named_rng_streams`
+## forced on, the shipped battle still replays from its seed. The draws now come from four
+## named streams instead of one, and each is still a function of the seed alone - which is
+## what makes the flag safe to canary rather than a second source of nondeterminism.
+## (That the split really decouples the draws is GDTest/RunRngTest.gd's job.)
+func test_the_named_streams_flag_replays_the_shipped_battle() -> void:
+	var first: BattleSimulator = _simulator()
+	await first.run_shipped(SEED, {RunRng.FLAG: true})
+	var second: BattleSimulator = _simulator()
+	await second.run_shipped(SEED, {RunRng.FLAG: true})
+
+	assert_int(first.recorder.decisions.size()).is_greater(0)
+	assert_bool(FeatureFlags.is_active(first.manager.state.flags, RunRng.FLAG)).is_true()
+	assert_bool(second.manager.state.flags.has(RunRng.FLAG)).is_true()
+	assert_str("|".join(first.recorder.trace)).is_equal("|".join(second.recorder.trace))
+	assert_str(BattleSimulator.Recorder.fingerprint(first.manager.state)).is_equal(
+		BattleSimulator.Recorder.fingerprint(second.manager.state)
+	)
 #endregion
 
 

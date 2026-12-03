@@ -602,7 +602,7 @@ func _roll_enemy_intents() -> void:
 	for enemy: Unit in state.enemies:
 		if enemy.is_dead:
 			continue
-		var roll: int = DiceRoller.roll(dice_sides, state.rng)
+		var roll: int = DiceRoller.roll(dice_sides, state.rng_for(RunRng.STREAM_ENEMY_INTENT))
 		var intent: EnemyIntent = EnemyIntent.new(enemy, roll)
 		current_intents.append(intent)
 

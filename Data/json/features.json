@@ -24,6 +24,11 @@
 			"enabled": true,
 			"rollout_percent": 100,
 			"description": "The runtime translation pipeline: Core/Localization/TranslationLoader.gd registers the catalogs in Data/Localization/ with TranslationServer, so the copy the game draws resolves through Data/Localization/<locale>.po instead of the English source. Rolled out to every run rather than a canary on purpose, for the reason general_language_settings is: a control group denied translations is a control group denied the ability to read the game in their own language, and there is nothing to compare while the catalogs ship empty and fall back to English until a translator fills them in. The `enabled` switch stays as the kill switch; turning it off stops the catalogs loading and leaves every string exactly as it shipped."
+		},
+		"named_rng_streams": {
+			"enabled": true,
+			"rollout_percent": 25,
+			"description": "One seeded random generator per purpose (Core/RunRng.gd: deck, enemy intent, enemy targeting, tester tools) instead of one shared generator, so an extra shuffle or a debug card can no longer move the die an enemy rolls later in the run. Being tried on a quarter of runs because it changes which rolls land where - a run replayed under the flag produces a different, still exact, battle from its seed - and the cohort comparison is what decides whether a seeded bug report keeps replaying across a balance change. The control path is the single generator, byte for byte; the `enabled` switch stays as the kill switch."
 		}
 	}
 }
