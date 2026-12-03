@@ -15,6 +15,10 @@ signal statuses_changed()
 ## ("apply_status" effects). "count_mode" decides what the icon counter means:
 ##   duration -> the number counts down at the end of every round, then expires
 ##   stacks   -> the number accumulates every time the status is applied
+## "tick_kind" is what the status does at the end of a round, "tick_scale" says whether
+## its "tick_amount" is one amount per round (flat) or per stack held (per_stack), and
+## a status that declares no "tick_kind" only counts down. Adding a tick status is an
+## entry here, never a branch in tick_round_end_statuses().
 ## Unknown ids still work, they just tick without an extra effect.
 const COUNT_MODE_DURATION: String = "duration"
 const COUNT_MODE_STACKS: String = "stacks"
@@ -23,16 +27,30 @@ const STATUS_REGENERATION: String = "regeneration"
 const STATUS_GLOOM: String = "gloom"
 const REGENERATION_HEAL_PER_TICK: int = 3
 const GLOOM_DAMAGE_PER_STACK: int = 1
+## Tick kinds. TICK_NONE is the default, so a counter-only status needs no key.
+const TICK_NONE: String = "none"
+const TICK_HEAL: String = "heal"
+const TICK_DAMAGE: String = "damage"
+## How a tick's amount scales: once per round, or once per stack held.
+const TICK_SCALE_FLAT: String = "flat"
+const TICK_SCALE_PER_STACK: String = "per_stack"
+## Every value `tick_kind` and `tick_scale` may take, so a test can hold the table to it.
+const TICK_KINDS: PackedStringArray = [TICK_NONE, TICK_HEAL, TICK_DAMAGE]
+const TICK_SCALES: PackedStringArray = [TICK_SCALE_FLAT, TICK_SCALE_PER_STACK]
 const STATUS_DEFS: Dictionary = {
 	STATUS_REGENERATION: {
 		"is_debuff": false,
 		"count_mode": COUNT_MODE_DURATION,
-		"heal_per_tick": REGENERATION_HEAL_PER_TICK,
+		"tick_kind": TICK_HEAL,
+		"tick_scale": TICK_SCALE_FLAT,
+		"tick_amount": REGENERATION_HEAL_PER_TICK,
 	},
 	STATUS_GLOOM: {
 		"is_debuff": true,
 		"count_mode": COUNT_MODE_STACKS,
-		"damage_per_stack": GLOOM_DAMAGE_PER_STACK,
+		"tick_kind": TICK_DAMAGE,
+		"tick_scale": TICK_SCALE_PER_STACK,
+		"tick_amount": GLOOM_DAMAGE_PER_STACK,
 	},
 }
 #endregion
@@ -243,7 +261,9 @@ func clear_statuses() -> void:
 	statuses_changed.emit()
 
 
-## Runs every active status once, at the end of a round.
+## Runs every active status once, at the end of a round. What a status does comes from its
+## STATUS_DEFS entry (`tick_kind` / `tick_scale` / `tick_amount`), so this loop never names
+## one: an id with no `tick_kind`, including an unknown id, only counts down.
 ## "duration" statuses fire their effect then lose 1 round (expiring at 0),
 ## "stacks" statuses fire their effect and keep their stacks.
 ## @return structured events for the log/UI layer:
@@ -264,23 +284,18 @@ func tick_round_end_statuses() -> Array[Dictionary]:
 			continue
 
 		var def: Dictionary = _status_def(status_id)
-		var effect_amount: int = 0
-		var kind: String = ""
+		var kind: String = _def_string(def, "tick_kind", TICK_NONE)
+		var effect_amount: int = _def_int(def, "tick_amount", 0)
+		if _def_string(def, "tick_scale", TICK_SCALE_FLAT) == TICK_SCALE_PER_STACK:
+			effect_amount *= count
 
-		if status_id == STATUS_REGENERATION:
-			kind = "heal"
-			effect_amount = _def_int(def, "heal_per_tick", REGENERATION_HEAL_PER_TICK)
-		elif status_id == STATUS_GLOOM:
-			kind = "damage"
-			effect_amount = count * _def_int(def, "damage_per_stack", GLOOM_DAMAGE_PER_STACK)
-
-		if kind == "heal" and effect_amount > 0:
+		if kind == TICK_HEAL and effect_amount > 0:
 			var restored: int = heal(effect_amount)
 			events.append({
 				"status_id": status_id, "kind": "heal",
 				"amount": restored, "count": count,
 			})
-		elif kind == "damage" and effect_amount > 0:
+		elif kind == TICK_DAMAGE and effect_amount > 0:
 			var lost: int = deal_true_damage(effect_amount)
 			events.append({
 				"status_id": status_id, "kind": "damage",
