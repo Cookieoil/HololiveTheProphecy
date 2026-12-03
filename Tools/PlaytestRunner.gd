@@ -103,7 +103,7 @@ func _open_scene() -> BattleScene:
 	scene.language_settings_path_override = _fresh_scratch_path(LANGUAGE_FILE_NAME)
 	scene.steam_input_override = 0
 	# Hotkeys, the pad and the General page sit behind kill switches; this pass plays them on purpose.
-	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true}
+	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true, PileViewerBinding.FLAG_NAME: true}
 	add_child(scene)
 	return scene
 

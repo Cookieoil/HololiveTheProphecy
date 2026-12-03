@@ -3,12 +3,14 @@ wait 20
 shot 00_deck_hover.png
 click #DeckStat
 wait 30
+assert_blocked #EndTurnButton
 shot 01_draw_pile.png
 key ESCAPE
 wait 30
 assert_clickable #EndTurnButton
 click #DiscardStat
 wait 30
+assert_blocked #EndTurnButton
 shot 02_discard_pile.png
 key ESCAPE
 wait 30

@@ -32,7 +32,8 @@
 		},
 		"pile_viewer": {
 			"enabled": true,
-			"rollout_percent": 25,
+			"rollout_percent": 100,
+			"description": "The Deck / Discard pile viewer (Scenes/HUD/PileViewerPopup.gd, opened from the two top-bar stat widgets by Scenes/BattleScene/PileViewerBinding.gd): a read-only overlay that lists the cards left in the draw pile, sorted by value so it never reveals draw order, and the discard pile, most recent first. Graduated from the 25% canary to every run after the real-input audit: the stats take the same white tint and 6% lift the other clickable top-bar icons wear, the tiles are the hand's own card face, and a playtest scenario plays the whole hover, open and Escape route. The viewer is view-only and never touches GameState, so opening it cannot change a draw; the `enabled` switch stays as the kill switch.",
 			"description": "The Deck / Discard pile viewer (Scenes/HUD/PileViewerPopup.gd, opened from the two top-bar stat widgets by Scenes/BattleScene/PileViewerBinding.gd): a read-only overlay that lists the cards left in the draw pile, sorted by value so it never reveals draw order, and the discard pile, most recent first. Being tried on a quarter of runs because the read changes what a player can plan against - knowing whether another 3 is still in the deck is a tactical decision this genre normally leaves to memory - so a control group keeps the shipped no-click bar while the cohort is measured. The viewer is view-only and never touches GameState, so opening it cannot change a draw; the `enabled` switch stays as the kill switch."
 		}
 	}
