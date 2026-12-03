@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/DebugCommandRunner.gd` — `class_name DebugCommandRunner` extends `RefCounted`
 
-`387` lines · [back to the map](../../CODEBASE_MAP.md)
+`384` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Tester-only mutations behind the in-game Debug menu (Scenes/HUD/DebugMenuPopup.gd). Extracted from Managers/GameManager.gd, which had grown a 360-line tester to…
 
@@ -42,14 +42,14 @@ Private:
 - L274-283 `_buff_hand`
 - L286-295 `_discard_random`
 - L298-305 `_clear_hand`
-- L308-315 `_set_moxie`
-- L318-323 `_heal`
-- L326-335 `_damage`
-- L338-343 `_shield`
-- L346-351 `_clear_shield`
-- L354-366 `_kill`
-- L369-378 `_apply_status`
-- L381-385 `_clear_statuses`
+- L308-314 `_set_moxie`
+- L317-322 `_heal`
+- L325-334 `_damage`
+- L337-342 `_shield`
+- L345-350 `_clear_shield`
+- L353-365 `_kill`
+- L368-376 `_apply_status`
+- L379-382 `_clear_statuses`
 
 Uses: Card, ColorUtils, GameState, GameUI, Unit
 Used by: GDTest/DebugCommandRunnerTest.gd, GDTest/DebugMenuTest.gd, Managers/GameManager.gd

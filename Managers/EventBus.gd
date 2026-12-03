@@ -24,16 +24,6 @@ signal unit_healed(target: Unit, amount: int)
 signal unit_died(target: Unit)
 #endregion
 
-#region Skill Events
-signal skill_resolved(caster: Unit, skill_name: String)
-#endregion
-
 #region Moxie
-signal moxie_changed(unit: Unit, current: int, maximum: int)
 signal ultimate_cast(caster: Unit, skill_name: String)
-#endregion
-
-#region Status Events
-## A unit's buff/debuff list changed (applied, stacked, ticked or expired).
-signal unit_statuses_changed(unit: Unit)
 #endregion

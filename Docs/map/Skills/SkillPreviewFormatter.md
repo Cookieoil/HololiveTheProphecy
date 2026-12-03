@@ -1,9 +1,9 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Skills/SkillPreviewFormatter.gd` — `class_name SkillPreviewFormatter` extends `RefCounted`
 
-`432` lines · [back to the map](../../CODEBASE_MAP.md)
+`413` lines · [back to the map](../../CODEBASE_MAP.md)
 
-> extends RefCounted, 17 function(s)
+> extends RefCounted, 16 function(s)
 
 Constants:
 - L4 `COL_NUM = "#FFD966"`
@@ -19,20 +19,19 @@ Public API:
 - L134-191 `static build_orb_ultimate_data(unit: Unit, badge_code: String, state: GameState, intent: EnemyIntent = null, tooltip_catalog: TooltipIconCatalog = null) -> Dictionary` — Returns structured data when hovering an Ally or Enemy Moxie/Ultimate Orb (A1-A3 / E1-E3).
 
 Private:
-- L194-239 `_resolve_description_lines`
-- L242-245 `_localized`
-- L248-258 `_estimate_post_blocks_value`
-- L264-293 `_substitute_tokens`
-- L296-303 `_compute_primary_value`
-- L306-317 `_substitute_shield_token`
-- L320-335 `_substitute_half_card_token`
-- L337-352 `_substitute_arithmetic_tokens`
-- L358-372 `_substitute_bracket_tokens`
-- L374-386 `_substitute_highest_card_token`
-- L393-399 `_substitute_value_phrases`
-- L402-420 `_place_clause_hint`
-- L423-427 `_pick_sample_target`
-- L430-431 `_num_bb`
+- L194-233 `_resolve_description_lines`
+- L236-239 `_localized`
+- L245-274 `_substitute_tokens`
+- L277-284 `_compute_primary_value`
+- L287-298 `_substitute_shield_token`
+- L301-316 `_substitute_half_card_token`
+- L318-333 `_substitute_arithmetic_tokens`
+- L339-353 `_substitute_bracket_tokens`
+- L355-367 `_substitute_highest_card_token`
+- L374-380 `_substitute_value_phrases`
+- L383-401 `_place_clause_hint`
+- L404-408 `_pick_sample_target`
+- L411-412 `_num_bb`
 
 Uses: Card, EffectBlock, EnemyIntent, GameState, SkillData, SkillEffect, TooltipIconCatalog, TranslationLoader, Unit
 Used by: GDTest/AllyKitTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/TooltipIconCatalogTest.gd, Scenes/HUD/BattleOverlayController.gd

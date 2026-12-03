@@ -12,9 +12,6 @@ var current_value: int
 var is_merged: bool = false
 var is_double_merged: bool = false
 
-## The original cards that were merged to produce this one.
-var constituents: Array[Card] = []
-
 ## Cleared when the card is discarded; both are folded into the effective value.
 var value_buff: int = 0
 var value_debuff: int = 0
@@ -42,25 +39,12 @@ func _init(value: int = 2) -> void:
 	id = _next_id
 	_next_id += 1
 
-## Recursively unpacks this card into the original unmerged cards it was built from.
-func decompose() -> Array[Card]:
-	if constituents.is_empty():
-		reset_to_base()
-		return [self]
-
-	var base_cards: Array[Card] = []
-	for child in constituents:
-		base_cards.append_array(child.decompose())
-	return base_cards
-
-
 ## Restores this card to its pristine starting state (unmerged, original value).
 func reset_to_base() -> void:
 	clear_temp_buffs()
 	current_value = base_value
 	is_merged = false
 	is_double_merged = false
-	constituents.clear()
 	
 ## The value the game actually plays with, buffs and debuffs included, floored at 1.
 func get_effective_value() -> int:

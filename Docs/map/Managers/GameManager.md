@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/GameManager.gd` — `class_name GameManager` extends `Node`
 
-`832` lines · [back to the map](../../CODEBASE_MAP.md)
+`824` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Orchestrates the full game loop. Holds GameState + GameUI references. All player interaction flows through async callables injected into SkillContext.
 
@@ -10,9 +10,9 @@ Sections: Enums · Constants · Lifecycle Methods · Setup · Main Game Loop · 
 
 Constants:
 - L34 `ENEMY_SKILL_OVERLAP_LEAD: float = 0.6` — Fraction of an enemy's skill animation that plays before the next enemy may start its own. Below 1.0 the previous enemy's wind-down overlaps the next one's wind…
-- L517 `DEBUG_BUILD_ENGINE: int = -1` — The tester tools themselves live in Managers/DebugCommandRunner.gd, which also owns the constants naming their scopes and their result previews (`DebugCommandRu…
-- L518 `DEBUG_BUILD_FORCED_OFF: int = 0`
-- L519 `DEBUG_BUILD_FORCED_ON: int = 1`
+- L515 `DEBUG_BUILD_ENGINE: int = -1` — The tester tools themselves live in Managers/DebugCommandRunner.gd, which also owns the constants naming their scopes and their result previews (`DebugCommandRu…
+- L516 `DEBUG_BUILD_FORCED_OFF: int = 0`
+- L517 `DEBUG_BUILD_FORCED_ON: int = 1`
 
 State:
 - L6 `state: GameState`
@@ -22,11 +22,11 @@ State:
 - L10 `instructions_shown: bool = false`
 - L14 `telemetry: TelemetryManager = TelemetryManager.new()` — Passive gameplay recorder (see Managers/TelemetryManager.gd). It is a no-op until the player has agreed to telemetry, so every hook below is safe to call uncond…
 - L15 `_debug: DebugCommandRunner = DebugCommandRunner.new()`
-- L525 `debug_build_override: int = DEBUG_BUILD_ENGINE` — Test seam for `debug_tools_enabled()`. `DEBUG_BUILD_ENGINE` is the default and the only value game code ever leaves behind; GDTest/DebugMenuTest.gd sets it to `…
+- L523 `debug_build_override: int = DEBUG_BUILD_ENGINE` — Test seam for `debug_tools_enabled()`. `DEBUG_BUILD_ENGINE` is the default and the only value game code ever leaves behind; GDTest/DebugMenuTest.gd sets it to `…
 
 Public API:
 - L63-87 `setup_game(ally_data: Array[UnitData], wave_defs: Array, p_ui: GameUI, config: Dictionary = {}) -> void` — The game state initializer (kickoff): 1. It takes the starting data to configures the game state. 2. Initialize both allies and enemies to assign them unit data…
-- L534-537 `static debug_tools_enabled() -> bool` — Build-type gate for every tester tool (the Debug menu, the F1 hotkey and the "debug" action). Editor runs and debug exports report `true`; a **release** export…
+- L532-535 `static debug_tools_enabled() -> bool` — Build-type gate for every tester tool (the Debug menu, the F1 hotkey and the "debug" action). Editor runs and debug exports report `true`; a **release** export…
 
 Private:
 - L43-45 `_ready`
@@ -45,27 +45,27 @@ Private:
 - L258-259 `_show_instructions`
 - L278-348 `_player_action_phase`
 - L359-368 `_resolve_enemy_clear_after_action`
-- L371-438 `_handle_play`
-- L440-468 `_handle_ally_ultimate`
-- L470-474 `_refresh_enemy_intents`
-- L475-494 `_handle_merge`
-- L497-505 `_handle_convert`
-- L545-549 `_handle_debug_command`
-- L554-556 `_reroll_and_show_intents`
-- L559-562 `_respawn_wave_and_show`
-- L567-568 `_build_ally_context`
-- L571-572 `_build_enemy_context`
-- L576-596 `_resolve_skill`
-- L601-611 `_roll_enemy_intents`
-- L614-668 `_resolve_enemy_turns`
-- L670-689 `_execute_enemy_ultimate`
-- L693-712 `_try_advance_wave`
-- L721-747 `_finish_battle`
-- L750-754 `_clear_all_moxie`
-- L757-758 `_has_remaining_waves`
-- L761-762 `_is_final_wave_cleared`
-- L771-787 `_end_of_turn_cleanup`
-- L792-829 `_log_status_event`
+- L371-437 `_handle_play`
+- L439-466 `_handle_ally_ultimate`
+- L468-472 `_refresh_enemy_intents`
+- L473-492 `_handle_merge`
+- L495-503 `_handle_convert`
+- L543-547 `_handle_debug_command`
+- L552-554 `_reroll_and_show_intents`
+- L557-560 `_respawn_wave_and_show`
+- L565-566 `_build_ally_context`
+- L569-570 `_build_enemy_context`
+- L574-592 `_resolve_skill`
+- L597-607 `_roll_enemy_intents`
+- L610-662 `_resolve_enemy_turns`
+- L664-682 `_execute_enemy_ultimate`
+- L686-705 `_try_advance_wave`
+- L714-740 `_finish_battle`
+- L743-747 `_clear_all_moxie`
+- L750-751 `_has_remaining_waves`
+- L754-755 `_is_final_wave_cleared`
+- L764-780 `_end_of_turn_cleanup`
+- L785-821 `_log_status_event`
 
 Uses: Card, ColorUtils, DebugCommandRunner, DiceRoller, EnemyIntent, GameState, GameUI, SkillContext, SkillContextFactory, SkillData, SkillEffect, TelemetryManager, TelemetrySchema, Unit, UnitData
 Used by: GDTest/BattleEndTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/DebugMenuTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd

@@ -33,7 +33,7 @@
     "Scenes/HUD/DebugMenuPopup.gd": 66,
     "Scenes/HUD/MoxieOrbUI.gd": 17,
     "Skills/EffectBlock.gd": 63,
-    "Skills/SkillPreviewFormatter.gd": 26,
+    "Skills/SkillPreviewFormatter.gd": 23,
     "Tools/CodeIndexParser.gd": 21,
     "Tools/DiffReviewParser.gd": 47,
     "Tools/SnapshotRunner.gd": 26,

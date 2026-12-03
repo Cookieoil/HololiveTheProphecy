@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Skills/EffectBlock.gd` — `class_name EffectBlock` extends `SkillEffect`
 
-`653` lines · [back to the map](../../CODEBASE_MAP.md)
+`652` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > The universal data skill effect component Use configureble resource for all effect scripts Execution pipeline: Phase 1: Resolve Targets Phase 2: Check Condition…
 
@@ -34,7 +34,7 @@ Exports:
 Public API:
 - L198-245 `compute_value_from_inputs(card_val: int, stored_val: int, state: GameState, sample_target: Unit = null, caster: Unit = null) -> int`
 - L253-310 `execute(ctx: SkillContext) -> void`
-- L595-631 `get_description() -> String`
+- L594-630 `get_description() -> String`
 
 Private:
 - L112-113 `_color_unit`
@@ -54,9 +54,9 @@ Private:
 - L504-543 `_discard_card`
 - L546-554 `_draw_card`
 - L557-560 `_set_next_skill_bonus`
-- L563-579 `_apply_status`
-- L582-591 `_raise_max_hp`
-- L634-651 `_describe_value`
+- L563-578 `_apply_status`
+- L581-590 `_raise_max_hp`
+- L633-650 `_describe_value`
 
 Uses: Card, ColorUtils, GameState, SkillContext, SkillEffect, Unit
 Used by: Core/DataLoader.gd, GDTest/AllyKitTest.gd, GDTest/BattleEndTest.gd, GDTest/DeterminismTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Skills/SkillPreviewFormatter.gd

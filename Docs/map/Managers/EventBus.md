@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/EventBus.gd` extends `Node`
 
-`40` lines · [back to the map](../../CODEBASE_MAP.md)
+`30` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > This is used as a global signal bus. Add as an Autoload. Used for UI logging and passive hooks, not game logic. depend on these signals — they are fire-and-forg…
 
-Sections: Turn / Wave · Card Events · Combat Events · Skill Events · Moxie · Status Events
+Sections: Turn / Wave · Card Events · Combat Events · Moxie
 
 Signals:
 - L7 `turn_started(turn_number: int)`
@@ -20,10 +20,7 @@ Signals:
 - L22 `shield_reduced(target: Unit, amount: int)`
 - L23 `unit_healed(target: Unit, amount: int)`
 - L24 `unit_died(target: Unit)`
-- L28 `skill_resolved(caster: Unit, skill_name: String)`
-- L32 `moxie_changed(unit: Unit, current: int, maximum: int)`
-- L33 `ultimate_cast(caster: Unit, skill_name: String)`
-- L38 `unit_statuses_changed(unit: Unit)` — A unit's buff/debuff list changed (applied, stacked, ticked or expired).
+- L28 `ultimate_cast(caster: Unit, skill_name: String)`
 
 Uses: Card, Unit
 Used by: —

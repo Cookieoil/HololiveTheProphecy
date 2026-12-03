@@ -201,19 +201,13 @@ static func _resolve_description_lines(
 	exclude_card: Card = null
 ) -> PackedStringArray:
 	var out: PackedStringArray = []
-	var base_val := initial_val
-	var merged_val := initial_val
-
-	# Account for MergedMode value boosts (e.g. merged block modifies base block's skill value)
-	if is_merged and skill.merged_mode == SkillData.MergedMode.AND_MERGED_FIRST:
-		base_val = _estimate_post_blocks_value(skill.merged_effects, initial_val, state)
 
 	var base_txt := _substitute_tokens(
-		_localized(skill, "desc", skill.description).strip_edges(), base_val, state,
+		_localized(skill, "desc", skill.description).strip_edges(), initial_val, state,
 		skill.base_effects, caster, tooltip_catalog, 0, exclude_card
 	)
 	var merged_txt := _substitute_tokens(
-		_localized(skill, "merged_desc", skill.merged_description).strip_edges(), merged_val, state,
+		_localized(skill, "merged_desc", skill.merged_description).strip_edges(), initial_val, state,
 		skill.merged_effects, caster, tooltip_catalog, 0, exclude_card
 	)
 
@@ -243,19 +237,6 @@ static func _localized(skill: SkillData, suffix: String, english: String) -> Str
 	if skill == null or skill.skill_id.is_empty():
 		return english
 	return TranslationLoader.translate_key("skill.%s.%s" % [skill.skill_id, suffix], english)
-
-
-static func _estimate_post_blocks_value(blocks: Array[SkillEffect], start_val: int, _state: GameState) -> int:
-	var v := start_val
-	for se in blocks:
-		var eb := se as EffectBlock
-		if eb != null and str(eb.get("action")) != "" and eb.has_method("compute_value_from_inputs"):
-			# If a block adds a fixed offset to skill value (like normal_enemy_1 / buff_1)
-			if eb.target_mode == 0 and eb.fixed_amount != 0 and eb.value_source == EffectBlock.ValueSource.FIXED:
-				# Only apply if this block is a skill-value modifier (safe check via method/property)
-				if eb.get("store_as") == "":
-					pass
-	return v
 
 
 # The description with every token resolved: the value phrases, the bracket arithmetic,
