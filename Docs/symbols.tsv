@@ -654,6 +654,7 @@ ENV_STEP_SUMMARY	const	Tools/validate_gameData.gd:52-52	: String = "GITHUB_STEP_
 ENV_TENFOOT	const	Core/Input/SteamInputDetector.gd:31-31	: String = "SteamTenfoot"
 ENV_VIRTUAL_PAD	const	Core/Input/SteamInputDetector.gd:33-33	: String = "SteamVirtualGamepadInfo"
 ESCAPES	const	Core/Localization/TranslationLoader.gd:27-27	: Dictionary
+EVENT_BUS_PATH	const	GDTest/EventBusContractTest.gd:13-13	: String = "res://Managers/EventBus.gd"
 EVENT_BUS_PATH	const	Tools/check_navigation.gd:29-29	: String = "res://Managers/EventBus.gd"
 EVENT_BUS_PATH	const	Tools/gen_code_index.gd:44-44	: String = "res://Managers/EventBus.gd"
 EXCLUDED_DIRS	const	Tools/check_navigation.gd:31-31	: PackedStringArray = [
@@ -665,6 +666,7 @@ EnemyIntent	class	Core/EnemyIntent.gd:1-1	extends RefCounted
 EnemySkillBalanceTest	class	GDTest/EnemySkillBalanceTest.gd:1-1	extends GdUnitTestSuite
 EnemyTurnOverlapTest	class	GDTest/EnemyTurnOverlapTest.gd:1-1	extends GdUnitTestSuite
 EnemyUltAuraTest	class	GDTest/EnemyUltAuraTest.gd:1-1	extends GdUnitTestSuite
+EventBusContractTest	class	GDTest/EventBusContractTest.gd:1-1	extends GdUnitTestSuite
 FADE_IN_TIME	const	Scenes/HUD/OutlineGlow.gd:25-25	: float = 0.14
 FADE_OUT_TIME	const	Scenes/HUD/OutlineGlow.gd:26-26	: float = 0.12
 FALLBACK_ACTION_DURATION	const	Scenes/BattleUnit/SpinePortrait.gd:16-16	: float = 2.0
@@ -1016,6 +1018,7 @@ NAV_LEFT	const	GDTest/ControllerSettingsTest.gd:20-20	: String = ControllerSetti
 NEAR_INSTANT	const	Core/Accessibility/AccessibilityProfile.gd:24-24	: float = 0.01
 NONE_TEXT	const	Scenes/HUD/GraphicsTabView.gd:30-30	: String = "N/A"
 NON_SHIPPED_DIRS	const	GDTest/DeterminismTest.gd:37-37	: PackedStringArray = [
+NON_SHIPPED_DIRS	const	GDTest/EventBusContractTest.gd:17-17	: PackedStringArray = [
 NON_SHIPPED_PREFIXES	const	Tools/DiffReviewParser.gd:131-131	: Array[String] = [TEST_DIR, TOOLS_DIR]
 NORMAL_BODY	const	Scenes/HUD/SkillTooltipPopup.gd:16-16	: Color = Color(0.93, 0.95, 0.98)
 NORMAL_CAST_ALL_TEXT	const	Scenes/HUD/HotkeysTabView.gd:81-81	: String = "Normal Cast All"
@@ -1548,6 +1551,7 @@ UNBOUND_TITLE	const	Core/Input/HotkeySettings.gd:97-97	: String = "Unbound"
 UNIT_DEATH	const	Core/Audio/SoundBank.gd:25-25	: StringName = &"unit_death"
 UNIT_DEFAULTS	const	Tools/dataBuilder.gd:83-83	: Dictionary = {
 UNIT_HEAL	const	Core/Audio/SoundBank.gd:24-24	: StringName = &"unit_heal"
+UNIT_PATH	const	GDTest/EventBusContractTest.gd:15-15	: String = "res://Core/Unit.gd"
 UNIT_SKILL_SLOTS	const	Tools/GameDataValidator.gd:20-20	: PackedStringArray = ["skill_1", "skill_2", "ultimate"]
 UNIT_SKILL_SLOTS	const	Tools/dataBuilder.gd:38-38	: PackedStringArray = ["skill_1", "skill_2", "ultimate"]
 UNIT_UI_SCENE	const	GDTest/AccessibilityProfileCoverageTest.gd:12-12	: String = "res://Scenes/BattleUnit/UnitUI.tscn"
@@ -2065,6 +2069,7 @@ _collect_markers	func	Tools/triage.gd:78-86	() -> Array[Dictionary]
 _collect_rigs	func	Tools/check_spine_runtime.gd:80-93	(dir_path: String, result: PackedStringArray) -> void
 _collect_scenes	func	Tools/gen_code_index.gd:456-460	() -> Array[Dictionary]
 _collect_scripts	func	GDTest/DeterminismTest.gd:165-176	(dir_path: String, found: PackedStringArray) -> void
+_collect_scripts	func	GDTest/EventBusContractTest.gd:30-42	(dir_path: String, texts: Dictionary) -> void
 _collect_scripts	func	Tools/check_scripts.gd:52-67	(dir_path: String, result: PackedStringArray) -> void
 _color_unit	func	Skills/EffectBlock.gd:112-113	(unit: Unit) -> String
 _column	var	Scenes/HUD/BattleResultOverlay.gd:104-104	: VBoxContainer
@@ -2511,6 +2516,7 @@ _has_merge_release	var	Scenes/Cards/HandBar.gd:46-46	: bool = false
 _has_no_border	func	GDTest/BattleEndTest.gd:513-518	(style: StyleBox) -> bool
 _has_portrait	var	Scenes/HUD/MoxieOrbUI.gd:89-89	: bool = false
 _has_ratio	func	Tools/PlaytestActions.gd:257-260	static (step: Dictionary) -> bool
+_has_reference	func	GDTest/EventBusContractTest.gd:64-71	(needle: String, texts: Dictionary) -> bool
 _has_remaining_waves	func	Managers/GameManager.gd:750-751	() -> bool
 _has_unspaced_script	func	Scenes/HUD/TooltipIconCatalog.gd:319-323	static (text: String) -> bool
 _header_label	var	Scenes/HUD/SkillTooltipPopup.gd:33-33	: Label
@@ -3614,6 +3620,7 @@ _shield_of	func	GDTest/TurnLoopTest.gd:265-272	(entry: Dictionary, side: String,
 _shield_skill	func	GDTest/TurnLoopTest.gd:118-125	(amount: int) -> SkillData
 _shift_tab	func	Scenes/HUD/SettingsPopup.gd:497-504	(direction: int) -> void
 _shipped_scripts	func	GDTest/DeterminismTest.gd:159-162	() -> PackedStringArray
+_shipped_sources	func	GDTest/EventBusContractTest.gd:24-27	() -> Dictionary
 _shot	func	Tools/PlaytestRunner.gd:827-838	(file_name: String) -> void
 _shot	func	Tools/SnapshotRunner.gd:511-541	(file_name: String) -> void
 _shots	var	Tools/PlaytestRunner.gd:63-63	: PackedStringArray = PackedStringArray()
@@ -3628,6 +3635,7 @@ _show_ultimate_callout	func	Scenes/BattleScene/BattleControllerInput.gd:421-427	
 _show_ultimate_callout	func	Scenes/BattleScene/BattleHotkeyController.gd:183-190	(slot: int) -> void
 _show_ultimate_callout	func	Tools/SnapshotRunner.gd:455-460	(scene: BattleScene) -> bool
 _shown_seconds	var	Scenes/HUD/DisplayRevertDialog.gd:78-78	: int = -1
+_signal_names	func	GDTest/EventBusContractTest.gd:45-59	(path: String) -> PackedStringArray
 _signal_row	func	Tools/check_navigation.gd:505-509	(map_text: String, signal_name: String) -> String
 _signature	func	Scenes/BattleUnit/UnitStatusStrip.gd:130-138	(statuses: Array[Dictionary]) -> String
 _silhouette_mipmap_cache	var	Scenes/HUD/OutlineGlow.gd:19-19	: Dictionary[Variant, Texture2D] = {}
@@ -5763,6 +5771,8 @@ test_escape_reverts_the_mode_without_closing_the_window	func	GDTest/DisplayRever
 test_evaluate_reports_flags_in_name_order	func	GDTest/FeatureFlagsTest.gd:120-126	() -> void
 test_every_agents_pointer_in_the_steering_files_resolves	func	GDTest/AgentReferenceLibraryTest.gd:121-134	() -> void
 test_every_aspect_ratio_offers_at_least_one_windowed_resolution	func	GDTest/GraphicsSettingsTest.gd:64-74	() -> void
+test_every_bus_signal_has_a_shipped_emitter	func	GDTest/EventBusContractTest.gd:91-99	() -> void
+test_every_bus_signal_has_a_shipped_listener	func	GDTest/EventBusContractTest.gd:76-88	() -> void
 test_every_card_owns_its_fake_3d_material	func	GDTest/CardDrawAnimationTest.gd:96-106	() -> void
 test_every_card_wears_the_same_frame	func	GDTest/CardMergeAnimationTest.gd:508-523	() -> void
 test_every_cjk_layer_asks_for_the_weight_of_its_chain	func	GDTest/UiFontCoverageTest.gd:172-192	() -> void
@@ -5972,6 +5982,7 @@ test_the_battle_scene_mounts_the_cutscene_above_every_other_layer	func	GDTest/Ba
 test_the_board_holds_its_invariants_across_many_seeds	func	GDTest/DeterminismTest.gd:246-249	() -> void
 test_the_bulk_cast_buttons_explain_themselves	func	GDTest/SettingsChromePlaytestTest.gd:96-107	() -> void
 test_the_bundled_faces_cover_every_script_they_carry	func	GDTest/UiFontCoverageTest.gd:95-112	() -> void
+test_the_bus_does_not_duplicate_a_model_signal	func	GDTest/EventBusContractTest.gd:102-108	() -> void
 test_the_byte_budget_measures_utf8_bytes_and_not_characters	func	GDTest/TelemetryUploaderTest.gd:503-541	() -> void
 test_the_callout_body_wraps_its_text_instead_of_scrolling	func	GDTest/HudTooltipTest.gd:119-133	() -> void
 test_the_callout_builds_one_slot_per_line_of_text	func	GDTest/HudTooltipTest.gd:90-113	() -> void
