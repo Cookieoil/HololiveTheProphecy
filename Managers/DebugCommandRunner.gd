@@ -287,7 +287,7 @@ func _discard_random(state: GameState, ui: GameUI) -> void:
 	if state.hand.is_empty():
 		log_line(ui, "Hand is empty, nothing to discard.")
 		return
-	var index: int = state.rng.randi_range(0, state.hand.size() - 1)
+	var index: int = state.rng_for(RunRng.STREAM_DEBUG).randi_range(0, state.hand.size() - 1)
 	var card: Card = state.hand[index]
 	state.discard_card(card)
 	log_line(ui, "Discarded %s from hand." % ColorUtils.colorize(

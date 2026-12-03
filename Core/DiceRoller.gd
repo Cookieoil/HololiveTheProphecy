@@ -10,6 +10,6 @@ extends RefCounted
 
 ## Roll a single die with the given number of sides.
 ## @param sides how many sides the die has (clamped to at least 1)
-## @param rng the run's generator (GameState.rng), never the global RNG
+## @param rng the run's generator (GameState.rng_for), never the global RNG
 static func roll(sides: int, rng: RandomNumberGenerator) -> int:
 	return rng.randi_range(1, maxi(1, sides))

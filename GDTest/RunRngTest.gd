@@ -6,9 +6,20 @@ extends GdUnitTestSuite
 ##
 ## The flag-off cases replay the same scenario on the single generator, where the draws must
 ## still couple - that is what proves the flag-on cases measure the separation rather than a
-## coincidence.
+## coincidence. A source audit closes the other half: a new draw site that reaches for
+## `state.rng` directly would re-couple the streams without failing any case here.
 
 const SEED: int = 20260101
+## Files allowed to name the single generator: the one that owns it and the one that derives
+## streams from a seed.
+const SINGLE_GENERATOR_ALLOWED: PackedStringArray = ["Core/GameState.gd", "Core/RunRng.gd"]
+## A bare `.rng` (not `.rng_for`): a draw that still shares the one generator.
+const SINGLE_GENERATOR_PATTERN: String = "\\.rng\\b"
+## Directories whose scripts never ship, so a draw there cannot affect a player's run.
+const NON_SHIPPED_DIRS: PackedStringArray = [
+	"res://GDTest", "res://Tools", "res://addons", "res://reports", "res://Trash",
+	"res://bin", "res://.godot",
+]
 
 
 #region Helpers
@@ -33,6 +44,27 @@ func _intent_rolls(state: GameState, count: int) -> PackedStringArray:
 	for _i: int in count:
 		rolls.append(str(DiceRoller.roll(10, state.rng_for(RunRng.STREAM_ENEMY_INTENT))))
 	return rolls
+
+
+func _shipped_sources() -> Dictionary:
+	var texts: Dictionary = {}
+	_collect_scripts("res://", texts)
+	return texts
+
+
+func _collect_scripts(dir_path: String, texts: Dictionary) -> void:
+	var dir: DirAccess = DirAccess.open(dir_path)
+	if dir == null:
+		return
+	for file_name: String in dir.get_files():
+		if file_name.ends_with(".gd"):
+			var path: String = dir_path.path_join(file_name)
+			texts[path] = FileAccess.get_file_as_string(path)
+	for sub_name: String in dir.get_directories():
+		var child: String = dir_path.path_join(sub_name)
+		if NON_SHIPPED_DIRS.has(child):
+			continue
+		_collect_scripts(child, texts)
 #endregion
 
 
@@ -156,4 +188,37 @@ func test_the_same_seed_replays_the_shuffles_and_the_rolls() -> void:
 
 	assert_str("|".join(first_order)).is_equal("|".join(second_order))
 	assert_str("|".join(_intent_rolls(first, 8))).is_equal("|".join(_intent_rolls(second, 8)))
+#endregion
+
+
+#region The audit
+## A draw site that reaches for `state.rng` directly quietly re-couples the streams, and the
+## cases above would not notice: they only cover the sites they call. So the single
+## generator is confined to the file that owns it and the one that derives streams from a
+## seed - the same shape as DeterminismTest's global-RNG audit, for the same reason.
+func test_only_gamestate_touches_the_single_generator() -> void:
+	var offenders: PackedStringArray = PackedStringArray()
+	var regex: RegEx = RegEx.create_from_string(SINGLE_GENERATOR_PATTERN)
+	var texts: Dictionary = _shipped_sources()
+
+	# A walk that found nothing would make the audit vacuous, so it is asserted first.
+	assert_int(texts.size()).is_greater(20)
+
+	for path: String in texts:
+		var rel: String = path.trim_prefix("res://")
+		if SINGLE_GENERATOR_ALLOWED.has(rel):
+			continue
+		var raw: Variant = texts[path]
+		if not (raw is String):
+			continue
+		var source: String = raw
+		var lines: PackedStringArray = source.split("\n")
+		for index: int in lines.size():
+			var line: String = lines[index]
+			if line.strip_edges().begins_with("#"):
+				continue
+			if regex.search(line) != null:
+				offenders.append("%s:%d: %s" % [rel, index + 1, line.strip_edges()])
+
+	assert_str("\n".join(offenders)).is_equal("")
 #endregion
