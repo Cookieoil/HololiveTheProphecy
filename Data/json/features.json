@@ -29,6 +29,11 @@
 			"enabled": true,
 			"rollout_percent": 25,
 			"description": "One seeded random generator per purpose (Core/RunRng.gd: deck, enemy intent, enemy targeting, tester tools) instead of one shared generator, so an extra shuffle or a debug card can no longer move the die an enemy rolls later in the run. Being tried on a quarter of runs because it changes which rolls land where - a run replayed under the flag produces a different, still exact, battle from its seed - and the cohort comparison is what decides whether a seeded bug report keeps replaying across a balance change. The control path is the single generator, byte for byte; the `enabled` switch stays as the kill switch."
+		},
+		"pile_viewer": {
+			"enabled": true,
+			"rollout_percent": 25,
+			"description": "The Deck / Discard pile viewer (Scenes/HUD/PileViewerPopup.gd, opened from the two top-bar stat widgets by Scenes/BattleScene/PileViewerBinding.gd): a read-only overlay that lists the cards left in the draw pile, sorted by value so it never reveals draw order, and the discard pile, most recent first. Being tried on a quarter of runs because the read changes what a player can plan against - knowing whether another 3 is still in the deck is a tactical decision this genre normally leaves to memory - so a control group keeps the shipped no-click bar while the cohort is measured. The viewer is view-only and never touches GameState, so opening it cannot change a draw; the `enabled` switch stays as the kill switch."
 		}
 	}
 }

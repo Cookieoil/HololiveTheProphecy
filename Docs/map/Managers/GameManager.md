@@ -68,6 +68,6 @@ Private:
 - L785-821 `_log_status_event`
 
 Uses: Card, ColorUtils, DebugCommandRunner, DiceRoller, EnemyIntent, GameState, GameUI, RunRng, SkillContext, SkillContextFactory, SkillData, SkillEffect, TelemetryManager, TelemetrySchema, Unit, UnitData
-Used by: GDTest/BattleEndTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/DebugMenuTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd
+Used by: GDTest/BattleEndTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/DebugMenuTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/HUD/BattleOverlayController.gd, Tools/BattleSimulator.gd
 Loads: —
 

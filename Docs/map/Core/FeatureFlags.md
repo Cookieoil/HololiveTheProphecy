@@ -41,6 +41,6 @@ Private:
 - L247-251 `_to_bool`
 
 Uses: —
-Used by: Core/DataLoader.gd, Core/GameState.gd, GDTest/DeterminismTest.gd, GDTest/FeatureFlagsTest.gd, GDTest/RunRngTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd
+Used by: Core/DataLoader.gd, Core/GameState.gd, GDTest/DeterminismTest.gd, GDTest/FeatureFlagsTest.gd, GDTest/RunRngTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/PileViewerBinding.gd
 Loads: —
 

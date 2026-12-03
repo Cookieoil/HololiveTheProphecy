@@ -1,0 +1,12 @@
+click #DeckStat
+wait 30
+shot 01_draw_pile.png
+key ESCAPE
+wait 30
+assert_clickable #EndTurnButton
+click #DiscardStat
+wait 30
+shot 02_discard_pile.png
+key ESCAPE
+wait 30
+assert_clickable #EndTurnButton

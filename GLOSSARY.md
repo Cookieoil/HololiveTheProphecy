@@ -81,6 +81,11 @@ run replays exactly.
 **Wave Transition** — how the board changes between waves (`full_turn` or
 `immediate_skip`).
 
+**Pile Viewer** — the read-only overlay listing the cards in the **Deck** or the
+**Discard** pile: the **Deck** sorted by **Value** (never in draw order, so it does not
+reveal what is coming) and the **Discard** most recent first.
+*Avoid*: deck browser, card list.
+
 ## Codebase
 
 **Core** — the pure-logic layer under `res://Core/`: `RefCounted`/`Resource` only, no

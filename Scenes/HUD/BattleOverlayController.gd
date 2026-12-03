@@ -11,6 +11,10 @@ const RAIL_RETREAT_TIME: float = 0.22
 var icon_catalog: CardIconCatalog
 var tooltip_icon_catalog: TooltipIconCatalog
 var game_manager: Node # GameManager
+## The Deck / Discard pile viewer: two top-bar stats that open a read-only card list.
+## Built here rather than in BattleScene, which is already at its size ceiling; the
+## top bar is this controller's chrome, so the viewer belongs with it.
+var pile_viewer: PileViewerBinding = PileViewerBinding.new()
 ## The scene whose `EntityOverlay/AlliesRow` and `EnemiesRow` this controller binds to.
 ## Left unset it defaults to the scene root that owns this node; a test can inject a
 ## stand-in. The rows are resolved from it, never by walking up the tree.
@@ -61,7 +65,9 @@ func setup(
 		tooltip_icon_catalog = TooltipIconCatalog.new()
 	if _tooltip != null:
 		_tooltip.icon_catalog = icon_catalog
+	pile_viewer.game_manager = p_game_manager as GameManager
 	_auto_bind_scene_rows()
+	_setup_pile_viewer()
 
 
 ## Call whenever allies or a new enemy wave spawns, passing active UnitUI nodes.
@@ -78,6 +84,9 @@ func rebuild_for_units(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> voi
 	_sync_rail(_ally_rail, live_allies, "A", false)
 
 	sync_enemy_intent_previews()
+
+	var run: GameManager = game_manager as GameManager
+	pile_viewer.refresh(run.state if run != null else null)
 
 
 # The UnitUI nodes that are still usable. A freed node, one already on its way out, or
@@ -174,6 +183,8 @@ func clear_enemy_intent_previews() -> void:
 ## leave the battlefield - and the result cutscene - alone on screen. Awaited by
 ## the caller, so the stage is clear before the cutscene starts.
 func retreat_for_result() -> void:
+	if pile_viewer != null:
+		pile_viewer.close_if_open()
 	if _enemy_rail == null and _ally_rail == null:
 		return
 	var tween: Tween = create_tween()
@@ -381,6 +392,21 @@ func _build_tooltip() -> void:
 	_tooltip = SkillTooltipPopup.new()
 	_tooltip.icon_catalog = icon_catalog
 	_tooltip_layer.add_child(_tooltip)
+
+
+func _setup_pile_viewer() -> void:
+	var root: Node = scene_root if scene_root != null else owner
+	if root == null:
+		return
+	var deck_stat: Control = root.get_node_or_null(
+		"HUD/TopBar/Margin/HBox/CenterGroup/DeckStat"
+	) as Control
+	var discard_stat: Control = root.get_node_or_null(
+		"HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat"
+	) as Control
+	if deck_stat == null or discard_stat == null:
+		return
+	pile_viewer.setup(root, deck_stat, discard_stat)
 
 
 func _spawn_orb(parent: BoxContainer, unit: Unit, code: String, uui: UnitUI = null) -> MoxieOrbUI:

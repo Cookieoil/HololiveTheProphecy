@@ -401,6 +401,78 @@ msgctxt "ui.options.title"
 msgid "≡ SETTINGS"
 msgstr ""
 
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.close"
+msgid "Close"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.empty.deck"
+msgid "The draw pile is empty."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.empty.discard"
+msgid "The discard pile is empty."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.hint.deck"
+msgid "Cards left to draw, sorted by value - this is not the draw order."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.hint.discard"
+msgid "Cards played or discarded this cycle, most recent first."
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.summary"
+msgid "%d cards   •   %d Odd / %d Even"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.tab.deck"
+msgid "Deck (%d)"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.tab.discard"
+msgid "Discard (%d)"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.tag.even"
+msgid "Even"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.tag.odd"
+msgid "Odd"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.title.deck"
+msgid "DRAW PILE"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.pile_viewer.title.discard"
+msgid "DISCARD PILE"
+msgstr ""
+
 #. Interface label. Keep these tokens unchanged: %d %s
 #: Data/Localization/ui_strings.json
 msgctxt "ui.skill.header"

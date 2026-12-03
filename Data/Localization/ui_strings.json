@@ -33,6 +33,18 @@
 		"ui.skill.merge.double": "Double Merged (0 Act)",
 		"ui.skill.subtitle": "%s  •  %d Value",
 		"ui.skill.subtitle_bonus": "%s  •  %d (%d%+d) Value",
-		"ui.skill.no_description": "No description."
+		"ui.skill.no_description": "No description.",
+		"ui.pile_viewer.title.deck": "DRAW PILE",
+		"ui.pile_viewer.title.discard": "DISCARD PILE",
+		"ui.pile_viewer.tab.deck": "Deck (%d)",
+		"ui.pile_viewer.tab.discard": "Discard (%d)",
+		"ui.pile_viewer.hint.deck": "Cards left to draw, sorted by value - this is not the draw order.",
+		"ui.pile_viewer.hint.discard": "Cards played or discarded this cycle, most recent first.",
+		"ui.pile_viewer.empty.deck": "The draw pile is empty.",
+		"ui.pile_viewer.empty.discard": "The discard pile is empty.",
+		"ui.pile_viewer.summary": "%d cards   •   %d Odd / %d Even",
+		"ui.pile_viewer.tag.odd": "Odd",
+		"ui.pile_viewer.tag.even": "Even",
+		"ui.pile_viewer.close": "Close"
 	}
 }

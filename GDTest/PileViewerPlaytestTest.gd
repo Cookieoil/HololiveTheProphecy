@@ -1,0 +1,174 @@
+class_name PileViewerPlaytestTest
+extends GdUnitTestSuite
+## Locks the player's own route into the Deck / Discard pile viewer: mount the shipped scene,
+## then click the two top-bar stats with real pointer input and press Escape with real keys.
+##
+## Nothing here calls `open()` or `show_tab()` directly. The click goes through
+## Tools/UiInteractionDriver.gd (a real `InputEvent` at the coordinate a player aims at, read
+## back with `Viewport.gui_get_hovered_control()`), which is the only proof that the stat
+## widgets are reachable at all - they are HBoxContainers under a HudTooltip, not Buttons.
+
+const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+## A fixed seed, so the dealt hand and the piles are the same on every run.
+const SEED: int = 424242
+const MAX_WAIT_FRAMES: int = 900
+const SETTLE_FRAMES: int = 24
+## The intro, the deal and every reaction are animation-driven, and a headless run has no
+## vsync: at the real frame delta a tween would need thousands of frames of game time.
+const TIME_SCALE: float = 8.0
+## Throwaway consent / mix / bind files, so a gate run never overwrites a real answer.
+const CONSENT_PATH: String = "user://_pile_playtest_consent.json"
+const AUDIO_PATH: String = "user://_pile_playtest_audio.json"
+const HOTKEY_PATH: String = "user://_pile_playtest_hotkeys.json"
+const CONTROLLER_PATH: String = "user://_pile_playtest_controller.json"
+const LANGUAGE_PATH: String = "user://_pile_playtest_language.json"
+const DISPLAY_DIR: String = "user://_pile_playtest_display"
+
+var _scene: BattleScene
+var _driver: UiInteractionDriver
+
+
+func before_test() -> void:
+	Engine.time_scale = TIME_SCALE
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DISPLAY_DIR))
+
+
+func after_test() -> void:
+	Engine.time_scale = 1.0
+	AccessibilityProfile.reset()
+	for path: String in [CONSENT_PATH, AUDIO_PATH, HOTKEY_PATH, CONTROLLER_PATH, LANGUAGE_PATH]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_remove_tree(DISPLAY_DIR)
+
+
+func _remove_tree(path: String) -> void:
+	var global: String = ProjectSettings.globalize_path(path)
+	if not DirAccess.dir_exists_absolute(global):
+		return
+	for name: String in DirAccess.get_files_at(global):
+		DirAccess.remove_absolute(global.path_join(name))
+	for name: String in DirAccess.get_directories_at(global):
+		_remove_tree(path.path_join(name))
+	DirAccess.remove_absolute(global)
+
+
+func _open(viewer_enabled: bool) -> BattleScene:
+	TelemetryConsent.reset_launch_flag()
+	var packed: PackedScene = load(SCENE_PATH) as PackedScene
+	assert_object(packed).is_not_null()
+	if packed == null:
+		return null
+	var scene: BattleScene = packed.instantiate() as BattleScene
+	scene.fixed_seed_override = SEED
+	scene.consent_path_override = CONSENT_PATH
+	scene.audio_settings_path_override = AUDIO_PATH
+	scene.hotkey_settings_path_override = HOTKEY_PATH
+	scene.controller_settings_path_override = CONTROLLER_PATH
+	scene.language_settings_path_override = LANGUAGE_PATH
+	scene.display_settings_dir_override = DISPLAY_DIR
+	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, PileViewerBinding.FLAG_NAME: viewer_enabled}
+	add_child(scene)
+	auto_free(scene)
+	_scene = scene
+	_driver = UiInteractionDriver.for_scene(scene)
+	await _dismiss_consent()
+	await _wait_for_player_action()
+	await _frames(SETTLE_FRAMES)
+	return scene
+
+
+func _dismiss_consent() -> void:
+	if _scene.consent_popup == null or not _scene.consent_popup.is_open():
+		return
+	await _driver.click_control(_scene.consent_popup.decline_button)
+	await _frames(2)
+
+
+func _frames(count: int) -> void:
+	for i: int in range(count):
+		await get_tree().process_frame
+
+
+func _wait_for_player_action() -> void:
+	for i: int in range(MAX_WAIT_FRAMES):
+		var state: GameState = _scene.game_manager.state
+		if state != null and state.hand.size() > 0 and state.actions_left > 0:
+			return
+		await get_tree().process_frame
+
+
+# The stat widgets are scene nodes, not part of the viewer: resolved from the shipped path
+# so a rail rebuild cannot leave the test holding a freed copy.
+func _stat(scene: Node, node_name: String) -> Control:
+	var path: String = "HUD/TopBar/Margin/HBox/CenterGroup/%s" % node_name
+	return scene.get_node_or_null(path) as Control
+
+
+## The Deck stat opens the draw pile, the list is the deck's own size, and Escape closes it
+## again without leaking the press to the board behind the viewer.
+func test_the_deck_stat_opens_the_draw_pile_and_escape_closes_it() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = scene.game_manager.state
+	var popup: PileViewerPopup = scene.battle_overlay.pile_viewer.popup
+	assert_object(popup).is_not_null()
+	assert_bool(popup.is_open()).is_false()
+
+	var report: Dictionary = _driver.click_control(_stat(scene, "DeckStat"))
+	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
+	await _frames(SETTLE_FRAMES)
+
+	assert_bool(popup.is_open()).is_true()
+	assert_str(popup.current_tab_key()).is_equal(PileViewerPopup.TAB_DECK)
+	assert_int(popup.deck_grid.get_child_count()).is_equal(state.deck.size())
+	assert_str(popup.title_label.text).is_equal(PileViewerPopup.SOURCE_TITLE_DECK)
+
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_false()
+
+
+## The viewer is modal, so the other pile is reached from its own tab strip; the close
+## button is a real target the player can press.
+func test_the_discard_tab_switches_the_page_and_the_close_button_shuts_it() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = scene.game_manager.state
+	var popup: PileViewerPopup = scene.battle_overlay.pile_viewer.popup
+	assert_object(popup).is_not_null()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(_stat(scene, "DeckStat")))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_str(popup.current_tab_key()).is_equal(PileViewerPopup.TAB_DECK)
+
+	var discard_title: String = "Discard (%d)" % state.discard.size()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_tab(popup.tabs, discard_title))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_true()
+	assert_str(popup.current_tab_key()).is_equal(PileViewerPopup.TAB_DISCARD)
+	assert_int(popup.discard_grid.get_child_count()).is_equal(state.discard.size())
+	assert_str(popup.title_label.text).is_equal(PileViewerPopup.SOURCE_TITLE_DISCARD)
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.close_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_false()
+
+
+## The flag is the kill switch: off for this run, the stat keeps its tooltip but a click on
+## it does nothing at all and the pointer stays an arrow.
+func test_a_click_does_nothing_when_the_flag_is_off() -> void:
+	var scene: BattleScene = await _open(false)
+	var popup: PileViewerPopup = scene.battle_overlay.pile_viewer.popup
+	assert_object(popup).is_not_null()
+
+	var deck_stat: Control = _stat(scene, "DeckStat")
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(deck_stat))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_false()
+	assert_bool(scene.battle_overlay.pile_viewer.is_open()).is_false()
+	assert_int(int(deck_stat.mouse_default_cursor_shape)).is_equal(int(Control.CURSOR_ARROW))
+
+	for i: int in range(MAX_WAIT_FRAMES):
+		var state: GameState = _scene.game_manager.state
+		if state != null and state.hand.size() > 0 and state.actions_left > 0:
+			return
+		await get_tree().process_frame
