@@ -17,12 +17,12 @@ func _values(cards: Array[Card]) -> Array[int]:
 func test_the_draw_pile_reads_lowest_first_and_leaves_the_deck_alone() -> void:
 	Card.reset_id_counter()
 	var deck: Array[Card] = [Card.new(5), Card.new(2), Card.new(3), Card.new(2)]
-	var before: Array[int] = _values(deck)
+	var values_before: Array[int] = _values(deck)
 
 	var ordered: Array[Card] = PileSummary.ordered_deck(deck)
 
 	assert_array(_values(ordered)).contains_exactly([2, 2, 3, 5])
-	assert_array(_values(deck)).is_equal(before)
+	assert_array(_values(deck)).is_equal(values_before)
 	assert_int(ordered[0].id).is_less(ordered[1].id)
 
 

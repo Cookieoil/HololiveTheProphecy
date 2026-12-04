@@ -123,11 +123,11 @@ func test_the_flag_on_gives_each_stream_its_own_generator() -> void:
 
 func test_a_new_seed_reseeds_every_stream() -> void:
 	var state: GameState = _state(SEED, true)
-	var before: PackedStringArray = _intent_rolls(state, 3)
+	var rolls_before: PackedStringArray = _intent_rolls(state, 3)
 	state.set_run_seed(SEED + 1)
-	assert_str("|".join(_intent_rolls(state, 3))).is_not_equal("|".join(before))
+	assert_str("|".join(_intent_rolls(state, 3))).is_not_equal("|".join(rolls_before))
 	# And the original seed reproduces them, from a state that never drew in between.
-	assert_str("|".join(_intent_rolls(_state(SEED, true), 3))).is_equal("|".join(before))
+	assert_str("|".join(_intent_rolls(_state(SEED, true), 3))).is_equal("|".join(rolls_before))
 #endregion
 
 

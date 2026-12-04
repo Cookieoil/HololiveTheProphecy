@@ -170,21 +170,21 @@ func test_the_portrait_tool_asks_for_a_screen_shaped_window_and_a_reset() -> voi
 	if popup == null:
 		return
 	var display: DisplayOptionBinding = scene.display_options
-	var spy: SpyBackend = SpyBackend.new()
-	display.window_backend = spy
+	var spy_backend: SpyBackend = SpyBackend.new()
+	display.window_backend = spy_backend
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(popup.portrait_button))).is_true()
 
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.portrait_button))).is_true()
 	await _frames(SETTLE_FRAMES)
-	assert_array(spy.calls).contains_exactly([
+	assert_array(spy_backend.calls).contains_exactly([
 		"screen:0", "size:608x1080", "position:656,0",
 	])
 	assert_str(popup.display_label.text).contains("oversampling")
 
-	spy.calls.clear()
+	spy_backend.calls.clear()
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.reset_window_button))).is_true()
 	await _frames(SETTLE_FRAMES)
-	assert_array(spy.calls).contains_exactly([
+	assert_array(spy_backend.calls).contains_exactly([
 		"screen:0", "size:1280x720", "resizable:true",
 	])
 
@@ -288,6 +288,6 @@ func _remove_tree(path: String) -> void:
 	var global: String = ProjectSettings.globalize_path(path)
 	if not DirAccess.dir_exists_absolute(global):
 		return
-	for name: String in DirAccess.get_files_at(global):
-		DirAccess.remove_absolute(global.path_join(name))
+	for entry_name: String in DirAccess.get_files_at(global):
+		DirAccess.remove_absolute(global.path_join(entry_name))
 	DirAccess.remove_absolute(global)

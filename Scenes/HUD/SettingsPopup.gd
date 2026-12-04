@@ -278,32 +278,32 @@ func refresh_gameplay(settings: GameplaySettings) -> void:
 
 ## Shows or hides the General page's Gameplay group. The page's two halves ship behind
 ## their own staged flags, so one can be off while the other is on.
-func set_gameplay_group_visible(is_visible: bool) -> void:
+func set_gameplay_group_visible(shown: bool) -> void:
 	if general_view == null:
 		return
-	general_view.set_gameplay_visible(is_visible)
+	general_view.set_gameplay_visible(shown)
 
 
 ## Shows or hides the General page's language half.
-func set_language_group_visible(is_visible: bool) -> void:
+func set_language_group_visible(shown: bool) -> void:
 	if general_view == null:
 		return
-	general_view.set_language_visible(is_visible)
+	general_view.set_language_visible(shown)
 
 
 ## Hides or shows the Graphics and Accessibility pages. A staged flag that is off for
 ## this run leaves the options window exactly as it shipped, without the two new pages.
-func set_display_pages_visible(is_visible: bool) -> void:
-	_set_page_hidden(GraphicsTabView.TAB_TITLE, not is_visible)
-	_set_page_hidden(AccessibilityTabView.TAB_TITLE, not is_visible)
+func set_display_pages_visible(shown: bool) -> void:
+	_set_page_hidden(GraphicsTabView.TAB_TITLE, not shown)
+	_set_page_hidden(AccessibilityTabView.TAB_TITLE, not shown)
 
 
 ## Hides or shows the General page. A staged flag that is off for this run leaves the
 ## options window reading as it shipped, and the window moves off a hidden page so the
 ## strip never opens on a tab nobody can see.
-func set_general_tab_visible(is_visible: bool) -> void:
-	_set_page_hidden(GeneralTabView.TAB_TITLE, not is_visible)
-	if is_visible or _tabs == null:
+func set_general_tab_visible(shown: bool) -> void:
+	_set_page_hidden(GeneralTabView.TAB_TITLE, not shown)
+	if shown or _tabs == null:
 		return
 	if _tabs.get_tab_count() == 0 or not _tabs.is_tab_hidden(_tabs.current_tab):
 		return
@@ -693,12 +693,12 @@ func _build_footer() -> HBoxContainer:
 	return footer
 
 
-func _set_page_hidden(title: String, hidden: bool) -> void:
+func _set_page_hidden(title: String, hide_page: bool) -> void:
 	if _tabs == null:
 		return
 	for index: int in range(_tabs.get_tab_count()):
 		if _tabs.get_tab_title(index) == title:
-			_tabs.set_tab_hidden(index, hidden)
+			_tabs.set_tab_hidden(index, hide_page)
 			return
 
 

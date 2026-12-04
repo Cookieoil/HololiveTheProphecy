@@ -83,7 +83,7 @@ func test_escape_and_a_click_outside_dismiss_the_list_without_choosing() -> void
 	assert_object(option).is_not_null()
 	if option == null:
 		return
-	var before: String = scene.display_options.settings.aspect_ratio
+	var original_aspect: String = scene.display_options.settings.aspect_ratio
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(option))).is_true()
 	await _frames(2)
 	assert_bool(option.is_open()).is_true()
@@ -98,7 +98,7 @@ func test_escape_and_a_click_outside_dismiss_the_list_without_choosing() -> void
 	_driver.click_at(Vector2(4.0, 4.0))
 	await _frames(SETTLE_FRAMES)
 	assert_bool(option.is_open()).is_false()
-	assert_str(scene.display_options.settings.aspect_ratio).is_equal(before)
+	assert_str(scene.display_options.settings.aspect_ratio).is_equal(original_aspect)
 
 
 ## A pad or a keyboard reaches the list without a pointer: the arrows walk the highlight and the
@@ -197,9 +197,9 @@ func _remove_tree(path: String) -> void:
 	var global: String = ProjectSettings.globalize_path(path)
 	if not DirAccess.dir_exists_absolute(global):
 		return
-	for name: String in DirAccess.get_files_at(global):
-		DirAccess.remove_absolute(global.path_join(name))
-	for name: String in DirAccess.get_directories_at(global):
-		_remove_tree(path.path_join(name))
+	for entry_name: String in DirAccess.get_files_at(global):
+		DirAccess.remove_absolute(global.path_join(entry_name))
+	for entry_name: String in DirAccess.get_directories_at(global):
+		_remove_tree(path.path_join(entry_name))
 	DirAccess.remove_absolute(global)
 

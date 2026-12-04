@@ -112,8 +112,8 @@ func _known_large_files() -> PackedStringArray:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(BASELINE_PATH))
 	if not (parsed is Dictionary):
 		return result
-	var root: Dictionary = parsed
-	var mapping: Variant = root.get("files")
+	var baseline: Dictionary = parsed
+	var mapping: Variant = baseline.get("files")
 	if not (mapping is Dictionary):
 		return result
 	var files: Dictionary = mapping

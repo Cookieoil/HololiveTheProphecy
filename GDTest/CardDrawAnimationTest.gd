@@ -168,19 +168,19 @@ func test_set_hand_reuses_the_cards_already_in_the_row() -> void:
 	var bar: HandBar = _make_hand_bar()
 	var hand: Array[Card] = [Card.new(2), Card.new(3), Card.new(5)]
 	bar.set_hand(hand)
-	var before: Array[CardUI] = _row(bar)
-	assert_int(before.size()).is_equal(3)
+	var first_row: Array[CardUI] = _row(bar)
+	assert_int(first_row.size()).is_equal(3)
 
 	# This refresh runs twice per turn (show_game_state, then
 	# show_hand_and_resources) and after every action: it must never tear the row
 	# down, or a deal in flight and a hover would both be lost.
 	bar.set_hand(hand)
 
-	var after: Array[CardUI] = _row(bar)
-	assert_int(after.size()).is_equal(3)
-	for index: int in before.size():
-		assert_object(after[index]).is_same(before[index])
-		assert_bool(after[index].is_drawing()).is_true()
+	var second_row: Array[CardUI] = _row(bar)
+	assert_int(second_row.size()).is_equal(3)
+	for index: int in first_row.size():
+		assert_object(second_row[index]).is_same(first_row[index])
+		assert_bool(second_row[index].is_drawing()).is_true()
 
 
 func test_set_hand_only_deals_the_new_cards() -> void:

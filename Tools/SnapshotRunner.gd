@@ -86,10 +86,8 @@ var _failures: PackedStringArray = PackedStringArray()
 
 #region Lifecycle Methods
 func _ready() -> void:
-	_output_abs = ProjectSettings.globalize_path(_output_dir())
-	var err: Error = DirAccess.make_dir_recursive_absolute(_output_abs)
-	if err != OK:
-		push_error("[snapshots] cannot create %s (%s)" % [_output_abs, error_string(err)])
+	_output_abs = ReportsDir.prepare(_output_dir())
+	if _output_abs.is_empty():
 		get_tree().quit(1)
 		return
 	await _capture()
@@ -377,7 +375,7 @@ func _capture_pile_viewer(scene: BattleScene) -> void:
 func _drive_shield_gain(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return
-	ui.unit.gain_shield(maxi(2, ui.unit.max_hp / 3))
+	ui.unit.gain_shield(maxi(2, int(float(ui.unit.max_hp) / 3.0)))
 
 
 func _drive_heal_and_badges(ui: UnitUI) -> void:
@@ -396,7 +394,7 @@ func _drive_damage_chip(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return
 	ui.hit_flash_delay = BAR_HIT_DELAY
-	ui.unit.take_damage(maxi(1, ui.unit.current_hp / 4))
+	ui.unit.take_damage(maxi(1, int(float(ui.unit.current_hp) / 4.0)))
 
 
 # Kills the model without going through `take_damage()`, so the battle scene never reacts

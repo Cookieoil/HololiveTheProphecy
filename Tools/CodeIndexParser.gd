@@ -286,8 +286,10 @@ static func parse_scene(res_path: String, text: String) -> Dictionary:
 			current_node = {}
 			continue
 		if not current_node.is_empty() and line.begins_with("script ="):
-			var reference: String = extract_between(line, "ExtResource(\"", "\")")
-			current_node["script"] = dict_string(resources_by_id, reference, reference)
+			var ext_resource_id: String = extract_between(line, "ExtResource(\"", "\")")
+			current_node["script"] = dict_string(
+				resources_by_id, ext_resource_id, ext_resource_id
+			)
 	var root_name: String = ""
 	var root_type: String = ""
 	var root_script: String = ""

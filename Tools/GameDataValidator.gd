@@ -341,18 +341,18 @@ func _require_effect_keys(effect: Dictionary, context: String) -> void:
 
 
 
-func _validate_skills(skills: Dictionary) -> void:
-	if skills.is_empty():
+func _validate_skills(skill_entries: Dictionary) -> void:
+	if skill_entries.is_empty():
 		return
-	print("checking %d skill(s)" % skills.size())
+	print("checking %d skill(s)" % skill_entries.size())
 	var effect_id_owners: Dictionary = {}
-	for skill_key: Variant in skills.keys():
+	for skill_key: Variant in skill_entries.keys():
 		var skill_id: String = str(skill_key)
 		var context: String = "skills.json '%s'" % skill_id
 		_skill_ids[skill_id] = true
 		if not _is_snake_case_id(skill_id):
 			warn("%s: id is not lower snake_case" % context)
-		var entry_raw: Variant = skills[skill_key]
+		var entry_raw: Variant = skill_entries[skill_key]
 		if not (entry_raw is Dictionary):
 			fail("%s: must be an object (found %s)" % [context, type_name(entry_raw)])
 			continue
@@ -700,15 +700,15 @@ func _validate_waves(waves_json: Dictionary) -> void:
 	if waves_json.is_empty():
 		return
 	_warn_unknown_keys(waves_json, PackedStringArray(["waves"]), "waves.json", PackedStringArray())
-	var waves: Array = _array_field(waves_json, "waves", "waves.json", true)
-	if waves.is_empty():
+	var wave_entries: Array = _array_field(waves_json, "waves", "waves.json", true)
+	if wave_entries.is_empty():
 		if waves_json.has("waves"):
 			fail("waves.json: 'waves' must hold at least one wave")
 		return
-	print("checking %d wave(s)" % waves.size())
-	for index: int in waves.size():
+	print("checking %d wave(s)" % wave_entries.size())
+	for index: int in wave_entries.size():
 		var context: String = "waves.json wave[%d]" % index
-		var wave_raw: Variant = waves[index]
+		var wave_raw: Variant = wave_entries[index]
 		if not (wave_raw is Dictionary):
 			fail("%s: must be an object (found %s)" % [context, type_name(wave_raw)])
 			continue
@@ -718,13 +718,13 @@ func _validate_waves(waves_json: Dictionary) -> void:
 			var wave_index: int = _int_field(wave, "wave_index", context, index, false)
 			if wave_index != index:
 				warn("%s: 'wave_index' is %d but it sits at position %d (DataLoader uses array order)" % [context, wave_index, index])
-		var enemies: Array = _array_field(wave, "enemies", context, true)
-		if enemies.is_empty():
+		var enemy_entries: Array = _array_field(wave, "enemies", context, true)
+		if enemy_entries.is_empty():
 			if wave.has("enemies"):
 				fail("%s: 'enemies' is empty (the wave would be cleared instantly)" % context)
 			continue
-		for enemy_index: int in enemies.size():
-			_validate_wave_enemy(context, enemies[enemy_index], enemy_index)
+		for enemy_index: int in enemy_entries.size():
+			_validate_wave_enemy(context, enemy_entries[enemy_index], enemy_index)
 
 
 func _validate_wave_enemy(wave_context: String, item_raw: Variant, index: int) -> void:
@@ -841,14 +841,14 @@ func _validate_config_allies(config_json: Dictionary) -> void:
 	if not config_json.has("allies"):
 		fail("config.json: missing required 'allies' (the starting team)")
 		return
-	var allies: Array = _array_field(config_json, "allies", "config.json", true)
-	if allies.is_empty():
+	var ally_entries: Array = _array_field(config_json, "allies", "config.json", true)
+	if ally_entries.is_empty():
 		fail("config.json: 'allies' must name at least one unit")
 		return
 	var seen: Dictionary = {}
-	for index: int in allies.size():
+	for index: int in ally_entries.size():
 		var context: String = "config.json allies[%d]" % index
-		var ally_raw: Variant = allies[index]
+		var ally_raw: Variant = ally_entries[index]
 		if not (ally_raw is String):
 			fail("%s: must be a string unit id (found %s)" % [context, type_name(ally_raw)])
 			continue

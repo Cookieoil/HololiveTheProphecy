@@ -119,13 +119,13 @@ func _init(path: String = DEFAULT_PATH) -> void:
 
 
 #region Public Methods
-## The language the selector draws at `index`, or the shipped one for an index that is
+## The language the selector draws at `row_index`, or the shipped one for an index that is
 ## not in the list. The dropdown reports a position and the record stores a locale, so
 ## this is the one translation between the two.
-static func locale_at(index: int) -> String:
-	if index < 0 or index >= ALL_LOCALES.size():
+static func locale_at(row_index: int) -> String:
+	if row_index < 0 or row_index >= ALL_LOCALES.size():
 		return DEFAULT_LOCALE
-	return ALL_LOCALES[index]
+	return ALL_LOCALES[row_index]
 
 
 ## The English name of a locale, so a hand-edited file cannot make the selector read out

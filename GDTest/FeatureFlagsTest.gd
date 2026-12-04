@@ -68,8 +68,8 @@ func test_bucketing_is_deterministic_and_in_range() -> void:
 
 func test_a_flag_spreads_across_buckets() -> void:
 	var on: int = 0
-	for seed: int in range(1000):
-		if FeatureFlags.bucket_for(str(seed), "staged_half") < 50:
+	for run_seed: int in range(1000):
+		if FeatureFlags.bucket_for(str(run_seed), "staged_half") < 50:
 			on += 1
 	# A 50% bucket over 1000 runs must land near half; a hash that collapsed to one
 	# bucket would show up here instead of only in the production numbers.
@@ -97,8 +97,8 @@ func test_an_unknown_flag_is_off() -> void:
 
 func test_a_half_rollout_is_on_for_roughly_half_the_seeds() -> void:
 	var on: int = 0
-	for seed: int in range(200):
-		if FeatureFlags.is_active(FeatureFlags.evaluate(_definitions(), {}, str(seed)), "staged_half"):
+	for run_seed: int in range(200):
+		if FeatureFlags.is_active(FeatureFlags.evaluate(_definitions(), {}, str(run_seed)), "staged_half"):
 			on += 1
 	assert_bool(on > 50 and on < 150).is_true()
 

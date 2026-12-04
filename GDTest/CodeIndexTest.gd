@@ -55,11 +55,11 @@ func _member_doc_fixture() -> String:
 	])
 
 
-func _function_named(info: Dictionary, name: String) -> Dictionary:
+func _function_named(info: Dictionary, function_name: String) -> Dictionary:
 	for entry: Variant in CodeIndexParser.dict_array(info, "functions"):
 		if entry is Dictionary:
 			var record: Dictionary = entry
-			if CodeIndexParser.dict_string(record, "name") == name:
+			if CodeIndexParser.dict_string(record, "name") == function_name:
 				return record
 	return {}
 

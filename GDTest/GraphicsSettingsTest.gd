@@ -28,10 +28,10 @@ func _remove_tree(path: String) -> void:
 	var global: String = ProjectSettings.globalize_path(path)
 	if not DirAccess.dir_exists_absolute(global):
 		return
-	for name: String in DirAccess.get_files_at(global):
-		DirAccess.remove_absolute(global.path_join(name))
-	for name: String in DirAccess.get_directories_at(global):
-		_remove_tree(path.path_join(name))
+	for entry_name: String in DirAccess.get_files_at(global):
+		DirAccess.remove_absolute(global.path_join(entry_name))
+	for entry_name: String in DirAccess.get_directories_at(global):
+		_remove_tree(path.path_join(entry_name))
 	DirAccess.remove_absolute(global)
 
 
@@ -213,12 +213,12 @@ func test_the_primary_row_stores_the_primary_choice() -> void:
 ## Picking the row the record already follows is not a move, so it must not raise the countdown
 ## that asks a player to judge a window which did not change.
 func test_picking_the_monitor_the_record_already_follows_is_not_a_change() -> void:
-	var before: Dictionary = {
+	var previous: Dictionary = {
 		"display_index": GraphicsSettings.DISPLAY_INDEX_PRIMARY, "fullscreen": false,
 	}
-	var after: Dictionary = {"display_index": 1, "fullscreen": false}
-	assert_bool(GraphicsSettings.is_display_mode_change(before, after, 2, 1)).is_false()
-	assert_bool(GraphicsSettings.is_display_mode_change(before, after, 2, 0)).is_true()
+	var current: Dictionary = {"display_index": 1, "fullscreen": false}
+	assert_bool(GraphicsSettings.is_display_mode_change(previous, current, 2, 1)).is_false()
+	assert_bool(GraphicsSettings.is_display_mode_change(previous, current, 2, 0)).is_true()
 
 
 func test_a_snapshot_rolls_every_edit_back() -> void:
@@ -241,41 +241,41 @@ func test_a_snapshot_rolls_every_edit_back() -> void:
 ## somewhere the player cannot see or reach it, so each has to reach the countdown on its own.
 func test_every_display_mode_field_is_a_change_that_has_to_be_confirmed() -> void:
 	var settings: GraphicsSettings = _new_settings()
-	var before: Dictionary = settings.to_dict()
+	var previous: Dictionary = settings.to_dict()
 	settings.fullscreen = not settings.fullscreen
-	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_true()
-	settings.apply_dict(before)
+	assert_bool(GraphicsSettings.is_display_mode_change(previous, settings.to_dict())).is_true()
+	settings.apply_dict(previous)
 	settings.display_index = 1
-	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_true()
-	settings.apply_dict(before)
+	assert_bool(GraphicsSettings.is_display_mode_change(previous, settings.to_dict())).is_true()
+	settings.apply_dict(previous)
 	settings.resolution = Vector2i(1600, 900)
-	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_true()
-	settings.apply_dict(before)
+	assert_bool(GraphicsSettings.is_display_mode_change(previous, settings.to_dict())).is_true()
+	settings.apply_dict(previous)
 	settings.aspect_ratio = GraphicsSettings.ASPECT_CLASSIC
-	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_true()
+	assert_bool(GraphicsSettings.is_display_mode_change(previous, settings.to_dict())).is_true()
 
 
 ## Drawing options cannot hide the window - a wrong VSync, frame cap or MSAA level still
 ## leaves the picture - so they must not interrupt the player with a countdown either.
 func test_a_rendering_option_is_not_a_display_mode_change() -> void:
 	var settings: GraphicsSettings = _new_settings()
-	var before: Dictionary = settings.to_dict()
+	var previous: Dictionary = settings.to_dict()
 	settings.vsync_mode = GraphicsSettings.VSYNC_OFF
 	settings.fps_limit = 30
 	settings.msaa = GraphicsSettings.MSAA_8X
 	settings.window_resizing = false
-	assert_bool(GraphicsSettings.is_display_mode_change(before, settings.to_dict())).is_false()
-	assert_bool(GraphicsSettings.is_display_mode_change(before, before)).is_false()
+	assert_bool(GraphicsSettings.is_display_mode_change(previous, settings.to_dict())).is_false()
+	assert_bool(GraphicsSettings.is_display_mode_change(previous, previous)).is_false()
 
 
 ## A record written on a two-monitor desktop still names monitor 2 after the second screen is
 ## unplugged. The page clamps its dropdown to the monitors that exist, so comparing the saved
 ## index as-is would raise a countdown for an edit that never touched the monitor.
 func test_an_unplugged_monitor_does_not_read_as_a_move() -> void:
-	var before: Dictionary = {"display_index": 1, "fullscreen": false}
-	var after: Dictionary = before.duplicate()
-	after["display_index"] = 0
-	assert_bool(GraphicsSettings.is_display_mode_change(before, after, 1)).is_false()
-	assert_bool(GraphicsSettings.is_display_mode_change(before, after, 2)).is_true()
-	assert_bool(GraphicsSettings.is_display_mode_change(before, after)).is_true()
+	var previous: Dictionary = {"display_index": 1, "fullscreen": false}
+	var current: Dictionary = previous.duplicate()
+	current["display_index"] = 0
+	assert_bool(GraphicsSettings.is_display_mode_change(previous, current, 1)).is_false()
+	assert_bool(GraphicsSettings.is_display_mode_change(previous, current, 2)).is_true()
+	assert_bool(GraphicsSettings.is_display_mode_change(previous, current)).is_true()
 

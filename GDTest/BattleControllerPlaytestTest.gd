@@ -110,12 +110,12 @@ func test_steam_input_locks_every_chip_and_says_so() -> void:
 	assert_bool(view.steam_status_label.text.contains("Steam Input")).is_true()
 
 	for action_id: String in ControllerSettings.ACTIONS:
-		var chip: Button = view.binding_for(action_id)
-		assert_object(chip).is_not_null()
-		assert_bool(chip.disabled).is_true()
+		var locked_chip: Button = view.binding_for(action_id)
+		assert_object(locked_chip).is_not_null()
+		assert_bool(locked_chip.disabled).is_true()
 
-	var chip: Button = view.binding_for(ControllerSettings.ACTION_CONFIRM)
-	_driver.click_control(chip)
+	var confirm_chip: Button = view.binding_for(ControllerSettings.ACTION_CONFIRM)
+	_driver.click_control(confirm_chip)
 	await _frames(4)
 	assert_bool(view.is_capturing()).is_false()
 
@@ -240,8 +240,8 @@ func _remove_tree(path: String) -> void:
 	var global: String = ProjectSettings.globalize_path(path)
 	if not DirAccess.dir_exists_absolute(global):
 		return
-	for name: String in DirAccess.get_files_at(global):
-		DirAccess.remove_absolute(global.path_join(name))
-	for name: String in DirAccess.get_directories_at(global):
-		_remove_tree(path.path_join(name))
+	for entry_name: String in DirAccess.get_files_at(global):
+		DirAccess.remove_absolute(global.path_join(entry_name))
+	for entry_name: String in DirAccess.get_directories_at(global):
+		_remove_tree(path.path_join(entry_name))
 	DirAccess.remove_absolute(global)

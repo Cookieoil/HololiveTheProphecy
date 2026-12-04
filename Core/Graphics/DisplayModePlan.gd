@@ -118,52 +118,64 @@ static func window_aspect(mode: String) -> Window.ContentScaleAspect:
 	return Window.CONTENT_SCALE_ASPECT_KEEP
 
 
-## A window of `wanted` cut down to fit `usable`, scaled on both axes by the same factor so
+## A window of `wanted` cut down to fit `bounds`, scaled on both axes by the same factor so
 ## the window keeps the shape of the frame it shows. Clamping each axis on its own handed a
 ## 1600x900 window a 1080x900 slot on a portrait monitor - a window that was no longer 16:9
 ## and so got its picture resampled at two different ratios.
-static func fit_in_monitor(wanted: Vector2i, usable: Rect2i) -> Vector2i:
-	var size: Vector2i = Vector2i(maxi(wanted.x, 1), maxi(wanted.y, 1))
-	if usable.size.x <= 0 or usable.size.y <= 0:
-		return size
+static func fit_in_monitor(wanted: Vector2i, bounds: Rect2i) -> Vector2i:
+	var window_size: Vector2i = Vector2i(maxi(wanted.x, 1), maxi(wanted.y, 1))
+	if bounds.size.x <= 0 or bounds.size.y <= 0:
+		return window_size
 	var ratio: float = minf(
-		minf(float(usable.size.x) / float(size.x), float(usable.size.y) / float(size.y)), 1.0
+		minf(
+			float(bounds.size.x) / float(window_size.x),
+			float(bounds.size.y) / float(window_size.y)
+		),
+		1.0
 	)
 	if ratio >= 1.0:
-		return size
-	return Vector2i(maxi(roundi(float(size.x) * ratio), 1), maxi(roundi(float(size.y) * ratio), 1))
+		return window_size
+	return Vector2i(
+		maxi(roundi(float(window_size.x) * ratio), 1),
+		maxi(roundi(float(window_size.y) * ratio), 1)
+	)
 
 
-## A window of `size` centred inside `usable`. A monitor left of the primary one has a
+## A window of `window_size` centred inside `bounds`. A monitor left of the primary one has a
 ## negative origin, which is exactly where unsigned arithmetic puts the window off the screen.
-static func centre(size: Vector2i, usable: Rect2i) -> Vector2i:
-	return usable.position + (usable.size - size) / 2
+## The halving is written in floats and truncated back to an integer, so the platform split
+## reads as the deliberate centring it is rather than as an accidental integer division.
+static func centre(window_size: Vector2i, bounds: Rect2i) -> Vector2i:
+	var slack: Vector2i = bounds.size - window_size
+	return bounds.position + Vector2i(
+		int(float(slack.x) / 2.0), int(float(slack.y) / 2.0)
+	)
 
 
-## The nearest origin inside `usable` for a window of `size`. A window dragged onto a narrower
-## monitor keeps its size and place until the player lets go, and by then part of it - often
-## its title bar - can be outside the screen it is on.
-static func clamp_origin(origin: Vector2i, size: Vector2i, usable: Rect2i) -> Vector2i:
-	if usable.size.x <= 0 or usable.size.y <= 0:
+## The nearest origin inside `bounds` for a window of `window_size`. A window dragged onto a
+## narrower monitor keeps its size and place until the player lets go, and by then part of it -
+## often its title bar - can be outside the screen it is on.
+static func clamp_origin(origin: Vector2i, window_size: Vector2i, bounds: Rect2i) -> Vector2i:
+	if bounds.size.x <= 0 or bounds.size.y <= 0:
 		return origin
-	var margin := Vector2i(
-		maxi(usable.size.x - size.x, 0), maxi(usable.size.y - size.y, 0)
+	var margin: Vector2i = Vector2i(
+		maxi(bounds.size.x - window_size.x, 0), maxi(bounds.size.y - window_size.y, 0)
 	)
 	return Vector2i(
-		clampi(origin.x, usable.position.x, usable.position.x + margin.x),
-		clampi(origin.y, usable.position.y, usable.position.y + margin.y)
+		clampi(origin.x, bounds.position.x, bounds.position.x + margin.x),
+		clampi(origin.y, bounds.position.y, bounds.position.y + margin.y)
 	)
 
 
-## A screen-shaped window that fits `usable` - what the debug tools open to reproduce a
+## A screen-shaped window that fits `bounds` - what the debug tools open to reproduce a
 ## vertical monitor on a landscape one, where a real one to drag onto is not available.
-static func portrait_window(usable: Rect2i) -> Vector2i:
-	if usable.size.y <= 0:
+static func portrait_window(bounds: Rect2i) -> Vector2i:
+	if bounds.size.y <= 0:
 		return Vector2i(roundi(1920.0 * PORTRAIT_RATIO), 1920)
-	var height: int = usable.size.y
+	var height: int = bounds.size.y
 	var width: int = roundi(float(height) * PORTRAIT_RATIO)
-	if usable.size.x > 0 and width > usable.size.x:
-		width = usable.size.x
+	if bounds.size.x > 0 and width > bounds.size.x:
+		width = bounds.size.x
 		height = roundi(float(width) / PORTRAIT_RATIO)
 	return Vector2i(maxi(width, 1), maxi(height, 1))
 

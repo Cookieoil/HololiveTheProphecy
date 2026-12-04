@@ -139,9 +139,9 @@ func test_an_unanswered_change_reverts_itself_when_the_countdown_runs_out() -> v
 	# One second of the countdown is one second fewer on the label the player reads. The clock
 	# has already been running while the frames settled, so the expected value is read back
 	# from it rather than assumed.
-	var before: float = dialog.remaining_seconds()
+	var seconds_before: float = dialog.remaining_seconds()
 	dialog.advance(1.0)
-	assert_str(dialog.countdown_label.text).is_equal("Reverting in %d s" % int(ceilf(before - 1.0)))
+	assert_str(dialog.countdown_label.text).is_equal("Reverting in %d s" % int(ceilf(seconds_before - 1.0)))
 
 	dialog.advance(LONG_DURATION)
 	await _frames(SETTLE_FRAMES)
@@ -288,8 +288,8 @@ func _remove_tree(path: String) -> void:
 	var global: String = ProjectSettings.globalize_path(path)
 	if not DirAccess.dir_exists_absolute(global):
 		return
-	for name: String in DirAccess.get_files_at(global):
-		DirAccess.remove_absolute(global.path_join(name))
-	for name: String in DirAccess.get_directories_at(global):
-		_remove_tree(path.path_join(name))
+	for entry_name: String in DirAccess.get_files_at(global):
+		DirAccess.remove_absolute(global.path_join(entry_name))
+	for entry_name: String in DirAccess.get_directories_at(global):
+		_remove_tree(path.path_join(entry_name))
 	DirAccess.remove_absolute(global)

@@ -30,7 +30,7 @@ func _make_unit(display_name: String, is_enemy: bool) -> Unit:
 func _make_block(action: String, value: int) -> EffectBlock:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = DataLoader.ACTION_MAP[action]
-	block.value_source = DataLoader.VALUE_SOURCE_MAP["fixed"]
+	block.value_source = DataLoader.VALUE_SOURCE_MAP["fixed"] as EffectBlock.ValueSource
 	block.fixed_amount = value
 	block.target_mode = EffectBlock.TargetMode.CACHED
 	return block

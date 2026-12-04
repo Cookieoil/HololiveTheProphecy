@@ -65,8 +65,7 @@ var _shots: PackedStringArray = PackedStringArray()
 
 #region Lifecycle Methods
 func _ready() -> void:
-	_output_abs = ProjectSettings.globalize_path(_arg_value(ARG_OUTPUT_DIR, OUTPUT_DIR))
-	DirAccess.make_dir_recursive_absolute(_output_abs)
+	_output_abs = ReportsDir.prepare(_arg_value(ARG_OUTPUT_DIR, OUTPUT_DIR))
 	_scene = _open_scene()
 	if _scene == null:
 		_finish()
@@ -157,12 +156,12 @@ func _run_smoke() -> void:
 	await _run_dump()
 
 
-func _record(name: String, ok: bool, detail: String) -> void:
-	_steps.append({"step": name, "ok": ok, "detail": detail})
+func _record(step_name: String, ok: bool, detail: String) -> void:
+	_steps.append({"step": step_name, "ok": ok, "detail": detail})
 	if ok:
-		print("[playtest] ok   %s %s" % [name, detail])
+		print("[playtest] ok   %s %s" % [step_name, detail])
 		return
-	push_error("[playtest] FAIL %s %s" % [name, detail])
+	push_error("[playtest] FAIL %s %s" % [step_name, detail])
 
 
 func _fail(message: String) -> void:
@@ -170,10 +169,10 @@ func _fail(message: String) -> void:
 	push_error("[playtest] %s" % message)
 
 
-func _check(name: String, report: Dictionary) -> bool:
+func _check(step_name: String, report: Dictionary) -> bool:
 	var ok: bool = UiInteractionDriver.report_ok(report)
 	if not ok:
-		_record(name, false, UiInteractionDriver.report_reason(report))
+		_record(step_name, false, UiInteractionDriver.report_reason(report))
 	return ok
 
 
@@ -643,25 +642,25 @@ func _do_tab(step: Dictionary) -> void:
 
 
 func _do_key(step: Dictionary) -> void:
-	var name: String = str(step.get("key", ""))
-	var key: Key = _keycode(name)
+	var key_name: String = str(step.get("key", ""))
+	var key: Key = _keycode(key_name)
 	if int(key) == 0:
-		_record("key %s" % name, false, "unknown key name")
+		_record("key %s" % key_name, false, "unknown key name")
 		return
 	_driver.press_key(key)
 	await _frames(SETTLE_FRAMES)
-	_record("key %s" % name, true, "")
+	_record("key %s" % key_name, true, "")
 
 
-func _keycode(name: String) -> Key:
-	var found: int = OS.find_keycode_from_string(name)
-	if found == 0 and name.length() == 1:
-		return name.to_upper().unicode_at(0) as Key
+func _keycode(key_name: String) -> Key:
+	var found: int = OS.find_keycode_from_string(key_name)
+	if found == 0 and key_name.length() == 1:
+		return key_name.to_upper().unicode_at(0) as Key
 	return found as Key
 
 
-func _record_report(name: String, report: Dictionary) -> void:
-	_record(name, UiInteractionDriver.report_ok(report), UiInteractionDriver.report_reason(report))
+func _record_report(step_name: String, report: Dictionary) -> void:
+	_record(step_name, UiInteractionDriver.report_ok(report), UiInteractionDriver.report_reason(report))
 
 
 func _resolve(text: String) -> Control:
@@ -709,10 +708,10 @@ func _quick_cast_for(action_id: String) -> Control:
 	return _scene.settings_popup.hotkeys_view.quick_cast_for(action_id)
 
 
-func _popup_of(name: String) -> Control:
-	if name == "SettingsPopup":
+func _popup_of(popup_name: String) -> Control:
+	if popup_name == "SettingsPopup":
 		return _scene.settings_popup
-	if name == "DebugMenuPopup":
+	if popup_name == "DebugMenuPopup":
 		return _scene.debug_menu
 	return null
 
@@ -721,18 +720,18 @@ func _field_of(text: String) -> Control:
 	var parts: PackedStringArray = text.trim_prefix("field:").split(":", false)
 	if parts.size() != 2:
 		return null
-	var owner: Control = _popup_of(parts[0])
-	if owner == null:
+	var host_control: Control = _popup_of(parts[0])
+	if host_control == null:
 		return null
 	# A dotted path walks into a public widget's own public widget - `graphics_view
 	# .fullscreen_check` - so a scenario can reach one control on one page without spelling
 	# out a node path that any layout change would break.
-	var raw: Variant = owner
-	for name: String in parts[1].split(".", false):
+	var raw: Variant = host_control
+	for property_name: String in parts[1].split(".", false):
 		if not raw is Object:
 			return null
 		var host: Object = raw
-		raw = host.get(name)
+		raw = host.get(property_name)
 	if raw is Control:
 		var control: Control = raw
 		return control
@@ -768,11 +767,11 @@ func _settings_widget(widgets: Dictionary, bus: String) -> Control:
 	return null
 
 
-func _tabs_of(name: String) -> TabContainer:
-	var owner: Control = _popup_of(name)
-	if owner == null:
+func _tabs_of(popup_name: String) -> TabContainer:
+	var host_control: Control = _popup_of(popup_name)
+	if host_control == null:
 		return null
-	for node: Node in owner.find_children("*", "TabContainer", true, false):
+	for node: Node in host_control.find_children("*", "TabContainer", true, false):
 		return node as TabContainer
 	return null
 
@@ -851,10 +850,10 @@ func _script_path(path: String) -> String:
 	return "res://" + path
 
 
-func _arg_value(name: String, fallback: String) -> String:
+func _arg_value(flag_name: String, fallback: String) -> String:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	for index: int in range(args.size()):
-		if args[index] == name and index + 1 < args.size():
+		if args[index] == flag_name and index + 1 < args.size():
 			return args[index + 1]
 	return fallback
 

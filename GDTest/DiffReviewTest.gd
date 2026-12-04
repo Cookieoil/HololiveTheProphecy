@@ -820,14 +820,14 @@ func test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() ->
 	assert_bool(_rules(covered).has("assertionless_test")).is_false()
 
 
-# A diff that adds `added` to one script, with `before` as the line above it.
-func _comment_fixture(added: String, before: String = " pass") -> String:
+# A diff that adds `added` to one script, with `previous_line` as the line above it.
+func _comment_fixture(added: String, previous_line: String = " pass") -> String:
 	return "\n".join([
 		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
 		"--- a/Scenes/Thing.gd",
 		"+++ b/Scenes/Thing.gd",
 		"@@ -10,1 +10,2 @@",
-		before,
+		previous_line,
 		"+" + added,
 		"",
 	])

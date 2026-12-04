@@ -238,9 +238,9 @@ func _apply_monitors(monitors: Array[Vector2i], primary_screen: int) -> void:
 func _monitor_title(index: int, monitors: Array[Vector2i], primary_screen: int) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	if index >= 0 and index < monitors.size():
-		var size: Vector2i = monitors[index]
-		if size.x > 0 and size.y > 0:
-			parts.append("%d x %d" % [size.x, size.y])
+		var monitor_size: Vector2i = monitors[index]
+		if monitor_size.x > 0 and monitor_size.y > 0:
+			parts.append("%d x %d" % [monitor_size.x, monitor_size.y])
 	if index == primary_screen:
 		parts.append("Primary")
 	if parts.is_empty():

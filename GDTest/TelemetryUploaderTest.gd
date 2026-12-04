@@ -142,12 +142,12 @@ func _sent_events(body: String) -> Array:
 	return listed
 
 
-func _has_header(headers: PackedStringArray, name: String, value: String) -> bool:
+func _has_header(headers: PackedStringArray, header_name: String, value: String) -> bool:
 	for header: String in headers:
 		var parts: PackedStringArray = header.split(":", true, 1)
 		if parts.size() < 2:
 			continue
-		if parts[0].strip_edges().to_lower() == name.to_lower() \
+		if parts[0].strip_edges().to_lower() == header_name.to_lower() \
 				and parts[1].strip_edges() == value:
 			return true
 	return false

@@ -133,7 +133,7 @@ func draw(canvas: Control, unit: Unit) -> void:
 	var px: float = inner.size.x / maxf(1.0, _display_max_cap)
 	_draw_bar_segments(canvas, unit, inner, px)
 	_draw_bar_ticks(canvas, inner, px)
-	_draw_damage_preview(canvas, unit, inner, px)
+	_draw_damage_preview(canvas, inner, px)
 
 
 ## Starts a fresh binding for `unit`: the bar is filled from the model, and nothing of a
@@ -623,7 +623,7 @@ func _get_tick_step(effective_max: float) -> float:
 		return 100.0
 
 
-func _draw_damage_preview(canvas: Control, unit: Unit, inner: Rect2, px: float) -> void:
+func _draw_damage_preview(canvas: Control, inner: Rect2, px: float) -> void:
 	if _preview.is_empty() or _was_dead:
 		return
 	var bands: Dictionary[String, float] = preview_bands(_preview)

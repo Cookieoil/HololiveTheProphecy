@@ -126,10 +126,8 @@ class ProbeRow extends RefCounted:
 
 #region Lifecycle Methods
 func _ready() -> void:
-	_output_abs = ProjectSettings.globalize_path(_arg(ARG_OUTPUT_DIR, OUTPUT_DIR))
-	var err: Error = DirAccess.make_dir_recursive_absolute(_output_abs)
-	if err != OK:
-		push_error("[font-probe] cannot create %s (%s)" % [_output_abs, error_string(err)])
+	_output_abs = ReportsDir.prepare(_arg(ARG_OUTPUT_DIR, OUTPUT_DIR))
+	if _output_abs.is_empty():
 		get_tree().quit(1)
 		return
 	_build_sample()
@@ -138,16 +136,16 @@ func _ready() -> void:
 #endregion
 
 #region Private Methods
-func _arg(name: String, fallback: String) -> String:
+func _arg(flag_name: String, fallback: String) -> String:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	for i: int in range(args.size()):
-		if args[i] == name and i + 1 < args.size():
+		if args[i] == flag_name and i + 1 < args.size():
 			return args[i + 1]
 	return fallback
 
 
-func _has_arg(name: String) -> bool:
-	return OS.get_cmdline_user_args().has(name)
+func _has_arg(flag_name: String) -> bool:
+	return OS.get_cmdline_user_args().has(flag_name)
 
 
 func _scales() -> Array[float]:

@@ -45,8 +45,8 @@ State:
 Public API:
 - L96-100 `refresh(settings: LanguageSettings) -> void` — Pushes a record into the controls without emitting any change signal.
 - L108-114 `refresh_gameplay(settings: GameplaySettings) -> void` — Pushes the gameplay record into its gauge without emitting any change signal. Every stop is written rather than only the chosen one, because the stops are a But…
-- L119-122 `set_language_visible(is_visible: bool) -> void` — Shows or hides the language half of the page. A staged flag that is off leaves the page's other group where it was, so the tab still opens on something a player…
-- L126-129 `set_gameplay_visible(is_visible: bool) -> void` — Shows or hides the gameplay half of the page.
+- L119-122 `set_language_visible(shown: bool) -> void` — Shows or hides the language half of the page. A staged flag that is off leaves the page's other group where it was, so the tab still opens on something a player…
+- L126-129 `set_gameplay_visible(shown: bool) -> void` — Shows or hides the gameplay half of the page.
 
 Private:
 - L88-91 `_init`
