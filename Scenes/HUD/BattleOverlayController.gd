@@ -140,7 +140,6 @@ func _click_with_panel_open(click: InputEventMouseButton) -> void:
 		_pin_inspection()
 
 
-
 func _handle_escape(key: InputEventKey) -> bool:
 	if key.keycode != KEY_ESCAPE:
 		return false
@@ -331,9 +330,8 @@ func clear_enemy_intent_previews() -> void:
 			uui.set_intent_ult_warning(false)
 
 
-## The battle is over: the rails are combat chrome, so they step off stage and
-## leave the battlefield - and the result cutscene - alone on screen. Awaited by
-## the caller, so the stage is clear before the cutscene starts.
+## The battle is over: the rails are combat chrome, so they step off stage and leave the battlefield
+## - and the result cutscene - alone on screen. The caller awaits this, so the stage is clear first.
 func retreat_for_result() -> void:
 	if pile_viewer != null:
 		pile_viewer.close_if_open()
@@ -348,8 +346,7 @@ func retreat_for_result() -> void:
 	await tween.finished
 
 
-## Exposes the shared skill callout so tooling (the UI snapshot runner) can render a
-## populated tooltip without synthesising mouse hover.
+## Exposes the shared skill callout, so tooling (the snapshot runner) can render a populated one.
 func get_skill_tooltip() -> SkillTooltipPopup:
 	return _tooltip
 
@@ -359,9 +356,13 @@ func get_keyword_stack() -> KeywordTooltipStack:
 	return _keyword_stack
 
 
-## Repaints every widget this controller mounts from the accessibility profile, so a
-## contrast or motion switch in the options window reaches the board behind it instead
-## of waiting for the next wave to rebuild the rails.
+## The callout's own state: what is open, what is pinned, and where the pointer report left the words.
+func get_inspection() -> TooltipInspectionState:
+	return _inspection
+
+
+## Repaints every widget this controller mounts from the accessibility profile, so a contrast
+## or motion switch in the options window reaches the board behind it, not the next wave.
 func refresh_accessibility() -> void:
 	for uui: UnitUI in _units_to_ui.values():
 		if _is_live_unit_ui(uui):

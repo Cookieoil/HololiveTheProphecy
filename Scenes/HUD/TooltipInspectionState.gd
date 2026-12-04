@@ -99,6 +99,12 @@ func set_body_hovered(value: bool) -> void:
 	_body = value
 
 
+## Whether the pointer is on those words, as the last report left it. The release path reads the
+## same flag, so a test can prove the pointer's own report arrived.
+func is_body_hovered() -> bool:
+	return _body
+
+
 ## The pointer is on (or off) the keyword card the callout chained.
 func set_sub_tooltip_hovered(value: bool) -> void:
 	_sub_tooltip = value

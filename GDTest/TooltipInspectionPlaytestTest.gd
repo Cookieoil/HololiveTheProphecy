@@ -376,6 +376,38 @@ func test_escape_puts_a_tapped_terms_card_away_with_the_kit() -> void:
 	await _frames(3)
 	assert_bool(stack.is_open()).is_false()
 	assert_bool(tooltip.visible).is_false()
+
+
+## The release a card gets when a reader walks off the words rests on one thing the label cannot be
+## asked for: its own report. So the pointer has to reach the state machine from a real move, and
+## leave it again from a real move away. What that report does to a hovered card is pinned in
+## GDTest/TooltipInspectionStateTest; this is the wiring in the shipped scene.
+func test_the_pointer_feed_reports_the_words_and_the_move_off_them() -> void:
+	var scene: BattleScene = await _open()
+	var ally: Control = _first_ally(scene)
+	assert_object(ally).is_not_null()
+	if ally == null:
+		return
+	var tooltip: SkillTooltipPopup = scene.battle_overlay.get_skill_tooltip()
+	var inspection: TooltipInspectionState = scene.battle_overlay.get_inspection()
+	assert_object(tooltip).is_not_null()
+	assert_object(inspection).is_not_null()
+	if tooltip == null or inspection == null:
+		return
+
+	_driver.click_at(ally.get_global_rect().get_center())
+	await _frames(3)
+	assert_bool(tooltip.visible).is_true()
+	assert_bool(inspection.is_body_hovered()).is_false()
+
+	_driver.move_to(_body_rect(tooltip).get_center())
+	await _frames(3)
+	assert_bool(inspection.is_body_hovered()).is_true()
+
+	_driver.move_to(OFF_BOARD)
+	await _frames(3)
+	assert_bool(inspection.is_body_hovered()).is_false()
+	assert_bool(tooltip.visible).is_true()
 #endregion
 
 
