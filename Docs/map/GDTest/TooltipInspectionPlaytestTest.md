@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/TooltipInspectionPlaytestTest.gd` — `class_name TooltipInspectionPlaytestTest` extends `GdUnitTestSuite`
 
-`464` lines · [back to the map](../../CODEBASE_MAP.md)
+`467` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drives the player's own route through the shipped scene for the skill callout: what opens it, what keeps it on screen while it is being read, and what puts it a…
 
@@ -35,21 +35,21 @@ Public API:
 - L178-210 `test_holding_the_board_pins_the_callout_until_a_tap_outside() -> void` — A finger has no hover, so a press held on the board pins the callout: it then survives the pointer leaving every surface, and a tap outside is what puts it - an…
 - L216-239 `test_escape_dismisses_a_pinned_callout() -> void` — The same dismiss from a keyboard: Escape releases the pin, so a pad or a keyboard player is never left with a panel only a pointer can clear - and the key is sw…
 - L246-275 `test_a_held_card_opens_a_callout_that_never_freezes() -> void` — A held card opens a callout that is read-only: the pointer is pinning the button, so the panel must never freeze and must never sit between the card and the all…
-- L283-314 `test_hovering_an_ally_opens_its_kit_without_a_card() -> void` — An ally's two skills are only readable while a card is held over it, which is the hole this closes: a hover on the unit itself opens its kit, and the words insi…
-- L319-346 `test_clicking_an_ally_pins_its_kit_until_dismissed() -> void` — A click on the unit is the pin, so the panel survives the pointer leaving it - the gesture a finger and a pad can make, where a hover is not one.
+- L283-319 `test_a_click_on_an_ally_opens_its_kit_and_a_passing_hover_opens_nothing() -> void` — An ally's two skills are only readable while a card is held over it, which is the hole this closes. They arrive on a click rather than under a passing pointer:…
+- L325-349 `test_a_clicked_kit_survives_the_pointer_leaving_until_escape() -> void` — The pin is what makes the kit readable at all: the pointer has to leave the ally to reach the panel's own words, so a panel that closed on that walk would expla…
 
 Private:
-- L351-373 `_open`
-- L376-380 `_dismiss_consent`
-- L383-388 `_wait_for_player_action`
-- L391-393 `_frames`
-- L398-401 `_wait_seconds`
-- L404-409 `_body_rect`
-- L416-427 `_tap_a_term`
-- L430-435 `_first_ally`
-- L438-443 `_enemy_orb`
-- L446-450 `_card_at`
-- L453-461 `_remove_tree`
+- L354-376 `_open`
+- L379-383 `_dismiss_consent`
+- L386-391 `_wait_for_player_action`
+- L394-396 `_frames`
+- L401-404 `_wait_seconds`
+- L407-412 `_body_rect`
+- L419-430 `_tap_a_term`
+- L433-438 `_first_ally`
+- L441-446 `_enemy_orb`
+- L449-453 `_card_at`
+- L456-464 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, CardUI, GameState, KeywordGlossary, KeywordTooltipStack, MoxieOrbUI, SkillPreviewFormatter, SkillTooltipPopup, TelemetryConsent, TooltipInspectionState, UiInteractionDriver, UnitUI
 Used by: —

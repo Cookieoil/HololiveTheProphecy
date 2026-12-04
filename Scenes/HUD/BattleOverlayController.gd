@@ -10,7 +10,7 @@ const RAIL_RETREAT_TIME: float = 0.22
 
 var icon_catalog: CardIconCatalog
 var tooltip_icon_catalog: TooltipIconCatalog
-var game_manager: Node # GameManager
+var game_manager: Node
 ## The Deck / Discard pile viewer: two top-bar stats that open a read-only card list.
 ## Built here rather than in BattleScene, which is already at its size ceiling; the
 ## top bar is this controller's chrome, so the viewer belongs with it.
@@ -32,8 +32,8 @@ var _inspection: TooltipInspectionState = TooltipInspectionState.new()
 # the terms actually inspected are ever on screen.
 var _chain: Array[Dictionary] = []
 
-var _orbs_by_unit: Dictionary[Unit, MoxieOrbUI] = {} # Unit -> MoxieOrbUI
-var _units_to_ui: Dictionary[Unit, UnitUI] = {}      # Unit -> UnitUI
+var _orbs_by_unit: Dictionary[Unit, MoxieOrbUI] = {}
+var _units_to_ui: Dictionary[Unit, UnitUI] = {}
 var _current_ally_units: Array[Unit] = []
 var _current_enemy_units: Array[Unit] = []
 
@@ -42,7 +42,6 @@ var _enemies_row: Control
 var _player_input_enabled: bool = false
 var _auto_sync_queued: bool = false
 var _finger_down: bool = false
-# Where the pointer last was, as the events reported it.
 var _pointer: Vector2 = Vector2.ZERO
 var _pointer_seen: bool = false
 var _escape_swallowed: bool = false
@@ -115,19 +114,27 @@ func _input(event: InputEvent) -> void:
 		_handle_click(event as InputEventMouseButton)
 
 
-# A click on the anchor pins, a click off it puts a pinned panel away: a finger has no hover.
+# A click is what asks for an ally's kit: it is far too much text to flash under a passing pointer,
+# and it opens pinned so the walk from the unit into the panel cannot take it away.
 func _handle_click(click: InputEventMouseButton) -> void:
 	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if not _inspection.is_open():
+		_open_ally_kit_at(click.position)
 		return
-	if _inspection.is_locked():
-		if not _pointer_on_panels(click.position):
-			_dismiss_inspection()
-		return
+	_click_with_panel_open(click)
+
+
+func _click_with_panel_open(click: InputEventMouseButton) -> void:
 	if _inspection.is_drag or _target_prompt_pending():
 		return
-	if _pointer_on_anchor(click.position):
+	if _pointer_on_panels(click.position):
+		return
+	if _open_ally_kit_at(click.position):
+		return
+	if _inspection.is_locked():
+		_dismiss_inspection()
+	elif _pointer_on_anchor(click.position):
 		_pin_inspection()
 
 
@@ -146,17 +153,16 @@ func _handle_escape(key: InputEventKey) -> bool:
 	return true
 
 
-# Runs before the open check: a touch press that is about to open the panel has to arm the hold.
 func _handle_touch(touch: InputEventScreenTouch) -> void:
 	_finger_down = touch.pressed
 	if not _inspection.is_open():
 		return
-	if touch.pressed and _inspection.is_locked() and not _pointer_on_panels(touch.position):
-		_dismiss_inspection()
-	elif touch.pressed:
-		_inspection.begin_hold()
-	else:
+	if not touch.pressed:
 		_inspection.cancel_hold()
+	elif not _inspection.is_locked():
+		_inspection.begin_hold()
+	elif not _pointer_on_panels(touch.position) and not _pointer_on_ally(touch.position):
+		_dismiss_inspection()
 
 
 func _pointer_on_panels(point: Vector2) -> bool:
@@ -170,6 +176,12 @@ func _pointer_on_panels(point: Vector2) -> bool:
 
 func _pointer_on_anchor(point: Vector2) -> bool:
 	return _anchor_rect.has_area() and _anchor_rect.has_point(point)
+
+
+# A tap on the unit its own kit describes is not a dismissal: the emulated press that follows it
+# is what keeps the panel there.
+func _pointer_on_ally(point: Vector2) -> bool:
+	return AllyKitHitTest.ally_under(_units_to_ui, point) != null
 
 
 # `target_candidates` is BattleScene's, and non-empty only while that click is a prompt's answer.
@@ -681,10 +693,9 @@ func _bind_unit_ui(uui: UnitUI) -> void:
 		uui.intent_hover_started.connect(_on_unit_intent_hover_started)
 	if uui.has_signal("intent_hover_ended") and not uui.intent_hover_ended.is_connected(_on_unit_intent_hover_ended):
 		uui.intent_hover_ended.connect(_on_unit_intent_hover_ended)
-	if not uui.mouse_entered.is_connected(_on_ally_hover_started.bind(uui)):
-		uui.mouse_entered.connect(_on_ally_hover_started.bind(uui))
-	if not uui.mouse_exited.is_connected(_on_ally_hover_ended.bind(uui)):
-		uui.mouse_exited.connect(_on_ally_hover_ended.bind(uui))
+	# The hand is the whole of what a pointer has to learn here: an ally carries no hover callout.
+	if uui.unit.is_ally:
+		uui.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 func _get_state() -> GameState:
 	if game_manager != null and is_instance_valid(game_manager):
@@ -730,18 +741,27 @@ func _on_unit_card_hover_ended(unit: Unit) -> void:
 
 # An ally's kit is only readable with a card held over it otherwise. The enemy side keeps its
 # intent badge, whose hover already explains the slot a roll is about to fire.
-func _on_ally_hover_started(uui: UnitUI) -> void:
-	if not _is_live_unit_ui(uui) or not uui.unit.is_ally or get_viewport().gui_is_dragging():
+func _open_ally_kit(uui: UnitUI) -> void:
+	if not _is_live_unit_ui(uui) or not uui.unit.is_ally:
 		return
 	var orb: MoxieOrbUI = _get_valid_orb(uui.unit)
 	var data := SkillPreviewFormatter.build_ally_skills_data(
 		uui.unit, _get_state(), tooltip_icon_catalog, orb.badge_code if orb != null else ""
 	)
 	_begin_inspection(data, uui.get_global_rect(), false)
+	_pin_inspection()
 
 
-func _on_ally_hover_ended(_uui: UnitUI) -> void:
-	_inspection.set_anchor_hovered(false)
+# True when a click landed on an ally and its kit is now the open panel.
+func _open_ally_kit_at(point: Vector2) -> bool:
+	if get_viewport().gui_is_dragging() or _target_prompt_pending():
+		return false
+	var uui: UnitUI = AllyKitHitTest.ally_under(_units_to_ui, point)
+	var hovered: Control = get_viewport().gui_get_hovered_control()
+	if not AllyKitHitTest.is_aimed_at(uui, hovered):
+		return false
+	_open_ally_kit(uui)
+	return true
 
 
 func _on_unit_intent_hover_started(unit: Unit, anchor_rect: Rect2) -> void:

@@ -84,6 +84,8 @@ static func build_card_on_ally_data(
 ## No card is being played here, so `[Value]` keeps its own words instead of printing a number
 ## no card has decided yet: the footer points at the drag preview, which is where a card's own
 ## value is shown. `badge_code` is the rail's A1/A2/A3, matching the Ultimate callout's header.
+## Nothing is listed that the two slot headings do not already say - the panel is opened by a
+## click, so every line it carries is a line the player asked to read.
 static func build_ally_skills_data(
 	ally: Unit,
 	state: GameState,
@@ -113,10 +115,9 @@ static func build_ally_skills_data(
 
 	return {
 		"header": header,
-		"subtitle": "Odd cards use Skill 1, even cards use Skill 2.",
 		"categories": PackedStringArray(),
 		"body": _linked_body(state, blocks),
-		"footer": "[color=%s]Hold a card over this ally to see it with that card's value.[/color]" % COL_MUTED,
+		"footer": "[color=%s]Hold a card over an ally to see its value.[/color]" % COL_MUTED,
 		"accent": Color(0.49, 0.83, 0.99),
 		"keywords": keywords,
 	}

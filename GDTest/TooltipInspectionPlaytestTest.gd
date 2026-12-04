@@ -278,9 +278,9 @@ func test_a_held_card_opens_a_callout_that_never_freezes() -> void:
 
 #region An ally's own kit
 ## An ally's two skills are only readable while a card is held over it, which is the hole this
-## closes: a hover on the unit itself opens its kit, and the words inside it are the ones that
-## open a card. Nothing is listed up front here either.
-func test_hovering_an_ally_opens_its_kit_without_a_card() -> void:
+## closes. They arrive on a click rather than under a passing pointer: a kit is far too much text
+## to flash over the board because the mouse crossed an ally on its way to the hand.
+func test_a_click_on_an_ally_opens_its_kit_and_a_passing_hover_opens_nothing() -> void:
 	var scene: BattleScene = await _open()
 	var ally: Control = _first_ally(scene)
 	assert_object(ally).is_not_null()
@@ -295,9 +295,14 @@ func test_hovering_an_ally_opens_its_kit_without_a_card() -> void:
 
 	assert_object(_driver.hover_control(ally)).is_not_null()
 	await _frames(SETTLE_FRAMES)
+	assert_bool(tooltip.visible).is_false()
+
+	_driver.click_at(ally.get_global_rect().get_center())
+	await _frames(3)
 	assert_bool(tooltip.visible).is_true()
-	assert_bool(stack.is_open()).is_false()
 	assert_bool(tooltip.is_interactive()).is_true()
+	assert_bool(tooltip.is_locked()).is_true()
+	assert_bool(stack.is_open()).is_false()
 
 	_driver.move_to(_body_rect(tooltip).get_center())
 	await _wait_seconds(GRACE * 4.0 + 0.12)
@@ -314,9 +319,10 @@ func test_hovering_an_ally_opens_its_kit_without_a_card() -> void:
 	assert_bool(stack.is_open()).is_false()
 
 
-## A click on the unit is the pin, so the panel survives the pointer leaving it - the gesture a
-## finger and a pad can make, where a hover is not one.
-func test_clicking_an_ally_pins_its_kit_until_dismissed() -> void:
+## The pin is what makes the kit readable at all: the pointer has to leave the ally to reach the
+## panel's own words, so a panel that closed on that walk would explain nothing. Escape is the way
+## out, and it is the only one a keyboard has.
+func test_a_clicked_kit_survives_the_pointer_leaving_until_escape() -> void:
 	var scene: BattleScene = await _open()
 	var ally: Control = _first_ally(scene)
 	assert_object(ally).is_not_null()
@@ -327,23 +333,20 @@ func test_clicking_an_ally_pins_its_kit_until_dismissed() -> void:
 	if tooltip == null:
 		return
 
-	assert_object(_driver.hover_control(ally)).is_not_null()
-	await _frames(SETTLE_FRAMES)
-	assert_bool(tooltip.visible).is_true()
-	assert_bool(tooltip.is_locked()).is_false()
-
 	_driver.click_at(ally.get_global_rect().get_center())
 	await _frames(3)
+	assert_bool(tooltip.visible).is_true()
 	assert_bool(tooltip.is_locked()).is_true()
 
 	_driver.move_to(OFF_BOARD)
 	await _wait_seconds(GRACE * 4.0 + 0.12)
 	assert_bool(tooltip.visible).is_true()
 
-	_driver.click_at(OFF_BOARD)
+	_driver.press_key(KEY_ESCAPE)
 	await _frames(3)
 	assert_bool(tooltip.visible).is_false()
 	assert_bool(tooltip.is_locked()).is_false()
+	assert_bool(scene.settings_popup.is_open()).is_false()
 #endregion
 
 
