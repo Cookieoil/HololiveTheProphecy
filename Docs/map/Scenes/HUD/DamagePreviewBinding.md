@@ -31,6 +31,6 @@ Private:
 - L139-140 `_active`
 
 Uses: Card, CombatDamagePreview, EnemyIntent, FeatureFlags, GameState, SkillData, Unit, UnitUI
-Used by: GDTest/HudTooltipOverlayPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd
+Used by: GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd
 Loads: —
 

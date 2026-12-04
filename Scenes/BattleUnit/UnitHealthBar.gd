@@ -203,6 +203,31 @@ func trigger_death_shatter(canvas_size: Vector2) -> void:
 				_shatter_shards.append(_make_shard(rng, row, col, cell, center, half_w))
 
 
+## The two bands one projected row covers, in model HP, ready for `_bar_rect()`.
+##
+## `CombatDamagePreview` hands back the *projected* value - `hp` is what the target is
+## left with and `hp_damage` is what it took - so the drained band runs from the
+## projected HP up to the live HP the bar is still showing. Taking `hp_damage` off
+## `hp` again would draw the drain past the hit instead of over it, and a lethal row
+## would come out empty. Returns `{}` when the row takes nothing.
+## @param row - one row from CombatDamagePreview.preview()
+## @return `{hp_from, hp_to, shield_from, shield_to}`
+static func preview_bands(row: Dictionary) -> Dictionary[String, float]:
+	var hp_after: float = maxf(0.0, _number_of(row, "hp"))
+	var shield_after: float = maxf(0.0, _number_of(row, "shield"))
+	var hp_lost: float = maxf(0.0, _number_of(row, "hp_damage"))
+	var shield_lost: float = maxf(0.0, _number_of(row, "shield_damage"))
+	if hp_lost <= 0.0 and shield_lost <= 0.0:
+		return {}
+	var hp_before: float = hp_after + hp_lost
+	return {
+		"hp_from": hp_after,
+		"hp_to": hp_before,
+		"shield_from": shield_after,
+		"shield_to": shield_after + shield_lost,
+	}
+
+
 ## Lays the loss a hover is projecting over the live segments, and keeps it there until the
 ## skill resolves or the pointer leaves. `preview` is one row from CombatDamagePreview.
 ## @param preview - `{hp, shield, hp_damage, shield_damage, is_lethal, is_true_damage,
@@ -601,11 +626,9 @@ func _get_tick_step(effective_max: float) -> float:
 func _draw_damage_preview(canvas: Control, unit: Unit, inner: Rect2, px: float) -> void:
 	if _preview.is_empty() or _was_dead:
 		return
-	var max_hp: float = maxf(1.0, float(unit.max_hp))
-	var hp_now: float = clampf(_preview_float("hp", float(unit.current_hp)), 0.0, max_hp)
-	var shield_now: float = maxf(0.0, _preview_float("shield", float(unit.shield)))
-	var hp_after: float = maxf(0.0, hp_now - _preview_float("hp_damage", 0.0))
-	var shield_after: float = maxf(0.0, shield_now - _preview_float("shield_damage", 0.0))
+	var bands: Dictionary[String, float] = preview_bands(_preview)
+	if bands.is_empty():
+		return
 	var lethal: bool = _preview_flag("is_lethal")
 	var pulse: float = 0.85 if AccessibilityProfile.reduce_flashes \
 		else 0.55 + 0.2 * (0.5 + 0.5 * sin(_preview_pulse))
@@ -613,14 +636,18 @@ func _draw_damage_preview(canvas: Control, unit: Unit, inner: Rect2, px: float) 
 	var ink: Color = PREVIEW_LETHAL_INK if lethal else (
 		PREVIEW_TRUE_INK if _preview_flag("is_true_damage") else PREVIEW_DAMAGE_INK
 	)
-	var hp_rect: Rect2 = _bar_rect(inner, px, hp_after, hp_now)
-	canvas.draw_rect(hp_rect, Color(ink.r, ink.g, ink.b, pulse * 0.55), true)
-	_draw_preview_hatch(canvas, hp_rect)
+	var hp_to: float = bands["hp_to"]
+	var hp_rect: Rect2 = _bar_rect(inner, px, bands["hp_from"], hp_to)
+	if hp_rect.size.x > 0.0:
+		canvas.draw_rect(hp_rect, Color(ink.r, ink.g, ink.b, pulse * 0.55), true)
+		_draw_preview_hatch(canvas, hp_rect)
 	if lethal:
 		canvas.draw_rect(inner, Color(ink.r, ink.g, ink.b, pulse * 0.85), false, 1.5)
 
-	if shield_now > shield_after + 0.01:
-		var sh_rect: Rect2 = _bar_rect(inner, px, hp_now + shield_after, hp_now + shield_now)
+	var shield_from: float = bands["shield_from"]
+	var shield_to: float = bands["shield_to"]
+	if shield_to > shield_from + 0.01:
+		var sh_rect: Rect2 = _bar_rect(inner, px, hp_to + shield_from, hp_to + shield_to)
 		canvas.draw_rect(
 			sh_rect,
 			Color(PREVIEW_SHIELD_INK.r, PREVIEW_SHIELD_INK.g, PREVIEW_SHIELD_INK.b, 0.72),
@@ -660,4 +687,15 @@ func _preview_float(key: String, fallback: float) -> float:
 		var float_value: float = raw
 		return float_value
 	return fallback
+
+
+static func _number_of(row: Dictionary, key: String) -> float:
+	var raw: Variant = row.get(key, 0)
+	if raw is int:
+		var int_value: int = raw
+		return float(int_value)
+	if raw is float:
+		var float_value: float = raw
+		return float_value
+	return 0.0
 #endregion

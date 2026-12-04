@@ -10,6 +10,6 @@ Public API:
 - L15-16 `get_description() -> String` — Auto-description for inspectat	ion/debug
 
 Uses: SkillContext
-Used by: GDTest/AllyKitTest.gd, GDTest/BattleEndTest.gd, GDTest/CombatDamagePreviewTest.gd, GDTest/DeterminismTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Managers/GameManager.gd, Skills/CombatDamagePreview.gd, Skills/EffectBlock.gd, Skills/KeywordGlossary.gd, Skills/SkillData.gd, Skills/SkillPreviewFormatter.gd
+Used by: GDTest/AllyKitTest.gd, GDTest/BattleEndTest.gd, GDTest/CombatDamagePreviewTest.gd, GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/DeterminismTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, GDTest/UnitHealthBarTest.gd, Managers/GameManager.gd, Skills/CombatDamagePreview.gd, Skills/EffectBlock.gd, Skills/KeywordGlossary.gd, Skills/SkillData.gd, Skills/SkillPreviewFormatter.gd
 Loads: —
 

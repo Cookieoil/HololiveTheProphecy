@@ -58,6 +58,6 @@ Private:
 - L297-331 `_draw`
 
 Uses: AccessibilityProfile, CardIconCatalog
-Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd
+Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd
 Loads: —
 

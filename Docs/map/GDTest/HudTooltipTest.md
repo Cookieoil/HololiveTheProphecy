@@ -1,9 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/HudTooltipTest.gd` — `class_name HudTooltipTest` extends `GdUnitTestSuite`
 
-`444` lines · [back to the map](../../CODEBASE_MAP.md)
+`544` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the top-bar hover tooltips (HudTooltip) and the slab they are drawn on (the project theme in UiTheme.tres, which also carries the interface's font chain).…
+
+Sections: Keyword stack placement
 
 Constants:
 - L15 `SCENE_PATH: String`
@@ -14,6 +16,8 @@ Constants:
 - L23 `THEME_TYPE: String = "TooltipPanel"` — Theme type and item the engine's tooltip popup asks for its background.
 - L24 `THEME_ITEM: String = "panel"`
 - L26 `TOOLTIP_WIDGETS: Array[String] = [` — Top-bar widgets that must show a hover tooltip, in bar order.
+- L446 `STACK_CALLOUT: Rect2`
+- L447 `STACK_CARDS: Array = [`
 
 Public API:
 - L90-113 `test_the_callout_builds_one_slot_per_line_of_text() -> void`
@@ -34,6 +38,11 @@ Public API:
 - L384-418 `test_the_keyword_stack_builds_one_card_per_entry() -> void` — A chained card draws its own title and body, so the stack reads as a footnote to the callout rather than a second copy of it.
 - L423-434 `test_the_keyword_stack_never_takes_the_pointer() -> void` — The stack is opened *by* a hover, so neither it nor its cards may take that hover away from the widget it is describing.
 - L438-442 `test_the_keyword_stack_closes_when_there_is_nothing_to_say() -> void` — Nothing to explain closes the stack instead of leaving an empty slab on the board.
+- L461-471 `test_the_stack_docks_away_from_the_callout() -> void` — The stack belongs on the far side of the callout from the anchor, so a hover never covers the sentence it is explaining.
+- L476-481 `test_the_stack_flips_when_the_window_edge_is_closer_than_a_card() -> void` — A callout against the right edge has no room on its far side, so the stack flips back to the near side rather than running off the window.
+- L486-497 `test_the_stack_stays_inside_the_window() -> void` — Wherever the callout sits, the stack stays inside the window with its own margin - the same flip-to-fit rule the callout uses, because the two are read together…
+- L502-511 `test_showing_again_replaces_the_old_cards() -> void` — A second hover rebuilds the column instead of appending to the last one, so a skill that names one term cannot leave the previous skill's cards behind.
+- L516-533 `test_the_stack_follows_the_high_contrast_palette() -> void` — High-contrast text lifts the card's slate and its ink, so the glossary stays as readable as the rest of the interface for a player who asked for it.
 
 Private:
 - L41-44 `_make_content`
@@ -41,8 +50,10 @@ Private:
 - L61-67 `_labels`
 - L71-76 `_tooltip_slab`
 - L84-87 `_make_callout`
+- L453-456 `_make_stack`
+- L536-541 `_card_box`
 
-Uses: DebugMenuPopup, HudTooltip, HudTooltipOverlay, KeywordTooltipStack, SkillTooltipPopup
+Uses: AccessibilityProfile, DebugMenuPopup, HudTooltip, HudTooltipOverlay, KeywordTooltipStack, SkillTooltipPopup
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://Scenes/HUD/HudTooltip.gd, res://Scenes/HUD/UiTheme.tres
 

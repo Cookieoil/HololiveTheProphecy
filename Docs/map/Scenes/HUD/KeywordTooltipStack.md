@@ -55,6 +55,6 @@ Private:
 - L266-269 `_kill_tween`
 
 Uses: AccessibilityProfile, LethalPreviewBadge, TooltipIconCatalog, TooltipIconEntry
-Used by: GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, Scenes/HUD/BattleOverlayController.gd
+Used by: GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, Scenes/HUD/BattleOverlayController.gd
 Loads: —
 

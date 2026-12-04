@@ -36,6 +36,6 @@ Private:
 - L421-426 `_keywords`
 
 Uses: Card, EffectBlock, EnemyIntent, FeatureFlags, GameState, KeywordGlossary, SkillData, SkillEffect, TooltipIconCatalog, TranslationLoader, Unit
-Used by: GDTest/AllyKitTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/TooltipIconCatalogTest.gd, Scenes/HUD/BattleOverlayController.gd
+Used by: GDTest/AllyKitTest.gd, GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/TooltipIconCatalogTest.gd, Scenes/HUD/BattleOverlayController.gd
 Loads: res://Data/json/skills.json.
 

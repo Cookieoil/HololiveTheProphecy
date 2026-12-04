@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitHealthBar.gd` — `class_name UnitHealthBar` extends `RefCounted`
 
-`665` lines · [back to the map](../../../CODEBASE_MAP.md)
+`702` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the HP / shield bar of one `UnitUI`: the display lag behind the model, the damage chip, the shield flash, the dynamic bar scale, the death shatter and ever…
 
@@ -52,43 +52,44 @@ State:
 - L69 `_shatter_shards: Array[Dictionary] = []`
 - L71 `_preview: Dictionary = {}`
 - L72 `_preview_pulse: float = 0.0`
-- L73 `_preview_badge: LethalPreviewBadge = LethalPreviewBadge.new()`
 
 Public API:
-- L88-122 `step(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> Dictionary` — One frame of the bar. `delays` carries the two reaction delays the owner reads off the sprite (`hit_flash` for a hit, `death` for the death visual) and `canvas_…
-- L127-137 `draw(canvas: Control, unit: Unit) -> void` — Draws the bar into `canvas`, which is the whole of `HealthShieldContainer/BarCanvas`. A dead unit draws only the shatter: there is no bar left to show.
-- L142-156 `reset(unit: Unit) -> void` — Starts a fresh binding for `unit`: the bar is filled from the model, and nothing of a previous life (shards, a pending death, hits still in flight) survives.
-- L162-172 `record_damage(hp_lost: int, shield_lost: int, delay: float) -> bool` — The model already changed: hold the bar at its pre-hit values until the hit animation connects, then drop everything in one go. Returns false when there is noth…
-- L177-180 `clear_pending_hits() -> void` — Drops every hit that has not landed yet, so a death or a reset cannot leave the bar showing a value the unit no longer has.
-- L186-204 `trigger_death_shatter(canvas_size: Vector2) -> void` — Fills the bar with shards of itself, thrown outwards from the split, and starts the shatter clock. The scatter comes from a generator re-seeded here, so the sam…
-- L211-212 `set_damage_preview(preview: Dictionary) -> void` — Lays the loss a hover is projecting over the live segments, and keeps it there until the skill resolves or the pointer leaves. `preview` is one row from CombatD…
-- L216-218 `clear_damage_preview() -> void` — Drops the projection, so the bar reads as the board actually is again.
-- L222-223 `has_damage_preview() -> bool` — True while a projected loss is drawn on this bar.
+- L87-121 `step(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> Dictionary` — One frame of the bar. `delays` carries the two reaction delays the owner reads off the sprite (`hit_flash` for a hit, `death` for the death visual) and `canvas_…
+- L126-136 `draw(canvas: Control, unit: Unit) -> void` — Draws the bar into `canvas`, which is the whole of `HealthShieldContainer/BarCanvas`. A dead unit draws only the shatter: there is no bar left to show.
+- L141-155 `reset(unit: Unit) -> void` — Starts a fresh binding for `unit`: the bar is filled from the model, and nothing of a previous life (shards, a pending death, hits still in flight) survives.
+- L161-171 `record_damage(hp_lost: int, shield_lost: int, delay: float) -> bool` — The model already changed: hold the bar at its pre-hit values until the hit animation connects, then drop everything in one go. Returns false when there is noth…
+- L176-179 `clear_pending_hits() -> void` — Drops every hit that has not landed yet, so a death or a reset cannot leave the bar showing a value the unit no longer has.
+- L185-203 `trigger_death_shatter(canvas_size: Vector2) -> void` — Fills the bar with shards of itself, thrown outwards from the split, and starts the shatter clock. The scatter comes from a generator re-seeded here, so the sam…
+- L215-228 `static preview_bands(row: Dictionary) -> Dictionary[String, float]` — The two bands one projected row covers, in model HP, ready for `_bar_rect()`. `CombatDamagePreview` hands back the *projected* value - `hp` is what the target i…
+- L235-236 `set_damage_preview(preview: Dictionary) -> void` — Lays the loss a hover is projecting over the live segments, and keeps it there until the skill resolves or the pointer leaves. `preview` is one row from CombatD…
+- L240-242 `clear_damage_preview() -> void` — Drops the projection, so the bar reads as the board actually is again.
+- L246-247 `has_damage_preview() -> bool` — True while a projected loss is drawn on this bar.
 
 Private:
-- L228-232 `_step_preview`
-- L235-248 `_step_death_timer`
-- L253-265 `_step_revival`
-- L271-290 `_land_matured_hits`
-- L295-301 `_arm_damage_chip`
-- L304-323 `_step_shatter`
-- L328-343 `_step_hp_and_shield`
-- L349-353 `_approach`
-- L356-369 `_step_chip_and_cap`
-- L375-409 `_make_shard`
-- L412-425 `_draw_death_shatter`
-- L428-442 `_draw_shatter_beam`
-- L445-467 `_draw_shatter_split`
-- L470-495 `_draw_shatter_shards`
-- L498-545 `_draw_bar_segments`
-- L548-564 `_draw_shield_segment`
-- L567-582 `_draw_bar_ticks`
-- L585-588 `_bar_rect`
-- L591-599 `_get_tick_step`
-- L602-632 `_draw_damage_preview`
-- L635-644 `_draw_preview_hatch`
-- L647-652 `_preview_flag`
-- L655-663 `_preview_float`
+- L252-256 `_step_preview`
+- L259-272 `_step_death_timer`
+- L277-289 `_step_revival`
+- L295-314 `_land_matured_hits`
+- L319-325 `_arm_damage_chip`
+- L328-347 `_step_shatter`
+- L352-367 `_step_hp_and_shield`
+- L373-377 `_approach`
+- L380-393 `_step_chip_and_cap`
+- L399-433 `_make_shard`
+- L436-449 `_draw_death_shatter`
+- L452-466 `_draw_shatter_beam`
+- L469-491 `_draw_shatter_split`
+- L494-519 `_draw_shatter_shards`
+- L522-569 `_draw_bar_segments`
+- L572-588 `_draw_shield_segment`
+- L591-606 `_draw_bar_ticks`
+- L609-612 `_bar_rect`
+- L615-623 `_get_tick_step`
+- L626-658 `_draw_damage_preview`
+- L661-670 `_draw_preview_hatch`
+- L673-678 `_preview_flag`
+- L681-689 `_preview_float`
+- L692-700 `_number_of`
 
 Uses: AccessibilityProfile, LethalPreviewBadge, Unit
 Used by: GDTest/UnitHealthBarTest.gd, Scenes/BattleUnit/UnitUI.gd

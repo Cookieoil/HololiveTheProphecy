@@ -26,6 +26,6 @@ Private:
 - L218-226 `_field_int`
 
 Uses: Card, EffectBlock, EnemyIntent, GameState, SkillData, SkillEffect, Unit
-Used by: GDTest/CombatDamagePreviewTest.gd, Scenes/HUD/DamagePreviewBinding.gd
+Used by: GDTest/CombatDamagePreviewTest.gd, GDTest/UnitHealthBarTest.gd, Scenes/HUD/DamagePreviewBinding.gd
 Loads: —
 

@@ -28,6 +28,6 @@ Private:
 - L70-78 `_int_of`
 
 Uses: TranslationLoader
-Used by: Scenes/BattleUnit/UnitHealthBar.gd, Scenes/HUD/KeywordTooltipStack.gd
+Used by: GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/UnitHealthBarTest.gd, Scenes/BattleUnit/UnitHealthBar.gd, Scenes/HUD/KeywordTooltipStack.gd
 Loads: —
 
