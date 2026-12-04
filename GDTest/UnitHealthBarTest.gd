@@ -303,112 +303,6 @@ func test_reduced_flashes_skips_the_hit_and_shield_flashes() -> void:
 	assert_float(bar._shield_flash_timer).is_equal_approx(0.0, 0.0001)
 
 
-#region Damage preview bands
-## The projected drain runs from the HP the target would keep up to the HP the bar is
-## still showing. `CombatDamagePreview` already took the damage off `hp`, so subtracting
-## `hp_damage` a second time would paint the band past the hit - and a lethal row, which
-## leaves 0 HP, would paint nothing at all.
-func test_a_projected_hit_draws_the_drain_over_the_live_bar() -> void:
-	var bands: Dictionary = UnitHealthBar.preview_bands({
-		"hp": 15, "shield": 0, "hp_damage": 5, "shield_damage": 0,
-	})
-	assert_int(_int_field(bands, "hp_from")).is_equal(15)
-	assert_int(_int_field(bands, "hp_to")).is_equal(20)
-	assert_int(_int_field(bands, "shield_from")).is_equal(0)
-	assert_int(_int_field(bands, "shield_to")).is_equal(0)
-
-
-func test_a_lethal_row_draws_the_whole_drain() -> void:
-	var bands: Dictionary = UnitHealthBar.preview_bands({
-		"hp": 0, "shield": 0, "hp_damage": 20, "shield_damage": 0, "is_lethal": true,
-	})
-	assert_int(_int_field(bands, "hp_from")).is_equal(0)
-	assert_int(_int_field(bands, "hp_to")).is_equal(20)
-
-
-## Shield that soaked part of the hit sits above the pre-hit HP, so the two losses the
-## player takes are read as one event over the live bar.
-func test_absorbed_shield_draws_above_the_pre_hit_hp() -> void:
-	var bands: Dictionary = UnitHealthBar.preview_bands({
-		"hp": 18, "shield": 0, "hp_damage": 2, "shield_damage": 3,
-	})
-	assert_int(_int_field(bands, "hp_from")).is_equal(18)
-	assert_int(_int_field(bands, "hp_to")).is_equal(20)
-	assert_int(_int_field(bands, "shield_from")).is_equal(0)
-	assert_int(_int_field(bands, "shield_to")).is_equal(3)
-
-
-## True damage never claims a shield band: the shield the target keeps is drawn as it is.
-func test_true_damage_draws_no_shield_band() -> void:
-	var bands: Dictionary = UnitHealthBar.preview_bands({
-		"hp": 16, "shield": 5, "hp_damage": 4, "shield_damage": 0, "is_true_damage": true,
-	})
-	assert_int(_int_field(bands, "hp_from")).is_equal(16)
-	assert_int(_int_field(bands, "hp_to")).is_equal(20)
-	assert_int(_int_field(bands, "shield_from")).is_equal(5)
-	assert_int(_int_field(bands, "shield_to")).is_equal(5)
-
-
-## A row that takes nothing is empty, so the bar paints no slab at all instead of a
-## zero-width band sitting on the live segments.
-func test_a_row_that_takes_nothing_draws_no_band() -> void:
-	assert_bool(UnitHealthBar.preview_bands({}).is_empty()).is_true()
-	assert_bool(UnitHealthBar.preview_bands({
-		"hp": 20, "shield": 4, "hp_damage": 0, "shield_damage": 0,
-	}).is_empty()).is_true()
-
-
-## The band a hover paints and the row it came from agree: the drain ends exactly on the
-## model HP the bar holds, because the bar withholds a hit until its flinch connects.
-func test_the_projected_band_ends_on_the_model_hp() -> void:
-	var enemy: Unit = _unit(20, false)
-	var ally: Unit = _unit(20, true)
-	var state: GameState = GameState.new()
-	state.allies = [ally]
-	state.enemies = [enemy]
-	var block: EffectBlock = EffectBlock.new()
-	block.action_type = EffectBlock.Action.DEAL_DAMAGE
-	block.target_mode = EffectBlock.TargetMode.ALL_ENEMIES
-	block.value_source = EffectBlock.ValueSource.CARD_VALUE
-	var effects: Array[SkillEffect] = [block]
-	var skill: SkillData = SkillData.new()
-	skill.base_effects = effects
-
-	var row: Dictionary = _row_of(
-		CombatDamagePreview.preview_card(skill, ally, Card.new(5), state, [enemy]), enemy
-	)
-	assert_bool(row.is_empty()).is_false()
-	if row.is_empty():
-		return
-
-	var bands: Dictionary = UnitHealthBar.preview_bands(row)
-	assert_int(_int_field(bands, "hp_to")).is_equal(enemy.current_hp)
-	assert_int(_int_field(bands, "hp_from")).is_equal(_int_field(row, "hp"))
-	assert_int(_int_field(bands, "hp_from") + _int_field(row, "hp_damage")).is_equal(
-		enemy.current_hp
-	)
-#endregion
-
-
-#region Badge copy
-## The pill a bar wears: the kill it would land, the plain loss it would take, the floor of
-## a skill that still depends on a draw, and nothing at all when the hit takes nothing.
-func test_the_badge_says_what_the_row_projects() -> void:
-	var lethal: Dictionary = {"is_lethal": true, "total_damage": 20}
-	assert_str(LethalPreviewBadge.label(lethal)).is_equal("LETHAL")
-
-	var plain: Dictionary = {"is_lethal": false, "total_damage": 5}
-	assert_str(LethalPreviewBadge.label(plain)).is_equal("-5")
-
-	var uncertain: Dictionary = {"is_lethal": false, "total_damage": 5, "is_uncertain": true}
-	assert_str(LethalPreviewBadge.label(uncertain)).is_equal("-5+")
-
-	var none: Dictionary = {"is_lethal": false, "total_damage": 0}
-	assert_str(LethalPreviewBadge.label(none)).is_empty()
-	assert_str(LethalPreviewBadge.label({})).is_empty()
-#endregion
-
-
 #region Reaction timing
 ## A unit's reaction animation delays are reset to zero in the shipped scene: the bar has
 ## to drop on the frame the hit lands, not after a stand-in delay. Reading the real scene
@@ -451,17 +345,6 @@ func test_a_zero_delay_hit_lands_on_the_first_frame() -> void:
 
 
 #region Helpers
-func _int_field(source: Dictionary, key: String) -> int:
-	var raw: Variant = source.get(key, 0)
-	if raw is int:
-		var int_value: int = raw
-		return int_value
-	if raw is float:
-		var float_value: float = raw
-		return int(float_value)
-	return 0
-
-
 func _float_field(source: Object, key: String) -> float:
 	if source == null:
 		return 0.0
@@ -473,18 +356,5 @@ func _float_field(source: Object, key: String) -> float:
 		var float_value: float = raw
 		return float_value
 	return 0.0
-
-
-# One row out of a CombatDamagePreview result, or `{}` when the unit is not in it.
-func _row_of(result: Dictionary, unit: Unit) -> Dictionary:
-	var raw_rows: Variant = result.get("rows", {})
-	if not (raw_rows is Dictionary):
-		return {}
-	var rows: Dictionary = raw_rows
-	var raw_row: Variant = rows.get(unit, {})
-	if not (raw_row is Dictionary):
-		return {}
-	var row: Dictionary = raw_row
-	return row
 #endregion
 

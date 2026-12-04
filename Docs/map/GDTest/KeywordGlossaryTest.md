@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/KeywordGlossaryTest.gd` — `class_name KeywordGlossaryTest` extends `GdUnitTestSuite`
 
-`303` lines · [back to the map](../../CODEBASE_MAP.md)
+`380` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the chained keyword extraction down: the cards a skill callout offers, the order they are read in, and the depth and count caps that keep a chain from cov…
 
-Sections: Helpers · Prose & structure · Caps · Shared copy · Effect coverage · Merged halves · Shipped data
+Sections: Helpers · Prose & structure · Caps · Shared copy · Effect coverage · Merged halves · Shipped data · Links · (+1 more)
 
 Public API:
 - L78-86 `test_a_term_the_description_names_opens_the_chain() -> void` — A term the sentence names is the first card, so the player reads what they already see.
@@ -27,6 +27,14 @@ Public API:
 - L240-249 `test_merged_effects_add_their_terms_to_the_chain() -> void` — Merged effects add their own terms on top of the base ones, in resolution order.
 - L254-265 `test_the_chain_reads_a_merged_combo_in_resolution_order() -> void` — The chain is read in the order the effects resolve, so a merged combo explains the strip before the hit it unlocks.
 - L273-285 `test_every_shipped_skill_chains_drawable_cards() -> void` — Every skill the game ships chains into cards the interface can draw: no unknown term, no raw `%d` left behind, no duplicate, and never more than the caps allow.…
+- L308-318 `test_linkify_wraps_the_terms_the_prose_names() -> void` — The prose the formatter draws carries a link on every term it names, so the callout can open one card on demand instead of listing them all.
+- L322-325 `test_linkify_never_links_a_word_that_only_contains_a_term() -> void`
+- L330-332 `test_linkify_wraps_a_coloured_term_without_breaking_it() -> void`
+- L337-341 `test_linkify_never_rewrites_an_image_payload() -> void`
+- L346-348 `test_linkify_leaves_an_existing_link_alone() -> void`
+- L351-353 `test_linkify_leaves_a_body_with_no_term_untouched() -> void`
+- L360-367 `test_card_for_answers_the_term_and_nothing_else() -> void` — The card for a term is the same card the chain would have drawn, so a hover and a chain can never disagree about what a term means.
+- L372-378 `test_a_meta_round_trips_its_term() -> void` — A term id is normalised on the way in and on the way out of a meta, so a link written in any case resolves to the same card.
 
 Private:
 - L10-15 `_block`
@@ -39,5 +47,5 @@ Private:
 
 Uses: DataLoader, EffectBlock, GameDatabase, KeywordGlossary, SkillData, SkillEffect, Unit
 Used by: —
-Loads: —
+Loads: res://Gloom.svg
 

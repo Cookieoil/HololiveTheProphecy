@@ -2,18 +2,32 @@ class_name KeywordTooltipStack
 extends Control
 ## The glossary cards chained beside an open skill callout.
 ##
-## One card per keyword, stacked in reading order: the skill's own terms first, then the
-## terms their definitions mention. The stack docks beside the callout on the side away
-## from the anchor, flips to the other side when the window edge is closer than a card,
-## and stops adding cards when the column would run off the bottom - the same flip-to-fit
-## rule the callout uses, because the two surfaces are read together.
+## One card per inspected term, stacked in reading order: the term the pointer is on first,
+## then the term *that* definition mentions, and so on. The stack docks beside the callout on
+## the side away from the anchor, flips to the other side when the window edge is closer than
+## a card, and stops adding cards when the column would run off the bottom - the same
+## flip-to-fit rule the callout uses, because the two surfaces are read together.
 ##
-## Display-only: every node here ignores the pointer, so the hover that opened the stack
-## is never taken by it (GDTest/HudTooltipTest.gd holds that).
+## Nothing is listed up front any more: the callout links its own terms, and a card appears
+## only for the one under the pointer. The bodies are linked too, so a definition can be
+## followed one hop further without leaving the panel.
+##
+## The stack itself ignores the pointer, so the hover that opened it is never taken by the
+## empty space between cards (GDTest/HudTooltipTest.gd holds that); only a card's body takes
+## it, and only while `set_interactive(true)` says the player is inspecting.
 ##
 ## Built in code and mounted on the tooltip layer, never authored in a .tscn: the cards
 ## are data - a title, a body and an accent - so the layout is one builder rather than a
 ## scene the data has to be pushed into.
+
+#region Signals
+## The pointer landed on a linked term inside one of the cards, `depth` hops from the skill.
+signal keyword_hover_started(keyword_id: String, depth: int)
+## The pointer left that term.
+signal keyword_hover_ended(keyword_id: String, depth: int)
+## That term was clicked or tapped.
+signal keyword_clicked(keyword_id: String, depth: int)
+#endregion
 
 #region Constants
 const CARD_WIDTH: float = 236.0
@@ -53,6 +67,8 @@ var icon_catalog: TooltipIconCatalog
 var _column: VBoxContainer
 var _fade_tween: Tween
 var _card_count: int = 0
+var _interactive: bool = false
+var _shown_ids: PackedStringArray = PackedStringArray()
 #endregion
 
 
@@ -93,6 +109,7 @@ func show_keywords(cards: Array, callout_rect: Rect2, callout_on_right: bool) ->
 		var card: Dictionary = raw
 		_column.add_child(_build_card(card))
 		_card_count += 1
+		_shown_ids.append(str(card.get("id", "")))
 
 	if _card_count == 0:
 		hide_keywords()
@@ -120,6 +137,29 @@ func is_open() -> bool:
 ## How many cards the open stack is showing.
 func card_count() -> int:
 	return _card_count
+
+
+## The term ids the open stack is showing, in reading order.
+func showing_ids() -> PackedStringArray:
+	return _shown_ids.duplicate()
+
+
+## Lets the cards take the pointer so a term inside a definition can be hovered or tapped.
+## Off while the stack is hidden, and off for the whole of a card drag.
+func set_interactive(enabled: bool) -> void:
+	_interactive = enabled
+	for child: Node in _column.get_children():
+		var body: RichTextLabel = _body_of(child)
+		if body != null:
+			body.mouse_filter = (
+				Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+			)
+
+
+## The rect the open stack covers, so a pointer test can ask whether the callout's card is
+## under the hand without reaching into the node tree.
+func get_stack_rect() -> Rect2:
+	return Rect2(position, size)
 #endregion
 
 
@@ -202,8 +242,14 @@ func _build_body(card: Dictionary) -> RichTextLabel:
 		"default_color",
 		BODY_COLOR_CONTRAST if AccessibilityProfile.high_contrast_text else BODY_COLOR
 	)
-	body.text = str(card.get("body", ""))
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.text = KeywordGlossary.linkify(str(card.get("body", "")))
+	body.mouse_filter = (
+		Control.MOUSE_FILTER_STOP if _interactive else Control.MOUSE_FILTER_IGNORE
+	)
+	var depth: int = _int_of(card, "depth")
+	body.meta_hover_started.connect(_on_meta_hover_started.bind(depth))
+	body.meta_hover_ended.connect(_on_meta_hover_ended.bind(depth))
+	body.meta_clicked.connect(_on_meta_clicked.bind(depth))
 	return body
 
 
@@ -212,7 +258,36 @@ func _accent_of(card: Dictionary) -> Color:
 	if raw is Color:
 		var accent: Color = raw
 		return accent
-	return DEBUFF_INK if LethalPreviewBadge.flag_of(card, "is_debuff") else BUFF_INK
+	return DEBUFF_INK if _flag_of(card, "is_debuff") else BUFF_INK
+
+
+# A card is built by hand in a test as often as it is built by the glossary, so its flags are
+# narrowed here rather than cast at the call site.
+func _flag_of(card: Dictionary, key: String) -> bool:
+	var raw: Variant = card.get(key, false)
+	if raw is bool:
+		var flag: bool = raw
+		return flag
+	return false
+
+
+func _int_of(card: Dictionary, key: String) -> int:
+	var raw: Variant = card.get(key, 0)
+	if raw is int:
+		var value: int = raw
+		return value
+	if raw is float:
+		var float_value: float = raw
+		return int(float_value)
+	return 0
+
+
+# The RichTextLabel a card frame holds, found by type rather than by path so a layout change
+# does not silently stop the interactivity switch from reaching it.
+func _body_of(card_root: Node) -> RichTextLabel:
+	for node: Node in card_root.find_children("*", "RichTextLabel", true, false):
+		return node as RichTextLabel
+	return null
 
 
 func _icon_texture(card: Dictionary) -> Texture2D:
@@ -258,6 +333,7 @@ func _open() -> void:
 
 func _clear_cards() -> void:
 	_card_count = 0
+	_shown_ids = PackedStringArray()
 	if _column == null:
 		return
 	for child: Node in _column.get_children():
@@ -269,4 +345,27 @@ func _kill_tween() -> void:
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 	_fade_tween = null
+
+
+# The depth is bound per body, so a term inside the first card reports one hop further than a
+# term inside the callout: the controller uses it to grow or trim the chain it is showing.
+func _on_meta_hover_started(meta: Variant, depth: int) -> void:
+	var id: String = KeywordGlossary.id_of_meta(meta)
+	if id.is_empty():
+		return
+	keyword_hover_started.emit(id, depth)
+
+
+func _on_meta_hover_ended(meta: Variant, depth: int) -> void:
+	var id: String = KeywordGlossary.id_of_meta(meta)
+	if id.is_empty():
+		return
+	keyword_hover_ended.emit(id, depth)
+
+
+func _on_meta_clicked(meta: Variant, depth: int) -> void:
+	var id: String = KeywordGlossary.id_of_meta(meta)
+	if id.is_empty():
+		return
+	keyword_clicked.emit(id, depth)
 #endregion

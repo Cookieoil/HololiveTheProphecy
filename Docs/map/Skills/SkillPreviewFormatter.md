@@ -1,9 +1,9 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Skills/SkillPreviewFormatter.gd` — `class_name SkillPreviewFormatter` extends `RefCounted`
 
-`427` lines · [back to the map](../../CODEBASE_MAP.md)
+`434` lines · [back to the map](../../CODEBASE_MAP.md)
 
-> extends RefCounted, 17 function(s)
+> extends RefCounted, 18 function(s)
 
 Constants:
 - L4 `COL_NUM = "#FFD966"`
@@ -34,8 +34,9 @@ Private:
 - L410-414 `_pick_sample_target`
 - L417-418 `_num_bb`
 - L421-426 `_keywords`
+- L429-433 `_linked_body`
 
 Uses: Card, EffectBlock, EnemyIntent, FeatureFlags, GameState, KeywordGlossary, SkillData, SkillEffect, TooltipIconCatalog, TranslationLoader, Unit
-Used by: GDTest/AllyKitTest.gd, GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/TooltipIconCatalogTest.gd, Scenes/HUD/BattleOverlayController.gd
+Used by: GDTest/AllyKitTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/TooltipIconCatalogTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd
 Loads: res://Data/json/skills.json.
 

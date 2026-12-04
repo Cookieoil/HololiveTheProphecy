@@ -426,20 +426,49 @@ func test_the_keyword_stack_builds_one_card_per_entry() -> void:
 	assert_int(stack.card_count()).is_equal(0)
 
 
-## The stack is opened *by* a hover, so neither it nor its cards may take that hover away
-## from the widget it is describing.
-func test_the_keyword_stack_never_takes_the_pointer() -> void:
+## The stack is opened *by* a hover, so its own surface and the empty space between its cards
+## may never take that hover away from the widget it is describing. Only a card's body asks for
+## the pointer, and only once `set_interactive(true)` says the player is inspecting - closed for
+## inspection, a card that lands under the hand cannot swallow the drag that opened it.
+func test_the_keyword_stack_never_takes_the_pointer_it_was_opened_by() -> void:
 	var stack: KeywordTooltipStack = auto_free(KeywordTooltipStack.new())
 	add_child(stack)
+	assert_int(stack.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
 	stack.show_keywords(
-		[{"title": "Gloom", "body": "Loses 1 HP."}],
+		[{"title": "Gloom", "body": "Loses 1 HP.", "id": "gloom"}],
 		Rect2(Vector2(600.0, 300.0), Vector2(310.0, 90.0)), false
 	)
 	assert_int(stack.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
-	for node: Node in stack.find_children("*", "Control", true, false):
-		var child: Control = node as Control
-		if child != null and child.is_visible_in_tree():
-			assert_int(child.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	for child: Node in stack.find_children("*", "Control", true, false):
+		var control: Control = child as Control
+		if control != null and control.is_visible_in_tree():
+			assert_int(control.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+	stack.set_interactive(true)
+	for node: Node in stack.find_children("*", "RichTextLabel", true, false):
+		var body: RichTextLabel = node as RichTextLabel
+		if body != null:
+			assert_int(body.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
+	assert_int(stack.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+	stack.set_interactive(false)
+	for node: Node in stack.find_children("*", "RichTextLabel", true, false):
+		var body: RichTextLabel = node as RichTextLabel
+		if body != null:
+			assert_int(body.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+
+## The card body is the only surface that carries links, so it is the only one that ever asks
+## for the pointer - and the callout hides that ask again the moment it closes.
+func test_the_callout_takes_the_pointer_only_while_it_is_interactive() -> void:
+	var popup: SkillTooltipPopup = _make_callout()
+	assert_bool(popup.is_interactive()).is_false()
+	popup.set_interactive(true)
+	assert_bool(popup.is_interactive()).is_true()
+	assert_int(popup._body_rtl.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
+	assert_int(popup.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	popup.hide_callout()
+	assert_bool(popup.is_interactive()).is_false()
 
 
 ## Nothing to explain closes the stack instead of leaving an empty slab on the board.

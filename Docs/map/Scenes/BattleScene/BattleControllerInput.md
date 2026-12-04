@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/BattleControllerInput.gd` — `class_name BattleControllerInput` extends `RefCounted`
 
-`532` lines · [back to the map](../../../CODEBASE_MAP.md)
+`530` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns a gamepad press into a battle decision, and keeps the pad's own board cursor. The mirror image of Scenes/BattleScene/BattleHotkeyController.gd: every deci…
 
@@ -58,22 +58,22 @@ Private:
 - L401-407 `_clear_glow`
 - L410-418 `_unit_ui`
 - L421-427 `_show_ultimate_callout`
-- L430-435 `_hide_ultimate_callout`
-- L438-440 `_submit`
-- L443-450 `_input_available`
-- L453-458 `_prompt_active`
-- L461-463 `_text_field_focused`
-- L466-469 `_pick_candidates`
-- L472-476 `_hand`
-- L479-483 `_allies`
-- L486-490 `_hand_at`
-- L493-497 `_ally_at`
-- L500-504 `_clamp_hand`
-- L507-516 `_clamp_ally`
-- L519-522 `_wrap`
-- L525-530 `_state`
+- L430-433 `_hide_ultimate_callout`
+- L436-438 `_submit`
+- L441-448 `_input_available`
+- L451-456 `_prompt_active`
+- L459-461 `_text_field_focused`
+- L464-467 `_pick_candidates`
+- L470-474 `_hand`
+- L477-481 `_allies`
+- L484-488 `_hand_at`
+- L491-495 `_ally_at`
+- L498-502 `_clamp_hand`
+- L505-514 `_clamp_ally`
+- L517-520 `_wrap`
+- L523-528 `_state`
 
-Uses: BattleScene, Card, ControllerSettings, GameState, SkillTooltipPopup, Unit, UnitUI
+Uses: BattleScene, Card, ControllerSettings, GameState, Unit, UnitUI
 Used by: GDTest/BattleControllerPlaytestTest.gd, Scenes/BattleScene/ControllerOptionBinding.gd
 Loads: —
 

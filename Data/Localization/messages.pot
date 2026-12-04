@@ -287,12 +287,6 @@ msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
-msgctxt "ui.combat.preview.lethal"
-msgid "LETHAL"
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
 msgctxt "ui.display_change.title"
 msgid "DISPLAY CHANGE"
 msgstr ""

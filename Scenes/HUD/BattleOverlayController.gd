@@ -27,8 +27,10 @@ var _ally_rail: VBoxContainer
 var _tooltip_layer: CanvasLayer
 var _tooltip: SkillTooltipPopup
 var _keyword_stack: KeywordTooltipStack
-## What a hovered skill would take off its targets, drawn on the health bars.
-var damage_preview: DamagePreviewBinding = DamagePreviewBinding.new()
+var _inspection: TooltipInspectionState = TooltipInspectionState.new()
+# The cards the player has followed; entry `n` explains a term `n` definitions deep, so only
+# the terms actually inspected are ever on screen.
+var _chain: Array[Dictionary] = []
 
 var _orbs_by_unit: Dictionary[Unit, MoxieOrbUI] = {} # Unit -> MoxieOrbUI
 var _units_to_ui: Dictionary[Unit, UnitUI] = {}      # Unit -> UnitUI
@@ -39,6 +41,11 @@ var _allies_row: Control
 var _enemies_row: Control
 var _player_input_enabled: bool = false
 var _auto_sync_queued: bool = false
+var _finger_down: bool = false
+# Where the pointer last was, as the events reported it.
+var _pointer: Vector2 = Vector2.ZERO
+var _pointer_seen: bool = false
+var _escape_swallowed: bool = false
 
 
 func _ready() -> void:
@@ -46,13 +53,107 @@ func _ready() -> void:
 		tooltip_icon_catalog = TooltipIconCatalog.new()
 	_build_rails()
 	_build_tooltip()
-	# Typed signal connections (EventBus is the autoload), matching the rest of
-	# the codebase. No string-based connect() and no has_signal() guards needed.
+	# Typed connections, matching the rest of the codebase.
 	EventBus.ultimate_cast.connect(_on_ultimate_cast)
 	EventBus.wave_started.connect(_on_wave_or_turn_changed)
 	EventBus.turn_started.connect(_on_wave_or_turn_changed)
 	EventBus.game_over.connect(_on_game_over)
 	call_deferred("_auto_bind_scene_rows")
+
+
+# One frame of tooltip bookkeeping, and nothing at all while no callout is open.
+func _process(delta: float) -> void:
+	if not _inspection.is_open():
+		return
+	_update_pointer_surfaces()
+	if not _inspection.step(delta):
+		_dismiss_inspection()
+		return
+	_tooltip.set_locked_visual(_inspection.is_locked())
+	if _inspection.keyword_id.is_empty() and _keyword_stack.is_open():
+		_chain.clear()
+		_keyword_stack.hide_keywords()
+
+
+# The pointer's own report, from the events rather than from the OS cursor: no synthetic pointer
+# moves that cursor, and a headless run has none at all.
+func _update_pointer_surfaces() -> void:
+	if _inspection.is_drag or not _pointer_seen:
+		return
+	_inspection.set_callout_hovered(
+		_tooltip != null and _tooltip.visible and _tooltip.get_callout_rect().has_point(_pointer)
+	)
+	_inspection.set_sub_tooltip_hovered(
+		_keyword_stack != null and _keyword_stack.is_open()
+		and _keyword_stack.get_stack_rect().has_point(_pointer)
+	)
+
+
+func _track_pointer(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_pointer = (event as InputEventMouseMotion).position
+	elif event is InputEventMouseButton:
+		_pointer = (event as InputEventMouseButton).position
+	elif event is InputEventScreenTouch:
+		_pointer = (event as InputEventScreenTouch).position
+	elif event is InputEventScreenDrag:
+		_pointer = (event as InputEventScreenDrag).position
+	else:
+		return
+	_pointer_seen = true
+
+
+# The keyboard and the two touch gestures a mouse does not have. Escape is swallowed on both
+# edges, or its release would reach the hotkey route and toggle the settings window.
+func _input(event: InputEvent) -> void:
+	_track_pointer(event)
+	if event is InputEventScreenTouch:
+		_handle_touch(event as InputEventScreenTouch)
+	if event is InputEventKey and _handle_escape(event as InputEventKey):
+		return
+	if not _inspection.is_open():
+		return
+	if event is InputEventMouseButton:
+		var click: InputEventMouseButton = event
+		if click.pressed and click.button_index == MOUSE_BUTTON_LEFT \
+				and _inspection.is_locked() and not _pointer_on_panels(click.position):
+			_dismiss_inspection()
+
+
+func _handle_escape(key: InputEventKey) -> bool:
+	if key.keycode != KEY_ESCAPE:
+		return false
+	if key.pressed and _inspection.is_open():
+		_dismiss_inspection()
+		_escape_swallowed = true
+	elif not key.pressed and _escape_swallowed:
+		_escape_swallowed = false
+	else:
+		return false
+	get_viewport().set_input_as_handled()
+	return true
+
+
+# Runs before the open check: a touch press that is about to open the panel has to arm the hold.
+func _handle_touch(touch: InputEventScreenTouch) -> void:
+	_finger_down = touch.pressed
+	if not _inspection.is_open():
+		return
+	if touch.pressed and _inspection.is_locked() and not _pointer_on_panels(touch.position):
+		_dismiss_inspection()
+	elif touch.pressed:
+		_inspection.begin_hold()
+	else:
+		_inspection.cancel_hold()
+
+
+func _pointer_on_panels(point: Vector2) -> bool:
+	if _tooltip != null and _tooltip.visible and _tooltip.get_callout_rect().has_point(point):
+		return true
+	return (
+		_keyword_stack != null and _keyword_stack.is_open()
+		and _keyword_stack.get_stack_rect().has_point(point)
+	)
 
 
 func setup(
@@ -70,7 +171,6 @@ func setup(
 		_tooltip.icon_catalog = icon_catalog
 	if _keyword_stack != null:
 		_keyword_stack.icon_catalog = tooltip_icon_catalog
-	damage_preview.setup(_get_valid_unit_ui, _get_state)
 	pile_viewer.game_manager = p_game_manager as GameManager
 	_auto_bind_scene_rows()
 	_setup_pile_viewer()
@@ -95,8 +195,7 @@ func rebuild_for_units(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> voi
 	pile_viewer.refresh(run.state if run != null else null)
 
 
-# The UnitUI nodes that are still usable. A freed node, one already on its way out, or
-# one that was never bound to a unit is not evidence of who is on the board.
+# The UnitUI nodes that are still usable: a freed node is not evidence of who is on the board.
 func _live_uis(candidates: Array[UnitUI]) -> Array[UnitUI]:
 	var live: Array[UnitUI] = []
 	for uui: UnitUI in candidates:
@@ -105,8 +204,7 @@ func _live_uis(candidates: Array[UnitUI]) -> Array[UnitUI]:
 	return live
 
 
-# Records which UnitUI draws each unit, and refreshes the portrait the matching orb is
-# already showing so a re-bind never waits for the next rebuild to look right.
+# Records which UnitUI draws each unit and refreshes the portrait its orb is already showing.
 func _rebind_uis(uis: Array[UnitUI]) -> void:
 	for uui: UnitUI in uis:
 		_bind_unit_ui(uui)
@@ -227,6 +325,10 @@ func refresh_accessibility() -> void:
 
 ## Shows the ally Ultimate callout for the unit at `index`, anchored on its orb, and
 ## returns true once it was shown. Tooling/test seam: the real path is a hover.
+##
+## The callout is pinned, because the route that calls this - a key press or a pad button -
+## leaves the player with no pointer on the orb, and an unpinned panel would expire on the
+## next frame. A second press unleashes the Ultimate, and Escape releases the pin.
 func show_ally_ultimate_callout(index: int) -> bool:
 	if index < 0 or index >= _current_ally_units.size():
 		return false
@@ -235,6 +337,10 @@ func show_ally_ultimate_callout(index: int) -> bool:
 	if orb == null:
 		return false
 	_on_orb_hover_started(orb, unit)
+	if not _inspection.is_open():
+		return false
+	_inspection.lock()
+	_tooltip.set_locked_visual(true)
 	return true
 
 
@@ -270,7 +376,6 @@ func _get_valid_unit_ui(u: Unit) -> UnitUI:
 			return cached_uui
 		_units_to_ui.erase(u)
 
-	# Fallback: if BattleScene just replaced UnitUIs this frame, find & bind the live one immediately
 	var row: Control = _allies_row if u.is_ally else _enemies_row
 	if row != null and is_instance_valid(row):
 		for child: Node in row.get_children():
@@ -293,9 +398,7 @@ func _same_units_and_valid_orbs(old_list: Array[Unit], new_list: Array[Unit]) ->
 
 
 func _auto_bind_scene_rows() -> void:
-	# The rows live in the scene this controller was placed in, so they are resolved
-	# from that scene's root - `owner` by default, or the `scene_root` a test injects.
-	# The controller never walks up looking for the scene it is already part of.
+	# Resolved from the scene root, never by walking up from here.
 	var root: Node = scene_root if scene_root != null else owner
 	if root == null:
 		return
@@ -355,7 +458,7 @@ func _clear_container(box: Container) -> void:
 
 #region Internal Builders & Signal Handlers
 
-# Derive rail width from the orb's own size so scaling MoxieOrbUI
+
 func _build_rails() -> void:
 	_rail_layer = CanvasLayer.new()
 	_rail_layer.name = "MoxieRailsLayer"
@@ -403,11 +506,17 @@ func _build_tooltip() -> void:
 	_tooltip = SkillTooltipPopup.new()
 	_tooltip.icon_catalog = icon_catalog
 	_tooltip_layer.add_child(_tooltip)
+	_tooltip.keyword_hover_started.connect(_on_keyword_hover_started.bind(0))
+	_tooltip.keyword_hover_ended.connect(_on_keyword_hover_ended.bind(0))
+	_tooltip.keyword_clicked.connect(_on_keyword_clicked.bind(0))
 
 	_keyword_stack = KeywordTooltipStack.new()
 	_keyword_stack.name = "KeywordTooltipStack"
 	_keyword_stack.icon_catalog = tooltip_icon_catalog
 	_tooltip_layer.add_child(_keyword_stack)
+	_keyword_stack.keyword_hover_started.connect(_on_keyword_hover_started)
+	_keyword_stack.keyword_hover_ended.connect(_on_keyword_hover_ended)
+	_keyword_stack.keyword_clicked.connect(_on_keyword_clicked)
 
 
 func _setup_pile_viewer() -> void:
@@ -436,7 +545,7 @@ func _spawn_orb(parent: BoxContainer, unit: Unit, code: String, uui: UnitUI = nu
 
 
 func _extract_unit_portrait(uui: UnitUI, unit: Unit) -> Texture2D:
-	# 1. Check UnitData first (e.g. @export var portrait: Texture2D)
+	# The unit's own portrait first, then whatever frame the UnitUI is showing.
 	if unit != null and unit.data != null:
 		for prop: String in ["portrait", "avatar", "icon", "unit_portrait", "texture"]:
 			var val: Variant = unit.data.get(prop)
@@ -444,7 +553,7 @@ func _extract_unit_portrait(uui: UnitUI, unit: Unit) -> Texture2D:
 				var tex: Texture2D = val
 				return tex
 
-	# 2. Fallback: extract frame 0 / portrait texture directly from UnitUI
+
 	if uui == null or not is_instance_valid(uui):
 		return null
 	for prop: String in ["portrait", "portrait_texture"]:
@@ -469,9 +578,7 @@ func _find_character_texture_in_node(root: Node) -> Texture2D:
 	return null
 
 
-# Chrome whose textures are icons and bars rather than the unit's face. It is skipped by
-# name because the row draws intent, shield and status art with textures that would
-# otherwise be mistaken for a portrait.
+# Skipped by name because the row draws intent, shield and status art that would pass for a face.
 func _is_chrome_node(node: Node) -> bool:
 	var node_name: String = node.name.to_lower()
 	return (
@@ -506,8 +613,7 @@ func _animation_frame(sprite: AnimatedSprite2D) -> Texture2D:
 	return sprite.sprite_frames.get_frame_texture(animation, 0)
 
 
-# A sprite sheet is handed over as a one-frame atlas so the orb shows a face rather than
-# the whole strip; a plain sprite is handed over untouched.
+# A sprite sheet becomes a one-frame atlas so the orb shows a face, not the whole strip.
 func _sprite_texture(sprite: Sprite2D) -> Texture2D:
 	if sprite.texture == null:
 		return null
@@ -571,8 +677,8 @@ func _on_unit_card_hover_started(unit: Unit, card: Card, anchor_rect: Rect2) -> 
 	var data := SkillPreviewFormatter.build_card_on_ally_data(
 		unit, card, _get_state(), tooltip_icon_catalog
 	)
-	_show_callout(data, anchor_rect)
-	damage_preview.preview_card(unit, card)
+	# Read-only: a drag holds the button down, so the pointer can never reach the panel.
+	_begin_inspection(data, anchor_rect, true)
 
 	var orb := _get_valid_orb(unit)
 	if orb != null and card != null:
@@ -580,7 +686,7 @@ func _on_unit_card_hover_started(unit: Unit, card: Card, anchor_rect: Rect2) -> 
 
 
 func _on_unit_card_hover_ended(unit: Unit) -> void:
-	_hide_callout()
+	_inspection.set_anchor_hovered(false)
 	var orb := _get_valid_orb(unit)
 	if orb != null:
 		orb.set_preview_gain(0)
@@ -593,12 +699,11 @@ func _on_unit_intent_hover_started(unit: Unit, anchor_rect: Rect2) -> void:
 	var data := SkillPreviewFormatter.build_enemy_intent_data(
 		intent, _get_state(), tooltip_icon_catalog
 	)
-	_show_callout(data, anchor_rect)
-	damage_preview.preview_intent(intent)
+	_begin_inspection(data, anchor_rect, false)
 
 
 func _on_unit_intent_hover_ended(_unit: Unit) -> void:
-	_hide_callout()
+	_inspection.set_anchor_hovered(false)
 
 
 func _on_orb_hover_started(orb: MoxieOrbUI, unit: Unit) -> void:
@@ -608,8 +713,7 @@ func _on_orb_hover_started(orb: MoxieOrbUI, unit: Unit) -> void:
 	var data := SkillPreviewFormatter.build_orb_ultimate_data(
 		unit, orb.badge_code, _get_state(), intent, tooltip_icon_catalog
 	)
-	_show_callout(data, orb.get_global_rect())
-	damage_preview.preview_ultimate(unit)
+	_begin_inspection(data, orb.get_global_rect(), false)
 
 	var uui := _get_valid_unit_ui(unit)
 	if uui != null and not unit.is_dead and uui.has_method("set_orb_linked_highlight"):
@@ -617,14 +721,14 @@ func _on_orb_hover_started(orb: MoxieOrbUI, unit: Unit) -> void:
 
 
 func _on_orb_hover_ended(_orb: MoxieOrbUI, unit: Unit) -> void:
-	_hide_callout()
+	_inspection.set_anchor_hovered(false)
 	var uui := _get_valid_unit_ui(unit)
 	if uui != null and uui.has_method("set_orb_linked_highlight"):
 		uui.set_orb_linked_highlight(false)
 
 
 func _on_orb_activated(unit: Unit) -> void:
-	_hide_callout()
+	_dismiss_inspection()
 	if _player_input_enabled and unit != null and unit.can_cast_ultimate:
 		ally_ultimate_requested.emit(unit)
 
@@ -635,12 +739,9 @@ func _on_ultimate_cast(caster: Unit, _skill_name: String) -> void:
 		orb.play_cast_burst()
 
 
-# The battle is over: nothing on the rails is actionable anymore, so the open
-# tooltip is dismissed, every orb stops accepting clicks and every pending
-# preview segment (enemy rolls included) is released.
+# Nothing on the rails is actionable any more, so the open tooltip goes with them.
 func _on_game_over(_victory: bool) -> void:
-	if _tooltip != null:
-		_hide_callout()
+	_dismiss_inspection()
 	set_player_turn_interactive(false)
 	for u: Unit in _orbs_by_unit.keys().duplicate():
 		var orb := _get_valid_orb(u)
@@ -651,39 +752,74 @@ func _on_game_over(_victory: bool) -> void:
 			uui.set_orb_linked_highlight(false)
 
 
-func _show_callout(data: Dictionary, anchor_rect: Rect2) -> void:
+func _begin_inspection(data: Dictionary, anchor_rect: Rect2, is_drag: bool) -> void:
 	if _tooltip == null:
 		return
+	if data.is_empty():
+		_dismiss_inspection()
+		return
+	_inspection.open_preview(is_drag)
+	if _finger_down and not is_drag:
+		_inspection.begin_hold()
+	_chain.clear()
 	_tooltip.show_callout(data, anchor_rect)
-	_show_keywords(data)
+	_tooltip.set_interactive(_inspection.wants_interaction())
+	_keyword_stack.hide_keywords()
+	_keyword_stack.set_interactive(false)
 
 
-func _show_keywords(data: Dictionary) -> void:
-	if _keyword_stack == null:
+# A deeper term replaces whatever the chain had opened past its own depth.
+func _open_keyword_card(id: String, depth: int) -> void:
+	var card: Dictionary = KeywordGlossary.card_for(id, tooltip_icon_catalog, depth)
+	if card.is_empty():
 		return
-	var raw_cards: Variant = data.get("keywords", [])
-	if not (raw_cards is Array):
-		_keyword_stack.hide_keywords()
+	if _tooltip == null or not _tooltip.visible:
 		return
-	var cards: Array = raw_cards
-	if cards.is_empty():
-		_keyword_stack.hide_keywords()
-		return
+	if _chain.size() > depth:
+		_chain.resize(depth)
+	_chain.append(card)
+	_keyword_stack.set_interactive(_inspection.wants_interaction())
 	_keyword_stack.show_keywords(
-		cards, _tooltip.get_callout_rect(), _tooltip.is_arrow_on_left()
+		_chain, _tooltip.get_callout_rect(), _tooltip.is_arrow_on_left()
 	)
 
 
-func _hide_callout() -> void:
+func _on_keyword_hover_started(keyword_id: String, depth: int) -> void:
+	_inspection.inspect_keyword(keyword_id, depth)
+	_open_keyword_card(keyword_id, depth)
+
+
+func _on_keyword_hover_ended(_keyword_id: String, _depth: int) -> void:
+	_inspection.release_keyword()
+
+
+# A click reaches the same card without a hover, which is how a finger and a pad get there.
+func _on_keyword_clicked(keyword_id: String, depth: int) -> void:
+	_inspection.lock()
+	_inspection.inspect_keyword(keyword_id, depth)
+	_tooltip.set_locked_visual(true)
+	_open_keyword_card(keyword_id, depth)
+
+
+# Takes the callout and its card off screen and forgets the chain.
+func _dismiss_inspection() -> void:
+	_inspection.dismiss()
+	_chain.clear()
 	if _tooltip != null:
 		_tooltip.hide_callout()
 	if _keyword_stack != null:
+		_keyword_stack.set_interactive(false)
 		_keyword_stack.hide_keywords()
-	damage_preview.clear()
 
 
-## The live widget drawing `unit`, or null when the unit is off the board. The seam the
-## damage preview reads, so a binding never walks the tree to find a bar.
+## Hides the open callout. Tooling and the keyboard routes call this rather than reaching
+## into the popup, so the inspection state can never be left behind by a panel that closed
+## without it.
+func dismiss_tooltip() -> void:
+	_dismiss_inspection()
+
+
+## The live widget drawing `unit`, or null when the unit is off the board.
 func unit_ui_for(unit: Unit) -> UnitUI:
 	return _get_valid_unit_ui(unit)
 #endregion

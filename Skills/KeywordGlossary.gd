@@ -20,6 +20,12 @@ extends RefCounted
 const MAX_DEPTH: int = 2
 ## The most cards one stack holds, so a long chain cannot cover the board.
 const MAX_CARDS: int = 4
+## The `[url]` meta prefix a linked term carries in a rich-text body.
+const META_PREFIX: String = "kw:"
+## The two shapes a prose term is matched in, matching TooltipIconCatalog's: a spaced script
+## is bounded by a letter or digit on each side, a CJK one has to match as a substring.
+const BOUNDED_PATTERN: String = "(?<![\\p{L}\\p{N}])(%s)(?![\\p{L}\\p{N}])"
+const UNBOUNDED_PATTERN: String = "(%s)"
 ## The registry: term id -> `{title, body, values, icon_id, accent, aliases}`.
 ## `values` fills the body's `%d` placeholders in order; `aliases` are the prose forms
 ## the term is matched in, word-bounded for spaced scripts and plain substrings for CJK.
@@ -79,6 +85,8 @@ const KEYWORDS: Dictionary = {
 # Compiled alias patterns, keyed by alias: a hover asks for the same handful of words
 # every time and a RegEx is not worth rebuilding per call.
 static var _alias_patterns: Dictionary[String, RegEx] = {}
+static var _link_pattern: RegEx = null
+static var _alias_ids: Dictionary[String, String] = {}
 #endregion
 
 
@@ -119,6 +127,46 @@ static func collect(
 ## copy the game draws.
 static func names_status(text: String, status_id: String) -> bool:
 	return _mentioned_ids(text).has(status_id.strip_edges().to_lower())
+
+
+## The card explaining one term, or `{}` when the glossary has no entry for it.
+## @param id      - a term id ("gloom", "shield", ...)
+## @param catalog - the icon catalog, so the card carries its glyph
+## @param depth   - how many definition hops from the hovered skill it sits at
+static func card_for(id: String, catalog: TooltipIconCatalog = null, depth: int = 0) -> Dictionary:
+	var key: String = id.strip_edges().to_lower()
+	if not KEYWORDS.has(key):
+		return {}
+	var entry: Dictionary = KEYWORDS[key]
+	return _build_card(key, entry, maxi(0, depth), catalog)
+
+
+## The `[url]` meta id a linked term carries, so a rich-text body can name the card it wants.
+static func meta_for(id: String) -> String:
+	return META_PREFIX + id.strip_edges().to_lower()
+
+
+## The term a `[url]` meta id names, or "" when the id is not one of ours.
+static func id_of_meta(meta: Variant) -> String:
+	if not (meta is String):
+		return ""
+	var text: String = meta
+	if not text.begins_with(META_PREFIX):
+		return ""
+	return text.trim_prefix(META_PREFIX).strip_edges().to_lower()
+
+
+## Wraps every term `text` names in a `[url=kw:<id>]` link, so the callout can open that
+## term's card on hover or tap without listing every card up front.
+##
+## Walks the string tag by tag and only rewrites plain prose: an `[img]` payload is a file
+## path, and a term already inside a `[url]` is already a link, so neither is touched. A term
+## the catalog coloured stays coloured - the link goes around the colour, not through it.
+static func linkify(text: String) -> String:
+	var regex: RegEx = _link_regex()
+	if regex == null or text.is_empty():
+		return text
+	return _linkify_walk(text, regex)
 #endregion
 
 
@@ -269,4 +317,142 @@ static func _int_of(source: Dictionary, key: String) -> int:
 		var float_value: float = raw
 		return int(float_value)
 	return 0
+
+
+static func _link_regex() -> RegEx:
+	if _link_pattern != null:
+		return _link_pattern
+	var aliases: Array[String] = []
+	for raw_id: Variant in KEYWORDS.keys():
+		var id: String = str(raw_id)
+		var entry: Dictionary = KEYWORDS[id]
+		for alias: String in entry.get("aliases", []):
+			var key: String = alias.strip_edges().to_lower()
+			if key == "" or _alias_ids.has(key):
+				continue
+			_alias_ids[key] = id
+			aliases.append(key)
+	if aliases.is_empty():
+		return null
+	aliases.sort_custom(_is_longer_key)
+	var spaced: PackedStringArray = PackedStringArray()
+	var unspaced: PackedStringArray = PackedStringArray()
+	for alias: String in aliases:
+		if _has_unspaced_script(alias):
+			unspaced.append(_escape_regex(alias))
+		else:
+			spaced.append(_escape_regex(alias))
+	var branches: PackedStringArray = PackedStringArray()
+	if not spaced.is_empty():
+		branches.append(BOUNDED_PATTERN % "|".join(spaced))
+	if not unspaced.is_empty():
+		branches.append(UNBOUNDED_PATTERN % "|".join(unspaced))
+	var regex: RegEx = RegEx.new()
+	if regex.compile("(?i)(?:%s)" % "|".join(branches)) != OK:
+		return null
+	_link_pattern = regex
+	return regex
+
+
+# Tag by tag, so an image payload and an existing link are both left exactly as they are.
+static func _linkify_walk(text: String, regex: RegEx) -> String:
+	var out: String = ""
+	var length: int = text.length()
+	var cursor: int = 0
+	var url_depth: int = 0
+	while cursor < length:
+		var bracket_at: int = text.find("[", cursor)
+		var run_end: int = length if bracket_at == -1 else bracket_at
+		if run_end > cursor:
+			var run: String = text.substr(cursor, run_end - cursor)
+			out += run if url_depth > 0 else _link_plain_run(run, regex)
+		if run_end >= length:
+			break
+
+		var tag_end: int = text.find("]", run_end)
+		if tag_end == -1:
+			out += text.substr(run_end)
+			break
+		var tag: String = text.substr(run_end, tag_end - run_end + 1)
+		out += tag
+		cursor = tag_end + 1
+
+		var tag_name: String = _bbcode_tag_name(tag)
+		if tag_name == "url":
+			url_depth = maxi(0, url_depth + (-1 if tag.begins_with("[/") else 1))
+		elif tag_name == "img":
+			# The payload is a texture path, which can contain any word at all.
+			var close_at: int = text.find("[/img]", cursor)
+			if close_at == -1:
+				out += text.substr(cursor)
+				return out
+			out += text.substr(cursor, close_at - cursor + "[/img]".length())
+			cursor = close_at + "[/img]".length()
+	return out
+
+
+static func _link_plain_run(run: String, regex: RegEx) -> String:
+	var matches: Array[RegExMatch] = regex.search_all(run)
+	if matches.is_empty():
+		return run
+	var out: String = ""
+	var cursor: int = 0
+	for match_result: RegExMatch in matches:
+		out += run.substr(cursor, match_result.get_start() - cursor)
+		var matched: String = match_result.get_string(0)
+		var id: String = str(_alias_ids.get(matched.strip_edges().to_lower(), ""))
+		if id.is_empty():
+			out += matched
+		else:
+			out += "[url=%s]%s[/url]" % [meta_for(id), matched]
+		cursor = match_result.get_end()
+	out += run.substr(cursor)
+	return out
+
+
+# The lowercase tag name for the two tags a link has to know about, "" for anything else.
+static func _bbcode_tag_name(tag: String) -> String:
+	if tag.length() < 3 or not tag.begins_with("[") or not tag.ends_with("]"):
+		return ""
+	var inner: String = tag.substr(1, tag.length() - 2).strip_edges()
+	if inner.begins_with("/"):
+		inner = inner.substr(1)
+	var name: String = inner
+	var equals_at: int = name.find("=")
+	if equals_at != -1:
+		name = name.substr(0, equals_at)
+	var comma_at: int = name.find(",")
+	if comma_at != -1:
+		name = name.substr(0, comma_at)
+	name = name.to_lower()
+	if name == "url" or name == "img":
+		return name
+	return ""
+
+
+static func _has_unspaced_script(text: String) -> bool:
+	for index: int in range(text.length()):
+		if _is_unspaced_codepoint(text.unicode_at(index)):
+			return true
+	return false
+
+
+static func _is_unspaced_codepoint(code: int) -> bool:
+	return (code >= 0x3040 and code <= 0x30FF) \
+		or (code >= 0x3400 and code <= 0x4DBF) \
+		or (code >= 0x4E00 and code <= 0x9FFF) \
+		or (code >= 0xAC00 and code <= 0xD7AF) \
+		or (code >= 0xF900 and code <= 0xFAFF) \
+		or (code >= 0x20000 and code <= 0x2FA1F)
+
+
+static func _is_longer_key(a: String, b: String) -> bool:
+	return a.length() > b.length()
+
+
+static func _escape_regex(text: String) -> String:
+	var escaped: String = text
+	for special: String in ["\\", ".", "^", "$", "|", "?", "*", "+", "(", ")", "[", "]", "{", "}", "-"]:
+		escaped = escaped.replace(special, "\\" + special)
+	return escaped
 #endregion

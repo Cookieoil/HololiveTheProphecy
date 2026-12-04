@@ -71,7 +71,7 @@ static func build_card_on_ally_data(
 		"header": header,
 		"subtitle": subtitle,
 		"categories": skill.get_active_categories(is_merged),
-		"body": "%s" % ["\n".join(body_lines)],
+		"body": _linked_body(state, body_lines),
 		"footer": footer,
 		"accent": accent,
 		"keywords": _keywords(skill, is_merged, state, tooltip_catalog),
@@ -128,7 +128,7 @@ static func build_enemy_intent_data(
 		"header": header,
 		"subtitle": subtitle,
 		"categories": skill.get_active_categories(intent.condition_met),
-		"body": "%s" % "\n".join(body_lines),
+		"body": _linked_body(state, body_lines),
 		"footer": footer,
 		"accent": Color(1.0, 0.36, 0.36) if intent.will_trigger_ultimate() else Color(0.95, 0.55, 0.45),
 		"keywords": _keywords(skill, intent.condition_met, state, tooltip_catalog),
@@ -190,7 +190,7 @@ static func build_orb_ultimate_data(
 		"header": header,
 		"subtitle": subtitle,
 		"categories": ult.get_active_categories(false),
-		"body": "%s" % "\n".join(body_lines),
+		"body": _linked_body(state, body_lines),
 		"footer": footer,
 		"accent": accent,
 		"keywords": _keywords(ult, false, state, tooltip_catalog),
@@ -424,3 +424,10 @@ static func _keywords(
 	if state == null or not FeatureFlags.is_active(state.flags, KEYWORD_FLAG):
 		return []
 	return KeywordGlossary.collect(skill, is_merged, catalog)
+
+
+static func _linked_body(state: GameState, lines: PackedStringArray) -> String:
+	var text: String = "\n".join(lines)
+	if state == null or not FeatureFlags.is_active(state.flags, KEYWORD_FLAG):
+		return text
+	return KeywordGlossary.linkify(text)

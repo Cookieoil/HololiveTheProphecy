@@ -1,6 +1,13 @@
 class_name SkillTooltipPopup
 extends Control
 
+## A term the player pointed at inside the body, so its card can be opened beside the callout.
+signal keyword_hover_started(keyword_id: String)
+## The pointer left that term; the card closes once the grace window runs out.
+signal keyword_hover_ended(keyword_id: String)
+## A term was clicked or tapped, which is how the same card is reached without a hover.
+signal keyword_clicked(keyword_id: String)
+
 const CARD_WIDTH: float = 310.0
 const MIN_CARD_HEIGHT: float = 88.0
 const ARROW_SIZE: float = 11.0
@@ -40,6 +47,7 @@ var _subtitle_label: Label
 var _body_rtl: RichTextLabel
 var _footer_sep: ColorRect
 var _footer_rtl: RichTextLabel
+var _locked: bool = false
 
 
 func _init() -> void:
@@ -127,6 +135,11 @@ func _build_body(content_w: float) -> RichTextLabel:
 	_body_rtl.add_theme_constant_override("line_separation", 3)
 	_body_rtl.add_theme_color_override("default_color", NORMAL_BODY)
 	_body_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The body is the only surface that carries links, so it is the only one that ever asks
+	# for the pointer - and only while `set_interactive(true)` says the callout is inspectable.
+	_body_rtl.meta_hover_started.connect(_on_meta_hover_started)
+	_body_rtl.meta_hover_ended.connect(_on_meta_hover_ended)
+	_body_rtl.meta_clicked.connect(_on_meta_clicked)
 	return _body_rtl
 
 
@@ -233,6 +246,40 @@ func show_callout(data: Dictionary, anchor_rect: Rect2) -> void:
 func hide_callout() -> void:
 	_kill_open_tween()
 	visible = false
+	set_interactive(false)
+	set_locked_visual(false)
+
+
+## Lets the callout take the pointer so a linked term can be hovered or tapped.
+##
+## Off while the callout is hidden, and off for the whole of a card drag: the drag holds the
+## button down and is aimed at a drop target, so nothing here may swallow that click.
+func set_interactive(enabled: bool) -> void:
+	if _body_rtl != null:
+		_body_rtl.mouse_filter = (
+			Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+		)
+
+
+## Marks the callout as pinned. A player who tapped to lock it needs to see that it will
+## stay on screen until they tap outside, which a frame drawn identically to the hovered one
+## cannot say.
+func set_locked_visual(locked: bool) -> void:
+	if _locked == locked:
+		return
+	_locked = locked
+	queue_redraw()
+
+
+## Whether the callout is pinned right now.
+func is_locked() -> bool:
+	return _locked
+
+
+## Whether the body currently takes the pointer. False while the callout is hidden and for the
+## whole of a card drag, and a test reads it to prove a drop is never blocked by the panel.
+func is_interactive() -> bool:
+	return _body_rtl != null and _body_rtl.mouse_filter != Control.MOUSE_FILTER_IGNORE
 
 
 ## The rect the callout settles on, so a second slab (the chained keyword stack) can dock
@@ -319,6 +366,14 @@ func _draw() -> void:
 	draw_rect(box_rect.grow(-1.0), Color(1.0, 1.0, 1.0, 0.06), false, 1.0)
 	draw_rect(box_rect, _accent_color * Color(1, 1, 1, 0.85), false, 1.5)
 
+	# Pinned: a heavier frame and a dot on the header bar, so a callout the player locked
+	# cannot be mistaken for one that a pointer happens to be resting on.
+	if _locked:
+		draw_rect(box_rect, Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.95), false, 2.5)
+		var pin := Vector2(box_rect.end.x - 10.0, 9.0)
+		draw_circle(pin, 3.2, _accent_color)
+		draw_arc(pin, 5.0, 0.0, TAU, 18, Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.75), 1.2, true)
+
 	# Pointer beak facing the hovered unit / card / dice / orb
 	var ay := _arrow_local_y
 	if _arrow_on_left:
@@ -340,3 +395,24 @@ func _draw() -> void:
 		draw_colored_polygon(tri, bg_col)
 		draw_line(Vector2(rx, ay - 8.5), Vector2(size.x, ay), _accent_color, 1.6, true)
 		draw_line(Vector2(size.x, ay), Vector2(rx, ay + 8.5), _accent_color, 1.6, true)
+
+
+func _on_meta_hover_started(meta: Variant) -> void:
+	var id: String = KeywordGlossary.id_of_meta(meta)
+	if id.is_empty():
+		return
+	keyword_hover_started.emit(id)
+
+
+func _on_meta_hover_ended(meta: Variant) -> void:
+	var id: String = KeywordGlossary.id_of_meta(meta)
+	if id.is_empty():
+		return
+	keyword_hover_ended.emit(id)
+
+
+func _on_meta_clicked(meta: Variant) -> void:
+	var id: String = KeywordGlossary.id_of_meta(meta)
+	if id.is_empty():
+		return
+	keyword_clicked.emit(id)
