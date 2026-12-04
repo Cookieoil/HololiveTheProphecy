@@ -46,6 +46,7 @@ var _finger_down: bool = false
 var _pointer: Vector2 = Vector2.ZERO
 var _pointer_seen: bool = false
 var _escape_swallowed: bool = false
+var _anchor_rect: Rect2 = Rect2()
 
 
 func _ready() -> void:
@@ -53,7 +54,6 @@ func _ready() -> void:
 		tooltip_icon_catalog = TooltipIconCatalog.new()
 	_build_rails()
 	_build_tooltip()
-	# Typed connections, matching the rest of the codebase.
 	EventBus.ultimate_cast.connect(_on_ultimate_cast)
 	EventBus.wave_started.connect(_on_wave_or_turn_changed)
 	EventBus.turn_started.connect(_on_wave_or_turn_changed)
@@ -111,13 +111,25 @@ func _input(event: InputEvent) -> void:
 		_handle_touch(event as InputEventScreenTouch)
 	if event is InputEventKey and _handle_escape(event as InputEventKey):
 		return
+	if event is InputEventMouseButton:
+		_handle_click(event as InputEventMouseButton)
+
+
+# A click on the anchor pins, a click off it puts a pinned panel away: a finger has no hover.
+func _handle_click(click: InputEventMouseButton) -> void:
+	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
 	if not _inspection.is_open():
 		return
-	if event is InputEventMouseButton:
-		var click: InputEventMouseButton = event
-		if click.pressed and click.button_index == MOUSE_BUTTON_LEFT \
-				and _inspection.is_locked() and not _pointer_on_panels(click.position):
+	if _inspection.is_locked():
+		if not _pointer_on_panels(click.position):
 			_dismiss_inspection()
+		return
+	if _inspection.is_drag or _target_prompt_pending():
+		return
+	if _pointer_on_anchor(click.position):
+		_pin_inspection()
+
 
 
 func _handle_escape(key: InputEventKey) -> bool:
@@ -154,6 +166,29 @@ func _pointer_on_panels(point: Vector2) -> bool:
 		_keyword_stack != null and _keyword_stack.is_open()
 		and _keyword_stack.get_stack_rect().has_point(point)
 	)
+
+
+func _pointer_on_anchor(point: Vector2) -> bool:
+	return _anchor_rect.has_area() and _anchor_rect.has_point(point)
+
+
+# `target_candidates` is BattleScene's, and non-empty only while that click is a prompt's answer.
+func _target_prompt_pending() -> bool:
+	var root: Node = scene_root if scene_root != null else owner
+	if root == null or not ("target_candidates" in root):
+		return false
+	var raw: Variant = root.get("target_candidates")
+	if raw is Array:
+		var candidates: Array = raw
+		return not candidates.is_empty()
+	return false
+
+
+func _pin_inspection() -> void:
+	if not _inspection.is_open():
+		return
+	_inspection.lock()
+	_tooltip.set_locked_visual(true)
 
 
 func setup(
@@ -204,7 +239,6 @@ func _live_uis(candidates: Array[UnitUI]) -> Array[UnitUI]:
 	return live
 
 
-# Records which UnitUI draws each unit and refreshes the portrait its orb is already showing.
 func _rebind_uis(uis: Array[UnitUI]) -> void:
 	for uui: UnitUI in uis:
 		_bind_unit_ui(uui)
@@ -339,8 +373,7 @@ func show_ally_ultimate_callout(index: int) -> bool:
 	_on_orb_hover_started(orb, unit)
 	if not _inspection.is_open():
 		return false
-	_inspection.lock()
-	_tooltip.set_locked_visual(true)
+	_pin_inspection()
 	return true
 
 
@@ -420,6 +453,7 @@ func _on_row_children_changed(_node: Node) -> void:
 
 
 func _on_wave_or_turn_changed(_idx: int) -> void:
+	_dismiss_inspection()
 	_queue_auto_sync()
 
 
@@ -545,7 +579,6 @@ func _spawn_orb(parent: BoxContainer, unit: Unit, code: String, uui: UnitUI = nu
 
 
 func _extract_unit_portrait(uui: UnitUI, unit: Unit) -> Texture2D:
-	# The unit's own portrait first, then whatever frame the UnitUI is showing.
 	if unit != null and unit.data != null:
 		for prop: String in ["portrait", "avatar", "icon", "unit_portrait", "texture"]:
 			var val: Variant = unit.data.get(prop)
@@ -648,7 +681,10 @@ func _bind_unit_ui(uui: UnitUI) -> void:
 		uui.intent_hover_started.connect(_on_unit_intent_hover_started)
 	if uui.has_signal("intent_hover_ended") and not uui.intent_hover_ended.is_connected(_on_unit_intent_hover_ended):
 		uui.intent_hover_ended.connect(_on_unit_intent_hover_ended)
-
+	if not uui.mouse_entered.is_connected(_on_ally_hover_started.bind(uui)):
+		uui.mouse_entered.connect(_on_ally_hover_started.bind(uui))
+	if not uui.mouse_exited.is_connected(_on_ally_hover_ended.bind(uui)):
+		uui.mouse_exited.connect(_on_ally_hover_ended.bind(uui))
 
 func _get_state() -> GameState:
 	if game_manager != null and is_instance_valid(game_manager):
@@ -690,6 +726,22 @@ func _on_unit_card_hover_ended(unit: Unit) -> void:
 	var orb := _get_valid_orb(unit)
 	if orb != null:
 		orb.set_preview_gain(0)
+
+
+# An ally's kit is only readable with a card held over it otherwise. The enemy side keeps its
+# intent badge, whose hover already explains the slot a roll is about to fire.
+func _on_ally_hover_started(uui: UnitUI) -> void:
+	if not _is_live_unit_ui(uui) or not uui.unit.is_ally or get_viewport().gui_is_dragging():
+		return
+	var orb: MoxieOrbUI = _get_valid_orb(uui.unit)
+	var data := SkillPreviewFormatter.build_ally_skills_data(
+		uui.unit, _get_state(), tooltip_icon_catalog, orb.badge_code if orb != null else ""
+	)
+	_begin_inspection(data, uui.get_global_rect(), false)
+
+
+func _on_ally_hover_ended(_uui: UnitUI) -> void:
+	_inspection.set_anchor_hovered(false)
 
 
 func _on_unit_intent_hover_started(unit: Unit, anchor_rect: Rect2) -> void:
@@ -762,6 +814,7 @@ func _begin_inspection(data: Dictionary, anchor_rect: Rect2, is_drag: bool) -> v
 	if _finger_down and not is_drag:
 		_inspection.begin_hold()
 	_chain.clear()
+	_anchor_rect = anchor_rect
 	_tooltip.show_callout(data, anchor_rect)
 	_tooltip.set_interactive(_inspection.wants_interaction())
 	_keyword_stack.hide_keywords()
@@ -795,16 +848,15 @@ func _on_keyword_hover_ended(_keyword_id: String, _depth: int) -> void:
 
 # A click reaches the same card without a hover, which is how a finger and a pad get there.
 func _on_keyword_clicked(keyword_id: String, depth: int) -> void:
-	_inspection.lock()
+	_pin_inspection()
 	_inspection.inspect_keyword(keyword_id, depth)
-	_tooltip.set_locked_visual(true)
 	_open_keyword_card(keyword_id, depth)
 
 
-# Takes the callout and its card off screen and forgets the chain.
 func _dismiss_inspection() -> void:
 	_inspection.dismiss()
 	_chain.clear()
+	_anchor_rect = Rect2()
 	if _tooltip != null:
 		_tooltip.hide_callout()
 	if _keyword_stack != null:

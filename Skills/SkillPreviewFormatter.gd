@@ -78,6 +78,50 @@ static func build_card_on_ally_data(
 	}
 
 
+## Returns structured data for an ally's kit: both skill slots in one panel, so an ally can be
+## read - and the terms it names followed - without a card being held over it.
+##
+## No card is being played here, so `[Value]` keeps its own words instead of printing a number
+## no card has decided yet: the footer points at the drag preview, which is where a card's own
+## value is shown. `badge_code` is the rail's A1/A2/A3, matching the Ultimate callout's header.
+static func build_ally_skills_data(
+	ally: Unit,
+	state: GameState,
+	tooltip_catalog: TooltipIconCatalog = null,
+	badge_code: String = ""
+) -> Dictionary:
+	if ally == null or ally.data == null:
+		return {}
+
+	var name_line: String = ally.data.display_name.strip_edges()
+	var header: String = badge_code
+	if not name_line.is_empty():
+		header = name_line if badge_code.is_empty() else "%s • %s" % [badge_code, name_line]
+
+	var blocks: PackedStringArray = PackedStringArray()
+	var keywords: Array[Dictionary] = []
+	for slot: int in [1, 2]:
+		var skill: SkillData = ally.data.skill_1 if slot == 1 else ally.data.skill_2
+		if skill == null:
+			continue
+		if not blocks.is_empty():
+			blocks.append("")
+		blocks.append(_kit_block(skill, slot, tooltip_catalog))
+		_absorb_keywords(keywords, _keywords(skill, false, state, tooltip_catalog))
+	if blocks.is_empty():
+		return {}
+
+	return {
+		"header": header,
+		"subtitle": "Odd cards use Skill 1, even cards use Skill 2.",
+		"categories": PackedStringArray(),
+		"body": _linked_body(state, blocks),
+		"footer": "[color=%s]Hold a card over this ally to see it with that card's value.[/color]" % COL_MUTED,
+		"accent": Color(0.49, 0.83, 0.99),
+		"keywords": keywords,
+	}
+
+
 ## Returns structured data when hovering an Enemy's Dice IntentLabel.
 static func build_enemy_intent_data(
 	intent: EnemyIntent, state: GameState, tooltip_catalog: TooltipIconCatalog = null
@@ -431,3 +475,53 @@ static func _linked_body(state: GameState, lines: PackedStringArray) -> String:
 	if state == null or not FeatureFlags.is_active(state.flags, KEYWORD_FLAG):
 		return text
 	return KeywordGlossary.linkify(text)
+
+
+static func _kit_block(skill: SkillData, slot: int, catalog: TooltipIconCatalog) -> String:
+	var parity: String = "Odd" if slot == 1 else "Even"
+	var lines: PackedStringArray = PackedStringArray()
+	lines.append("[b]Skill %d (%s)[/b]" % [slot, parity])
+	lines.append(_readable(_localized(skill, "desc", skill.description), catalog, 0))
+	var merged: String = _readable(
+		_localized(skill, "merged_desc", skill.merged_description), catalog, MUTED_ICON_SIZE
+	)
+	if not merged.is_empty():
+		lines.append("[color=%s][font_size=12]%s[/font_size][/color]" % [COL_MUTED, merged])
+	return "\n".join(lines)
+
+
+static func _readable(text: String, catalog: TooltipIconCatalog, icon_size: int) -> String:
+	var trimmed: String = text.strip_edges()
+	if trimmed.is_empty():
+		return ""
+	var result: String = _unresolved_value_tokens(trimmed)
+	if catalog != null:
+		result = catalog.format_description(result, icon_size)
+	return result
+
+
+static func _unresolved_value_tokens(text: String) -> String:
+	var bracket_rx := RegEx.new()
+	bracket_rx.compile("\\[\\s*([Vv]alue[^\\]]*?)\\s*\\]")
+	var result: String = text
+	for m: RegExMatch in bracket_rx.search_all(text):
+		var phrase: String = m.get_string(1).strip_edges()
+		result = result.replace(m.get_string(0), "[color=%s]%s[/color]" % [COL_NUM, phrase])
+	var phrase_rx := RegEx.new()
+	phrase_rx.compile("(?i)\\{value\\}")
+	return phrase_rx.sub(result, "[color=%s]Value[/color]" % COL_NUM, true)
+
+
+static func _absorb_keywords(into: Array[Dictionary], more: Array[Dictionary]) -> void:
+	for card: Dictionary in more:
+		var id: String = str(card.get("id", ""))
+		if id.is_empty() or _has_keyword(into, id):
+			continue
+		into.append(card)
+
+
+static func _has_keyword(cards: Array[Dictionary], id: String) -> bool:
+	for card: Dictionary in cards:
+		if str(card.get("id", "")) == id:
+			return true
+	return false

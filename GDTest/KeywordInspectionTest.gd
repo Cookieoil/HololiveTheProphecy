@@ -130,3 +130,68 @@ func test_a_card_that_is_not_interactive_never_announces_a_term() -> void:
 	await get_tree().process_frame
 	assert_array(_clicks).is_empty()
 #endregion
+
+
+#region The ally kit
+## An ally's kit is one panel naming both slots, and the `[Value]` a held card would decide keeps
+## its own words instead of being printed as the number 0 - "Deal Value damage" is true, "Deal 0
+## damage" is not.
+func test_an_ally_kit_names_both_slots_and_leaves_the_value_unresolved() -> void:
+	var data: Dictionary = SkillPreviewFormatter.build_ally_skills_data(
+		_ally(), _kit_state(), null, "A2"
+	)
+	assert_bool(data.is_empty()).is_false()
+	var body: String = _string_of(data, "body")
+	assert_str(_string_of(data, "header")).is_equal("A2 • Coach")
+	assert_str(body).contains("Skill 1 (Odd)")
+	assert_str(body).contains("Skill 2 (Even)")
+	assert_str(body).contains("[color=%s]Value[/color]" % SkillPreviewFormatter.COL_NUM)
+	assert_bool(body.contains("0 damage")).is_false()
+	assert_str(body).contains("Merged: Draw 1 card.")
+
+
+## The words the kit prints are the ones that open a card, so the hole this closes - an ally's
+## skills naming terms nothing could explain - is closed by the panel itself.
+func test_an_ally_kit_links_the_terms_either_slot_names() -> void:
+	var data: Dictionary = SkillPreviewFormatter.build_ally_skills_data(
+		_ally(), _kit_state(), null, ""
+	)
+	var body: String = _string_of(data, "body")
+	assert_str(body).contains("[url=kw:gloom]")
+	assert_str(body).contains("[url=kw:shield]")
+	var raw: Variant = data.get("keywords", [])
+	if raw is Array:
+		var cards: Array = raw
+		assert_int(cards.size()).is_equal(2)
+
+
+## A unit with nothing to explain opens nothing.
+func test_an_ally_kit_with_no_skills_is_empty() -> void:
+	var data: Dictionary = SkillPreviewFormatter.build_ally_skills_data(
+		Unit.new(UnitData.new()), _kit_state(), null, "A1"
+	)
+	assert_bool(data.is_empty()).is_true()
+
+
+func _kit_state() -> GameState:
+	var state: GameState = GameState.new()
+	state.flags[SkillPreviewFormatter.KEYWORD_FLAG] = true
+	return state
+
+
+func _ally() -> Unit:
+	var data: UnitData = UnitData.new()
+	data.display_name = "Coach"
+	var odd: SkillData = SkillData.new()
+	odd.description = "Deal [Value] damage to an enemy and apply 2 Gloom."
+	odd.merged_description = "Merged: Draw 1 card."
+	var even: SkillData = SkillData.new()
+	even.description = "Give all allies [Value - 1] Shield."
+	data.skill_1 = odd
+	data.skill_2 = even
+	return Unit.new(data)
+
+
+func _string_of(data: Dictionary, key: String) -> String:
+	return str(data.get(key, ""))
+#endregion

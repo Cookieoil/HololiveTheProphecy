@@ -276,6 +276,77 @@ func test_a_held_card_opens_a_callout_that_never_freezes() -> void:
 #endregion
 
 
+#region An ally's own kit
+## An ally's two skills are only readable while a card is held over it, which is the hole this
+## closes: a hover on the unit itself opens its kit, and the words inside it are the ones that
+## open a card. Nothing is listed up front here either.
+func test_hovering_an_ally_opens_its_kit_without_a_card() -> void:
+	var scene: BattleScene = await _open()
+	var ally: Control = _first_ally(scene)
+	assert_object(ally).is_not_null()
+	if ally == null:
+		return
+	var tooltip: SkillTooltipPopup = scene.battle_overlay.get_skill_tooltip()
+	var stack: KeywordTooltipStack = scene.battle_overlay.get_keyword_stack()
+	assert_object(tooltip).is_not_null()
+	assert_object(stack).is_not_null()
+	if tooltip == null or stack == null:
+		return
+
+	assert_object(_driver.hover_control(ally)).is_not_null()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(tooltip.visible).is_true()
+	assert_bool(stack.is_open()).is_false()
+	assert_bool(tooltip.is_interactive()).is_true()
+
+	_driver.move_to(_body_rect(tooltip).get_center())
+	await _wait_seconds(GRACE * 4.0 + 0.12)
+	assert_bool(tooltip.visible).is_true()
+
+	var found: PackedStringArray = await _tap_a_term(tooltip, stack)
+	assert_int(found.size()).is_equal(1)
+	if not found.is_empty():
+		assert_bool(KeywordGlossary.KEYWORDS.has(found[0])).is_true()
+
+	_driver.click_at(OFF_BOARD)
+	await _frames(3)
+	assert_bool(tooltip.visible).is_false()
+	assert_bool(stack.is_open()).is_false()
+
+
+## A click on the unit is the pin, so the panel survives the pointer leaving it - the gesture a
+## finger and a pad can make, where a hover is not one.
+func test_clicking_an_ally_pins_its_kit_until_dismissed() -> void:
+	var scene: BattleScene = await _open()
+	var ally: Control = _first_ally(scene)
+	assert_object(ally).is_not_null()
+	if ally == null:
+		return
+	var tooltip: SkillTooltipPopup = scene.battle_overlay.get_skill_tooltip()
+	assert_object(tooltip).is_not_null()
+	if tooltip == null:
+		return
+
+	assert_object(_driver.hover_control(ally)).is_not_null()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(tooltip.visible).is_true()
+	assert_bool(tooltip.is_locked()).is_false()
+
+	_driver.click_at(ally.get_global_rect().get_center())
+	await _frames(3)
+	assert_bool(tooltip.is_locked()).is_true()
+
+	_driver.move_to(OFF_BOARD)
+	await _wait_seconds(GRACE * 4.0 + 0.12)
+	assert_bool(tooltip.visible).is_true()
+
+	_driver.click_at(OFF_BOARD)
+	await _frames(3)
+	assert_bool(tooltip.visible).is_false()
+	assert_bool(tooltip.is_locked()).is_false()
+#endregion
+
+
 #region Helpers
 func _open() -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
@@ -330,15 +401,23 @@ func _wait_seconds(seconds: float) -> void:
 		await get_tree().process_frame
 
 
-# Taps the pointer across the callout the way a player reading it would land on a word, and
-# reports the terms whose cards opened on the way. The link is found by the real hit test rather
-# than by asking the widget where it thinks its words are, so a body that never linked its own
-# prose comes back empty.
+func _body_rect(tooltip: SkillTooltipPopup) -> Rect2:
+	for node: Node in tooltip.find_children("*", "RichTextLabel", true, false):
+		var body: RichTextLabel = node as RichTextLabel
+		if body != null and body.mouse_filter == Control.MOUSE_FILTER_STOP:
+			return body.get_global_rect()
+	return Rect2()
+
+
+# Taps the pointer across the words themselves - the frame around the body is transparent, so a
+# point outside it belongs to the board behind it - and reports the terms whose cards opened on
+# the way. The link is found by the real hit test rather than by asking the widget where it thinks
+# its words are, so a body that never linked its own prose comes back empty.
 func _tap_a_term(tooltip: SkillTooltipPopup, stack: KeywordTooltipStack) -> PackedStringArray:
-	var area: Rect2 = tooltip.get_callout_rect()
-	var y: float = area.position.y + 4.0
+	var area: Rect2 = _body_rect(tooltip)
+	var y: float = area.position.y + 2.0
 	while y < area.end.y:
-		var x: float = area.position.x + 4.0
+		var x: float = area.position.x + 2.0
 		while x < area.end.x:
 			_driver.click_at(Vector2(x, y))
 			if stack.is_open():
@@ -346,6 +425,14 @@ func _tap_a_term(tooltip: SkillTooltipPopup, stack: KeywordTooltipStack) -> Pack
 			x += SWEEP_STEP
 		y += SWEEP_STEP
 	return PackedStringArray()
+
+
+func _first_ally(scene: BattleScene) -> Control:
+	for child: Node in scene.allies_container.get_children():
+		var ui: UnitUI = child as UnitUI
+		if ui != null and ui.is_visible_in_tree():
+			return ui
+	return null
 
 
 func _enemy_orb(scene: BattleScene) -> Control:

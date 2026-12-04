@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/TooltipInspectionPlaytestTest.gd` — `class_name TooltipInspectionPlaytestTest` extends `GdUnitTestSuite`
 
-`377` lines · [back to the map](../../CODEBASE_MAP.md)
+`464` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drives the player's own route through the shipped scene for the skill callout: what opens it, what keeps it on screen while it is being read, and what puts it a…
 
-Sections: Constants · Private Variables · Opening · Freezing · Keyword cards · Pinning · Card drag · Helpers
+Sections: Constants · Private Variables · Opening · Freezing · Keyword cards · Pinning · Card drag · An ally's own kit · (+1 more)
 
 Constants:
 - L17 `SCENE_PATH: String`
@@ -35,19 +35,23 @@ Public API:
 - L178-210 `test_holding_the_board_pins_the_callout_until_a_tap_outside() -> void` — A finger has no hover, so a press held on the board pins the callout: it then survives the pointer leaving every surface, and a tap outside is what puts it - an…
 - L216-239 `test_escape_dismisses_a_pinned_callout() -> void` — The same dismiss from a keyboard: Escape releases the pin, so a pad or a keyboard player is never left with a panel only a pointer can clear - and the key is sw…
 - L246-275 `test_a_held_card_opens_a_callout_that_never_freezes() -> void` — A held card opens a callout that is read-only: the pointer is pinning the button, so the panel must never freeze and must never sit between the card and the all…
+- L283-314 `test_hovering_an_ally_opens_its_kit_without_a_card() -> void` — An ally's two skills are only readable while a card is held over it, which is the hole this closes: a hover on the unit itself opens its kit, and the words insi…
+- L319-346 `test_clicking_an_ally_pins_its_kit_until_dismissed() -> void` — A click on the unit is the pin, so the panel survives the pointer leaving it - the gesture a finger and a pad can make, where a hover is not one.
 
 Private:
-- L280-302 `_open`
-- L305-309 `_dismiss_consent`
-- L312-317 `_wait_for_player_action`
-- L320-322 `_frames`
-- L327-330 `_wait_seconds`
-- L337-348 `_tap_a_term`
-- L351-356 `_enemy_orb`
-- L359-363 `_card_at`
-- L366-374 `_remove_tree`
+- L351-373 `_open`
+- L376-380 `_dismiss_consent`
+- L383-388 `_wait_for_player_action`
+- L391-393 `_frames`
+- L398-401 `_wait_seconds`
+- L404-409 `_body_rect`
+- L416-427 `_tap_a_term`
+- L430-435 `_first_ally`
+- L438-443 `_enemy_orb`
+- L446-450 `_card_at`
+- L453-461 `_remove_tree`
 
-Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, CardUI, GameState, KeywordGlossary, KeywordTooltipStack, MoxieOrbUI, SkillPreviewFormatter, SkillTooltipPopup, TelemetryConsent, TooltipInspectionState, UiInteractionDriver
+Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, CardUI, GameState, KeywordGlossary, KeywordTooltipStack, MoxieOrbUI, SkillPreviewFormatter, SkillTooltipPopup, TelemetryConsent, TooltipInspectionState, UiInteractionDriver, UnitUI
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 
