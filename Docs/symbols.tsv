@@ -1797,6 +1797,7 @@ UNIT_SKILL_SLOTS	const	Tools/dataBuilder.gd:38-38	: PackedStringArray = ["skill_
 UNIT_UI_SCENE	const	GDTest/AccessibilityProfileCoverageTest.gd:12-12	: String = "res://Scenes/BattleUnit/UnitUI.tscn"
 UNIT_UI_SCENE_PATH	const	GDTest/EnemyUltAuraTest.gd:9-9	: String = "res://Scenes/BattleUnit/UnitUI.tscn"
 UNMUTE_ICON	const	Scenes/HUD/SoundTabView.gd:49-49	: Texture2D
+USER_ROOT_GUARD	const	GDTest/ReportsDirTest.gd:22-22	: String = "user://" + ReportsDir.GUARD_NAME
 UiFontCoverageTest	class	GDTest/UiFontCoverageTest.gd:1-1	extends GdUnitTestSuite
 UiInteractionDriver	class	Tools/UiInteractionDriver.gd:1-1	extends RefCounted
 UiInteractionTest	class	GDTest/UiInteractionTest.gd:1-1	extends GdUnitTestSuite
@@ -3810,7 +3811,7 @@ _remove_tree	func	GDTest/GeneralTabPlaytestTest.gd:481-489	(path: String) -> voi
 _remove_tree	func	GDTest/GraphicsSettingsTest.gd:27-35	(path: String) -> void
 _remove_tree	func	GDTest/HotkeySettingsTest.gd:40-47	(path: String) -> void
 _remove_tree	func	GDTest/PileViewerPlaytestTest.gd:48-56	(path: String) -> void
-_remove_tree	func	GDTest/ReportsDirTest.gd:82-90	(path: String) -> void
+_remove_tree	func	GDTest/ReportsDirTest.gd:89-97	(path: String) -> void
 _remove_tree	func	GDTest/SettingsViewportPlaytestTest.gd:183-191	(path: String) -> void
 _remove_tree	func	GDTest/SkillContextFactoryTest.gd:86-94	(path: String) -> void
 _remove_tree	func	GDTest/TelemetryConsentTest.gd:54-61	(path: String) -> void
@@ -4582,7 +4583,7 @@ after_test	func	GDTest/GeneralTabPlaytestTest.gd:49-56	() -> void
 after_test	func	GDTest/HudTooltipOverlayPlaytestTest.gd:52-55	() -> void
 after_test	func	GDTest/LanguageSettingsTest.gd:19-21	() -> void
 after_test	func	GDTest/PileViewerPlaytestTest.gd:38-45	() -> void
-after_test	func	GDTest/ReportsDirTest.gd:24-26	() -> void
+after_test	func	GDTest/ReportsDirTest.gd:29-31	() -> void
 after_test	func	GDTest/SettingsChromePlaytestTest.gd:20-23	() -> void
 after_test	func	GDTest/SettingsViewportPlaytestTest.gd:39-48	() -> void
 after_test	func	GDTest/TranslationLoaderTest.gd:56-62	() -> void
@@ -4707,7 +4708,7 @@ before_test	func	GDTest/GraphicsSettingsTest.gd:21-24	() -> void
 before_test	func	GDTest/HotkeySettingsTest.gd:35-37	() -> void
 before_test	func	GDTest/HudTooltipOverlayPlaytestTest.gd:47-49	() -> void
 before_test	func	GDTest/PileViewerPlaytestTest.gd:33-35	() -> void
-before_test	func	GDTest/ReportsDirTest.gd:20-21	() -> void
+before_test	func	GDTest/ReportsDirTest.gd:25-26	() -> void
 before_test	func	GDTest/SettingsViewportPlaytestTest.gd:34-36	() -> void
 before_test	func	GDTest/TelemetryConsentTest.gd:48-51	() -> void
 before_test	func	GDTest/TranslationLoaderTest.gd:65-66	() -> void
@@ -5937,8 +5938,8 @@ test_a_canary_reason_that_is_not_text_is_rejected	func	GDTest/FeatureFlagsTest.g
 test_a_cancelled_drag_drops_the_projection	func	GDTest/CombatPreviewAndGlossaryPlaytestTest.gd:143-161	() -> void
 test_a_canvas_drawn_at_one_is_still_supersampled	func	GDTest/FontOversamplingTest.gd:18-21	() -> void
 test_a_canvas_drawn_below_one_is_supersampled_at_two	func	GDTest/FontOversamplingTest.gd:11-15	() -> void
-test_a_capture_inside_the_reports_tree_is_guarded_at_the_shared_root	func	GDTest/ReportsDirTest.gd:29-44	() -> void
-test_a_capture_outside_the_reports_tree_is_guarded_at_itself	func	GDTest/ReportsDirTest.gd:47-55	() -> void
+test_a_capture_inside_the_reports_tree_is_guarded_at_the_shared_root	func	GDTest/ReportsDirTest.gd:34-49	() -> void
+test_a_capture_outside_the_reports_tree_is_guarded_at_itself	func	GDTest/ReportsDirTest.gd:52-60	() -> void
 test_a_card_action_ignoring_unit_targets_is_a_warning	func	GDTest/GameDataValidatorTest.gd:367-370	() -> void
 test_a_card_action_without_a_card_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:359-364	() -> void
 test_a_card_at_the_fold_angle_is_not_drawn_at_all	func	GDTest/CardMergeAnimationTest.gd:325-335	() -> void
@@ -6037,7 +6038,7 @@ test_a_fullscreen_window_is_never_resized_by_a_resync	func	GDTest/DisplayOptionB
 test_a_fullscreen_window_is_not_pulled_by_the_startup_apply	func	GDTest/DisplayOptionBindingTest.gd:404-411	() -> void
 test_a_fuzzy_entry_is_not_registered	func	GDTest/TranslationLoaderTest.gd:92-96	() -> void
 test_a_fuzzy_entry_with_a_previous_msgid_is_not_registered	func	GDTest/TranslationLoaderTest.gd:102-108	() -> void
-test_a_guard_already_in_place_is_left_exactly_as_it_is	func	GDTest/ReportsDirTest.gd:58-71	() -> void
+test_a_guard_already_in_place_is_left_exactly_as_it_is	func	GDTest/ReportsDirTest.gd:63-76	() -> void
 test_a_half_rollout_is_on_for_roughly_half_the_seeds	func	GDTest/FeatureFlagsTest.gd:98-103	() -> void
 test_a_han_keyword_links_inside_a_sentence_without_spaces	func	GDTest/TooltipIconCatalogTest.gd:161-164	() -> void
 test_a_hand_edited_file_cannot_describe_an_impossible_window	func	GDTest/GraphicsSettingsTest.gd:169-185	() -> void
@@ -6280,7 +6281,7 @@ test_an_empty_decklist_is_an_error	func	GDTest/GameDataValidatorTest.gd:584-587	
 test_an_empty_decklist_is_reported	func	GDTest/DataLoaderTest.gd:175-180	() -> void
 test_an_empty_dice_progression_is_an_error	func	GDTest/GameDataValidatorTest.gd:614-617	() -> void
 test_an_empty_dice_progression_is_reported	func	GDTest/DataLoaderTest.gd:197-202	() -> void
-test_an_empty_path_prepares_nothing	func	GDTest/ReportsDirTest.gd:74-79	() -> void
+test_an_empty_path_prepares_nothing	func	GDTest/ReportsDirTest.gd:83-86	() -> void
 test_an_empty_registry_leaves_the_tab_without_toggles	func	GDTest/DebugFlagsTest.gd:48-54	() -> void
 test_an_empty_report_produces_nothing	func	GDTest/TriageParserTest.gd:178-179	() -> void
 test_an_empty_run_file_is_archived_without_a_request	func	GDTest/TelemetryUploaderTest.gd:546-555	() -> void

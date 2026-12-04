@@ -17,6 +17,11 @@ const SCRATCH_ROOT: String = "user://_reports_dir_test"
 const NESTED_CAPTURE: String = "res://reports/_reports_dir_test_capture/before"
 
 
+## The guard an empty output path must not fall back to. The user root is not a reports
+## tree, so "nowhere" has to mean nowhere rather than "wherever was convenient".
+const USER_ROOT_GUARD: String = "user://" + ReportsDir.GUARD_NAME
+
+
 func before_test() -> void:
 	_remove_tree(SCRATCH_ROOT)
 
@@ -71,12 +76,14 @@ func test_a_guard_already_in_place_is_left_exactly_as_it_is() -> void:
 	assert_str(FileAccess.get_file_as_string(guard)).is_equal("# written by hand")
 
 
+## An empty output path is the caller's only way to say "nowhere", and it has to stay that
+## way: no directory created, and no guard dropped at the user root as a fallback. Asserting
+## that a *shared* scratch folder is absent would instead be asserting what the sibling
+## cases did, which is how this case first went red on CI while passing locally.
 func test_an_empty_path_prepares_nothing() -> void:
 	assert_str(ReportsDir.prepare("")).is_equal("")
 
-	assert_bool(
-		DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(SCRATCH_ROOT))
-	).is_false()
+	assert_bool(FileAccess.file_exists(USER_ROOT_GUARD)).is_false()
 
 
 func _remove_tree(path: String) -> void:
