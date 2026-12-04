@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/HudTooltipTest.gd` — `class_name HudTooltipTest` extends `GdUnitTestSuite`
 
-`554` lines · [back to the map](../../CODEBASE_MAP.md)
+`594` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the top-bar hover tooltips (HudTooltip) and the slab they are drawn on (the project theme in UiTheme.tres, which also carries the interface's font chain).…
 
@@ -40,10 +40,12 @@ Public API:
 - L431-442 `test_the_keyword_stack_never_takes_the_pointer() -> void` — The stack is opened *by* a hover, so neither it nor its cards may take that hover away from the widget it is describing.
 - L446-450 `test_the_keyword_stack_closes_when_there_is_nothing_to_say() -> void` — Nothing to explain closes the stack instead of leaving an empty slab on the board.
 - L469-479 `test_the_stack_docks_away_from_the_callout() -> void` — The stack belongs on the far side of the callout from the anchor, so a hover never covers the sentence it is explaining.
-- L484-489 `test_the_stack_flips_when_the_window_edge_is_closer_than_a_card() -> void` — A callout against the right edge has no room on its far side, so the stack flips back to the near side rather than running off the window.
-- L494-505 `test_the_stack_stays_inside_the_window() -> void` — Wherever the callout sits, the stack stays inside the window with its own margin - the same flip-to-fit rule the callout uses, because the two are read together…
-- L510-519 `test_showing_again_replaces_the_old_cards() -> void` — A second hover rebuilds the column instead of appending to the last one, so a skill that names one term cannot leave the previous skill's cards behind.
-- L524-543 `test_the_stack_follows_the_high_contrast_palette() -> void` — High-contrast text lifts the card's slate and its ink, so the glossary stays as readable as the rest of the interface for a player who asked for it.
+- L485-498 `test_the_callout_reports_the_rect_it_settles_on() -> void` — The callout slides its last 7 px into place *after* it reports its geometry, and the stack docks on that same opening frame. A rect read live would be the pre-s…
+- L504-519 `test_the_stack_keeps_its_gap_from_a_settled_callout() -> void` — The gap the stack keeps from a real callout, measured against the rect the callout settles on. Both slabs carry a border, so a hairline between them reads as on…
+- L524-529 `test_the_stack_flips_when_the_window_edge_is_closer_than_a_card() -> void` — A callout against the right edge has no room on its far side, so the stack flips back to the near side rather than running off the window.
+- L534-545 `test_the_stack_stays_inside_the_window() -> void` — Wherever the callout sits, the stack stays inside the window with its own margin - the same flip-to-fit rule the callout uses, because the two are read together…
+- L550-559 `test_showing_again_replaces_the_old_cards() -> void` — A second hover rebuilds the column instead of appending to the last one, so a skill that names one term cannot leave the previous skill's cards behind.
+- L564-583 `test_the_stack_follows_the_high_contrast_palette() -> void` — High-contrast text lifts the card's slate and its ink, so the glossary stays as readable as the rest of the interface for a player who asked for it.
 
 Private:
 - L45-48 `_make_content`
@@ -52,7 +54,7 @@ Private:
 - L79-84 `_tooltip_slab`
 - L92-95 `_make_callout`
 - L461-464 `_make_stack`
-- L546-551 `_card_box`
+- L586-591 `_card_box`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, DebugMenuPopup, HudTooltip, HudTooltipOverlay, KeywordTooltipStack, SkillTooltipPopup
 Used by: —

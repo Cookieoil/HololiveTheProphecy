@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SkillTooltipPopup.gd` — `class_name SkillTooltipPopup` extends `Control`
 
-`332` lines · [back to the map](../../../CODEBASE_MAP.md)
+`343` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > extends Control, 18 function(s)
 
@@ -26,36 +26,37 @@ State:
 - L27 `_arrow_on_left: bool = true`
 - L28 `_arrow_local_y: float = 40.0`
 - L29 `_open_tween: Tween`
-- L31 `_margin: MarginContainer`
-- L32 `_vbox: VBoxContainer`
-- L33 `_header_label: Label`
-- L34 `_icons_box: HBoxContainer`
-- L35 `_subtitle_label: Label`
-- L36 `_body_rtl: RichTextLabel`
-- L37 `_footer_sep: ColorRect`
-- L38 `_footer_rtl: RichTextLabel`
+- L33 `_target_position: Vector2 = Vector2.ZERO`
+- L35 `_margin: MarginContainer`
+- L36 `_vbox: VBoxContainer`
+- L37 `_header_label: Label`
+- L38 `_icons_box: HBoxContainer`
+- L39 `_subtitle_label: Label`
+- L40 `_body_rtl: RichTextLabel`
+- L41 `_footer_sep: ColorRect`
+- L42 `_footer_rtl: RichTextLabel`
 
 Public API:
-- L163-225 `show_callout(data: Dictionary, anchor_rect: Rect2) -> void`
-- L228-230 `hide_callout() -> void`
-- L235-236 `get_callout_rect() -> Rect2` — The rect the callout currently covers on the board, so a second slab (the chained keyword stack) can dock beside it instead of guessing the same geometry.
-- L241-242 `is_arrow_on_left() -> bool` — True while the callout sits to the right of its anchor, i.e. its beak is on the left edge and anything chained to it belongs on the right.
+- L167-230 `show_callout(data: Dictionary, anchor_rect: Rect2) -> void`
+- L233-235 `hide_callout() -> void`
+- L246-247 `get_callout_rect() -> Rect2` — The rect the callout settles on, so a second slab (the chained keyword stack) can dock beside it instead of guessing the same geometry. Not a live `get_global_r…
+- L252-253 `is_arrow_on_left() -> bool` — True while the callout sits to the right of its anchor, i.e. its beak is on the left edge and anything chained to it belongs on the right.
 
 Private:
-- L41-46 `_init`
-- L49-67 `_build_ui`
-- L72-89 `_build_header_row`
-- L92-100 `_build_subtitle`
-- L103-108 `_make_separator`
-- L111-126 `_build_body`
-- L129-140 `_build_footer`
-- L143-151 `_apply_side_margins`
-- L154-160 `_sync_wrap_widths`
-- L248-263 `_apply_text_contrast`
-- L266-269 `_kill_open_tween`
-- L272-273 `_panel_alpha`
-- L276-294 `_rebuild_category_icons`
-- L297-331 `_draw`
+- L45-50 `_init`
+- L53-71 `_build_ui`
+- L76-93 `_build_header_row`
+- L96-104 `_build_subtitle`
+- L107-112 `_make_separator`
+- L115-130 `_build_body`
+- L133-144 `_build_footer`
+- L147-155 `_apply_side_margins`
+- L158-164 `_sync_wrap_widths`
+- L259-274 `_apply_text_contrast`
+- L277-280 `_kill_open_tween`
+- L283-284 `_panel_alpha`
+- L287-305 `_rebuild_category_icons`
+- L308-342 `_draw`
 
 Uses: AccessibilityProfile, CardIconCatalog
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd

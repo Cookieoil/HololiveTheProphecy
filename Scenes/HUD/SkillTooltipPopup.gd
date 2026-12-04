@@ -27,6 +27,10 @@ var _accent_color: Color = Color(0.49, 0.83, 0.99)
 var _arrow_on_left: bool = true
 var _arrow_local_y: float = 40.0
 var _open_tween: Tween
+# Where the callout comes to rest. The open slide starts 7 px short of it and runs for
+# 0.11 s, while the chained stack is placed on the opening frame, so this is the only
+# position a second slab can dock against without ending up inside the border.
+var _target_position: Vector2 = Vector2.ZERO
 
 var _margin: MarginContainer
 var _vbox: VBoxContainer
@@ -208,6 +212,7 @@ func show_callout(data: Dictionary, anchor_rect: Rect2) -> void:
 	var anchor_mid_y := anchor_rect.get_center().y
 	var target_y := clampf(anchor_mid_y - size.y * 0.38, SCREEN_MARGIN, vp_size.y - size.y - SCREEN_MARGIN)
 	_arrow_local_y = clampf(anchor_mid_y - target_y, 20.0, size.y - 20.0)
+	_target_position = Vector2(target_x, target_y)
 
 	queue_redraw()
 
@@ -230,10 +235,16 @@ func hide_callout() -> void:
 	visible = false
 
 
-## The rect the callout currently covers on the board, so a second slab (the chained
-## keyword stack) can dock beside it instead of guessing the same geometry.
+## The rect the callout settles on, so a second slab (the chained keyword stack) can dock
+## beside it instead of guessing the same geometry.
+##
+## Not a live `get_global_rect()`: the open slide starts 7 px short of the rest position
+## while the stack is placed on that same frame, so a live rect reports the mid-slide
+## geometry and the two borders end up a pixel apart once the slide lands. The box is the
+## control's, beak included - the beak is the outermost ink on the anchor side, and a
+## stack that flipped onto that side has to clear the beak rather than the panel behind it.
 func get_callout_rect() -> Rect2:
-	return get_global_rect()
+	return Rect2(_target_position, size)
 
 
 ## True while the callout sits to the right of its anchor, i.e. its beak is on the left

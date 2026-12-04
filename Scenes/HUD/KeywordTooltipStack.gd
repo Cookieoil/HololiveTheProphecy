@@ -19,8 +19,10 @@ extends Control
 const CARD_WIDTH: float = 236.0
 const MIN_CARD_HEIGHT: float = 44.0
 const CARD_SEPARATION: float = 6.0
-## Space between the callout's edge and the stack, in canvas pixels.
-const GAP_FROM_CALLOUT: float = 8.0
+## Space between the callout's visible panel edge and the stack, in canvas pixels. Wider
+## than the 8 px the callout leaves its own anchor: two borders 8 px apart still read as
+## one smeared edge at 720p.
+const GAP_FROM_CALLOUT: float = 12.0
 ## The stack is kept this far inside the window's edge, matching the callout's own margin.
 const SCREEN_MARGIN: float = 12.0
 const PAD_X: int = 10

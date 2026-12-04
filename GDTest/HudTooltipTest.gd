@@ -479,6 +479,46 @@ func test_the_stack_docks_away_from_the_callout() -> void:
 	)
 
 
+## The callout slides its last 7 px into place *after* it reports its geometry, and the
+## stack docks on that same opening frame. A rect read live would be the pre-slide one,
+## which is exactly how the two borders ended up touching once the slide finished.
+func test_the_callout_reports_the_rect_it_settles_on() -> void:
+	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
+	var callout: SkillTooltipPopup = auto_free(SkillTooltipPopup.new())
+	add_child(callout)
+	var anchor := Rect2(Vector2(200.0, 240.0), Vector2(90.0, 60.0))
+	callout.show_callout({"header": "Skill 1 (Odd)", "body": "Deal 5 Damage."}, anchor)
+
+	assert_bool(callout.is_arrow_on_left()).is_true()
+	var settled: Rect2 = callout.get_callout_rect()
+	assert_float(settled.position.x).is_equal_approx(anchor.end.x + 8.0, 0.5)
+	assert_float(settled.position.y).is_equal_approx(callout.position.y, 0.5)
+	assert_float(settled.size.x).is_equal_approx(callout.size.x, 0.5)
+	assert_float(callout.position.x).is_equal_approx(settled.position.x - 7.0, 0.5)
+
+
+## The gap the stack keeps from a real callout, measured against the rect the callout
+## settles on. Both slabs carry a border, so a hairline between them reads as one smeared
+## edge rather than as two panels.
+func test_the_stack_keeps_its_gap_from_a_settled_callout() -> void:
+	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
+	var callout: SkillTooltipPopup = auto_free(SkillTooltipPopup.new())
+	add_child(callout)
+	var anchor := Rect2(Vector2(200.0, 240.0), Vector2(90.0, 60.0))
+	callout.show_callout({"header": "Skill 1 (Odd)", "body": "Deal 5 Damage."}, anchor)
+
+	var stack: KeywordTooltipStack = _make_stack()
+	stack.show_keywords(STACK_CARDS, callout.get_callout_rect(), callout.is_arrow_on_left())
+
+	assert_float(KeywordTooltipStack.GAP_FROM_CALLOUT).is_greater_equal(10.0)
+	assert_float(stack.position.x - callout.get_callout_rect().end.x).is_equal_approx(
+		KeywordTooltipStack.GAP_FROM_CALLOUT, 0.5
+	)
+	assert_bool(stack.get_global_rect().intersects(callout.get_callout_rect())).is_false()
+
+
 ## A callout against the right edge has no room on its far side, so the stack flips back to
 ## the near side rather than running off the window.
 func test_the_stack_flips_when_the_window_edge_is_closer_than_a_card() -> void:
