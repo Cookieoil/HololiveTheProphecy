@@ -81,6 +81,24 @@ func _api_fixture(document: bool) -> String:
 	return "\n".join(lines)
 
 
+# A public signature edited in place. Its doc line is unchanged and appears as context;
+# git then groups the removals before the additions, so the entry immediately above the
+# re-added `func` line is a *deleted* line. Reading that entry made every renamed
+# parameter report itself as a brand-new undocumented function.
+func _renamed_signature_fixture() -> String:
+	return "\n".join([
+		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
+		"--- a/Scenes/Thing.gd",
+		"+++ b/Scenes/Thing.gd",
+		"@@ -30,3 +30,3 @@",
+		" ## Does the thing.",
+		"-func do_thing(size: int) -> void:",
+		"-\treturn size",
+		"+func do_thing(amount: int) -> void:",
+		"+\treturn amount",
+	])
+
+
 # A Core/ purity break; the paired test keeps `untested_change` out of the picture,
 # so only one rule can be promoted.
 func _core_fixture() -> String:
@@ -137,6 +155,15 @@ func test_an_undocumented_public_function_is_flagged_only_without_a_doc_line() -
 	assert_str(_where(flagged, "undocumented_api")).is_equal("Scenes/Thing.gd:31")
 	var documented: Dictionary = _review(_api_fixture(true))
 	assert_bool(_rules(documented).has("undocumented_api")).is_false()
+
+
+## Renaming a parameter is not new API. The doc above the signature is still there, so the
+## rule has to read the line that survives above the addition instead of the deleted line
+## the diff happens to put there - otherwise a rename-only change reports one phantom
+## undocumented function for every signature it touched.
+func test_a_renamed_signature_is_not_a_new_undocumented_function() -> void:
+	var result: Dictionary = _review(_renamed_signature_fixture())
+	assert_bool(_rules(result).has("undocumented_api")).is_false()
 
 
 func test_core_purity_is_advisory_until_strict() -> void:
@@ -818,83 +845,3 @@ func test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() ->
 	assert_bool(_rules(strict).has("assertionless_test")).is_true()
 	var covered: Dictionary = _review(_test_fixture(true))
 	assert_bool(_rules(covered).has("assertionless_test")).is_false()
-
-
-# A diff that adds `added` to one script, with `previous_line` as the line above it.
-func _comment_fixture(added: String, previous_line: String = " pass") -> String:
-	return "\n".join([
-		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
-		"--- a/Scenes/Thing.gd",
-		"+++ b/Scenes/Thing.gd",
-		"@@ -10,1 +10,2 @@",
-		previous_line,
-		"+" + added,
-		"",
-	])
-
-
-func test_junk_comments_are_flagged_on_the_added_line() -> void:
-	var banner: Dictionary = _review(_comment_fixture("# === Glow === "))
-	assert_bool(_rules(banner).has("junk_comment")).is_true()
-	assert_str(_where(banner, "junk_comment")).is_equal("Scenes/Thing.gd:11")
-	assert_bool(_rules(_review(_comment_fixture("# --- Helpers ---"))).has("junk_comment")).is_true()
-	assert_bool(_rules(_review(_comment_fixture("## @author Someone"))).has("junk_comment")).is_true()
-	assert_bool(_rules(_review(_comment_fixture("# CardUI.gd"))).has("junk_comment")).is_true()
-	assert_bool(_rules(_review(_comment_fixture("# temporary workaround for the race"))).has("junk_comment")).is_true()
-	assert_bool(_rules(_review(_comment_fixture("# var unused: int = 1"))).has("junk_comment")).is_true()
-
-
-## A `#` line that states a real constraint is the point of the rule, not a victim of it.
-func test_a_why_comment_is_not_junk() -> void:
-	assert_bool(_rules(_review(_comment_fixture("# The engine fires `changed` twice, so ignore the echo."))).has("junk_comment")).is_false()
-	assert_bool(_rules(_review(_comment_fixture("value_cap: int = -1 # -1 = no cap"))).has("junk_comment")).is_false()
-	assert_bool(_rules(_review(_comment_fixture("#region Constants"))).has("junk_comment")).is_false()
-	assert_bool(_rules(_review(_comment_fixture("## A public contract."))).has("junk_comment")).is_false()
-
-
-## The generator drops a private function's doc, so publishing one is writing to /dev/null.
-func test_a_doc_block_on_a_private_declaration_is_flagged() -> void:
-	var fixture: String = "\n".join([
-		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
-		"--- a/Scenes/Thing.gd",
-		"+++ b/Scenes/Thing.gd",
-		"@@ -10,1 +10,3 @@",
-		" pass",
-		"+## Reads the thing.",
-		"+func _read_thing() -> void:",
-		"",
-	])
-	assert_bool(_rules(_review(fixture)).has("junk_comment")).is_true()
-	var public_fixture: String = "\n".join([
-		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
-		"--- a/Scenes/Thing.gd",
-		"+++ b/Scenes/Thing.gd",
-		"@@ -10,1 +10,3 @@",
-		" pass",
-		"+## Reads the thing.",
-		"+func read_thing() -> void:",
-		"",
-	])
-	assert_bool(_rules(_review(public_fixture)).has("junk_comment")).is_false()
-
-
-## A fixture that feeds the parser a comment-shaped *string* is data, not a comment.
-func test_a_comment_inside_a_string_literal_is_not_flagged() -> void:
-	var fixture: String = "\n".join([
-		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
-		"--- a/GDTest/ThingTest.gd",
-		"+++ b/GDTest/ThingTest.gd",
-		"@@ -1,1 +1,2 @@",
-		" pass",
-		"+\tvar line: String = \"# === banner ===\"",
-		"",
-	])
-	assert_bool(_rules(_review(fixture)).has("junk_comment")).is_false()
-
-
-func test_junk_comment_is_advisory_until_strict() -> void:
-	var advisory: Dictionary = _review(_comment_fixture("# === Glow ==="))
-	assert_int(DiffReviewParser.exit_code(advisory)).is_equal(0)
-	var strict: Dictionary = _review(_comment_fixture("# === Glow ==="), true)
-	assert_int(DiffReviewParser.exit_code(strict)).is_equal(1)
-	assert_bool(_rules(strict).has("junk_comment")).is_true()

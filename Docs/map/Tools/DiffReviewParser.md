@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/DiffReviewParser.gd` — `class_name DiffReviewParser` extends `RefCounted`
 
-`857` lines · [back to the map](../../CODEBASE_MAP.md)
+`860` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pure review layer behind Tools/review_diff.gd. Every function takes a unified diff as text and returns plain Dictionaries: no file system access, no git, no pri…
 
@@ -78,30 +78,30 @@ Private:
 - L529-533 `_is_diff_header`
 - L536-542 `_append_entry`
 - L545-565 `_line_findings`
-- L568-572 `_previous_line`
-- L575-579 `_next_line`
-- L585-591 `_comment_text`
-- L595-606 `_comment_finding`
-- L611-620 `_private_doc_finding`
-- L623-635 `_ui_bypass_finding`
-- L638-659 `_banned_finding`
-- L665-671 `_code_part`
-- L674-688 `_quoted_at`
-- L696-708 `_todo_finding`
-- L711-719 `_api_finding`
-- L725-736 `_declared_function_name`
-- L739-741 `_is_public_function`
-- L744-749 `_risk_finding`
-- L752-762 `_change_findings`
-- L768-774 `_reviewable_lines`
-- L777-783 `_needs_test`
-- L786-792 `_line_totals`
-- L795-811 `_stats`
-- L814-825 `_area`
-- L830-841 `_promote_strict`
-- L844-853 `_finding`
+- L568-575 `_previous_surviving_line`
+- L578-582 `_next_line`
+- L588-594 `_comment_text`
+- L598-609 `_comment_finding`
+- L614-623 `_private_doc_finding`
+- L626-638 `_ui_bypass_finding`
+- L641-662 `_banned_finding`
+- L668-674 `_code_part`
+- L677-691 `_quoted_at`
+- L699-711 `_todo_finding`
+- L714-722 `_api_finding`
+- L728-739 `_declared_function_name`
+- L742-744 `_is_public_function`
+- L747-752 `_risk_finding`
+- L755-765 `_change_findings`
+- L771-777 `_reviewable_lines`
+- L780-786 `_needs_test`
+- L789-795 `_line_totals`
+- L798-814 `_stats`
+- L817-828 `_area`
+- L833-844 `_promote_strict`
+- L847-856 `_finding`
 
 Uses: CodeIndexParser
-Used by: GDTest/DiffReviewTest.gd, Tools/DiffReviewFormatter.gd, Tools/review_diff.gd
+Used by: GDTest/DiffReviewCommentTest.gd, GDTest/DiffReviewTest.gd, Tools/DiffReviewFormatter.gd, Tools/review_diff.gd
 Loads: res://
 

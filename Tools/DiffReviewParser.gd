@@ -555,7 +555,7 @@ static func _line_findings(file: Dictionary) -> Array[Dictionary]:
 		for candidate: Dictionary in [
 			_banned_finding(path_value, line, text),
 			_todo_finding(path_value, line, text),
-			_api_finding(path_value, line, text, _previous_line(entries, index)),
+			_api_finding(path_value, line, text, _previous_surviving_line(entries, index)),
 			_comment_finding(path_value, line, text),
 			_private_doc_finding(path_value, line, text, _next_line(entries, index)),
 			_ui_bypass_finding(path_value, line, text),
@@ -565,11 +565,14 @@ static func _line_findings(file: Dictionary) -> Array[Dictionary]:
 	return findings
 
 
-static func _previous_line(entries: Array, index: int) -> String:
-	if index <= 0:
-		return ""
-	var previous: Dictionary = _dict(entries[index - 1])
-	return CodeIndexParser.dict_string(previous, "text")
+static func _previous_surviving_line(entries: Array, index: int) -> String:
+	var position: int = index - 1
+	while position >= 0:
+		var entry: Dictionary = _dict(entries[position])
+		if CodeIndexParser.dict_string(entry, "kind") != "removed":
+			return CodeIndexParser.dict_string(entry, "text")
+		position -= 1
+	return ""
 
 
 static func _next_line(entries: Array, index: int) -> String:
