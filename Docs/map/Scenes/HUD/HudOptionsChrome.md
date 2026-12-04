@@ -56,6 +56,6 @@ Private:
 - L199-206 `_tab_fill`
 
 Uses: —
-Used by: GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/DebugMenuPopup.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
+Used by: GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/DebugMenuPopup.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 

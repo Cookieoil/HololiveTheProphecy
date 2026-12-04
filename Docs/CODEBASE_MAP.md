@@ -15,11 +15,11 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 - **Balancing:** section 5 lists each JSON file's shape, entry count and keys, so the file rarely has to be opened.
 - **Measure it:** `check_navigation.gd -- --benchmark` prints what each recipe above costs to read.
 
-## 1. Game scripts at a glance (112)
+## 1. Game scripts at a glance (123)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
-| [`Core/Accessibility/AccessibilityProfile.gd`](map/Core/Accessibility/AccessibilityProfile.md) | `AccessibilityProfile` | 77 | The accessibility preferences currently in force, published… |
+| [`Core/Accessibility/AccessibilityProfile.gd`](map/Core/Accessibility/AccessibilityProfile.md) | `AccessibilityProfile` | 83 | The accessibility preferences currently in force, published… |
 | [`Core/Accessibility/AccessibilitySettings.gd`](map/Core/Accessibility/AccessibilitySettings.md) | `AccessibilitySettings` | 242 | The player's accessibility preferences: colour-blind correct… |
 | [`Core/Audio/AudioCue.gd`](map/Core/Audio/AudioCue.md) | `AudioCue` | 53 | One playable sound: the stream variants, the bus it belongs… |
 | [`Core/Audio/AudioSettings.gd`](map/Core/Audio/AudioSettings.md) | `AudioSettings` | 250 | The player's mixer settings, plus the maths that turns them… |
@@ -28,9 +28,11 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Core/DataLoader.gd`](map/Core/DataLoader.md) | `DataLoader` | 554 | Runtime loader for the game data JSON files in res://Data/js… |
 | [`Core/DiceRoller.gd`](map/Core/DiceRoller.md) | `DiceRoller` | 16 | Static utility for dice rolls. Every roll takes the run's ge… |
 | [`Core/EnemyIntent.gd`](map/Core/EnemyIntent.md) | `EnemyIntent` | 35 | Pre-rolled intent for one enemy this turn. Created at step 1… |
-| [`Core/FeatureFlags.gd`](map/Core/FeatureFlags.md) | `FeatureFlags` | 254 | Registry and deterministic evaluator for staged feature flag… |
+| [`Core/FeatureFlags.gd`](map/Core/FeatureFlags.md) | `FeatureFlags` | 328 | Registry and deterministic evaluator for staged feature flag… |
 | [`Core/GameState.gd`](map/Core/GameState.md) | `GameState` | 690 | Pure game state. No nodes, no signals, no rendering. All mut… |
 | [`Core/GameUI.gd`](map/Core/GameUI.md) | `GameUI` | 103 | Abstract UI interface the GameManager talks to. Implemented… |
+| [`Core/Gameplay/BattleSpeedProfile.gd`](map/Core/Gameplay/BattleSpeedProfile.md) | `BattleSpeedProfile` | 71 | How fast the battle plays, published as static state so a le… |
+| [`Core/Gameplay/GameplaySettings.gd`](map/Core/Gameplay/GameplaySettings.md) | `GameplaySettings` | 172 | The player's gameplay preferences, starting with Battle Spee… |
 | [`Core/Graphics/DisplayModePlan.gd`](map/Core/Graphics/DisplayModePlan.md) | `DisplayModePlan` | 184 | The window one display record asks for, worked out against t… |
 | [`Core/Graphics/FontOversampling.gd`](map/Core/Graphics/FontOversampling.md) | `FontOversampling` | 61 | How much denser than the window a glyph atlas has to be rast… |
 | [`Core/Graphics/GraphicsSettings.gd`](map/Core/Graphics/GraphicsSettings.md) | `GraphicsSettings` | 390 | The player's display preferences: fullscreen, monitor, resol… |
@@ -40,6 +42,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Core/Localization/FontFallbackPlan.gd`](map/Core/Localization/FontFallbackPlan.md) | `FontFallbackPlan` | 257 | The scripts the interface has to draw, and the font layers t… |
 | [`Core/Localization/LanguageSettings.gd`](map/Core/Localization/LanguageSettings.md) | `LanguageSettings` | 215 | The player's interface language and the sample copy the Gene… |
 | [`Core/Localization/TranslationLoader.gd`](map/Core/Localization/TranslationLoader.md) | `TranslationLoader` | 188 | Registers the catalogs in `Data/Localization/` with Godot's… |
+| [`Core/PileSummary.gd`](map/Core/PileSummary.md) | `PileSummary` | 152 | Read-only views of the cards a battle is holding, for the pi… |
 | [`Core/RunRng.gd`](map/Core/RunRng.md) | `RunRng` | 67 | Named, deterministic random streams: one generator per purpo… |
 | [`Core/Telemetry/HttpBatchSink.gd`](map/Core/Telemetry/HttpBatchSink.md) | `HttpBatchSink` | 51 | Stage 2 telemetry sink: the same crash-safe, per-event spool… |
 | [`Core/Telemetry/JsonlFileSink.gd`](map/Core/Telemetry/JsonlFileSink.md) | `JsonlFileSink` | 128 | Stage 1 telemetry sink: appends one JSON object per line to… |
@@ -54,7 +57,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Managers/ColorUtils.gd`](map/Managers/ColorUtils.md) | `ColorUtils` | 36 | Color definitions for BBCode |
 | [`Managers/DebugCommandRunner.gd`](map/Managers/DebugCommandRunner.md) | `DebugCommandRunner` | 383 | Tester-only mutations behind the in-game Debug menu (Scenes/… |
 | [`Managers/EventBus.gd`](map/Managers/EventBus.md) | — | 30 | This is used as a global signal bus. Add as an Autoload. Use… |
-| [`Managers/GameManager.gd`](map/Managers/GameManager.md) | `GameManager` | 824 | Orchestrates the full game loop. Holds GameState + GameUI re… |
+| [`Managers/GameManager.gd`](map/Managers/GameManager.md) | `GameManager` | 808 | Orchestrates the full game loop. Holds GameState + GameUI re… |
 | [`Managers/SkillContextFactory.gd`](map/Managers/SkillContextFactory.md) | `SkillContextFactory` | 119 | Builds the SkillContext a skill resolves against, with the a… |
 | [`Managers/TelemetryManager.gd`](map/Managers/TelemetryManager.md) | `TelemetryManager` | 850 | Records every decision a player makes, for game design and b… |
 | [`Managers/TelemetryUploader.gd`](map/Managers/TelemetryUploader.md) | `TelemetryUploader` | 560 | Drains the telemetry outbox to the metric server, in the bac… |
@@ -65,57 +68,65 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/BattleScene/DisplayOptionBinding.gd`](map/Scenes/BattleScene/DisplayOptionBinding.md) | `DisplayOptionBinding` | 694 | Owns the display and accessibility halves of the options win… |
 | [`Scenes/BattleScene/DisplayScaleKeeper.gd`](map/Scenes/BattleScene/DisplayScaleKeeper.md) | `DisplayScaleKeeper` | 99 | Notices the player moving the game window to another monitor… |
 | [`Scenes/BattleScene/DisplayWindowBackend.gd`](map/Scenes/BattleScene/DisplayWindowBackend.md) | `DisplayWindowBackend` | 244 | Every window call one display change makes, in the one order… |
-| [`Scenes/BattleScene/GeneralOptionBinding.gd`](map/Scenes/BattleScene/GeneralOptionBinding.md) | `GeneralOptionBinding` | 138 | Owns the General page of the options window: the LanguageSet… |
-| [`Scenes/BattleUnit/SpinePortrait.gd`](map/Scenes/BattleUnit/SpinePortrait.md) | `SpinePortrait` | 636 | extends Control, 3 signal(s), 28 export(s), 37 function(s) |
+| [`Scenes/BattleScene/GeneralOptionBinding.gd`](map/Scenes/BattleScene/GeneralOptionBinding.md) | `GeneralOptionBinding` | 240 | Owns the General page of the options window: the LanguageSet… |
+| [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 292 | Opens the Deck / Discard pile viewer from the two top-bar st… |
+| [`Scenes/BattleUnit/LethalPreviewBadge.gd`](map/Scenes/BattleUnit/LethalPreviewBadge.md) | `LethalPreviewBadge` | 80 | The pill a health bar wears while a damage preview is on it.… |
+| [`Scenes/BattleUnit/SpinePortrait.gd`](map/Scenes/BattleUnit/SpinePortrait.md) | `SpinePortrait` | 663 | A unit's Spine portrait, plus the queue that plays its actio… |
 | [`Scenes/BattleUnit/StatusIconCatalog.gd`](map/Scenes/BattleUnit/StatusIconCatalog.md) | `StatusIconCatalog` | 345 | Catalog for character buff/debuff status icons (separate fro… |
-| [`Scenes/BattleUnit/UnitHealthBar.gd`](map/Scenes/BattleUnit/UnitHealthBar.md) | `UnitHealthBar` | 559 | Owns the HP / shield bar of one `UnitUI`: the display lag be… |
+| [`Scenes/BattleUnit/UnitHealthBar.gd`](map/Scenes/BattleUnit/UnitHealthBar.md) | `UnitHealthBar` | 702 | Owns the HP / shield bar of one `UnitUI`: the display lag be… |
 | [`Scenes/BattleUnit/UnitStatusStrip.gd`](map/Scenes/BattleUnit/UnitStatusStrip.md) | `UnitStatusStrip` | 199 | Owns the status badge strip of one `UnitUI`: which statuses… |
 | [`Scenes/BattleUnit/UnitUI.gd`](map/Scenes/BattleUnit/UnitUI.md) | `UnitUI` | 899 | extends PanelContainer, 6 signal(s), 12 export(s), 58 functi… |
 | [`Scenes/Cards/CardAnimator.gd`](map/Scenes/Cards/CardAnimator.md) | `CardAnimator` | 580 | Owns the fake-3D deal flight and the two-card merge choreogr… |
 | [`Scenes/Cards/CardDrag.gd`](map/Scenes/Cards/CardDrag.md) | `CardDrag` | 12 | Payload for all card drag operations. Consumed by: CardUI (m… |
+| [`Scenes/Cards/CardFace.gd`](map/Scenes/Cards/CardFace.md) | `CardFace` | 213 | The drawn half of a card: one frame, one value line, one sta… |
 | [`Scenes/Cards/CardIconCatalog.gd`](map/Scenes/Cards/CardIconCatalog.md) | `CardIconCatalog` | 14 | Central skill-type icon registry for cards / skill previews.… |
 | [`Scenes/Cards/CardSurfaceRig.gd`](map/Scenes/Cards/CardSurfaceRig.md) | `CardSurfaceRig` | 135 | The offscreen half of a fake-3D card: a SubViewport holding… |
-| [`Scenes/Cards/CardUI.gd`](map/Scenes/Cards/CardUI.md) | `CardUI` | 813 | Visual representation of one Card in hand. Drag source (play… |
+| [`Scenes/Cards/CardUI.gd`](map/Scenes/Cards/CardUI.md) | `CardUI` | 757 | Visual representation of one Card in hand. Drag source (play… |
 | [`Scenes/Cards/ForgePlate.gd`](map/Scenes/Cards/ForgePlate.md) | `ForgePlate` | 113 | One of the two cards in a merge, drawn as a real fake-3D qua… |
 | [`Scenes/Cards/HandBar.gd`](map/Scenes/Cards/HandBar.md) | `HandBar` | 441 | Bottom-edge hand of cards. View-only: it animates, GameManag… |
 | [`Scenes/HUD/AccessibilityTabView.gd`](map/Scenes/HUD/AccessibilityTabView.md) | `AccessibilityTabView` | 246 | The Accessibility page of the options window: colour-blind c… |
-| [`Scenes/HUD/BattleOverlayController.gd`](map/Scenes/HUD/BattleOverlayController.md) | `BattleOverlayController` | 609 | Builds E1–E3 on the left, A1–A3 on the right, manages the to… |
+| [`Scenes/HUD/BattleOverlayController.gd`](map/Scenes/HUD/BattleOverlayController.md) | `BattleOverlayController` | 690 | Builds E1–E3 on the left, A1–A3 on the right, manages the to… |
 | [`Scenes/HUD/BattleResultOverlay.gd`](map/Scenes/HUD/BattleResultOverlay.md) | `BattleResultOverlay` | 381 | End-of-battle cutscene, staged like a big-budget result scre… |
 | [`Scenes/HUD/BattleResultPrompt.gd`](map/Scenes/HUD/BattleResultPrompt.md) | `BattleResultPrompt` | 179 | The end screen's action prompt, drawn the way big-budget men… |
 | [`Scenes/HUD/CanvasDropdown.gd`](map/Scenes/HUD/CanvasDropdown.md) | `CanvasDropdown` | 394 | A drop-down that draws its list on the board's own canvas in… |
 | [`Scenes/HUD/ColorblindOverlay.gd`](map/Scenes/HUD/ColorblindOverlay.md) | `ColorblindOverlay` | 72 | Full-screen colour-blind correction, drawn above every other… |
 | [`Scenes/HUD/ControllerTabView.gd`](map/Scenes/HUD/ControllerTabView.md) | `ControllerTabView` | 452 | The Controller page of the options window: the on/off switch… |
+| [`Scenes/HUD/DamagePreviewBinding.gd`](map/Scenes/HUD/DamagePreviewBinding.md) | `DamagePreviewBinding` | 142 | Shows what the skill a player is aiming would take off its t… |
 | [`Scenes/HUD/DebugMenuPopup.gd`](map/Scenes/HUD/DebugMenuPopup.md) | `DebugMenuPopup` | 825 | Tester-only tool palette for the battle scene. Every button… |
 | [`Scenes/HUD/DisplayRevertDialog.gd`](map/Scenes/HUD/DisplayRevertDialog.md) | `DisplayRevertDialog` | 306 | Confirms a display-mode change before keeping it. Fullscreen… |
-| [`Scenes/HUD/GeneralTabView.gd`](map/Scenes/HUD/GeneralTabView.md) | `GeneralTabView` | 215 | The General page of the options window: the interface langua… |
+| [`Scenes/HUD/GeneralTabView.gd`](map/Scenes/HUD/GeneralTabView.md) | `GeneralTabView` | 314 | The General page of the options window: the interface langua… |
 | [`Scenes/HUD/GraphicsTabView.gd`](map/Scenes/HUD/GraphicsTabView.md) | `GraphicsTabView` | 417 | The Graphics page of the options window: fullscreen, monitor… |
 | [`Scenes/HUD/HotkeysTabView.gd`](map/Scenes/HUD/HotkeysTabView.md) | `HotkeysTabView` | 533 | The Hotkeys page of the options window: one keycap per actio… |
 | [`Scenes/HUD/HudOptionsChrome.gd`](map/Scenes/HUD/HudOptionsChrome.md) | `HudOptionsChrome` | 208 | The chrome the options surfaces share: the heading band abov… |
 | [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 90 | Marks a top-bar widget (or the Debug button) as one that des… |
 | [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 203 | Draws every hover tooltip in the game on the board's own can… |
+| [`Scenes/HUD/KeywordTooltipStack.gd`](map/Scenes/HUD/KeywordTooltipStack.md) | `KeywordTooltipStack` | 271 | The glossary cards chained beside an open skill callout. One… |
 | [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 602 | extends Control, 3 signal(s), 1 export(s), 30 function(s) |
 | [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 262 | outer light border with scrolling sub-surface energy texture… |
-| [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 831 | The options window, opened from the top bar's Settings icon.… |
-| [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 250 | Shared row chrome for the record-backed options pages. Graph… |
-| [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 320 | extends Control, 16 function(s) |
+| [`Scenes/HUD/PileViewerPopup.gd`](map/Scenes/HUD/PileViewerPopup.md) | `PileViewerPopup` | 781 | The Deck / Discard pile viewer, opened from the two top-bar… |
+| [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 863 | The options window, opened from the top bar's Settings icon.… |
+| [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 339 | Shared row chrome for the record-backed options pages. Graph… |
+| [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 332 | extends Control, 18 function(s) |
 | [`Scenes/HUD/SoundTabView.gd`](map/Scenes/HUD/SoundTabView.md) | `SoundTabView` | 312 | The Sound page of the options window: one row per audio bus,… |
 | [`Scenes/HUD/TelemetryConsentPopup.gd`](map/Scenes/HUD/TelemetryConsentPopup.md) | `TelemetryConsentPopup` | 334 | First-launch disclosure for gameplay telemetry: a full-scree… |
 | [`Scenes/HUD/TooltipIconCatalog.gd`](map/Scenes/HUD/TooltipIconCatalog.md) | `TooltipIconCatalog` | 375 | Inline icon registry for tooltip descriptions (SkillTooltipP… |
 | [`Scenes/HUD/TooltipIconEntry.gd`](map/Scenes/HUD/TooltipIconEntry.md) | `TooltipIconEntry` | 129 | One tooltip keyword/icon rule, consumed by TooltipIconCatalo… |
+| [`Skills/CombatDamagePreview.gd`](map/Skills/CombatDamagePreview.md) | `CombatDamagePreview` | 228 | What one skill would take off a set of targets if it resolve… |
 | [`Skills/EffectBlock.gd`](map/Skills/EffectBlock.md) | `EffectBlock` | 652 | The universal data skill effect component Use configureble r… |
+| [`Skills/KeywordGlossary.gd`](map/Skills/KeywordGlossary.md) | `KeywordGlossary` | 273 | The keyword cards a skill callout chains into. One table nam… |
 | [`Skills/SkillContext.gd`](map/Skills/SkillContext.md) | `SkillContext` | 44 | Runtime context passed to every EffectBlock.execute(). Three… |
-| [`Skills/SkillData.gd`](map/Skills/SkillData.md) | `SkillData` | 51 | Defines one skill slot (Skill 1 or Skill 2) on a unit Holds… |
+| [`Skills/SkillData.gd`](map/Skills/SkillData.md) | `SkillData` | 71 | Defines one skill slot (Skill 1 or Skill 2) on a unit Holds… |
 | [`Skills/SkillEffect.gd`](map/Skills/SkillEffect.md) | `SkillEffect` | 17 | Abstract base for all skill effect components. Subclasses ov… |
-| [`Skills/SkillPreviewFormatter.gd`](map/Skills/SkillPreviewFormatter.md) | `SkillPreviewFormatter` | 413 | extends RefCounted, 16 function(s) |
+| [`Skills/SkillPreviewFormatter.gd`](map/Skills/SkillPreviewFormatter.md) | `SkillPreviewFormatter` | 427 | extends RefCounted, 17 function(s) |
 | [`Tools/BattleSimulator.gd`](map/Tools/BattleSimulator.md) | `BattleSimulator` | 365 | Drives a whole battle headlessly through the GameUI contract… |
 | [`Tools/CodeIndexParser.gd`](map/Tools/CodeIndexParser.md) | `CodeIndexParser` | 870 | Pure parsing layer behind Tools/gen_code_index.gd. Every fun… |
 | [`Tools/DiffReviewFormatter.gd`](map/Tools/DiffReviewFormatter.md) | `DiffReviewFormatter` | 216 | Rendering layer behind Tools/review_diff.gd. Turns the plain… |
-| [`Tools/DiffReviewParser.gd`](map/Tools/DiffReviewParser.md) | `DiffReviewParser` | 847 | Pure review layer behind Tools/review_diff.gd. Every functio… |
+| [`Tools/DiffReviewParser.gd`](map/Tools/DiffReviewParser.md) | `DiffReviewParser` | 857 | Pure review layer behind Tools/review_diff.gd. Every functio… |
 | [`Tools/FontProbe.gd`](map/Tools/FontProbe.md) | — | 480 | Measures how sharp the project's UI text is at each canvas s… |
 | [`Tools/GameDataValidator.gd`](map/Tools/GameDataValidator.md) | `GameDataValidator` | 871 | Pure schema and semantic rules for the game data in res://Da… |
 | [`Tools/PlaytestActions.gd`](map/Tools/PlaytestActions.md) | `PlaytestActions` | 290 | Pure parser for a playtest action script: a list of things a… |
-| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 900 | Opens the real battle scene and plays it with real mouse and… |
-| [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 594 | Renders the canonical battle screens to PNGs for the "align… |
+| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 901 | Opens the real battle scene and plays it with real mouse and… |
+| [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 621 | Renders the canonical battle screens to PNGs for the "align… |
 | [`Tools/TriageParser.gd`](map/Tools/TriageParser.md) | `TriageParser` | 477 | Pure task-intake layer behind Tools/triage.gd: "forward pres… |
 | [`Tools/UiInteractionDriver.gd`](map/Tools/UiInteractionDriver.md) | `UiInteractionDriver` | 485 | Drives a live UI with real pointer and keyboard events and r… |
 | [`Tools/ValidationReporter.gd`](map/Tools/ValidationReporter.md) | `ValidationReporter` | 225 | GitHub Actions reporting for the game-data validator: workfl… |
@@ -132,21 +143,21 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 382 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 173 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## 2. Tests at a glance (67)
+## 2. Tests at a glance (73)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
-| [`GDTest/AccessibilityPlaytestTest.gd`](map/GDTest/AccessibilityPlaytestTest.md) | `AccessibilityPlaytestTest` | 175 | Locks the three accessibility switches through the only rout… |
-| [`GDTest/AccessibilityProfileCoverageTest.gd`](map/GDTest/AccessibilityProfileCoverageTest.md) | `AccessibilityProfileCoverageTest` | 227 | Locks the reach of Core/Accessibility/AccessibilityProfile.g… |
-| [`GDTest/AccessibilitySettingsTest.gd`](map/GDTest/AccessibilitySettingsTest.md) | `AccessibilitySettingsTest` | 208 | Locks the accessibility record and the static profile a leaf… |
+| [`GDTest/AccessibilityPlaytestTest.gd`](map/GDTest/AccessibilityPlaytestTest.md) | `AccessibilityPlaytestTest` | 179 | Locks the three accessibility switches through the only rout… |
+| [`GDTest/AccessibilityProfileCoverageTest.gd`](map/GDTest/AccessibilityProfileCoverageTest.md) | `AccessibilityProfileCoverageTest` | 230 | Locks the reach of Core/Accessibility/AccessibilityProfile.g… |
+| [`GDTest/AccessibilitySettingsTest.gd`](map/GDTest/AccessibilitySettingsTest.md) | `AccessibilitySettingsTest` | 213 | Locks the accessibility record and the static profile a leaf… |
 | [`GDTest/AgentReferenceLibraryTest.gd`](map/GDTest/AgentReferenceLibraryTest.md) | `AgentReferenceLibraryTest` | 156 | Locks the agent reference library: `GLOSSARY.md` and the `.a… |
 | [`GDTest/AllyKitTest.gd`](map/GDTest/AllyKitTest.md) | `AllyKitTest` | 285 | Tests for the MOBA-style pure-skill rework of all ally kits.… |
-| [`GDTest/AudioSystemTest.gd`](map/GDTest/AudioSystemTest.md) | `AudioSystemTest` | 769 | Locks the audio system end to end: - the settings model: def… |
-| [`GDTest/BattleControllerPlaytestTest.gd`](map/GDTest/BattleControllerPlaytestTest.md) | `BattleControllerPlaytestTest` | 229 | Locks the player's own pad route through the battle scene: m… |
-| [`GDTest/BattleEndTest.gd`](map/GDTest/BattleEndTest.md) | `BattleEndTest` | 679 | Locks the end of a battle: - a unit that dies never keeps Mo… |
+| [`GDTest/AudioSystemTest.gd`](map/GDTest/AudioSystemTest.md) | `AudioSystemTest` | 770 | Locks the audio system end to end: - the settings model: def… |
+| [`GDTest/BattleControllerPlaytestTest.gd`](map/GDTest/BattleControllerPlaytestTest.md) | `BattleControllerPlaytestTest` | 248 | Locks the player's own pad route through the battle scene: m… |
+| [`GDTest/BattleEndTest.gd`](map/GDTest/BattleEndTest.md) | `BattleEndTest` | 687 | Locks the end of a battle: - a unit that dies never keeps Mo… |
 | [`GDTest/BattleOverlayControllerTest.gd`](map/GDTest/BattleOverlayControllerTest.md) | `BattleOverlayControllerTest` | 143 | Locks how the overlay finds the scene it belongs to. `Battle… |
 | [`GDTest/BattleScenePlaytestTest.gd`](map/GDTest/BattleScenePlaytestTest.md) | `BattleScenePlaytestTest` | 901 | Locks the player's own route through the battle scene: mount… |
-| [`GDTest/CanvasDropdownPlaytestTest.gd`](map/GDTest/CanvasDropdownPlaytestTest.md) | `CanvasDropdownPlaytestTest` | 202 | Locks the drop-down that is drawn on the board instead of in… |
+| [`GDTest/CanvasDropdownPlaytestTest.gd`](map/GDTest/CanvasDropdownPlaytestTest.md) | `CanvasDropdownPlaytestTest` | 206 | Locks the drop-down that is drawn on the board instead of in… |
 | [`GDTest/CardDrawAnimationTest.gd`](map/GDTest/CardDrawAnimationTest.md) | `CardDrawAnimationTest` | 409 | Locks in the fake-3D card draw: - every CardUI owns its own… |
 | [`GDTest/CardFlashPolicyTest.gd`](map/GDTest/CardFlashPolicyTest.md) | `CardFlashPolicyTest` | 105 | Locks in *who caused it* when the game reveals hand cards it… |
 | [`GDTest/CardMergeAnimationTest.gd`](map/GDTest/CardMergeAnimationTest.md) | `CardMergeAnimationTest` | 691 | Locks in the merge: the card the player was carrying is pick… |
@@ -155,38 +166,44 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/CodeIndexTest.gd`](map/GDTest/CodeIndexTest.md) | `CodeIndexTest` | 393 | Fixture tests for Tools/CodeIndexParser.gd, the pure parsing… |
 | [`GDTest/ColorUtilsTest.gd`](map/GDTest/ColorUtilsTest.md) | `ColorUtilsTest` | 23 | Locks the colour helper down as a `class_name` static utilit… |
 | [`GDTest/ColorblindOverlayTest.gd`](map/GDTest/ColorblindOverlayTest.md) | `ColorblindOverlayTest` | 71 | Locks the full-screen correction layer's off/on contract: th… |
+| [`GDTest/CombatDamagePreviewTest.gd`](map/GDTest/CombatDamagePreviewTest.md) | `CombatDamagePreviewTest` | 534 | Locks the projected damage a hover shows: the shield/HP spli… |
+| [`GDTest/CombatPreviewAndGlossaryPlaytestTest.gd`](map/GDTest/CombatPreviewAndGlossaryPlaytestTest.md) | `CombatPreviewAndGlossaryPlaytestTest` | 393 | Drives the player's own route through the shipped scene for… |
 | [`GDTest/ControllerSettingsTest.gd`](map/GDTest/ControllerSettingsTest.md) | `ControllerSettingsTest` | 191 | Locks the gamepad-bindings model (Core/Input/ControllerSetti… |
 | [`GDTest/DataLoaderTest.gd`](map/GDTest/DataLoaderTest.md) | `DataLoaderTest` | 240 | Locks how DataLoader turns config.json into the runtime conf… |
 | [`GDTest/DebugCommandRunnerTest.gd`](map/GDTest/DebugCommandRunnerTest.md) | `DebugCommandRunnerTest` | 149 | Locks the seams of Managers/DebugCommandRunner.gd that the t… |
 | [`GDTest/DebugFlagsTest.gd`](map/GDTest/DebugFlagsTest.md) | `DebugFlagsTest` | 84 | Locks the debug palette's Flags tab (Scenes/HUD/DebugMenuPop… |
-| [`GDTest/DebugMenuTest.gd`](map/GDTest/DebugMenuTest.md) | `DebugMenuTest` | 877 | Locks the tester debug tools (Debug button -> DebugMenuPopup… |
+| [`GDTest/DebugMenuTest.gd`](map/GDTest/DebugMenuTest.md) | `DebugMenuTest` | 888 | Locks the tester debug tools (Debug button -> DebugMenuPopup… |
 | [`GDTest/DeterminismTest.gd`](map/GDTest/DeterminismTest.md) | `DeterminismTest` | 418 | Locks the property the whole telemetry story rests on: a bat… |
-| [`GDTest/DiffReviewTest.gd`](map/GDTest/DiffReviewTest.md) | `DiffReviewTest` | 845 | Fixture tests for the review layer behind Tools/review_diff.… |
-| [`GDTest/DisplayDebugPlaytestTest.gd`](map/GDTest/DisplayDebugPlaytestTest.md) | `DisplayDebugPlaytestTest` | 291 | Locks the tester's own route to a vertical-monitor reproduct… |
+| [`GDTest/DiffReviewTest.gd`](map/GDTest/DiffReviewTest.md) | `DiffReviewTest` | 901 | Fixture tests for the review layer behind Tools/review_diff.… |
+| [`GDTest/DisplayDebugPlaytestTest.gd`](map/GDTest/DisplayDebugPlaytestTest.md) | `DisplayDebugPlaytestTest` | 294 | Locks the tester's own route to a vertical-monitor reproduct… |
 | [`GDTest/DisplayModePlanTest.gd`](map/GDTest/DisplayModePlanTest.md) | `DisplayModePlanTest` | 268 | Locks the translation from a display record to a window on a… |
 | [`GDTest/DisplayOptionBindingTest.gd`](map/GDTest/DisplayOptionBindingTest.md) | `DisplayOptionBindingTest` | 654 | Locks the display binding: both records are saved together,… |
-| [`GDTest/DisplayRevertPlaytestTest.gd`](map/GDTest/DisplayRevertPlaytestTest.md) | `DisplayRevertPlaytestTest` | 293 | Locks the display-change countdown and the revert behind it.… |
+| [`GDTest/DisplayRevertPlaytestTest.gd`](map/GDTest/DisplayRevertPlaytestTest.md) | `DisplayRevertPlaytestTest` | 296 | Locks the display-change countdown and the revert behind it.… |
 | [`GDTest/DisplayScaleKeeperTest.gd`](map/GDTest/DisplayScaleKeeperTest.md) | `DisplayScaleKeeperTest` | 93 | Locks the node that notices the player moving the window bet… |
 | [`GDTest/EffectBlockMessageTest.gd`](map/GDTest/EffectBlockMessageTest.md) | `EffectBlockMessageTest` | 117 | Locks the colours of the battle-log lines EffectBlock writes… |
 | [`GDTest/EnemySkillBalanceTest.gd`](map/GDTest/EnemySkillBalanceTest.md) | `EnemySkillBalanceTest` | 266 | Locks the enemy-skill balance pass: - an enemy threshold mat… |
 | [`GDTest/EnemyTurnOverlapTest.gd`](map/GDTest/EnemyTurnOverlapTest.md) | `EnemyTurnOverlapTest` | 229 | Locks the enemy-turn overlap ("fast mode" pacing): - consecu… |
 | [`GDTest/EnemyUltAuraTest.gd`](map/GDTest/EnemyUltAuraTest.md) | `EnemyUltAuraTest` | 134 | Locks in the enemy Ultimate warning lifecycle. The crimson c… |
 | [`GDTest/EventBusContractTest.gd`](map/GDTest/EventBusContractTest.md) | `EventBusContractTest` | 110 | Locks the global bus to signals something actually reads: ev… |
-| [`GDTest/FeatureFlagsTest.gd`](map/GDTest/FeatureFlagsTest.md) | `FeatureFlagsTest` | 256 | Locks the feature-flag registry (Core/FeatureFlags.gd): dete… |
+| [`GDTest/FeatureFlagsTest.gd`](map/GDTest/FeatureFlagsTest.md) | `FeatureFlagsTest` | 321 | Locks the feature-flag registry (Core/FeatureFlags.gd): dete… |
 | [`GDTest/FontOversamplingTest.gd`](map/GDTest/FontOversamplingTest.md) | `FontOversamplingTest` | 51 | Locks the atlas density policy on the scales this game reall… |
 | [`GDTest/GameDataValidatorTest.gd`](map/GDTest/GameDataValidatorTest.md) | `GameDataValidatorTest` | 774 | Locks every rule the game-data gate enforces (Tools/validate… |
 | [`GDTest/GameStateMergeTest.gd`](map/GDTest/GameStateMergeTest.md) | `GameStateMergeTest` | 85 | Locks in where a merged card lands in hand: it takes the slo… |
-| [`GDTest/GeneralTabPlaytestTest.gd`](map/GDTest/GeneralTabPlaytestTest.md) | `GeneralTabPlaytestTest` | 291 | Locks the General page the way a player reaches it: the wind… |
+| [`GDTest/GameplaySettingsTest.gd`](map/GDTest/GameplaySettingsTest.md) | `GameplaySettingsTest` | 207 | Locks the gameplay record and the pace it publishes: Core/Ga… |
+| [`GDTest/GeneralTabPlaytestTest.gd`](map/GDTest/GeneralTabPlaytestTest.md) | `GeneralTabPlaytestTest` | 491 | Locks the General page the way a player reaches it: the wind… |
 | [`GDTest/GraphicsSettingsTest.gd`](map/GDTest/GraphicsSettingsTest.md) | `GraphicsSettingsTest` | 282 | Locks the display record: the shipped defaults, the resoluti… |
 | [`GDTest/HotkeySettingsTest.gd`](map/GDTest/HotkeySettingsTest.md) | `HotkeySettingsTest` | 288 | Locks the keyboard-bindings model (Core/Input/HotkeySettings… |
-| [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 320 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
-| [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 380 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
+| [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 370 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
+| [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 554 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
+| [`GDTest/KeywordGlossaryTest.gd`](map/GDTest/KeywordGlossaryTest.md) | `KeywordGlossaryTest` | 303 | Locks the chained keyword extraction down: the cards a skill… |
 | [`GDTest/LanguageSettingsTest.gd`](map/GDTest/LanguageSettingsTest.md) | `LanguageSettingsTest` | 149 | Locks the language record: the ten shipped locales, the samp… |
-| [`GDTest/MessageLogTest.gd`](map/GDTest/MessageLogTest.md) | `MessageLogTest` | 43 | Locks the battle message log: the game authors it in BBCode… |
+| [`GDTest/MessageLogTest.gd`](map/GDTest/MessageLogTest.md) | `MessageLogTest` | 48 | Locks the battle message log: the game authors it in BBCode… |
+| [`GDTest/PileSummaryTest.gd`](map/GDTest/PileSummaryTest.md) | `PileSummaryTest` | 128 | Locks the read-only views the pile viewer renders (Core/Pile… |
+| [`GDTest/PileViewerPlaytestTest.gd`](map/GDTest/PileViewerPlaytestTest.md) | `PileViewerPlaytestTest` | 411 | Locks the player's own route into the Deck / Discard pile vi… |
 | [`GDTest/PlaytestActionsTest.gd`](map/GDTest/PlaytestActionsTest.md) | `PlaytestActionsTest` | 132 | Locks the playtest action-script parser (Tools/PlaytestActio… |
 | [`GDTest/RunRngTest.gd`](map/GDTest/RunRngTest.md) | `RunRngTest` | 225 | Locks the named-stream split (Core/RunRng.gd): a purpose's s… |
 | [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 147 | Locks the chrome the options window wears above and around i… |
-| [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 188 | Holds the options window inside the screen the player is act… |
+| [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 192 | Holds the options window inside the screen the player is act… |
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 351 | Locks Managers/SkillContextFactory.gd directly: the callable… |
 | [`GDTest/StatusCatalogTest.gd`](map/GDTest/StatusCatalogTest.md) | `StatusCatalogTest` | 225 | Tests for the buff/debuff status system: Unit.statuses + Sta… |
 | [`GDTest/SteamInputDetectorTest.gd`](map/GDTest/SteamInputDetectorTest.md) | `SteamInputDetectorTest` | 140 | Locks the Steam Input rules (Core/Input/SteamInputDetector.g… |
@@ -201,15 +218,15 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/TurnLoopTest.gd`](map/GDTest/TurnLoopTest.md) | `TurnLoopTest` | 727 | Locks the turn machine in Managers/GameManager.gd: the eight… |
 | [`GDTest/UiFontCoverageTest.gd`](map/GDTest/UiFontCoverageTest.md) | `UiFontCoverageTest` | 289 | Locks the interface's font chain: the project theme must dra… |
 | [`GDTest/UiInteractionTest.gd`](map/GDTest/UiInteractionTest.md) | `UiInteractionTest` | 369 | Locks the real-input driver (Tools/UiInteractionDriver.gd):… |
-| [`GDTest/UiSnapshotTest.gd`](map/GDTest/UiSnapshotTest.md) | `UiSnapshotTest` | 79 | Locks the seams the UI snapshot pipeline (Tools/snapshot_run… |
-| [`GDTest/UnitHealthBarTest.gd`](map/GDTest/UnitHealthBarTest.md) | `UnitHealthBarTest` | 299 | Locks the HP / shield bar down before and after it moved out… |
+| [`GDTest/UiSnapshotTest.gd`](map/GDTest/UiSnapshotTest.md) | `UiSnapshotTest` | 84 | Locks the seams the UI snapshot pipeline (Tools/snapshot_run… |
+| [`GDTest/UnitHealthBarTest.gd`](map/GDTest/UnitHealthBarTest.md) | `UnitHealthBarTest` | 491 | Locks the HP / shield bar down before and after it moved out… |
 
 ## 3. Global signals (Managers/EventBus.gd)
 
 | signal | args | emitted by | listened by |
 | --- | --- | --- | --- |
 | `turn_started` | turn_number: int | Managers/GameManager.gd | Managers/AudioManager.gd, Scenes/HUD/BattleOverlayController.gd |
-| `wave_started` | wave_index: int | Managers/GameManager.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd, Scenes/HUD/BattleOverlayController.gd |
+| `wave_started` | wave_index: int | Managers/GameManager.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/BattleOverlayController.gd |
 | `game_over` | victory: bool | Managers/GameManager.gd | Managers/AudioManager.gd, Scenes/BattleScene/BattleScene.gd, Scenes/HUD/BattleOverlayController.gd |
 | `card_played` | card: Card, ally: Unit | Managers/GameManager.gd | Managers/AudioManager.gd, Scenes/Cards/HandBar.gd |
 | `card_drawn` | card: Card | Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd, Scenes/Cards/HandBar.gd |
@@ -244,7 +261,7 @@ Node trees live on each scene's page.
 | `Data/json/allies.json` | object | 3 | display_name, is_enemy, max_hp, max_moxie, skill_1, skill_2, ultimate |
 | `Data/json/config.json` | object | 7 | — |
 | `Data/json/enemies.json` | object | 2 | display_name, is_enemy, max_hp, max_moxie, skill_1, skill_2, ultimate |
-| `Data/json/features.json` | object | 1 | combat_hotkeys, controller_support, description, display_accessibility_settings, enabled, general_language_settings, live_translations, named_rng_streams, rollout_percent |
+| `Data/json/features.json` | object | 1 | battle_speed, canary, chained_keyword_tooltips, combat_damage_preview, combat_hotkeys, controller_support, description, display_accessibility_settings, enabled, general_language_settings, live_translations, named_rng_streams, pile_viewer, rollout_percent |
 | `Data/json/skills.json` | object | 15 | action, base_categories, card_count, card_mod_type, card_select_mode, condition, condition_threshold, description, display_name, effect_id, effects, fixed_amount, merged_categories, merged_description, merged_mode, negate_condition, order, status_id, store_resolved_value, target_count, target_mode, trigger, value_cap, value_divisor, (+3 more) |
 | `Data/json/waves.json` | object | 1 | display_name_override, enemies, max_hp_override, unit_id, wave_index |
 
@@ -258,4 +275,4 @@ Top-level keys:
 
 ---
 
-Indexed 179 script(s) (112 game, 67 test), 8 scene(s), 6 data file(s).
+Indexed 196 script(s) (123 game, 73 test), 8 scene(s), 6 data file(s).

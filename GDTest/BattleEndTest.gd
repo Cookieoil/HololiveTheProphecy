@@ -9,6 +9,11 @@ extends GdUnitTestSuite
 ##   - the Victory / Defeat cutscene stays flat (SDR colours, no neon) and its
 ##     "Play Again" button asks the scene to restart
 
+## The General page's two records, pointed at a folder this suite never creates: the loader
+## reads a missing file as the shipped defaults, so the pace stored on the machine running the
+## gate is never applied to a battle these tests measure.
+const GENERAL_DIR: String = "user://_battle_end_general"
+
 
 ## Test double that records what GameManager asks the presentation to do.
 class RecordingUI extends GameUI:
@@ -389,6 +394,8 @@ func before_test() -> void:
 
 func after_test() -> void:
 	GameManager.debug_build_override = GameManager.DEBUG_BUILD_ENGINE
+	BattleSpeedProfile.reset()
+	AccessibilityProfile.reset()
 
 
 ## The Debug menu's preview tools are the only way to see the cutscene without
@@ -623,6 +630,7 @@ func _load_battle_scene() -> BattleScene:
 	var packed: PackedScene = load("res://Scenes/BattleScene/BattleScene.tscn") as PackedScene
 	assert_object(packed).is_not_null()
 	var scene: BattleScene = packed.instantiate() as BattleScene
+	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
 	return scene

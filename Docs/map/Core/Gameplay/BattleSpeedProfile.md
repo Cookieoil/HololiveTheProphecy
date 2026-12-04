@@ -1,0 +1,24 @@
+<!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
+# `Core/Gameplay/BattleSpeedProfile.gd` — `class_name BattleSpeedProfile` extends `RefCounted`
+
+`71` lines · [back to the map](../../../CODEBASE_MAP.md)
+
+> How fast the battle plays, published as static state so a leaf widget (a card's deal tween, a unit's Spine action, a hit countdown) can honour it without being…
+
+Sections: Public Variables · Public Methods
+
+State:
+- L30 `speed: float = GameplaySettings.DEFAULT_SPEED` — Battle Speed in force: every scaled duration and wait is divided by this. Always one of GameplaySettings.SPEEDS, and the shipped pace while nothing has applied…
+
+Public API:
+- L36-37 `static apply(settings: GameplaySettings) -> void` — Mirrors a record into the static field. Called after every apply, so a preview and a saved change look the same to a widget.
+- L43-44 `static set_speed(value: float) -> void` — Sets a stop directly, for the callers that hold a number rather than a record. A value that is not a shipped stop snaps to one, so the battle can only ever play…
+- L48-49 `static reset() -> void` — Puts the pacing back to the shipped value.
+- L54-55 `static speed_scale() -> float` — The multiplier a scaled duration is divided by. Clamped to the shipped pace from below so a stray write can only ever shorten an animation, never stretch one.
+- L60-64 `static scale_duration(full_seconds: float) -> float` — A shipped animation duration, shortened for the current stop. Never zero, so a tween still completes and every "when the animation finishes" listener still fire…
+- L68-69 `static scale_delay(full_seconds: float) -> float` — A shipped delay or hold, shortened for the current stop. A zero stays zero.
+
+Uses: GameplaySettings
+Used by: Core/Accessibility/AccessibilityProfile.gd, GDTest/AccessibilityPlaytestTest.gd, GDTest/AccessibilityProfileCoverageTest.gd, GDTest/AccessibilitySettingsTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/GameplaySettingsTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/UnitHealthBarTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleUnit/SpinePortrait.gd, Scenes/Cards/HandBar.gd
+Loads: —
+

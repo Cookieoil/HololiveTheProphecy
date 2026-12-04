@@ -52,6 +52,7 @@ func before_test() -> void:
 func after_test() -> void:
 	Engine.time_scale = 1.0
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 
 
 ## The whole point of the overlay: the slab is a child of the board's canvas, so nothing
@@ -256,7 +257,7 @@ func _show_sound_page(popup: SettingsPopup) -> bool:
 	return false
 
 
-func _open() -> BattleScene:
+func _open(extra_flags: Dictionary = {}) -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene
 	var scene: BattleScene = packed.instantiate() as BattleScene
@@ -264,6 +265,9 @@ func _open() -> BattleScene:
 	scene.consent_path_override = CONSENT_PATH
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
+	# Redirected so a stored pace or language on the developer's machine cannot reach this run.
+	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
+	scene.flag_overrides = extra_flags
 	add_child(scene)
 	auto_free(scene)
 	_scene = scene
@@ -317,3 +321,49 @@ func _engine_popup() -> Window:
 func _frames(count: int) -> void:
 	for i: int in range(count):
 		await get_tree().process_frame
+
+
+## The chained glossary and the projected damage are proven the way a player meets them: a
+## card is picked up and held over an ally, then read back on the frame the drop hover
+## lands on. `UnitUI` cancels a drag hover on the next frame when the OS cursor is
+## elsewhere, and a synthesised event never moves it, so the check cannot wait.
+func test_a_held_card_chains_its_keywords_and_projects_its_damage() -> void:
+	var scene: BattleScene = await _open({
+		SkillPreviewFormatter.KEYWORD_FLAG: true,
+		DamagePreviewBinding.FLAG_NAME: true,
+	})
+	var state: GameState = scene.game_manager.state
+	var cards_row: Node = scene.hand_bar.cards_row
+	assert_int(cards_row.get_child_count()).is_greater(0)
+	if cards_row.get_child_count() == 0:
+		return
+	var card: CardUI = cards_row.get_child(0) as CardUI
+	var ally: Control = scene.allies_container.get_child(0) as Control
+	assert_object(card).is_not_null()
+	assert_object(ally).is_not_null()
+	if card == null or ally == null:
+		return
+
+	var report: Dictionary = _driver.begin_drag(card, ally)
+	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
+
+	var stack: KeywordTooltipStack = scene.battle_overlay.get_keyword_stack()
+	assert_object(stack).is_not_null()
+	if stack == null:
+		_driver.end_drag(OFF_BAR)
+		return
+	assert_bool(stack.is_open()).is_true()
+	assert_int(stack.card_count()).is_greater(0)
+	assert_object(stack.get_window()).is_equal(scene.get_window())
+
+	var previewing: int = 0
+	for enemy: Unit in state.get_living_enemies():
+		var uui: UnitUI = scene.battle_overlay.unit_ui_for(enemy)
+		if uui != null and uui.health_bar != null and uui.health_bar.has_damage_preview():
+			previewing += 1
+	assert_int(previewing).is_greater(0)
+
+	_driver.end_drag(OFF_BAR)
+	await _frames(SETTLE_FRAMES * 2)
+	assert_bool(stack.is_open()).is_false()
+

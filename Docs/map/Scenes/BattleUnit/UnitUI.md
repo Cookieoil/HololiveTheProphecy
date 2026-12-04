@@ -79,7 +79,7 @@ State:
 - L94 `_intent_style: StyleBoxEmpty`
 - L95 `_glow: OutlineGlow`
 - L96 `_ult_warning_active: bool = false`
-- L103 `_health_bar: UnitHealthBar = UnitHealthBar.new()`
+- L103 `health_bar: UnitHealthBar = UnitHealthBar.new()`
 - L105 `_status_strip: UnitStatusStrip = UnitStatusStrip.new()`
 
 Public API:
@@ -145,6 +145,6 @@ Private:
 - L892-896 `_ignore_mouse_recursively`
 
 Uses: AccessibilityProfile, Card, CardDrag, CardIconCatalog, OutlineGlow, SkillData, SpinePortrait, StatusIconCatalog, Unit, UnitHealthBar, UnitStatusStrip
-Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AccessibilityProfileCoverageTest.gd, GDTest/EnemyUltAuraTest.gd, GDTest/UnitHealthBarTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/HUD/BattleOverlayController.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
+Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AccessibilityProfileCoverageTest.gd, GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/EnemyUltAuraTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/UnitHealthBarTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/DamagePreviewBinding.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleUnit/Spine/, res://Scenes/Textures/sampleUnits/
 

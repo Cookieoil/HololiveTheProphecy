@@ -81,6 +81,9 @@ signal accessibility_changed(snapshot: Dictionary)
 ## The General page's language selector changed. `locale` is a locale id from
 ## LanguageSettings.ALL_LOCALES.
 signal language_changed(locale: String)
+## The General page's Battle Speed gauge moved. `speed` is one of
+## GameplaySettings.SPEEDS.
+signal battle_speed_changed(speed: float)
 ## The window just became visible. DisplayOptionBinding snapshots its two records
 ## here so Cancel can put them back, and repaints both pages from the live engine.
 signal opened()
@@ -263,6 +266,29 @@ func refresh_general(settings: LanguageSettings) -> void:
 	if general_view == null:
 		return
 	general_view.refresh(settings)
+
+
+## Pushes a GameplaySettings into the General page's Gameplay group without emitting any
+## change signal.
+func refresh_gameplay(settings: GameplaySettings) -> void:
+	if general_view == null:
+		return
+	general_view.refresh_gameplay(settings)
+
+
+## Shows or hides the General page's Gameplay group. The page's two halves ship behind
+## their own staged flags, so one can be off while the other is on.
+func set_gameplay_group_visible(is_visible: bool) -> void:
+	if general_view == null:
+		return
+	general_view.set_gameplay_visible(is_visible)
+
+
+## Shows or hides the General page's language half.
+func set_language_group_visible(is_visible: bool) -> void:
+	if general_view == null:
+		return
+	general_view.set_language_visible(is_visible)
 
 
 ## Hides or shows the Graphics and Accessibility pages. A staged flag that is off for
@@ -601,6 +627,7 @@ func _build_header() -> HBoxContainer:
 func _build_general_tab(tabs: TabContainer) -> void:
 	general_view = GeneralTabView.new()
 	general_view.language_changed.connect(_on_language_changed)
+	general_view.battle_speed_changed.connect(_on_battle_speed_changed)
 	tabs.add_child(SettingsRowChrome.wrap_scrollable(general_view, GeneralTabView.TAB_TITLE))
 
 
@@ -815,6 +842,11 @@ func _on_accessibility_changed(snapshot: Dictionary) -> void:
 func _on_language_changed(locale: String) -> void:
 	_set_dirty(true)
 	language_changed.emit(locale)
+
+
+func _on_battle_speed_changed(speed: float) -> void:
+	_set_dirty(true)
+	battle_speed_changed.emit(speed)
 
 
 # Header drag. Godot keeps routing motion to the control that was pressed while a

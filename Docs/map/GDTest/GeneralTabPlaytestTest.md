@@ -1,44 +1,54 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GeneralTabPlaytestTest.gd` — `class_name GeneralTabPlaytestTest` extends `GdUnitTestSuite`
 
-`291` lines · [back to the map](../../CODEBASE_MAP.md)
+`491` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the General page the way a player reaches it: the window opens on it, the language list is opened with a real click, an entry is taken from the list the d…
 
 Constants:
-- L16 `SCENE_PATH: String`
-- L17 `SEED: int = 424242`
-- L18 `MAX_WAIT_FRAMES: int = 900`
-- L19 `SETTLE_FRAMES: int = 24`
-- L22 `CONSENT_PATH: String = "user://_general_consent.json"` — Throwaway consent / mix / bind / display / language records, so a playtest never overwrites a real answer.
-- L23 `AUDIO_PATH: String = "user://_general_audio.json"`
-- L24 `HOTKEY_PATH: String = "user://_general_hotkeys.json"`
-- L25 `DISPLAY_DIR: String = "user://_general_display"`
-- L26 `LANGUAGE_PATH: String = "user://_general_language.json"`
-- L28 `TIME_SCALE: float = 8.0` — The battle's intro and deal are animation-driven, and a headless run has no vsync.
+- L21 `SCENE_PATH: String`
+- L22 `SEED: int = 424242`
+- L23 `MAX_WAIT_FRAMES: int = 900`
+- L24 `SETTLE_FRAMES: int = 24`
+- L28 `CONSENT_PATH: String = "user://_general_consent.json"` — Throwaway consent / mix / bind / display records, so a playtest never overwrites a real answer. The General page's two records share one folder because the paci…
+- L29 `AUDIO_PATH: String = "user://_general_audio.json"`
+- L30 `HOTKEY_PATH: String = "user://_general_hotkeys.json"`
+- L31 `DISPLAY_DIR: String = "user://_general_display"`
+- L32 `GENERAL_DIR: String = "user://_general_page"`
+- L33 `LANGUAGE_PATH: String = GENERAL_DIR + "/language.json"`
+- L34 `GAMEPLAY_PATH: String`
+- L36 `TIME_SCALE: float = 8.0` — The battle's intro and deal are animation-driven, and a headless run has no vsync.
 
 State:
-- L30 `_scene: BattleScene`
-- L31 `_driver: UiInteractionDriver`
+- L38 `_scene: BattleScene`
+- L39 `_driver: UiInteractionDriver`
 
 Public API:
-- L34-38 `before_test() -> void`
-- L41-47 `after_test() -> void`
-- L52-73 `test_the_window_opens_on_the_general_page() -> void` — The window opens on the page a player looking for the language would start from, and the words on it are the shipped sample copy for English.
-- L78-125 `test_the_player_picks_a_language_from_the_list() -> void` — The list a player opens holds every shipped language, fits the window it is drawn over, and the entry the pointer lands on is the language the preview redraws i…
-- L131-160 `test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void` — Apply keeps the choice - the record's file names the language and the next window reads it back - and Restore Defaults puts English back without closing the win…
-- L171-196 `test_the_preview_draws_with_the_chosen_scripts_own_face() -> void` — The preview takes a copy of the theme's chain with the chosen script's face first, and the chain the rest of the window draws with is left alone. `体` is a diffe…
+- L42-46 `before_test() -> void`
+- L49-56 `after_test() -> void`
+- L61-82 `test_the_window_opens_on_the_general_page() -> void` — The window opens on the page a player looking for the language would start from, and the words on it are the shipped sample copy for English.
+- L87-134 `test_the_player_picks_a_language_from_the_list() -> void` — The list a player opens holds every shipped language, fits the window it is drawn over, and the entry the pointer lands on is the language the preview redraws i…
+- L140-169 `test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void` — Apply keeps the choice - the record's file names the language and the next window reads it back - and Restore Defaults puts English back without closing the win…
+- L175-207 `test_the_speed_gauge_is_a_row_of_stops_a_player_can_click() -> void` — The gauge is five stops a player reaches with the pointer: clicking one publishes that pace, Cancel puts the shipped one back and writes nothing, Apply keeps th…
+- L212-241 `test_applying_a_stop_keeps_it_and_defaults_put_the_shipped_pace_back() -> void` — Applied, the stop outlives the window: the file names the speed, the next opening lights the same stop, and Restore Defaults puts the shipped pace back without…
+- L247-272 `test_clicking_the_stop_already_lit_does_not_mark_the_window_dirty() -> void` — A click on the stop that is already lit changes nothing, so the window must not report an edit: the stops are one ButtonGroup and the engine still fires `presse…
+- L278-301 `test_the_flag_off_hides_the_gauge_and_forces_the_shipped_pace() -> void` — Off for a run, the gauge goes with the Gameplay group and the battle plays at the pace it shipped at whatever the record holds: a kill switch that hides a contr…
+- L307-318 `test_freeing_the_battle_drops_its_listener_from_the_wave_signal() -> void` — The wave signal belongs to an autoload and the General page's binding is a plain RefCounted, so the listener has to come off with the battle: a stale one kept w…
+- L367-392 `test_the_preview_draws_with_the_chosen_scripts_own_face() -> void` — The preview takes a copy of the theme's chain with the chosen script's face first, and the chain the rest of the window draws with is left alone. `体` is a diffe…
 
 Private:
-- L201-210 `_face_order`
-- L213-236 `_pick`
-- L239-258 `_open`
-- L261-265 `_dismiss_consent`
-- L268-273 `_wait_for_player_action`
-- L276-278 `_frames`
-- L281-289 `_remove_tree`
+- L323-331 `_wave_listeners`
+- L335-340 `_click_stop`
+- L346-356 `_lit_stop`
+- L397-406 `_face_order`
+- L409-432 `_pick`
+- L435-458 `_open`
+- L461-465 `_dismiss_consent`
+- L468-473 `_wait_for_player_action`
+- L476-478 `_frames`
+- L481-489 `_remove_tree`
 
-Uses: BattleScene, FontFallbackPlan, GameState, GeneralOptionBinding, GeneralTabView, LanguageSettings, SettingsPopup, TelemetryConsent, UiInteractionDriver
+Uses: BattleScene, BattleSpeedProfile, FontFallbackPlan, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, LanguageSettings, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

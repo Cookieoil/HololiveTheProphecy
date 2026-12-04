@@ -1,13 +1,20 @@
 class_name GeneralTabView
 extends VBoxContainer
 ## The General page of the options window: the interface language and the sample words
-## it draws.
+## it draws, plus the Gameplay group that holds the Battle Speed gauge.
 ##
-## View-only, like every other page here: it renders the LanguageSettings it is handed
-## and asks for a change with a typed signal. Scenes/BattleScene/GeneralOptionBinding.gd
-## owns the record and applies it, so Cancel can put the previous language back. Every
-## row and its chrome comes from Scenes/HUD/SettingsRowChrome.gd, so the selector is the
-## same widget as the Graphics page's dropdowns.
+## View-only, like every other page here: it renders the LanguageSettings and
+## GameplaySettings it is handed and asks for a change with a typed signal.
+## Scenes/BattleScene/GeneralOptionBinding.gd owns both records and applies them, so Cancel
+## can put the previous language and the previous pacing back. Every row and its chrome
+## comes from Scenes/HUD/SettingsRowChrome.gd, so the selector is the same widget as the
+## Graphics page's dropdowns and the speed gauge is the same lit-chip tone as the Hotkeys
+## page's quick-cast chips.
+##
+## The page is two groups rather than one flat column, and each is stated separately
+## (`set_language_visible`, `set_gameplay_visible`): the two halves ship behind their own
+## staged flags, so a run can be in the language canary without the pacing experiment, and
+## a group that is off has to take its heading band with it.
 ##
 ## The preview block is the page's reason to exist: the game has no translations yet, so
 ## the fastest way to find out whether a face draws Vietnamese, Cyrillic or Korean is to
@@ -19,6 +26,9 @@ extends VBoxContainer
 #region Signals
 ## The player picked a language. `locale` is a locale id from LanguageSettings.ALL_LOCALES.
 signal language_changed(locale: String)
+## The player picked a stop on the Battle Speed gauge. `speed` is one of
+## GameplaySettings.SPEEDS.
+signal battle_speed_changed(speed: float)
 #endregion
 
 #region Constants
@@ -26,6 +36,8 @@ signal language_changed(locale: String)
 const TAB_TITLE: String = "General"
 const LANGUAGE_SECTION: String = "Language"
 const PREVIEW_SECTION: String = "Script Preview"
+const GAMEPLAY_SECTION: String = "Gameplay"
+const SPEED_CAPTION: String = "Battle Speed"
 const PREVIEW_TITLE_SIZE: int = 14
 const PREVIEW_TEXT_SIZE: int = 12
 const PREVIEW_PADDING: int = 8
@@ -52,12 +64,24 @@ var preview_tags: Label
 var preview_body: RichTextLabel
 ## The note under the preview block.
 var preview_note: Label
+## The Battle Speed gauge's stops, exposed so a test can click one like a player would.
+var speed_buttons: Array[Button] = []
 #endregion
 
 #region Private Variables
 # True while `refresh()` is writing into the widgets: a programmatic selection must not
 # echo back out as a player edit.
 var _syncing: bool = false
+var _selected_speed_index: int = -1
+# The two groups of rows, each in its own container so a staged flag can take one out
+# without leaving its heading band behind. The gap that separates them lives on the page
+# rather than inside the group, because a group that is hidden must not open the page on
+# the space it used to keep.
+var _language_group: VBoxContainer
+var _gameplay_group: VBoxContainer
+var _gameplay_gap: Control
+var _language_visible: bool = true
+var _gameplay_visible: bool = true
 #endregion
 
 #region Lifecycle Methods
@@ -74,16 +98,86 @@ func refresh(settings: LanguageSettings) -> void:
 	language_dropdown.select(settings.index())
 	_apply_preview(settings.locale)
 	_syncing = false
+
+
+## Pushes the gameplay record into its gauge without emitting any change signal. Every stop
+## is written rather than only the chosen one, because the stops are a ButtonGroup and a
+## silent set does not go through the group to unpaint the previous stop. The stop the record
+## names is also remembered, because the group still reports `pressed` for the stop that is
+## already lit and a click there must not be mistaken for an edit.
+func refresh_gameplay(settings: GameplaySettings) -> void:
+	_syncing = true
+	var chosen: int = settings.speed_index()
+	_selected_speed_index = chosen
+	for index: int in range(speed_buttons.size()):
+		speed_buttons[index].set_pressed_no_signal(index == chosen)
+	_syncing = false
+
+
+## Shows or hides the language half of the page. A staged flag that is off leaves the
+## page's other group where it was, so the tab still opens on something a player can use.
+func set_language_visible(is_visible: bool) -> void:
+	_language_visible = is_visible
+	_language_group.visible = is_visible
+	_refresh_group_gap()
+
+
+## Shows or hides the gameplay half of the page.
+func set_gameplay_visible(is_visible: bool) -> void:
+	_gameplay_visible = is_visible
+	_gameplay_group.visible = is_visible
+	_refresh_group_gap()
 #endregion
 
 
 #region Private Methods
 func _build_layout() -> void:
-	SettingsRowChrome.add_section(self, LANGUAGE_SECTION)
+	_language_group = _make_group(LANGUAGE_SECTION)
+	SettingsRowChrome.add_section(_language_group, LANGUAGE_SECTION)
 	_build_language_row()
-	SettingsRowChrome.add_section(self, PREVIEW_SECTION)
+	SettingsRowChrome.add_section(_language_group, PREVIEW_SECTION)
 	_build_preview_block()
 	_build_note()
+	_build_gameplay_group()
+
+
+func _make_group(title: String) -> VBoxContainer:
+	var group := VBoxContainer.new()
+	group.name = title
+	group.add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
+	group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(group)
+	return group
+
+
+# The gameplay group is added by hand rather than through SettingsRowChrome.add_section,
+# because the gap above a group has to hang off the page: a gap inside the group would
+# scroll away with it and leave the page's first heading against the tab strip.
+func _build_gameplay_group() -> void:
+	_gameplay_gap = HudOptionsChrome.make_gap()
+	add_child(_gameplay_gap)
+	_gameplay_group = _make_group(GAMEPLAY_SECTION)
+	SettingsRowChrome.add_section(_gameplay_group, GAMEPLAY_SECTION)
+	_build_speed_row()
+
+
+func _build_speed_row() -> void:
+	var shipped: String = GameplaySettings.label_for(GameplaySettings.DEFAULT_SPEED)
+	var tip: String = (
+		SPEED_CAPTION
+		+ "\nHow fast the battle's own animations and the waits between them play. "
+		+ shipped + " is the pace the battle shipped at; nothing about the turn, the rolls "
+		+ "or the rules changes."
+	)
+	var row: HBoxContainer = SettingsRowChrome.add_row(_gameplay_group, SPEED_CAPTION, tip)
+	var labels: Array[String] = []
+	for speed: float in GameplaySettings.SPEEDS:
+		labels.append(GameplaySettings.label_for(speed))
+	speed_buttons = SettingsRowChrome.make_segment_bar(row, tip, labels, _on_speed_selected)
+
+
+func _refresh_group_gap() -> void:
+	_gameplay_gap.visible = _gameplay_visible and _language_visible
 
 
 func _build_language_row() -> void:
@@ -91,7 +185,7 @@ func _build_language_row() -> void:
 		"Language\nWhich language the interface would read in. The sample words below "
 		+ "redraw in the chosen script."
 	)
-	var row: HBoxContainer = SettingsRowChrome.add_row(self, "Language", tip)
+	var row: HBoxContainer = SettingsRowChrome.add_row(_language_group, "Language", tip)
 	language_dropdown = SettingsRowChrome.make_dropdown(tip)
 	for locale: String in LanguageSettings.ALL_LOCALES:
 		language_dropdown.add_item(LanguageSettings.title_for(locale))
@@ -104,7 +198,7 @@ func _build_preview_block() -> void:
 	panel.name = "ScriptPreview"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel", _preview_box())
-	add_child(panel)
+	_language_group.add_child(panel)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", PREVIEW_ROW_SEPARATION)
@@ -121,7 +215,7 @@ func _build_preview_block() -> void:
 func _build_note() -> void:
 	preview_note = _make_label(SettingsRowChrome.CAPTION_SIZE, NOTE_COLOR)
 	preview_note.text = NOTE_TEXT
-	add_child(preview_note)
+	_language_group.add_child(preview_note)
 
 
 func _apply_preview(locale: String) -> void:
@@ -211,4 +305,10 @@ func _on_language_selected(index: int) -> void:
 	if _syncing:
 		return
 	language_changed.emit(LanguageSettings.locale_at(index))
+
+
+func _on_speed_selected(index: int) -> void:
+	if _syncing or index == _selected_speed_index:
+		return
+	battle_speed_changed.emit(GameplaySettings.speed_at(index))
 #endregion

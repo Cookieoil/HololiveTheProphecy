@@ -101,9 +101,10 @@ func _open_scene() -> BattleScene:
 	scene.display_settings_dir_override = _output_abs.path_join(DISPLAY_DIR_NAME)
 	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
 	scene.language_settings_path_override = _fresh_scratch_path(LANGUAGE_FILE_NAME)
+	_fresh_scratch_path(GameplaySettings.FILE_NAME)
 	scene.steam_input_override = 0
-	# Hotkeys, the pad and the General page sit behind kill switches; this pass plays them on purpose.
-	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true}
+	# Hotkeys, the pad, the General page and the speed gauge sit behind kill switches; this pass plays them on purpose.
+	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: true, PileViewerBinding.FLAG_NAME: true}
 	add_child(scene)
 	return scene
 

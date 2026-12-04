@@ -5,6 +5,10 @@ extends GdUnitTestSuite
 ## `[color=...]` tags as literal characters - which is what a plain Label does.
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+## The General page's two records, pointed at a folder this suite never creates: the loader
+## reads a missing file as the shipped defaults, which is what a battle-booting suite wants -
+## never the pace or language stored on the machine running the gate.
+const GENERAL_DIR: String = "user://_message_log_general"
 
 
 func _mount() -> BattleScene:
@@ -16,6 +20,7 @@ func _mount() -> BattleScene:
 	assert_object(scene).is_not_null()
 	if scene == null:
 		return null
+	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
 	return scene

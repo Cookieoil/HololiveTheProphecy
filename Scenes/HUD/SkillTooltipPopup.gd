@@ -230,6 +230,18 @@ func hide_callout() -> void:
 	visible = false
 
 
+## The rect the callout currently covers on the board, so a second slab (the chained
+## keyword stack) can dock beside it instead of guessing the same geometry.
+func get_callout_rect() -> Rect2:
+	return get_global_rect()
+
+
+## True while the callout sits to the right of its anchor, i.e. its beak is on the left
+## edge and anything chained to it belongs on the right.
+func is_arrow_on_left() -> bool:
+	return _arrow_on_left
+
+
 # One palette for the whole callout, so the four text surfaces can never disagree
 # about whether the player asked for high-contrast text. The footer carries no shipped
 # override, so it is handed one only while the option is on and dropped again after.

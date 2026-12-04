@@ -8,6 +8,11 @@ extends GdUnitTestSuite
 ##   - spawned cards are ephemeral: clearing a hand full of debug tokens never pushes
 ##     an oversized base card into the discard pile
 
+## The General page's two records, pointed at a folder this suite never creates: the loader
+## reads a missing file as the shipped defaults, so the pace or language stored on the machine
+## running the gate is never applied to a battle these tests measure.
+const GENERAL_DIR: String = "user://_debug_menu_general"
+
 
 ## Test double: the debug tools only ever log and repaint through GameUI.
 class RecordingUI extends GameUI:
@@ -759,6 +764,8 @@ func before_test() -> void:
 
 func after_test() -> void:
 	GameManager.debug_build_override = GameManager.DEBUG_BUILD_ENGINE
+	BattleSpeedProfile.reset()
+	AccessibilityProfile.reset()
 
 
 ## The headless run uses the editor binary, so the tools stay available here. If this
@@ -774,6 +781,7 @@ func test_a_release_build_never_mounts_the_overlay() -> void:
 
 	var packed: PackedScene = load("res://Scenes/BattleScene/BattleScene.tscn") as PackedScene
 	var scene: BattleScene = packed.instantiate() as BattleScene
+	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
 
@@ -807,6 +815,7 @@ func test_battle_scene_mounts_and_toggles_the_debug_menu() -> void:
 	assert_object(packed).is_not_null()
 
 	var scene: BattleScene = packed.instantiate() as BattleScene
+	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
 
@@ -836,6 +845,7 @@ func test_battle_scene_mounts_and_toggles_the_debug_menu() -> void:
 func test_battle_scene_locks_the_tools_until_the_player_turn_starts() -> void:
 	var packed: PackedScene = load("res://Scenes/BattleScene/BattleScene.tscn") as PackedScene
 	var scene: BattleScene = packed.instantiate() as BattleScene
+	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
 
@@ -855,6 +865,7 @@ func test_battle_scene_locks_the_tools_until_the_player_turn_starts() -> void:
 func test_battle_scene_applies_a_tool_through_the_turn_loop() -> void:
 	var packed: PackedScene = load("res://Scenes/BattleScene/BattleScene.tscn") as PackedScene
 	var scene: BattleScene = packed.instantiate() as BattleScene
+	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
 

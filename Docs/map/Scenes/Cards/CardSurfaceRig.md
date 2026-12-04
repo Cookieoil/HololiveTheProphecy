@@ -33,6 +33,6 @@ Private:
 - L127-133 `_oversampling`
 
 Uses: —
-Used by: Scenes/Cards/CardUI.gd, Scenes/Cards/ForgePlate.gd
+Used by: Scenes/Cards/CardFace.gd, Scenes/Cards/CardUI.gd, Scenes/Cards/ForgePlate.gd
 Loads: res://Shaders/FakeCard3D.gdshader
 

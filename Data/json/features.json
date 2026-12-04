@@ -25,10 +25,33 @@
 			"rollout_percent": 100,
 			"description": "The runtime translation pipeline: Core/Localization/TranslationLoader.gd registers the catalogs in Data/Localization/ with TranslationServer, so the copy the game draws resolves through Data/Localization/<locale>.po instead of the English source. Rolled out to every run rather than a canary on purpose, for the reason general_language_settings is: a control group denied translations is a control group denied the ability to read the game in their own language, and there is nothing to compare while the catalogs ship empty and fall back to English until a translator fills them in. The `enabled` switch stays as the kill switch; turning it off stops the catalogs loading and leaves every string exactly as it shipped."
 		},
+		"battle_speed": {
+			"enabled": true,
+			"rollout_percent": 100,
+			"description": "The Battle Speed gauge on the General page of the options window (Core/Gameplay/GameplaySettings.gd, read by the animators through Core/Gameplay/BattleSpeedProfile.gd): five stops - 1x, 1.25x, 1.5x, 1.75x and 2x - that divide the battle's own choreography: the card deal and merge, the hand's row slides, the intent fades, the hit and death countdowns, and the unit Spine actions. Rolled out to every run rather than a canary, for the reason the display and accessibility pages are: it is a pacing preference the player owns rather than a behaviour a cohort decides, and the control path is the 1x stop - a canary only hides the gauge from the players it was meant for, which is what the first quarter-of-runs version did. 1x is the pace the battle was authored at, so there is one honest way to say off; the stops above it never touch the turn machine, the RNG or a roll, the options window's own motion, or Engine.time_scale (which the playtest harness owns). The `enabled` switch stays as the kill switch, and turning it off hides the Gameplay section and forces the shipped pace."
+		},
+		"chained_keyword_tooltips": {
+			"enabled": true,
+			"rollout_percent": 25,
+			"canary": "Staged on a quarter of runs because it changes what a player must already know to read a skill, so the cohort is what says whether the glossary graduates.",
+			"description": "The glossary cards chained beside a skill callout (Scenes/HUD/KeywordTooltipStack.gd, fed by Skills/KeywordGlossary.gd): hovering a skill that names a term - Gloom, Regeneration, Shield, True Damage, Moxie, a Value Modifier - opens a second stack that explains it, depth by depth, stopping on the terms the definitions themselves mention. Being tried on a quarter of runs because it changes what a player has to already know to read a skill - a new player can meet Gloom on turn one instead of learning it by losing HP to it - so a control group keeps the callout alone while the cohort is measured. Pure content: the glossary resolves text and effects, never the board, so a hover cannot change a battle; the `enabled` switch stays as the kill switch."
+		},
+		"combat_damage_preview": {
+			"enabled": true,
+			"rollout_percent": 25,
+			"canary": "Staged on a quarter of runs because a preview this precise shifts the decisions players make - lethal removal becomes planable - so the cohort decides whether it graduates.",
+			"description": "The projected damage a hover paints on the board: hovering a card, a Moxie orb or an enemy intent shows what the skill would take off each target (Scenes/BattleUnit/UnitHealthBar.gd draws the drained segment, Scenes/HUD/DamagePreviewBinding.gd owns the wiring) with a LETHAL badge when the hit would end the unit. The numbers come from Skills/CombatDamagePreview.gd, which simulates the skill's own effect order without mutating a Unit or the GameState, and every number it prints is the guaranteed floor - a skill that draws or discards is marked uncertain and never claims a lethal. Being tried on a quarter of runs because a preview this precise changes the decisions players make (lethal removal becomes planable, which is a real balance shift), and the cohort comparison is what decides whether it graduates. The `enabled` switch stays as the kill switch."
+		},
 		"named_rng_streams": {
 			"enabled": true,
 			"rollout_percent": 25,
+			"canary": "Staged on a quarter of runs because it moves which rolls land where, and the cohort is what decides whether a seeded bug report keeps replaying across a balance change.",
 			"description": "One seeded random generator per purpose (Core/RunRng.gd: deck, enemy intent, enemy targeting, tester tools) instead of one shared generator, so an extra shuffle or a debug card can no longer move the die an enemy rolls later in the run. Being tried on a quarter of runs because it changes which rolls land where - a run replayed under the flag produces a different, still exact, battle from its seed - and the cohort comparison is what decides whether a seeded bug report keeps replaying across a balance change. The control path is the single generator, byte for byte; the `enabled` switch stays as the kill switch."
+		},
+		"pile_viewer": {
+			"enabled": true,
+			"rollout_percent": 100,
+			"description": "The Deck / Discard pile viewer (Scenes/HUD/PileViewerPopup.gd, opened from the two top-bar stat widgets by Scenes/BattleScene/PileViewerBinding.gd): a read-only overlay that lists the cards left in the draw pile, sorted by value so it never reveals draw order, and the discard pile, most recent first. Graduated from the 25% canary to every run after the real-input audit: the stats take the same white tint and 6% lift the other clickable top-bar icons wear, the tiles are the hand's own card face, and a playtest scenario plays the whole hover, open and Escape route. The viewer is view-only and never touches GameState, so opening it cannot change a draw; the `enabled` switch stays as the kill switch."
 		}
 	}
 }

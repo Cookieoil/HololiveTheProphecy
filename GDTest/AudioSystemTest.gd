@@ -694,6 +694,7 @@ func _mount_scene() -> BattleScene:
 		return null
 	scene.fixed_seed_override = 1337
 	scene.audio_settings_path_override = _settings_path
+	scene.language_settings_path_override = _settings_path.get_basename() + "_language.json"
 	add_child(scene)
 	auto_free(scene)
 	return scene

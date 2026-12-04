@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/GameManager.gd` — `class_name GameManager` extends `Node`
 
-`824` lines · [back to the map](../../CODEBASE_MAP.md)
+`808` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Orchestrates the full game loop. Holds GameState + GameUI references. All player interaction flows through async callables injected into SkillContext.
 
@@ -55,19 +55,19 @@ Private:
 - L557-560 `_respawn_wave_and_show`
 - L565-566 `_build_ally_context`
 - L569-570 `_build_enemy_context`
-- L574-592 `_resolve_skill`
-- L597-607 `_roll_enemy_intents`
-- L610-662 `_resolve_enemy_turns`
-- L664-682 `_execute_enemy_ultimate`
-- L686-705 `_try_advance_wave`
-- L714-740 `_finish_battle`
-- L743-747 `_clear_all_moxie`
-- L750-751 `_has_remaining_waves`
-- L754-755 `_is_final_wave_cleared`
-- L764-780 `_end_of_turn_cleanup`
-- L785-821 `_log_status_event`
+- L574-576 `_resolve_skill`
+- L581-591 `_roll_enemy_intents`
+- L594-646 `_resolve_enemy_turns`
+- L648-666 `_execute_enemy_ultimate`
+- L670-689 `_try_advance_wave`
+- L698-724 `_finish_battle`
+- L727-731 `_clear_all_moxie`
+- L734-735 `_has_remaining_waves`
+- L738-739 `_is_final_wave_cleared`
+- L748-764 `_end_of_turn_cleanup`
+- L769-805 `_log_status_event`
 
 Uses: Card, ColorUtils, DebugCommandRunner, DiceRoller, EnemyIntent, GameState, GameUI, RunRng, SkillContext, SkillContextFactory, SkillData, SkillEffect, TelemetryManager, TelemetrySchema, Unit, UnitData
-Used by: GDTest/BattleEndTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/DebugMenuTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd
+Used by: GDTest/BattleEndTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/DebugMenuTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/HUD/BattleOverlayController.gd, Tools/BattleSimulator.gd
 Loads: —
 

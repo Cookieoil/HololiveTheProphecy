@@ -1,5 +1,15 @@
 class_name SpinePortrait
 extends Control
+## A unit's Spine portrait, plus the queue that plays its actions in beat order.
+##
+## Timing has two owners. `Engine.time_scale` belongs to the harness (a headless test runs the
+## clock at 8x-20x), and `Core/Gameplay/BattleSpeedProfile.gd` belongs to the player's Battle
+## Speed gauge. The countdowns in `_process` are scaled by that profile instead of by a timer,
+## and the animation state's own time scale is written for a running action and the death one-shot
+## only: idle keeps its shipped tempo, because a unit breathing at double speed reads as a bug
+## while the player is still thinking. A Spine build without `set_time_scale` plays at the
+## shipped speed. `_applied_speed` remembers the value last written, so the per-frame check is
+## a comparison rather than a `set()` on every frame.
 
 signal action_finished(anim_name: StringName)
 signal action_started(anim_name: StringName)
@@ -78,6 +88,7 @@ var _hit_cancel_token: int = 0
 
 var _pending_hit_delay: float = -1.0
 var _pending_death_delay: float = -1.0
+var _applied_speed: float = -1.0
 
 enum ActionBeat {
 	REACTION = 0, # Hit reactions and other minor responses.
@@ -92,9 +103,11 @@ func _ready() -> void:
 	resized.connect(_fit_sprite)
 
 func _process(delta: float) -> void:
-	# Delayed hit/death cues are plain countdowns, not timers: they follow
-	# Engine.time_scale and are cancelled deterministically by a queue clear.
-	_tick_pending_delays(delta)
+	# Delayed cues and the overlap beat are plain countdowns, not timers: they follow
+	# Engine.time_scale and Battle Speed's own scale, so a sped-up action and its wait agree.
+	var scaled_delta: float = delta * BattleSpeedProfile.speed_scale()
+	_tick_pending_delays(scaled_delta)
+	_sync_animation_speed()
 
 	if not _action_running:
 		return
@@ -104,14 +117,14 @@ func _process(delta: float) -> void:
 	# It keeps counting while dying, so a chained caller is released instead of
 	# waiting for the death delay to clear the queue.
 	if _action_lead_armed:
-		_action_lead -= delta
+		_action_lead -= scaled_delta
 		if _action_lead <= 0.0:
 			_emit_action_lead()
 
 	if _dead:
 		return
 
-	_action_watchdog -= delta
+	_action_watchdog -= scaled_delta
 
 	if _action_watchdog <= 0.0:
 		# Prevents a missing/mismatched Spine completion signal from
@@ -462,6 +475,19 @@ func _tick_pending_delays(delta: float) -> void:
 			_clear_action_queue()
 			_play_death_animation()
 
+
+func _sync_animation_speed() -> void:
+	var wanted: float = BattleSpeedProfile.speed_scale()
+	if not _action_running and not _dead:
+		wanted = 1.0
+	if is_equal_approx(wanted, _applied_speed):
+		return
+	_applied_speed = wanted
+	if _animation_state == null or not _animation_state.has_method("set_time_scale"):
+		return
+	_animation_state.call("set_time_scale", wanted)
+
+
 func _create_spine_sprite() -> void:
 	if skeleton_data == null:
 		# Not having a rig yet is a normal configuration: a unit without a
@@ -499,6 +525,7 @@ func _create_spine_sprite() -> void:
 	_spine.set("normal_material", _material)
 
 	_animation_state = _spine.call("get_animation_state")
+	_applied_speed = -1.0
 
 	if _dead:
 		_play_death_animation()

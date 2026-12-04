@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/HudTooltipOverlayPlaytestTest.gd` — `class_name HudTooltipOverlayPlaytestTest` extends `GdUnitTestSuite`
 
-`320` lines · [back to the map](../../CODEBASE_MAP.md)
+`370` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks where a hovered top-bar widget's tooltip is drawn, through the route a player takes: a real pointer at the widget, then the slab that hover opened. Godot…
 
@@ -32,27 +32,28 @@ State:
 
 Public API:
 - L47-49 `before_test() -> void`
-- L52-54 `after_test() -> void`
-- L59-82 `test_a_hovered_widget_draws_its_slab_on_the_board() -> void` — The whole point of the overlay: the slab is a child of the board's canvas, so nothing resamples it on the way to the screen.
-- L87-96 `test_the_engine_tooltip_popup_is_never_built() -> void` — The engine's own tooltip popup must not be built as well, or the player would see two slabs and the soft one would still be there.
-- L101-123 `test_moving_to_another_widget_hands_the_slab_over() -> void` — One slab at a time: moving along the bar hands the tooltip to the widget under the pointer instead of leaving the previous one on screen.
-- L128-145 `test_leaving_the_bar_closes_the_slab() -> void` — Leaving the bar has to take the tooltip with it: a slab that outlives its hover is a tooltip the cursor no longer owns.
-- L152-170 `test_a_settings_slider_gets_its_slab_above_the_window() -> void` — The Settings window builds its own controls in code, and none of them can answer `_get_tooltip()` the way a top-bar `HudTooltip` does - which is exactly the rep…
-- L175-192 `test_a_single_line_payload_draws_one_line() -> void` — A payload without a line break is a description only - the shape every mute button wears - so the slab must not demand a title line to lay out.
-- L197-220 `test_a_held_button_takes_the_tooltip_away() -> void` — Scrubbing a slider must not drag along the slab that describes it: a held button is a gesture, and the tooltip comes back once the pointer is released over the…
+- L52-55 `after_test() -> void`
+- L60-83 `test_a_hovered_widget_draws_its_slab_on_the_board() -> void` — The whole point of the overlay: the slab is a child of the board's canvas, so nothing resamples it on the way to the screen.
+- L88-97 `test_the_engine_tooltip_popup_is_never_built() -> void` — The engine's own tooltip popup must not be built as well, or the player would see two slabs and the soft one would still be there.
+- L102-124 `test_moving_to_another_widget_hands_the_slab_over() -> void` — One slab at a time: moving along the bar hands the tooltip to the widget under the pointer instead of leaving the previous one on screen.
+- L129-146 `test_leaving_the_bar_closes_the_slab() -> void` — Leaving the bar has to take the tooltip with it: a slab that outlives its hover is a tooltip the cursor no longer owns.
+- L153-171 `test_a_settings_slider_gets_its_slab_above_the_window() -> void` — The Settings window builds its own controls in code, and none of them can answer `_get_tooltip()` the way a top-bar `HudTooltip` does - which is exactly the rep…
+- L176-193 `test_a_single_line_payload_draws_one_line() -> void` — A payload without a line break is a description only - the shape every mute button wears - so the slab must not demand a title line to lay out.
+- L198-221 `test_a_held_button_takes_the_tooltip_away() -> void` — Scrubbing a slider must not drag along the slab that describes it: a held button is a gesture, and the tooltip comes back once the pointer is released over the…
+- L330-368 `test_a_held_card_chains_its_keywords_and_projects_its_damage() -> void` — The chained glossary and the projected damage are proven the way a player meets them: a card is picked up and held over an ally, then read back on the frame the…
 
 Private:
-- L223-224 `_overlay`
-- L228-242 `_open_settings_master_slider`
-- L247-256 `_show_sound_page`
-- L259-274 `_open`
-- L279-283 `_dismiss_consent`
-- L286-291 `_wait_for_player_action`
-- L294-302 `_texts`
-- L306-314 `_engine_popup`
-- L317-319 `_frames`
+- L224-225 `_overlay`
+- L229-243 `_open_settings_master_slider`
+- L248-257 `_show_sound_page`
+- L260-278 `_open`
+- L283-287 `_dismiss_consent`
+- L290-295 `_wait_for_player_action`
+- L298-306 `_texts`
+- L310-318 `_engine_popup`
+- L321-323 `_frames`
 
-Uses: AccessibilityProfile, AudioSettings, BattleScene, GameState, HudTooltipOverlay, SettingsPopup, SoundTabView, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, AudioSettings, BattleScene, BattleSpeedProfile, CardUI, DamagePreviewBinding, GameState, HudTooltipOverlay, KeywordTooltipStack, SettingsPopup, SkillPreviewFormatter, SoundTabView, TelemetryConsent, UiInteractionDriver, Unit, UnitUI
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

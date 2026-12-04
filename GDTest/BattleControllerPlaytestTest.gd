@@ -20,6 +20,9 @@ const CONSENT_PATH: String = "user://_padtest_consent.json"
 const AUDIO_PATH: String = "user://_padtest_audio.json"
 const HOTKEY_PATH: String = "user://_padtest_hotkeys.json"
 const CONTROLLER_PATH: String = "user://_padtest_controller.json"
+## Scratch folder for the General page's two records. A stored pace on the developer's machine
+## would otherwise be applied to this battle and halve the animations the pad path waits on.
+const GENERAL_DIR: String = "user://_padtest_general"
 ## The intro, the deal and every reaction are animation-driven, and a headless run has
 ## no vsync: running the clock faster is how the rest of the suite waits them out.
 const TIME_SCALE: float = 8.0
@@ -30,13 +33,17 @@ var _driver: UiInteractionDriver
 
 func before_test() -> void:
 	Engine.time_scale = TIME_SCALE
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(GENERAL_DIR))
 
 
 func after_test() -> void:
 	Engine.time_scale = 1.0
+	BattleSpeedProfile.reset()
+	AccessibilityProfile.reset()
 	for path: String in [HOTKEY_PATH, CONTROLLER_PATH]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_remove_tree(GENERAL_DIR)
 
 
 func test_player_opens_the_controller_page_and_reads_its_state() -> void:
@@ -166,6 +173,7 @@ func _open(steam_override: int) -> BattleScene:
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.controller_settings_path_override = CONTROLLER_PATH
+	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	scene.steam_input_override = steam_override
 	# Gamepad play stays behind a kill switch, so the test forces the flag on and
 	# plays the pad path deliberately instead of depending on a rollout bucket.
@@ -226,3 +234,14 @@ func _tab_container(root: Node) -> TabContainer:
 	for node: Node in root.find_children("*", "TabContainer", true, false):
 		return node as TabContainer
 	return null
+
+
+func _remove_tree(path: String) -> void:
+	var global: String = ProjectSettings.globalize_path(path)
+	if not DirAccess.dir_exists_absolute(global):
+		return
+	for name: String in DirAccess.get_files_at(global):
+		DirAccess.remove_absolute(global.path_join(name))
+	for name: String in DirAccess.get_directories_at(global):
+		_remove_tree(path.path_join(name))
+	DirAccess.remove_absolute(global)

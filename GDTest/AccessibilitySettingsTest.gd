@@ -16,6 +16,7 @@ func before() -> void:
 func after() -> void:
 	_remove_tree(TEMP_ROOT)
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 
 
 func before_test() -> void:
@@ -23,6 +24,7 @@ func before_test() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TEMP_ROOT))
 	_settings_path = TEMP_ROOT.path_join(TelemetrySchema.new_id() + ".json")
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 
 
 func _remove_tree(path: String) -> void:
@@ -184,6 +186,7 @@ func test_the_profile_mirrors_the_record_it_is_handed() -> void:
 
 func test_the_profile_starts_at_the_shipped_behaviour() -> void:
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	assert_bool(AccessibilityProfile.reduced_motion).is_false()
 	assert_bool(AccessibilityProfile.reduce_flashes).is_false()
 	assert_bool(AccessibilityProfile.high_contrast_text).is_false()
@@ -192,6 +195,7 @@ func test_the_profile_starts_at_the_shipped_behaviour() -> void:
 
 func test_reduced_motion_shortens_a_tween_without_erasing_it() -> void:
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	assert_float(AccessibilityProfile.motion_duration(0.4)).is_equal(0.4)
 	AccessibilityProfile.reduced_motion = true
 	assert_float(AccessibilityProfile.motion_duration(0.4)).is_equal(AccessibilityProfile.NEAR_INSTANT)
@@ -202,6 +206,7 @@ func test_reduced_motion_shortens_a_tween_without_erasing_it() -> void:
 ## stagger would arrive as late as the full-length one. It is dropped to zero instead.
 func test_reduced_motion_removes_the_wait_before_an_animation() -> void:
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	assert_float(AccessibilityProfile.motion_delay(0.068)).is_equal(0.068)
 	AccessibilityProfile.reduced_motion = true
 	assert_float(AccessibilityProfile.motion_delay(0.068)).is_equal(0.0)

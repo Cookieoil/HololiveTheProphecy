@@ -81,6 +81,11 @@ run replays exactly.
 **Wave Transition** — how the board changes between waves (`full_turn` or
 `immediate_skip`).
 
+**Pile Viewer** — the read-only overlay listing the cards in the **Deck** or the
+**Discard** pile: the **Deck** sorted by **Value** (never in draw order, so it does not
+reveal what is coming) and the **Discard** most recent first.
+*Avoid*: deck browser, card list.
+
 ## Codebase
 
 **Core** — the pure-logic layer under `res://Core/`: `RefCounted`/`Resource` only, no
@@ -110,7 +115,8 @@ implements it; **BattleSimulator** fakes it headlessly.
 Uploader.
 
 **Feature Flag** — a staged on/off switch plus a rollout share for new behaviour, declared
-in `Data/json/features.json`.
+in `Data/json/features.json`. It reaches every run (100) unless its entry declares a
+`canary` reason for a smaller share.
 
 **Seam** — the public boundary a test observes behaviour through, never an internal.
 

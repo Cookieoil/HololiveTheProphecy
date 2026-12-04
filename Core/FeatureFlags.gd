@@ -9,6 +9,10 @@ extends RefCounted
 ## flagged run can be replayed) and needs no player identifier, so the privacy
 ## posture of the telemetry gate is untouched.
 ##
+## A flag ships to *every* run unless its entry declares a `canary` reason, and the data
+## gate enforces that: a feature staged on a share nobody argued for is a feature most
+## players never find, which is a bug wearing an experiment's clothes.
+##
 ## Pure on purpose: text in, plain Dictionaries out, no file system, no nodes. That
 ## keeps bucketing, precedence and the unknown-flag rule unit-testable in
 ## GDTest/FeatureFlagsTest.gd.
@@ -22,9 +26,12 @@ const KEY_FLAGS: String = "flags"
 const KEY_ENABLED: String = "enabled"
 const KEY_ROLLOUT: String = "rollout_percent"
 const KEY_DESCRIPTION: String = "description"
+## Why this flag is staged on a share of runs instead of every one. A share below 100 has
+## to say it in the entry itself; a flag at 100 that still carries the note is stale.
+const KEY_CANARY: String = "canary"
 ## Rollout buckets. `rollout_percent` is the number of buckets that have it on.
 const BUCKETS: int = 100
-## A flag with no `rollout_percent` is fully rolled out once `enabled` is true.
+## A flag ships to every run unless its entry declares a `canary` reason.
 const DEFAULT_ROLLOUT: int = 100
 ## Where a flag's value came from, for the report and any future debug panel.
 const SOURCE_OVERRIDE: String = "override"
@@ -42,7 +49,7 @@ const NAME_PATTERN: String = "^[a-z][a-z0-9_]*$"
 ## permissive parser `"rollout_pct": 5` would silently read as `rollout_percent`
 ## unset, and unset means 100% - a canary shipping to every player by accident.
 const ALLOWED_ROOT_KEYS: Array[String] = [KEY_FLAGS]
-const ALLOWED_ENTRY_KEYS: Array[String] = [KEY_ENABLED, KEY_ROLLOUT, KEY_DESCRIPTION]
+const ALLOWED_ENTRY_KEYS: Array[String] = [KEY_ENABLED, KEY_ROLLOUT, KEY_DESCRIPTION, KEY_CANARY]
 #endregion
 
 #region Public Methods
@@ -140,6 +147,27 @@ static func is_active(flags: Dictionary, flag_name: String) -> bool:
 
 #region Private Methods
 static func _normalize_entry(flag_name: String, entry: Dictionary, errors: PackedStringArray) -> Dictionary:
+	_report_unknown_keys(flag_name, entry, errors)
+	var enabled: bool = _read_enabled(flag_name, entry, errors)
+	var percent: int = DEFAULT_ROLLOUT
+	var staged: bool = false
+	if entry.has(KEY_ROLLOUT):
+		percent = _read_rollout(flag_name, entry.get(KEY_ROLLOUT), errors)
+		staged = percent >= 0
+		percent = maxi(percent, 0)
+	var description: String = _read_description(flag_name, entry, errors)
+	var canary: String = _read_canary(flag_name, entry, errors)
+	if staged:
+		_check_rollout_reason(flag_name, percent, canary, errors)
+	return {
+		KEY_ENABLED: enabled,
+		KEY_ROLLOUT: percent,
+		KEY_DESCRIPTION: description,
+		KEY_CANARY: canary,
+	}
+
+
+static func _report_unknown_keys(flag_name: String, entry: Dictionary, errors: PackedStringArray) -> void:
 	for key: Variant in entry.keys():
 		var entry_key: String = str(key)
 		if not ALLOWED_ENTRY_KEYS.has(entry_key):
@@ -148,35 +176,80 @@ static func _normalize_entry(flag_name: String, entry: Dictionary, errors: Packe
 				% [flag_name, entry_key, ", ".join(ALLOWED_ENTRY_KEYS)]
 			)
 
-	var enabled: bool = false
-	if entry.has(KEY_ENABLED):
-		var raw_enabled: Variant = entry.get(KEY_ENABLED)
-		if raw_enabled is bool:
-			enabled = raw_enabled
-		else:
-			errors.append("features.json: '%s.enabled' must be true or false" % flag_name)
 
-	var percent: int = DEFAULT_ROLLOUT
-	if entry.has(KEY_ROLLOUT):
-		percent = _read_rollout(flag_name, entry.get(KEY_ROLLOUT), errors)
+static func _read_enabled(flag_name: String, entry: Dictionary, errors: PackedStringArray) -> bool:
+	if not entry.has(KEY_ENABLED):
+		return false
+	var raw: Variant = entry.get(KEY_ENABLED)
+	if raw is bool:
+		var value: bool = raw
+		return value
+	errors.append("features.json: '%s.enabled' must be true or false" % flag_name)
+	return false
 
-	var description: String = ""
+
+static func _read_description(flag_name: String, entry: Dictionary, errors: PackedStringArray) -> String:
 	if not entry.has(KEY_DESCRIPTION):
 		errors.append("features.json: '%s' needs a 'description' saying what is being tried" % flag_name)
-	else:
-		var raw_description: Variant = entry.get(KEY_DESCRIPTION)
-		if not (raw_description is String):
-			errors.append("features.json: '%s.description' must be a string" % flag_name)
-		else:
-			var text: String = raw_description
-			description = text.strip_edges()
-			if description.is_empty():
-				errors.append(
-					"features.json: '%s' needs a non-empty 'description' saying what is being tried"
-					% flag_name
-				)
+		return ""
+	var raw: Variant = entry.get(KEY_DESCRIPTION)
+	if not (raw is String):
+		errors.append("features.json: '%s.description' must be a string" % flag_name)
+		return ""
+	var text: String = raw
+	var description: String = text.strip_edges()
+	if description.is_empty():
+		errors.append(
+			"features.json: '%s' needs a non-empty 'description' saying what is being tried"
+			% flag_name
+		)
+	return description
 
-	return {KEY_ENABLED: enabled, KEY_ROLLOUT: percent, KEY_DESCRIPTION: description}
+
+# Reads the optional `canary` reason. Present means "staged on purpose"; a blank one is a
+# mistake, because saying *something* is the whole job of the field.
+static func _read_canary(flag_name: String, entry: Dictionary, errors: PackedStringArray) -> String:
+	if not entry.has(KEY_CANARY):
+		return ""
+	var raw: Variant = entry.get(KEY_CANARY)
+	if not (raw is String):
+		errors.append(
+			"features.json: '%s.canary' must be a string saying why only a share of runs gets it"
+			% flag_name
+		)
+		return ""
+	var text: String = raw
+	var reason: String = text.strip_edges()
+	if reason.is_empty():
+		errors.append(
+			"features.json: '%s.canary' must say why only a share of runs gets it" % flag_name
+		)
+	return reason
+
+
+# The default is every run: 100 needs no argument, and a share below it is the one number
+# a player cannot see for themselves - a switch on a quarter of the runs is a switch three
+# players in four never find. So a staged share has to be argued for in the entry, and a
+# full share must not keep an argument it no longer needs.
+static func _check_rollout_reason(
+	flag_name: String,
+	percent: int,
+	canary: String,
+	errors: PackedStringArray
+) -> void:
+	var staged: bool = percent < BUCKETS
+	if staged != canary.is_empty():
+		return
+	if staged:
+		errors.append(
+			"features.json: '%s.rollout_percent' is %d - a flag ships to every run, so a staged share needs a 'canary' reason (or set it to %d)"
+			% [flag_name, percent, BUCKETS]
+		)
+		return
+	errors.append(
+		"features.json: '%s.rollout_percent' is %d but the entry still carries a 'canary' reason - drop the note or stage the rollout"
+		% [flag_name, percent]
+	)
 
 
 static func _is_valid_name(flag_name: String) -> bool:
@@ -189,9 +262,10 @@ static func _is_valid_name(flag_name: String) -> bool:
 # Reads `rollout_percent` strictly: a whole number, 0..BUCKETS.
 #
 # Anything else - a string, a bool (which GDScript does not treat as a number), a
-# fraction, a value out of range - is an error and resolves to 0. Failing closed
-# matters here: the old fallback was DEFAULT_ROLLOUT, so an unreadable value meant
-# a full rollout to every player.
+# fraction, a value out of range - is an error and returns -1, which the caller stores
+# as 0. Failing closed matters here: the old fallback was DEFAULT_ROLLOUT, so an
+# unreadable value meant a full rollout to every player. The -1 also keeps the broken
+# value from being read as "staged", which would ask for a `canary` reason as well.
 static func _read_rollout(flag_name: String, raw: Variant, errors: PackedStringArray) -> int:
 	var number: float = 0.0
 	if raw is int:
@@ -205,20 +279,20 @@ static func _read_rollout(flag_name: String, raw: Variant, errors: PackedStringA
 			"features.json: '%s.rollout_percent' must be a number 0..%d (found %s)"
 			% [flag_name, BUCKETS, JSON.stringify(raw)]
 		)
-		return 0
+		return -1
 	if number != floor(number):
 		errors.append(
 			"features.json: '%s.rollout_percent' must be a whole number (found %s)"
 			% [flag_name, JSON.stringify(raw)]
 		)
-		return 0
+		return -1
 	var percent: int = int(number)
 	if percent < 0 or percent > BUCKETS:
 		errors.append(
 			"features.json: '%s.rollout_percent' must be 0..%d (found %d)"
 			% [flag_name, BUCKETS, percent]
 		)
-		return 0
+		return -1
 	return percent
 
 

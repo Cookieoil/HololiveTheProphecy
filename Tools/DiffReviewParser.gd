@@ -87,9 +87,12 @@ const JSON_SUFFIX: String = ".json"
 const FEATURES_PATH: String = "Data/json/features.json"
 const ROLLOUT_KEY: String = "rollout_percent"
 const ENABLED_KEY: String = "\"enabled\""
-## A rollout of every bucket is not a canary: a newly enabled flag that lands already
-## at 100 (or with no `rollout_percent` at all, which means 100) skips the staged
-## rollout the 80/20 rule asks for.
+## The reason an entry gives for being staged on a share of runs. A flag ships to every
+## run by default, so a share below ROLLOUT_FULL has to be argued for in the entry - the
+## one number a player cannot see for themselves is the one that hides a switch from them.
+const CANARY_KEY: String = "\"canary\""
+## A rollout of every bucket needs no reason. A newly enabled flag that lands under 100
+## without a `canary` line is the case this rule exists for: most players never meet it.
 const ROLLOUT_FULL: int = 100
 ## Areas whose change carries the most blast radius: shared state and the core loops,
 ## the managers that own the turn machine, and the CI pipeline the gates themselves run
@@ -378,19 +381,20 @@ static func _file_assertionless(path_value: String, entries: Array) -> Array[Dic
 
 # True when the added block that starts at `index` mentions a real assertion.
 #
-# A blank line does not end the body (the suites here separate arrange from act that way)
-# and neither does a non-indented line while the signature is still open (a wrapped
-# parameter list). A non-indented line *after* that starts the next member, so the walk
-# stops there without parsing the whole file. The `assert` has to sit outside a comment
-# and outside a quoted literal, or a test could pass on its own doc line.
+# A blank line, a wrapped signature and a line the diff kept all stay inside the body; only a
+# non-indented line after the signature starts the next member. A *removed* line is skipped
+# rather than read, so deleting the only assertion still reads as an assertionless test. The
+# `assert` has to sit outside a comment and outside a quoted literal, or a test could pass on
+# its own doc line.
 static func _body_asserts(entries: Array, index: int) -> bool:
 	var in_signature: bool = true
 	var cursor: int = index
 	while cursor < entries.size():
 		var entry: Dictionary = _dict(entries[cursor])
 		var text: String = CodeIndexParser.dict_string(entry, "text")
-		if CodeIndexParser.dict_string(entry, "kind") != "added":
-			break
+		if CodeIndexParser.dict_string(entry, "kind") == "removed":
+			cursor += 1
+			continue
 		if cursor > index and not _continues_body(text, in_signature):
 			break
 		if in_signature and CodeIndexParser.signature_complete(text):
@@ -419,12 +423,11 @@ static func _has_assertion(text: String) -> bool:
 	return false
 
 
-# A newly enabled flag is the one place a mistake reaches every player at once, so
-# landing it at 100 in the same diff that adds it skips the canary the 80/20 rule asks
-# for. Each enabled flag is judged on its own rollout, read forward from its own line, so
-# a second flag in the same file cannot hide behind the first - and a staged value that
-# already sits on an unchanged (context) line still counts as staged. Advisory on
-# purpose: a deliberate graduation is a legitimate reason to land at 100.
+# A flag staged on a share of runs is where a feature quietly disappears for most of the
+# players who wanted it, so the entry has to say why in a `canary` line. Each flag is
+# judged on its own entry, read forward from its own `"enabled"` line, so a second flag
+# cannot answer for the first; a declaration on an unchanged (context) line still counts.
+# Advisory on purpose: the data gate is what refuses a bare share outright.
 static func _rollout_findings(files: Array[Dictionary]) -> Array[Dictionary]:
 	var findings: Array[Dictionary] = []
 	for file: Dictionary in files:
@@ -443,11 +446,14 @@ static func _unstaged_flags(entries: Array) -> Array[Dictionary]:
 		var text: String = CodeIndexParser.dict_string(entry, "text")
 		if not _enables_flag(text):
 			continue
-		var percent: int = _rollout_after(entries, index)
-		if percent > 0 and percent < ROLLOUT_FULL:
+		var declaration: Dictionary = _flag_declaration(entries, index)
+		var percent: int = CodeIndexParser.dict_int(declaration, "percent", -1)
+		if percent < 0 or percent >= ROLLOUT_FULL:
+			continue
+		if CodeIndexParser.dict_bool(declaration, "canary"):
 			continue
 		findings.append(_finding("unstaged_rollout", FEATURES_PATH, 0,
-			"flag enabled with no staged `rollout_percent`: canary it (e.g. 25) and read the cohort before 100"))
+			"flag staged on part of the runs with no 'canary' reason: say why the rest do not get it, or roll it out to 100"))
 	return findings
 
 
@@ -455,15 +461,19 @@ static func _enables_flag(text: String) -> bool:
 	return text.contains(ENABLED_KEY) and text.contains("true")
 
 
-static func _rollout_after(entries: Array, index: int) -> int:
+# The share a flag declares and the reason it gives, read from its own line to the next flag.
+static func _flag_declaration(entries: Array, index: int) -> Dictionary:
+	var percent: int = -1
+	var canary: bool = false
 	for cursor: int in range(index, entries.size()):
 		var text: String = CodeIndexParser.dict_string(_dict(entries[cursor]), "text")
 		if cursor > index and text.contains(ENABLED_KEY):
-			return -1
-		var percent: int = _rollout_value(text)
-		if percent >= 0:
-			return percent
-	return -1
+			break
+		if percent < 0:
+			percent = _rollout_value(text)
+		if text.contains(CANARY_KEY):
+			canary = true
+	return {"percent": percent, "canary": canary}
 
 
 # The integer written after `rollout_percent` on this line, or -1 when the line does

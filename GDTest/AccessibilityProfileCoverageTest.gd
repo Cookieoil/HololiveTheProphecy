@@ -19,6 +19,7 @@ const SMALL_STEP_SECONDS: float = 0.05
 
 func after_test() -> void:
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 
 
 func _callout_data() -> Dictionary:
@@ -86,6 +87,7 @@ func test_the_deal_flight_and_the_row_slide_are_near_instant_for_a_reduced_motio
 	assert_bool(slide.is_running()).is_false()
 
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	var full: CardUI = _make_card_ui(4)
 	full.play_draw_animation(Vector2(700.0, -40.0), 0.068, 0)
 	var shipped: Tween = full._animator._draw_tween
@@ -219,6 +221,7 @@ func test_a_high_contrast_intent_badge_is_repainted_where_it_stands() -> void:
 
 	ui.set_intent_ult_warning(false)
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	ui.refresh_accessibility()
 	assert_that(ui.intent_label.get_theme_color("font_color")).is_equal(UnitUI.INTENT_ACTION_COLOR)
 	assert_int(ui.intent_label.get_theme_constant("outline_size")).is_equal(

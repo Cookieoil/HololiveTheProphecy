@@ -28,11 +28,13 @@ func _definitions() -> Dictionary:
 			"staged_none": {
 				"enabled": true,
 				"rollout_percent": 0,
+				"canary": "Off for every run on purpose, for the test.",
 				"description": "Enabled but staged off.",
 			},
 			"staged_half": {
 				"enabled": true,
 				"rollout_percent": 50,
+				"canary": "Half of the runs on purpose, for the test.",
 				"description": "Half of the runs.",
 			},
 			"kill_switched": {
@@ -143,6 +145,17 @@ func test_a_typoed_key_is_rejected_instead_of_defaulting_to_full_rollout() -> vo
 		assert_bool(messages[0].contains("unknown key")).is_true()
 
 
+# The errors normalise() reports for one staged entry, as text, so a test can count them
+# without reaching into a Variant.
+func _errors_for(entry: Dictionary) -> PackedStringArray:
+	var normalized: Dictionary = FeatureFlags.normalize({"flags": {"staged": entry}})
+	var raw_errors: Variant = normalized.get("errors")
+	if raw_errors is PackedStringArray:
+		var messages: PackedStringArray = raw_errors
+		return messages
+	return PackedStringArray()
+
+
 # The `rollout_percent` a normalise() call stored for one flag, or -1 when the flag
 # is missing. Typed so the test never calls int() on a Variant.
 func _stored_percent(normalized: Dictionary, flag_name: String) -> int:
@@ -184,11 +197,63 @@ func test_an_unreadable_rollout_percent_fails_closed() -> void:
 func test_a_valid_rollout_percent_is_kept() -> void:
 	var normalized: Dictionary = FeatureFlags.normalize({
 		"flags": {
-			"canary": {"enabled": true, "rollout_percent": 25, "description": "x"},
+			"staged": {
+				"enabled": true,
+				"rollout_percent": 25,
+				"canary": "A quarter of the runs, to measure the pacing.",
+				"description": "x",
+			},
 		},
 	})
-	assert_int(_stored_percent(normalized, "canary")).is_equal(25)
+	assert_int(_stored_percent(normalized, "staged")).is_equal(25)
 	assert_that(normalized.get("errors")).is_equal(PackedStringArray())
+
+
+## The default is every run, so a share below it is only allowed when the entry says why.
+## A switch staged on a quarter of the runs is a switch three players in four never find,
+## which is why the reason is required rather than merely encouraged.
+func test_a_staged_rollout_needs_a_declared_reason() -> void:
+	var missing: PackedStringArray = _errors_for({
+		"enabled": true, "rollout_percent": 25, "description": "x",
+	})
+	assert_int(missing.size()).is_equal(1)
+	assert_bool(missing[0].contains("canary")).is_true()
+	var declared: PackedStringArray = _errors_for({
+		"enabled": true,
+		"rollout_percent": 25,
+		"canary": "A quarter of the runs, to measure the pacing.",
+		"description": "x",
+	})
+	assert_that(declared).is_equal(PackedStringArray())
+
+
+## A blank reason is the field failing at its one job, so it is reported on its own line as
+## well as leaving the share unexplained - two findings for one broken field, and that is
+## the honest count rather than one message pretending to be two.
+func test_a_blank_canary_reason_is_rejected() -> void:
+	var messages: PackedStringArray = _errors_for({
+		"enabled": true, "rollout_percent": 25, "canary": "   ", "description": "x",
+	})
+	assert_int(messages.size()).is_equal(2)
+
+
+## A reason that is not text cannot be read as one either, for the same two findings.
+func test_a_canary_reason_that_is_not_text_is_rejected() -> void:
+	var messages: PackedStringArray = _errors_for({
+		"enabled": true, "rollout_percent": 25, "canary": 25, "description": "x",
+	})
+	assert_int(messages.size()).is_equal(2)
+	assert_bool(messages[0].contains("must be a string")).is_true()
+
+
+## A full rollout keeps no argument it no longer needs: a canary note beside a flag every
+## run gets is the stale copy that goes on saying 25% beside a value of 100.
+func test_a_canary_reason_on_a_full_rollout_is_stale() -> void:
+	var messages: PackedStringArray = _errors_for({
+		"enabled": true, "rollout_percent": 100, "canary": "Was staged once.", "description": "x",
+	})
+	assert_int(messages.size()).is_equal(1)
+	assert_bool(messages[0].contains("canary")).is_true()
 
 
 ## The tester tool path: a flag flipped mid-run re-resolves through the same code the

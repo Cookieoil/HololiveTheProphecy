@@ -164,6 +164,7 @@ func _capture() -> void:
 	await _capture_card_flight(scene)
 	await _capture_card_merge(scene)
 	await _capture_unit_bars(scene)
+	await _capture_pile_viewer(scene)
 
 	await scene.show_battle_result(true)
 	await _settle()
@@ -352,6 +353,27 @@ func _capture_unit_bars(scene: BattleScene) -> void:
 	await _settle()
 
 
+func _capture_pile_viewer(scene: BattleScene) -> void:
+	var viewer: PileViewerBinding = scene.battle_overlay.pile_viewer
+	if not viewer.open(PileViewerPopup.TAB_DECK):
+		_fail("the top-bar deck stat did not open the pile viewer")
+		return
+	await _settle()
+	_shot("13_pile_viewer.png")
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(scene)
+	var tile: Control = viewer.popup.deck_grid.get_child(0) as Control
+	if tile == null:
+		_fail("the draw pile rendered no tile to hover")
+		return
+	driver.hover_control(tile)
+	await _settle()
+	_shot("14_pile_viewer_hover.png")
+	driver.move_to(Vector2(2.0, 2.0))
+	await _settle()
+	viewer.close_if_open()
+	await _settle()
+
+
 func _drive_shield_gain(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return
@@ -406,8 +428,13 @@ func _open_scene() -> BattleScene:
 	scene.controller_settings_path_override = _fresh_scratch_path(CONTROLLER_FILE_NAME)
 	scene.display_settings_dir_override = _output_abs.path_join(DISPLAY_DIR_NAME)
 	scene.language_settings_path_override = _fresh_scratch_path(LANGUAGE_FILE_NAME)
-	# The General page is canaried, and a capture must not depend on the seed's bucket.
-	scene.flag_overrides = {GeneralOptionBinding.FLAG_NAME: true}
+	_fresh_scratch_path(GameplaySettings.FILE_NAME)
+	# The General page, the speed gauge and the pile viewer are staged: a capture cannot depend on the seed.
+	scene.flag_overrides = {
+		GeneralOptionBinding.FLAG_NAME: true,
+		GeneralOptionBinding.SPEED_FLAG: true,
+		PileViewerBinding.FLAG_NAME: true
+	}
 	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
 	scene.steam_input_override = 0
 	add_child(scene)

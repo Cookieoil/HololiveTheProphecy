@@ -98,6 +98,7 @@ func after_test() -> void:
 	get_tree().root.position = _window_position
 	get_tree().root.oversampling_override = 0.0
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	if FileAccess.file_exists(CONSENT_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(CONSENT_PATH))
 	_remove_tree(DISPLAY_DIR)
@@ -209,6 +210,8 @@ func _open() -> BattleScene:
 	scene.consent_path_override = CONSENT_PATH
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
+	# Redirected so a stored pace or language on the developer's machine cannot reach this run.
+	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
 	_scene = scene

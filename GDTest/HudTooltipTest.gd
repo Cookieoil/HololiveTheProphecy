@@ -15,6 +15,10 @@ extends GdUnitTestSuite
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const SCRIPT_PATH: String = "res://Scenes/HUD/HudTooltip.gd"
 const THEME_PATH: String = "res://Scenes/HUD/UiTheme.tres"
+## The General page's two records, pointed at a folder this suite never creates: the loader
+## reads a missing file as the shipped defaults, so the pace or language stored on the machine
+## running the gate is never applied to a battle these tests mount.
+const GENERAL_DIR: String = "user://_hud_tooltip_general"
 ## Project setting that puts the theme in charge of the engine's tooltip popup.
 const THEME_SETTING: String = "gui/theme/custom"
 ## Project setting for how long a hover has to last before the tooltip appears.
@@ -52,7 +56,11 @@ func _instantiate_battle_scene() -> Node:
 	assert_object(packed).is_not_null()
 	if packed == null:
 		return null
-	var scene: Node = packed.instantiate()
+	var scene: BattleScene = packed.instantiate() as BattleScene
+	assert_object(scene).is_not_null()
+	if scene == null:
+		return null
+	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
 	return scene
@@ -377,3 +385,169 @@ func test_action_buttons_light_up_on_hover() -> void:
 
 		button.mouse_exited.emit()
 		assert_bool(button.self_modulate.is_equal_approx(Color.WHITE)).is_true()
+
+
+## A chained card draws its own title and body, so the stack reads as a footnote to the
+## callout rather than a second copy of it.
+func test_the_keyword_stack_builds_one_card_per_entry() -> void:
+	var stack: KeywordTooltipStack = auto_free(KeywordTooltipStack.new())
+	add_child(stack)
+	var cards: Array = [
+		{
+			"id": "gloom",
+			"title": "Gloom",
+			"body": "Loses 1 HP per stack at the end of every round.",
+			"accent": Color(0.75, 0.52, 0.98),
+			"is_debuff": true,
+			"depth": 0,
+		},
+		{
+			"id": "shield",
+			"title": "Shield",
+			"body": "Absorbs damage before HP.",
+			"accent": Color(0.55, 0.80, 0.98),
+			"is_debuff": false,
+			"depth": 1,
+		},
+	]
+	var shown: int = stack.show_keywords(
+		cards, Rect2(Vector2(600.0, 300.0), Vector2(310.0, 90.0)), true
+	)
+	assert_int(shown).is_equal(2)
+	assert_bool(stack.is_open()).is_true()
+	assert_int(stack.card_count()).is_equal(2)
+	var titles: Array[String] = []
+	for label: Label in _labels(stack):
+		titles.append(label.text)
+	assert_array(titles).contains(["Gloom", "Shield"])
+
+	stack.hide_keywords()
+	assert_bool(stack.is_open()).is_false()
+	assert_int(stack.card_count()).is_equal(0)
+
+
+## The stack is opened *by* a hover, so neither it nor its cards may take that hover away
+## from the widget it is describing.
+func test_the_keyword_stack_never_takes_the_pointer() -> void:
+	var stack: KeywordTooltipStack = auto_free(KeywordTooltipStack.new())
+	add_child(stack)
+	stack.show_keywords(
+		[{"title": "Gloom", "body": "Loses 1 HP."}],
+		Rect2(Vector2(600.0, 300.0), Vector2(310.0, 90.0)), false
+	)
+	assert_int(stack.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	for node: Node in stack.find_children("*", "Control", true, false):
+		var child: Control = node as Control
+		if child != null and child.is_visible_in_tree():
+			assert_int(child.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+
+## Nothing to explain closes the stack instead of leaving an empty slab on the board.
+func test_the_keyword_stack_closes_when_there_is_nothing_to_say() -> void:
+	var stack: KeywordTooltipStack = auto_free(KeywordTooltipStack.new())
+	add_child(stack)
+	assert_int(stack.show_keywords([], Rect2(), true)).is_equal(0)
+	assert_bool(stack.is_open()).is_false()
+
+
+#region Keyword stack placement
+const STACK_CALLOUT: Rect2 = Rect2(Vector2(500.0, 200.0), Vector2(310.0, 90.0))
+const STACK_CARDS: Array = [
+	{"title": "Gloom", "body": "Loses 1 HP per stack at the end of every round."},
+	{"title": "Shield", "body": "Absorbs damage before HP.", "is_debuff": false},
+]
+
+
+func _make_stack() -> KeywordTooltipStack:
+	var stack: KeywordTooltipStack = auto_free(KeywordTooltipStack.new())
+	add_child(stack)
+	return stack
+
+
+## The stack belongs on the far side of the callout from the anchor, so a hover never covers
+## the sentence it is explaining.
+func test_the_stack_docks_away_from_the_callout() -> void:
+	var stack: KeywordTooltipStack = _make_stack()
+	stack.show_keywords(STACK_CARDS, STACK_CALLOUT, true)
+	assert_float(stack.position.x).is_equal_approx(
+		STACK_CALLOUT.end.x + KeywordTooltipStack.GAP_FROM_CALLOUT, 0.5
+	)
+
+	stack.show_keywords(STACK_CARDS, STACK_CALLOUT, false)
+	assert_float(stack.position.x).is_equal_approx(
+		STACK_CALLOUT.position.x - KeywordTooltipStack.GAP_FROM_CALLOUT - stack.size.x, 0.5
+	)
+
+
+## A callout against the right edge has no room on its far side, so the stack flips back to
+## the near side rather than running off the window.
+func test_the_stack_flips_when_the_window_edge_is_closer_than_a_card() -> void:
+	var stack: KeywordTooltipStack = _make_stack()
+	var callout := Rect2(Vector2(1000.0, 200.0), Vector2(310.0, 90.0))
+	stack.show_keywords(STACK_CARDS, callout, true)
+	assert_float(stack.position.x).is_less(callout.position.x)
+	assert_float(stack.get_global_rect().end.x).is_less(callout.position.x + 1.0)
+
+
+## Wherever the callout sits, the stack stays inside the window with its own margin - the
+## same flip-to-fit rule the callout uses, because the two are read together.
+func test_the_stack_stays_inside_the_window() -> void:
+	var stack: KeywordTooltipStack = _make_stack()
+	var area: Rect2 = stack.get_viewport_rect()
+	for callout: Rect2 in [
+		Rect2(Vector2(0.0, -400.0), Vector2(310.0, 90.0)),
+		Rect2(Vector2(0.0, 5000.0), Vector2(310.0, 90.0)),
+		Rect2(Vector2(area.size.x - 310.0, area.size.y - 90.0), Vector2(310.0, 90.0)),
+	]:
+		stack.show_keywords(STACK_CARDS, callout, false)
+		assert_bool(area.encloses(stack.get_global_rect())).is_true()
+		assert_float(stack.position.x).is_greater_equal(KeywordTooltipStack.SCREEN_MARGIN)
+		assert_float(stack.position.y).is_greater_equal(KeywordTooltipStack.SCREEN_MARGIN)
+
+
+## A second hover rebuilds the column instead of appending to the last one, so a skill that
+## names one term cannot leave the previous skill's cards behind.
+func test_showing_again_replaces_the_old_cards() -> void:
+	var stack: KeywordTooltipStack = _make_stack()
+	assert_int(stack.show_keywords(STACK_CARDS, STACK_CALLOUT, true)).is_equal(2)
+	assert_int(stack.show_keywords([STACK_CARDS[0]], STACK_CALLOUT, true)).is_equal(1)
+
+	var gloom_titles: int = 0
+	for label: Label in _labels(stack):
+		if label.text == "Gloom":
+			gloom_titles += 1
+	assert_int(gloom_titles).is_equal(1)
+
+
+## High-contrast text lifts the card's slate and its ink, so the glossary stays as readable
+## as the rest of the interface for a player who asked for it.
+func test_the_stack_follows_the_high_contrast_palette() -> void:
+	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
+	var plain: KeywordTooltipStack = _make_stack()
+	plain.show_keywords(STACK_CARDS, STACK_CALLOUT, true)
+	var plain_box: StyleBoxFlat = _card_box(plain)
+	assert_bool(plain_box != null).is_true()
+	if plain_box != null:
+		assert_bool(plain_box.bg_color.is_equal_approx(KeywordTooltipStack.PANEL_COLOR)).is_true()
+
+	AccessibilityProfile.high_contrast_text = true
+	var lit: KeywordTooltipStack = _make_stack()
+	lit.show_keywords(STACK_CARDS, STACK_CALLOUT, true)
+	var lit_box: StyleBoxFlat = _card_box(lit)
+	assert_bool(lit_box != null).is_true()
+	if lit_box != null:
+		assert_bool(lit_box.bg_color.is_equal_approx(
+			KeywordTooltipStack.PANEL_COLOR_CONTRAST)).is_true()
+	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
+
+
+func _card_box(stack: KeywordTooltipStack) -> StyleBoxFlat:
+	for node: Node in stack.find_children("*", "PanelContainer", true, false):
+		var frame: PanelContainer = node as PanelContainer
+		if frame != null:
+			return frame.get_theme_stylebox("panel") as StyleBoxFlat
+	return null
+#endregion
+

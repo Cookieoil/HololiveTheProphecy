@@ -12,7 +12,7 @@ Exports:
 - L11 `units: Dictionary = {}` — Union of allies and enemies, kept for unit lookups by id.
 - L12 `waves: Array = []`
 - L13 `config: Dictionary = {}`
-- L18 `flags: Dictionary = {}` — Staged feature flags from features.json, keyed by flag name: `{name: {enabled, rollout_percent, description}}` (see Core/FeatureFlags.gd). Deliberately not part…
+- L18 `flags: Dictionary = {}` — Staged feature flags from features.json, keyed by flag name: `{name: {enabled, rollout_percent, description, canary}}` (see Core/FeatureFlags.gd). Deliberately…
 - L22 `balance_hash: String = ""` — Deterministic SHA-256 of the five JSON data files, computed when the database is loaded. Two builds with different balance numbers get different hashes, so tele…
 
 Public API:
@@ -20,6 +20,6 @@ Public API:
 - L31-35 `get_skill(id: String) -> SkillData` — Returns the skill definition for an id, or null when unknown.
 
 Uses: SkillData, UnitData
-Used by: Core/DataLoader.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/TelemetryFoundationTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd, Tools/validate_gameData.gd
+Used by: Core/DataLoader.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/TelemetryFoundationTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd, Tools/validate_gameData.gd
 Loads: —
 

@@ -11,6 +11,10 @@ const RAIL_RETREAT_TIME: float = 0.22
 var icon_catalog: CardIconCatalog
 var tooltip_icon_catalog: TooltipIconCatalog
 var game_manager: Node # GameManager
+## The Deck / Discard pile viewer: two top-bar stats that open a read-only card list.
+## Built here rather than in BattleScene, which is already at its size ceiling; the
+## top bar is this controller's chrome, so the viewer belongs with it.
+var pile_viewer: PileViewerBinding = PileViewerBinding.new()
 ## The scene whose `EntityOverlay/AlliesRow` and `EnemiesRow` this controller binds to.
 ## Left unset it defaults to the scene root that owns this node; a test can inject a
 ## stand-in. The rows are resolved from it, never by walking up the tree.
@@ -22,6 +26,9 @@ var _ally_rail: VBoxContainer
 
 var _tooltip_layer: CanvasLayer
 var _tooltip: SkillTooltipPopup
+var _keyword_stack: KeywordTooltipStack
+## What a hovered skill would take off its targets, drawn on the health bars.
+var damage_preview: DamagePreviewBinding = DamagePreviewBinding.new()
 
 var _orbs_by_unit: Dictionary[Unit, MoxieOrbUI] = {} # Unit -> MoxieOrbUI
 var _units_to_ui: Dictionary[Unit, UnitUI] = {}      # Unit -> UnitUI
@@ -61,7 +68,12 @@ func setup(
 		tooltip_icon_catalog = TooltipIconCatalog.new()
 	if _tooltip != null:
 		_tooltip.icon_catalog = icon_catalog
+	if _keyword_stack != null:
+		_keyword_stack.icon_catalog = tooltip_icon_catalog
+	damage_preview.setup(_get_valid_unit_ui, _get_state)
+	pile_viewer.game_manager = p_game_manager as GameManager
 	_auto_bind_scene_rows()
+	_setup_pile_viewer()
 
 
 ## Call whenever allies or a new enemy wave spawns, passing active UnitUI nodes.
@@ -78,6 +90,9 @@ func rebuild_for_units(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> voi
 	_sync_rail(_ally_rail, live_allies, "A", false)
 
 	sync_enemy_intent_previews()
+
+	var run: GameManager = game_manager as GameManager
+	pile_viewer.refresh(run.state if run != null else null)
 
 
 # The UnitUI nodes that are still usable. A freed node, one already on its way out, or
@@ -174,6 +189,8 @@ func clear_enemy_intent_previews() -> void:
 ## leave the battlefield - and the result cutscene - alone on screen. Awaited by
 ## the caller, so the stage is clear before the cutscene starts.
 func retreat_for_result() -> void:
+	if pile_viewer != null:
+		pile_viewer.close_if_open()
 	if _enemy_rail == null and _ally_rail == null:
 		return
 	var tween: Tween = create_tween()
@@ -189,6 +206,11 @@ func retreat_for_result() -> void:
 ## populated tooltip without synthesising mouse hover.
 func get_skill_tooltip() -> SkillTooltipPopup:
 	return _tooltip
+
+
+## Exposes the chained glossary stack, so a playtest can read back what a real drag opened.
+func get_keyword_stack() -> KeywordTooltipStack:
+	return _keyword_stack
 
 
 ## Repaints every widget this controller mounts from the accessibility profile, so a
@@ -382,6 +404,26 @@ func _build_tooltip() -> void:
 	_tooltip.icon_catalog = icon_catalog
 	_tooltip_layer.add_child(_tooltip)
 
+	_keyword_stack = KeywordTooltipStack.new()
+	_keyword_stack.name = "KeywordTooltipStack"
+	_keyword_stack.icon_catalog = tooltip_icon_catalog
+	_tooltip_layer.add_child(_keyword_stack)
+
+
+func _setup_pile_viewer() -> void:
+	var root: Node = scene_root if scene_root != null else owner
+	if root == null:
+		return
+	var deck_stat: Control = root.get_node_or_null(
+		"HUD/TopBar/Margin/HBox/CenterGroup/DeckStat"
+	) as Control
+	var discard_stat: Control = root.get_node_or_null(
+		"HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat"
+	) as Control
+	if deck_stat == null or discard_stat == null:
+		return
+	pile_viewer.setup(root, deck_stat, discard_stat)
+
 
 func _spawn_orb(parent: BoxContainer, unit: Unit, code: String, uui: UnitUI = null) -> MoxieOrbUI:
 	var orb := MoxieOrbUI.new()
@@ -529,7 +571,8 @@ func _on_unit_card_hover_started(unit: Unit, card: Card, anchor_rect: Rect2) -> 
 	var data := SkillPreviewFormatter.build_card_on_ally_data(
 		unit, card, _get_state(), tooltip_icon_catalog
 	)
-	_tooltip.show_callout(data, anchor_rect)
+	_show_callout(data, anchor_rect)
+	damage_preview.preview_card(unit, card)
 
 	var orb := _get_valid_orb(unit)
 	if orb != null and card != null:
@@ -537,7 +580,7 @@ func _on_unit_card_hover_started(unit: Unit, card: Card, anchor_rect: Rect2) -> 
 
 
 func _on_unit_card_hover_ended(unit: Unit) -> void:
-	_tooltip.hide_callout()
+	_hide_callout()
 	var orb := _get_valid_orb(unit)
 	if orb != null:
 		orb.set_preview_gain(0)
@@ -550,11 +593,12 @@ func _on_unit_intent_hover_started(unit: Unit, anchor_rect: Rect2) -> void:
 	var data := SkillPreviewFormatter.build_enemy_intent_data(
 		intent, _get_state(), tooltip_icon_catalog
 	)
-	_tooltip.show_callout(data, anchor_rect)
+	_show_callout(data, anchor_rect)
+	damage_preview.preview_intent(intent)
 
 
 func _on_unit_intent_hover_ended(_unit: Unit) -> void:
-	_tooltip.hide_callout()
+	_hide_callout()
 
 
 func _on_orb_hover_started(orb: MoxieOrbUI, unit: Unit) -> void:
@@ -564,7 +608,8 @@ func _on_orb_hover_started(orb: MoxieOrbUI, unit: Unit) -> void:
 	var data := SkillPreviewFormatter.build_orb_ultimate_data(
 		unit, orb.badge_code, _get_state(), intent, tooltip_icon_catalog
 	)
-	_tooltip.show_callout(data, orb.get_global_rect())
+	_show_callout(data, orb.get_global_rect())
+	damage_preview.preview_ultimate(unit)
 
 	var uui := _get_valid_unit_ui(unit)
 	if uui != null and not unit.is_dead and uui.has_method("set_orb_linked_highlight"):
@@ -572,14 +617,14 @@ func _on_orb_hover_started(orb: MoxieOrbUI, unit: Unit) -> void:
 
 
 func _on_orb_hover_ended(_orb: MoxieOrbUI, unit: Unit) -> void:
-	_tooltip.hide_callout()
+	_hide_callout()
 	var uui := _get_valid_unit_ui(unit)
 	if uui != null and uui.has_method("set_orb_linked_highlight"):
 		uui.set_orb_linked_highlight(false)
 
 
 func _on_orb_activated(unit: Unit) -> void:
-	_tooltip.hide_callout()
+	_hide_callout()
 	if _player_input_enabled and unit != null and unit.can_cast_ultimate:
 		ally_ultimate_requested.emit(unit)
 
@@ -595,7 +640,7 @@ func _on_ultimate_cast(caster: Unit, _skill_name: String) -> void:
 # preview segment (enemy rolls included) is released.
 func _on_game_over(_victory: bool) -> void:
 	if _tooltip != null:
-		_tooltip.hide_callout()
+		_hide_callout()
 	set_player_turn_interactive(false)
 	for u: Unit in _orbs_by_unit.keys().duplicate():
 		var orb := _get_valid_orb(u)
@@ -605,4 +650,40 @@ func _on_game_over(_victory: bool) -> void:
 		if uui != null and uui.has_method("set_orb_linked_highlight"):
 			uui.set_orb_linked_highlight(false)
 
+
+func _show_callout(data: Dictionary, anchor_rect: Rect2) -> void:
+	if _tooltip == null:
+		return
+	_tooltip.show_callout(data, anchor_rect)
+	_show_keywords(data)
+
+
+func _show_keywords(data: Dictionary) -> void:
+	if _keyword_stack == null:
+		return
+	var raw_cards: Variant = data.get("keywords", [])
+	if not (raw_cards is Array):
+		_keyword_stack.hide_keywords()
+		return
+	var cards: Array = raw_cards
+	if cards.is_empty():
+		_keyword_stack.hide_keywords()
+		return
+	_keyword_stack.show_keywords(
+		cards, _tooltip.get_callout_rect(), _tooltip.is_arrow_on_left()
+	)
+
+
+func _hide_callout() -> void:
+	if _tooltip != null:
+		_tooltip.hide_callout()
+	if _keyword_stack != null:
+		_keyword_stack.hide_keywords()
+	damage_preview.clear()
+
+
+## The live widget drawing `unit`, or null when the unit is off the board. The seam the
+## damage preview reads, so a binding never walks the tree to find a bar.
+func unit_ui_for(unit: Unit) -> UnitUI:
+	return _get_valid_unit_ui(unit)
 #endregion

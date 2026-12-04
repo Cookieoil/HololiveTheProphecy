@@ -572,24 +572,8 @@ func _build_enemy_context(enemy: Unit, intent: EnemyIntent) -> SkillContext:
 
 #region Skill Resolution
 func _resolve_skill(skill: SkillData, ctx: SkillContext) -> void:
-	if ctx.is_merged:
-		match skill.merged_mode:
-			SkillData.MergedMode.AND_MERGED_FIRST:
-				for effect: SkillEffect in skill.merged_effects:
-					await effect.execute(ctx)
-				for effect: SkillEffect in skill.base_effects:
-					await effect.execute(ctx)
-			SkillData.MergedMode.AND_BASE_FIRST:
-				for effect: SkillEffect in skill.base_effects:
-					await effect.execute(ctx)
-				for effect: SkillEffect in skill.merged_effects:
-					await effect.execute(ctx)
-			SkillData.MergedMode.OR:
-				for effect: SkillEffect in skill.merged_effects:
-					await effect.execute(ctx)
-	else:
-		for effect: SkillEffect in skill.base_effects:
-			await effect.execute(ctx)
+	for effect: SkillEffect in skill.get_active_effects(ctx.is_merged):
+		await effect.execute(ctx)
 #endregion
 
 
