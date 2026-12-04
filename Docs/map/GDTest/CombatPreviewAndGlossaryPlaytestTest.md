@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/CombatPreviewAndGlossaryPlaytestTest.gd` — `class_name CombatPreviewAndGlossaryPlaytestTest` extends `GdUnitTestSuite`
 
-`391` lines · [back to the map](../../CODEBASE_MAP.md)
+`393` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drives the player's own route through the shipped scene for the two staged hovers: the keyword cards a skill callout chains into, and the damage a hover project…
 
@@ -34,20 +34,20 @@ Public API:
 - L226-248 `test_hovering_an_intent_previews_it_against_the_ally_row() -> void` — An enemy's rolled intent is readable on the boards it would hit, which is the read the whole turn is planned around.
 
 Private:
-- L253-273 `_open`
-- L276-280 `_dismiss_consent`
-- L283-288 `_wait_for_player_action`
-- L291-293 `_frames`
-- L296-300 `_card_at`
-- L303-306 `_ally_at`
-- L309-314 `_orb_for`
-- L318-323 `_previewing`
-- L326-334 `_preview_of`
-- L339-353 `_plain_damage`
-- L356-357 `_inside`
-- L360-368 `_int_field`
-- L371-376 `_bool_field`
-- L379-387 `_remove_tree`
+- L253-275 `_open`
+- L278-282 `_dismiss_consent`
+- L285-290 `_wait_for_player_action`
+- L293-295 `_frames`
+- L298-302 `_card_at`
+- L305-308 `_ally_at`
+- L311-316 `_orb_for`
+- L320-325 `_previewing`
+- L328-336 `_preview_of`
+- L341-355 `_plain_damage`
+- L358-359 `_inside`
+- L362-370 `_int_field`
+- L373-378 `_bool_field`
+- L381-389 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, Card, CardUI, DamagePreviewBinding, EffectBlock, GameState, KeywordTooltipStack, LethalPreviewBadge, MoxieOrbUI, SkillData, SkillEffect, SkillPreviewFormatter, SkillTooltipPopup, TelemetryConsent, UiInteractionDriver, Unit, UnitUI
 Used by: —

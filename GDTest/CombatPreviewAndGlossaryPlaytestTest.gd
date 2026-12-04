@@ -259,6 +259,8 @@ func _open(preview_on: bool) -> BattleScene:
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
+	# Redirected so a stored pace or language on the developer's machine cannot reach this run.
+	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	scene.flag_overrides = {
 		SkillPreviewFormatter.KEYWORD_FLAG: preview_on,
 		DamagePreviewBinding.FLAG_NAME: preview_on,

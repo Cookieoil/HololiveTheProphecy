@@ -8,6 +8,10 @@ const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 ## Enough frames for the seeded board to deal and reach the player-action phase.
 const MAX_BOARD_FRAMES: int = 900
 const SEED_PINNED: int = 1337
+## The General page's two records, pointed at a folder this suite never creates: the loader
+## reads a missing file as the shipped defaults, which is what a battle-booting suite wants -
+## never the pace or language stored on the machine running the gate.
+const GENERAL_DIR: String = "user://_ui_snapshot_general"
 
 
 func _mount(seed_value: int) -> BattleScene:
@@ -20,6 +24,7 @@ func _mount(seed_value: int) -> BattleScene:
 	if scene == null:
 		return null
 	scene.fixed_seed_override = seed_value
+	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
 	return scene

@@ -104,7 +104,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	# Delayed cues and the overlap beat are plain countdowns, not timers: they follow
-	# Engine.time_scale and Fast Mode's own scale, so a sped-up action and its wait agree.
+	# Engine.time_scale and Battle Speed's own scale, so a sped-up action and its wait agree.
 	var scaled_delta: float = delta * BattleSpeedProfile.speed_scale()
 	_tick_pending_delays(scaled_delta)
 	_sync_animation_speed()

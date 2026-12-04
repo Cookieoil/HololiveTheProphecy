@@ -35,6 +35,8 @@ func before_test() -> void:
 func after_test() -> void:
 	Engine.time_scale = 1.0
 	get_tree().root.content_scale_factor = 1.0
+	BattleSpeedProfile.reset()
+	AccessibilityProfile.reset()
 	if FileAccess.file_exists(HOTKEY_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(HOTKEY_PATH))
 	_remove_tree(DISPLAY_DIR)
@@ -153,6 +155,8 @@ func _open() -> BattleScene:
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
+	# Redirected so a stored pace or language on the developer's machine cannot reach this run.
+	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
 	_scene = scene

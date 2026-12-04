@@ -72,6 +72,7 @@ var speed_buttons: Array[Button] = []
 # True while `refresh()` is writing into the widgets: a programmatic selection must not
 # echo back out as a player edit.
 var _syncing: bool = false
+var _selected_speed_index: int = -1
 # The two groups of rows, each in its own container so a staged flag can take one out
 # without leaving its heading band behind. The gap that separates them lives on the page
 # rather than inside the group, because a group that is hidden must not open the page on
@@ -101,10 +102,13 @@ func refresh(settings: LanguageSettings) -> void:
 
 ## Pushes the gameplay record into its gauge without emitting any change signal. Every stop
 ## is written rather than only the chosen one, because the stops are a ButtonGroup and a
-## silent set does not go through the group to unpaint the previous stop.
+## silent set does not go through the group to unpaint the previous stop. The stop the record
+## names is also remembered, because the group still reports `pressed` for the stop that is
+## already lit and a click there must not be mistaken for an edit.
 func refresh_gameplay(settings: GameplaySettings) -> void:
 	_syncing = true
 	var chosen: int = settings.speed_index()
+	_selected_speed_index = chosen
 	for index: int in range(speed_buttons.size()):
 		speed_buttons[index].set_pressed_no_signal(index == chosen)
 	_syncing = false
@@ -158,11 +162,12 @@ func _build_gameplay_group() -> void:
 
 
 func _build_speed_row() -> void:
+	var shipped: String = GameplaySettings.label_for(GameplaySettings.DEFAULT_SPEED)
 	var tip: String = (
 		SPEED_CAPTION
 		+ "\nHow fast the battle's own animations and the waits between them play. "
-		+ "1x is the pace the battle shipped at; nothing about the turn, the rolls or the "
-		+ "rules changes."
+		+ shipped + " is the pace the battle shipped at; nothing about the turn, the rolls "
+		+ "or the rules changes."
 	)
 	var row: HBoxContainer = SettingsRowChrome.add_row(_gameplay_group, SPEED_CAPTION, tip)
 	var labels: Array[String] = []
@@ -303,7 +308,7 @@ func _on_language_selected(index: int) -> void:
 
 
 func _on_speed_selected(index: int) -> void:
-	if _syncing:
+	if _syncing or index == _selected_speed_index:
 		return
 	battle_speed_changed.emit(GameplaySettings.speed_at(index))
 #endregion

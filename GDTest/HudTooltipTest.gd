@@ -15,6 +15,10 @@ extends GdUnitTestSuite
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const SCRIPT_PATH: String = "res://Scenes/HUD/HudTooltip.gd"
 const THEME_PATH: String = "res://Scenes/HUD/UiTheme.tres"
+## The General page's two records, pointed at a folder this suite never creates: the loader
+## reads a missing file as the shipped defaults, so the pace or language stored on the machine
+## running the gate is never applied to a battle these tests mount.
+const GENERAL_DIR: String = "user://_hud_tooltip_general"
 ## Project setting that puts the theme in charge of the engine's tooltip popup.
 const THEME_SETTING: String = "gui/theme/custom"
 ## Project setting for how long a hover has to last before the tooltip appears.
@@ -52,7 +56,11 @@ func _instantiate_battle_scene() -> Node:
 	assert_object(packed).is_not_null()
 	if packed == null:
 		return null
-	var scene: Node = packed.instantiate()
+	var scene: BattleScene = packed.instantiate() as BattleScene
+	assert_object(scene).is_not_null()
+	if scene == null:
+		return null
+	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
 	return scene

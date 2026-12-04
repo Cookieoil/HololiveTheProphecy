@@ -241,6 +241,96 @@ func test_applying_a_stop_keeps_it_and_defaults_put_the_shipped_pace_back() -> v
 	await _frames(SETTLE_FRAMES)
 
 
+## A click on the stop that is already lit changes nothing, so the window must not report an
+## edit: the stops are one ButtonGroup and the engine still fires `pressed` for the stop that
+## was already on, which lit Apply over a change nobody made.
+func test_clicking_the_stop_already_lit_does_not_mark_the_window_dirty() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	var view: GeneralTabView = popup.general_view
+	assert_object(view).is_not_null()
+	if view == null:
+		return
+	assert_int(_lit_stop(view)).is_equal(0)
+	assert_bool(popup.is_dirty()).is_false()
+
+	await _click_stop(view, 0)
+	assert_int(_lit_stop(view)).is_equal(0)
+	assert_bool(popup.is_dirty()).override_failure_message(
+		"a click on the stop already lit marked the window as changed"
+	).is_false()
+	assert_float(BattleSpeedProfile.speed).is_equal(GameplaySettings.DEFAULT_SPEED)
+
+	# A different stop still reports the edit, so the guard is not swallowing a real pick.
+	await _click_stop(view, 3)
+	assert_int(_lit_stop(view)).is_equal(3)
+	assert_bool(popup.is_dirty()).is_true()
+	assert_float(BattleSpeedProfile.speed).is_equal(1.75)
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+
+
+## Off for a run, the gauge goes with the Gameplay group and the battle plays at the pace it
+## shipped at whatever the record holds: a kill switch that hides a control while still
+## applying its stored value is not a kill switch.
+func test_the_flag_off_hides_the_gauge_and_forces_the_shipped_pace() -> void:
+	var stored: GameplaySettings = GameplaySettings.new(GAMEPLAY_PATH)
+	stored.set_battle_speed(2.0)
+	assert_bool(stored.save_to_path()).is_true()
+
+	var scene: BattleScene = await _open(false)
+	var popup: SettingsPopup = scene.settings_popup
+	assert_float(scene.general_options.gameplay.battle_speed).override_failure_message(
+		"the record was not read, so the check below proves nothing"
+	).is_equal(2.0)
+	assert_float(BattleSpeedProfile.speed).is_equal(GameplaySettings.DEFAULT_SPEED)
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	var view: GeneralTabView = popup.general_view
+	assert_object(view).is_not_null()
+	if view == null:
+		return
+	for stop: Button in view.speed_buttons:
+		assert_bool(stop.is_visible_in_tree()).override_failure_message(
+			"%s is on a page whose experiment is off" % stop.text
+		).is_false()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+
+
+## The wave signal belongs to an autoload and the General page's binding is a plain
+## RefCounted, so the listener has to come off with the battle: a stale one kept writing a
+## finished run's pace into the profile on every later wave, ahead of the next battle's own.
+func test_freeing_the_battle_drops_its_listener_from_the_wave_signal() -> void:
+	var scene: BattleScene = await _open()
+	var binding: GeneralOptionBinding = scene.general_options
+	assert_int(_wave_listeners(binding)).override_failure_message(
+		"the battle never subscribed to the wave signal"
+	).is_equal(1)
+
+	scene.queue_free()
+	await _frames(SETTLE_FRAMES)
+	assert_int(_wave_listeners(binding)).override_failure_message(
+		"a freed battle is still listening to every later wave"
+	).is_equal(0)
+
+
+# How many of the wave signal's listeners belong to one binding. The bus carries a listener
+# per battle subsystem, so counting the whole list would say nothing about this one.
+func _wave_listeners(binding: GeneralOptionBinding) -> int:
+	var count: int = 0
+	for connection: Dictionary in EventBus.wave_started.get_connections():
+		var callable: Variant = connection.get("callable")
+		if callable is Callable:
+			var bound: Callable = callable
+			if bound.get_object() == binding:
+				count += 1
+	return count
+
+
 # One stop of the gauge, clicked once the General page is the one on screen.
 func _click_stop(view: GeneralTabView, index: int) -> void:
 	if view == null or index < 0 or index >= view.speed_buttons.size():
@@ -342,7 +432,7 @@ func _pick(scene: BattleScene, locale: String) -> bool:
 	return true
 
 
-func _open() -> BattleScene:
+func _open(speed_on: bool = true) -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene
 	var scene: BattleScene = packed.instantiate() as BattleScene
@@ -353,9 +443,10 @@ func _open() -> BattleScene:
 	scene.display_settings_dir_override = DISPLAY_DIR
 	scene.language_settings_path_override = LANGUAGE_PATH
 	# The two groups are canaried, so a test that needs them says so instead of depending on
-	# the seed.
+	# the seed. `speed_on` turns the pacing experiment off for the run that checks the kill
+	# switch really stops it applying.
 	scene.flag_overrides = {
-		GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: true
+		GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: speed_on
 	}
 	add_child(scene)
 	auto_free(scene)

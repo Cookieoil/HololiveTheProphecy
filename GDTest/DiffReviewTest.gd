@@ -555,19 +555,21 @@ func test_a_blank_line_inside_a_new_test_does_not_hide_its_assertion() -> void:
 	assert_int(DiffReviewParser.blocking_count(result)).is_equal(0)
 
 
-## A test rewritten in place keeps the assertion its new body adds, even though the diff could
-## reuse one of the body's lines as context: the rule walks the body, not the hunk's shape.
+## A test rewritten in place keeps the assertion its new body adds, even though the body the
+## diff shows mixes unchanged and removed lines: the rule walks the body's lines, including the
+## ones the hunk kept, so it finds the assertion the rewrite actually wrote.
 func test_a_rewritten_test_keeps_the_assertion_its_new_body_adds() -> void:
 	var fixture: String = "\n".join([
 		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
 		"--- a/GDTest/ThingTest.gd",
 		"+++ b/GDTest/ThingTest.gd",
-		"@@ -1,4 +1,4 @@",
+		"@@ -10,4 +10,4 @@",
 		" pass",
-		" func test_thing() -> void:",
-		" \tvar record: int = 1",
-		"-\tassert_int(record).is_equal(0)",
-		"+\tassert_int(record).is_equal(1)",
+		"-func test_thing() -> void:",
+		"+func test_the_same_thing() -> void:",
+		" \tvar value: int = 1",
+		"-\tassert_int(value).is_equal(0)",
+		"+\tassert_int(value).is_equal(1)",
 		"",
 	])
 	var result: Dictionary = _review(fixture, true)

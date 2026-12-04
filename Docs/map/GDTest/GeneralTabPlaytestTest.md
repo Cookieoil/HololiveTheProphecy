@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GeneralTabPlaytestTest.gd` — `class_name GeneralTabPlaytestTest` extends `GdUnitTestSuite`
 
-`400` lines · [back to the map](../../CODEBASE_MAP.md)
+`491` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the General page the way a player reaches it: the window opens on it, the language list is opened with a real click, an entry is taken from the list the d…
 
@@ -31,18 +31,22 @@ Public API:
 - L140-169 `test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void` — Apply keeps the choice - the record's file names the language and the next window reads it back - and Restore Defaults puts English back without closing the win…
 - L175-207 `test_the_speed_gauge_is_a_row_of_stops_a_player_can_click() -> void` — The gauge is five stops a player reaches with the pointer: clicking one publishes that pace, Cancel puts the shipped one back and writes nothing, Apply keeps th…
 - L212-241 `test_applying_a_stop_keeps_it_and_defaults_put_the_shipped_pace_back() -> void` — Applied, the stop outlives the window: the file names the speed, the next opening lights the same stop, and Restore Defaults puts the shipped pace back without…
-- L277-302 `test_the_preview_draws_with_the_chosen_scripts_own_face() -> void` — The preview takes a copy of the theme's chain with the chosen script's face first, and the chain the rest of the window draws with is left alone. `体` is a diffe…
+- L247-272 `test_clicking_the_stop_already_lit_does_not_mark_the_window_dirty() -> void` — A click on the stop that is already lit changes nothing, so the window must not report an edit: the stops are one ButtonGroup and the engine still fires `presse…
+- L278-301 `test_the_flag_off_hides_the_gauge_and_forces_the_shipped_pace() -> void` — Off for a run, the gauge goes with the Gameplay group and the battle plays at the pace it shipped at whatever the record holds: a kill switch that hides a contr…
+- L307-318 `test_freeing_the_battle_drops_its_listener_from_the_wave_signal() -> void` — The wave signal belongs to an autoload and the General page's binding is a plain RefCounted, so the listener has to come off with the battle: a stale one kept w…
+- L367-392 `test_the_preview_draws_with_the_chosen_scripts_own_face() -> void` — The preview takes a copy of the theme's chain with the chosen script's face first, and the chain the rest of the window draws with is left alone. `体` is a diffe…
 
 Private:
-- L245-250 `_click_stop`
-- L256-266 `_lit_stop`
-- L307-316 `_face_order`
-- L319-342 `_pick`
-- L345-367 `_open`
-- L370-374 `_dismiss_consent`
-- L377-382 `_wait_for_player_action`
-- L385-387 `_frames`
-- L390-398 `_remove_tree`
+- L323-331 `_wave_listeners`
+- L335-340 `_click_stop`
+- L346-356 `_lit_stop`
+- L397-406 `_face_order`
+- L409-432 `_pick`
+- L435-458 `_open`
+- L461-465 `_dismiss_consent`
+- L468-473 `_wait_for_player_action`
+- L476-478 `_frames`
+- L481-489 `_remove_tree`
 
 Uses: BattleScene, BattleSpeedProfile, FontFallbackPlan, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, LanguageSettings, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —

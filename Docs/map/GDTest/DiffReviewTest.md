@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DiffReviewTest.gd` — `class_name DiffReviewTest` extends `GdUnitTestSuite`
 
-`899` lines · [back to the map](../../CODEBASE_MAP.md)
+`901` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Fixture tests for the review layer behind Tools/review_diff.gd: the rules in Tools/DiffReviewParser.gd and the rendering in Tools/DiffReviewFormatter.gd. Each f…
 
@@ -31,27 +31,27 @@ Public API:
 - L526-529 `test_blast_radius_follows_the_trunk_rule() -> void`
 - L532-535 `test_markdown_report_leads_with_the_blast_radius() -> void`
 - L540-555 `test_a_blank_line_inside_a_new_test_does_not_hide_its_assertion() -> void` — A blank line between arrange and act must not be read as the end of the test: every suite here writes it that way, and the rule is blocking under --strict.
-- L560-575 `test_a_rewritten_test_keeps_the_assertion_its_new_body_adds() -> void` — A test rewritten in place keeps the assertion its new body adds, even though the diff could reuse one of the body's lines as context: the rule walks the body, n…
-- L580-594 `test_a_rewrite_that_drops_its_assertion_is_flagged() -> void` — The other half of the same walk: a test rewritten without an assertion is still flagged, even though the hunk above it still carries the assertion it deleted -…
-- L598-611 `test_a_wrapped_test_signature_still_finds_its_assertion() -> void` — A wrapped signature keeps the body open until the `:` closes it.
-- L615-626 `test_a_comment_mentioning_assert_does_not_count_as_an_assertion() -> void` — A test whose only mention of the word is a comment still cannot fail.
-- L631-649 `test_an_empty_test_does_not_borrow_the_next_tests_assertion() -> void` — Two tests added back to back: the first one's empty body must not borrow the second one's assertion.
-- L659-665 `test_adversarial_section_names_the_deep_context_and_the_invariants() -> void`
-- L671-679 `test_the_adversarial_brief_points_at_the_glossary_and_the_two_axes() -> void` — The brief hands a fresh reviewer the repo's rules and its vocabulary, not only the invariants, and names both axes: a scope-creep or vocabulary miss is a fit fa…
-- L683-686 `test_a_collapsible_adversarial_brief_is_wrapped_in_details() -> void` — The brief is collapsed in the pull-request comment so the report stays a screenful.
-- L691-696 `test_fan_in_counts_runtime_dependents_only() -> void` — Only what ships decides the fan-in: otherwise adding unit tests to an isolated leaf widget would promote it to trunk and demand a line-by-line read of a HUD too…
-- L701-706 `test_a_scene_or_shader_change_asks_for_visual_proof() -> void` — A flagged change that touches scenes or shaders needs the rendered snapshot: the headless gates rasterise nothing.
-- L711-726 `test_the_report_caps_its_finding_list() -> void` — A report longer than the cap is cut with a footer, not dumped: the reviewer exists to lower review cost.
-- L730-740 `test_a_comment_naming_the_flag_api_is_not_a_feature_gate() -> void` — A note-to-self that names a flag is prose: only a real read counts as a gate.
-- L744-754 `test_a_banned_pattern_in_a_comment_is_not_flagged() -> void` — Documenting a ban in a comment is not a call to the banned API.
-- L760-798 `test_a_staged_rollout_is_judged_on_its_own_entry() -> void` — Each flag is judged on its own entry, so a declared canary beside an undeclared one neither explains for it nor hides behind it - and a reason already sitting o…
-- L801-807 `test_a_feature_gated_change_is_reported_and_an_undeclared_rollout_is_flagged() -> void`
-- L810-818 `test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() -> void`
-- L834-842 `test_junk_comments_are_flagged_on_the_added_line() -> void`
-- L846-850 `test_a_why_comment_is_not_junk() -> void` — A `#` line that states a real constraint is the point of the rule, not a victim of it.
-- L854-876 `test_a_doc_block_on_a_private_declaration_is_flagged() -> void` — The generator drops a private function's doc, so publishing one is writing to /dev/null.
-- L880-890 `test_a_comment_inside_a_string_literal_is_not_flagged() -> void` — A fixture that feeds the parser a comment-shaped *string* is data, not a comment.
-- L893-898 `test_junk_comment_is_advisory_until_strict() -> void`
+- L561-577 `test_a_rewritten_test_keeps_the_assertion_its_new_body_adds() -> void` — A test rewritten in place keeps the assertion its new body adds, even though the body the diff shows mixes unchanged and removed lines: the rule walks the body'…
+- L582-596 `test_a_rewrite_that_drops_its_assertion_is_flagged() -> void` — The other half of the same walk: a test rewritten without an assertion is still flagged, even though the hunk above it still carries the assertion it deleted -…
+- L600-613 `test_a_wrapped_test_signature_still_finds_its_assertion() -> void` — A wrapped signature keeps the body open until the `:` closes it.
+- L617-628 `test_a_comment_mentioning_assert_does_not_count_as_an_assertion() -> void` — A test whose only mention of the word is a comment still cannot fail.
+- L633-651 `test_an_empty_test_does_not_borrow_the_next_tests_assertion() -> void` — Two tests added back to back: the first one's empty body must not borrow the second one's assertion.
+- L661-667 `test_adversarial_section_names_the_deep_context_and_the_invariants() -> void`
+- L673-681 `test_the_adversarial_brief_points_at_the_glossary_and_the_two_axes() -> void` — The brief hands a fresh reviewer the repo's rules and its vocabulary, not only the invariants, and names both axes: a scope-creep or vocabulary miss is a fit fa…
+- L685-688 `test_a_collapsible_adversarial_brief_is_wrapped_in_details() -> void` — The brief is collapsed in the pull-request comment so the report stays a screenful.
+- L693-698 `test_fan_in_counts_runtime_dependents_only() -> void` — Only what ships decides the fan-in: otherwise adding unit tests to an isolated leaf widget would promote it to trunk and demand a line-by-line read of a HUD too…
+- L703-708 `test_a_scene_or_shader_change_asks_for_visual_proof() -> void` — A flagged change that touches scenes or shaders needs the rendered snapshot: the headless gates rasterise nothing.
+- L713-728 `test_the_report_caps_its_finding_list() -> void` — A report longer than the cap is cut with a footer, not dumped: the reviewer exists to lower review cost.
+- L732-742 `test_a_comment_naming_the_flag_api_is_not_a_feature_gate() -> void` — A note-to-self that names a flag is prose: only a real read counts as a gate.
+- L746-756 `test_a_banned_pattern_in_a_comment_is_not_flagged() -> void` — Documenting a ban in a comment is not a call to the banned API.
+- L762-800 `test_a_staged_rollout_is_judged_on_its_own_entry() -> void` — Each flag is judged on its own entry, so a declared canary beside an undeclared one neither explains for it nor hides behind it - and a reason already sitting o…
+- L803-809 `test_a_feature_gated_change_is_reported_and_an_undeclared_rollout_is_flagged() -> void`
+- L812-820 `test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() -> void`
+- L836-844 `test_junk_comments_are_flagged_on_the_added_line() -> void`
+- L848-852 `test_a_why_comment_is_not_junk() -> void` — A `#` line that states a real constraint is the point of the rule, not a victim of it.
+- L856-878 `test_a_doc_block_on_a_private_declaration_is_flagged() -> void` — The generator drops a private function's doc, so publishing one is writing to /dev/null.
+- L882-892 `test_a_comment_inside_a_string_literal_is_not_flagged() -> void` — A fixture that feeds the parser a comment-shaped *string* is data, not a comment.
+- L895-900 `test_junk_comment_is_advisory_until_strict() -> void`
 
 Private:
 - L8-16 `_rules`
@@ -67,8 +67,8 @@ Private:
 - L418-437 `_feature_fixture`
 - L440-450 `_test_fixture`
 - L465-475 `_bulk_fixture`
-- L652-656 `_finding_of`
-- L822-831 `_comment_fixture`
+- L654-658 `_finding_of`
+- L824-833 `_comment_fixture`
 
 Uses: CodeIndexParser, DiffReviewFormatter, DiffReviewParser
 Used by: —

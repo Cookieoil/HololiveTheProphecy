@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayRevertPlaytestTest.gd` — `class_name DisplayRevertPlaytestTest` extends `GdUnitTestSuite`
 
-`294` lines · [back to the map](../../CODEBASE_MAP.md)
+`296` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the display-change countdown and the revert behind it. Fullscreen, the monitor, the resolution and the aspect ratio can each leave a player looking at a b…
 
@@ -33,14 +33,14 @@ Public API:
 - L201-217 `test_the_graphics_page_names_the_monitor_it_opens_on() -> void` — The clue a player needs on the page itself: which panel the game opens on. "Monitor (1)" said nothing about that, so each row now names its own size and the pri…
 
 Private:
-- L220-237 `_open`
-- L240-250 `_open_graphics_page`
-- L253-257 `_dismiss_consent`
-- L260-262 `_frames`
-- L265-268 `_focused`
-- L271-276 `_wait_for_player_action`
-- L279-282 `_tab_container`
-- L285-293 `_remove_tree`
+- L220-239 `_open`
+- L242-252 `_open_graphics_page`
+- L255-259 `_dismiss_consent`
+- L262-264 `_frames`
+- L267-270 `_focused`
+- L273-278 `_wait_for_player_action`
+- L281-284 `_tab_container`
+- L287-295 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, CanvasDropdown, DisplayOptionBinding, DisplayRevertDialog, GameState, GraphicsTabView, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —

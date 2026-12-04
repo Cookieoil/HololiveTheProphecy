@@ -79,8 +79,12 @@ func setup(scene: BattleScene, popup: SettingsPopup, path_override: String) -> v
 	popup.restore_defaults_requested.connect(_on_restore_defaults)
 	# The run's flag set only exists once GameManager has started the battle, which is after
 	# this window was built: each wave start re-resolves the staged halves and the pacing,
-	# and the first one lands before setup_game() returns.
-	EventBus.wave_started.connect(_on_wave_started)
+	# and the first one lands before setup_game() returns. The bus outlives this battle, so
+	# the listener is dropped when the scene leaves the tree: a stale one would keep writing
+	# the pace a previous battle stored into the profile every later wave.
+	if not EventBus.wave_started.is_connected(_on_wave_started):
+		EventBus.wave_started.connect(_on_wave_started)
+	_scene.tree_exited.connect(_on_scene_exited)
 	refresh()
 #endregion
 
@@ -88,7 +92,7 @@ func setup(scene: BattleScene, popup: SettingsPopup, path_override: String) -> v
 ## Shows or hides each half of the page for this run and repaints both without emitting a
 ## change signal. The tab itself stays while either half is live.
 func refresh() -> void:
-	if _popup == null:
+	if not is_instance_valid(_popup):
 		return
 	refresh_staged_flags()
 	_popup.refresh_general(settings)
@@ -102,7 +106,7 @@ func refresh() -> void:
 ## to play at the shipped speed without the player touching a control, and a control-group
 ## player must not keep the pacing a canary run once stored.
 func refresh_staged_flags() -> void:
-	if _popup == null:
+	if not is_instance_valid(_popup):
 		return
 	apply_speed()
 	_popup.set_general_tab_visible(_feature_active() or _speed_active())
@@ -225,4 +229,11 @@ func _on_restore_defaults() -> void:
 
 func _on_wave_started(_wave_index: int) -> void:
 	refresh_staged_flags()
+
+
+# The bus is an autoload and this binding is a RefCounted, so the connection would otherwise
+# outlive the battle it belongs to and keep applying a finished run's pace to the next one.
+func _on_scene_exited() -> void:
+	if EventBus.wave_started.is_connected(_on_wave_started):
+		EventBus.wave_started.disconnect(_on_wave_started)
 #endregion

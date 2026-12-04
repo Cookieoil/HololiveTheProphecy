@@ -265,6 +265,8 @@ func _open(extra_flags: Dictionary = {}) -> BattleScene:
 	scene.consent_path_override = CONSENT_PATH
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
+	# Redirected so a stored pace or language on the developer's machine cannot reach this run.
+	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	scene.flag_overrides = extra_flags
 	add_child(scene)
 	auto_free(scene)

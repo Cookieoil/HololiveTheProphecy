@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayDebugPlaytestTest.gd` — `class_name DisplayDebugPlaytestTest` extends `GdUnitTestSuite`
 
-`292` lines · [back to the map](../../CODEBASE_MAP.md)
+`294` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the tester's own route to a vertical-monitor reproduction. The point of the Screen tab's display tools is that somebody with a second, differently shaped…
 - L35 `class SpyBackend extends DisplayWindowBackend` (members are not indexed)
@@ -31,15 +31,15 @@ Public API:
 - L194-202 `test_the_display_tools_are_not_gated_by_the_turn_loop() -> void` — Every display tool must stay usable while the board is still animating: the moment somebody wants to look at a monitor hop is not the moment the turn loop happe…
 
 Private:
-- L205-220 `_open`
-- L223-227 `_dismiss_consent`
-- L230-244 `_open_screen_tab`
-- L247-249 `_frames`
-- L253-258 `_canvas_scale`
-- L263-268 `_oversampling_button`
-- L271-276 `_wait_for_player_action`
-- L279-282 `_tab_container`
-- L285-291 `_remove_tree`
+- L205-222 `_open`
+- L225-229 `_dismiss_consent`
+- L232-246 `_open_screen_tab`
+- L249-251 `_frames`
+- L255-260 `_canvas_scale`
+- L265-270 `_oversampling_button`
+- L273-278 `_wait_for_player_action`
+- L281-284 `_tab_container`
+- L287-293 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, DebugMenuPopup, DisplayOptionBinding, DisplayWindowBackend, FontOversampling, GameState, TelemetryConsent, UiInteractionDriver
 Used by: —
