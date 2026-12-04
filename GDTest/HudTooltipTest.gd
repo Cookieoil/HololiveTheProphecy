@@ -377,3 +377,67 @@ func test_action_buttons_light_up_on_hover() -> void:
 
 		button.mouse_exited.emit()
 		assert_bool(button.self_modulate.is_equal_approx(Color.WHITE)).is_true()
+
+
+## A chained card draws its own title and body, so the stack reads as a footnote to the
+## callout rather than a second copy of it.
+func test_the_keyword_stack_builds_one_card_per_entry() -> void:
+	var stack: KeywordTooltipStack = auto_free(KeywordTooltipStack.new())
+	add_child(stack)
+	var cards: Array = [
+		{
+			"id": "gloom",
+			"title": "Gloom",
+			"body": "Loses 1 HP per stack at the end of every round.",
+			"accent": Color(0.75, 0.52, 0.98),
+			"is_debuff": true,
+			"depth": 0,
+		},
+		{
+			"id": "shield",
+			"title": "Shield",
+			"body": "Absorbs damage before HP.",
+			"accent": Color(0.55, 0.80, 0.98),
+			"is_debuff": false,
+			"depth": 1,
+		},
+	]
+	var shown: int = stack.show_keywords(
+		cards, Rect2(Vector2(600.0, 300.0), Vector2(310.0, 90.0)), true
+	)
+	assert_int(shown).is_equal(2)
+	assert_bool(stack.is_open()).is_true()
+	assert_int(stack.card_count()).is_equal(2)
+	var titles: Array[String] = []
+	for label: Label in _labels(stack):
+		titles.append(label.text)
+	assert_array(titles).contains(["Gloom", "Shield"])
+
+	stack.hide_keywords()
+	assert_bool(stack.is_open()).is_false()
+	assert_int(stack.card_count()).is_equal(0)
+
+
+## The stack is opened *by* a hover, so neither it nor its cards may take that hover away
+## from the widget it is describing.
+func test_the_keyword_stack_never_takes_the_pointer() -> void:
+	var stack: KeywordTooltipStack = auto_free(KeywordTooltipStack.new())
+	add_child(stack)
+	stack.show_keywords(
+		[{"title": "Gloom", "body": "Loses 1 HP."}],
+		Rect2(Vector2(600.0, 300.0), Vector2(310.0, 90.0)), false
+	)
+	assert_int(stack.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	for node: Node in stack.find_children("*", "Control", true, false):
+		var child: Control = node as Control
+		if child != null and child.is_visible_in_tree():
+			assert_int(child.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+
+## Nothing to explain closes the stack instead of leaving an empty slab on the board.
+func test_the_keyword_stack_closes_when_there_is_nothing_to_say() -> void:
+	var stack: KeywordTooltipStack = auto_free(KeywordTooltipStack.new())
+	add_child(stack)
+	assert_int(stack.show_keywords([], Rect2(), true)).is_equal(0)
+	assert_bool(stack.is_open()).is_false()
+

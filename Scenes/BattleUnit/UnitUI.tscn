@@ -11,7 +11,7 @@ offset_bottom = 240.0
 size_flags_vertical = 4
 script = ExtResource("1_puusj")
 icon_catalog = ExtResource("2_xphb7")
-hit_flash_delay = 1.0
+hit_flash_delay = 0.0
 intro_extra_delay = -0.75
 
 [node name="VBox" type="VBoxContainer" parent="." unique_id=1859264589]
@@ -136,8 +136,8 @@ mouse_filter = 2
 script = ExtResource("4_spine")
 bloom_intensity = 0.8
 hdr_bloom = true
-hit_reaction_delay = 1.0
-death_animation_delay = 1.0
+hit_reaction_delay = 0.0
+death_animation_delay = 0.0
 
 [node name="NameLabel" type="Label" parent="VBox/OvalBody/BodyVBox" unique_id=1641473938]
 visible = false

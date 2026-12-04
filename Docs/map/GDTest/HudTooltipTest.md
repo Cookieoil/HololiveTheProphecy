@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/HudTooltipTest.gd` — `class_name HudTooltipTest` extends `GdUnitTestSuite`
 
-`380` lines · [back to the map](../../CODEBASE_MAP.md)
+`444` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the top-bar hover tooltips (HudTooltip) and the slab they are drawn on (the project theme in UiTheme.tres, which also carries the interface's font chain).…
 
@@ -31,6 +31,9 @@ Public API:
 - L305-327 `test_top_bar_widgets_carry_the_hover_tooltip() -> void`
 - L332-354 `test_action_buttons_are_labelless_icons() -> void` — The word moved out of the buttons: they are icon-only squares now that the tooltip names them.
 - L359-379 `test_action_buttons_light_up_on_hover() -> void` — Flat icon buttons need another cue that they are clickable: hovering brightens the icon (self_modulate above white) and leaving restores it, like the ultimate o…
+- L384-418 `test_the_keyword_stack_builds_one_card_per_entry() -> void` — A chained card draws its own title and body, so the stack reads as a footnote to the callout rather than a second copy of it.
+- L423-434 `test_the_keyword_stack_never_takes_the_pointer() -> void` — The stack is opened *by* a hover, so neither it nor its cards may take that hover away from the widget it is describing.
+- L438-442 `test_the_keyword_stack_closes_when_there_is_nothing_to_say() -> void` — Nothing to explain closes the stack instead of leaving an empty slab on the board.
 
 Private:
 - L41-44 `_make_content`
@@ -39,7 +42,7 @@ Private:
 - L71-76 `_tooltip_slab`
 - L84-87 `_make_callout`
 
-Uses: DebugMenuPopup, HudTooltip, HudTooltipOverlay, SkillTooltipPopup
+Uses: DebugMenuPopup, HudTooltip, HudTooltipOverlay, KeywordTooltipStack, SkillTooltipPopup
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://Scenes/HUD/HudTooltip.gd, res://Scenes/HUD/UiTheme.tres
 

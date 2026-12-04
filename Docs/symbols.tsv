@@ -179,9 +179,12 @@ BG_COLOR	const	Tools/FontProbe.gd:67-67	: Color = Color(0.07, 0.08, 0.11, 1.0)
 BOARD	const	GDTest/HotkeySettingsTest.gd:17-17	: String = HotkeySettings.ACTION_END_TURN
 BODY_COLOR	const	Scenes/HUD/DisplayRevertDialog.gd:57-57	: Color = DebugMenuPopup.READOUT_COLOR
 BODY_COLOR	const	Scenes/HUD/HudTooltip.gd:31-31	: Color = Color(0.80, 0.85, 0.93)
+BODY_COLOR	const	Scenes/HUD/KeywordTooltipStack.gd:38-38	: Color = Color(0.80, 0.85, 0.93)
 BODY_COLOR_CONTRAST	const	Scenes/HUD/HudTooltip.gd:35-35	: Color = Color(1.0, 1.0, 1.0)
+BODY_COLOR_CONTRAST	const	Scenes/HUD/KeywordTooltipStack.gd:40-40	: Color = Color(1.0, 1.0, 1.0)
 BODY_FONT_SIZE	const	Scenes/HUD/DisplayRevertDialog.gd:49-49	: int = 12
 BODY_FONT_SIZE	const	Scenes/HUD/HudTooltip.gd:25-25	: int = 12
+BODY_FONT_SIZE	const	Scenes/HUD/KeywordTooltipStack.gd:29-29	: int = 12
 BODY_TEXT	const	Scenes/HUD/DisplayRevertDialog.gd:32-32	: String = "Keep this display mode?"
 BOLD_WEIGHT	const	Core/Localization/FontFallbackPlan.gd:39-39	: int = 700
 BOLT_BG	const	Scenes/HUD/HotkeysTabView.gd:53-53	: Color = Color(0.07, 0.09, 0.13, 1.0)
@@ -207,6 +210,7 @@ BOX_SIZE	const	GDTest/UiInteractionTest.gd:28-28	: Vector2 = Vector2(80.0, 60.0)
 BRIGHT_LEVEL	const	Tools/FontProbe.gd:79-79	: float = 0.85
 BUCKETS	const	Core/FeatureFlags.gd:26-26	: int = 100
 BUFF_FRAME_COLOR	const	Scenes/BattleUnit/UnitStatusStrip.gd:29-29	: Color = Color(0.36, 0.78, 1.0, 0.95)
+BUFF_INK	const	Scenes/HUD/KeywordTooltipStack.gd:36-36	: Color = Color(0.43, 0.91, 0.72)
 BUFF_TILE_COLOR	const	Scenes/BattleUnit/UnitStatusStrip.gd:28-28	: Color = Color(0.10, 0.26, 0.42, 0.95)
 BULK_BUTTON_SIZE	const	Scenes/HUD/HotkeysTabView.gd:38-38	: Vector2 = Vector2(0.0, 26.0)
 BUNDLED_SCRIPTS	const	Core/Localization/FontFallbackPlan.gd:53-53	: Array[StringName] = [&"latin_vi", &"cyrillic", &"symbols"]
@@ -290,6 +294,7 @@ CARD_PLAY	const	Core/Audio/SoundBank.gd:18-18	: StringName = &"card_play"
 CARD_SCENE	const	GDTest/CardMergeAnimationTest.gd:37-37	: PackedScene
 CARD_SCENE	const	Scenes/Cards/HandBar.gd:10-10	: PackedScene
 CARD_SELECT_MAP	const	Core/DataLoader.gd:71-71	: Dictionary = {
+CARD_SEPARATION	const	Scenes/HUD/KeywordTooltipStack.gd:21-21	: float = 6.0
 CARD_SIZE	const	Scenes/Cards/CardAnimator.gd:10-10	: Vector2 = Vector2(100, 145)
 CARD_SIZE	const	Scenes/Cards/CardSurfaceRig.gd:21-21	: Vector2 = Vector2(100, 145)
 CARD_SIZE	const	Scenes/Cards/CardUI.gd:27-27	: Vector2 = CardSurfaceRig.CARD_SIZE
@@ -298,6 +303,7 @@ CARD_UI_SCENE	const	GDTest/AccessibilityProfileCoverageTest.gd:11-11	: String = 
 CARD_UI_SCENE_PATH	const	GDTest/CardDrawAnimationTest.gd:12-12	: String = "res://Scenes/Cards/CardUI.tscn"
 CARD_UI_SCENE_PATH	const	GDTest/CardUITest.gd:7-7	: String = "res://Scenes/Cards/CardUI.tscn"
 CARD_WIDTH	const	Scenes/Cards/HandBar.gd:14-14	: float = 100.0
+CARD_WIDTH	const	Scenes/HUD/KeywordTooltipStack.gd:19-19	: float = 236.0
 CARD_WIDTH	const	Scenes/HUD/SkillTooltipPopup.gd:4-4	: float = 310.0
 CAST_ACTIONS	const	Core/Input/HotkeySettings.gd:61-61	: PackedStringArray = [
 CATALOG	const	GDTest/TranslationLoaderTest.gd:15-15	: String = (
@@ -461,11 +467,15 @@ ColorUtils	class	Managers/ColorUtils.gd:1-1	extends RefCounted
 ColorUtilsTest	class	GDTest/ColorUtilsTest.gd:1-1	extends GdUnitTestSuite
 ColorblindOverlay	class	Scenes/HUD/ColorblindOverlay.gd:1-1	extends CanvasLayer
 ColorblindOverlayTest	class	GDTest/ColorblindOverlayTest.gd:1-1	extends GdUnitTestSuite
+CombatDamagePreview	class	Skills/CombatDamagePreview.gd:1-1	extends RefCounted
+CombatDamagePreviewTest	class	GDTest/CombatDamagePreviewTest.gd:1-1	extends GdUnitTestSuite
 Condition	enum	Skills/EffectBlock.gd:26-29	NONE
 ControllerOptionBinding	class	Scenes/BattleScene/ControllerOptionBinding.gd:1-1	extends RefCounted
 ControllerSettings	class	Core/Input/ControllerSettings.gd:1-1	extends RefCounted
 ControllerSettingsTest	class	GDTest/ControllerSettingsTest.gd:1-1	extends GdUnitTestSuite
 ControllerTabView	class	Scenes/HUD/ControllerTabView.gd:1-1	extends VBoxContainer
+DAMAGE_BORDER	const	Scenes/BattleUnit/LethalPreviewBadge.gd:19-19	: Color = Color(0.95, 0.55, 0.45, 0.92)
+DAMAGE_FILL	const	Scenes/BattleUnit/LethalPreviewBadge.gd:18-18	: Color = Color(0.07, 0.08, 0.12, 0.94)
 DAMAGE_HIT	const	Core/Audio/SoundBank.gd:21-21	: StringName = &"damage_hit"
 DAMAGE_STEP	const	Scenes/HUD/DebugMenuPopup.gd:78-78	: int = 5
 DATA_BUILDER_PATH	const	Tools/export_xlsx_to_json.gd:12-12	: String = "res://Tools/dataBuilder.gd"
@@ -475,6 +485,7 @@ DATA_JSON_DIR	const	Tools/check_navigation.gd:28-28	: String = "res://Data/json"
 DATA_JSON_DIR	const	Tools/gen_code_index.gd:45-45	: String = "res://Data/json"
 DEAL_STAGGER	const	Scenes/Cards/HandBar.gd:22-22	: float = 0.068
 DEBUFF_FRAME_COLOR	const	Scenes/BattleUnit/UnitStatusStrip.gd:31-31	: Color = Color(1.0, 0.34, 0.32, 0.95)
+DEBUFF_INK	const	Scenes/HUD/KeywordTooltipStack.gd:35-35	: Color = Color(0.75, 0.52, 0.98)
 DEBUFF_KEYWORDS	const	Scenes/BattleUnit/StatusIconCatalog.gd:22-22	: PackedStringArray = [
 DEBUFF_TILE_COLOR	const	Scenes/BattleUnit/UnitStatusStrip.gd:30-30	: Color = Color(0.34, 0.09, 0.12, 0.95)
 DEBUG_BUILD_ENGINE	const	Managers/GameManager.gd:515-515	: int = -1
@@ -595,6 +606,7 @@ DRAW_START_YAW	const	Scenes/Cards/CardAnimator.gd:15-15	: float = 168.0
 DRAW_START_YAW	const	Scenes/Cards/CardUI.gd:42-42	: float = CardAnimator.DRAW_START_YAW
 DRAW_Z_BASE	const	Scenes/Cards/CardAnimator.gd:25-25	: int = 30
 DROPDOWN_LAYER	const	Scenes/HUD/SettingsPopup.gd:112-112	: int = 27
+DamagePreviewBinding	class	Scenes/HUD/DamagePreviewBinding.gd:1-1	extends RefCounted
 DataBuilder	class	Tools/dataBuilder.gd:1-1	extends RefCounted
 DataLoader	class	Core/DataLoader.gd:1-1	extends RefCounted
 DataLoaderTest	class	GDTest/DataLoaderTest.gd:1-1	extends GdUnitTestSuite
@@ -682,6 +694,7 @@ EventBusContractTest	class	GDTest/EventBusContractTest.gd:1-1	extends GdUnitTest
 FACE_PATH	const	Scenes/Cards/CardFace.gd:20-20	: String = "Bounds/HoverVisual"
 FADE_IN_TIME	const	Scenes/HUD/OutlineGlow.gd:25-25	: float = 0.14
 FADE_OUT_TIME	const	Scenes/HUD/OutlineGlow.gd:26-26	: float = 0.12
+FADE_TIME	const	Scenes/HUD/KeywordTooltipStack.gd:32-32	: float = 0.09
 FADE_TIME	const	Scenes/HUD/PileViewerPopup.gd:98-98	: float = 0.12
 FALLBACK_ACTION_DURATION	const	Scenes/BattleUnit/SpinePortrait.gd:16-16	: float = 2.0
 FALLBACK_ICON	const	Scenes/BattleUnit/SpinePortrait.gd:12-12	: Texture2D
@@ -696,6 +709,7 @@ FLAG_NAME	const	GDTest/DebugFlagsTest.gd:7-7	: String = "exp"
 FLAG_NAME	const	Scenes/BattleScene/DisplayOptionBinding.gd:71-71	: String = "display_accessibility_settings"
 FLAG_NAME	const	Scenes/BattleScene/GeneralOptionBinding.gd:21-21	: String = "general_language_settings"
 FLAG_NAME	const	Scenes/BattleScene/PileViewerBinding.gd:24-24	: String = "pile_viewer"
+FLAG_NAME	const	Scenes/HUD/DamagePreviewBinding.gd:16-16	: String = "combat_damage_preview"
 FLIGHT_SETTLE_FRAMES	const	Tools/SnapshotRunner.gd:62-62	: int = 16
 FLIGHT_SETTLE_MILLIS	const	GDTest/CardDrawAnimationTest.gd:17-17	: int = 900
 FLIGHT_STAGGER	const	Tools/SnapshotRunner.gd:76-76	: float = 0.08
@@ -708,6 +722,7 @@ FOCUS_BORDER	const	Scenes/HUD/HotkeysTabView.gd:65-65	: Color = KEYCAP_ACTIVE_BO
 FOCUS_BORDER_WIDTH	const	Scenes/HUD/HotkeysTabView.gd:66-66	: int = 2
 FOCUS_HOPS	const	GDTest/BattleScenePlaytestTest.gd:36-36	: int = 12
 FOLDED_MILLIS	const	GDTest/CardMergeAnimationTest.gd:30-30	: int = 360
+FONT_SIZE	const	Scenes/BattleUnit/LethalPreviewBadge.gd:13-13	: int = 11
 FONT_SIZE	const	Scenes/HUD/BattleResultPrompt.gd:17-17	: int = 15
 FOOTER_BUTTON_SIZE	const	Scenes/HUD/SettingsPopup.gd:108-108	: Vector2 = Vector2(110.0, 30.0)
 FORGE_PLATE_A	const	Scenes/Cards/CardAnimator.gd:29-29	: String = "ForgePlateA"
@@ -733,6 +748,7 @@ FontFallbackPlan	class	Core/Localization/FontFallbackPlan.gd:1-1	extends RefCoun
 FontOversampling	class	Core/Graphics/FontOversampling.gd:1-1	extends RefCounted
 FontOversamplingTest	class	GDTest/FontOversamplingTest.gd:1-1	extends GdUnitTestSuite
 ForgePlate	class	Scenes/Cards/ForgePlate.gd:1-1	extends Control
+GAP_FROM_CALLOUT	const	Scenes/HUD/KeywordTooltipStack.gd:23-23	: float = 8.0
 GATE_RATIO	const	Tools/FontProbe.gd:57-57	: float = 1.5
 GATE_SCALE	const	Tools/FontProbe.gd:52-52	: float = 0.9375
 GENERATE_COMMAND	const	Tools/check_navigation.gd:26-26	: String
@@ -794,6 +810,7 @@ HEADER_SCAN_ROWS	const	Tools/dataBuilder.gd:25-25	: int = 10
 HEADER_TEXT	const	Scenes/HUD/TelemetryConsentPopup.gd:17-17	: String = "Data Consent"
 HEADLESS_DRIVER	const	Scenes/BattleScene/DisplayWindowBackend.gd:16-16	: String = "headless"
 HEAL_FILL_SPEED	const	Scenes/BattleUnit/UnitHealthBar.gd:17-17	: float = 10.0
+HEIGHT	const	Scenes/BattleUnit/LethalPreviewBadge.gd:11-11	: float = 15.0
 HIDDEN_AT	const	GDTest/UiInteractionTest.gd:19-19	: Vector2 = Vector2(120.0, 420.0)
 HIGH_CONTRAST_BODY	const	Scenes/HUD/SkillTooltipPopup.gd:18-18	: Color = Color(1.00, 1.00, 1.00)
 HIGH_CONTRAST_COLOR	const	Scenes/BattleScene/DisplayOptionBinding.gd:68-68	: Color = Color(1.0, 0.98, 0.86)
@@ -842,9 +859,11 @@ ICON_BUTTON_HOVER_TINT	const	Scenes/BattleScene/BattleScene.gd:132-132	: Color =
 ICON_HOVER_TINT	const	Scenes/HUD/SoundTabView.gd:42-42	: Color = Color(1.25, 1.25, 1.25)
 ICON_INSET	const	Scenes/BattleUnit/UnitStatusStrip.gd:19-19	: float = 3.0
 ICON_ROW_PATH	const	Scenes/Cards/CardFace.gd:23-23	: String = "Margin/VBox/IconRow"
+ICON_SIZE	const	Scenes/HUD/KeywordTooltipStack.gd:31-31	: int = 16
 ICON_TITLE_OVERLAP	const	Scenes/HUD/BattleResultOverlay.gd:42-42	: int = -30
 INACTIVE_ALPHA	const	Scenes/HUD/SettingsRowChrome.gd:45-45	: float = 0.4
 INDICATOR_TEXT	const	Scenes/HUD/HotkeysTabView.gd:82-82	: String = "Quick Cast With Indicator"
+INK	const	Scenes/BattleUnit/LethalPreviewBadge.gd:20-20	: Color = Color(1.0, 0.95, 0.95, 1.0)
 INK_LEVEL	const	Tools/FontProbe.gd:76-76	: float = 0.5
 INNER_RADIUS	const	Scenes/HUD/MoxieOrbUI.gd:12-12	: float = 18.0 * ORB_SCALE
 INTENSITY_PARAMETER	const	GDTest/ColorblindOverlayTest.gd:8-8	: StringName = &"intensity"
@@ -878,6 +897,8 @@ KEYCAP_HOVER_BG	const	Scenes/HUD/HotkeysTabView.gd:49-49	: Color = Color(0.16, 0
 KEYCAP_PRESSED_BG	const	Scenes/HUD/HotkeysTabView.gd:50-50	: Color = Color(0.09, 0.13, 0.19, 1.0)
 KEYCAP_SIZE	const	Scenes/HUD/HotkeysTabView.gd:32-32	: Vector2 = Vector2(54.0, 40.0)
 KEYWORDS	const	Core/Localization/TranslationLoader.gd:21-21	: Array[String] = ["msgctxt", "msgid", "msgstr"]
+KEYWORDS	const	Skills/KeywordGlossary.gd:26-26	: Dictionary = {
+KEYWORD_FLAG	const	Skills/SkillPreviewFormatter.gd:13-13	: String = "chained_keyword_tooltips"
 KEY_ACTIVE	const	Core/Input/SteamInputDetector.gd:48-48	: String = "active"
 KEY_BINDINGS	const	Core/Input/ControllerSettings.gd:76-76	: String = "bindings"
 KEY_BINDINGS	const	Core/Input/HotkeySettings.gd:99-99	: String = "bindings"
@@ -911,6 +932,9 @@ KEY_TITLE_DECK	const	Scenes/HUD/PileViewerPopup.gd:102-102	: String = "ui.pile_v
 KEY_TITLE_DISCARD	const	Scenes/HUD/PileViewerPopup.gd:104-104	: String = "ui.pile_viewer.title.discard"
 KINDS	const	Tools/check_navigation.gd:38-38	: PackedStringArray
 KNOWN_BUFF_PROPERTIES	const	Scenes/BattleUnit/StatusIconCatalog.gd:36-36	: Array[Dictionary] = [
+KeywordGlossary	class	Skills/KeywordGlossary.gd:1-1	extends RefCounted
+KeywordGlossaryTest	class	GDTest/KeywordGlossaryTest.gd:1-1	extends GdUnitTestSuite
+KeywordTooltipStack	class	Scenes/HUD/KeywordTooltipStack.gd:1-1	extends Control
 LABEL_TEXT	const	Scenes/HUD/BattleResultPrompt.gd:16-16	: String = "PLAY AGAIN"
 LANGUAGE_FILE_NAME	const	Tools/PlaytestRunner.gd:39-39	: String = "_playtest_language.json"
 LANGUAGE_FILE_NAME	const	Tools/SnapshotRunner.gd:43-43	: String = "_snapshot_language.json"
@@ -923,12 +947,15 @@ LAYER	const	Scenes/BattleScene/PileViewerBinding.gd:28-28	: int = 24
 LAYER_INDEX	const	Scenes/HUD/ColorblindOverlay.gd:13-13	: int = 40
 LAYOUT_SETTLE_MILLIS	const	GDTest/CardMergeAnimationTest.gd:34-34	: int = 60
 LEFT_OF_PRIMARY	const	GDTest/DisplayModePlanTest.gd:10-10	: Rect2i = Rect2i(-1600, 0, 1600, 900)
+LETHAL_BORDER	const	Scenes/BattleUnit/LethalPreviewBadge.gd:17-17	: Color = Color(1.0, 0.72, 0.70, 0.95)
+LETHAL_FILL	const	Scenes/BattleUnit/LethalPreviewBadge.gd:16-16	: Color = Color(0.86, 0.13, 0.16, 0.96)
 LETTER_OFFSET	const	Tools/xlsx_reader.gd:15-15	: int = 64
 LIBRARY_DIR	const	GDTest/AgentReferenceLibraryTest.gd:11-11	: String = "res://.agents"
 LIBRARY_PREFIX	const	GDTest/AgentReferenceLibraryTest.gd:12-12	: String = ".agents/"
 LIFT_OUTLIER	const	Tools/TriageParser.gd:34-34	: float = 0.20
 LINE_SCRIPT	const	GDTest/PlaytestActionsTest.gd:9-9	: String
 LINE_SEPARATION	const	Scenes/HUD/HudTooltip.gd:27-27	: int = 2
+LINE_SEPARATION	const	Scenes/HUD/KeywordTooltipStack.gd:30-30	: int = 2
 LINE_SEPARATION	const	Tools/FontProbe.gd:65-65	: int = 4
 LINE_SIZES	const	Tools/FontProbe.gd:61-61	: Array[int] = [11, 12, 14, 16, 20]
 LINT_SCRIPT	const	Tools/triage.gd:33-33	: String = "res://Tools/line_godot_slop.py"
@@ -949,6 +976,7 @@ LUM_G	const	Tools/FontProbe.gd:81-81	: float = 0.7152
 LUM_R	const	Tools/FontProbe.gd:80-80	: float = 0.2126
 LanguageSettings	class	Core/Localization/LanguageSettings.gd:1-1	extends RefCounted
 LanguageSettingsTest	class	GDTest/LanguageSettingsTest.gd:1-1	extends GdUnitTestSuite
+LethalPreviewBadge	class	Scenes/BattleUnit/LethalPreviewBadge.gd:1-1	extends RefCounted
 MAIN_COLOR	const	Scenes/HUD/TelemetryConsentPopup.gd:51-51	: Color = Color(0.93, 0.94, 0.97, 1.0)
 MAIN_FONT_SIZE	const	Scenes/HUD/TelemetryConsentPopup.gd:28-28	: int = 21
 MAIN_TEXT	const	Scenes/HUD/TelemetryConsentPopup.gd:18-18	: String
@@ -974,8 +1002,10 @@ MASTER_BODY	const	GDTest/HudTooltipOverlayPlaytestTest.gd:39-39	: String = "Drag
 MASTER_TITLE	const	GDTest/HudTooltipOverlayPlaytestTest.gd:38-38	: String = "Master Volume"
 MAX_BATCH_BYTES	const	Managers/TelemetryUploader.gd:52-52	: int = 786432
 MAX_BOARD_FRAMES	const	GDTest/UiSnapshotTest.gd:9-9	: int = 900
+MAX_CARDS	const	Skills/KeywordGlossary.gd:22-22	: int = 4
 MAX_CHANGED_LINES	const	Tools/DiffReviewParser.gd:31-31	: int = 400
 MAX_DEADZONE	const	Core/Input/ControllerSettings.gd:68-68	: float = 0.9
+MAX_DEPTH	const	Skills/KeywordGlossary.gd:20-20	: int = 2
 MAX_DOC_CHARS	const	Tools/CodeIndexParser.gd:18-18	: int = 160
 MAX_EVENTS	const	Managers/TelemetryUploader.gd:44-44	: int = 500
 MAX_FACTOR	const	Core/Graphics/FontOversampling.gd:35-35	: float = 4.0
@@ -1026,6 +1056,7 @@ MERGE_SETTLE_MILLIS	const	GDTest/CardMergeAnimationTest.gd:24-24	: int = 900
 MERGE_UNFOLD_PITCH	const	Scenes/Cards/CardAnimator.gd:35-35	: float = 10.0
 MERGE_Z_INDEX	const	Scenes/Cards/CardAnimator.gd:41-41	: int = 45
 MIN_AUDIBLE	const	Core/Audio/AudioSettings.gd:47-47	: float = 0.0001
+MIN_CARD_HEIGHT	const	Scenes/HUD/KeywordTooltipStack.gd:20-20	: float = 44.0
 MIN_CARD_HEIGHT	const	Scenes/HUD/SkillTooltipPopup.gd:5-5	: float = 88.0
 MIN_COVERAGE	const	Tools/TriageParser.gd:46-46	: float = 0.10
 MIN_DEADZONE	const	Core/Input/ControllerSettings.gd:67-67	: float = 0.25
@@ -1088,6 +1119,7 @@ ORIGIN	const	Tools/FontProbe.gd:64-64	: Vector2 = Vector2(24.0, 96.0)
 OUTBOX_DIR	const	Core/Telemetry/HttpBatchSink.gd:14-14	: String = "user://telemetry/outbox"
 OUTBOX_DIR	const	Managers/TelemetryUploader.gd:36-36	: String = "user://telemetry/outbox"
 OUTBOX_KEEP	const	Managers/TelemetryUploader.gd:77-77	: int = 200
+OUTLINE_SIZE	const	Scenes/BattleUnit/LethalPreviewBadge.gd:14-14	: int = 3
 OUTPUT_DIR	const	Tools/FontProbe.gd:40-40	: String = "res://reports/font-probe"
 OUTPUT_DIR	const	Tools/PlaytestRunner.gd:31-31	: String = "res://reports/ui-playtest"
 OUTPUT_DIR	const	Tools/SnapshotRunner.gd:32-32	: String = "res://reports/ui-snapshots"
@@ -1100,9 +1132,12 @@ OutlineGlow	class	Scenes/HUD/OutlineGlow.gd:1-1	extends ColorRect
 PADDING	const	Scenes/HUD/DebugMenuPopup.gd:88-88	: int = 10
 PADDING	const	Scenes/HUD/PileViewerPopup.gd:42-42	: int = 14
 PADDING	const	Scenes/HUD/SettingsPopup.gd:102-102	: int = 12
+PAD_X	const	Scenes/BattleUnit/LethalPreviewBadge.gd:12-12	: float = 5.0
 PAD_X	const	Scenes/HUD/BattleResultPrompt.gd:22-22	: int = 34
+PAD_X	const	Scenes/HUD/KeywordTooltipStack.gd:26-26	: int = 10
 PAD_X	const	Scenes/HUD/SkillTooltipPopup.gd:7-7	: int = 14
 PAD_Y	const	Scenes/HUD/BattleResultPrompt.gd:23-23	: int = 13
+PAD_Y	const	Scenes/HUD/KeywordTooltipStack.gd:27-27	: int = 8
 PAD_Y	const	Scenes/HUD/SkillTooltipPopup.gd:8-8	: int = 11
 PAGE_BG	const	Scenes/HUD/HudOptionsChrome.gd:51-51	: Color = Color(0.086, 0.09, 0.102, 1.0)
 PAGE_SEPARATION	const	Scenes/HUD/HudOptionsChrome.gd:36-36	: int = 4
@@ -1116,6 +1151,8 @@ PANEL_BORDER	const	Scenes/HUD/DebugMenuPopup.gd:105-105	: Color = Color(0.45, 0.
 PANEL_BORDER	const	Scenes/HUD/DisplayRevertDialog.gd:55-55	: Color = DebugMenuPopup.PANEL_BORDER
 PANEL_BORDER	const	Scenes/HUD/PileViewerPopup.gd:54-54	: Color = DebugMenuPopup.PANEL_BORDER
 PANEL_BORDER	const	Scenes/HUD/SettingsPopup.gd:120-120	: Color = DebugMenuPopup.PANEL_BORDER
+PANEL_COLOR	const	Scenes/HUD/KeywordTooltipStack.gd:41-41	: Color = Color(0.08, 0.09, 0.13, 0.97)
+PANEL_COLOR_CONTRAST	const	Scenes/HUD/KeywordTooltipStack.gd:42-42	: Color = Color(0.05, 0.05, 0.07, 1.0)
 PANEL_HEIGHT	const	Scenes/HUD/DebugMenuPopup.gd:85-85	: float = 404.0
 PANEL_HEIGHT	const	Scenes/HUD/PileViewerPopup.gd:39-39	: float = 520.0
 PANEL_HEIGHT	const	Scenes/HUD/SettingsPopup.gd:99-99	: float = 536.0
@@ -1151,11 +1188,18 @@ PREFIX_CARD	const	Core/Input/HotkeySettings.gd:25-25	: String = "card_"
 PREVIEW_BG	const	Scenes/HUD/GeneralTabView.gd:34-34	: Color = Color(0.07, 0.09, 0.12, 1.0)
 PREVIEW_BORDER	const	Scenes/HUD/GeneralTabView.gd:35-35	: Color = SettingsRowChrome.CONTROL_BORDER
 PREVIEW_BORDER_WIDTH	const	Scenes/HUD/GeneralTabView.gd:33-33	: int = 1
+PREVIEW_DAMAGE_INK	const	Scenes/BattleUnit/UnitHealthBar.gd:27-27	: Color = Color(1.0, 0.36, 0.24)
+PREVIEW_HATCH_INK	const	Scenes/BattleUnit/UnitHealthBar.gd:31-31	: Color = Color(0.05, 0.03, 0.04, 0.45)
+PREVIEW_HATCH_STEP	const	Scenes/BattleUnit/UnitHealthBar.gd:26-26	: float = 6.0
+PREVIEW_LETHAL_INK	const	Scenes/BattleUnit/UnitHealthBar.gd:28-28	: Color = Color(1.0, 0.22, 0.26)
 PREVIEW_PADDING	const	Scenes/HUD/GeneralTabView.gd:31-31	: int = 8
+PREVIEW_PULSE_SPEED	const	Scenes/BattleUnit/UnitHealthBar.gd:25-25	: float = 3.2
 PREVIEW_ROW_SEPARATION	const	Scenes/HUD/GeneralTabView.gd:32-32	: int = 3
 PREVIEW_SECTION	const	Scenes/HUD/GeneralTabView.gd:28-28	: String = "Script Preview"
+PREVIEW_SHIELD_INK	const	Scenes/BattleUnit/UnitHealthBar.gd:30-30	: Color = Color(0.18, 0.28, 0.42)
 PREVIEW_TEXT_SIZE	const	Scenes/HUD/GeneralTabView.gd:30-30	: int = 12
 PREVIEW_TITLE_SIZE	const	Scenes/HUD/GeneralTabView.gd:29-29	: int = 14
+PREVIEW_TRUE_INK	const	Scenes/BattleUnit/UnitHealthBar.gd:29-29	: Color = Color(0.86, 0.32, 0.96)
 PRIVATE_DECLARATION_PREFIXES	const	Tools/DiffReviewParser.gd:50-50	: Array[String] = [
 PROMPT_GAP	const	Scenes/HUD/BattleResultOverlay.gd:72-72	: float = 0.34
 PROMPT_IN_TIME	const	Scenes/HUD/BattleResultOverlay.gd:73-73	: float = 0.24
@@ -1306,6 +1350,7 @@ SCOPE_ENEMIES	const	Managers/DebugCommandRunner.gd:37-37	: int = 1
 SCRATCH_DIR	const	GDTest/TranslationLoaderTest.gd:13-13	: String = "user://_translation_loader_test"
 SCREEN_MARGIN	const	Scenes/HUD/CanvasDropdown.gd:35-35	: float = 8.0
 SCREEN_MARGIN	const	Scenes/HUD/HudTooltipOverlay.gd:49-49	: float = 8.0
+SCREEN_MARGIN	const	Scenes/HUD/KeywordTooltipStack.gd:25-25	: float = 12.0
 SCREEN_MARGIN	const	Scenes/HUD/SkillTooltipPopup.gd:9-9	: float = 12.0
 SCRIPT_PATH	const	GDTest/CodeIndexTest.gd:8-8	: String = "res://Fixture/Thing.gd"
 SCRIPT_PATH	const	GDTest/HudTooltipTest.gd:16-16	: String = "res://Scenes/HUD/HudTooltip.gd"
@@ -1372,14 +1417,14 @@ SHADER_PROTANOPIA	const	Core/Accessibility/AccessibilitySettings.gd:33-33	: int 
 SHADER_TRITANOPIA	const	Core/Accessibility/AccessibilitySettings.gd:35-35	: int = 3
 SHARED_HANZI	const	GDTest/UiFontCoverageTest.gd:23-23	: int = 0x4F53
 SHARED_STRINGS_PATH	const	Tools/xlsx_reader.gd:13-13	: String = "xl/sharedStrings.xml"
-SHATTER_COLS	const	Scenes/BattleUnit/UnitHealthBar.gd:33-33	: int = 12
-SHATTER_DURATION	const	Scenes/BattleUnit/UnitHealthBar.gd:24-24	: float = 0.28
-SHATTER_ROWS	const	Scenes/BattleUnit/UnitHealthBar.gd:34-34	: int = 2
-SHATTER_SEED	const	Scenes/BattleUnit/UnitHealthBar.gd:31-31	: int = 0x53484154
-SHATTER_SHARD_LIFE	const	Scenes/BattleUnit/UnitHealthBar.gd:26-26	: float = 0.16
+SHATTER_COLS	const	Scenes/BattleUnit/UnitHealthBar.gd:42-42	: int = 12
+SHATTER_DURATION	const	Scenes/BattleUnit/UnitHealthBar.gd:33-33	: float = 0.28
+SHATTER_ROWS	const	Scenes/BattleUnit/UnitHealthBar.gd:43-43	: int = 2
+SHATTER_SEED	const	Scenes/BattleUnit/UnitHealthBar.gd:40-40	: int = 0x53484154
+SHATTER_SHARD_LIFE	const	Scenes/BattleUnit/UnitHealthBar.gd:35-35	: float = 0.16
 SHATTER_SHOT_FRAMES	const	Tools/SnapshotRunner.gd:73-73	: int = 6
-SHATTER_SUBDIV	const	Scenes/BattleUnit/UnitHealthBar.gd:35-35	: int = 2
-SHATTER_WAVE_TIME	const	Scenes/BattleUnit/UnitHealthBar.gd:25-25	: float = 0.14
+SHATTER_SUBDIV	const	Scenes/BattleUnit/UnitHealthBar.gd:44-44	: int = 2
+SHATTER_WAVE_TIME	const	Scenes/BattleUnit/UnitHealthBar.gd:34-34	: float = 0.14
 SHIELD_BREAK	const	Core/Audio/SoundBank.gd:23-23	: StringName = &"shield_break"
 SHIELD_DECAY_SPEED	const	Scenes/BattleUnit/UnitHealthBar.gd:19-19	: float = 9.0  ## Expiry shrink (not a hit)
 SHIELD_FLASH_TIME	const	Scenes/BattleUnit/UnitHealthBar.gd:20-20	: float = 0.28
@@ -1610,12 +1655,15 @@ TIME_SCALE	const	GDTest/SettingsViewportPlaytestTest.gd:28-28	: float = 8.0
 TITLE_COLOR	const	Scenes/HUD/DebugMenuPopup.gd:106-106	: Color = Color(0.55, 0.86, 1.0)
 TITLE_COLOR	const	Scenes/HUD/DisplayRevertDialog.gd:56-56	: Color = DebugMenuPopup.TITLE_COLOR
 TITLE_COLOR	const	Scenes/HUD/HudTooltip.gd:30-30	: Color = Color(0.55, 0.86, 1.0)
+TITLE_COLOR	const	Scenes/HUD/KeywordTooltipStack.gd:37-37	: Color = Color(0.86, 0.92, 1.0)
 TITLE_COLOR	const	Scenes/HUD/PileViewerPopup.gd:55-55	: Color = DebugMenuPopup.TITLE_COLOR
 TITLE_COLOR	const	Scenes/HUD/SettingsPopup.gd:121-121	: Color = DebugMenuPopup.TITLE_COLOR
 TITLE_COLOR_CONTRAST	const	Scenes/HUD/HudTooltip.gd:34-34	: Color = Color(0.74, 0.96, 1.0)
+TITLE_COLOR_CONTRAST	const	Scenes/HUD/KeywordTooltipStack.gd:39-39	: Color = Color(1.0, 1.0, 1.0)
 TITLE_FONT_SIZE	const	Scenes/HUD/BattleResultOverlay.gd:47-47	: int = 56
 TITLE_FONT_SIZE	const	Scenes/HUD/DisplayRevertDialog.gd:48-48	: int = 13
 TITLE_FONT_SIZE	const	Scenes/HUD/HudTooltip.gd:24-24	: int = 13
+TITLE_FONT_SIZE	const	Scenes/HUD/KeywordTooltipStack.gd:28-28	: int = 13
 TITLE_FONT_SIZE	const	Scenes/HUD/PileViewerPopup.gd:59-59	: int = 14
 TITLE_TEXT	const	Scenes/HUD/DisplayRevertDialog.gd:31-31	: String = "DISPLAY CHANGE"
 TITLE_TEXT	const	Scenes/HUD/SettingsPopup.gd:123-123	: String = "≡ SETTINGS"
@@ -1634,6 +1682,7 @@ TOOLTIP_LAYER_PATH	const	Tools/PlaytestRunner.gd:30-30	: String = "HudTooltipLay
 TOOLTIP_PADDING	const	Tools/gen_ui_theme.gd:22-22	: float = 10.0
 TOOLTIP_TYPE	const	Tools/gen_ui_theme.gd:20-20	: StringName = &"TooltipPanel"
 TOOLTIP_WIDGETS	const	GDTest/HudTooltipTest.gd:26-26	: Array[String] = [
+TOP_GAP	const	Scenes/BattleUnit/LethalPreviewBadge.gd:15-15	: float = 4.0
 TRACE_AT	const	GDTest/UiInteractionTest.gd:24-24	: Vector2 = Vector2(760.0, 520.0)
 TRACE_LIMIT	const	Tools/simulate_runs.gd:30-30	: int = 40
 TRACK_SIZE	const	GDTest/UiInteractionTest.gd:31-31	: Vector2 = Vector2(200.0, 24.0)
@@ -1763,7 +1812,9 @@ XBOX_GUID	const	GDTest/SteamInputDetectorTest.gd:14-14	: String = "030000005e040
 XlsxReader	class	Tools/xlsx_reader.gd:1-1	extends RefCounted
 _PICK_GROUPS	const	Tools/TriageParser.gd:47-47	: Array[String] = ["skills", "ultimates", "cards"]
 _abandon_task	func	Tools/TriageParser.gd:263-288	static (report: Dictionary) -> Array[Dictionary]
+_absorb	func	Skills/CombatDamagePreview.gd:195-207	static (row: Dictionary, amount: int, true_damage: bool) -> void
 _accent_color	var	Scenes/HUD/SkillTooltipPopup.gd:26-26	: Color = Color(0.49, 0.83, 0.99)
+_accent_of	func	Scenes/HUD/KeywordTooltipStack.gd:208-213	(card: Dictionary) -> Color
 _accept_all	func	GDTest/CardFlashPolicyTest.gd:50-51	() -> Callable
 _accept_units	func	GDTest/SkillContextFactoryTest.gd:130-131	() -> Callable
 _accessibility_snapshot	var	Scenes/BattleScene/DisplayOptionBinding.gd:103-103	: Dictionary = {}
@@ -1780,6 +1831,7 @@ _action_watchdog	var	Scenes/BattleUnit/SpinePortrait.gd:69-69	: float = 0.0
 _actions	var	Tools/GameDataValidator.gd:72-72	: PackedStringArray = PackedStringArray()
 _actions_of	func	Scenes/HUD/ControllerTabView.gd:191-196	(navigation: bool) -> PackedStringArray
 _active	func	Scenes/BattleScene/PileViewerBinding.gd:177-178	(state: GameState) -> bool
+_active	func	Scenes/HUD/DamagePreviewBinding.gd:139-140	(state: GameState) -> bool
 _active	var	Scenes/HUD/OutlineGlow.gd:33-33	: bool = false
 _active_action	var	Scenes/BattleUnit/SpinePortrait.gd:67-67	: StringName = &""
 _active_by_cue	var	Managers/AudioManager.gd:58-58	: Dictionary = {}
@@ -1791,10 +1843,13 @@ _add_default_entry	func	Scenes/HUD/TooltipIconCatalog.gd:103-115	(status_id: Str
 _add_effects	func	Core/DataLoader.gd:298-312	static (skill: SkillData, entry: Dictionary, skill_id: String) -> void
 _added_texts	func	Tools/DiffReviewParser.gd:340-346	static (file: Dictionary) -> PackedStringArray
 _advance_batch	func	Managers/TelemetryUploader.gd:456-466	() -> void
+_affected	func	Skills/CombatDamagePreview.gd:134-146	static (block: EffectBlock, caster: Unit, state: GameState, rows: Dictionary[Unit, Dictionary]) -> Array[Unit]
+_alias_patterns	var	Skills/KeywordGlossary.gd:81-81	: Dictionary[String, RegEx] = {}
+_alias_regex	func	Skills/KeywordGlossary.gd:196-203	static (alias: String) -> RegEx
 _all_errors	func	Tools/validate_gameData.gd:151-154	() -> PackedStringArray
 _all_warnings	func	Tools/validate_gameData.gd:156-159	() -> PackedStringArray
 _allies	func	Scenes/BattleScene/BattleControllerInput.gd:479-483	() -> Array[Unit]
-_allies_row	var	Scenes/HUD/BattleOverlayController.gd:35-35	: Control
+_allies_row	var	Scenes/HUD/BattleOverlayController.gd:38-38	: Control
 _ally_at	func	Scenes/BattleScene/BattleControllerInput.gd:493-497	(slot: int) -> Unit
 _ally_at	func	Scenes/BattleScene/BattleHotkeyController.gd:276-280	(slot: int) -> Unit
 _ally_control	func	GDTest/BattleScenePlaytestTest.gd:872-873	(index: int) -> Control
@@ -1819,7 +1874,7 @@ _anim_time	var	Scenes/HUD/MoxieOrbUI.gd:102-102	: float = 0.0
 _animate_hover	func	Scenes/Cards/CardUI.gd:346-347	(active: bool) -> void
 _animate_in	func	Scenes/HUD/PileViewerPopup.gd:690-693	() -> void
 _animate_return_to_hand	func	Scenes/Cards/CardUI.gd:621-663	() -> void
-_animation_frame	func	Scenes/HUD/BattleOverlayController.gd:477-490	(sprite: AnimatedSprite2D) -> Texture2D
+_animation_frame	func	Scenes/HUD/BattleOverlayController.gd:493-506	(sprite: AnimatedSprite2D) -> Texture2D
 _animation_state	var	Scenes/BattleUnit/SpinePortrait.gd:58-58	: Object
 _animations_for	func	GDTest/TurnLoopTest.gd:284-293	(ui: TurnUI, unit: Unit, turn: int = -1) -> int
 _animator	var	Scenes/Cards/CardUI.gd:98-98	: CardAnimator = CardAnimator.new()
@@ -1848,6 +1903,7 @@ _append_enum_lines	func	Tools/gen_code_index.gd:577-586	(out: PackedStringArray,
 _append_function_rows	func	Tools/gen_code_index.gd:354-374	(rows: PackedStringArray, functions: Array, path_value: String) -> void
 _append_functions	func	Tools/gen_code_index.gd:682-699	(out: PackedStringArray, functions: Array) -> void
 _append_inner_class_lines	func	Tools/gen_code_index.gd:589-598	(out: PackedStringArray, inner_classes: Array) -> void
+_append_pool	func	Skills/CombatDamagePreview.gd:158-166	static (out: Array[Unit], pool: Array, rows: Dictionary[Unit, Dictionary]) -> void
 _append_row	func	Tools/gen_code_index.gd:384-386	(rows: PackedStringArray, row: String) -> void
 _append_scene_table	func	Tools/gen_code_index.gd:753-774	(out: PackedStringArray, scenes: Array[Dictionary]) -> void
 _append_script_table	func	Tools/gen_code_index.gd:524-542	(out: PackedStringArray, title: String, infos: Array[Dictionary]) -> void
@@ -1855,6 +1911,7 @@ _append_section	func	Tools/gen_code_index.gd:724-730	(out: PackedStringArray, ti
 _append_signal_table	func	Tools/gen_code_index.gd:734-750	(out: PackedStringArray, global_signals: Array[Dictionary]) -> void
 _append_status	func	Scenes/BattleUnit/StatusIconCatalog.gd:123-136	(result: Array[Dictionary], seen_ids: Dictionary[String, bool], status_id: String, count: int, is_debuff: bool) -> void
 _append_text	func	Tools/check_navigation.gd:602-603	(res_path: String, text: String) -> void
+_apply	func	Scenes/HUD/DamagePreviewBinding.gd:93-112	(result: Dictionary) -> bool
 _apply_accessibility	func	Scenes/BattleScene/DisplayOptionBinding.gd:473-480	() -> void
 _apply_aspect	func	Scenes/HUD/GraphicsTabView.gd:264-274	(settings: GraphicsSettings) -> void
 _apply_bindings	func	Core/Input/ControllerSettings.gd:351-358	(data: Dictionary) -> void
@@ -1905,7 +1962,7 @@ _apply_spine_portrait	func	Scenes/BattleUnit/UnitUI.gd:842-848	(target_sprite: C
 _apply_status	func	Managers/DebugCommandRunner.gd:367-375	(ui: GameUI, units: Array[Unit], status_id: String, amount: int) -> void
 _apply_status	func	Skills/EffectBlock.gd:563-578	(ctx: SkillContext, targets: Array[Unit], value: int) -> void
 _apply_steppers	func	Scenes/HUD/GraphicsTabView.gd:298-303	(settings: GraphicsSettings) -> void
-_apply_text_contrast	func	Scenes/HUD/SkillTooltipPopup.gd:236-251	() -> void
+_apply_text_contrast	func	Scenes/HUD/SkillTooltipPopup.gd:248-263	() -> void
 _apply_transport	func	Managers/TelemetryUploader.gd:383-393	(url: String, body: String) -> void
 _apply_ui_scale	func	Scenes/BattleScene/DisplayOptionBinding.gd:507-513	() -> void
 _apply_unit_command	func	Managers/DebugCommandRunner.gd:109-143	(command: String, args: Dictionary, state: GameState, ui: GameUI) -> bool
@@ -1915,7 +1972,7 @@ _apply_volumes	func	Scenes/HUD/SoundTabView.gd:206-218	(snapshot: Dictionary) ->
 _apply_vsync	func	Scenes/BattleScene/DisplayOptionBinding.gd:427-430	() -> void
 _apply_window	func	Scenes/BattleScene/DisplayOptionBinding.gd:396-402	() -> void
 _applying	var	Scenes/BattleScene/DisplayOptionBinding.gd:105-105	: bool = false
-_approach	func	Scenes/BattleUnit/UnitHealthBar.gd:307-311	(display: float, target: float, speed: float, delta: float) -> float
+_approach	func	Scenes/BattleUnit/UnitHealthBar.gd:349-353	(display: float, target: float, speed: float, delta: float) -> float
 _archive	func	Managers/TelemetryUploader.gd:471-475	(file_name: String) -> bool
 _area	func	Tools/DiffReviewParser.gd:804-815	static (path_value: String) -> String
 _area	var	Scenes/BattleScene/BattleControllerInput.gd:30-30	: Area = Area.HAND
@@ -1925,7 +1982,7 @@ _arg_value	func	Tools/PlaytestRunner.gd:853-858	(name: String, fallback: String)
 _arg_value	func	Tools/review_diff.gd:101-106	(name: String, fallback: String) -> String
 _arg_value	func	Tools/simulate_runs.gd:150-155	(name: String, fallback: String) -> String
 _arg_value	func	Tools/triage.gd:58-63	(name: String, fallback: String) -> String
-_arm_damage_chip	func	Scenes/BattleUnit/UnitHealthBar.gd:253-259	() -> void
+_arm_damage_chip	func	Scenes/BattleUnit/UnitHealthBar.gd:295-301	() -> void
 _array_field	func	Tools/GameDataValidator.gd:324-334	(source: Dictionary, key: String, context: String, required: bool) -> Array
 _array_of	func	GDTest/TelemetryDecisionTest.gd:63-68	(source: Dictionary, key: String) -> Array
 _arrow_local_y	var	Scenes/HUD/SkillTooltipPopup.gd:28-28	: float = 40.0
@@ -1940,8 +1997,8 @@ _attach_tab_ring	func	Scenes/HUD/SettingsPopup.gd:484-488	() -> void
 _audit_paths	func	GDTest/BattleScenePlaytestTest.gd:826-833	(root: Node) -> Dictionary
 _authored_catalog	func	GDTest/TooltipIconCatalogTest.gd:14-15	() -> TooltipIconCatalog
 _auto_at	func	Tools/FontProbe.gd:452-453	(target: float) -> ProbeRow
-_auto_bind_scene_rows	func	Scenes/HUD/BattleOverlayController.gd:284-301	() -> void
-_auto_sync_queued	var	Scenes/HUD/BattleOverlayController.gd:38-38	: bool = false
+_auto_bind_scene_rows	func	Scenes/HUD/BattleOverlayController.gd:295-312	() -> void
+_auto_sync_queued	var	Scenes/HUD/BattleOverlayController.gd:41-41	: bool = false
 _awaiting_player_action	var	Scenes/BattleScene/BattleScene.gd:115-115	: bool = false
 _axis_event	func	GDTest/ControllerSettingsTest.gd:68-72	(axis: JoyAxis, value: float) -> InputEventJoypadMotion
 _back_buffer	var	Scenes/HUD/ColorblindOverlay.gd:26-26	: BackBufferCopy
@@ -1954,7 +2011,7 @@ _banned_finding	func	Tools/DiffReviewParser.gd:628-649	static (path_value: Strin
 _banned_fixture	func	GDTest/DiffReviewTest.gd:34-45	() -> String
 _bar_canvas_size	func	Scenes/BattleUnit/UnitUI.gd:744-745	() -> Vector2
 _bar_delays	func	Scenes/BattleUnit/UnitUI.gd:737-741	() -> Dictionary
-_bar_rect	func	Scenes/BattleUnit/UnitHealthBar.gd:543-546	(inner: Rect2, px: float, from_hp: float, to_hp: float, grow_y: float = 0.0) -> Rect2
+_bar_rect	func	Scenes/BattleUnit/UnitHealthBar.gd:585-588	(inner: Rect2, px: float, from_hp: float, to_hp: float, grow_y: float = 0.0) -> Rect2
 _base_scale	var	Tools/FontProbe.gd:102-102	: float = 1.0
 _bbcode_tag_name	func	Scenes/HUD/TooltipIconCatalog.gd:347-365	(tag: String) -> String
 _begin_capture	func	Scenes/HUD/ControllerTabView.gd:370-373	(action_id: String) -> void
@@ -1965,12 +2022,16 @@ _bezel_alpha	func	Scenes/HUD/MoxieOrbUI.gd:592-595	(alpha_mul: float, is_ready: 
 _bezel_color	func	Scenes/HUD/MoxieOrbUI.gd:578-589	(is_ally: bool, is_ready: bool, enemy_will_ult: bool, is_dead: bool) -> Color
 _bind_debug_menu	func	Scenes/BattleScene/DisplayOptionBinding.gd:617-623	() -> void
 _bind_unit	func	Scenes/BattleUnit/UnitUI.gd:202-218	(p_unit: Unit) -> void
-_bind_unit_ui	func	Scenes/HUD/BattleOverlayController.gd:517-528	(uui: UnitUI) -> void
+_bind_unit_ui	func	Scenes/HUD/BattleOverlayController.gd:533-544	(uui: UnitUI) -> void
 _binding	func	GDTest/DisplayOptionBindingTest.gd:116-121	() -> DisplayOptionBinding
 _bindings	var	Core/Input/ControllerSettings.gd:156-156	: Dictionary = {}
 _bindings	var	Core/Input/HotkeySettings.gd:165-165	: Dictionary = {}
+_block	func	GDTest/CombatDamagePreviewTest.gd:21-31	(action: EffectBlock.Action, value_source: EffectBlock.ValueSource = EffectBlock.ValueSource.CARD_VALUE, fixed: int = 0) -> EffectBlock
+_block	func	GDTest/KeywordGlossaryTest.gd:10-15	(action: EffectBlock.Action, status_id: String = "") -> EffectBlock
+_block_ids	func	Skills/KeywordGlossary.gd:156-171	static (block: EffectBlock) -> PackedStringArray
 _blocked_count	func	Tools/PlaytestRunner.gd:497-502	(rows: Array[Dictionary]) -> int
 _board_is_ready	func	Tools/SnapshotRunner.gd:473-476	(scene: BattleScene) -> bool
+_body	func	Skills/KeywordGlossary.gd:231-235	static (entry: Dictionary, id: String) -> String
 _body_asserts	func	Tools/DiffReviewParser.gd:386-401	static (entries: Array, index: int) -> bool
 _body_of	func	GDTest/StatusCatalogTest.gd:217-224	(source: String, signature: String) -> String
 _body_rtl	var	Scenes/HUD/SkillTooltipPopup.gd:36-36	: RichTextLabel
@@ -1978,6 +2039,8 @@ _bolt_edge	func	Scenes/HUD/HotkeysTabView.gd:335-340	(state: String) -> Color
 _bolt_fill	func	Scenes/HUD/HotkeysTabView.gd:327-332	(state: String) -> Color
 _bolt_tooltip	func	Scenes/HUD/HotkeysTabView.gd:299-303	(action_id: String, quick: bool) -> String
 _bool_field	func	Tools/GameDataValidator.gd:296-304	(source: Dictionary, key: String, context: String, default_value: bool) -> bool
+_bool_of	func	GDTest/CombatDamagePreviewTest.gd:83-88	(row: Dictionary, key: String) -> bool
+_bool_of	func	GDTest/KeywordGlossaryTest.gd:48-53	(card: Dictionary, key: String) -> bool
 _bool_of	func	GDTest/TelemetryDecisionTest.gd:55-60	(source: Dictionary, key: String) -> bool
 _bool_of	func	Scenes/HUD/ControllerTabView.gd:382-386	static (raw: Variant) -> bool
 _bound_to	func	GDTest/DisplayOptionBindingTest.gd:180-183	(backend: RecordingWindowBackend) -> DisplayOptionBinding
@@ -1991,12 +2054,15 @@ _build_accessibility_tab	func	Scenes/HUD/SettingsPopup.gd:622-625	(tabs: TabCont
 _build_ally_context	func	Managers/GameManager.gd:565-566	(ally: Unit, card: Card) -> SkillContext
 _build_artifacts	func	Tools/gen_code_index.gd:130-139	(global_signals: Array[Dictionary], scenes: Array[Dictionary], data_files: Array[Dictionary]) -> Dictionary
 _build_aspect_row	func	Scenes/HUD/GraphicsTabView.gd:179-184	() -> void
+_build_body	func	Scenes/HUD/KeywordTooltipStack.gd:189-205	(card: Dictionary) -> RichTextLabel
 _build_body	func	Scenes/HUD/SkillTooltipPopup.gd:111-126	(content_w: float) -> RichTextLabel
 _build_body	func	Scenes/HUD/TelemetryConsentPopup.gd:228-246	() -> MarginContainer
 _build_bolt	func	Scenes/HUD/HotkeysTabView.gd:280-295	(action_id: String) -> Button
 _build_bulk_row	func	Scenes/HUD/HotkeysTabView.gd:232-241	() -> HBoxContainer
 _build_buttons	func	Scenes/HUD/DisplayRevertDialog.gd:246-261	() -> HBoxContainer
 _build_buttons	func	Scenes/HUD/TelemetryConsentPopup.gd:249-264	() -> HBoxContainer
+_build_card	func	Scenes/HUD/KeywordTooltipStack.gd:125-137	(card: Dictionary) -> Control
+_build_card	func	Skills/KeywordGlossary.gd:206-220	static (id: String, entry: Dictionary, depth: int, catalog: TooltipIconCatalog) -> Dictionary
 _build_cards_tab	func	Scenes/HUD/DebugMenuPopup.gd:354-401	(tabs: TabContainer) -> void
 _build_category_fallback_entry	func	Scenes/HUD/TooltipIconCatalog.gd:146-158	(key: String) -> TooltipIconEntry
 _build_channel_row	func	Scenes/HUD/SoundTabView.gd:112-162	(bus: String) -> void
@@ -2055,7 +2121,7 @@ _build_page	func	Scenes/HUD/PileViewerPopup.gd:396-452	(page_name: String, tab: 
 _build_pools	func	Managers/AudioManager.gd:193-198	() -> void
 _build_portrait_node	func	Scenes/HUD/MoxieOrbUI.gd:132-143	() -> void
 _build_preview_block	func	Scenes/HUD/GeneralTabView.gd:102-118	() -> void
-_build_rails	func	Scenes/HUD/BattleOverlayController.gd:348-383	() -> void
+_build_rails	func	Scenes/HUD/BattleOverlayController.gd:359-394	() -> void
 _build_reduce_flashes_row	func	Scenes/HUD/AccessibilityTabView.gd:146-151	() -> void
 _build_reduced_motion_row	func	Scenes/HUD/AccessibilityTabView.gd:138-143	() -> void
 _build_resizing_row	func	Scenes/HUD/GraphicsTabView.gd:187-192	() -> void
@@ -2080,7 +2146,8 @@ _build_theme	func	Tools/gen_ui_theme.gd:69-93	() -> Theme
 _build_tile	func	Scenes/HUD/ControllerTabView.gd:210-229	(action_id: String) -> VBoxContainer
 _build_tile	func	Scenes/HUD/HotkeysTabView.gd:255-277	(action_id: String) -> VBoxContainer
 _build_title_label	func	Scenes/HUD/BattleResultOverlay.gd:272-280	(label_name: String, variation: FontVariation) -> Label
-_build_tooltip	func	Scenes/HUD/BattleOverlayController.gd:386-394	() -> void
+_build_title_row	func	Scenes/HUD/KeywordTooltipStack.gd:159-184	(card: Dictionary) -> Control
+_build_tooltip	func	Scenes/HUD/BattleOverlayController.gd:397-410	() -> void
 _build_ui	func	Scenes/HUD/BattleResultOverlay.gd:197-229	() -> void
 _build_ui	func	Scenes/HUD/DisplayRevertDialog.gd:214-243	() -> void
 _build_ui	func	Scenes/HUD/SkillTooltipPopup.gd:49-67	() -> void
@@ -2130,12 +2197,14 @@ _capture_unit_bars	func	Tools/SnapshotRunner.gd:334-353	(scene: BattleScene) -> 
 _capture_unsaved_settings	func	Tools/SnapshotRunner.gd:176-184	(scene: BattleScene) -> void
 _capturing_action	var	Scenes/HUD/ControllerTabView.gd:80-80	: String = ""
 _capturing_action	var	Scenes/HUD/HotkeysTabView.gd:118-118	: String = ""
+_card_count	var	Scenes/HUD/KeywordTooltipStack.gd:53-53	: int = 0
 _card_ids	func	GDTest/PileViewerPlaytestTest.gd:239-243	(cards: Array[Card]) -> Array[int]
 _card_key	func	Scenes/BattleScene/BattleHotkeyController.gd:120-141	(slot: int, merge_modifier: bool) -> void
 _card_keys	func	Core/Telemetry/TelemetryDecision.gd:174-180	static (state: GameState) -> Array
 _card_material	var	Scenes/Cards/CardAnimator.gd:75-75	: ShaderMaterial
 _card_mod_types	var	Tools/GameDataValidator.gd:77-77	: PackedStringArray = PackedStringArray()
 _card_select_modes	var	Tools/GameDataValidator.gd:76-76	: PackedStringArray = PackedStringArray()
+_card_style	func	Scenes/HUD/KeywordTooltipStack.gd:142-156	(card: Dictionary) -> StyleBoxFlat
 _card_ui	func	GDTest/BattleScenePlaytestTest.gd:843-847	(index: int) -> CardUI
 _card_ui	func	GDTest/CardMergeAnimationTest.gd:99-102	(bar: HandBar, card: Card) -> CardUI
 _card_ui	func	Tools/PlaytestRunner.gd:448-452	(index: int) -> CardUI
@@ -2180,9 +2249,9 @@ _check_signal_table	func	Tools/check_navigation.gd:479-502	(map_text: String) ->
 _checks	var	Tools/check_navigation.gd:81-81	: int = 0
 _chip_edge	func	Scenes/HUD/ControllerTabView.gd:258-263	(state: String) -> Color
 _chip_fill	func	Scenes/HUD/ControllerTabView.gd:248-255	(state: String) -> Color
-_chip_hold_timer	var	Scenes/BattleUnit/UnitHealthBar.gd:46-46	: float = 0.0
+_chip_hold_timer	var	Scenes/BattleUnit/UnitHealthBar.gd:55-55	: float = 0.0
 _chip_tint	func	Scenes/HUD/ControllerTabView.gd:321-324	(capturing: bool, locked: bool) -> Color
-_chip_total	var	Scenes/BattleUnit/UnitHealthBar.gd:45-45	: float = 0.0
+_chip_total	var	Scenes/BattleUnit/UnitHealthBar.gd:54-54	: float = 0.0
 _choose	func	Scenes/HUD/CanvasDropdown.gd:332-341	(index: int) -> void
 _chosen	func	Managers/TelemetryManager.gd:588-608	(action_type: String, action: Dictionary, state: GameState) -> Dictionary
 _claim_voice	func	Managers/AudioManager.gd:267-270	(player: AudioStreamPlayer, id: StringName) -> void
@@ -2190,8 +2259,9 @@ _clamp_ally	func	Scenes/BattleScene/BattleControllerInput.gd:507-516	(slot: int)
 _clamp_hand	func	Scenes/BattleScene/BattleControllerInput.gd:500-504	(slot: int) -> int
 _class_names	var	Tools/gen_code_index.gd:72-72	: PackedStringArray = PackedStringArray()
 _clear_action_queue	func	Scenes/BattleUnit/SpinePortrait.gd:323-343	() -> void
-_clear_all_moxie	func	Managers/GameManager.gd:743-747	() -> void
-_clear_container	func	Scenes/HUD/BattleOverlayController.gd:335-340	(box: Container) -> void
+_clear_all_moxie	func	Managers/GameManager.gd:727-731	() -> void
+_clear_cards	func	Scenes/HUD/KeywordTooltipStack.gd:257-263	() -> void
+_clear_container	func	Scenes/HUD/BattleOverlayController.gd:346-351	(box: Container) -> void
 _clear_content	func	Scenes/HUD/HudTooltipOverlay.gd:169-174	() -> void
 _clear_glow	func	Scenes/BattleScene/BattleControllerInput.gd:401-407	() -> void
 _clear_hand	func	Managers/DebugCommandRunner.gd:297-304	(state: GameState, ui: GameUI) -> void
@@ -2236,6 +2306,7 @@ _collect_scripts	func	Tools/check_scripts.gd:52-67	(dir_path: String, result: Pa
 _color_unit	func	Skills/EffectBlock.gd:112-113	(unit: Unit) -> String
 _column	var	Scenes/HUD/BattleResultOverlay.gd:104-104	: VBoxContainer
 _column	var	Scenes/HUD/CanvasDropdown.gd:70-70	: VBoxContainer
+_column	var	Scenes/HUD/KeywordTooltipStack.gd:51-51	: VBoxContainer
 _column	var	Scenes/HUD/SettingsPopup.gd:163-163	: VBoxContainer
 _column_from_reference	func	Tools/xlsx_reader.gd:152-160	static (reference: String) -> int
 _combat_hotkeys_active	func	Scenes/BattleScene/BattleScene.gd:545-549	() -> bool
@@ -2246,7 +2317,8 @@ _comment_text	func	Tools/DiffReviewParser.gd:575-581	static (text: String) -> St
 _commit_row	func	Tools/xlsx_reader.gd:163-171	static (rows: Array, row_index: int, cells: Dictionary, max_column: int) -> void
 _compact_regions	func	Tools/gen_code_index.gd:414-418	(regions: PackedStringArray) -> String
 _compute_balance_hash	func	Core/DataLoader.gd:175-180	static () -> String
-_compute_primary_value	func	Skills/SkillPreviewFormatter.gd:277-284	static (val: int, state: GameState, blocks: Array[SkillEffect], caster: Unit) -> int
+_compute_primary_value	func	Skills/SkillPreviewFormatter.gd:283-290	static (val: int, state: GameState, blocks: Array[SkillEffect], caster: Unit) -> int
+_condition_met	func	Skills/CombatDamagePreview.gd:169-176	static (block: EffectBlock, units: Array[Unit], rows: Dictionary[Unit, Dictionary]) -> bool
 _conditions	var	Tools/GameDataValidator.gd:75-75	: PackedStringArray = PackedStringArray()
 _config	func	GDTest/DeterminismTest.gd:98-107	(seed_value: int) -> Dictionary
 _config	func	GDTest/TelemetryTest.gd:229-240	() -> Dictionary
@@ -2287,10 +2359,10 @@ _create_issue	func	Tools/triage.gd:192-210	(task: Dictionary, label: String) -> 
 _create_material	func	Scenes/BattleUnit/SpinePortrait.gd:513-528	() -> void
 _create_spine_sprite	func	Scenes/BattleUnit/SpinePortrait.gd:465-510	() -> void
 _crossfade	func	Managers/AudioManager.gd:298-304	(outgoing: AudioStreamPlayer, incoming: AudioStreamPlayer, fade_sec: float) -> void
-_current_ally_units	var	Scenes/HUD/BattleOverlayController.gd:32-32	: Array[Unit] = []
+_current_ally_units	var	Scenes/HUD/BattleOverlayController.gd:35-35	: Array[Unit] = []
 _current_balance_hash	func	Managers/TelemetryManager.gd:723-725	() -> String
 _current_batches	var	Managers/TelemetryUploader.gd:130-130	: Array = []
-_current_enemy_units	var	Scenes/HUD/BattleOverlayController.gd:33-33	: Array[Unit] = []
+_current_enemy_units	var	Scenes/HUD/BattleOverlayController.gd:36-36	: Array[Unit] = []
 _current_file	var	Managers/TelemetryUploader.gd:129-129	: String = ""
 _current_index	var	Managers/TelemetryUploader.gd:131-131	: int = 0
 _current_page	func	Scenes/HUD/SettingsPopup.gd:491-494	() -> Control
@@ -2374,15 +2446,15 @@ _dismiss_consent	func	GDTest/CanvasDropdownPlaytestTest.gd:166-170	() -> void
 _dismiss_consent	func	GDTest/DisplayDebugPlaytestTest.gd:222-226	() -> void
 _dismiss_consent	func	GDTest/DisplayRevertPlaytestTest.gd:252-256	() -> void
 _dismiss_consent	func	GDTest/GeneralTabPlaytestTest.gd:261-265	() -> void
-_dismiss_consent	func	GDTest/HudTooltipOverlayPlaytestTest.gd:279-283	() -> void
+_dismiss_consent	func	GDTest/HudTooltipOverlayPlaytestTest.gd:280-284	() -> void
 _dismiss_consent	func	GDTest/PileViewerPlaytestTest.gd:83-87	() -> void
 _dismiss_consent	func	GDTest/SettingsViewportPlaytestTest.gd:146-150	() -> void
 _dispatch	func	Scenes/BattleScene/BattleControllerInput.gd:182-200	(action_id: String) -> void
 _dispatch	func	Scenes/BattleScene/BattleHotkeyController.gd:105-117	(action_id: String, event: InputEventKey) -> void
-_display_hp	var	Scenes/BattleUnit/UnitHealthBar.gd:39-39	: float = 0.0
-_display_max_cap	var	Scenes/BattleUnit/UnitHealthBar.gd:47-47	: float = 1.0
+_display_hp	var	Scenes/BattleUnit/UnitHealthBar.gd:48-48	: float = 0.0
+_display_max_cap	var	Scenes/BattleUnit/UnitHealthBar.gd:56-56	: float = 1.0
 _display_moxie	var	Scenes/HUD/MoxieOrbUI.gd:94-94	: float = 0.0
-_display_shield	var	Scenes/BattleUnit/UnitHealthBar.gd:40-40	: float = 0.0
+_display_shield	var	Scenes/BattleUnit/UnitHealthBar.gd:49-49	: float = 0.0
 _display_text	func	Scenes/HUD/DebugMenuPopup.gd:687-708	(snapshot: Dictionary) -> String
 _distinct_colors	func	Tools/SnapshotRunner.gd:568-577	(image: Image) -> int
 _do_assert	func	Tools/PlaytestRunner.gd:573-587	(action: String, step: Dictionary, expect_ok: bool) -> void
@@ -2401,19 +2473,21 @@ _draw	func	Managers/DebugCommandRunner.gd:264-270	(state: GameState, ui: GameUI,
 _draw	func	Scenes/HUD/BattleResultPrompt.gd:97-100	() -> void
 _draw	func	Scenes/HUD/CanvasDropdown.gd:113-119	() -> void
 _draw	func	Scenes/HUD/MoxieOrbUI.gd:506-531	() -> void
-_draw	func	Scenes/HUD/SkillTooltipPopup.gd:285-319	() -> void
-_draw_bar_segments	func	Scenes/BattleUnit/UnitHealthBar.gd:456-503	(canvas: Control, unit: Unit, inner: Rect2, px: float) -> void
-_draw_bar_ticks	func	Scenes/BattleUnit/UnitHealthBar.gd:525-540	(canvas: Control, inner: Rect2, px: float) -> void
+_draw	func	Scenes/HUD/SkillTooltipPopup.gd:297-331	() -> void
+_draw_bar_segments	func	Scenes/BattleUnit/UnitHealthBar.gd:498-545	(canvas: Control, unit: Unit, inner: Rect2, px: float) -> void
+_draw_bar_ticks	func	Scenes/BattleUnit/UnitHealthBar.gd:567-582	(canvas: Control, inner: Rect2, px: float) -> void
 _draw_bezels	func	Scenes/HUD/MoxieOrbUI.gd:564-573	(center: Vector2, bezel_rgb: Color, bezel_alpha: float, glowing: bool, alpha_mul: float) -> void
 _draw_card	func	Skills/EffectBlock.gd:546-554	(ctx: SkillContext) -> void
 _draw_cast_ripple	func	Scenes/HUD/MoxieOrbUI.gd:534-546	(center: Vector2, is_ally: bool) -> void
-_draw_death_shatter	func	Scenes/BattleUnit/UnitHealthBar.gd:370-383	(canvas: Control, unit: Unit) -> void
+_draw_damage_preview	func	Scenes/BattleUnit/UnitHealthBar.gd:602-632	(canvas: Control, unit: Unit, inner: Rect2, px: float) -> void
+_draw_death_shatter	func	Scenes/BattleUnit/UnitHealthBar.gd:412-425	(canvas: Control, unit: Unit) -> void
 _draw_health_bar	func	Scenes/BattleUnit/UnitUI.gd:733-734	() -> void
 _draw_monogram_fallback	func	Scenes/HUD/MoxieOrbUI.gd:551-562	(center: Vector2, alpha_mul: float) -> void
-_draw_shatter_beam	func	Scenes/BattleUnit/UnitHealthBar.gd:386-400	(canvas: Control, sz: Vector2, center: Vector2, elapsed: float, accent: Color) -> void
-_draw_shatter_shards	func	Scenes/BattleUnit/UnitHealthBar.gd:428-453	(canvas: Control, elapsed: float, accent: Color) -> void
-_draw_shatter_split	func	Scenes/BattleUnit/UnitHealthBar.gd:403-425	(canvas: Control, sz: Vector2, center: Vector2, gap_half_w: float, bright: bool) -> void
-_draw_shield_segment	func	Scenes/BattleUnit/UnitHealthBar.gd:506-522	(canvas: Control, inner: Rect2, px: float, from_hp: float, to_hp: float) -> void
+_draw_preview_hatch	func	Scenes/BattleUnit/UnitHealthBar.gd:635-644	(canvas: Control, rect: Rect2) -> void
+_draw_shatter_beam	func	Scenes/BattleUnit/UnitHealthBar.gd:428-442	(canvas: Control, sz: Vector2, center: Vector2, elapsed: float, accent: Color) -> void
+_draw_shatter_shards	func	Scenes/BattleUnit/UnitHealthBar.gd:470-495	(canvas: Control, elapsed: float, accent: Color) -> void
+_draw_shatter_split	func	Scenes/BattleUnit/UnitHealthBar.gd:445-467	(canvas: Control, sz: Vector2, center: Vector2, gap_half_w: float, bright: bool) -> void
+_draw_shield_segment	func	Scenes/BattleUnit/UnitHealthBar.gd:548-564	(canvas: Control, inner: Rect2, px: float, from_hp: float, to_hp: float) -> void
 _draw_tween	var	Scenes/Cards/CardAnimator.gd:87-87	: Tween
 _draw_wash	func	Scenes/HUD/BattleResultPrompt.gd:105-123	(peak: float) -> void
 _drawer_of	func	GDTest/UiFontCoverageTest.gd:284-288	(chain: FontVariation, code: int) -> StringName
@@ -2440,6 +2514,7 @@ _dropdown_host	var	Scenes/HUD/SettingsPopup.gd:162-162	: Control
 _dropdown_layer	var	Scenes/HUD/SettingsPopup.gd:161-161	: CanvasLayer
 _dump_rows	func	Tools/PlaytestRunner.gd:491-494	() -> Array[Dictionary]
 _effect	func	GDTest/GameDataValidatorTest.gd:16-39	(effect_id: int, extra: Dictionary = {}) -> Dictionary
+_effect_ids	func	Skills/KeywordGlossary.gd:142-151	static (skill: SkillData, is_merged: bool) -> PackedStringArray
 _effect_keys	var	Tools/GameDataValidator.gd:83-83	: PackedStringArray = PackedStringArray()
 _embedded	func	Scenes/BattleScene/DisplayOptionBinding.gd:539-542	() -> bool
 _embedded	var	Scenes/HUD/GraphicsTabView.gd:80-80	: bool = false
@@ -2451,8 +2526,8 @@ _emit_annotation	func	Tools/ValidationReporter.gd:112-126	static (severity: Stri
 _empty_bundle	func	Tools/dataBuilder.gd:207-214	() -> Dictionary
 _enables_flag	func	Tools/DiffReviewParser.gd:454-455	static (text: String) -> bool
 _end_forge_state	func	Scenes/Cards/CardAnimator.gd:569-578	() -> void
-_end_of_turn_cleanup	func	Managers/GameManager.gd:764-780	() -> void
-_enemies_row	var	Scenes/HUD/BattleOverlayController.gd:36-36	: Control
+_end_of_turn_cleanup	func	Managers/GameManager.gd:748-764	() -> void
+_enemies_row	var	Scenes/HUD/BattleOverlayController.gd:39-39	: Control
 _enemy_colors_applied	var	Scenes/HUD/MoxieOrbUI.gd:82-82	: bool = false
 _enemy_data	func	GDTest/DeterminismTest.gd:74-88	(unit_id: String, max_hp: int) -> UnitData
 _enemy_data	func	GDTest/TelemetryTest.gd:169-181	(unit_id: String) -> UnitData
@@ -2463,7 +2538,7 @@ _enemy_ids	var	Tools/GameDataValidator.gd:89-89	: Dictionary = {}
 _enemy_pick_order	func	GDTest/SkillContextFactoryTest.gd:141-153	(seed_value: int) -> Array[int]
 _enemy_rail	var	Scenes/HUD/BattleOverlayController.gd:24-24	: VBoxContainer
 _enemy_skill_ids	var	Tools/GameDataValidator.gd:91-91	: Dictionary = {}
-_engine_popup	func	GDTest/HudTooltipOverlayPlaytestTest.gd:306-314	() -> Window
+_engine_popup	func	GDTest/HudTooltipOverlayPlaytestTest.gd:307-315	() -> Window
 _engine_popups	func	GDTest/CanvasDropdownPlaytestTest.gd:126-130	(scene: BattleScene) -> Array[Node]
 _ensure_canvas_group	func	Scenes/BattleUnit/SpinePortrait.gd:627-634	() -> CanvasGroup
 _ensure_dir	func	Core/Telemetry/JsonlFileSink.gd:123-126	() -> void
@@ -2484,7 +2559,7 @@ _errors	var	Tools/validate_gameData.gd:57-57	: PackedStringArray = PackedStringA
 _escape_regex	func	Scenes/HUD/TooltipIconCatalog.gd:339-343	(text: String) -> String
 _events_of	func	GDTest/TelemetryTest.gd:184-189	(sink: MemorySink, type_name: String) -> Array
 _events_of	func	GDTest/TurnLoopTest.gd:319-324	(sink: MemorySink, type_name: String) -> Array
-_execute_enemy_ultimate	func	Managers/GameManager.gd:664-682	(enemy: Unit) -> void
+_execute_enemy_ultimate	func	Managers/GameManager.gd:648-666	(enemy: Unit) -> void
 _exists	func	GDTest/AgentReferenceLibraryTest.gd:41-44	(path_value: String) -> bool
 _exit_tree	func	Managers/AudioManager.gd:76-78	() -> void
 _exit_tree	func	Managers/GameManager.gd:254-257	() -> void
@@ -2496,11 +2571,12 @@ _extract_base_cards	func	Core/GameState.gd:198-206	(card: Card) -> Array[Card]
 _extract_count	func	Scenes/BattleUnit/StatusIconCatalog.gd:255-281	(raw: Variant) -> int
 _extract_links	func	Tools/check_navigation.gd:415-430	(text: String) -> PackedStringArray
 _extract_scalar_int	func	Scenes/BattleUnit/StatusIconCatalog.gd:284-294	(v: Variant) -> int
-_extract_unit_portrait	func	Scenes/HUD/BattleOverlayController.gd:422-440	(uui: UnitUI, unit: Unit) -> Texture2D
+_extract_unit_portrait	func	Scenes/HUD/BattleOverlayController.gd:438-456	(uui: UnitUI, unit: Unit) -> Texture2D
 _face_order	func	GDTest/GeneralTabPlaytestTest.gd:201-210	(font: Font) -> String
 _facing_left	var	Scenes/BattleUnit/SpinePortrait.gd:61-61	: bool = false
 _fade_stat	func	Scenes/BattleScene/PileViewerBinding.gd:230-257	(stat: Control, lit: bool, instant: bool) -> void
 _fade_tile	func	Scenes/HUD/PileViewerPopup.gd:626-636	(tile: Control, hovered: bool) -> void
+_fade_tween	var	Scenes/HUD/KeywordTooltipStack.gd:52-52	: Tween
 _fade_tween	var	Scenes/HUD/OutlineGlow.gd:32-32	: Tween
 _fail	func	Tools/FontProbe.gd:472-474	(message: String) -> void
 _fail	func	Tools/PlaytestActions.gd:165-166	static (message: String) -> Dictionary
@@ -2522,6 +2598,7 @@ _feature_active	func	Scenes/BattleScene/DisplayOptionBinding.gd:333-337	() -> bo
 _feature_active	func	Scenes/BattleScene/GeneralOptionBinding.gd:93-97	() -> bool
 _feature_fixture	func	GDTest/DiffReviewTest.gd:418-436	(staged: bool) -> String
 _feature_gated	func	Tools/DiffReviewParser.gd:316-326	static (files: Array[Dictionary]) -> bool
+_field_int	func	Skills/CombatDamagePreview.gd:218-226	static (row: Dictionary, key: String) -> int
 _field_of	func	Tools/PlaytestRunner.gd:719-738	(text: String) -> Control
 _file	var	Core/Telemetry/JsonlFileSink.gd:30-30	: FileAccess = null
 _file_assertionless	func	Tools/DiffReviewParser.gd:363-376	static (path_value: String, entries: Array) -> Array[Dictionary]
@@ -2533,13 +2610,13 @@ _fill_moxie	func	Tools/SnapshotRunner.gd:516-519	(ui: UnitUI) -> void
 _find_authored_entry	func	Scenes/HUD/TooltipIconCatalog.gd:118-122	(key: String) -> TooltipIconEntry
 _find_button	func	GDTest/DebugMenuTest.gd:107-115	(root: Node, label: String) -> Button
 _find_card_ui	func	Scenes/Cards/HandBar.gd:412-417	(card: Card) -> CardUI
-_find_character_texture_in_node	func	Scenes/HUD/BattleOverlayController.gd:443-453	(root: Node) -> Texture2D
+_find_character_texture_in_node	func	Scenes/HUD/BattleOverlayController.gd:459-469	(root: Node) -> Texture2D
 _find_config_header	func	Tools/dataBuilder.gd:711-716	(grid: Array) -> int
 _find_first_dense_row	func	Tools/dataBuilder.gd:248-257	(grid: Array) -> int
 _find_first_tres	func	Scenes/BattleUnit/UnitUI.gd:851-867	(dir_path: String) -> Resource
 _find_header_row	func	Tools/dataBuilder.gd:260-269	(grid: Array) -> int
 _find_info	func	Tools/gen_code_index.gd:306-311	(res_path: String) -> Dictionary
-_find_intent_for_enemy	func	Scenes/HUD/BattleOverlayController.gd:540-551	(enemy: Unit) -> EnemyIntent
+_find_intent_for_enemy	func	Scenes/HUD/BattleOverlayController.gd:556-567	(enemy: Unit) -> EnemyIntent
 _find_tab_container	func	GDTest/DebugMenuTest.gd:119-127	(root: Node) -> TabContainer
 _finding	func	Tools/DiffReviewParser.gd:834-843	static (rule: String, path_value: String, line: int, detail: String) -> Dictionary
 _finding_of	func	GDTest/DiffReviewTest.gd:612-616	(raw: Variant) -> Dictionary
@@ -2549,7 +2626,7 @@ _finish	func	Tools/PlaytestRunner.gd:885-895	() -> void
 _finish	func	Tools/SnapshotRunner.gd:609-616	() -> void
 _finish	func	Tools/simulate_runs.gd:162-170	() -> void
 _finish_active_action	func	Scenes/BattleUnit/SpinePortrait.gd:584-597	() -> void
-_finish_battle	func	Managers/GameManager.gd:714-740	(victory: bool, reason: String = "") -> void
+_finish_battle	func	Managers/GameManager.gd:698-724	(victory: bool, reason: String = "") -> void
 _finish_draw	func	Scenes/Cards/CardAnimator.gd:491-496	() -> void
 _finish_draw_immediate	func	Scenes/Cards/CardUI.gd:399-400	() -> void
 _finish_intro	func	Scenes/BattleUnit/UnitUI.gd:648-662	() -> void
@@ -2608,7 +2685,7 @@ _frames	func	GDTest/DisplayDebugPlaytestTest.gd:246-248	(count: int) -> void
 _frames	func	GDTest/DisplayOptionBindingTest.gd:124-126	(count: int) -> void
 _frames	func	GDTest/DisplayRevertPlaytestTest.gd:259-261	(count: int) -> void
 _frames	func	GDTest/GeneralTabPlaytestTest.gd:276-278	(count: int) -> void
-_frames	func	GDTest/HudTooltipOverlayPlaytestTest.gd:317-319	(count: int) -> void
+_frames	func	GDTest/HudTooltipOverlayPlaytestTest.gd:318-320	(count: int) -> void
 _frames	func	GDTest/PileViewerPlaytestTest.gd:90-92	(count: int) -> void
 _frames	func	GDTest/SettingsChromePlaytestTest.gd:124-126	(count: int) -> void
 _frames	func	GDTest/SettingsViewportPlaytestTest.gd:153-155	(count: int) -> void
@@ -2636,15 +2713,15 @@ _get_int	func	Core/DataLoader.gd:198-200	static (source: Dictionary, key: String
 _get_intensity	func	Scenes/HUD/OutlineGlow.gd:197-202	() -> float
 _get_intro_duration	func	Scenes/BattleUnit/UnitUI.gd:677-681	() -> float
 _get_skill_anim	func	Scenes/BattleUnit/SpinePortrait.gd:195-206	(skill_index: int, rank: int) -> StringName
-_get_state	func	Scenes/HUD/BattleOverlayController.gd:531-537	() -> GameState
+_get_state	func	Scenes/HUD/BattleOverlayController.gd:547-553	() -> GameState
 _get_string	func	Core/DataLoader.gd:243-250	static (source: Dictionary, key: String, fallback: String) -> String
 _get_string_array	func	Core/DataLoader.gd:253-263	static (source: Dictionary, key: String) -> PackedStringArray
-_get_tick_step	func	Scenes/BattleUnit/UnitHealthBar.gd:549-557	(effective_max: float) -> float
+_get_tick_step	func	Scenes/BattleUnit/UnitHealthBar.gd:591-599	(effective_max: float) -> float
 _get_tooltip	func	Scenes/HUD/HudTooltip.gd:42-43	(_at_position: Vector2) -> String
 _get_ultimate_anim	func	Scenes/BattleUnit/SpinePortrait.gd:242-246	() -> StringName
 _get_unit_ui	func	Scenes/BattleScene/BattleScene.gd:460-467	(target_unit: Unit) -> UnitUI
-_get_valid_orb	func	Scenes/HUD/BattleOverlayController.gd:243-250	(u: Unit) -> MoxieOrbUI
-_get_valid_unit_ui	func	Scenes/HUD/BattleOverlayController.gd:253-270	(u: Unit) -> UnitUI
+_get_valid_orb	func	Scenes/HUD/BattleOverlayController.gd:254-261	(u: Unit) -> MoxieOrbUI
+_get_valid_unit_ui	func	Scenes/HUD/BattleOverlayController.gd:264-281	(u: Unit) -> UnitUI
 _ghost_tween	var	Scenes/HUD/BattleResultOverlay.gd:115-115	: Tween
 _ghost_variation	var	Scenes/HUD/BattleResultOverlay.gd:112-112	: FontVariation
 _git_diff	func	Tools/review_diff.gd:81-88	(base: String) -> Dictionary
@@ -2699,7 +2776,7 @@ _has_no_border	func	GDTest/BattleEndTest.gd:513-518	(style: StyleBox) -> bool
 _has_portrait	var	Scenes/HUD/MoxieOrbUI.gd:89-89	: bool = false
 _has_ratio	func	Tools/PlaytestActions.gd:257-260	static (step: Dictionary) -> bool
 _has_reference	func	GDTest/EventBusContractTest.gd:64-71	(needle: String, texts: Dictionary) -> bool
-_has_remaining_waves	func	Managers/GameManager.gd:750-751	() -> bool
+_has_remaining_waves	func	Managers/GameManager.gd:734-735	() -> bool
 _has_unspaced_script	func	Scenes/HUD/TooltipIconCatalog.gd:319-323	static (text: String) -> bool
 _header_label	var	Scenes/HUD/SkillTooltipPopup.gd:33-33	: Label
 _header_row	var	Scenes/HUD/TelemetryConsentPopup.gd:86-86	: CenterContainer
@@ -2707,8 +2784,8 @@ _header_slot	var	Scenes/HUD/TelemetryConsentPopup.gd:85-85	: MarginContainer
 _headers	func	Managers/TelemetryUploader.gd:370-378	() -> PackedStringArray
 _heal	func	Managers/DebugCommandRunner.gd:316-321	(ui: GameUI, units: Array[Unit]) -> void
 _heal	func	Skills/EffectBlock.gd:379-398	(ctx: SkillContext, targets: Array[Unit], amount: int) -> void
-_health_bar	var	Scenes/BattleUnit/UnitUI.gd:103-103	: UnitHealthBar = UnitHealthBar.new()
 _help_requested	var	Tools/validate_gameData.gd:70-70	: bool = false
+_hide_callout	func	Scenes/HUD/BattleOverlayController.gd:677-682	() -> void
 _hide_ultimate_callout	func	Scenes/BattleScene/BattleControllerInput.gd:430-435	() -> void
 _hide_ultimate_callout	func	Scenes/BattleScene/BattleHotkeyController.gd:193-198	() -> void
 _highlight	var	Scenes/HUD/CanvasDropdown.gd:73-73	: int = -1
@@ -2717,7 +2794,7 @@ _highlight_target_candidates	func	Scenes/BattleScene/BattleScene.gd:453-457	(uni
 _hint_override	var	Scenes/HUD/ControllerTabView.gd:81-81	: String = ""
 _hint_override	var	Scenes/HUD/HotkeysTabView.gd:119-119	: String = ""
 _hit_cancel_token	var	Scenes/BattleUnit/SpinePortrait.gd:77-77	: int = 0
-_hit_flash_timer	var	Scenes/BattleUnit/UnitHealthBar.gd:49-49	: float = 0.0
+_hit_flash_timer	var	Scenes/BattleUnit/UnitHealthBar.gd:58-58	: float = 0.0
 _hop_monitor	func	Scenes/BattleScene/DisplayOptionBinding.gd:587-595	() -> void
 _host	var	Scenes/Cards/CardAnimator.gd:72-72	: Control
 _host	var	Scenes/Cards/CardSurfaceRig.gd:46-46	: Control
@@ -2735,8 +2812,11 @@ _http	var	Managers/TelemetryUploader.gd:122-122	: HTTPRequest
 _hud_hidden	var	Scenes/BattleUnit/UnitUI.gd:49-49	: bool = false
 _hud_tween	var	Scenes/BattleUnit/UnitUI.gd:48-48	: Tween
 _icon_row	var	Scenes/Cards/CardAnimator.gd:77-77	: HBoxContainer
+_icon_tag	func	Skills/KeywordGlossary.gd:238-242	static (entry: Dictionary, catalog: TooltipIconCatalog) -> String
+_icon_texture	func	Scenes/HUD/KeywordTooltipStack.gd:216-220	(card: Dictionary) -> Texture2D
 _icons_box	var	Scenes/HUD/SkillTooltipPopup.gd:34-34	: HBoxContainer
 _id_pattern	var	Tools/GameDataValidator.gd:95-95	: RegEx = null
+_ids	func	GDTest/KeywordGlossaryTest.gd:30-34	(cards: Array[Dictionary]) -> PackedStringArray
 _ignore_mouse_recursively	func	Scenes/BattleUnit/UnitUI.gd:892-896	(node: Node) -> void
 _in_order	func	Core/Localization/FontFallbackPlan.gd:235-255	static (layers: Array[Font], order: Array[StringName]) -> Array[Font]
 _indexed_entry_count	func	Tools/check_navigation.gd:136-141	() -> int
@@ -2769,6 +2849,7 @@ _init	func	Scenes/HUD/DisplayRevertDialog.gd:83-90	() -> void
 _init	func	Scenes/HUD/GeneralTabView.gd:64-67	() -> void
 _init	func	Scenes/HUD/GraphicsTabView.gd:90-93	() -> void
 _init	func	Scenes/HUD/HotkeysTabView.gd:126-129	() -> void
+_init	func	Scenes/HUD/KeywordTooltipStack.gd:58-67	() -> void
 _init	func	Scenes/HUD/MoxieOrbUI.gd:105-114	() -> void
 _init	func	Scenes/HUD/OutlineGlow.gd:54-66	() -> void
 _init	func	Scenes/HUD/PileViewerPopup.gd:173-179	() -> void
@@ -2801,7 +2882,11 @@ _instance	var	Managers/AudioManager.gd:43-43	: AudioManager
 _instantiate_battle_scene	func	GDTest/HudTooltipTest.gd:50-58	() -> Node
 _int	func	Managers/TelemetryManager.gd:728-729	(value: Variant, fallback: int = 0) -> int
 _int_field	func	Tools/GameDataValidator.gd:273-280	(source: Dictionary, key: String, context: String, default_value: int, required: bool) -> int
+_int_of	func	GDTest/CombatDamagePreviewTest.gd:72-80	(row: Dictionary, key: String) -> int
+_int_of	func	GDTest/KeywordGlossaryTest.gd:37-45	(card: Dictionary, key: String) -> int
 _int_of	func	GDTest/TelemetryDecisionTest.gd:51-52	(source: Dictionary, key: String) -> int
+_int_of	func	Scenes/BattleUnit/LethalPreviewBadge.gd:70-78	static (row: Dictionary, key: String) -> int
+_int_of	func	Skills/KeywordGlossary.gd:263-271	static (source: Dictionary, key: String) -> int
 _int_value	func	Tools/GameDataValidator.gd:250-270	(raw: Variant, context: String, fallback: int) -> int
 _intent_cache	var	Scenes/BattleScene/BattleScene.gd:116-116	: Dictionary[Unit, Dictionary] = {}
 _intent_rolls	func	GDTest/RunRngTest.gd:42-46	(state: GameState, count: int) -> PackedStringArray
@@ -2814,16 +2899,17 @@ _interactive	var	Scenes/BattleScene/PileViewerBinding.gd:57-57	: bool = false
 _interactive_controls	func	Tools/UiInteractionDriver.gd:452-464	(root: Node) -> Array[Control]
 _intro_active	var	Scenes/BattleUnit/UnitUI.gd:63-63	: bool = false
 _intro_tween	var	Scenes/BattleUnit/UnitUI.gd:64-64	: Tween
-_is_chrome_node	func	Scenes/HUD/BattleOverlayController.gd:459-464	(node: Node) -> bool
+_is_chrome_node	func	Scenes/HUD/BattleOverlayController.gd:475-480	(node: Node) -> bool
 _is_consumed	var	Scenes/Cards/CardAnimator.gd:85-85	: Callable
 _is_consumed	var	Scenes/Cards/CardUI.gd:93-93	: bool = false
+_is_debuff	func	Skills/KeywordGlossary.gd:247-258	static (id: String) -> bool
 _is_diff_header	func	Tools/DiffReviewParser.gd:519-523	static (raw: String) -> bool
 _is_disabled	func	Tools/UiInteractionDriver.gd:468-475	(control: Control) -> bool
 _is_drag_hovering	var	Scenes/BattleUnit/UnitUI.gd:91-91	: bool = false
 _is_drawing	var	Scenes/Cards/CardAnimator.gd:89-89	: bool = false
 _is_excluded	func	Tools/check_scripts.gd:70-74	(dir_path: String) -> bool
 _is_excluded	func	Tools/gen_code_index.gd:164-172	(dir_path: String) -> bool
-_is_final_wave_cleared	func	Managers/GameManager.gd:754-755	() -> bool
+_is_final_wave_cleared	func	Managers/GameManager.gd:738-739	() -> bool
 _is_flat_sdr	func	GDTest/BattleEndTest.gd:509-510	(color: Color) -> bool
 _is_hovered	var	Scenes/HUD/BattleResultPrompt.gd:52-52	: bool = false
 _is_hovered	var	Scenes/HUD/MoxieOrbUI.gd:99-99	: bool = false
@@ -2831,7 +2917,7 @@ _is_indexed	func	Tools/check_navigation.gd:339-346	(indexed: Dictionary, name_va
 _is_inline_array	func	Tools/dataBuilder.gd:819-828	(source: Array) -> bool
 _is_interactive	func	Tools/UiInteractionDriver.gd:478-483	(control: Control) -> bool
 _is_leaf_game_code	func	Tools/DiffReviewParser.gd:308-313	static (path_value: String) -> bool
-_is_live_unit_ui	func	Scenes/HUD/BattleOverlayController.gd:232-240	(raw: Variant) -> bool
+_is_live_unit_ui	func	Scenes/HUD/BattleOverlayController.gd:243-251	(raw: Variant) -> bool
 _is_longer_key	func	Scenes/HUD/TooltipIconCatalog.gd:335-336	static (a: String, b: String) -> bool
 _is_markdown	func	Tools/review_diff.gd:97-98	() -> bool
 _is_merging	var	Scenes/Cards/CardAnimator.gd:90-90	: bool = false
@@ -2848,6 +2934,7 @@ _is_success	func	Managers/TelemetryUploader.gd:433-434	(result: int, code: int) 
 _is_target_highlighted	var	Scenes/BattleUnit/UnitUI.gd:90-90	: bool = false
 _is_traditional	func	Core/Localization/FontFallbackPlan.gd:224-228	static (language: String) -> bool
 _is_transient	func	Managers/TelemetryUploader.gd:446-453	(result: int, code: int) -> bool
+_is_uncertain	func	Skills/CombatDamagePreview.gd:115-128	static (effects: Array[SkillEffect]) -> bool
 _is_unspaced_codepoint	func	Scenes/HUD/TooltipIconCatalog.gd:326-332	static (code: int) -> bool
 _is_valid_name	func	Core/FeatureFlags.gd:182-186	static (flag_name: String) -> bool
 _jitter_rng	var	Managers/TelemetryUploader.gd:126-126	: RandomNumberGenerator
@@ -2868,19 +2955,22 @@ _keycap_for	func	Tools/PlaytestRunner.gd:699-702	(action_id: String) -> Control
 _keycode	func	Tools/PlaytestRunner.gd:655-659	(name: String) -> Key
 _keys_of	func	Tools/GameDataValidator.gd:186-190	(source: Dictionary) -> PackedStringArray
 _keyword	func	Core/Localization/TranslationLoader.gd:155-159	static (line: String) -> String
+_keyword_stack	var	Scenes/HUD/BattleOverlayController.gd:29-29	: KeywordTooltipStack
+_keywords	func	Skills/SkillPreviewFormatter.gd:421-426	static (skill: SkillData, is_merged: bool, state: GameState, catalog: TooltipIconCatalog) -> Array[Dictionary]
 _kill	func	Managers/DebugCommandRunner.gd:352-364	(ui: GameUI, units: Array[Unit]) -> void
 _kill_cutscene	func	Scenes/HUD/BattleResultOverlay.gd:364-370	() -> void
 _kill_hover_tween	func	Scenes/HUD/BattleResultPrompt.gd:146-149	() -> void
 _kill_intent_tween	func	Scenes/BattleUnit/UnitUI.gd:340-343	() -> void
 _kill_intro_tween	func	Scenes/BattleUnit/UnitUI.gd:671-674	() -> void
 _kill_music_tween	func	Managers/AudioManager.gd:307-309	() -> void
-_kill_open_tween	func	Scenes/HUD/SkillTooltipPopup.gd:254-257	() -> void
+_kill_open_tween	func	Scenes/HUD/SkillTooltipPopup.gd:266-269	() -> void
+_kill_tween	func	Scenes/HUD/KeywordTooltipStack.gd:266-269	() -> void
 _killed_by	func	Managers/TelemetryManager.gd:208-212	(victory: bool) -> Dictionary
 _kinds	func	GDTest/TriageParserTest.gd:6-10	(tasks: Array[Dictionary]) -> PackedStringArray
 _known_large_files	func	Tools/review_diff.gd:110-122	() -> PackedStringArray
 _label	var	Scenes/HUD/BattleResultPrompt.gd:48-48	: Label
 _labels	func	GDTest/HudTooltipTest.gd:61-67	(panel: Control) -> Array[Label]
-_land_matured_hits	func	Scenes/BattleUnit/UnitHealthBar.gd:229-248	(delta: float) -> bool
+_land_matured_hits	func	Scenes/BattleUnit/UnitHealthBar.gd:271-290	(delta: float) -> bool
 _laptop	func	GDTest/DisplayOptionBindingTest.gd:174-177	() -> RecordingWindowBackend
 _last_closed_turn	var	Managers/TelemetryManager.gd:95-95	: int = -1
 _last_played	var	Managers/AudioManager.gd:60-60	: Dictionary = {}
@@ -2903,7 +2993,7 @@ _list_files	func	Managers/TelemetryUploader.gd:269-277	(dir_path: String) -> Pac
 _lit_ally	func	Scenes/BattleScene/BattleControllerInput.gd:391-398	(unit: Unit) -> void
 _lit_card	func	Scenes/BattleScene/BattleControllerInput.gd:386-388	(card: Card) -> void
 _live_card_uis	func	Scenes/Cards/HandBar.gd:385-391	() -> Array[CardUI]
-_live_uis	func	Scenes/HUD/BattleOverlayController.gd:94-99	(candidates: Array[UnitUI]) -> Array[UnitUI]
+_live_uis	func	Scenes/HUD/BattleOverlayController.gd:100-105	(candidates: Array[UnitUI]) -> Array[UnitUI]
 _living_enemy_ids	func	Managers/TelemetryManager.gd:658-663	(state: GameState) -> Array
 _load_and_bump_run_number	func	Managers/TelemetryManager.gd:690-706	() -> int
 _load_battle_scene	func	GDTest/BattleEndTest.gd:622-628	() -> BattleScene
@@ -2911,10 +3001,10 @@ _load_catalog	func	Core/Localization/TranslationLoader.gd:81-89	static (path: St
 _load_face	func	Tools/gen_ui_theme.gd:129-133	(path: String) -> FontFile
 _load_or_create_player_id	func	Managers/TelemetryManager.gd:666-680	() -> String
 _load_unit_texture	func	Scenes/BattleUnit/UnitUI.gd:829-839	(target_sprite: Control, unit_display_name: String) -> void
-_localized	func	Skills/SkillPreviewFormatter.gd:236-239	static (skill: SkillData, suffix: String, english: String) -> String
+_localized	func	Skills/SkillPreviewFormatter.gd:242-245	static (skill: SkillData, suffix: String, english: String) -> String
 _lock_reason	func	Scenes/HUD/ControllerTabView.gd:315-316	() -> String
 _locked	func	Scenes/HUD/ControllerTabView.gd:376-379	() -> bool
-_log_status_event	func	Managers/GameManager.gd:785-821	(unit: Unit, event: Dictionary) -> void
+_log_status_event	func	Managers/GameManager.gd:769-805	(unit: Unit, event: Dictionary) -> void
 _lookup_index	func	Scenes/HUD/TooltipIconCatalog.gd:277-282	(index: Dictionary[String, TooltipIconEntry], key: String) -> TooltipIconEntry
 _luminance	func	Tools/FontProbe.gd:394-395	(color: Color) -> float
 _make_ally	func	GDTest/AllyKitTest.gd:21-24	(skill1: SkillData = null, skill2: SkillData = null, ult: SkillData = null, shield: int = 0) -> Unit
@@ -2986,7 +3076,7 @@ _make_row	func	Scenes/HUD/DebugMenuPopup.gd:653-658	() -> GridContainer
 _make_scene_root	func	GDTest/BattleOverlayControllerTest.gd:13-23	() -> Node
 _make_section	func	Scenes/HUD/DebugMenuPopup.gd:649-650	(text: String) -> Label
 _make_separator	func	Scenes/HUD/SkillTooltipPopup.gd:103-108	(alpha: float) -> ColorRect
-_make_shard	func	Scenes/BattleUnit/UnitHealthBar.gd:333-367	(rng: RandomNumberGenerator, row: int, col: int, cell: Vector2, center: Vector2, half_w: float) -> Dictionary
+_make_shard	func	Scenes/BattleUnit/UnitHealthBar.gd:375-409	(rng: RandomNumberGenerator, row: int, col: int, cell: Vector2, center: Vector2, half_w: float) -> Dictionary
 _make_skill	func	GDTest/DebugMenuTest.gd:33-34	() -> SkillData
 _make_skill	func	GDTest/EnemyTurnOverlapTest.gd:31-32	() -> SkillData
 _make_sort_button	func	Scenes/HUD/PileViewerPopup.gd:525-533	(tab: String, key: PileSummary.SortKey) -> Button
@@ -3029,6 +3119,8 @@ _measure	func	Tools/check_navigation.gd:755-777	(entries: Array) -> int
 _measure_case	func	Tools/FontProbe.gd:271-306	(variant: String, target: float) -> ProbeRow
 _measure_trunk_files	func	Tools/review_diff.gd:130-141	(files: Array[Dictionary]) -> PackedStringArray
 _member_doc_fixture	func	GDTest/CodeIndexTest.gd:44-55	() -> String
+_mentioned_ids	func	Skills/KeywordGlossary.gd:174-185	static (text: String) -> PackedStringArray
+_mentions	func	Skills/KeywordGlossary.gd:188-190	static (text: String, alias: String) -> bool
 _mentions_gate	func	Tools/DiffReviewParser.gd:329-337	static (text: String) -> bool
 _menu_open	func	Scenes/BattleScene/BattleControllerInput.gd:143-144	() -> bool
 _merge	func	Scenes/BattleScene/BattleControllerInput.gd:252-265	() -> void
@@ -3110,7 +3202,7 @@ _notification	func	Scenes/HUD/ControllerTabView.gd:94-98	(what: int) -> void
 _notification	func	Scenes/HUD/HotkeysTabView.gd:132-136	(what: int) -> void
 _notification	func	Scenes/HUD/MoxieOrbUI.gd:162-176	(what: int) -> void
 _nuke_skill	func	GDTest/TelemetryTest.gd:141-153	(skill_id: String, target_mode: int, amount: int) -> SkillData
-_num_bb	func	Skills/SkillPreviewFormatter.gd:411-412	static (n: int) -> String
+_num_bb	func	Skills/SkillPreviewFormatter.gd:417-418	static (n: int) -> String
 _number	func	Tools/PlaytestActions.gd:263-270	static (value: Variant) -> float
 _object_bool	func	Scenes/BattleUnit/StatusIconCatalog.gd:245-252	(target: Object, prop_name: String, fallback: bool) -> bool
 _on_accepted	func	Scenes/BattleScene/DisplayOptionBinding.gd:667-668	() -> void
@@ -3164,7 +3256,7 @@ _on_fps_next	func	Scenes/HUD/GraphicsTabView.gd:406-407	() -> void
 _on_fps_prev	func	Scenes/HUD/GraphicsTabView.gd:402-403	() -> void
 _on_fullscreen_toggled	func	Scenes/HUD/GraphicsTabView.gd:350-355	(pressed: bool) -> void
 _on_game_over	func	Managers/AudioManager.gd:373-374	(victory: bool) -> void
-_on_game_over	func	Scenes/HUD/BattleOverlayController.gd:622-632	(_victory: bool) -> void
+_on_game_over	func	Scenes/HUD/BattleOverlayController.gd:641-651	(_victory: bool) -> void
 _on_game_over_drain	func	Scenes/BattleScene/BattleScene.gd:884-886	(_victory: bool) -> void
 _on_graphics_changed	func	Scenes/BattleScene/DisplayOptionBinding.gd:648-658	(snapshot: Dictionary) -> void
 _on_graphics_changed	func	Scenes/HUD/SettingsPopup.gd:805-807	(snapshot: Dictionary) -> void
@@ -3196,9 +3288,9 @@ _on_mute_toggled	func	Scenes/HUD/SoundTabView.gd:294-298	(pressed: bool, bus: St
 _on_mute_unfocused_toggled	func	Scenes/HUD/SoundTabView.gd:307-310	(pressed: bool) -> void
 _on_opened	func	Scenes/BattleScene/DisplayOptionBinding.gd:644-645	() -> void
 _on_opened	func	Scenes/BattleScene/GeneralOptionBinding.gd:115-117	() -> void
-_on_orb_activated	func	Scenes/HUD/BattleOverlayController.gd:607-610	(unit: Unit) -> void
-_on_orb_hover_ended	func	Scenes/HUD/BattleOverlayController.gd:600-604	(_orb: MoxieOrbUI, unit: Unit) -> void
-_on_orb_hover_started	func	Scenes/HUD/BattleOverlayController.gd:586-597	(orb: MoxieOrbUI, unit: Unit) -> void
+_on_orb_activated	func	Scenes/HUD/BattleOverlayController.gd:626-629	(unit: Unit) -> void
+_on_orb_hover_ended	func	Scenes/HUD/BattleOverlayController.gd:619-623	(_orb: MoxieOrbUI, unit: Unit) -> void
+_on_orb_hover_started	func	Scenes/HUD/BattleOverlayController.gd:604-616	(orb: MoxieOrbUI, unit: Unit) -> void
 _on_pool_player_finished	func	Managers/AudioManager.gd:294-295	(player: AudioStreamPlayer) -> void
 _on_popup_closed	func	Scenes/BattleScene/PileViewerBinding.gd:288-290	() -> void
 _on_pressed	func	Scenes/HUD/CanvasDropdown.gd:378-379	() -> void
@@ -3218,7 +3310,7 @@ _on_return_finished	func	Scenes/Cards/CardUI.gd:666-677	(layer: CanvasLayer) -> 
 _on_revert_kept	func	Scenes/BattleScene/DisplayOptionBinding.gd:679-681	() -> void
 _on_revert_pressed	func	Scenes/HUD/DisplayRevertDialog.gd:303-304	() -> void
 _on_revert_reverted	func	Scenes/BattleScene/DisplayOptionBinding.gd:684-692	() -> void
-_on_row_children_changed	func	Scenes/HUD/BattleOverlayController.gd:304-305	(_node: Node) -> void
+_on_row_children_changed	func	Scenes/HUD/BattleOverlayController.gd:315-316	(_node: Node) -> void
 _on_row_pressed	func	Scenes/HUD/CanvasDropdown.gd:382-383	(index: int) -> void
 _on_scale_next	func	Scenes/HUD/AccessibilityTabView.gd:227-228	() -> void
 _on_scale_prev	func	Scenes/HUD/AccessibilityTabView.gd:223-224	() -> void
@@ -3261,18 +3353,18 @@ _on_tile_mouse_entered	func	Scenes/HUD/PileViewerPopup.gd:762-763	(tile: Control
 _on_tile_mouse_exited	func	Scenes/HUD/PileViewerPopup.gd:766-767	(tile: Control) -> void
 _on_turn_started	func	Managers/AudioManager.gd:365-366	(_turn_number: int) -> void
 _on_ultimate_cast	func	Managers/AudioManager.gd:361-362	(_caster: Unit, _skill_name: String) -> void
-_on_ultimate_cast	func	Scenes/HUD/BattleOverlayController.gd:613-616	(caster: Unit, _skill_name: String) -> void
+_on_ultimate_cast	func	Scenes/HUD/BattleOverlayController.gd:632-635	(caster: Unit, _skill_name: String) -> void
 _on_unit_action_pressed	func	Scenes/HUD/DebugMenuPopup.gd:808-814	(command: String, args: Dictionary) -> void
-_on_unit_card_hover_ended	func	Scenes/HUD/BattleOverlayController.gd:565-569	(unit: Unit) -> void
-_on_unit_card_hover_started	func	Scenes/HUD/BattleOverlayController.gd:554-562	(unit: Unit, card: Card, anchor_rect: Rect2) -> void
+_on_unit_card_hover_ended	func	Scenes/HUD/BattleOverlayController.gd:582-586	(unit: Unit) -> void
+_on_unit_card_hover_started	func	Scenes/HUD/BattleOverlayController.gd:570-579	(unit: Unit, card: Card, anchor_rect: Rect2) -> void
 _on_unit_clicked	func	Scenes/BattleScene/BattleScene.gd:433-434	(unit: Unit) -> void
 _on_unit_damaged	func	Scenes/BattleUnit/UnitUI.gd:756-762	(hp_lost: int, shield_lost: int) -> void
 _on_unit_died	func	Managers/AudioManager.gd:357-358	(_target: Unit) -> void
 _on_unit_died	func	Managers/TelemetryManager.gd:786-794	(target: Unit) -> void
 _on_unit_healed	func	Managers/AudioManager.gd:353-354	(_target: Unit, _amount: int) -> void
 _on_unit_healed	func	Managers/TelemetryManager.gd:782-783	(_target: Unit, amount: int) -> void
-_on_unit_intent_hover_ended	func	Scenes/HUD/BattleOverlayController.gd:582-583	(_unit: Unit) -> void
-_on_unit_intent_hover_started	func	Scenes/HUD/BattleOverlayController.gd:572-579	(unit: Unit, anchor_rect: Rect2) -> void
+_on_unit_intent_hover_ended	func	Scenes/HUD/BattleOverlayController.gd:600-601	(_unit: Unit) -> void
+_on_unit_intent_hover_started	func	Scenes/HUD/BattleOverlayController.gd:589-597	(unit: Unit, anchor_rect: Rect2) -> void
 _on_unit_moxie_changed	func	Scenes/BattleUnit/UnitUI.gd:399-404	(_current: int, _maximum: int) -> void
 _on_unit_moxie_changed	func	Scenes/HUD/MoxieOrbUI.gd:286-297	(_cur: int, _max: int) -> void
 _on_unit_statuses_changed	func	Scenes/BattleUnit/UnitUI.gd:698-699	() -> void
@@ -3280,7 +3372,7 @@ _on_viewport_resized	func	Scenes/Cards/CardUI.gd:384-386	() -> void
 _on_viewport_resized	func	Scenes/Cards/ForgePlate.gd:109-111	() -> void
 _on_vsync_next	func	Scenes/HUD/GraphicsTabView.gd:398-399	() -> void
 _on_vsync_prev	func	Scenes/HUD/GraphicsTabView.gd:394-395	() -> void
-_on_wave_or_turn_changed	func	Scenes/HUD/BattleOverlayController.gd:308-309	(_idx: int) -> void
+_on_wave_or_turn_changed	func	Scenes/HUD/BattleOverlayController.gd:319-320	(_idx: int) -> void
 _on_wave_started	func	Managers/AudioManager.gd:369-370	(_wave_index: int) -> void
 _on_wave_started	func	Managers/TelemetryManager.gd:845-846	(wave_index: int) -> void
 _one_monitor	func	GDTest/DisplayModePlanTest.gd:22-24	() -> Array[Rect2i]
@@ -3292,9 +3384,10 @@ _open	func	GDTest/CanvasDropdownPlaytestTest.gd:147-163	() -> BattleScene
 _open	func	GDTest/DisplayDebugPlaytestTest.gd:204-219	() -> BattleScene
 _open	func	GDTest/DisplayRevertPlaytestTest.gd:219-236	() -> BattleScene
 _open	func	GDTest/GeneralTabPlaytestTest.gd:239-258	() -> BattleScene
-_open	func	GDTest/HudTooltipOverlayPlaytestTest.gd:259-274	() -> BattleScene
+_open	func	GDTest/HudTooltipOverlayPlaytestTest.gd:259-275	(extra_flags: Dictionary = {}) -> BattleScene
 _open	func	GDTest/PileViewerPlaytestTest.gd:58-80	(viewer_enabled: bool) -> BattleScene
 _open	func	GDTest/SettingsViewportPlaytestTest.gd:127-143	() -> BattleScene
+_open	func	Scenes/HUD/KeywordTooltipStack.gd:244-254	() -> void
 _open	var	Scenes/HUD/CanvasDropdown.gd:74-74	: bool = false
 _open	var	Scenes/HUD/DisplayRevertDialog.gd:74-74	: bool = false
 _open_accessibility_page	func	GDTest/AccessibilityPlaytestTest.gd:61-73	(scene: BattleScene) -> AccessibilityTabView
@@ -3312,13 +3405,14 @@ _open_settings_master_slider	func	GDTest/HudTooltipOverlayPlaytestTest.gd:228-24
 _open_tab	var	Scenes/BattleScene/PileViewerBinding.gd:62-62	: String = ""
 _open_tween	var	Scenes/HUD/SkillTooltipPopup.gd:29-29	: Tween
 _opened_popup	func	GDTest/AudioSystemTest.gd:95-98	() -> SettingsPopup
+_opponents	func	Scenes/HUD/DamagePreviewBinding.gd:115-116	(state: GameState, unit: Unit) -> Array[Unit]
 _orb_bounds	var	Scenes/HUD/MoxieOrbUI.gd:77-77	: Control
 _orb_for	func	GDTest/BattleScenePlaytestTest.gd:894-899	(scene: BattleScene, unit: Unit) -> Control
 _orb_for	func	Tools/PlaytestRunner.gd:754-759	(unit: Unit) -> Control
 _orb_for	func	Tools/SnapshotRunner.gd:509-513	(scene: BattleScene, unit: Unit) -> MoxieOrbUI
 _orb_for_text	func	Tools/PlaytestRunner.gd:741-751	(text: String) -> Control
 _orbs	func	Tools/SnapshotRunner.gd:500-506	(scene: BattleScene) -> Array[MoxieOrbUI]
-_orbs_by_unit	var	Scenes/HUD/BattleOverlayController.gd:30-30	: Dictionary[Unit, MoxieOrbUI] = {} # Unit -> MoxieOrbUI
+_orbs_by_unit	var	Scenes/HUD/BattleOverlayController.gd:33-33	: Dictionary[Unit, MoxieOrbUI] = {} # Unit -> MoxieOrbUI
 _ordered_record	func	Tools/dataBuilder.gd:537-547	(row: Dictionary, defaults: Dictionary) -> Dictionary
 _orphan_pages	func	Tools/gen_code_index.gd:203-211	(artifacts: Dictionary) -> PackedStringArray
 _output_abs	var	Tools/FontProbe.gd:96-96	: String = ""
@@ -3339,7 +3433,7 @@ _panel	func	GDTest/DebugFlagsTest.gd:18-25	() -> DebugMenuPopup
 _panel	var	Scenes/HUD/CanvasDropdown.gd:69-69	: PanelContainer
 _panel	var	Scenes/HUD/PileViewerPopup.gd:152-152	: PanelContainer
 _panel	var	Tools/FontProbe.gd:97-97	: ColorRect
-_panel_alpha	func	Scenes/HUD/SkillTooltipPopup.gd:260-261	() -> float
+_panel_alpha	func	Scenes/HUD/SkillTooltipPopup.gd:272-273	() -> float
 _panel_box	func	Scenes/HUD/PileViewerPopup.gd:737-747	static () -> StyleBoxFlat
 _panel_rect	func	Tools/FontProbe.gd:311-315	(image: Image) -> Rect2i
 _parse	func	Core/Localization/TranslationLoader.gd:118-152	static (text: String) -> Array[Dictionary]
@@ -3371,10 +3465,10 @@ _path_of	func	Tools/UiInteractionDriver.gd:446-449	(node: Node) -> String
 _payload	var	Scenes/HUD/HudTooltipOverlay.gd:58-58	: String = ""
 _pending	var	Scenes/BattleScene/DisplayScaleKeeper.gd:35-35	: bool = false
 _pending_death_delay	var	Scenes/BattleUnit/SpinePortrait.gd:80-80	: float = -1.0
-_pending_death_timer	var	Scenes/BattleUnit/UnitHealthBar.gd:58-58	: float = -1.0
+_pending_death_timer	var	Scenes/BattleUnit/UnitHealthBar.gd:67-67	: float = -1.0
 _pending_files	var	Managers/TelemetryUploader.gd:128-128	: PackedStringArray = PackedStringArray()
 _pending_hit_delay	var	Scenes/BattleUnit/SpinePortrait.gd:79-79	: float = -1.0
-_pending_hits	var	Scenes/BattleUnit/UnitHealthBar.gd:52-52	: Array[Dictionary] = []
+_pending_hits	var	Scenes/BattleUnit/UnitHealthBar.gd:61-61	: Array[Dictionary] = []
 _pending_intent	var	Scenes/BattleUnit/UnitUI.gd:65-65	: Dictionary = {}
 _pending_revert	var	Scenes/BattleScene/DisplayOptionBinding.gd:108-108	: Dictionary = {}
 _pending_timer	var	Scenes/BattleUnit/UnitStatusStrip.gd:42-42	: float = -1.0
@@ -3388,11 +3482,12 @@ _pick_active	var	Scenes/Cards/HandBar.gd:36-36	: bool = false
 _pick_candidates	func	Scenes/BattleScene/BattleControllerInput.gd:466-469	() -> Array[Card]
 _pick_candidates	var	Scenes/Cards/HandBar.gd:37-37	: Array[Card] = []
 _pick_rate_tasks	func	Tools/TriageParser.gd:169-197	static (report: Dictionary) -> Array[Dictionary]
-_pick_sample_target	func	Skills/SkillPreviewFormatter.gd:404-408	static (caster: Unit, state: GameState) -> Unit
+_pick_sample_target	func	Skills/SkillPreviewFormatter.gd:410-414	static (caster: Unit, state: GameState) -> Unit
 _pick_selectable	var	Scenes/Cards/CardUI.gd:86-86	: bool = false
 _place	func	GDTest/UiInteractionTest.gd:104-106	(control: Control, at: Vector2) -> void
 _place	func	Scenes/HUD/CanvasDropdown.gd:312-329	() -> void
-_place_clause_hint	func	Skills/SkillPreviewFormatter.gd:383-401	static (text: String, token: String, number_bb: String, hint: String) -> String
+_place	func	Scenes/HUD/KeywordTooltipStack.gd:225-241	(callout_rect: Rect2, callout_on_right: bool) -> void
+_place_clause_hint	func	Skills/SkillPreviewFormatter.gd:389-407	static (text: String, token: String, number_bb: String, hint: String) -> String
 _place_near	func	Scenes/HUD/HudTooltipOverlay.gd:192-201	(anchor_rect: Rect2) -> void
 _placeholder	var	Scenes/BattleUnit/UnitStatusStrip.gd:36-36	: Texture2D
 _planned_order	func	GDTest/UiFontCoverageTest.gd:268-272	(locale: String) -> String
@@ -3407,7 +3502,7 @@ _play_skill_animation_for_card	func	Scenes/BattleUnit/UnitUI.gd:533-544	(card: C
 _playable_skill_ids	func	Core/Telemetry/TelemetryDecision.gd:183-189	static (options: Array) -> Array
 _player_action_phase	func	Managers/GameManager.gd:278-348	() -> void
 _player_id_path	var	Managers/TelemetryManager.gd:67-67	: String = PLAYER_ID_PATH
-_player_input_enabled	var	Scenes/HUD/BattleOverlayController.gd:37-37	: bool = false
+_player_input_enabled	var	Scenes/HUD/BattleOverlayController.gd:40-40	: bool = false
 _player_path	var	GDTest/TelemetryConsentTest.gd:33-33	: String = ""
 _point_across	func	Tools/UiInteractionDriver.gd:335-339	(control: Control, ratio: float) -> Vector2
 _point_of	func	Tools/PlaytestRunner.gd:779-783	(text: String) -> Vector2
@@ -3431,9 +3526,14 @@ _press_and_move	func	Tools/UiInteractionDriver.gd:327-332	(from_position: Vector
 _press_slot_key	func	GDTest/BattleScenePlaytestTest.gd:771-772	(scene: BattleScene, action_id: String) -> void
 _press_until_tab	func	GDTest/BattleScenePlaytestTest.gd:736-742	(popup: SettingsPopup, title: String) -> bool
 _presses	func	GDTest/UiInteractionTest.gd:127-130	(button: Button) -> Array[int]
-_prev_target_shield	var	Scenes/BattleUnit/UnitHealthBar.gd:43-43	: float = 0.0
+_prev_target_shield	var	Scenes/BattleUnit/UnitHealthBar.gd:52-52	: float = 0.0
+_preview	var	Scenes/BattleUnit/UnitHealthBar.gd:71-71	: Dictionary = {}
+_preview_badge	var	Scenes/BattleUnit/UnitHealthBar.gd:73-73	: LethalPreviewBadge = LethalPreviewBadge.new()
 _preview_box	func	Scenes/HUD/GeneralTabView.gd:187-197	() -> StyleBoxFlat
+_preview_flag	func	Scenes/BattleUnit/UnitHealthBar.gd:647-652	(key: String) -> bool
+_preview_float	func	Scenes/BattleUnit/UnitHealthBar.gd:655-663	(key: String, fallback: float) -> float
 _preview_gain	var	Scenes/HUD/MoxieOrbUI.gd:97-97	: int = 0
+_preview_pulse	var	Scenes/BattleUnit/UnitHealthBar.gd:72-72	: float = 0.0
 _previous_line	func	Tools/DiffReviewParser.gd:558-562	static (entries: Array, index: int) -> String
 _primary	var	Scenes/HUD/GraphicsTabView.gd:86-86	: int = 0
 _primary_key_of	func	Tools/dataBuilder.gd:379-384	(specs: Array) -> String
@@ -3469,7 +3569,7 @@ _push	func	Tools/UiInteractionDriver.gd:412-429	(event: InputEvent) -> void
 _put_forge_plates_behind_card	func	Scenes/Cards/CardAnimator.gd:542-546	() -> void
 _quarantined_codes	func	GDTest/TelemetryUploaderTest.gd:169-174	(codes: Array[int]) -> Array[int]
 _queue	func	Scenes/BattleScene/DisplayScaleKeeper.gd:87-92	() -> void
-_queue_auto_sync	func	Scenes/HUD/BattleOverlayController.gd:312-316	() -> void
+_queue_auto_sync	func	Scenes/HUD/BattleOverlayController.gd:323-327	() -> void
 _queue_on_monitor_change	func	Scenes/BattleScene/DisplayScaleKeeper.gd:77-82	() -> void
 _quick_cast	var	Core/Input/HotkeySettings.gd:166-166	: Dictionary = {}
 _quick_cast_for	func	Tools/PlaytestRunner.gd:705-708	(action_id: String) -> Control
@@ -3530,7 +3630,7 @@ _ready	func	Scenes/BattleUnit/UnitUI.gd:111-152	() -> void
 _ready	func	Scenes/Cards/CardUI.gd:112-153	() -> void
 _ready	func	Scenes/Cards/ForgePlate.gd:40-50	() -> void
 _ready	func	Scenes/Cards/HandBar.gd:62-70	() -> void
-_ready	func	Scenes/HUD/BattleOverlayController.gd:41-52	() -> void
+_ready	func	Scenes/HUD/BattleOverlayController.gd:44-55	() -> void
 _ready	func	Scenes/HUD/DisplayRevertDialog.gd:93-100	() -> void
 _ready	func	Scenes/HUD/HudTooltipOverlay.gd:69-72	() -> void
 _ready	func	Scenes/HUD/MoxieOrbUI.gd:117-121	() -> void
@@ -3549,8 +3649,8 @@ _ready_hand	func	GDTest/CardMergeAnimationTest.gd:128-135	(bar: HandBar, values:
 _reapply_canvas_contract	func	Scenes/BattleScene/DisplayOptionBinding.gd:560-566	() -> void
 _reason	func	GDTest/TurnLoopTest.gd:350-351	(sink: MemorySink) -> String
 _reason	func	Scenes/HUD/ControllerTabView.gd:351-357	() -> String
-_rebind_uis	func	Scenes/HUD/BattleOverlayController.gd:104-109	(uis: Array[UnitUI]) -> void
-_rebuild_category_icons	func	Scenes/HUD/SkillTooltipPopup.gd:264-282	(categories: PackedStringArray) -> void
+_rebind_uis	func	Scenes/HUD/BattleOverlayController.gd:110-115	(uis: Array[UnitUI]) -> void
+_rebuild_category_icons	func	Scenes/HUD/SkillTooltipPopup.gd:276-294	(categories: PackedStringArray) -> void
 _rebuild_flags	func	Scenes/HUD/DebugMenuPopup.gd:550-565	(snapshot: Dictionary) -> void
 _rebuild_rows	func	Scenes/HUD/CanvasDropdown.gd:270-290	() -> void
 _rebuild_targets	func	Scenes/HUD/DebugMenuPopup.gd:724-738	(targets: Array[Dictionary]) -> void
@@ -3563,7 +3663,7 @@ _recorder	func	GDTest/BattleEndTest.gd:91-92	(manager: GameManager) -> Recording
 _recorder	func	GDTest/CardFlashPolicyTest.gd:40-41	(manager: GameManager) -> RecordingUI
 _recorder	func	GDTest/EnemyTurnOverlapTest.gd:73-74	(manager: GameManager) -> RecordingUI
 _rect_at	func	Core/Graphics/DisplayModePlan.gd:179-182	static (usable_rects: Array[Rect2i], index: int) -> Rect2i
-_rect_texture	func	Scenes/HUD/BattleOverlayController.gd:511-514	(rect: TextureRect) -> Texture2D
+_rect_texture	func	Scenes/HUD/BattleOverlayController.gd:527-530	(rect: TextureRect) -> Texture2D
 _reduce_shield	func	Skills/EffectBlock.gd:358-376	(ctx: SkillContext, targets: Array[Unit], amount: int) -> void
 _refresh	func	Scenes/Cards/CardUI.gd:487-488	() -> void
 _refresh_debug_menu	func	Scenes/BattleScene/BattleScene.gd:749-755	(state: GameState = null) -> void
@@ -3644,17 +3744,18 @@ _reset_hover_immediate	func	Scenes/Cards/CardUI.gd:352-353	() -> void
 _reset_preview	func	Scenes/BattleUnit/UnitUI.gd:483-495	() -> void
 _reset_turn_state	func	Managers/GameManager.gd:179-185	() -> void
 _resolve	func	GDTest/AgentReferenceLibraryTest.gd:76-80	(base_dir: String, target: String) -> String
+_resolve	func	Skills/CombatDamagePreview.gd:179-190	static (action: EffectBlock.Action, row: Dictionary, amount: int) -> void
 _resolve	func	Tools/PlaytestRunner.gd:666-671	(text: String) -> Control
-_resolve_description_lines	func	Skills/SkillPreviewFormatter.gd:194-233	static (skill: SkillData, caster: Unit, initial_val: int, is_merged: bool, state: GameState, tooltip_catalog: TooltipIconCatalog = null, exclude_card: Card = null) -> PackedStringArray
+_resolve_description_lines	func	Skills/SkillPreviewFormatter.gd:200-239	static (skill: SkillData, caster: Unit, initial_val: int, is_merged: bool, state: GameState, tooltip_catalog: TooltipIconCatalog = null, exclude_card: Card = null) -> PackedStringArray
 _resolve_enemy_clear_after_action	func	Managers/GameManager.gd:359-368	() -> bool
-_resolve_enemy_turns	func	Managers/GameManager.gd:610-662	() -> void
+_resolve_enemy_turns	func	Managers/GameManager.gd:594-646	() -> void
 _resolve_enum	func	Core/DataLoader.gd:384-388	static (source_map: Dictionary, key: String, fallback: Variant, context: String) -> Variant
 _resolve_explicit_tokens	func	Scenes/HUD/TooltipIconCatalog.gd:161-191	(text: String, icon_size: int) -> String
 _resolve_hand_bar	func	Scenes/Cards/CardUI.gd:732-735	() -> HandBar
 _resolve_hovered	func	Scenes/HUD/HudTooltipOverlay.gd:179-185	() -> Control
 _resolve_relative	func	Tools/check_navigation.gd:433-441	(from_res_path: String, link: String) -> String
 _resolve_skill	func	Core/DataLoader.gd:410-418	static (entry: Dictionary, slot: String, skills: Dictionary, unit_id: String) -> SkillData
-_resolve_skill	func	Managers/GameManager.gd:574-592	(skill: SkillData, ctx: SkillContext) -> void
+_resolve_skill	func	Managers/GameManager.gd:574-576	(skill: SkillData, ctx: SkillContext) -> void
 _resolve_targets	func	Skills/EffectBlock.gd:116-174	(ctx: SkillContext) -> Array[Unit]
 _resolve_value	func	Skills/EffectBlock.gd:247-249	(ctx: SkillContext) -> int
 _resolve_widget	func	Tools/PlaytestRunner.gd:677-696	(text: String) -> Control
@@ -3663,6 +3764,7 @@ _restore_hover_if_wanted	func	Scenes/Cards/CardUI.gd:414-416	() -> void
 _restore_hover_if_wanted	var	Scenes/Cards/CardAnimator.gd:82-82	: Callable
 _restore_if_unconsumed	func	Scenes/Cards/CardUI.gd:599-605	() -> void
 _restore_keyboard	func	Scenes/BattleScene/DisplayOptionBinding.gd:379-382	() -> void
+_result	func	Skills/CombatDamagePreview.gd:101-112	static (rows: Dictionary[Unit, Dictionary], uncertain: bool) -> Dictionary
 _resync	func	Scenes/BattleScene/DisplayScaleKeeper.gd:95-97	() -> void
 _resyncs	var	GDTest/DisplayScaleKeeperTest.gd:10-10	: int = 0
 _retry_delay	var	Managers/TelemetryUploader.gd:135-135	: float = RETRY_DELAY
@@ -3681,7 +3783,7 @@ _risk_finding	func	Tools/DiffReviewParser.gd:734-739	static (file: Dictionary, o
 _rng	var	Managers/AudioManager.gd:62-62	: RandomNumberGenerator = RandomNumberGenerator.new()
 _rng_calls	func	GDTest/DeterminismTest.gd:179-189	(rel: String, path: String) -> PackedStringArray
 _rng_streams	var	Core/GameState.gd:62-62	: Dictionary = {}
-_roll_enemy_intents	func	Managers/GameManager.gd:597-607	() -> void
+_roll_enemy_intents	func	Managers/GameManager.gd:581-591	() -> void
 _rollout_after	func	Tools/DiffReviewParser.gd:458-466	static (entries: Array, index: int) -> int
 _rollout_findings	func	Tools/DiffReviewParser.gd:428-434	static (files: Array[Dictionary]) -> Array[Dictionary]
 _rollout_value	func	Tools/DiffReviewParser.gd:472-485	static (text: String) -> int
@@ -3689,6 +3791,8 @@ _root	var	Scenes/BattleScene/PileViewerBinding.gd:53-53	: Node
 _roots	var	GDTest/UiInteractionTest.gd:38-38	: Array[Control] = []
 _row	func	GDTest/CardDrawAnimationTest.gd:61-67	(bar: HandBar) -> Array[CardUI]
 _row	func	GDTest/CardMergeAnimationTest.gd:90-96	(bar: HandBar) -> Array[CardUI]
+_row	func	GDTest/CombatDamagePreviewTest.gd:60-69	(result: Dictionary, unit: Unit) -> Dictionary
+_row	func	Skills/CombatDamagePreview.gd:84-96	static (unit: Unit) -> Dictionary
 _row_at	func	Tools/FontProbe.gd:460-464	(variant: String, target: float) -> ProbeRow
 _row_at	func	Tools/dataBuilder.gd:291-298	(grid: Array, row_index: int) -> Array
 _row_box	func	Scenes/HUD/CanvasDropdown.gd:361-373	(state: String) -> StyleBoxFlat
@@ -3707,7 +3811,7 @@ _run	func	GDTest/EffectBlockMessageTest.gd:46-51	(block: EffectBlock, ctx: Skill
 _run	func	GDTest/UnitHealthBarTest.gd:35-38	(bar: UnitHealthBar, unit: Unit, frames: int, delays: Dictionary = {}) -> void
 _run	func	Tools/FontProbe.gd:193-204	() -> void
 _run	func	Tools/simulate_runs.gd:94-101	(seed_value: int) -> BattleSimulator
-_run_auto_sync	func	Scenes/HUD/BattleOverlayController.gd:319-332	() -> void
+_run_auto_sync	func	Scenes/HUD/BattleOverlayController.gd:330-343	() -> void
 _run_benchmark	func	Tools/check_navigation.gd:652-674	() -> void
 _run_consent_gate	func	Scenes/BattleScene/BattleScene.gd:860-868	() -> void
 _run_count_path	func	Managers/TelemetryManager.gd:711-712	() -> String
@@ -3722,7 +3826,7 @@ _run_scenario	func	Tools/PlaytestRunner.gd:505-520	(path: String) -> void
 _run_smoke	func	Tools/PlaytestRunner.gd:143-156	() -> void
 _run_step	func	Tools/PlaytestRunner.gd:530-558	(step: Dictionary) -> void
 _running_seed	var	Tools/simulate_runs.gd:42-42	: int = 0
-_same_units_and_valid_orbs	func	Scenes/HUD/BattleOverlayController.gd:273-281	(old_list: Array[Unit], new_list: Array[Unit]) -> bool
+_same_units_and_valid_orbs	func	Scenes/HUD/BattleOverlayController.gd:284-292	(old_list: Array[Unit], new_list: Array[Unit]) -> bool
 _sample_text	func	GDTest/LanguageSettingsTest.gd:129-137	(locale: String) -> String
 _sample_text	func	Scenes/HUD/GeneralTabView.gd:200-205	(sample: Dictionary, key: String) -> String
 _save_crop	func	Tools/FontProbe.gd:398-409	(region: Image, variant: String, target: float) -> String
@@ -3769,6 +3873,7 @@ _script_record	func	Tools/CodeIndexParser.gd:234-253	static (res_path: String, s
 _seat_above_bottom_left	func	Scenes/HUD/DebugMenuPopup.gd:266-274	() -> void
 _seat_centered	func	Scenes/HUD/SettingsPopup.gd:372-380	() -> void
 _section_box	func	Scenes/HUD/HudOptionsChrome.gd:157-167	static () -> StyleBoxFlat
+_seed_queue	func	Skills/KeywordGlossary.gd:128-137	static (skill: SkillData, is_merged: bool) -> Array[Dictionary]
 _select_card	func	Scenes/BattleScene/BattleControllerInput.gd:218-229	(card: Card) -> void
 _select_card	func	Scenes/BattleScene/BattleHotkeyController.gd:144-151	(card: Card, slot: int) -> void
 _selected_card	var	Scenes/BattleScene/BattleControllerInput.gd:33-33	: Card
@@ -3816,7 +3921,7 @@ _setup_glow_style	func	Scenes/BattleUnit/UnitUI.gd:350-362	() -> void
 _setup_hotkeys	func	Scenes/BattleScene/BattleScene.gd:532-538	() -> void
 _setup_icon_button_hover	func	Scenes/BattleScene/BattleScene.gd:283-285	(button: Button) -> void
 _setup_intent_badge_style	func	Scenes/BattleUnit/UnitUI.gd:237-251	(ult_warning: bool) -> void
-_setup_pile_viewer	func	Scenes/HUD/BattleOverlayController.gd:397-409	() -> void
+_setup_pile_viewer	func	Scenes/HUD/BattleOverlayController.gd:413-425	() -> void
 _setup_result_overlay	func	Scenes/BattleScene/BattleScene.gd:812-827	() -> void
 _setup_settings_menu	func	Scenes/BattleScene/BattleScene.gd:561-585	() -> void
 _setup_telemetry_uploader	func	Scenes/BattleScene/BattleScene.gd:873-879	() -> void
@@ -3824,10 +3929,10 @@ _sfx_cursor	var	Managers/AudioManager.gd:51-51	: int = 0
 _sfx_pool	var	Managers/AudioManager.gd:48-48	: Array[AudioStreamPlayer] = []
 _shader_color	func	GDTest/BattleEndTest.gd:521-527	(node: CanvasItem, param: String) -> Color
 _shared_flow_tex	var	Scenes/HUD/OutlineGlow.gd:18-18	: NoiseTexture2D
-_shatter_shards	var	Scenes/BattleUnit/UnitHealthBar.gd:60-60	: Array[Dictionary] = []
-_shatter_timer	var	Scenes/BattleUnit/UnitHealthBar.gd:59-59	: float = 0.0
+_shatter_shards	var	Scenes/BattleUnit/UnitHealthBar.gd:69-69	: Array[Dictionary] = []
+_shatter_timer	var	Scenes/BattleUnit/UnitHealthBar.gd:68-68	: float = 0.0
 _shield	func	Managers/DebugCommandRunner.gd:336-341	(ui: GameUI, units: Array[Unit], amount: int) -> void
-_shield_flash_timer	var	Scenes/BattleUnit/UnitHealthBar.gd:50-50	: float = 0.0
+_shield_flash_timer	var	Scenes/BattleUnit/UnitHealthBar.gd:59-59	: float = 0.0
 _shield_of	func	GDTest/TurnLoopTest.gd:265-272	(entry: Dictionary, side: String, index: int = 0) -> int
 _shield_skill	func	GDTest/TurnLoopTest.gd:118-125	(amount: int) -> SkillData
 _shift_tab	func	Scenes/HUD/SettingsPopup.gd:497-504	(direction: int) -> void
@@ -3840,14 +3945,18 @@ _shots	var	Tools/PlaytestRunner.gd:63-63	: PackedStringArray = PackedStringArray
 _shots	var	Tools/SnapshotRunner.gd:83-83	: Array[Dictionary] = []
 _should_prompt_consent	func	Scenes/BattleScene/BattleScene.gd:893-898	() -> bool
 _should_show_glow	func	Scenes/HUD/MoxieOrbUI.gd:304-310	() -> bool
+_show_callout	func	Scenes/HUD/BattleOverlayController.gd:654-658	(data: Dictionary, anchor_rect: Rect2) -> void
 _show_fallback	func	Scenes/BattleUnit/SpinePortrait.gd:546-560	(reason: String, is_failure: bool = true) -> void
 _show_instructions	func	Managers/GameManager.gd:258-259	() -> void
 _show_intro_once	func	Managers/GameManager.gd:136-139	() -> void
+_show_keywords	func	Scenes/HUD/BattleOverlayController.gd:661-674	(data: Dictionary) -> void
 _show_sound_page	func	GDTest/HudTooltipOverlayPlaytestTest.gd:247-256	(popup: SettingsPopup) -> bool
 _show_ultimate_callout	func	Scenes/BattleScene/BattleControllerInput.gd:421-427	(slot: int) -> void
 _show_ultimate_callout	func	Scenes/BattleScene/BattleHotkeyController.gd:183-190	(slot: int) -> void
 _show_ultimate_callout	func	Tools/SnapshotRunner.gd:479-484	(scene: BattleScene) -> bool
+_shown	var	Scenes/HUD/DamagePreviewBinding.gd:27-27	: Array[Unit] = []
 _shown_seconds	var	Scenes/HUD/DisplayRevertDialog.gd:78-78	: int = -1
+_side_pool	func	Skills/CombatDamagePreview.gd:149-155	static (block: EffectBlock, caster: Unit, state: GameState) -> Array[Unit]
 _signal_names	func	GDTest/EventBusContractTest.gd:45-59	(path: String) -> PackedStringArray
 _signal_row	func	Tools/check_navigation.gd:505-509	(map_text: String, signal_name: String) -> String
 _signature	func	Scenes/BattleUnit/UnitStatusStrip.gd:130-138	(statuses: Array[Dictionary]) -> String
@@ -3857,7 +3966,9 @@ _singleton_controller_count	func	Core/Input/SteamInputDetector.gd:266-277	static
 _singleton_flag	func	Core/Input/SteamInputDetector.gd:260-263	static (singleton: Object, method: String) -> bool
 _size_text	func	Tools/FontProbe.gd:425-426	(size: Vector2i) -> String
 _sizes	func	GDTest/DisplayOptionBindingTest.gd:167-171	(count: int) -> Array[Vector2i]
+_skill	func	GDTest/CombatDamagePreviewTest.gd:34-48	(base: Array = [], merged: Array = [], mode: SkillData.MergedMode = SkillData.MergedMode.AND_BASE_FIRST) -> SkillData
 _skill	func	GDTest/GameDataValidatorTest.gd:44-56	(effects: Array, extra: Dictionary = {}) -> Dictionary
+_skill	func	GDTest/KeywordGlossaryTest.gd:18-27	(description: String, blocks: Array = []) -> SkillData
 _skill	func	GDTest/TelemetryDecisionTest.gd:11-15	(skill_id: String) -> SkillData
 _skill_hud_active	var	Scenes/BattleUnit/UnitUI.gd:66-66	: bool = false
 _skill_ids	var	Tools/GameDataValidator.gd:87-87	: Dictionary = {}
@@ -3895,19 +4006,20 @@ _source	var	Scenes/HUD/GraphicsTabView.gd:73-73	: GraphicsSettings
 _source	var	Scenes/HUD/HotkeysTabView.gd:117-117	: HotkeySettings
 _spawn_card	func	Scenes/Cards/HandBar.gd:336-357	(card: Card, animate: bool) -> CardUI
 _spawn_custom	func	Managers/DebugCommandRunner.gd:252-261	(state: GameState, ui: GameUI, value: int, tier: int) -> void
-_spawn_orb	func	Scenes/HUD/BattleOverlayController.gd:412-419	(parent: BoxContainer, unit: Unit, code: String, uui: UnitUI = null) -> MoxieOrbUI
+_spawn_orb	func	Scenes/HUD/BattleOverlayController.gd:428-435	(parent: BoxContainer, unit: Unit, code: String, uui: UnitUI = null) -> MoxieOrbUI
 _spawn_random	func	Managers/DebugCommandRunner.gd:240-249	(state: GameState, ui: GameUI, count: int) -> void
 _spawn_wave	func	Managers/GameManager.gd:89-97	(wave_index: int) -> void
 _special_key_label	func	Core/Input/HotkeySettings.gd:481-509	static (code: int) -> String
 _spine	var	Scenes/BattleUnit/SpinePortrait.gd:57-57	: Node2D
 _split_batches	func	Managers/TelemetryUploader.gd:332-349	(events: Array) -> Array
 _spool_dir	var	Managers/TelemetryManager.gd:66-66	: String = DEFAULT_SPOOL_DIR
-_sprite_texture	func	Scenes/HUD/BattleOverlayController.gd:495-508	(sprite: Sprite2D) -> Texture2D
+_sprite_texture	func	Scenes/HUD/BattleOverlayController.gd:511-524	(sprite: Sprite2D) -> Texture2D
 _stagger_style	var	Scenes/BattleUnit/UnitUI.gd:89-89	: StyleBoxEmpty
 _start_brand_pop	func	Scenes/Cards/CardAnimator.gd:549-566	() -> void
 _start_file	func	Tools/DiffReviewParser.gd:495-503	static (header: String, old_path: String) -> Dictionary
 _start_ghost_tween	func	Scenes/HUD/BattleResultOverlay.gd:318-332	() -> void
 _stat	func	GDTest/PileViewerPlaytestTest.gd:105-107	(scene: Node, node_name: String) -> Control
+_state	func	GDTest/CombatDamagePreviewTest.gd:51-57	(enemies: Array) -> GameState
 _state	func	GDTest/DebugCommandRunnerTest.gd:31-37	() -> GameState
 _state	func	GDTest/RunRngTest.gd:26-35	(seed_value: int, streams_on: bool) -> GameState
 _state	func	GDTest/TelemetryDecisionTest.gd:31-42	() -> GameState
@@ -3917,6 +4029,7 @@ _state	func	Scenes/BattleScene/ControllerOptionBinding.gd:115-120	() -> GameStat
 _state	func	Scenes/BattleScene/DisplayOptionBinding.gd:324-327	() -> GameState
 _state	func	Scenes/BattleScene/GeneralOptionBinding.gd:100-105	() -> GameState
 _state	func	Scenes/BattleScene/PileViewerBinding.gd:260-263	() -> GameState
+_state	func	Scenes/HUD/DamagePreviewBinding.gd:129-136	() -> GameState
 _state	var	Managers/TelemetryManager.gd:71-71	: GameState = null
 _state_with_flags	func	GDTest/FeatureFlagsTest.gd:9-18	() -> GameState
 _stats	func	Tools/DiffReviewParser.gd:785-801	static (files: Array[Dictionary], changed: PackedStringArray) -> Dictionary
@@ -3932,10 +4045,10 @@ _steam_ready	var	Core/Input/SteamInputDetector.gd:65-65	: bool = false
 _step_ally	func	Scenes/BattleScene/BattleControllerInput.gd:364-374	(delta: int) -> void
 _step_cancelled_card_drag	func	Tools/PlaytestRunner.gd:414-426	() -> void
 _step_card_merge	func	Tools/PlaytestRunner.gd:429-445	(state: GameState) -> void
-_step_chip_and_cap	func	Scenes/BattleUnit/UnitHealthBar.gd:314-327	(delta: float, max_hp: float) -> void
+_step_chip_and_cap	func	Scenes/BattleUnit/UnitHealthBar.gd:356-369	(delta: float, max_hp: float) -> void
 _step_colorblind	func	Scenes/HUD/AccessibilityTabView.gd:175-180	(direction: int) -> void
 _step_consent_gate	func	Tools/PlaytestRunner.gd:179-186	() -> void
-_step_death_timer	func	Scenes/BattleUnit/UnitHealthBar.gd:193-206	(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> bool
+_step_death_timer	func	Scenes/BattleUnit/UnitHealthBar.gd:235-248	(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> bool
 _step_dice	func	Managers/DebugCommandRunner.gd:225-230	(state: GameState, ui: GameUI, args: Dictionary) -> void
 _step_display_pages	func	Tools/PlaytestRunner.gd:299-366	() -> void
 _step_fps	func	Scenes/HUD/GraphicsTabView.gd:332-337	(direction: int) -> void
@@ -3943,14 +4056,15 @@ _step_hand	func	Scenes/BattleScene/BattleControllerInput.gd:353-359	(delta: int)
 _step_hotkey	func	Tools/PlaytestRunner.gd:369-378	() -> void
 _step_hotkeys_page	func	Tools/PlaytestRunner.gd:381-411	() -> void
 _step_hover_stat	func	Tools/PlaytestRunner.gd:189-207	() -> void
-_step_hp_and_shield	func	Scenes/BattleUnit/UnitHealthBar.gd:286-301	(delta: float) -> void
+_step_hp_and_shield	func	Scenes/BattleUnit/UnitHealthBar.gd:328-343	(delta: float) -> void
 _step_motion	func	Scenes/HUD/MoxieOrbUI.gd:471-491	(delta: float) -> bool
 _step_msaa	func	Scenes/HUD/GraphicsTabView.gd:340-345	(direction: int) -> void
-_step_revival	func	Scenes/BattleUnit/UnitHealthBar.gd:211-223	(unit: Unit) -> void
+_step_preview	func	Scenes/BattleUnit/UnitHealthBar.gd:228-232	(delta: float) -> void
+_step_revival	func	Scenes/BattleUnit/UnitHealthBar.gd:253-265	(unit: Unit) -> void
 _step_scale	func	Scenes/HUD/AccessibilityTabView.gd:183-188	(direction: int) -> void
 _step_settings_tooltip	func	Tools/PlaytestRunner.gd:222-237	(slider: HSlider) -> void
 _step_settings_window	func	Tools/PlaytestRunner.gd:265-296	() -> void
-_step_shatter	func	Scenes/BattleUnit/UnitHealthBar.gd:262-281	(delta: float) -> bool
+_step_shatter	func	Scenes/BattleUnit/UnitHealthBar.gd:304-323	(delta: float) -> bool
 _step_vsync	func	Scenes/HUD/GraphicsTabView.gd:324-329	(direction: int) -> void
 _steps	var	Tools/PlaytestRunner.gd:60-60	: Array[Dictionary] = []
 _stick_latch	var	Scenes/BattleScene/BattleControllerInput.gd:38-38	: String = ""
@@ -3962,6 +4076,7 @@ _stored_percent	func	GDTest/FeatureFlagsTest.gd:148-164	(normalized: Dictionary,
 _strict	var	Tools/validate_gameData.gd:60-60	: bool = false
 _string_field	func	Tools/GameDataValidator.gd:283-293	(source: Dictionary, key: String, context: String, required: bool) -> String
 _strings_of	func	Core/Input/SteamInputDetector.gd:280-290	static (raw: Variant) -> PackedStringArray
+_strip	func	Skills/CombatDamagePreview.gd:210-213	static (row: Dictionary, amount: int) -> void
 _strip_bbcode	func	GDTest/EnemySkillBalanceTest.gd:48-51	static (text: String) -> String
 _style_apply_button	func	Scenes/HUD/SettingsPopup.gd:685-699	() -> void
 _style_card_panel	func	Scenes/Cards/CardUI.gd:261-264	() -> void
@@ -3972,13 +4087,13 @@ _style_sort_button	func	Scenes/HUD/PileViewerPopup.gd:579-593	static (button: Bu
 _style_steam_button	func	Scenes/HUD/ControllerTabView.gd:339-348	(active: bool) -> void
 _submit	func	Scenes/BattleScene/BattleControllerInput.gd:438-440	(action: Dictionary) -> void
 _submit	func	Scenes/BattleScene/BattleHotkeyController.gd:218-220	(action: Dictionary) -> void
-_substitute_arithmetic_tokens	func	Skills/SkillPreviewFormatter.gd:318-333	static (text: String, val: int) -> String
-_substitute_bracket_tokens	func	Skills/SkillPreviewFormatter.gd:339-353	static (text: String, val: int) -> String
-_substitute_half_card_token	func	Skills/SkillPreviewFormatter.gd:301-316	static (text: String, val: int, state: GameState, exclude_card: Card) -> String
-_substitute_highest_card_token	func	Skills/SkillPreviewFormatter.gd:355-367	static (text: String, state: GameState, exclude_card: Card) -> String
-_substitute_shield_token	func	Skills/SkillPreviewFormatter.gd:287-298	static (text: String, val: int, caster: Unit) -> String
-_substitute_tokens	func	Skills/SkillPreviewFormatter.gd:245-274	static (text: String, val: int, state: GameState, blocks: Array[SkillEffect] = [], caster: Unit = null, tooltip_catalog: TooltipIconCatalog = null, icon_size: int = 0, exclude_card: Card = null) -> String
-_substitute_value_phrases	func	Skills/SkillPreviewFormatter.gd:374-380	static (text: String, val: int, primary_computed: int, blocks: Array[SkillEffect]) -> String
+_substitute_arithmetic_tokens	func	Skills/SkillPreviewFormatter.gd:324-339	static (text: String, val: int) -> String
+_substitute_bracket_tokens	func	Skills/SkillPreviewFormatter.gd:345-359	static (text: String, val: int) -> String
+_substitute_half_card_token	func	Skills/SkillPreviewFormatter.gd:307-322	static (text: String, val: int, state: GameState, exclude_card: Card) -> String
+_substitute_highest_card_token	func	Skills/SkillPreviewFormatter.gd:361-373	static (text: String, state: GameState, exclude_card: Card) -> String
+_substitute_shield_token	func	Skills/SkillPreviewFormatter.gd:293-304	static (text: String, val: int, caster: Unit) -> String
+_substitute_tokens	func	Skills/SkillPreviewFormatter.gd:251-280	static (text: String, val: int, state: GameState, blocks: Array[SkillEffect] = [], caster: Unit = null, tooltip_catalog: TooltipIconCatalog = null, icon_size: int = 0, exclude_card: Card = null) -> String
+_substitute_value_phrases	func	Skills/SkillPreviewFormatter.gd:380-386	static (text: String, val: int, primary_computed: int, blocks: Array[SkillEffect]) -> String
 _subtitle_label	var	Scenes/HUD/SkillTooltipPopup.gd:35-35	: Label
 _summary_path	var	Tools/validate_gameData.gd:69-69	: String = ""
 _sweep	func	Tools/simulate_runs.gd:79-91	(seed_value: int, count: int) -> void
@@ -3993,7 +4108,7 @@ _sync_ghost_pivot	func	Scenes/HUD/BattleResultOverlay.gd:359-361	() -> void
 _sync_glow	func	Scenes/HUD/MoxieOrbUI.gd:371-405	() -> void
 _sync_header_lift	func	Scenes/HUD/TelemetryConsentPopup.gd:217-225	() -> void
 _sync_overlay_units	func	Scenes/BattleScene/BattleScene.gd:441-450	() -> void
-_sync_rail	func	Scenes/HUD/BattleOverlayController.gd:119-138	(rail: VBoxContainer, uis: Array[UnitUI], badge_prefix: String, is_enemy: bool) -> void
+_sync_rail	func	Scenes/HUD/BattleOverlayController.gd:125-144	(rail: VBoxContainer, uis: Array[UnitUI], badge_prefix: String, is_enemy: bool) -> void
 _sync_ring_shader	func	Scenes/HUD/MoxieOrbUI.gd:313-368	() -> void
 _sync_screen_size	func	Scenes/HUD/BattleResultOverlay.gd:341-343	() -> void
 _sync_size	func	Scenes/HUD/OutlineGlow.gd:137-139	() -> void
@@ -4033,11 +4148,11 @@ _tabs_of	func	GDTest/SettingsChromePlaytestTest.gd:129-132	(root: Node) -> TabCo
 _tabs_of	func	Tools/PlaytestRunner.gd:770-776	(name: String) -> TabContainer
 _tally	func	Tools/FontProbe.gd:386-391	(step: float, row: ProbeRow) -> void
 _target_entries	var	Scenes/HUD/DebugMenuPopup.gd:143-143	: Array[Dictionary] = []
-_target_hp	var	Scenes/BattleUnit/UnitHealthBar.gd:41-41	: float = 0.0
+_target_hp	var	Scenes/BattleUnit/UnitHealthBar.gd:50-50	: float = 0.0
 _target_labels	var	Scenes/HUD/DebugMenuPopup.gd:145-145	: PackedStringArray = PackedStringArray()
 _target_modes	var	Tools/GameDataValidator.gd:73-73	: PackedStringArray = PackedStringArray()
 _target_selector	var	Scenes/HUD/DebugMenuPopup.gd:132-132	: OptionButton
-_target_shield	var	Scenes/BattleUnit/UnitHealthBar.gd:42-42	: float = 0.0
+_target_shield	var	Scenes/BattleUnit/UnitHealthBar.gd:51-51	: float = 0.0
 _targets	func	GDTest/DebugMenuTest.gd:95-102	() -> Array[Dictionary]
 _targets	func	Managers/DebugCommandRunner.gd:205-220	(state: GameState, args: Dictionary) -> Array[Unit]
 _task	func	Tools/TriageParser.gd:382-399	static (kind: String, severity: String, subject: String, title: String, evidence: PackedStringArray, repro: String, acceptance: String) -> Dictionary
@@ -4057,11 +4172,11 @@ _text_field_focused	func	Scenes/BattleScene/BattleHotkeyController.gd:304-306	()
 _text_of	func	Core/Input/ControllerSettings.gd:368-373	static (source: Dictionary, key: String, fallback: String) -> String
 _text_of	func	Core/Input/HotkeySettings.gd:437-442	static (source: Dictionary, key: String, fallback: String) -> String
 _text_value	func	Core/Input/SteamInputDetector.gd:293-297	static (raw: Variant) -> String
-_texts	func	GDTest/HudTooltipOverlayPlaytestTest.gd:294-302	(slab: Node) -> Array[String]
+_texts	func	GDTest/HudTooltipOverlayPlaytestTest.gd:295-303	(slab: Node) -> Array[String]
 _texts	var	Scenes/HUD/CanvasDropdown.gd:64-64	: PackedStringArray = PackedStringArray()
 _texts	var	Tools/gen_code_index.gd:71-71	: Dictionary = {}
 _texture	func	GDTest/BattleOverlayControllerTest.gd:33-36	(width: int = 8, height: int = 8) -> Texture2D
-_texture_of	func	Scenes/HUD/BattleOverlayController.gd:467-474	(node: Node) -> Texture2D
+_texture_of	func	Scenes/HUD/BattleOverlayController.gd:483-490	(node: Node) -> Texture2D
 _theme	func	GDTest/UiFontCoverageTest.gd:28-31	() -> Theme
 _theme	var	Tools/FontProbe.gd:98-98	: Theme = Theme.new()
 _tick_pending_delays	func	Scenes/BattleUnit/SpinePortrait.gd:445-463	(delta: float) -> void
@@ -4073,6 +4188,7 @@ _tile_tweens	var	Scenes/HUD/PileViewerPopup.gd:166-166	: Dictionary = {}
 _tilt	func	GDTest/CardDrawAnimationTest.gd:87-93	(ui: CardUI, param: StringName) -> float
 _tilt	func	GDTest/CardMergeAnimationTest.gd:119-125	(ui: CardUI, param: StringName) -> float
 _tint	func	Scenes/HUD/MoxieOrbUI.gd:599-600	static (c: Color, a: float) -> Color
+_title	func	Skills/KeywordGlossary.gd:223-226	static (entry: Dictionary, id: String) -> String
 _title	var	Scenes/HUD/BattleResultOverlay.gd:109-109	: Label
 _title_for	func	Core/Graphics/GraphicsSettings.gd:307-312	(titles: Dictionary, key: String) -> String
 _title_ghost	var	Scenes/HUD/BattleResultOverlay.gd:110-110	: Label
@@ -4122,7 +4238,7 @@ _trunk_fixture	func	GDTest/DiffReviewTest.gd:375-384	() -> String
 _trunk_paths	func	Tools/DiffReviewParser.gd:290-296	static (changed: PackedStringArray, options: Dictionary) -> PackedStringArray
 _truthy	func	Scenes/HUD/SettingsPopup.gd:714-724	(raw: Variant) -> bool
 _truthy	func	Scenes/HUD/SoundTabView.gd:271-281	(raw: Variant) -> bool
-_try_advance_wave	func	Managers/GameManager.gd:686-705	() -> bool
+_try_advance_wave	func	Managers/GameManager.gd:670-689	() -> bool
 _try_merge	func	Scenes/BattleScene/BattleHotkeyController.gd:210-215	(first: Card, second: Card) -> void
 _turn_ended	func	GDTest/TelemetryTest.gd:199-204	(sink: MemorySink, turn_number: int) -> Dictionary
 _turn_ended	func	GDTest/TurnLoopTest.gd:328-333	(sink: MemorySink, turn_number: int) -> Dictionary
@@ -4139,6 +4255,7 @@ _ultimate	func	Scenes/BattleScene/BattleControllerInput.gd:268-282	() -> void
 _unescape	func	Core/Localization/TranslationLoader.gd:174-186	static (text: String) -> String
 _unhandled_input	func	Scenes/BattleScene/BattleScene.gd:701-704	(event: InputEvent) -> void
 _unhandled_key_input	func	Scenes/BattleScene/BattleScene.gd:682-698	(event: InputEvent) -> void
+_unit	func	GDTest/CombatDamagePreviewTest.gd:11-18	(max_hp: int = 20, is_ally: bool = true, shield: int = 0) -> Unit
 _unit	func	GDTest/DebugCommandRunnerTest.gd:22-28	(display_name: String, is_enemy: bool, max_hp: int = 20) -> Unit
 _unit	func	GDTest/GameDataValidatorTest.gd:59-70	(is_enemy: bool, skill_id: String, extra: Dictionary = {}) -> Dictionary
 _unit	func	GDTest/TelemetryDecisionTest.gd:18-28	(unit_id: String, is_enemy: bool) -> Unit
@@ -4146,11 +4263,12 @@ _unit	func	GDTest/UnitHealthBarTest.gd:21-27	(max_hp: int = 100, is_ally: bool =
 _unit_keys	var	Tools/GameDataValidator.gd:85-85	: PackedStringArray = PackedStringArray()
 _unit_line	func	Tools/ValidationReporter.gd:149-154	static (message: String, raw_text: Dictionary, paths: Dictionary) -> int
 _unit_ui	func	Scenes/BattleScene/BattleControllerInput.gd:410-418	(unit: Unit) -> UnitUI
+_unit_ui	func	Scenes/HUD/DamagePreviewBinding.gd:119-126	(unit: Unit) -> UnitUI
 _unit_uis	func	Tools/SnapshotRunner.gd:487-496	(scene: BattleScene, allies: bool) -> Array[UnitUI]
 _units	func	GDTest/DataLoaderTest.gd:51-56	() -> Dictionary
-_units_of	func	Scenes/HUD/BattleOverlayController.gd:112-116	(uis: Array[UnitUI]) -> Array[Unit]
+_units_of	func	Scenes/HUD/BattleOverlayController.gd:118-122	(uis: Array[UnitUI]) -> Array[Unit]
 _units_text	func	GDTest/GameDataValidatorTest.gd:678-685	() -> String
-_units_to_ui	var	Scenes/HUD/BattleOverlayController.gd:31-31	: Dictionary[Unit, UnitUI] = {}      # Unit -> UnitUI
+_units_to_ui	var	Scenes/HUD/BattleOverlayController.gd:34-34	: Dictionary[Unit, UnitUI] = {}      # Unit -> UnitUI
 _unquote	func	Core/Localization/TranslationLoader.gd:170-171	static (text: String) -> String
 _unstaged_flags	func	Tools/DiffReviewParser.gd:437-451	static (entries: Array) -> Array[Dictionary]
 _untranslated	func	GDTest/TranslationLoaderTest.gd:169-178	() -> String
@@ -4218,7 +4336,7 @@ _wait_for_player_action	func	GDTest/CanvasDropdownPlaytestTest.gd:178-183	() -> 
 _wait_for_player_action	func	GDTest/DisplayDebugPlaytestTest.gd:270-275	() -> void
 _wait_for_player_action	func	GDTest/DisplayRevertPlaytestTest.gd:270-275	() -> void
 _wait_for_player_action	func	GDTest/GeneralTabPlaytestTest.gd:268-273	() -> void
-_wait_for_player_action	func	GDTest/HudTooltipOverlayPlaytestTest.gd:286-291	() -> void
+_wait_for_player_action	func	GDTest/HudTooltipOverlayPlaytestTest.gd:287-292	() -> void
 _wait_for_player_action	func	GDTest/PileViewerPlaytestTest.gd:95-100	() -> void
 _wait_for_player_action	func	GDTest/SettingsViewportPlaytestTest.gd:158-163	() -> void
 _wait_for_player_action	func	Tools/PlaytestRunner.gd:134-140	(state: GameState) -> bool
@@ -4230,7 +4348,7 @@ _warn_duplicate_id	func	Tools/dataBuilder.gd:418-433	(entry: Dictionary, row_num
 _warn_unknown_keys	func	Tools/GameDataValidator.gd:239-244	(source: Dictionary, known: PackedStringArray, context: String, extra: PackedStringArray) -> void
 _warnings	func	GDTest/GameDataValidatorTest.gd:107-108	(bundle: Dictionary) -> PackedStringArray
 _warnings	var	Tools/validate_gameData.gd:58-58	: PackedStringArray = PackedStringArray()
-_was_dead	var	Scenes/BattleUnit/UnitHealthBar.gd:57-57	: bool = false
+_was_dead	var	Scenes/BattleUnit/UnitHealthBar.gd:66-66	: bool = false
 _was_dead	var	Scenes/HUD/MoxieOrbUI.gd:98-98	: bool = false
 _watch_pivot	func	Scenes/BattleScene/PileViewerBinding.gd:205-210	(stat: Control) -> void
 _watchdog	var	Tools/simulate_runs.gd:41-41	: int = 0
@@ -4256,8 +4374,8 @@ _with_effect	func	GDTest/GameDataValidatorTest.gd:158-165	(patch: Dictionary) ->
 _with_extra_effect	func	GDTest/GameDataValidatorTest.gd:168-174	(effect: Dictionary) -> Dictionary
 _with_skill	func	GDTest/GameDataValidatorTest.gd:126-131	(patch: Dictionary) -> Dictionary
 _with_wave	func	GDTest/GameDataValidatorTest.gd:149-155	(patch: Dictionary) -> Dictionary
-_withheld_hp	var	Scenes/BattleUnit/UnitHealthBar.gd:54-54	: float = 0.0
-_withheld_shield	var	Scenes/BattleUnit/UnitHealthBar.gd:55-55	: float = 0.0
+_withheld_hp	var	Scenes/BattleUnit/UnitHealthBar.gd:63-63	: float = 0.0
+_withheld_shield	var	Scenes/BattleUnit/UnitHealthBar.gd:64-64	: float = 0.0
 _without_holes	func	Core/PileSummary.gd:135-140	static (cards: Array[Card]) -> Array[Card]
 _word	func	Tools/PlaytestActions.gd:280-281	static (words: PackedStringArray, index: int) -> String
 _wrap	func	Scenes/BattleScene/BattleControllerInput.gd:519-522	static (index: int, count: int) -> int
@@ -4491,16 +4609,16 @@ bucket_for	func	Core/FeatureFlags.gd:92-93	static (rollout_key: String, flag_nam
 buff_icons	export	Scenes/BattleUnit/StatusIconCatalog.gd:54-54	: Dictionary[String, Texture2D] = {}   # status_id (String) -> Texture2D
 build	func	Scenes/Cards/CardSurfaceRig.gd:56-99	(host: Control, face: Control, draw_back: bool = true) -> void
 build_ally_context	func	Managers/SkillContextFactory.gd:15-67	static (ally: Unit, card: Card, state: GameState, ui: GameUI, telemetry: TelemetryManager) -> SkillContext
-build_card_on_ally_data	func	Skills/SkillPreviewFormatter.gd:13-74	static (ally: Unit, card: Card, state: GameState, tooltip_catalog: TooltipIconCatalog = null) -> Dictionary
+build_card_on_ally_data	func	Skills/SkillPreviewFormatter.gd:16-78	static (ally: Unit, card: Card, state: GameState, tooltip_catalog: TooltipIconCatalog = null) -> Dictionary
 build_deck	func	Core/GameState.gd:139-157	(decklist: Array = CURRENT_DECKLIST) -> void
 build_enemy_context	func	Managers/SkillContextFactory.gd:74-117	static (enemy: Unit, intent: EnemyIntent, state: GameState, ui: GameUI) -> SkillContext
-build_enemy_intent_data	func	Skills/SkillPreviewFormatter.gd:78-130	static (intent: EnemyIntent, state: GameState, tooltip_catalog: TooltipIconCatalog = null) -> Dictionary
+build_enemy_intent_data	func	Skills/SkillPreviewFormatter.gd:82-135	static (intent: EnemyIntent, state: GameState, tooltip_catalog: TooltipIconCatalog = null) -> Dictionary
 build_face	func	Scenes/Cards/CardFace.gd:57-71	static (p_card: Card) -> Control
 build_icon_tag	func	Scenes/HUD/TooltipIconEntry.gd:106-115	(icon_size: int = 0) -> String
 build_inline	func	Scenes/HUD/TooltipIconEntry.gd:81-82	(matched_text: String, icon_size: int = 0) -> String
 build_inline_with_mode	func	Scenes/HUD/TooltipIconEntry.gd:87-100	(matched_text: String, icon_size: int, mode: DisplayMode) -> String
 build_json_bundle	func	Tools/dataBuilder.gd:104-148	(sheets: Dictionary) -> Dictionary
-build_orb_ultimate_data	func	Skills/SkillPreviewFormatter.gd:134-191	static (unit: Unit, badge_code: String, state: GameState, intent: EnemyIntent = null, tooltip_catalog: TooltipIconCatalog = null) -> Dictionary
+build_orb_ultimate_data	func	Skills/SkillPreviewFormatter.gd:139-197	static (unit: Unit, badge_code: String, state: GameState, intent: EnemyIntent = null, tooltip_catalog: TooltipIconCatalog = null) -> Dictionary
 build_tooltip_content	func	Scenes/HUD/HudTooltip.gd:53-74	static (for_text: String) -> Control
 bundled_paths	func	Core/Localization/FontFallbackPlan.gd:105-106	static () -> PackedStringArray
 bus	export	Core/Audio/AudioCue.gd:16-16	: StringName = &"SFX"
@@ -4531,6 +4649,7 @@ card	var	Skills/SkillContext.gd:13-13	: Card ## Null for enemy skills (they use 
 card_back_logo_texture	func	Scenes/Cards/CardAnimator.gd:222-237	static () -> Texture2D
 card_clicked	signal	Scenes/Cards/HandBar.gd:8-8	(card: Card)
 card_count	export	Skills/EffectBlock.gd:91-91	: int = 1 # For draw_card and auto_top_n
+card_count	func	Scenes/HUD/KeywordTooltipStack.gd:119-120	() -> int
 card_discarded	signal	Managers/EventBus.gd:15-15	(card: Card)
 card_drawn	signal	Managers/EventBus.gd:14-14	(card: Card)
 card_dropped_on_unit	signal	Scenes/BattleUnit/UnitUI.gd:4-4	(card: Card, unit: Unit)
@@ -4558,11 +4677,13 @@ chosen_ultimate	func	Core/Telemetry/TelemetryDecision.gd:135-144	static (action:
 clamp_deadzone	func	Core/Input/ControllerSettings.gd:325-326	static (value: float) -> float
 clamp_origin	func	Core/Graphics/DisplayModePlan.gd:146-155	static (origin: Vector2i, size: Vector2i, usable: Rect2i) -> Vector2i
 clear	func	Scenes/HUD/CanvasDropdown.gd:145-151	() -> void
-clear_enemy_intent_previews	func	Scenes/HUD/BattleOverlayController.gd:168-179	() -> void
+clear	func	Scenes/HUD/DamagePreviewBinding.gd:76-83	() -> void
+clear_damage_preview	func	Scenes/BattleUnit/UnitHealthBar.gd:216-218	() -> void
+clear_enemy_intent_previews	func	Scenes/HUD/BattleOverlayController.gd:174-185	() -> void
 clear_intent	func	Scenes/BattleUnit/UnitUI.gd:318-337	(animated: bool = false) -> void
 clear_merge_plates	func	Scenes/Cards/CardAnimator.gd:434-438	() -> void
 clear_moxie	func	Core/Unit.gd:128-133	() -> void
-clear_pending_hits	func	Scenes/BattleUnit/UnitHealthBar.gd:162-165	() -> void
+clear_pending_hits	func	Scenes/BattleUnit/UnitHealthBar.gd:177-180	() -> void
 clear_selection	func	Scenes/BattleScene/BattleControllerInput.gd:88-97	() -> void
 clear_selection	func	Scenes/BattleScene/BattleHotkeyController.gd:51-58	() -> void
 clear_selection	func	Scenes/BattleScene/ControllerOptionBinding.gd:110-111	() -> void
@@ -4584,6 +4705,7 @@ close_if_open	func	Scenes/BattleScene/PileViewerBinding.gd:121-125	() -> bool
 close_menu	func	Scenes/HUD/DebugMenuPopup.gd:223-225	() -> void
 close_popup	func	Scenes/HUD/PileViewerPopup.gd:317-321	() -> void
 closed	signal	Scenes/HUD/PileViewerPopup.gd:28-28	
+collect	func	Skills/KeywordGlossary.gd:91-115	static (skill: SkillData, is_merged: bool, catalog: TooltipIconCatalog = null) -> Array[Dictionary]
 collect	func	Tools/TriageParser.gd:52-66	static (report: Dictionary, markers: Array[Dictionary], ratchet_warnings: PackedStringArray) -> Array[Dictionary]
 collect_allowlists	func	Tools/GameDataValidator.gd:224-236	() -> void
 collect_keys	func	Tools/CodeIndexParser.gd:834-847	static (values: Array, depth: int) -> PackedStringArray
@@ -4645,6 +4767,7 @@ cycle_msaa	func	Core/Graphics/GraphicsSettings.gd:229-230	(direction: int) -> vo
 cycle_scale	func	Core/Accessibility/AccessibilitySettings.gd:168-172	(direction: int) -> void
 cycle_vsync	func	Core/Graphics/GraphicsSettings.gd:219-220	(direction: int) -> void
 damage_dealt	signal	Managers/EventBus.gd:20-20	(source: Unit, target: Unit, amount: int, hp_lost: int)
+damage_preview	var	Scenes/HUD/BattleOverlayController.gd:31-31	: DamagePreviewBinding = DamagePreviewBinding.new()
 damaged	signal	Core/Unit.gd:7-7	(hp_lost: int, shield_lost: int)
 data	var	Core/Unit.gd:59-59	: UnitData
 db	func	Core/DataLoader.gd:88-103	static () -> GameDatabase
@@ -4717,7 +4840,8 @@ drag_slider_to	func	Tools/UiInteractionDriver.gd:244-254	(slider: Range, ratio: 
 drag_started	signal	Scenes/Cards/HandBar.gd:6-6	(card: Card)
 drain	func	Managers/TelemetryUploader.gd:216-225	() -> void
 drain_finished	signal	Managers/TelemetryUploader.gd:32-32	(sent: int, failed: int, rejected: int)
-draw	func	Scenes/BattleUnit/UnitHealthBar.gd:113-122	(canvas: Control, unit: Unit) -> void
+draw	func	Scenes/BattleUnit/LethalPreviewBadge.gd:37-57	static (canvas: Control, inner: Rect2, row: Dictionary) -> void
+draw	func	Scenes/BattleUnit/UnitHealthBar.gd:127-137	(canvas: Control, unit: Unit) -> void
 draw_cards_to_limit	func	Core/GameState.gd:191-197	(hand_limit: int = -1) -> Array[Card]
 draw_n_cards	func	Core/GameState.gd:170-187	(count: int) -> Array[Card]
 ease_in_out_cubic	func	Scenes/Cards/CardAnimator.gd:464-468	static (x: float) -> float
@@ -4773,6 +4897,7 @@ finish_merge_immediate	func	Scenes/Cards/CardAnimator.gd:374-378	() -> void
 fit_in_monitor	func	Core/Graphics/DisplayModePlan.gd:125-134	static (wanted: Vector2i, usable: Rect2i) -> Vector2i
 fixed_amount	export	Skills/EffectBlock.gd:98-98	: int = 0
 fixed_seed_override	export	Scenes/BattleScene/BattleScene.gd:20-20	: int = 0
+flag_of	func	Scenes/BattleUnit/LethalPreviewBadge.gd:62-67	static (row: Dictionary, key: String) -> bool
 flag_overrides	export	Scenes/BattleScene/BattleScene.gd:49-49	: Dictionary = {}
 flag_report	func	Core/GameState.gd:665-676	() -> Dictionary
 flags	export	Data/gameDatabase.gd:18-18	: Dictionary = {}
@@ -4819,8 +4944,10 @@ game_state	var	Skills/SkillContext.gd:15-15	: GameState
 game_version	var	Managers/TelemetryManager.gd:56-56	: String = ""
 general_options	var	Scenes/BattleScene/BattleScene.gd:102-102	: GeneralOptionBinding = GeneralOptionBinding.new()
 general_view	var	Scenes/HUD/SettingsPopup.gd:140-140	: GeneralTabView
-get_active_categories	func	Skills/SkillData.gd:37-50	(is_merged: bool) -> PackedStringArray
+get_active_categories	func	Skills/SkillData.gd:57-70	(is_merged: bool) -> PackedStringArray
+get_active_effects	func	Skills/SkillData.gd:39-53	(is_merged: bool) -> Array[SkillEffect]
 get_button	func	Core/Input/ControllerSettings.gd:168-169	(action_id: String) -> JoyButton
+get_callout_rect	func	Scenes/HUD/SkillTooltipPopup.gd:235-236	() -> Rect2
 get_canvas_group	func	Scenes/BattleUnit/SpinePortrait.gd:623-624	() -> CanvasGroup
 get_description	func	Skills/EffectBlock.gd:594-630	() -> String
 get_description	func	Skills/SkillEffect.gd:15-16	() -> String
@@ -4834,6 +4961,7 @@ get_item_metadata	func	Scenes/HUD/CanvasDropdown.gd:180-183	(index: int) -> Vari
 get_item_text	func	Scenes/HUD/CanvasDropdown.gd:165-168	(index: int) -> String
 get_key	func	Core/Input/HotkeySettings.gd:178-179	(action_id: String) -> Key
 get_keyword_keys	func	Scenes/HUD/TooltipIconEntry.gd:65-77	() -> PackedStringArray
+get_keyword_stack	func	Scenes/HUD/BattleOverlayController.gd:212-213	() -> KeywordTooltipStack
 get_label	func	Scenes/HUD/TooltipIconEntry.gd:57-61	() -> String
 get_living_allies	func	Core/GameState.gd:465-471	() -> Array[Unit]
 get_living_enemies	func	Core/GameState.gd:472-478	() -> Array[Unit]
@@ -4842,7 +4970,7 @@ get_merge_error	func	Core/GameState.gd:496-530	(a: Card, b: Card) -> String
 get_player_action	func	Core/GameUI.gd:82-86	(_state: GameState) -> Dictionary
 get_player_action	func	Scenes/BattleScene/BattleScene.gd:331-352	(state: GameState) -> Dictionary
 get_skill	func	Data/gameDatabase.gd:31-35	(id: String) -> SkillData
-get_skill_tooltip	func	Scenes/HUD/BattleOverlayController.gd:201-202	() -> SkillTooltipPopup
+get_skill_tooltip	func	Scenes/HUD/BattleOverlayController.gd:207-208	() -> SkillTooltipPopup
 get_status_count	func	Core/Unit.gd:245-249	(status_id: String) -> int
 get_status_icon	func	Scenes/BattleUnit/StatusIconCatalog.gd:76-84	(status_id: String) -> Texture2D
 get_suffix	func	Core/Card.gd:25-31	() -> String
@@ -4864,6 +4992,7 @@ handle_event	func	Scenes/BattleScene/BattleControllerInput.gd:114-123	(event: In
 handle_event	func	Scenes/BattleScene/ControllerOptionBinding.gd:102-105	(event: InputEvent) -> bool
 handle_key	func	Scenes/BattleScene/BattleHotkeyController.gd:78-91	(event: InputEventKey) -> bool
 has_animation	func	Scenes/BattleUnit/SpinePortrait.gd:345-355	(anim_name: StringName) -> bool
+has_damage_preview	func	Scenes/BattleUnit/UnitHealthBar.gd:222-223	() -> bool
 has_declaration_before	func	Tools/CodeIndexParser.gd:582-592	static (lines: PackedStringArray, index: int) -> bool
 has_entry	func	Scenes/HUD/TooltipIconCatalog.gd:88-89	(id_key: String) -> bool
 has_findings	func	Tools/DiffReviewParser.gd:224-226	static (result: Dictionary) -> bool
@@ -4877,9 +5006,11 @@ header_end_index	func	Tools/CodeIndexParser.gd:565-577	static (lines: PackedStri
 header_label	var	Scenes/HUD/TelemetryConsentPopup.gd:74-74	: Label
 header_summary	func	Tools/CodeIndexParser.gd:595-604	static (lines: PackedStringArray, header_end: int) -> String
 heal	func	Core/Unit.gd:175-179	(amount: int) -> int
+health_bar	var	Scenes/BattleUnit/UnitUI.gd:103-103	: UnitHealthBar = UnitHealthBar.new()
 health_bar_canvas	onready	Scenes/BattleUnit/UnitUI.gd:79-79	: Control
 health_shield_container	onready	Scenes/BattleUnit/UnitUI.gd:80-80	: Control
 hide_callout	func	Scenes/HUD/SkillTooltipPopup.gd:228-230	() -> void
+hide_keywords	func	Scenes/HUD/KeywordTooltipStack.gd:107-110	() -> void
 hide_tooltip	func	Scenes/HUD/HudTooltipOverlay.gd:134-138	() -> void
 high_contrast_check	var	Scenes/HUD/AccessibilityTabView.gd:45-45	: CheckBox
 high_contrast_text	var	Core/Accessibility/AccessibilityProfile.gd:37-37	: bool = false
@@ -4910,6 +5041,7 @@ icon_catalog	export	Scenes/BattleScene/BattleScene.gd:4-4	: CardIconCatalog
 icon_catalog	export	Scenes/BattleUnit/UnitUI.gd:26-26	: CardIconCatalog
 icon_catalog	export	Scenes/Cards/CardUI.gd:71-71	: CardIconCatalog
 icon_catalog	var	Scenes/HUD/BattleOverlayController.gd:11-11	: CardIconCatalog
+icon_catalog	var	Scenes/HUD/KeywordTooltipStack.gd:47-47	: TooltipIconCatalog
 icon_catalog	var	Scenes/HUD/SkillTooltipPopup.gd:24-24	: CardIconCatalog
 icon_row	onready	Scenes/Cards/CardUI.gd:105-105	: HBoxContainer
 icon_size_override	export	Scenes/HUD/TooltipIconEntry.gd:37-37	: int = 0
@@ -4946,6 +5078,7 @@ is_active	func	Core/FeatureFlags.gd:137-138	static (flags: Dictionary, flag_name
 is_active	func	Core/Input/SteamInputDetector.gd:94-95	static (status: Dictionary) -> bool
 is_active	func	Scenes/HUD/ColorblindOverlay.gd:49-50	() -> bool
 is_ally	var	Core/Unit.gd:68-68	: bool = true
+is_arrow_on_left	func	Scenes/HUD/SkillTooltipPopup.gd:241-242	() -> bool
 is_awaiting_player_action	func	Scenes/BattleScene/BattleScene.gd:528-529	() -> bool
 is_bindable	func	Core/Input/ControllerSettings.gd:314-315	static (button: JoyButton) -> bool
 is_bindable	func	Core/Input/HotkeySettings.gd:350-353	static (keycode: Key) -> bool
@@ -4987,6 +5120,7 @@ is_open	func	Scenes/HUD/CanvasDropdown.gd:211-212	() -> bool
 is_open	func	Scenes/HUD/DebugMenuPopup.gd:215-216	() -> bool
 is_open	func	Scenes/HUD/DisplayRevertDialog.gd:136-137	() -> bool
 is_open	func	Scenes/HUD/HudTooltipOverlay.gd:142-143	() -> bool
+is_open	func	Scenes/HUD/KeywordTooltipStack.gd:114-115	() -> bool
 is_open	func	Scenes/HUD/PileViewerPopup.gd:312-313	() -> bool
 is_open	func	Scenes/HUD/SettingsPopup.gd:303-304	() -> bool
 is_open	func	Scenes/HUD/TelemetryConsentPopup.gd:129-130	() -> bool
@@ -4998,6 +5132,7 @@ is_resource_path_char	func	Tools/CodeIndexParser.gd:790-791	static (character: S
 is_selection_active	func	Scenes/BattleScene/BattleControllerInput.gd:56-57	() -> bool
 is_selection_active	func	Scenes/BattleScene/BattleHotkeyController.gd:39-40	() -> bool
 is_showing	func	Scenes/HUD/BattleResultOverlay.gd:192-193	() -> bool
+is_showing	func	Scenes/HUD/DamagePreviewBinding.gd:87-88	() -> bool
 is_silent	func	Core/Audio/AudioCue.gd:33-34	() -> bool
 is_skill_animation	func	Scenes/BattleUnit/SpinePortrait.gd:610-615	(anim_name: StringName) -> bool
 is_steam_ready	func	Core/Input/SteamInputDetector.gd:114-115	static () -> bool
@@ -5016,6 +5151,7 @@ keys_of	func	Tools/CodeIndexParser.gd:851-855	static (raw_keys: Array) -> Packed
 keyword_color	export	Scenes/HUD/TooltipIconEntry.gd:30-30	: Color = Color("#FBBF24")
 kill_hover_tween	func	Scenes/Cards/CardAnimator.gd:196-199	() -> void
 kill_merge_tween	func	Scenes/Cards/CardAnimator.gd:383-386	() -> void
+label	func	Scenes/BattleUnit/LethalPreviewBadge.gd:26-32	static (row: Dictionary) -> String
 language_changed	signal	Scenes/HUD/GeneralTabView.gd:21-21	(locale: String)
 language_changed	signal	Scenes/HUD/SettingsPopup.gd:83-83	(locale: String)
 language_dropdown	var	Scenes/HUD/GeneralTabView.gd:48-48	: CanvasDropdown
@@ -5116,6 +5252,7 @@ mute_unfocused_toggled	signal	Scenes/HUD/SettingsPopup.gd:55-55	(muted: bool)
 mute_unfocused_toggled	signal	Scenes/HUD/SoundTabView.gd:23-23	(muted: bool)
 mute_when_unfocused	var	Core/Audio/AudioSettings.gd:58-58	: bool = false
 name_label	onready	Scenes/BattleUnit/UnitUI.gd:86-86	: Label
+names_status	func	Skills/KeywordGlossary.gd:120-121	static (text: String, status_id: String) -> bool
 nav_action_for_axis	func	Core/Input/ControllerSettings.gd:221-237	(event: InputEventJoypadMotion, deadzone: float = -1.0) -> String
 needs_prompt	func	Core/Telemetry/TelemetryConsent.gd:81-82	() -> bool
 needs_ui_proof	func	Tools/DiffReviewFormatter.gd:127-132	static (changed: PackedStringArray) -> bool
@@ -5234,10 +5371,16 @@ press_joy_button	func	Tools/UiInteractionDriver.gd:128-130	(button: JoyButton, d
 press_key	func	Tools/UiInteractionDriver.gd:110-112	(keycode: Key) -> void
 press_physical_key	func	Tools/UiInteractionDriver.gd:120-122	(physical: Key, shift_held: bool = false) -> void
 pressed	signal	Scenes/HUD/BattleResultPrompt.gd:12-12	
+preview	func	Skills/CombatDamagePreview.gd:23-59	static (skill: SkillData, caster: Unit, card_val: int, is_merged: bool, state: GameState, targets: Array[Unit]) -> Dictionary
 preview_body	var	Scenes/HUD/GeneralTabView.gd:52-52	: RichTextLabel
+preview_card	func	Scenes/HUD/DamagePreviewBinding.gd:42-48	(unit: Unit, card: Card) -> bool
+preview_card	func	Skills/CombatDamagePreview.gd:63-70	static (skill: SkillData, caster: Unit, card: Card, state: GameState, targets: Array[Unit]) -> Dictionary
 preview_heading	var	Scenes/HUD/GeneralTabView.gd:50-50	: Label
+preview_intent	func	Scenes/HUD/DamagePreviewBinding.gd:67-72	(intent: EnemyIntent) -> bool
+preview_intent	func	Skills/CombatDamagePreview.gd:74-79	static (intent: EnemyIntent, state: GameState, targets: Array[Unit]) -> Dictionary
 preview_note	var	Scenes/HUD/GeneralTabView.gd:54-54	: Label
 preview_tags	var	Scenes/HUD/GeneralTabView.gd:51-51	: Label
+preview_ultimate	func	Scenes/HUD/DamagePreviewBinding.gd:52-63	(unit: Unit) -> bool
 primary_screen	func	Scenes/BattleScene/DisplayWindowBackend.gd:53-56	() -> int
 probe	func	Core/Input/SteamInputDetector.gd:120-140	static () -> Dictionary
 quad	var	Scenes/Cards/CardSurfaceRig.gd:40-40	: TextureRect
@@ -5257,9 +5400,9 @@ read_all	func	Core/Telemetry/JsonlFileSink.gd:75-90	() -> Array
 read_sheets	func	Tools/xlsx_reader.gd:24-46	static (path: String) -> Dictionary
 readouts	var	Scenes/HUD/SoundTabView.gd:57-57	: Dictionary = {}
 ready_glow_preset	export	Scenes/HUD/MoxieOrbUI.gd:71-71	: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE
-rebuild_for_units	func	Scenes/HUD/BattleOverlayController.gd:74-89	(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> void
+rebuild_for_units	func	Scenes/HUD/BattleOverlayController.gd:80-95	(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> void
 recalculate	func	Core/EnemyIntent.gd:17-20	() -> void
-record_damage	func	Scenes/BattleUnit/UnitHealthBar.gd:147-157	(hp_lost: int, shield_lost: int, delay: float) -> bool
+record_damage	func	Scenes/BattleUnit/UnitHealthBar.gd:162-172	(hp_lost: int, shield_lost: int, delay: float) -> bool
 record_draft_decision	func	Managers/TelemetryManager.gd:471-503	(category: String, offered_ids: Array[String], picked_id: String, state: GameState) -> void
 record_turn_ended	func	Managers/TelemetryManager.gd:291-305	(state: GameState) -> void
 record_turn_started	func	Managers/TelemetryManager.gd:263-283	(state: GameState, intents: Array[EnemyIntent], dice_sides: int) -> void
@@ -5287,7 +5430,7 @@ refresh	func	Scenes/HUD/PileViewerPopup.gd:227-236	(deck: Array[Card], discard: 
 refresh	func	Scenes/HUD/SettingsPopup.gd:215-218	(snapshot: Dictionary) -> void
 refresh	func	Scenes/HUD/SoundTabView.gd:79-83	(snapshot: Dictionary) -> void
 refresh_accessibility	func	Scenes/BattleUnit/UnitUI.gd:257-262	() -> void
-refresh_accessibility	func	Scenes/HUD/BattleOverlayController.gd:208-214	() -> void
+refresh_accessibility	func	Scenes/HUD/BattleOverlayController.gd:219-225	() -> void
 refresh_accessibility	func	Scenes/HUD/MoxieOrbUI.gd:277-283	() -> void
 refresh_accessibility	func	Scenes/HUD/SettingsPopup.gd:255-258	(settings: AccessibilitySettings) -> void
 refresh_controller	func	Scenes/HUD/SettingsPopup.gd:231-234	(settings: ControllerSettings, steam_status: Dictionary) -> void
@@ -5312,7 +5455,7 @@ request_action	func	Scenes/BattleUnit/SpinePortrait.gd:149-182	(anim_name: Strin
 reset	func	Core/Accessibility/AccessibilityProfile.gd:53-57	static () -> void
 reset	func	Core/Localization/TranslationLoader.gd:75-77	static () -> void
 reset	func	Core/Telemetry/TelemetryConsent.gd:100-105	() -> void
-reset	func	Scenes/BattleUnit/UnitHealthBar.gd:127-141	(unit: Unit) -> void
+reset	func	Scenes/BattleUnit/UnitHealthBar.gd:142-156	(unit: Unit) -> void
 reset	func	Scenes/BattleUnit/UnitStatusStrip.gd:56-60	() -> void
 reset	func	Tools/GameDataValidator.gd:124-134	() -> void
 reset_hover_immediate	func	Scenes/Cards/CardAnimator.gd:184-192	() -> void
@@ -5351,7 +5494,7 @@ result_overlay	var	Scenes/BattleScene/BattleScene.gd:75-75	: BattleResultOverlay
 result_request	var	Managers/DebugCommandRunner.gd:50-50	: int = RESULT_NONE
 resync	func	Scenes/BattleScene/DisplayOptionBinding.gd:237-252	() -> void
 resync_requested	signal	Scenes/BattleScene/DisplayScaleKeeper.gd:23-23	
-retreat_for_result	func	Scenes/HUD/BattleOverlayController.gd:185-196	() -> void
+retreat_for_result	func	Scenes/HUD/BattleOverlayController.gd:191-202	() -> void
 retry_after_from	func	Managers/TelemetryUploader.gd:251-263	(headers: PackedStringArray) -> float
 retry_jitter	var	Managers/TelemetryUploader.gd:104-104	: float = RETRY_JITTER
 retry_later	func	Managers/TelemetryUploader.gd:235-240	(min_delay: float = 0.0) -> void
@@ -5414,6 +5557,7 @@ set_bus_muted	func	Core/Audio/AudioSettings.gd:116-119	(bus: String, muted: bool
 set_centre	func	Scenes/Cards/ForgePlate.gd:77-78	(target_centre: Vector2) -> void
 set_content_aspect	func	Scenes/BattleScene/DisplayWindowBackend.gd:210-213	(window: Window, aspect: String) -> void
 set_custom_flow_texture	func	Scenes/HUD/OutlineGlow.gd:187-189	(tex: Texture2D) -> void
+set_damage_preview	func	Scenes/BattleUnit/UnitHealthBar.gd:211-212	(preview: Dictionary) -> void
 set_dead	func	Scenes/BattleUnit/SpinePortrait.gd:421-439	(value: bool) -> void
 set_dice_progression	func	Core/GameState.gd:158-159	(prog: Array[int]) -> void
 set_display_pages_visible	func	Scenes/HUD/SettingsPopup.gd:270-272	(is_visible: bool) -> void
@@ -5441,7 +5585,7 @@ set_oversampling	func	Scenes/BattleScene/DisplayWindowBackend.gd:226-229	(window
 set_passthrough	func	Scenes/Cards/CardFace.gd:135-141	static (control: Control) -> void
 set_pick_candidates	func	Scenes/Cards/HandBar.gd:76-82	(candidates: Array[Card], active: bool) -> void
 set_pick_selectable	func	Scenes/Cards/CardUI.gd:184-190	(active: bool) -> void
-set_player_turn_interactive	func	Scenes/HUD/BattleOverlayController.gd:142-149	(enabled: bool) -> void
+set_player_turn_interactive	func	Scenes/HUD/BattleOverlayController.gd:148-155	(enabled: bool) -> void
 set_portrait	func	Scenes/HUD/MoxieOrbUI.gd:221-248	(tex: Texture2D = null) -> void
 set_position	func	Scenes/BattleScene/DisplayWindowBackend.gd:192-195	(position: Vector2i) -> void
 set_preview_gain	func	Scenes/HUD/MoxieOrbUI.gd:251-257	(amount: int) -> void
@@ -5478,7 +5622,8 @@ setup	func	Scenes/BattleScene/PileViewerBinding.gd:73-102	(root: Node, deck_stat
 setup	func	Scenes/BattleUnit/UnitUI.gd:173-199	(p_unit: Unit, p_card_catalog: CardIconCatalog, p_status_catalog: StatusIconCatalog = null) -> void
 setup	func	Scenes/Cards/CardUI.gd:481-484	(p_card: Card, p_hand_bar: HandBar = null) -> void
 setup	func	Scenes/Cards/ForgePlate.gd:65-72	(face: Control) -> void
-setup	func	Scenes/HUD/BattleOverlayController.gd:55-70	(p_game_manager: Node, p_icon_catalog: CardIconCatalog, p_tooltip_icon_catalog: TooltipIconCatalog = null) -> void
+setup	func	Scenes/HUD/BattleOverlayController.gd:58-76	(p_game_manager: Node, p_icon_catalog: CardIconCatalog, p_tooltip_icon_catalog: TooltipIconCatalog = null) -> void
+setup	func	Scenes/HUD/DamagePreviewBinding.gd:35-37	(p_unit_ui_lookup: Callable, p_state_lookup: Callable) -> void
 setup_game	func	Managers/GameManager.gd:63-87	(ally_data: Array[UnitData], wave_defs: Array, p_ui: GameUI, config: Dictionary = {}) -> void
 shader_mode	func	Core/Accessibility/AccessibilitySettings.gd:127-136	() -> int
 shield	var	Core/Unit.gd:62-62	: int = 0
@@ -5487,7 +5632,7 @@ shield_gained	signal	Managers/EventBus.gd:21-21	(target: Unit, amount: int)
 shield_reduced	signal	Managers/EventBus.gd:22-22	(target: Unit, amount: int)
 shifted_keycode	func	Tools/UiInteractionDriver.gd:72-94	static (physical: Key) -> Key
 should_prompt_this_launch	func	Scenes/HUD/TelemetryConsentPopup.gd:95-96	static () -> bool
-show_ally_ultimate_callout	func	Scenes/HUD/BattleOverlayController.gd:219-227	(index: int) -> bool
+show_ally_ultimate_callout	func	Scenes/HUD/BattleOverlayController.gd:230-238	(index: int) -> bool
 show_battle_result	func	Core/GameUI.gd:71-72	(_victory: bool) -> void
 show_battle_result	func	Scenes/BattleScene/BattleScene.gd:211-223	(victory: bool) -> void
 show_callout	func	Scenes/HUD/SkillTooltipPopup.gd:163-225	(data: Dictionary, anchor_rect: Rect2) -> void
@@ -5500,6 +5645,7 @@ show_game_state	func	Scenes/BattleScene/BattleScene.gd:251-258	(state: GameState
 show_hand_and_resources	func	Core/GameUI.gd:100-101	(_state: GameState) -> void
 show_hand_and_resources	func	Scenes/BattleScene/BattleScene.gd:261-265	(state: GameState) -> void
 show_intent	func	Scenes/BattleUnit/UnitUI.gd:282-314	(text: String, _categories: PackedStringArray, delay: float = 0.0) -> void
+show_keywords	func	Scenes/HUD/KeywordTooltipStack.gd:78-103	(cards: Array, callout_rect: Rect2, callout_on_right: bool) -> int
 show_message	func	Core/GameUI.gd:12-14	(_msg: String) -> void
 show_message	func	Scenes/BattleScene/BattleScene.gd:240-248	(msg: String) -> void
 show_tab	func	Scenes/HUD/DebugMenuPopup.gd:237-248	(title: String) -> bool
@@ -5550,6 +5696,7 @@ start_ms	var	Managers/TelemetryManager.gd:62-62	: int = 0
 start_run	func	Managers/TelemetryManager.gd:125-176	(state: GameState, version: String = "") -> void
 stat_value	func	Managers/ColorUtils.gd:28-29	static (value: int, kind: String = "hp") -> String
 state	var	Managers/GameManager.gd:6-6	: GameState
+state_lookup	var	Scenes/HUD/DamagePreviewBinding.gd:23-23	: Callable = Callable()
 status	var	Core/Telemetry/TelemetryConsent.gd:41-41	: int = Status.UNDECIDED
 status_apply_delay	export	Scenes/BattleUnit/UnitUI.gd:42-42	: float = -1.0
 status_icon_catalog	export	Scenes/BattleScene/BattleScene.gd:5-5	: StatusIconCatalog
@@ -5568,7 +5715,7 @@ steam_input_override	export	Scenes/BattleScene/BattleScene.gd:42-42	: int = -1
 steam_singleton	func	Core/Input/SteamInputDetector.gd:167-170	static () -> Object
 steam_status	var	Scenes/BattleScene/ControllerOptionBinding.gd:20-20	: Dictionary = {}
 steam_status_label	var	Scenes/HUD/ControllerTabView.gd:72-72	: Label
-step	func	Scenes/BattleUnit/UnitHealthBar.gd:75-108	(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> Dictionary
+step	func	Scenes/BattleUnit/UnitHealthBar.gd:88-122	(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> Dictionary
 step	func	Scenes/BattleUnit/UnitStatusStrip.gd:75-81	(delta: float, unit: Unit) -> void
 step_summary	func	Tools/ValidationReporter.gd:61-96	static (exit_code: int, errors: PackedStringArray, warnings: PackedStringArray, counts: Dictionary) -> String
 steps_of	func	Tools/PlaytestActions.gd:74-84	static (parsed: Dictionary) -> Array[Dictionary]
@@ -5599,7 +5746,7 @@ surface	var	Scenes/Cards/CardSurfaceRig.gd:37-37	: SubViewport
 switch_card_check	var	Scenes/HUD/HotkeysTabView.gd:112-112	: CheckBox
 switch_card_on_press	var	Core/Input/HotkeySettings.gd:161-161	: bool = true
 switch_on_press_change_requested	signal	Scenes/HUD/HotkeysTabView.gd:26-26	(enabled: bool)
-sync_enemy_intent_previews	func	Scenes/HUD/BattleOverlayController.gd:153-165	() -> void
+sync_enemy_intent_previews	func	Scenes/HUD/BattleOverlayController.gd:159-171	() -> void
 system_layer	func	Core/Localization/FontFallbackPlan.gd:138-143	static (script_id: StringName, weight: int = SYSTEM_WEIGHT) -> SystemFont
 tabs	var	Scenes/HUD/PileViewerPopup.gd:139-139	: TabContainer
 take_damage	func	Core/Unit.gd:151-173	(amount: int, ignore_shield: bool = false) -> int
@@ -5630,6 +5777,7 @@ test_a_card_action_ignoring_unit_targets_is_a_warning	func	GDTest/GameDataValida
 test_a_card_action_without_a_card_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:359-364	() -> void
 test_a_card_at_the_fold_angle_is_not_drawn_at_all	func	GDTest/CardMergeAnimationTest.gd:325-335	() -> void
 test_a_card_claims_only_the_bar_it_was_handed_to	func	GDTest/CardMergeAnimationTest.gd:626-635	() -> void
+test_a_card_preview_adds_the_turn_bonus	func	GDTest/CombatDamagePreviewTest.gd:220-231	() -> void
 test_a_card_prompt_offers_the_filtered_hand_and_returns_the_answer	func	GDTest/SkillContextFactoryTest.gd:190-205	() -> void
 test_a_card_that_costs_an_action_is_not_offered_with_no_actions_left	func	GDTest/TelemetryDecisionTest.gd:119-126	() -> void
 test_a_changed_script_without_its_test_is_flagged	func	GDTest/DiffReviewTest.gd:127-131	() -> void
@@ -5678,6 +5826,7 @@ test_a_default_recorder_never_collects_headless	func	GDTest/TelemetryConsentTest
 test_a_defeat_records_what_killed_the_run	func	GDTest/TelemetryTest.gd:654-677	() -> void
 test_a_defeated_ally_is_reported_as_dead_not_living	func	GDTest/TelemetryDecisionTest.gd:89-98	() -> void
 test_a_defeated_enemy_is_not_a_threat	func	GDTest/TelemetryDecisionTest.gd:103-114	() -> void
+test_a_definition_chains_the_terms_it_mentions	func	GDTest/KeywordGlossaryTest.gd:79-83	() -> void
 test_a_diagnostic_that_names_no_file_has_no_path	func	GDTest/GameDataValidatorTest.gd:719-723	() -> void
 test_a_dice_progression_that_shrinks_is_a_warning	func	GDTest/GameDataValidatorTest.gd:626-629	() -> void
 test_a_dice_size_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:620-623	() -> void
@@ -5724,6 +5873,7 @@ test_a_hand_edited_file_cannot_name_a_mode_or_scale_that_does_not_exist	func	GDT
 test_a_headless_runner_is_never_resized	func	GDTest/DisplayOptionBindingTest.gd:320-326	() -> void
 test_a_heal_fills_up_while_a_hit_is_still_withheld	func	GDTest/UnitHealthBarTest.gd:90-106	() -> void
 test_a_held_button_takes_the_tooltip_away	func	GDTest/HudTooltipOverlayPlaytestTest.gd:197-220	() -> void
+test_a_held_card_chains_its_keywords_and_projects_its_damage	func	GDTest/HudTooltipOverlayPlaytestTest.gd:327-365	() -> void
 test_a_hidden_control_is_reported_instead_of_clicked	func	GDTest/UiInteractionTest.gd:178-186	() -> void
 test_a_high_contrast_intent_badge_is_repainted_where_it_stands	func	GDTest/AccessibilityProfileCoverageTest.gd:199-226	() -> void
 test_a_hit_is_withheld_until_its_delay_elapses	func	GDTest/UnitHealthBarTest.gd:43-63	() -> void
@@ -5735,6 +5885,7 @@ test_a_key_press_reaches_the_unhandled_hotkey_path	func	GDTest/UiInteractionTest
 test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch	func	GDTest/BattleScenePlaytestTest.gd:201-237	() -> void
 test_a_keycap_label_is_the_digit_the_letter_or_a_short_name	func	GDTest/HotkeySettingsTest.gd:86-93	() -> void
 test_a_large_canvas_is_supersampled_by_two_up_to_the_ceiling	func	GDTest/FontOversamplingTest.gd:24-26	() -> void
+test_a_lethal_hit_is_reported_as_lethal	func	GDTest/CombatDamagePreviewTest.gd:137-146	() -> void
 test_a_lift_inside_the_band_is_not_reported	func	GDTest/TriageParserTest.gd:93-97	() -> void
 test_a_living_board_never_ends_the_player_phase	func	GDTest/BattleEndTest.gd:267-271	() -> void
 test_a_living_boss_is_never_a_cleared_wave	func	GDTest/BattleEndTest.gd:197-201	() -> void
@@ -5788,6 +5939,7 @@ test_a_parity_sort_groups_the_two_skills_and_flips_with_the_direction	func	GDTes
 test_a_partial_snapshot_keeps_everything_it_does_not_carry	func	GDTest/HotkeySettingsTest.gd:256-262	() -> void
 test_a_pending_skill_bonus_shows_up_in_the_fingerprint	func	GDTest/DeterminismTest.gd:312-318	() -> void
 test_a_pick_n_mode_without_a_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:347-350	() -> void
+test_a_plain_hit_takes_hp_when_there_is_no_shield	func	GDTest/CombatDamagePreviewTest.gd:93-104	() -> void
 test_a_play_decision_carries_its_alternatives_and_outcome	func	GDTest/TelemetryTest.gd:309-375	() -> void
 test_a_portrait_panel_is_reported_as_one	func	GDTest/DisplayModePlanTest.gd:98-100	() -> void
 test_a_pressed_key_resolves_to_its_action_and_echo_does_not	func	GDTest/HotkeySettingsTest.gd:124-134	() -> void
@@ -5841,6 +5993,7 @@ test_a_shifted_digit_resolves_through_its_physical_key	func	GDTest/HotkeySetting
 test_a_shifted_physical_key_press_keeps_both_codes	func	GDTest/UiInteractionTest.gd:233-253	() -> void
 test_a_shifted_slot_key_merges_two_cards	func	GDTest/BattleScenePlaytestTest.gd:567-589	() -> void
 test_a_single_line_payload_draws_one_line	func	GDTest/HudTooltipOverlayPlaytestTest.gd:175-192	() -> void
+test_a_skill_that_draws_never_claims_a_kill	func	GDTest/CombatDamagePreviewTest.gd:149-160	() -> void
 test_a_slider_drag_asks_for_the_new_volume	func	GDTest/AudioSystemTest.gd:455-479	() -> void
 test_a_slot_action_id_round_trips_through_its_index	func	GDTest/HotkeySettingsTest.gd:197-205	() -> void
 test_a_slot_beyond_the_row_selects_nothing	func	GDTest/DebugCommandRunnerTest.gd:63-73	() -> void
@@ -5850,12 +6003,16 @@ test_a_snapshot_rolls_every_edit_back	func	GDTest/HotkeySettingsTest.gd:241-253	
 test_a_snapshot_rolls_the_mix_back	func	GDTest/AudioSystemTest.gd:163-176	() -> void
 test_a_stale_granted_file_cannot_start_collection	func	GDTest/TelemetryConsentTest.gd:252-268	() -> void
 test_a_status_at_zero_stacks_is_a_broken_invariant	func	GDTest/DeterminismTest.gd:339-343	() -> void
+test_a_status_card_prints_the_number_the_rules_use	func	GDTest/KeywordGlossaryTest.gd:134-144	() -> void
 test_a_status_id_outside_apply_status_is_a_warning	func	GDTest/GameDataValidatorTest.gd:385-388	() -> void
 test_a_status_shows_up_in_the_fingerprint	func	GDTest/DeterminismTest.gd:301-309	() -> void
 test_a_strength_outside_the_range_is_clamped	func	GDTest/AccessibilitySettingsTest.gd:111-116	() -> void
+test_a_strip_then_hit_unlocks_the_conditional_bonus	func	GDTest/CombatDamagePreviewTest.gd:167-182	() -> void
 test_a_swept_battle_is_a_real_battle	func	GDTest/DeterminismTest.gd:285-292	() -> void
 test_a_target_prompt_offers_both_sides_of_the_board	func	GDTest/SkillContextFactoryTest.gd:226-238	() -> void
 test_a_targeted_action_without_a_target_mode_is_an_error	func	GDTest/GameDataValidatorTest.gd:341-344	() -> void
+test_a_term_is_only_ever_listed_once	func	GDTest/KeywordGlossaryTest.gd:86-94	() -> void
+test_a_term_the_description_names_opens_the_chain	func	GDTest/KeywordGlossaryTest.gd:59-67	() -> void
 test_a_test_may_wait_for_a_layout_frame_but_shipped_code_may_not	func	GDTest/DiffReviewTest.gd:279-311	() -> void
 test_a_test_that_fakes_the_click_is_flagged	func	GDTest/DiffReviewTest.gd:220-233	() -> void
 test_a_tester_choice_replaces_the_policy_and_zero_returns_to_it	func	GDTest/FontOversamplingTest.gd:48-50	() -> void
@@ -5915,6 +6072,7 @@ test_an_ally_id_is_trimmed	func	GDTest/DataLoaderTest.gd:227-230	() -> void
 test_an_ally_shield_survives_the_enemy_turn_and_clears_at_the_next_turn_start	func	GDTest/TurnLoopTest.gd:404-428	() -> void
 test_an_ally_skill_with_a_threshold_is_a_warning	func	GDTest/GameDataValidatorTest.gd:442-445	() -> void
 test_an_edit_that_does_not_touch_the_monitor_leaves_the_window_alone	func	GDTest/DisplayOptionBindingTest.gd:308-315	() -> void
+test_an_effect_explains_a_term_the_prose_never_names	func	GDTest/KeywordGlossaryTest.gd:71-75	() -> void
 test_an_empty_ally_list_is_reported	func	GDTest/DataLoaderTest.gd:233-238	() -> void
 test_an_empty_bank_makes_every_play_a_silent_no_op	func	GDTest/AudioSystemTest.gd:276-282	() -> void
 test_an_empty_candidate_list_never_prompts	func	GDTest/SkillContextFactoryTest.gd:209-221	() -> void
@@ -5963,6 +6121,7 @@ test_an_unknown_key_on_a_step_is_refused	func	GDTest/PlaytestActionsTest.gd:54-5
 test_an_unknown_key_survives_the_build	func	GDTest/DataLoaderTest.gd:88-91	() -> void
 test_an_unknown_locale_falls_back_to_the_shipped_one	func	GDTest/LanguageSettingsTest.gd:86-92	() -> void
 test_an_unknown_starting_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:644-647	() -> void
+test_an_unknown_status_id_is_never_a_card	func	GDTest/KeywordGlossaryTest.gd:97-101	() -> void
 test_an_unknown_status_ticks_without_an_effect_and_keeps_its_badge	func	GDTest/StatusCatalogTest.gd:184-191	() -> void
 test_an_unknown_top_level_key_is_rejected	func	GDTest/FeatureFlagsTest.gd:236-243	() -> void
 test_an_unknown_wave_transition_mode_is_an_error	func	GDTest/GameDataValidatorTest.gd:650-653	() -> void
@@ -6180,6 +6339,7 @@ test_moving_within_one_monitor_asks_for_nothing	func	GDTest/DisplayScaleKeeperTe
 test_music_crossfades_between_two_decks	func	GDTest/AudioSystemTest.gd:340-347	() -> void
 test_mute_all_and_unfocused_mute_reach_the_server	func	GDTest/AudioSystemTest.gd:259-273	() -> void
 test_mute_rules_cover_the_bus_the_switch_and_the_focus	func	GDTest/AudioSystemTest.gd:144-160	() -> void
+test_names_status_matches_the_prose_forms	func	GDTest/KeywordGlossaryTest.gd:147-150	() -> void
 test_negating_a_none_condition_is_a_warning	func	GDTest/GameDataValidatorTest.gd:391-394	() -> void
 test_next_skill_bonus_accumulates	func	GDTest/DebugMenuTest.gd:561-567	() -> void
 test_no_credential_header_is_invented_without_a_key	func	GDTest/TelemetryUploaderTest.gd:419-427	() -> void
@@ -6263,6 +6423,8 @@ test_scrubbing_a_slider_parses_a_normalised_value	func	GDTest/PlaytestActionsTes
 test_set_hand_only_deals_the_new_cards	func	GDTest/CardDrawAnimationTest.gd:186-200	() -> void
 test_set_hand_reuses_the_cards_already_in_the_row	func	GDTest/CardDrawAnimationTest.gd:167-183	() -> void
 test_settings_window_stays_on_screen_at_150_percent_ui_scale	func	GDTest/SettingsViewportPlaytestTest.gd:49-88	() -> void
+test_shield_absorbs_before_hp	func	GDTest/CombatDamagePreviewTest.gd:107-118	() -> void
+test_shield_gain_and_heal_are_reported	func	GDTest/CombatDamagePreviewTest.gd:236-251	() -> void
 test_shield_gain_colours_the_gained_and_the_total_in_shield_colour	func	GDTest/EffectBlockMessageTest.gd:94-103	() -> void
 test_shield_tools_add_and_clear	func	GDTest/DebugMenuTest.gd:634-644	() -> void
 test_shielded_ally_survives_one_max_single_target_hit	func	GDTest/EnemySkillBalanceTest.gd:89-100	() -> void
@@ -6298,6 +6460,7 @@ test_the_card_face_follows_the_density_the_canvas_is_drawn_at	func	GDTest/CardDr
 test_the_card_footprint_matches_its_layout_slot	func	GDTest/CardDrawAnimationTest.gd:341-348	() -> void
 test_the_cards_fold_over_and_the_merged_card_unfolds_out_of_the_same_pose	func	GDTest/CardMergeAnimationTest.gd:263-317	() -> void
 test_the_chain_draws_every_script_the_ui_ships	func	GDTest/UiFontCoverageTest.gd:118-136	() -> void
+test_the_chain_never_follows_deeper_than_its_cap	func	GDTest/KeywordGlossaryTest.gd:106-115	() -> void
 test_the_choice_round_trips_through_its_file	func	GDTest/LanguageSettingsTest.gd:97-118	() -> void
 test_the_counts_split_a_pile_by_value_and_parity	func	GDTest/PileSummaryTest.gd:50-57	() -> void
 test_the_cutscene_boxes_neither_the_title_nor_the_icon	func	GDTest/BattleEndTest.gd:562-571	() -> void
@@ -6351,6 +6514,9 @@ test_the_json_form_parses_and_coerces_numbers	func	GDTest/PlaytestActionsTest.gd
 test_the_key_is_the_context	func	GDTest/TranslationLoaderTest.gd:83-87	() -> void
 test_the_keyboard_walks_the_list_and_accept_takes_the_entry	func	GDTest/CanvasDropdownPlaytestTest.gd:104-120	() -> void
 test_the_keycap_tooltip_names_the_action_its_key_and_its_cast_mode	func	GDTest/HotkeySettingsTest.gd:208-216	() -> void
+test_the_keyword_stack_builds_one_card_per_entry	func	GDTest/HudTooltipTest.gd:384-418	() -> void
+test_the_keyword_stack_closes_when_there_is_nothing_to_say	func	GDTest/HudTooltipTest.gd:438-442	() -> void
+test_the_keyword_stack_never_takes_the_pointer	func	GDTest/HudTooltipTest.gd:423-434	() -> void
 test_the_last_wave_of_the_run_is_the_final_wave	func	GDTest/BattleEndTest.gd:188-194	() -> void
 test_the_layer_sits_above_the_settings_window_and_the_consent_gate	func	GDTest/ColorblindOverlayTest.gd:23-26	() -> void
 test_the_left_stick_moves_the_cursor_only_past_the_deadzone	func	GDTest/ControllerSettingsTest.gd:131-151	() -> void
@@ -6390,6 +6556,7 @@ test_the_portrait_test_window_is_screen_shaped_and_fits	func	GDTest/DisplayModeP
 test_the_portrait_tool_asks_for_a_screen_shaped_window_and_a_reset	func	GDTest/DisplayDebugPlaytestTest.gd:165-188	() -> void
 test_the_portrait_tool_opens_a_screen_shaped_window	func	GDTest/DisplayOptionBindingTest.gd:441-447	() -> void
 test_the_preview_draws_with_the_chosen_scripts_own_face	func	GDTest/GeneralTabPlaytestTest.gd:171-196	() -> void
+test_the_preview_never_mutates_the_board	func	GDTest/CombatDamagePreviewTest.gd:205-217	() -> void
 test_the_primary_row_stores_the_primary_choice	func	GDTest/GraphicsSettingsTest.gd:202-210	() -> void
 test_the_profile_mirrors_the_record_it_is_handed	func	GDTest/AccessibilitySettingsTest.gd:172-182	() -> void
 test_the_profile_starts_at_the_shipped_behaviour	func	GDTest/AccessibilitySettingsTest.gd:185-190	() -> void
@@ -6410,6 +6577,7 @@ test_the_retry_backoff_is_spread_but_never_shortened	func	GDTest/TelemetryUpload
 test_the_run_number_increments_per_battle	func	GDTest/TelemetryTest.gd:609-624	() -> void
 test_the_run_records_the_flags_that_were_on	func	GDTest/TelemetryTest.gd:287-306	() -> void
 test_the_run_seed_reproduces_shuffle_and_rolls	func	GDTest/TelemetryTest.gd:570-589	() -> void
+test_the_same_combo_skips_the_hit_when_the_shield_survives	func	GDTest/CombatDamagePreviewTest.gd:185-200	() -> void
 test_the_same_seed_and_stream_give_the_same_seed	func	GDTest/RunRngTest.gd:72-80	() -> void
 test_the_same_seed_replays_the_same_battle	func	GDTest/DeterminismTest.gd:197-210	() -> void
 test_the_same_seed_replays_the_shuffles_and_the_rolls	func	GDTest/RunRngTest.gd:174-190	() -> void
@@ -6431,6 +6599,7 @@ test_the_shipped_features_file_is_valid	func	GDTest/FeatureFlagsTest.gd:54-57	()
 test_the_single_generator_still_couples_the_draws	func	GDTest/RunRngTest.gd:156-169	() -> void
 test_the_skill_callout_slides_in_normally_and_snaps_for_a_reduced_motion_player	func	GDTest/AccessibilityProfileCoverageTest.gd:100-111	() -> void
 test_the_spool_is_left_alone_without_a_server	func	GDTest/TelemetryUploaderTest.gd:578-588	() -> void
+test_the_stack_never_grows_past_its_cap	func	GDTest/KeywordGlossaryTest.gd:118-127	() -> void
 test_the_status_order_does_not_change_the_fingerprint	func	GDTest/DeterminismTest.gd:323-333	() -> void
 test_the_steam_api_with_a_connected_pad_wins	func	GDTest/SteamInputDetectorTest.gd:55-64	() -> void
 test_the_step_summary_reports_the_result_and_the_counts	func	GDTest/GameDataValidatorTest.gd:760-772	() -> void
@@ -6464,6 +6633,7 @@ test_toggling_a_flag_asks_the_turn_loop_to_apply_it	func	GDTest/DebugFlagsTest.g
 test_tooltip_never_eats_the_hover	func	GDTest/HudTooltipTest.gd:296-302	() -> void
 test_top_bar_widgets_carry_the_hover_tooltip	func	GDTest/HudTooltipTest.gd:305-327	() -> void
 test_true_damage_bypasses_the_shield	func	GDTest/DebugMenuTest.gd:608-618	() -> void
+test_true_damage_skips_the_shield	func	GDTest/CombatDamagePreviewTest.gd:121-132	() -> void
 test_turn_ended_records_strategy_and_enemy_damage	func	GDTest/TelemetryTest.gd:423-465	() -> void
 test_turn_totals_split_damage_by_direction	func	GDTest/TelemetryTest.gd:629-649	() -> void
 test_turning_off_switch_on_press_makes_a_second_slot_merge	func	GDTest/BattleScenePlaytestTest.gd:595-625	() -> void
@@ -6511,7 +6681,7 @@ total_decisions	var	Managers/TelemetryManager.gd:59-59	: int = 0
 total_turns	var	Managers/TelemetryManager.gd:58-58	: int = 0
 translate_key	func	Core/Localization/TranslationLoader.gd:65-71	static (key: String, source: String) -> String
 transport_override	var	Managers/TelemetryUploader.gd:108-108	: Callable = Callable()
-trigger_death_shatter	func	Scenes/BattleUnit/UnitHealthBar.gd:171-189	(canvas_size: Vector2) -> void
+trigger_death_shatter	func	Scenes/BattleUnit/UnitHealthBar.gd:186-204	(canvas_size: Vector2) -> void
 try_merge	func	Core/GameState.gd:373-391	(a: Card, b: Card) -> Card
 turn_dice_progression	export	Scenes/BattleScene/BattleScene.gd:10-10	: Array[int] = []
 turn_dice_progression	var	Core/GameState.gd:21-21	: Array[int] = [6, 10, 14, 18]
@@ -6538,6 +6708,8 @@ unit_ref	func	Core/Telemetry/TelemetrySchema.gd:117-128	static (unit: Unit) -> D
 unit_refs	func	Core/Telemetry/TelemetrySchema.gd:131-137	static (units: Array[Unit]) -> Array
 unit_selected_for_target	signal	Scenes/BattleScene/BattleScene.gd:119-119	(unit: Unit)
 unit_snapshot	func	Core/Telemetry/TelemetrySchema.gd:97-113	static (unit: Unit) -> Dictionary
+unit_ui_for	func	Scenes/HUD/BattleOverlayController.gd:687-688	(unit: Unit) -> UnitUI
+unit_ui_lookup	var	Scenes/HUD/DamagePreviewBinding.gd:21-21	: Callable = Callable()
 unit_ui_scene	export	Scenes/BattleScene/BattleScene.gd:9-9	: PackedScene
 units	export	Data/gameDatabase.gd:11-11	: Dictionary = {}
 units_snapshot	func	Core/Telemetry/TelemetrySchema.gd:140-146	static (units: Array[Unit]) -> Array

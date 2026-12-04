@@ -21,6 +21,15 @@ const SHIELD_FLASH_TIME: float = 0.28
 const CAP_EXPAND_SPEED: float = 18.0
 const CAP_SHRINK_SPEED: float = 6.0
 
+## The projected-loss overlay a hover paints over the live segments.
+const PREVIEW_PULSE_SPEED: float = 3.2
+const PREVIEW_HATCH_STEP: float = 6.0
+const PREVIEW_DAMAGE_INK: Color = Color(1.0, 0.36, 0.24)
+const PREVIEW_LETHAL_INK: Color = Color(1.0, 0.22, 0.26)
+const PREVIEW_TRUE_INK: Color = Color(0.86, 0.32, 0.96)
+const PREVIEW_SHIELD_INK: Color = Color(0.18, 0.28, 0.42)
+const PREVIEW_HATCH_INK: Color = Color(0.05, 0.03, 0.04, 0.45)
+
 const SHATTER_DURATION: float = 0.28
 const SHATTER_WAVE_TIME: float = 0.14
 const SHATTER_SHARD_LIFE: float = 0.16
@@ -58,6 +67,9 @@ var _was_dead: bool = false
 var _pending_death_timer: float = -1.0
 var _shatter_timer: float = 0.0
 var _shatter_shards: Array[Dictionary] = []
+
+var _preview: Dictionary = {}
+var _preview_pulse: float = 0.0
 #endregion
 
 #region Public Methods
@@ -97,6 +109,7 @@ func step(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) ->
 		}
 
 	_step_hp_and_shield(delta)
+	_step_preview(delta)
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 	_shield_flash_timer = maxf(0.0, _shield_flash_timer - delta)
 	_step_chip_and_cap(delta, max_hp)
@@ -120,6 +133,7 @@ func draw(canvas: Control, unit: Unit) -> void:
 	var px: float = inner.size.x / maxf(1.0, _display_max_cap)
 	_draw_bar_segments(canvas, unit, inner, px)
 	_draw_bar_ticks(canvas, inner, px)
+	_draw_damage_preview(canvas, unit, inner, px)
 
 
 ## Starts a fresh binding for `unit`: the bar is filled from the model, and nothing of a
@@ -187,9 +201,36 @@ func trigger_death_shatter(canvas_size: Vector2) -> void:
 		for col: int in range(SHATTER_COLS):
 			for _sub: int in range(SHATTER_SUBDIV):
 				_shatter_shards.append(_make_shard(rng, row, col, cell, center, half_w))
+
+
+## Lays the loss a hover is projecting over the live segments, and keeps it there until the
+## skill resolves or the pointer leaves. `preview` is one row from CombatDamagePreview.
+## @param preview - `{hp, shield, hp_damage, shield_damage, is_lethal, is_true_damage,
+##                   is_uncertain}` read against this bar's own values
+func set_damage_preview(preview: Dictionary) -> void:
+	_preview = preview.duplicate()
+
+
+## Drops the projection, so the bar reads as the board actually is again.
+func clear_damage_preview() -> void:
+	_preview = {}
+	_preview_pulse = 0.0
+
+
+## True while a projected loss is drawn on this bar.
+func has_damage_preview() -> bool:
+	return not _preview.is_empty()
 #endregion
 
+
 #region Private Methods
+func _step_preview(delta: float) -> void:
+	if _preview.is_empty():
+		_preview_pulse = 0.0
+		return
+	_preview_pulse = fmod(_preview_pulse + delta * PREVIEW_PULSE_SPEED, TAU)
+
+
 func _step_death_timer(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> bool:
 	if unit.is_dead and not _was_dead and _pending_death_timer < 0.0:
 		var death_delay: float = delays["death"]
@@ -555,4 +596,68 @@ func _get_tick_step(effective_max: float) -> float:
 		return 25.0
 	else:
 		return 100.0
+
+
+func _draw_damage_preview(canvas: Control, unit: Unit, inner: Rect2, px: float) -> void:
+	if _preview.is_empty() or _was_dead:
+		return
+	var max_hp: float = maxf(1.0, float(unit.max_hp))
+	var hp_now: float = clampf(_preview_float("hp", float(unit.current_hp)), 0.0, max_hp)
+	var shield_now: float = maxf(0.0, _preview_float("shield", float(unit.shield)))
+	var hp_after: float = maxf(0.0, hp_now - _preview_float("hp_damage", 0.0))
+	var shield_after: float = maxf(0.0, shield_now - _preview_float("shield_damage", 0.0))
+	var lethal: bool = _preview_flag("is_lethal")
+	var pulse: float = 0.85 if AccessibilityProfile.reduce_flashes \
+		else 0.55 + 0.2 * (0.5 + 0.5 * sin(_preview_pulse))
+
+	var ink: Color = PREVIEW_LETHAL_INK if lethal else (
+		PREVIEW_TRUE_INK if _preview_flag("is_true_damage") else PREVIEW_DAMAGE_INK
+	)
+	var hp_rect: Rect2 = _bar_rect(inner, px, hp_after, hp_now)
+	canvas.draw_rect(hp_rect, Color(ink.r, ink.g, ink.b, pulse * 0.55), true)
+	_draw_preview_hatch(canvas, hp_rect)
+	if lethal:
+		canvas.draw_rect(inner, Color(ink.r, ink.g, ink.b, pulse * 0.85), false, 1.5)
+
+	if shield_now > shield_after + 0.01:
+		var sh_rect: Rect2 = _bar_rect(inner, px, hp_now + shield_after, hp_now + shield_now)
+		canvas.draw_rect(
+			sh_rect,
+			Color(PREVIEW_SHIELD_INK.r, PREVIEW_SHIELD_INK.g, PREVIEW_SHIELD_INK.b, 0.72),
+			true
+		)
+		_draw_preview_hatch(canvas, sh_rect)
+
+	LethalPreviewBadge.draw(canvas, inner, _preview)
+
+
+func _draw_preview_hatch(canvas: Control, rect: Rect2) -> void:
+	if rect.size.x <= 1.0 or rect.size.y <= 1.0:
+		return
+	var x: float = rect.position.x + PREVIEW_HATCH_STEP
+	while x < rect.end.x:
+		canvas.draw_line(
+			Vector2(x, rect.position.y + 1.0), Vector2(x + 2.0, rect.end.y - 1.0),
+			PREVIEW_HATCH_INK, 1.0
+		)
+		x += PREVIEW_HATCH_STEP
+
+
+func _preview_flag(key: String) -> bool:
+	var raw: Variant = _preview.get(key, false)
+	if raw is bool:
+		var flag: bool = raw
+		return flag
+	return false
+
+
+func _preview_float(key: String, fallback: float) -> float:
+	var raw: Variant = _preview.get(key)
+	if raw is int:
+		var int_value: int = raw
+		return float(int_value)
+	if raw is float:
+		var float_value: float = raw
+		return float_value
+	return fallback
 #endregion

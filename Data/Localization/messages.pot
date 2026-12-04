@@ -287,8 +287,86 @@ msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
+msgctxt "ui.combat.preview.lethal"
+msgid "LETHAL"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
 msgctxt "ui.display_change.title"
 msgid "DISPLAY CHANGE"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.gloom.body"
+msgid "Loses %d HP per stack at the end of every round. Stacks never wear off."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.gloom.title"
+msgid "Gloom"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.moxie.body"
+msgid "Charges as cards are played. At a full gauge the Ultimate casts for free."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.moxie.title"
+msgid "Moxie"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.regeneration.body"
+msgid "Heals %d HP at the end of every round, then loses 1 round."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.regeneration.title"
+msgid "Regeneration"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.shield.body"
+msgid "Absorbs damage before HP. Any Shield left expires at the end of the round."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.shield.title"
+msgid "Shield"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.true_damage.body"
+msgid "Bypasses Shield and reduces HP directly. Shield is left untouched."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.true_damage.title"
+msgid "True Damage"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.value_modifier.body"
+msgid "Added to every dice roll this unit makes. A negative modifier weakens it."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.keyword.value_modifier.title"
+msgid "Value Modifier"
 msgstr ""
 
 #. Interface label.

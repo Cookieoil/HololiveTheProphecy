@@ -53,6 +53,6 @@ Private:
 - L369-373 `_collapse_repeated_spaces`
 
 Uses: CardIconCatalog, StatusIconCatalog, TooltipIconEntry, Unit
-Used by: GDTest/AllyKitTest.gd, GDTest/TooltipIconCatalogTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/HUD/BattleOverlayController.gd, Skills/SkillPreviewFormatter.gd
+Used by: GDTest/AllyKitTest.gd, GDTest/TooltipIconCatalogTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/KeywordTooltipStack.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd
 Loads: res://Scenes/BattleScene/Assets/icon2.png, res://Scenes/BattleScene/Assets/icon.svg
 

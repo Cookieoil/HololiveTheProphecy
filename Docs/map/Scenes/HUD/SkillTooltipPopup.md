@@ -1,9 +1,9 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SkillTooltipPopup.gd` — `class_name SkillTooltipPopup` extends `Control`
 
-`320` lines · [back to the map](../../../CODEBASE_MAP.md)
+`332` lines · [back to the map](../../../CODEBASE_MAP.md)
 
-> extends Control, 16 function(s)
+> extends Control, 18 function(s)
 
 Constants:
 - L4 `CARD_WIDTH: float = 310.0`
@@ -38,6 +38,8 @@ State:
 Public API:
 - L163-225 `show_callout(data: Dictionary, anchor_rect: Rect2) -> void`
 - L228-230 `hide_callout() -> void`
+- L235-236 `get_callout_rect() -> Rect2` — The rect the callout currently covers on the board, so a second slab (the chained keyword stack) can dock beside it instead of guessing the same geometry.
+- L241-242 `is_arrow_on_left() -> bool` — True while the callout sits to the right of its anchor, i.e. its beak is on the left edge and anything chained to it belongs on the right.
 
 Private:
 - L41-46 `_init`
@@ -49,11 +51,11 @@ Private:
 - L129-140 `_build_footer`
 - L143-151 `_apply_side_margins`
 - L154-160 `_sync_wrap_widths`
-- L236-251 `_apply_text_contrast`
-- L254-257 `_kill_open_tween`
-- L260-261 `_panel_alpha`
-- L264-282 `_rebuild_category_icons`
-- L285-319 `_draw`
+- L248-263 `_apply_text_contrast`
+- L266-269 `_kill_open_tween`
+- L272-273 `_panel_alpha`
+- L276-294 `_rebuild_category_icons`
+- L297-331 `_draw`
 
 Uses: AccessibilityProfile, CardIconCatalog
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd

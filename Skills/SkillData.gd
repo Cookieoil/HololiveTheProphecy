@@ -32,6 +32,26 @@ func _init() -> void:
 	base_effects = []
 	merged_effects = []
 	
+
+## The effects that fire for this skill in the given merge state, in resolution order.
+## The turn loop, the keyword glossary and the damage preview all read this one order,
+## so a tooltip can never explain a combo in an order the game does not run.
+func get_active_effects(is_merged: bool) -> Array[SkillEffect]:
+	var out: Array[SkillEffect] = []
+	if not is_merged:
+		out.append_array(base_effects)
+		return out
+	match merged_mode:
+		MergedMode.OR:
+			out.append_array(merged_effects)
+		MergedMode.AND_BASE_FIRST:
+			out.append_array(base_effects)
+			out.append_array(merged_effects)
+		_:
+			out.append_array(merged_effects)
+			out.append_array(base_effects)
+	return out
+
 ## Helper: Returns the active categories based on current merge status.
 ## Handles whether 'or' replaces base categories or if 'and' combines them.
 func get_active_categories(is_merged: bool) -> PackedStringArray:

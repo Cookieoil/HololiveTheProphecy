@@ -8,6 +8,9 @@ const COL_OK := "#6EE7B7"
 const COL_MUTED := "#9CA3AF"
 ## Slightly smaller inline icons for the dimmed "Merged" reminder line (font_size=12).
 const MUTED_ICON_SIZE: int = 14
+## Staged flag that bounds the chained keyword cards (Core/FeatureFlags.gd). Off for a
+## run means the callout shows exactly the prose it shipped with.
+const KEYWORD_FLAG: String = "chained_keyword_tooltips"
 
 ## Returns structured data for the Sketch-2 callout when dragging a Card onto an Ally.
 static func build_card_on_ally_data(
@@ -71,6 +74,7 @@ static func build_card_on_ally_data(
 		"body": "%s" % ["\n".join(body_lines)],
 		"footer": footer,
 		"accent": accent,
+		"keywords": _keywords(skill, is_merged, state, tooltip_catalog),
 	}
 
 
@@ -127,6 +131,7 @@ static func build_enemy_intent_data(
 		"body": "%s" % "\n".join(body_lines),
 		"footer": footer,
 		"accent": Color(1.0, 0.36, 0.36) if intent.will_trigger_ultimate() else Color(0.95, 0.55, 0.45),
+		"keywords": _keywords(skill, intent.condition_met, state, tooltip_catalog),
 	}
 
 
@@ -188,6 +193,7 @@ static func build_orb_ultimate_data(
 		"body": "%s" % "\n".join(body_lines),
 		"footer": footer,
 		"accent": accent,
+		"keywords": _keywords(ult, false, state, tooltip_catalog),
 	}
 
 
@@ -410,3 +416,11 @@ static func _pick_sample_target(caster: Unit, state: GameState) -> Unit:
 
 static func _num_bb(n: int) -> String:
 	return "[color=%s]%d[/color]" % [COL_NUM, n]
+
+
+static func _keywords(
+	skill: SkillData, is_merged: bool, state: GameState, catalog: TooltipIconCatalog
+) -> Array[Dictionary]:
+	if state == null or not FeatureFlags.is_active(state.flags, KEYWORD_FLAG):
+		return []
+	return KeywordGlossary.collect(skill, is_merged, catalog)

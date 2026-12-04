@@ -100,7 +100,7 @@ var _ult_warning_active: bool = false
 # chip, the shield flash, the dynamic scale, the death shatter and every pixel of it -
 # lives in UnitHealthBar. This widget keeps only the side effects the bar must not know
 # about: the sprite, the HUD, the outline glow and the intent label.
-var _health_bar: UnitHealthBar = UnitHealthBar.new()
+var health_bar: UnitHealthBar = UnitHealthBar.new()
 
 var _status_strip: UnitStatusStrip = UnitStatusStrip.new()
 #endregion
@@ -181,7 +181,7 @@ func setup(p_unit: Unit, p_card_catalog: CardIconCatalog, p_status_catalog: Stat
 	name_label.text = unit.data.display_name
 	name_label.visible = false
 
-	_health_bar.reset(unit)
+	health_bar.reset(unit)
 	_status_strip.bind(status_icons_grid, PLACEHOLDER_ICON, status_icon_catalog)
 	_status_strip.reset()
 
@@ -708,7 +708,7 @@ func _refresh_display(delta: float) -> void:
 	if sprite.has_method("set_dead"):
 		sprite.call("set_dead", unit.is_dead)
 
-	var result: Dictionary = _health_bar.step(delta, unit, _bar_delays(), _bar_canvas_size())
+	var result: Dictionary = health_bar.step(delta, unit, _bar_delays(), _bar_canvas_size())
 	var died_now: bool = result["died_now"]
 	var hit_flash: float = result["hit_flash"]
 	var is_dead_visual: bool = result["is_dead_visual"]
@@ -731,7 +731,7 @@ func _refresh_display(delta: float) -> void:
 
 
 func _draw_health_bar() -> void:
-	_health_bar.draw(health_bar_canvas, unit)
+	health_bar.draw(health_bar_canvas, unit)
 
 
 func _bar_delays() -> Dictionary:
@@ -754,7 +754,7 @@ func _on_death_visual_started() -> void:
 
 
 func _on_unit_damaged(hp_lost: int, shield_lost: int) -> void:
-	if not _health_bar.record_damage(hp_lost, shield_lost, _get_effective_hit_flash_delay()):
+	if not health_bar.record_damage(hp_lost, shield_lost, _get_effective_hit_flash_delay()):
 		return
 	if sprite.has_method("play_hit"):
 		sprite.call("play_hit")

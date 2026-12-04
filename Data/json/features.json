@@ -25,6 +25,16 @@
 			"rollout_percent": 100,
 			"description": "The runtime translation pipeline: Core/Localization/TranslationLoader.gd registers the catalogs in Data/Localization/ with TranslationServer, so the copy the game draws resolves through Data/Localization/<locale>.po instead of the English source. Rolled out to every run rather than a canary on purpose, for the reason general_language_settings is: a control group denied translations is a control group denied the ability to read the game in their own language, and there is nothing to compare while the catalogs ship empty and fall back to English until a translator fills them in. The `enabled` switch stays as the kill switch; turning it off stops the catalogs loading and leaves every string exactly as it shipped."
 		},
+		"chained_keyword_tooltips": {
+			"enabled": true,
+			"rollout_percent": 25,
+			"description": "The glossary cards chained beside a skill callout (Scenes/HUD/KeywordTooltipStack.gd, fed by Skills/KeywordGlossary.gd): hovering a skill that names a term - Gloom, Regeneration, Shield, True Damage, Moxie, a Value Modifier - opens a second stack that explains it, depth by depth, stopping on the terms the definitions themselves mention. Being tried on a quarter of runs because it changes what a player has to already know to read a skill - a new player can meet Gloom on turn one instead of learning it by losing HP to it - so a control group keeps the callout alone while the cohort is measured. Pure content: the glossary resolves text and effects, never the board, so a hover cannot change a battle; the `enabled` switch stays as the kill switch."
+		},
+		"combat_damage_preview": {
+			"enabled": true,
+			"rollout_percent": 25,
+			"description": "The projected damage a hover paints on the board: hovering a card, a Moxie orb or an enemy intent shows what the skill would take off each target (Scenes/BattleUnit/UnitHealthBar.gd draws the drained segment, Scenes/HUD/DamagePreviewBinding.gd owns the wiring) with a LETHAL badge when the hit would end the unit. The numbers come from Skills/CombatDamagePreview.gd, which simulates the skill's own effect order without mutating a Unit or the GameState, and every number it prints is the guaranteed floor - a skill that draws or discards is marked uncertain and never claims a lethal. Being tried on a quarter of runs because a preview this precise changes the decisions players make (lethal removal becomes planable, which is a real balance shift), and the cohort comparison is what decides whether it graduates. The `enabled` switch stays as the kill switch."
+		},
 		"named_rng_streams": {
 			"enabled": true,
 			"rollout_percent": 25,

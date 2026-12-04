@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/HudTooltipOverlayPlaytestTest.gd` — `class_name HudTooltipOverlayPlaytestTest` extends `GdUnitTestSuite`
 
-`320` lines · [back to the map](../../CODEBASE_MAP.md)
+`367` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks where a hovered top-bar widget's tooltip is drawn, through the route a player takes: a real pointer at the widget, then the slab that hover opened. Godot…
 
@@ -40,19 +40,20 @@ Public API:
 - L152-170 `test_a_settings_slider_gets_its_slab_above_the_window() -> void` — The Settings window builds its own controls in code, and none of them can answer `_get_tooltip()` the way a top-bar `HudTooltip` does - which is exactly the rep…
 - L175-192 `test_a_single_line_payload_draws_one_line() -> void` — A payload without a line break is a description only - the shape every mute button wears - so the slab must not demand a title line to lay out.
 - L197-220 `test_a_held_button_takes_the_tooltip_away() -> void` — Scrubbing a slider must not drag along the slab that describes it: a held button is a gesture, and the tooltip comes back once the pointer is released over the…
+- L327-365 `test_a_held_card_chains_its_keywords_and_projects_its_damage() -> void` — The chained glossary and the projected damage are proven the way a player meets them: a card is picked up and held over an ally, then read back on the frame the…
 
 Private:
 - L223-224 `_overlay`
 - L228-242 `_open_settings_master_slider`
 - L247-256 `_show_sound_page`
-- L259-274 `_open`
-- L279-283 `_dismiss_consent`
-- L286-291 `_wait_for_player_action`
-- L294-302 `_texts`
-- L306-314 `_engine_popup`
-- L317-319 `_frames`
+- L259-275 `_open`
+- L280-284 `_dismiss_consent`
+- L287-292 `_wait_for_player_action`
+- L295-303 `_texts`
+- L307-315 `_engine_popup`
+- L318-320 `_frames`
 
-Uses: AccessibilityProfile, AudioSettings, BattleScene, GameState, HudTooltipOverlay, SettingsPopup, SoundTabView, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, AudioSettings, BattleScene, CardUI, DamagePreviewBinding, GameState, HudTooltipOverlay, KeywordTooltipStack, SettingsPopup, SkillPreviewFormatter, SoundTabView, TelemetryConsent, UiInteractionDriver, Unit, UnitUI
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

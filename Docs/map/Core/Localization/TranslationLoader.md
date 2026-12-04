@@ -34,6 +34,6 @@ Private:
 - L174-186 `_unescape`
 
 Uses: LanguageSettings
-Used by: GDTest/TranslationLoaderTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/PileViewerPopup.gd, Skills/SkillPreviewFormatter.gd
+Used by: GDTest/TranslationLoaderTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleUnit/LethalPreviewBadge.gd, Scenes/HUD/PileViewerPopup.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd
 Loads: res://Data/Localization
 
