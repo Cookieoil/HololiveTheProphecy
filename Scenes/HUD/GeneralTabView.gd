@@ -116,16 +116,16 @@ func refresh_gameplay(settings: GameplaySettings) -> void:
 
 ## Shows or hides the language half of the page. A staged flag that is off leaves the
 ## page's other group where it was, so the tab still opens on something a player can use.
-func set_language_visible(is_visible: bool) -> void:
-	_language_visible = is_visible
-	_language_group.visible = is_visible
+func set_language_visible(shown: bool) -> void:
+	_language_visible = shown
+	_language_group.visible = shown
 	_refresh_group_gap()
 
 
 ## Shows or hides the gameplay half of the page.
-func set_gameplay_visible(is_visible: bool) -> void:
-	_gameplay_visible = is_visible
-	_gameplay_group.visible = is_visible
+func set_gameplay_visible(shown: bool) -> void:
+	_gameplay_visible = shown
+	_gameplay_group.visible = shown
 	_refresh_group_gap()
 #endregion
 
@@ -235,14 +235,14 @@ func _apply_preview(locale: String) -> void:
 # blurred. The copy is local to this page on purpose: the game has no other CJK copy, and
 # reassigning the fallbacks of the shared project chain stalls the engine at runtime.
 func _apply_face(locale: String) -> void:
-	var theme: Theme = ThemeDB.get_project_theme()
-	if theme == null:
+	var project_theme: Theme = ThemeDB.get_project_theme()
+	if project_theme == null:
 		return
 	var normal: Font = FontFallbackPlan.ordered(
-		theme.get_font(&"normal_font", FontFallbackPlan.RICH_TEXT_TYPE) as FontVariation, locale
+		project_theme.get_font(&"normal_font", FontFallbackPlan.RICH_TEXT_TYPE) as FontVariation, locale
 	)
 	var bold: Font = FontFallbackPlan.ordered(
-		theme.get_font(&"bold_font", FontFallbackPlan.RICH_TEXT_TYPE) as FontVariation, locale
+		project_theme.get_font(&"bold_font", FontFallbackPlan.RICH_TEXT_TYPE) as FontVariation, locale
 	)
 	if normal == null or bold == null:
 		return
@@ -252,9 +252,9 @@ func _apply_face(locale: String) -> void:
 	preview_body.add_theme_font_override(&"bold_font", bold)
 
 
-func _make_label(size: int, color: Color) -> Label:
+func _make_label(font_size: int, color: Color) -> Label:
 	var label := Label.new()
-	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

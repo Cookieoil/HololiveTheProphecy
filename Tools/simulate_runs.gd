@@ -136,21 +136,21 @@ func _flags() -> Dictionary:
 
 
 # The integer value after `name` on the command line, or `fallback`.
-func _arg_int(name: String, fallback: int) -> int:
-	var raw: String = _arg_value(name, "")
+func _arg_int(flag_name: String, fallback: int) -> int:
+	var raw: String = _arg_value(flag_name, "")
 	if raw.is_empty():
 		return fallback
 	if not raw.is_valid_int():
-		_fail("%s expects a number, got '%s'" % [name, raw])
+		_fail("%s expects a number, got '%s'" % [flag_name, raw])
 		return fallback
 	return raw.to_int()
 
 
-# The value after `name` on the command line, or `fallback`.
-func _arg_value(name: String, fallback: String) -> String:
+# The value after `flag_name` on the command line, or `fallback`.
+func _arg_value(flag_name: String, fallback: String) -> String:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	for index: int in range(args.size()):
-		if args[index] == name and index + 1 < args.size():
+		if args[index] == flag_name and index + 1 < args.size():
 			return args[index + 1]
 	return fallback
 

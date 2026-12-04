@@ -87,7 +87,9 @@ func test_every_mixer_slider_wears_an_opaque_handle() -> void:
 		if icon == null:
 			continue
 		var image: Image = icon.get_image()
-		var centre := Vector2i(image.get_width() / 2, image.get_height() / 2)
+		var centre := Vector2i(
+			int(float(image.get_width()) / 2.0), int(float(image.get_height()) / 2.0)
+		)
 		assert_float(image.get_pixelv(centre).a).is_equal(1.0)
 
 

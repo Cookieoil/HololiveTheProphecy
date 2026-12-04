@@ -675,16 +675,16 @@ static func _quoted_at(text: String, index: int) -> bool:
 	var quote: String = ""
 	var escaped: bool = false
 	for position: int in range(index):
-		var char: String = text[position]
+		var glyph: String = text[position]
 		if escaped:
 			escaped = false
-		elif char == "\\":
+		elif glyph == "\\":
 			escaped = true
 		elif not quote.is_empty():
-			if char == quote:
+			if glyph == quote:
 				quote = ""
-		elif char == "\"" or char == "'":
-			quote = char
+		elif glyph == "\"" or glyph == "'":
+			quote = glyph
 	return not quote.is_empty()
 
 

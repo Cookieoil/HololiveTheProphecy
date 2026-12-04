@@ -108,8 +108,8 @@ func _remove_dir(path: String) -> void:
 	var absolute: String = ProjectSettings.globalize_path(path)
 	if not DirAccess.dir_exists_absolute(absolute):
 		return
-	for name: String in DirAccess.get_files_at(absolute):
-		DirAccess.remove_absolute(absolute.path_join(name))
+	for entry_name: String in DirAccess.get_files_at(absolute):
+		DirAccess.remove_absolute(absolute.path_join(entry_name))
 	DirAccess.remove_absolute(absolute)
 
 
@@ -261,13 +261,13 @@ func test_a_window_that_lands_on_the_primary_monitor_keeps_following_it() -> voi
 func test_a_revert_reopens_the_previous_window_on_the_previous_monitor() -> void:
 	var backend: RecordingWindowBackend = _two_monitors()
 	var binding: DisplayOptionBinding = _bound_to(backend)
-	var before: Dictionary = binding.settings.to_dict()
+	var previous: Dictionary = binding.settings.to_dict()
 	binding.settings.fullscreen = true
 	binding.settings.display_index = 1
 	binding.apply_all()
 	backend.calls.clear()
 	backend.fullscreen_now = true
-	binding.settings.apply_dict(before)
+	binding.settings.apply_dict(previous)
 	binding.apply_all()
 	assert_array(backend.calls).contains_exactly([
 		"mode:windowed", "screen:0", "size:1280x720", "position:320,180", "resizable:true",

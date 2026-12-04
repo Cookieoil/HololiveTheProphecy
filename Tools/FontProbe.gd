@@ -138,16 +138,16 @@ func _ready() -> void:
 #endregion
 
 #region Private Methods
-func _arg(name: String, fallback: String) -> String:
+func _arg(flag_name: String, fallback: String) -> String:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	for i: int in range(args.size()):
-		if args[i] == name and i + 1 < args.size():
+		if args[i] == flag_name and i + 1 < args.size():
 			return args[i + 1]
 	return fallback
 
 
-func _has_arg(name: String) -> bool:
-	return OS.get_cmdline_user_args().has(name)
+func _has_arg(flag_name: String) -> bool:
+	return OS.get_cmdline_user_args().has(flag_name)
 
 
 func _scales() -> Array[float]:

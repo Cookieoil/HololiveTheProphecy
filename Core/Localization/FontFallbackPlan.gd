@@ -233,12 +233,12 @@ static func _is_traditional(language: String) -> bool:
 # name is kept at the end rather than dropped, so an extra family in a hand-built theme is
 # reordered instead of lost.
 static func _in_order(layers: Array[Font], order: Array[StringName]) -> Array[Font]:
-	var ordered: Array[Font] = []
+	var result: Array[Font] = []
 	var carried: Dictionary = {}
 	for layer: Font in layers:
 		var script_id: StringName = script_of(layer)
 		if script_id == &"":
-			ordered.append(layer)
+			result.append(layer)
 		else:
 			carried[script_id] = layer
 	for script_id: StringName in order:
@@ -246,11 +246,11 @@ static func _in_order(layers: Array[Font], order: Array[StringName]) -> Array[Fo
 		if not (raw is Font):
 			continue
 		var leading: Font = raw
-		ordered.append(leading)
+		result.append(leading)
 		carried.erase(script_id)
 	for raw: Variant in carried.values():
 		if raw is Font:
 			var leftover: Font = raw
-			ordered.append(leftover)
-	return ordered
+			result.append(leftover)
+	return result
 #endregion

@@ -227,7 +227,7 @@ func test_the_ordered_copy_leads_with_the_locale_and_leaves_the_original_alone()
 	assert_object(chain).is_not_null()
 	if chain == null:
 		return
-	var before: String = _chain_order(chain)
+	var chain_before: String = _chain_order(chain)
 	var expected: Dictionary = {"zh_CN": "sc", "ja": "ja", "ko": "ko"}
 	for locale: String in expected.keys():
 		var copy: FontVariation = FontFallbackPlan.ordered(chain, locale)
@@ -251,7 +251,7 @@ func test_the_ordered_copy_leads_with_the_locale_and_leaves_the_original_alone()
 		).is_equal(wanted)
 	assert_str(_chain_order(chain)).override_failure_message(
 		"ordering a copy rewrote the chain it came from"
-	).is_equal(before)
+	).is_equal(chain_before)
 
 
 # The platform scripts the chain tries, in order, with the bundled symbol layer left out - it

@@ -109,7 +109,7 @@ func test_boss_aoe_hit_stays_below_weakest_ally_hp() -> void:
 	for ally_id: String in db.allies.keys():
 		var ally: UnitData = db.allies[ally_id]
 		weakest_hp = mini(weakest_hp, ally.max_hp)
-	var aoe_worst: int = (max_even / 2) + 2  # [Value / 2 + 2]
+	var aoe_worst: int = int(float(max_even) / 2.0) + 2  # [Value / 2 + 2]
 	assert_int(aoe_worst).is_less(weakest_hp)
 #endregion
 

@@ -149,11 +149,11 @@ static func _parse_sheet(zip: ZIPReader, target: String, shared: PackedStringArr
 	return rows
 
 
-static func _column_from_reference(reference: String) -> int:
-	if reference.is_empty():
+static func _column_from_reference(cell_reference: String) -> int:
+	if cell_reference.is_empty():
 		return 0
 	var index: int = 0
-	for character: String in reference:
+	for character: String in cell_reference:
 		if character.is_valid_int():
 			break
 		index = index * ALPHABET_SIZE + (character.unicode_at(0) - LETTER_OFFSET)

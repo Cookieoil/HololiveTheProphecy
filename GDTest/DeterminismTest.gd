@@ -42,7 +42,7 @@ const NON_SHIPPED_DIRS: PackedStringArray = [
 
 
 #region Helpers
-func _damage_skill(skill_id: String, target_mode: int, amount: int) -> SkillData:
+func _damage_skill(skill_id: String, target_mode: EffectBlock.TargetMode, amount: int) -> SkillData:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = EffectBlock.Action.DEAL_DAMAGE
 	block.target_mode = target_mode
@@ -300,22 +300,22 @@ func test_a_swept_battle_is_a_real_battle() -> void:
 ## invisible here, so a replay that differed only in them looked identical.
 func test_a_status_shows_up_in_the_fingerprint() -> void:
 	var state: GameState = _fixture_state()
-	var before: String = BattleSimulator.Recorder.fingerprint(state)
+	var fingerprint_before: String = BattleSimulator.Recorder.fingerprint(state)
 
 	state.allies[0].apply_status("gloom")
 
-	var after: String = BattleSimulator.Recorder.fingerprint(state)
-	assert_str(after).is_not_equal(before)
-	assert_str(after).contains("gloom1")
+	var fingerprint_after: String = BattleSimulator.Recorder.fingerprint(state)
+	assert_str(fingerprint_after).is_not_equal(fingerprint_before)
+	assert_str(fingerprint_after).contains("gloom1")
 
 
 func test_a_pending_skill_bonus_shows_up_in_the_fingerprint() -> void:
 	var state: GameState = _fixture_state()
-	var before: String = BattleSimulator.Recorder.fingerprint(state)
+	var fingerprint_before: String = BattleSimulator.Recorder.fingerprint(state)
 
 	state.next_skill_bonus = 4
 
-	assert_str(BattleSimulator.Recorder.fingerprint(state)).is_not_equal(before)
+	assert_str(BattleSimulator.Recorder.fingerprint(state)).is_not_equal(fingerprint_before)
 
 
 ## The order two statuses arrived in is not part of the board, so the digest sorts them:

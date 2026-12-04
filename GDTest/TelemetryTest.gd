@@ -138,7 +138,7 @@ func _remove_tree(path: String) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-func _nuke_skill(skill_id: String, target_mode: int, amount: int) -> SkillData:
+func _nuke_skill(skill_id: String, target_mode: EffectBlock.TargetMode, amount: int) -> SkillData:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = EffectBlock.Action.DEAL_DAMAGE
 	block.target_mode = target_mode
@@ -599,8 +599,8 @@ func test_the_seed_is_recorded_on_the_run() -> void:
 	await manager.setup_game(allies, _waves(), ui, _config())
 
 	var started: Dictionary = _events_of(sink, "run_started")[0]
-	var seed: int = started.get("run_seed", -1)
-	assert_int(seed).is_equal(SEED)
+	var seed_value: int = started.get("run_seed", -1)
+	assert_int(seed_value).is_equal(SEED)
 	var ended: Dictionary = _events_of(sink, "run_ended")[0]
 	assert_int(ended.get("run_seed", -1)).is_equal(SEED)
 

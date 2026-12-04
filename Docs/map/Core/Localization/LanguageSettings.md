@@ -20,7 +20,7 @@ State:
 - L111 `locale: String = DEFAULT_LOCALE` — The chosen language: a locale id from `ALL_LOCALES`.
 
 Public API:
-- L125-128 `static locale_at(index: int) -> String` — The language the selector draws at `index`, or the shipped one for an index that is not in the list. The dropdown reports a position and the record stores a loc…
+- L125-128 `static locale_at(row_index: int) -> String` — The language the selector draws at `row_index`, or the shipped one for an index that is not in the list. The dropdown reports a position and the record stores a…
 - L133-139 `static title_for(value: String) -> String` — The English name of a locale, so a hand-edited file cannot make the selector read out an empty row.
 - L144-150 `static samples_for(value: String) -> Dictionary` — The preview copy of a locale: its own name, a title, a row of labels and a sentence. An unknown locale reads the shipped copy rather than an empty block.
 - L154-155 `restore_defaults() -> void` — Puts the language back where it shipped.

@@ -64,11 +64,11 @@ func _collect_markdown(dir_path: String, found: PackedStringArray) -> void:
 	var dir: DirAccess = DirAccess.open(dir_path)
 	if dir == null:
 		return
-	for name: String in dir.get_files():
-		if name.ends_with(".md"):
-			found.append(dir_path.path_join(name))
-	for name: String in dir.get_directories():
-		_collect_markdown(dir_path.path_join(name), found)
+	for entry_name: String in dir.get_files():
+		if entry_name.ends_with(".md"):
+			found.append(dir_path.path_join(entry_name))
+	for entry_name: String in dir.get_directories():
+		_collect_markdown(dir_path.path_join(entry_name), found)
 
 
 # A link target as an absolute `res://` path, or "" for an external URL, a bare anchor or a

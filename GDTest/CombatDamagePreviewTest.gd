@@ -416,11 +416,11 @@ func test_a_plain_hit_matches_what_the_unit_really_loses() -> void:
 		_skill([_block(EffectBlock.Action.DEAL_DAMAGE)]), caster, 6, false, state, [enemy]
 	), enemy)
 
-	var before: int = enemy.current_hp
+	var hp_before: int = enemy.current_hp
 	var lost: int = enemy.take_damage(6)
 	assert_int(_int_of(row, "hp_damage")).is_equal(lost)
 	assert_int(_int_of(row, "remaining_hp")).is_equal(enemy.current_hp)
-	assert_int(before - enemy.current_hp).is_equal(lost)
+	assert_int(hp_before - enemy.current_hp).is_equal(lost)
 
 
 ## Shield soaks first in the projection exactly as it does on the board, and what is left
