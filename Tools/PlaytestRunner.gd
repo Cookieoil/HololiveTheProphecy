@@ -65,8 +65,7 @@ var _shots: PackedStringArray = PackedStringArray()
 
 #region Lifecycle Methods
 func _ready() -> void:
-	_output_abs = ProjectSettings.globalize_path(_arg_value(ARG_OUTPUT_DIR, OUTPUT_DIR))
-	DirAccess.make_dir_recursive_absolute(_output_abs)
+	_output_abs = ReportsDir.prepare(_arg_value(ARG_OUTPUT_DIR, OUTPUT_DIR))
 	_scene = _open_scene()
 	if _scene == null:
 		_finish()

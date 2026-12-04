@@ -86,10 +86,8 @@ var _failures: PackedStringArray = PackedStringArray()
 
 #region Lifecycle Methods
 func _ready() -> void:
-	_output_abs = ProjectSettings.globalize_path(_output_dir())
-	var err: Error = DirAccess.make_dir_recursive_absolute(_output_abs)
-	if err != OK:
-		push_error("[snapshots] cannot create %s (%s)" % [_output_abs, error_string(err)])
+	_output_abs = ReportsDir.prepare(_output_dir())
+	if _output_abs.is_empty():
 		get_tree().quit(1)
 		return
 	await _capture()

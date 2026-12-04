@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/FontProbe.gd` extends `Node`
 
-`480` lines · [back to the map](../../CODEBASE_MAP.md)
+`478` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Measures how sharp the project's UI text is at each canvas scale, and prints the factors that decide it. The portrait-monitor complaint this exists for is not l…
 
@@ -49,39 +49,39 @@ State:
 - L102 `_base_scale: float = 1.0`
 
 Private:
-- L128-137 `_ready`
-- L141-146 `_arg`
-- L149-150 `_has_arg`
-- L153-160 `_scales`
-- L163-167 `_variants`
-- L170-190 `_build_sample`
-- L193-204 `_run`
-- L207-218 `_run_gate`
-- L221-226 `_gate_ratio`
-- L229-239 `_apply_variant`
-- L244-254 `_override_for`
-- L257-267 `_msdf_font`
-- L271-306 `_measure_case`
-- L311-315 `_panel_rect`
-- L318-341 `_scan_panel`
-- L344-349 `_is_panel_color`
-- L352-370 `_fill_metric`
-- L373-383 `_visit`
-- L386-391 `_tally`
-- L394-395 `_luminance`
-- L398-409 `_save_crop`
-- L412-422 `_line`
-- L425-426 `_size_text`
-- L429-430 `_scale_text`
-- L433-449 `_report`
-- L452-453 `_auto_at`
-- L456-457 `_policy_at`
-- L460-464 `_row_at`
-- L467-469 `_settle`
-- L472-474 `_fail`
-- L477-478 `_finish`
+- L128-135 `_ready`
+- L139-144 `_arg`
+- L147-148 `_has_arg`
+- L151-158 `_scales`
+- L161-165 `_variants`
+- L168-188 `_build_sample`
+- L191-202 `_run`
+- L205-216 `_run_gate`
+- L219-224 `_gate_ratio`
+- L227-237 `_apply_variant`
+- L242-252 `_override_for`
+- L255-265 `_msdf_font`
+- L269-304 `_measure_case`
+- L309-313 `_panel_rect`
+- L316-339 `_scan_panel`
+- L342-347 `_is_panel_color`
+- L350-368 `_fill_metric`
+- L371-381 `_visit`
+- L384-389 `_tally`
+- L392-393 `_luminance`
+- L396-407 `_save_crop`
+- L410-420 `_line`
+- L423-424 `_size_text`
+- L427-428 `_scale_text`
+- L431-447 `_report`
+- L450-451 `_auto_at`
+- L454-455 `_policy_at`
+- L458-462 `_row_at`
+- L465-467 `_settle`
+- L470-472 `_fail`
+- L475-476 `_finish`
 
-Uses: FontOversampling
+Uses: FontOversampling, ReportsDir
 Used by: —
 Loads: res://reports/font-probe
 
