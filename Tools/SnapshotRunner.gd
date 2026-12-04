@@ -428,9 +428,12 @@ func _open_scene() -> BattleScene:
 	scene.controller_settings_path_override = _fresh_scratch_path(CONTROLLER_FILE_NAME)
 	scene.display_settings_dir_override = _output_abs.path_join(DISPLAY_DIR_NAME)
 	scene.language_settings_path_override = _fresh_scratch_path(LANGUAGE_FILE_NAME)
-	# The General page and the pile viewer are staged: a capture cannot depend on the seed.
+	_fresh_scratch_path(GameplaySettings.FILE_NAME)
+	# The General page, Fast Mode and the pile viewer are staged: a capture cannot depend on the seed.
 	scene.flag_overrides = {
-		GeneralOptionBinding.FLAG_NAME: true, PileViewerBinding.FLAG_NAME: true
+		GeneralOptionBinding.FLAG_NAME: true,
+		GeneralOptionBinding.FAST_MODE_FLAG: true,
+		PileViewerBinding.FLAG_NAME: true
 	}
 	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
 	scene.steam_input_override = 0

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Accessibility/AccessibilityProfile.gd` — `class_name AccessibilityProfile` extends `RefCounted`
 
-`77` lines · [back to the map](../../../CODEBASE_MAP.md)
+`83` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The accessibility preferences currently in force, published as static state so a leaf widget (a card's deal tween, a unit's hit flash) can honour them without b…
 
@@ -19,10 +19,10 @@ State:
 Public API:
 - L45-49 `static apply(settings: AccessibilitySettings) -> void` — Mirrors a record into the static fields. Called after every apply, so a preview and a saved change look the same to a widget.
 - L53-57 `static reset() -> void` — Puts every flag back to the shipped behaviour.
-- L63-66 `static motion_duration(full_seconds: float) -> float` — The duration an animation should use. A player who asked for reduced motion gets a near-zero duration rather than zero, so the tween still runs its callback and…
-- L72-75 `static motion_delay(full_seconds: float) -> float` — The wait before an animation starts: a deal stagger, the beat between two parts of a cutscene. A reduced-motion player gets none of it, so a near-instant flight…
+- L68-71 `static motion_duration(full_seconds: float) -> float` — The duration an animation should use. A player who asked for reduced motion gets a near-zero duration rather than zero, so the tween still runs its callback and…
+- L78-81 `static motion_delay(full_seconds: float) -> float` — The wait before an animation starts: a deal stagger, the beat between two parts of a cutscene. A reduced-motion player gets none of it, so a near-instant flight…
 
-Uses: AccessibilitySettings
-Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AccessibilityProfileCoverageTest.gd, GDTest/AccessibilitySettingsTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/UnitHealthBarTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/BattleUnit/UnitHealthBar.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/CardUI.gd, Scenes/Cards/HandBar.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/BattleResultOverlay.gd, Scenes/HUD/BattleResultPrompt.gd, Scenes/HUD/HudTooltip.gd, Scenes/HUD/KeywordTooltipStack.gd, Scenes/HUD/MoxieOrbUI.gd, Scenes/HUD/OutlineGlow.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SkillTooltipPopup.gd, Tools/PlaytestRunner.gd
+Uses: AccessibilitySettings, BattleSpeedProfile
+Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AccessibilityProfileCoverageTest.gd, GDTest/AccessibilitySettingsTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CombatPreviewAndGlossaryPlaytestTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/GameplaySettingsTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/UnitHealthBarTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/BattleUnit/UnitHealthBar.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/CardUI.gd, Scenes/Cards/HandBar.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/BattleResultOverlay.gd, Scenes/HUD/BattleResultPrompt.gd, Scenes/HUD/HudTooltip.gd, Scenes/HUD/KeywordTooltipStack.gd, Scenes/HUD/MoxieOrbUI.gd, Scenes/HUD/OutlineGlow.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SkillTooltipPopup.gd, Tools/PlaytestRunner.gd
 Loads: —
 

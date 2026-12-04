@@ -1,66 +1,113 @@
 class_name GeneralOptionBinding
 extends RefCounted
-## Owns the General page of the options window: the LanguageSettings record, the locale
-## it hands the engine, and the page's one request.
+## Owns the General page of the options window: the LanguageSettings and GameplaySettings
+## records behind its two groups, the locale it hands the engine, and the pacing it hands
+## every animator.
 ##
 ## Split out of Scenes/BattleScene/BattleScene.gd for the reason the controller half is:
 ## the scene is the seam every subsystem hangs from, and this half is self-contained - it
-## needs the scene only for the flag set that bounds the page. The binding is the only
-## writer of LanguageSettings, so a language pick, Cancel and Restore Defaults all land
-## in one place and the popup never holds state of its own.
+## needs the scene only for the flag set that bounds each group. The binding is the only
+## writer of both records, so a pick, a switch, Cancel and Restore Defaults all land in one
+## place and the popup never holds state of its own.
 ##
 ## The locale is written to the engine here rather than by the page: TranslationServer
 ## is global state, and a preview that changed the words on screen without pointing the
 ## engine at the same locale would leave the first real translation loading in the wrong
 ## language. Nothing is translated yet, which is exactly why the page previews sample
 ## words instead of claiming to have switched the interface over.
+##
+## Fast Mode is written the same way, into Core/Gameplay/BattleSpeedProfile.gd rather than
+## into the widgets: every tween already asks AccessibilityProfile for its duration, and a
+## per-widget scale would have to be threaded through every card, unit and HUD bar. The
+## profile is forced back to the shipped pace whenever the experiment is off for this run,
+## so a switching flag can never leave a control-group player in a sped-up battle.
 
 #region Constants
 ## Staged flag that bounds the page (Data/json/features.json). Off hides the General
-## tab and leaves the options window exactly as it shipped, so rollback is one JSON edit.
+## tab - unless the Gameplay group's own flag keeps it alive - and leaves the options
+## window exactly as it shipped, so rollback is one JSON edit.
 const FLAG_NAME: String = "general_language_settings"
 ## Staged flag that bounds loading the translation catalogs (Data/json/features.json).
 ## Off means the `.po` files are never read, so every string stays the English source.
 const LIVE_FLAG_NAME: String = "live_translations"
+## Staged flag that bounds the Gameplay group and the pacing it switches
+## (Data/json/features.json). Off hides the row and forces the shipped speed.
+const FAST_MODE_FLAG: String = "fast_mode"
 #endregion
 
 #region Public Variables
-## The language record. The General page renders it.
+## The language record. The General page's language group renders it.
 var settings: LanguageSettings
+## The gameplay record. The General page's Gameplay group renders it, and
+## BattleSpeedProfile mirrors it.
+var gameplay: GameplaySettings
 #endregion
 
 #region Private Variables
 var _scene: BattleScene
 var _popup: SettingsPopup
 var _snapshot: Dictionary = {}
+var _gameplay_snapshot: Dictionary = {}
 #endregion
 
 #region Lifecycle Methods
-## Wires the binding to its scene and popup, loads the record from `path_override` (or
-## the real `user://` path) and connects the page's request plus the window's three
+## Wires the binding to its scene and popup, loads both records from `path_override` (or
+## the real `user://` paths) and connects the page's two requests plus the window's three
 ## answers.
+##
+## One override covers both records: the pacing is written beside the language record in
+## whatever folder tooling redirected it to, so a runner cannot redirect one and forget the
+## other and clobber a developer's real file with a capture.
 func setup(scene: BattleScene, popup: SettingsPopup, path_override: String) -> void:
 	_scene = scene
 	_popup = popup
 	var path: String = path_override if not path_override.is_empty() else LanguageSettings.DEFAULT_PATH
 	settings = LanguageSettings.new(path)
 	settings.load_from_path()
+	var gameplay_path: String = GameplaySettings.DEFAULT_PATH
+	if not path_override.is_empty():
+		gameplay_path = path_override.get_base_dir().path_join(GameplaySettings.FILE_NAME)
+	gameplay = GameplaySettings.new(gameplay_path)
+	gameplay.load_from_path()
 	apply_locale()
+	apply_speed()
 	popup.language_changed.connect(_on_language_changed)
+	popup.fast_mode_changed.connect(_on_fast_mode_changed)
 	popup.opened.connect(_on_opened)
 	popup.accepted.connect(_on_accepted)
 	popup.cancelled.connect(_on_cancelled)
 	popup.restore_defaults_requested.connect(_on_restore_defaults)
+	# The run's flag set only exists once GameManager has started the battle, which is after
+	# this window was built: each wave start re-resolves the staged halves and the pacing,
+	# and the first one lands before setup_game() returns.
+	EventBus.wave_started.connect(_on_wave_started)
 	refresh()
 #endregion
 
 #region Public Methods
-## Shows or hides the page for this run and repaints it without emitting a change signal.
+## Shows or hides each half of the page for this run and repaints both without emitting a
+## change signal. The tab itself stays while either half is live.
 func refresh() -> void:
 	if _popup == null:
 		return
-	_popup.set_general_tab_visible(_feature_active())
+	refresh_staged_flags()
 	_popup.refresh_general(settings)
+	_popup.refresh_gameplay(gameplay)
+
+
+## Applies the staged flags and republishes the pacing, without repainting either page.
+##
+## The flag set resolves inside GameManager.setup_game(), after this window was built, so
+## the rule is applied again from `_on_wave_started`: a run that fell out of the canary has
+## to play at the shipped speed without the player touching a control, and a control-group
+## player must not keep the pacing a canary run once stored.
+func refresh_staged_flags() -> void:
+	if _popup == null:
+		return
+	apply_speed()
+	_popup.set_general_tab_visible(_feature_active() or _fast_mode_active())
+	_popup.set_language_group_visible(_feature_active())
+	_popup.set_gameplay_group_visible(_fast_mode_active())
 
 
 ## Points the engine at the stored locale. Called after every preview and after a
@@ -75,6 +122,13 @@ func apply_locale() -> void:
 	TranslationServer.set_locale(settings.locale)
 	if _translation_active():
 		TranslationLoader.load_all()
+
+
+## Publishes the pacing every animator reads. Called after every switch and after a
+## rollback, and once more when the experiment's flag set resolves, so a run that is out of
+## the canary plays at the shipped speed whatever the record says.
+func apply_speed() -> void:
+	BattleSpeedProfile.set_fast_mode(gameplay.fast_mode and _fast_mode_active())
 #endregion
 
 #region Private Methods
@@ -97,6 +151,13 @@ func _feature_active() -> bool:
 	return FeatureFlags.is_active(state.flags, FLAG_NAME)
 
 
+func _fast_mode_active() -> bool:
+	var state: GameState = _state()
+	if state == null:
+		return true
+	return FeatureFlags.is_active(state.flags, FAST_MODE_FLAG)
+
+
 func _state() -> GameState:
 	if _scene == null or _scene.game_manager == null:
 		return null
@@ -112,26 +173,47 @@ func _on_language_changed(locale: String) -> void:
 	refresh()
 
 
+func _on_fast_mode_changed(enabled: bool) -> void:
+	if not _fast_mode_active():
+		return
+	gameplay.set_fast_mode(enabled)
+	apply_speed()
+	refresh()
+
+
 func _on_opened() -> void:
 	_snapshot = settings.to_dict()
+	_gameplay_snapshot = gameplay.to_dict()
 	refresh()
 
 
 func _on_accepted() -> void:
 	settings.save_to_path()
+	gameplay.save_to_path()
 	_snapshot = {}
+	_gameplay_snapshot = {}
 
 
 func _on_cancelled() -> void:
 	if not _snapshot.is_empty():
 		settings.apply_dict(_snapshot)
+	if not _gameplay_snapshot.is_empty():
+		gameplay.apply_dict(_gameplay_snapshot)
 	_snapshot = {}
+	_gameplay_snapshot = {}
 	apply_locale()
+	apply_speed()
 	refresh()
 
 
 func _on_restore_defaults() -> void:
 	settings.restore_defaults()
+	gameplay.restore_defaults()
 	apply_locale()
+	apply_speed()
 	refresh()
+
+
+func _on_wave_started(_wave_index: int) -> void:
+	refresh_staged_flags()
 #endregion

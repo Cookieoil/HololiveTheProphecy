@@ -60,17 +60,23 @@ static func reset() -> void:
 ## The duration an animation should use. A player who asked for reduced motion gets
 ## a near-zero duration rather than zero, so the tween still runs its callback and
 ## every "when the animation finishes" listener keeps firing.
+##
+## Fast Mode shortens the shipped duration here rather than at each tween, so a widget
+## asks one question and gets both preferences answered: reduced motion wins outright
+## (composing the two would land on a fraction of NEAR_INSTANT), and otherwise the
+## battle's own speed multiplies the length away.
 static func motion_duration(full_seconds: float) -> float:
 	if reduced_motion:
 		return NEAR_INSTANT
-	return full_seconds
+	return BattleSpeedProfile.scale_duration(full_seconds)
 
 
 ## The wait before an animation starts: a deal stagger, the beat between two parts of
 ## a cutscene. A reduced-motion player gets none of it, so a near-instant flight is not
-## still held back by the pause that spaced the full-length one.
+## still held back by the pause that spaced the full-length one. A Fast Mode player gets
+## the same pause on the same shortened clock as the animation it spaces.
 static func motion_delay(full_seconds: float) -> float:
 	if reduced_motion:
 		return 0.0
-	return full_seconds
+	return BattleSpeedProfile.scale_delay(full_seconds)
 #endregion

@@ -70,7 +70,7 @@ Private:
 - L431-432 `_on_event_card_drawn`
 - L437-438 `_on_event_card_discarded`
 
-Uses: AccessibilityProfile, Card, CardUI, ForgePlate, GameState, Unit
+Uses: AccessibilityProfile, BattleSpeedProfile, Card, CardUI, ForgePlate, GameState, Unit
 Used by: GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/Cards/CardDrag.gd, Scenes/Cards/CardUI.gd
 Loads: res://Scenes/Cards/CardUI.tscn
 

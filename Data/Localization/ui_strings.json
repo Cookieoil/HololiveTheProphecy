@@ -16,6 +16,8 @@
 		"ui.options.general.language": "Language",
 		"ui.options.general.preview": "Script Preview",
 		"ui.options.general.preview.note": "These are placeholder words, not a translation: they show how each script draws in the interface while the real copy is written.",
+		"ui.options.general.gameplay": "Gameplay",
+		"ui.options.general.fast_mode": "Fast Mode",
 		"ui.options.graphics.display": "Display",
 		"ui.options.graphics.rendering": "Rendering",
 		"ui.options.accessibility.vision": "Vision",

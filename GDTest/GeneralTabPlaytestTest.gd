@@ -12,18 +12,25 @@ extends GdUnitTestSuite
 ## The preview words are the point of the page - the game has no translations yet, so the
 ## only way to see whether a face draws Vietnamese or Korean is to put the words on screen -
 ## so the samples are read back from the labels a player is looking at.
+##
+## Fast Mode is played the same way and pinned the same way: the switch is clicked at the
+## coordinates a player would aim at, the pacing it publishes is read from the profile every
+## animator asks, and the record is checked to stay off disk until the window is applied.
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const SEED: int = 424242
 const MAX_WAIT_FRAMES: int = 900
 const SETTLE_FRAMES: int = 24
-## Throwaway consent / mix / bind / display / language records, so a playtest never
-## overwrites a real answer.
+## Throwaway consent / mix / bind / display records, so a playtest never overwrites a real
+## answer. The General page's two records share one folder because the pacing is written
+## beside the language choice, inside whatever directory tooling redirected it to.
 const CONSENT_PATH: String = "user://_general_consent.json"
 const AUDIO_PATH: String = "user://_general_audio.json"
 const HOTKEY_PATH: String = "user://_general_hotkeys.json"
 const DISPLAY_DIR: String = "user://_general_display"
-const LANGUAGE_PATH: String = "user://_general_language.json"
+const GENERAL_DIR: String = "user://_general_page"
+const LANGUAGE_PATH: String = GENERAL_DIR + "/language.json"
+const GAMEPLAY_PATH: String = GENERAL_DIR + "/" + GameplaySettings.FILE_NAME
 ## The battle's intro and deal are animation-driven, and a headless run has no vsync.
 const TIME_SCALE: float = 8.0
 
@@ -34,17 +41,18 @@ var _driver: UiInteractionDriver
 func before_test() -> void:
 	Engine.time_scale = TIME_SCALE
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DISPLAY_DIR))
-	if FileAccess.file_exists(LANGUAGE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(LANGUAGE_PATH))
+	_remove_tree(GENERAL_DIR)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(GENERAL_DIR))
 
 
 func after_test() -> void:
 	Engine.time_scale = 1.0
 	TranslationServer.set_locale(LanguageSettings.DEFAULT_LOCALE)
-	for path: String in [HOTKEY_PATH, LANGUAGE_PATH]:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	BattleSpeedProfile.reset()
+	if FileAccess.file_exists(HOTKEY_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(HOTKEY_PATH))
 	_remove_tree(DISPLAY_DIR)
+	_remove_tree(GENERAL_DIR)
 
 
 ## The window opens on the page a player looking for the language would start from, and the
@@ -160,6 +168,75 @@ func test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void
 	await _frames(SETTLE_FRAMES)
 
 
+## Fast Mode is a switch a player reaches with the pointer: flipping it publishes the faster
+## pacing, Cancel puts that pacing back and writes nothing, Apply keeps the choice in the
+## record's own file, and Restore Defaults returns the shipped speed.
+func test_fast_mode_is_a_real_switch_the_window_can_roll_back() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	var view: GeneralTabView = popup.general_view
+	assert_object(view).is_not_null()
+	if view == null:
+		return
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(view.fast_mode_check))).is_true()
+	assert_bool(view.fast_mode_check.button_pressed).is_false()
+	assert_bool(BattleSpeedProfile.fast_mode).is_false()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(view.fast_mode_check))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_dirty()).is_true()
+	assert_bool(scene.general_options.gameplay.fast_mode).is_true()
+	assert_bool(BattleSpeedProfile.fast_mode).is_true()
+	assert_bool(FileAccess.file_exists(GAMEPLAY_PATH)).override_failure_message(
+		"a preview of the pacing wrote the record before Apply"
+	).is_false()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_false()
+	assert_bool(scene.general_options.gameplay.fast_mode).is_false()
+	assert_bool(BattleSpeedProfile.fast_mode).is_false()
+
+
+## Applied, the switch outlives the window: the file names the pacing, the next opening reads
+## it back into the switch, and Restore Defaults puts the shipped speed back.
+func test_applying_fast_mode_keeps_it_and_defaults_put_the_shipped_pace_back() -> void:
+	var scene: BattleScene = await _open()
+	var popup: SettingsPopup = scene.settings_popup
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	var view: GeneralTabView = popup.general_view
+	await _toggle_fast_mode(view)
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.apply_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.is_open()).is_false()
+	assert_bool(FileAccess.file_exists(GAMEPLAY_PATH)).is_true()
+	var stored: GameplaySettings = GameplaySettings.new(GAMEPLAY_PATH)
+	stored.load_from_path()
+	assert_bool(stored.fast_mode).is_true()
+
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(view.fast_mode_check.button_pressed).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.restore_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.general_options.gameplay.fast_mode).is_false()
+	assert_bool(BattleSpeedProfile.fast_mode).is_false()
+	assert_bool(view.fast_mode_check.button_pressed).is_false()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+
+
+# The Gameplay row's switch, clicked once the General page is the one on screen.
+func _toggle_fast_mode(view: GeneralTabView) -> void:
+	if view == null:
+		return
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(view.fast_mode_check))).is_true()
+	await _frames(SETTLE_FRAMES)
+
+
 ## The preview takes a copy of the theme's chain with the chosen script's face first, and the
 ## chain the rest of the window draws with is left alone. `体` is a different glyph in Japanese
 ## and Chinese, so a chain that always tried Japanese first drew most of a Simplified Chinese
@@ -246,8 +323,11 @@ func _open() -> BattleScene:
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
 	scene.language_settings_path_override = LANGUAGE_PATH
-	# The page is canaried, so a test that needs it says so instead of depending on the seed.
-	scene.flag_overrides = {GeneralOptionBinding.FLAG_NAME: true}
+	# The two groups are canaried, so a test that needs them says so instead of depending on
+	# the seed.
+	scene.flag_overrides = {
+		GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.FAST_MODE_FLAG: true
+	}
 	add_child(scene)
 	auto_free(scene)
 	_scene = scene

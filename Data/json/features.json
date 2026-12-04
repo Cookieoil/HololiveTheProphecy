@@ -25,6 +25,11 @@
 			"rollout_percent": 100,
 			"description": "The runtime translation pipeline: Core/Localization/TranslationLoader.gd registers the catalogs in Data/Localization/ with TranslationServer, so the copy the game draws resolves through Data/Localization/<locale>.po instead of the English source. Rolled out to every run rather than a canary on purpose, for the reason general_language_settings is: a control group denied translations is a control group denied the ability to read the game in their own language, and there is nothing to compare while the catalogs ship empty and fall back to English until a translator fills them in. The `enabled` switch stays as the kill switch; turning it off stops the catalogs loading and leaves every string exactly as it shipped."
 		},
+		"fast_mode": {
+			"enabled": true,
+			"rollout_percent": 25,
+			"description": "Fast Mode on the General page of the options window (Core/Gameplay/GameplaySettings.gd, read by the animators through Core/Gameplay/BattleSpeedProfile.gd): one switch that plays the battle's own choreography - the card deal and merge, the hand's row slides, the intent fades, the hit and death countdowns, and the unit Spine actions - at twice the shipped speed. Being tried on a quarter of runs because it changes how the game feels to play rather than only how it looks: a player who turns it on clears a wave in half the wall-clock time, so the cohort comparison has to decide whether the shipped pacing is the one to keep. It never touches the turn machine, the RNG or a roll, the options window's own motion, or Engine.time_scale (which the playtest harness owns), so a control group is playing the same battles at the shipped pace. The `enabled` switch stays as the kill switch, and turning it off hides the Gameplay section and forces the shipped pacing."
+		},
 		"chained_keyword_tooltips": {
 			"enabled": true,
 			"rollout_percent": 25,

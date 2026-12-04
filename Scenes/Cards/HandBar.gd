@@ -121,7 +121,7 @@ func flash_auto_selected(cards: Array[Card], hostile: bool = false) -> void:
 		ui.set_flash_active(true, hostile)
 
 	var tween: Tween = create_tween()
-	tween.tween_interval(AUTO_FLASH_HOLD)
+	tween.tween_interval(BattleSpeedProfile.scale_delay(AUTO_FLASH_HOLD))
 	await tween.finished
 
 	for ui: CardUI in flashed:

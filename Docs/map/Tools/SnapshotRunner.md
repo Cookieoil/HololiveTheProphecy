@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/SnapshotRunner.gd` extends `Node`
 
-`618` lines · [back to the map](../../CODEBASE_MAP.md)
+`621` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Renders the canonical battle screens to PNGs for the "align visually" loop. Every normal gate is headless, and Godot's headless display driver is the dummy rend…
 
@@ -60,27 +60,27 @@ Private:
 - L383-390 `_drive_heal_and_badges`
 - L395-399 `_drive_damage_chip`
 - L407-412 `_drive_death_shatter`
-- L415-438 `_open_scene`
-- L441-445 `_fresh_scratch_path`
-- L448-450 `_wait_frames`
-- L453-454 `_settle`
-- L457-462 `_wait_for_consent`
-- L465-470 `_wait_for_board`
-- L473-476 `_board_is_ready`
-- L479-484 `_show_ultimate_callout`
-- L487-496 `_unit_uis`
-- L500-506 `_orbs`
-- L509-513 `_orb_for`
-- L516-519 `_fill_moxie`
-- L524-531 `_callout_data`
-- L535-565 `_shot`
-- L568-577 `_distinct_colors`
-- L580-586 `_file_size`
-- L589-601 `_write_manifest`
-- L604-606 `_fail`
-- L609-616 `_finish`
+- L415-441 `_open_scene`
+- L444-448 `_fresh_scratch_path`
+- L451-453 `_wait_frames`
+- L456-457 `_settle`
+- L460-465 `_wait_for_consent`
+- L468-473 `_wait_for_board`
+- L476-479 `_board_is_ready`
+- L482-487 `_show_ultimate_callout`
+- L490-499 `_unit_uis`
+- L503-509 `_orbs`
+- L512-516 `_orb_for`
+- L519-522 `_fill_moxie`
+- L527-534 `_callout_data`
+- L538-568 `_shot`
+- L571-580 `_distinct_colors`
+- L583-589 `_file_size`
+- L592-604 `_write_manifest`
+- L607-609 `_fail`
+- L612-619 `_finish`
 
-Uses: AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, ControllerTabView, GameState, GeneralOptionBinding, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, LanguageSettings, MoxieOrbUI, PileViewerBinding, PileViewerPopup, SoundTabView, UiInteractionDriver, Unit, UnitUI
+Uses: AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, ControllerTabView, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, LanguageSettings, MoxieOrbUI, PileViewerBinding, PileViewerPopup, SoundTabView, UiInteractionDriver, Unit, UnitUI
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://reports/ui-snapshots
 

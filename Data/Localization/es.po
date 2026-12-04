@@ -397,6 +397,18 @@ msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
+msgctxt "ui.options.general.fast_mode"
+msgid "Fast Mode"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.options.general.gameplay"
+msgid "Gameplay"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
 msgctxt "ui.options.general.language"
 msgid "Language"
 msgstr ""
