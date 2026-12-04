@@ -115,7 +115,8 @@ implements it; **BattleSimulator** fakes it headlessly.
 Uploader.
 
 **Feature Flag** — a staged on/off switch plus a rollout share for new behaviour, declared
-in `Data/json/features.json`.
+in `Data/json/features.json`. It reaches every run (100) unless its entry declares a
+`canary` reason for a smaller share.
 
 **Seam** — the public boundary a test observes behaviour through, never an internal.
 

@@ -8,7 +8,7 @@ extends GdUnitTestSuite
 ## reduced motion with Fast Mode would land a tween on a fraction of NEAR_INSTANT, so a
 ## callback it still has to run would never fire; and a scale that reached zero would stop
 ## every "when the animation finishes" listener in the battle at once. So each of those is
-## pinned by value here, and the shipped flag is checked to still be a canary.
+## pinned by value here, and the shipped flag is checked to reach every run.
 
 const SHIPPED_FEATURES: String = "res://Data/json/features.json"
 const STORAGE_PATH: String = "user://_gameplay_settings_test.json"
@@ -121,10 +121,11 @@ func test_reduced_motion_outranks_fast_mode() -> void:
 	assert_float(AccessibilityProfile.motion_delay(FULL_SECONDS)).is_equal(0.0)
 
 
-## The switch ships as a canary rather than to every run: enabling a flag at 100 in the
-## same change that adds it is the review's `unstaged_rollout`, and there is nothing left
-## to compare a rollout that never had a control group.
-func test_the_shipped_flag_is_a_canary() -> void:
+## The switch is a preference the player owns, not an experiment a cohort decides, so it
+## ships to every run. Staging it is what hid the checkbox from three players in four - a
+## feature nobody can find is a bug wearing an experiment's clothes, which is why the data
+## gate now refuses a share the entry does not argue for.
+func test_the_shipped_flag_reaches_every_run() -> void:
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(SHIPPED_FEATURES))
 	assert_bool(raw is Dictionary).is_true()
 	if not (raw is Dictionary):
@@ -142,9 +143,7 @@ func test_the_shipped_flag_is_a_canary() -> void:
 		return
 	var entry: Dictionary = flags["fast_mode"]
 	assert_bool(_bool_of(entry, "enabled")).is_true()
-	var percent: int = _int_of(entry, "rollout_percent", 100)
-	assert_int(percent).is_less(100)
-	assert_int(percent).is_greater(0)
+	assert_int(_int_of(entry, "rollout_percent", 0)).is_equal(FeatureFlags.BUCKETS)
 	var description: Variant = entry.get("description", "")
 	assert_bool(description is String).is_true()
 	if description is String:

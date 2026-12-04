@@ -415,18 +415,19 @@ func _tooling_fixture() -> String:
 	])
 
 
-func _feature_fixture(staged: bool) -> String:
+func _feature_fixture(with_canary: bool) -> String:
 	var lines: Array[String] = [
 		"diff --git a/Data/json/features.json b/Data/json/features.json",
 		"--- a/Data/json/features.json",
 		"+++ b/Data/json/features.json",
-		"@@ -1,1 +1,6 @@",
+		"@@ -1,1 +1,7 @@",
 		" {",
 		"+\t\"flags\": {\"my_experiment\": {",
 		"+\t\t\"enabled\": true,",
+		"+\t\t\"rollout_percent\": 25,",
 	]
-	if staged:
-		lines.append("+\t\t\"rollout_percent\": 25,")
+	if with_canary:
+		lines.append("+\t\t\"canary\": \"a quarter of the runs, on purpose\",")
 	lines.append_array([
 		"+\t\t\"description\": \"what is being tried\"",
 		"+\t}}",
@@ -714,43 +715,57 @@ func test_a_banned_pattern_in_a_comment_is_not_flagged() -> void:
 	assert_bool(_rules(_review(fixture)).has("banned_pattern")).is_false()
 
 
-## Each enabled flag is judged on its own rollout, so a second one cannot hide behind the
-## first, and a staged value already on an unchanged line still counts as staged.
-func test_unstaged_rollout_is_judged_per_flag() -> void:
-	var second_flag_bare: String = "\n".join([
+## Each flag is judged on its own entry, so a declared canary beside an undeclared one
+## neither explains for it nor hides behind it - and a reason already sitting on an
+## unchanged (context) line still counts, which is what makes a graduation read as one.
+func test_a_staged_rollout_is_judged_on_its_own_entry() -> void:
+	var one_declared: String = "\n".join([
 		"diff --git a/Data/json/features.json b/Data/json/features.json",
 		"--- a/Data/json/features.json",
 		"+++ b/Data/json/features.json",
-		"@@ -1,1 +1,3 @@",
+		"@@ -1,1 +1,4 @@",
 		" {",
-		"+\t\"a\": {\"enabled\": true, \"rollout_percent\": 25, \"description\": \"x\"},",
-		"+\t\"b\": {\"enabled\": true, \"description\": \"y\"}",
+		"+\t\"a\": {\"enabled\": true, \"rollout_percent\": 25, \"canary\": \"why\", \"description\": \"x\"},",
+		"+\t\"b\": {\"enabled\": true, \"rollout_percent\": 25, \"description\": \"y\"}",
 		" }",
 		"",
 	])
-	assert_bool(_rules(_review(second_flag_bare)).has("unstaged_rollout")).is_true()
-	var staged_context_line: String = "\n".join([
+	assert_bool(_rules(_review(one_declared)).has("unstaged_rollout")).is_true()
+	var both_declared: String = "\n".join([
 		"diff --git a/Data/json/features.json b/Data/json/features.json",
 		"--- a/Data/json/features.json",
 		"+++ b/Data/json/features.json",
-		"@@ -1,3 +1,3 @@",
+		"@@ -1,1 +1,4 @@",
+		" {",
+		"+\t\"a\": {\"enabled\": true, \"rollout_percent\": 25, \"canary\": \"why\", \"description\": \"x\"},",
+		"+\t\"b\": {\"enabled\": true, \"rollout_percent\": 25, \"canary\": \"why\", \"description\": \"y\"}",
+		" }",
+		"",
+	])
+	assert_bool(_rules(_review(both_declared)).has("unstaged_rollout")).is_false()
+	var declared_on_a_context_line: String = "\n".join([
+		"diff --git a/Data/json/features.json b/Data/json/features.json",
+		"--- a/Data/json/features.json",
+		"+++ b/Data/json/features.json",
+		"@@ -1,4 +1,4 @@",
 		" \t\"flags\": {\"my_experiment\": {",
 		"-\t\t\"enabled\": false,",
 		"+\t\t\"enabled\": true,",
 		" \t\t\"rollout_percent\": 25,",
+		" \t\t\"canary\": \"a quarter of the runs, on purpose\",",
 		" }",
 		"",
 	])
-	assert_bool(_rules(_review(staged_context_line)).has("unstaged_rollout")).is_false()
+	assert_bool(_rules(_review(declared_on_a_context_line)).has("unstaged_rollout")).is_false()
 
 
-func test_a_feature_gated_change_is_reported_and_an_unstaged_rollout_is_flagged() -> void:
-	var gated: Dictionary = _review(_feature_fixture(false))
-	assert_bool(CodeIndexParser.dict_bool(gated, "feature_gated")).is_true()
-	assert_bool(_rules(gated).has("unstaged_rollout")).is_true()
-	var staged: Dictionary = _review(_feature_fixture(true))
-	assert_bool(CodeIndexParser.dict_bool(staged, "feature_gated")).is_true()
-	assert_bool(_rules(staged).has("unstaged_rollout")).is_false()
+func test_a_feature_gated_change_is_reported_and_an_undeclared_rollout_is_flagged() -> void:
+	var bare: Dictionary = _review(_feature_fixture(false))
+	assert_bool(CodeIndexParser.dict_bool(bare, "feature_gated")).is_true()
+	assert_bool(_rules(bare).has("unstaged_rollout")).is_true()
+	var declared: Dictionary = _review(_feature_fixture(true))
+	assert_bool(CodeIndexParser.dict_bool(declared, "feature_gated")).is_true()
+	assert_bool(_rules(declared).has("unstaged_rollout")).is_false()
 
 
 func test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() -> void:

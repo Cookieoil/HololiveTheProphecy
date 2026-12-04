@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GameplaySettingsTest.gd` — `class_name GameplaySettingsTest` extends `GdUnitTestSuite`
 
-`174` lines · [back to the map](../../CODEBASE_MAP.md)
+`173` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the gameplay record and the pacing it publishes: Core/Gameplay/GameplaySettings.gd and Core/Gameplay/BattleSpeedProfile.gd. The failure this exists for is…
 
@@ -17,11 +17,11 @@ Public API:
 - L55-82 `test_the_switch_round_trips_through_its_file() -> void` — Apply writes the switch and the next launch reads it back; a corrupt or unreadable file leaves the shipped pacing in place instead of taking the record down wit…
 - L87-101 `test_fast_mode_shortens_a_duration_without_reaching_zero() -> void` — Off is the identity and on divides by FAST_SCALE, and neither end reaches zero: a tween given zero never completes, which would strand every caller waiting on i…
 - L107-121 `test_reduced_motion_outranks_fast_mode() -> void` — The two preferences compose instead of multiplying: a reduced-motion player gets the near-instant duration it asks for whatever Fast Mode says, and a Fast Mode…
-- L127-152 `test_the_shipped_flag_is_a_canary() -> void` — The switch ships as a canary rather than to every run: enabling a flag at 100 in the same change that adds it is the review's `unstaged_rollout`, and there is n…
+- L128-151 `test_the_shipped_flag_reaches_every_run() -> void` — The switch is a preference the player owns, not an experiment a cohort decides, so it ships to every run. Staging it is what hid the checkbox from three players…
 
 Private:
-- L157-165 `_int_of`
-- L168-173 `_bool_of`
+- L156-164 `_int_of`
+- L167-172 `_bool_of`
 
 Uses: AccessibilityProfile, BattleSpeedProfile, FeatureFlags, GameplaySettings
 Used by: —
