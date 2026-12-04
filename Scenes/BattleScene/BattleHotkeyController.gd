@@ -193,9 +193,7 @@ func _show_ultimate_callout(slot: int) -> void:
 func _hide_ultimate_callout() -> void:
 	if _scene == null or _scene.battle_overlay == null:
 		return
-	var tooltip: SkillTooltipPopup = _scene.battle_overlay.get_skill_tooltip()
-	if tooltip != null:
-		tooltip.hide_callout()
+	_scene.battle_overlay.dismiss_tooltip()
 
 
 func _play_on_hovered_ally(card: Card) -> bool:

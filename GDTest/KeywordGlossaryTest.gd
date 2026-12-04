@@ -300,3 +300,80 @@ func _assert_drawable(cards: Array[Dictionary]) -> void:
 		assert_bool(body.contains("%d")).is_false()
 		assert_int(_int_of(card, "depth")).is_less_equal(KeywordGlossary.MAX_DEPTH)
 #endregion
+
+
+#region Links
+## The prose the formatter draws carries a link on every term it names, so the callout can open
+## one card on demand instead of listing them all.
+func test_linkify_wraps_the_terms_the_prose_names() -> void:
+	assert_str(KeywordGlossary.linkify("Inflict 2 Gloom.")).is_equal(
+		"Inflict 2 [url=kw:gloom]Gloom[/url]."
+	)
+	assert_str(KeywordGlossary.linkify("Deal 4 true damage.")).is_equal(
+		"Deal 4 [url=kw:true_damage]true damage[/url]."
+	)
+	# The plural is an alias, so it links to the same card without a second entry.
+	assert_str(KeywordGlossary.linkify("Glooms linger.")).is_equal(
+		"[url=kw:gloom]Glooms[/url] linger."
+	)
+
+
+# A word that merely contains a term is left alone, which is what the bounded match is for.
+func test_linkify_never_links_a_word_that_only_contains_a_term() -> void:
+	assert_str(KeywordGlossary.linkify("A gloriously gloomless day.")).is_equal(
+		"A gloriously gloomless day."
+	)
+
+
+# A term the catalog already coloured keeps its colour: the link opens inside the colour, so
+# the buff/debuff ink the rest of the interface uses is never broken by a link boundary.
+func test_linkify_wraps_a_coloured_term_without_breaking_it() -> void:
+	var linked: String = KeywordGlossary.linkify("[color=#C084FC]Gloom[/color]")
+	assert_str(linked).is_equal("[color=#C084FC][url=kw:gloom]Gloom[/url][/color]")
+
+
+# An inline icon is a texture path, which can contain any word at all, so the payload is
+# stepped over rather than scanned.
+func test_linkify_never_rewrites_an_image_payload() -> void:
+	var text: String = "[img=16x16,valign=center]res://Gloom.svg[/img] Gloom"
+	assert_str(KeywordGlossary.linkify(text)).is_equal(
+		"[img=16x16,valign=center]res://Gloom.svg[/img] [url=kw:gloom]Gloom[/url]"
+	)
+
+
+# Linking twice would nest a link inside a link, which RichTextLabel reads as one meta over
+# broken text.
+func test_linkify_leaves_an_existing_link_alone() -> void:
+	var once: String = KeywordGlossary.linkify("Gloom and Shield")
+	assert_str(KeywordGlossary.linkify(once)).is_equal(once)
+
+
+func test_linkify_leaves_a_body_with_no_term_untouched() -> void:
+	assert_str(KeywordGlossary.linkify("Restore 3 HP.")).is_equal("Restore 3 HP.")
+	assert_str(KeywordGlossary.linkify("")).is_equal("")
+#endregion
+
+
+#region One card
+## The card for a term is the same card the chain would have drawn, so a hover and a chain can
+## never disagree about what a term means.
+func test_card_for_answers_the_term_and_nothing_else() -> void:
+	var card: Dictionary = KeywordGlossary.card_for("shield", null, 2)
+	assert_bool(card.is_empty()).is_false()
+	assert_str(str(card.get("id", ""))).is_equal("shield")
+	assert_str(str(card.get("title", ""))).is_equal("Shield")
+	assert_int(_int_of(card, "depth")).is_equal(2)
+	assert_bool(KeywordGlossary.card_for("mystery").is_empty()).is_true()
+	assert_bool(KeywordGlossary.card_for("  ").is_empty()).is_true()
+
+
+## A term id is normalised on the way in and on the way out of a meta, so a link written in any
+## case resolves to the same card.
+func test_a_meta_round_trips_its_term() -> void:
+	assert_str(KeywordGlossary.meta_for(" Gloom ")).is_equal("kw:gloom")
+	assert_str(KeywordGlossary.id_of_meta("kw:gloom")).is_equal("gloom")
+	assert_str(KeywordGlossary.id_of_meta("kw: True_Damage ")).is_equal("true_damage")
+	assert_str(KeywordGlossary.id_of_meta("gloom")).is_empty()
+	assert_str(KeywordGlossary.id_of_meta(null)).is_empty()
+	assert_str(KeywordGlossary.id_of_meta(7)).is_empty()
+#endregion

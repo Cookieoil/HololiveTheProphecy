@@ -48,7 +48,6 @@
 		"ui.keyword.moxie.body": "Charges as cards are played. At a full gauge the Ultimate casts for free.",
 		"ui.keyword.value_modifier.title": "Value Modifier",
 		"ui.keyword.value_modifier.body": "Added to every dice roll this unit makes. A negative modifier weakens it.",
-		"ui.combat.preview.lethal": "LETHAL",
 		"ui.pile_viewer.title.deck": "DRAW PILE",
 		"ui.pile_viewer.title.discard": "DISCARD PILE",
 		"ui.pile_viewer.tab.deck": "Deck (%d)",

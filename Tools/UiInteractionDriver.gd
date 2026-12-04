@@ -149,6 +149,19 @@ func release_button_at(button: MouseButton, position: Vector2) -> void:
 	_push(_button(button, false, position))
 
 
+## Puts a finger down at `position`, the way a touchscreen reports it. No hover precedes a
+## touch, so the gestures that have to survive one - a long press that pins a tooltip, a tap
+## outside that dismisses it - are only testable through this route.
+func press_touch(position: Vector2, index: int = 0) -> void:
+	_move_pointer(position)
+	_push(_touch(index, true, position))
+
+
+## Lifts the finger put down with `press_touch()`.
+func release_touch(position: Vector2, index: int = 0) -> void:
+	_push(_touch(index, false, position))
+
+
 ## Moves the pointer to `position` and returns the control that received it.
 func hover_at(position: Vector2) -> Control:
 	move_to(position)
@@ -373,6 +386,21 @@ func _button(button: MouseButton, pressed: bool, position: Vector2) -> InputEven
 	_button_mask = _button_mask | mask if pressed else _button_mask & ~mask
 	event.button_mask = _button_mask
 	return event
+
+
+func _touch(index: int, pressed: bool, position: Vector2) -> InputEventScreenTouch:
+	var event: InputEventScreenTouch = InputEventScreenTouch.new()
+	event.index = index
+	event.pressed = pressed
+	event.position = position
+	return event
+
+
+# A touch has no motion of its own, but everything that hit-tests above the engine - the
+# viewport's hovered control, a RichTextLabel's meta - reads the pointer, so the driver keeps
+# it in step with the last finger position.
+func _move_pointer(position: Vector2) -> void:
+	_last_position = position
 
 
 func _key(keycode: Key, pressed: bool) -> InputEventKey:

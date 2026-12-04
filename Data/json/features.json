@@ -32,15 +32,8 @@
 		},
 		"chained_keyword_tooltips": {
 			"enabled": true,
-			"rollout_percent": 25,
-			"canary": "Staged on a quarter of runs because it changes what a player must already know to read a skill, so the cohort is what says whether the glossary graduates.",
-			"description": "The glossary cards chained beside a skill callout (Scenes/HUD/KeywordTooltipStack.gd, fed by Skills/KeywordGlossary.gd): hovering a skill that names a term - Gloom, Regeneration, Shield, True Damage, Moxie, a Value Modifier - opens a second stack that explains it, depth by depth, stopping on the terms the definitions themselves mention. Being tried on a quarter of runs because it changes what a player has to already know to read a skill - a new player can meet Gloom on turn one instead of learning it by losing HP to it - so a control group keeps the callout alone while the cohort is measured. Pure content: the glossary resolves text and effects, never the board, so a hover cannot change a battle; the `enabled` switch stays as the kill switch."
-		},
-		"combat_damage_preview": {
-			"enabled": true,
-			"rollout_percent": 25,
-			"canary": "Staged on a quarter of runs because a preview this precise shifts the decisions players make - lethal removal becomes planable - so the cohort decides whether it graduates.",
-			"description": "The projected damage a hover paints on the board: hovering a card, a Moxie orb or an enemy intent shows what the skill would take off each target (Scenes/BattleUnit/UnitHealthBar.gd draws the drained segment, Scenes/HUD/DamagePreviewBinding.gd owns the wiring) with a LETHAL badge when the hit would end the unit. The numbers come from Skills/CombatDamagePreview.gd, which simulates the skill's own effect order without mutating a Unit or the GameState, and every number it prints is the guaranteed floor - a skill that draws or discards is marked uncertain and never claims a lethal. Being tried on a quarter of runs because a preview this precise changes the decisions players make (lethal removal becomes planable, which is a real balance shift), and the cohort comparison is what decides whether it graduates. The `enabled` switch stays as the kill switch."
+			"rollout_percent": 100,
+			"description": "The glossary a skill callout links into (Scenes/HUD/KeywordTooltipStack.gd and Scenes/HUD/TooltipInspectionState.gd, fed by Skills/KeywordGlossary.gd): every term the prose names - Gloom, Regeneration, Shield, True Damage, Moxie, a Value Modifier - is a link, and pointing at one opens the single card that explains it beside the callout, depth by depth, on terms the definitions themselves mention. Nothing is listed up front, the callout freezes while the pointer is inside it, and a tap or a held press pins it so the same route works without a hover (touch, pad, keyboard). Rolled out to every run for the GAMECRAFT Semester Showcase on Dec 11: every player meets the game cold at a booth and cannot be walked through the terms it uses, so the cards are the only route to reading a skill before losing HP to it, and a quarter-of-runs canary would hide them from three booth players in four. Pure content: the glossary resolves text and effects, never the board, so a hover cannot change a battle; the `enabled` switch stays as the kill switch."
 		},
 		"named_rng_streams": {
 			"enabled": true,

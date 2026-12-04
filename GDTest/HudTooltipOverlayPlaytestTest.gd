@@ -323,16 +323,12 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
-## The chained glossary and the projected damage are proven the way a player meets them: a
-## card is picked up and held over an ally, then read back on the frame the drop hover
-## lands on. `UnitUI` cancels a drag hover on the next frame when the OS cursor is
-## elsewhere, and a synthesised event never moves it, so the check cannot wait.
-func test_a_held_card_chains_its_keywords_and_projects_its_damage() -> void:
-	var scene: BattleScene = await _open({
-		SkillPreviewFormatter.KEYWORD_FLAG: true,
-		DamagePreviewBinding.FLAG_NAME: true,
-	})
-	var state: GameState = scene.game_manager.state
+## The glossary slab is a board surface too: a card held over an ally opens the callout on the
+## same window as the board, and nothing is listed beside it until the player points at a term.
+## `UnitUI` cancels a drag hover on the next frame when the OS cursor is elsewhere, and a
+## synthesised event never moves it, so the check cannot wait.
+func test_a_held_card_chains_no_keyword_slab_until_one_is_asked_for() -> void:
+	var scene: BattleScene = await _open({SkillPreviewFormatter.KEYWORD_FLAG: true})
 	var cards_row: Node = scene.hand_bar.cards_row
 	assert_int(cards_row.get_child_count()).is_greater(0)
 	if cards_row.get_child_count() == 0:
@@ -347,23 +343,19 @@ func test_a_held_card_chains_its_keywords_and_projects_its_damage() -> void:
 	var report: Dictionary = _driver.begin_drag(card, ally)
 	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
 
+	var tooltip: SkillTooltipPopup = scene.battle_overlay.get_skill_tooltip()
 	var stack: KeywordTooltipStack = scene.battle_overlay.get_keyword_stack()
+	assert_object(tooltip).is_not_null()
 	assert_object(stack).is_not_null()
-	if stack == null:
+	if tooltip == null or stack == null:
 		_driver.end_drag(OFF_BAR)
 		return
-	assert_bool(stack.is_open()).is_true()
-	assert_int(stack.card_count()).is_greater(0)
-	assert_object(stack.get_window()).is_equal(scene.get_window())
-
-	var previewing: int = 0
-	for enemy: Unit in state.get_living_enemies():
-		var uui: UnitUI = scene.battle_overlay.unit_ui_for(enemy)
-		if uui != null and uui.health_bar != null and uui.health_bar.has_damage_preview():
-			previewing += 1
-	assert_int(previewing).is_greater(0)
+	assert_bool(tooltip.visible).is_true()
+	assert_bool(stack.is_open()).is_false()
+	assert_object(tooltip.get_window()).is_equal(scene.get_window())
 
 	_driver.end_drag(OFF_BAR)
 	await _frames(SETTLE_FRAMES * 2)
+	assert_bool(tooltip.visible).is_false()
 	assert_bool(stack.is_open()).is_false()
 

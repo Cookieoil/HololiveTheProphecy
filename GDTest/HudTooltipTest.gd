@@ -426,20 +426,49 @@ func test_the_keyword_stack_builds_one_card_per_entry() -> void:
 	assert_int(stack.card_count()).is_equal(0)
 
 
-## The stack is opened *by* a hover, so neither it nor its cards may take that hover away
-## from the widget it is describing.
-func test_the_keyword_stack_never_takes_the_pointer() -> void:
+## The stack is opened *by* a hover, so its own surface and the empty space between its cards
+## may never take that hover away from the widget it is describing. Only a card's body asks for
+## the pointer, and only once `set_interactive(true)` says the player is inspecting - closed for
+## inspection, a card that lands under the hand cannot swallow the drag that opened it.
+func test_the_keyword_stack_never_takes_the_pointer_it_was_opened_by() -> void:
 	var stack: KeywordTooltipStack = auto_free(KeywordTooltipStack.new())
 	add_child(stack)
+	assert_int(stack.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
 	stack.show_keywords(
-		[{"title": "Gloom", "body": "Loses 1 HP."}],
+		[{"title": "Gloom", "body": "Loses 1 HP.", "id": "gloom"}],
 		Rect2(Vector2(600.0, 300.0), Vector2(310.0, 90.0)), false
 	)
 	assert_int(stack.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
-	for node: Node in stack.find_children("*", "Control", true, false):
-		var child: Control = node as Control
-		if child != null and child.is_visible_in_tree():
-			assert_int(child.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	for child: Node in stack.find_children("*", "Control", true, false):
+		var control: Control = child as Control
+		if control != null and control.is_visible_in_tree():
+			assert_int(control.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+	stack.set_interactive(true)
+	for node: Node in stack.find_children("*", "RichTextLabel", true, false):
+		var body: RichTextLabel = node as RichTextLabel
+		if body != null:
+			assert_int(body.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
+	assert_int(stack.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+	stack.set_interactive(false)
+	for node: Node in stack.find_children("*", "RichTextLabel", true, false):
+		var body: RichTextLabel = node as RichTextLabel
+		if body != null:
+			assert_int(body.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+
+## The card body is the only surface that carries links, so it is the only one that ever asks
+## for the pointer - and the callout hides that ask again the moment it closes.
+func test_the_callout_takes_the_pointer_only_while_it_is_interactive() -> void:
+	var popup: SkillTooltipPopup = _make_callout()
+	assert_bool(popup.is_interactive()).is_false()
+	popup.set_interactive(true)
+	assert_bool(popup.is_interactive()).is_true()
+	assert_int(popup._body_rtl.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
+	assert_int(popup.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	popup.hide_callout()
+	assert_bool(popup.is_interactive()).is_false()
 
 
 ## Nothing to explain closes the stack instead of leaving an empty slab on the board.
@@ -477,6 +506,46 @@ func test_the_stack_docks_away_from_the_callout() -> void:
 	assert_float(stack.position.x).is_equal_approx(
 		STACK_CALLOUT.position.x - KeywordTooltipStack.GAP_FROM_CALLOUT - stack.size.x, 0.5
 	)
+
+
+## The callout slides its last 7 px into place *after* it reports its geometry, and the
+## stack docks on that same opening frame. A rect read live would be the pre-slide one,
+## which is exactly how the two borders ended up touching once the slide finished.
+func test_the_callout_reports_the_rect_it_settles_on() -> void:
+	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
+	var callout: SkillTooltipPopup = auto_free(SkillTooltipPopup.new())
+	add_child(callout)
+	var anchor := Rect2(Vector2(200.0, 240.0), Vector2(90.0, 60.0))
+	callout.show_callout({"header": "Skill 1 (Odd)", "body": "Deal 5 Damage."}, anchor)
+
+	assert_bool(callout.is_arrow_on_left()).is_true()
+	var settled: Rect2 = callout.get_callout_rect()
+	assert_float(settled.position.x).is_equal_approx(anchor.end.x + 8.0, 0.5)
+	assert_float(settled.position.y).is_equal_approx(callout.position.y, 0.5)
+	assert_float(settled.size.x).is_equal_approx(callout.size.x, 0.5)
+	assert_float(callout.position.x).is_equal_approx(settled.position.x - 7.0, 0.5)
+
+
+## The gap the stack keeps from a real callout, measured against the rect the callout
+## settles on. Both slabs carry a border, so a hairline between them reads as one smeared
+## edge rather than as two panels.
+func test_the_stack_keeps_its_gap_from_a_settled_callout() -> void:
+	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
+	var callout: SkillTooltipPopup = auto_free(SkillTooltipPopup.new())
+	add_child(callout)
+	var anchor := Rect2(Vector2(200.0, 240.0), Vector2(90.0, 60.0))
+	callout.show_callout({"header": "Skill 1 (Odd)", "body": "Deal 5 Damage."}, anchor)
+
+	var stack: KeywordTooltipStack = _make_stack()
+	stack.show_keywords(STACK_CARDS, callout.get_callout_rect(), callout.is_arrow_on_left())
+
+	assert_float(KeywordTooltipStack.GAP_FROM_CALLOUT).is_greater_equal(10.0)
+	assert_float(stack.position.x - callout.get_callout_rect().end.x).is_equal_approx(
+		KeywordTooltipStack.GAP_FROM_CALLOUT, 0.5
+	)
+	assert_bool(stack.get_global_rect().intersects(callout.get_callout_rect())).is_false()
 
 
 ## A callout against the right edge has no room on its far side, so the stack flips back to

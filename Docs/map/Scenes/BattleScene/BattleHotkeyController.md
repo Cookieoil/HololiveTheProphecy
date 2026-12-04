@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/BattleHotkeyController.gd` — `class_name BattleHotkeyController` extends `RefCounted`
 
-`314` lines · [back to the map](../../../CODEBASE_MAP.md)
+`312` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns a key press into a battle decision, and keeps the keyboard's own card selection. Every decision goes out through the signals BattleScene already exposes:…
 
@@ -30,23 +30,23 @@ Private:
 - L154-163 `_ally_key`
 - L166-180 `_ally_ultimate`
 - L183-190 `_show_ultimate_callout`
-- L193-198 `_hide_ultimate_callout`
-- L201-207 `_play_on_hovered_ally`
-- L210-215 `_try_merge`
-- L218-220 `_submit`
-- L223-229 `_answer_prompt`
-- L232-237 `_answer_card_prompt`
-- L240-248 `_answer_target_prompt`
-- L251-256 `_prompt_active`
-- L259-266 `_input_available`
-- L269-273 `_hand_card`
-- L276-280 `_ally_at`
-- L283-293 `_hovered_ally`
-- L296-301 `_ally_key_hint`
-- L304-306 `_text_field_focused`
-- L309-312 `_state`
+- L193-196 `_hide_ultimate_callout`
+- L199-205 `_play_on_hovered_ally`
+- L208-213 `_try_merge`
+- L216-218 `_submit`
+- L221-227 `_answer_prompt`
+- L230-235 `_answer_card_prompt`
+- L238-246 `_answer_target_prompt`
+- L249-254 `_prompt_active`
+- L257-264 `_input_available`
+- L267-271 `_hand_card`
+- L274-278 `_ally_at`
+- L281-291 `_hovered_ally`
+- L294-299 `_ally_key_hint`
+- L302-304 `_text_field_focused`
+- L307-310 `_state`
 
-Uses: BattleScene, Card, GameState, HotkeySettings, SkillTooltipPopup, Unit, UnitUI
+Uses: BattleScene, Card, GameState, HotkeySettings, Unit, UnitUI
 Used by: Scenes/BattleScene/BattleScene.gd
 Loads: —
 

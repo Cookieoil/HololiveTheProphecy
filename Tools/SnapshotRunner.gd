@@ -123,7 +123,7 @@ func _capture() -> void:
 	if await _show_ultimate_callout(scene):
 		await _settle()
 		_shot("03_ultimate_callout.png")
-		scene.battle_overlay.get_skill_tooltip().hide_callout()
+		scene.battle_overlay.dismiss_tooltip()
 	else:
 		_fail("no ally Ultimate orb was available for the callout shot")
 
