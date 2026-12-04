@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/TooltipInspectionPlaytestTest.gd` — `class_name TooltipInspectionPlaytestTest` extends `GdUnitTestSuite`
 
-`467` lines · [back to the map](../../CODEBASE_MAP.md)
+`496` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drives the player's own route through the shipped scene for the skill callout: what opens it, what keeps it on screen while it is being read, and what puts it a…
 
@@ -37,19 +37,20 @@ Public API:
 - L246-275 `test_a_held_card_opens_a_callout_that_never_freezes() -> void` — A held card opens a callout that is read-only: the pointer is pinning the button, so the panel must never freeze and must never sit between the card and the all…
 - L283-319 `test_a_click_on_an_ally_opens_its_kit_and_a_passing_hover_opens_nothing() -> void` — An ally's two skills are only readable while a card is held over it, which is the hole this closes. They arrive on a click rather than under a passing pointer:…
 - L325-349 `test_a_clicked_kit_survives_the_pointer_leaving_until_escape() -> void` — The pin is what makes the kit readable at all: the pointer has to leave the ally to reach the panel's own words, so a panel that closed on that walk would expla…
+- L354-378 `test_escape_puts_a_tapped_terms_card_away_with_the_kit() -> void` — A tapped term pins its card - a finger has no hover to hold it - so Escape is the way out of one, and it has to take the card with the panel instead of leaving…
 
 Private:
-- L354-376 `_open`
-- L379-383 `_dismiss_consent`
-- L386-391 `_wait_for_player_action`
-- L394-396 `_frames`
-- L401-404 `_wait_seconds`
-- L407-412 `_body_rect`
-- L419-430 `_tap_a_term`
-- L433-438 `_first_ally`
-- L441-446 `_enemy_orb`
-- L449-453 `_card_at`
-- L456-464 `_remove_tree`
+- L383-405 `_open`
+- L408-412 `_dismiss_consent`
+- L415-420 `_wait_for_player_action`
+- L423-425 `_frames`
+- L430-433 `_wait_seconds`
+- L436-441 `_body_rect`
+- L448-459 `_tap_a_term`
+- L462-467 `_first_ally`
+- L470-475 `_enemy_orb`
+- L478-482 `_card_at`
+- L485-493 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, CardUI, GameState, KeywordGlossary, KeywordTooltipStack, MoxieOrbUI, SkillPreviewFormatter, SkillTooltipPopup, TelemetryConsent, TooltipInspectionState, UiInteractionDriver, UnitUI
 Used by: —

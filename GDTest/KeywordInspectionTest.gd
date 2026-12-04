@@ -99,6 +99,21 @@ func test_a_callout_that_is_not_interactive_never_announces_a_term() -> void:
 	_driver.click_at(_body_point(popup._body_rtl))
 	await get_tree().process_frame
 	assert_array(_clicks).is_empty()
+
+
+## Which surface the pointer is on is what keeps a term's card honest: the words are the only
+## place a link exists, so this has to answer "inside the prose" and "off it" - and answer nothing
+## at all while the panel is closed to the pointer.
+func test_only_the_words_count_as_being_on_a_term() -> void:
+	var popup: SkillTooltipPopup = _make_callout(KeywordGlossary.linkify("Gloom"))
+	popup.set_interactive(true)
+	var words: Rect2 = popup._body_rtl.get_global_rect()
+	assert_bool(popup.is_pointer_on_body(words.get_center())).is_true()
+	assert_bool(popup.is_pointer_on_body(Vector2(words.position.x - 12.0, words.get_center().y))).is_false()
+	assert_bool(popup.is_pointer_on_body(Vector2(words.get_center().x, words.end.y + 12.0))).is_false()
+
+	popup.set_interactive(false)
+	assert_bool(popup.is_pointer_on_body(words.get_center())).is_false()
 #endregion
 
 

@@ -141,16 +141,61 @@ func test_a_pin_survives_the_pointer_leaving_everything() -> void:
 
 
 # A tap on a term pins the callout and opens that term's card, which is the whole touch route:
-# tap the word, read the card, tap outside.
+# tap the word, read the card, tap outside. A stale hover release must not take it away.
 func test_a_tapped_term_pins_the_callout_and_names_its_card() -> void:
 	var state: TooltipInspectionState = _open()
 	state.lock()
-	state.inspect_keyword("moxie", 0)
+	state.pin_keyword("moxie", 0)
 	state.release_keyword()
 	for i: int in range(20):
 		_tick(state, 0.1)
 	assert_str(state.keyword_id).is_equal("moxie")
 	assert_bool(state.is_locked()).is_true()
+
+
+## A hovered term is only being read while the pointer is on the words: a pointer that has left
+## them is not reading anything, and the card it opened has no business staying on screen. This is
+## the bug that survived on `meta_hover_ended` alone, which a pointer leaving the label never fires.
+func test_a_hovered_terms_card_leaves_when_the_pointer_leaves_the_words() -> void:
+	var state: TooltipInspectionState = _open()
+	state.set_callout_hovered(true)
+	state.set_body_hovered(true)
+	state.inspect_keyword("gloom", 0)
+	assert_bool(_tick(state, 0.05)).is_true()
+	assert_str(state.keyword_id).is_equal("gloom")
+
+	# Off the words but still over the panel: not reading a term any more.
+	state.set_body_hovered(false)
+	state.release_keyword()
+	for i: int in range(20):
+		_tick(state, 0.1)
+	assert_str(state.keyword_id).is_equal("")
+
+
+## The grace window is the corridor from the word into the card: leaving the words is a release,
+## but the card survives long enough to be walked into, and stays while it is being hovered.
+func test_the_card_survives_the_walk_from_the_word_into_the_card() -> void:
+	var state: TooltipInspectionState = _open()
+	state.set_callout_hovered(true)
+	state.set_body_hovered(true)
+	state.inspect_keyword("shield", 0)
+	_tick(state, 0.05)
+
+	state.set_body_hovered(false)
+	state.release_keyword()
+	assert_bool(_tick(state, TooltipInspectionState.HOVER_GRACE_SEC * 0.5)).is_true()
+	assert_str(state.keyword_id).is_equal("shield")
+
+	state.set_sub_tooltip_hovered(true)
+	for i: int in range(20):
+		_tick(state, 0.1)
+	assert_str(state.keyword_id).is_equal("shield")
+
+	# And once the card is left too, it goes.
+	state.set_sub_tooltip_hovered(false)
+	for i: int in range(20):
+		_tick(state, 0.1)
+	assert_str(state.keyword_id).is_equal("")
 
 
 func test_a_dismiss_clears_the_pin_the_term_and_the_phase() -> void:

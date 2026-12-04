@@ -79,6 +79,9 @@ func _process(delta: float) -> void:
 func _update_pointer_surfaces() -> void:
 	if _inspection.is_drag or not _pointer_seen:
 		return
+	_inspection.set_body_hovered(
+		_tooltip != null and _tooltip.visible and _tooltip.is_pointer_on_body(_pointer)
+	)
 	_inspection.set_callout_hovered(
 		_tooltip != null and _tooltip.visible and _tooltip.get_callout_rect().has_point(_pointer)
 	)
@@ -114,8 +117,7 @@ func _input(event: InputEvent) -> void:
 		_handle_click(event as InputEventMouseButton)
 
 
-# A click is what asks for an ally's kit: it is far too much text to flash under a passing pointer,
-# and it opens pinned so the walk from the unit into the panel cannot take it away.
+# A click asks for an ally's kit - far too much text to flash under a passing pointer - and pins it.
 func _handle_click(click: InputEventMouseButton) -> void:
 	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -866,10 +868,10 @@ func _on_keyword_hover_ended(_keyword_id: String, _depth: int) -> void:
 	_inspection.release_keyword()
 
 
-# A click reaches the same card without a hover, which is how a finger and a pad get there.
+# A click reaches the same card without a hover, and pins it: a finger and a pad have no hover.
 func _on_keyword_clicked(keyword_id: String, depth: int) -> void:
 	_pin_inspection()
-	_inspection.inspect_keyword(keyword_id, depth)
+	_inspection.pin_keyword(keyword_id, depth)
 	_open_keyword_card(keyword_id, depth)
 
 

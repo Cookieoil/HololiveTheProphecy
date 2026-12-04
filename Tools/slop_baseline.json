@@ -29,7 +29,7 @@
     "Scenes/BattleUnit/UnitUI.gd": 35,
     "Scenes/Cards/CardUI.gd": 71,
     "Scenes/Cards/HandBar.gd": 56,
-    "Scenes/HUD/BattleOverlayController.gd": 25,
+    "Scenes/HUD/BattleOverlayController.gd": 24,
     "Scenes/HUD/DebugMenuPopup.gd": 66,
     "Scenes/HUD/MoxieOrbUI.gd": 17,
     "Skills/EffectBlock.gd": 63,

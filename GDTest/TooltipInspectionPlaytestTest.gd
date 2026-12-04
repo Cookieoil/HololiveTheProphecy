@@ -347,6 +347,35 @@ func test_a_clicked_kit_survives_the_pointer_leaving_until_escape() -> void:
 	assert_bool(tooltip.visible).is_false()
 	assert_bool(tooltip.is_locked()).is_false()
 	assert_bool(scene.settings_popup.is_open()).is_false()
+
+
+## A tapped term pins its card - a finger has no hover to hold it - so Escape is the way out of
+## one, and it has to take the card with the panel instead of leaving it stranded beside the board.
+func test_escape_puts_a_tapped_terms_card_away_with_the_kit() -> void:
+	var scene: BattleScene = await _open()
+	var ally: Control = _first_ally(scene)
+	assert_object(ally).is_not_null()
+	if ally == null:
+		return
+	var tooltip: SkillTooltipPopup = scene.battle_overlay.get_skill_tooltip()
+	var stack: KeywordTooltipStack = scene.battle_overlay.get_keyword_stack()
+	assert_object(tooltip).is_not_null()
+	assert_object(stack).is_not_null()
+	if tooltip == null or stack == null:
+		return
+
+	_driver.click_at(ally.get_global_rect().get_center())
+	await _frames(3)
+	assert_bool(tooltip.visible).is_true()
+
+	var found: PackedStringArray = await _tap_a_term(tooltip, stack)
+	assert_int(found.size()).is_equal(1)
+	assert_bool(stack.is_open()).is_true()
+
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(3)
+	assert_bool(stack.is_open()).is_false()
+	assert_bool(tooltip.visible).is_false()
 #endregion
 
 

@@ -51,8 +51,10 @@ var keyword_depth: int = 0
 #region Private Variables
 var _anchor: bool = false
 var _callout: bool = false
+var _body: bool = false
 var _sub_tooltip: bool = false
 var _keyword: bool = false
+var _keyword_pinned: bool = false
 var _grace: float = 0.0
 var _keyword_grace: float = 0.0
 var _hold: float = 0.0
@@ -70,8 +72,10 @@ func open_preview(drag: bool) -> void:
 	is_drag = drag
 	_anchor = true
 	_callout = false
+	_body = false
 	_sub_tooltip = false
 	_keyword = false
+	_keyword_pinned = false
 	keyword_id = ""
 	keyword_depth = 0
 	_grace = HOVER_GRACE_SEC
@@ -89,20 +93,27 @@ func set_callout_hovered(value: bool) -> void:
 	_callout = value
 
 
+## The pointer is on (or off) the text the callout draws. A linked term is only reachable inside
+## those words, so a pointer that is anywhere else is not reading one.
+func set_body_hovered(value: bool) -> void:
+	_body = value
+
+
 ## The pointer is on (or off) the keyword card the callout chained.
 func set_sub_tooltip_hovered(value: bool) -> void:
 	_sub_tooltip = value
 
 
-## The pointer landed on `id`, a term linked in a body at `depth` hops from the skill.
+## The pointer landed on `id`, a term linked in a body at `depth` hops from the skill. Its card
+## follows the pointer: it is only being read while the pointer is on the words that carry it.
 func inspect_keyword(id: String, depth: int) -> void:
-	var key: String = id.strip_edges()
-	if key.is_empty():
-		return
-	keyword_id = key
-	keyword_depth = maxi(0, depth)
-	_keyword = true
-	_keyword_grace = HOVER_GRACE_SEC
+	_begin_keyword(id, depth, false)
+
+
+## The player tapped `id`: its card is pinned like the callout, because a finger has no hover to
+## hold it open and a tap is the only thing a touchscreen can say.
+func pin_keyword(id: String, depth: int) -> void:
+	_begin_keyword(id, depth, true)
 
 
 ## The pointer left the linked term. The card stays for the grace window, so travelling
@@ -149,6 +160,7 @@ func step(delta: float) -> bool:
 	if phase == Phase.CLOSED:
 		return false
 	if phase == Phase.LOCKED:
+		_step_keyword(delta)
 		return true
 
 	var hovered: bool = _any_surface_hovered()
@@ -173,8 +185,10 @@ func dismiss() -> void:
 	keyword_depth = 0
 	_anchor = false
 	_callout = false
+	_body = false
 	_sub_tooltip = false
 	_keyword = false
+	_keyword_pinned = false
 	_grace = 0.0
 	_keyword_grace = 0.0
 	_hold = 0.0
@@ -198,13 +212,31 @@ func wants_interaction() -> bool:
 
 
 #region Private Methods
+func _begin_keyword(id: String, depth: int, pinned: bool) -> void:
+	var key: String = id.strip_edges()
+	if key.is_empty():
+		return
+	keyword_id = key
+	keyword_depth = maxi(0, depth)
+	_keyword = true
+	_keyword_pinned = pinned
+	_keyword_grace = HOVER_GRACE_SEC
+
+
 func _any_surface_hovered() -> bool:
 	return _anchor or _callout or _sub_tooltip or _keyword or _hold > 0.0
 
 
-# A term's card leaves the moment nothing is holding it: not the word, not the card, and
-# not the grace window that covers the walk between the two.
+# A term's card leaves the moment nothing is holding it: not the word, not the card, and not the
+# grace window that covers the walk between the two. The word's own `meta_hover_ended` cannot be
+# the only authority - a pointer that leaves the label owes us no event - so the body's own hover
+# has the last word, and a tapped card is the one case that outlives both.
 func _step_keyword(delta: float) -> void:
+	if _keyword_pinned:
+		_keyword_grace = HOVER_GRACE_SEC
+		return
+	if _keyword and not _body and not _sub_tooltip:
+		_keyword = false
 	if _keyword or _sub_tooltip:
 		_keyword_grace = HOVER_GRACE_SEC
 		return

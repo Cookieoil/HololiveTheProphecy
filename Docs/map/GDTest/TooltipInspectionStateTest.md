@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/TooltipInspectionStateTest.gd` — `class_name TooltipInspectionStateTest` extends `GdUnitTestSuite`
 
-`224` lines · [back to the map](../../CODEBASE_MAP.md)
+`269` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the tooltip's lifecycle down: when a hovered callout may close, when it is frozen, and what a pin has to survive. `TooltipInspectionState` is a pure `RefC…
 
@@ -20,12 +20,14 @@ Public API:
 - L119-124 `test_an_empty_term_never_replaces_the_one_being_read() -> void`
 - L131-140 `test_a_pin_survives_the_pointer_leaving_everything() -> void` — A finger has no hover, so the pin is what keeps the panel reachable on a touchscreen: it ignores every surface and only the player drops it.
 - L145-153 `test_a_tapped_term_pins_the_callout_and_names_its_card() -> void`
-- L156-164 `test_a_dismiss_clears_the_pin_the_term_and_the_phase() -> void`
-- L171-179 `test_a_held_finger_keeps_the_callout_open_until_it_pins() -> void` — The hold is the touch gesture: the callout has to survive the wait for the pin, or it would expire before the finger that opened it finished counting.
-- L183-191 `test_letting_go_before_the_pin_matures_leaves_a_plain_preview() -> void` — A tap is not a hold: letting go early leaves a plain preview, which then expires normally.
-- L194-200 `test_hold_progress_runs_from_nothing_to_the_pin() -> void`
-- L207-214 `test_a_dragged_card_callout_never_takes_the_pointer() -> void` — A drag holds the button down, so the pointer can never reach the panel: it must not freeze, and it must not take a click aimed at a drop target.
-- L217-222 `test_a_dragged_card_callout_still_closes_when_the_drag_leaves() -> void`
+- L159-172 `test_a_hovered_terms_card_leaves_when_the_pointer_leaves_the_words() -> void` — A hovered term is only being read while the pointer is on the words: a pointer that has left them is not reading anything, and the card it opened has no busines…
+- L177-198 `test_the_card_survives_the_walk_from_the_word_into_the_card() -> void` — The grace window is the corridor from the word into the card: leaving the words is a release, but the card survives long enough to be walked into, and stays whi…
+- L201-209 `test_a_dismiss_clears_the_pin_the_term_and_the_phase() -> void`
+- L216-224 `test_a_held_finger_keeps_the_callout_open_until_it_pins() -> void` — The hold is the touch gesture: the callout has to survive the wait for the pin, or it would expire before the finger that opened it finished counting.
+- L228-236 `test_letting_go_before_the_pin_matures_leaves_a_plain_preview() -> void` — A tap is not a hold: letting go early leaves a plain preview, which then expires normally.
+- L239-245 `test_hold_progress_runs_from_nothing_to_the_pin() -> void`
+- L252-259 `test_a_dragged_card_callout_never_takes_the_pointer() -> void` — A drag holds the button down, so the pointer can never reach the panel: it must not freeze, and it must not take a click aimed at a drop target.
+- L262-267 `test_a_dragged_card_callout_still_closes_when_the_drag_leaves() -> void`
 
 Private:
 - L11-14 `_open`

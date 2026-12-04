@@ -282,6 +282,15 @@ func is_interactive() -> bool:
 	return _body_rtl != null and _body_rtl.mouse_filter != Control.MOUSE_FILTER_IGNORE
 
 
+## True while `point` is over the words themselves. A linked term only exists inside them, so this
+## is what tells a reader that has wandered off the prose from one still on it - the label's own
+## `meta_hover_ended` never arrives for a tap, or for a pointer that left it entirely.
+func is_pointer_on_body(point: Vector2) -> bool:
+	if not is_interactive() or not _body_rtl.is_visible_in_tree():
+		return false
+	return _body_rtl.get_global_rect().has_point(point)
+
+
 ## The rect the callout settles on, so a second slab (the chained keyword stack) can dock
 ## beside it instead of guessing the same geometry.
 ##
