@@ -278,12 +278,14 @@ func test_a_deep_status_stack_is_shown_as_99_plus() -> void:
 
 func after_test() -> void:
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 
 
 ## A photosensitive player who asked for fewer flashes still sees the damage land; only
 ## the bright hit and shield flashes are skipped.
 func test_reduced_flashes_skips_the_hit_and_shield_flashes() -> void:
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	AccessibilityProfile.reduce_flashes = true
 	var bar := UnitHealthBar.new()
 	var unit := _unit()

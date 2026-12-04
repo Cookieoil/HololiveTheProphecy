@@ -13,9 +13,10 @@ extends GdUnitTestSuite
 ## only way to see whether a face draws Vietnamese or Korean is to put the words on screen -
 ## so the samples are read back from the labels a player is looking at.
 ##
-## Fast Mode is played the same way and pinned the same way: the switch is clicked at the
-## coordinates a player would aim at, the pacing it publishes is read from the profile every
-## animator asks, and the record is checked to stay off disk until the window is applied.
+## Battle Speed is played the same way and pinned the same way: a stop is clicked at the
+## coordinates a player would aim at, the pace it publishes is read from the profile every
+## animator asks, exactly one stop is left lit, and the record is checked to stay off disk
+## until the window is applied.
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const SEED: int = 424242
@@ -168,10 +169,10 @@ func test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void
 	await _frames(SETTLE_FRAMES)
 
 
-## Fast Mode is a switch a player reaches with the pointer: flipping it publishes the faster
-## pacing, Cancel puts that pacing back and writes nothing, Apply keeps the choice in the
-## record's own file, and Restore Defaults returns the shipped speed.
-func test_fast_mode_is_a_real_switch_the_window_can_roll_back() -> void:
+## The gauge is five stops a player reaches with the pointer: clicking one publishes that
+## pace, Cancel puts the shipped one back and writes nothing, Apply keeps the choice in the
+## record's own file, and Restore Defaults returns the gauge to 1x.
+func test_the_speed_gauge_is_a_row_of_stops_a_player_can_click() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
@@ -180,61 +181,89 @@ func test_fast_mode_is_a_real_switch_the_window_can_roll_back() -> void:
 	assert_object(view).is_not_null()
 	if view == null:
 		return
-	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(view.fast_mode_check))).is_true()
-	assert_bool(view.fast_mode_check.button_pressed).is_false()
-	assert_bool(BattleSpeedProfile.fast_mode).is_false()
+	assert_int(view.speed_buttons.size()).is_equal(GameplaySettings.SPEEDS.size())
+	for stop: Button in view.speed_buttons:
+		assert_bool(UiInteractionDriver.report_ok(_driver.interactable(stop))).override_failure_message(
+			"%s is not reachable" % stop.text
+		).is_true()
+	assert_int(_lit_stop(view)).is_equal(0)
+	assert_float(BattleSpeedProfile.speed).is_equal(GameplaySettings.DEFAULT_SPEED)
 
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(view.fast_mode_check))).is_true()
-	await _frames(SETTLE_FRAMES)
+	await _click_stop(view, 2)
 	assert_bool(popup.is_dirty()).is_true()
-	assert_bool(scene.general_options.gameplay.fast_mode).is_true()
-	assert_bool(BattleSpeedProfile.fast_mode).is_true()
+	assert_float(scene.general_options.gameplay.battle_speed).is_equal(1.5)
+	assert_float(BattleSpeedProfile.speed).is_equal(1.5)
+	assert_int(_lit_stop(view)).is_equal(2)
 	assert_bool(FileAccess.file_exists(GAMEPLAY_PATH)).override_failure_message(
-		"a preview of the pacing wrote the record before Apply"
+		"a preview of the speed wrote the record before Apply"
 	).is_false()
 
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(popup.is_open()).is_false()
-	assert_bool(scene.general_options.gameplay.fast_mode).is_false()
-	assert_bool(BattleSpeedProfile.fast_mode).is_false()
+	assert_float(scene.general_options.gameplay.battle_speed).is_equal(
+		GameplaySettings.DEFAULT_SPEED
+	)
+	assert_float(BattleSpeedProfile.speed).is_equal(GameplaySettings.DEFAULT_SPEED)
 
 
-## Applied, the switch outlives the window: the file names the pacing, the next opening reads
-## it back into the switch, and Restore Defaults puts the shipped speed back.
-func test_applying_fast_mode_keeps_it_and_defaults_put_the_shipped_pace_back() -> void:
+## Applied, the stop outlives the window: the file names the speed, the next opening lights
+## the same stop, and Restore Defaults puts the shipped pace back without closing the window.
+func test_applying_a_stop_keeps_it_and_defaults_put_the_shipped_pace_back() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
 	await _frames(SETTLE_FRAMES)
 	var view: GeneralTabView = popup.general_view
-	await _toggle_fast_mode(view)
+	assert_object(view).is_not_null()
+	if view == null:
+		return
+	await _click_stop(view, 1)
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.apply_button))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(popup.is_open()).is_false()
 	assert_bool(FileAccess.file_exists(GAMEPLAY_PATH)).is_true()
 	var stored: GameplaySettings = GameplaySettings.new(GAMEPLAY_PATH)
 	stored.load_from_path()
-	assert_bool(stored.fast_mode).is_true()
+	assert_float(stored.battle_speed).is_equal(1.25)
 
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
 	await _frames(SETTLE_FRAMES)
-	assert_bool(view.fast_mode_check.button_pressed).is_true()
+	assert_int(_lit_stop(view)).is_equal(1)
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.restore_button))).is_true()
 	await _frames(SETTLE_FRAMES)
-	assert_bool(scene.general_options.gameplay.fast_mode).is_false()
-	assert_bool(BattleSpeedProfile.fast_mode).is_false()
-	assert_bool(view.fast_mode_check.button_pressed).is_false()
+	assert_float(scene.general_options.gameplay.battle_speed).is_equal(
+		GameplaySettings.DEFAULT_SPEED
+	)
+	assert_float(BattleSpeedProfile.speed).is_equal(GameplaySettings.DEFAULT_SPEED)
+	assert_int(_lit_stop(view)).is_equal(0)
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
 	await _frames(SETTLE_FRAMES)
 
 
-# The Gameplay row's switch, clicked once the General page is the one on screen.
-func _toggle_fast_mode(view: GeneralTabView) -> void:
-	if view == null:
+# One stop of the gauge, clicked once the General page is the one on screen.
+func _click_stop(view: GeneralTabView, index: int) -> void:
+	if view == null or index < 0 or index >= view.speed_buttons.size():
 		return
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(view.fast_mode_check))).is_true()
+	var stop: Button = view.speed_buttons[index]
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(stop))).is_true()
 	await _frames(SETTLE_FRAMES)
+
+
+# Which stop is drawn lit, or -1 when the gauge is not showing exactly one. Two lit stops is
+# the state a silent refresh would leave behind, and a gauge with nothing lit tells a player
+# nothing about the pace they are on.
+func _lit_stop(view: GeneralTabView) -> int:
+	if view == null:
+		return -1
+	var lit: int = -1
+	for index: int in range(view.speed_buttons.size()):
+		if not view.speed_buttons[index].button_pressed:
+			continue
+		if lit >= 0:
+			return -1
+		lit = index
+	return lit
 
 
 ## The preview takes a copy of the theme's chain with the chosen script's face first, and the
@@ -326,7 +355,7 @@ func _open() -> BattleScene:
 	# The two groups are canaried, so a test that needs them says so instead of depending on
 	# the seed.
 	scene.flag_overrides = {
-		GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.FAST_MODE_FLAG: true
+		GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: true
 	}
 	add_child(scene)
 	auto_free(scene)

@@ -16,7 +16,7 @@ extends RefCounted
 ## language. Nothing is translated yet, which is exactly why the page previews sample
 ## words instead of claiming to have switched the interface over.
 ##
-## Fast Mode is written the same way, into Core/Gameplay/BattleSpeedProfile.gd rather than
+## Battle Speed is written the same way, into Core/Gameplay/BattleSpeedProfile.gd rather than
 ## into the widgets: every tween already asks AccessibilityProfile for its duration, and a
 ## per-widget scale would have to be threaded through every card, unit and HUD bar. The
 ## profile is forced back to the shipped pace whenever the experiment is off for this run,
@@ -30,9 +30,9 @@ const FLAG_NAME: String = "general_language_settings"
 ## Staged flag that bounds loading the translation catalogs (Data/json/features.json).
 ## Off means the `.po` files are never read, so every string stays the English source.
 const LIVE_FLAG_NAME: String = "live_translations"
-## Staged flag that bounds the Gameplay group and the pacing it switches
+## Staged flag that bounds the Gameplay group and the pace it sets
 ## (Data/json/features.json). Off hides the row and forces the shipped speed.
-const FAST_MODE_FLAG: String = "fast_mode"
+const SPEED_FLAG: String = "battle_speed"
 #endregion
 
 #region Public Variables
@@ -72,7 +72,7 @@ func setup(scene: BattleScene, popup: SettingsPopup, path_override: String) -> v
 	apply_locale()
 	apply_speed()
 	popup.language_changed.connect(_on_language_changed)
-	popup.fast_mode_changed.connect(_on_fast_mode_changed)
+	popup.battle_speed_changed.connect(_on_battle_speed_changed)
 	popup.opened.connect(_on_opened)
 	popup.accepted.connect(_on_accepted)
 	popup.cancelled.connect(_on_cancelled)
@@ -105,9 +105,9 @@ func refresh_staged_flags() -> void:
 	if _popup == null:
 		return
 	apply_speed()
-	_popup.set_general_tab_visible(_feature_active() or _fast_mode_active())
+	_popup.set_general_tab_visible(_feature_active() or _speed_active())
 	_popup.set_language_group_visible(_feature_active())
-	_popup.set_gameplay_group_visible(_fast_mode_active())
+	_popup.set_gameplay_group_visible(_speed_active())
 
 
 ## Points the engine at the stored locale. Called after every preview and after a
@@ -124,14 +124,23 @@ func apply_locale() -> void:
 		TranslationLoader.load_all()
 
 
-## Publishes the pacing every animator reads. Called after every switch and after a
-## rollback, and once more when the experiment's flag set resolves, so a run that is out of
-## the canary plays at the shipped speed whatever the record says.
+## Publishes the pace every animator reads. Called after every stop and after a rollback, and
+## once more when the experiment's flag set resolves, so a run outside the flag plays at the
+## shipped speed whatever the record says.
 func apply_speed() -> void:
-	BattleSpeedProfile.set_fast_mode(gameplay.fast_mode and _fast_mode_active())
+	BattleSpeedProfile.set_speed(_active_speed())
 #endregion
 
 #region Private Methods
+# The stop the battle should play at: the player's, unless the flag is off for this run, in
+# which case the shipped pace. A flag that switches mid-run therefore cannot leave a
+# control-group player in a sped-up battle.
+func _active_speed() -> float:
+	if not _speed_active():
+		return GameplaySettings.DEFAULT_SPEED
+	return gameplay.battle_speed
+
+
 # Loading the catalogs is what turns the locale above into visible text; with the flag
 # off nothing is registered and every translation falls back to its English source.
 func _translation_active() -> bool:
@@ -151,11 +160,11 @@ func _feature_active() -> bool:
 	return FeatureFlags.is_active(state.flags, FLAG_NAME)
 
 
-func _fast_mode_active() -> bool:
+func _speed_active() -> bool:
 	var state: GameState = _state()
 	if state == null:
 		return true
-	return FeatureFlags.is_active(state.flags, FAST_MODE_FLAG)
+	return FeatureFlags.is_active(state.flags, SPEED_FLAG)
 
 
 func _state() -> GameState:
@@ -173,10 +182,10 @@ func _on_language_changed(locale: String) -> void:
 	refresh()
 
 
-func _on_fast_mode_changed(enabled: bool) -> void:
-	if not _fast_mode_active():
+func _on_battle_speed_changed(speed: float) -> void:
+	if not _speed_active():
 		return
-	gameplay.set_fast_mode(enabled)
+	gameplay.set_battle_speed(speed)
 	apply_speed()
 	refresh()
 

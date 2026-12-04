@@ -98,6 +98,7 @@ func after_test() -> void:
 	get_tree().root.position = _window_position
 	get_tree().root.oversampling_override = 0.0
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	if FileAccess.file_exists(CONSENT_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(CONSENT_PATH))
 	_remove_tree(DISPLAY_DIR)

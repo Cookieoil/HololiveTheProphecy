@@ -38,6 +38,7 @@ func before_test() -> void:
 func after_test() -> void:
 	Engine.time_scale = 1.0
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	for path: String in [CONSENT_PATH, AUDIO_PATH, HOTKEY_PATH, CONTROLLER_PATH, LANGUAGE_PATH]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

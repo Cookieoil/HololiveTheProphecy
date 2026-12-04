@@ -555,6 +555,45 @@ func test_a_blank_line_inside_a_new_test_does_not_hide_its_assertion() -> void:
 	assert_int(DiffReviewParser.blocking_count(result)).is_equal(0)
 
 
+## A test rewritten in place keeps the assertion its new body adds, even though the diff could
+## reuse one of the body's lines as context: the rule walks the body, not the hunk's shape.
+func test_a_rewritten_test_keeps_the_assertion_its_new_body_adds() -> void:
+	var fixture: String = "\n".join([
+		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
+		"--- a/GDTest/ThingTest.gd",
+		"+++ b/GDTest/ThingTest.gd",
+		"@@ -1,4 +1,4 @@",
+		" pass",
+		" func test_thing() -> void:",
+		" \tvar record: int = 1",
+		"-\tassert_int(record).is_equal(0)",
+		"+\tassert_int(record).is_equal(1)",
+		"",
+	])
+	var result: Dictionary = _review(fixture, true)
+	assert_bool(_rules(result).has("assertionless_test")).is_false()
+	assert_int(DiffReviewParser.blocking_count(result)).is_equal(0)
+
+
+## The other half of the same walk: a test rewritten without an assertion is still flagged, even
+## though the hunk above it still carries the assertion it deleted - removed text must not count.
+func test_a_rewrite_that_drops_its_assertion_is_flagged() -> void:
+	var fixture: String = "\n".join([
+		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
+		"--- a/GDTest/ThingTest.gd",
+		"+++ b/GDTest/ThingTest.gd",
+		"@@ -1,3 +1,4 @@",
+		" pass",
+		"-func test_thing() -> void:",
+		"-\tassert_int(value).is_equal(0)",
+		"+func test_the_renamed_thing() -> void:",
+		"+\tvar value: int = 1",
+		"",
+	])
+	var result: Dictionary = _review(fixture, true)
+	assert_bool(_rules(result).has("assertionless_test")).is_true()
+
+
 ## A wrapped signature keeps the body open until the `:` closes it.
 func test_a_wrapped_test_signature_still_finds_its_assertion() -> void:
 	var fixture: String = "\n".join([

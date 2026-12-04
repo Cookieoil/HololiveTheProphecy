@@ -48,6 +48,7 @@ func after_test() -> void:
 	Engine.time_scale = 1.0
 	get_tree().root.content_scale_factor = 1.0
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	if FileAccess.file_exists(HOTKEY_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(HOTKEY_PATH))
 	_remove_tree(DISPLAY_DIR)
@@ -699,9 +700,9 @@ func _open() -> BattleScene:
 	scene.consent_path_override = CONSENT_PATH
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.hotkey_settings_path_override = HOTKEY_PATH
+	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	scene.display_settings_dir_override = DISPLAY_DIR
-	# The combat hotkeys stay behind a kill switch, so the test forces the flag on
-	# and plays the key path deliberately instead of depending on a rollout bucket.
+	# The combat hotkeys sit behind a kill switch: force it on and play the key path on purpose.
 	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true}
 	add_child(scene)
 	auto_free(scene)
@@ -713,8 +714,7 @@ func _open() -> BattleScene:
 	return scene
 
 
-# The disclosure is shown once per launch and never in a headless run (BattleScene skips it
-# so an automated gate cannot block on a modal), so this is only a click when it is up.
+# The disclosure is shown once per launch and never headless, so this clicks only when it is up.
 func _dismiss_consent() -> void:
 	if _scene.consent_popup == null or not _scene.consent_popup.is_open():
 		return

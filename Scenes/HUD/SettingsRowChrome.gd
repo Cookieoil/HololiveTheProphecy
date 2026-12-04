@@ -48,6 +48,25 @@ const STEP_NEXT_TEXT: String = ">"
 ## Room a dropdown keeps on its right for the arrow it draws, so a long entry elides before the
 ## arrow instead of running underneath it.
 const ARROW_INSET: float = 16.0
+
+## The gauge: a strip of mutually exclusive stops, one width each. Wider than a row's control
+## column on purpose, because it is one control rather than five - five stops of the column's
+## 190 px would leave "1.25×" four pixels of air on each side and read as a squeezed label
+## rather than a stop. The strip still ends on the column's own right edge, which is what keeps
+## the page's controls one line down the side.
+const SEGMENT_BAR_WIDTH: float = 232.0
+## Tall enough to match a switch beside a 12 px caption, so the gauge sits on the same line of
+## the page as every other control rather than a few pixels taller than them.
+const SEGMENT_HEIGHT: float = 22.0
+## A hairline between two stops. Wider and the strip reads as five buttons; none and the stop
+## beside the lit one looks like part of it.
+const SEGMENT_SEPARATION: int = 2
+const SEGMENT_FONT_SIZE: int = 12
+## A lit stop borrows the quick-cast chip's own "this toggle is on" tone, so a speed the player
+## picked reads as the same kind of lit chip they already met on the Hotkeys page.
+const SEGMENT_ON_BG: Color = HotkeysTabView.BOLT_ON_BG
+const SEGMENT_ON_BORDER: Color = HotkeysTabView.BOLT_ON_BORDER
+const SEGMENT_ON_COLOR: Color = HotkeysTabView.QUICK_CAST_ON_COLOR
 #endregion
 
 #region Public Methods
@@ -93,6 +112,37 @@ static func make_check(tooltip: String) -> CheckBox:
 	box.expand_icon = true
 	style_control(box)
 	return box
+
+
+## A row of mutually exclusive stops of one width each - the Battle Speed gauge.
+##
+## Every stop is on screen at once and one click moves the pace, which a stepper cannot do:
+## reaching the top stop from the bottom one would be four presses, and the stops in between
+## would stay hidden until the player went looking for them. The stops are toggle buttons in
+## one `ButtonGroup`, so the engine draws the lit one *and* a press on the stop already lit
+## leaves it lit instead of leaving the gauge with nothing selected.
+##
+## The caller refreshes by handing every stop its own pressed state rather than trusting the
+## group to unpaint its neighbours: a programmatic `set_pressed_no_signal()` does not go
+## through the group, and two lit stops is a state the page would draw and no player could
+## explain.
+static func make_segment_bar(
+	row: HBoxContainer, tooltip: String, labels: Array[String], on_selected: Callable
+) -> Array[Button]:
+	var bar := HBoxContainer.new()
+	bar.name = "SegmentBar"
+	bar.add_theme_constant_override("separation", SEGMENT_SEPARATION)
+	bar.custom_minimum_size = Vector2(SEGMENT_BAR_WIDTH, 0.0)
+	bar.size_flags_horizontal = Control.SIZE_SHRINK_END
+	bar.tooltip_text = tooltip
+	row.add_child(bar)
+	var group := ButtonGroup.new()
+	var stops: Array[Button] = []
+	for index: int in range(labels.size()):
+		var stop: Button = _make_segment_stop(tooltip, labels[index], group, index, on_selected)
+		bar.add_child(stop)
+		stops.append(stop)
+	return stops
 
 
 ## A dropdown sized to the control column and wearing the same chrome as the switches.
@@ -207,6 +257,45 @@ static func attach_focus_ring(control: Control) -> void:
 
 
 #region Private Methods
+# One stop of the gauge: a toggle button that draws its lit state from the engine's own
+# `pressed` box, so selecting a speed costs no re-styling - the state *is* the style.
+static func _make_segment_stop(
+	tooltip: String, label: String, group: ButtonGroup, index: int, on_selected: Callable
+) -> Button:
+	var stop := Button.new()
+	stop.name = "Stop" + str(index + 1)
+	stop.text = label
+	stop.tooltip_text = tooltip
+	stop.toggle_mode = true
+	stop.button_group = group
+	stop.custom_minimum_size = Vector2(0.0, SEGMENT_HEIGHT)
+	stop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stop.add_theme_font_size_override("font_size", SEGMENT_FONT_SIZE)
+	stop.pressed.connect(on_selected.bind(index))
+	_style_segment(stop)
+	return stop
+
+
+static func _style_segment(stop: Button) -> void:
+	for state: String in CONTROL_STATES:
+		stop.add_theme_stylebox_override(state, _segment_box(state))
+	stop.add_theme_color_override("font_color", CAPTION_COLOR)
+	stop.add_theme_color_override("font_hover_color", VALUE_COLOR)
+	stop.add_theme_color_override("font_focus_color", VALUE_COLOR)
+	stop.add_theme_color_override("font_pressed_color", SEGMENT_ON_COLOR)
+	stop.add_theme_color_override("font_hover_pressed_color", SEGMENT_ON_COLOR)
+	stop.add_theme_color_override("font_disabled_color", CAPTION_COLOR)
+	attach_focus_ring(stop)
+
+
+static func _segment_box(state: String) -> StyleBoxFlat:
+	var box: StyleBoxFlat = _control_box(state)
+	if state == "pressed" or state == "hover_pressed":
+		box.bg_color = SEGMENT_ON_BG
+		box.border_color = SEGMENT_ON_BORDER
+	return box
+
+
 static func _make_value_label() -> Label:
 	var value := Label.new()
 	value.add_theme_font_size_override("font_size", VALUE_SIZE)

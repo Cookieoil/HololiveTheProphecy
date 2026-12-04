@@ -81,8 +81,9 @@ signal accessibility_changed(snapshot: Dictionary)
 ## The General page's language selector changed. `locale` is a locale id from
 ## LanguageSettings.ALL_LOCALES.
 signal language_changed(locale: String)
-## The General page's Fast Mode switch was flipped.
-signal fast_mode_changed(enabled: bool)
+## The General page's Battle Speed gauge moved. `speed` is one of
+## GameplaySettings.SPEEDS.
+signal battle_speed_changed(speed: float)
 ## The window just became visible. DisplayOptionBinding snapshots its two records
 ## here so Cancel can put them back, and repaints both pages from the live engine.
 signal opened()
@@ -626,7 +627,7 @@ func _build_header() -> HBoxContainer:
 func _build_general_tab(tabs: TabContainer) -> void:
 	general_view = GeneralTabView.new()
 	general_view.language_changed.connect(_on_language_changed)
-	general_view.fast_mode_changed.connect(_on_fast_mode_changed)
+	general_view.battle_speed_changed.connect(_on_battle_speed_changed)
 	tabs.add_child(SettingsRowChrome.wrap_scrollable(general_view, GeneralTabView.TAB_TITLE))
 
 
@@ -843,9 +844,9 @@ func _on_language_changed(locale: String) -> void:
 	language_changed.emit(locale)
 
 
-func _on_fast_mode_changed(enabled: bool) -> void:
+func _on_battle_speed_changed(speed: float) -> void:
 	_set_dirty(true)
-	fast_mode_changed.emit(enabled)
+	battle_speed_changed.emit(speed)
 
 
 # Header drag. Godot keeps routing motion to the control that was pressed while a

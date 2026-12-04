@@ -3,9 +3,9 @@ extends Control
 ## A unit's Spine portrait, plus the queue that plays its actions in beat order.
 ##
 ## Timing has two owners. `Engine.time_scale` belongs to the harness (a headless test runs the
-## clock at 8x-20x), and `Core/Gameplay/BattleSpeedProfile.gd` belongs to the player's Fast
-## Mode. The countdowns in `_process` are scaled by that profile instead of by a timer, and the
-## animation state's own time scale is written for a running action and the death one-shot
+## clock at 8x-20x), and `Core/Gameplay/BattleSpeedProfile.gd` belongs to the player's Battle
+## Speed gauge. The countdowns in `_process` are scaled by that profile instead of by a timer,
+## and the animation state's own time scale is written for a running action and the death one-shot
 ## only: idle keeps its shipped tempo, because a unit breathing at double speed reads as a bug
 ## while the player is still thinking. A Spine build without `set_time_scale` plays at the
 ## shipped speed. `_applied_speed` remembers the value last written, so the per-frame check is

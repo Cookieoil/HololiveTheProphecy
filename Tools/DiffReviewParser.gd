@@ -381,19 +381,20 @@ static func _file_assertionless(path_value: String, entries: Array) -> Array[Dic
 
 # True when the added block that starts at `index` mentions a real assertion.
 #
-# A blank line does not end the body (the suites here separate arrange from act that way)
-# and neither does a non-indented line while the signature is still open (a wrapped
-# parameter list). A non-indented line *after* that starts the next member, so the walk
-# stops there without parsing the whole file. The `assert` has to sit outside a comment
-# and outside a quoted literal, or a test could pass on its own doc line.
+# A blank line, a wrapped signature and a line the diff kept all stay inside the body; only a
+# non-indented line after the signature starts the next member. A *removed* line is skipped
+# rather than read, so deleting the only assertion still reads as an assertionless test. The
+# `assert` has to sit outside a comment and outside a quoted literal, or a test could pass on
+# its own doc line.
 static func _body_asserts(entries: Array, index: int) -> bool:
 	var in_signature: bool = true
 	var cursor: int = index
 	while cursor < entries.size():
 		var entry: Dictionary = _dict(entries[cursor])
 		var text: String = CodeIndexParser.dict_string(entry, "text")
-		if CodeIndexParser.dict_string(entry, "kind") != "added":
-			break
+		if CodeIndexParser.dict_string(entry, "kind") == "removed":
+			cursor += 1
+			continue
 		if cursor > index and not _continues_body(text, in_signature):
 			break
 		if in_signature and CodeIndexParser.signature_complete(text):

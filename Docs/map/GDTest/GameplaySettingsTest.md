@@ -1,27 +1,29 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GameplaySettingsTest.gd` — `class_name GameplaySettingsTest` extends `GdUnitTestSuite`
 
-`173` lines · [back to the map](../../CODEBASE_MAP.md)
+`207` lines · [back to the map](../../CODEBASE_MAP.md)
 
-> Locks the gameplay record and the pacing it publishes: Core/Gameplay/GameplaySettings.gd and Core/Gameplay/BattleSpeedProfile.gd. The failure this exists for is…
+> Locks the gameplay record and the pace it publishes: Core/Gameplay/GameplaySettings.gd and Core/Gameplay/BattleSpeedProfile.gd. The failure this exists for is q…
 
 Constants:
-- L13 `SHIPPED_FEATURES: String = "res://Data/json/features.json"`
-- L14 `STORAGE_PATH: String = "user://_gameplay_settings_test.json"`
-- L17 `FULL_SECONDS: float = 0.4` — Something a reduced-motion player watches, long enough that a halved copy is still a duration a test can read.
+- L14 `SHIPPED_FEATURES: String = "res://Data/json/features.json"`
+- L15 `STORAGE_PATH: String = "user://_gameplay_settings_test.json"`
+- L18 `FULL_SECONDS: float = 0.4` — Something a player watches, long enough that the shortened copies are still durations a test can tell apart.
 
 Public API:
-- L20-24 `after_test() -> void`
-- L29-35 `test_a_new_record_asks_for_the_shipped_pacing() -> void` — A fresh record asks for the shipped pacing, and so does the static profile a widget reads before anything has applied one.
-- L40-50 `test_only_a_boolean_moves_the_switch() -> void` — The switch is a boolean or it is the shipped value: a hand-edited file cannot put the record into a state the page has no widget for.
-- L55-82 `test_the_switch_round_trips_through_its_file() -> void` — Apply writes the switch and the next launch reads it back; a corrupt or unreadable file leaves the shipped pacing in place instead of taking the record down wit…
-- L87-101 `test_fast_mode_shortens_a_duration_without_reaching_zero() -> void` — Off is the identity and on divides by FAST_SCALE, and neither end reaches zero: a tween given zero never completes, which would strand every caller waiting on i…
-- L107-121 `test_reduced_motion_outranks_fast_mode() -> void` — The two preferences compose instead of multiplying: a reduced-motion player gets the near-instant duration it asks for whatever Fast Mode says, and a Fast Mode…
-- L128-151 `test_the_shipped_flag_reaches_every_run() -> void` — The switch is a preference the player owns, not an experiment a cohort decides, so it ships to every run. Staging it is what hid the checkbox from three players…
+- L21-25 `after_test() -> void`
+- L30-37 `test_a_new_record_asks_for_the_shipped_pace() -> void` — A fresh record asks for the shipped pace, and so does the static profile a widget reads before anything has applied one.
+- L43-56 `test_the_gauge_only_lands_on_a_shipped_stop() -> void` — The gauge lands on a shipped stop or it lands on none: every stop is reachable, a number between two of them snaps to the nearer one, and a number off the scale…
+- L61-68 `test_every_stop_writes_its_own_label() -> void` — The label a player reads and the pace the battle plays come from the same number, so a stop cannot be drawn as one thing and played as another.
+- L73-87 `test_a_hand_edited_file_cannot_leave_the_gauge_unlit() -> void` — A hand-edited file is read conservatively: only a shipped stop survives, and a file written while the option was a switch still plays the pace that switch meant…
+- L92-119 `test_the_speed_round_trips_through_its_file() -> void` — Apply writes the speed and the next launch reads it back; a corrupt or unreadable file leaves the shipped pace in place instead of taking the record down with i…
+- L124-139 `test_every_stop_shortens_a_duration_without_reaching_zero() -> void` — The shipped pace is the identity and every stop above it divides, and none of them reaches zero: a tween given zero never completes, which would strand every ca…
+- L145-155 `test_reduced_motion_outranks_battle_speed() -> void` — The two preferences compose instead of multiplying: a reduced-motion player gets the near-instant duration it asks for whatever the gauge says, and a player who…
+- L162-185 `test_the_shipped_flag_reaches_every_run() -> void` — The gauge is a preference the player owns, not an experiment a cohort decides, so it ships to every run. Staging it is what hid the control from three players i…
 
 Private:
-- L156-164 `_int_of`
-- L167-172 `_bool_of`
+- L190-198 `_int_of`
+- L201-206 `_bool_of`
 
 Uses: AccessibilityProfile, BattleSpeedProfile, FeatureFlags, GameplaySettings
 Used by: —

@@ -1,15 +1,15 @@
 class_name GeneralTabView
 extends VBoxContainer
 ## The General page of the options window: the interface language and the sample words
-## it draws, plus the Gameplay group that holds Fast Mode.
+## it draws, plus the Gameplay group that holds the Battle Speed gauge.
 ##
 ## View-only, like every other page here: it renders the LanguageSettings and
 ## GameplaySettings it is handed and asks for a change with a typed signal.
 ## Scenes/BattleScene/GeneralOptionBinding.gd owns both records and applies them, so Cancel
 ## can put the previous language and the previous pacing back. Every row and its chrome
 ## comes from Scenes/HUD/SettingsRowChrome.gd, so the selector is the same widget as the
-## Graphics page's dropdowns and the Fast Mode switch is the same widget as the
-## Accessibility page's.
+## Graphics page's dropdowns and the speed gauge is the same lit-chip tone as the Hotkeys
+## page's quick-cast chips.
 ##
 ## The page is two groups rather than one flat column, and each is stated separately
 ## (`set_language_visible`, `set_gameplay_visible`): the two halves ship behind their own
@@ -26,8 +26,9 @@ extends VBoxContainer
 #region Signals
 ## The player picked a language. `locale` is a locale id from LanguageSettings.ALL_LOCALES.
 signal language_changed(locale: String)
-## The player flipped Fast Mode.
-signal fast_mode_changed(enabled: bool)
+## The player picked a stop on the Battle Speed gauge. `speed` is one of
+## GameplaySettings.SPEEDS.
+signal battle_speed_changed(speed: float)
 #endregion
 
 #region Constants
@@ -36,6 +37,7 @@ const TAB_TITLE: String = "General"
 const LANGUAGE_SECTION: String = "Language"
 const PREVIEW_SECTION: String = "Script Preview"
 const GAMEPLAY_SECTION: String = "Gameplay"
+const SPEED_CAPTION: String = "Battle Speed"
 const PREVIEW_TITLE_SIZE: int = 14
 const PREVIEW_TEXT_SIZE: int = 12
 const PREVIEW_PADDING: int = 8
@@ -62,8 +64,8 @@ var preview_tags: Label
 var preview_body: RichTextLabel
 ## The note under the preview block.
 var preview_note: Label
-## The Fast Mode switch, exposed so a test can click it like a player would.
-var fast_mode_check: CheckBox
+## The Battle Speed gauge's stops, exposed so a test can click one like a player would.
+var speed_buttons: Array[Button] = []
 #endregion
 
 #region Private Variables
@@ -97,10 +99,14 @@ func refresh(settings: LanguageSettings) -> void:
 	_syncing = false
 
 
-## Pushes the gameplay record into its switch without emitting any change signal.
+## Pushes the gameplay record into its gauge without emitting any change signal. Every stop
+## is written rather than only the chosen one, because the stops are a ButtonGroup and a
+## silent set does not go through the group to unpaint the previous stop.
 func refresh_gameplay(settings: GameplaySettings) -> void:
 	_syncing = true
-	fast_mode_check.set_pressed_no_signal(settings.fast_mode)
+	var chosen: int = settings.speed_index()
+	for index: int in range(speed_buttons.size()):
+		speed_buttons[index].set_pressed_no_signal(index == chosen)
 	_syncing = false
 
 
@@ -148,18 +154,21 @@ func _build_gameplay_group() -> void:
 	add_child(_gameplay_gap)
 	_gameplay_group = _make_group(GAMEPLAY_SECTION)
 	SettingsRowChrome.add_section(_gameplay_group, GAMEPLAY_SECTION)
-	_build_fast_mode_row()
+	_build_speed_row()
 
 
-func _build_fast_mode_row() -> void:
+func _build_speed_row() -> void:
 	var tip: String = (
-		"Fast Mode\nPlay the battle's animations and the waits between them at "
-		+ "double speed. Nothing about the turn, the rolls or the rules changes."
+		SPEED_CAPTION
+		+ "\nHow fast the battle's own animations and the waits between them play. "
+		+ "1x is the pace the battle shipped at; nothing about the turn, the rolls or the "
+		+ "rules changes."
 	)
-	var row: HBoxContainer = SettingsRowChrome.add_row(_gameplay_group, "Fast Mode", tip)
-	fast_mode_check = SettingsRowChrome.make_check(tip)
-	fast_mode_check.toggled.connect(_on_fast_mode_toggled)
-	row.add_child(fast_mode_check)
+	var row: HBoxContainer = SettingsRowChrome.add_row(_gameplay_group, SPEED_CAPTION, tip)
+	var labels: Array[String] = []
+	for speed: float in GameplaySettings.SPEEDS:
+		labels.append(GameplaySettings.label_for(speed))
+	speed_buttons = SettingsRowChrome.make_segment_bar(row, tip, labels, _on_speed_selected)
 
 
 func _refresh_group_gap() -> void:
@@ -293,8 +302,8 @@ func _on_language_selected(index: int) -> void:
 	language_changed.emit(LanguageSettings.locale_at(index))
 
 
-func _on_fast_mode_toggled(pressed: bool) -> void:
+func _on_speed_selected(index: int) -> void:
 	if _syncing:
 		return
-	fast_mode_changed.emit(pressed)
+	battle_speed_changed.emit(GameplaySettings.speed_at(index))
 #endregion

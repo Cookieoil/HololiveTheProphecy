@@ -43,6 +43,7 @@ func after_test() -> void:
 	Engine.time_scale = 1.0
 	get_tree().root.content_scale_factor = 1.0
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	if FileAccess.file_exists(HOTKEY_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(HOTKEY_PATH))
 	_remove_tree(DISPLAY_DIR)

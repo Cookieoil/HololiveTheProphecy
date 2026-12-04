@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/AccessibilityPlaytestTest.gd` — `class_name AccessibilityPlaytestTest` extends `GdUnitTestSuite`
 
-`175` lines · [back to the map](../../CODEBASE_MAP.md)
+`176` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the three accessibility switches through the only route a player has into them. The shipped scene is mounted, the options window is opened with a real cli…
 
@@ -22,20 +22,20 @@ State:
 
 Public API:
 - L28-30 `before_test() -> void`
-- L33-39 `after_test() -> void`
-- L86-137 `test_the_switches_repaint_the_board_and_cancel_hands_it_back() -> void` — The gesture these switches exist for: a player opens the window, clicks each switch, and watches the board behind it answer. High-contrast text has to reach the…
+- L33-40 `after_test() -> void`
+- L87-138 `test_the_switches_repaint_the_board_and_cancel_hands_it_back() -> void` — The gesture these switches exist for: a player opens the window, clicks each switch, and watches the board behind it answer. High-contrast text has to reach the…
 
 Private:
-- L42-58 `_open`
-- L61-73 `_open_accessibility_page`
-- L76-80 `_first_unit_ui`
-- L140-144 `_dismiss_consent`
-- L147-149 `_frames`
-- L152-157 `_wait_for_player_action`
-- L160-163 `_tab_container`
-- L166-174 `_remove_tree`
+- L43-59 `_open`
+- L62-74 `_open_accessibility_page`
+- L77-81 `_first_unit_ui`
+- L141-145 `_dismiss_consent`
+- L148-150 `_frames`
+- L153-158 `_wait_for_player_action`
+- L161-164 `_tab_container`
+- L167-175 `_remove_tree`
 
-Uses: AccessibilityProfile, AccessibilityTabView, BattleScene, DisplayOptionBinding, GameState, SettingsPopup, TelemetryConsent, UiInteractionDriver, UnitUI
+Uses: AccessibilityProfile, AccessibilityTabView, BattleScene, BattleSpeedProfile, DisplayOptionBinding, GameState, SettingsPopup, TelemetryConsent, UiInteractionDriver, UnitUI
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

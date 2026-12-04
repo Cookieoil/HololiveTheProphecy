@@ -515,6 +515,7 @@ func test_showing_again_replaces_the_old_cards() -> void:
 ## as the rest of the interface for a player who asked for it.
 func test_the_stack_follows_the_high_contrast_palette() -> void:
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	var plain: KeywordTooltipStack = _make_stack()
 	plain.show_keywords(STACK_CARDS, STACK_CALLOUT, true)
 	var plain_box: StyleBoxFlat = _card_box(plain)
@@ -531,6 +532,7 @@ func test_the_stack_follows_the_high_contrast_palette() -> void:
 		assert_bool(lit_box.bg_color.is_equal_approx(
 			KeywordTooltipStack.PANEL_COLOR_CONTRAST)).is_true()
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 
 
 func _card_box(stack: KeywordTooltipStack) -> StyleBoxFlat:

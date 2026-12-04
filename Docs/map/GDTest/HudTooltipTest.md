@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/HudTooltipTest.gd` — `class_name HudTooltipTest` extends `GdUnitTestSuite`
 
-`544` lines · [back to the map](../../CODEBASE_MAP.md)
+`546` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the top-bar hover tooltips (HudTooltip) and the slab they are drawn on (the project theme in UiTheme.tres, which also carries the interface's font chain).…
 
@@ -42,7 +42,7 @@ Public API:
 - L476-481 `test_the_stack_flips_when_the_window_edge_is_closer_than_a_card() -> void` — A callout against the right edge has no room on its far side, so the stack flips back to the near side rather than running off the window.
 - L486-497 `test_the_stack_stays_inside_the_window() -> void` — Wherever the callout sits, the stack stays inside the window with its own margin - the same flip-to-fit rule the callout uses, because the two are read together…
 - L502-511 `test_showing_again_replaces_the_old_cards() -> void` — A second hover rebuilds the column instead of appending to the last one, so a skill that names one term cannot leave the previous skill's cards behind.
-- L516-533 `test_the_stack_follows_the_high_contrast_palette() -> void` — High-contrast text lifts the card's slate and its ink, so the glossary stays as readable as the rest of the interface for a player who asked for it.
+- L516-535 `test_the_stack_follows_the_high_contrast_palette() -> void` — High-contrast text lifts the card's slate and its ink, so the glossary stays as readable as the rest of the interface for a player who asked for it.
 
 Private:
 - L41-44 `_make_content`
@@ -51,9 +51,9 @@ Private:
 - L71-76 `_tooltip_slab`
 - L84-87 `_make_callout`
 - L453-456 `_make_stack`
-- L536-541 `_card_box`
+- L538-543 `_card_box`
 
-Uses: AccessibilityProfile, DebugMenuPopup, HudTooltip, HudTooltipOverlay, KeywordTooltipStack, SkillTooltipPopup
+Uses: AccessibilityProfile, BattleSpeedProfile, DebugMenuPopup, HudTooltip, HudTooltipOverlay, KeywordTooltipStack, SkillTooltipPopup
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://Scenes/HUD/HudTooltip.gd, res://Scenes/HUD/UiTheme.tres
 

@@ -395,8 +395,8 @@ msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
-msgctxt "ui.options.general.fast_mode"
-msgid "Fast Mode"
+msgctxt "ui.options.general.battle_speed"
+msgid "Battle Speed"
 msgstr ""
 
 #. Interface label.

@@ -5,15 +5,15 @@ extends RefCounted
 ## record through every constructor.
 ##
 ## The shape is deliberately AccessibilityProfile's, for the same reason: a test can set
-## the flag, assert a widget's timing and call reset() without booting a battle.
+## the stop, assert a widget's timing and call reset() without booting a battle.
 ##
 ## Scenes/BattleScene/GeneralOptionBinding.gd is the only writer. It mirrors the
-## GameplaySettings it owns into `fast_mode` on every apply, and a widget reads the scale
+## GameplaySettings it owns into `speed` on every apply, and a widget reads the scale
 ## at the moment it would animate. Every default is the shipped pacing, so a widget that
 ## never asks behaves exactly as it did before the option existed.
 ##
 ## Two scales compose rather than multiply. AccessibilityProfile.motion_duration() answers
-## a reduced-motion player with NEAR_INSTANT, and a player who also turned Fast Mode on
+## a reduced-motion player with NEAR_INSTANT, and a player who also raised Battle Speed
 ## must not compound down to a fraction of that: a tween still has to run its callback, and
 ## `motion_duration()` owns that rule. This profile therefore only ever *shortens* a
 ## shipped duration, and the explicit compose helper is `scale_duration()`.
@@ -24,51 +24,47 @@ extends RefCounted
 ## tooltips and every hover the player is still aiming at. Only the battle's own
 ## choreography is scaled here.
 
-#region Constants
-## How much faster a Fast Mode run plays - 2.0 means every scaled duration and delay is
-## halved.
-const FAST_SCALE: float = 2.0
-#endregion
-
 #region Public Variables
-## Fast Mode is on: combat animations and the waits between them run at FAST_SCALE.
-static var fast_mode: bool = false
+## Battle Speed in force: every scaled duration and wait is divided by this. Always one of
+## GameplaySettings.SPEEDS, and the shipped pace while nothing has applied a record.
+static var speed: float = GameplaySettings.DEFAULT_SPEED
 #endregion
 
 #region Public Methods
 ## Mirrors a record into the static field. Called after every apply, so a preview and a
 ## saved change look the same to a widget.
 static func apply(settings: GameplaySettings) -> void:
-	set_fast_mode(settings.fast_mode)
+	set_speed(settings.battle_speed)
 
 
-## Sets the switch directly, for the callers that hold a bool rather than a record.
-static func set_fast_mode(enabled: bool) -> void:
-	fast_mode = enabled
+## Sets a stop directly, for the callers that hold a number rather than a record. A value
+## that is not a shipped stop snaps to one, so the battle can only ever play at a pace the
+## gauge can draw and a player can name.
+static func set_speed(value: float) -> void:
+	speed = GameplaySettings.snap(value)
 
 
 ## Puts the pacing back to the shipped value.
 static func reset() -> void:
-	fast_mode = false
+	speed = GameplaySettings.DEFAULT_SPEED
 
 
-## The multiplier a scaled duration is divided by: FAST_SCALE in Fast Mode, 1.0 otherwise.
+## The multiplier a scaled duration is divided by. Clamped to the shipped pace from below so
+## a stray write can only ever shorten an animation, never stretch one.
 static func speed_scale() -> float:
-	if fast_mode:
-		return FAST_SCALE
-	return 1.0
+	return maxf(GameplaySettings.DEFAULT_SPEED, speed)
 
 
-## A shipped animation duration, shortened for Fast Mode. Never zero, so a tween still
+## A shipped animation duration, shortened for the current stop. Never zero, so a tween still
 ## completes and every "when the animation finishes" listener still fires.
 static func scale_duration(full_seconds: float) -> float:
 	var scale: float = speed_scale()
-	if scale <= 1.0:
+	if scale <= GameplaySettings.DEFAULT_SPEED:
 		return full_seconds
 	return full_seconds / scale
 
 
-## A shipped delay or hold, shortened for Fast Mode. A zero stays zero.
+## A shipped delay or hold, shortened for the current stop. A zero stays zero.
 static func scale_delay(full_seconds: float) -> float:
 	return scale_duration(full_seconds)
 #endregion

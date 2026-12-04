@@ -52,6 +52,7 @@ func before_test() -> void:
 func after_test() -> void:
 	Engine.time_scale = 1.0
 	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 
 
 ## The whole point of the overlay: the slab is a child of the board's canvas, so nothing
