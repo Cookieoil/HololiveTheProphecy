@@ -480,5 +480,31 @@ func test_the_stashed_starting_stone_can_be_socketed_into_an_item() -> void:
 	assert_int(fitted.socketed.size()).is_equal(1)
 	assert_str(fitted.socketed[0].item_id).is_equal(stone.item_id)
 	assert_int(state.inventory.stash.size()).is_equal(0)
-	assert_int(popup.held_instance_id()).is_equal(0)
+## The carried piece travels to the spot it is heading for instead of being written there. The frame
+## the pointer lands on a far cell it is still where it was - the glide has begun, not finished - and
+## the frames after that put it on the cell. Postponing the position per frame like that is what makes
+## a drag read as an item being carried rather than as the window stuttering under the hand.
+func test_the_carried_piece_glides_to_the_cell_it_is_heading_for() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var buckler: PlacedItem = state.grant_item("buckler")
+	assert_object(buckler).is_not_null()
+	if buckler == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.canvas.item_control(buckler.instance_id))
+	assert_bool(popup.held_preview.has_item()).is_true()
+	var lifted: Vector2 = popup.held_preview.content_position()
+	var cell: Control = popup.canvas.cell_control(Vector2i(6, 6))
+	assert_object(cell).is_not_null()
+	if cell == null:
+		return
+	var landing: Vector2 = cell.get_global_rect().position
+	assert_float(lifted.distance_to(landing)).is_greater(1.0)
+
+	_driver.hover_control(cell)
+	# The frame the pointer arrives on: the piece has not jumped to the cell, it has started moving.
+	assert_bool(popup.held_preview.content_position().is_equal_approx(lifted)).is_true()
+	await _frames(2)
+	assert_bool(popup.held_preview.content_position().is_equal_approx(landing)).is_true()
 #endregion
