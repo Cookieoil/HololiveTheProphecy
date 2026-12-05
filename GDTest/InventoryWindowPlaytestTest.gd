@@ -222,8 +222,8 @@ func test_a_stash_item_is_lifted_as_a_chip_and_turns_into_the_piece_outside_the_
 
 ## A stashed item let go over the tray it came from has not moved: the piece travels back to its own
 ## chip instead of staying in the hand, and the bag is untouched either way. The slot it is flying to
-## stays empty until it gets there - once it lands the chip settles into the space, so the tray is
-## never repainted with a chip the player is still watching travel.
+## stays empty until it gets there, and it is then filled by the very chip the lift blanked - no row
+## rebuild, so no chip jumps under the piece that is landing.
 func test_a_stash_item_let_go_over_the_tray_travels_back_to_its_chip() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
@@ -255,7 +255,7 @@ func test_a_stash_item_let_go_over_the_tray_travels_back_to_its_chip() -> void:
 	if landed == null:
 		return
 	assert_float(landed.modulate.a).is_equal(1.0)
-	assert_bool(landed.scale.is_equal_approx(Vector2.ONE)).is_true()
+	assert_object(landed).is_same(flying)
 
 
 ## Hovering a recipe card states it in the header the item panel draws - the name, then the bare icons

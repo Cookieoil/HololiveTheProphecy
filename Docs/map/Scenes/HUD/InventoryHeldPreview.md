@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryHeldPreview.gd` — `class_name InventoryHeldPreview` extends `Control`
 
-`315` lines · [back to the map](../../../CODEBASE_MAP.md)
+`318` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The piece a player is carrying, drawn under the pointer instead of only as the faint footprint the grid leaves behind. The footprint says *where* the item would…
 
@@ -34,25 +34,25 @@ Public API:
 - L147-153 `rotate(rotation: int) -> void` — Turns the piece already in hand, rebuilding its silhouette so the new footprint is what the player sees - a rotation that only changed a number would be invisib…
 - L159-161 `move_to(pointer_position: Vector2) -> void` — Follows the pointer: the piece's own first cell is centred on it, so the cursor sits inside the piece instead of beside it. Pulled back inside the window on a p…
 - L167-169 `snap_to(top_left: Vector2) -> void` — Puts the piece's top-left corner exactly on `top_left`, which is where the drop would land. The owner calls this whenever the pointer is over a cell, so the pie…
-- L175-184 `return_to(target: Vector2, duration: float, on_arrived: Callable = Callable()) -> void` — Sends the piece home to `target`, the top-left corner of the chip it was lifted from. A stashed item let go over the tray has not moved, so the piece travels ba…
-- L188-196 `clear() -> void` — Drops the piece - the player put the item down, let it go, or the window closed.
-- L200-201 `has_item() -> bool` — True while a piece is on screen.
-- L205-206 `content_position() -> Vector2` — The top-left corner the piece is drawn at, so tooling can prove it followed the pointer.
-- L210-211 `content_size() -> Vector2` — The size of the drawn silhouette, so tooling can prove a turn rebuilt it.
+- L176-187 `return_to(target: Vector2, duration: float, on_arrived: Callable = Callable()) -> void` — Sends the piece home to `target`, the top-left corner of the chip it was lifted from. A stashed item let go over the tray has not moved, so the piece travels ba…
+- L191-199 `clear() -> void` — Drops the piece - the player put the item down, let it go, or the window closed.
+- L203-204 `has_item() -> bool` — True while a piece is on screen.
+- L208-209 `content_position() -> Vector2` — The top-left corner the piece is drawn at, so tooling can prove it followed the pointer.
+- L213-214 `content_size() -> Vector2` — The size of the drawn silhouette, so tooling can prove a turn rebuilt it.
 
 Private:
 - L79-82 `_init`
-- L215-228 `_build`
-- L231-236 `_make_content`
-- L239-266 `_place`
-- L269-272 `_centre_offset`
-- L275-276 `_half_cell`
-- L279-282 `_tint`
-- L285-288 `_kill_return`
-- L291-294 `_kill_follow`
-- L297-301 `_clear_children`
-- L305-309 `_on_return_finished`
-- L312-313 `_on_follow_finished`
+- L218-231 `_build`
+- L234-239 `_make_content`
+- L242-269 `_place`
+- L272-275 `_centre_offset`
+- L278-279 `_half_cell`
+- L282-285 `_tint`
+- L288-291 `_kill_return`
+- L294-297 `_kill_follow`
+- L300-304 `_clear_children`
+- L308-312 `_on_return_finished`
+- L315-316 `_on_follow_finished`
 
 Uses: AccessibilityProfile, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition
 Used by: GDTest/InventoryPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd

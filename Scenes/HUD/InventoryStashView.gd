@@ -36,13 +36,10 @@ const DROP_BORDER: Color = Color.WHITE
 const DROP_WIDTH: int = 2
 ## What the chip that is about to appear is drawn at: enough to read, plainly not there yet.
 const PREVIEW_ALPHA: float = 0.45
-## How long the chip of a piece that has just come home takes to settle into its slot, in seconds. A
-## let-go that left the slot empty until the piece landed and then snapped a whole chip into it was
-## one pop too many: the slot fills through the animation instead.
+## How long the chip of a slot that has just been filled takes to fade back in, in seconds. Only used
+## for a let-go with no travel to bring the chip home; a piece that flew lands on a chip that is
+## already whole, because the flight was the animation.
 const FILL_TIME: float = 0.14
-## What that chip is drawn at on the first frame of the fill, as a share of its size: small enough to
-## read as settling, large enough that the fade is a landing rather than an appearance.
-const FILL_SCALE: float = 0.82
 
 const KEY_EMPTY: String = "ui.inventory.stash.empty"
 const SOURCE_EMPTY: String = "Empty - every item is placed."
@@ -60,8 +57,6 @@ var _preview: Control = null
 var _empty: Label = null
 var _drop_item_id: String = ""
 var _lifted_id: int = 0
-# The instance whose slot is filling on this refresh, consumed by `_settle_filled`.
-var _fill_id: int = 0
 var _fill_tween: Tween = null
 #endregion
 
@@ -113,7 +108,6 @@ func refresh() -> void:
 		for instance: PlacedItem in state.inventory.stash:
 			_row.add_child(_chip(instance.item_id, instance.instance_id))
 	_refresh_preview()
-	_settle_filled()
 
 
 ## How many chips the tray holds, so the section title can state the count.
@@ -150,15 +144,16 @@ func drop_preview() -> Control:
 
 
 ## Empties the slot of `instance_id` while that item is the piece in hand, so the tray never shows
-## the same item twice. 0 fills every slot again; with `animate`, the slot it fills is eased open
-## rather than snapped back, so a let-go reads as the piece coming to rest instead of the tray
-## repainting under it.
+## the same item twice. 0 fills that slot again - in place, from the chip the lift only blanked, so a
+## landing piece is never met by a rebuilt row. With `animate`, the chip fades back in rather than
+## appearing whole, for the let-gos that have no travel to carry it home.
 func set_lifted(instance_id: int, animate: bool = false) -> void:
 	if _lifted_id == instance_id:
 		return
-	var left: int = _lifted_id
+	if instance_id == 0 and _lifted_id > 0:
+		_fill_in(_lifted_id, animate)
+		return
 	_lifted_id = instance_id
-	_fill_id = left if animate and instance_id == 0 else 0
 	refresh()
 #endregion
 
@@ -203,26 +198,24 @@ func _chip(item_id: String, instance_id: int) -> Control:
 	return chip
 
 
-# The slot of a piece that has only now come home fills through the animation: a small, clear chip
-# settling into the space the carried one vacated, not a whole chip there before the piece arrived.
-func _settle_filled() -> void:
-	var instance_id: int = _fill_id
-	_fill_id = 0
-	var landing: Control = chip(instance_id) if instance_id > 0 else null
-	if landing == null:
+# Puts a slot's own chip back. The lift left that chip in the row - blank, but sized and placed - and
+# rebuilding the row to fill the hole is what a player sees as every chip jumping on the frame the
+# piece lands: freshly added children sit at the container's origin until it re-sorts them.
+func _fill_in(instance_id: int, animate: bool) -> void:
+	var slot: Control = chip(instance_id)
+	_lifted_id = 0
+	if slot == null:
+		refresh()
 		return
 	_kill_fill()
-	var seconds: float = AccessibilityProfile.motion_duration(FILL_TIME)
+	slot.mouse_filter = Control.MOUSE_FILTER_STOP
+	var seconds: float = AccessibilityProfile.motion_duration(FILL_TIME) if animate else 0.0
 	if seconds <= 0.0:
+		slot.modulate = Color.WHITE
 		return
-	landing.pivot_offset = landing.get_combined_minimum_size() * 0.5
-	landing.scale = Vector2.ONE * FILL_SCALE
-	landing.modulate = Color(1.0, 1.0, 1.0, 0.0)
-	_fill_tween = create_tween().set_parallel(true)
-	_fill_tween.tween_property(landing, "modulate", Color.WHITE, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(
-		Tween.EASE_OUT
-	)
-	_fill_tween.tween_property(landing, "scale", Vector2.ONE, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(
+	slot.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	_fill_tween = create_tween()
+	_fill_tween.tween_property(slot, "modulate", Color.WHITE, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(
 		Tween.EASE_OUT
 	)
 

@@ -171,7 +171,8 @@ func snap_to(top_left: Vector2) -> void:
 
 ## Sends the piece home to `target`, the top-left corner of the chip it was lifted from. A stashed
 ## item let go over the tray has not moved, so the piece travels back to its slot instead of
-## snapping or staying in the hand; `on_arrived` runs once the travel is over.
+## snapping or staying in the hand - decelerating into it, because a chip that arrived at a constant
+## speed read as being thrown rather than set down. `on_arrived` runs once the travel is over.
 func return_to(target: Vector2, duration: float, on_arrived: Callable = Callable()) -> void:
 	_kill_return()
 	_kill_follow()
@@ -180,7 +181,9 @@ func return_to(target: Vector2, duration: float, on_arrived: Callable = Callable
 			on_arrived.call()
 		return
 	_return_tween = create_tween()
-	_return_tween.tween_property(_content, "position", target, maxf(duration, 0.0))
+	_return_tween.tween_property(_content, "position", target, maxf(duration, 0.0)).set_trans(
+		Tween.TRANS_CUBIC
+	).set_ease(Tween.EASE_OUT)
 	_return_tween.finished.connect(_on_return_finished.bind(on_arrived))
 
 
