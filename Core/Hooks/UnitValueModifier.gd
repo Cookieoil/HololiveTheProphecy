@@ -17,7 +17,7 @@ func _init(p_owner: Unit) -> void:
 
 #region Public Methods
 ## Resolves in the passive band: after a card's own effect and after a status, before a turn
-## buff or a relic.
+## buff or an item.
 func layer() -> int:
 	return LAYER_PASSIVE
 

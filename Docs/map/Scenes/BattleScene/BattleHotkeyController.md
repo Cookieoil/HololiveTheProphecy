@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/BattleHotkeyController.gd` — `class_name BattleHotkeyController` extends `RefCounted`
 
-`312` lines · [back to the map](../../../CODEBASE_MAP.md)
+`336` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns a key press into a battle decision, and keeps the keyboard's own card selection. Every decision goes out through the signals BattleScene already exposes:…
 
@@ -20,33 +20,35 @@ Public API:
 - L44-45 `selected_card() -> Card` — The card the keyboard is holding, or null.
 - L51-58 `clear_selection() -> void` — Forgets the keyboard's card selection and drops its highlight and any Ultimate preview, so a mouse gesture, a finished action or a closed prompt never leaves a…
 - L64-69 `cancel_pending() -> bool` — Drops a pending card selection or Ultimate preview. Returns true when there was one to drop, so the scene can spend the key on the board rather than opening a m…
-- L78-91 `handle_key(event: InputEventKey) -> bool` — Routes one key press. Returns true when the keyboard consumed it, so the scene can stop the event from reaching anything else. Escape is the board's own cancel…
+- L78-93 `handle_key(event: InputEventKey) -> bool` — Routes one key press. Returns true when the keyboard consumed it, so the scene can stop the event from reaching anything else. Escape is the board's own cancel…
 
 Private:
-- L95-102 `_settings_key`
-- L105-117 `_dispatch`
-- L120-141 `_card_key`
-- L144-151 `_select_card`
-- L154-163 `_ally_key`
-- L166-180 `_ally_ultimate`
-- L183-190 `_show_ultimate_callout`
-- L193-196 `_hide_ultimate_callout`
-- L199-205 `_play_on_hovered_ally`
-- L208-213 `_try_merge`
-- L216-218 `_submit`
-- L221-227 `_answer_prompt`
-- L230-235 `_answer_card_prompt`
-- L238-246 `_answer_target_prompt`
-- L249-254 `_prompt_active`
-- L257-264 `_input_available`
-- L267-271 `_hand_card`
-- L274-278 `_ally_at`
-- L281-291 `_hovered_ally`
-- L294-299 `_ally_key_hint`
-- L302-304 `_text_field_focused`
-- L307-310 `_state`
+- L97-104 `_settings_key`
+- L110-120 `_bag_key`
+- L123-126 `_inventory`
+- L129-141 `_dispatch`
+- L144-165 `_card_key`
+- L168-175 `_select_card`
+- L178-187 `_ally_key`
+- L190-204 `_ally_ultimate`
+- L207-214 `_show_ultimate_callout`
+- L217-220 `_hide_ultimate_callout`
+- L223-229 `_play_on_hovered_ally`
+- L232-237 `_try_merge`
+- L240-242 `_submit`
+- L245-251 `_answer_prompt`
+- L254-259 `_answer_card_prompt`
+- L262-270 `_answer_target_prompt`
+- L273-278 `_prompt_active`
+- L281-288 `_input_available`
+- L291-295 `_hand_card`
+- L298-302 `_ally_at`
+- L305-315 `_hovered_ally`
+- L318-323 `_ally_key_hint`
+- L326-328 `_text_field_focused`
+- L331-334 `_state`
 
-Uses: BattleScene, Card, GameState, HotkeySettings, Unit, UnitUI
+Uses: BattleScene, Card, GameState, HotkeySettings, InventoryBinding, Unit, UnitUI
 Used by: Scenes/BattleScene/BattleScene.gd
 Loads: —
 

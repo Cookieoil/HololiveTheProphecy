@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Skills/EffectBlock.gd` — `class_name EffectBlock` extends `SkillEffect`
 
-`659` lines · [back to the map](../../CODEBASE_MAP.md)
+`662` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > The universal data skill effect component Use configureble resource for all effect scripts Execution pipeline: Phase 1: Resolve Targets Phase 2: Check Condition…
 
@@ -34,29 +34,29 @@ Exports:
 Public API:
 - L198-245 `compute_value_from_inputs(card_val: int, stored_val: int, state: GameState, sample_target: Unit = null, caster: Unit = null) -> int`
 - L253-310 `execute(ctx: SkillContext) -> void`
-- L601-637 `get_description() -> String`
+- L604-640 `get_description() -> String`
 
 Private:
 - L112-113 `_color_unit`
 - L116-174 `_resolve_targets`
 - L178-194 `_check_condition`
 - L247-249 `_resolve_value`
-- L311-337 `_deal_damage`
-- L339-359 `_gain_shield`
-- L361-379 `_reduce_shield`
-- L382-402 `_heal`
-- L405-428 `_deal_true_damage`
-- L431-437 `_add_bonus`
-- L440-450 `_apply_modifier`
-- L453-456 `_flash_auto_selected`
-- L459-489 `_modify_card`
-- L492-507 `_apply_card_mod`
-- L510-549 `_discard_card`
-- L552-561 `_draw_card`
-- L564-567 `_set_next_skill_bonus`
-- L570-585 `_apply_status`
-- L588-597 `_raise_max_hp`
-- L640-657 `_describe_value`
+- L311-340 `_deal_damage`
+- L342-362 `_gain_shield`
+- L364-382 `_reduce_shield`
+- L385-405 `_heal`
+- L408-431 `_deal_true_damage`
+- L434-440 `_add_bonus`
+- L443-453 `_apply_modifier`
+- L456-459 `_flash_auto_selected`
+- L462-492 `_modify_card`
+- L495-510 `_apply_card_mod`
+- L513-552 `_discard_card`
+- L555-564 `_draw_card`
+- L567-570 `_set_next_skill_bonus`
+- L573-588 `_apply_status`
+- L591-600 `_raise_max_hp`
+- L643-660 `_describe_value`
 
 Uses: Card, ColorUtils, GameState, HookEvent, ModifierQuery, SkillContext, SkillEffect, Unit
 Used by: Core/DataLoader.gd, GDTest/AllyKitTest.gd, GDTest/BattleEndTest.gd, GDTest/DeterminismTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/HookPipelineTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd

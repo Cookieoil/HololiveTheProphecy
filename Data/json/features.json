@@ -38,7 +38,7 @@
 		"hook_pipeline": {
 			"enabled": true,
 			"rollout_percent": 100,
-			"description": "The unified hook and modifier pipeline (Core/Hooks/): every combat number - damage, shield, heal, card value, dice value, Moxie, draw count - and every lifecycle event - turn start, a card played, a merge, an Ultimate, the end of the player phase, the round tick, a wave spawning, a unit dying - is resolved through one ordered pipeline instead of a branch per mechanic, so a relic, a passive or a complex status can change the game without editing the skill effects or the turn machine. Shipped to every run rather than a canary on purpose, because with nothing installed the pipeline returns every number unchanged: the parity suite pins a shipped battle replaying identically with it on and off, so there is no behaviour to compare until a modifier exists, and a quarter-of-runs control group would only have hidden the refactor from three quarters of the play sessions. The `enabled` switch stays as the kill switch and falls back to the legacy arithmetic that shipped before it."
+			"description": "The unified hook and modifier pipeline (Core/Hooks/): every combat number - damage, shield, heal, card value, dice value, Moxie, draw count - and every lifecycle event - turn start, a card played, a merge, an Ultimate, the end of the player phase, the round tick, a wave spawning, a unit dying - is resolved through one ordered pipeline instead of a branch per mechanic, so an item, a passive or a complex status can change the game without editing the skill effects or the turn machine. Shipped to every run rather than a canary on purpose, because with nothing installed the pipeline returns every number unchanged: the parity suite pins a shipped battle replaying identically with it on and off, so there is no behaviour to compare until a modifier exists, and a quarter-of-runs control group would only have hidden the refactor from three quarters of the play sessions. The `enabled` switch stays as the kill switch and falls back to the legacy arithmetic that shipped before it."
 		},
 		"named_rng_streams": {
 			"enabled": true,
@@ -50,6 +50,11 @@
 			"enabled": true,
 			"rollout_percent": 100,
 			"description": "The Deck / Discard pile viewer (Scenes/HUD/PileViewerPopup.gd, opened from the two top-bar stat widgets by Scenes/BattleScene/PileViewerBinding.gd): a read-only overlay that lists the cards left in the draw pile, sorted by value so it never reveals draw order, and the discard pile, most recent first. Graduated from the 25% canary to every run after the real-input audit: the stats take the same white tint and 6% lift the other clickable top-bar icons wear, the tiles are the hand's own card face, and a playtest scenario plays the whole hover, open and Escape route. The viewer is view-only and never touches GameState, so opening it cannot change a draw; the `enabled` switch stays as the kill switch."
+		},
+		"grid_inventory": {
+			"enabled": true,
+			"rollout_percent": 100,
+			"description": "The squad's shared grid inventory (Core/Inventory/, Core/Hooks/ItemModifier.gd, Scenes/HUD/InventoryPopup.gd opened from the Bag button): items take cells in a fixed bag, components combine into finished items the way League of Legends items do, and every *placed* item changes every ally's numbers while one sitting in the stash changes nothing - so the endgame is a packing problem, not a list of everything the run ever bought. Items speak the shared modifier vocabulary in Core/Hooks/ModifierKeys.gd, so the pipeline applies them with no branch in the skill effects or the turn machine. Shipped to every run rather than a canary because `starting_items` is empty in the shipped config: a shipped battle resolves exactly the numbers it shipped with, and there is nothing for a control group to compare until a kit is authored. Granting one is a data edit, and items.json is part of `balance_hash`, so the runs that carried items read as a different balance patch instead of a silent drift. The `enabled` switch stays as the kill switch and installs no item modifier at all."
 		}
 	}
 }

@@ -85,6 +85,8 @@ func handle_key(event: InputEventKey) -> bool:
 		return false
 	if action_id == HotkeySettings.ACTION_SETTINGS:
 		return _settings_key()
+	if action_id == HotkeySettings.ACTION_BAG:
+		return _bag_key()
 	if not _input_available():
 		return false
 	_dispatch(action_id, event)
@@ -100,6 +102,28 @@ func _settings_key() -> bool:
 		return false
 	_scene.toggle_settings()
 	return true
+
+
+# The bag is a window, so its key opens and closes it whatever the turn is doing: a player with no
+# actions left still needs to read what they packed. It keeps the settings key's rule that exactly
+# one modal is up at a time, so it can never open underneath the options window.
+func _bag_key() -> bool:
+	var panel: InventoryBinding = _inventory()
+	if panel == null:
+		return false
+	if panel.is_open():
+		panel.close_if_open()
+		return true
+	if not _input_available() or _prompt_active():
+		return false
+	panel.toggle()
+	return true
+
+
+func _inventory() -> InventoryBinding:
+	if _scene == null or _scene.battle_overlay == null:
+		return null
+	return _scene.battle_overlay.inventory_panel
 
 
 func _dispatch(action_id: String, event: InputEventKey) -> void:

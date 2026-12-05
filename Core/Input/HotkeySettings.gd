@@ -30,6 +30,9 @@ const ACTION_ALLY_3: String = "ally_3"
 const ACTION_CONVERT: String = "convert"
 const ACTION_END_TURN: String = "end_turn"
 const ACTION_SETTINGS: String = "settings"
+## The shared inventory's own key. It sits with the turn actions rather than with the card slots,
+## because it opens a window rather than picking anything: pressing it twice closes it again.
+const ACTION_BAG: String = "bag"
 const ACTION_CARD_1: String = "card_1"
 const ACTION_CARD_2: String = "card_2"
 const ACTION_CARD_3: String = "card_3"
@@ -46,34 +49,35 @@ const CARD_ACTIONS: PackedStringArray = [
 	ACTION_CARD_5, ACTION_CARD_6, ACTION_CARD_7,
 ]
 ## Everything the turn-actions group holds.
-const TURN_ACTIONS: PackedStringArray = [ACTION_CONVERT, ACTION_END_TURN, ACTION_SETTINGS]
+const TURN_ACTIONS: PackedStringArray = [ACTION_CONVERT, ACTION_END_TURN, ACTION_BAG, ACTION_SETTINGS]
 ## Every rebindable action, in the order the options window lists them.
 const ACTIONS: PackedStringArray = [
 	ACTION_ALLY_1, ACTION_ALLY_2, ACTION_ALLY_3,
-	ACTION_CONVERT, ACTION_END_TURN, ACTION_SETTINGS,
+	ACTION_CONVERT, ACTION_END_TURN, ACTION_BAG, ACTION_SETTINGS,
 	ACTION_CARD_1, ACTION_CARD_2, ACTION_CARD_3, ACTION_CARD_4,
 	ACTION_CARD_5, ACTION_CARD_6, ACTION_CARD_7,
 ]
 ## The actions a quick-cast toggle applies to: every slot the options window lists, so the
 ## Hotkeys page draws one bolt under every keycap. On a turn action the flag is a stored
-## preference only - Convert, End Turn and the settings key have no target to pick and
-## already fire on a single press.
+## preference only - Convert, End Turn, the inventory key and the settings key have no target to
+## pick and already fire on a single press.
 const CAST_ACTIONS: PackedStringArray = [
 	ACTION_ALLY_1, ACTION_ALLY_2, ACTION_ALLY_3,
-	ACTION_CONVERT, ACTION_END_TURN, ACTION_SETTINGS,
+	ACTION_CONVERT, ACTION_END_TURN, ACTION_BAG, ACTION_SETTINGS,
 	ACTION_CARD_1, ACTION_CARD_2, ACTION_CARD_3, ACTION_CARD_4,
 	ACTION_CARD_5, ACTION_CARD_6, ACTION_CARD_7,
 ]
 
 ## Where each key starts. Q/W/E for the allies and 1..7 for the hand mirror the
 ## genre convention the options screen is modelled on; D and F are its two turn
-## actions.
+## actions, and I opens the inventory because that is where the genre puts it.
 const DEFAULT_BINDINGS: Dictionary = {
 	ACTION_ALLY_1: KEY_Q,
 	ACTION_ALLY_2: KEY_W,
 	ACTION_ALLY_3: KEY_E,
 	ACTION_CONVERT: KEY_D,
 	ACTION_END_TURN: KEY_F,
+	ACTION_BAG: KEY_I,
 	ACTION_SETTINGS: KEY_ESCAPE,
 	ACTION_CARD_1: KEY_1,
 	ACTION_CARD_2: KEY_2,
@@ -108,6 +112,7 @@ const ACTION_TITLES: Dictionary = {
 	ACTION_ALLY_3: "Ally 3 (A3)",
 	ACTION_CONVERT: "Convert Action",
 	ACTION_END_TURN: "End Turn",
+	ACTION_BAG: "Inventory",
 	ACTION_SETTINGS: "Settings Menu",
 	ACTION_CARD_1: "Hand Slot 1",
 	ACTION_CARD_2: "Hand Slot 2",
@@ -124,6 +129,7 @@ const ACTION_SHORT_LABELS: Dictionary = {
 	ACTION_ALLY_3: "A3",
 	ACTION_CONVERT: "Convert",
 	ACTION_END_TURN: "End Turn",
+	ACTION_BAG: "Inventory",
 	ACTION_SETTINGS: "Menu",
 	ACTION_CARD_1: "Slot 1",
 	ACTION_CARD_2: "Slot 2",
@@ -140,6 +146,7 @@ const ACTION_HINTS: Dictionary = {
 	ACTION_ALLY_3: "Selects Ally 3, or plays the selected card on it.",
 	ACTION_CONVERT: "Spends one action to gain one merge.",
 	ACTION_END_TURN: "Ends your turn and starts the enemy turn.",
+	ACTION_BAG: "Opens or closes the squad's shared inventory.",
 	ACTION_SETTINGS: "Opens or closes the options window.",
 	ACTION_CARD_1: "Selects the first card in hand, or plays it on the hovered ally.",
 	ACTION_CARD_2: "Selects the second card in hand, or plays it on the hovered ally.",

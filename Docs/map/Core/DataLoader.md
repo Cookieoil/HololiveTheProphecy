@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/DataLoader.gd` — `class_name DataLoader` extends `RefCounted`
 
-`554` lines · [back to the map](../../CODEBASE_MAP.md)
+`572` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Runtime loader for the game data JSON files in res://Data/json/. Those JSON files are the single source of truth; the workbook (res://Data/xlsx/game_data.xlsx)…
 
@@ -15,53 +15,55 @@ Constants:
 - L18 `WAVES_PATH: String = "res://Data/json/waves.json"`
 - L19 `CONFIG_PATH: String = "res://Data/json/config.json"`
 - L20 `FLAGS_PATH: String = "res://Data/json/features.json"`
-- L22 `DEFAULT_MAX_MOXIE: int = 20`
-- L23 `DEFAULT_MAX_HP: int = 10`
-- L26 `ACTION_MAP: Dictionary = {` — JSON enum strings -> runtime enums (mirrors the Enums sheet).
-- L41 `TARGET_MODE_MAP: Dictionary = {`
-- L51 `VALUE_SOURCE_MAP: Dictionary = {`
-- L62 `MERGED_MODE_MAP: Dictionary = {`
-- L67 `CONDITION_MAP: Dictionary = {`
-- L71 `CARD_SELECT_MAP: Dictionary = {`
-- L76 `CARD_MOD_MAP: Dictionary = {`
+- L21 `ITEMS_PATH: String = "res://Data/json/items.json"`
+- L23 `DEFAULT_MAX_MOXIE: int = 20`
+- L24 `DEFAULT_MAX_HP: int = 10`
+- L27 `ACTION_MAP: Dictionary = {` — JSON enum strings -> runtime enums (mirrors the Enums sheet).
+- L42 `TARGET_MODE_MAP: Dictionary = {`
+- L52 `VALUE_SOURCE_MAP: Dictionary = {`
+- L63 `MERGED_MODE_MAP: Dictionary = {`
+- L68 `CONDITION_MAP: Dictionary = {`
+- L72 `CARD_SELECT_MAP: Dictionary = {`
+- L77 `CARD_MOD_MAP: Dictionary = {`
 
 State:
-- L83 `_db: GameDatabase = null`
-- L84 `_errors: PackedStringArray = PackedStringArray()`
+- L84 `_db: GameDatabase = null`
+- L85 `_errors: PackedStringArray = PackedStringArray()`
 
 Public API:
-- L88-103 `static db() -> GameDatabase` — Returns the cached database, loading the JSON files on first use.
-- L109-128 `static load_database() -> GameDatabase` — Reads every JSON file and rebuilds a fresh GameDatabase. Problems are collected in get_errors() instead of aborting immediately so tooling can report them all a…
-- L132-133 `static get_errors() -> PackedStringArray` — Problems collected by the most recent db() or load_database() call.
-- L137-139 `static reload() -> void` — Drops the cached database so the next db() call re-reads the JSON files.
-- L143-149 `static quit_code(code: int) -> void` — Quits the running game with the given exit code (no-op inside the editor).
+- L89-104 `static db() -> GameDatabase` — Returns the cached database, loading the JSON files on first use.
+- L110-130 `static load_database() -> GameDatabase` — Reads every JSON file and rebuilds a fresh GameDatabase. Problems are collected in get_errors() instead of aborting immediately so tooling can report them all a…
+- L134-135 `static get_errors() -> PackedStringArray` — Problems collected by the most recent db() or load_database() call.
+- L139-141 `static reload() -> void` — Drops the cached database so the next db() call re-reads the JSON files.
+- L145-151 `static quit_code(code: int) -> void` — Quits the running game with the given exit code (no-op inside the editor).
 
 Private:
-- L154-169 `_read_json_object`
-- L175-180 `_compute_balance_hash`
-- L185-193 `_read_text`
-- L198-200 `_get_int`
-- L203-219 `_to_int`
-- L222-240 `_get_bool`
-- L243-250 `_get_string`
-- L253-263 `_get_string_array`
-- L266-271 `_get_array`
-- L272-295 `_build_skills`
-- L298-312 `_add_effects`
-- L317-339 `_sorted_effects`
-- L342-379 `_build_effect_block`
-- L384-388 `_resolve_enum`
-- L389-407 `_build_units`
-- L410-418 `_resolve_skill`
-- L421-454 `_build_waves`
-- L458-469 `_clone_unit`
-- L473-484 `_build_flags`
-- L490-507 `_build_config`
-- L510-526 `_build_decklist`
-- L529-535 `_build_dice_progression`
-- L540-552 `_build_config_allies`
+- L156-171 `_read_json_object`
+- L177-182 `_compute_balance_hash`
+- L187-195 `_read_text`
+- L200-202 `_get_int`
+- L205-221 `_to_int`
+- L224-242 `_get_bool`
+- L245-252 `_get_string`
+- L255-265 `_get_string_array`
+- L268-273 `_get_array`
+- L274-297 `_build_skills`
+- L300-314 `_add_effects`
+- L319-341 `_sorted_effects`
+- L344-381 `_build_effect_block`
+- L386-390 `_resolve_enum`
+- L391-409 `_build_units`
+- L412-420 `_resolve_skill`
+- L423-456 `_build_waves`
+- L460-471 `_clone_unit`
+- L472-484 `_build_items`
+- L490-501 `_build_flags`
+- L507-525 `_build_config`
+- L528-544 `_build_decklist`
+- L547-553 `_build_dice_progression`
+- L558-570 `_build_config_allies`
 
-Uses: EffectBlock, FeatureFlags, GameDatabase, GameState, SkillData, UnitData
-Used by: GDTest/AllyKitTest.gd, GDTest/DataLoaderTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/TelemetryFoundationTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd, Tools/GameDataValidator.gd, Tools/validate_gameData.gd
-Loads: res://Data/json, res://Data/json/skills.json, res://Data/json/allies.json, res://Data/json/enemies.json, res://Data/json/waves.json, res://Data/json/config.json, res://Data/json/features.json, res://Tools/export_xlsx_to_json.gd
+Uses: EffectBlock, FeatureFlags, GameDatabase, GameState, ItemDefinition, SkillData, UnitData
+Used by: GDTest/AllyKitTest.gd, GDTest/DataLoaderTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/ItemRulesTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/TelemetryFoundationTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd, Tools/GameDataValidator.gd, Tools/validate_gameData.gd
+Loads: res://Data/json, res://Data/json/skills.json, res://Data/json/allies.json, res://Data/json/enemies.json, res://Data/json/waves.json, res://Data/json/config.json, res://Data/json/features.json, res://Data/json/items.json, res://Tools/export_xlsx_to_json.gd
 

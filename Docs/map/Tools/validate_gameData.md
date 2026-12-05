@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/validate_gameData.gd` — `class_name GameDataValidatorRunner` extends `Node`
 
-`382` lines · [back to the map](../../CODEBASE_MAP.md)
+`385` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Headless, offline validator for the whole game-data pipeline. res://Data/json/ is the single source of truth the game reads at runtime, while res://Data/xlsx/ga…
 
@@ -14,45 +14,46 @@ Constants:
 - L26 `ENEMIES_PATH: String = JSON_DIR + "/enemies.json"`
 - L27 `WAVES_PATH: String = JSON_DIR + "/waves.json"`
 - L28 `CONFIG_PATH: String = JSON_DIR + "/config.json"`
-- L30 `WORKBOOK_PATH: String = "res://Data/xlsx/game_data.xlsx"`
-- L31 `DATA_BUILDER_PATH: String = "res://Tools/dataBuilder.gd"`
-- L36 `DIAGNOSTIC_PATHS: Dictionary = {` — Diagnostic needle -> the res:// path it belongs to, in the order a message is matched, so Tools/ValidationReporter.gd can attribute a message to a repo file (an…
-- L45 `ARG_JSON_ONLY: String = "--json-only"`
-- L46 `ARG_STRICT: String = "--strict"`
-- L47 `ARG_SUMMARY: String = "--summary"`
-- L48 `ARG_HELP: String = "--help"`
-- L51 `ENV_GITHUB_ACTIONS: String = "GITHUB_ACTIONS"` — GitHub Actions environment variables used for CI reporting.
-- L52 `ENV_STEP_SUMMARY: String = "GITHUB_STEP_SUMMARY"`
+- L29 `ITEMS_PATH: String = JSON_DIR + "/items.json"`
+- L31 `WORKBOOK_PATH: String = "res://Data/xlsx/game_data.xlsx"`
+- L32 `DATA_BUILDER_PATH: String = "res://Tools/dataBuilder.gd"`
+- L37 `DIAGNOSTIC_PATHS: Dictionary = {` — Diagnostic needle -> the res:// path it belongs to, in the order a message is matched, so Tools/ValidationReporter.gd can attribute a message to a repo file (an…
+- L47 `ARG_JSON_ONLY: String = "--json-only"`
+- L48 `ARG_STRICT: String = "--strict"`
+- L49 `ARG_SUMMARY: String = "--summary"`
+- L50 `ARG_HELP: String = "--help"`
+- L53 `ENV_GITHUB_ACTIONS: String = "GITHUB_ACTIONS"` — GitHub Actions environment variables used for CI reporting.
+- L54 `ENV_STEP_SUMMARY: String = "GITHUB_STEP_SUMMARY"`
 
 State:
-- L57 `_errors: PackedStringArray = PackedStringArray()`
-- L58 `_warnings: PackedStringArray = PackedStringArray()`
-- L59 `_skip_workbook: bool = false`
-- L60 `_strict: bool = false`
-- L64 `_rules: GameDataValidator = GameDataValidator.new()`
-- L67 `_raw_text: Dictionary = {}`
-- L69 `_summary_path: String = ""`
-- L70 `_help_requested: bool = false`
+- L59 `_errors: PackedStringArray = PackedStringArray()`
+- L60 `_warnings: PackedStringArray = PackedStringArray()`
+- L61 `_skip_workbook: bool = false`
+- L62 `_strict: bool = false`
+- L66 `_rules: GameDataValidator = GameDataValidator.new()`
+- L69 `_raw_text: Dictionary = {}`
+- L71 `_summary_path: String = ""`
+- L72 `_help_requested: bool = false`
 
 Private:
-- L74-88 `_ready`
-- L92-108 `_parse_arguments`
-- L112-139 `_report`
-- L141-142 `_fail`
-- L145-147 `_warn`
-- L151-154 `_all_errors`
-- L156-159 `_all_warnings`
-- L164-195 `_validate_workbook`
-- L197-199 `_bundle_count`
-- L201-212 `_validate_runtime_json`
-- L217-218 `_validate_bundle`
-- L221-242 `_read_json_object`
-- L246-269 `_check_loader_integration`
-- L271-283 `_print_usage`
-- L285-298 `_write_step_summary`
-- L302-330 `_validate_loader_consistency`
-- L332-361 `_validate_loaded_units`
-- L363-380 `_database_fingerprint`
+- L76-90 `_ready`
+- L94-110 `_parse_arguments`
+- L114-141 `_report`
+- L143-144 `_fail`
+- L147-149 `_warn`
+- L153-156 `_all_errors`
+- L158-161 `_all_warnings`
+- L166-197 `_validate_workbook`
+- L199-201 `_bundle_count`
+- L203-215 `_validate_runtime_json`
+- L220-221 `_validate_bundle`
+- L224-245 `_read_json_object`
+- L249-272 `_check_loader_integration`
+- L274-286 `_print_usage`
+- L288-301 `_write_step_summary`
+- L305-333 `_validate_loader_consistency`
+- L335-364 `_validate_loaded_units`
+- L366-383 `_database_fingerprint`
 
 Uses: DataBuilder, DataLoader, GameDataValidator, GameDatabase, SkillData, UnitData, ValidationReporter, XlsxReader
 Used by: GDTest/GameDataValidatorTest.gd

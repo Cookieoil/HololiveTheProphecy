@@ -61,6 +61,7 @@ const CMD_CLEAR_WAVE: String = "clear_wave"               # {}
 const CMD_SHOW_VICTORY: String = "show_victory"           # {}
 const CMD_SHOW_DEFEAT: String = "show_defeat"             # {}
 const CMD_SET_FLAG: String = "set_flag"                   # { name: String, enabled: int }
+const CMD_GRANT_ITEM: String = "grant_item"
 ## Window and display tools. Sent on `display_tool_requested`, not on
 ## `debug_command_requested`, because they move the window rather than the battle.
 ## Payloads: next monitor `{}`, portrait test `{}`, reset window `{}`, oversampling
@@ -438,6 +439,13 @@ func _build_resources_tab(tabs: TabContainer) -> void:
 	mod_row.add_child(_make_button("Dice -1", CMD_STEP_DICE, {"delta": -1}))
 	mod_row.add_child(_make_button("Dice +1", CMD_STEP_DICE, {"delta": 1}))
 
+	page.add_child(_make_section("Inventory"))
+	var bag_row := _make_row()
+	page.add_child(bag_row)
+	bag_row.add_child(_make_button("+Item 1", CMD_GRANT_ITEM, {"item_id": "whetstone"}))
+	bag_row.add_child(_make_button("+Item 4", CMD_GRANT_ITEM, {"item_id": "banner"}))
+	bag_row.add_child(_make_button("+Item 6", CMD_GRANT_ITEM, {"item_id": "warblade"}))
+
 
 func _build_units_tab(tabs: TabContainer) -> void:
 	var page := _make_tab(tabs, "Units")
@@ -671,7 +679,16 @@ func _make_gated_button(label: String, on_press: Callable) -> Button:
 
 
 func _make_button(label: String, command: String, args: Dictionary = {}) -> Button:
-	return _make_gated_button(label, _on_action_pressed.bind(command, args))
+	var button: Button = _make_gated_button(label, _on_action_pressed.bind(command, args))
+	button.name = _button_name(label, command, args)
+	return button
+
+
+func _button_name(label: String, command: String, args: Dictionary) -> String:
+	if command == CMD_GRANT_ITEM:
+		var item_id: String = str(args.get("item_id", ""))
+		return "Grant" + item_id.capitalize().replace("_", "").replace(" ", "")
+	return label.replace("+", "Plus").replace(" ", "").replace(".", "").replace("%", "")
 
 
 func _make_tool_button(label: String, command: String, args: Dictionary = {}) -> Button:

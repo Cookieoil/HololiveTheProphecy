@@ -331,6 +331,9 @@ func _deal_damage(ctx: SkillContext, targets: Array[Unit], damage: int) -> void:
 		
 		ctx.log(log_msg)
 		EventBus.damage_dealt.emit(ctx.caster, target, amount, hp_lost)
+		ctx.note_hook(HookEvent.on_attack_hit(
+			ctx.game_state, target, ctx.caster, amount, targets.size() == 1
+		))
 		if target.is_dead:
 			ctx.log(ColorUtils.colorize("%s is defeated!" % target.data.display_name, ColorUtils.COLOR_DEAD))
 			EventBus.unit_died.emit(target)

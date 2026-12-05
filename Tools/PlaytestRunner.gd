@@ -103,7 +103,7 @@ func _open_scene() -> BattleScene:
 	_fresh_scratch_path(GameplaySettings.FILE_NAME)
 	scene.steam_input_override = 0
 	# Hotkeys, the pad, the General page and the speed gauge sit behind kill switches; this pass plays them on purpose.
-	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: true, PileViewerBinding.FLAG_NAME: true}
+	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: true, PileViewerBinding.FLAG_NAME: true, InventoryBinding.FLAG_NAME: true}
 	add_child(scene)
 	return scene
 

@@ -29,6 +29,10 @@ const ROUND_END: StringName = &"round_end"
 const WAVE_START: StringName = &"wave_start"
 ## A unit died. `target` is the unit, `source` whatever killed it (may be itself or null).
 const UNIT_DIED: StringName = &"unit_died"
+## A damage hit landed. `source` is the attacker, `target` whoever took it, `amount` the damage the
+## effect asked for, and `single_target` says the hit was the whole of one single-target attack.
+## An item's proc reacts to this, which is why it is announced per hit rather than per skill.
+const ATTACK_HIT: StringName = &"attack_hit"
 #endregion
 
 #region Public Variables
@@ -39,6 +43,9 @@ var target: Unit = null
 var card: Card = null
 var skill: SkillData = null
 var amount: int = 0
+## Set on `ATTACK_HIT`: true when the hit was aimed at exactly one unit, which is the only shape an
+## item proc is authored for.
+var single_target: bool = false
 ## What the observers wrote, in the order they wrote it: `{"source": String, "text": String}`.
 var records: Array[Dictionary] = []
 #endregion
@@ -86,7 +93,7 @@ static func on_player_phase_end(state: GameState) -> HookEvent:
 
 
 ## Every status ticked. This runs after the tick rather than owning it, so a status keeps
-## ticking the way it always has and a relic merely observes.
+## ticking the way it always has and an item merely observes.
 static func on_round_end(state: GameState, turn_number: int = 0) -> HookEvent:
 	var event: HookEvent = HookEvent.new(ROUND_END, state)
 	event.amount = turn_number
@@ -108,8 +115,21 @@ static func on_unit_died(state: GameState, unit: Unit, source: Unit = null) -> H
 	return event
 
 
+## One damage hit landed. `damage` is the amount the effect asked for, before the target's own
+## mitigation, and `single_target` marks the hits an item proc may react to.
+static func on_attack_hit(
+	state: GameState, target: Unit, caster: Unit, damage: int, single_target: bool
+) -> HookEvent:
+	var event: HookEvent = HookEvent.new(ATTACK_HIT, state)
+	event.source = caster
+	event.target = target
+	event.amount = damage
+	event.single_target = single_target
+	return event
+
+
 ## Records one line for the caller to print. `source_id` names the modifier that wrote it,
-## so a log can say which relic paid out.
+## so a log can say which item paid out.
 func note(source_id: String, text: String) -> void:
 	if text.strip_edges().is_empty():
 		return

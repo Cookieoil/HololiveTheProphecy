@@ -26,6 +26,7 @@ const ALLIES_PATH: String = JSON_DIR + "/allies.json"
 const ENEMIES_PATH: String = JSON_DIR + "/enemies.json"
 const WAVES_PATH: String = JSON_DIR + "/waves.json"
 const CONFIG_PATH: String = JSON_DIR + "/config.json"
+const ITEMS_PATH: String = JSON_DIR + "/items.json"
 
 const WORKBOOK_PATH: String = "res://Data/xlsx/game_data.xlsx"
 const DATA_BUILDER_PATH: String = "res://Tools/dataBuilder.gd"
@@ -39,6 +40,7 @@ const DIAGNOSTIC_PATHS: Dictionary = {
 	"enemies.json": ENEMIES_PATH,
 	"waves.json": WAVES_PATH,
 	"config.json": CONFIG_PATH,
+	"items.json": ITEMS_PATH,
 	"workbook": WORKBOOK_PATH,
 }
 
@@ -208,6 +210,7 @@ func _validate_runtime_json() -> void:
 		"enemies": _read_json_object(ENEMIES_PATH, "enemies.json"),
 		"waves": _read_json_object(WAVES_PATH, "waves.json"),
 		"config": _read_json_object(CONFIG_PATH, "config.json"),
+		"items": _read_json_object(ITEMS_PATH, "items.json"),
 	}
 	_validate_bundle(bundle)
 

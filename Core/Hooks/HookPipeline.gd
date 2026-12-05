@@ -2,7 +2,7 @@ class_name HookPipeline
 extends RefCounted
 ## The one place a combat number is modified and a combat event is observed.
 ##
-## Relics, passives, turn buffs and statuses reach combat through this pipeline instead of
+## Items, passives, turn buffs and statuses reach combat through this pipeline instead of
 ## through a branch in the skill effect or the turn machine. `evaluate()` runs the pure query
 ## half (damage, shield, heal, card and dice value, Moxie, draw count) and `dispatch()` runs
 ## the reactive half.

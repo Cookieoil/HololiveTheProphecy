@@ -3,7 +3,7 @@ extends RefCounted
 ## Pre-rolled intent for one enemy this turn.
 ## Created at step 1 of the turn loop, resolved at step 7.
 ##
-## The roll is resolved through the modifier pipeline, so a status or a relic that changes a
+## The roll is resolved through the modifier pipeline, so a status or an item that changes a
 ## die changes both what the enemy will do and what its tooltip promises. An intent built
 ## without a run state - a bare one in a test - keeps the arithmetic it has always had, so the
 ## class still stands on its own.

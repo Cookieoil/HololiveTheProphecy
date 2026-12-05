@@ -86,6 +86,51 @@ run replays exactly.
 reveal what is coming) and the **Discard** most recent first.
 *Avoid*: deck browser, card list.
 
+**Item** — one entry of `Data/json/items.json`: a footprint of grid **Cells**, a name, and a
+set of modifiers in the shared vocabulary (`Core/Hooks/ModifierKeys.gd`) that change every
+ally's numbers. An item is either a **Component** or **Finished**.
+*Avoid*: relic, trinket, gear.
+
+**Component** — an **Item** bought or granted whole. It declares no **Recipe**, so it can only
+be placed or eaten by one.
+*Avoid*: part, base item.
+
+**Recipe** — the list of **Component** ids a **Finished** **Item** consumes. A finished item is
+larger than the parts it eats, which is what makes crafting and packing one decision.
+*Avoid*: build, combine.
+
+**Grid Inventory** — the squad's shared bag (`Core/Inventory/GridInventory.gd`): a fixed grid of
+**Cells** plus a **Stash**. Every ally benefits from whatever is **Placed** in it.
+*Avoid*: backpack, inventory Tetris.
+
+**Cell** — one square of the **Grid Inventory**. An **Item**'s **Shape** is the set of cells it
+covers, and it may be turned a quarter at a time (**Rotation**).
+*Avoid*: slot, tile.
+
+**Placed** / **Stashed** — an **Item** in the **Grid Inventory** is either *placed*, where it
+grants its modifiers to every ally, or *stashed*, where it grants nothing until it fits.
+*Avoid*: equipped, active, benched.
+
+**Stone** — a one-cell **Item** (`"tier": "stone"`) that either sits in the **Grid Inventory** for its
+own numbers or is **Socketed** into another item to change that item's **Proc**. Its behaviour is
+declared as a `stone_effect`, never code: `gloom_stone`, `regen_stone`, `damage_stone`, `luck_stone`.
+*Avoid*: gem, rune, disk.
+
+**Socket** — one of an item's stone slots (`stone_slots`). The **Primary** socket is the first one and
+a status **Stone** there *replaces* the item's proc damage; the **Secondary** one only adds to it.
+*Avoid*: slot (that is a grid **Cell**), link.
+
+**Proc** — the single-target bonus an **Item** rolls for on a hit: a chance percent, extra damage,
+and/or a status. Authored as `proc` in `items.json`, resolved by `Core/Inventory/ItemProcResolver.gd`
+with every socketed **Stone** folded in.
+*Avoid*: trigger, on-hit effect, chance effect.
+
+**Inventory Window** — the overlay (`Scenes/HUD/InventoryPopup.gd`) that shows the grid, the
+stash and the crafting bench; opened from the **Inventory** button on the top bar or the inventory
+key (**I** by default, rebindable on the Hotkeys page). Escape gives a held item back first and
+only closes the window when nothing is held.
+*Avoid*: backpack screen, bag screen.
+
 ## Codebase
 
 **Core** — the pure-logic layer under `res://Core/`: `RefCounted`/`Resource` only, no
@@ -101,11 +146,11 @@ depends on it.
 *Avoid*: message queue, pubsub.
 
 **Modifier** — something the combat pipeline asks to change a number (a **Status**, a unit
-passive, a turn buff, a relic). It answers a query and never mutates the board.
+passive, a turn buff, a **Placed** **Item**). It answers a query and never mutates the board.
 *Avoid*: buff (that is a beneficial **Status**), patch.
 
-**Hook** — a combat event announced to every **Modifier** in force, in a fixed order, so a
-relic or a status can react without the turn loop knowing its name.
+**Hook** — a combat event announced to every **Modifier** in force, in a fixed order, so an
+**Item** or a status can react without the turn loop knowing its name.
 *Avoid*: trigger (a **Skill**'s own condition), callback.
 
 **GameManager** — the orchestrator that holds the **GameState** and the **GameUI** and
@@ -147,6 +192,8 @@ tree walks, rotting comment shapes).
 - A **Unit** owns three **Skill**s (Skill 1, Skill 2, **Ultimate**); a **Skill** owns
   **Effect**s.
 - A **Card** is **Play**ed onto an **Ally**, or **Merge**d or **Convert**ed instead.
+- An **Item** covers **Cells** in the **Grid Inventory**; a **Finished** one consumes its
+  **Recipe**'s **Components**, and only a **Placed** item reaches the allies.
 - A **Turn** spends **Action**s and **Merge**s, then resolves **Enemy Intent**s.
 - A **Run Seed** pins the deal, the **Dice** and the **Enemy Intent**s.
 - **GameManager** drives the **GameState** through the **GameUI** and announces **EventBus**
