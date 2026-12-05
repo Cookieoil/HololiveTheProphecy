@@ -3950,7 +3950,7 @@ _presses	func	GDTest/UiInteractionTest.gd:127-130	(button: Button) -> Array[int]
 _prev_target_shield	var	Scenes/BattleUnit/UnitHealthBar.gd:43-43	: float = 0.0
 _preview	var	Scenes/HUD/InventoryGridCanvas.gd:56-56	: Control
 _preview_at_pointer	func	Scenes/HUD/InventoryPopup.gd:518-524	() -> void
-_preview_board	func	GDTest/HookPipelineTest.gd:414-434	(flag_on: bool) -> Dictionary
+_preview_board	func	GDTest/HookPipelineTest.gd:416-436	(flag_on: bool) -> Dictionary
 _preview_box	func	Scenes/HUD/GeneralTabView.gd:281-291	() -> StyleBoxFlat
 _preview_box	func	Scenes/HUD/InventoryGridCanvas.gd:230-236	(valid: bool) -> StyleBoxFlat
 _preview_gain	var	Scenes/HUD/MoxieOrbUI.gd:97-97	: int = 0
@@ -6515,7 +6515,7 @@ test_a_card_that_costs_an_action_is_not_offered_with_no_actions_left	func	GDTest
 test_a_card_that_is_not_interactive_never_announces_a_term	func	GDTest/KeywordInspectionTest.gd:138-146	() -> void
 test_a_card_under_the_hand_keeps_its_term	func	GDTest/TooltipInspectionStateTest.gd:108-116	() -> void
 test_a_card_value_and_a_die_never_resolve_to_zero	func	GDTest/HookPipelineTest.gd:216-220	() -> void
-test_a_card_value_modifier_reaches_the_tooltip_and_the_skill	func	GDTest/HookPipelineTest.gd:437-448	() -> void
+test_a_card_value_modifier_reaches_the_tooltip_and_the_skill	func	GDTest/HookPipelineTest.gd:439-450	() -> void
 test_a_caster_shield_value_source_explains_shield	func	GDTest/KeywordGlossaryTest.gd:183-189	() -> void
 test_a_changed_script_without_its_test_is_flagged	func	GDTest/DiffReviewTest.gd:145-149	() -> void
 test_a_chip_label_names_the_button_or_shows_the_dash	func	GDTest/ControllerSettingsTest.gd:93-102	() -> void
@@ -6898,7 +6898,7 @@ test_an_immediate_skip_wave_clear_spawns_the_next_wave_and_continues	func	GDTest
 test_an_invalid_trigger_is_an_error	func	GDTest/GameDataValidatorTest.gd:266-269	() -> void
 test_an_is_enemy_mismatch_is_an_error	func	GDTest/GameDataValidatorTest.gd:481-484	() -> void
 test_an_item_can_be_picked_up_and_moved_to_another_cell	func	GDTest/InventoryPlaytestTest.gd:147-163	() -> void
-test_an_item_changes_a_played_skills_damage	func	GDTest/HookPipelineTest.gd:391-399	() -> void
+test_an_item_changes_a_played_skills_damage	func	GDTest/HookPipelineTest.gd:391-401	() -> void
 test_an_item_handed_back_to_the_stash_grants_nothing	func	GDTest/GridInventoryTest.gd:124-130	() -> void
 test_an_item_that_changes_nothing_is_an_error	func	GDTest/ItemRulesTest.gd:101-104	() -> void
 test_an_ordinary_pad_is_left_alone	func	GDTest/SteamInputDetectorTest.gd:118-126	() -> void
@@ -7306,7 +7306,7 @@ test_the_canvas_mode_maps_onto_the_engines_own_value	func	GDTest/DisplayModePlan
 test_the_card_face_follows_the_density_the_canvas_is_drawn_at	func	GDTest/CardDrawAnimationTest.gd:243-263	() -> void
 test_the_card_footprint_matches_its_layout_slot	func	GDTest/CardDrawAnimationTest.gd:341-348	() -> void
 test_the_card_survives_the_walk_from_the_word_into_the_card	func	GDTest/TooltipInspectionStateTest.gd:177-198	() -> void
-test_the_card_value_is_untouched_with_the_flag_off	func	GDTest/HookPipelineTest.gd:451-462	() -> void
+test_the_card_value_is_untouched_with_the_flag_off	func	GDTest/HookPipelineTest.gd:453-464	() -> void
 test_the_cards_fold_over_and_the_merged_card_unfolds_out_of_the_same_pose	func	GDTest/CardMergeAnimationTest.gd:263-317	() -> void
 test_the_chain_draws_every_script_the_ui_ships	func	GDTest/UiFontCoverageTest.gd:118-136	() -> void
 test_the_chain_never_follows_deeper_than_its_cap	func	GDTest/KeywordGlossaryTest.gd:125-134	() -> void
@@ -7437,7 +7437,7 @@ test_the_run_seed_reproduces_shuffle_and_rolls	func	GDTest/TelemetryTest.gd:570-
 test_the_same_seed_and_stream_give_the_same_seed	func	GDTest/RunRngTest.gd:72-80	() -> void
 test_the_same_seed_replays_the_same_battle	func	GDTest/DeterminismTest.gd:197-210	() -> void
 test_the_same_seed_replays_the_shuffles_and_the_rolls	func	GDTest/RunRngTest.gd:174-190	() -> void
-test_the_same_skill_is_untouched_with_the_flag_off	func	GDTest/HookPipelineTest.gd:402-410	() -> void
+test_the_same_skill_is_untouched_with_the_flag_off	func	GDTest/HookPipelineTest.gd:404-412	() -> void
 test_the_scene_cutscene_raises_the_banner_and_locks_the_player_controls	func	GDTest/BattleEndTest.gd:677-685	() -> void
 test_the_screen_tab_reports_the_monitor_the_window_is_on	func	GDTest/DisplayDebugPlaytestTest.gd:110-125	() -> void
 test_the_seed_is_recorded_on_the_run	func	GDTest/TelemetryTest.gd:593-605	() -> void

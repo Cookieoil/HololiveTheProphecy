@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/HookPipelineTest.gd` — `class_name HookPipelineTest` extends `GdUnitTestSuite`
 
-`466` lines · [back to the map](../../CODEBASE_MAP.md)
+`468` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the modifier pipeline in `Core/Hooks/`: the number it has to return unchanged when nothing is installed, the three-pass order, the deterministic sort behi…
 
@@ -35,16 +35,16 @@ Public API:
 - L349-363 `test_observers_are_snapshotted_so_a_death_cannot_disturb_them() -> void`
 - L366-372 `test_a_hook_chain_is_bounded() -> void`
 - L375-387 `test_the_hook_payload_matches_the_event() -> void`
-- L391-399 `test_an_item_changes_a_played_skills_damage() -> void`
-- L402-410 `test_the_same_skill_is_untouched_with_the_flag_off() -> void`
-- L437-448 `test_a_card_value_modifier_reaches_the_tooltip_and_the_skill() -> void`
-- L451-462 `test_the_card_value_is_untouched_with_the_flag_off() -> void`
+- L391-401 `test_an_item_changes_a_played_skills_damage() -> void`
+- L404-412 `test_the_same_skill_is_untouched_with_the_flag_off() -> void`
+- L439-450 `test_a_card_value_modifier_reaches_the_tooltip_and_the_skill() -> void`
+- L453-464 `test_the_card_value_is_untouched_with_the_flag_off() -> void`
 
 Private:
 - L148-155 `_unit`
 - L158-162 `_board`
 - L165-171 `_damage_block`
-- L414-434 `_preview_board`
+- L416-436 `_preview_board`
 
 Uses: BattleSimulator, Card, CombatModifier, EffectBlock, EnemyIntent, GameState, HookEvent, HookPipeline, ModifierQuery, SkillContext, SkillContextFactory, SkillData, SkillEffect, SkillPreviewFormatter, StatusModifierAdapter, TelemetryManager, Unit, UnitData
 Used by: —
