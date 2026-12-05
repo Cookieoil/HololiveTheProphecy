@@ -68,6 +68,8 @@ var preview_item_id: String = ""
 var preview_rotation: int = 0
 ## The instance the preview is allowed to overlap - the one being moved - or -1 for a new item.
 var preview_ignore_id: int = -1
+# The bag's answer on whether the last preview could land, so the piece in the hand reads it back.
+var _preview_valid: bool = true
 #endregion
 
 #region Private Variables
@@ -159,9 +161,16 @@ func set_preview(item_id: String, rotation: int, cell: Vector2i) -> void:
 ## Drops the preview - the player put the item down or let it go.
 func clear_preview() -> void:
 	preview_item_id = ""
+	_preview_valid = true
 	_hover_cell = Vector2i(-1, -1)
 	if _preview != null:
 		_clear(_preview)
+
+
+## Whether the item in hand could land where the last preview put it. True while nothing is
+## previewed, so a piece held over the panels is never painted as a refusal.
+func preview_fits() -> bool:
+	return _preview_valid
 
 
 ## The cell control at `cell`, so a test can drive it with a real pointer event.
@@ -310,6 +319,7 @@ func _pip_box(item_id: String) -> StyleBoxFlat:
 
 func _refresh_preview() -> void:
 	_clear(_preview)
+	_preview_valid = true
 	if inventory == null or preview_item_id.is_empty():
 		return
 	if not inventory.is_inside(_hover_cell):
@@ -318,7 +328,8 @@ func _refresh_preview() -> void:
 	if definition == null:
 		return
 	var offsets: Array[Vector2i] = definition.shape.rotated(preview_rotation).cells
-	var valid: bool = inventory.can_place_offsets(offsets, _hover_cell, preview_ignore_id)
+	_preview_valid = inventory.can_place_offsets(offsets, _hover_cell, preview_ignore_id)
+	var valid: bool = _preview_valid
 	for offset: Vector2i in offsets:
 		var ghost: Panel = Panel.new()
 		ghost.name = "Ghost_%d_%d" % [offset.x, offset.y]

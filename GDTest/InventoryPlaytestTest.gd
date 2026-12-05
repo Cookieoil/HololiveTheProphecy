@@ -738,7 +738,7 @@ func test_the_bench_and_the_bonus_fold_away() -> void:
 
 ## Dragging a piece toward the stash has to stop promising a cell before it gets there, or the ghost
 ## stays on the last cell it crossed and the tray never says it is the target. Over the tray the landing
-## preview is a chip of the item about to appear, and letting go puts it there.
+## preview is a chip of the item about to appear, in the slot it will take, and letting go puts it there.
 func test_a_piece_dragged_to_the_stash_previews_there_and_lands() -> void:
 	var scene: BattleScene = await _open(true)
 	var state: GameState = _clear_bag(scene)

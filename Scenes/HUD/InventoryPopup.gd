@@ -704,6 +704,8 @@ func _sync_held_preview() -> void:
 	if held_preview == null or _held_instance_id <= 0:
 		return
 	held_preview.set_chip_mode(_held_from_stash and _pointer_over(stash_view))
+	if canvas != null:
+		held_preview.set_placement_valid(canvas.preview_fits())
 	var cell: Control = null
 	if canvas != null and _hover_cell.x >= 0 and _hover_cell.y >= 0:
 		cell = canvas.cell_control(_hover_cell)

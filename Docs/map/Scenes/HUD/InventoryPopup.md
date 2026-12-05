@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryPopup.gd` — `class_name InventoryPopup` extends `Control`
 
-`884` lines · [back to the map](../../../CODEBASE_MAP.md)
+`886` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The shared inventory window: the grid the squad is packing, the stash of items that do not fit yet, the inspector that explains whichever item the pointer is on…
 
@@ -144,28 +144,28 @@ Private:
 - L669-677 `_preview_at_pointer`
 - L680-691 `_cell_under_pointer`
 - L694-700 `_drop_at_pointer`
-- L703-713 `_sync_held_preview`
-- L716-722 `_sync_stash_drop`
-- L725-728 `_pointer_over`
-- L731-732 `_to_local_point`
-- L735-737 `_apply_change`
-- L740-750 `_stash_held`
-- L755-763 `_return_held_to_stash`
-- L766-773 `_on_craft_fold_toggled`
-- L776-784 `_announce_craft`
-- L789-790 `_on_close_pressed`
-- L793-797 `_on_backdrop_input`
-- L800-806 `_on_cell_pressed`
-- L809-811 `_on_cell_hovered`
-- L814-818 `_on_item_pressed`
-- L821-828 `_on_item_alt_pressed`
-- L831-832 `_on_stash_drop_pressed`
-- L835-838 `_on_stash_drop_released`
-- L841-842 `_on_stash_instance_pressed`
-- L845-850 `_on_instance_hovered`
-- L853-854 `_on_item_hovered`
-- L858-870 `_on_socket_pressed`
-- L873-882 `_on_craft_pressed`
+- L703-715 `_sync_held_preview`
+- L718-724 `_sync_stash_drop`
+- L727-730 `_pointer_over`
+- L733-734 `_to_local_point`
+- L737-739 `_apply_change`
+- L742-752 `_stash_held`
+- L757-765 `_return_held_to_stash`
+- L768-775 `_on_craft_fold_toggled`
+- L778-786 `_announce_craft`
+- L791-792 `_on_close_pressed`
+- L795-799 `_on_backdrop_input`
+- L802-808 `_on_cell_pressed`
+- L811-813 `_on_cell_hovered`
+- L816-820 `_on_item_pressed`
+- L823-830 `_on_item_alt_pressed`
+- L833-834 `_on_stash_drop_pressed`
+- L837-840 `_on_stash_drop_released`
+- L843-844 `_on_stash_instance_pressed`
+- L847-852 `_on_instance_hovered`
+- L855-856 `_on_item_hovered`
+- L860-872 `_on_socket_pressed`
+- L875-884 `_on_craft_pressed`
 
 Uses: AccessibilityProfile, DebugMenuPopup, FoldSection, GameState, HudOptionsChrome, InventoryBenchView, InventoryChrome, InventoryGridCanvas, InventoryHeldPreview, InventoryInspector, InventoryItemVisuals, InventoryStashView, ItemDefinition, PlacedItem
 Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd

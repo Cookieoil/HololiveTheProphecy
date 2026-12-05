@@ -30,8 +30,9 @@ const PAD: int = 8
 ## Two rows of chips, so a tray with a few components in it still shows them without a scroll.
 const MIN_HEIGHT: float = 104.0
 ## The tray lights up while a piece is over it: the one surface in the window that takes a *drag*
-## has to say so before the player lets go, or the drop is a guess.
-const DROP_BORDER: Color = InventoryItemVisuals.OK_COLOR
+## has to say so before the player lets go, or the drop is a guess. White, because the tray itself
+## refuses a piece rather than accepting one - the colour says *here*, not *yes*.
+const DROP_BORDER: Color = Color.WHITE
 const DROP_WIDTH: int = 2
 ## What the chip that is about to appear is drawn at: enough to read, plainly not there yet.
 const PREVIEW_ALPHA: float = 0.45
@@ -52,6 +53,7 @@ var state: GameState
 var _scroll: ScrollContainer
 var _row: HFlowContainer
 var _preview: Control = null
+var _empty: Label = null
 var _drop_item_id: String = ""
 var _lifted_id: int = 0
 #endregion
@@ -95,10 +97,11 @@ func refresh() -> void:
 	if state == null:
 		return
 	if state.inventory.stash.is_empty():
-		_row.add_child(InventoryItemVisuals.wrapped_label(
+		_empty = InventoryItemVisuals.wrapped_label(
 			InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), ROW_FONT_SIZE,
 			InventoryItemVisuals.MUTED_COLOR, "StashEmpty"
-		))
+		)
+		_row.add_child(_empty)
 		_refresh_preview()
 		return
 	for instance: PlacedItem in state.inventory.stash:
@@ -154,6 +157,11 @@ func _refresh_preview() -> void:
 		_row.remove_child(_preview)
 		_preview.queue_free()
 	_preview = null
+	# The "nothing here yet" line is not one of the tray's slots: left up, it takes the first place in
+	# the row and a previewed chip is pushed past it, to a spot the drop never lands on. It steps
+	# aside for the preview and comes back when there is none.
+	if _empty != null:
+		_empty.visible = _drop_item_id.is_empty()
 	if _drop_item_id.is_empty() or state == null:
 		return
 	_preview = _chip(_drop_item_id, 0)
@@ -180,15 +188,18 @@ func _chip(item_id: String, instance_id: int) -> Control:
 
 
 func _well_box(lit: bool) -> StyleBoxFlat:
-	var box: StyleBoxFlat = InventoryChrome.well_box(PAD, CORNER_RADIUS, BORDER_WIDTH)
+	# The lit outline is the resting outline in white at twice the width, and the border is drawn
+	# inside the content margin - so the chips stay exactly where they were and the tray never flinches
+	# under the pointer that is about to drop on it.
+	var box: StyleBoxFlat = InventoryChrome.well_box(PAD, CORNER_RADIUS, DROP_WIDTH if lit else BORDER_WIDTH)
 	if lit:
 		box.border_color = DROP_BORDER
-		box.set_border_width_all(DROP_WIDTH)
 	return box
 
 
 func _clear_row() -> void:
 	_preview = null
+	_empty = null
 	for child: Node in _row.get_children():
 		_row.remove_child(child)
 		child.queue_free()

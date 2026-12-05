@@ -1,8 +1,9 @@
 class_name InventoryWindowPlaytestTest
 extends GdUnitTestSuite
 ## Locks the bag window's own furniture through real input: the eight-by-eight grid it now draws, the
-## chip a stashed item is lifted as and the travel home when it is let go over the tray, and the
-## header a recipe card states itself with on a hover.
+## chip a stashed item is lifted as and the travel home when it is let go over the tray, the slot a
+## dragged piece is previewed in, the solid piece that follows the pointer, the two pictures that
+## bracket the item panel's words, and the header a recipe card states itself with on a hover.
 ##
 ## Nothing here calls `_hold()`, `_stash_held()` or `_tooltip_content()` directly. Every step is a real
 ## `InputEvent` at the coordinate a player aims at, read back through `Tools/UiInteractionDriver.gd`,
@@ -274,4 +275,113 @@ func test_a_recipe_card_states_itself_in_the_item_header() -> void:
 	assert_int(
 		header.find_children("*", "TextureRect", true, false).size()
 	).is_equal(state.item_definition(first_id).recipe.size())
+
+
+## A piece dragged over an empty tray is previewed in the slot it will take - the first place in the
+## tray - and the line that says the tray is empty steps out of that slot to make room for it, instead
+## of holding the slot and pushing the preview to the end of the line. The outline that marks the tray
+## only changes colour, so the tray never flinches under the pointer that is about to drop on it.
+func test_a_dragged_piece_is_previewed_in_the_slot_it_will_take() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var shard: PlacedItem = state.grant_item("whetstone")
+	assert_object(shard).is_not_null()
+	if shard == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var source: Control = popup.canvas.item_control(shard.instance_id)
+	var row: Control = popup.stash_view.find_child("Stash", true, false) as Control
+	var empty: Control = popup.stash_view.find_child("StashEmpty", true, false) as Control
+	assert_object(source).is_not_null()
+	assert_object(row).is_not_null()
+	assert_object(empty).is_not_null()
+	if source == null or row == null or empty == null:
+		return
+	var resting: Vector2 = row.get_global_rect().position
+	assert_bool(empty.visible).is_true()
+
+	_driver.begin_drag(source, popup.stash_view)
+	await _frames(2)
+	var landing: Control = popup.stash_view.drop_preview()
+	assert_object(landing).is_not_null()
+	if landing == null:
+		return
+	assert_bool(empty.visible).is_false()
+	assert_bool(landing.get_global_rect().position.is_equal_approx(row.get_global_rect().position)).is_true()
+	assert_bool(row.get_global_rect().position.is_equal_approx(resting)).is_true()
+	var box: StyleBoxFlat = popup.stash_view.get_theme_stylebox("panel") as StyleBoxFlat
+	assert_object(box).is_not_null()
+	if box != null:
+		assert_bool(box.border_color.is_equal_approx(Color.WHITE)).is_true()
+
+
+## The piece in the hand is the item itself, drawn solid: at full opacity the slot borders underneath
+## cannot show through it. What the landing ghost used to say in colour the piece now says itself, so
+## the ghost turning red is replaced by the piece turning red.
+func test_the_piece_in_hand_is_solid_and_refuses_where_the_bag_is_full() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var buckler: PlacedItem = state.grant_item("buckler")
+	assert_object(buckler).is_not_null()
+	if buckler == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var source: Control = popup.canvas.item_control(buckler.instance_id)
+	assert_object(source).is_not_null()
+	if source == null:
+		return
+	await _click(source)
+	_driver.hover_control(popup.canvas.cell_control(Vector2i(2, 2)))
+	await _frames(2)
+	var silhouette: Control = popup.held_preview.find_child("Silhouette", true, false) as Control
+	assert_object(silhouette).is_not_null()
+	if silhouette == null:
+		return
+	assert_bool(popup.held_preview.placement_valid()).is_true()
+	assert_float(silhouette.modulate.a).is_equal(1.0)
+	for node: Node in popup.held_preview.find_children("*", "Panel", true, false):
+		var tile: Panel = node as Panel
+		assert_float(tile.modulate.a).is_equal(1.0)
+
+	# The buckler is two cells square, so the last row of the bag has nowhere to put it.
+	_driver.hover_control(popup.canvas.cell_control(Vector2i(0, 7)))
+	await _frames(2)
+	assert_bool(popup.held_preview.placement_valid()).is_false()
+	assert_bool(silhouette.modulate.r > silhouette.modulate.g).is_true()
+
+
+## The item panel brackets its words with two pictures of the item: the footprint at the top of the
+## left edge - one size for a one-cell component as for a four-cell idol - and the item's own art on
+## the right edge, bare, past every line the panel draws. The panel is already a frame, so neither
+## picture wears one.
+func test_the_item_panel_brackets_its_words_with_two_pictures() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var shard: PlacedItem = state.grant_item("whetstone")
+	var idol: PlacedItem = state.grant_item("hollow_idol")
+	assert_object(shard).is_not_null()
+	assert_object(idol).is_not_null()
+	if shard == null or idol == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var shape: Control = popup.inspector.find_child("InspectorShape", true, false) as Control
+	var art: Control = popup.inspector.find_child("InspectorArt", true, false) as Control
+	var sockets: Control = popup.inspector.find_child("InspectorSockets", true, false) as Control
+	assert_object(shape).is_not_null()
+	assert_object(art).is_not_null()
+	assert_object(sockets).is_not_null()
+	if shape == null or art == null or sockets == null:
+		return
+	var sizes: Array[Vector2] = []
+	for instance: PlacedItem in [shard, idol]:
+		_driver.hover_control(popup.canvas.item_control(instance.instance_id))
+		await _frames(2)
+		var name_rect: Rect2 = popup.inspector.name_label.get_global_rect()
+		sizes.append(shape.size)
+		assert_bool(shape.get_global_rect().position.x < name_rect.position.x).is_true()
+		assert_bool(shape.get_global_rect().position.y <= name_rect.position.y + 2.0).is_true()
+		assert_bool(art.get_global_rect().position.x > name_rect.position.x).is_true()
+		assert_bool(art.get_global_rect().position.x >= sockets.get_global_rect().end.x).is_true()
+		assert_object((art as TextureRect).texture).is_not_null()
+	assert_bool(sizes[0].is_equal_approx(sizes[1])).is_true()
 #endregion

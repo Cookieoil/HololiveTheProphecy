@@ -1,8 +1,12 @@
 class_name InventoryInspector
 extends PanelContainer
-## The panel that explains one item: its name, the bare icons of the parts it is built from, the bare
-## icons of the numbers it moves, the proc it resolves with its stones folded in, and the stone sockets
-## it offers.
+## The panel that explains one item: its footprint and the item's own art, its name, the bare icons of
+## the parts it is built from, the bare icons of the numbers it moves, the proc it resolves with its
+## stones folded in, and the stone sockets it offers.
+##
+## The footprint is at the top of the panel's left edge and the art at its right edge, so the two
+## pictures of the item stand at the corners the eye already sweeps, and the words between them never
+## move: hovering from a one-cell component to a four-cell idol leaves every line where it was.
 ##
 ## Split out of the bag window because the window already owns the grid, the stash and the gestures,
 ## and because this panel is the one place an item's *rules* are drawn: what a component becomes in a
@@ -31,6 +35,9 @@ const SHAPE_BOX: Vector2i = Vector2i(3, 3)
 ## Left-aligned with the name above it, so the footprint reads as the item's picture beside the
 ## item's words rather than as a separate badge.
 const SHAPE_WIDTH: float = 44.0
+## The item's own art, on the right and bare: the panel is already the frame, so a box around the
+## picture would only spend width the words need.
+const ART_SIZE: Vector2 = Vector2(64.0, 64.0)
 ## One stone socket's square. Big enough to take a click, small enough that two fit beside the text.
 const SOCKET_SIZE: Vector2 = Vector2(30.0, 30.0)
 const SOCKET_GAP: int = 6
@@ -65,6 +72,7 @@ var name_label: Label
 #region Private Variables
 var _shape: VBoxContainer
 var _icon: ItemShapeIcon
+var _art: TextureRect
 var _recipe_icons: HBoxContainer
 var _description: Label
 var _stats_row: Control
@@ -196,6 +204,18 @@ func _build() -> void:
 		InventoryItemVisuals.MUTED_COLOR, "InspectorEmpty"
 	)
 	body.add_child(_empty)
+	# The item's own art, on the far right and outside the words: it is what the thing looks like, and
+	# the panel it sits in is the only frame it gets.
+	_art = TextureRect.new()
+	_art.name = "InspectorArt"
+	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_art.custom_minimum_size = ART_SIZE
+	_art.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# The art is a picture, not a target: a control that took the pointer would starve the sockets.
+	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_art)
 #endregion
 
 
@@ -220,6 +240,7 @@ func refresh() -> void:
 	if known:
 		proc = InventoryItemVisuals.proc_text(definitions, definition, stones)
 	_shape.visible = known
+	_art.visible = known
 	name_label.visible = known
 	_recipe_icons.visible = built_from
 	_description.visible = known and not definition.description.is_empty()
@@ -238,6 +259,7 @@ func refresh() -> void:
 		return
 	name_label.text = definition.display_name
 	_description.text = definition.description
+	_art.texture = InventoryItemVisuals.tier_art(definition)
 	_icon.setup(
 		definition.shape.cells, SHAPE_CELL,
 		InventoryItemVisuals.fill_for(definitions, definition.item_id),
