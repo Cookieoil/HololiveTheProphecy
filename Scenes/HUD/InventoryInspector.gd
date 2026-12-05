@@ -16,21 +16,36 @@ signal socket_pressed(slot: int)
 #endregion
 
 #region Constants
-const HEIGHT: float = 176.0
-const PADDING: int = 14
+## The well the panel sits in, and the floor its height is allowed to fall to. The floor is the tallest
+## thing the panel ever draws - a two-line description, a two-line proc and an inverse-recipe line -
+## so hovering from one item to the next never reflows the bench underneath it.
+const HEIGHT: float = 124.0
+const PADDING: int = 10
 const CELL: float = 11.0
+## The gap between the side column (shape over sockets) and the text.
+const COLUMN_GAP: int = 14
 ## One stone socket's square. Big enough to take a click, small enough that two fit under a name.
 const SOCKET_SIZE: Vector2 = Vector2(30.0, 30.0)
+const SOCKET_GAP: int = 6
 const NAME_FONT_SIZE: int = 12
 const ROW_FONT_SIZE: int = 11
 const SMALL_FONT_SIZE: int = 10
+## The primary slot carries the stone's whole effect and every later slot only adds a smaller amount,
+## so the first one is drawn lit against the rest: the difference is real and the panel is the only
+## place a player can see it before spending the stone.
+const SOCKET_PRIMARY_BG: Color = Color(0.13, 0.21, 0.26, 1.0)
+const SOCKET_PRIMARY_BORDER: Color = InventoryItemVisuals.OK_COLOR
+const SOCKET_PRIMARY_WIDTH: int = 2
+const SOCKET_SECONDARY_BG: Color = InventoryChrome.WELL_BG
+const SOCKET_SECONDARY_BORDER: Color = InventoryChrome.WELL_BORDER
+const SOCKET_SECONDARY_WIDTH: int = 1
 
 const KEY_EMPTY: String = "ui.inventory.inspect.empty"
 const SOURCE_EMPTY: String = "Point at an item - in the inventory, the stash or the bench - to read what it does."
 const KEY_SOCKET_PRIMARY: String = "ui.inventory.stone.primary"
-const SOURCE_SOCKET_PRIMARY: String = "Primary stone slot"
+const SOURCE_SOCKET_PRIMARY: String = "Primary stone slot - the full effect"
 const KEY_SOCKET_SECONDARY: String = "ui.inventory.stone.secondary"
-const SOURCE_SOCKET_SECONDARY: String = "Secondary stone slot"
+const SOURCE_SOCKET_SECONDARY: String = "Secondary stone slot - adds on top of the primary, at a smaller amount"
 #endregion
 
 #region Public Variables
@@ -41,6 +56,7 @@ var name_label: Label
 #endregion
 
 #region Private Variables
+var _side: VBoxContainer
 var _icon: ItemShapeIcon
 var _recipe_icons: HBoxContainer
 var _description: Label
@@ -109,16 +125,31 @@ func socket_count() -> int:
 func _build() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "InspectorRow"
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", COLUMN_GAP)
 	add_child(row)
+	# The shape and the sockets share one column: the sockets are what an item *has*, so they belong
+	# under what it *is* rather than floating in the middle of the text, and the column that used to
+	# stand empty below a small shape now carries them.
+	var side: VBoxContainer = VBoxContainer.new()
+	side.name = "InspectorSide"
+	side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	side.add_theme_constant_override("separation", 8)
+	row.add_child(side)
+	_side = side
 	_icon = ItemShapeIcon.new()
 	_icon.name = "InspectorIcon"
-	_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(_icon)
+	_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	side.add_child(_icon)
+	_sockets = HBoxContainer.new()
+	_sockets.name = "InspectorSockets"
+	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
+	_sockets.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	side.add_child(_sockets)
 
 	var body: VBoxContainer = VBoxContainer.new()
 	body.name = "InspectorBody"
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 4)
 	row.add_child(body)
 	# The name and the parts it is built from share one line, the shape a card's own item row wears:
@@ -146,10 +177,6 @@ func _build() -> void:
 		"", ROW_FONT_SIZE, InventoryItemVisuals.TITLE_COLOR, "InspectorProc"
 	)
 	body.add_child(_proc_label)
-	_sockets = HBoxContainer.new()
-	_sockets.name = "InspectorSockets"
-	_sockets.add_theme_constant_override("separation", 6)
-	body.add_child(_sockets)
 	_recipe_line = InventoryItemVisuals.wrapped_label(
 		"", SMALL_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR, "InspectorRecipe"
 	)
@@ -182,10 +209,10 @@ func refresh() -> void:
 	var proc: String = ""
 	if known:
 		proc = InventoryItemVisuals.proc_text(definitions, definition, stones)
-	_icon.visible = known
+	_side.visible = known
 	name_label.visible = known
 	_recipe_icons.visible = built_from
-	_description.visible = known
+	_description.visible = known and not definition.description.is_empty()
 	_stats_row.visible = known and definition.has_modifiers()
 	_proc_label.visible = not proc.is_empty()
 	_sockets.visible = known and definition.is_socketable()
@@ -233,14 +260,23 @@ func _refresh_sockets(definition: ItemDefinition, stones: Array[PlacedItem]) -> 
 
 func _socket_button(slot: int, stones: Array[PlacedItem]) -> Button:
 	var stone: PlacedItem = _stone_at(stones, slot)
-	var key: String = KEY_SOCKET_PRIMARY if slot == 0 else KEY_SOCKET_SECONDARY
-	var source: String = SOURCE_SOCKET_PRIMARY if slot == 0 else SOURCE_SOCKET_SECONDARY
+	var primary: bool = slot == 0
+	var key: String = KEY_SOCKET_PRIMARY if primary else KEY_SOCKET_SECONDARY
+	var source: String = SOURCE_SOCKET_PRIMARY if primary else SOURCE_SOCKET_SECONDARY
 	var button: Button = Button.new()
 	button.name = "Socket_%d" % slot
 	button.custom_minimum_size = SOCKET_SIZE
 	button.focus_mode = Control.FOCUS_NONE
 	button.expand_icon = true
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	# A square with no rounded corner, in the same shape as a grid slot: a socket is a cell the stone
+	# goes into, and the first one is drawn lit because it is the one that carries the full effect.
+	var rest: StyleBoxFlat = _socket_box(primary, false)
+	var glow: StyleBoxFlat = _socket_box(primary, true)
+	for state_name: String in ["normal", "disabled"]:
+		button.add_theme_stylebox_override(state_name, rest)
+	for state_name: String in ["hover", "pressed", "focus"]:
+		button.add_theme_stylebox_override(state_name, glow)
 	button.pressed.connect(_on_socket_pressed.bind(slot))
 	if stone == null:
 		button.text = "+"
@@ -249,6 +285,18 @@ func _socket_button(slot: int, stones: Array[PlacedItem]) -> Button:
 	button.icon = InventoryItemVisuals.tier_art(state.item_definition(stone.item_id))
 	button.tooltip_text = InventoryItemVisuals.item_name(state.item_definitions(), stone.item_id)
 	return button
+
+
+func _socket_box(primary: bool, lit: bool) -> StyleBoxFlat:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = SOCKET_PRIMARY_BG if primary else SOCKET_SECONDARY_BG
+	box.border_color = SOCKET_PRIMARY_BORDER if primary else SOCKET_SECONDARY_BORDER
+	if lit:
+		box.bg_color = box.bg_color.lightened(0.10)
+		box.border_color = box.border_color.lightened(0.25)
+	box.set_border_width_all(SOCKET_PRIMARY_WIDTH if primary else SOCKET_SECONDARY_WIDTH)
+	box.set_corner_radius_all(0)
+	return box
 
 
 func _stone_at(stones: Array[PlacedItem], slot: int) -> PlacedItem:

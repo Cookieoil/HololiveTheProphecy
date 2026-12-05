@@ -114,14 +114,14 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/HUD/HudOptionsChrome.gd`](map/Scenes/HUD/HudOptionsChrome.md) | `HudOptionsChrome` | 208 | The chrome the options surfaces share: the heading band abov… |
 | [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 90 | Marks a top-bar widget (or the Debug button) as one that des… |
 | [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 203 | Draws every hover tooltip in the game on the board's own can… |
-| [`Scenes/HUD/InventoryBenchView.gd`](map/Scenes/HUD/InventoryBenchView.md) | `InventoryBenchView` | 260 | The crafting bench: one card per recipe, the ones the bag al… |
+| [`Scenes/HUD/InventoryBenchView.gd`](map/Scenes/HUD/InventoryBenchView.md) | `InventoryBenchView` | 343 | The crafting bench: one card per recipe, the ones the bag al… |
 | [`Scenes/HUD/InventoryChrome.gd`](map/Scenes/HUD/InventoryChrome.md) | `InventoryChrome` | 61 | The boxes the shared inventory draws its surfaces with: the… |
-| [`Scenes/HUD/InventoryGridCanvas.gd`](map/Scenes/HUD/InventoryGridCanvas.md) | `InventoryGridCanvas` | 447 | The drawn half of the shared inventory: one cell per grid sq… |
-| [`Scenes/HUD/InventoryHeldPreview.gd`](map/Scenes/HUD/InventoryHeldPreview.md) | `InventoryHeldPreview` | 131 | The piece a player is carrying, drawn under the pointer inst… |
-| [`Scenes/HUD/InventoryInspector.gd`](map/Scenes/HUD/InventoryInspector.md) | `InventoryInspector` | 291 | The panel that explains one item: its name, the bare icons o… |
-| [`Scenes/HUD/InventoryItemVisuals.gd`](map/Scenes/HUD/InventoryItemVisuals.md) | `InventoryItemVisuals` | 266 | The small factories the shared inventory draws its items wit… |
-| [`Scenes/HUD/InventoryPopup.gd`](map/Scenes/HUD/InventoryPopup.md) | `InventoryPopup` | 814 | The shared inventory window: the grid the squad is packing,… |
-| [`Scenes/HUD/ItemShapeIcon.gd`](map/Scenes/HUD/ItemShapeIcon.md) | `ItemShapeIcon` | 60 | A polyomino silhouette at a fixed cell size: the footprint a… |
+| [`Scenes/HUD/InventoryGridCanvas.gd`](map/Scenes/HUD/InventoryGridCanvas.md) | `InventoryGridCanvas` | 422 | The drawn half of the shared inventory: one cell per grid sq… |
+| [`Scenes/HUD/InventoryHeldPreview.gd`](map/Scenes/HUD/InventoryHeldPreview.md) | `InventoryHeldPreview` | 137 | The piece a player is carrying, drawn under the pointer inst… |
+| [`Scenes/HUD/InventoryInspector.gd`](map/Scenes/HUD/InventoryInspector.md) | `InventoryInspector` | 339 | The panel that explains one item: its name, the bare icons o… |
+| [`Scenes/HUD/InventoryItemVisuals.gd`](map/Scenes/HUD/InventoryItemVisuals.md) | `InventoryItemVisuals` | 253 | The small factories the shared inventory draws its items wit… |
+| [`Scenes/HUD/InventoryPopup.gd`](map/Scenes/HUD/InventoryPopup.md) | `InventoryPopup` | 824 | The shared inventory window: the grid the squad is packing,… |
+| [`Scenes/HUD/ItemShapeIcon.gd`](map/Scenes/HUD/ItemShapeIcon.md) | `ItemShapeIcon` | 67 | A polyomino silhouette at a fixed cell size: the footprint a… |
 | [`Scenes/HUD/KeywordTooltipStack.gd`](map/Scenes/HUD/KeywordTooltipStack.md) | `KeywordTooltipStack` | 372 | The glossary cards chained beside an open skill callout. One… |
 | [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 602 | extends Control, 3 signal(s), 1 export(s), 30 function(s) |
 | [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 262 | outer light border with scrolling sub-surface energy texture… |
@@ -222,8 +222,8 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/HotkeySettingsTest.gd`](map/GDTest/HotkeySettingsTest.md) | `HotkeySettingsTest` | 289 | Locks the keyboard-bindings model (Core/Input/HotkeySettings… |
 | [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 362 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
 | [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 628 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
-| [`GDTest/InventoryPlaytestTest.gd`](map/GDTest/InventoryPlaytestTest.md) | `InventoryPlaytestTest` | 512 | Locks the player's own route through the shared bag: mount t… |
-| [`GDTest/ItemRulesTest.gd`](map/GDTest/ItemRulesTest.md) | `ItemRulesTest` | 115 | Locks every rule the game-data gate enforces on `items.json`… |
+| [`GDTest/InventoryPlaytestTest.gd`](map/GDTest/InventoryPlaytestTest.md) | `InventoryPlaytestTest` | 807 | Locks the player's own route through the shared bag: mount t… |
+| [`GDTest/ItemRulesTest.gd`](map/GDTest/ItemRulesTest.md) | `ItemRulesTest` | 163 | Locks every rule the game-data gate enforces on `items.json`… |
 | [`GDTest/ItemStoneSocketTest.gd`](map/GDTest/ItemStoneSocketTest.md) | `ItemStoneSocketTest` | 259 | Locks the stone socket system: what one stone does in an ite… |
 | [`GDTest/KeywordGlossaryTest.gd`](map/GDTest/KeywordGlossaryTest.md) | `KeywordGlossaryTest` | 380 | Locks the chained keyword extraction down: the cards a skill… |
 | [`GDTest/KeywordInspectionTest.gd`](map/GDTest/KeywordInspectionTest.md) | `KeywordInspectionTest` | 213 | Locks the two surfaces a player points at, driven by real po… |
@@ -296,7 +296,7 @@ Node trees live on each scene's page.
 | `Data/json/config.json` | object | 10 | — |
 | `Data/json/enemies.json` | object | 2 | display_name, is_enemy, max_hp, max_moxie, skill_1, skill_2, ultimate |
 | `Data/json/features.json` | object | 1 | battle_speed, canary, chained_keyword_tooltips, combat_hotkeys, controller_support, description, display_accessibility_settings, enabled, general_language_settings, grid_inventory, hook_pipeline, live_translations, named_rng_streams, pile_viewer, rollout_percent |
-| `Data/json/items.json` | object | 13 | bonus_damage, chance_percent, cost, damage_dealt_flat, damage_dealt_multiplier, damage_taken_multiplier, description, display_name, heal_flat, heal_multiplier, kind, primary_amount, proc, recipe, scope, secondary_amount, shape, shield_flat, shield_multiplier, status_id, stone_effect, stone_slots, tier, trigger |
+| `Data/json/items.json` | object | 13 | bonus_damage, chance_percent, cost, damage_dealt_flat, damage_taken_flat, description, display_name, heal_flat, kind, primary_amount, proc, recipe, scope, secondary_amount, shape, shield_flat, status_id, stone_effect, stone_slots, tier, trigger |
 | `Data/json/skills.json` | object | 15 | action, base_categories, card_count, card_mod_type, card_select_mode, condition, condition_threshold, description, display_name, effect_id, effects, fixed_amount, merged_categories, merged_description, merged_mode, negate_condition, order, status_id, store_resolved_value, target_count, target_mode, trigger, value_cap, value_divisor, (+3 more) |
 | `Data/json/waves.json` | object | 1 | display_name_override, enemies, max_hp_override, unit_id, wave_index |
 

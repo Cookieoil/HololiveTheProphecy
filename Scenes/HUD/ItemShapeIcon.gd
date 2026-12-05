@@ -24,6 +24,13 @@ var fill_color: Color = DEFAULT_FILL
 var border_color: Color = DEFAULT_BORDER
 #endregion
 
+#region Lifecycle Methods
+# A silhouette is a drawing, not a target: whatever holds it - a chip, a card row, a socket - owns
+# the pointer, and an icon that took the hover would starve the control around it.
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+#endregion
+
 #region Public Methods
 ## Draws `p_cells` at `p_cell_size`, in the item's own fill and border tones.
 func setup(p_cells: Array[Vector2i], p_cell_size: float, p_fill: Color, p_border: Color) -> void:

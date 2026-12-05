@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryPopup.gd` — `class_name InventoryPopup` extends `Control`
 
-`814` lines · [back to the map](../../../CODEBASE_MAP.md)
+`824` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The shared inventory window: the grid the squad is packing, the stash of items that do not fit yet, the inspector that explains whichever item the pointer is on…
 
@@ -132,33 +132,33 @@ Private:
 - L495-500 `_chip_box`
 - L503-513 `_fit_to_viewport`
 - L516-529 `_refresh_stash`
-- L532-552 `_stash_chip`
-- L556-560 `_refresh_inspector`
-- L563-583 `_refresh_summary`
-- L586-594 `_refresh_cells`
-- L597-608 `_refresh_hint`
-- L611-620 `_set_inspected`
-- L623-645 `_hold`
-- L648-657 `_let_go`
-- L661-676 `_track_pointer`
-- L679-685 `_preview_at_pointer`
-- L688-690 `_apply_change`
-- L693-701 `_announce_craft`
-- L704-709 `_clear_children`
-- L714-715 `_on_close_pressed`
-- L718-722 `_on_backdrop_input`
-- L725-731 `_on_cell_pressed`
-- L734-736 `_on_cell_hovered`
-- L739-743 `_on_item_pressed`
-- L746-753 `_on_item_alt_pressed`
-- L756-765 `_on_stash_input`
-- L768-772 `_on_stash_chip_input`
-- L775-780 `_on_instance_hovered`
-- L783-784 `_on_item_hovered`
-- L788-800 `_on_socket_pressed`
-- L803-812 `_on_craft_pressed`
+- L532-559 `_stash_chip`
+- L563-567 `_refresh_inspector`
+- L570-590 `_refresh_summary`
+- L593-601 `_refresh_cells`
+- L604-615 `_refresh_hint`
+- L618-627 `_set_inspected`
+- L630-655 `_hold`
+- L658-667 `_let_go`
+- L671-686 `_track_pointer`
+- L689-695 `_preview_at_pointer`
+- L698-700 `_apply_change`
+- L703-711 `_announce_craft`
+- L714-719 `_clear_children`
+- L724-725 `_on_close_pressed`
+- L728-732 `_on_backdrop_input`
+- L735-741 `_on_cell_pressed`
+- L744-746 `_on_cell_hovered`
+- L749-753 `_on_item_pressed`
+- L756-763 `_on_item_alt_pressed`
+- L766-775 `_on_stash_input`
+- L778-782 `_on_stash_chip_input`
+- L785-790 `_on_instance_hovered`
+- L793-794 `_on_item_hovered`
+- L798-810 `_on_socket_pressed`
+- L813-822 `_on_craft_pressed`
 
-Uses: AccessibilityProfile, DebugMenuPopup, GameState, HudOptionsChrome, InventoryBenchView, InventoryChrome, InventoryGridCanvas, InventoryHeldPreview, InventoryInspector, InventoryItemVisuals, ItemDefinition, PlacedItem
+Uses: AccessibilityProfile, DebugMenuPopup, GameState, HudOptionsChrome, InventoryBenchView, InventoryChrome, InventoryGridCanvas, InventoryHeldPreview, InventoryInspector, InventoryItemVisuals, ItemDefinition, ItemShapeIcon, PlacedItem
 Used by: GDTest/InventoryPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd
 Loads: —
 

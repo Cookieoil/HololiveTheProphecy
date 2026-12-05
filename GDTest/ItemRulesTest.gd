@@ -112,3 +112,51 @@ func test_a_grant_naming_no_item_is_an_error() -> void:
 func test_a_bag_size_outside_the_drawable_range_is_an_error() -> void:
 	var config: Dictionary = {"inventory_width": 40}
 	assert_str(_errors({"x": _entry()}, config)).contains("'inventory_width' must be between 1 and")
+
+
+## Every number the inventory ships is additive. A multiplier on an item scales the stat instead of
+## adding to it, and the window has no way to say "x1.10" that reads as the plain bonus beside it - so
+## an item that declares one is a stat a player will misread.
+func test_no_shipped_item_scales_a_stat() -> void:
+	var shipped: Dictionary = _shipped()
+	var scaling: PackedStringArray = PackedStringArray()
+	for raw_id: Variant in shipped:
+		var entry: Variant = shipped[raw_id]
+		if not (entry is Dictionary):
+			continue
+		var fields: Dictionary = entry
+		for raw_key: Variant in fields:
+			if str(raw_key).ends_with(ModifierKeys.KEY_MULTIPLIER):
+				scaling.append("%s.%s" % [str(raw_id), str(raw_key)])
+	assert_int(scaling.size()).override_failure_message(
+		"these items scale instead of adding: %s" % ", ".join(scaling)
+	).is_equal(0)
+
+
+## Two items with the same name are two items a player cannot tell apart on a card, a stash chip or a
+## socket tooltip. The placeholder pass numbers them "item N", and this is what keeps that numbering
+## honest while it is in place.
+func test_every_shipped_item_has_its_own_name() -> void:
+	var shipped: Dictionary = _shipped()
+	var seen: Dictionary = {}
+	for raw_id: Variant in shipped:
+		var entry: Variant = shipped[raw_id]
+		if not (entry is Dictionary):
+			continue
+		var fields: Dictionary = entry
+		seen[str(fields.get("display_name", ""))] = str(raw_id)
+	assert_int(seen.size()).override_failure_message(
+		"two shipped items share a display_name"
+	).is_equal(shipped.size())
+
+
+# The shipped catalogue, parsed the way `DataLoader` reads it.
+func _shipped() -> Dictionary:
+	var text: String = FileAccess.get_file_as_string(DataLoader.ITEMS_PATH)
+	var parsed: Variant = JSON.parse_string(text)
+	assert_bool(parsed is Dictionary).is_true()
+	if parsed is Dictionary:
+		var shipped: Dictionary = parsed
+		return shipped
+	return {}
+
