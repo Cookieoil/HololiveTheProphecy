@@ -60,9 +60,7 @@ msgstr ""
 #. Item 'damage_stone' description.
 #: Data/json/items.json
 msgctxt "item.damage_stone.desc"
-msgid ""
-"Placed, it adds 1 damage. Socketed, it sharpens an item's proc instead of re"
-"placing it."
+msgid "Placed, it adds 1 damage."
 msgstr ""
 
 #. Item 'damage_stone' name shown on its card.
@@ -74,9 +72,7 @@ msgstr ""
 #. Item 'gloom_stone' description.
 #: Data/json/items.json
 msgctxt "item.gloom_stone.desc"
-msgid ""
-"Placed, it adds 1 damage. Socketed, it turns an item's single attacks into G"
-"loom."
+msgid "Placed, it adds 1 damage."
 msgstr ""
 
 #. Item 'gloom_stone' name shown on its card.
@@ -100,9 +96,7 @@ msgstr ""
 #. Item 'luck_stone' description.
 #: Data/json/items.json
 msgctxt "item.luck_stone.desc"
-msgid ""
-"Placed, it adds 1 damage. Socketed, it raises how often an item's proc fires"
-"."
+msgid "Placed, it adds 1 damage."
 msgstr ""
 
 #. Item 'luck_stone' name shown on its card.
@@ -114,9 +108,7 @@ msgstr ""
 #. Item 'regen_stone' description.
 #: Data/json/items.json
 msgctxt "item.regen_stone.desc"
-msgid ""
-"Placed, it adds 1 healing. Socketed, it turns an item's single attacks into "
-"Regeneration."
+msgid "Placed, it adds 1 healing."
 msgstr ""
 
 #. Item 'regen_stone' name shown on its card.
@@ -551,36 +543,6 @@ msgid ""
 "t does."
 msgstr ""
 
-#. Interface label. Keep these tokens unchanged: %d
-#: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.proc.clause.damage"
-msgid "deal %d more damage"
-msgstr ""
-
-#. Interface label. Keep these tokens unchanged: %d %s
-#: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.proc.clause.grant"
-msgid "grant %d %s"
-msgstr ""
-
-#. Interface label. Keep these tokens unchanged: %d %s
-#: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.proc.clause.inflict"
-msgid "inflict %d %s"
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.proc.join"
-msgid " and "
-msgstr ""
-
-#. Interface label. Keep these tokens unchanged: %d %s
-#: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.proc.single_attack"
-msgid "Single attacks have a %d percent chance to %s."
-msgstr ""
-
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.rotate"
@@ -663,30 +625,6 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.stat.shield"
 msgid "Shield"
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.stone.empty"
-msgid "Empty stone slot"
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.stone.primary"
-msgid "Primary stone slot - the full effect"
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.stone.secondary"
-msgid "Secondary stone slot - adds on top of the primary, at a smaller amount"
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.stone.slots"
-msgid "SOCKETS"
 msgstr ""
 
 #. Interface label.

@@ -133,9 +133,9 @@ func test_no_shipped_item_scales_a_stat() -> void:
 	).is_equal(0)
 
 
-## Two items with the same name are two items a player cannot tell apart on a card, a stash chip or a
-## socket tooltip. The placeholder pass numbers them "item N", and this is what keeps that numbering
-## honest while it is in place.
+## Two items with the same name are two items a player cannot tell apart on a card or a stash chip.
+## The placeholder pass numbers them "item N", and this is what keeps that numbering honest while it
+## is in place.
 func test_every_shipped_item_has_its_own_name() -> void:
 	var shipped: Dictionary = _shipped()
 	var seen: Dictionary = {}

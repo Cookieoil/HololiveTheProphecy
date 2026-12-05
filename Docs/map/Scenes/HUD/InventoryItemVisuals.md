@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryItemVisuals.gd` — `class_name InventoryItemVisuals` extends `RefCounted`
 
-`287` lines · [back to the map](../../../CODEBASE_MAP.md)
+`280` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The small factories the shared inventory draws its items with: a shape icon, a tag pill, the line that says what an item changes, and the words that go with the…
 
@@ -42,16 +42,15 @@ Public API:
 - L201-204 `static tier_art(definition: ItemDefinition) -> Texture2D` — The placeholder art an item wears: the finished tone holds the second stand-in, so the two tiers stay distinguishable before either word is read.
 - L208-210 `static item_name(definitions: Dictionary, item_id: String) -> String` — The name a player reads for `item_id`, or the id itself when the run does not carry it.
 - L215-219 `static stat_text(key: String, raw_amount: Variant) -> String` — One modifier as the player reads it. Every number the inventory ships is additive, so it reads as a signed amount: `Damage +3`, or `Damage taken -1` for a value…
-- L225-226 `static proc_text(definitions: Dictionary, definition: ItemDefinition, stones: Array[PlacedItem]) -> String` — The proc the item actually resolves - "Single attacks have a 30 percent chance to inflict 2 Gloom and grant 1 Regeneration." - with every stone socketed in it f…
-- L279-283 `static stat_art(key: String) -> Texture2D` — The stand-in art one stat's bare icon wears. An unknown key falls back to the component stand-in, so a hand edit that names a new modifier still draws something…
+- L272-276 `static stat_art(key: String) -> Texture2D` — The stand-in art one stat's bare icon wears. An unknown key falls back to the component stand-in, so a hand edit that names a new modifier still draws something…
 
 Private:
-- L232-238 `_sorted_keys`
-- L244-253 `_stat_tile`
-- L258-265 `_stat_named_tile`
-- L270-274 `_stat_name`
+- L225-231 `_sorted_keys`
+- L237-246 `_stat_tile`
+- L251-258 `_stat_named_tile`
+- L263-267 `_stat_name`
 
-Uses: DebugMenuPopup, InventoryChrome, InventoryGridCanvas, ItemDefinition, ItemProcResolver, ItemShapeIcon, ModifierKeys, PlacedItem, TranslationLoader
+Uses: DebugMenuPopup, InventoryChrome, InventoryGridCanvas, ItemDefinition, ItemShapeIcon, ModifierKeys, TranslationLoader
 Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleScene/Assets/icon2.png
 

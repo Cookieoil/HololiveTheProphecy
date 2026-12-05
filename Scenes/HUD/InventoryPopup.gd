@@ -123,7 +123,7 @@ var canvas: InventoryGridCanvas
 ## The tray the stashed items sit in. A press on it parks the item in hand; a piece dragged onto it
 ## lands there, which is why it is a view of its own rather than a row of chips.
 var stash_view: InventoryStashView
-## The panel that explains the item under the pointer, including its stone sockets.
+## The panel that explains the item under the pointer.
 var inspector: InventoryInspector
 ## The bench, folded away until a player asks for it: most visits do not craft.
 var craft_fold: FoldSection
@@ -132,7 +132,7 @@ var bonus_fold: FoldSection
 ## The numbers that bonus is drawn from, rebuilt on every refresh so it states the bag as it stands.
 var bonus_view: InventoryBonusView
 ## The piece the player is carrying, drawn under the pointer so a player can still read what they
-## hold while the pointer travels to the cells or the sockets it is aiming at.
+## hold while the pointer travels to the cells it is aiming at.
 var held_preview: InventoryHeldPreview
 #endregion
 
@@ -448,7 +448,6 @@ func _build_detail_column() -> Control:
 	HudOptionsChrome.add_section(column, InventoryItemVisuals.copy(KEY_INSPECT, SOURCE_INSPECT))
 	inspector = InventoryInspector.new()
 	inspector.name = "Inspector"
-	inspector.socket_pressed.connect(_on_socket_pressed)
 	column.add_child(inspector)
 	_stash_title = HudOptionsChrome.add_section(
 		column, InventoryItemVisuals.copy(KEY_STASH, SOURCE_STASH) % 0
@@ -578,8 +577,8 @@ func _hold(instance_id: int) -> void:
 	_held_from_stash = state.inventory.stash.has(instance)
 	canvas.preview_ignore_id = instance_id
 	stash_view.set_lifted(instance_id if _held_from_stash else 0)
-	# A held stone leaves the inspector where it is - the item under it is what the socket click acts
-	# on, and the stone itself is on the pointer, readable in the carried piece.
+	# Holding a stone leaves the inspector where it is: the stone is on the pointer, readable in the
+	# carried piece, and a click on it would describe it twice.
 	var held_definition: ItemDefinition = state.item_definition(instance.item_id)
 	if held_definition == null or not held_definition.is_stone():
 		_set_inspected(instance.item_id, instance_id)
@@ -840,22 +839,6 @@ func _on_instance_hovered(instance_id: int) -> void:
 
 func _on_item_hovered(item_id: String) -> void:
 	_set_inspected(item_id, 0)
-
-
-# A socket takes the stone in hand, or hands its own back to the stash when the hand is empty.
-func _on_socket_pressed(slot: int) -> void:
-	if state == null or _inspected_instance_id <= 0:
-		return
-	var host: PlacedItem = state.inventory.find(_inspected_instance_id)
-	if host == null:
-		return
-	if _held_instance_id > 0:
-		if state.socket_inventory_stone(_inspected_instance_id, slot, _held_instance_id):
-			_let_go()
-			_apply_change()
-		return
-	if host.stone_in(slot) != null and state.unsocket_inventory_stone(_inspected_instance_id, slot) != null:
-		_apply_change()
 
 
 func _on_craft_pressed(recipe_id: String) -> void:
