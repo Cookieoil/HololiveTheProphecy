@@ -36,6 +36,13 @@ const DROP_BORDER: Color = Color.WHITE
 const DROP_WIDTH: int = 2
 ## What the chip that is about to appear is drawn at: enough to read, plainly not there yet.
 const PREVIEW_ALPHA: float = 0.45
+## How long the chip of a piece that has just come home takes to settle into its slot, in seconds. A
+## let-go that left the slot empty until the piece landed and then snapped a whole chip into it was
+## one pop too many: the slot fills through the animation instead.
+const FILL_TIME: float = 0.14
+## What that chip is drawn at on the first frame of the fill, as a share of its size: small enough to
+## read as settling, large enough that the fade is a landing rather than an appearance.
+const FILL_SCALE: float = 0.82
 
 const KEY_EMPTY: String = "ui.inventory.stash.empty"
 const SOURCE_EMPTY: String = "Empty - every item is placed."
@@ -53,6 +60,9 @@ var _preview: Control = null
 var _empty: Label = null
 var _drop_item_id: String = ""
 var _lifted_id: int = 0
+# The instance whose slot is filling on this refresh, consumed by `_settle_filled`.
+var _fill_id: int = 0
+var _fill_tween: Tween = null
 #endregion
 
 #region Lifecycle Methods
@@ -99,11 +109,11 @@ func refresh() -> void:
 			InventoryItemVisuals.MUTED_COLOR, "StashEmpty"
 		)
 		_row.add_child(_empty)
-		_refresh_preview()
-		return
-	for instance: PlacedItem in state.inventory.stash:
-		_row.add_child(_chip(instance.item_id, instance.instance_id))
+	else:
+		for instance: PlacedItem in state.inventory.stash:
+			_row.add_child(_chip(instance.item_id, instance.instance_id))
 	_refresh_preview()
+	_settle_filled()
 
 
 ## How many chips the tray holds, so the section title can state the count.
@@ -140,11 +150,15 @@ func drop_preview() -> Control:
 
 
 ## Empties the slot of `instance_id` while that item is the piece in hand, so the tray never shows
-## the same item twice. 0 fills every slot again.
-func set_lifted(instance_id: int) -> void:
+## the same item twice. 0 fills every slot again; with `animate`, the slot it fills is eased open
+## rather than snapped back, so a let-go reads as the piece coming to rest instead of the tray
+## repainting under it.
+func set_lifted(instance_id: int, animate: bool = false) -> void:
 	if _lifted_id == instance_id:
 		return
+	var left: int = _lifted_id
 	_lifted_id = instance_id
+	_fill_id = left if animate and instance_id == 0 else 0
 	refresh()
 #endregion
 
@@ -189,6 +203,36 @@ func _chip(item_id: String, instance_id: int) -> Control:
 	return chip
 
 
+# The slot of a piece that has only now come home fills through the animation: a small, clear chip
+# settling into the space the carried one vacated, not a whole chip there before the piece arrived.
+func _settle_filled() -> void:
+	var instance_id: int = _fill_id
+	_fill_id = 0
+	var landing: Control = chip(instance_id) if instance_id > 0 else null
+	if landing == null:
+		return
+	_kill_fill()
+	var seconds: float = AccessibilityProfile.motion_duration(FILL_TIME)
+	if seconds <= 0.0:
+		return
+	landing.pivot_offset = landing.get_combined_minimum_size() * 0.5
+	landing.scale = Vector2.ONE * FILL_SCALE
+	landing.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	_fill_tween = create_tween().set_parallel(true)
+	_fill_tween.tween_property(landing, "modulate", Color.WHITE, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(
+		Tween.EASE_OUT
+	)
+	_fill_tween.tween_property(landing, "scale", Vector2.ONE, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(
+		Tween.EASE_OUT
+	)
+
+
+func _kill_fill() -> void:
+	if _fill_tween != null and _fill_tween.is_valid():
+		_fill_tween.kill()
+	_fill_tween = null
+
+
 func _well_box(lit: bool) -> StyleBoxFlat:
 	# The lit outline is the resting outline in white at twice the width, and the border is drawn
 	# inside the content margin - so the chips stay exactly where they were and the tray never flinches
@@ -200,6 +244,7 @@ func _well_box(lit: bool) -> StyleBoxFlat:
 
 
 func _clear_row() -> void:
+	_kill_fill()
 	_preview = null
 	_empty = null
 	for child: Node in _row.get_children():

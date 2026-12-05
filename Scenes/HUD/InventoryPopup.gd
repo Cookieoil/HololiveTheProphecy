@@ -606,7 +606,7 @@ func _let_go() -> void:
 		held_preview.clear()
 
 
-func _release_hand() -> void:
+func _release_hand(keep_slot: bool = false) -> void:
 	_held_instance_id = 0
 	_held_rotation = 0
 	_held_from_stash = false
@@ -617,7 +617,8 @@ func _release_hand() -> void:
 		canvas.clear_preview()
 	if stash_view != null:
 		stash_view.set_drop_preview("", false)
-		stash_view.set_lifted(0)
+		if not keep_slot:
+			stash_view.set_lifted(0, true)
 	_refresh_hint()
 
 
@@ -733,7 +734,7 @@ func _stash_held() -> void:
 
 
 # A stashed item let go over the tray it was lifted from has not moved: the piece travels back to the
-# chip it came from and the tray takes it back.
+# chip it came from, the tray takes it back, and only when the piece has arrived does the slot fill.
 func _return_held_to_stash() -> void:
 	var instance_id: int = _held_instance_id
 	var chip: Control = stash_view.chip(instance_id) if stash_view != null else null
@@ -741,8 +742,13 @@ func _return_held_to_stash() -> void:
 		_let_go()
 		return
 	var target: Vector2 = _to_local_point(chip.get_global_rect().position)
-	_release_hand()
-	held_preview.return_to(target, AccessibilityProfile.motion_duration(RETURN_TIME))
+	_release_hand(true)
+	held_preview.return_to(target, AccessibilityProfile.motion_duration(RETURN_TIME), _fill_stash_slot)
+
+
+func _fill_stash_slot() -> void:
+	if stash_view != null:
+		stash_view.set_lifted(0, true)
 
 
 func _on_craft_fold_toggled(open: bool) -> void:
