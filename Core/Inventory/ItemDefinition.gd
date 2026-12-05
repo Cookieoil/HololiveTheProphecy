@@ -17,14 +17,23 @@ extends RefCounted
 const TIER_COMPONENT: String = "component"
 ## An item built out of components. It declares a recipe; a component does not.
 const TIER_FINISHED: String = "finished"
-## A one-cell stone: it adds its own numbers like any other piece, and never declares a recipe. The
-## tier is the marker the window reads to know a stone is a stone rather than a shape.
+## A one-cell stone: it adds its own numbers like any other piece, and never declares a recipe. A
+## stone is also the only tier that declares a `stone_effect`, which is what it does once it is
+## socketed into an item instead of placed on its own.
 const TIER_STONE: String = "stone"
 const TIERS: PackedStringArray = [TIER_COMPONENT, TIER_FINISHED, TIER_STONE]
 ## The side of the exchange an item speaks to.
 const SCOPE_ALLIES: String = "allies"
 const SCOPE_ENEMIES: String = "enemies"
 const SCOPES: PackedStringArray = [SCOPE_ALLIES, SCOPE_ENEMIES]
+## How many stones an item can hold. Slot 0 is the primary slot - the stone there replaces the
+## item's own effect - and every later slot adds to it at the stone's secondary strength.
+const KEY_STONE_SLOTS: String = "stone_slots"
+const KEY_STONE_EFFECT: String = "stone_effect"
+const KEY_STONE_PRIMARY: String = "primary"
+const KEY_STONE_SECONDARY: String = "secondary"
+## The widest a socket row may get, so a typo cannot draw a strip of slots nobody can fill.
+const MAX_STONE_SLOTS: int = 3
 #endregion
 
 #region Public Variables
@@ -46,6 +55,12 @@ var recipe: PackedStringArray = PackedStringArray()
 var scope: String = SCOPE_ALLIES
 ## The combat numbers it changes, keyed by `ModifierKeys` vocabulary.
 var modifiers: Dictionary = {}
+## How many stones it can hold. A finished item always offers at least one; a stone and a loose
+## component offer none.
+var stone_slots: int = 0
+## What the stone does once socketed: `{"primary": {...}, "secondary": {...}}`, each block a
+## `StoneEffect` mechanic. Empty for everything that is not a stone.
+var stone_effect: Dictionary = {}
 #endregion
 
 #region Public Methods
@@ -79,6 +94,8 @@ static func from_data(id: String, entry: Dictionary) -> ItemDefinition:
 	definition.recipe = _recipe_of(entry)
 	definition.scope = str(entry.get("scope", SCOPE_ALLIES)).strip_edges().to_lower()
 	definition.modifiers = _modifiers_of(entry)
+	definition.stone_slots = clampi(ModifierKeys.count(entry.get(KEY_STONE_SLOTS, 0)), 0, MAX_STONE_SLOTS)
+	definition.stone_effect = _stone_effect_of(entry)
 	return definition
 
 
@@ -107,6 +124,16 @@ func has_modifiers() -> bool:
 ## True when the item is a stone rather than equipment.
 func is_stone() -> bool:
 	return tier == TIER_STONE
+
+
+## True when the item declares what it does once socketed. Only a stone does.
+func has_stone_effect() -> bool:
+	return not stone_effect.is_empty()
+
+
+## True when the item offers at least one place to put a stone.
+func has_stone_slots() -> bool:
+	return stone_slots > 0
 
 
 ## The declared amount for one modifier key, or `fallback` when the item does not declare it.
@@ -168,5 +195,20 @@ static func _modifiers_of(entry: Dictionary) -> Dictionary:
 		if not is_modifier_key(key):
 			continue
 		declared[key] = value_of(entry[raw_key])
+	return declared
+
+
+# The two blocks a stone authors, keyed by role. A block that is not an object is dropped rather
+# than half-read, so a typo leaves an inert socket instead of a mechanic with a stray number.
+static func _stone_effect_of(entry: Dictionary) -> Dictionary:
+	var declared: Dictionary = {}
+	var raw: Variant = entry.get(KEY_STONE_EFFECT, null)
+	if not (raw is Dictionary):
+		return declared
+	var blocks: Dictionary = raw
+	for role: String in [KEY_STONE_PRIMARY, KEY_STONE_SECONDARY]:
+		var block: Variant = blocks.get(role, null)
+		if block is Dictionary:
+			declared[role] = block
 	return declared
 #endregion

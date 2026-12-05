@@ -52,6 +52,13 @@ const TILE_CORNER_RADIUS: int = 0
 ## the player still sees what they picked up and which way it will land.
 const HELD_ALPHA: float = 0.22
 const TILE_PREFIX: String = "Tile_"
+## The pip an item wears per filled stone slot: small enough to sit in the silhouette's corner
+## without hiding the shape, big enough to count at a glance. The primary slot's pip is the lit one,
+## because the stone there replaces the item's own effect.
+const PIP_SIZE: float = 6.0
+const PIP_MARGIN: float = 3.0
+const PIP_GAP: int = 2
+const PIP_PRIMARY_BORDER: Color = Color(0.85, 0.92, 1.0, 1.0)
 #endregion
 
 #region Public Variables
@@ -240,6 +247,10 @@ func _item_node(instance: PlacedItem) -> Control:
 	wrapper.size = _footprint_size(offsets)
 	for offset: Vector2i in offsets:
 		wrapper.add_child(_item_tile(instance, definition, offset, offsets, held))
+	if not held:
+		var pips: Control = _socket_pips(instance)
+		if pips != null:
+			wrapper.add_child(pips)
 	return wrapper
 
 
@@ -267,6 +278,48 @@ func _item_tile(
 		tile.gui_input.connect(_on_item_input.bind(instance.instance_id))
 		tile.mouse_entered.connect(_on_item_entered.bind(instance.instance_id))
 	return tile
+
+
+# What an item holds, at a glance: one small pip per filled stone slot, in the stone's own tier
+# tone, parked in the corner of the silhouette it changes. Null when nothing is socketed, so an
+# unsocketed item stays a bare shape.
+func _socket_pips(instance: PlacedItem) -> Control:
+	if instance == null or inventory == null:
+		return null
+	var filled: Array[String] = []
+	for slot: int in instance.socket_count():
+		var stone: PlacedItem = inventory.find(instance.slot_at(slot))
+		if stone != null:
+			filled.append(stone.item_id)
+	if filled.is_empty():
+		return null
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "SocketPips"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", PIP_GAP)
+	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	row.offset_right = -PIP_MARGIN
+	row.offset_bottom = -PIP_MARGIN
+	for index: int in filled.size():
+		var pip: Panel = Panel.new()
+		pip.name = "Pip_%d" % index
+		pip.custom_minimum_size = Vector2(PIP_SIZE, PIP_SIZE)
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pip.add_theme_stylebox_override("panel", _pip_box(filled[index], index == 0))
+		row.add_child(pip)
+	return row
+
+
+func _pip_box(item_id: String, primary: bool) -> StyleBoxFlat:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = COMPONENT_BG
+	var definition: ItemDefinition = ItemDefinition.find(definitions, item_id)
+	if definition != null and definition.tier == ItemDefinition.TIER_FINISHED:
+		box.bg_color = FINISHED_BG
+	box.border_color = PIP_PRIMARY_BORDER if primary else ITEM_BORDER
+	box.set_border_width_all(2 if primary else 1)
+	box.set_corner_radius_all(1)
+	return box
 
 
 func _refresh_preview() -> void:

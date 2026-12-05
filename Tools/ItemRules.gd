@@ -16,6 +16,7 @@ extends RefCounted
 ## Keys an item entry carries besides its modifier vocabulary.
 const ITEM_TEXT_KEYS: PackedStringArray = [
 	"display_name", "description", "tier", "cost", "shape", "recipe", "scope",
+	"stone_slots", "stone_effect",
 ]
 ## Tolerance for a whole-number check. A JSON number arrives as a float, so 2.0000001 is a typo
 ## worth reporting while 2.0 is not.
@@ -61,6 +62,112 @@ static func _check_entry(
 	var declared: int = _check_modifiers(entry, context, errors, warnings)
 	if declared == 0:
 		errors.append("%s: declares no modifier (an item that changes nothing is a typo)" % context)
+	_check_sockets(entry, context, errors)
+	_check_stone_effect(entry, context, errors)
+
+
+# A finished item has to offer a place to put a stone: an upgrade that cannot be improved is a typo,
+# and it is the bug the shipped catalogue used to have. A component and a stone offer none, because
+# a stone socketed into a stone would nest the mechanic in a way nothing draws.
+static func _check_sockets(entry: Dictionary, context: String, errors: Array[String]) -> void:
+	var tier: String = str(entry.get("tier", "")).strip_edges().to_lower()
+	var raw: Variant = entry.get("stone_slots", null)
+	if raw == null:
+		if tier == ItemDefinition.TIER_FINISHED:
+			errors.append("%s: a finished item must declare 'stone_slots' of at least 1" % context)
+		return
+	if not _is_whole(raw):
+		errors.append("%s: 'stone_slots' must be a whole number (found '%s')" % [context, str(raw)])
+		return
+	var slots: int = ModifierKeys.count(raw)
+	if slots < 0 or slots > ItemDefinition.MAX_STONE_SLOTS:
+		errors.append("%s: 'stone_slots' must be between 0 and %d (found %d)" % [
+			context, ItemDefinition.MAX_STONE_SLOTS, slots
+		])
+	if slots > 0 and tier == ItemDefinition.TIER_STONE:
+		errors.append("%s: a stone cannot itself offer a stone slot" % context)
+
+
+# What a stone does once socketed. Only a stone may declare it, and both blocks have to name a
+# mechanic this build runs - an unknown kind would be a socket that silently does nothing.
+static func _check_stone_effect(entry: Dictionary, context: String, errors: Array[String]) -> void:
+	var raw: Variant = entry.get("stone_effect", null)
+	if raw == null:
+		return
+	if not (raw is Dictionary):
+		errors.append("%s: 'stone_effect' must be an object (found %s)" % [
+			context, GameDataValidator.type_name(raw)
+		])
+		return
+	if str(entry.get("tier", "")).strip_edges().to_lower() != ItemDefinition.TIER_STONE:
+		errors.append("%s: only a stone may declare 'stone_effect'" % context)
+	var blocks: Dictionary = raw
+	for role: String in [ItemDefinition.KEY_STONE_PRIMARY, ItemDefinition.KEY_STONE_SECONDARY]:
+		var raw_block: Variant = blocks.get(role, null)
+		if raw_block == null:
+			continue
+		if not (raw_block is Dictionary):
+			errors.append("%s: 'stone_effect.%s' must be an object" % [context, role])
+			continue
+		var block: Dictionary = raw_block
+		_check_stone_block(block, "%s stone_effect.%s" % [context, role], errors)
+
+
+static func _check_stone_block(block: Dictionary, context: String, errors: Array[String]) -> void:
+	var kind: String = str(block.get(StoneEffect.KEY_KIND, "")).strip_edges().to_lower()
+	if not StoneEffect.is_kind(kind):
+		errors.append("%s: unknown kind '%s' (expected one of: %s)" % [
+			context, kind, ", ".join(StoneEffect.KINDS)
+		])
+		return
+	match kind:
+		StoneEffect.KIND_MODIFIER:
+			_check_block_modifiers(block, context, errors)
+		StoneEffect.KIND_ROUND_STATUS:
+			_check_block_status(block, context, errors)
+		_:
+			_check_whole_key(block, StoneEffect.KEY_AMOUNT, context, errors)
+	if kind == StoneEffect.KIND_ON_HIT_MAX_HP:
+		_check_whole_key(block, StoneEffect.KEY_CHANCE, context, errors)
+		_check_whole_key(block, StoneEffect.KEY_CAP, context, errors)
+
+
+static func _check_block_modifiers(block: Dictionary, context: String, errors: Array[String]) -> void:
+	var declared: int = 0
+	for raw_key: Variant in block:
+		if str(raw_key) != StoneEffect.KEY_KIND:
+			declared += 1
+	if declared == 0:
+		errors.append("%s: a modifier stone has to declare at least one modifier key" % context)
+
+
+static func _check_block_status(block: Dictionary, context: String, errors: Array[String]) -> void:
+	var status_id: String = str(block.get(StoneEffect.KEY_STATUS, "")).strip_edges()
+	if not Unit.STATUS_DEFS.has(status_id):
+		var known: PackedStringArray = PackedStringArray()
+		for raw_id: Variant in Unit.STATUS_DEFS.keys():
+			known.append(str(raw_id))
+		errors.append("%s: unknown status_id '%s' (expected one of: %s)" % [
+			context, status_id, ", ".join(known)
+		])
+	_check_whole_key(block, StoneEffect.KEY_AMOUNT, context, errors)
+
+
+static func _check_whole_key(block: Dictionary, key: String, context: String, errors: Array[String]) -> void:
+	if not block.has(key):
+		errors.append("%s: missing '%s'" % [context, key])
+		return
+	if not _is_whole(block[key]):
+		errors.append("%s: '%s' must be a whole number (found '%s')" % [context, key, str(block[key])])
+
+
+# True when a parsed JSON value is a whole number. JSON gives 2 as 2.0, so the tolerance is what
+# tells 2.0000001 apart from a typo.
+static func _is_whole(value: Variant) -> bool:
+	var amount: float = ModifierKeys.number(value, NAN)
+	if is_nan(amount):
+		return false
+	return absf(amount - roundf(amount)) < WHOLE_NUMBER_EPSILON
 
 
 static func _require_text(entry: Dictionary, key: String, context: String, errors: Array[String]) -> void:

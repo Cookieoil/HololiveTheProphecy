@@ -122,9 +122,22 @@ covers, and it may be turned a quarter at a time (**Rotation**).
 grants its modifiers to every ally, or *stashed*, where it grants nothing until it fits.
 *Avoid*: equipped, active, benched.
 
-**Stone** — a one-cell **Item** (`"tier": "stone"`) that sits in the **Grid Inventory** for its own
-numbers like any other piece: `gloom_stone`, `regen_stone`, `damage_stone`, `luck_stone`.
+**Stone** — a one-cell **Item** (`"tier": "stone"`) with two lives: **Placed** in the **Grid
+Inventory** it grants its own numbers like any other piece, and **socketed** into a **Finished**
+item it changes that item instead. The four shipped stones are `gloom_stone`, `regen_stone`,
+`damage_stone` and `luck_stone`.
 *Avoid*: gem, rune, disk.
+
+**Socket** — one of the slots a **Finished** **Item** offers for a **Stone** (`"stone_slots"`).
+Slot 0 is the **Primary** slot: the stone there *replaces* the item's own effect with its own
+mechanic at full strength. Every later slot is **Secondary** and only adds to whatever mechanic is
+running.
+*Avoid*: gem slot, hole, rune socket.
+
+**Primary** / **Secondary** (a socket) — the overriding slot and the additive ones. A stone authors
+both strengths (`stone_effect.primary`, `stone_effect.secondary`), so one stone can be worth an
+override in slot 0 and a smaller bonus in slot 1.
+*Avoid*: main slot, bonus slot.
 
 **Inventory Window** — the overlay (`Scenes/HUD/InventoryPopup.gd`) that shows the grid, the
 stash and the crafting bench; opened from the **Inventory** button on the top bar or the inventory

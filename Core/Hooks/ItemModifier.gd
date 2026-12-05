@@ -12,6 +12,10 @@ extends CombatModifier
 ## that declares no key changes nothing at all, because every stage it does not declare is
 ## skipped - so a half-written entry is inert rather than dangerous, and the data gate is what
 ## refuses it.
+##
+## Stones ride the item: `Core/Inventory/StoneEffect.gd` decides what the sockets do, this class
+## asks it for the numbers to add and hands it the two hooks it reacts to, so an item that was
+## socketed behaves differently without a branch here per stone.
 
 #region Public Variables
 ## The name the inventory window and the log show. English source; localization rewrites it.
@@ -22,11 +26,21 @@ var display_name: String = ""
 # The item's own entry, read on every evaluation so this class can never hold a copy of a number
 # that has since changed in the data.
 var _definition: ItemDefinition = null
+# The instance it was built from, which owns the socket row and the progress a capped effect banked.
+var _instance: PlacedItem = null
+# The stone definitions in socket order, null for an empty slot.
+var _stones: Array[ItemDefinition] = []
 #endregion
 
 #region Lifecycle Methods
-func _init(p_definition: ItemDefinition = null) -> void:
+func _init(
+	p_definition: ItemDefinition = null,
+	p_instance: PlacedItem = null,
+	p_stones: Array[ItemDefinition] = []
+) -> void:
 	_definition = p_definition
+	_instance = p_instance
+	_stones = p_stones
 	source_kind = CombatModifier.SourceKind.ITEM
 	if _definition != null:
 		source_id = _definition.item_id
@@ -40,12 +54,12 @@ func layer() -> int:
 	return LAYER_ITEM
 
 
-## Adds whatever flat keys the item declares for the end of the query its scope covers.
+## Adds whatever flat keys the item resolves with for the end of the query its scope covers.
 func modify_flat(query: ModifierQuery) -> void:
 	_apply(query, ModifierKeys.KEY_FLAT)
 
 
-## Scales by whatever ratio keys the item declares for the end of the query its scope covers.
+## Scales by whatever ratio keys the item resolves with for the end of the query its scope covers.
 func modify_multiplier(query: ModifierQuery) -> void:
 	_apply(query, ModifierKeys.KEY_MULTIPLIER)
 
@@ -56,12 +70,37 @@ func applies_to(unit: Unit) -> bool:
 	if _definition == null:
 		return false
 	return _definition.applies_to(unit)
+
+
+## The reactive half: a round-start stone pays out when the round starts, and an on-hit stone
+## rolls when a hit lands on the side this item speaks for.
+func on_hook(event: HookEvent) -> void:
+	if event == null or _definition == null:
+		return
+	if event.hook_id == HookEvent.TURN_START:
+		StoneEffect.apply_round_start(event, _definition, _stones)
+	elif event.hook_id == HookEvent.ATTACK_HIT:
+		StoneEffect.apply_attack_hit(event, _definition, _stones, _bank())
 #endregion
 
 #region Private Methods
+# The numbers this item actually resolves with: the socket row's, not the definition's.
+func _numbers() -> Dictionary:
+	return StoneEffect.effective_modifiers(_definition, _stones)
+
+
+# The instance's own book-keeping, or a throwaway one when the modifier was built without an
+# instance (a fixture, or an item that never left the bench).
+func _bank() -> Dictionary:
+	if _instance == null:
+		return {}
+	return _instance.socket_gain
+
+
 func _apply(query: ModifierQuery, stage: String) -> void:
 	if _definition == null:
 		return
+	var numbers: Dictionary = _numbers()
 	var prefixes: Dictionary = ModifierKeys.prefixes(query.kind)
 	for raw_side: Variant in prefixes.keys():
 		var side: String = str(raw_side)
@@ -69,9 +108,9 @@ func _apply(query: ModifierQuery, stage: String) -> void:
 		if not applies_to(bound):
 			continue
 		var key: String = ModifierKeys.stage_key(str(prefixes[raw_side]), stage)
-		if not _definition.modifiers.has(key):
+		if not numbers.has(key):
 			continue
-		var amount: float = _definition.modifier(key)
+		var amount: float = ModifierKeys.number(numbers[key])
 		# A zero flat amount has nothing to add, but a zero multiplier is an immunity - skipping it
 		# here would turn "takes no damage" into "takes full damage".
 		if stage == ModifierKeys.KEY_FLAT and is_zero_approx(amount):

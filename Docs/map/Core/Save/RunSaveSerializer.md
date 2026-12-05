@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Save/RunSaveSerializer.gd` — `class_name RunSaveSerializer` extends `RefCounted`
 
-`690` lines · [back to the map](../../../CODEBASE_MAP.md)
+`724` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns one run into a plain dictionary and a plain dictionary back into a run. ADR-0001 is what makes this a serializer rather than a scene dump: `GameState`, `U…
 
@@ -58,15 +58,17 @@ Private:
 - L532-544 `_serialize_intents`
 - L547-561 `_restore_intents`
 - L564-573 `_serialize_inventory`
-- L576-587 `_serialize_instances`
-- L592-603 `_restore_inventory`
-- L606-629 `_restore_instances`
-- L632-635 `_is_balance_mismatch`
-- L638-654 `_int_of`
-- L657-667 `_bool_of`
-- L670-674 `_string_of`
-- L677-681 `_dict_of`
-- L684-688 `_array_of`
+- L576-589 `_serialize_instances`
+- L592-600 `_serialize_sockets`
+- L605-616 `_restore_inventory`
+- L619-645 `_restore_instances`
+- L648-663 `_restore_sockets`
+- L666-669 `_is_balance_mismatch`
+- L672-688 `_int_of`
+- L691-701 `_bool_of`
+- L704-708 `_string_of`
+- L711-715 `_dict_of`
+- L718-722 `_array_of`
 
 Uses: Card, EnemyIntent, GameDatabase, GameState, GridInventory, ItemDefinition, PlacedItem, TranslationLoader, Unit, UnitData
 Used by: Core/Save/RunCheckpoint.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, Managers/GameManager.gd, Scenes/BattleScene/RunSaveBinding.gd

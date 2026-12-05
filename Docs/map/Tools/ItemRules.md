@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/ItemRules.gd` — `class_name ItemRules` extends `RefCounted`
 
-`377` lines · [back to the map](../../CODEBASE_MAP.md)
+`484` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > The data gate's inventory chapter: the rules `res://Data/json/items.json` and the bag `config.json` declares have to follow. It returns its diagnostics instead…
 
@@ -9,35 +9,42 @@ Sections: Constants · Public Methods · Private Methods
 
 Constants:
 - L17 `ITEM_TEXT_KEYS: PackedStringArray = [` — Keys an item entry carries besides its modifier vocabulary.
-- L22 `WHOLE_NUMBER_EPSILON: float = 0.0001` — Tolerance for a whole-number check. A JSON number arrives as a float, so 2.0000001 is a typo worth reporting while 2.0 is not.
-- L24 `SHAPE_CHARS: PackedStringArray = [ItemShape.FILLED, ItemShape.EMPTY]` — The only characters an authored shape row may hold.
+- L23 `WHOLE_NUMBER_EPSILON: float = 0.0001` — Tolerance for a whole-number check. A JSON number arrives as a float, so 2.0000001 is a typo worth reporting while 2.0 is not.
+- L25 `SHAPE_CHARS: PackedStringArray = [ItemShape.FILLED, ItemShape.EMPTY]` — The only characters an authored shape row may hold.
 
 Public API:
-- L32-40 `static check(definitions: Dictionary, config: Dictionary) -> Dictionary` — Checks every definition, the recipes between them and the bag a run starts with.
+- L33-41 `static check(definitions: Dictionary, config: Dictionary) -> Dictionary` — Checks every definition, the recipes between them and the bag a run starts with.
 
 Private:
-- L44-63 `_check_entry`
-- L66-73 `_require_text`
-- L76-87 `_check_tier`
-- L90-98 `_check_cost`
-- L101-112 `_check_scope`
-- L115-140 `_check_shape`
-- L143-160 `_check_shape_row`
-- L165-184 `_check_modifiers`
-- L187-208 `_check_amount`
-- L213-228 `_check_recipes`
-- L231-240 `_check_recipe_tier`
-- L245-251 `_check_cycles`
-- L254-271 `_reaches`
-- L274-284 `_recipe_ids`
-- L291-310 `_check_bag`
-- L314-338 `_check_grant_list`
-- L341-351 `_check_dimension`
-- L354-365 `_starting_cells`
-- L368-370 `_capacity`
-- L373-375 `_dimension`
+- L45-66 `_check_entry`
+- L72-88 `_check_sockets`
+- L93-113 `_check_stone_effect`
+- L116-132 `_check_stone_block`
+- L135-141 `_check_block_modifiers`
+- L144-153 `_check_block_status`
+- L156-161 `_check_whole_key`
+- L166-170 `_is_whole`
+- L173-180 `_require_text`
+- L183-194 `_check_tier`
+- L197-205 `_check_cost`
+- L208-219 `_check_scope`
+- L222-247 `_check_shape`
+- L250-267 `_check_shape_row`
+- L272-291 `_check_modifiers`
+- L294-315 `_check_amount`
+- L320-335 `_check_recipes`
+- L338-347 `_check_recipe_tier`
+- L352-358 `_check_cycles`
+- L361-378 `_reaches`
+- L381-391 `_recipe_ids`
+- L398-417 `_check_bag`
+- L421-445 `_check_grant_list`
+- L448-458 `_check_dimension`
+- L461-472 `_starting_cells`
+- L475-477 `_capacity`
+- L480-482 `_dimension`
 
-Uses: GameDataValidator, GridInventory, ItemDefinition, ItemShape, ModifierKeys
+Uses: GameDataValidator, GridInventory, ItemDefinition, ItemShape, ModifierKeys, StoneEffect, Unit
 Used by: GDTest/ItemRulesTest.gd, Tools/GameDataValidator.gd
 Loads: —
 

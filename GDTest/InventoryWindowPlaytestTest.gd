@@ -452,15 +452,16 @@ func test_the_squad_bonus_lists_each_number_behind_its_icon() -> void:
 		))
 
 
-## The stone a loaded run starts with sits in the stash rather than in the bag: the chip is lifted off
+## A stone a loaded run starts with sits in the stash rather than in the bag: the chip is lifted off
 ## the tray by a plain click, carried to a free group of cells and dropped there, where it grants its
 ## numbers like any other piece. It is the whole path from "I own a stone" to "it is in the bag", on
 ## the real controls a player reaches.
 func test_the_stashed_starting_stone_can_be_carried_into_the_bag() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = scene.game_manager.state
-	assert_int(state.inventory.stash.size()).is_equal(1)
-	var stone: PlacedItem = state.inventory.stash[0]
+	var stash_count: int = state.inventory.stash.size()
+	assert_int(stash_count).is_equal(5)
+	var stone: PlacedItem = _first_stashed_stone(state)
 	assert_object(stone).is_not_null()
 	if stone == null:
 		return
@@ -481,8 +482,56 @@ func test_the_stashed_starting_stone_can_be_carried_into_the_bag() -> void:
 	assert_bool(placed.is_placed()).is_true()
 	assert_int(placed.origin.x).is_equal(target.x)
 	assert_int(placed.origin.y).is_equal(target.y)
-	assert_int(state.inventory.stash.size()).is_equal(0)
+	assert_int(state.inventory.stash.size()).is_equal(stash_count - 1)
 	assert_int(popup.held_instance_id()).is_equal(0)
+
+
+func _first_stashed_stone(state: GameState) -> PlacedItem:
+	for instance: PlacedItem in state.inventory.stash:
+		var definition: ItemDefinition = state.item_definition(instance.item_id)
+		if definition != null and definition.is_stone():
+			return instance
+	return null
+
+
+## A stone in the tray reaches a finished item's slot through the controls a player reaches: hover
+## the item so the panel describes it, lift the stone off the tray, and press the socket the panel
+## draws for it. The stone leaves the tray without taking a cell, the slot is filled, and pressing
+## the same socket again hands the stone back.
+func test_a_held_stone_fills_a_socket_and_the_socket_gives_it_back() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var host: PlacedItem = state.grant_item("warblade")
+	var stone: PlacedItem = state.inventory.stash_item(state.item_definition("regen_stone"))
+	assert_object(host).is_not_null()
+	assert_object(stone).is_not_null()
+	if host == null or stone == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(host.instance_id)
+	await _click(popup.stash_control(stone.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(host.instance_id)
+	var socket: Button = popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY)
+	assert_object(socket).is_not_null()
+	if socket == null:
+		return
+	await _click(socket)
+	await _frames(4)
+	assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(stone.instance_id)
+	assert_object(state.inventory.host_of(stone.instance_id)).is_same(host)
+	assert_bool(state.inventory.stash.has(stone)).is_false()
+	assert_bool(stone.is_placed()).is_false()
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+	await _click(popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY))
+	await _frames(4)
+	assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(0)
+	assert_bool(state.inventory.stash.has(stone)).is_true()
 
 ## The carried piece travels to the spot it is heading for instead of being written there. The frame
 ## the pointer lands on a far cell it is still where it was - the glide has begun, not finished - and

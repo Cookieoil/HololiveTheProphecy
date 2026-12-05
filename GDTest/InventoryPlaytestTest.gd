@@ -353,23 +353,26 @@ func test_hovering_an_item_fills_the_inspector() -> void:
 	assert_str(popup.inspected_item_id()).is_equal("salve")
 
 
-## The shipped config grants an example kit, so a first run opens onto four items already packed: a
-## component, a shape, and two stones that can be placed for their own numbers or socketed into the
-## first two to change their procs - plus one more stone in the stash, which is the item a player has
-## to make room for. The grid, the shapes and the squad bonus are all on screen instead of an empty
-## bag nobody can test against.
+## The shipped config grants an example kit, so a first run opens onto two components already packed
+## plus a stash that holds the thing the bag is for: one finished two-slot item and the four stones
+## that go into it. The grid, the shapes, the socket row and the squad bonus are all on screen
+## instead of an empty bag nobody can test against.
 func test_a_shipped_battle_starts_with_the_example_kit() -> void:
 	var scene: BattleScene = await _open(true)
 	var state: GameState = scene.game_manager.state
 	var carried: Array[String] = []
 	for instance: PlacedItem in state.inventory.placed:
 		carried.append(instance.item_id)
-	assert_int(carried.size()).is_equal(4)
-	assert_array(carried).contains(["whetstone", "warding_clasp", "gloom_stone", "damage_stone"])
-	assert_int(state.inventory.stash.size()).is_equal(1)
-	var stashed: PlacedItem = state.inventory.stash[0]
-	assert_str(stashed.item_id).is_equal("regen_stone")
-	assert_bool(stashed.is_placed()).is_false()
+	assert_int(carried.size()).is_equal(2)
+	assert_array(carried).contains(["whetstone", "warding_clasp"])
+	assert_int(state.inventory.stash.size()).is_equal(5)
+	var stashed: PackedStringArray = PackedStringArray()
+	for instance: PlacedItem in state.inventory.stash:
+		stashed.append(instance.item_id)
+		assert_bool(instance.is_placed()).is_false()
+	assert_array(stashed).contains([
+		"warblade", "gloom_stone", "regen_stone", "damage_stone", "luck_stone",
+	])
 
 	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))

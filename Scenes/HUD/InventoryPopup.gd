@@ -79,8 +79,6 @@ const KEY_TITLE: String = "ui.inventory.title"
 const SOURCE_TITLE: String = "INVENTORY"
 const KEY_HINT: String = "ui.inventory.hint"
 const SOURCE_HINT: String = "Placed items buff every ally. Stashed items grant nothing until they fit."
-const KEY_IDLE: String = "ui.inventory.idle"
-const SOURCE_IDLE: String = "Click an item to pick it up, or craft one below."
 const KEY_HOLDING: String = "ui.inventory.holding"
 const SOURCE_HOLDING: String = "Holding %s - click a cell to place it, right click or R to rotate, Escape to let go."
 const KEY_BAG: String = "ui.inventory.section.bag"
@@ -91,8 +89,6 @@ const KEY_ROTATE_HINT: String = "ui.inventory.rotate.hint"
 const SOURCE_ROTATE_HINT: String = "Turn the item in hand a quarter clockwise (R, or a right click on a cell)."
 const KEY_STASH: String = "ui.inventory.stash"
 const SOURCE_STASH: String = "STASH (%d)"
-const KEY_STASH_HINT: String = "ui.inventory.stash.hint"
-const SOURCE_STASH_HINT: String = "Click an item to pick it up"
 const KEY_INSPECT: String = "ui.inventory.section.inspect"
 const SOURCE_INSPECT: String = "ITEM"
 const KEY_CRAFTED: String = "ui.inventory.crafted"
@@ -417,17 +413,6 @@ func _build_grid_tools() -> Control:
 	rotate_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	rotate_button.pressed.connect(rotate_held)
 	row.add_child(rotate_button)
-	var spacer: Control = Control.new()
-	spacer.name = "Spacer"
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(spacer)
-	var hint: Label = InventoryItemVisuals.label(
-		InventoryItemVisuals.copy(KEY_STASH_HINT, SOURCE_STASH_HINT), SMALL_FONT_SIZE, SECTION_COLOR
-	)
-	hint.name = "StashHint"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(hint)
 	return row
 
 
@@ -448,6 +433,7 @@ func _build_detail_column() -> Control:
 	HudOptionsChrome.add_section(column, InventoryItemVisuals.copy(KEY_INSPECT, SOURCE_INSPECT))
 	inspector = InventoryInspector.new()
 	inspector.name = "Inspector"
+	inspector.socket_pressed.connect(_on_socket_pressed)
 	column.add_child(inspector)
 	_stash_title = HudOptionsChrome.add_section(
 		column, InventoryItemVisuals.copy(KEY_STASH, SOURCE_STASH) % 0
@@ -546,7 +532,7 @@ func _refresh_hint() -> void:
 	if rotate_button != null:
 		rotate_button.disabled = _held_instance_id <= 0
 	if _held_instance_id <= 0:
-		hint_label.text = InventoryItemVisuals.copy(KEY_IDLE, SOURCE_IDLE)
+		hint_label.text = InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT)
 		return
 	var instance: PlacedItem = state.inventory.find(_held_instance_id)
 	var item_id: String = instance.item_id if instance != null else ""
@@ -719,6 +705,16 @@ func _apply_change() -> void:
 	inventory_changed.emit()
 
 
+func _socket_held_into(host_id: int, slot: int = -1) -> bool:
+	if state == null or _held_instance_id <= 0 or host_id == _held_instance_id:
+		return false
+	if not InventorySockets.socket(state, host_id, _held_instance_id, slot):
+		return false
+	_let_go()
+	_apply_change()
+	return true
+
+
 func _stash_held() -> void:
 	if state == null or _held_instance_id <= 0:
 		return
@@ -802,6 +798,8 @@ func _on_item_pressed(instance_id: int) -> void:
 	if _held_instance_id == instance_id:
 		_let_go()
 		return
+	if _held_instance_id > 0 and _socket_held_into(instance_id):
+		return
 	_hold(instance_id)
 
 
@@ -839,6 +837,16 @@ func _on_instance_hovered(instance_id: int) -> void:
 
 func _on_item_hovered(item_id: String) -> void:
 	_set_inspected(item_id, 0)
+
+
+func _on_socket_pressed(slot: int) -> void:
+	if state == null or _inspected_instance_id <= 0:
+		return
+	if _held_instance_id > 0:
+		_socket_held_into(_inspected_instance_id, slot)
+		return
+	if InventorySockets.unsocket(state, _inspected_instance_id, slot) != null:
+		_apply_change()
 
 
 func _on_craft_pressed(recipe_id: String) -> void:

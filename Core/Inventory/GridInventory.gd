@@ -31,6 +31,10 @@ var stash: Array[PlacedItem] = []
 
 #region Private Variables
 var _next_instance_id: int = 1
+# The stone instances that live in a host's socket, keyed by instance id. They are kept apart from
+# `placed` and `stash` on purpose: a socketed stone takes no cell and is not a free component, so
+# the grid's ownership questions must not count it twice.
+var _socketed: Dictionary = {}
 #endregion
 
 #region Lifecycle Methods
@@ -50,6 +54,7 @@ func resize(p_width: int, p_height: int) -> void:
 func clear() -> void:
 	placed.clear()
 	stash.clear()
+	_socketed.clear()
 	_next_instance_id = 1
 
 
@@ -66,7 +71,7 @@ func item_at(cell: Vector2i) -> PlacedItem:
 	return null
 
 
-## The instance with this id, in the grid or the stash, or null when there is none.
+## The instance with this id, in the grid, the stash or a stone slot, or null when there is none.
 func find(instance_id: int) -> PlacedItem:
 	for instance: PlacedItem in placed:
 		if instance.instance_id == instance_id:
@@ -74,7 +79,43 @@ func find(instance_id: int) -> PlacedItem:
 	for instance: PlacedItem in stash:
 		if instance.instance_id == instance_id:
 			return instance
+	var raw: Variant = _socketed.get(instance_id, null)
+	if raw is PlacedItem:
+		var socketed: PlacedItem = raw
+		return socketed
 	return null
+
+
+## The item `instance_id` is socketed into, or null when it is not socketed anywhere. A socketed
+## stone is owned by its host rather than by the grid, so it must never be moved or stashed on its
+## own: the host is what carries it.
+func host_of(instance_id: int) -> PlacedItem:
+	for host: PlacedItem in all_instances():
+		if slot_of(host, instance_id) >= 0:
+			return host
+	return null
+
+
+## The slot of `host` that holds `instance_id`, or -1 when it holds none.
+func slot_of(host: PlacedItem, instance_id: int) -> int:
+	if host == null or instance_id <= 0:
+		return -1
+	for slot: int in host.socket_count():
+		if host.slot_at(slot) == instance_id:
+			return slot
+	return -1
+
+
+## Every stone socketed into something in the bag, in grid then stash then slot order.
+func socketed_stones() -> Array[PlacedItem]:
+	var stones: Array[PlacedItem] = []
+	for host: PlacedItem in all_instances():
+		for slot: int in host.socket_count():
+			var raw: Variant = _socketed.get(host.slot_at(slot), null)
+			if raw is PlacedItem:
+				var stone: PlacedItem = raw
+				stones.append(stone)
+	return stones
 
 
 ## True when `offsets`, anchored at `origin`, is inside the grid and touches nothing but the
@@ -132,10 +173,11 @@ func stash_item(definition: ItemDefinition) -> PlacedItem:
 
 
 ## Moves a placed or stashed instance to `origin`. A stashed instance leaves the stash only once
-## the move succeeds, so a refused drop never loses an item.
+## the move succeeds, so a refused drop never loses an item. A socketed stone cannot be moved on
+## its own: it has to come out of the socket first.
 func move_instance(instance_id: int, origin: Vector2i, rotation: int) -> bool:
 	var instance: PlacedItem = find(instance_id)
-	if instance == null:
+	if instance == null or host_of(instance_id) != null:
 		return false
 	var offsets: Array[Vector2i] = PlacedItem.rotated_cells(instance.base_cells, rotation)
 	if not can_place_offsets(offsets, origin, instance_id):
@@ -159,6 +201,55 @@ func unplace(instance_id: int) -> PlacedItem:
 	return instance
 
 
+## Puts the loose instance `stone_id` into `host_id`'s slot and returns true when it moved. `slot`
+## is -1 to take the first empty one, which is what a drop on the item means; naming a slot is how
+## the panel lets the player choose between the overriding slot and an additive one. A stone
+## already in that slot goes back to the stash, and the stone that moved leaves the grid - a
+## socketed stone grants nothing on its own, it changes the item it sits in.
+##
+## False when the host offers no slot there, the stone is not a loose piece, or either instance is
+## missing.
+func socket_stone(host_id: int, stone_id: int, slot: int = -1) -> bool:
+	var host: PlacedItem = find(host_id)
+	var stone: PlacedItem = find(stone_id)
+	if host == null or stone == null or host_id == stone_id:
+		return false
+	if host.socket_count() <= 0 or host_of(stone_id) != null:
+		return false
+	if not (stash.has(stone) or placed.has(stone)):
+		return false
+	var target: int = host.first_open_slot() if slot < 0 else slot
+	if target < 0 or target >= host.socket_count():
+		return false
+	unsocket_stone(host_id, target)
+	placed.erase(stone)
+	stash.erase(stone)
+	stone.origin = Vector2i(-1, -1)
+	stone.rotation = 0
+	host.sockets[target] = stone_id
+	_socketed[stone_id] = stone
+	return true
+
+
+## Takes the stone out of `slot` and parks it in the stash, where it grants its own numbers again.
+## Null when the slot was already empty.
+func unsocket_stone(host_id: int, slot: int) -> PlacedItem:
+	var host: PlacedItem = find(host_id)
+	if host == null or not host.has_stone_in(slot):
+		return null
+	var stone_id: int = host.slot_at(slot)
+	var raw: Variant = _socketed.get(stone_id, null)
+	host.sockets[slot] = 0
+	_socketed.erase(stone_id)
+	if not (raw is PlacedItem):
+		return null
+	var stone: PlacedItem = raw
+	stone.origin = Vector2i(-1, -1)
+	stone.rotation = 0
+	stash.append(stone)
+	return stone
+
+
 ## The id the next built instance will carry, so a bag read back from a run checkpoint keeps
 ## numbering where it stopped instead of handing out an id a placed item already owns.
 func next_instance_id() -> int:
@@ -177,6 +268,16 @@ func restore_instance(instance: PlacedItem, is_placed: bool) -> void:
 	instance.origin = Vector2i(-1, -1)
 	instance.rotation = 0
 	stash.append(instance)
+
+
+## Puts one rebuilt stone back into `host`'s slot, where it grants nothing of its own and changes
+## the host instead. Used by the run checkpoint, which stores each socket beside the item holding it.
+func restore_socketed(host: PlacedItem, slot: int, stone: PlacedItem) -> void:
+	if host == null or stone == null or slot < 0 or slot >= host.socket_count():
+		return
+	_next_instance_id = maxi(_next_instance_id, stone.instance_id + 1)
+	host.sockets[slot] = stone.instance_id
+	_socketed[stone.instance_id] = stone
 
 
 ## Raises the id counter to `value`, so a restored bag never reuses an id whose instance was
@@ -291,19 +392,39 @@ func totals_for_scope(definitions: Dictionary, scope: String) -> Dictionary:
 		var definition: ItemDefinition = ItemDefinition.find(definitions, instance.item_id)
 		if definition == null or definition.scope != scope:
 			continue
-		for raw_key: Variant in definition.modifiers:
+		var numbers: Dictionary = StoneEffect.effective_modifiers(
+			definition, socketed_definitions(instance, definitions)
+		)
+		for raw_key: Variant in numbers:
 			var key: String = str(raw_key)
-			var amount: float = definition.modifier(key)
+			var amount: float = ModifierKeys.number(numbers[key])
 			if key.ends_with(ModifierKeys.KEY_MULTIPLIER):
 				summed[key] = ModifierKeys.number(summed.get(key, 1.0), 1.0) * amount
 			else:
 				summed[key] = ModifierKeys.number(summed.get(key, 0.0)) + amount
 	return summed
+
+
+## The definitions of the stones in `instance`'s sockets, one entry per slot and null for an empty
+## one. The shape `StoneEffect` reads: slot 0 overrides, every later slot adds.
+func socketed_definitions(instance: PlacedItem, definitions: Dictionary) -> Array[ItemDefinition]:
+	var stones: Array[ItemDefinition] = []
+	if instance == null:
+		return stones
+	for slot: int in instance.socket_count():
+		var raw: Variant = _socketed.get(instance.slot_at(slot), null)
+		if not (raw is PlacedItem):
+			stones.append(null)
+			continue
+		var stone: PlacedItem = raw
+		stones.append(ItemDefinition.find(definitions, stone.item_id))
+	return stones
 #endregion
 
 #region Private Methods
 func _make_instance(definition: ItemDefinition) -> PlacedItem:
 	var instance: PlacedItem = PlacedItem.new(_next_instance_id, definition.item_id, definition.shape.cells)
+	instance.resize_slots(definition.stone_slots)
 	_next_instance_id += 1
 	return instance
 
@@ -329,7 +450,11 @@ func _consumption_plan(definition: ItemDefinition) -> Array[PlacedItem]:
 	return plan
 
 
+# Removing an instance hands back every stone it was carrying, so a craft never eats the stones a
+# component was socketed with - they land in the tray, where the player decides what to do next.
 func _erase(instance: PlacedItem) -> void:
+	for slot: int in instance.socket_count():
+		unsocket_stone(instance.instance_id, slot)
 	placed.erase(instance)
 	stash.erase(instance)
 #endregion

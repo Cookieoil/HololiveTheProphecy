@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryWindowPlaytestTest.gd` — `class_name InventoryWindowPlaytestTest` extends `GdUnitTestSuite`
 
-`515` lines · [back to the map](../../CODEBASE_MAP.md)
+`564` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag window's own furniture through real input: the eight-by-eight grid it now draws, the chip a stashed item is lifted as and the travel home when it…
 
@@ -36,8 +36,9 @@ Public API:
 - L347-376 `test_the_piece_in_hand_is_solid_and_refuses_where_the_bag_is_full() -> void` — The piece in the hand is the item itself, drawn solid: at full opacity the slot borders underneath cannot show through it. What the landing ghost used to say in…
 - L382-410 `test_the_item_panel_brackets_its_words_with_two_pictures() -> void` — The item panel brackets its words with two pictures of the item: the item's own art at the top of the left edge, bare, and its footprint at the top of the right…
 - L416-452 `test_the_squad_bonus_lists_each_number_behind_its_icon() -> void` — The bonus fold states what the bag is worth as the numbers themselves, not as a sentence: every stat is a bare icon with its own name and signed value beside it…
-- L459-485 `test_the_stashed_starting_stone_can_be_carried_into_the_bag() -> void` — The stone a loaded run starts with sits in the stash rather than in the bag: the chip is lifted off the tray by a plain click, carried to a free group of cells…
-- L491-513 `test_the_carried_piece_glides_to_the_cell_it_is_heading_for() -> void` — The carried piece travels to the spot it is heading for instead of being written there. The frame the pointer lands on a far cell it is still where it was - the…
+- L459-486 `test_the_stashed_starting_stone_can_be_carried_into_the_bag() -> void` — A stone a loaded run starts with sits in the stash rather than in the bag: the chip is lifted off the tray by a plain click, carried to a free group of cells an…
+- L501-534 `test_a_held_stone_fills_a_socket_and_the_socket_gives_it_back() -> void` — A stone in the tray reaches a finished item's slot through the controls a player reaches: hover the item so the panel describes it, lift the stone off the tray,…
+- L540-562 `test_the_carried_piece_glides_to_the_cell_it_is_heading_for() -> void` — The carried piece travels to the spot it is heading for instead of being written there. The frame the pointer lands on a far cell it is still where it was - the…
 
 Private:
 - L53-61 `_remove_tree`
@@ -50,8 +51,9 @@ Private:
 - L129-133 `_clear_bag`
 - L138-143 `_show_bag`
 - L148-154 `_bonus_words`
+- L489-494 `_first_stashed_stone`
 
-Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, GridInventory, HudTooltipOverlay, InventoryBenchView, InventoryBinding, InventoryBonusView, InventoryGridCanvas, InventoryItemVisuals, InventoryPopup, PlacedItem, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, GridInventory, HudTooltipOverlay, InventoryBenchView, InventoryBinding, InventoryBonusView, InventoryGridCanvas, InventoryItemVisuals, InventoryPopup, ItemDefinition, PlacedItem, StoneEffect, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 
