@@ -159,6 +159,32 @@ func unplace(instance_id: int) -> PlacedItem:
 	return instance
 
 
+## The id the next built instance will carry, so a bag read back from a run checkpoint keeps
+## numbering where it stopped instead of handing out an id a placed item already owns.
+func next_instance_id() -> int:
+	return _next_instance_id
+
+
+## Puts one instance the caller rebuilt back into the bag, in the tray when `is_placed` is
+## false, and moves the id counter past it.
+func restore_instance(instance: PlacedItem, is_placed: bool) -> void:
+	if instance == null:
+		return
+	_next_instance_id = maxi(_next_instance_id, instance.instance_id + 1)
+	if is_placed:
+		placed.append(instance)
+		return
+	instance.origin = Vector2i(-1, -1)
+	instance.rotation = 0
+	stash.append(instance)
+
+
+## Raises the id counter to `value`, so a restored bag never reuses an id whose instance was
+## consumed (crafted away) before the checkpoint was taken.
+func restore_next_instance_id(value: int) -> void:
+	_next_instance_id = maxi(_next_instance_id, maxi(1, value))
+
+
 ## Every instance the bag owns, grid first.
 func all_instances() -> Array[PlacedItem]:
 	var owned: Array[PlacedItem] = []

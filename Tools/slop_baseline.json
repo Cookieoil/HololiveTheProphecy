@@ -23,7 +23,7 @@
     "Managers/GameManager.gd": 133,
     "Managers/TelemetryManager.gd": 52,
     "Managers/TelemetryUploader.gd": 38,
-    "Scenes/BattleScene/BattleScene.gd": 69,
+    "Scenes/BattleScene/BattleScene.gd": 68,
     "Scenes/BattleUnit/SpinePortrait.gd": 39,
     "Scenes/BattleUnit/UnitHealthBar.gd": 22,
     "Scenes/BattleUnit/UnitUI.gd": 35,

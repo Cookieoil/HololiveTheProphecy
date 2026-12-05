@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/BattleScene.gd` — `class_name BattleScene` extends `GameUI`
 
-`900` lines · [back to the map](../../../CODEBASE_MAP.md)
+`899` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > extends GameUI, 2 signal(s), 18 export(s), 68 function(s)
 
@@ -79,78 +79,78 @@ State:
 - L116 `_intent_cache: Dictionary[Unit, Dictionary] = {}`
 
 Public API:
-- L190-192 `on_card_played(card: Card, state: GameState) -> void`
-- L198-200 `on_cards_merged(source_a: Card, source_b: Card, result: Card, state: GameState) -> void` — Two cards in hand were fused into `result`: the hand plays the merge (the two cards drift into each other from where they were dropped, fold closed, and the mer…
-- L205-206 `flash_auto_selected_cards(cards: Array[Card], hostile: bool = false) -> void` — Cards the game selected without asking (auto_top_n / auto_highest) get a short highlight so the player can see what was picked for them. `hostile` is set when a…
-- L211-223 `show_battle_result(victory: bool) -> void` — End of battle: the turn loop is parked, so every player control is locked and the Victory / Defeat cutscene takes over the screen. Awaited by GameManager, so th…
-- L228-233 `play_unit_skill(unit: Unit, skill_index: int, rank: int = 0, lead: float = 1.0) -> void` — `lead` is the fraction of the skill animation to wait for: 1.0 for the player's own actions, lower for chained enemy turns that overlap their animations (see Ga…
-- L235-238 `play_unit_ultimate(unit: Unit) -> void`
-- L240-248 `show_message(msg: String) -> void`
-- L251-258 `show_game_state(state: GameState) -> void`
-- L261-265 `show_hand_and_resources(state: GameState) -> void`
-- L288-299 `show_enemy_intents(intents: Array[EnemyIntent]) -> void`
-- L302-306 `clear_unit_intent(unit: Unit) -> void`
-- L331-352 `get_player_action(state: GameState) -> Dictionary`
-- L355-380 `ask_pick_targets(units: Array[Unit], count: int) -> Array[Unit]`
-- L383-411 `ask_pick_cards(cards: Array[Card], count: int) -> Array[Card]`
-- L509-516 `open_settings() -> void` — Opens the options window with the current mix, exactly as the top-bar icon does. Tooling seam: the UI snapshot runner captures it without synthesising a click.
-- L522-523 `toggle_settings() -> void` — Opens the options window when it is closed and cancels out of it when it is open. The settings hotkey and the top-bar icon both land here, so the two routes can…
-- L528-529 `is_awaiting_player_action() -> bool` — True only while GameManager is parked on the player-action queue: the one window in which the keyboard may submit an action.
+- L191-193 `on_card_played(card: Card, state: GameState) -> void`
+- L199-201 `on_cards_merged(source_a: Card, source_b: Card, result: Card, state: GameState) -> void` — Two cards in hand were fused into `result`: the hand plays the merge (the two cards drift into each other from where they were dropped, fold closed, and the mer…
+- L206-207 `flash_auto_selected_cards(cards: Array[Card], hostile: bool = false) -> void` — Cards the game selected without asking (auto_top_n / auto_highest) get a short highlight so the player can see what was picked for them. `hostile` is set when a…
+- L212-224 `show_battle_result(victory: bool) -> void` — End of battle: the turn loop is parked, so every player control is locked and the Victory / Defeat cutscene takes over the screen. Awaited by GameManager, so th…
+- L229-234 `play_unit_skill(unit: Unit, skill_index: int, rank: int = 0, lead: float = 1.0) -> void` — `lead` is the fraction of the skill animation to wait for: 1.0 for the player's own actions, lower for chained enemy turns that overlap their animations (see Ga…
+- L236-239 `play_unit_ultimate(unit: Unit) -> void`
+- L241-249 `show_message(msg: String) -> void`
+- L252-259 `show_game_state(state: GameState) -> void`
+- L262-266 `show_hand_and_resources(state: GameState) -> void`
+- L289-300 `show_enemy_intents(intents: Array[EnemyIntent]) -> void`
+- L303-307 `clear_unit_intent(unit: Unit) -> void`
+- L332-353 `get_player_action(state: GameState) -> Dictionary`
+- L356-381 `ask_pick_targets(units: Array[Unit], count: int) -> Array[Unit]`
+- L384-412 `ask_pick_cards(cards: Array[Card], count: int) -> Array[Card]`
+- L510-517 `open_settings() -> void` — Opens the options window with the current mix, exactly as the top-bar icon does. Tooling seam: the UI snapshot runner captures it without synthesising a click.
+- L523-524 `toggle_settings() -> void` — Opens the options window when it is closed and cancels out of it when it is open. The settings hotkey and the top-bar icon both land here, so the two routes can…
+- L529-530 `is_awaiting_player_action() -> bool` — True only while GameManager is parked on the player-action queue: the one window in which the keyboard may submit an action.
 
 Private:
-- L134-185 `_ready`
-- L268-278 `_update_top_bar`
-- L283-285 `_setup_icon_button_hover`
-- L309-313 `_apply_cached_intents`
-- L316-328 `_apply_intent_to`
-- L417-422 `_on_merge_requested`
-- L425-430 `_on_card_dropped_on_unit`
-- L433-434 `_on_unit_clicked`
-- L437-438 `_on_ally_ultimate_requested`
-- L441-450 `_sync_overlay_units`
-- L453-457 `_highlight_target_candidates`
-- L460-467 `_get_unit_ui`
-- L470-501 `_sync_unit_row`
-- L532-538 `_setup_hotkeys`
-- L541-542 `_setup_controller`
-- L545-549 `_combat_hotkeys_active`
-- L552-558 `_setup_audio`
-- L561-585 `_setup_settings_menu`
-- L588-594 `_on_settings_button_pressed`
-- L597-599 `_on_settings_volume_changed`
-- L602-604 `_on_settings_bus_mute_toggled`
-- L607-609 `_on_settings_mute_all_toggled`
-- L612-614 `_on_settings_mute_unfocused_toggled`
-- L617-623 `_on_settings_restore_defaults`
-- L626-631 `_on_settings_accepted`
-- L634-642 `_on_settings_cancelled`
-- L645-647 `_on_settings_hotkey_bound`
-- L650-652 `_on_settings_hotkey_quick_cast_toggled`
-- L655-657 `_on_settings_hotkey_quick_cast_all`
-- L660-661 `_on_settings_hotkey_indicator_toggled`
-- L664-665 `_on_settings_hotkey_switch_on_press_toggled`
-- L678-679 `_debug_tools_allowed`
-- L682-698 `_unhandled_key_input`
-- L701-704 `_unhandled_input`
-- L709-720 `_setup_debug_menu`
-- L723-728 `_on_debug_button_pressed`
-- L732-735 `_sync_debug_toggle`
-- L738-740 `_set_debug_interactive`
-- L743-746 `_on_debug_command_requested`
-- L749-755 `_refresh_debug_menu`
-- L758-761 `_debug_state`
-- L765-779 `_debug_snapshot`
-- L785-794 `_build_debug_targets`
-- L797-802 `_debug_target_entry`
-- L812-827 `_setup_result_overlay`
-- L833-835 `_on_restart_requested`
-- L842-854 `_setup_consent_gate`
-- L860-868 `_run_consent_gate`
-- L873-879 `_setup_telemetry_uploader`
-- L884-886 `_on_game_over_drain`
-- L893-898 `_should_prompt_consent`
+- L134-186 `_ready`
+- L269-279 `_update_top_bar`
+- L284-286 `_setup_icon_button_hover`
+- L310-314 `_apply_cached_intents`
+- L317-329 `_apply_intent_to`
+- L418-423 `_on_merge_requested`
+- L426-431 `_on_card_dropped_on_unit`
+- L434-435 `_on_unit_clicked`
+- L438-439 `_on_ally_ultimate_requested`
+- L442-451 `_sync_overlay_units`
+- L454-458 `_highlight_target_candidates`
+- L461-468 `_get_unit_ui`
+- L471-502 `_sync_unit_row`
+- L533-539 `_setup_hotkeys`
+- L542-543 `_setup_controller`
+- L546-550 `_combat_hotkeys_active`
+- L553-559 `_setup_audio`
+- L562-586 `_setup_settings_menu`
+- L589-595 `_on_settings_button_pressed`
+- L598-600 `_on_settings_volume_changed`
+- L603-605 `_on_settings_bus_mute_toggled`
+- L608-610 `_on_settings_mute_all_toggled`
+- L613-615 `_on_settings_mute_unfocused_toggled`
+- L618-624 `_on_settings_restore_defaults`
+- L627-632 `_on_settings_accepted`
+- L635-643 `_on_settings_cancelled`
+- L646-648 `_on_settings_hotkey_bound`
+- L651-653 `_on_settings_hotkey_quick_cast_toggled`
+- L656-658 `_on_settings_hotkey_quick_cast_all`
+- L661-662 `_on_settings_hotkey_indicator_toggled`
+- L665-666 `_on_settings_hotkey_switch_on_press_toggled`
+- L679-680 `_debug_tools_allowed`
+- L683-699 `_unhandled_key_input`
+- L702-705 `_unhandled_input`
+- L710-721 `_setup_debug_menu`
+- L724-729 `_on_debug_button_pressed`
+- L733-736 `_sync_debug_toggle`
+- L739-741 `_set_debug_interactive`
+- L744-747 `_on_debug_command_requested`
+- L750-756 `_refresh_debug_menu`
+- L759-762 `_debug_state`
+- L766-780 `_debug_snapshot`
+- L786-795 `_build_debug_targets`
+- L798-803 `_debug_target_entry`
+- L813-828 `_setup_result_overlay`
+- L834-836 `_on_restart_requested`
+- L843-853 `_setup_consent_gate`
+- L859-867 `_run_consent_gate`
+- L872-878 `_setup_telemetry_uploader`
+- L883-885 `_on_game_over_drain`
+- L892-897 `_should_prompt_consent`
 
-Uses: AudioManager, BattleHotkeyController, BattleOverlayController, BattleResultOverlay, Card, CardIconCatalog, ControllerOptionBinding, DataLoader, DebugMenuPopup, DisplayOptionBinding, EnemyIntent, FeatureFlags, GameDatabase, GameManager, GameState, GameUI, GeneralOptionBinding, HandBar, HotkeySettings, SettingsPopup, SoundBank, StatusIconCatalog, TelemetryConsent, TelemetryConsentPopup, TelemetryUploader, TooltipIconCatalog, Unit, UnitData, UnitUI
-Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AudioSystemTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/MessageLogTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UiSnapshotTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Uses: AudioManager, BattleHotkeyController, BattleOverlayController, BattleResultOverlay, Card, CardIconCatalog, ControllerOptionBinding, DataLoader, DebugMenuPopup, DisplayOptionBinding, EnemyIntent, FeatureFlags, GameDatabase, GameManager, GameState, GameUI, GeneralOptionBinding, HandBar, HotkeySettings, RunSaveBinding, SettingsPopup, SoundBank, StatusIconCatalog, TelemetryConsent, TelemetryConsentPopup, TelemetryUploader, TooltipIconCatalog, Unit, UnitData, UnitUI
+Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AudioSystemTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/MessageLogTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UiSnapshotTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: res://Scenes/BattleUnit/UnitUI.tscn, res://Scenes/BattleScene/Assets/icon2.png, res://Scenes/BattleScene/Assets/icon.svg
 

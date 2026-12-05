@@ -20,6 +20,7 @@ constraint, a refactor that breaks it has to reopen the ADR, not silently ignore
 | [0006](0006-no-partitioning-of-the-telemetry-tables.md) | Retention bounds the telemetry store; the tables are not partitioned by `received_at` |
 | [0007](0007-session-state-is-a-tool-not-a-hook.md) | Session state is refreshed by `session_context.ps1 -Snapshot`, not an agent hook |
 | [0008](0008-no-gdscript-autoformatter.md) | GDScript style is hand-maintained; `gdformat` is not wired into the loop |
+| [0009](0009-run-save-is-a-value-snapshot.md) | A run checkpoint is a value snapshot of `GameState`, not a scene dump |
 
 ## Writing one
 
