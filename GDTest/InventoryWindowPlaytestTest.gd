@@ -175,8 +175,9 @@ func test_the_shipped_bag_is_an_eight_by_eight_grid() -> void:
 
 
 ## A stashed item is lifted as the chip it sits in, and only turns into the grid footprint once it
-## leaves the tray. The tray keeps its own chip of that item dimmed while it is in hand, so the slot
-## the piece would go back to stays on screen - what a player picks out of a slot is what they carry.
+## leaves the tray. The slot it came from is left blank while it is in hand - a ghost of the chip the
+## pointer is already carrying only doubles it - and the slot keeps its size, so the chips beside it
+## never slide under a pointer that is still dragging.
 func test_a_stash_item_is_lifted_as_a_chip_and_turns_into_the_piece_outside_the_tray() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
@@ -200,7 +201,10 @@ func test_a_stash_item_is_lifted_as_a_chip_and_turns_into_the_piece_outside_the_
 	assert_object(origin).is_not_null()
 	if origin == null:
 		return
-	assert_bool(origin.modulate.a < 1.0).is_true()
+	# The slot is still there - the tray does not reflow under a drag - and it draws nothing.
+	assert_float(origin.modulate.a).is_equal(0.0)
+	assert_int(origin.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	assert_bool(origin.size.x > 0.0).is_true()
 
 	_driver.move_to(popup.canvas.get_global_rect().get_center())
 	await _frames(2)

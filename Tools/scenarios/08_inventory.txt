@@ -18,6 +18,13 @@ shot 05_inventory_stash_preview.png
 click #StashWell
 wait 12
 shot 06_inventory_stashed.png
+click #StashItem_1
+wait 12
+hover #Cell_5_5
+wait 12
+shot 10_inventory_stash_lifted.png
+key Escape
+wait 10
 drag #StashItem_1 -> #StashWell
 wait 24
 shot 09_inventory_stash_return.png
