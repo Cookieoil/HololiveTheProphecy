@@ -59,15 +59,17 @@ const STACK_NAME: String = "PauseMenuStack"
 const CONFIRM_NAME: String = "PauseMenuConfirm"
 
 ## Geometry. The rows are one column the width of the panel, so a hand on the pointer down the
-## stack never has to travel sideways, and the card is a little wider than the column: it is an
-## answer, not a menu. Both fit the smallest logical screen the options window survives (720p at
-## the 150% UI scale the Accessibility page offers).
-const PANEL_WIDTH: float = 300.0
-const CONFIRM_WIDTH: float = 380.0
-const PANEL_PADDING: int = 16
-const ROW_SEPARATION: int = 8
-const BUTTON_SEPARATION: int = 10
-const BUTTON_HEIGHT: float = 32.0
+## stack never has to travel sideways, and both views share that width - the card is the same
+## column of answers, not a second shape. Each panel is taller than it is wide, and both fit the
+## smallest logical screen the options window survives (720p at the 150% UI scale).
+const PANEL_WIDTH: float = 320.0
+const CONFIRM_WIDTH: float = 320.0
+## The card's own height, so the question reads as the same shape as the menu it covers even
+## though its content is shorter. The column centres itself in whatever height it is given.
+const CONFIRM_HEIGHT: float = 344.0
+const PANEL_PADDING: int = 26
+const ROW_SEPARATION: int = 12
+const BUTTON_HEIGHT: float = 56.0
 const TITLE_FONT_SIZE: int = 14
 const BODY_FONT_SIZE: int = 12
 ## Square corners (0 px): the menu, the options window, the pile viewer and the display-change
@@ -224,9 +226,10 @@ func _build_ui() -> void:
 
 func _build_stack() -> Control:
 	var centre: Control = _make_centre(STACK_NAME)
-	var column: VBoxContainer = _add_frame(centre, PANEL_WIDTH)
+	var column: VBoxContainer = _add_frame(centre, PANEL_WIDTH, 0.0)
 
 	header_label = _make_title("PausedTitle", TranslationLoader.translate_key(HEADER_KEY, HEADER_TEXT))
+	header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(header_label)
 
 	resume_button = _add_row(column, "ResumeButton", RESUME_TEXT, false)
@@ -242,7 +245,7 @@ func _build_stack() -> Control:
 
 func _build_confirm() -> Control:
 	var centre: Control = _make_centre(CONFIRM_NAME)
-	var column: VBoxContainer = _add_frame(centre, CONFIRM_WIDTH)
+	var column: VBoxContainer = _add_frame(centre, CONFIRM_WIDTH, CONFIRM_HEIGHT)
 
 	confirm_label = _make_title(
 		"ConfirmTitle", TranslationLoader.translate_key(CONFIRM_TITLE_KEY, CONFIRM_TITLE_TEXT)
@@ -261,13 +264,13 @@ func _build_confirm() -> Control:
 	column.add_child(body)
 	confirm_body_label = body
 
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "Answers"
-	row.add_theme_constant_override("separation", BUTTON_SEPARATION)
-	column.add_child(row)
-	confirm_no_button = _add_row(row, "ConfirmNoButton", CONFIRM_NO_TEXT, false)
+	var answers: VBoxContainer = VBoxContainer.new()
+	answers.name = "Answers"
+	answers.add_theme_constant_override("separation", ROW_SEPARATION)
+	column.add_child(answers)
+	confirm_no_button = _add_row(answers, "ConfirmNoButton", CONFIRM_NO_TEXT, false)
 	confirm_no_button.pressed.connect(show_stack)
-	confirm_yes_button = _add_row(row, "ConfirmYesButton", CONFIRM_YES_TEXT, true)
+	confirm_yes_button = _add_row(answers, "ConfirmYesButton", CONFIRM_YES_TEXT, true)
 	confirm_yes_button.pressed.connect(func() -> void: give_up_confirmed.emit())
 	return centre
 
@@ -281,17 +284,20 @@ func _make_centre(node_name: String) -> Control:
 
 
 # The panel every HUD window wears: the debug palette's background and accent border, square
-# corners, and one padding on every edge. The column it returns is where a view puts its rows.
-func _add_frame(centre: Control, width: float) -> VBoxContainer:
+# corners, and one padding on every edge. The column it returns is where a view puts its rows; it
+# centres its content, so a view whose own content is shorter than the panel it was given sits in
+# the middle of it instead of hugging the top.
+func _add_frame(centre: Control, width: float, height: float) -> VBoxContainer:
 	var frame: PanelContainer = PanelContainer.new()
 	frame.name = "Card"
-	frame.custom_minimum_size = Vector2(width, 0.0)
+	frame.custom_minimum_size = Vector2(width, height)
 	frame.mouse_filter = Control.MOUSE_FILTER_STOP
 	frame.add_theme_stylebox_override("panel", _frame_box())
 	centre.add_child(frame)
 
 	var column: VBoxContainer = VBoxContainer.new()
 	column.name = "Column"
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", ROW_SEPARATION)
 	frame.add_child(column)
 	return column
