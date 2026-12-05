@@ -396,7 +396,9 @@ func test_an_item_changes_a_played_skills_damage() -> void:
 
 	var ctx: SkillContext = SkillContext.new(_unit("caster"), null, state)
 	await _damage_block(5).execute(ctx)
-	assert_int(target.current_hp).is_equal(22)
+	# Five from the block, three from the item sitting in the run's modifiers.
+	var lost: int = 30 - target.current_hp
+	assert_int(lost).is_equal(8)
 
 
 func test_the_same_skill_is_untouched_with_the_flag_off() -> void:
