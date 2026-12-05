@@ -48,6 +48,6 @@ Private:
 - L227-240 `_stat_tile`
 
 Uses: DebugMenuPopup, InventoryGridCanvas, ItemDefinition, ItemProcResolver, ItemShapeIcon, ModifierKeys, PlacedItem, TranslationLoader
-Used by: GDTest/InventoryPlaytestTest.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryPopup.gd
+Used by: GDTest/InventoryPlaytestTest.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleScene/Assets/icon2.png
 

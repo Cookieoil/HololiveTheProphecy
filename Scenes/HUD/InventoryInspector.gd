@@ -19,22 +19,30 @@ signal socket_pressed(slot: int)
 ## The well the panel sits in, and the floor its height is allowed to fall to. The floor is the tallest
 ## thing the panel ever draws - a two-line description, a two-line proc and an inverse-recipe line -
 ## so hovering from one item to the next never reflows the bench underneath it.
-const HEIGHT: float = 124.0
+const HEIGHT: float = 136.0
 const PADDING: int = 10
-const CELL: float = 11.0
-## The gap between the side column (shape over sockets) and the text.
+## The gap between the art, the text and the shape column.
 const COLUMN_GAP: int = 14
-## One stone socket's square. Big enough to take a click, small enough that two fit under a name.
+## The framed square the item's stand-in art sits in, on the left. Fixed, so the text column starts
+## at the same x for an item with sockets and an item without one.
+const ART_FRAME: Vector2 = Vector2(80.0, 96.0)
+const ART_SIZE: Vector2 = Vector2(64.0, 64.0)
+const ART_PAD: int = 4
+## The column on the right - the item's footprint over its stone sockets - is a fixed width for the
+## same reason the art is: two 30 px slots and the gap between them is the widest it ever gets.
+const SHAPE_CELL: float = 12.0
+const RIGHT_COLUMN_WIDTH: float = 68.0
+## One stone socket's square. Big enough to take a click, small enough that two fit beside the text.
 const SOCKET_SIZE: Vector2 = Vector2(30.0, 30.0)
 const SOCKET_GAP: int = 6
-const NAME_FONT_SIZE: int = 12
-const ROW_FONT_SIZE: int = 11
-const SMALL_FONT_SIZE: int = 10
+const NAME_FONT_SIZE: int = 13
+const ROW_FONT_SIZE: int = 12
+const SMALL_FONT_SIZE: int = 11
 ## The primary slot carries the stone's whole effect and every later slot only adds a smaller amount,
-## so the first one is drawn lit against the rest: the difference is real and the panel is the only
-## place a player can see it before spending the stone.
+## so the first one is drawn white against the muted rest: the difference is real and the panel is the
+## only place a player can see it before spending the stone.
 const SOCKET_PRIMARY_BG: Color = Color(0.13, 0.21, 0.26, 1.0)
-const SOCKET_PRIMARY_BORDER: Color = InventoryItemVisuals.OK_COLOR
+const SOCKET_PRIMARY_BORDER: Color = Color.WHITE
 const SOCKET_PRIMARY_WIDTH: int = 2
 const SOCKET_SECONDARY_BG: Color = InventoryChrome.WELL_BG
 const SOCKET_SECONDARY_BORDER: Color = InventoryChrome.WELL_BORDER
@@ -56,6 +64,8 @@ var name_label: Label
 #endregion
 
 #region Private Variables
+var _art: PanelContainer
+var _art_image: TextureRect
 var _side: VBoxContainer
 var _icon: ItemShapeIcon
 var _recipe_icons: HBoxContainer
@@ -127,24 +137,8 @@ func _build() -> void:
 	row.name = "InspectorRow"
 	row.add_theme_constant_override("separation", COLUMN_GAP)
 	add_child(row)
-	# The shape and the sockets share one column: the sockets are what an item *has*, so they belong
-	# under what it *is* rather than floating in the middle of the text, and the column that used to
-	# stand empty below a small shape now carries them.
-	var side: VBoxContainer = VBoxContainer.new()
-	side.name = "InspectorSide"
-	side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	side.add_theme_constant_override("separation", 8)
-	row.add_child(side)
-	_side = side
-	_icon = ItemShapeIcon.new()
-	_icon.name = "InspectorIcon"
-	_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	side.add_child(_icon)
-	_sockets = HBoxContainer.new()
-	_sockets.name = "InspectorSockets"
-	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
-	_sockets.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	side.add_child(_sockets)
+	_art = _art_frame()
+	row.add_child(_art)
 
 	var body: VBoxContainer = VBoxContainer.new()
 	body.name = "InspectorBody"
@@ -186,6 +180,47 @@ func _build() -> void:
 		InventoryItemVisuals.MUTED_COLOR, "InspectorEmpty"
 	)
 	body.add_child(_empty)
+
+	# The shape and the sockets share the right-hand column: the footprint says what the item is and
+	# the slots say what it takes, and keeping them together is what holds the text column still for
+	# an item with no sockets at all.
+	var side: VBoxContainer = VBoxContainer.new()
+	side.name = "InspectorSide"
+	side.custom_minimum_size = Vector2(RIGHT_COLUMN_WIDTH, 0.0)
+	side.size_flags_horizontal = Control.SIZE_SHRINK_END
+	side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	side.add_theme_constant_override("separation", SOCKET_GAP)
+	row.add_child(side)
+	_side = side
+	_icon = ItemShapeIcon.new()
+	_icon.name = "InspectorIcon"
+	_icon.size_flags_horizontal = Control.SIZE_SHRINK_END
+	side.add_child(_icon)
+	_sockets = HBoxContainer.new()
+	_sockets.name = "InspectorSockets"
+	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
+	_sockets.size_flags_horizontal = Control.SIZE_SHRINK_END
+	side.add_child(_sockets)
+
+
+func _art_frame() -> PanelContainer:
+	var frame: PanelContainer = PanelContainer.new()
+	frame.name = "InspectorArt"
+	frame.custom_minimum_size = ART_FRAME
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.add_theme_stylebox_override("panel", InventoryChrome.well_box(ART_PAD, 0, 1))
+	var art: TextureRect = TextureRect.new()
+	art.name = "InspectorArtImage"
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size = ART_SIZE
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# The art is a picture, not a target: a control that took the pointer would starve the sockets.
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(art)
+	_art_image = art
+	return frame
 #endregion
 
 
@@ -210,6 +245,7 @@ func refresh() -> void:
 	if known:
 		proc = InventoryItemVisuals.proc_text(definitions, definition, stones)
 	_side.visible = known
+	_art.visible = known
 	name_label.visible = known
 	_recipe_icons.visible = built_from
 	_description.visible = known and not definition.description.is_empty()
@@ -224,12 +260,14 @@ func refresh() -> void:
 		_swap(_stats_row, InventoryItemVisuals.stat_icon_row({}))
 		_clear(_recipe_icons)
 		_clear(_sockets)
-		_icon.setup([], CELL, InventoryChrome.WELL_BG, InventoryChrome.WELL_BORDER)
+		_icon.setup([], SHAPE_CELL, InventoryChrome.WELL_BG, InventoryChrome.WELL_BORDER)
+		_art_image.texture = null
 		return
 	name_label.text = definition.display_name
 	_description.text = definition.description
+	_art_image.texture = InventoryItemVisuals.tier_art(definition)
 	_icon.setup(
-		definition.shape.cells, CELL,
+		definition.shape.cells, SHAPE_CELL,
 		InventoryItemVisuals.fill_for(definitions, definition.item_id),
 		InventoryGridCanvas.ITEM_BORDER
 	)
