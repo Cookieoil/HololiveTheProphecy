@@ -36,9 +36,6 @@ const DROP_BORDER: Color = Color.WHITE
 const DROP_WIDTH: int = 2
 ## What the chip that is about to appear is drawn at: enough to read, plainly not there yet.
 const PREVIEW_ALPHA: float = 0.45
-## What the chip of the item in hand is drawn at: still there, plainly lifted - so the tray keeps
-## saying where the piece in the hand came from, and where it goes back to.
-const LIFTED_ALPHA: float = 0.35
 
 const KEY_EMPTY: String = "ui.inventory.stash.empty"
 const SOURCE_EMPTY: String = "Empty - every item is placed."
@@ -121,8 +118,8 @@ func chip(instance_id: int) -> Control:
 
 ## Shows or hides the chip that is about to appear. `item_id` names the piece being carried; an
 ## empty id - or `active` false - takes the preview away again. A piece already in the tray is
-## carried as its own dimmed chip (see `set_lifted`), so nothing is previewed for it: it is where
-## the drop would put it.
+## carried as its own blank slot (see `set_lifted`), so nothing is previewed for it: it is where the
+## drop would put it.
 func set_drop_preview(item_id: String, active: bool) -> void:
 	var wanted: String = item_id if active else ""
 	if _drop_item_id == wanted:
@@ -142,8 +139,8 @@ func drop_preview() -> Control:
 	return _preview
 
 
-## Dims the chip of `instance_id` while that item is the piece in hand, so the tray keeps pointing
-## at the slot it came from. 0 restores every chip.
+## Empties the slot of `instance_id` while that item is the piece in hand, so the tray never shows
+## the same item twice. 0 fills every slot again.
 func set_lifted(instance_id: int) -> void:
 	if _lifted_id == instance_id:
 		return
@@ -177,11 +174,16 @@ func _refresh_preview() -> void:
 func _chip(item_id: String, instance_id: int) -> Control:
 	var chip: PanelContainer = InventoryItemVisuals.chip_panel(state.item_definitions(), item_id)
 	chip.name = "StashItem_%d" % instance_id if instance_id > 0 else "StashChip"
-	chip.mouse_filter = Control.MOUSE_FILTER_STOP
 	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	chip.tooltip_text = InventoryItemVisuals.item_name(state.item_definitions(), item_id)
 	if instance_id > 0 and instance_id == _lifted_id:
-		chip.modulate = Color(1.0, 1.0, 1.0, LIFTED_ALPHA)
+		# The slot of the item in hand draws nothing: the player is already carrying it, and a ghost
+		# of the same chip only doubles it. It keeps its size, so the chips beside it do not slide
+		# mid-drag, and it takes no pointer, so the blank space cannot lift an item that is not there.
+		chip.modulate = Color(1.0, 1.0, 1.0, 0.0)
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	else:
+		chip.mouse_filter = Control.MOUSE_FILTER_STOP
 	chip.gui_input.connect(_on_chip_input.bind(instance_id))
 	chip.mouse_entered.connect(_on_chip_entered.bind(instance_id))
 	return chip
