@@ -69,6 +69,15 @@ var flags: Dictionary = {}
 var _flag_definitions: Dictionary = {}
 var _flag_overrides: Dictionary = {}
 
+## The modifier pipeline every combat number and combat event goes through. It is held here
+## rather than by the manager because the board is what it composes from, so the modifier list
+## can never describe a board that has moved on. See Core/Hooks/HookPipeline.gd.
+var hooks: HookPipeline = HookPipeline.new()
+## Run-level modifiers: relics, turn buffs, anything that belongs to the run rather than to a
+## unit. A unit's own modifiers - its statuses, its value modifier - are collected from the
+## board on every evaluation, so they need no entry here.
+var modifiers: Array[CombatModifier] = []
+
 
 ## Seeds the run's generator. Call before the deck is built.
 func set_run_seed(value: int) -> void:
@@ -433,6 +442,46 @@ func get_top_n_cards(n: int) -> Array[Card]:
 	for i: int in mini(n, sorted_hand.size()):
 		result.append(sorted_hand[i])
 	return result
+#endregion
+
+#region Combat Hooks
+## True when this run resolved the staged `hook_pipeline` flag on. Off is the legacy
+## arithmetic, byte for byte, so a run can be rolled back without touching the board.
+func hook_active() -> bool:
+	return FeatureFlags.is_active(flags, HookPipeline.FLAG)
+
+
+## Sends one combat number through the modifier pipeline and returns what the effect should
+## use. With no modifiers - and with the flag off - it returns `base` unchanged, so a call
+## site needs no branch of its own and the control path is exactly the old number.
+## @param kind    one of the `ModifierQuery` kind constants (DAMAGE, SHIELD, CARD_VALUE, ...)
+## @param base    the number the effect asked for
+## @param source  who is acting, when the number has an actor
+## @param target  who it lands on, when it has one
+## @param card    the card being played, when one is
+func modified_value(
+	kind: StringName,
+	base: int,
+	source: Unit = null,
+	target: Unit = null,
+	card: Card = null
+) -> int:
+	if not hook_active():
+		return base
+	var query: ModifierQuery = ModifierQuery.new(kind, base, self)
+	query.source = source
+	query.target = target
+	query.card = card
+	return hooks.evaluate(query)
+
+
+## Runs one lifecycle hook and returns the lines its observers wrote, for the caller to print.
+## `Core/` never reaches the UI, so a headless battle runs the same hooks and prints nothing.
+func dispatch_hook(event: HookEvent) -> Array[Dictionary]:
+	if not hook_active() or event == null:
+		return []
+	event.state = self
+	return hooks.dispatch(event)
 #endregion
 
 #region Helpers

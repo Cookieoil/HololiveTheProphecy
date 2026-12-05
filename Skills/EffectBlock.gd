@@ -312,10 +312,11 @@ func _deal_damage(ctx: SkillContext, targets: Array[Unit], damage: int) -> void:
 	for target: Unit in targets:
 		if target.is_dead:
 			continue
-		var hp_lost: int = target.take_damage(damage)
+		var amount: int = ctx.modified(ModifierQuery.DAMAGE, damage, target)
+		var hp_lost: int = target.take_damage(amount)
 		var caster_name: String = _color_unit(ctx.caster)
 		var target_name: String = _color_unit(target)
-		var dmg_str: String = ColorUtils.stat_value(damage)
+		var dmg_str: String = ColorUtils.stat_value(amount)
 		var lost_str: String = ColorUtils.stat_value(hp_lost)
 		var hp_str: String = ColorUtils.stat_value(target.current_hp)
 		
@@ -324,21 +325,23 @@ func _deal_damage(ctx: SkillContext, targets: Array[Unit], damage: int) -> void:
 			caster_name, dmg_str, target_name, lost_str, hp_str
 		]
 		# If the actual damage dealt (hp_lost) was different from the attempted amount, note it
-		if hp_lost != damage:
-			var attempted_str: String = ColorUtils.stat_value(damage)
+		if hp_lost != amount:
+			var attempted_str: String = ColorUtils.stat_value(amount)
 			log_msg += " [Attempted: %s]" % attempted_str
 		
 		ctx.log(log_msg)
-		EventBus.damage_dealt.emit(ctx.caster, target, damage, hp_lost)
+		EventBus.damage_dealt.emit(ctx.caster, target, amount, hp_lost)
 		if target.is_dead:
 			ctx.log(ColorUtils.colorize("%s is defeated!" % target.data.display_name, ColorUtils.COLOR_DEAD))
 			EventBus.unit_died.emit(target)
+			ctx.note_hook(HookEvent.on_unit_died(ctx.game_state, target, ctx.caster))
 
 func _gain_shield(ctx: SkillContext, targets: Array[Unit], amount: int) -> void:
 	for target: Unit in targets:
 		if target.is_dead:
 			continue
-		var gained: int = target.gain_shield(amount)
+		var granted: int = ctx.modified(ModifierQuery.SHIELD, amount, target)
+		var gained: int = target.gain_shield(granted)
 		var target_name: String = _color_unit(target)
 		var gained_str: String = ColorUtils.stat_value(gained, "shield")
 		var shield_str: String = ColorUtils.colorize(str(target.shield) + " V", ColorUtils.COLOR_SHIELD)
@@ -347,8 +350,8 @@ func _gain_shield(ctx: SkillContext, targets: Array[Unit], amount: int) -> void:
 		var log_msg: String = "%s gains %s Shield (Total: %s)" % [target_name, gained_str, shield_str]
 		
 		# Only append the attempted amount if it was modified/capped
-		if gained != amount:
-			var amt_str: String = ColorUtils.stat_value(amount, "shield")
+		if gained != granted:
+			var amt_str: String = ColorUtils.stat_value(granted, "shield")
 			log_msg += " [Attempted: %s]" % amt_str
 			
 		ctx.log(log_msg)
@@ -380,7 +383,8 @@ func _heal(ctx: SkillContext, targets: Array[Unit], amount: int) -> void:
 	for target: Unit in targets:
 		if target.is_dead:
 			continue
-		var restored: int = target.heal(amount)
+		var attempted: int = ctx.modified(ModifierQuery.HEAL, amount, target)
+		var restored: int = target.heal(attempted)
 		var caster_name: String = _color_unit(ctx.caster)
 		var target_name: String = _color_unit(target)
 		var rest_str: String = ColorUtils.stat_value(restored)
@@ -390,8 +394,8 @@ func _heal(ctx: SkillContext, targets: Array[Unit], amount: int) -> void:
 		var log_msg: String = "%s heals %s for %s (Total: %s)" % [
 			caster_name, target_name, rest_str, hp_str
 		]
-		if restored != amount:
-			var amt_str: String = ColorUtils.stat_value(amount)
+		if restored != attempted:
+			var amt_str: String = ColorUtils.stat_value(attempted)
 			log_msg += " [Attempted: %s]" % amt_str
 		
 		ctx.log(log_msg)
@@ -402,7 +406,8 @@ func _deal_true_damage(ctx: SkillContext, targets: Array[Unit], amount: int) -> 
 	for target: Unit in targets:
 		if target.is_dead:
 			continue
-		var true_damage: int = target.deal_true_damage(amount)
+		var attempted: int = ctx.modified(ModifierQuery.TRUE_DAMAGE, amount, target)
+		var true_damage: int = target.deal_true_damage(attempted)
 		var target_name: String = _color_unit(target)
 		var dmg_str: String = ColorUtils.stat_value(true_damage)
 		var hp_str: String = ColorUtils.colorize(str(target.current_hp) + " HP", ColorUtils.COLOR_HP)
@@ -411,8 +416,8 @@ func _deal_true_damage(ctx: SkillContext, targets: Array[Unit], amount: int) -> 
 		var log_msg: String = "%s loses %s health (Total: %s)" % [
 			target_name, dmg_str, hp_str
 		]
-		if true_damage != amount:
-			var amt_str: String = ColorUtils.stat_value(amount)
+		if true_damage != attempted:
+			var amt_str: String = ColorUtils.stat_value(attempted)
 			log_msg += " [Attempted: %s]" % amt_str
 		
 		ctx.log(log_msg)
@@ -420,6 +425,7 @@ func _deal_true_damage(ctx: SkillContext, targets: Array[Unit], amount: int) -> 
 			var suffix: String = " by self-damage!" if target == ctx.caster else "!"
 			ctx.log(ColorUtils.colorize("%s is defeated%s" % [target.data.display_name, suffix], ColorUtils.COLOR_DEAD))
 			EventBus.unit_died.emit(target)
+			ctx.note_hook(HookEvent.on_unit_died(ctx.game_state, target, ctx.caster))
 
 
 func _add_bonus(ctx: SkillContext, value: int) -> void:
@@ -544,7 +550,8 @@ func _discard_card(ctx: SkillContext) -> void:
 
 
 func _draw_card(ctx: SkillContext) -> void:
-	var drawn: Array[Card] = ctx.game_state.draw_n_cards(card_count)
+	var count: int = maxi(0, ctx.modified(ModifierQuery.DRAW_COUNT, card_count))
+	var drawn: Array[Card] = ctx.game_state.draw_n_cards(count)
 	for card: Card in drawn:
 		var old_var: int = card.get_effective_value()
 		var card_str: String = card.format_value(old_var)

@@ -20,6 +20,6 @@ Private:
 - L328-333 `_ready`
 
 Uses: Card, DataLoader, EnemyIntent, GameDatabase, GameManager, GameState, GameUI, TelemetrySchema, Unit, UnitData
-Used by: GDTest/DeterminismTest.gd, Tools/simulate_runs.gd
+Used by: GDTest/DeterminismTest.gd, GDTest/HookPipelineParityTest.gd, GDTest/HookPipelineTest.gd, Tools/simulate_runs.gd
 Loads: —
 
