@@ -121,6 +121,8 @@ func _input(event: InputEvent) -> void:
 func _handle_click(click: InputEventMouseButton) -> void:
 	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
+	if inventory_panel != null and inventory_panel.is_open():
+		return
 	if not _inspection.is_open():
 		_open_ally_kit_at(click.position)
 		return
@@ -156,6 +158,8 @@ func _handle_escape(key: InputEventKey) -> bool:
 
 func _handle_touch(touch: InputEventScreenTouch) -> void:
 	_finger_down = touch.pressed
+	if inventory_panel != null and inventory_panel.is_open():
+		return
 	if not _inspection.is_open():
 		return
 	if not touch.pressed:

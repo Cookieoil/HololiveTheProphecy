@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GridInventoryTest.gd` — `class_name GridInventoryTest` extends `GdUnitTestSuite`
 
-`250` lines · [back to the map](../../CODEBASE_MAP.md)
+`264` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the shared bag in `Core/Inventory/`: the footprints a shape turns into, the overlap rules that decide whether a drop is allowed, the League-shaped recipes…
 
@@ -19,23 +19,24 @@ Public API:
 - L107-113 `test_moving_an_item_releases_the_cells_it_left() -> void`
 - L116-121 `test_a_refused_move_leaves_the_item_where_it_was() -> void`
 - L124-130 `test_an_item_handed_back_to_the_stash_grants_nothing() -> void`
-- L134-143 `test_a_recipe_needs_every_component_including_duplicates() -> void`
-- L146-158 `test_crafting_consumes_the_parts_and_builds_the_upgrade() -> void`
-- L161-172 `test_a_finished_item_that_cannot_fit_goes_to_the_stash_rather_than_vanishing() -> void`
-- L175-180 `test_a_craft_the_parts_cannot_pay_for_changes_nothing() -> void`
-- L217-222 `test_a_placed_item_reaches_both_allies() -> void`
-- L225-231 `test_a_stashed_item_changes_nothing() -> void`
-- L234-240 `test_an_enemy_scoped_item_touches_the_other_side() -> void`
-- L243-248 `test_with_the_flag_off_the_bag_carries_nothing() -> void`
+- L133-144 `test_the_summary_reads_each_side_of_the_exchange_apart() -> void`
+- L148-157 `test_a_recipe_needs_every_component_including_duplicates() -> void`
+- L160-172 `test_crafting_consumes_the_parts_and_builds_the_upgrade() -> void`
+- L175-186 `test_a_finished_item_that_cannot_fit_goes_to_the_stash_rather_than_vanishing() -> void`
+- L189-194 `test_a_craft_the_parts_cannot_pay_for_changes_nothing() -> void`
+- L231-236 `test_a_placed_item_reaches_both_allies() -> void`
+- L239-245 `test_a_stashed_item_changes_nothing() -> void`
+- L248-254 `test_an_enemy_scoped_item_touches_the_other_side() -> void`
+- L257-262 `test_with_the_flag_off_the_bag_carries_nothing() -> void`
 
 Private:
 - L11-44 `_catalogue`
 - L47-48 `_bag`
 - L52-53 `_def`
-- L186-204 `_run`
-- L207-214 `_unit`
+- L200-218 `_run`
+- L221-228 `_unit`
 
-Uses: GameState, GridInventory, HookPipeline, InventoryLoadout, ItemDefinition, ItemShape, ModifierQuery, PlacedItem, Unit, UnitData
+Uses: GameState, GridInventory, HookPipeline, InventoryLoadout, ItemDefinition, ItemShape, ModifierKeys, ModifierQuery, PlacedItem, Unit, UnitData
 Used by: —
 Loads: —
 

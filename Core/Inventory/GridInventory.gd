@@ -251,10 +251,17 @@ func craft(recipe_id: String, definitions: Dictionary) -> PlacedItem:
 ## window's summary strip. Flat amounts add up and multipliers compound, exactly as the pipeline
 ## resolves them, so the strip can never promise a number the battle does not use.
 func totals(definitions: Dictionary) -> Dictionary:
+	return totals_for_scope(definitions, ItemDefinition.SCOPE_ALLIES)
+
+
+## The totals the placed items on one side of the exchange add up to. An item scoped to the
+## enemies changes the numbers the enemy side resolves, so folding it into the squad's strip would
+## read as a bonus the player never gets - which is why the window reads each side separately.
+func totals_for_scope(definitions: Dictionary, scope: String) -> Dictionary:
 	var summed: Dictionary = {}
 	for instance: PlacedItem in placed:
 		var definition: ItemDefinition = ItemDefinition.find(definitions, instance.item_id)
-		if definition == null:
+		if definition == null or definition.scope != scope:
 			continue
 		for raw_key: Variant in definition.modifiers:
 			var key: String = str(raw_key)

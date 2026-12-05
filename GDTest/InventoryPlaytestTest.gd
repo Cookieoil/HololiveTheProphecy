@@ -1,13 +1,18 @@
 class_name InventoryPlaytestTest
 extends GdUnitTestSuite
 ## Locks the player's own route through the shared bag: mount the shipped scene, put a few
-## components in the bag, then open it with a real click on the Bag button, pick an item up,
-## drop it on a cell, craft with a real click on the Craft button, and close with Escape.
+## components in the bag, then open it with a real click on the Bag button or the bag key, pick an
+## item up, tuck a component into the empty notch of an L-shaped item, rotate an item onto its own
+## cells, stash one from the tray, craft with a real click on the bench, and read the inspector back
+## after a real hover.
 ##
-## Nothing here calls `open()`, `_hold()` or `_on_craft_pressed()` directly. Every step is a real
-## `InputEvent` at the coordinate a player aims at, read back through Tools/UiInteractionDriver.gd,
-## because the question this suite answers is whether those controls can be reached at all.
+## Nothing here calls `_hold()`, `rotate_held()` or `_on_craft_pressed()` directly. Every step is a
+## real `InputEvent` at the coordinate a player aims at, read back through
+## Tools/UiInteractionDriver.gd, because the question this suite answers is whether those controls
+## can be reached at all - `interactable()` fails when an item's bounding box, a backdrop or a
+## disabled button sits over the cell the player is aiming at.
 
+#region Constants
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 ## A fixed seed, so the dealt hand is the same on every run.
 const SEED: int = 424243
@@ -22,11 +27,14 @@ const HOTKEY_PATH: String = "user://_bag_playtest_hotkeys.json"
 const CONTROLLER_PATH: String = "user://_bag_playtest_controller.json"
 const LANGUAGE_PATH: String = "user://_bag_playtest_language.json"
 const DISPLAY_DIR: String = "user://_bag_playtest_display"
+#endregion
 
+#region Private Variables
 var _scene: BattleScene
 var _driver: UiInteractionDriver
+#endregion
 
-
+#region Lifecycle Methods
 func before_test() -> void:
 	Engine.time_scale = TIME_SCALE
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DISPLAY_DIR))
@@ -40,8 +48,9 @@ func after_test() -> void:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	_remove_tree(DISPLAY_DIR)
+#endregion
 
-
+#region Private Methods
 func _remove_tree(path: String) -> void:
 	var global: String = ProjectSettings.globalize_path(path)
 	if not DirAccess.dir_exists_absolute(global):
@@ -116,6 +125,12 @@ func _bag_button(scene: Node) -> Button:
 	) as Button
 
 
+func _bag(scene: BattleScene) -> InventoryPopup:
+	return scene.battle_overlay.inventory_panel.popup
+#endregion
+
+
+#region Tests
 ## The Bag button opens the window, and Escape closes it again without leaking the press to the
 ## board behind it.
 func test_the_bag_button_opens_the_window_and_escape_closes_it() -> void:
@@ -133,12 +148,37 @@ func test_the_bag_button_opens_the_window_and_escape_closes_it() -> void:
 	assert_bool(scene.settings_popup.is_open()).is_false()
 
 
-## With the staged flag off the button is not on the bar at all, so a run that is not in the
-## experiment cannot open a bag it does not have.
+## The bag's own key opens the window and closes it again, and F1 still lands on the tester palette:
+## the two keys never claim the same press.
+func test_the_bag_key_toggles_the_window_and_f1_still_opens_the_palette() -> void:
+	var scene: BattleScene = await _open(true)
+	var binding: InventoryBinding = scene.battle_overlay.inventory_panel
+
+	_driver.press_key(KEY_I)
+	await _frames(4)
+	assert_bool(binding.is_open()).is_true()
+	assert_bool(scene.debug_menu == null or not scene.debug_menu.is_open()).is_true()
+
+	_driver.press_key(KEY_I)
+	await _frames(4)
+	assert_bool(binding.is_open()).is_false()
+
+	_driver.press_key(KEY_F1)
+	await _frames(4)
+	assert_bool(scene.debug_menu != null and scene.debug_menu.is_open()).is_true()
+	assert_bool(binding.is_open()).is_false()
+
+
+## With the staged flag off the button is not on the bar at all, and its key does nothing: a run
+## that is not in the experiment cannot open a bag it does not have.
 func test_the_button_is_absent_when_the_flag_is_off() -> void:
 	var scene: BattleScene = await _open(false)
 	var button: Button = _bag_button(scene)
 	assert_bool(button != null and button.visible).is_false()
+	assert_bool(scene.battle_overlay.inventory_panel.is_open()).is_false()
+
+	_driver.press_key(KEY_I)
+	await _frames(4)
 	assert_bool(scene.battle_overlay.inventory_panel.is_open()).is_false()
 
 
@@ -149,7 +189,7 @@ func test_an_item_can_be_picked_up_and_moved_to_another_cell() -> void:
 	var state: GameState = scene.game_manager.state
 	var shard: PlacedItem = state.grant_item("whetstone")
 	assert_object(shard).is_not_null()
-	var popup: InventoryPopup = scene.battle_overlay.inventory_panel.popup
+	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
 	assert_bool(popup.is_open()).is_true()
 	await _frames(4)
@@ -163,6 +203,82 @@ func test_an_item_can_be_picked_up_and_moved_to_another_cell() -> void:
 	assert_int(popup.held_instance_id()).is_equal(0)
 
 
+## An L-shaped item leaves a notch that a one-cell item fits in. The click lands on the cell the
+## notch sits in, which a bounding-box item panel would have swallowed as "pick the L up again".
+func test_a_component_tucks_into_the_notch_of_an_l_shaped_item() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = scene.game_manager.state
+	var clasp: PlacedItem = state.grant_item("warding_clasp")
+	assert_object(clasp).is_not_null()
+	var shard: PlacedItem = state.grant_item("whetstone")
+	assert_object(shard).is_not_null()
+	var notch: Vector2i = Vector2i(1, 0)
+	assert_object(state.inventory.item_at(notch)).is_same(shard)
+
+	var popup: InventoryPopup = _bag(scene)
+	await _click(_bag_button(scene))
+	await _frames(4)
+	# Out of the notch first, so the click back into it is the one under test.
+	await _click(popup.canvas.item_control(shard.instance_id))
+	await _click(popup.canvas.cell_control(Vector2i(4, 4)))
+	assert_object(state.inventory.item_at(Vector2i(4, 4))).is_same(shard)
+
+	await _click(popup.canvas.item_control(shard.instance_id))
+	await _click(popup.canvas.cell_control(notch))
+	assert_object(state.inventory.item_at(notch)).is_same(shard)
+	assert_int(clasp.cells().size()).is_equal(3)
+
+
+## Rotating the item in hand and dropping it back on the cells it already covers: the held item's
+## own tiles have to stop taking the press, or the same click would only pick it up again.
+func test_a_held_item_can_be_rotated_and_dropped_on_its_own_cells() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = scene.game_manager.state
+	var buckler: PlacedItem = state.grant_item("buckler")
+	assert_object(buckler).is_not_null()
+	assert_vector(buckler.origin).is_equal(Vector2i(0, 0))
+	assert_int(buckler.rotation).is_equal(0)
+
+	var popup: InventoryPopup = _bag(scene)
+	await _click(_bag_button(scene))
+	await _frames(4)
+	await _click(popup.canvas.item_control(buckler.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(buckler.instance_id)
+
+	_driver.press_key(KEY_R)
+	await _frames(2)
+	await _click(popup.canvas.cell_control(Vector2i(0, 0)))
+	assert_int(buckler.rotation).is_equal(1)
+	assert_vector(buckler.origin).is_equal(Vector2i(0, 0))
+	assert_object(state.inventory.item_at(Vector2i(1, 0))).is_same(buckler)
+	assert_object(state.inventory.item_at(Vector2i(0, 1))).is_null()
+
+
+## A click on the tray parks the item in hand in the stash, where it grants nothing, and its chip
+## picks it straight back up.
+func test_a_placed_item_can_be_stashed_from_the_tray() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = scene.game_manager.state
+	var shard: PlacedItem = state.grant_item("whetstone")
+	assert_object(shard).is_not_null()
+	var popup: InventoryPopup = _bag(scene)
+	await _click(_bag_button(scene))
+	await _frames(4)
+	await _click(popup.canvas.item_control(shard.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(shard.instance_id)
+
+	await _click(popup.stash_well)
+	assert_int(state.inventory.placed.size()).is_equal(0)
+	assert_int(state.inventory.stash.size()).is_equal(1)
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+	await _click(popup.stash_control(shard.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(shard.instance_id)
+	await _click(popup.canvas.cell_control(Vector2i(2, 2)))
+	assert_object(state.inventory.item_at(Vector2i(2, 2))).is_same(shard)
+	assert_int(state.inventory.stash.size()).is_equal(0)
+
+
 ## Two components and a banner are enough to craft a warblade, and the button that does it is a
 ## real button in a real list.
 func test_a_recipe_is_crafted_from_the_bench() -> void:
@@ -171,11 +287,33 @@ func test_a_recipe_is_crafted_from_the_bench() -> void:
 	state.grant_item("whetstone")
 	state.grant_item("whetstone")
 	state.grant_item("banner")
-	var popup: InventoryPopup = scene.battle_overlay.inventory_panel.popup
+	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
 	await _frames(4)
 
-	var craft_button: Button = popup.craft_list.get_node_or_null("Craft_warblade/CraftButton_warblade") as Button
-	await _click(craft_button)
+	await _click(popup.bench_view().craft_button("warblade"))
 	assert_int(state.inventory.owned_count("warblade")).is_equal(1)
 	assert_int(state.inventory.owned_count("whetstone")).is_equal(0)
+
+
+## The inspector follows the pointer: hovering a placed item's tile names it and states its bonus,
+## and hovering a stash chip moves the panel to that item.
+func test_hovering_an_item_fills_the_inspector() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = scene.game_manager.state
+	var shard: PlacedItem = state.grant_item("whetstone")
+	var stashed: PlacedItem = state.inventory.stash_item(state.item_definition("salve"))
+	assert_object(stashed).is_not_null()
+	var popup: InventoryPopup = _bag(scene)
+	await _click(_bag_button(scene))
+	await _frames(4)
+
+	_driver.hover_control(popup.canvas.item_control(shard.instance_id))
+	await _frames(2)
+	assert_str(popup.inspected_item_id()).is_equal("whetstone")
+	assert_str(popup.inspector_name_label.text).is_equal(state.item_definition("whetstone").display_name)
+
+	_driver.hover_control(popup.stash_control(stashed.instance_id))
+	await _frames(2)
+	assert_str(popup.inspected_item_id()).is_equal("salve")
+#endregion

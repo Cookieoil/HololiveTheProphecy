@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/DebugMenuPopup.gd` — `class_name DebugMenuPopup` extends `PanelContainer`
 
-`833` lines · [back to the map](../../../CODEBASE_MAP.md)
+`842` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Tester-only tool palette for the battle scene. Every button here is a *request*: it emits `debug_command_requested` upward and the turn loop performs the mutati…
 
@@ -130,23 +130,24 @@ Private:
 - L657-658 `_make_section`
 - L661-666 `_make_row`
 - L670-678 `_make_gated_button`
-- L681-682 `_make_button`
-- L685-692 `_make_tool_button`
-- L695-716 `_display_text`
-- L719-720 `_make_unit_button`
-- L723-727 `_current_target_args`
-- L732-746 `_rebuild_targets`
-- L751-766 `_snap_int`
-- L769-777 `_snap_float`
-- L780-785 `_snap_vec`
-- L792-799 `_on_header_gui_input`
-- L802-803 `_on_close_pressed`
-- L806-807 `_on_action_pressed`
-- L810-811 `_on_display_tool_pressed`
-- L816-822 `_on_unit_action_pressed`
-- L825-829 `_on_spawn_custom_pressed`
+- L681-684 `_make_button`
+- L687-691 `_button_name`
+- L694-701 `_make_tool_button`
+- L704-725 `_display_text`
+- L728-729 `_make_unit_button`
+- L732-736 `_current_target_args`
+- L741-755 `_rebuild_targets`
+- L760-775 `_snap_int`
+- L778-786 `_snap_float`
+- L789-794 `_snap_vec`
+- L801-808 `_on_header_gui_input`
+- L811-812 `_on_close_pressed`
+- L815-816 `_on_action_pressed`
+- L819-820 `_on_display_tool_pressed`
+- L825-831 `_on_unit_action_pressed`
+- L834-838 `_on_spawn_custom_pressed`
 
 Uses: HudOptionsChrome
-Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 

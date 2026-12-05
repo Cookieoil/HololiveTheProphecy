@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Inventory/GridInventory.gd` — `class_name GridInventory` extends `RefCounted`
 
-`301` lines · [back to the map](../../../CODEBASE_MAP.md)
+`308` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The squad's shared bag: a fixed grid every placed item sits in, plus a stash for the items that do not fit yet. Sharing is the point. An item that is *placed* c…
 
@@ -39,13 +39,14 @@ Public API:
 - L203-207 `can_craft(recipe_id: String, definitions: Dictionary) -> bool` — True when every component of `recipe_id` is in the bag.
 - L212-220 `craftable(definitions: Dictionary) -> PackedStringArray` — Every recipe in `definitions` whose components are all in the bag, sorted by id so the window and a test list them the same way.
 - L228-247 `craft(recipe_id: String, definitions: Dictionary) -> PlacedItem` — Consumes `recipe_id`'s components and builds it, landing the finished item where the first consumed component sat - so the upgrade grows out of the hole the par…
-- L253-266 `totals(definitions: Dictionary) -> Dictionary` — The totals every placed item adds to the squad, keyed by the modifier vocabulary, for the window's summary strip. Flat amounts add up and multipliers compound,…
+- L253-254 `totals(definitions: Dictionary) -> Dictionary` — The totals every placed item adds to the squad, keyed by the modifier vocabulary, for the window's summary strip. Flat amounts add up and multipliers compound,…
+- L260-273 `totals_for_scope(definitions: Dictionary, scope: String) -> Dictionary` — The totals the placed items on one side of the exchange add up to. An item scoped to the enemies changes the numbers the enemy side resolves, so folding it into…
 
 Private:
 - L35-36 `_init`
-- L270-273 `_make_instance`
-- L278-294 `_consumption_plan`
-- L297-299 `_erase`
+- L277-280 `_make_instance`
+- L285-301 `_consumption_plan`
+- L304-306 `_erase`
 
 Uses: ItemDefinition, ModifierKeys, PlacedItem
 Used by: Core/GameState.gd, Core/Hooks/InventoryLoadout.gd, GDTest/GridInventoryTest.gd, Scenes/HUD/InventoryGridCanvas.gd, Tools/ItemRules.gd

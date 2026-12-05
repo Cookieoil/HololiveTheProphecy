@@ -128,6 +128,20 @@ func test_an_item_handed_back_to_the_stash_grants_nothing() -> void:
 	assert_object(bag.unplace(shard.instance_id)).is_same(shard)
 	assert_bool(shard.is_placed()).is_false()
 	assert_bool(bag.totals(catalogue).is_empty()).is_true()
+
+
+func test_the_summary_reads_each_side_of_the_exchange_apart() -> void:
+	var catalogue: Dictionary = _catalogue()
+	var bag: GridInventory = _bag()
+	bag.place(_def(catalogue, "shard"), Vector2i(0, 0))
+	bag.place(_def(catalogue, "crown"), Vector2i(1, 0))
+	var allies: Dictionary = bag.totals_for_scope(catalogue, ItemDefinition.SCOPE_ALLIES)
+	var enemies: Dictionary = bag.totals_for_scope(catalogue, ItemDefinition.SCOPE_ENEMIES)
+	assert_float(ModifierKeys.number(allies.get("damage_dealt_flat", 0.0))).is_equal(1.0)
+	assert_bool(allies.has("damage_dealt_multiplier")).is_false()
+	assert_float(ModifierKeys.number(enemies.get("damage_dealt_multiplier", 0.0))).is_equal(0.5)
+	assert_bool(enemies.has("damage_dealt_flat")).is_false()
+	assert_float(ModifierKeys.number(bag.totals(catalogue).get("damage_dealt_flat", 0.0))).is_equal(1.0)
 #endregion
 
 #region Crafting

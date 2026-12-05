@@ -679,7 +679,16 @@ func _make_gated_button(label: String, on_press: Callable) -> Button:
 
 
 func _make_button(label: String, command: String, args: Dictionary = {}) -> Button:
-	return _make_gated_button(label, _on_action_pressed.bind(command, args))
+	var button: Button = _make_gated_button(label, _on_action_pressed.bind(command, args))
+	button.name = _button_name(label, command, args)
+	return button
+
+
+func _button_name(label: String, command: String, args: Dictionary) -> String:
+	if command == CMD_GRANT_ITEM:
+		var item_id: String = str(args.get("item_id", ""))
+		return "Grant" + item_id.capitalize().replace("_", "").replace(" ", "")
+	return label.replace("+", "Plus").replace(" ", "").replace(".", "").replace("%", "")
 
 
 func _make_tool_button(label: String, command: String, args: Dictionary = {}) -> Button:

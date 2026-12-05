@@ -1,0 +1,262 @@
+class_name InventoryBenchView
+extends VBoxContainer
+## The crafting bench: one card per recipe, the ones the bag already pays for first.
+##
+## Split out of the bag window because the list is where most of the rule lives - what is
+## craftable, which parts are short, and what order those two are read in - and the window is
+## already the part that owns the grid, the stash and the inspector.
+##
+## Read-only towards the run: it says what it would build and emits `craft_requested`, and the
+## window is what calls down into `GameState`, exactly like every other view in this UI.
+
+#region Signals
+## The player pressed a recipe's Craft button. Nothing has been built yet.
+signal craft_requested(recipe_id: String)
+## The pointer entered a recipe card, so the window can describe that item.
+signal item_hovered(item_id: String)
+#endregion
+
+#region Constants
+const NAME_FONT_SIZE: int = 12
+const SMALL_FONT_SIZE: int = 10
+const ROW_SEPARATION: int = 8
+const CARD_GAP: int = 6
+const BORDER_WIDTH: int = 2
+const CORNER_RADIUS: int = 0
+const RECIPE_CELL: float = 6.0
+const CARD_BG: Color = Color(0.105, 0.135, 0.185, 1.0)
+const CARD_BG_READY: Color = Color(0.125, 0.205, 0.215, 1.0)
+const CARD_BORDER_READY: Color = Color(0.34, 0.62, 0.80, 0.9)
+const CARD_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)
+
+const KEY_TITLE: String = "ui.inventory.craft.title"
+const SOURCE_TITLE: String = "CRAFTING (%d ready)"
+const KEY_ACTION: String = "ui.inventory.craft.action"
+const SOURCE_ACTION: String = "Craft"
+const KEY_EMPTY: String = "ui.inventory.craft.empty"
+const SOURCE_EMPTY: String = "No recipes yet - the bag has no finished item to build."
+const KEY_BUILT_FROM: String = "ui.inventory.inspect.built_from"
+const SOURCE_BUILT_FROM: String = "Built from %s"
+#endregion
+
+#region Public Variables
+## The run whose bag is being read. Set by `setup`.
+var state: GameState
+#endregion
+
+#region Lifecycle Methods
+func _init() -> void:
+	name = "InventoryBenchView"
+	add_theme_constant_override("separation", CARD_GAP)
+#endregion
+
+#region Public Methods
+## Binds the bench to `run` and draws its cards.
+func setup(run: GameState) -> void:
+	state = run
+	refresh()
+
+
+## The band title, with how many recipes the bag already pays for.
+func title_text() -> String:
+	return InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE) % _ready_count()
+
+
+## The recipes as drawn, top to bottom, so a test can read the order back.
+func recipe_ids() -> PackedStringArray:
+	var ids: PackedStringArray = PackedStringArray()
+	for entry: Dictionary in _rows():
+		ids.append(str(entry.get("id", "")))
+	return ids
+
+
+## The Craft button of one recipe, so tooling can press the real one instead of calling the handler.
+func craft_button(recipe_id: String) -> Button:
+	var card: Node = get_node_or_null("Craft_%s" % recipe_id)
+	if card == null:
+		return null
+	return card.get_node_or_null("Row/CraftButton_%s" % recipe_id) as Button
+
+
+## Redraws every card from the run's bag.
+func refresh() -> void:
+	_clear_children()
+	if state == null:
+		return
+	var rows: Array[Dictionary] = _rows()
+	if rows.is_empty():
+		add_child(InventoryItemVisuals.wrapped_label(
+			InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), SMALL_FONT_SIZE,
+			InventoryItemVisuals.MUTED_COLOR, "BenchEmpty"
+		))
+		return
+	for entry: Dictionary in rows:
+		add_child(_card(entry))
+#endregion
+
+#region Private Methods
+func _ready_count() -> int:
+	if state == null:
+		return 0
+	var ready: int = 0
+	for entry: Dictionary in _rows():
+		if _missing_of(entry).is_empty():
+			ready += 1
+	return ready
+
+
+func _rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if state == null:
+		return rows
+	var definitions: Dictionary = state.item_definitions()
+	for raw_id: Variant in definitions.keys():
+		var definition: ItemDefinition = state.item_definition(str(raw_id))
+		if definition == null or definition.recipe.is_empty():
+			continue
+		var missing: PackedStringArray = state.inventory.missing_components(definition.item_id, definitions)
+		rows.append({"definition": definition, "missing": missing, "id": definition.item_id})
+	rows.sort_custom(_sorts_before)
+	return rows
+
+
+# Ready first, then the recipe that needs the fewest parts, then by name: the list answers "what
+# can I build now" at its top and "what am I closest to" right under it.
+func _sorts_before(a: Dictionary, b: Dictionary) -> bool:
+	var left: PackedStringArray = _missing_of(a)
+	var right: PackedStringArray = _missing_of(b)
+	if left.size() != right.size():
+		return left.size() < right.size()
+	return str(a.get("id", "")) < str(b.get("id", ""))
+
+
+func _missing_of(entry: Dictionary) -> PackedStringArray:
+	var raw: Variant = entry.get("missing", null)
+	if raw is PackedStringArray:
+		var missing: PackedStringArray = raw
+		return missing
+	return PackedStringArray()
+
+
+func _definition_of(entry: Dictionary) -> ItemDefinition:
+	var raw: Variant = entry.get("definition", null)
+	if raw is ItemDefinition:
+		var definition: ItemDefinition = raw
+		return definition
+	return null
+
+
+func _card(entry: Dictionary) -> Control:
+	var definition: ItemDefinition = _definition_of(entry)
+	if definition == null:
+		return null
+	var missing: PackedStringArray = _missing_of(entry)
+	var ready: bool = missing.is_empty()
+	var card: PanelContainer = PanelContainer.new()
+	card.name = "Craft_%s" % definition.item_id
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.add_theme_stylebox_override("panel", _card_box(ready))
+	card.mouse_entered.connect(_on_card_hovered.bind(definition.item_id))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "Row"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", ROW_SEPARATION)
+	card.add_child(row)
+	row.add_child(InventoryItemVisuals.shape_icon(state.item_definitions(), definition.item_id, RECIPE_CELL))
+	row.add_child(_card_text(definition, missing))
+	row.add_child(_craft_button(definition, ready))
+	return card
+
+
+func _card_text(definition: ItemDefinition, missing: PackedStringArray) -> Control:
+	var text: VBoxContainer = VBoxContainer.new()
+	text.name = "Text"
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation", 2)
+	var title: HBoxContainer = HBoxContainer.new()
+	title.name = "Title"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_theme_constant_override("separation", 6)
+	title.add_child(InventoryItemVisuals.label(
+		definition.display_name, NAME_FONT_SIZE, DebugMenuPopup.READOUT_COLOR
+	))
+	title.add_child(InventoryItemVisuals.badge(
+		InventoryItemVisuals.tier_text(definition), InventoryItemVisuals.TITLE_COLOR, SMALL_FONT_SIZE
+	))
+	text.add_child(title)
+	text.add_child(InventoryItemVisuals.wrapped_label(
+		InventoryItemVisuals.definition_stats(definition), SMALL_FONT_SIZE,
+		InventoryItemVisuals.MUTED_COLOR, "Stats"
+	))
+	text.add_child(_ingredient_row(definition, missing))
+	return text
+
+
+# Owned against needed, one pill per ingredient, coloured by whether the bag already pays for it: a
+# recipe that cannot be built has to say which part is short, not merely look disabled.
+func _ingredient_row(definition: ItemDefinition, missing: PackedStringArray) -> Control:
+	var flow: HFlowContainer = HFlowContainer.new()
+	flow.name = "Ingredients"
+	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flow.add_theme_constant_override("h_separation", ROW_SEPARATION)
+	var needed: Dictionary = InventoryItemVisuals.required_counts(definition.recipe)
+	var keys: Array = needed.keys()
+	keys.sort()
+	for raw_key: Variant in keys:
+		var ingredient: String = str(raw_key)
+		var wanted: int = ModifierKeys.count(needed[raw_key])
+		var owned: int = state.inventory.owned_count(ingredient)
+		flow.add_child(InventoryItemVisuals.label(
+			"%s %d/%d" % [InventoryItemVisuals.item_name(state.item_definitions(), ingredient),
+				mini(owned, wanted), wanted],
+			SMALL_FONT_SIZE,
+			InventoryItemVisuals.SHORT_COLOR if missing.has(ingredient) else InventoryItemVisuals.OK_COLOR
+		))
+	return flow
+
+
+func _craft_button(definition: ItemDefinition, ready: bool) -> Button:
+	var button: Button = Button.new()
+	button.name = "CraftButton_%s" % definition.item_id
+	button.text = InventoryItemVisuals.copy(KEY_ACTION, SOURCE_ACTION)
+	button.disabled = not ready
+	button.focus_mode = Control.FOCUS_NONE
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if ready else Control.CURSOR_ARROW
+	button.pressed.connect(_on_craft_pressed.bind(definition.item_id))
+	return button
+
+
+# A card wears the accent down its leading edge once every part is in the bag, so the list reads as
+# "these are the ones you can build" before a single button is read.
+func _card_box(ready: bool) -> StyleBoxFlat:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = CARD_BG_READY if ready else CARD_BG
+	box.border_color = CARD_BORDER_READY if ready else CARD_BORDER
+	box.border_width_left = BORDER_WIDTH if ready else 1
+	box.border_width_right = 1
+	box.border_width_top = 1
+	box.border_width_bottom = 1
+	box.set_corner_radius_all(CORNER_RADIUS)
+	box.content_margin_left = float(ROW_SEPARATION)
+	box.content_margin_right = float(ROW_SEPARATION)
+	box.content_margin_top = 6.0
+	box.content_margin_bottom = 6.0
+	return box
+
+
+func _clear_children() -> void:
+	for child: Node in get_children():
+		remove_child(child)
+		child.queue_free()
+#endregion
+
+#region Signal Handlers
+func _on_craft_pressed(recipe_id: String) -> void:
+	craft_requested.emit(recipe_id)
+
+
+func _on_card_hovered(item_id: String) -> void:
+	item_hovered.emit(item_id)
+#endregion

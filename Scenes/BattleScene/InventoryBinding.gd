@@ -7,7 +7,8 @@ extends RefCounted
 ## flag is off: the rollback is one JSON edit, not a scene edit.
 ##
 ## Split out of the scene for the same reason the pile viewer and the options bindings are: this
-## half needs the scene only for its flags, its top bar and its canvas.
+## half needs the scene only for its flags, its top bar and its canvas. The window itself is
+## `Scenes/HUD/InventoryPopup.gd`; this file is the seam between it and the bar.
 
 #region Constants
 ## Staged flag that bounds the window (Data/json/features.json).
@@ -19,11 +20,16 @@ const POPUP_NAME: String = "InventoryPopup"
 ## Where the button goes: the bar's right group, before Convert, End Turn and Settings.
 const BUTTON_PARENT_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup"
 const BUTTON_NAME: String = "InventoryButton"
-const BUTTON_SIZE: Vector2 = Vector2(28.0, 28.0)
+const BUTTON_SIZE: Vector2 = Vector2(30.0, 28.0)
+const BUTTON_TEXT: String = "BAG"
+const BUTTON_FONT_SIZE: int = 10
 ## A slight white tint while the pointer is on the button - the same neutral lift the bar's icon
 ## buttons wear.
 const HOVER_TINT: Color = Color(1.25, 1.25, 1.25, 1.0)
-const BUTTON_TOOLTIP: String = "Bag\nThe squad's shared inventory. Placed items buff every ally."
+## The tooltip names the bag and the key that opens it. The key half is filled in from the live
+## binding by the scene, so a rebind never leaves the button claiming a key that is gone.
+const KEY_BUTTON_TOOLTIP: String = "ui.inventory.button.tooltip"
+const SOURCE_BUTTON_TOOLTIP: String = "Bag - %s\nThe squad's shared inventory. Placed items buff every ally."
 #endregion
 
 #region Public Variables
@@ -37,6 +43,7 @@ var game_manager: GameManager
 
 #region Private Variables
 var _root: Node
+var _hotkey: String = ""
 #endregion
 
 #region Lifecycle Methods
@@ -71,6 +78,14 @@ func open() -> bool:
 	return true
 
 
+## Opens the shared bag when it is closed and closes it when it is open. The Bag button and the bag
+## hotkey both land here, so the two routes can never disagree about the window's state.
+func toggle() -> void:
+	if open():
+		return
+	close_if_open()
+
+
 ## Closes the window when it is open. True when there was one to close, so the scene can spend an
 ## Escape on it instead of passing it on to the board.
 func close_if_open() -> bool:
@@ -90,8 +105,16 @@ func is_open() -> bool:
 func refresh(state: GameState) -> void:
 	var active: bool = state != null and _active(state)
 	_apply_interaction(active)
+	_apply_tooltip()
 	if popup != null and popup.is_open() and state != null:
 		popup.refresh()
+
+
+## Re-titles the button's tooltip from the live binding, so the icon names the key that opens the
+## same window. The scene calls this whenever the bindings change.
+func set_hotkey_label(hotkey: String) -> void:
+	_hotkey = hotkey
+	_apply_tooltip()
 #endregion
 
 #region Private Methods
@@ -106,18 +129,37 @@ func _build_button() -> Button:
 	var added: Button = Button.new()
 	added.name = BUTTON_NAME
 	added.custom_minimum_size = BUTTON_SIZE
-	added.tooltip_text = BUTTON_TOOLTIP
+	added.text = BUTTON_TEXT
 	added.focus_mode = Control.FOCUS_NONE
-	added.text = "BAG"
-	added.add_theme_font_size_override("font_size", 10)
+	added.add_theme_font_size_override("font_size", BUTTON_FONT_SIZE)
 	added.mouse_filter = Control.MOUSE_FILTER_STOP
+	added.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	added.pressed.connect(_on_button_pressed)
 	added.mouse_entered.connect(_on_button_hovered.bind(true))
 	added.mouse_exited.connect(_on_button_hovered.bind(false))
 	var group: HBoxContainer = bar
 	group.add_child(added)
 	group.move_child(added, 0)
+	_apply_tooltip()
 	return added
+
+
+func _apply_tooltip() -> void:
+	if button == null or not is_instance_valid(button):
+		return
+	# The scene owns the bindings, so the key is read from it when the tooltip is drawn rather than
+	# pushed at the binding from a handler that would have to exist for every rebind.
+	if _root != null and is_instance_valid(_root) and ("hotkey_settings" in _root):
+		var raw: Variant = _root.get("hotkey_settings")
+		if raw is HotkeySettings:
+			var settings: HotkeySettings = raw
+			if settings.is_bound(HotkeySettings.ACTION_BAG):
+				_hotkey = HotkeySettings.format_keycode(settings.get_key(HotkeySettings.ACTION_BAG))
+	var marked_up: String = TranslationLoader.translate_key(KEY_BUTTON_TOOLTIP, SOURCE_BUTTON_TOOLTIP)
+	if _hotkey.is_empty():
+		button.tooltip_text = BUTTON_TEXT
+		return
+	button.tooltip_text = marked_up % _hotkey
 
 
 func _active(state: GameState) -> bool:
@@ -154,6 +196,8 @@ func _on_button_pressed() -> void:
 func _on_button_hovered(hovered: bool) -> void:
 	if button == null or not is_instance_valid(button) or not button.visible:
 		return
+	if hovered:
+		_apply_tooltip()
 	button.modulate = HOVER_TINT if hovered else Color.WHITE
 
 

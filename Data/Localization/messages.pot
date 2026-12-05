@@ -415,20 +415,26 @@ msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.craft"
-msgid "CRAFTING"
+msgctxt "ui.inventory.craft.action"
+msgid "Craft"
 msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.craft.action"
-msgid "Craft"
+msgctxt "ui.inventory.craft.empty"
+msgid "No recipes yet - the bag has no finished item to build."
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %s
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.craft.need"
 msgid "needs %s"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.craft.title"
+msgid "CRAFTING (%d ready)"
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %s
@@ -458,13 +464,77 @@ msgstr ""
 #. Interface label. Keep these tokens unchanged: %s
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.holding"
-msgid "Holding %s - click a cell to place it, R to rotate, Escape to let go."
+msgid ""
+"Holding %s - click a cell to place it, right click or R to rotate, Escape to"
+" let go."
 msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.idle"
 msgid "Click an item to pick it up, or craft one below."
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %s
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.inspect.built_from"
+msgid "Built from %s"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.inspect.empty"
+msgid ""
+"Point at an item - in the bag, the stash or the bench - to read what it does"
+"."
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %s
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.inspect.used_in"
+msgid "Used in %s"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.rotate"
+msgid "Rotate"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.rotate.hint"
+msgid "Turn the item in hand a quarter clockwise (R, or a right click on a cell)."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.scope.allies"
+msgid "Allies"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.scope.enemies"
+msgid "Enemies"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.section.bag"
+msgid "ACTIVE BAG"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.section.bonus"
+msgid "SQUAD BONUS"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.section.inspect"
+msgid "ITEM"
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %d
@@ -477,6 +547,12 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.stash.empty"
 msgid "Empty - every item is placed."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.stash.hint"
+msgid "Click an item to pick it up"
 msgstr ""
 
 #. Interface label.
@@ -506,13 +582,31 @@ msgstr ""
 #. Interface label. Keep these tokens unchanged: %s
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.summary"
-msgid "Squad bonus: %s"
+msgid "Placed items: %s"
 msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.summary.empty"
-msgid "Squad bonus: none - place an item."
+msgid "Placed items: none - place one to share its bonus."
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %s
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.summary.enemies"
+msgid "Enemy side: %s"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.tier.component"
+msgid "Component"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.tier.finished"
+msgid "Finished"
 msgstr ""
 
 #. Interface label.

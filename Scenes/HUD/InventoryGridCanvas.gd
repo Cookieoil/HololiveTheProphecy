@@ -1,12 +1,13 @@
 class_name InventoryGridCanvas
 extends Control
-## The drawn half of the shared bag: one cell per grid square, one panel per placed item, and a
-## green/red preview of where the item in hand would land.
+## The drawn half of the shared bag: one cell per grid square, one tile per occupied cell of every
+## placed item, and a green/red preview of where the item in hand would land.
 ##
-## Cells carry the input rather than the items where they overlap an empty square: a click on a
-## cell is "put it here" and a click on an item is "pick this one up", which is the two gestures a
-## packing puzzle needs. The item panels sit above the cells for that reason, and the preview sits
-## above both and ignores the pointer.
+## An item is drawn as its own cells rather than as the box around them, so an L, a T or a Z reads
+## as that shape and the gaps inside it stay free: a one-cell item can be tucked into the notch of
+## an L, which is the packing decision the whole window exists for. Every tile carries the input
+## it covers - a click on a tile picks that item up, a click on a bare cell drops the item in hand
+## - and the preview sits above both and ignores the pointer.
 ##
 ## View-only: it reads a `GridInventory` and emits what the player did. Nothing here mutates the
 ## bag, so the window stays the one place that decides what a click means.
@@ -20,12 +21,14 @@ signal cell_hovered(cell: Vector2i)
 signal item_pressed(instance_id: int)
 ## A placed item was right-clicked, so the window can hand it back to the stash.
 signal item_alt_pressed(instance_id: int)
+## The pointer entered one of a placed item's tiles, so the window can describe it.
+signal item_hovered(instance_id: int)
 ## The pointer was over the grid and asked for a rotation.
 signal rotate_requested()
 #endregion
 
 #region Constants
-const CELL_SIZE: float = 54.0
+const CELL_SIZE: float = 56.0
 const CELL_GAP: float = 3.0
 const CELL_BG: Color = Color(0.055, 0.065, 0.085, 1.0)
 const CELL_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)
@@ -35,7 +38,13 @@ const ITEM_BORDER: Color = Color(0.45, 0.78, 0.95, 0.75)
 const ITEM_TEXT: Color = Color(0.86, 0.92, 0.98)
 const PREVIEW_OK: Color = Color(0.30, 0.80, 0.45, 0.55)
 const PREVIEW_BAD: Color = Color(0.88, 0.28, 0.28, 0.55)
-const LABEL_FONT_SIZE: int = 11
+const LABEL_FONT_SIZE: int = 9
+const TILE_BORDER_WIDTH: int = 2
+const TILE_CORNER_RADIUS: int = 3
+## What an item in hand is drawn at: faint enough to read the grid through it, solid enough that
+## the player still sees what they picked up and which way it will land.
+const HELD_ALPHA: float = 0.22
+const TILE_PREFIX: String = "Tile_"
 #endregion
 
 #region Public Variables
@@ -117,11 +126,20 @@ func cell_control(cell: Vector2i) -> Control:
 	return _cells.get_node_or_null("Cell_%d_%d" % [cell.x, cell.y]) as Control
 
 
-## The panel drawing the item `instance_id` covers, so a test can click it where a player would.
+## One tile of the item `instance_id`, so a test can click it where a player would. The first
+## occupied cell is always returned, so a click aimed at it can never land in a shape's gap.
 func item_control(instance_id: int) -> Control:
 	if _items == null:
 		return null
-	return _items.get_node_or_null("Item_%d" % instance_id) as Control
+	var wrapper: Control = _items.get_node_or_null("Item_%d" % instance_id) as Control
+	if wrapper == null:
+		return null
+	var prefix: String = "%s%d_" % [TILE_PREFIX, instance_id]
+	for child: Node in wrapper.get_children():
+		var tile: Control = child as Control
+		if tile != null and tile.name.begins_with(prefix):
+			return tile
+	return null
 #endregion
 
 #region Private Methods
@@ -142,16 +160,54 @@ func _build_cells() -> void:
 
 func _build_items() -> void:
 	for instance: PlacedItem in inventory.placed:
-		var definition: ItemDefinition = ItemDefinition.find(definitions, instance.item_id)
-		var panel: Panel = Panel.new()
-		panel.name = "Item_%d" % instance.instance_id
-		panel.position = _cell_rect(instance.origin).position
-		panel.size = _footprint_size(instance.offsets())
-		panel.add_theme_stylebox_override("panel", _item_box(definition))
-		panel.mouse_filter = Control.MOUSE_FILTER_STOP
-		panel.gui_input.connect(_on_item_input.bind(instance.instance_id))
-		panel.add_child(_item_label(definition, instance.item_id))
-		_items.add_child(panel)
+		_items.add_child(_item_node(instance))
+
+
+# An item is a wrapper over one tile per cell it covers. The wrapper draws nothing; the tiles are
+# what read as the shape, and the borders between two of the same item's cells are dropped so the
+# footprint is one silhouette rather than a tray of squares.
+func _item_node(instance: PlacedItem) -> Control:
+	var definition: ItemDefinition = ItemDefinition.find(definitions, instance.item_id)
+	var offsets: Array[Vector2i] = instance.offsets()
+	var held: bool = instance.instance_id == preview_ignore_id
+	var wrapper: Control = Control.new()
+	wrapper.name = "Item_%d" % instance.instance_id
+	wrapper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrapper.position = _cell_rect(instance.origin).position
+	wrapper.size = _footprint_size(offsets)
+	for offset: Vector2i in offsets:
+		wrapper.add_child(_item_tile(instance, definition, offset, offsets, held))
+	if definition != null:
+		var label: Label = _item_label(definition, instance.item_id)
+		label.modulate = Color(1.0, 1.0, 1.0, HELD_ALPHA) if held else Color.WHITE
+		wrapper.add_child(label)
+	return wrapper
+
+
+func _item_tile(
+	instance: PlacedItem, definition: ItemDefinition, offset: Vector2i,
+	offsets: Array[Vector2i], held: bool
+) -> Control:
+	var tile: Panel = Panel.new()
+	tile.name = "%s%d_%d_%d" % [
+		TILE_PREFIX, instance.instance_id, instance.origin.x + offset.x, instance.origin.y + offset.y
+	]
+	tile.position = _cell_rect(offset).position
+	# A cell grows into the seam on the sides it shares with its own item, so the footprint reads as
+	# one silhouette; two different items still keep the gap between them.
+	tile.size = Vector2(
+		CELL_SIZE + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
+		CELL_SIZE + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
+	)
+	tile.add_theme_stylebox_override("panel", _item_box(definition, offset, offsets))
+	tile.modulate = Color(1.0, 1.0, 1.0, HELD_ALPHA) if held else Color.WHITE
+	# A held item keeps its tiles out of the way of the pointer: they are the cells it has to be
+	# dropped back onto, so a press there must reach the cell and not pick the item up again.
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE if held else Control.MOUSE_FILTER_STOP
+	if not held:
+		tile.gui_input.connect(_on_item_input.bind(instance.instance_id))
+		tile.mouse_entered.connect(_on_item_entered.bind(instance.instance_id))
+	return tile
 
 
 func _item_label(definition: ItemDefinition, item_id: String) -> Label:
@@ -160,13 +216,15 @@ func _item_label(definition: ItemDefinition, item_id: String) -> Label:
 	label.text = definition.display_name if definition != null else item_id
 	label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE)
 	label.add_theme_color_override("font_color", ITEM_TEXT)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.clip_text = true
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.offset_left = 3.0
-	label.offset_right = -3.0
+	label.offset_left = 1.0
+	label.offset_right = -1.0
+	label.offset_top = 1.0
+	label.offset_bottom = -1.0
 	return label
 
 
@@ -216,14 +274,19 @@ func _grid_size() -> Vector2:
 	)
 
 
-func _item_box(definition: ItemDefinition) -> StyleBoxFlat:
+# One cell of an item's silhouette: filled in its tier's tone, with a border only on the sides
+# that face a gap, so the item reads as one piece and two neighbours still show their seam.
+func _item_box(definition: ItemDefinition, offset: Vector2i, offsets: Array[Vector2i]) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = COMPONENT_BG
 	if definition != null and definition.tier == ItemDefinition.TIER_FINISHED:
 		box.bg_color = FINISHED_BG
 	box.border_color = ITEM_BORDER
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(3)
+	box.border_width_left = 0 if offsets.has(offset + Vector2i.LEFT) else TILE_BORDER_WIDTH
+	box.border_width_right = 0 if offsets.has(offset + Vector2i.RIGHT) else TILE_BORDER_WIDTH
+	box.border_width_top = 0 if offsets.has(offset + Vector2i.UP) else TILE_BORDER_WIDTH
+	box.border_width_bottom = 0 if offsets.has(offset + Vector2i.DOWN) else TILE_BORDER_WIDTH
+	box.set_corner_radius_all(TILE_CORNER_RADIUS)
 	return box
 
 
@@ -259,6 +322,10 @@ func _on_cell_input(event: InputEvent, cell: Vector2i) -> void:
 
 func _on_cell_entered(cell: Vector2i) -> void:
 	cell_hovered.emit(cell)
+
+
+func _on_item_entered(instance_id: int) -> void:
+	item_hovered.emit(instance_id)
 
 
 func _on_item_input(event: InputEvent, instance_id: int) -> void:
