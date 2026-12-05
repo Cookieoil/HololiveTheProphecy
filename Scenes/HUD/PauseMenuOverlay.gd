@@ -59,19 +59,21 @@ const STACK_NAME: String = "PauseMenuStack"
 const CONFIRM_NAME: String = "PauseMenuConfirm"
 
 ## Geometry. The rows are one column the width of the panel, so a hand on the pointer down the
-## stack never has to travel sideways, and both views share that width - the card is the same
-## column of answers, not a second shape. Each panel is taller than it is wide, and both fit the
+## stack never has to travel sideways. Each plate is sized by what is inside it - the card holds
+## the same 56 px answers on the same rhythm, one column narrower - and both fold into the
 ## smallest logical screen the options window survives (720p at the 150% UI scale).
 const PANEL_WIDTH: float = 320.0
-const CONFIRM_WIDTH: float = 320.0
-## The card's own height, so the question reads as the same shape as the menu it covers even
-## though its content is shorter. The column centres itself in whatever height it is given.
-const CONFIRM_HEIGHT: float = 344.0
+## Narrower than the stack, so the question's two answers wrap their own copy into the portrait
+## shape the stack has instead of leaving a band of empty plate under them.
+const CONFIRM_WIDTH: float = 260.0
 const PANEL_PADDING: int = 26
 const ROW_SEPARATION: int = 12
 const BUTTON_HEIGHT: float = 56.0
-const TITLE_FONT_SIZE: int = 14
-const BODY_FONT_SIZE: int = 12
+## Type sized to the plate: a 44 px gold title was too much for it and the HUD's own 14 px too
+## little, so the menu takes the size a 320 px column reads at.
+const TITLE_FONT_SIZE: int = 20
+const BODY_FONT_SIZE: int = 15
+const BUTTON_FONT_SIZE: int = 20
 ## Square corners (0 px): the menu, the options window, the pile viewer and the display-change
 ## confirmation are one flat surface.
 const CORNER_RADIUS: int = 0
@@ -226,7 +228,7 @@ func _build_ui() -> void:
 
 func _build_stack() -> Control:
 	var centre: Control = _make_centre(STACK_NAME)
-	var column: VBoxContainer = _add_frame(centre, PANEL_WIDTH, 0.0)
+	var column: VBoxContainer = _add_frame(centre, PANEL_WIDTH)
 
 	header_label = _make_title("PausedTitle", TranslationLoader.translate_key(HEADER_KEY, HEADER_TEXT))
 	header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -245,7 +247,7 @@ func _build_stack() -> Control:
 
 func _build_confirm() -> Control:
 	var centre: Control = _make_centre(CONFIRM_NAME)
-	var column: VBoxContainer = _add_frame(centre, CONFIRM_WIDTH, CONFIRM_HEIGHT)
+	var column: VBoxContainer = _add_frame(centre, CONFIRM_WIDTH)
 
 	confirm_label = _make_title(
 		"ConfirmTitle", TranslationLoader.translate_key(CONFIRM_TITLE_KEY, CONFIRM_TITLE_TEXT)
@@ -284,13 +286,12 @@ func _make_centre(node_name: String) -> Control:
 
 
 # The panel every HUD window wears: the debug palette's background and accent border, square
-# corners, and one padding on every edge. The column it returns is where a view puts its rows; it
-# centres its content, so a view whose own content is shorter than the panel it was given sits in
-# the middle of it instead of hugging the top.
-func _add_frame(centre: Control, width: float, height: float) -> VBoxContainer:
+# corners, and one padding on every edge. The column it returns is where a view puts its rows, and
+# the plate is sized by those rows - a fixed height would draw a band of empty plate under them.
+func _add_frame(centre: Control, width: float) -> VBoxContainer:
 	var frame: PanelContainer = PanelContainer.new()
 	frame.name = "Card"
-	frame.custom_minimum_size = Vector2(width, height)
+	frame.custom_minimum_size = Vector2(width, 0.0)
 	frame.mouse_filter = Control.MOUSE_FILTER_STOP
 	frame.add_theme_stylebox_override("panel", _frame_box())
 	centre.add_child(frame)
@@ -322,6 +323,7 @@ func _add_row(parent: BoxContainer, node_name: String, text: String, danger: boo
 	button.text = text
 	button.custom_minimum_size = Vector2(0.0, BUTTON_HEIGHT)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", BUTTON_FONT_SIZE)
 	SettingsRowChrome.style_control(button)
 	if danger:
 		for state: String in INK_STATES:

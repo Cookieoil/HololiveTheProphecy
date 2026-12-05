@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/PauseMenuOverlay.gd` — `class_name PauseMenuOverlay` extends `Control`
 
-`351` lines · [back to the map](../../../CODEBASE_MAP.md)
+`353` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The pause menu: the short stack of actions a player reaches by pressing Escape or the top bar's Settings icon. Built in code for the same reason the resume offe…
 
@@ -35,59 +35,59 @@ Constants:
 - L57 `OVERLAY_NAME: String = "PauseMenuOverlay"`
 - L58 `STACK_NAME: String = "PauseMenuStack"`
 - L59 `CONFIRM_NAME: String = "PauseMenuConfirm"`
-- L65 `PANEL_WIDTH: float = 320.0` — Geometry. The rows are one column the width of the panel, so a hand on the pointer down the stack never has to travel sideways, and both views share that width…
-- L66 `CONFIRM_WIDTH: float = 320.0`
-- L69 `CONFIRM_HEIGHT: float = 344.0` — The card's own height, so the question reads as the same shape as the menu it covers even though its content is shorter. The column centres itself in whatever h…
-- L70 `PANEL_PADDING: int = 26`
-- L71 `ROW_SEPARATION: int = 12`
-- L72 `BUTTON_HEIGHT: float = 56.0`
-- L73 `TITLE_FONT_SIZE: int = 14`
-- L74 `BODY_FONT_SIZE: int = 12`
-- L77 `CORNER_RADIUS: int = 0` — Square corners (0 px): the menu, the options window, the pile viewer and the display-change confirmation are one flat surface.
-- L79 `BORDER_WIDTH: int = 2` — Accent border width, shared with the options window and the debug palette.
-- L81 `INK_STATES: Array[String] = [` — The font items a row recolours when it is the destructive one.
-- L88 `PANEL_BG: Color = DebugMenuPopup.PANEL_BG` — Palette lifted from the debug palette, so the menu is provably the same chrome as every other HUD window. `DANGER_COLOR` is that palette's own warning tone - th…
-- L89 `PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER`
-- L90 `TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR`
-- L91 `BODY_COLOR: Color = DebugMenuPopup.READOUT_COLOR`
-- L92 `DANGER_COLOR: Color = DebugMenuPopup.OVERFLOW_COLOR`
-- L95 `DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.6)` — The stage behind the panel, matching the display-change confirmation and the consent gate: dark enough to read against, light enough that the board still shows…
+- L65 `PANEL_WIDTH: float = 320.0` — Geometry. The rows are one column the width of the panel, so a hand on the pointer down the stack never has to travel sideways. Each plate is sized by what is i…
+- L68 `CONFIRM_WIDTH: float = 260.0` — Narrower than the stack, so the question's two answers wrap their own copy into the portrait shape the stack has instead of leaving a band of empty plate under…
+- L69 `PANEL_PADDING: int = 26`
+- L70 `ROW_SEPARATION: int = 12`
+- L71 `BUTTON_HEIGHT: float = 56.0`
+- L74 `TITLE_FONT_SIZE: int = 20` — Type sized to the plate: a 44 px gold title was too much for it and the HUD's own 14 px too little, so the menu takes the size a 320 px column reads at.
+- L75 `BODY_FONT_SIZE: int = 15`
+- L76 `BUTTON_FONT_SIZE: int = 20`
+- L79 `CORNER_RADIUS: int = 0` — Square corners (0 px): the menu, the options window, the pile viewer and the display-change confirmation are one flat surface.
+- L81 `BORDER_WIDTH: int = 2` — Accent border width, shared with the options window and the debug palette.
+- L83 `INK_STATES: Array[String] = [` — The font items a row recolours when it is the destructive one.
+- L90 `PANEL_BG: Color = DebugMenuPopup.PANEL_BG` — Palette lifted from the debug palette, so the menu is provably the same chrome as every other HUD window. `DANGER_COLOR` is that palette's own warning tone - th…
+- L91 `PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER`
+- L92 `TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR`
+- L93 `BODY_COLOR: Color = DebugMenuPopup.READOUT_COLOR`
+- L94 `DANGER_COLOR: Color = DebugMenuPopup.OVERFLOW_COLOR`
+- L97 `DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.6)` — The stage behind the panel, matching the display-change confirmation and the consent gate: dark enough to read against, light enough that the board still shows…
 
 State:
-- L100 `resume_button: Button` — Exposed so a test or the playtest driver presses the same rows a player sees.
-- L101 `settings_button: Button`
-- L102 `give_up_button: Button`
-- L103 `save_and_quit_button: Button`
-- L104 `confirm_no_button: Button`
-- L105 `confirm_yes_button: Button`
-- L106 `header_label: Label`
-- L107 `confirm_label: Label`
-- L108 `confirm_body_label: Label`
-- L112 `_stack_view: Control`
-- L113 `_confirm_view: Control`
-- L114 `_confirm_shown: bool = false`
+- L102 `resume_button: Button` — Exposed so a test or the playtest driver presses the same rows a player sees.
+- L103 `settings_button: Button`
+- L104 `give_up_button: Button`
+- L105 `save_and_quit_button: Button`
+- L106 `confirm_no_button: Button`
+- L107 `confirm_yes_button: Button`
+- L108 `header_label: Label`
+- L109 `confirm_label: Label`
+- L110 `confirm_body_label: Label`
+- L114 `_stack_view: Control`
+- L115 `_confirm_view: Control`
+- L116 `_confirm_shown: bool = false`
 
 Public API:
-- L132-138 `open() -> void` — Shows the action stack, with the keyboard on Resume. Safe to call while already open: the stack is the view an open menu returns to.
-- L142-143 `close() -> void` — Hides the menu.
-- L147-148 `is_open() -> bool` — True while the menu is on screen, in either view.
-- L152-153 `is_confirm_shown() -> bool` — True while the "Are you sure?" card is the view on screen, rather than the action stack.
-- L157-164 `show_stack() -> void` — Returns to the action stack. The card's own "No" and the player's Escape both land here.
-- L169-176 `show_confirm() -> void` — Raises the Give Up card, with the keyboard on No - the answer that changes nothing is the one a stray press should land on.
-- L181-185 `back() -> void` — One Escape press: the card steps back to the stack, and the stack closes the menu. The caller never has to know which view was up.
-- L190-208 `refresh_text() -> void` — Re-reads every string through the translation loader. Called on `open()` so a language change lands on the next pause rather than needing a restart.
+- L134-140 `open() -> void` — Shows the action stack, with the keyboard on Resume. Safe to call while already open: the stack is the view an open menu returns to.
+- L144-145 `close() -> void` — Hides the menu.
+- L149-150 `is_open() -> bool` — True while the menu is on screen, in either view.
+- L154-155 `is_confirm_shown() -> bool` — True while the "Are you sure?" card is the view on screen, rather than the action stack.
+- L159-166 `show_stack() -> void` — Returns to the action stack. The card's own "No" and the player's Escape both land here.
+- L171-178 `show_confirm() -> void` — Raises the Give Up card, with the keyboard on No - the answer that changes nothing is the one a stray press should land on.
+- L183-187 `back() -> void` — One Escape press: the card steps back to the stack, and the stack closes the menu. The caller never has to know which view was up.
+- L192-210 `refresh_text() -> void` — Re-reads every string through the translation loader. Called on `open()` so a language change lands on the next pause rather than needing a restart.
 
 Private:
-- L118-126 `_ready`
-- L212-224 `_build_ui`
-- L227-243 `_build_stack`
-- L246-275 `_build_confirm`
-- L278-283 `_make_centre`
-- L290-303 `_add_frame`
-- L306-313 `_make_title`
-- L319-330 `_add_row`
-- L333-343 `_frame_box`
-- L348-349 `_sync_to_viewport`
+- L120-128 `_ready`
+- L214-226 `_build_ui`
+- L229-245 `_build_stack`
+- L248-277 `_build_confirm`
+- L280-285 `_make_centre`
+- L291-304 `_add_frame`
+- L307-314 `_make_title`
+- L320-332 `_add_row`
+- L335-345 `_frame_box`
+- L350-351 `_sync_to_viewport`
 
 Uses: DebugMenuPopup, SettingsRowChrome, TranslationLoader
 Used by: GDTest/PauseMenuPlaytestTest.gd, Scenes/BattleScene/PauseMenuBinding.gd
