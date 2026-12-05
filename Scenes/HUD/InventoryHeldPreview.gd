@@ -17,6 +17,11 @@ extends Control
 ## a piece used to carry - down and to the right of the cursor - read as the item being dragged
 ## somewhere other than where the player was pointing.
 ##
+## Every one of those places is reached with a tween rather than written straight in. The pointer
+## arrives in jumps - a cell at a time over the grid, a few pixels at a time anywhere else - and a
+## piece teleported to each one read as the window stuttering under the hand. A pick-up, a rotation
+## and a let-go are the exceptions: those are the piece *arriving* or *changing*, not travelling.
+##
 ## Display-only: `MOUSE_FILTER_IGNORE` all the way down, so the pointer keeps reaching the cells and
 ## socket controls under it. The owner drives it from `_input()`, which is the one place both real
 ## pointer events and a playtest's synthetic ones arrive.
@@ -36,6 +41,11 @@ const PREVIEW_ALPHA: float = 1.0
 ## What the piece is tinted when it cannot land where the pointer is. The ghost under an opaque piece
 ## is covered by it, so the refusal has to be said by the piece itself.
 const INVALID_TINT: Color = Color(1.0, 0.42, 0.42)
+## How long the piece takes to reach the spot it is heading for, in seconds. The pointer arrives in
+## jumps - a cell at a time over the grid, a few pixels at a time anywhere else - and a piece that
+## teleported to each one read as the window stuttering under the hand. Short enough that the piece is
+## never behind the pointer, long enough that a jump between two cells reads as travel.
+const FOLLOW_TIME: float = 0.08
 #endregion
 
 #region Public Variables
@@ -54,6 +64,13 @@ var _pointer: Vector2 = Vector2.ZERO
 # its chip until it leaves the tray; a placed one is the grid piece from the first frame.
 var _chip_mode: bool = false
 var _return_tween: Tween = null
+# The tween that carries the piece toward the spot it is heading for. One per move, replaced when the
+# target moves again: an eased glide that is restarted from wherever the piece has got to is the
+# smooth follow, where setting the position straight from the pointer is the stutter this removes.
+var _follow_tween: Tween = null
+# Where the piece is going, so a repeated answer - the same cell, the same pixel - does not restart
+# the glide the piece is already in the middle of.
+var _target: Vector2 = Vector2(-1.0, -1.0)
 # Whether the piece could land where it is drawn: the grid answers it, and the piece wears the answer.
 var _placement_valid: bool = true
 #endregion
@@ -82,7 +99,10 @@ func show_item(
 		clear()
 		return
 	_build()
-	move_to(pointer_position)
+	# The first frame of a pick-up is where the piece already is: a piece that glided in from the
+	# corner of the window would be a travel the player never made.
+	_pointer = pointer_position
+	_place(pointer_position - _centre_offset(), false)
 
 
 ## Draws the piece as the stash chip it was lifted from instead of as the grid piece. Calling it
@@ -95,7 +115,9 @@ func set_chip_mode(active: bool) -> void:
 	if _definition == null:
 		return
 	_build()
-	_place(_pointer - _centre_offset())
+	# The shape changed with the size, so the piece is put where it belongs rather than grown into
+	# place: a chip turning into a footprint is a change of what is drawn, not a move.
+	_place(_pointer - _centre_offset(), false)
 
 
 ## True while the piece is drawn as a stash chip.
@@ -127,7 +149,8 @@ func rotate(rotation: int) -> void:
 		return
 	_rotation = rotation
 	_build()
-	_place(_pointer - _centre_offset())
+	# A turn rebuilds the silhouette in place: the piece does not move, only what it is made of.
+	_place(_pointer - _centre_offset(), false)
 
 
 ## Follows the pointer: the piece's own first cell is centred on it, so the cursor sits inside the
@@ -151,6 +174,7 @@ func snap_to(top_left: Vector2) -> void:
 ## snapping or staying in the hand; `on_arrived` runs once the travel is over.
 func return_to(target: Vector2, duration: float, on_arrived: Callable = Callable()) -> void:
 	_kill_return()
+	_kill_follow()
 	if _content == null:
 		if on_arrived.is_valid():
 			on_arrived.call()
@@ -163,10 +187,12 @@ func return_to(target: Vector2, duration: float, on_arrived: Callable = Callable
 ## Drops the piece - the player put the item down, let it go, or the window closed.
 func clear() -> void:
 	_kill_return()
+	_kill_follow()
 	_definition = null
 	_rotation = 0
 	_chip_mode = false
 	_placement_valid = true
+	_target = Vector2(-1.0, -1.0)
 	_clear_children()
 
 
@@ -188,6 +214,7 @@ func content_size() -> Vector2:
 #region Private Methods
 func _build() -> void:
 	_kill_return()
+	_kill_follow()
 	_clear_children()
 	_content = _make_content()
 	if _content == null:
@@ -209,14 +236,34 @@ func _make_content() -> Control:
 	return canvas.build_silhouette(_definition, _rotation, PREVIEW_CELL, PREVIEW_ALPHA)
 
 
-func _place(origin: Vector2) -> void:
+func _place(origin: Vector2, animated: bool = true) -> void:
 	if _content == null:
 		return
 	var room: Vector2 = size - _content.size
-	_content.position = Vector2(
+	var target: Vector2 = Vector2(
 		clampf(origin.x, 0.0, maxf(0.0, room.x)),
 		clampf(origin.y, 0.0, maxf(0.0, room.y))
 	)
+	if not animated:
+		_kill_follow()
+		_target = target
+		_content.position = target
+		return
+	# The same answer twice is not a move: leaving the glide running is what makes a still pointer
+	# settle instead of restarting a tween every frame.
+	if target.is_equal_approx(_target):
+		return
+	_target = target
+	_kill_follow()
+	var seconds: float = AccessibilityProfile.motion_duration(FOLLOW_TIME)
+	if seconds <= 0.0:
+		_content.position = target
+		return
+	_follow_tween = create_tween()
+	_follow_tween.tween_property(_content, "position", target, seconds).set_trans(Tween.TRANS_CUBIC).set_ease(
+		Tween.EASE_OUT
+	)
+	_follow_tween.finished.connect(_on_follow_finished)
 
 
 func _centre_offset() -> Vector2:
@@ -241,6 +288,12 @@ func _kill_return() -> void:
 	_return_tween = null
 
 
+func _kill_follow() -> void:
+	if _follow_tween != null and _follow_tween.is_valid():
+		_follow_tween.kill()
+	_follow_tween = null
+
+
 func _clear_children() -> void:
 	if _content != null and is_instance_valid(_content):
 		remove_child(_content)
@@ -254,4 +307,8 @@ func _on_return_finished(on_arrived: Callable) -> void:
 	clear()
 	if on_arrived.is_valid():
 		on_arrived.call()
+
+
+func _on_follow_finished() -> void:
+	_follow_tween = null
 #endregion
