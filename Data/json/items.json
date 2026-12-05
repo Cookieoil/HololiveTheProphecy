@@ -5,9 +5,7 @@
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X"],
-		"stone_slots": 1,
-		"damage_dealt_flat": 1,
-		"proc": {"trigger": "single_attack", "chance_percent": 30, "bonus_damage": 2}
+		"damage_dealt_flat": 1
 	},
 	"buckler": {
 		"display_name": "item 2",
@@ -15,7 +13,6 @@
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X", "X"],
-		"stone_slots": 1,
 		"shield_flat": 1
 	},
 	"salve": {
@@ -24,7 +21,6 @@
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X"],
-		"stone_slots": 1,
 		"heal_flat": 1
 	},
 	"banner": {
@@ -33,9 +29,7 @@
 		"tier": "component",
 		"cost": 450,
 		"shape": ["X", "X", "X"],
-		"stone_slots": 1,
-		"damage_dealt_flat": 2,
-		"proc": {"trigger": "single_attack", "chance_percent": 25, "bonus_damage": 2}
+		"damage_dealt_flat": 2
 	},
 	"warding_clasp": {
 		"display_name": "item 5",
@@ -43,7 +37,6 @@
 		"tier": "component",
 		"cost": 450,
 		"shape": ["X.", "XX"],
-		"stone_slots": 1,
 		"damage_taken_flat": -1
 	},
 	"warblade": {
@@ -53,9 +46,7 @@
 		"cost": 700,
 		"shape": ["XX", "X.", ".X"],
 		"recipe": ["whetstone", "whetstone", "banner"],
-		"stone_slots": 2,
-		"damage_dealt_flat": 6,
-		"proc": {"trigger": "single_attack", "chance_percent": 30, "bonus_damage": 3}
+		"damage_dealt_flat": 6
 	},
 	"bulwark": {
 		"display_name": "item 7",
@@ -64,7 +55,6 @@
 		"cost": 700,
 		"shape": ["XX", "XX"],
 		"recipe": ["buckler", "buckler", "warding_clasp"],
-		"stone_slots": 2,
 		"shield_flat": 3,
 		"damage_taken_flat": -2
 	},
@@ -75,7 +65,6 @@
 		"cost": 650,
 		"shape": ["XXX", ".X."],
 		"recipe": ["salve", "salve", "banner"],
-		"stone_slots": 2,
 		"heal_flat": 5
 	},
 	"hollow_idol": {
@@ -90,38 +79,34 @@
 	},
 	"gloom_stone": {
 		"display_name": "item 10",
-		"description": "Placed, it adds 1 damage. Socketed, it turns an item's single attacks into Gloom.",
+		"description": "Placed, it adds 1 damage.",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
-		"damage_dealt_flat": 1,
-		"stone_effect": {"kind": "status", "status_id": "gloom", "primary_amount": 2, "secondary_amount": 1}
+		"damage_dealt_flat": 1
 	},
 	"regen_stone": {
 		"display_name": "item 11",
-		"description": "Placed, it adds 1 healing. Socketed, it turns an item's single attacks into Regeneration.",
+		"description": "Placed, it adds 1 healing.",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
-		"heal_flat": 1,
-		"stone_effect": {"kind": "status", "status_id": "regeneration", "primary_amount": 2, "secondary_amount": 1}
+		"heal_flat": 1
 	},
 	"damage_stone": {
 		"display_name": "item 12",
-		"description": "Placed, it adds 1 damage. Socketed, it sharpens an item's proc instead of replacing it.",
+		"description": "Placed, it adds 1 damage.",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
-		"damage_dealt_flat": 1,
-		"stone_effect": {"kind": "damage", "primary_amount": 3, "secondary_amount": 1}
+		"damage_dealt_flat": 1
 	},
 	"luck_stone": {
 		"display_name": "item 13",
-		"description": "Placed, it adds 1 damage. Socketed, it raises how often an item's proc fires.",
+		"description": "Placed, it adds 1 damage.",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
-		"damage_dealt_flat": 1,
-		"stone_effect": {"kind": "luck", "primary_amount": 25, "secondary_amount": 10}
+		"damage_dealt_flat": 1
 	}
 }

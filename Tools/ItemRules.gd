@@ -16,7 +16,6 @@ extends RefCounted
 ## Keys an item entry carries besides its modifier vocabulary.
 const ITEM_TEXT_KEYS: PackedStringArray = [
 	"display_name", "description", "tier", "cost", "shape", "recipe", "scope",
-	"stone_slots", "proc", "stone_effect",
 ]
 ## Tolerance for a whole-number check. A JSON number arrives as a float, so 2.0000001 is a typo
 ## worth reporting while 2.0 is not.
@@ -59,9 +58,6 @@ static func _check_entry(
 	_check_cost(entry, context, errors)
 	_check_shape(entry, context, errors)
 	_check_scope(entry, context, errors)
-	_check_stone_slots(entry, context, errors)
-	_check_proc(entry, context, errors, warnings)
-	_check_stone_effect(entry, context, errors)
 	var declared: int = _check_modifiers(entry, context, errors, warnings)
 	if declared == 0:
 		errors.append("%s: declares no modifier (an item that changes nothing is a typo)" % context)
@@ -113,115 +109,6 @@ static func _check_scope(entry: Dictionary, context: String, errors: Array[Strin
 	if not ItemDefinition.SCOPES.has(scope):
 		errors.append("%s: unknown scope '%s' (expected one of: %s)" % [
 			context, scope, ", ".join(ItemDefinition.SCOPES)
-		])
-
-
-# How many stones the item can hold. A number the window draws as that many socket buttons, so a
-# negative or an over-large one is a layout nobody can play rather than a quiet clamp.
-static func _check_stone_slots(entry: Dictionary, context: String, errors: Array[String]) -> void:
-	if not entry.has("stone_slots"):
-		return
-	var amount: float = ModifierKeys.number(entry["stone_slots"], NAN)
-	if is_nan(amount):
-		errors.append("%s: 'stone_slots' must be a number (found '%s')" % [
-			context, str(entry["stone_slots"])
-		])
-		return
-	if amount < 0.0 or amount > float(ItemDefinition.MAX_STONE_SLOTS):
-		errors.append("%s: 'stone_slots' must be between 0 and %d (found %s)" % [
-			context, ItemDefinition.MAX_STONE_SLOTS, str(amount)
-		])
-
-
-# The single-attack proc an item grants. Every field is read by `Core/Inventory/ItemProcResolver.gd`,
-# so a typo in one is a proc that silently never fires - which is why each is checked by name.
-static func _check_proc(
-	entry: Dictionary,
-	context: String,
-	errors: Array[String],
-	warnings: Array[String]
-) -> void:
-	var raw: Variant = entry.get("proc", null)
-	if raw == null:
-		return
-	if not (raw is Dictionary):
-		errors.append("%s: 'proc' must be an object (found %s)" % [
-			context, GameDataValidator.type_name(raw)
-		])
-		return
-	var proc: Dictionary = raw
-	for key: String in ItemDefinition.PROC_KEYS:
-		if not proc.has(key):
-			errors.append("%s: 'proc' is missing '%s' (expected %s)" % [
-				context, key, ", ".join(ItemDefinition.PROC_KEYS)
-			])
-	_warn_unknown_keys(proc, ItemDefinition.PROC_KEYS, "%s: 'proc'" % context, warnings)
-	var trigger: String = str(proc.get(ItemDefinition.KEY_PROC_TRIGGER, ""))
-	if not trigger.is_empty() and trigger != ItemProcResolver.TRIGGER_SINGLE_ATTACK:
-		errors.append("%s: unknown proc trigger '%s' (expected '%s')" % [
-			context, trigger, ItemProcResolver.TRIGGER_SINGLE_ATTACK
-		])
-	_check_percent(proc.get(ItemDefinition.KEY_PROC_CHANCE, 0), "%s: proc chance" % context, errors)
-	_check_whole(proc.get(ItemDefinition.KEY_PROC_BONUS, 0), "%s: proc bonus_damage" % context, errors)
-
-
-# What an item does when it is socketed into another one. A stone without this changes nothing when
-# it is slotted, and equipment that declares it would behave like a stone it is not.
-static func _check_stone_effect(entry: Dictionary, context: String, errors: Array[String]) -> void:
-	var tier: String = str(entry.get("tier", ItemDefinition.TIER_COMPONENT))
-	var raw: Variant = entry.get("stone_effect", null)
-	if raw == null:
-		if tier == ItemDefinition.TIER_STONE:
-			errors.append("%s: a stone needs a 'stone_effect' (a stone that does nothing is a typo)" % context)
-		return
-	if tier != ItemDefinition.TIER_STONE:
-		errors.append("%s: only a stone may declare 'stone_effect' (this one is '%s')" % [context, tier])
-		return
-	if not (raw is Dictionary):
-		errors.append("%s: 'stone_effect' must be an object (found %s)" % [
-			context, GameDataValidator.type_name(raw)
-		])
-		return
-	var effect: Dictionary = raw
-	var kind: String = str(effect.get(ItemDefinition.KEY_STONE_KIND, "")).strip_edges().to_lower()
-	if not ItemProcResolver.KINDS.has(kind):
-		errors.append("%s: unknown stone kind '%s' (expected one of: %s)" % [
-			context, kind, ", ".join(ItemProcResolver.KINDS)
-		])
-		return
-	if kind == ItemProcResolver.KIND_STATUS:
-		var status_id: String = str(effect.get(ItemDefinition.KEY_STONE_STATUS, "")).strip_edges()
-		if status_id.is_empty():
-			errors.append("%s: a status stone needs a 'status_id'" % context)
-	_check_whole(effect.get(ItemDefinition.KEY_STONE_PRIMARY, 0), "%s: primary_amount" % context, errors)
-	_check_whole(effect.get(ItemDefinition.KEY_STONE_SECONDARY, 0), "%s: secondary_amount" % context, errors)
-
-
-static func _warn_unknown_keys(
-	declared: Dictionary, known: PackedStringArray, context: String, warnings: Array[String]
-) -> void:
-	for raw_key: Variant in declared:
-		var key: String = str(raw_key)
-		if known.has(key):
-			continue
-		warnings.append("%s: unknown key '%s' (typo? expected one of: %s)" % [
-			context, key, ", ".join(known)
-		])
-
-
-static func _check_percent(raw: Variant, context: String, errors: Array[String]) -> void:
-	var amount: float = ModifierKeys.number(raw, NAN)
-	if is_nan(amount) or amount < 0.0 or amount > 100.0:
-		errors.append("%s must be a percentage between 0 and 100 (found '%s')" % [
-			context, str(raw)
-		])
-
-
-static func _check_whole(raw: Variant, context: String, errors: Array[String]) -> void:
-	var amount: float = ModifierKeys.number(raw, NAN)
-	if is_nan(amount) or amount < 0.0 or absf(amount - roundf(amount)) > WHOLE_NUMBER_EPSILON:
-		errors.append("%s must be a whole number of at least 0 (found '%s')" % [
-			context, str(raw)
 		])
 
 

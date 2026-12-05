@@ -219,13 +219,6 @@ static func stat_text(key: String, raw_amount: Variant) -> String:
 	return "%s %+d" % [_stat_name(key), roundi(amount)]
 
 
-## The proc the item actually resolves - "Single attacks have a 30 percent chance to inflict 2 Gloom
-## and grant 1 Regeneration." - with every stone socketed in it folded in. Rewritten on every read,
-## so a socket changes the sentence the player is looking at.
-static func proc_text(definitions: Dictionary, definition: ItemDefinition, stones: Array[PlacedItem]) -> String:
-	return ItemProcResolver.sentence(ItemProcResolver.resolve(definition, stones, definitions))
-
-
 #region Private Methods
 # The modifier keys in the order every readout draws them: sorted, so the fold never reorders itself
 # between two reads of the same bag.

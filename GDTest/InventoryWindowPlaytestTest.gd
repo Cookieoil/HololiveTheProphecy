@@ -391,11 +391,9 @@ func test_the_item_panel_brackets_its_words_with_two_pictures() -> void:
 	var popup: InventoryPopup = await _show_bag(scene)
 	var shape: Control = popup.inspector.find_child("InspectorShape", true, false) as Control
 	var art: Control = popup.inspector.find_child("InspectorArt", true, false) as Control
-	var sockets: Control = popup.inspector.find_child("InspectorSockets", true, false) as Control
 	assert_object(shape).is_not_null()
 	assert_object(art).is_not_null()
-	assert_object(sockets).is_not_null()
-	if shape == null or art == null or sockets == null:
+	if shape == null or art == null:
 		return
 	var sizes: Array[Vector2] = []
 	for instance: PlacedItem in [shard, idol]:
@@ -454,43 +452,38 @@ func test_the_squad_bonus_lists_each_number_behind_its_icon() -> void:
 		))
 
 
-## The stone a loaded run starts with sits in the stash rather than in the bag, and that is what the
-## sockets are for: the chip is lifted off the tray by a plain click, and the primary socket takes it
-## into the item the panel is describing. It is the whole path from "I have a stone" to "the proc
-## changed", on the real controls a player reaches.
-func test_the_stashed_starting_stone_can_be_socketed_into_an_item() -> void:
+## The stone a loaded run starts with sits in the stash rather than in the bag: the chip is lifted off
+## the tray by a plain click, carried to a free group of cells and dropped there, where it grants its
+## numbers like any other piece. It is the whole path from "I own a stone" to "it is in the bag", on
+## the real controls a player reaches.
+func test_the_stashed_starting_stone_can_be_carried_into_the_bag() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = scene.game_manager.state
 	assert_int(state.inventory.stash.size()).is_equal(1)
 	var stone: PlacedItem = state.inventory.stash[0]
-	var host: PlacedItem = state.inventory.item_at(Vector2i(0, 0))
 	assert_object(stone).is_not_null()
-	assert_object(host).is_not_null()
-	if stone == null or host == null:
+	if stone == null:
 		return
 	var popup: InventoryPopup = await _show_bag(scene)
-	_driver.hover_control(popup.canvas.item_control(host.instance_id))
-	await _frames(2)
-	assert_str(popup.inspected_item_id()).is_equal(host.item_id)
-	assert_int(popup.inspector.socket_count()).is_equal(1)
+	var target: Vector2i = Vector2i(5, 5)
 
 	# A press on the chip is the pickup; the click leaves the stone in the hand, on the tray's own chip.
 	await _click(popup.stash_control(stone.instance_id))
 	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
-	# The chip's own hover moved the panel onto the stone, so the pointer goes back to the host the
-	# socket belongs to - the move a player makes after lifting a stone out of the tray.
-	_driver.hover_control(popup.canvas.item_control(host.instance_id))
-	await _frames(2)
-	assert_int(popup.inspector.inspected_instance_id()).is_equal(host.instance_id)
-	await _click(popup.inspector.socket_button(0))
+	# The chip's own hover moved the panel onto the stone, so the pointer goes back to the cells it is
+	# to land on - the move a player makes after lifting a piece out of the tray.
+	await _click(popup.canvas.cell_control(target))
 	await _frames(4)
-	var fitted: PlacedItem = state.inventory.find(host.instance_id)
-	assert_object(fitted).is_not_null()
-	if fitted == null:
+	var placed: PlacedItem = state.inventory.find(stone.instance_id)
+	assert_object(placed).is_not_null()
+	if placed == null:
 		return
-	assert_int(fitted.socketed.size()).is_equal(1)
-	assert_str(fitted.socketed[0].item_id).is_equal(stone.item_id)
+	assert_bool(placed.is_placed()).is_true()
+	assert_int(placed.origin.x).is_equal(target.x)
+	assert_int(placed.origin.y).is_equal(target.y)
 	assert_int(state.inventory.stash.size()).is_equal(0)
+	assert_int(popup.held_instance_id()).is_equal(0)
+
 ## The carried piece travels to the spot it is heading for instead of being written there. The frame
 ## the pointer lands on a far cell it is still where it was - the glide has begun, not finished - and
 ## the frames after that put it on the cell. Postponing the position per frame like that is what makes
