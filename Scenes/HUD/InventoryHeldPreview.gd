@@ -29,10 +29,13 @@ extends Control
 ## How big one cell of the carried piece is drawn: a grid cell, exactly, so the carried piece is the
 ## item rather than a scaled sketch of it.
 const PREVIEW_CELL: float = InventoryGridCanvas.CELL_SIZE
-## Faint enough to read the grid through it, solid enough that the player still sees what they hold.
-## At the item's own cell size the piece covers the cells it is aimed at, so the grid has to show
-## through it - and the footprint underneath still says exactly where it will land.
-const PREVIEW_ALPHA: float = 0.8
+## Solid. A piece being carried is the item itself, so the cells underneath it are the cells it is
+## about to fill, not a grid to be read through it: at anything short of opaque the slot borders and
+## the landing ghost show through the piece and the hand looks like a stain on the board.
+const PREVIEW_ALPHA: float = 1.0
+## What the piece is tinted when it cannot land where the pointer is. The ghost under an opaque piece
+## is covered by it, so the refusal has to be said by the piece itself.
+const INVALID_TINT: Color = Color(1.0, 0.42, 0.42)
 #endregion
 
 #region Public Variables
@@ -51,6 +54,8 @@ var _pointer: Vector2 = Vector2.ZERO
 # its chip until it leaves the tray; a placed one is the grid piece from the first frame.
 var _chip_mode: bool = false
 var _return_tween: Tween = null
+# Whether the piece could land where it is drawn: the grid answers it, and the piece wears the answer.
+var _placement_valid: bool = true
 #endregion
 
 #region Lifecycle Methods
@@ -96,6 +101,21 @@ func set_chip_mode(active: bool) -> void:
 ## True while the piece is drawn as a stash chip.
 func is_chip_mode() -> bool:
 	return _chip_mode
+
+
+## Says whether the piece could land where it is drawn. A piece that can land wears the item's own
+## colours - what is in the hand is what will be on the board - and one that cannot is tinted, because
+## at full opacity the piece covers the ghost that used to say so.
+func set_placement_valid(valid: bool) -> void:
+	if _placement_valid == valid:
+		return
+	_placement_valid = valid
+	_tint()
+
+
+## True while the piece could land where it is drawn, so tooling can read the answer back.
+func placement_valid() -> bool:
+	return _placement_valid
 
 
 ## Turns the piece already in hand, rebuilding its silhouette so the new footprint is what the
@@ -146,6 +166,7 @@ func clear() -> void:
 	_definition = null
 	_rotation = 0
 	_chip_mode = false
+	_placement_valid = true
 	_clear_children()
 
 
@@ -177,6 +198,7 @@ func _build() -> void:
 		# A chip sizes itself from its own label, and a control outside a container keeps whatever
 		# size it is handed: reading its minimum is what puts the cursor in the middle of it.
 		_content.size = _content.get_combined_minimum_size()
+	_tint()
 
 
 func _make_content() -> Control:
@@ -205,6 +227,12 @@ func _centre_offset() -> Vector2:
 
 func _half_cell() -> Vector2:
 	return Vector2(PREVIEW_CELL, PREVIEW_CELL) * 0.5
+
+
+func _tint() -> void:
+	if _content == null:
+		return
+	_content.modulate = Color.WHITE if _placement_valid else INVALID_TINT
 
 
 func _kill_return() -> void:
