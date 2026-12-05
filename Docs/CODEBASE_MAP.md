@@ -15,7 +15,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 - **Balancing:** section 5 lists each JSON file's shape, entry count and keys, so the file rarely has to be opened.
 - **Measure it:** `check_navigation.gd -- --benchmark` prints what each recipe above costs to read.
 
-## 1. Game scripts at a glance (149)
+## 1. Game scripts at a glance (150)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Core/DiceRoller.gd`](map/Core/DiceRoller.md) | `DiceRoller` | 16 | Static utility for dice rolls. Every roll takes the run's ge… |
 | [`Core/EnemyIntent.gd`](map/Core/EnemyIntent.md) | `EnemyIntent` | 60 | Pre-rolled intent for one enemy this turn. Created at step 1… |
 | [`Core/FeatureFlags.gd`](map/Core/FeatureFlags.md) | `FeatureFlags` | 328 | Registry and deterministic evaluator for staged feature flag… |
-| [`Core/GameState.gd`](map/Core/GameState.md) | `GameState` | 843 | Pure game state. No nodes, no signals, no rendering. All mut… |
+| [`Core/GameState.gd`](map/Core/GameState.md) | `GameState` | 851 | Pure game state. No nodes, no signals, no rendering. All mut… |
 | [`Core/GameUI.gd`](map/Core/GameUI.md) | `GameUI` | 103 | Abstract UI interface the GameManager talks to. Implemented… |
 | [`Core/Gameplay/BattleSpeedProfile.gd`](map/Core/Gameplay/BattleSpeedProfile.md) | `BattleSpeedProfile` | 71 | How fast the battle plays, published as static state so a le… |
 | [`Core/Gameplay/GameplaySettings.gd`](map/Core/Gameplay/GameplaySettings.md) | `GameplaySettings` | 172 | The player's gameplay preferences, starting with Battle Spee… |
@@ -116,12 +116,13 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 90 | Marks a top-bar widget (or the Debug button) as one that des… |
 | [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 237 | Draws every hover tooltip in the game on the board's own can… |
 | [`Scenes/HUD/InventoryBenchView.gd`](map/Scenes/HUD/InventoryBenchView.md) | `InventoryBenchView` | 275 | The crafting bench: one card per recipe, the ones the bag al… |
+| [`Scenes/HUD/InventoryBonusView.gd`](map/Scenes/HUD/InventoryBonusView.md) | `InventoryBonusView` | 81 | The squad bonus: what the items placed in the bag add to eve… |
 | [`Scenes/HUD/InventoryChrome.gd`](map/Scenes/HUD/InventoryChrome.md) | `InventoryChrome` | 61 | The boxes the shared inventory draws its surfaces with: the… |
 | [`Scenes/HUD/InventoryGridCanvas.gd`](map/Scenes/HUD/InventoryGridCanvas.md) | `InventoryGridCanvas` | 435 | The drawn half of the shared inventory: one cell per grid sq… |
 | [`Scenes/HUD/InventoryHeldPreview.gd`](map/Scenes/HUD/InventoryHeldPreview.md) | `InventoryHeldPreview` | 258 | The piece a player is carrying, drawn under the pointer inst… |
-| [`Scenes/HUD/InventoryInspector.gd`](map/Scenes/HUD/InventoryInspector.md) | `InventoryInspector` | 371 | The panel that explains one item: its footprint and the item… |
-| [`Scenes/HUD/InventoryItemVisuals.gd`](map/Scenes/HUD/InventoryItemVisuals.md) | `InventoryItemVisuals` | 293 | The small factories the shared inventory draws its items wit… |
-| [`Scenes/HUD/InventoryPopup.gd`](map/Scenes/HUD/InventoryPopup.md) | `InventoryPopup` | 886 | The shared inventory window: the grid the squad is packing,… |
+| [`Scenes/HUD/InventoryInspector.gd`](map/Scenes/HUD/InventoryInspector.md) | `InventoryInspector` | 358 | The panel that explains one item: the item's own art and its… |
+| [`Scenes/HUD/InventoryItemVisuals.gd`](map/Scenes/HUD/InventoryItemVisuals.md) | `InventoryItemVisuals` | 287 | The small factories the shared inventory draws its items wit… |
+| [`Scenes/HUD/InventoryPopup.gd`](map/Scenes/HUD/InventoryPopup.md) | `InventoryPopup` | 866 | The shared inventory window: the grid the squad is packing,… |
 | [`Scenes/HUD/InventoryStashView.gd`](map/Scenes/HUD/InventoryStashView.md) | `InventoryStashView` | 234 | The stash tray: the items the bag has no room for yet, where… |
 | [`Scenes/HUD/ItemShapeIcon.gd`](map/Scenes/HUD/ItemShapeIcon.md) | `ItemShapeIcon` | 85 | A polyomino silhouette at a fixed cell size: the footprint a… |
 | [`Scenes/HUD/KeywordTooltipStack.gd`](map/Scenes/HUD/KeywordTooltipStack.md) | `KeywordTooltipStack` | 372 | The glossary cards chained beside an open skill callout. One… |
@@ -148,7 +149,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Tools/DiffReviewParser.gd`](map/Tools/DiffReviewParser.md) | `DiffReviewParser` | 860 | Pure review layer behind Tools/review_diff.gd. Every functio… |
 | [`Tools/FontProbe.gd`](map/Tools/FontProbe.md) | — | 478 | Measures how sharp the project's UI text is at each canvas s… |
 | [`Tools/GameDataValidator.gd`](map/Tools/GameDataValidator.md) | `GameDataValidator` | 885 | Pure schema and semantic rules for the game data in res://Da… |
-| [`Tools/ItemRules.gd`](map/Tools/ItemRules.md) | `ItemRules` | 474 | The data gate's inventory chapter: the rules `res://Data/jso… |
+| [`Tools/ItemRules.gd`](map/Tools/ItemRules.md) | `ItemRules` | 490 | The data gate's inventory chapter: the rules `res://Data/jso… |
 | [`Tools/PlaytestActions.gd`](map/Tools/PlaytestActions.md) | `PlaytestActions` | 290 | Pure parser for a playtest action script: a list of things a… |
 | [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 900 | Opens the real battle scene and plays it with real mouse and… |
 | [`Tools/ReportsDir.gd`](map/Tools/ReportsDir.md) | `ReportsDir` | 76 | Prepares the throwaway `reports/` directory a capturing tool… |
@@ -224,8 +225,8 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/HotkeySettingsTest.gd`](map/GDTest/HotkeySettingsTest.md) | `HotkeySettingsTest` | 289 | Locks the keyboard-bindings model (Core/Input/HotkeySettings… |
 | [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 362 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
 | [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 628 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
-| [`GDTest/InventoryPlaytestTest.gd`](map/GDTest/InventoryPlaytestTest.md) | `InventoryPlaytestTest` | 893 | Locks the player's own route through the shared bag: mount t… |
-| [`GDTest/InventoryWindowPlaytestTest.gd`](map/GDTest/InventoryWindowPlaytestTest.md) | `InventoryWindowPlaytestTest` | 388 | Locks the bag window's own furniture through real input: the… |
+| [`GDTest/InventoryPlaytestTest.gd`](map/GDTest/InventoryPlaytestTest.md) | `InventoryPlaytestTest` | 898 | Locks the player's own route through the shared bag: mount t… |
+| [`GDTest/InventoryWindowPlaytestTest.gd`](map/GDTest/InventoryWindowPlaytestTest.md) | `InventoryWindowPlaytestTest` | 481 | Locks the bag window's own furniture through real input: the… |
 | [`GDTest/ItemRulesTest.gd`](map/GDTest/ItemRulesTest.md) | `ItemRulesTest` | 163 | Locks every rule the game-data gate enforces on `items.json`… |
 | [`GDTest/ItemStoneSocketTest.gd`](map/GDTest/ItemStoneSocketTest.md) | `ItemStoneSocketTest` | 259 | Locks the stone socket system: what one stone does in an ite… |
 | [`GDTest/KeywordGlossaryTest.gd`](map/GDTest/KeywordGlossaryTest.md) | `KeywordGlossaryTest` | 380 | Locks the chained keyword extraction down: the cards a skill… |
@@ -296,7 +297,7 @@ Node trees live on each scene's page.
 | file | shape | entries | per-entry keys |
 | --- | --- | --- | --- |
 | `Data/json/allies.json` | object | 3 | display_name, is_enemy, max_hp, max_moxie, skill_1, skill_2, ultimate |
-| `Data/json/config.json` | object | 10 | — |
+| `Data/json/config.json` | object | 11 | — |
 | `Data/json/enemies.json` | object | 2 | display_name, is_enemy, max_hp, max_moxie, skill_1, skill_2, ultimate |
 | `Data/json/features.json` | object | 1 | battle_speed, canary, chained_keyword_tooltips, combat_hotkeys, controller_support, description, display_accessibility_settings, enabled, general_language_settings, grid_inventory, hook_pipeline, live_translations, named_rng_streams, pile_viewer, rollout_percent |
 | `Data/json/items.json` | object | 13 | bonus_damage, chance_percent, cost, damage_dealt_flat, damage_taken_flat, description, display_name, heal_flat, kind, primary_amount, proc, recipe, scope, secondary_amount, shape, shield_flat, status_id, stone_effect, stone_slots, tier, trigger |
@@ -305,7 +306,7 @@ Node trees live on each scene's page.
 
 Top-level keys:
 - `Data/json/allies.json`: buff, healer, striker
-- `Data/json/config.json`: actions_per_turn, allies, decklist, dice_progression, hand_size, inventory_height, inventory_width, merges_per_turn, starting_items, wave_transition_mode
+- `Data/json/config.json`: actions_per_turn, allies, decklist, dice_progression, hand_size, inventory_height, inventory_width, merges_per_turn, starting_items, starting_stash, wave_transition_mode
 - `Data/json/enemies.json`: boss_enemy, normal_enemy
 - `Data/json/features.json`: flags
 - `Data/json/items.json`: banner, buckler, bulwark, choir, damage_stone, gloom_stone, hollow_idol, luck_stone, regen_stone, salve, warblade, warding_clasp, whetstone
@@ -314,4 +315,4 @@ Top-level keys:
 
 ---
 
-Indexed 233 script(s) (149 game, 84 test), 8 scene(s), 7 data file(s).
+Indexed 234 script(s) (150 game, 84 test), 8 scene(s), 7 data file(s).

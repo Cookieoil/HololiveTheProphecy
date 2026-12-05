@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/ItemRules.gd` — `class_name ItemRules` extends `RefCounted`
 
-`474` lines · [back to the map](../../CODEBASE_MAP.md)
+`490` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > The data gate's inventory chapter: the rules `res://Data/json/items.json` and the bag `config.json` declares have to follow. It returns its diagnostics instead…
 
@@ -36,11 +36,12 @@ Private:
 - L358-364 `_check_cycles`
 - L367-384 `_reaches`
 - L387-397 `_recipe_ids`
-- L403-435 `_check_bag`
-- L438-448 `_check_dimension`
-- L451-462 `_starting_cells`
-- L465-467 `_capacity`
-- L470-472 `_dimension`
+- L404-423 `_check_bag`
+- L427-451 `_check_grant_list`
+- L454-464 `_check_dimension`
+- L467-478 `_starting_cells`
+- L481-483 `_capacity`
+- L486-488 `_dimension`
 
 Uses: GameDataValidator, GridInventory, ItemDefinition, ItemProcResolver, ItemShape, ModifierKeys
 Used by: GDTest/ItemRulesTest.gd, Tools/GameDataValidator.gd

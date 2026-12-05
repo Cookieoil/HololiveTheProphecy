@@ -543,24 +543,12 @@ msgctxt "ui.inventory.idle"
 msgid "Click an item to pick it up, or craft one below."
 msgstr ""
 
-#. Interface label. Keep these tokens unchanged: %s
-#: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.inspect.built_from"
-msgid "Built from %s"
-msgstr ""
-
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.inspect.empty"
 msgid ""
 "Point at an item - in the inventory, the stash or the bench - to read what i"
 "t does."
-msgstr ""
-
-#. Interface label. Keep these tokens unchanged: %s
-#: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.inspect.used_in"
-msgid "Used in %s"
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %d
@@ -701,22 +689,16 @@ msgctxt "ui.inventory.stone.slots"
 msgid "SOCKETS"
 msgstr ""
 
-#. Interface label. Keep these tokens unchanged: %s
+#. Interface label.
 #: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.summary"
-msgid "Placed items: %s"
+msgctxt "ui.inventory.summary.empty"
+msgid "No bonus yet - place an item to share it."
 msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
-msgctxt "ui.inventory.summary.empty"
-msgid "Placed items: none - place one to share its bonus."
-msgstr ""
-
-#. Interface label. Keep these tokens unchanged: %s
-#: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.summary.enemies"
-msgid "Enemy side: %s"
+msgid "Enemy side"
 msgstr ""
 
 #. Interface label.

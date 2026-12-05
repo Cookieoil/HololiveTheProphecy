@@ -34,11 +34,6 @@ const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
 const MUTED_COLOR: Color = DebugMenuPopup.SECTION_COLOR
 const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
 
-const KEY_BUILT_FROM: String = "ui.inventory.inspect.built_from"
-const SOURCE_BUILT_FROM: String = "Built from %s"
-const KEY_USED_IN: String = "ui.inventory.inspect.used_in"
-const SOURCE_USED_IN: String = "Used in %s"
-
 ## What each modifier key is called in a summary line, as `[key, english]` so the line reads in the
 ## player's language while the number stays the number the pipeline uses. `art` is the stand-in its
 ## bare icon wears until the art pass.
@@ -181,11 +176,23 @@ static func stat_icon_row(totals: Dictionary) -> Control:
 	row.name = "StatIcons"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", STAT_ROW_GAP)
-	var keys: Array = totals.keys()
-	keys.sort()
-	for raw_key: Variant in keys:
-		var key: String = str(raw_key)
-		row.add_child(_stat_tile(key, totals[raw_key]))
+	for key: String in _sorted_keys(totals):
+		row.add_child(_stat_tile(key, totals[key]))
+	return row
+
+
+## The numbers the squad gets, each as a bare icon and then the stat's own name and signed value -
+## `[icon] Damage +2` - because a fold that answers "what is this bag worth" should read as a list of
+## numbers, not as a sentence a player has to parse them out of. Wrapped, so a long roster of stats
+## never widens the panel it sits in.
+static func stat_named_row(totals: Dictionary) -> Control:
+	var row: HFlowContainer = HFlowContainer.new()
+	row.name = "NamedStats"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("h_separation", STAT_ROW_GAP)
+	row.add_theme_constant_override("v_separation", STAT_GAP + 3)
+	for key: String in _sorted_keys(totals):
+		row.add_child(_stat_named_tile(key, totals[key]))
 	return row
 
 
@@ -203,54 +210,13 @@ static func item_name(definitions: Dictionary, item_id: String) -> String:
 	return definition.display_name if definition != null else item_id
 
 
-## Several item ids as one line - `Whetstone + Whetstone + Banner` - for a recipe or an upgrade.
-static func names(definitions: Dictionary, item_ids: PackedStringArray) -> String:
-	var named: PackedStringArray = PackedStringArray()
-	for item_id: String in item_ids:
-		named.append(item_name(definitions, item_id))
-	return " + ".join(named)
-
-
 ## One modifier as the player reads it. Every number the inventory ships is additive, so it reads as
-## a signed amount: `+3`, or `-1` for a value that makes the squad take less.
+## a signed amount: `Damage +3`, or `Damage taken -1` for a value that makes the squad take less.
 static func stat_text(key: String, raw_amount: Variant) -> String:
-	var labels: Array = STAT_LABELS.get(key, [])
-	var shown: String = key
-	if labels.size() == 2:
-		shown = copy(str(labels[0]), str(labels[1]))
 	var amount: float = ModifierKeys.number(raw_amount)
 	if key.ends_with(ModifierKeys.KEY_MULTIPLIER):
-		return "%s ×%.2f" % [shown, amount]
-	return "%s %+d" % [shown, roundi(amount)]
-
-
-## Every number the squad gets, one pill per modifier, sorted so the line never reorders.
-static func stat_parts(totals: Dictionary) -> PackedStringArray:
-	var keys: Array = totals.keys()
-	keys.sort()
-	var parts: PackedStringArray = PackedStringArray()
-	for raw_key: Variant in keys:
-		parts.append(stat_text(str(raw_key), totals[raw_key]))
-	return parts
-
-
-## What the item is made of, or what it is a part of: the recipe relation is the one thing a player
-## choosing between two components needs and the cards cannot show.
-static func recipe_text(definitions: Dictionary, definition: ItemDefinition) -> String:
-	if definition == null:
-		return ""
-	if not definition.recipe.is_empty():
-		return copy(KEY_BUILT_FROM, SOURCE_BUILT_FROM) % names(definitions, definition.recipe)
-	var users: PackedStringArray = PackedStringArray()
-	var ids: Array = definitions.keys()
-	ids.sort()
-	for raw_id: Variant in ids:
-		var other: ItemDefinition = ItemDefinition.find(definitions, str(raw_id))
-		if other != null and other.recipe.has(definition.item_id):
-			users.append(str(raw_id))
-	if users.is_empty():
-		return ""
-	return copy(KEY_USED_IN, SOURCE_USED_IN) % names(definitions, users)
+		return "%s ×%.2f" % [_stat_name(key), amount]
+	return "%s %+d" % [_stat_name(key), roundi(amount)]
 
 
 ## The proc the item actually resolves - "Single attacks have a 30 percent chance to inflict 2 Gloom
@@ -261,6 +227,17 @@ static func proc_text(definitions: Dictionary, definition: ItemDefinition, stone
 
 
 #region Private Methods
+# The modifier keys in the order every readout draws them: sorted, so the fold never reorders itself
+# between two reads of the same bag.
+static func _sorted_keys(totals: Dictionary) -> PackedStringArray:
+	var keys: Array = totals.keys()
+	keys.sort()
+	var ordered: PackedStringArray = PackedStringArray()
+	for raw_key: Variant in keys:
+		ordered.append(str(raw_key))
+	return ordered
+
+
 # One stat as a bare icon and its number, with the stat's own name in the icon's tooltip. A flat
 # amount reads as the signed number it is; a multiplier stays a scale for the status pipeline, which
 # still speaks that vocabulary even though no shipped item does.
@@ -269,15 +246,32 @@ static func _stat_tile(key: String, raw_amount: Variant) -> Control:
 	tile.name = "Stat_%s" % key
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_theme_constant_override("separation", STAT_GAP)
-	var labels: Array = STAT_LABELS.get(key, [])
-	var shown: String = key
-	if labels.size() == 2:
-		shown = copy(str(labels[0]), str(labels[1]))
-	tile.add_child(tag_icon(stat_art(key), shown))
+	tile.add_child(tag_icon(stat_art(key), _stat_name(key)))
 	var amount: float = ModifierKeys.number(raw_amount)
 	var value: String = "×%.2f" % amount if key.ends_with(ModifierKeys.KEY_MULTIPLIER) else "%+d" % roundi(amount)
 	tile.add_child(label(value, 10, READOUT_COLOR))
 	return tile
+
+
+# One stat written out beside its icon - `[icon] Damage +2` - for the fold that lists the squad's
+# whole bonus rather than a card's glance at it.
+static func _stat_named_tile(key: String, raw_amount: Variant) -> Control:
+	var tile: HBoxContainer = HBoxContainer.new()
+	tile.name = "NamedStat_%s" % key
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_theme_constant_override("separation", STAT_GAP)
+	tile.add_child(tag_icon(stat_art(key), _stat_name(key)))
+	tile.add_child(label(stat_text(key, raw_amount), 11, READOUT_COLOR))
+	return tile
+
+
+# What a stat is called in the player's language. An unmapped key falls back to the key itself, so a
+# hand edit that names a new modifier still reads as something.
+static func _stat_name(key: String) -> String:
+	var labels: Array = STAT_LABELS.get(key, [])
+	if labels.size() == 2:
+		return copy(str(labels[0]), str(labels[1]))
+	return key
 
 
 ## The stand-in art one stat's bare icon wears. An unknown key falls back to the component stand-in,

@@ -8,5 +8,6 @@
 	"wave_transition_mode": "full_turn",
 	"inventory_width": 8,
 	"inventory_height": 8,
-	"starting_items": ["whetstone", "warding_clasp", "gloom_stone", "damage_stone"]
+	"starting_items": ["whetstone", "warding_clasp", "gloom_stone", "damage_stone"],
+	"starting_stash": ["regen_stone"]
 }
