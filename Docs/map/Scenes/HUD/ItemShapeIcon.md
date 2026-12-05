@@ -29,6 +29,6 @@ Private:
 - L53-58 `_draw`
 
 Uses: —
-Used by: Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd
+Used by: Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd
 Loads: —
 

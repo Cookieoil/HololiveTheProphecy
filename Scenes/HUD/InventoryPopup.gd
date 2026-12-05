@@ -37,30 +37,21 @@ const COLUMN_SEPARATION: int = 16
 const CORNER_RADIUS: int = 0
 const BORDER_WIDTH: int = 2
 const BACKDROP_COLOR: Color = Color(0.0, 0.0, 0.0, 0.55)
-## The palette the pile viewer and the debug palette share, so the panels are one chrome.
-const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
-const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
 const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
 const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
 const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
-## The recessed surface the grid, the inspector and the stash tray sit in: one step below the panel.
-const WELL_BG: Color = Color(0.055, 0.065, 0.085, 1.0)
-const WELL_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)
 
 const TITLE_FONT_SIZE: int = 14
 const HINT_FONT_SIZE: int = 12
 const ROW_FONT_SIZE: int = 11
 const SMALL_FONT_SIZE: int = 10
-const NAME_FONT_SIZE: int = 12
 const CLOSE_BUTTON_SIZE: Vector2 = Vector2(28.0, 24.0)
 const FADE_TIME: float = 0.12
 ## How wide the bag column is; the inspector and the bench take the rest.
 const BAG_COLUMN_WIDTH: float = 430.0
-const INSPECTOR_HEIGHT: float = 176.0
 const STASH_HEIGHT: float = 104.0
 const CHIP_HEIGHT: float = 34.0
 const CHIP_CELL: float = 7.0
-const INSPECTOR_CELL: float = 11.0
 
 ## Interface copy, from Data/Localization/ui_strings.json. The English source is the fallback
 ## until a translator fills the catalog in.
@@ -86,12 +77,6 @@ const KEY_STASH_HINT: String = "ui.inventory.stash.hint"
 const SOURCE_STASH_HINT: String = "Click an item to pick it up"
 const KEY_INSPECT: String = "ui.inventory.section.inspect"
 const SOURCE_INSPECT: String = "ITEM"
-const KEY_INSPECT_EMPTY: String = "ui.inventory.inspect.empty"
-const SOURCE_INSPECT_EMPTY: String = "Point at an item - in the inventory, the stash or the bench - to read what it does."
-const KEY_BUILT_FROM: String = "ui.inventory.inspect.built_from"
-const SOURCE_BUILT_FROM: String = "Built from %s"
-const KEY_USED_IN: String = "ui.inventory.inspect.used_in"
-const SOURCE_USED_IN: String = "Used in %s"
 const KEY_CRAFTED: String = "ui.inventory.crafted"
 const SOURCE_CRAFTED: String = "%s built - %s"
 const KEY_CRAFTED_PLACED: String = "ui.inventory.crafted.placed"
@@ -128,10 +113,11 @@ var stash_row: HFlowContainer
 ## The tray behind the stash chips: a click on its empty space parks the item in hand.
 var stash_well: Control
 var bench: InventoryBenchView
-var inspector_name_label: Label
-var inspector_description_label: Label
-var inspector_stats_label: Label
-var inspector_recipe_label: Label
+## The panel that explains the item under the pointer, including its stone sockets.
+var inspector: InventoryInspector
+## The piece the player is carrying, drawn under the pointer so a player can still read what they
+## hold while the pointer travels to the cells or the sockets it is aiming at.
+var held_preview: InventoryHeldPreview
 #endregion
 
 #region Private Variables
@@ -139,13 +125,13 @@ var _backdrop: ColorRect
 var _panel: PanelContainer
 var _stash_title: Label
 var _craft_title: Label
-var _inspector_icon: ItemShapeIcon
-var _inspector_badges: HBoxContainer
-var _inspector_empty: Label
 var _held_instance_id: int = 0
 var _held_rotation: int = 0
 var _hover_cell: Vector2i = Vector2i(-1, -1)
 var _inspected_item_id: String = ""
+var _inspected_instance_id: int = 0
+var _pointer: Vector2 = Vector2.ZERO
+var _pointer_valid: bool = false
 #endregion
 
 
@@ -174,6 +160,8 @@ func _ready() -> void:
 # window is modal, so a press it spends must not also reach a drag or a hotkey behind it.
 func _input(event: InputEvent) -> void:
 	if not visible:
+		return
+	if _track_pointer(event):
 		return
 	var key_event: InputEventKey = event as InputEventKey
 	if key_event == null or not key_event.pressed or key_event.echo:
@@ -239,6 +227,8 @@ func rotate_held() -> void:
 	if _held_instance_id <= 0:
 		return
 	_held_rotation = posmod(_held_rotation + 1, 4)
+	if held_preview != null:
+		held_preview.rotate(_held_rotation)
 	_preview_at_pointer()
 
 
@@ -302,6 +292,10 @@ func _build_layout() -> void:
 	column.add_child(_build_header())
 	column.add_child(_build_body())
 	column.add_child(_build_footer())
+
+	held_preview = InventoryHeldPreview.new()
+	held_preview.name = "HeldPreview"
+	add_child(held_preview)
 
 
 func _build_header() -> Control:
@@ -454,8 +448,10 @@ func _build_detail_column() -> Control:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", ROW_SEPARATION)
 	HudOptionsChrome.add_section(column, InventoryItemVisuals.copy(KEY_INSPECT, SOURCE_INSPECT))
-	column.add_child(_build_inspector())
-	# The bench is built first so its band can carry the count of recipes it has ready.
+	inspector = InventoryInspector.new()
+	inspector.name = "Inspector"
+	inspector.socket_pressed.connect(_on_socket_pressed)
+	column.add_child(inspector)
 	var bench_scroll: Control = _build_bench()
 	_craft_title = HudOptionsChrome.add_section(column, bench.title_text())
 	_craft_title.name = "CraftTitle"
@@ -477,53 +473,6 @@ func _build_bench() -> Control:
 	return scroll
 
 
-func _build_inspector() -> Control:
-	var well: PanelContainer = PanelContainer.new()
-	well.name = "Inspector"
-	well.custom_minimum_size = Vector2(0.0, INSPECTOR_HEIGHT)
-	well.clip_contents = true
-	well.add_theme_stylebox_override("panel", _well_box(PADDING))
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "InspectorRow"
-	row.add_theme_constant_override("separation", COLUMN_SEPARATION)
-	well.add_child(row)
-
-	_inspector_icon = ItemShapeIcon.new()
-	_inspector_icon.name = "InspectorIcon"
-	_inspector_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(_inspector_icon)
-
-	var body: VBoxContainer = VBoxContainer.new()
-	body.name = "InspectorBody"
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 4)
-	row.add_child(body)
-	inspector_name_label = InventoryItemVisuals.label("", NAME_FONT_SIZE, READOUT_COLOR)
-	inspector_name_label.name = "InspectorName"
-	body.add_child(inspector_name_label)
-	_inspector_badges = HBoxContainer.new()
-	_inspector_badges.name = "InspectorBadges"
-	_inspector_badges.add_theme_constant_override("separation", 6)
-	body.add_child(_inspector_badges)
-	inspector_description_label = InventoryItemVisuals.wrapped_label(
-		"", ROW_FONT_SIZE, SECTION_COLOR, "InspectorDescription"
-	)
-	body.add_child(inspector_description_label)
-	inspector_stats_label = InventoryItemVisuals.wrapped_label(
-		"", ROW_FONT_SIZE, TITLE_COLOR, "InspectorStats"
-	)
-	body.add_child(inspector_stats_label)
-	inspector_recipe_label = InventoryItemVisuals.wrapped_label(
-		"", SMALL_FONT_SIZE, SECTION_COLOR, "InspectorRecipe"
-	)
-	body.add_child(inspector_recipe_label)
-	_inspector_empty = InventoryItemVisuals.wrapped_label(
-		InventoryItemVisuals.copy(KEY_INSPECT_EMPTY, SOURCE_INSPECT_EMPTY), ROW_FONT_SIZE,
-		SECTION_COLOR, "InspectorEmpty"
-	)
-	body.add_child(_inspector_empty)
-	return well
-
 
 func _build_footer() -> Control:
 	var footer: VBoxContainer = VBoxContainer.new()
@@ -536,38 +485,19 @@ func _build_footer() -> Control:
 
 
 func _panel_box() -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = PANEL_BG
-	box.border_color = PANEL_BORDER
-	box.set_border_width_all(BORDER_WIDTH)
-	box.set_corner_radius_all(CORNER_RADIUS)
-	return box
+	return InventoryChrome.panel_box(CORNER_RADIUS, BORDER_WIDTH)
 
 
 func _well_box(pad: int) -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = WELL_BG
-	box.border_color = WELL_BORDER
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(CORNER_RADIUS)
-	box.content_margin_left = float(pad)
-	box.content_margin_right = float(pad)
-	box.content_margin_top = float(pad)
-	box.content_margin_bottom = float(pad)
-	return box
+	return InventoryChrome.well_box(pad, CORNER_RADIUS, 1)
 
 
 func _chip_box(item_id: String) -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = InventoryItemVisuals.fill_for(state.item_definitions(), item_id)
-	box.border_color = InventoryGridCanvas.ITEM_BORDER
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(2)
-	box.content_margin_left = float(ROW_SEPARATION)
-	box.content_margin_right = float(ROW_SEPARATION)
-	box.content_margin_top = 5.0
-	box.content_margin_bottom = 5.0
-	return box
+	return InventoryChrome.chip_box(
+		InventoryItemVisuals.fill_for(state.item_definitions(), item_id),
+		InventoryGridCanvas.ITEM_BORDER, InventoryGridCanvas.TILE_CORNER_RADIUS,
+		float(ROW_SEPARATION), 5.0
+	)
 
 
 func _fit_to_viewport() -> void:
@@ -622,71 +552,12 @@ func _stash_chip(instance: PlacedItem) -> Control:
 	return chip
 
 
+# The inspector is its own panel (`Scenes/HUD/InventoryInspector.gd`); this window only tracks the id.
 func _refresh_inspector() -> void:
-	if _inspector_badges == null:
+	if inspector == null or state == null:
 		return
-	var definition: ItemDefinition = null
-	if state != null and not _inspected_item_id.is_empty():
-		definition = state.item_definition(_inspected_item_id)
-	var stats: String = InventoryItemVisuals.definition_stats(definition)
-	var recipe: String = _recipe_text(definition)
-	var known: bool = definition != null
-	_inspector_icon.visible = known
-	inspector_name_label.visible = known
-	_inspector_badges.visible = known
-	inspector_description_label.visible = known
-	inspector_stats_label.visible = not stats.is_empty()
-	inspector_recipe_label.visible = not recipe.is_empty()
-	_inspector_empty.visible = not known
-	inspector_stats_label.text = stats
-	inspector_recipe_label.text = recipe
-	if not known:
-		_inspector_icon.setup([], INSPECTOR_CELL, WELL_BG, WELL_BORDER)
-		return
-	inspector_name_label.text = definition.display_name
-	inspector_description_label.text = definition.description
-	_inspector_icon.setup(
-		definition.shape.cells, INSPECTOR_CELL,
-		InventoryItemVisuals.fill_for(state.item_definitions(), definition.item_id),
-		InventoryGridCanvas.ITEM_BORDER
-	)
-	_refresh_badges(definition)
-
-
-func _refresh_badges(definition: ItemDefinition) -> void:
-	_clear_children(_inspector_badges)
-	_inspector_badges.add_child(InventoryItemVisuals.icon_badge(
-		InventoryItemVisuals.tier_art(definition),
-		InventoryItemVisuals.TITLE_COLOR,
-		InventoryItemVisuals.tier_text(definition)
-	))
-	_inspector_badges.add_child(InventoryItemVisuals.icon_badge(
-		InventoryItemVisuals.scope_art(definition),
-		InventoryItemVisuals.scope_color(definition),
-		InventoryItemVisuals.scope_text(definition)
-	))
-
-
-# What the item is made of, or what it is a part of: the recipe relation is the one thing a player
-# choosing between two components needs and the cards cannot show.
-func _recipe_text(definition: ItemDefinition) -> String:
-	if definition == null or state == null:
-		return ""
-	var definitions: Dictionary = state.item_definitions()
-	if not definition.recipe.is_empty():
-		return InventoryItemVisuals.copy(KEY_BUILT_FROM, SOURCE_BUILT_FROM) \
-			% InventoryItemVisuals.names(definitions, definition.recipe)
-	var users: PackedStringArray = PackedStringArray()
-	var ids: Array = definitions.keys()
-	ids.sort()
-	for raw_id: Variant in ids:
-		var other: ItemDefinition = state.item_definition(str(raw_id))
-		if other != null and other.recipe.has(definition.item_id):
-			users.append(str(raw_id))
-	if users.is_empty():
-		return ""
-	return InventoryItemVisuals.copy(KEY_USED_IN, SOURCE_USED_IN) \
-		% InventoryItemVisuals.names(definitions, users)
+	inspector.state = state
+	inspector.refresh()
 
 
 func _refresh_summary() -> void:
@@ -737,11 +608,16 @@ func _refresh_hint() -> void:
 		InventoryItemVisuals.item_name(state.item_definitions(), item_id)
 
 
-func _set_inspected(item_id: String) -> void:
-	if _inspected_item_id == item_id:
+func _set_inspected(item_id: String, instance_id: int = 0) -> void:
+	if _inspected_item_id == item_id and _inspected_instance_id == instance_id:
 		return
 	_inspected_item_id = item_id
-	_refresh_inspector()
+	_inspected_instance_id = instance_id
+	if inspector == null:
+		_refresh_inspector()
+		return
+	inspector.state = state
+	inspector.inspect(item_id, instance_id)
 
 
 func _hold(instance_id: int) -> void:
@@ -753,10 +629,18 @@ func _hold(instance_id: int) -> void:
 	_held_instance_id = instance_id
 	_held_rotation = instance.rotation
 	canvas.preview_ignore_id = instance_id
-	_set_inspected(instance.item_id)
+	# A held stone leaves the inspector where it is - the item under it is what the socket click acts
+	# on, and the stone itself is on the pointer, readable in the carried piece.
+	var held_definition: ItemDefinition = state.item_definition(instance.item_id)
+	if held_definition == null or not held_definition.is_stone():
+		_set_inspected(instance.item_id, instance_id)
 	# The picked-up item's tiles stop taking clicks, so a press on its own footprint lands on the
 	# cell beneath and rotates or nudges it in place instead of picking the same item up again.
 	canvas.rebuild()
+	if held_preview != null:
+		held_preview.show_item(
+			canvas, state.item_definition(instance.item_id), _held_rotation, _pointer
+		)
 	_preview_at_pointer()
 	_refresh_hint()
 
@@ -765,10 +649,31 @@ func _let_go() -> void:
 	_held_instance_id = 0
 	_held_rotation = 0
 	_hover_cell = Vector2i(-1, -1)
+	if held_preview != null:
+		held_preview.clear()
 	if canvas != null:
 		canvas.preview_ignore_id = -1
 		canvas.clear_preview()
 	_refresh_hint()
+
+
+# Keeps the carried piece under the pointer, and reports a move so the key handling never sees it.
+func _track_pointer(event: InputEvent) -> bool:
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null:
+		_pointer = motion.position
+		_pointer_valid = true
+		if held_preview != null:
+			held_preview.move_to(_pointer)
+		return true
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click == null:
+		return false
+	_pointer = click.position
+	_pointer_valid = true
+	if held_preview != null:
+		held_preview.move_to(_pointer)
+	return false
 
 
 func _preview_at_pointer() -> void:
@@ -872,11 +777,27 @@ func _on_instance_hovered(instance_id: int) -> void:
 		return
 	var instance: PlacedItem = state.inventory.find(instance_id)
 	if instance != null:
-		_set_inspected(instance.item_id)
+		_set_inspected(instance.item_id, instance_id)
 
 
 func _on_item_hovered(item_id: String) -> void:
-	_set_inspected(item_id)
+	_set_inspected(item_id, 0)
+
+
+# A socket takes the stone in hand, or hands its own back to the stash when the hand is empty.
+func _on_socket_pressed(slot: int) -> void:
+	if state == null or _inspected_instance_id <= 0:
+		return
+	var host: PlacedItem = state.inventory.find(_inspected_instance_id)
+	if host == null:
+		return
+	if _held_instance_id > 0:
+		if state.socket_inventory_stone(_inspected_instance_id, slot, _held_instance_id):
+			_let_go()
+			_apply_change()
+		return
+	if host.stone_in(slot) != null and state.unsocket_inventory_stone(_inspected_instance_id, slot) != null:
+		_apply_change()
 
 
 func _on_craft_pressed(recipe_id: String) -> void:
@@ -888,5 +809,5 @@ func _on_craft_pressed(recipe_id: String) -> void:
 	_let_go()
 	_apply_change()
 	_announce_craft(crafted)
-	_set_inspected(crafted.item_id)
+	_set_inspected(crafted.item_id, crafted.instance_id)
 #endregion

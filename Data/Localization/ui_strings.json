@@ -98,6 +98,15 @@
 		"ui.inventory.stat.damage": "Damage",
 		"ui.inventory.stat.damage_taken": "Damage taken",
 		"ui.inventory.stat.heal": "Healing",
-		"ui.inventory.stat.shield": "Shield"
+		"ui.inventory.stat.shield": "Shield",
+		"ui.inventory.stone.slots": "SOCKETS",
+		"ui.inventory.stone.primary": "Primary stone slot",
+		"ui.inventory.stone.secondary": "Secondary stone slot",
+		"ui.inventory.stone.empty": "Empty stone slot",
+		"ui.inventory.proc.single_attack": "Single attacks have a %d percent chance to %s.",
+		"ui.inventory.proc.clause.damage": "deal %d more damage",
+		"ui.inventory.proc.clause.inflict": "inflict %d %s",
+		"ui.inventory.proc.clause.grant": "grant %d %s",
+		"ui.inventory.proc.join": " and "
 	}
 }

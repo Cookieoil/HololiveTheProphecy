@@ -34,6 +34,6 @@ Private:
 - L174-186 `_unescape`
 
 Uses: LanguageSettings
-Used by: GDTest/TranslationLoaderTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/PileViewerPopup.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd
+Used by: Core/Inventory/ItemProcResolver.gd, GDTest/TranslationLoaderTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/PileViewerPopup.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd
 Loads: res://Data/Localization
 

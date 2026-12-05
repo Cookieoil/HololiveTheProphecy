@@ -18,6 +18,10 @@ var origin: Vector2i = Vector2i(-1, -1)
 var rotation: int = 0
 ## The footprint at rotation 0, normalised.
 var base_cells: Array[Vector2i] = []
+## The stones socketed into this item, one entry per slot and null for an empty one. A socketed
+## stone is no longer in the grid, so it stops granting its own numbers and starts changing this
+## item's instead.
+var socketed: Array[PlacedItem] = []
 #endregion
 
 #region Lifecycle Methods
@@ -51,6 +55,26 @@ func cells() -> Array[Vector2i]:
 ## True when `cell` is one this instance covers.
 func covers(cell: Vector2i) -> bool:
 	return cells().has(cell)
+
+
+## The stone in `slot`, or null when the slot is empty or does not exist.
+func stone_in(slot: int) -> PlacedItem:
+	if slot < 0 or slot >= socketed.size():
+		return null
+	return socketed[slot]
+
+
+## How many slots this instance offers. Read from the definition once, at creation.
+func slot_count() -> int:
+	return socketed.size()
+
+
+## Grows or shrinks the slot list to `count`, keeping what already sits in the slots that stay.
+func resize_slots(count: int) -> void:
+	while socketed.size() < count:
+		socketed.append(null)
+	while socketed.size() > count:
+		socketed.pop_back()
 
 
 ## The footprint of a base shape turned `turns` quarter turns clockwise, normalised.

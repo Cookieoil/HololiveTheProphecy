@@ -17,11 +17,29 @@ extends RefCounted
 const TIER_COMPONENT: String = "component"
 ## An item built out of components. It declares a recipe; a component does not.
 const TIER_FINISHED: String = "finished"
-const TIERS: PackedStringArray = [TIER_COMPONENT, TIER_FINISHED]
+## A one-cell stone: socketed into another item it changes that item's proc, and placed on the grid
+## it simply adds its own numbers. A stone never declares a recipe.
+const TIER_STONE: String = "stone"
+const TIERS: PackedStringArray = [TIER_COMPONENT, TIER_FINISHED, TIER_STONE]
+## The most stone slots an item may declare: one primary and one secondary.
+const MAX_STONE_SLOTS: int = 2
 ## The side of the exchange an item speaks to.
 const SCOPE_ALLIES: String = "allies"
 const SCOPE_ENEMIES: String = "enemies"
 const SCOPES: PackedStringArray = [SCOPE_ALLIES, SCOPE_ENEMIES]
+## The keys a `proc` and a `stone_effect` object may carry, so the data gate and the two readers
+## read the same words (`Core/Inventory/ItemProcResolver.gd` is the reader).
+const KEY_PROC_TRIGGER: String = "trigger"
+const KEY_PROC_CHANCE: String = "chance_percent"
+const KEY_PROC_BONUS: String = "bonus_damage"
+const PROC_KEYS: PackedStringArray = [KEY_PROC_TRIGGER, KEY_PROC_CHANCE, KEY_PROC_BONUS]
+const KEY_STONE_KIND: String = "kind"
+const KEY_STONE_STATUS: String = "status_id"
+const KEY_STONE_PRIMARY: String = "primary_amount"
+const KEY_STONE_SECONDARY: String = "secondary_amount"
+const STONE_KEYS: PackedStringArray = [
+	KEY_STONE_KIND, KEY_STONE_STATUS, KEY_STONE_PRIMARY, KEY_STONE_SECONDARY,
+]
 #endregion
 
 #region Public Variables
@@ -43,6 +61,14 @@ var recipe: PackedStringArray = PackedStringArray()
 var scope: String = SCOPE_ALLIES
 ## The combat numbers it changes, keyed by `ModifierKeys` vocabulary.
 var modifiers: Dictionary = {}
+## How many stones this item can hold: 0 for one that cannot be socketed at all.
+var stone_slots: int = 0
+## The single-attack proc the item grants, empty when it has none:
+## `{trigger, chance_percent, bonus_damage}`.
+var proc: Dictionary = {}
+## What the item does when it is itself socketed as a stone, empty when it is not one:
+## `{kind, status_id, primary_amount, secondary_amount}`.
+var stone_effect: Dictionary = {}
 #endregion
 
 #region Public Methods
@@ -76,6 +102,11 @@ static func from_data(id: String, entry: Dictionary) -> ItemDefinition:
 	definition.recipe = _recipe_of(entry)
 	definition.scope = str(entry.get("scope", SCOPE_ALLIES)).strip_edges().to_lower()
 	definition.modifiers = _modifiers_of(entry)
+	definition.stone_slots = clampi(
+		ModifierKeys.count(entry.get("stone_slots", 0)), 0, MAX_STONE_SLOTS
+	)
+	definition.proc = _proc_of(entry)
+	definition.stone_effect = _stone_effect_of(entry)
 	return definition
 
 
@@ -99,6 +130,26 @@ static func find(definitions: Dictionary, item_id: String) -> ItemDefinition:
 ## True when the item changes at least one combat number.
 func has_modifiers() -> bool:
 	return not modifiers.is_empty()
+
+
+## True when the item is a stone rather than equipment.
+func is_stone() -> bool:
+	return tier == TIER_STONE
+
+
+## True when the item grants a single-attack proc.
+func has_proc() -> bool:
+	return not proc.is_empty()
+
+
+## True when the item does something when it is socketed into another item.
+func has_stone_effect() -> bool:
+	return not stone_effect.is_empty()
+
+
+## True when the item can hold at least one stone.
+func is_socketable() -> bool:
+	return stone_slots > 0
 
 
 ## The declared amount for one modifier key, or `fallback` when the item does not declare it.
@@ -160,5 +211,32 @@ static func _modifiers_of(entry: Dictionary) -> Dictionary:
 		if not is_modifier_key(key):
 			continue
 		declared[key] = value_of(entry[raw_key])
+	return declared
+
+
+# A proc and a stone effect are copied key by key rather than kept as the parsed object, so an
+# entry that misspells a key yields a reader-visible field that is simply absent - and a half
+# written one cannot smuggle a string into a numeric slot.
+static func _proc_of(entry: Dictionary) -> Dictionary:
+	var raw: Variant = entry.get("proc", null)
+	if not (raw is Dictionary):
+		return {}
+	var source: Dictionary = raw
+	var declared: Dictionary = {}
+	for key: String in PROC_KEYS:
+		if source.has(key):
+			declared[key] = source[key]
+	return declared
+
+
+static func _stone_effect_of(entry: Dictionary) -> Dictionary:
+	var raw: Variant = entry.get("stone_effect", null)
+	if not (raw is Dictionary):
+		return {}
+	var source: Dictionary = raw
+	var declared: Dictionary = {}
+	for key: String in STONE_KEYS:
+		if source.has(key):
+			declared[key] = source[key]
 	return declared
 #endregion

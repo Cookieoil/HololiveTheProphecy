@@ -1,76 +1,87 @@
 {
 	"whetstone": {
-		"display_name": "Item 1",
+		"display_name": "Whetstone",
 		"description": "Each ally's skills deal 1 more damage.",
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X"],
-		"damage_dealt_flat": 1
+		"stone_slots": 1,
+		"damage_dealt_flat": 1,
+		"proc": {"trigger": "single_attack", "chance_percent": 30, "bonus_damage": 2}
 	},
 	"buckler": {
-		"display_name": "Item 2",
+		"display_name": "Iron Buckler",
 		"description": "Shields your allies grant are 1 stronger.",
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X", "X"],
+		"stone_slots": 1,
 		"shield_flat": 1
 	},
 	"salve": {
-		"display_name": "Item 3",
+		"display_name": "Mending Salve",
 		"description": "Each ally is healed for 1 more.",
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X"],
+		"stone_slots": 1,
 		"heal_flat": 1
 	},
 	"banner": {
-		"display_name": "Item 4",
+		"display_name": "War Banner",
 		"description": "Each ally's skills deal 10% more damage.",
 		"tier": "component",
 		"cost": 450,
 		"shape": ["X", "X", "X"],
-		"damage_dealt_multiplier": 1.1
+		"stone_slots": 1,
+		"damage_dealt_multiplier": 1.1,
+		"proc": {"trigger": "single_attack", "chance_percent": 25, "bonus_damage": 2}
 	},
 	"warding_clasp": {
-		"display_name": "Item 5",
+		"display_name": "Warding Clasp",
 		"description": "Each ally takes 5% less damage.",
 		"tier": "component",
 		"cost": 450,
 		"shape": ["X.", "XX"],
+		"stone_slots": 1,
 		"damage_taken_multiplier": 0.95
 	},
 	"warblade": {
-		"display_name": "Item 6",
+		"display_name": "Warblade",
 		"description": "Each ally's skills deal 4 more damage, and 15% more again.",
 		"tier": "finished",
 		"cost": 700,
 		"shape": ["XX", "X.", ".X"],
 		"recipe": ["whetstone", "whetstone", "banner"],
+		"stone_slots": 2,
 		"damage_dealt_flat": 4,
-		"damage_dealt_multiplier": 1.15
+		"damage_dealt_multiplier": 1.15,
+		"proc": {"trigger": "single_attack", "chance_percent": 30, "bonus_damage": 3}
 	},
 	"bulwark": {
-		"display_name": "Item 7",
+		"display_name": "Gargoyle Bulwark",
 		"description": "Shields your allies grant are 50% stronger, and each ally takes 10% less damage.",
 		"tier": "finished",
 		"cost": 700,
 		"shape": ["XX", "XX"],
 		"recipe": ["buckler", "buckler", "warding_clasp"],
+		"stone_slots": 2,
 		"shield_multiplier": 1.5,
 		"damage_taken_multiplier": 0.9
 	},
 	"choir": {
-		"display_name": "Item 8",
+		"display_name": "Choir Bell",
 		"description": "Each ally is healed for 3 more, and 40% more again.",
 		"tier": "finished",
 		"cost": 650,
 		"shape": ["XXX", ".X."],
 		"recipe": ["salve", "salve", "banner"],
+		"stone_slots": 2,
 		"heal_flat": 3,
 		"heal_multiplier": 1.4
 	},
 	"hollow_idol": {
-		"display_name": "Item 9",
+		"display_name": "Hollow Idol",
 		"description": "Every enemy deals 15% less damage.",
 		"tier": "finished",
 		"cost": 900,
@@ -78,5 +89,41 @@
 		"shape": ["XX", "XX"],
 		"recipe": ["banner", "whetstone", "buckler"],
 		"damage_dealt_multiplier": 0.85
+	},
+	"gloom_stone": {
+		"display_name": "Gloom Stone",
+		"description": "Placed, it adds 1 damage. Socketed, it turns an item's single attacks into Gloom.",
+		"tier": "stone",
+		"cost": 300,
+		"shape": ["X"],
+		"damage_dealt_flat": 1,
+		"stone_effect": {"kind": "status", "status_id": "gloom", "primary_amount": 2, "secondary_amount": 1}
+	},
+	"regen_stone": {
+		"display_name": "Regen Stone",
+		"description": "Placed, it adds 1 healing. Socketed, it turns an item's single attacks into Regeneration.",
+		"tier": "stone",
+		"cost": 300,
+		"shape": ["X"],
+		"heal_flat": 1,
+		"stone_effect": {"kind": "status", "status_id": "regeneration", "primary_amount": 2, "secondary_amount": 1}
+	},
+	"damage_stone": {
+		"display_name": "Damage Stone",
+		"description": "Placed, it adds 1 damage. Socketed, it sharpens an item's proc instead of replacing it.",
+		"tier": "stone",
+		"cost": 300,
+		"shape": ["X"],
+		"damage_dealt_flat": 1,
+		"stone_effect": {"kind": "damage", "primary_amount": 3, "secondary_amount": 1}
+	},
+	"luck_stone": {
+		"display_name": "Luck Stone",
+		"description": "Placed, it adds 5% damage. Socketed, it raises how often an item's proc fires.",
+		"tier": "stone",
+		"cost": 300,
+		"shape": ["X"],
+		"damage_dealt_multiplier": 1.05,
+		"stone_effect": {"kind": "luck", "primary_amount": 25, "secondary_amount": 10}
 	}
 }

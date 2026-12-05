@@ -8,13 +8,14 @@ extends RefCounted
 ## exactly how those four drift apart.
 
 #region Constants
-const BADGE_ALPHA: float = 0.18
-const BADGE_PAD: float = 6.0
-const CORNER_RADIUS: int = 2
-## The square a tag's placeholder icon is drawn in, and the pill's top and bottom breathing room.
-const TAG_ICON_SIZE: float = 13.0
-const TAG_PAD_V: float = 2.0
+## The square a tag's icon is drawn in. Big enough to read on its own, with no pill around it:
+## the interface shows the item's own art and puts the name on a hover instead of in a label.
+const TAG_ICON_SIZE: float = 16.0
 const TAG_ICON_NAME: String = "TagIcon"
+## The gap between a stat's icon and its number, and between two stats.
+const STAT_GAP: int = 3
+const STAT_ROW_GAP: int = 10
+const RECIPE_GAP: int = 3
 ## The two stand-ins the whole interface draws while the art pass is pending: the same pair the top
 ## bar, the status strip and the quick-cast bolts already use, so a tag looks like the rest of it.
 const TAG_ART_COMPONENT: Texture2D = preload("res://Scenes/BattleScene/Assets/icon.svg")
@@ -23,18 +24,22 @@ const OK_COLOR: Color = Color(0.45, 0.85, 0.58)
 const SHORT_COLOR: Color = Color(0.88, 0.55, 0.45)
 const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
 const MUTED_COLOR: Color = DebugMenuPopup.SECTION_COLOR
+const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
 
-const KEY_TIER_COMPONENT: String = "ui.inventory.tier.component"
-const SOURCE_TIER_COMPONENT: String = "Component"
-const KEY_TIER_FINISHED: String = "ui.inventory.tier.finished"
-const SOURCE_TIER_FINISHED: String = "Finished"
-const KEY_SCOPE_ALLIES: String = "ui.inventory.scope.allies"
-const SOURCE_SCOPE_ALLIES: String = "Allies"
-const KEY_SCOPE_ENEMIES: String = "ui.inventory.scope.enemies"
-const SOURCE_SCOPE_ENEMIES: String = "Enemies"
+const KEY_BUILT_FROM: String = "ui.inventory.inspect.built_from"
+const SOURCE_BUILT_FROM: String = "Built from %s"
+const KEY_USED_IN: String = "ui.inventory.inspect.used_in"
+const SOURCE_USED_IN: String = "Used in %s"
+const KEY_SOCKET_EMPTY: String = "ui.inventory.stone.empty"
+const SOURCE_SOCKET_EMPTY: String = "Empty stone slot"
+const KEY_SOCKET_PRIMARY: String = "ui.inventory.stone.primary"
+const SOURCE_SOCKET_PRIMARY: String = "Primary stone slot"
+const KEY_SOCKET_SECONDARY: String = "ui.inventory.stone.secondary"
+const SOURCE_SOCKET_SECONDARY: String = "Secondary stone slot"
 
 ## What each modifier key is called in a summary line, as `[key, english]` so the line reads in the
-## player's language while the number stays the number the pipeline uses.
+## player's language while the number stays the number the pipeline uses. `art` is the stand-in its
+## bare icon wears until the art pass.
 const STAT_LABELS: Dictionary = {
 	"damage_dealt_flat": ["ui.inventory.stat.damage", "Damage"],
 	"damage_dealt_multiplier": ["ui.inventory.stat.damage", "Damage"],
@@ -44,6 +49,13 @@ const STAT_LABELS: Dictionary = {
 	"heal_multiplier": ["ui.inventory.stat.heal", "Healing"],
 	"shield_flat": ["ui.inventory.stat.shield", "Shield"],
 	"shield_multiplier": ["ui.inventory.stat.shield", "Shield"],
+}
+## The stand-in art one stat's bare icon wears, keyed by the key's prefix.
+const STAT_ART: Dictionary = {
+	"damage_dealt": TAG_ART_COMPONENT,
+	"damage_taken": TAG_ART_FINISHED,
+	"heal": TAG_ART_FINISHED,
+	"shield": TAG_ART_COMPONENT,
 }
 #endregion
 
@@ -94,47 +106,60 @@ static func fill_for(definitions: Dictionary, item_id: String) -> Color:
 	return InventoryGridCanvas.COMPONENT_BG
 
 
-## A tinted outline pill carrying a placeholder icon instead of the tag's own word. The tooltip
-## holds the name, so the pill still says what it means while the art is a stand-in.
-static func icon_badge(art: Texture2D, tint: Color, tooltip: String) -> Control:
-	var pill: PanelContainer = PanelContainer.new()
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = Color(tint.r, tint.g, tint.b, BADGE_ALPHA)
-	box.border_color = tint
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(CORNER_RADIUS)
-	box.content_margin_left = BADGE_PAD
-	box.content_margin_right = BADGE_PAD
-	box.content_margin_top = TAG_PAD_V
-	box.content_margin_bottom = TAG_PAD_V
-	pill.add_theme_stylebox_override("panel", box)
-	# PASS: the overlay resolves the tag's tooltip from whatever the pointer is on, and a control
-	# that ignored the pointer would never be that - but it must not swallow a click either.
-	pill.mouse_filter = Control.MOUSE_FILTER_PASS
-	pill.tooltip_text = tooltip
+## A bare icon with its name on a hover instead of in a pill beside it. The tag's own art is
+## untinted, and the words live in `tooltip_text` where the interface's one tooltip node reads them -
+## the layout a player already knows from a card's item row.
+## @param art     the stand-in art (or the real icon, once the art pass lands)
+## @param tooltip the plain name a player reads when the pointer rests on it
+static func tag_icon(art: Texture2D, tooltip: String) -> TextureRect:
 	var icon: TextureRect = TextureRect.new()
 	icon.name = TAG_ICON_NAME
 	icon.texture = art
 	icon.custom_minimum_size = Vector2(TAG_ICON_SIZE, TAG_ICON_SIZE)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.modulate = tint
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.add_child(icon)
-	return pill
+	icon.modulate = Color.WHITE
+	# PASS: the overlay resolves a tag's tooltip from whatever the pointer is on, and a control that
+	# ignored the pointer would never be that - but a tag must not swallow a click either.
+	icon.mouse_filter = Control.MOUSE_FILTER_PASS
+	icon.tooltip_text = tooltip
+	return icon
 
 
-## The placeholder art an item's tier tag draws: the finished tone wears the second stand-in.
+## The tile an item's recipe wears, in the order the recipe names its parts: `[armour] + [armour]`,
+## each carrying that component's own name. A component shows nothing, because it is made of nothing.
+static func recipe_icon_row(definitions: Dictionary, item_ids: PackedStringArray) -> Control:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "RecipeIcons"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", RECIPE_GAP)
+	for index: int in item_ids.size():
+		if index > 0:
+			row.add_child(label("+", 10, MUTED_COLOR))
+		row.add_child(tag_icon(tier_art(ItemDefinition.find(definitions, item_ids[index])),
+			item_name(definitions, item_ids[index])))
+	return row
+
+
+## The numbers an item changes as bare icons with their values beside them - what a card's stat row
+## says without a word of prose. Empty when the item changes nothing.
+static func stat_icon_row(totals: Dictionary) -> Control:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "StatIcons"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", STAT_ROW_GAP)
+	var keys: Array = totals.keys()
+	keys.sort()
+	for raw_key: Variant in keys:
+		var key: String = str(raw_key)
+		row.add_child(_stat_tile(key, totals[raw_key]))
+	return row
+
+
+## The placeholder art an item wears: the finished tone holds the second stand-in, so the two tiers
+## stay distinguishable before either word is read.
 static func tier_art(definition: ItemDefinition) -> Texture2D:
 	if definition != null and definition.tier == ItemDefinition.TIER_FINISHED:
-		return TAG_ART_FINISHED
-	return TAG_ART_COMPONENT
-
-
-## The placeholder art the side tag draws. An item that speaks to the enemies wears the other one,
-## so the two pills stay distinguishable before either tint is read.
-static func scope_art(definition: ItemDefinition) -> Texture2D:
-	if definition != null and definition.scope == ItemDefinition.SCOPE_ENEMIES:
 		return TAG_ART_FINISHED
 	return TAG_ART_COMPONENT
 
@@ -175,37 +200,30 @@ static func stat_parts(totals: Dictionary) -> PackedStringArray:
 	return parts
 
 
-## Every number an item changes, in one line, sorted so the same item always reads the same way.
-static func definition_stats(definition: ItemDefinition) -> String:
+## What the item is made of, or what it is a part of: the recipe relation is the one thing a player
+## choosing between two components needs and the cards cannot show.
+static func recipe_text(definitions: Dictionary, definition: ItemDefinition) -> String:
 	if definition == null:
 		return ""
-	var keys: Array = definition.modifiers.keys()
-	keys.sort()
-	var parts: PackedStringArray = PackedStringArray()
-	for raw_key: Variant in keys:
-		parts.append(stat_text(str(raw_key), definition.modifiers[raw_key]))
-	return "   ·   ".join(parts)
+	if not definition.recipe.is_empty():
+		return copy(KEY_BUILT_FROM, SOURCE_BUILT_FROM) % names(definitions, definition.recipe)
+	var users: PackedStringArray = PackedStringArray()
+	var ids: Array = definitions.keys()
+	ids.sort()
+	for raw_id: Variant in ids:
+		var other: ItemDefinition = ItemDefinition.find(definitions, str(raw_id))
+		if other != null and other.recipe.has(definition.item_id):
+			users.append(str(raw_id))
+	if users.is_empty():
+		return ""
+	return copy(KEY_USED_IN, SOURCE_USED_IN) % names(definitions, users)
 
 
-## The word an item's tier is read by: Component or Finished.
-static func tier_text(definition: ItemDefinition) -> String:
-	if definition != null and definition.tier == ItemDefinition.TIER_FINISHED:
-		return copy(KEY_TIER_FINISHED, SOURCE_TIER_FINISHED)
-	return copy(KEY_TIER_COMPONENT, SOURCE_TIER_COMPONENT)
-
-
-## Whose numbers the item moves: the squad's or the enemy's.
-static func scope_text(definition: ItemDefinition) -> String:
-	if definition != null and definition.scope == ItemDefinition.SCOPE_ENEMIES:
-		return copy(KEY_SCOPE_ENEMIES, SOURCE_SCOPE_ENEMIES)
-	return copy(KEY_SCOPE_ALLIES, SOURCE_SCOPE_ALLIES)
-
-
-## The tone the side's badge wears: warm for the enemy's numbers, green for the squad's.
-static func scope_color(definition: ItemDefinition) -> Color:
-	if definition != null and definition.scope == ItemDefinition.SCOPE_ENEMIES:
-		return SHORT_COLOR
-	return OK_COLOR
+## The proc the item actually resolves - "Single attacks have a 30 percent chance to inflict 2 Gloom
+## and grant 1 Regeneration." - with every stone socketed in it folded in. Rewritten on every read,
+## so a socket changes the sentence the player is looking at.
+static func proc_text(definitions: Dictionary, definition: ItemDefinition, stones: Array[PlacedItem]) -> String:
+	return ItemProcResolver.sentence(ItemProcResolver.resolve(definition, stones, definitions))
 
 
 ## How many of each component a recipe consumes, so a recipe that needs two whetstones says two.
@@ -214,4 +232,34 @@ static func required_counts(recipe: PackedStringArray) -> Dictionary:
 	for ingredient: String in recipe:
 		counts[ingredient] = ModifierKeys.count(counts.get(ingredient, 0)) + 1
 	return counts
+
+
+#region Private Methods
+# One stat as a bare icon and its number, with the stat's own name in the icon's tooltip. A
+# multiplier reads as a scale and a flat amount as a plus, exactly as stat_text() writes it.
+static func _stat_tile(key: String, raw_amount: Variant) -> Control:
+	var tile: HBoxContainer = HBoxContainer.new()
+	tile.name = "Stat_%s" % key
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_theme_constant_override("separation", STAT_GAP)
+	var labels: Array = STAT_LABELS.get(key, [])
+	var shown: String = key
+	if labels.size() == 2:
+		shown = copy(str(labels[0]), str(labels[1]))
+	tile.add_child(tag_icon(stat_art(key), shown))
+	var amount: float = ModifierKeys.number(raw_amount)
+	var value: String = "×%.2f" % amount if key.ends_with(ModifierKeys.KEY_MULTIPLIER) else "+%d" % roundi(amount)
+	tile.add_child(label(value, 10, READOUT_COLOR))
+	return tile
+
+
+## The stand-in art one stat's bare icon wears. An unknown key falls back to the component stand-in,
+## so a hand edit that names a new modifier still draws something.
+static func stat_art(key: String) -> Texture2D:
+	for prefix: String in STAT_ART:
+		if key.begins_with(prefix):
+			return STAT_ART[prefix]
+	return TAG_ART_COMPONENT
+#endregion
+
 #endregion

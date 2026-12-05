@@ -181,16 +181,11 @@ func _card_text(definition: ItemDefinition, missing: PackedStringArray) -> Contr
 	title.add_child(InventoryItemVisuals.label(
 		definition.display_name, NAME_FONT_SIZE, DebugMenuPopup.READOUT_COLOR
 	))
-	title.add_child(InventoryItemVisuals.icon_badge(
-		InventoryItemVisuals.tier_art(definition),
-		InventoryItemVisuals.TITLE_COLOR,
-		InventoryItemVisuals.tier_text(definition)
-	))
+	title.add_child(InventoryItemVisuals.recipe_icon_row(state.item_definitions(), definition.recipe))
 	text.add_child(title)
-	text.add_child(InventoryItemVisuals.wrapped_label(
-		InventoryItemVisuals.definition_stats(definition), SMALL_FONT_SIZE,
-		InventoryItemVisuals.MUTED_COLOR, "Stats"
-	))
+	var stats: Control = InventoryItemVisuals.stat_icon_row(definition.modifiers)
+	stats.name = "Stats"
+	text.add_child(stats)
 	text.add_child(_ingredient_row(definition, missing))
 	return text
 

@@ -1,0 +1,130 @@
+class_name InventoryHeldPreview
+extends Control
+## The piece a player is carrying, drawn under the pointer instead of only as the faint footprint the
+## grid leaves behind. The footprint says *where* the item would land; this says *what* is in hand, so
+## a player who picked up a component to socket it can still read it while the pointer travels to the
+## item it is meant for.
+##
+## The silhouette is the same one the grid draws - one tile per occupied cell, the borders between
+## two of a shape's own cells dropped, the name centred on top - rebuilt on every rotation so a turn
+## is visible the frame it happens. It is lifted by `CardUI.DRAG_PREVIEW_SCALE`, the same lift a card
+## in hand wears while it is dragged, so carrying an item and carrying a card feel like one gesture.
+##
+## Display-only: `MOUSE_FILTER_IGNORE` all the way down, so the pointer keeps reaching the cells and
+## socket controls under it. The owner drives it from `_input()`, which is the one place both real
+## pointer events and a playtest's synthetic ones arrive.
+
+#region Constants
+## Space between the pointer and the piece's top-left corner, in canvas pixels.
+const POINTER_OFFSET: Vector2 = Vector2(16.0, 12.0)
+## How big one cell of the carried piece is drawn. Smaller than a grid cell, so a long item does not
+## cover the cells it is being aimed at.
+const PREVIEW_CELL: float = 42.0
+## Faint enough to read the grid through, solid enough that the player still sees what they hold.
+const PREVIEW_ALPHA: float = 0.92
+#endregion
+
+#region Public Variables
+## The canvas the silhouette is built with, so the carried piece wears the same tiles as the grid.
+var canvas: InventoryGridCanvas = null
+#endregion
+
+#region Private Variables
+var _definition: ItemDefinition = null
+var _rotation: int = 0
+var _content: Control = null
+#endregion
+
+#region Lifecycle Methods
+func _init() -> void:
+	name = "HeldCursorPreview"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+#endregion
+
+#region Public Methods
+## Lifts `definition`, turned `rotation`, and puts it under `pointer`. An empty definition clears the
+## piece instead - the same call a let-go makes.
+## @param pointer_position where the pointer is, in this control's own space
+func show_item(
+	p_canvas: InventoryGridCanvas,
+	definition: ItemDefinition,
+	rotation: int,
+	pointer_position: Vector2
+) -> void:
+	canvas = p_canvas
+	_definition = definition
+	_rotation = rotation
+	if _definition == null or canvas == null:
+		clear()
+		return
+	_build()
+	move_to(pointer_position)
+
+
+## Turns the piece already in hand, rebuilding its silhouette so the new footprint is what the
+## player sees - a rotation that only changed a number would be invisible until the drop.
+func rotate(rotation: int) -> void:
+	if _definition == null:
+		return
+	_rotation = rotation
+	_build()
+
+
+## Follows the pointer. The piece hangs off the pointer's right and below it, and is pulled back
+## inside the window on a pointer near an edge rather than hanging half off the screen.
+func move_to(pointer_position: Vector2) -> void:
+	if _content == null:
+		return
+	var origin: Vector2 = pointer_position + POINTER_OFFSET
+	var room: Vector2 = size - _content.size
+	origin.x = clampf(origin.x, 0.0, maxf(0.0, room.x))
+	origin.y = clampf(origin.y, 0.0, maxf(0.0, room.y))
+	_content.position = origin
+
+
+## Drops the piece - the player put the item down, let it go, or the window closed.
+func clear() -> void:
+	_definition = null
+	_rotation = 0
+	if _content != null and is_instance_valid(_content):
+		remove_child(_content)
+		_content.queue_free()
+	_content = null
+
+
+## True while a piece is on screen.
+func has_item() -> bool:
+	return _content != null
+
+
+## The top-left corner the piece is drawn at, so tooling can prove it followed the pointer.
+func content_position() -> Vector2:
+	return _content.position if _content != null else Vector2.ZERO
+
+
+## The size of the drawn silhouette, so tooling can prove a turn rebuilt it.
+func content_size() -> Vector2:
+	return _content.size if _content != null else Vector2.ZERO
+#endregion
+
+#region Private Methods
+func _build() -> void:
+	_clear_children()
+	_content = canvas.build_silhouette(_definition, _rotation, PREVIEW_CELL, PREVIEW_ALPHA)
+	if _content == null:
+		return
+	_content.scale = Vector2.ONE * CardUI.DRAG_PREVIEW_SCALE
+	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_content)
+	# The lift grows the piece from its own top-left corner, so the corner stays where the pointer
+	# put it and the piece does not creep as it is carried.
+	_content.pivot_offset = Vector2.ZERO
+
+
+func _clear_children() -> void:
+	if _content != null and is_instance_valid(_content):
+		remove_child(_content)
+		_content.queue_free()
+		_content = null
+#endregion

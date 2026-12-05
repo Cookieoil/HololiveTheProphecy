@@ -678,6 +678,32 @@ func stash_inventory_item(instance_id: int) -> bool:
 	return true
 
 
+## Sockets a stone the bag owns into one of an item's slots and re-syncs the loadout, so the proc
+## the item resolves changes on the very next hit. False when the stone is not a stone, the host has
+## no such slot, or either instance is missing.
+func socket_inventory_stone(host_id: int, slot: int, stone_id: int) -> bool:
+	var stone: PlacedItem = inventory.find(stone_id)
+	var definition: ItemDefinition = null
+	if stone != null:
+		definition = item_definition(stone.item_id)
+	if definition == null or not definition.is_stone():
+		return false
+	if not inventory.socket_stone(host_id, slot, stone_id):
+		return false
+	sync_inventory_modifiers()
+	return true
+
+
+## Takes the stone out of `slot` and parks it in the stash, where it grants its own numbers again.
+## Null when the slot was already empty.
+func unsocket_inventory_stone(host_id: int, slot: int) -> PlacedItem:
+	var stone: PlacedItem = inventory.unsocket_stone(host_id, slot)
+	if stone == null:
+		return null
+	sync_inventory_modifiers()
+	return stone
+
+
 ## Crafts one recipe out of the bag and returns the instance it built, or null when the components
 ## are not all there. The finished item lands where its first component sat, takes the first free
 ## spot if it cannot, and goes to the stash when the bag is full.

@@ -111,6 +111,20 @@ covers, and it may be turned a quarter at a time (**Rotation**).
 grants its modifiers to every ally, or *stashed*, where it grants nothing until it fits.
 *Avoid*: equipped, active, benched.
 
+**Stone** — a one-cell **Item** (`"tier": "stone"`) that either sits in the **Grid Inventory** for its
+own numbers or is **Socketed** into another item to change that item's **Proc**. Its behaviour is
+declared as a `stone_effect`, never code: `gloom_stone`, `regen_stone`, `damage_stone`, `luck_stone`.
+*Avoid*: gem, rune, disk.
+
+**Socket** — one of an item's stone slots (`stone_slots`). The **Primary** socket is the first one and
+a status **Stone** there *replaces* the item's proc damage; the **Secondary** one only adds to it.
+*Avoid*: slot (that is a grid **Cell**), link.
+
+**Proc** — the single-target bonus an **Item** rolls for on a hit: a chance percent, extra damage,
+and/or a status. Authored as `proc` in `items.json`, resolved by `Core/Inventory/ItemProcResolver.gd`
+with every socketed **Stone** folded in.
+*Avoid*: trigger, on-hit effect, chance effect.
+
 **Inventory Window** — the overlay (`Scenes/HUD/InventoryPopup.gd`) that shows the grid, the
 stash and the crafting bench; opened from the **Inventory** button on the top bar or the inventory
 key (**I** by default, rebindable on the Hotkeys page). Escape gives a held item back first and

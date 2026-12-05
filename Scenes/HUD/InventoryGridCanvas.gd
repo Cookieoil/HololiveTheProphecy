@@ -50,6 +50,10 @@ const TILE_CORNER_RADIUS: int = 3
 ## the player still sees what they picked up and which way it will land.
 const HELD_ALPHA: float = 0.22
 const TILE_PREFIX: String = "Tile_"
+## The pip an item wears per filled stone slot: small enough to sit in the silhouette's corner
+## without hiding the name, big enough to count at a glance.
+const PIP_SIZE: float = 6.0
+const PIP_MARGIN: float = 3.0
 #endregion
 
 #region Public Variables
@@ -91,6 +95,43 @@ func setup(p_inventory: GridInventory, p_definitions: Dictionary) -> void:
 	inventory = p_inventory
 	definitions = p_definitions
 	rebuild()
+
+
+## The silhouette of `definition`, turned `rotation`, as a free-standing control: one tile per
+## occupied cell with the seams inside the shape filled in, and the name centred over it. The grid
+## uses it for a placed item, the window for the piece a player is carrying, so both draw one shape
+## from one piece of code.
+## @param cell_size  how big one cell of the silhouette is
+## @param alpha      the whole piece's opacity, 1.0 for a solid one
+func build_silhouette(
+	definition: ItemDefinition, rotation: int, cell_size: float, alpha: float
+) -> Control:
+	var silhouette: Control = Control.new()
+	silhouette.name = "Silhouette"
+	silhouette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if definition == null:
+		return silhouette
+	var offsets: Array[Vector2i] = definition.shape.rotated(rotation).cells
+	silhouette.custom_minimum_size = _footprint_of(offsets, cell_size)
+	silhouette.size = silhouette.custom_minimum_size
+	var step: float = cell_size + CELL_GAP
+	for offset: Vector2i in offsets:
+		var tile: Panel = Panel.new()
+		tile.name = "Held_%d_%d" % [offset.x, offset.y]
+		tile.position = Vector2(float(offset.x) * step, float(offset.y) * step)
+		tile.size = Vector2(
+			cell_size + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
+			cell_size + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
+		)
+		tile.add_theme_stylebox_override("panel", _item_box(definition, offset, offsets))
+		tile.modulate = Color(1.0, 1.0, 1.0, alpha)
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		silhouette.add_child(tile)
+	var label: Label = _item_label(definition, definition.item_id)
+	label.add_theme_font_size_override("font_size", maxi(7, roundi(cell_size * 0.28)))
+	label.modulate = Color(1.0, 1.0, 1.0, alpha)
+	silhouette.add_child(label)
+	return silhouette
 
 
 ## Redraws the cells, the placed items and the preview from the bag as it stands.
@@ -199,6 +240,10 @@ func _item_node(instance: PlacedItem) -> Control:
 		var label: Label = _item_label(definition, instance.item_id)
 		label.modulate = Color(1.0, 1.0, 1.0, HELD_ALPHA) if held else Color.WHITE
 		wrapper.add_child(label)
+	if not held:
+		var pips: Control = _socket_pips(instance)
+		if pips != null:
+			wrapper.add_child(pips)
 	return wrapper
 
 
@@ -246,6 +291,46 @@ func _item_label(definition: ItemDefinition, item_id: String) -> Label:
 	return label
 
 
+# What an item holds, at a glance: one small pip per filled stone slot, in the stone's own fill,
+# parked in the corner of the silhouette it changes. Null when nothing is socketed, so an unsocketed
+# item stays a bare shape.
+func _socket_pips(instance: PlacedItem) -> Control:
+	var filled: Array[PlacedItem] = []
+	for stone: PlacedItem in instance.socketed:
+		if stone != null:
+			filled.append(stone)
+	if filled.is_empty():
+		return null
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "SocketPips"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 2)
+	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	for stone: PlacedItem in filled:
+		var pip: Panel = Panel.new()
+		pip.custom_minimum_size = Vector2(PIP_SIZE, PIP_SIZE)
+		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pip.add_theme_stylebox_override("panel", _pip_box(stone.item_id))
+		row.add_child(pip)
+	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	row.offset_right = -PIP_MARGIN
+	row.offset_bottom = -PIP_MARGIN
+	return row
+
+
+func _pip_box(item_id: String) -> StyleBoxFlat:
+	var definition: ItemDefinition = ItemDefinition.find(definitions, item_id)
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = FINISHED_BG
+	if definition != null and definition.tier != ItemDefinition.TIER_FINISHED:
+		box.bg_color = COMPONENT_BG
+	box.border_color = ITEM_BORDER
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(1)
+	return box
+
+
 func _refresh_preview() -> void:
 	_clear(_preview)
 	if inventory == null or preview_item_id.is_empty():
@@ -275,13 +360,17 @@ func _cell_rect(cell: Vector2i) -> Rect2:
 # The panel an item covers is its footprint's extent, gap included, so two items touching do not
 # leave a seam between their borders.
 func _footprint_size(offsets: Array[Vector2i]) -> Vector2:
+	return _footprint_of(offsets, CELL_SIZE)
+
+
+func _footprint_of(offsets: Array[Vector2i], cell_size: float) -> Vector2:
 	var extent: Vector2i = Vector2i(1, 1)
 	for offset: Vector2i in offsets:
 		extent.x = maxi(extent.x, offset.x + 1)
 		extent.y = maxi(extent.y, offset.y + 1)
 	return Vector2(
-		float(extent.x) * CELL_SIZE + float(extent.x - 1) * CELL_GAP,
-		float(extent.y) * CELL_SIZE + float(extent.y - 1) * CELL_GAP
+		float(extent.x) * cell_size + float(extent.x - 1) * CELL_GAP,
+		float(extent.y) * cell_size + float(extent.y - 1) * CELL_GAP
 	)
 
 

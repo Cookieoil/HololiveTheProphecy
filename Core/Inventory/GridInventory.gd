@@ -64,12 +64,15 @@ func item_at(cell: Vector2i) -> PlacedItem:
 	return null
 
 
-## The instance with this id, in the grid or the stash, or null when there is none.
+## The instance with this id, in the grid, the stash or a stone slot, or null when there is none.
 func find(instance_id: int) -> PlacedItem:
 	for instance: PlacedItem in placed:
 		if instance.instance_id == instance_id:
 			return instance
 	for instance: PlacedItem in stash:
+		if instance.instance_id == instance_id:
+			return instance
+	for instance: PlacedItem in socketed_stones():
 		if instance.instance_id == instance_id:
 			return instance
 	return null
@@ -165,6 +168,53 @@ func all_instances() -> Array[PlacedItem]:
 	return owned
 
 
+## Every stone socketed into something in the bag, in grid then stash then slot order.
+func socketed_stones() -> Array[PlacedItem]:
+	var stones: Array[PlacedItem] = []
+	for instance: PlacedItem in all_instances():
+		for stone: PlacedItem in instance.socketed:
+			if stone != null:
+				stones.append(stone)
+	return stones
+
+
+## Puts the stone `stone_id` into one of `host_id`'s slots and returns true when it moved. A stone
+## already in that slot goes back to the stash, and the stone that moved leaves the grid - a
+## socketed stone grants nothing on its own, it changes the item it sits in.
+##
+## False when either id names nothing, when the slot does not exist, or when the named stone is
+## already in this host - so a refused socket never loses what the player was holding.
+func socket_stone(host_id: int, slot: int, stone_id: int) -> bool:
+	var host: PlacedItem = find(host_id)
+	var stone: PlacedItem = find(stone_id)
+	if host == null or stone == null or host == stone:
+		return false
+	if slot < 0 or slot >= host.slot_count():
+		return false
+	if host.socketed.has(stone):
+		return false
+	_erase(stone)
+	var displaced: PlacedItem = host.socketed[slot]
+	host.socketed[slot] = stone
+	if displaced != null:
+		stash.append(displaced)
+	return true
+
+
+## Takes the stone out of `slot` and parks it back in the stash, returning it. Null when the slot
+## was already empty.
+func unsocket_stone(host_id: int, slot: int) -> PlacedItem:
+	var host: PlacedItem = find(host_id)
+	if host == null or slot < 0 or slot >= host.slot_count():
+		return null
+	var stone: PlacedItem = host.socketed[slot]
+	if stone == null:
+		return null
+	host.socketed[slot] = null
+	stash.append(stone)
+	return stone
+
+
 ## How many instances of `item_id` the bag owns, placed and stashed together.
 func owned_count(item_id: String) -> int:
 	var count: int = 0
@@ -236,6 +286,7 @@ func craft(recipe_id: String, definitions: Dictionary) -> PlacedItem:
 	for consumed: PlacedItem in plan:
 		if anchor.x < 0 and consumed.is_placed():
 			anchor = consumed.origin
+		_release_stones(consumed)
 		_erase(consumed)
 	var crafted: PlacedItem = null
 	if anchor.x >= 0:
@@ -276,6 +327,7 @@ func totals_for_scope(definitions: Dictionary, scope: String) -> Dictionary:
 #region Private Methods
 func _make_instance(definition: ItemDefinition) -> PlacedItem:
 	var instance: PlacedItem = PlacedItem.new(_next_instance_id, definition.item_id, definition.shape.cells)
+	instance.resize_slots(definition.stone_slots)
 	_next_instance_id += 1
 	return instance
 
@@ -304,4 +356,15 @@ func _consumption_plan(definition: ItemDefinition) -> Array[PlacedItem]:
 func _erase(instance: PlacedItem) -> void:
 	placed.erase(instance)
 	stash.erase(instance)
+
+
+# A consumed component hands its stones back to the stash instead of eating them: the recipe names
+# components, and a stone the player paid for is not one.
+func _release_stones(host: PlacedItem) -> void:
+	for index: int in host.slot_count():
+		var stone: PlacedItem = host.socketed[index]
+		if stone == null:
+			continue
+		host.socketed[index] = null
+		stash.append(stone)
 #endregion

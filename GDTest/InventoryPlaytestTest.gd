@@ -320,24 +320,25 @@ func test_hovering_an_item_fills_the_inspector() -> void:
 	_driver.hover_control(popup.canvas.item_control(shard.instance_id))
 	await _frames(2)
 	assert_str(popup.inspected_item_id()).is_equal("whetstone")
-	assert_str(popup.inspector_name_label.text).is_equal(state.item_definition("whetstone").display_name)
+	assert_str(popup.inspector.name_label.text).is_equal(state.item_definition("whetstone").display_name)
 
 	_driver.hover_control(popup.stash_control(stashed.instance_id))
 	await _frames(2)
 	assert_str(popup.inspected_item_id()).is_equal("salve")
 
 
-## The shipped config grants an example kit, so a first run opens onto two items of different
-## shapes already packed: the grid, the shapes and the squad bonus are all on screen instead of an
-## empty bag nobody can test against.
+## The shipped config grants an example kit, so a first run opens onto four items already packed: a
+## component, a shape, and two stones that can be placed for their own numbers or socketed into the
+## first two to change their procs. The grid, the shapes and the squad bonus are all on screen instead
+## of an empty bag nobody can test against.
 func test_a_shipped_battle_starts_with_the_example_kit() -> void:
 	var scene: BattleScene = await _open(true)
 	var state: GameState = scene.game_manager.state
 	var carried: Array[String] = []
 	for instance: PlacedItem in state.inventory.placed:
 		carried.append(instance.item_id)
-	assert_int(carried.size()).is_equal(2)
-	assert_array(carried).contains(["whetstone", "warding_clasp"])
+	assert_int(carried.size()).is_equal(4)
+	assert_array(carried).contains(["whetstone", "warding_clasp", "gloom_stone", "damage_stone"])
 	assert_int(state.inventory.stash.size()).is_equal(0)
 
 	var popup: InventoryPopup = _bag(scene)
@@ -370,33 +371,141 @@ func test_the_inventory_button_is_one_of_the_bar_icons() -> void:
 	assert_bool(button.tooltip_text.contains("Inventory")).is_true()
 
 
-## The tags the inspector draws are placeholder icons, not words: the pill's tooltip still names
-## the tier and the side, so the meaning survives the stand-in art.
-func test_the_inspector_tags_are_icons_with_the_name_in_the_tooltip() -> void:
+## The tags the inspector draws are bare untinted icons, not a boxed pill with a word beside it: the
+## component's own stand-in art, with its plain name in the icon's `tooltip_text` where the board's one
+## tooltip node reads it.
+func test_the_inspector_tags_are_bare_icons_with_the_name_in_the_tooltip() -> void:
 	var scene: BattleScene = await _open(true)
-	var state: GameState = scene.game_manager.state
-	var clasp: PlacedItem = state.inventory.item_at(Vector2i(0, 0))
-	if clasp == null:
-		clasp = state.grant_item("warding_clasp")
-	assert_object(clasp).is_not_null()
-	if clasp == null:
+	var state: GameState = _clear_bag(scene)
+	var blade: PlacedItem = state.grant_item("warblade")
+	assert_object(blade).is_not_null()
+	if blade == null:
 		return
 	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
 	await _frames(4)
-	_driver.hover_control(popup.canvas.item_control(clasp.instance_id))
+	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
 	await _frames(2)
 
 	var tags: Array[Node] = popup.find_children(
 		InventoryItemVisuals.TAG_ICON_NAME, "TextureRect", true, false
 	)
-	assert_int(tags.size()).is_greater(1)
-	var tips: Array[String] = []
+	# The recipe's two whetstones and its banner, plus one tile per stat the item moves.
+	assert_int(tags.size()).is_greater(3)
 	for node: Node in tags:
 		var icon: TextureRect = node as TextureRect
 		assert_bool(icon.texture != null).is_true()
-		var pill: Control = icon.get_parent_control() as Control
-		if pill != null:
-			tips.append(pill.tooltip_text)
-	assert_array(tips).contains(["Component", "Allies"])
+		# Bare and untinted: no colour wash over the stand-in art.
+		assert_bool(icon.modulate.is_equal_approx(Color.WHITE)).is_true()
+		assert_bool(icon.tooltip_text.strip_edges().is_empty()).is_false()
+
+	var recipe: HBoxContainer = popup.inspector.find_child(
+		"InspectorRecipeIcons", true, false
+	) as HBoxContainer
+	assert_object(recipe).is_not_null()
+	if recipe == null:
+		return
+	var named: PackedStringArray = PackedStringArray()
+	for child: Node in recipe.get_children():
+		var icon: TextureRect = child as TextureRect
+		if icon != null:
+			named.append(icon.tooltip_text)
+			continue
+		# The only other thing in the row is the "+" between two parts: nothing boxes an icon.
+		assert_bool(child is Label).is_true()
+	assert_array(named).contains(["Whetstone", "War Banner"])
 #endregion
+
+
+## Picking an item up lifts a piece under the pointer and it keeps up: the footprint underneath the
+## cells says where the item lands, the piece says what is in hand while the pointer travels to the
+## socket it is aiming at. A turn rebuilds it, and a let-go drops it.
+func test_a_held_item_follows_the_pointer_and_turns_with_it() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = _clear_bag(scene)
+	var banner: PlacedItem = state.grant_item("banner")
+	assert_object(banner).is_not_null()
+	if banner == null:
+		return
+	var popup: InventoryPopup = _bag(scene)
+	await _click(_bag_button(scene))
+	await _frames(4)
+	assert_bool(popup.held_preview.has_item()).is_false()
+
+	_driver.move_to(Vector2(240.0, 220.0))
+	await _frames(1)
+	await _click(popup.canvas.item_control(banner.instance_id))
+	assert_bool(popup.held_preview.has_item()).is_true()
+	var first: Vector2 = popup.held_preview.content_position()
+	var tall: Vector2 = popup.held_preview.content_size()
+
+	_driver.move_to(Vector2(420.0, 320.0))
+	await _frames(1)
+	assert_bool(popup.held_preview.content_position().is_equal_approx(first)).is_false()
+
+	_driver.press_key(KEY_R)
+	await _frames(2)
+	# The silhouette turned with the item: what was its height is now its width, so a player who
+	# pressed R sees the piece they are carrying change before they commit the drop.
+	assert_bool(
+		popup.held_preview.content_size().is_equal_approx(Vector2(tall.y, tall.x))
+	).is_true()
+
+	await _click(popup.canvas.cell_control(Vector2i(2, 1)))
+	assert_int(banner.rotation).is_equal(1)
+	assert_bool(popup.held_preview.has_item()).is_false()
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+	# Picking the same item back up and letting it go drops the piece without moving it.
+	await _click(popup.canvas.item_control(banner.instance_id))
+	assert_bool(popup.held_preview.has_item()).is_true()
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(2)
+	assert_bool(popup.held_preview.has_item()).is_false()
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+
+## A stone the bag owns goes into an item's primary slot with a real click on the socket, and the
+## sentence under the name rewrites itself in the same frame: a status stone there *replaces* the
+## item's damage proc instead of adding to it. A click with an empty hand hands the stone back.
+func test_a_stone_sockets_into_an_item_with_a_real_click() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = _clear_bag(scene)
+	var blade: PlacedItem = state.grant_item("warblade")
+	var gloom: PlacedItem = state.grant_item("gloom_stone")
+	assert_object(blade).is_not_null()
+	assert_object(gloom).is_not_null()
+	if blade == null or gloom == null:
+		return
+	var popup: InventoryPopup = _bag(scene)
+	await _click(_bag_button(scene))
+	await _frames(4)
+	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
+	await _frames(2)
+	print("DBG popup_id=%s inspector_id=%s inspector_inst=%d sockets=%d label=%s state=%s" % [
+		popup.inspected_item_id(), popup.inspector.inspected_item_id(),
+		popup.inspector.inspected_instance_id(), popup.inspector.socket_count(),
+		popup.inspector.name_label.text, str(popup.inspector.state)
+	])
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(blade.instance_id)
+	assert_int(popup.inspector.socket_count()).is_equal(2)
+	assert_str(popup.inspector.proc_text()).contains("deal 3 more damage")
+
+	await _click(popup.canvas.item_control(gloom.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(gloom.instance_id)
+	# The host is what the socket acts on, so the pointer goes back to it before the press - the move
+	# a player makes after picking a stone up out of the stash.
+	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
+	await _frames(2)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(blade.instance_id)
+	await _click(popup.inspector.socket_button(0))
+	assert_object(blade.stone_in(0)).is_same(gloom)
+	assert_int(popup.held_instance_id()).is_equal(0)
+	assert_bool(state.inventory.placed.has(gloom)).is_false()
+	assert_str(popup.inspector.proc_text()).contains("inflict 2 Gloom")
+	assert_bool(popup.inspector.proc_text().contains("deal 3 more damage")).is_false()
+
+	await _click(popup.inspector.socket_button(0))
+	assert_object(blade.stone_in(0)).is_null()
+	assert_bool(state.inventory.stash.has(gloom)).is_true()
+
