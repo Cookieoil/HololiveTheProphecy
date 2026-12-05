@@ -15,7 +15,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 - **Balancing:** section 5 lists each JSON file's shape, entry count and keys, so the file rarely has to be opened.
 - **Measure it:** `check_navigation.gd -- --benchmark` prints what each recipe above costs to read.
 
-## 1. Game scripts at a glance (149)
+## 1. Game scripts at a glance (154)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -24,12 +24,12 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Core/Audio/AudioCue.gd`](map/Core/Audio/AudioCue.md) | `AudioCue` | 53 | One playable sound: the stream variants, the bus it belongs… |
 | [`Core/Audio/AudioSettings.gd`](map/Core/Audio/AudioSettings.md) | `AudioSettings` | 250 | The player's mixer settings, plus the maths that turns them… |
 | [`Core/Audio/SoundBank.gd`](map/Core/Audio/SoundBank.md) | `SoundBank` | 50 | Semantic catalogue of every sound the game can play, keyed b… |
-| [`Core/Card.gd`](map/Core/Card.md) | `Card` | 86 | One card in a deck. An instance is created and destroyed as… |
+| [`Core/Card.gd`](map/Core/Card.md) | `Card` | 92 | One card in a deck. An instance is created and destroyed as… |
 | [`Core/DataLoader.gd`](map/Core/DataLoader.md) | `DataLoader` | 572 | Runtime loader for the game data JSON files in res://Data/js… |
 | [`Core/DiceRoller.gd`](map/Core/DiceRoller.md) | `DiceRoller` | 16 | Static utility for dice rolls. Every roll takes the run's ge… |
 | [`Core/EnemyIntent.gd`](map/Core/EnemyIntent.md) | `EnemyIntent` | 60 | Pre-rolled intent for one enemy this turn. Created at step 1… |
 | [`Core/FeatureFlags.gd`](map/Core/FeatureFlags.md) | `FeatureFlags` | 328 | Registry and deterministic evaluator for staged feature flag… |
-| [`Core/GameState.gd`](map/Core/GameState.md) | `GameState` | 825 | Pure game state. No nodes, no signals, no rendering. All mut… |
+| [`Core/GameState.gd`](map/Core/GameState.md) | `GameState` | 881 | Pure game state. No nodes, no signals, no rendering. All mut… |
 | [`Core/GameUI.gd`](map/Core/GameUI.md) | `GameUI` | 103 | Abstract UI interface the GameManager talks to. Implemented… |
 | [`Core/Gameplay/BattleSpeedProfile.gd`](map/Core/Gameplay/BattleSpeedProfile.md) | `BattleSpeedProfile` | 71 | How fast the battle plays, published as static state so a le… |
 | [`Core/Gameplay/GameplaySettings.gd`](map/Core/Gameplay/GameplaySettings.md) | `GameplaySettings` | 172 | The player's gameplay preferences, starting with Battle Spee… |
@@ -48,7 +48,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Core/Input/ControllerSettings.gd`](map/Core/Input/ControllerSettings.md) | `ControllerSettings` | 421 | The player's gamepad bindings, plus the switch that turns ga… |
 | [`Core/Input/HotkeySettings.gd`](map/Core/Input/HotkeySettings.md) | `HotkeySettings` | 518 | The player's keyboard bindings, plus the quick-cast rules th… |
 | [`Core/Input/SteamInputDetector.gd`](map/Core/Input/SteamInputDetector.md) | `SteamInputDetector` | 327 | Answers one question: does Steam Input own this player's con… |
-| [`Core/Inventory/GridInventory.gd`](map/Core/Inventory/GridInventory.md) | `GridInventory` | 310 | The squad's shared bag: a fixed grid every placed item sits… |
+| [`Core/Inventory/GridInventory.gd`](map/Core/Inventory/GridInventory.md) | `GridInventory` | 336 | The squad's shared bag: a fixed grid every placed item sits… |
 | [`Core/Inventory/ItemDefinition.gd`](map/Core/Inventory/ItemDefinition.md) | `ItemDefinition` | 173 | One entry of `res://Data/json/items.json`: what an item is c… |
 | [`Core/Inventory/ItemShape.gd`](map/Core/Inventory/ItemShape.md) | `ItemShape` | 121 | The cells of the inventory grid an item occupies, as offsets… |
 | [`Core/Inventory/PlacedItem.gd`](map/Core/Inventory/PlacedItem.md) | `PlacedItem` | 60 | One item instance the bag owns: which definition it is, wher… |
@@ -57,6 +57,9 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Core/Localization/TranslationLoader.gd`](map/Core/Localization/TranslationLoader.md) | `TranslationLoader` | 188 | Registers the catalogs in `Data/Localization/` with Godot's… |
 | [`Core/PileSummary.gd`](map/Core/PileSummary.md) | `PileSummary` | 152 | Read-only views of the cards a battle is holding, for the pi… |
 | [`Core/RunRng.gd`](map/Core/RunRng.md) | `RunRng` | 69 | Named, deterministic random streams: one generator per purpo… |
+| [`Core/Save/RunCheckpoint.gd`](map/Core/Save/RunCheckpoint.md) | `RunCheckpoint` | 66 | Binds one run to the checkpoint file it is kept in: it captu… |
+| [`Core/Save/RunSaveSerializer.gd`](map/Core/Save/RunSaveSerializer.md) | `RunSaveSerializer` | 665 | Turns one run into a plain dictionary and a plain dictionary… |
+| [`Core/Save/RunSaveStore.gd`](map/Core/Save/RunSaveStore.md) | `RunSaveStore` | 163 | Crash-safe storage for the run checkpoint: one JSON file und… |
 | [`Core/Telemetry/HttpBatchSink.gd`](map/Core/Telemetry/HttpBatchSink.md) | `HttpBatchSink` | 51 | Stage 2 telemetry sink: the same crash-safe, per-event spool… |
 | [`Core/Telemetry/JsonlFileSink.gd`](map/Core/Telemetry/JsonlFileSink.md) | `JsonlFileSink` | 128 | Stage 1 telemetry sink: appends one JSON object per line to… |
 | [`Core/Telemetry/TelemetryConsent.gd`](map/Core/Telemetry/TelemetryConsent.md) | `TelemetryConsent` | 197 | Explicit opt-in gate for gameplay telemetry. The player is a… |
@@ -70,13 +73,13 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Managers/ColorUtils.gd`](map/Managers/ColorUtils.md) | `ColorUtils` | 36 | Color definitions for BBCode |
 | [`Managers/DebugCommandRunner.gd`](map/Managers/DebugCommandRunner.md) | `DebugCommandRunner` | 398 | Tester-only mutations behind the in-game Debug menu (Scenes/… |
 | [`Managers/EventBus.gd`](map/Managers/EventBus.md) | — | 30 | This is used as a global signal bus. Add as an Autoload. Use… |
-| [`Managers/GameManager.gd`](map/Managers/GameManager.md) | `GameManager` | 826 | Orchestrates the full game loop. Holds GameState + GameUI re… |
+| [`Managers/GameManager.gd`](map/Managers/GameManager.md) | `GameManager` | 881 | Orchestrates the full game loop. Holds GameState + GameUI re… |
 | [`Managers/SkillContextFactory.gd`](map/Managers/SkillContextFactory.md) | `SkillContextFactory` | 125 | Builds the SkillContext a skill resolves against, with the a… |
 | [`Managers/TelemetryManager.gd`](map/Managers/TelemetryManager.md) | `TelemetryManager` | 850 | Records every decision a player makes, for game design and b… |
 | [`Managers/TelemetryUploader.gd`](map/Managers/TelemetryUploader.md) | `TelemetryUploader` | 560 | Drains the telemetry outbox to the metric server, in the bac… |
 | [`Scenes/BattleScene/BattleControllerInput.gd`](map/Scenes/BattleScene/BattleControllerInput.md) | `BattleControllerInput` | 530 | Turns a gamepad press into a battle decision, and keeps the… |
 | [`Scenes/BattleScene/BattleHotkeyController.gd`](map/Scenes/BattleScene/BattleHotkeyController.md) | `BattleHotkeyController` | 336 | Turns a key press into a battle decision, and keeps the keyb… |
-| [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 900 | extends GameUI, 2 signal(s), 18 export(s), 68 function(s) |
+| [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 899 | extends GameUI, 2 signal(s), 18 export(s), 68 function(s) |
 | [`Scenes/BattleScene/ControllerOptionBinding.gd`](map/Scenes/BattleScene/ControllerOptionBinding.md) | `ControllerOptionBinding` | 144 | Owns the controller half of the options window: the Controll… |
 | [`Scenes/BattleScene/DisplayOptionBinding.gd`](map/Scenes/BattleScene/DisplayOptionBinding.md) | `DisplayOptionBinding` | 694 | Owns the display and accessibility halves of the options win… |
 | [`Scenes/BattleScene/DisplayScaleKeeper.gd`](map/Scenes/BattleScene/DisplayScaleKeeper.md) | `DisplayScaleKeeper` | 99 | Notices the player moving the game window to another monitor… |
@@ -84,6 +87,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/BattleScene/GeneralOptionBinding.gd`](map/Scenes/BattleScene/GeneralOptionBinding.md) | `GeneralOptionBinding` | 240 | Owns the General page of the options window: the LanguageSet… |
 | [`Scenes/BattleScene/InventoryBinding.gd`](map/Scenes/BattleScene/InventoryBinding.md) | `InventoryBinding` | 232 | Opens the shared inventory from a top-bar icon button. The b… |
 | [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 295 | Opens the Deck / Discard pile viewer from the two top-bar st… |
+| [`Scenes/BattleScene/RunSaveBinding.gd`](map/Scenes/BattleScene/RunSaveBinding.md) | `RunSaveBinding` | 144 | Offers a stored run at launch, and keeps the run checkpoint… |
 | [`Scenes/BattleUnit/SpinePortrait.gd`](map/Scenes/BattleUnit/SpinePortrait.md) | `SpinePortrait` | 663 | A unit's Spine portrait, plus the queue that plays its actio… |
 | [`Scenes/BattleUnit/StatusIconCatalog.gd`](map/Scenes/BattleUnit/StatusIconCatalog.md) | `StatusIconCatalog` | 345 | Catalog for character buff/debuff status icons (separate fro… |
 | [`Scenes/BattleUnit/UnitHealthBar.gd`](map/Scenes/BattleUnit/UnitHealthBar.md) | `UnitHealthBar` | 560 | Owns the HP / shield bar of one `UnitUI`: the display lag be… |
@@ -128,6 +132,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 602 | extends Control, 3 signal(s), 1 export(s), 30 function(s) |
 | [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 262 | outer light border with scrolling sub-surface energy texture… |
 | [`Scenes/HUD/PileViewerPopup.gd`](map/Scenes/HUD/PileViewerPopup.md) | `PileViewerPopup` | 781 | The Deck / Discard pile viewer, opened from the two top-bar… |
+| [`Scenes/HUD/ResumeRunPrompt.gd`](map/Scenes/HUD/ResumeRunPrompt.md) | `ResumeRunPrompt` | 180 | The launch-time offer to continue the run the player was in.… |
 | [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 863 | The options window, opened from the top bar's Settings icon.… |
 | [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 339 | Shared row chrome for the record-backed options pages. Graph… |
 | [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 430 | A term the player pointed at inside the body, so its card ca… |
@@ -150,9 +155,9 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Tools/GameDataValidator.gd`](map/Tools/GameDataValidator.md) | `GameDataValidator` | 885 | Pure schema and semantic rules for the game data in res://Da… |
 | [`Tools/ItemRules.gd`](map/Tools/ItemRules.md) | `ItemRules` | 377 | The data gate's inventory chapter: the rules `res://Data/jso… |
 | [`Tools/PlaytestActions.gd`](map/Tools/PlaytestActions.md) | `PlaytestActions` | 290 | Pure parser for a playtest action script: a list of things a… |
-| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 900 | Opens the real battle scene and plays it with real mouse and… |
+| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 901 | Opens the real battle scene and plays it with real mouse and… |
 | [`Tools/ReportsDir.gd`](map/Tools/ReportsDir.md) | `ReportsDir` | 76 | Prepares the throwaway `reports/` directory a capturing tool… |
-| [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 619 | Renders the canonical battle screens to PNGs for the "align… |
+| [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 623 | Renders the canonical battle screens to PNGs for the "align… |
 | [`Tools/TriageParser.gd`](map/Tools/TriageParser.md) | `TriageParser` | 477 | Pure task-intake layer behind Tools/triage.gd: "forward pres… |
 | [`Tools/UiInteractionDriver.gd`](map/Tools/UiInteractionDriver.md) | `UiInteractionDriver` | 513 | Drives a live UI with real pointer and keyboard events and r… |
 | [`Tools/ValidationReporter.gd`](map/Tools/ValidationReporter.md) | `ValidationReporter` | 225 | GitHub Actions reporting for the game-data validator: workfl… |
@@ -169,7 +174,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 385 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 173 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## 2. Tests at a glance (83)
+## 2. Tests at a glance (86)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -236,6 +241,9 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/PlaytestActionsTest.gd`](map/GDTest/PlaytestActionsTest.md) | `PlaytestActionsTest` | 132 | Locks the playtest action-script parser (Tools/PlaytestActio… |
 | [`GDTest/ReportsDirTest.gd`](map/GDTest/ReportsDirTest.md) | `ReportsDirTest` | 97 | Locks the output-directory helper every capturing tool goes… |
 | [`GDTest/RunRngTest.gd`](map/GDTest/RunRngTest.md) | `RunRngTest` | 225 | Locks the named-stream split (Core/RunRng.gd): a purpose's s… |
+| [`GDTest/RunSaveResumePlaytestTest.gd`](map/GDTest/RunSaveResumePlaytestTest.md) | `RunSaveResumePlaytestTest` | 235 | Locks the player's own route back into a stored run: the off… |
+| [`GDTest/RunSaveSerializerTest.gd`](map/GDTest/RunSaveSerializerTest.md) | `RunSaveSerializerTest` | 435 | Locks the run snapshot (Core/Save/RunSaveSerializer.gd) agai… |
+| [`GDTest/RunSaveStoreTest.gd`](map/GDTest/RunSaveStoreTest.md) | `RunSaveStoreTest` | 133 | Locks the crash-safe half of the run checkpoint (Core/Save/R… |
 | [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 149 | Locks the chrome the options window wears above and around i… |
 | [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 192 | Holds the options window inside the screen the player is act… |
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 351 | Locks Managers/SkillContextFactory.gd directly: the callable… |
@@ -297,7 +305,7 @@ Node trees live on each scene's page.
 | `Data/json/allies.json` | object | 3 | display_name, is_enemy, max_hp, max_moxie, skill_1, skill_2, ultimate |
 | `Data/json/config.json` | object | 11 | — |
 | `Data/json/enemies.json` | object | 2 | display_name, is_enemy, max_hp, max_moxie, skill_1, skill_2, ultimate |
-| `Data/json/features.json` | object | 1 | battle_speed, canary, chained_keyword_tooltips, combat_hotkeys, controller_support, description, display_accessibility_settings, enabled, general_language_settings, grid_inventory, hook_pipeline, live_translations, named_rng_streams, pile_viewer, rollout_percent |
+| `Data/json/features.json` | object | 1 | battle_speed, canary, chained_keyword_tooltips, combat_hotkeys, controller_support, description, display_accessibility_settings, enabled, general_language_settings, grid_inventory, hook_pipeline, live_translations, named_rng_streams, pile_viewer, rollout_percent, run_save_resume |
 | `Data/json/items.json` | object | 13 | cost, damage_dealt_flat, damage_taken_flat, description, display_name, heal_flat, recipe, scope, shape, shield_flat, tier |
 | `Data/json/skills.json` | object | 15 | action, base_categories, card_count, card_mod_type, card_select_mode, condition, condition_threshold, description, display_name, effect_id, effects, fixed_amount, merged_categories, merged_description, merged_mode, negate_condition, order, status_id, store_resolved_value, target_count, target_mode, trigger, value_cap, value_divisor, (+3 more) |
 | `Data/json/waves.json` | object | 1 | display_name_override, enemies, max_hp_override, unit_id, wave_index |
@@ -313,4 +321,4 @@ Top-level keys:
 
 ---
 
-Indexed 232 script(s) (149 game, 83 test), 8 scene(s), 7 data file(s).
+Indexed 240 script(s) (154 game, 86 test), 8 scene(s), 7 data file(s).

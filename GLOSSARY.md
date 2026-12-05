@@ -76,6 +76,17 @@ resolves.
 **Run Seed** — the seed that pins the deal, the **Dice** and the **Enemy Intent**s, so a
 run replays exactly.
 
+**Run Checkpoint** — the stored run: one file holding the whole of **GameState** — the board,
+the piles, the **Grid Inventory**, the counters, the rolled **Enemy Intent**s and the position
+of every seeded stream. Written whenever the player commits a decision, so it never sits more
+than one decision behind them.
+*Avoid*: save game, save slot, autosave.
+
+**Resume** — continuing a **Run Checkpoint** instead of starting a new run. The board comes
+back as it was and the next draw lands where it would have, which is what makes it a continue
+rather than a replay.
+*Avoid*: continue, load game.
+
 **Decklist** — the `[value, count]` composition of the starting deck.
 
 **Wave Transition** — how the board changes between waves (`full_turn` or

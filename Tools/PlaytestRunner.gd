@@ -30,8 +30,8 @@ const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const TOOLTIP_LAYER_PATH: String = "HudTooltipLayer"
 const OUTPUT_DIR: String = "res://reports/ui-playtest"
 const MANIFEST_NAME: String = "manifest.json"
-## Throwaway consent/audio/bind/language files: playing the game must never overwrite a real
-## `user://` answer, mix, set of keybinds or language choice.
+## Throwaway consent/audio/bind/language files and the run checkpoint: playing the game must
+## never overwrite a real `user://` answer, mix, set of keybinds, language choice or stored run.
 const CONSENT_FILE_NAME: String = "_playtest_consent.json"
 const AUDIO_FILE_NAME: String = "_playtest_audio.json"
 const HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"
@@ -102,6 +102,7 @@ func _open_scene() -> BattleScene:
 	scene.language_settings_path_override = _fresh_scratch_path(LANGUAGE_FILE_NAME)
 	_fresh_scratch_path(GameplaySettings.FILE_NAME)
 	scene.steam_input_override = 0
+	RunSaveStore.set_storage_override(_fresh_scratch_path("_playtest_run_save.json"))
 	# Hotkeys, the pad, the General page and the speed gauge sit behind kill switches; this pass plays them on purpose.
 	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: true, PileViewerBinding.FLAG_NAME: true, InventoryBinding.FLAG_NAME: true}
 	add_child(scene)

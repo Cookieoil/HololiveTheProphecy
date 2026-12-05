@@ -21,6 +21,12 @@ static func reset_id_counter() -> void:
 	_next_id = 0
 
 
+## Moves the id counter past `highest_id`, so a deck rebuilt from a snapshot cannot hand a
+## fresh card an id one of the restored cards already owns.
+static func advance_id_counter_past(highest_id: int) -> void:
+	_next_id = maxi(_next_id, highest_id + 1)
+
+
 ## A human-readable suffix for this card's merge state.
 func get_suffix() -> String:
 	if is_double_merged:

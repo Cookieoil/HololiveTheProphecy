@@ -11,7 +11,7 @@
 
 
 ## Project Map
-- `res://Core/` — Core game loops and base classes, including `GameUI.gd` (the abstract UI contract `BattleScene` implements).
+- `res://Core/` — Core game loops and base classes, including `GameUI.gd` (the abstract UI contract `BattleScene` implements). `Core/Save/` holds the run checkpoint: `RunSaveSerializer.gd` (GameState ⇄ `Dictionary`, pure), `RunSaveStore.gd` (the crash-safe file) and `RunCheckpoint.gd` (the seam `GameManager` writes through) — see `.agents/adr/0007-run-save-is-a-value-snapshot.md`.
 - `res://Data/` — Game data, resources, and configuration.
 - `res://Managers/` — Global game managers (`EventBus`, `GameManager`), plus `ColorUtils.gd`, the static BBCode colour helpers (a `class_name`, not an autoload).
 - `res://Scenes/` — All UI, flat, one level deep (the old `GameUI/GraphicalUI` nesting is gone): `BattleScene/` (main scene + `Assets/`), `BattleUnit/`, `Cards/`, `HUD/`, `Textures/`.
