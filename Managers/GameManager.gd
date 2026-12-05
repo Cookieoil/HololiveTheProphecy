@@ -123,6 +123,13 @@ func resume_game(
 	telemetry.was_debug_tainted = restored.debug_tainted
 	await _run_game_loop(true)
 	return true
+
+
+## Writes a checkpoint now, for a change the player made outside a turn action: the shared bag
+## changes every ally's numbers, and the inventory window writes it through `GameState` directly,
+## so a quit right after packing it has to keep the bag the player packed.
+func checkpoint_now() -> void:
+	_checkpoint()
 #endregion
 
 

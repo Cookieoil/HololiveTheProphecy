@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/RunSaveSerializerTest.gd` — `class_name RunSaveSerializerTest` extends `GdUnitTestSuite`
 
-`435` lines · [back to the map](../../CODEBASE_MAP.md)
+`510` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the run snapshot (Core/Save/RunSaveSerializer.gd) against the property that makes it useful: a run read back from its dictionary *is* the run that was wri…
 
@@ -20,17 +20,21 @@ Public API:
 - L255-268 `test_discarding_a_merged_card_unpacks_it_after_a_restore() -> void`
 - L271-283 `test_a_spawned_token_stays_ephemeral_after_a_restore() -> void`
 - L286-293 `test_round_trip_keeps_the_bag_cell_for_cell() -> void`
-- L298-308 `test_round_trip_keeps_a_generator_state_json_cannot_hold() -> void`
-- L311-320 `test_a_restored_generator_draws_the_same_numbers() -> void`
-- L323-333 `test_round_trip_keeps_every_named_stream_in_place() -> void`
-- L336-345 `test_a_restored_run_continues_the_same_draw_sequence() -> void`
-- L348-361 `test_a_card_built_after_a_restore_never_reuses_a_loaded_id() -> void`
-- L366-371 `test_an_empty_snapshot_is_refused() -> void`
-- L374-383 `test_a_snapshot_from_another_schema_is_refused() -> void`
-- L386-394 `test_a_snapshot_with_no_run_block_is_refused() -> void`
-- L397-406 `test_a_snapshot_with_an_empty_board_is_refused() -> void`
-- L409-418 `test_a_snapshot_with_no_cards_is_refused() -> void`
-- L421-432 `test_a_snapshot_from_another_balance_patch_is_read_and_flagged() -> void`
+- L296-307 `test_a_run_saved_after_a_play_keeps_the_played_pile() -> void`
+- L310-326 `test_the_turn_cleanup_after_a_restore_unpacks_what_was_played() -> void`
+- L331-341 `test_round_trip_keeps_a_generator_state_json_cannot_hold() -> void`
+- L344-353 `test_a_restored_generator_draws_the_same_numbers() -> void`
+- L356-366 `test_round_trip_keeps_every_named_stream_in_place() -> void`
+- L369-378 `test_a_restored_run_continues_the_same_draw_sequence() -> void`
+- L381-394 `test_a_card_built_after_a_restore_never_reuses_a_loaded_id() -> void`
+- L397-415 `test_an_id_held_only_by_a_merge_source_is_not_handed_out_again() -> void`
+- L420-425 `test_an_empty_snapshot_is_refused() -> void`
+- L428-437 `test_a_snapshot_from_another_schema_is_refused() -> void`
+- L440-448 `test_a_snapshot_with_no_run_block_is_refused() -> void`
+- L451-460 `test_a_snapshot_with_an_empty_board_is_refused() -> void`
+- L463-472 `test_a_snapshot_with_no_cards_is_refused() -> void`
+- L475-493 `test_a_snapshot_whose_only_cards_were_played_is_read() -> void`
+- L496-507 `test_a_snapshot_from_another_balance_patch_is_read_and_flagged() -> void`
 
 Private:
 - L28-29 `_db`

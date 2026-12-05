@@ -115,6 +115,27 @@ func test_clear_removes_every_copy() -> void:
 	assert_bool(FileAccess.file_exists(_path + RunSaveStore.TEMP_SUFFIX)).is_false()
 
 
+func test_clearing_a_path_hands_it_back_and_drops_a_fallback_beside_it() -> void:
+	var store: RunSaveStore = _store()
+	store.save_snapshot({"phase": "one"})
+	store.save_snapshot({"phase": "two"})
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_path))
+	assert_bool(store.has_save()).is_true()
+
+	assert_str(RunSaveStore.clear_path(_path)).is_equal(_path)
+
+	assert_bool(store.has_save()).is_false()
+
+
+func test_clearing_an_empty_path_is_refused() -> void:
+	RunSaveStore.set_storage_override(_path)
+	_store().save_snapshot({"phase": "one"})
+
+	assert_str(RunSaveStore.clear_path("")).is_equal("")
+
+	assert_bool(FileAccess.file_exists(_path)).is_true()
+
+
 func test_the_storage_override_is_what_a_bare_store_uses() -> void:
 	RunSaveStore.set_storage_override(_path)
 

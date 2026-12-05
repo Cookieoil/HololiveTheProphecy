@@ -90,6 +90,6 @@ Private:
 - L488-516 `_special_key_label`
 
 Uses: —
-Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/HotkeySettingsTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/HotkeySettingsTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

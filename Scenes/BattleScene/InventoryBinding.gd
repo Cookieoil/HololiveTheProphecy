@@ -222,6 +222,10 @@ func _on_button_hovered(hovered: bool) -> void:
 func _on_inventory_changed() -> void:
 	if _root != null and is_instance_valid(_root) and _root.is_inside_tree():
 		_root.get_viewport().set_input_as_handled()
+	# The bag changes every ally's numbers and the window writes it through GameState directly,
+	# never through the turn loop, so the checkpoint it never reaches is taken here instead.
+	if game_manager != null and is_instance_valid(game_manager):
+		game_manager.checkpoint_now()
 
 
 func _on_popup_closed() -> void:

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Save/RunSaveStore.gd` — `class_name RunSaveStore` extends `RefCounted`
 
-`163` lines · [back to the map](../../../CODEBASE_MAP.md)
+`176` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Crash-safe storage for the run checkpoint: one JSON file under `user://`, written through a temporary copy and read back with its previous copy as a fallback. T…
 
@@ -24,16 +24,17 @@ Public API:
 - L72-85 `save_snapshot(payload: Dictionary) -> bool` — Writes `payload` as the run's checkpoint. False (with `last_error` set) when the write could not be completed, and the previous save is left where it was.
 - L89-97 `load_snapshot() -> Dictionary` — The snapshot on disk, or an empty dictionary when there is none or neither copy parses.
 - L101-105 `clear_save() -> void` — Removes the primary, the fallback and any half-written temp file.
+- L112-118 `static clear_path(path: String) -> String` — Removes every copy of the snapshot kept at `path` - primary, fallback and any half-written temp file - and hands the path back, so a caller about to point a sto…
 
 Private:
 - L38-39 `_init`
-- L109-117 `_write_temp`
-- L122-133 `_promote`
-- L136-148 `_read`
-- L151-157 `_remove`
-- L160-161 `_absolute`
+- L122-130 `_write_temp`
+- L135-146 `_promote`
+- L149-161 `_read`
+- L164-170 `_remove`
+- L173-174 `_absolute`
 
 Uses: —
-Used by: Core/Save/RunCheckpoint.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveStoreTest.gd, Scenes/BattleScene/RunSaveBinding.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: Core/Save/RunCheckpoint.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveStoreTest.gd, Scenes/BattleScene/RunSaveBinding.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

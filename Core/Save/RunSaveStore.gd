@@ -103,6 +103,19 @@ func clear_save() -> void:
 	_remove(storage_path)
 	_remove(storage_path + BACKUP_SUFFIX)
 	_remove(storage_path + TEMP_SUFFIX)
+
+
+## Removes every copy of the snapshot kept at `path` - primary, fallback and any half-written
+## temp file - and hands the path back, so a caller about to point a store at a throwaway file
+## cannot inherit the fallback an earlier run left beside it. An empty path is refused: that is
+## the player's real run.
+static func clear_path(path: String) -> String:
+	if path.is_empty():
+		return path
+	var store: RunSaveStore = RunSaveStore.new()
+	store.storage_path = path
+	store.clear_save()
+	return path
 #endregion
 
 #region Private Methods

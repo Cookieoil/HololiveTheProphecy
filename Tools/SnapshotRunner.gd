@@ -438,7 +438,7 @@ func _open_scene() -> BattleScene:
 	}
 	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
 	scene.steam_input_override = 0
-	RunSaveStore.set_storage_override(_fresh_scratch_path(SAVE_FILE_NAME))
+	RunSaveStore.set_storage_override(RunSaveStore.clear_path(_fresh_scratch_path(SAVE_FILE_NAME)))
 	add_child(scene)
 	return scene
 

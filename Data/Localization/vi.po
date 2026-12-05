@@ -935,6 +935,44 @@ msgctxt "ui.pile_viewer.title.discard"
 msgid "DISCARD PILE"
 msgstr ""
 
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.resume_run.balance_moved"
+msgid ""
+"These numbers have changed since this run was saved, so it carries on agains"
+"t the current balance."
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.resume_run.detail"
+msgid "Wave %d, turn %d, %d card(s) in hand."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.resume_run.hint"
+msgid "Pick up where you left off, or start a fresh run."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.resume_run.new_run"
+msgid "New Run"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.resume_run.resume"
+msgid "Resume"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.resume_run.title"
+msgid "Continue Run"
+msgstr ""
+
 #. Interface label. Keep these tokens unchanged: %d %s
 #: Data/Localization/ui_strings.json
 msgctxt "ui.skill.header"

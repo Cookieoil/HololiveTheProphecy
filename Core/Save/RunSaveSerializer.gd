@@ -70,6 +70,10 @@ const KEY_INVENTORY: String = "inventory"
 ## The only moment this build takes a checkpoint at: the player is deciding, so the board, the
 ## hand and the intents agree with each other.
 const CHECKPOINT_PLAYER_PHASE: String = "player_phase"
+## The locale key and the English source of the line the offer draws. A key with no translation
+## draws the source, so an untranslated build reads exactly as it shipped.
+const DETAIL_KEY: String = "ui.resume_run.detail"
+const DETAIL_SOURCE: String = "Wave %d, turn %d, %d card(s) in hand."
 #endregion
 
 
@@ -164,7 +168,8 @@ static func describe(snapshot: Dictionary) -> String:
 	var turn: int = _int_of(run.get("turn_number", 0), 0) + 1
 	var sets: Dictionary = _dict_of(snapshot.get(KEY_CARD_SETS, {}))
 	var hand: int = _array_of(sets.get("hand", [])).size()
-	return "Wave %d, turn %d, %d card(s) in hand." % [maxi(1, wave), maxi(1, turn), hand]
+	var line: String = TranslationLoader.translate_key(DETAIL_KEY, DETAIL_SOURCE)
+	return line % [maxi(1, wave), maxi(1, turn), hand]
 
 
 ## True when a snapshot was written under different balance numbers than `balance_hash`. The
@@ -443,7 +448,11 @@ static func _restore_card_sets(state: GameState, sets: Dictionary) -> bool:
 	state.hand = _restore_cards(_array_of(sets.get("hand", [])), merge_table)
 	state.discard = _restore_cards(_array_of(sets.get("discard", [])), merge_table)
 	state.played_this_turn = _restore_cards(_array_of(sets.get("played", [])), merge_table)
-	if state.deck.is_empty() and state.hand.is_empty() and state.discard.is_empty():
+	# A hand that emptied every pile it owns into `played_this_turn` is a real snapshot: the turn
+	# cleanup has not run yet, so those cards are the run's only ones. Refusing it would drop a
+	# legitimate save, which is worse than any of the corruptions this guard is here for.
+	if state.deck.is_empty() and state.hand.is_empty() and state.discard.is_empty() \
+			and state.played_this_turn.is_empty():
 		return false
 	state.restore_merge_table(merge_table)
 	Card.advance_id_counter_past(_highest_card_id(state, merge_table))
@@ -498,6 +507,22 @@ static func _highest_card_id(state: GameState, merge_table: Dictionary) -> int:
 		if key is Card:
 			var packed: Card = key
 			highest = maxi(highest, packed.id)
+			highest = maxi(highest, _highest_source_id(merge_table[packed]))
+	return highest
+
+
+# A source card lives nowhere but the merge table, so it is counted on its own: it carries its
+# id back onto the board the moment the merge it belongs to is unpacked, and a counter left
+# below it would hand the next fresh card an id one of those sources already owns.
+static func _highest_source_id(raw: Variant) -> int:
+	var highest: int = -1
+	if not (raw is Array):
+		return highest
+	var entries: Array = raw
+	for entry: Variant in entries:
+		if entry is Card:
+			var source: Card = entry
+			highest = maxi(highest, source.id)
 	return highest
 
 

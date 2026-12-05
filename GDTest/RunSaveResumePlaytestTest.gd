@@ -74,7 +74,7 @@ func _free_scene() -> void:
 
 
 # Mounts the battle scene the way the game does, with every answer file thrown away.
-func _open_scene() -> BattleScene:
+func _open_scene(overrides: Dictionary = {}) -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	TelemetryConsentPopup.reset_launch_flag()
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene
@@ -85,7 +85,9 @@ func _open_scene() -> BattleScene:
 	scene.hotkey_settings_path_override = SCRATCH_DIR.path_join("hotkeys.json")
 	scene.language_settings_path_override = SCRATCH_DIR.path_join("language.json")
 	scene.display_settings_dir_override = SCRATCH_DIR.path_join("display")
-	scene.flag_overrides = {RunSaveBinding.FLAG_NAME: true}
+	var flags: Dictionary = {RunSaveBinding.FLAG_NAME: true}
+	flags.merge(overrides, true)
+	scene.flag_overrides = flags
 	add_child(scene)
 	auto_free(scene)
 	_scene = scene
@@ -138,6 +140,17 @@ func _wait_for_checkpoint() -> void:
 
 func _stored_snapshot() -> Dictionary:
 	return RunSaveStore.new(_save_path).load_snapshot()
+
+
+func _write_stored_snapshot(snapshot: Dictionary) -> void:
+	assert_bool(RunSaveStore.new(_save_path).save_snapshot(snapshot)).is_true()
+
+
+func _write_raw_save(text: String) -> void:
+	var file: FileAccess = FileAccess.open(_save_path, FileAccess.WRITE)
+	assert_object(file).is_not_null()
+	file.store_string(text)
+	file.close()
 
 
 func _restored_copy() -> RunSaveSerializer.RestoredRun:
@@ -230,5 +243,58 @@ func test_no_offer_appears_without_a_stored_run() -> void:
 
 	assert_object(_prompt()).is_null()
 	assert_bool(scene.is_awaiting_player_action()).is_true()
+
+
+func test_the_palette_and_the_options_stay_shut_while_the_offer_is_up() -> void:
+	await _seed_a_checkpoint()
+	await _open_scene()
+	var prompt: ResumeRunPrompt = await _wait_for_prompt()
+	assert_object(prompt).is_not_null()
+
+	_driver.press_key(KEY_F1)
+	await _frames(2)
+	var settings_key: Key = _scene.hotkey_settings.get_key(HotkeySettings.ACTION_SETTINGS)
+	if settings_key != KEY_NONE:
+		_driver.press_key(settings_key)
+		await _frames(2)
+
+	assert_bool(_scene.debug_menu != null and _scene.debug_menu.is_open()).is_false()
+	assert_bool(_scene.settings_popup != null and _scene.settings_popup.is_open()).is_false()
+	assert_bool(prompt.is_open()).is_true()
+
+
+func test_a_corrupt_checkpoint_starts_a_fresh_run() -> void:
+	_write_raw_save("{ this is not a snapshot")
+	var scene: BattleScene = await _open_scene()
+	await _wait_for_player_action()
+
+	assert_object(_prompt()).is_null()
+	assert_int(scene.game_manager.state.turn_number).is_equal(0)
+
+
+func test_a_resumed_run_is_flagged_when_the_numbers_moved() -> void:
+	await _seed_a_checkpoint()
+	var stored: Dictionary = _stored_snapshot()
+	assert_bool(stored.is_empty()).is_false()
+	stored[RunSaveSerializer.KEY_BALANCE_HASH] = "a-balance-this-build-does-not-have"
+	_write_stored_snapshot(stored)
+
+	await _open_scene()
+	var prompt: ResumeRunPrompt = await _wait_for_prompt()
+
+	assert_object(prompt).is_not_null()
+	assert_bool(prompt.warning_label.visible).is_true()
+	assert_bool(prompt.warning_label.text.is_empty()).is_false()
+
+
+func test_no_offer_appears_when_the_flag_is_off() -> void:
+	await _seed_a_checkpoint()
+	var before: String = FileAccess.get_file_as_string(_save_path)
+
+	await _open_scene({RunSaveBinding.FLAG_NAME: false})
+	await _wait_for_player_action()
+
+	assert_object(_prompt()).is_null()
+	assert_str(FileAccess.get_file_as_string(_save_path)).is_equal(before)
 #endregion
 
