@@ -22,22 +22,22 @@ signal drop_released()
 #endregion
 
 #region Constants
-const CHIP_HEIGHT: float = 40.0
-const CHIP_CELL: float = 8.0
 const CHIP_GAP: int = 6
-const CHIP_PAD_H: float = 8.0
-const CHIP_PAD_V: float = 5.0
 const ROW_FONT_SIZE: int = 12
 const BORDER_WIDTH: int = 1
 const CORNER_RADIUS: int = 0
 const PAD: int = 8
-const MIN_HEIGHT: float = 130.0
+## Two rows of chips, so a tray with a few components in it still shows them without a scroll.
+const MIN_HEIGHT: float = 104.0
 ## The tray lights up while a piece is over it: the one surface in the window that takes a *drag*
 ## has to say so before the player lets go, or the drop is a guess.
 const DROP_BORDER: Color = InventoryItemVisuals.OK_COLOR
 const DROP_WIDTH: int = 2
 ## What the chip that is about to appear is drawn at: enough to read, plainly not there yet.
 const PREVIEW_ALPHA: float = 0.45
+## What the chip of the item in hand is drawn at: still there, plainly lifted - so the tray keeps
+## saying where the piece in the hand came from, and where it goes back to.
+const LIFTED_ALPHA: float = 0.35
 
 const KEY_EMPTY: String = "ui.inventory.stash.empty"
 const SOURCE_EMPTY: String = "Empty - every item is placed."
@@ -53,6 +53,7 @@ var _scroll: ScrollContainer
 var _row: HFlowContainer
 var _preview: Control = null
 var _drop_item_id: String = ""
+var _lifted_id: int = 0
 #endregion
 
 #region Lifecycle Methods
@@ -116,7 +117,9 @@ func chip(instance_id: int) -> Control:
 
 
 ## Shows or hides the chip that is about to appear. `item_id` names the piece being carried; an
-## empty id - or `active` false - takes the preview away again.
+## empty id - or `active` false - takes the preview away again. A piece already in the tray is
+## carried as its own dimmed chip (see `set_lifted`), so nothing is previewed for it: it is where
+## the drop would put it.
 func set_drop_preview(item_id: String, active: bool) -> void:
 	var wanted: String = item_id if active else ""
 	if _drop_item_id == wanted:
@@ -134,6 +137,15 @@ func is_drop_target() -> bool:
 ## The preview chip, so a test can prove a carried item was previewed before it landed.
 func drop_preview() -> Control:
 	return _preview
+
+
+## Dims the chip of `instance_id` while that item is the piece in hand, so the tray keeps pointing
+## at the slot it came from. 0 restores every chip.
+func set_lifted(instance_id: int) -> void:
+	if _lifted_id == instance_id:
+		return
+	_lifted_id = instance_id
+	refresh()
 #endregion
 
 #region Private Methods
@@ -152,42 +164,19 @@ func _refresh_preview() -> void:
 
 
 # One chip: the item's own shape, then its name. `instance_id` 0 is the drop preview, which has no
-# instance yet - nothing about a chip needs one beyond its node name.
+# instance yet - nothing about a chip needs one beyond its node name. The chip itself is drawn by
+# `InventoryItemVisuals`, because the piece lifted off the tray wears the same one.
 func _chip(item_id: String, instance_id: int) -> Control:
-	var chip: PanelContainer = PanelContainer.new()
+	var chip: PanelContainer = InventoryItemVisuals.chip_panel(state.item_definitions(), item_id)
 	chip.name = "StashItem_%d" % instance_id if instance_id > 0 else "StashChip"
-	chip.custom_minimum_size = Vector2(0.0, CHIP_HEIGHT)
 	chip.mouse_filter = Control.MOUSE_FILTER_STOP
 	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	chip.add_theme_stylebox_override("panel", _chip_box(item_id))
 	chip.tooltip_text = InventoryItemVisuals.item_name(state.item_definitions(), item_id)
+	if instance_id > 0 and instance_id == _lifted_id:
+		chip.modulate = Color(1.0, 1.0, 1.0, LIFTED_ALPHA)
 	chip.gui_input.connect(_on_chip_input.bind(instance_id))
 	chip.mouse_entered.connect(_on_chip_entered.bind(instance_id))
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "Chip"
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", CHIP_GAP)
-	chip.add_child(row)
-	var icon: ItemShapeIcon = InventoryItemVisuals.shape_icon(
-		state.item_definitions(), item_id, CHIP_CELL
-	)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(icon)
-	var label: Label = InventoryItemVisuals.label(
-		InventoryItemVisuals.item_name(state.item_definitions(), item_id), ROW_FONT_SIZE,
-		InventoryItemVisuals.READOUT_COLOR
-	)
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(label)
 	return chip
-
-
-func _chip_box(item_id: String) -> StyleBoxFlat:
-	return InventoryChrome.chip_box(
-		InventoryItemVisuals.fill_for(state.item_definitions(), item_id),
-		InventoryGridCanvas.ITEM_BORDER, CORNER_RADIUS, CHIP_PAD_H, CHIP_PAD_V
-	)
 
 
 func _well_box(lit: bool) -> StyleBoxFlat:

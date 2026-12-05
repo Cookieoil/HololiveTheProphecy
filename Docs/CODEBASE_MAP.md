@@ -48,7 +48,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Core/Input/ControllerSettings.gd`](map/Core/Input/ControllerSettings.md) | `ControllerSettings` | 421 | The player's gamepad bindings, plus the switch that turns ga… |
 | [`Core/Input/HotkeySettings.gd`](map/Core/Input/HotkeySettings.md) | `HotkeySettings` | 518 | The player's keyboard bindings, plus the quick-cast rules th… |
 | [`Core/Input/SteamInputDetector.gd`](map/Core/Input/SteamInputDetector.md) | `SteamInputDetector` | 327 | Answers one question: does Steam Input own this player's con… |
-| [`Core/Inventory/GridInventory.gd`](map/Core/Inventory/GridInventory.md) | `GridInventory` | 371 | The squad's shared bag: a fixed grid every placed item sits… |
+| [`Core/Inventory/GridInventory.gd`](map/Core/Inventory/GridInventory.md) | `GridInventory` | 373 | The squad's shared bag: a fixed grid every placed item sits… |
 | [`Core/Inventory/ItemDefinition.gd`](map/Core/Inventory/ItemDefinition.md) | `ItemDefinition` | 243 | One entry of `res://Data/json/items.json`: what an item is c… |
 | [`Core/Inventory/ItemProcResolver.gd`](map/Core/Inventory/ItemProcResolver.md) | `ItemProcResolver` | 166 | What one item's single-attack proc resolves to once the ston… |
 | [`Core/Inventory/ItemShape.gd`](map/Core/Inventory/ItemShape.md) | `ItemShape` | 121 | The cells of the inventory grid an item occupies, as offsets… |
@@ -114,16 +114,16 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Scenes/HUD/HotkeysTabView.gd`](map/Scenes/HUD/HotkeysTabView.md) | `HotkeysTabView` | 533 | The Hotkeys page of the options window: one keycap per actio… |
 | [`Scenes/HUD/HudOptionsChrome.gd`](map/Scenes/HUD/HudOptionsChrome.md) | `HudOptionsChrome` | 208 | The chrome the options surfaces share: the heading band abov… |
 | [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 90 | Marks a top-bar widget (or the Debug button) as one that des… |
-| [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 203 | Draws every hover tooltip in the game on the board's own can… |
-| [`Scenes/HUD/InventoryBenchView.gd`](map/Scenes/HUD/InventoryBenchView.md) | `InventoryBenchView` | 266 | The crafting bench: one card per recipe, the ones the bag al… |
+| [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 237 | Draws every hover tooltip in the game on the board's own can… |
+| [`Scenes/HUD/InventoryBenchView.gd`](map/Scenes/HUD/InventoryBenchView.md) | `InventoryBenchView` | 275 | The crafting bench: one card per recipe, the ones the bag al… |
 | [`Scenes/HUD/InventoryChrome.gd`](map/Scenes/HUD/InventoryChrome.md) | `InventoryChrome` | 61 | The boxes the shared inventory draws its surfaces with: the… |
 | [`Scenes/HUD/InventoryGridCanvas.gd`](map/Scenes/HUD/InventoryGridCanvas.md) | `InventoryGridCanvas` | 424 | The drawn half of the shared inventory: one cell per grid sq… |
-| [`Scenes/HUD/InventoryHeldPreview.gd`](map/Scenes/HUD/InventoryHeldPreview.md) | `InventoryHeldPreview` | 158 | The piece a player is carrying, drawn under the pointer inst… |
-| [`Scenes/HUD/InventoryInspector.gd`](map/Scenes/HUD/InventoryInspector.md) | `InventoryInspector` | 377 | The panel that explains one item: its name, the bare icons o… |
-| [`Scenes/HUD/InventoryItemVisuals.gd`](map/Scenes/HUD/InventoryItemVisuals.md) | `InventoryItemVisuals` | 253 | The small factories the shared inventory draws its items wit… |
-| [`Scenes/HUD/InventoryPopup.gd`](map/Scenes/HUD/InventoryPopup.md) | `InventoryPopup` | 849 | The shared inventory window: the grid the squad is packing,… |
-| [`Scenes/HUD/InventoryStashView.gd`](map/Scenes/HUD/InventoryStashView.md) | `InventoryStashView` | 234 | The stash tray: the items the bag has no room for yet, where… |
-| [`Scenes/HUD/ItemShapeIcon.gd`](map/Scenes/HUD/ItemShapeIcon.md) | `ItemShapeIcon` | 67 | A polyomino silhouette at a fixed cell size: the footprint a… |
+| [`Scenes/HUD/InventoryHeldPreview.gd`](map/Scenes/HUD/InventoryHeldPreview.md) | `InventoryHeldPreview` | 230 | The piece a player is carrying, drawn under the pointer inst… |
+| [`Scenes/HUD/InventoryInspector.gd`](map/Scenes/HUD/InventoryInspector.md) | `InventoryInspector` | 349 | The panel that explains one item: its name, the bare icons o… |
+| [`Scenes/HUD/InventoryItemVisuals.gd`](map/Scenes/HUD/InventoryItemVisuals.md) | `InventoryItemVisuals` | 293 | The small factories the shared inventory draws its items wit… |
+| [`Scenes/HUD/InventoryPopup.gd`](map/Scenes/HUD/InventoryPopup.md) | `InventoryPopup` | 884 | The shared inventory window: the grid the squad is packing,… |
+| [`Scenes/HUD/InventoryStashView.gd`](map/Scenes/HUD/InventoryStashView.md) | `InventoryStashView` | 223 | The stash tray: the items the bag has no room for yet, where… |
+| [`Scenes/HUD/ItemShapeIcon.gd`](map/Scenes/HUD/ItemShapeIcon.md) | `ItemShapeIcon` | 85 | A polyomino silhouette at a fixed cell size: the footprint a… |
 | [`Scenes/HUD/KeywordTooltipStack.gd`](map/Scenes/HUD/KeywordTooltipStack.md) | `KeywordTooltipStack` | 372 | The glossary cards chained beside an open skill callout. One… |
 | [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 602 | extends Control, 3 signal(s), 1 export(s), 30 function(s) |
 | [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 262 | outer light border with scrolling sub-surface energy texture… |
@@ -169,7 +169,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 385 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 173 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## 2. Tests at a glance (83)
+## 2. Tests at a glance (84)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -224,7 +224,8 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/HotkeySettingsTest.gd`](map/GDTest/HotkeySettingsTest.md) | `HotkeySettingsTest` | 289 | Locks the keyboard-bindings model (Core/Input/HotkeySettings… |
 | [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 362 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
 | [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 628 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
-| [`GDTest/InventoryPlaytestTest.gd`](map/GDTest/InventoryPlaytestTest.md) | `InventoryPlaytestTest` | 883 | Locks the player's own route through the shared bag: mount t… |
+| [`GDTest/InventoryPlaytestTest.gd`](map/GDTest/InventoryPlaytestTest.md) | `InventoryPlaytestTest` | 893 | Locks the player's own route through the shared bag: mount t… |
+| [`GDTest/InventoryWindowPlaytestTest.gd`](map/GDTest/InventoryWindowPlaytestTest.md) | `InventoryWindowPlaytestTest` | 278 | Locks the bag window's own furniture through real input: the… |
 | [`GDTest/ItemRulesTest.gd`](map/GDTest/ItemRulesTest.md) | `ItemRulesTest` | 163 | Locks every rule the game-data gate enforces on `items.json`… |
 | [`GDTest/ItemStoneSocketTest.gd`](map/GDTest/ItemStoneSocketTest.md) | `ItemStoneSocketTest` | 259 | Locks the stone socket system: what one stone does in an ite… |
 | [`GDTest/KeywordGlossaryTest.gd`](map/GDTest/KeywordGlossaryTest.md) | `KeywordGlossaryTest` | 380 | Locks the chained keyword extraction down: the cards a skill… |
@@ -313,4 +314,4 @@ Top-level keys:
 
 ---
 
-Indexed 232 script(s) (149 game, 83 test), 8 scene(s), 7 data file(s).
+Indexed 233 script(s) (149 game, 84 test), 8 scene(s), 7 data file(s).

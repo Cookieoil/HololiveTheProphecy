@@ -1,58 +1,58 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Inventory/GridInventory.gd` — `class_name GridInventory` extends `RefCounted`
 
-`371` lines · [back to the map](../../../CODEBASE_MAP.md)
+`373` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The squad's shared bag: a fixed grid every placed item sits in, plus a stash for the items that do not fit yet. Sharing is the point. An item that is *placed* c…
 
 Sections: Constants · Public Variables · Private Variables · Lifecycle Methods · Public Methods · Private Methods
 
 Constants:
-- L15 `DEFAULT_WIDTH: int = 5`
-- L16 `DEFAULT_HEIGHT: int = 5`
-- L18 `MAX_DIMENSION: int = 12` — The widest and tallest a bag may be, so a bad config cannot make a grid nobody can draw.
+- L17 `DEFAULT_WIDTH: int = 8` — The shipped bag is 8x8: room for a packed squad carry without turning the window into a spreadsheet. `config.json` carries the same pair.
+- L18 `DEFAULT_HEIGHT: int = 8`
+- L20 `MAX_DIMENSION: int = 12` — The widest and tallest a bag may be, so a bad config cannot make a grid nobody can draw.
 
 State:
-- L22 `width: int = DEFAULT_WIDTH`
-- L23 `height: int = DEFAULT_HEIGHT`
-- L25 `placed: Array[PlacedItem] = []` — The instances sitting in the grid, in the order they were placed.
-- L27 `stash: Array[PlacedItem] = []` — The instances that do not fit yet. They grant nothing until they are placed.
-- L31 `_next_instance_id: int = 1`
+- L24 `width: int = DEFAULT_WIDTH`
+- L25 `height: int = DEFAULT_HEIGHT`
+- L27 `placed: Array[PlacedItem] = []` — The instances sitting in the grid, in the order they were placed.
+- L29 `stash: Array[PlacedItem] = []` — The instances that do not fit yet. They grant nothing until they are placed.
+- L33 `_next_instance_id: int = 1`
 
 Public API:
-- L42-44 `resize(p_width: int, p_height: int) -> void` — Sets the grid size, clamped to something drawable. Placed items are left where they are, so a caller that shrinks the bag is expected to have made room first.
-- L48-51 `clear() -> void` — Empties the bag completely, keeping its size.
-- L55-56 `is_inside(cell: Vector2i) -> bool` — True when `cell` is inside the grid.
-- L60-64 `item_at(cell: Vector2i) -> PlacedItem` — The instance covering `cell`, or null when the cell is free.
-- L68-78 `find(instance_id: int) -> PlacedItem` — The instance with this id, in the grid, the stash or a stone slot, or null when there is none.
-- L83-91 `can_place_offsets(offsets: Array[Vector2i], origin: Vector2i, ignore_instance_id: int = -1) -> bool` — True when `offsets`, anchored at `origin`, is inside the grid and touches nothing but the instance the caller is moving (`ignore_instance_id`).
-- L95-98 `can_place(definition: ItemDefinition, origin: Vector2i, rotation: int = 0, ignore_instance_id: int = -1) -> bool` — True when `definition`, anchored at `origin` and turned `rotation`, fits.
-- L102-109 `place(definition: ItemDefinition, origin: Vector2i, rotation: int = 0) -> PlacedItem` — Places a new instance of `definition`, or returns null when it does not fit there.
-- L114-123 `place_first_fit(definition: ItemDefinition) -> PlacedItem` — Places `definition` in the first free spot, trying every rotation and every origin. Returns null when the bag has no room for it at all.
-- L127-132 `stash_item(definition: ItemDefinition) -> PlacedItem` — Puts a new instance of `definition` into the stash, where it grants nothing until it is placed.
-- L137-149 `move_instance(instance_id: int, origin: Vector2i, rotation: int) -> bool` — Moves a placed or stashed instance to `origin`. A stashed instance leaves the stash only once the move succeeds, so a refused drop never loses an item.
-- L153-160 `unplace(instance_id: int) -> PlacedItem` — Lifts a placed instance back into the stash and returns it. Null when it was not placed.
-- L164-168 `all_instances() -> Array[PlacedItem]` — Every instance the bag owns, grid first.
-- L172-178 `socketed_stones() -> Array[PlacedItem]` — Every stone socketed into something in the bag, in grid then stash then slot order.
-- L187-201 `socket_stone(host_id: int, slot: int, stone_id: int) -> bool` — Puts the stone `stone_id` into one of `host_id`'s slots and returns true when it moved. A stone already in that slot goes back to the stash, and the stone that…
-- L206-215 `unsocket_stone(host_id: int, slot: int) -> PlacedItem` — Takes the stone out of `slot` and parks it back in the stash, returning it. Null when the slot was already empty.
-- L219-224 `owned_count(item_id: String) -> int` — How many instances of `item_id` the bag owns, placed and stashed together.
-- L228-232 `owned_counts() -> Dictionary` — What the bag owns, as item id -> count. What a recipe is checked against.
-- L237-249 `missing_components(recipe_id: String, definitions: Dictionary) -> PackedStringArray` — The component ids `recipe_id` is still missing, with duplicates kept, so a recipe that needs two whetstones reports the second one too.
-- L253-257 `can_craft(recipe_id: String, definitions: Dictionary) -> bool` — True when every component of `recipe_id` is in the bag.
-- L262-270 `craftable(definitions: Dictionary) -> PackedStringArray` — Every recipe in `definitions` whose components are all in the bag, sorted by id so the window and a test list them the same way.
-- L278-298 `craft(recipe_id: String, definitions: Dictionary) -> PlacedItem` — Consumes `recipe_id`'s components and builds it, landing the finished item where the first consumed component sat - so the upgrade grows out of the hole the par…
-- L304-305 `totals(definitions: Dictionary) -> Dictionary` — The totals every placed item adds to the squad, keyed by the modifier vocabulary, for the window's summary strip. Flat amounts add up and multipliers compound,…
-- L311-324 `totals_for_scope(definitions: Dictionary, scope: String) -> Dictionary` — The totals the placed items on one side of the exchange add up to. An item scoped to the enemies changes the numbers the enemy side resolves, so folding it into…
+- L44-46 `resize(p_width: int, p_height: int) -> void` — Sets the grid size, clamped to something drawable. Placed items are left where they are, so a caller that shrinks the bag is expected to have made room first.
+- L50-53 `clear() -> void` — Empties the bag completely, keeping its size.
+- L57-58 `is_inside(cell: Vector2i) -> bool` — True when `cell` is inside the grid.
+- L62-66 `item_at(cell: Vector2i) -> PlacedItem` — The instance covering `cell`, or null when the cell is free.
+- L70-80 `find(instance_id: int) -> PlacedItem` — The instance with this id, in the grid, the stash or a stone slot, or null when there is none.
+- L85-93 `can_place_offsets(offsets: Array[Vector2i], origin: Vector2i, ignore_instance_id: int = -1) -> bool` — True when `offsets`, anchored at `origin`, is inside the grid and touches nothing but the instance the caller is moving (`ignore_instance_id`).
+- L97-100 `can_place(definition: ItemDefinition, origin: Vector2i, rotation: int = 0, ignore_instance_id: int = -1) -> bool` — True when `definition`, anchored at `origin` and turned `rotation`, fits.
+- L104-111 `place(definition: ItemDefinition, origin: Vector2i, rotation: int = 0) -> PlacedItem` — Places a new instance of `definition`, or returns null when it does not fit there.
+- L116-125 `place_first_fit(definition: ItemDefinition) -> PlacedItem` — Places `definition` in the first free spot, trying every rotation and every origin. Returns null when the bag has no room for it at all.
+- L129-134 `stash_item(definition: ItemDefinition) -> PlacedItem` — Puts a new instance of `definition` into the stash, where it grants nothing until it is placed.
+- L139-151 `move_instance(instance_id: int, origin: Vector2i, rotation: int) -> bool` — Moves a placed or stashed instance to `origin`. A stashed instance leaves the stash only once the move succeeds, so a refused drop never loses an item.
+- L155-162 `unplace(instance_id: int) -> PlacedItem` — Lifts a placed instance back into the stash and returns it. Null when it was not placed.
+- L166-170 `all_instances() -> Array[PlacedItem]` — Every instance the bag owns, grid first.
+- L174-180 `socketed_stones() -> Array[PlacedItem]` — Every stone socketed into something in the bag, in grid then stash then slot order.
+- L189-203 `socket_stone(host_id: int, slot: int, stone_id: int) -> bool` — Puts the stone `stone_id` into one of `host_id`'s slots and returns true when it moved. A stone already in that slot goes back to the stash, and the stone that…
+- L208-217 `unsocket_stone(host_id: int, slot: int) -> PlacedItem` — Takes the stone out of `slot` and parks it back in the stash, returning it. Null when the slot was already empty.
+- L221-226 `owned_count(item_id: String) -> int` — How many instances of `item_id` the bag owns, placed and stashed together.
+- L230-234 `owned_counts() -> Dictionary` — What the bag owns, as item id -> count. What a recipe is checked against.
+- L239-251 `missing_components(recipe_id: String, definitions: Dictionary) -> PackedStringArray` — The component ids `recipe_id` is still missing, with duplicates kept, so a recipe that needs two whetstones reports the second one too.
+- L255-259 `can_craft(recipe_id: String, definitions: Dictionary) -> bool` — True when every component of `recipe_id` is in the bag.
+- L264-272 `craftable(definitions: Dictionary) -> PackedStringArray` — Every recipe in `definitions` whose components are all in the bag, sorted by id so the window and a test list them the same way.
+- L280-300 `craft(recipe_id: String, definitions: Dictionary) -> PlacedItem` — Consumes `recipe_id`'s components and builds it, landing the finished item where the first consumed component sat - so the upgrade grows out of the hole the par…
+- L306-307 `totals(definitions: Dictionary) -> Dictionary` — The totals every placed item adds to the squad, keyed by the modifier vocabulary, for the window's summary strip. Flat amounts add up and multipliers compound,…
+- L313-326 `totals_for_scope(definitions: Dictionary, scope: String) -> Dictionary` — The totals the placed items on one side of the exchange add up to. An item scoped to the enemies changes the numbers the enemy side resolves, so folding it into…
 
 Private:
-- L35-36 `_init`
-- L328-332 `_make_instance`
-- L337-353 `_consumption_plan`
-- L356-358 `_erase`
-- L363-369 `_release_stones`
+- L37-38 `_init`
+- L330-334 `_make_instance`
+- L339-355 `_consumption_plan`
+- L358-360 `_erase`
+- L365-371 `_release_stones`
 
 Uses: ItemDefinition, ModifierKeys, PlacedItem
-Used by: Core/GameState.gd, Core/Hooks/InventoryLoadout.gd, GDTest/GridInventoryTest.gd, Scenes/HUD/InventoryGridCanvas.gd, Tools/ItemRules.gd
+Used by: Core/GameState.gd, Core/Hooks/InventoryLoadout.gd, GDTest/GridInventoryTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryGridCanvas.gd, Tools/ItemRules.gd
 Loads: —
 

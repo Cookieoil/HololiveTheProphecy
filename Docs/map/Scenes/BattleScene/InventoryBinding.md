@@ -50,6 +50,6 @@ Private:
 - L227-230 `_on_popup_closed`
 
 Uses: FeatureFlags, GameManager, GameState, HotkeySettings, InventoryPopup, TranslationLoader
-Used by: GDTest/HudTooltipTest.gd, GDTest/InventoryPlaytestTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd
+Used by: GDTest/HudTooltipTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg
 

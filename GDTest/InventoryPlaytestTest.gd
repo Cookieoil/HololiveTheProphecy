@@ -664,9 +664,10 @@ func test_the_primary_stone_socket_is_square_and_lit() -> void:
 
 
 
-## A recipe card is the item's picture, its name, its numbers and one button. The parts the recipe eats
-## are named in the card's tooltip: a row of small silhouettes beside the name was unreadable, and the
-## one question they answered - can I build this now - is the card's own accent.
+## A recipe card is the item's picture, its name, its numbers and one button. The picture is drawn
+## bare - a well around it was an outline nothing needed - and a hover states the card in the header a
+## player already reads on the item panel: the name, then the bare icons of the parts it eats, rather
+## than a written-out parts list in a second vocabulary.
 func test_a_recipe_card_is_art_name_numbers_and_one_button() -> void:
 	var scene: BattleScene = await _open(true)
 	var state: GameState = _clear_bag(scene)
@@ -691,14 +692,14 @@ func test_a_recipe_card_is_art_name_numbers_and_one_button() -> void:
 		return
 	assert_bool(art.texture != null).is_true()
 	assert_int(art.size_flags_vertical).is_equal(Control.SIZE_SHRINK_CENTER)
+	var frame: PanelContainer = card.get_node_or_null("Row/Art") as PanelContainer
+	assert_object(frame).is_not_null()
+	if frame == null:
+		return
+	assert_bool(frame.get_theme_stylebox("panel") is StyleBoxEmpty).is_true()
 	assert_object(card.get_node_or_null("Row/Text/Name")).is_not_null()
 	assert_object(card.get_node_or_null("Row/Text/Stats")).is_not_null()
-	assert_bool(card.tooltip_text.contains(
-		InventoryItemVisuals.item_name(state.item_definitions(), "whetstone")
-	)).is_true()
-	assert_bool(card.tooltip_text.contains(
-		InventoryItemVisuals.item_name(state.item_definitions(), "banner")
-	)).is_true()
+	assert_str(card.tooltip_text).is_equal(state.item_definition("warblade").display_name)
 
 	var button: Button = bench.craft_button("warblade")
 	assert_object(button).is_not_null()
@@ -794,9 +795,10 @@ func test_a_piece_is_grabbed_where_the_pointer_is() -> void:
 	assert_object(popup.canvas.find_child("Ghost_0_0", true, false)).is_not_null()
 
 
-## Every item's overview is laid out the same way: its picture on the left, the words in the middle,
-## and its footprint over its stone sockets on the right. Hovering from a component with one socket to
-## a finished item with two must not move the words, or the panel reads as a different panel per item.
+## Every item's overview is laid out the same way: its footprint on the left - one size for a one-cell
+## component as for a four-cell idol - the words beside it, level with that footprint, and its stone
+## sockets directly under the numbers it moves. Hovering from one item to the next must not move the
+## words, or the panel reads as a different panel per item.
 func test_every_item_puts_its_words_in_the_same_place() -> void:
 	var scene: BattleScene = await _open(true)
 	var state: GameState = _clear_bag(scene)
@@ -811,22 +813,31 @@ func test_every_item_puts_its_words_in_the_same_place() -> void:
 	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
 	await _frames(4)
-	var art: Control = popup.inspector.find_child("InspectorArt", true, false) as Control
-	var side: Control = popup.inspector.find_child("InspectorSide", true, false) as Control
-	assert_object(art).is_not_null()
-	assert_object(side).is_not_null()
-	if art == null or side == null:
+	var shape: Control = popup.inspector.find_child("InspectorShape", true, false) as Control
+	var sockets: Control = popup.inspector.find_child("InspectorSockets", true, false) as Control
+	var stats: Control = popup.inspector.find_child("InspectorStats", true, false) as Control
+	assert_object(shape).is_not_null()
+	assert_object(sockets).is_not_null()
+	assert_object(stats).is_not_null()
+	if shape == null or sockets == null or stats == null:
 		return
 
 	var words: Array[float] = []
+	var sizes: Array[Vector2] = []
 	for instance: PlacedItem in [shard, blade, idol]:
 		_driver.hover_control(popup.canvas.item_control(instance.instance_id))
 		await _frames(2)
 		words.append(popup.inspector.name_label.get_global_rect().position.x)
-		assert_bool(art.get_global_rect().position.x < words[-1]).is_true()
-		assert_bool(side.get_global_rect().position.x > words[-1]).is_true()
+		sizes.append(shape.size)
+		assert_bool(shape.get_global_rect().position.x < words[-1]).is_true()
+		assert_bool(
+			shape.get_global_rect().position.y <= popup.inspector.name_label.get_global_rect().position.y + 2.0
+		).is_true()
+		assert_bool(sockets.get_global_rect().position.y > stats.get_global_rect().position.y).is_true()
 	assert_bool(is_equal_approx(words[0], words[1])).is_true()
 	assert_bool(is_equal_approx(words[1], words[2])).is_true()
+	assert_bool(sizes[0].is_equal_approx(sizes[1])).is_true()
+	assert_bool(sizes[1].is_equal_approx(sizes[2])).is_true()
 
 
 ## The inspector draws only the rows it has something to say in, and it is one size for every item:
@@ -879,4 +890,3 @@ func test_the_inspector_draws_only_the_rows_it_has() -> void:
 func test_a_ships_stat_reads_as_a_signed_amount() -> void:
 	assert_str(InventoryItemVisuals.stat_text("damage_dealt_flat", 3)).is_equal("Damage +3")
 	assert_str(InventoryItemVisuals.stat_text("damage_taken_flat", -1)).is_equal("Damage taken -1")
-

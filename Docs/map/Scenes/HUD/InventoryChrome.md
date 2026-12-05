@@ -20,6 +20,6 @@ Public API:
 - L47-59 `static chip_box(fill: Color, border: Color, radius: int, pad_h: float, pad_v: float) -> StyleBoxFlat` — A stash chip in the fill of the item it carries. The fill is decided by `InventoryItemVisuals`, which is what knows a component from a finished item, and the bo…
 
 Uses: DebugMenuPopup
-Used by: Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd
+Used by: Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd
 Loads: —
 

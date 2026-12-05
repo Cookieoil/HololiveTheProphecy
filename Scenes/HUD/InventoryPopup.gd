@@ -16,11 +16,14 @@ extends Control
 ##
 ## A piece in hand is answered from the pointer, never from the control under it. Over a cell it is
 ## drawn on the very cell the drop would land on, so the piece and the green/red ghost are one
-## rectangle; anywhere else it hangs on the pointer, its first cell centred on the cursor. The release
-## that lands it is read in `_input()`: Godot delivers a release to whichever control took the press,
-## so a piece lifted off the grid would otherwise be handed straight back to the cell it came from and
-## the tray would never hear about the drop. A press becomes a drag only once the pointer has
-## travelled, or the click that lifts a chip would put it back down on the tray it came from.
+## rectangle; anywhere else it hangs on the pointer, its first cell centred on the cursor. A stashed
+## item is lifted as the chip it sits in and turns into the grid piece the moment it leaves the
+## tray; let go over the tray, it travels back to that chip instead of staying in the hand. The
+## release that lands it is read in `_input()`: Godot delivers a release to whichever control took
+## the press, so a piece lifted off the grid would otherwise be handed straight back to the cell it
+## came from and the tray would never hear about the drop. A press becomes a drag only once the
+## pointer has travelled, or the click that lifts a chip would put it back down on the tray it came
+## from.
 ##
 ## Built in code like the pile viewer and the options window, so no `.tscn` is hand-edited for it.
 ## It calls down into `GameState` for every change (`move_inventory_item`, `stash_inventory_item`,
@@ -38,7 +41,9 @@ signal inventory_changed()
 
 #region Constants
 const PANEL_WIDTH: float = 1180.0
-const PANEL_HEIGHT: float = 660.0
+## The window takes the room a 720-high screen gives it: the item panel and the bench both grew, and
+## the bench's list is the one thing that has to show a recipe card without being scrolled first.
+const PANEL_HEIGHT: float = 688.0
 ## Screen space the panel keeps clear on every edge when the screen is smaller than it is.
 const VIEWPORT_MARGIN: float = 16.0
 const PADDING: int = 14
@@ -65,6 +70,8 @@ const GRID_PAD: int = 8
 ## How far the pointer has to travel before a press becomes a drag. Godot's own drag threshold is
 ## about this; a shorter one turns the tremor of a click into a drop somewhere else.
 const DRAG_THRESHOLD: float = 8.0
+## How long the piece takes to travel back to the chip it was lifted from, in seconds.
+const RETURN_TIME: float = 0.18
 
 ## Interface copy, from Data/Localization/ui_strings.json. The English source is the fallback
 ## until a translator fills the catalog in.
@@ -148,6 +155,7 @@ var _pointer: Vector2 = Vector2.ZERO
 var _pointer_valid: bool = false
 var _drag_origin: Vector2 = Vector2.ZERO
 var _dragging: bool = false
+var _held_from_stash: bool = false
 #endregion
 
 
@@ -587,7 +595,9 @@ func _hold(instance_id: int) -> void:
 		return
 	_held_instance_id = instance_id
 	_held_rotation = instance.rotation
+	_held_from_stash = state.inventory.stash.has(instance)
 	canvas.preview_ignore_id = instance_id
+	stash_view.set_lifted(instance_id if _held_from_stash else 0)
 	# A held stone leaves the inspector where it is - the item under it is what the socket click acts
 	# on, and the stone itself is on the pointer, readable in the carried piece.
 	var held_definition: ItemDefinition = state.item_definition(instance.item_id)
@@ -611,17 +621,23 @@ func _hold(instance_id: int) -> void:
 
 
 func _let_go() -> void:
-	_held_instance_id = 0
-	_held_rotation = 0
-	_hover_cell = Vector2i(-1, -1)
-	_dragging = false
+	_release_hand()
 	if held_preview != null:
 		held_preview.clear()
+
+
+func _release_hand() -> void:
+	_held_instance_id = 0
+	_held_rotation = 0
+	_held_from_stash = false
+	_hover_cell = Vector2i(-1, -1)
+	_dragging = false
 	if canvas != null:
 		canvas.preview_ignore_id = -1
 		canvas.clear_preview()
 	if stash_view != null:
 		stash_view.set_drop_preview("", false)
+		stash_view.set_lifted(0)
 	_refresh_hint()
 
 
@@ -687,6 +703,7 @@ func _drop_at_pointer() -> void:
 func _sync_held_preview() -> void:
 	if held_preview == null or _held_instance_id <= 0:
 		return
+	held_preview.set_chip_mode(_held_from_stash and _pointer_over(stash_view))
 	var cell: Control = null
 	if canvas != null and _hover_cell.x >= 0 and _hover_cell.y >= 0:
 		cell = canvas.cell_control(_hover_cell)
@@ -701,7 +718,8 @@ func _sync_stash_drop() -> void:
 		return
 	var instance: PlacedItem = state.inventory.find(_held_instance_id)
 	var item_id: String = instance.item_id if instance != null else ""
-	stash_view.set_drop_preview(item_id, _held_instance_id > 0 and _pointer_over(stash_view))
+	var lands: bool = _held_instance_id > 0 and not _held_from_stash and _pointer_over(stash_view)
+	stash_view.set_drop_preview(item_id, lands)
 
 
 func _pointer_over(control: Control) -> bool:
@@ -722,10 +740,27 @@ func _apply_change() -> void:
 func _stash_held() -> void:
 	if state == null or _held_instance_id <= 0:
 		return
+	var instance: PlacedItem = state.inventory.find(_held_instance_id)
+	if instance != null and state.inventory.stash.has(instance):
+		_return_held_to_stash()
+		return
 	if not state.stash_inventory_item(_held_instance_id):
 		return
 	_let_go()
 	_apply_change()
+
+
+# A stashed item let go over the tray it was lifted from has not moved: the piece travels back to the
+# chip it came from and the tray takes it back.
+func _return_held_to_stash() -> void:
+	var instance_id: int = _held_instance_id
+	var chip: Control = stash_view.chip(instance_id) if stash_view != null else null
+	if chip == null or held_preview == null:
+		_let_go()
+		return
+	var target: Vector2 = _to_local_point(chip.get_global_rect().position)
+	_release_hand()
+	held_preview.return_to(target, AccessibilityProfile.motion_duration(RETURN_TIME))
 
 
 func _on_craft_fold_toggled(open: bool) -> void:

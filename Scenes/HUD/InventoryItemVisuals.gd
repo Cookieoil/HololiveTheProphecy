@@ -16,6 +16,15 @@ const TAG_ICON_NAME: String = "TagIcon"
 const STAT_GAP: int = 3
 const STAT_ROW_GAP: int = 10
 const RECIPE_GAP: int = 3
+## The chip a stashed item wears: its own shape beside its plain name, in a box filled with the
+## item's tier tone. The tray draws one per stashed item and the carried piece wears the same chip
+## over the tray, so what a player lifts off the tray is what they carry back to it.
+const CHIP_HEIGHT: float = 40.0
+const CHIP_CELL: float = 8.0
+const CHIP_GAP: int = 6
+const CHIP_PAD_H: float = 8.0
+const CHIP_PAD_V: float = 5.0
+const CHIP_FONT_SIZE: int = 12
 ## The two stand-ins the whole interface draws while the art pass is pending: the same pair the top
 ## bar, the status strip and the quick-cast bolts already use, so a tag looks like the rest of it.
 const TAG_ART_COMPONENT: Texture2D = preload("res://Scenes/BattleScene/Assets/icon.svg")
@@ -77,9 +86,14 @@ static func wrapped_label(text: String, font_size: int, color: Color, node_name:
 	return made
 
 
-## The silhouette of `item_id`, at `cell_size`, turned `rotation` quarter turns.
+## The silhouette of `item_id`, at `cell_size`, turned `rotation` quarter turns. `box_cells` reserves
+## a fixed box for the drawing, so a one-cell item's silhouette is the same size as a bigger one's.
 static func shape_icon(
-	definitions: Dictionary, item_id: String, cell_size: float, rotation: int = 0
+	definitions: Dictionary,
+	item_id: String,
+	cell_size: float,
+	rotation: int = 0,
+	box_cells: Vector2i = Vector2i.ZERO
 ) -> ItemShapeIcon:
 	var icon: ItemShapeIcon = ItemShapeIcon.new()
 	icon.name = "Shape"
@@ -87,8 +101,34 @@ static func shape_icon(
 	var cells: Array[Vector2i] = []
 	if definition != null:
 		cells = definition.shape.rotated(rotation).cells
-	icon.setup(cells, cell_size, fill_for(definitions, item_id), InventoryGridCanvas.ITEM_BORDER)
+	icon.setup(
+		cells, cell_size, fill_for(definitions, item_id), InventoryGridCanvas.ITEM_BORDER, box_cells
+	)
 	return icon
+
+
+## A stash chip for `item_id`, ready to be dropped into the tray or hung on the pointer. Display
+## only and input-free: the tray wires the press, because a chip in the hand takes no clicks.
+static func chip_panel(definitions: Dictionary, item_id: String) -> PanelContainer:
+	var chip: PanelContainer = PanelContainer.new()
+	chip.custom_minimum_size = Vector2(0.0, CHIP_HEIGHT)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_theme_stylebox_override("panel", InventoryChrome.chip_box(
+		fill_for(definitions, item_id), InventoryGridCanvas.ITEM_BORDER, 0, CHIP_PAD_H, CHIP_PAD_V
+	))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "Chip"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", CHIP_GAP)
+	chip.add_child(row)
+	var icon: ItemShapeIcon = shape_icon(definitions, item_id, CHIP_CELL)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+	var caption: Label = label(item_name(definitions, item_id), CHIP_FONT_SIZE, READOUT_COLOR)
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(caption)
+	return chip
 
 
 ## The fill an item wears: the finished tone for a built item, the component tone otherwise.

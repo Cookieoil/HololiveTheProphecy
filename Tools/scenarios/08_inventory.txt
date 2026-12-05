@@ -18,6 +18,10 @@ shot 05_inventory_stash_preview.png
 click #StashWell
 wait 12
 shot 06_inventory_stashed.png
+drag #StashItem_1 -> #StashWell
+wait 24
+shot 09_inventory_stash_return.png
+assert_clickable #StashItem_1
 click #CraftHeader
 wait 14
 shot 07_craft_open.png

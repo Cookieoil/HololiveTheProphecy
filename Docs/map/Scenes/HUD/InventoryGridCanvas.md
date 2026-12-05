@@ -16,7 +16,7 @@ Signals:
 - L28 `rotate_requested` — The pointer was over the grid and asked for a rotation.
 
 Constants:
-- L34 `CELL_SIZE: float = 90.0` — The bag is the window's subject, so its squares are the largest thing on screen: a 5x5 grid at this size fills the bag column, which is what left the panels bes…
+- L34 `CELL_SIZE: float = 56.0` — The bag is the window's subject, so its squares are the largest thing on screen: an 8x8 grid at this size fills the bag column, which is what leaves the panels…
 - L35 `CELL_GAP: float = 3.0`
 - L38 `CELL_BG: Color = Color(0.095, 0.115, 0.150, 1.0)` — A cell is its own tile one step above the well behind the grid, so an empty bag reads as a grid of slots rather than as one dark void with items floating on it.
 - L39 `CELL_BORDER: Color = Color(0.25, 0.31, 0.40, 1.0)`
@@ -77,6 +77,6 @@ Private:
 - L415-422 `_on_item_input`
 
 Uses: GridInventory, ItemDefinition, PlacedItem
-Used by: GDTest/InventoryPlaytestTest.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd
+Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd
 Loads: —
 
