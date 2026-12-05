@@ -60,8 +60,7 @@ func test_settings_window_stays_on_screen_at_150_percent_ui_scale() -> void:
 	var screen := Rect2(Vector2.ZERO, popup.get_viewport_rect().size)
 	assert_float(screen.size.y).is_less(SettingsPopup.PANEL_HEIGHT)
 
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	assert_bool(screen.encloses(popup.get_global_rect())).is_true()
 	# The window's own edges are where the ways out of it live: the X and Restore at the top,
 	# Apply and Cancel at the bottom. A panel that is merely "mostly on screen" is a panel a
@@ -105,8 +104,7 @@ func test_a_long_translation_widens_the_window_and_keeps_its_buttons_reachable()
 		return
 	window.content_scale_factor = UI_SCALE
 	await _frames(SETTLE_FRAMES)
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	var shipped_width: float = popup.custom_minimum_size.x
 
 	popup.apply_button.text = "Übernehmen und schließen"
@@ -152,6 +150,17 @@ func _dismiss_consent() -> void:
 		return
 	await _driver.click_control(_scene.consent_popup.decline_button)
 	await _frames(2)
+
+
+# The player's route into the options window: the top bar's icon raises the pause menu, and
+# the menu's own Settings row raises the window over it.
+func _open_options(scene: BattleScene) -> bool:
+	if not scene.pause_menu.is_open():
+		_driver.click_control(scene.settings_button)
+		await _frames(SETTLE_FRAMES)
+	var opened: bool = UiInteractionDriver.report_ok(_driver.click_control(scene.pause_menu.overlay.settings_button))
+	await _frames(SETTLE_FRAMES)
+	return opened
 
 
 func _frames(count: int) -> void:

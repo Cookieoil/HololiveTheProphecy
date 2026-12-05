@@ -56,6 +56,11 @@
 			"rollout_percent": 100,
 			"description": "The squad's shared grid inventory (Core/Inventory/, Core/Hooks/ItemModifier.gd, Scenes/HUD/InventoryPopup.gd opened from the Bag button): items take cells in a fixed bag, components combine into finished items the way League of Legends items do, and every *placed* item changes every ally's numbers while one sitting in the stash changes nothing - so the endgame is a packing problem, not a list of everything the run ever bought. Items speak the shared modifier vocabulary in Core/Hooks/ModifierKeys.gd, so the pipeline applies them with no branch in the skill effects or the turn machine. Shipped to every run rather than a canary because `starting_items` is empty in the shipped config: a shipped battle resolves exactly the numbers it shipped with, and there is nothing for a control group to compare until a kit is authored. Granting one is a data edit, and items.json is part of `balance_hash`, so the runs that carried items read as a different balance patch instead of a silent drift. The `enabled` switch stays as the kill switch and installs no item modifier at all."
 		},
+		"pause_menu": {
+			"enabled": true,
+			"rollout_percent": 100,
+			"description": "The pause menu (Scenes/HUD/PauseMenuOverlay.gd behind Scenes/BattleScene/PauseMenuBinding.gd): the top bar's Settings icon and the Escape key raise a short stack - Resume, Settings, Give Up, Save and Quit - instead of jumping straight into the options window. Resume closes it, Settings opens the options window and returns to the stack when that closes, Give Up asks 'Are you sure?' and then ends the run as an abandoned defeat (the same exit a lethal action takes, so the result cutscene, the telemetry record and the checkpoint all agree), and Save and Quit writes the run checkpoint and closes the game - which is the interactive half of the run-save system that until now only wrote itself at the player's decision points. Rolled out to every run rather than a canary because a player who cannot leave a run on purpose is a player who closes the window on it; the `enabled` switch stays as the kill switch and drops the icon and the Escape key back to the options window exactly as they shipped."
+		},
 		"run_save_resume": {
 			"enabled": true,
 			"rollout_percent": 100,

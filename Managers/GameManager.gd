@@ -408,6 +408,11 @@ func _player_action_phase() -> void:
 			"end_turn":
 				ui.show_message("Ending player turn.")
 				end_phase = true
+			"give_up":
+				ui.show_message("You gave up the run.")
+				_close_turn_record()
+				await _finish_battle(false, TelemetryManager.REASON_ABANDONED, true)
+				end_phase = true
 			_:
 				ui.show_message("Unknown action.")
 
@@ -774,19 +779,19 @@ func _try_advance_wave() -> bool:
 #endregion
 
 #region Battle End
-# Single exit for every way a battle can end - Victory or Defeat, whether the
-# last unit fell to a played card, an ally Ultimate, the enemy turn or a status
-# tick. It parks the loop, wipes the leftover turn state (pending enemy intents
-# and every unit's Moxie gauge) so nothing on the board still claims a turn is
-# coming, then hands the result to the UI for the Victory / Defeat cutscene.
-func _finish_battle(victory: bool, reason: String = "") -> void:
+# Single exit for every way a battle can end - Victory or Defeat, whether the last
+# unit fell to a played card, an ally Ultimate, the enemy turn, a status tick or the
+# player giving up. It parks the loop, wipes the leftover turn state (pending enemy
+# intents and every unit's Moxie gauge) so nothing on the board still claims a turn
+# is coming, then hands the result to the UI for the Victory / Defeat cutscene.
+func _finish_battle(victory: bool, reason: String = "", abandoned: bool = false) -> void:
 	game_running = false
 	_clear_checkpoint()
 
 	# Close the telemetry run first, while the board still holds the final state
 	# (intents were just cleared, Moxie is about to be wiped). `reason` names how
 	# the battle ended for the balance report.
-	telemetry.end_run(victory, reason, state)
+	telemetry.end_run(victory, reason, state, abandoned)
 
 	# No enemy is acting anymore, so no intent preview (and no orb preview
 	# segment) may survive the hit that ended the fight.

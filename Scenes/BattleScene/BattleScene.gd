@@ -78,13 +78,11 @@ var result_layer: CanvasLayer
 ## shader can grade what is behind it (a CanvasItem screen texture needs a
 ## BackBufferCopy drawn in front of the reader).
 var result_back_buffer: BackBufferCopy
-## First-launch telemetry disclosure, built in code and mounted on its own top
-## layer so it owns the screen until the player answers.
+## First-launch telemetry disclosure, built in code and mounted on its own top layer so it owns
+## the screen until the player answers. `consent_gate` owns the popup, the layer and the
+## uploader; the field below is the popup itself, which every playtest clicks.
+var consent_gate: ConsentGateBinding = ConsentGateBinding.new()
 var consent_popup: TelemetryConsentPopup
-var consent_layer: CanvasLayer
-## Background uploader for the telemetry outbox (Stage 2). Does nothing until
-## `telemetry/endpoint` is configured in project settings.
-var telemetry_uploader: TelemetryUploader
 ## Owns the mixer: applies the player's settings and plays cues from the bank.
 var audio_manager: AudioManager
 ## The player's keyboard bindings, plus the quick-cast rules. Loaded from a
@@ -100,6 +98,9 @@ var controller_options: ControllerOptionBinding = ControllerOptionBinding.new()
 var display_options: DisplayOptionBinding = DisplayOptionBinding.new()
 ## The General page of the options window: the language record and its preview copy.
 var general_options: GeneralOptionBinding = GeneralOptionBinding.new()
+## The pause menu the top bar's Settings icon and the Escape key raise: Resume, Settings,
+## Give Up and Save and Quit. Built in code and mounted on its own layer (24).
+var pause_menu: PauseMenuBinding = PauseMenuBinding.new()
 ## The options window, built in code and mounted on its own layer (25): above the
 ## HUD and the debug palette, below the result cutscene and the consent gate.
 var settings_popup: SettingsPopup
@@ -113,6 +114,9 @@ var target_candidates: Array[Unit] = []
 # True only while GameManager awaits a player action: the one window in which a
 # debug tool may be applied, because the turn loop is sitting on the action queue.
 var _awaiting_player_action: bool = false
+# A Give Up asked for while the board was not parked on the player's action. Spent by
+# `get_player_action()` at the next decision - see `request_give_up()`.
+var _give_up_pending: bool = false
 var _intent_cache: Dictionary[Unit, Dictionary] = {}
 
 signal action_decided(action_dict: Dictionary)
@@ -150,7 +154,6 @@ func _ready() -> void:
 	_setup_debug_menu()
 	_setup_result_overlay()
 	_setup_consent_gate()
-	_setup_telemetry_uploader()
 
 	game_manager = GameManager.new()
 	add_child(game_manager)
@@ -159,6 +162,7 @@ func _ready() -> void:
 	# so that show_game_state() -> _sync_overlay_units() has a valid overlay
 	battle_overlay.setup(game_manager, icon_catalog, tooltip_icon_catalog)
 	battle_overlay.ally_ultimate_requested.connect(_on_ally_ultimate_requested)
+	pause_menu.setup(self)
 
 	var db: GameDatabase = DataLoader.db()
 	var ally_ids: Array = db.config.get("allies", ["striker", "healer", "buff"])
@@ -181,7 +185,7 @@ func _ready() -> void:
 
 	# Ask for telemetry consent before the run starts, so a first-session "Agree"
 	# captures turn 1 and a "Decline" never buffers a single decision.
-	await _run_consent_gate()
+	await consent_gate.run()
 	# A stored run is offered before the first wave spawns, so an interrupted one continues.
 	if await RunSaveBinding.new().begin_run(self, game_manager, db, ally_data, config):
 		general_options.refresh_staged_flags()
@@ -341,7 +345,14 @@ func get_player_action(state: GameState) -> Dictionary:
 	_set_debug_interactive(true)
 	_refresh_debug_menu(state)
 
-	var action: Dictionary = await action_decided
+	# A Give Up pressed while an enemy turn or a skill prompt still had the board went into
+	# this flag; it is spent here, at the one moment the turn machine is listening.
+	var action: Dictionary
+	if _give_up_pending:
+		action = {"type": "give_up"}
+	else:
+		action = await action_decided
+	_give_up_pending = false
 
 	_awaiting_player_action = false
 	_set_debug_interactive(false)
@@ -518,9 +529,9 @@ func open_settings() -> void:
 	controller_options.open()
 
 
-## Opens the options window when it is closed and cancels out of it when it is
-## open. The settings hotkey and the top-bar icon both land here, so the two
-## routes can never disagree about the window's state.
+## Opens the pause menu when it is closed and closes it when it is open. The settings hotkey
+## and the top-bar icon both land here, so the two routes can never disagree about the
+## window's state.
 func toggle_settings() -> void:
 	_on_settings_button_pressed()
 
@@ -529,6 +540,30 @@ func toggle_settings() -> void:
 ## window in which the keyboard may submit an action.
 func is_awaiting_player_action() -> bool:
 	return _awaiting_player_action
+
+
+## Ends the run as a Defeat because the player asked to stop. A board parked on the player's
+## action ends through the same queue a real decision uses, so the turn machine is the only
+## thing that closes a run; anywhere else (mid enemy turn, inside a skill prompt) the request
+## is spent at the player's next decision, because a turn half-resolved is not a state to end
+## a run on.
+func request_give_up() -> void:
+	if _awaiting_player_action:
+		action_decided.emit({"type": "give_up"})
+		return
+	_give_up_pending = true
+
+
+## Writes the run where it stands and closes the game.
+##
+## The checkpoint is only refreshed while the board is parked on the player's answer, so
+## quitting during an enemy turn keeps the snapshot taken at the player's last decision
+## instead of freezing a half-resolved round (ADR-0007) - the run the player was in.
+func save_and_quit() -> void:
+	pause_menu.close()
+	if game_manager != null:
+		game_manager.checkpoint_now()
+	pause_menu.quit_game()
 
 
 func _setup_hotkeys() -> void:
@@ -588,10 +623,13 @@ func _setup_settings_menu() -> void:
 
 
 func _on_settings_button_pressed() -> void:
-	if settings_popup == null:
+	if pause_menu.is_open():
+		pause_menu.close()
 		return
-	if settings_popup.is_open():
+	if settings_popup != null and settings_popup.is_open():
 		settings_popup.cancel()
+		return
+	if pause_menu.open():
 		return
 	open_settings()
 
@@ -689,6 +727,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key_event.keycode == KEY_ESCAPE and settings_popup != null and settings_popup.is_open():
 		get_viewport().set_input_as_handled()
 		settings_popup.cancel()
+		return
+	# An open pause menu owns the keyboard: Escape steps it back and nothing below reaches
+	# the board, the tester palette or a combat hotkey.
+	if pause_menu.is_open():
+		if key_event.keycode == KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			pause_menu.back()
 		return
 	if hotkeys != null and _combat_hotkeys_active() and hotkeys.handle_key(key_event):
 		get_viewport().set_input_as_handled()
@@ -840,61 +885,7 @@ func _on_restart_requested() -> void:
 
 
 #region Telemetry Consent
-# Builds the disclosure in code and mounts it on its own top layer (35), above
-# the HUD, the tooltip layer and the debug palette, so nothing can draw over it.
 func _setup_consent_gate() -> void:
-	consent_layer = CanvasLayer.new()
-	consent_layer.name = "ConsentLayer"
-	consent_layer.layer = 35
-	add_child(consent_layer)
-
-	consent_popup = TelemetryConsentPopup.new()
-	consent_popup.name = "ConsentPopup"
-	if not consent_path_override.is_empty():
-		consent_popup.consent = TelemetryConsent.load_from(consent_path_override)
-	consent_layer.add_child(consent_popup)
-
-
-# Shows the disclosure only when it still has to be answered and the run is not
-# headless (so automated gates never block on a modal). Callers `await` this to
-# hold the battle until the player decides.
-func _run_consent_gate() -> void:
-	if not _should_prompt_consent():
-		telemetry_uploader.drain()
-		return
-	consent_popup.open()
-	var agreed: bool = await consent_popup.decided
-	# Only after an explicit "Agree" may the outbox be drained.
-	if agreed:
-		telemetry_uploader.drain()
-
-
-# Builds the background outbox uploader. It is inert (no request at all) until a
-# `telemetry/endpoint` is set, so a local-only build never talks to a network.
-func _setup_telemetry_uploader() -> void:
-	telemetry_uploader = TelemetryUploader.new()
-	telemetry_uploader.name = "TelemetryUploader"
-	add_child(telemetry_uploader)
-	# A finished battle is the natural moment to push the outbox: the run file has
-	# just been sealed and promoted, and the player is looking at the result screen.
-	EventBus.game_over.connect(_on_game_over_drain)
-
-
-# Drains the outbox as soon as a battle ends. `game_over` fires after
-# `TelemetryManager.end_run`, so the finished run is already sealed by now.
-func _on_game_over_drain(_victory: bool) -> void:
-	if telemetry_uploader != null:
-		telemetry_uploader.drain()
-
-
-# The disclosure is shown once per *launch*, not once ever, so a returning player
-# still sees what they are allowing and can change their mind. A scene reload -
-# "Play Again" - belongs to the same launch and is skipped by the popup's own
-# launch flag. Headless runs never block on a modal.
-func _should_prompt_consent() -> bool:
-	if DisplayServer.get_name() == "headless":
-		return false
-	if consent_popup == null:
-		return false
-	return TelemetryConsentPopup.should_prompt_this_launch()
+	consent_gate.setup(self, consent_path_override)
+	consent_popup = consent_gate.popup
 #endregion

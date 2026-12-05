@@ -53,10 +53,10 @@ Private:
 - L241-242 `_tooltip_says`
 - L245-252 `_tooltip_title`
 - L255-263 `_tooltip_popup`
-- L266-297 `_step_settings_window`
-- L300-367 `_step_display_pages`
-- L370-379 `_step_hotkey`
-- L382-412 `_step_hotkeys_page`
+- L266-296 `_step_settings_window`
+- L299-366 `_step_display_pages`
+- L369-378 `_step_hotkey`
+- L381-412 `_step_hotkeys_page`
 - L415-427 `_step_cancelled_card_drag`
 - L430-446 `_step_card_merge`
 - L449-453 `_card_ui`

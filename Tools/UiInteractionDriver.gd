@@ -220,6 +220,21 @@ func click_control(control: Control) -> Dictionary:
 	return report
 
 
+## Reaches the options window from wherever the board is: the pause menu may already be up from
+## the previous step, in which case its own row is the next press a player would make, and
+## otherwise the top bar's icon raises the menu first. Returns the click that landed on the row.
+func reach_options(bar_button: Control, menu_row: Control, menu_open: bool) -> Dictionary:
+	if menu_open:
+		return click_control(menu_row)
+	var report: Dictionary = click_control(bar_button)
+	if not report_ok(report):
+		return report
+	# A container sorts on the next frame, so a second press in this one lands on the stack as
+	# it was laid out while the menu was still hidden.
+	await RenderingServer.frame_post_draw
+	return click_control(menu_row)
+
+
 ## Drags the pointer from one position to another with the left button held, so Godot
 ## runs its own `_get_drag_data` / `_can_drop_data` / `_drop_data` lifecycle.
 func drag_between(from_position: Vector2, to_position: Vector2) -> void:

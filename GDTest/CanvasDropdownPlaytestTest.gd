@@ -133,8 +133,7 @@ func _engine_popups(scene: BattleScene) -> Array[Node]:
 
 
 func _open_aspect_dropdown(scene: BattleScene) -> CanvasDropdown:
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	var tabs: TabContainer = _tab_container(scene.settings_popup)
 	assert_object(tabs).is_not_null()
 	if tabs == null:
@@ -172,6 +171,17 @@ func _dismiss_consent() -> void:
 		return
 	await _driver.click_control(_scene.consent_popup.decline_button)
 	await _frames(2)
+
+
+# The player's route into the options window: the top bar's icon raises the pause menu, and
+# the menu's own Settings row raises the window over it.
+func _open_options(scene: BattleScene) -> bool:
+	if not scene.pause_menu.is_open():
+		_driver.click_control(scene.settings_button)
+		await _frames(SETTLE_FRAMES)
+	var opened: bool = UiInteractionDriver.report_ok(_driver.click_control(scene.pause_menu.overlay.settings_button))
+	await _frames(SETTLE_FRAMES)
+	return opened
 
 
 func _frames(count: int) -> void:

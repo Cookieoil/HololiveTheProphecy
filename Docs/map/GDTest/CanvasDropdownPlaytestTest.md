@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/CanvasDropdownPlaytestTest.gd` — `class_name CanvasDropdownPlaytestTest` extends `GdUnitTestSuite`
 
-`206` lines · [back to the map](../../CODEBASE_MAP.md)
+`216` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the drop-down that is drawn on the board instead of inside an embedded popup. `OptionButton` puts its list in a `PopupMenu` - a `Window` with a render tar…
 
@@ -29,13 +29,14 @@ Public API:
 
 Private:
 - L128-132 `_engine_popups`
-- L135-146 `_open_aspect_dropdown`
-- L149-167 `_open`
-- L170-174 `_dismiss_consent`
-- L177-179 `_frames`
-- L182-187 `_wait_for_player_action`
-- L190-193 `_tab_container`
-- L196-204 `_remove_tree`
+- L135-145 `_open_aspect_dropdown`
+- L148-166 `_open`
+- L169-173 `_dismiss_consent`
+- L178-184 `_open_options`
+- L187-189 `_frames`
+- L192-197 `_wait_for_player_action`
+- L200-203 `_tab_container`
+- L206-214 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, CanvasDropdown, GameState, GraphicsSettings, GraphicsTabView, TelemetryConsent, UiInteractionDriver
 Used by: —
