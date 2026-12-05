@@ -21,7 +21,6 @@ const RECIPE_GAP: int = 3
 const TAG_ART_COMPONENT: Texture2D = preload("res://Scenes/BattleScene/Assets/icon.svg")
 const TAG_ART_FINISHED: Texture2D = preload("res://Scenes/BattleScene/Assets/icon2.png")
 const OK_COLOR: Color = Color(0.45, 0.85, 0.58)
-const SHORT_COLOR: Color = Color(0.88, 0.55, 0.45)
 const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
 const MUTED_COLOR: Color = DebugMenuPopup.SECTION_COLOR
 const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
@@ -30,12 +29,6 @@ const KEY_BUILT_FROM: String = "ui.inventory.inspect.built_from"
 const SOURCE_BUILT_FROM: String = "Built from %s"
 const KEY_USED_IN: String = "ui.inventory.inspect.used_in"
 const SOURCE_USED_IN: String = "Used in %s"
-const KEY_SOCKET_EMPTY: String = "ui.inventory.stone.empty"
-const SOURCE_SOCKET_EMPTY: String = "Empty stone slot"
-const KEY_SOCKET_PRIMARY: String = "ui.inventory.stone.primary"
-const SOURCE_SOCKET_PRIMARY: String = "Primary stone slot"
-const KEY_SOCKET_SECONDARY: String = "ui.inventory.stone.secondary"
-const SOURCE_SOCKET_SECONDARY: String = "Secondary stone slot"
 
 ## What each modifier key is called in a summary line, as `[key, english]` so the line reads in the
 ## player's language while the number stays the number the pipeline uses. `art` is the stand-in its
@@ -178,7 +171,8 @@ static func names(definitions: Dictionary, item_ids: PackedStringArray) -> Strin
 	return " + ".join(named)
 
 
-## One modifier as the player reads it: a flat amount adds, a multiplier scales.
+## One modifier as the player reads it. Every number the inventory ships is additive, so it reads as
+## a signed amount: `+3`, or `-1` for a value that makes the squad take less.
 static func stat_text(key: String, raw_amount: Variant) -> String:
 	var labels: Array = STAT_LABELS.get(key, [])
 	var shown: String = key
@@ -187,7 +181,7 @@ static func stat_text(key: String, raw_amount: Variant) -> String:
 	var amount: float = ModifierKeys.number(raw_amount)
 	if key.ends_with(ModifierKeys.KEY_MULTIPLIER):
 		return "%s ×%.2f" % [shown, amount]
-	return "%s +%d" % [shown, roundi(amount)]
+	return "%s %+d" % [shown, roundi(amount)]
 
 
 ## Every number the squad gets, one pill per modifier, sorted so the line never reorders.
@@ -226,17 +220,10 @@ static func proc_text(definitions: Dictionary, definition: ItemDefinition, stone
 	return ItemProcResolver.sentence(ItemProcResolver.resolve(definition, stones, definitions))
 
 
-## How many of each component a recipe consumes, so a recipe that needs two whetstones says two.
-static func required_counts(recipe: PackedStringArray) -> Dictionary:
-	var counts: Dictionary = {}
-	for ingredient: String in recipe:
-		counts[ingredient] = ModifierKeys.count(counts.get(ingredient, 0)) + 1
-	return counts
-
-
 #region Private Methods
-# One stat as a bare icon and its number, with the stat's own name in the icon's tooltip. A
-# multiplier reads as a scale and a flat amount as a plus, exactly as stat_text() writes it.
+# One stat as a bare icon and its number, with the stat's own name in the icon's tooltip. A flat
+# amount reads as the signed number it is; a multiplier stays a scale for the status pipeline, which
+# still speaks that vocabulary even though no shipped item does.
 static func _stat_tile(key: String, raw_amount: Variant) -> Control:
 	var tile: HBoxContainer = HBoxContainer.new()
 	tile.name = "Stat_%s" % key
@@ -248,7 +235,7 @@ static func _stat_tile(key: String, raw_amount: Variant) -> Control:
 		shown = copy(str(labels[0]), str(labels[1]))
 	tile.add_child(tag_icon(stat_art(key), shown))
 	var amount: float = ModifierKeys.number(raw_amount)
-	var value: String = "×%.2f" % amount if key.ends_with(ModifierKeys.KEY_MULTIPLIER) else "+%d" % roundi(amount)
+	var value: String = "×%.2f" % amount if key.ends_with(ModifierKeys.KEY_MULTIPLIER) else "%+d" % roundi(amount)
 	tile.add_child(label(value, 10, READOUT_COLOR))
 	return tile
 

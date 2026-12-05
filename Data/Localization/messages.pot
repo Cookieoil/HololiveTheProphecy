@@ -10,13 +10,13 @@ msgstr ""
 #. Item 'banner' description.
 #: Data/json/items.json
 msgctxt "item.banner.desc"
-msgid "Each ally's skills deal 10% more damage."
+msgid "Each ally's skills deal 2 more damage."
 msgstr ""
 
 #. Item 'banner' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.banner.name"
-msgid "War Banner"
+msgid "item 4"
 msgstr ""
 
 #. Item 'buckler' description.
@@ -28,33 +28,31 @@ msgstr ""
 #. Item 'buckler' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.buckler.name"
-msgid "Iron Buckler"
+msgid "item 2"
 msgstr ""
 
 #. Item 'bulwark' description.
 #: Data/json/items.json
 msgctxt "item.bulwark.desc"
-msgid ""
-"Shields your allies grant are 50% stronger, and each ally takes 10% less dam"
-"age."
+msgid "Shields your allies grant are 3 stronger, and each ally takes 2 less damage."
 msgstr ""
 
 #. Item 'bulwark' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.bulwark.name"
-msgid "Gargoyle Bulwark"
+msgid "item 7"
 msgstr ""
 
 #. Item 'choir' description.
 #: Data/json/items.json
 msgctxt "item.choir.desc"
-msgid "Each ally is healed for 3 more, and 40% more again."
+msgid "Each ally is healed for 5 more."
 msgstr ""
 
 #. Item 'choir' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.choir.name"
-msgid "Choir Bell"
+msgid "item 8"
 msgstr ""
 
 #. Item 'damage_stone' description.
@@ -68,7 +66,7 @@ msgstr ""
 #. Item 'damage_stone' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.damage_stone.name"
-msgid "Damage Stone"
+msgid "item 12"
 msgstr ""
 
 #. Item 'gloom_stone' description.
@@ -82,33 +80,33 @@ msgstr ""
 #. Item 'gloom_stone' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.gloom_stone.name"
-msgid "Gloom Stone"
+msgid "item 10"
 msgstr ""
 
 #. Item 'hollow_idol' description.
 #: Data/json/items.json
 msgctxt "item.hollow_idol.desc"
-msgid "Every enemy deals 15% less damage."
+msgid "Every enemy deals 2 less damage."
 msgstr ""
 
 #. Item 'hollow_idol' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.hollow_idol.name"
-msgid "Hollow Idol"
+msgid "item 9"
 msgstr ""
 
 #. Item 'luck_stone' description.
 #: Data/json/items.json
 msgctxt "item.luck_stone.desc"
 msgid ""
-"Placed, it adds 5% damage. Socketed, it raises how often an item's proc fire"
-"s."
+"Placed, it adds 1 damage. Socketed, it raises how often an item's proc fires"
+"."
 msgstr ""
 
 #. Item 'luck_stone' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.luck_stone.name"
-msgid "Luck Stone"
+msgid "item 13"
 msgstr ""
 
 #. Item 'regen_stone' description.
@@ -122,7 +120,7 @@ msgstr ""
 #. Item 'regen_stone' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.regen_stone.name"
-msgid "Regen Stone"
+msgid "item 11"
 msgstr ""
 
 #. Item 'salve' description.
@@ -134,31 +132,31 @@ msgstr ""
 #. Item 'salve' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.salve.name"
-msgid "Mending Salve"
+msgid "item 3"
 msgstr ""
 
 #. Item 'warblade' description.
 #: Data/json/items.json
 msgctxt "item.warblade.desc"
-msgid "Each ally's skills deal 4 more damage, and 15% more again."
+msgid "Each ally's skills deal 6 more damage."
 msgstr ""
 
 #. Item 'warblade' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.warblade.name"
-msgid "Warblade"
+msgid "item 6"
 msgstr ""
 
 #. Item 'warding_clasp' description.
 #: Data/json/items.json
 msgctxt "item.warding_clasp.desc"
-msgid "Each ally takes 5% less damage."
+msgid "Each ally takes 1 less damage."
 msgstr ""
 
 #. Item 'warding_clasp' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.warding_clasp.name"
-msgid "Warding Clasp"
+msgid "item 5"
 msgstr ""
 
 #. Item 'whetstone' description.
@@ -170,7 +168,7 @@ msgstr ""
 #. Item 'whetstone' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.whetstone.name"
-msgid "Whetstone"
+msgid "item 1"
 msgstr ""
 
 #. Skill 'boss_enemy_1' description. Keep these tokens unchanged: [Value + 2]
@@ -499,10 +497,10 @@ msgctxt "ui.inventory.craft.need"
 msgid "needs %s"
 msgstr ""
 
-#. Interface label. Keep these tokens unchanged: %d
+#. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.craft.title"
-msgid "CRAFTING (%d ready)"
+msgid "CRAFTING"
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %s
@@ -686,13 +684,13 @@ msgstr ""
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.stone.primary"
-msgid "Primary stone slot"
+msgid "Primary stone slot - the full effect"
 msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.stone.secondary"
-msgid "Secondary stone slot"
+msgid "Secondary stone slot - adds on top of the primary, at a smaller amount"
 msgstr ""
 
 #. Interface label.

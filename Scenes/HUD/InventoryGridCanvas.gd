@@ -36,16 +36,16 @@ const CELL_GAP: float = 3.0
 const CELL_BG: Color = Color(0.095, 0.115, 0.150, 1.0)
 const CELL_BORDER: Color = Color(0.25, 0.31, 0.40, 1.0)
 const CELL_BORDER_WIDTH: int = 1
-const CELL_CORNER_RADIUS: int = 3
+## Slots and the pieces that fill them are square: a rounded corner on a cell that has to butt up
+## against its neighbour reads as a gap the packing rules do not have.
+const CELL_CORNER_RADIUS: int = 0
 const COMPONENT_BG: Color = Color(0.14, 0.20, 0.27, 1.0)
 const FINISHED_BG: Color = Color(0.26, 0.18, 0.33, 1.0)
 const ITEM_BORDER: Color = Color(0.45, 0.78, 0.95, 0.75)
-const ITEM_TEXT: Color = Color(0.86, 0.92, 0.98)
 const PREVIEW_OK: Color = Color(0.30, 0.80, 0.45, 0.55)
 const PREVIEW_BAD: Color = Color(0.88, 0.28, 0.28, 0.55)
-const LABEL_FONT_SIZE: int = 9
 const TILE_BORDER_WIDTH: int = 2
-const TILE_CORNER_RADIUS: int = 3
+const TILE_CORNER_RADIUS: int = 0
 ## What an item in hand is drawn at: faint enough to read the grid through it, solid enough that
 ## the player still sees what they picked up and which way it will land.
 const HELD_ALPHA: float = 0.22
@@ -98,9 +98,10 @@ func setup(p_inventory: GridInventory, p_definitions: Dictionary) -> void:
 
 
 ## The silhouette of `definition`, turned `rotation`, as a free-standing control: one tile per
-## occupied cell with the seams inside the shape filled in, and the name centred over it. The grid
-## uses it for a placed item, the window for the piece a player is carrying, so both draw one shape
-## from one piece of code.
+## occupied cell with the seams inside the shape filled in. The grid uses it for a placed item, the
+## window for the piece a player is carrying, so both draw one shape from one piece of code - and
+## neither writes the item's name on it, because a piece is read by its shape: the words live in the
+## inspector and on a hover, where they cannot spill over the neighbouring cells.
 ## @param cell_size  how big one cell of the silhouette is
 ## @param alpha      the whole piece's opacity, 1.0 for a solid one
 func build_silhouette(
@@ -127,10 +128,6 @@ func build_silhouette(
 		tile.modulate = Color(1.0, 1.0, 1.0, alpha)
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		silhouette.add_child(tile)
-	var label: Label = _item_label(definition, definition.item_id)
-	label.add_theme_font_size_override("font_size", maxi(7, roundi(cell_size * 0.28)))
-	label.modulate = Color(1.0, 1.0, 1.0, alpha)
-	silhouette.add_child(label)
 	return silhouette
 
 
@@ -236,10 +233,6 @@ func _item_node(instance: PlacedItem) -> Control:
 	wrapper.size = _footprint_size(offsets)
 	for offset: Vector2i in offsets:
 		wrapper.add_child(_item_tile(instance, definition, offset, offsets, held))
-	if definition != null:
-		var label: Label = _item_label(definition, instance.item_id)
-		label.modulate = Color(1.0, 1.0, 1.0, HELD_ALPHA) if held else Color.WHITE
-		wrapper.add_child(label)
 	if not held:
 		var pips: Control = _socket_pips(instance)
 		if pips != null:
@@ -271,24 +264,6 @@ func _item_tile(
 		tile.gui_input.connect(_on_item_input.bind(instance.instance_id))
 		tile.mouse_entered.connect(_on_item_entered.bind(instance.instance_id))
 	return tile
-
-
-func _item_label(definition: ItemDefinition, item_id: String) -> Label:
-	var label: Label = Label.new()
-	label.name = "Name"
-	label.text = definition.display_name if definition != null else item_id
-	label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE)
-	label.add_theme_color_override("font_color", ITEM_TEXT)
-	label.clip_text = true
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.offset_left = 1.0
-	label.offset_right = -1.0
-	label.offset_top = 1.0
-	label.offset_bottom = -1.0
-	return label
 
 
 # What an item holds, at a glance: one small pip per filled stone slot, in the stone's own fill,
@@ -402,7 +377,7 @@ func _preview_box(valid: bool) -> StyleBoxFlat:
 	box.bg_color = PREVIEW_OK if valid else PREVIEW_BAD
 	box.border_color = box.bg_color.lightened(0.35)
 	box.set_border_width_all(1)
-	box.set_corner_radius_all(3)
+	box.set_corner_radius_all(TILE_CORNER_RADIUS)
 	return box
 
 

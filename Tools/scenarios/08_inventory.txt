@@ -15,6 +15,9 @@ wait 10
 click #StashWell
 wait 12
 shot 05_inventory_stashed.png
+hover #Ingredient_banner
+wait 14
+shot 06_ingredient_readout.png
 key I
 wait 20
 assert_clickable #EndTurnButton

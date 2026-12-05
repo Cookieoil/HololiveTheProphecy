@@ -545,10 +545,17 @@ func _stash_chip(instance: PlacedItem) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
 	chip.add_child(row)
-	row.add_child(InventoryItemVisuals.shape_icon(definitions, instance.item_id, CHIP_CELL))
-	row.add_child(InventoryItemVisuals.label(
+	var icon: ItemShapeIcon = InventoryItemVisuals.shape_icon(
+		definitions, instance.item_id, CHIP_CELL
+	)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+	var label: Label = InventoryItemVisuals.label(
 		InventoryItemVisuals.item_name(definitions, instance.item_id), ROW_FONT_SIZE, READOUT_COLOR
-	))
+	)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(label)
 	return chip
 
 
@@ -637,6 +644,9 @@ func _hold(instance_id: int) -> void:
 	# The picked-up item's tiles stop taking clicks, so a press on its own footprint lands on the
 	# cell beneath and rotates or nudges it in place instead of picking the same item up again.
 	canvas.rebuild()
+	if not _pointer_valid:
+		_pointer = get_local_mouse_position()
+		_pointer_valid = true
 	if held_preview != null:
 		held_preview.show_item(
 			canvas, state.item_definition(instance.item_id), _held_rotation, _pointer

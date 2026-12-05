@@ -6,9 +6,10 @@ extends Control
 ## item it is meant for.
 ##
 ## The silhouette is the same one the grid draws - one tile per occupied cell, the borders between
-## two of a shape's own cells dropped, the name centred on top - rebuilt on every rotation so a turn
-## is visible the frame it happens. It is lifted by `CardUI.DRAG_PREVIEW_SCALE`, the same lift a card
-## in hand wears while it is dragged, so carrying an item and carrying a card feel like one gesture.
+## two of a shape's own cells dropped - rebuilt on every rotation so a turn is visible the frame it
+## happens. Its cells are the grid's own size, at no extra scale, so the piece in hand is exactly
+## the piece that lands: what the player sees under the pointer is what fills the cells they drop it
+## on, and a turn can never make it a different-looking item.
 ##
 ## Display-only: `MOUSE_FILTER_IGNORE` all the way down, so the pointer keeps reaching the cells and
 ## socket controls under it. The owner drives it from `_input()`, which is the one place both real
@@ -17,11 +18,13 @@ extends Control
 #region Constants
 ## Space between the pointer and the piece's top-left corner, in canvas pixels.
 const POINTER_OFFSET: Vector2 = Vector2(16.0, 12.0)
-## How big one cell of the carried piece is drawn. Smaller than a grid cell, so a long item does not
-## cover the cells it is being aimed at.
-const PREVIEW_CELL: float = 42.0
-## Faint enough to read the grid through, solid enough that the player still sees what they hold.
-const PREVIEW_ALPHA: float = 0.92
+## How big one cell of the carried piece is drawn: a grid cell, exactly, so the carried piece is the
+## item rather than a scaled sketch of it.
+const PREVIEW_CELL: float = InventoryGridCanvas.CELL_SIZE
+## Faint enough to read the grid through it, solid enough that the player still sees what they hold.
+## At the item's own cell size the piece covers the cells it is aimed at, so the grid has to show
+## through it - and the footprint underneath still says exactly where it will land.
+const PREVIEW_ALPHA: float = 0.8
 #endregion
 
 #region Public Variables
@@ -33,6 +36,9 @@ var canvas: InventoryGridCanvas = null
 var _definition: ItemDefinition = null
 var _rotation: int = 0
 var _content: Control = null
+# Where the pointer was when the piece was last moved: a turn rebuilds the silhouette, and a fresh
+# control sits at the origin, so the rebuild is put back here rather than at the corner of the screen.
+var _pointer: Vector2 = Vector2.ZERO
 #endregion
 
 #region Lifecycle Methods
@@ -63,17 +69,21 @@ func show_item(
 
 
 ## Turns the piece already in hand, rebuilding its silhouette so the new footprint is what the
-## player sees - a rotation that only changed a number would be invisible until the drop.
+## player sees - a rotation that only changed a number would be invisible until the drop. The new
+## silhouette is put back under the pointer: a rebuild makes a fresh control, and a fresh control
+## sits at the origin, which is the corner of the screen rather than the hand.
 func rotate(rotation: int) -> void:
 	if _definition == null:
 		return
 	_rotation = rotation
 	_build()
+	move_to(_pointer)
 
 
 ## Follows the pointer. The piece hangs off the pointer's right and below it, and is pulled back
 ## inside the window on a pointer near an edge rather than hanging half off the screen.
 func move_to(pointer_position: Vector2) -> void:
+	_pointer = pointer_position
 	if _content == null:
 		return
 	var origin: Vector2 = pointer_position + POINTER_OFFSET
@@ -114,12 +124,8 @@ func _build() -> void:
 	_content = canvas.build_silhouette(_definition, _rotation, PREVIEW_CELL, PREVIEW_ALPHA)
 	if _content == null:
 		return
-	_content.scale = Vector2.ONE * CardUI.DRAG_PREVIEW_SCALE
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_content)
-	# The lift grows the piece from its own top-left corner, so the corner stays where the pointer
-	# put it and the piece does not creep as it is carried.
-	_content.pivot_offset = Vector2.ZERO
 
 
 func _clear_children() -> void:
