@@ -568,6 +568,10 @@ func get_merge_error(a: Card, b: Card) -> String:
 ## `flag_overrides`), so the state owns its own configuration and GameManager stays
 ## a turn machine. Call after set_run_seed(): the flag rollout is keyed on the seed,
 ## which makes an experiment reproducible instead of needing a player identifier.
+##
+## The bag it hands the run comes from two lists: `starting_items` is placed on the grid, and
+## `starting_stash` opens in the tray instead - the item a player has to make room for, so a run can
+## start with a stone to socket without spending a cell on it.
 func apply_config(config: Dictionary) -> void:
 	if config.is_empty():
 		return
@@ -601,6 +605,10 @@ func apply_config(config: Dictionary) -> void:
 	_item_definitions = _dict_from(config, "item_definitions")
 	for raw_id: Variant in _array_from(config, "starting_items"):
 		grant_item(str(raw_id))
+	for raw_id: Variant in _array_from(config, "starting_stash"):
+		var stashed: ItemDefinition = item_definition(str(raw_id))
+		if stashed != null:
+			inventory.stash_item(stashed)
 	sync_inventory_modifiers()
 
 

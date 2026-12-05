@@ -355,8 +355,9 @@ func test_hovering_an_item_fills_the_inspector() -> void:
 
 ## The shipped config grants an example kit, so a first run opens onto four items already packed: a
 ## component, a shape, and two stones that can be placed for their own numbers or socketed into the
-## first two to change their procs. The grid, the shapes and the squad bonus are all on screen instead
-## of an empty bag nobody can test against.
+## first two to change their procs - plus one more stone in the stash, which is the item a player has
+## to make room for. The grid, the shapes and the squad bonus are all on screen instead of an empty
+## bag nobody can test against.
 func test_a_shipped_battle_starts_with_the_example_kit() -> void:
 	var scene: BattleScene = await _open(true)
 	var state: GameState = scene.game_manager.state
@@ -365,7 +366,10 @@ func test_a_shipped_battle_starts_with_the_example_kit() -> void:
 		carried.append(instance.item_id)
 	assert_int(carried.size()).is_equal(4)
 	assert_array(carried).contains(["whetstone", "warding_clasp", "gloom_stone", "damage_stone"])
-	assert_int(state.inventory.stash.size()).is_equal(0)
+	assert_int(state.inventory.stash.size()).is_equal(1)
+	var stashed: PlacedItem = state.inventory.stash[0]
+	assert_str(stashed.item_id).is_equal("regen_stone")
+	assert_bool(stashed.is_placed()).is_false()
 
 	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
@@ -795,8 +799,8 @@ func test_a_piece_is_grabbed_where_the_pointer_is() -> void:
 	assert_object(popup.canvas.find_child("Ghost_0_0", true, false)).is_not_null()
 
 
-## Every item's overview is laid out the same way: its footprint on the left - one size for a one-cell
-## component as for a four-cell idol - the words beside it, level with that footprint, and its stone
+## Every item's overview is laid out the same way: its own art at the top of the left edge, one size
+## for a one-cell component as for a four-cell idol, the words between the two pictures, and its stone
 ## sockets directly under the numbers it moves. Hovering from one item to the next must not move the
 ## words, or the panel reads as a different panel per item.
 func test_every_item_puts_its_words_in_the_same_place() -> void:
@@ -813,13 +817,15 @@ func test_every_item_puts_its_words_in_the_same_place() -> void:
 	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
 	await _frames(4)
+	var art: Control = popup.inspector.find_child("InspectorArt", true, false) as Control
 	var shape: Control = popup.inspector.find_child("InspectorShape", true, false) as Control
 	var sockets: Control = popup.inspector.find_child("InspectorSockets", true, false) as Control
 	var stats: Control = popup.inspector.find_child("InspectorStats", true, false) as Control
+	assert_object(art).is_not_null()
 	assert_object(shape).is_not_null()
 	assert_object(sockets).is_not_null()
 	assert_object(stats).is_not_null()
-	if shape == null or sockets == null or stats == null:
+	if art == null or shape == null or sockets == null or stats == null:
 		return
 
 	var words: Array[float] = []
@@ -829,7 +835,11 @@ func test_every_item_puts_its_words_in_the_same_place() -> void:
 		await _frames(2)
 		words.append(popup.inspector.name_label.get_global_rect().position.x)
 		sizes.append(shape.size)
-		assert_bool(shape.get_global_rect().position.x < words[-1]).is_true()
+		assert_bool(art.get_global_rect().position.x < words[-1]).is_true()
+		assert_bool(
+			art.get_global_rect().position.y <= popup.inspector.name_label.get_global_rect().position.y + 2.0
+		).is_true()
+		assert_bool(shape.get_global_rect().position.x > words[-1]).is_true()
 		assert_bool(
 			shape.get_global_rect().position.y <= popup.inspector.name_label.get_global_rect().position.y + 2.0
 		).is_true()
@@ -843,7 +853,8 @@ func test_every_item_puts_its_words_in_the_same_place() -> void:
 ## The inspector draws only the rows it has something to say in, and it is one size for every item:
 ## hovering from a component with nothing socketed to a finished item with two sockets must not
 ## reflow anything underneath it, because a control that moves under a still pointer changes which
-## control the pointer is on.
+## control the pointer is on. No item carries a written-out recipe line at the bottom any more: the
+## parts are the bare icons beside the name, and what eats a part is left to the bench.
 func test_the_inspector_draws_only_the_rows_it_has() -> void:
 	var scene: BattleScene = await _open(true)
 	var state: GameState = _clear_bag(scene)
@@ -858,30 +869,24 @@ func test_the_inspector_draws_only_the_rows_it_has() -> void:
 	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
 	await _frames(4)
-	var used_in: Control = popup.inspector.find_child("InspectorRecipe", true, false) as Control
-	assert_object(used_in).is_not_null()
-	if used_in == null:
-		return
+	assert_object(popup.inspector.find_child("InspectorRecipe", true, false)).is_null()
 
-	# A component: one socket, and the line naming what eats it.
+	# A component: one socket, and no recipe line under the number it moves.
 	_driver.hover_control(popup.canvas.item_control(shard.instance_id))
 	await _frames(2)
 	assert_int(popup.inspector.socket_count()).is_equal(1)
-	assert_bool(used_in.visible).is_true()
 	var height: float = popup.inspector.size.y
 
-	# A finished item: two sockets, its parts drawn as icons beside the name instead of as a line.
+	# A finished item: two sockets, its parts drawn as icons beside the name.
 	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
 	await _frames(2)
 	assert_int(popup.inspector.socket_count()).is_equal(2)
-	assert_bool(used_in.visible).is_false()
 	assert_bool(is_equal_approx(popup.inspector.size.y, height)).is_true()
 
-	# An item nothing else is built from and that takes no stone: neither row, same well.
+	# An item nothing else is built from and that takes no stone: no sockets, same well.
 	_driver.hover_control(popup.canvas.item_control(idol.instance_id))
 	await _frames(2)
 	assert_int(popup.inspector.socket_count()).is_equal(0)
-	assert_bool(used_in.visible).is_false()
 	assert_bool(is_equal_approx(popup.inspector.size.y, height)).is_true()
 
 

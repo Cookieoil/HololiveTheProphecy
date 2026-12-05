@@ -1,10 +1,10 @@
 class_name InventoryInspector
 extends PanelContainer
-## The panel that explains one item: its footprint and the item's own art, its name, the bare icons of
+## The panel that explains one item: the item's own art and its footprint, its name, the bare icons of
 ## the parts it is built from, the bare icons of the numbers it moves, the proc it resolves with its
 ## stones folded in, and the stone sockets it offers.
 ##
-## The footprint is at the top of the panel's left edge and the art at its right edge, so the two
+## The art is at the top of the panel's left edge and the footprint at its right edge, so the two
 ## pictures of the item stand at the corners the eye already sweeps, and the words between them never
 ## move: hovering from a one-cell component to a four-cell idol leaves every line where it was.
 ##
@@ -27,15 +27,15 @@ const HEIGHT: float = 184.0
 const PADDING: int = 10
 ## The gap between the item's footprint and the words beside it.
 const COLUMN_GAP: int = 12
-## The column on the left is the item's footprint, and it is one size for every item: a one-cell
-## component is drawn at the same cell size as a three-cell one, in a box every shape shares, so the
-## words start at the same x and two items never change the panel's own width.
+## The footprint is one size for every item: a one-cell component is drawn at the same cell size as a
+## three-cell one, in a box every shape shares, so the words never reflow and two items never change
+## the panel's own width.
 const SHAPE_CELL: float = 14.0
 const SHAPE_BOX: Vector2i = Vector2i(3, 3)
-## Left-aligned with the name above it, so the footprint reads as the item's picture beside the
-## item's words rather than as a separate badge.
+## The column the footprint sits in, at the panel's right edge: one width for every item, so the words
+## start at the same x whichever item is described.
 const SHAPE_WIDTH: float = 44.0
-## The item's own art, on the right and bare: the panel is already the frame, so a box around the
+## The item's own art, on the left and bare: the panel is already the frame, so a box around the
 ## picture would only spend width the words need.
 const ART_SIZE: Vector2 = Vector2(64.0, 64.0)
 ## One stone socket's square. Big enough to take a click, small enough that two fit beside the text.
@@ -43,7 +43,6 @@ const SOCKET_SIZE: Vector2 = Vector2(30.0, 30.0)
 const SOCKET_GAP: int = 6
 const NAME_FONT_SIZE: int = 13
 const ROW_FONT_SIZE: int = 12
-const SMALL_FONT_SIZE: int = 11
 ## The primary slot carries the stone's whole effect and every later slot only adds a smaller amount,
 ## so the first one is drawn white against the muted rest: the difference is real and the panel is the
 ## only place a player can see it before spending the stone.
@@ -78,7 +77,6 @@ var _description: Label
 var _stats_row: Control
 var _proc_label: Label
 var _sockets: HBoxContainer
-var _recipe_line: Label
 var _empty: Label
 var _item_id: String = ""
 var _instance_id: int = 0
@@ -143,19 +141,18 @@ func _build() -> void:
 	row.add_theme_constant_override("separation", COLUMN_GAP)
 	add_child(row)
 
-	# The footprint is the item's picture, on the left and aligned with the name: it is the one thing
-	# a player packing the bag has to read off the panel, and it needs no frame around it.
-	_shape = VBoxContainer.new()
-	_shape.name = "InspectorShape"
-	_shape.custom_minimum_size = Vector2(SHAPE_WIDTH, 0.0)
-	_shape.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_shape.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(_shape)
-	_icon = ItemShapeIcon.new()
-	_icon.name = "InspectorIcon"
-	_icon.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_shape.add_child(_icon)
+	# The item's own art, at the top of the left edge and bare: it is what the thing looks like, and
+	# the panel it sits in is the only frame it gets.
+	_art = TextureRect.new()
+	_art.name = "InspectorArt"
+	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_art.custom_minimum_size = ART_SIZE
+	_art.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_art.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	# The art is a picture, not a target: a control that took the pointer would starve the sockets.
+	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_art)
 
 	var body: VBoxContainer = VBoxContainer.new()
 	body.name = "InspectorBody"
@@ -195,27 +192,24 @@ func _build() -> void:
 		"", ROW_FONT_SIZE, InventoryItemVisuals.TITLE_COLOR, "InspectorProc"
 	)
 	body.add_child(_proc_label)
-	_recipe_line = InventoryItemVisuals.wrapped_label(
-		"", SMALL_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR, "InspectorRecipe"
-	)
-	body.add_child(_recipe_line)
 	_empty = InventoryItemVisuals.wrapped_label(
 		InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), ROW_FONT_SIZE,
 		InventoryItemVisuals.MUTED_COLOR, "InspectorEmpty"
 	)
 	body.add_child(_empty)
-	# The item's own art, on the far right and outside the words: it is what the thing looks like, and
-	# the panel it sits in is the only frame it gets.
-	_art = TextureRect.new()
-	_art.name = "InspectorArt"
-	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_art.custom_minimum_size = ART_SIZE
-	_art.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	# The art is a picture, not a target: a control that took the pointer would starve the sockets.
-	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_art)
+	# The footprint is the item's picture as a player packs it, at the top of the right edge: it is the
+	# one thing a packing decision reads off the panel, and it needs no frame around it.
+	_shape = VBoxContainer.new()
+	_shape.name = "InspectorShape"
+	_shape.custom_minimum_size = Vector2(SHAPE_WIDTH, 0.0)
+	_shape.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_shape.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(_shape)
+	_icon = ItemShapeIcon.new()
+	_icon.name = "InspectorIcon"
+	_icon.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_shape.add_child(_icon)
 #endregion
 
 
@@ -231,11 +225,6 @@ func refresh() -> void:
 	var stones: Array[PlacedItem] = _stones_of()
 	var known: bool = definition != null
 	var built_from: bool = known and not definition.recipe.is_empty()
-	# The recipe is read by the bare icons beside the name, so the line only carries the inverse
-	# relation: which items eat this one.
-	var used_in: String = ""
-	if known and not built_from:
-		used_in = InventoryItemVisuals.recipe_text(definitions, definition)
 	var proc: String = ""
 	if known:
 		proc = InventoryItemVisuals.proc_text(definitions, definition, stones)
@@ -247,9 +236,7 @@ func refresh() -> void:
 	_stats_row.visible = known and definition.has_modifiers()
 	_proc_label.visible = not proc.is_empty()
 	_sockets.visible = known and definition.is_socketable()
-	_recipe_line.visible = not used_in.is_empty()
 	_empty.visible = not known
-	_recipe_line.text = used_in
 	_proc_label.text = proc
 	if not known:
 		_swap(_stats_row, InventoryItemVisuals.stat_icon_row({}))

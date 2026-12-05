@@ -103,12 +103,6 @@ const KEY_CRAFTED_STASHED: String = "ui.inventory.crafted.stashed"
 const SOURCE_CRAFTED_STASHED: String = "no room yet, so it is in the stash"
 const KEY_BONUS: String = "ui.inventory.section.bonus"
 const SOURCE_BONUS: String = "SQUAD BONUS"
-const KEY_SUMMARY: String = "ui.inventory.summary"
-const SOURCE_SUMMARY: String = "Placed items: %s"
-const KEY_SUMMARY_EMPTY: String = "ui.inventory.summary.empty"
-const SOURCE_SUMMARY_EMPTY: String = "Placed items: none - place one to share its bonus."
-const KEY_SUMMARY_ENEMIES: String = "ui.inventory.summary.enemies"
-const SOURCE_SUMMARY_ENEMIES: String = "Enemy side: %s"
 const KEY_CELLS: String = "ui.inventory.cells"
 const SOURCE_CELLS: String = "%d of %d cells used"
 const KEY_CLOSE: String = "ui.inventory.close"
@@ -122,7 +116,6 @@ var state: GameState
 ## result back without reaching into private state.
 var title_label: Label
 var hint_label: Label
-var summary_label: Label
 var cells_label: Label
 var close_button: Button
 var rotate_button: Button
@@ -136,6 +129,8 @@ var inspector: InventoryInspector
 var craft_fold: FoldSection
 ## The squad bonus those placed items add, folded the same way.
 var bonus_fold: FoldSection
+## The numbers that bonus is drawn from, rebuilt on every refresh so it states the bag as it stands.
+var bonus_view: InventoryBonusView
 ## The piece the player is carrying, drawn under the pointer so a player can still read what they
 ## hold while the pointer travels to the cells or the sockets it is aiming at.
 var held_preview: InventoryHeldPreview
@@ -490,8 +485,9 @@ func _build_bonus_fold() -> Control:
 	bonus_fold.name = "BonusFold"
 	bonus_fold.setup(InventoryItemVisuals.copy(KEY_BONUS, SOURCE_BONUS), true)
 	bonus_fold.header.name = "BonusHeader"
-	summary_label = InventoryItemVisuals.wrapped_label("", ROW_FONT_SIZE, READOUT_COLOR, "Summary")
-	bonus_fold.body.add_child(summary_label)
+	bonus_view = InventoryBonusView.new()
+	bonus_view.name = "Bonus"
+	bonus_fold.body.add_child(bonus_view)
 	return bonus_fold
 
 
@@ -528,26 +524,10 @@ func _refresh_inspector() -> void:
 
 
 func _refresh_summary() -> void:
-	if summary_label == null or state == null:
-		return
-	var definitions: Dictionary = state.item_definitions()
-	var placed: PackedStringArray = InventoryItemVisuals.stat_parts(
-		state.inventory.totals_for_scope(definitions, ItemDefinition.SCOPE_ALLIES)
-	)
-	var lines: PackedStringArray = PackedStringArray()
-	if placed.is_empty():
-		lines.append(InventoryItemVisuals.copy(KEY_SUMMARY_EMPTY, SOURCE_SUMMARY_EMPTY))
-	else:
-		lines.append(InventoryItemVisuals.copy(KEY_SUMMARY, SOURCE_SUMMARY) % ", ".join(placed))
-	var enemies: PackedStringArray = InventoryItemVisuals.stat_parts(
-		state.inventory.totals_for_scope(definitions, ItemDefinition.SCOPE_ENEMIES)
-	)
-	if not enemies.is_empty():
-		lines.append(InventoryItemVisuals.copy(
-			KEY_SUMMARY_ENEMIES, SOURCE_SUMMARY_ENEMIES
-		) % ", ".join(enemies))
-	summary_label.text = "\n".join(lines)
 	_refresh_cells()
+	if bonus_view == null:
+		return
+	bonus_view.setup(state)
 
 
 func _refresh_cells() -> void:

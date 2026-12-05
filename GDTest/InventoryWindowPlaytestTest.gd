@@ -141,6 +141,17 @@ func _show_bag(scene: BattleScene) -> InventoryPopup:
 	await _frames(4)
 	assert_bool(popup.is_open()).is_true()
 	return popup
+
+
+# Every word the bonus fold draws, so a test can assert what a player reads there rather than what a
+# node happens to be called.
+func _bonus_words(popup: InventoryPopup) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for node: Node in popup.bonus_view.find_children("*", "Label", true, false):
+		var words: Label = node as Label
+		if words != null and words.is_visible_in_tree():
+			parts.append(words.text)
+	return " ".join(parts)
 #endregion
 
 
@@ -350,10 +361,9 @@ func test_the_piece_in_hand_is_solid_and_refuses_where_the_bag_is_full() -> void
 	assert_bool(silhouette.modulate.r > silhouette.modulate.g).is_true()
 
 
-## The item panel brackets its words with two pictures of the item: the footprint at the top of the
-## left edge - one size for a one-cell component as for a four-cell idol - and the item's own art on
-## the right edge, bare, past every line the panel draws. The panel is already a frame, so neither
-## picture wears one.
+## The item panel brackets its words with two pictures of the item: the item's own art at the top of
+## the left edge, bare, and its footprint at the top of the right edge - one size for a one-cell
+## component as for a four-cell idol. The panel is already a frame, so neither picture wears one.
 func test_the_item_panel_brackets_its_words_with_two_pictures() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
@@ -378,10 +388,93 @@ func test_the_item_panel_brackets_its_words_with_two_pictures() -> void:
 		await _frames(2)
 		var name_rect: Rect2 = popup.inspector.name_label.get_global_rect()
 		sizes.append(shape.size)
-		assert_bool(shape.get_global_rect().position.x < name_rect.position.x).is_true()
+		assert_bool(art.get_global_rect().position.x < name_rect.position.x).is_true()
+		assert_bool(art.get_global_rect().position.y <= name_rect.position.y + 2.0).is_true()
+		assert_bool(shape.get_global_rect().position.x > name_rect.position.x).is_true()
 		assert_bool(shape.get_global_rect().position.y <= name_rect.position.y + 2.0).is_true()
-		assert_bool(art.get_global_rect().position.x > name_rect.position.x).is_true()
-		assert_bool(art.get_global_rect().position.x >= sockets.get_global_rect().end.x).is_true()
+		assert_bool(shape.get_global_rect().position.x >= art.get_global_rect().end.x).is_true()
 		assert_object((art as TextureRect).texture).is_not_null()
 	assert_bool(sizes[0].is_equal_approx(sizes[1])).is_true()
+
+
+## The bonus fold states what the bag is worth as the numbers themselves, not as a sentence: every
+## stat is a bare icon with its own name and signed value beside it - `[icon] Damage taken -1` - and
+## nothing in it says "Placed items", because the fold is already the list of what those items do.
+func test_the_squad_bonus_lists_each_number_behind_its_icon() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var clasp: PlacedItem = state.grant_item("warding_clasp")
+	var idol: PlacedItem = state.grant_item("hollow_idol")
+	assert_object(clasp).is_not_null()
+	assert_object(idol).is_not_null()
+	var popup: InventoryPopup = await _show_bag(scene)
+	assert_bool(popup.bonus_fold.is_open()).is_true()
+	var row: Control = popup.bonus_view.get_node_or_null("BonusAllies") as Control
+	assert_object(row).is_not_null()
+	if row == null:
+		return
+	var tile: Control = row.get_node_or_null("NamedStat_damage_taken_flat") as Control
+	assert_object(tile).is_not_null()
+	if tile == null:
+		return
+	var icon: TextureRect = tile.get_child(0) as TextureRect
+	var words: Label = tile.get_child(1) as Label
+	assert_object(icon).is_not_null()
+	assert_object(words).is_not_null()
+	if icon == null or words == null:
+		return
+	assert_object(icon.texture).is_not_null()
+	assert_bool(icon.get_global_rect().position.x < words.get_global_rect().position.x).is_true()
+	assert_str(words.text).is_equal(InventoryItemVisuals.stat_text("damage_taken_flat", -1))
+	assert_bool(_bonus_words(popup).contains("Placed items")).is_false()
+
+	# An item scoped to the enemies is not a squad bonus, so it is drawn under its own caption rather
+	# than folded into the row the allies read.
+	var caption: Label = popup.bonus_view.get_node_or_null("BonusEnemiesCaption") as Label
+	assert_object(caption).is_not_null()
+	assert_object(popup.bonus_view.get_node_or_null("BonusEnemies")).is_not_null()
+	if caption != null:
+		assert_str(caption.text).is_equal(InventoryItemVisuals.copy(
+			InventoryBonusView.KEY_ENEMIES, InventoryBonusView.SOURCE_ENEMIES
+		))
+
+
+## The stone a loaded run starts with sits in the stash rather than in the bag, and that is what the
+## sockets are for: the chip is lifted off the tray by a plain click, and the primary socket takes it
+## into the item the panel is describing. It is the whole path from "I have a stone" to "the proc
+## changed", on the real controls a player reaches.
+func test_the_stashed_starting_stone_can_be_socketed_into_an_item() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	assert_int(state.inventory.stash.size()).is_equal(1)
+	var stone: PlacedItem = state.inventory.stash[0]
+	var host: PlacedItem = state.inventory.item_at(Vector2i(0, 0))
+	assert_object(stone).is_not_null()
+	assert_object(host).is_not_null()
+	if stone == null or host == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	assert_str(popup.inspected_item_id()).is_equal(host.item_id)
+	assert_int(popup.inspector.socket_count()).is_equal(1)
+
+	# A press on the chip is the pickup; the click leaves the stone in the hand, on the tray's own chip.
+	await _click(popup.stash_control(stone.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	# The chip's own hover moved the panel onto the stone, so the pointer goes back to the host the
+	# socket belongs to - the move a player makes after lifting a stone out of the tray.
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(host.instance_id)
+	await _click(popup.inspector.socket_button(0))
+	await _frames(4)
+	var fitted: PlacedItem = state.inventory.find(host.instance_id)
+	assert_object(fitted).is_not_null()
+	if fitted == null:
+		return
+	assert_int(fitted.socketed.size()).is_equal(1)
+	assert_str(fitted.socketed[0].item_id).is_equal(stone.item_id)
+	assert_int(state.inventory.stash.size()).is_equal(0)
+	assert_int(popup.held_instance_id()).is_equal(0)
 #endregion

@@ -399,7 +399,8 @@ static func _recipe_ids(entry: Dictionary) -> PackedStringArray:
 
 # The bag a run starts with: its size has to be drawable and every granted id has to exist. A
 # starting kit that cannot fit is a warning rather than an error - the surplus is stashed, and
-# the player is the one who decides what to rearrange.
+# the player is the one who decides what to rearrange. A stashed grant is not measured against the
+# bag at all: it opens in the tray, so it costs no cell.
 static func _check_bag(
 	config: Dictionary,
 	definitions: Dictionary,
@@ -408,15 +409,36 @@ static func _check_bag(
 ) -> void:
 	_check_dimension(config, "inventory_width", errors)
 	_check_dimension(config, "inventory_height", errors)
+	_check_grant_list(config, "starting_items", definitions, errors)
+	_check_grant_list(config, "starting_stash", definitions, errors)
 	var raw: Variant = config.get("starting_items", null)
+	if not (raw is Array):
+		return
+	var granted: Array = raw
+	var cells: int = _starting_cells(granted, definitions)
+	var capacity: int = _capacity(config)
+	if cells > capacity:
+		warnings.append("config.json: the starting items take %d cells but the bag holds %d - they will not all fit" % [
+			cells, capacity
+		])
+
+
+# One grant list: every entry has to be a non-empty id the catalogue knows.
+static func _check_grant_list(
+	config: Dictionary,
+	key: String,
+	definitions: Dictionary,
+	errors: Array[String]
+) -> void:
+	var raw: Variant = config.get(key, null)
 	if raw == null:
 		return
 	if not (raw is Array):
-		errors.append("config.json: 'starting_items' must be an array of item ids")
+		errors.append("config.json: '%s' must be an array of item ids" % key)
 		return
 	var granted: Array = raw
 	for index: int in granted.size():
-		var context: String = "config.json starting_items[%d]" % index
+		var context: String = "config.json %s[%d]" % [key, index]
 		var entry: Variant = granted[index]
 		if not (entry is String):
 			errors.append("%s: must be an item id (found %s)" % [context, GameDataValidator.type_name(entry)])
@@ -427,12 +449,6 @@ static func _check_bag(
 			continue
 		if not definitions.has(item_id):
 			errors.append("%s: unknown item '%s' (no entry in items.json)" % [context, item_id])
-	var cells: int = _starting_cells(granted, definitions)
-	var capacity: int = _capacity(config)
-	if cells > capacity:
-		warnings.append("config.json: the starting items take %d cells but the bag holds %d - they will not all fit" % [
-			cells, capacity
-		])
 
 
 static func _check_dimension(config: Dictionary, key: String, errors: Array[String]) -> void:
