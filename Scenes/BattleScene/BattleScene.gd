@@ -183,7 +183,8 @@ func _ready() -> void:
 	# captures turn 1 and a "Decline" never buffers a single decision.
 	await _run_consent_gate()
 	# A stored run is offered before the first wave spawns, so an interrupted one continues.
-	await RunSaveBinding.new().begin_run(self, game_manager, db, ally_data, config)
+	if await RunSaveBinding.new().begin_run(self, game_manager, db, ally_data, config):
+		general_options.refresh_staged_flags()
 
 
 #region GameUI Overrides
@@ -674,10 +675,11 @@ func _on_settings_hotkey_switch_on_press_toggled(enabled: bool) -> void:
 # or the HUD.
 #
 # The overlay only ever exists in a debug build: `_debug_tools_allowed()` combines the
-# inspector toggle with the build type, so a release export cannot mount the panel or
-# emit a "debug" action even if `debug_menu_enabled` was left on.
+# inspector toggle with the build type and with "no launch modal owns the screen", so a release
+# export cannot mount the panel or emit a "debug" action even if `debug_menu_enabled` was left on.
 func _debug_tools_allowed() -> bool:
-	return debug_menu_enabled and GameManager.debug_tools_enabled()
+	return debug_menu_enabled and GameManager.debug_tools_enabled() \
+		and not RunSaveBinding.offer_is_open(self)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

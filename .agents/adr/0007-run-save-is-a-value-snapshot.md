@@ -34,7 +34,10 @@ values, and the whole of it can be written down as plain JSON.
 - **The assignment is derived, not stored.** Feature flags bucket on the run seed, so re-applying
   the config on load reproduces them; storing them would let a stale snapshot mask a rollout change.
 - The snapshot is taken at the *player's* decision points, so the board, the hand and the intents
-  on disk always agree with each other.
+  on disk always agree with each other. The one exception is the shared bag: the inventory window
+  writes it through `GameState` directly rather than through the turn loop, so it checkpoints
+  itself (`GameManager.checkpoint_now()`) - a player who packs their bag and closes the window
+  keeps the bag they packed.
 - A snapshot carries a `schema_version` and the build's `balance_hash`. A version this build does
   not read is refused outright; a different balance hash is *read and flagged*, because losing the
   run is the worse answer.

@@ -445,6 +445,10 @@ func _input_available() -> bool:
 		return false
 	if _scene.result_overlay != null and _scene.result_overlay.is_showing():
 		return false
+	# The launch-time resume offer is answered with two buttons and nothing else: the board it
+	# covers has not started, so no button may open a window behind it.
+	if RunSaveBinding.offer_is_open(_scene):
+		return false
 	return not _text_field_focused()
 
 

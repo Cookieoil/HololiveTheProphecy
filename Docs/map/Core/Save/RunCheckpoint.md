@@ -25,6 +25,6 @@ Private:
 - L27-29 `_init`
 
 Uses: EnemyIntent, GameState, RunSaveSerializer, RunSaveStore
-Used by: Managers/GameManager.gd, Scenes/BattleScene/RunSaveBinding.gd
+Used by: GDTest/RunSaveCheckpointTest.gd, Managers/GameManager.gd, Scenes/BattleScene/RunSaveBinding.gd
 Loads: —
 

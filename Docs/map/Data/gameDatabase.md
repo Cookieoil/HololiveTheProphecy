@@ -21,6 +21,6 @@ Public API:
 - L35-39 `get_skill(id: String) -> SkillData` — Returns the skill definition for an id, or null when unknown.
 
 Uses: SkillData, UnitData
-Used by: Core/DataLoader.gd, Core/Save/RunSaveSerializer.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/TelemetryFoundationTest.gd, Managers/GameManager.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/RunSaveBinding.gd, Tools/BattleSimulator.gd, Tools/validate_gameData.gd
+Used by: Core/DataLoader.gd, Core/Save/RunSaveSerializer.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/TelemetryFoundationTest.gd, Managers/GameManager.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/RunSaveBinding.gd, Tools/BattleSimulator.gd, Tools/validate_gameData.gd
 Loads: —
 

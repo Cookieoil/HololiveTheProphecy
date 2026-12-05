@@ -25,7 +25,11 @@ const LAUNCH_BUCKET: String = "launch"
 ## the consent gate (35), neither of which can be open while this offer is.
 const LAYER: int = 26
 const PROMPT_NAME: String = "ResumeRunPrompt"
-const OFFER_TEMPLATE: String = "%s\nPick up where you left off, or start a fresh run."
+## Where the offer lives under the scene root, so an input route can ask whether it is up
+## without holding a reference to a binding that may already be gone.
+const OFFER_PATH: String = "RunSaveLayer/ResumeRunPrompt"
+## The balance note's locale key and its English source (`Data/Localization/ui_strings.json`).
+const BALANCE_WARNING_KEY: String = "ui.resume_run.balance_moved"
 const BALANCE_WARNING: String = \
 	"These numbers have changed since this run was saved, so it carries on against the current balance."
 #endregion
@@ -53,13 +57,14 @@ var _config: Dictionary = {}
 ## @param db        the data this build loaded
 ## @param ally_data the squad a fresh run starts with
 ## @param config    the dictionary setup_game() applies, including any tester overrides
+## @return true when the stored run was resumed rather than a fresh one started
 func begin_run(
 	root: Node,
 	manager: GameManager,
 	db: GameDatabase,
 	ally_data: Array[UnitData],
 	config: Dictionary
-) -> void:
+) -> bool:
 	_root = root
 	_db = db
 	_config = config
@@ -68,18 +73,28 @@ func begin_run(
 		var found: GameUI = root
 		board = found
 	if manager == null or board == null:
-		return
+		return false
 	if not _enabled():
 		await manager.setup_game(ally_data, db.waves, board, config)
-		return
+		return false
 	checkpoint = RunCheckpoint.new(RunSaveStore.new(), db.balance_hash)
 	manager.checkpoints = checkpoint
 	var stored: Dictionary = checkpoint.load_snapshot() if checkpoint.has_save() else {}
 	if stored.is_empty() or not await _offer(stored):
 		await manager.setup_game(ally_data, db.waves, board, config)
-		return
+		return false
 	if not await manager.resume_game(stored, db, board, config):
 		await manager.setup_game(ally_data, db.waves, board, config)
+		return false
+	return true
+
+
+## True while the launch-time offer is on screen. Static and resolved off the scene root, so
+## every input route can hold the board still while the player has not answered yet.
+static func offer_is_open(root: Node) -> bool:
+	if root == null or not is_instance_valid(root):
+		return false
+	return root.get_node_or_null(OFFER_PATH) != null
 #endregion
 
 #region Private Methods
@@ -123,8 +138,10 @@ func _offer(stored: Dictionary) -> bool:
 	prompt = ResumeRunPrompt.new()
 	prompt.name = PROMPT_NAME
 	layer.add_child(prompt)
-	var warning: String = BALANCE_WARNING if _balance_moved(stored) else ""
-	prompt.open(OFFER_TEMPLATE % RunSaveSerializer.describe(stored), warning)
+	var warning: String = ""
+	if _balance_moved(stored):
+		warning = TranslationLoader.translate_key(BALANCE_WARNING_KEY, BALANCE_WARNING)
+	prompt.open(RunSaveSerializer.describe(stored), warning)
 	await prompt.decided
 	var resume: bool = prompt.chose_resume
 	layer.queue_free()

@@ -291,6 +291,39 @@ func test_round_trip_keeps_the_bag_cell_for_cell() -> void:
 	assert_int(restored.state.inventory.width).is_equal(state.inventory.width)
 	assert_int(restored.state.inventory.height).is_equal(state.inventory.height)
 	assert_int(restored.state.modifiers.size()).is_equal(state.modifiers.size())
+
+
+func test_a_run_saved_after_a_play_keeps_the_played_pile() -> void:
+	var state: GameState = _mid_turn_run()
+	assert_bool(state.play_card_on_ally(state.hand[0], state.allies[0])).is_true()
+	assert_int(state.played_this_turn.size()).is_equal(1)
+
+	var restored: RunSaveSerializer.RestoredRun = _round_trip(state, _intents_for(state))
+
+	assert_bool(restored.ok).is_true()
+	assert_str(_pile_signature(restored.state.played_this_turn)).is_equal(
+		_pile_signature(state.played_this_turn)
+	)
+	assert_int(restored.state.actions_left).is_equal(state.actions_left)
+
+
+func test_the_turn_cleanup_after_a_restore_unpacks_what_was_played() -> void:
+	var state: GameState = _mid_turn_run()
+	var merged: Card = null
+	for card: Card in state.hand:
+		if card.is_merged:
+			merged = card
+	assert_object(merged).is_not_null()
+	assert_bool(state.play_card_on_ally(merged, state.allies[0])).is_true()
+	var before_discard: int = state.discard.size()
+
+	var restored: RunSaveSerializer.RestoredRun = _round_trip(state, _intents_for(state))
+	assert_bool(restored.ok).is_true()
+
+	restored.state.end_player_turn_cleanup()
+
+	assert_int(restored.state.played_this_turn.size()).is_equal(0)
+	assert_int(restored.state.discard.size()).is_greater(before_discard)
 #endregion
 
 
@@ -359,6 +392,27 @@ func test_a_card_built_after_a_restore_never_reuses_a_loaded_id() -> void:
 	var fresh: Card = Card.new(2)
 
 	assert_bool(taken.has(fresh.id)).is_false()
+
+
+func test_an_id_held_only_by_a_merge_source_is_not_handed_out_again() -> void:
+	var state: GameState = _mid_turn_run()
+	var merged: Card = null
+	for key: Variant in state.merge_table().keys():
+		if key is Card:
+			merged = key
+			break
+	assert_object(merged).is_not_null()
+	var sources: Array = state.merge_table()[merged]
+	assert_int(sources.size()).is_greater(1)
+	var source: Card = sources[0]
+	# The source sits in nothing but the merge table, and it outranks every card on the board -
+	# what a save from a build whose newest card had just been merged into it looks like.
+	source.id = Card.new(1).id + 1000
+
+	var restored: RunSaveSerializer.RestoredRun = _round_trip(state, _intents_for(state))
+
+	assert_bool(restored.ok).is_true()
+	assert_int(Card.new(2).id).is_greater(source.id)
 #endregion
 
 
@@ -416,6 +470,27 @@ func test_a_snapshot_with_no_cards_is_refused() -> void:
 
 	assert_bool(restored.ok).is_false()
 	assert_bool(restored.error.contains("deck")).is_true()
+
+
+func test_a_snapshot_whose_only_cards_were_played_is_read() -> void:
+	var state: GameState = _mid_turn_run()
+	assert_bool(state.play_card_on_ally(state.hand[0], state.allies[0])).is_true()
+	var snapshot: Dictionary = RunSaveSerializer.serialize(state, _intents_for(state), _db().balance_hash)
+	var sets: Dictionary = snapshot[RunSaveSerializer.KEY_CARD_SETS]
+	# Every pile the turn cleanup has not reached yet is empty, so the played table holds the only
+	# cards this run has left. That is a legitimate save, and the guard must not refuse it.
+	snapshot[RunSaveSerializer.KEY_CARD_SETS] = {
+		"deck": [], "hand": [], "discard": [],
+		"played": sets.get("played", []),
+	}
+
+	var restored: RunSaveSerializer.RestoredRun = \
+		RunSaveSerializer.deserialize(_through_text(snapshot), _db(), _config())
+
+	assert_bool(restored.ok).is_true()
+	assert_int(restored.state.played_this_turn.size()).is_greater(0)
+	assert_int(restored.state.deck.size()).is_equal(0)
+	assert_int(restored.state.hand.size()).is_equal(0)
 
 
 func test_a_snapshot_from_another_balance_patch_is_read_and_flagged() -> void:

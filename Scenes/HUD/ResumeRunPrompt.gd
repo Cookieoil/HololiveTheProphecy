@@ -16,8 +16,15 @@ signal decided(resume: bool)
 #endregion
 
 #region Constants
+## Locale keys and their English sources (`Data/Localization/ui_strings.json`). A key with no
+## translation draws the source, so an untranslated build reads exactly as it shipped.
+const HEADER_KEY: String = "ui.resume_run.title"
 const HEADER_TEXT: String = "Continue Run"
+const HINT_KEY: String = "ui.resume_run.hint"
+const HINT_TEXT: String = "Pick up where you left off, or start a fresh run."
+const RESUME_KEY: String = "ui.resume_run.resume"
 const RESUME_TEXT: String = "Resume"
+const NEW_RUN_KEY: String = "ui.resume_run.new_run"
 const NEW_RUN_TEXT: String = "New Run"
 const PANEL_WIDTH: float = 620.0
 const HEADER_FONT_SIZE: int = 28
@@ -41,6 +48,7 @@ var resume_button: Button
 var new_run_button: Button
 var header_label: Label
 var body_label: Label
+var hint_label: Label
 var warning_label: Label
 #endregion
 
@@ -60,9 +68,11 @@ func _ready() -> void:
 ## under (empty when the numbers have not moved).
 func open(detail: String, warning: String = "") -> void:
 	if header_label != null:
-		header_label.text = HEADER_TEXT
+		header_label.text = TranslationLoader.translate_key(HEADER_KEY, HEADER_TEXT)
 	if body_label != null:
 		body_label.text = detail
+	if hint_label != null:
+		hint_label.text = TranslationLoader.translate_key(HINT_KEY, HINT_TEXT)
 	if warning_label != null:
 		warning_label.text = warning
 		warning_label.visible = not warning.is_empty()
@@ -120,10 +130,16 @@ func _build_ui() -> void:
 	column.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
 	margin.add_child(column)
 
-	header_label = _make_label(HEADER_TEXT, HEADER_FONT_SIZE, HEADER_COLOR, false)
+	header_label = _make_label(
+		TranslationLoader.translate_key(HEADER_KEY, HEADER_TEXT), HEADER_FONT_SIZE, HEADER_COLOR, false
+	)
 	column.add_child(header_label)
 	body_label = _make_label("", BODY_FONT_SIZE, BODY_COLOR, true)
 	column.add_child(body_label)
+	hint_label = _make_label(
+		TranslationLoader.translate_key(HINT_KEY, HINT_TEXT), BODY_FONT_SIZE, BODY_COLOR, true
+	)
+	column.add_child(hint_label)
 	warning_label = _make_label("", BODY_FONT_SIZE, WARNING_COLOR, true)
 	warning_label.visible = false
 	column.add_child(warning_label)
@@ -132,10 +148,10 @@ func _build_ui() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 18)
 	column.add_child(row)
-	resume_button = _make_button(RESUME_TEXT)
+	resume_button = _make_button(TranslationLoader.translate_key(RESUME_KEY, RESUME_TEXT))
 	resume_button.pressed.connect(_on_resume_pressed)
 	row.add_child(resume_button)
-	new_run_button = _make_button(NEW_RUN_TEXT)
+	new_run_button = _make_button(TranslationLoader.translate_key(NEW_RUN_KEY, NEW_RUN_TEXT))
 	new_run_button.pressed.connect(_on_new_run_pressed)
 	row.add_child(new_run_button)
 

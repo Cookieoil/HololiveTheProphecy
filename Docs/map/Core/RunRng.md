@@ -27,6 +27,6 @@ Private:
 - L62-67 `_fnv1a`
 
 Uses: —
-Used by: Core/GameState.gd, GDTest/DeterminismTest.gd, GDTest/RunRngTest.gd, GDTest/RunSaveSerializerTest.gd, Managers/DebugCommandRunner.gd, Managers/GameManager.gd
+Used by: Core/GameState.gd, GDTest/DeterminismTest.gd, GDTest/RunRngTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveSerializerTest.gd, Managers/DebugCommandRunner.gd, Managers/GameManager.gd
 Loads: —
 
