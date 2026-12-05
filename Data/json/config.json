@@ -6,7 +6,7 @@
 	"dice_progression": [6, 8, 10, 12],
 	"allies": ["striker", "healer", "buff"],
 	"wave_transition_mode": "full_turn",
-	"inventory_width": 5,
-	"inventory_height": 5,
+	"inventory_width": 8,
+	"inventory_height": 8,
 	"starting_items": ["whetstone", "warding_clasp", "gloom_stone", "damage_stone"]
 }

@@ -12,8 +12,10 @@ extends RefCounted
 ## caller decides what to draw, which is what lets a test pack a hundred items in memory.
 
 #region Constants
-const DEFAULT_WIDTH: int = 5
-const DEFAULT_HEIGHT: int = 5
+## The shipped bag is 8x8: room for a packed squad carry without turning the window into a
+## spreadsheet. `config.json` carries the same pair.
+const DEFAULT_WIDTH: int = 8
+const DEFAULT_HEIGHT: int = 8
 ## The widest and tallest a bag may be, so a bad config cannot make a grid nobody can draw.
 const MAX_DIMENSION: int = 12
 #endregion

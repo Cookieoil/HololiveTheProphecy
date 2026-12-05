@@ -20,6 +20,10 @@ extends Control
 ## Display-only: `MOUSE_FILTER_IGNORE` all the way down, so the pointer keeps reaching the cells and
 ## socket controls under it. The owner drives it from `_input()`, which is the one place both real
 ## pointer events and a playtest's synthetic ones arrive.
+##
+## A stashed item is lifted as the chip it sits in and only becomes the polyomino once it leaves the
+## tray: what a player picks out of a slot is what they carry, and a piece let go back over the tray
+## travels home to that slot instead of staying in the hand.
 
 #region Constants
 ## How big one cell of the carried piece is drawn: a grid cell, exactly, so the carried piece is the
@@ -43,6 +47,10 @@ var _content: Control = null
 # Where the pointer was: a turn rebuilds the silhouette, and a fresh control sits at the origin, so
 # the rebuild is put back here rather than at the corner of the screen.
 var _pointer: Vector2 = Vector2.ZERO
+# Whether the piece is drawn as the chip it was lifted off the tray. A stashed item is carried as
+# its chip until it leaves the tray; a placed one is the grid piece from the first frame.
+var _chip_mode: bool = false
+var _return_tween: Tween = null
 #endregion
 
 #region Lifecycle Methods
@@ -72,6 +80,24 @@ func show_item(
 	move_to(pointer_position)
 
 
+## Draws the piece as the stash chip it was lifted from instead of as the grid piece. Calling it
+## with the mode already on screen does nothing, so the owner can answer it from the pointer on
+## every frame: a stashed item is a chip inside the tray and a polyomino once it leaves it.
+func set_chip_mode(active: bool) -> void:
+	if _chip_mode == active:
+		return
+	_chip_mode = active
+	if _definition == null:
+		return
+	_build()
+	_place(_pointer - _centre_offset())
+
+
+## True while the piece is drawn as a stash chip.
+func is_chip_mode() -> bool:
+	return _chip_mode
+
+
 ## Turns the piece already in hand, rebuilding its silhouette so the new footprint is what the
 ## player sees - a rotation that only changed a number would be invisible until the drop. The new
 ## silhouette is put back where the old one was: a rebuild makes a fresh control, and a fresh
@@ -81,7 +107,7 @@ func rotate(rotation: int) -> void:
 		return
 	_rotation = rotation
 	_build()
-	_place(_pointer - _half_cell())
+	_place(_pointer - _centre_offset())
 
 
 ## Follows the pointer: the piece's own first cell is centred on it, so the cursor sits inside the
@@ -89,25 +115,38 @@ func rotate(rotation: int) -> void:
 ## hanging half off the screen.
 func move_to(pointer_position: Vector2) -> void:
 	_pointer = pointer_position
-	_place(pointer_position - _half_cell())
+	_place(pointer_position - _centre_offset())
 
 
 ## Puts the piece's top-left corner exactly on `top_left`, which is where the drop would land. The
 ## owner calls this whenever the pointer is over a cell, so the piece and the landing ghost are one
 ## rectangle and no arithmetic sits between what the player sees and where the item goes.
 func snap_to(top_left: Vector2) -> void:
-	_pointer = top_left + _half_cell()
+	_pointer = top_left + _centre_offset()
 	_place(top_left)
+
+
+## Sends the piece home to `target`, the top-left corner of the chip it was lifted from. A stashed
+## item let go over the tray has not moved, so the piece travels back to its slot instead of
+## snapping or staying in the hand; `on_arrived` runs once the travel is over.
+func return_to(target: Vector2, duration: float, on_arrived: Callable = Callable()) -> void:
+	_kill_return()
+	if _content == null:
+		if on_arrived.is_valid():
+			on_arrived.call()
+		return
+	_return_tween = create_tween()
+	_return_tween.tween_property(_content, "position", target, maxf(duration, 0.0))
+	_return_tween.finished.connect(_on_return_finished.bind(on_arrived))
 
 
 ## Drops the piece - the player put the item down, let it go, or the window closed.
 func clear() -> void:
+	_kill_return()
 	_definition = null
 	_rotation = 0
-	if _content != null and is_instance_valid(_content):
-		remove_child(_content)
-		_content.queue_free()
-	_content = null
+	_chip_mode = false
+	_clear_children()
 
 
 ## True while a piece is on screen.
@@ -127,12 +166,25 @@ func content_size() -> Vector2:
 
 #region Private Methods
 func _build() -> void:
+	_kill_return()
 	_clear_children()
-	_content = canvas.build_silhouette(_definition, _rotation, PREVIEW_CELL, PREVIEW_ALPHA)
+	_content = _make_content()
 	if _content == null:
 		return
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_content)
+	if _chip_mode:
+		# A chip sizes itself from its own label, and a control outside a container keeps whatever
+		# size it is handed: reading its minimum is what puts the cursor in the middle of it.
+		_content.size = _content.get_combined_minimum_size()
+
+
+func _make_content() -> Control:
+	if _definition == null or canvas == null:
+		return null
+	if _chip_mode:
+		return InventoryItemVisuals.chip_panel(canvas.definitions, _definition.item_id)
+	return canvas.build_silhouette(_definition, _rotation, PREVIEW_CELL, PREVIEW_ALPHA)
 
 
 func _place(origin: Vector2) -> void:
@@ -145,8 +197,20 @@ func _place(origin: Vector2) -> void:
 	)
 
 
+func _centre_offset() -> Vector2:
+	if _chip_mode and _content != null:
+		return _content.size * 0.5
+	return _half_cell()
+
+
 func _half_cell() -> Vector2:
 	return Vector2(PREVIEW_CELL, PREVIEW_CELL) * 0.5
+
+
+func _kill_return() -> void:
+	if _return_tween != null and _return_tween.is_valid():
+		_return_tween.kill()
+	_return_tween = null
 
 
 func _clear_children() -> void:
@@ -154,4 +218,12 @@ func _clear_children() -> void:
 		remove_child(_content)
 		_content.queue_free()
 		_content = null
+#endregion
+
+#region Signal Handlers
+func _on_return_finished(on_arrived: Callable) -> void:
+	_return_tween = null
+	clear()
+	if on_arrived.is_valid():
+		on_arrived.call()
 #endregion

@@ -29,9 +29,9 @@ signal rotate_requested()
 #endregion
 
 #region Constants
-## The bag is the window's subject, so its squares are the largest thing on screen: a 5x5 grid at
-## this size fills the bag column, which is what left the panels beside it somewhere to live.
-const CELL_SIZE: float = 90.0
+## The bag is the window's subject, so its squares are the largest thing on screen: an 8x8 grid at
+## this size fills the bag column, which is what leaves the panels beside it somewhere to live.
+const CELL_SIZE: float = 56.0
 const CELL_GAP: float = 3.0
 ## A cell is its own tile one step above the well behind the grid, so an empty bag reads as a grid
 ## of slots rather than as one dark void with items floating on it.

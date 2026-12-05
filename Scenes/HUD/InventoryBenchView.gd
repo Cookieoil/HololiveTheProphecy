@@ -23,11 +23,11 @@ const ROW_SEPARATION: int = 12
 const CARD_GAP: int = 8
 const BORDER_WIDTH: int = 2
 const CORNER_RADIUS: int = 0
-## The framed square the item's stand-in art sits in. Fixed, and vertically centred, so every card's
-## text starts at the same place no matter what art a row eventually carries.
+## The width the item's stand-in art holds, vertically centred, so every card's text starts at the
+## same place no matter what art a row eventually carries. The art is drawn bare: a box around a
+## picture was a frame nothing needed, and it read as a click target it never was.
 const ART_FRAME: Vector2 = Vector2(52.0, 52.0)
 const ART_SIZE: Vector2 = Vector2(44.0, 44.0)
-const ART_PAD: int = 4
 ## The Craft button, as the square icon button the top bar's actions wear.
 const CRAFT_BUTTON_SIZE: Vector2 = Vector2(36.0, 36.0)
 const CARD_BG: Color = Color(0.105, 0.135, 0.185, 1.0)
@@ -41,8 +41,6 @@ const KEY_ACTION: String = "ui.inventory.craft.action"
 const SOURCE_ACTION: String = "Craft"
 const KEY_EMPTY: String = "ui.inventory.craft.empty"
 const SOURCE_EMPTY: String = "No recipes yet - the inventory has no finished item to build."
-const KEY_BUILT_FROM: String = "ui.inventory.inspect.built_from"
-const SOURCE_BUILT_FROM: String = "Built from %s"
 #endregion
 
 #region Public Variables
@@ -151,15 +149,11 @@ func _card(entry: Dictionary) -> Control:
 	card.name = "Craft_%s" % definition.item_id
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.add_theme_stylebox_override("panel", _card_box(ready))
-	# The parts are named here rather than drawn on the card: a row of five-cell silhouettes beside a
-	# name said nothing a player could read, and the one thing they cannot see - what the copy still
-	# needs - is already the card's own accent.
-	card.tooltip_text = "%s - %s" % [
-		definition.display_name,
-		InventoryItemVisuals.copy(KEY_BUILT_FROM, SOURCE_BUILT_FROM) % InventoryItemVisuals.names(
-			state.item_definitions(), definition.recipe
-		)
-	]
+	# The card says what it is and what it eats in the header a player already reads on the item
+	# panel: the name, then the parts as their own icons. A written-out "Built from ..." line was a
+	# second vocabulary for the same fact.
+	card.tooltip_text = definition.display_name
+	card.set_meta(HudTooltipOverlay.TOOLTIP_BUILDER_META, _tooltip_content.bind(definition))
 	card.mouse_entered.connect(_on_card_hovered.bind(definition.item_id))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "Row"
@@ -172,15 +166,15 @@ func _card(entry: Dictionary) -> Control:
 	return card
 
 
-# The art frame is a fixed square at every card, centred on the row: the name beside it starts at the
-# same x on all of them, so the list reads as a column instead of a ragged edge.
+# The art is a picture at a fixed width and nothing else: no frame, no fill, no border. It is
+# centred on the row so the name beside it starts at the same x on every card.
 func _art_frame(definition: ItemDefinition) -> Control:
 	var frame: PanelContainer = PanelContainer.new()
 	frame.name = "Art"
 	frame.custom_minimum_size = ART_FRAME
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_theme_stylebox_override("panel", InventoryChrome.well_box(ART_PAD, CORNER_RADIUS, 1))
+	frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var art: TextureRect = TextureRect.new()
 	art.name = "ArtImage"
 	art.texture = InventoryItemVisuals.tier_art(definition)
@@ -192,6 +186,21 @@ func _art_frame(definition: ItemDefinition) -> Control:
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(art)
 	return frame
+
+
+# The overview header the slab draws on a hover: the item's name and the bare icons of the parts it
+# is built from, in the same order and the same shape as the item panel's own header row.
+func _tooltip_content(definition: ItemDefinition) -> Control:
+	var header: HBoxContainer = HBoxContainer.new()
+	header.name = "BenchTooltipHeader"
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_theme_constant_override("separation", ROW_SEPARATION)
+	header.add_child(InventoryItemVisuals.label(
+		definition.display_name, HudTooltip.TITLE_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR
+	))
+	var definitions: Dictionary = state.item_definitions() if state != null else {}
+	header.add_child(InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe))
+	return header
 
 
 func _card_text(definition: ItemDefinition) -> Control:
