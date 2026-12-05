@@ -73,7 +73,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`Managers/ColorUtils.gd`](map/Managers/ColorUtils.md) | `ColorUtils` | 36 | Color definitions for BBCode |
 | [`Managers/DebugCommandRunner.gd`](map/Managers/DebugCommandRunner.md) | `DebugCommandRunner` | 398 | Tester-only mutations behind the in-game Debug menu (Scenes/… |
 | [`Managers/EventBus.gd`](map/Managers/EventBus.md) | — | 30 | This is used as a global signal bus. Add as an Autoload. Use… |
-| [`Managers/GameManager.gd`](map/Managers/GameManager.md) | `GameManager` | 888 | Orchestrates the full game loop. Holds GameState + GameUI re… |
+| [`Managers/GameManager.gd`](map/Managers/GameManager.md) | `GameManager` | 896 | Orchestrates the full game loop. Holds GameState + GameUI re… |
 | [`Managers/SkillContextFactory.gd`](map/Managers/SkillContextFactory.md) | `SkillContextFactory` | 125 | Builds the SkillContext a skill resolves against, with the a… |
 | [`Managers/TelemetryManager.gd`](map/Managers/TelemetryManager.md) | `TelemetryManager` | 850 | Records every decision a player makes, for game design and b… |
 | [`Managers/TelemetryUploader.gd`](map/Managers/TelemetryUploader.md) | `TelemetryUploader` | 560 | Drains the telemetry outbox to the metric server, in the bac… |
@@ -241,7 +241,7 @@ godot --headless --path . --script res://Tools/check_navigation.gd  # staleness 
 | [`GDTest/PlaytestActionsTest.gd`](map/GDTest/PlaytestActionsTest.md) | `PlaytestActionsTest` | 132 | Locks the playtest action-script parser (Tools/PlaytestActio… |
 | [`GDTest/ReportsDirTest.gd`](map/GDTest/ReportsDirTest.md) | `ReportsDirTest` | 97 | Locks the output-directory helper every capturing tool goes… |
 | [`GDTest/RunRngTest.gd`](map/GDTest/RunRngTest.md) | `RunRngTest` | 225 | Locks the named-stream split (Core/RunRng.gd): a purpose's s… |
-| [`GDTest/RunSaveCheckpointTest.gd`](map/GDTest/RunSaveCheckpointTest.md) | `RunSaveCheckpointTest` | 190 | Locks the seam between one run and the file it is kept in (`… |
+| [`GDTest/RunSaveCheckpointTest.gd`](map/GDTest/RunSaveCheckpointTest.md) | `RunSaveCheckpointTest` | 214 | Locks the seam between one run and the file it is kept in (`… |
 | [`GDTest/RunSaveResumePlaytestTest.gd`](map/GDTest/RunSaveResumePlaytestTest.md) | `RunSaveResumePlaytestTest` | 301 | Locks the player's own route back into a stored run: the off… |
 | [`GDTest/RunSaveSerializerTest.gd`](map/GDTest/RunSaveSerializerTest.md) | `RunSaveSerializerTest` | 510 | Locks the run snapshot (Core/Save/RunSaveSerializer.gd) agai… |
 | [`GDTest/RunSaveStoreTest.gd`](map/GDTest/RunSaveStoreTest.md) | `RunSaveStoreTest` | 154 | Locks the crash-safe half of the run checkpoint (Core/Save/R… |

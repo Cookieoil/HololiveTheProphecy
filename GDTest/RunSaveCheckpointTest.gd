@@ -25,9 +25,11 @@ var _path: String = ""
 
 
 ## Records that the battle ended, and nothing else: `_finish_battle` needs a board to report to
-## and this suite has no scene to draw one.
+## and this suite has no scene to draw one. `on_prompt` is the work a player does while the board
+## is waiting for their answer - which is the only window a bag edit may checkpoint in.
 class QuietUI extends GameUI:
 	var results: Array[bool] = []
+	var on_prompt: Callable = Callable()
 
 	func show_message(_msg: String) -> void:
 		pass
@@ -35,8 +37,16 @@ class QuietUI extends GameUI:
 	func show_enemy_intents(_intents: Array[EnemyIntent]) -> void:
 		pass
 
+	func show_game_state(_state: GameState) -> void:
+		pass
+
 	func show_hand_and_resources(_state: GameState) -> void:
 		pass
+
+	func get_player_action(_state: GameState) -> Dictionary:
+		if on_prompt.is_valid():
+			on_prompt.call()
+		return {"type": "end_turn"}
 
 	func show_battle_result(victory: bool) -> void:
 		results.append(victory)
@@ -139,8 +149,10 @@ func test_clearing_the_seam_drops_every_copy() -> void:
 func test_a_manager_with_no_seam_writes_nothing() -> void:
 	var manager: GameManager = _manager()
 	manager.checkpoints = null
+	var board: QuietUI = manager.ui
+	board.on_prompt = func() -> void: manager.checkpoint_now()
 
-	manager.checkpoint_now()
+	await manager._player_action_phase()
 
 	assert_bool(FileAccess.file_exists(_path)).is_false()
 
@@ -150,11 +162,15 @@ func test_a_bag_move_reaches_the_checkpoint() -> void:
 	var manager: GameManager = _manager()
 	var instance: PlacedItem = manager.state.grant_item("banner")
 	assert_object(instance).is_not_null()
-	assert_bool(
+	assert_bool(instance.origin == MOVED_ORIGIN).is_false()
+	# The edit lands *inside* the player's window, after the checkpoint the phase took on entry,
+	# so what the file holds afterwards is the edit and not the position play started from.
+	var board: QuietUI = manager.ui
+	board.on_prompt = func() -> void:
 		manager.state.move_inventory_item(instance.instance_id, MOVED_ORIGIN, MOVED_ROTATION)
-	).is_true()
+		manager.checkpoint_now()
 
-	manager.checkpoint_now()
+	await manager._player_action_phase()
 
 	var inventory: Dictionary = _stored().get(RunSaveSerializer.KEY_INVENTORY, {})
 	var placed: Array = inventory.get("placed", [])
@@ -171,6 +187,14 @@ func test_a_bag_move_reaches_the_checkpoint() -> void:
 		assert_int(TelemetrySchema.to_int(origin[1])).is_equal(MOVED_ORIGIN.y)
 		assert_int(TelemetrySchema.to_int(entry.get("rotation", 0))).is_equal(MOVED_ROTATION)
 	assert_bool(found).is_true()
+
+
+func test_a_bag_edit_outside_the_players_turn_writes_nothing() -> void:
+	var manager: GameManager = _manager()
+
+	manager.checkpoint_now()
+
+	assert_bool(FileAccess.file_exists(_path)).is_false()
 #endregion
 
 

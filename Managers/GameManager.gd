@@ -17,6 +17,7 @@ var _debug: DebugCommandRunner = DebugCommandRunner.new()
 ## the next launch can offer to continue it. Null in a headless test and in any scene that never
 ## attached one, so the turn loop writes nothing to disk unless a player is offered a resume.
 var checkpoints: RunCheckpoint = null
+var _deciding: bool = false
 
 #region Enums
 ## What a round step decided about what happens next. The loop reads one of these per step
@@ -138,7 +139,12 @@ func resume_game(
 ## Writes a checkpoint now, for a change the player made outside a turn action: the shared bag
 ## changes every ally's numbers, and the inventory window writes it through `GameState` directly,
 ## so a quit right after packing it has to keep the bag the player packed.
+##
+## Refused unless the board is parked on the player's answer (`_deciding`): the bag can be opened
+## during an enemy turn too, and a snapshot taken there would freeze a half-resolved round.
 func checkpoint_now() -> void:
+	if not _deciding:
+		return
 	_checkpoint()
 #endregion
 
@@ -346,7 +352,9 @@ func _player_action_phase() -> void:
 		# Snapshot everything the player can see *before* they choose, so the
 		# recorded decision carries the alternatives it was chosen over.
 		telemetry.begin_decision(state, current_intents)
+		_deciding = true
 		var action: Dictionary = await ui.get_player_action(state)
+		_deciding = false
 		telemetry.note_action_received()
 		var action_type: String = str(action.get("type", ""))
 		var end_phase: bool = false
