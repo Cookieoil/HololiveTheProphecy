@@ -900,7 +900,7 @@ msgstr ""
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.pause.title"
-msgid "Paused"
+msgid "PAUSED"
 msgstr ""
 
 #. Interface label.

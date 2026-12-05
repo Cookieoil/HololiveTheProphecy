@@ -12,6 +12,14 @@ extends Control
 ## raises. Everything a modal has to do lives here - a full-screen shade that stops the pointer
 ## reaching the board behind it, focus on the first row, and a `back()` step for Escape - so a
 ## caller never has to know which of the two is showing.
+##
+## The chrome is the HUD's, not its own: the panel is the same flat square box the options
+## window, the pile viewer and the display-change confirmation draw (`DebugMenuPopup`'s
+## background and accent border, `CORNER_RADIUS` 0), and every row is a
+## `SettingsRowChrome.style_control()` control, so its hover and its focus ring are the ones a
+## player already met on the options pages. Give Up and the card's Yes are set apart by the
+## palette's own warning tone on their text rather than by a second button language - one
+## destructive row is not a reason for round red pills no other surface in the game wears.
 
 #region Signals
 ## Resume was pressed: the battle behind the menu carries on.
@@ -28,7 +36,7 @@ signal save_and_quit_requested
 ## Locale keys and their English sources (`Data/Localization/ui_strings.json`). A key with no
 ## translation draws the source, so an untranslated build reads exactly as it shipped.
 const HEADER_KEY: String = "ui.pause.title"
-const HEADER_TEXT: String = "Paused"
+const HEADER_TEXT: String = "PAUSED"
 const RESUME_KEY: String = "ui.pause.resume"
 const RESUME_TEXT: String = "Resume"
 const SETTINGS_KEY: String = "ui.pause.settings"
@@ -50,43 +58,39 @@ const OVERLAY_NAME: String = "PauseMenuOverlay"
 const STACK_NAME: String = "PauseMenuStack"
 const CONFIRM_NAME: String = "PauseMenuConfirm"
 
-## Geometry. The rows are one wide column, so a hand on the pointer down the stack never has
-## to travel sideways, and the card is narrower than the column is: it is an answer, not a menu.
-const BUTTON_SIZE: Vector2 = Vector2(330.0, 52.0)
-const CONFIRM_SIZE: Vector2 = Vector2(460.0, 0.0)
-const HEADER_FONT_SIZE: int = 44
-const BUTTON_FONT_SIZE: int = 22
-const CONFIRM_BODY_FONT_SIZE: int = 18
-const ROW_SEPARATION: int = 10
-const HEADER_GAP: int = 26
-const BUTTON_CORNER_RADIUS: int = 6
-const BUTTON_BORDER_WIDTH: int = 2
-const BUTTON_PAD_H: float = 16.0
-const BUTTON_PAD_V: float = 8.0
-const CARD_PADDING: int = 22
+## Geometry. The rows are one column the width of the panel, so a hand on the pointer down the
+## stack never has to travel sideways, and the card is a little wider than the column: it is an
+## answer, not a menu. Both fit the smallest logical screen the options window survives (720p at
+## the 150% UI scale the Accessibility page offers).
+const PANEL_WIDTH: float = 300.0
+const CONFIRM_WIDTH: float = 380.0
+const PANEL_PADDING: int = 16
+const ROW_SEPARATION: int = 8
+const BUTTON_SEPARATION: int = 10
+const BUTTON_HEIGHT: float = 32.0
+const TITLE_FONT_SIZE: int = 14
+const BODY_FONT_SIZE: int = 12
+## Square corners (0 px): the menu, the options window, the pile viewer and the display-change
+## confirmation are one flat surface.
+const CORNER_RADIUS: int = 0
+## Accent border width, shared with the options window and the debug palette.
+const BORDER_WIDTH: int = 2
+## The font items a row recolours when it is the destructive one.
+const INK_STATES: Array[String] = [
+	"color", "hover_color", "pressed_color", "hover_pressed_color", "focus_color", "disabled_color"
+]
 
-## Palette: a black scrim over the board, the gold the result cutscene's banner wears for the
-## title, and three row tones - the neutral one every safe action wears, the crimson Give Up,
-## and the green Yes the confirmation card answers with.
-const SHADE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.78)
-const TITLE_COLOR: Color = Color(0.96, 0.80, 0.35)
-const BODY_COLOR: Color = Color(0.86, 0.89, 0.94)
-const ROW_BG: Color = Color(0.20, 0.47, 0.52)
-const ROW_HOVER: Color = Color(0.27, 0.60, 0.66)
-const ROW_PRESSED: Color = Color(0.15, 0.37, 0.42)
-const ROW_BORDER: Color = Color(0.72, 0.90, 0.94, 0.55)
-const DANGER_BG: Color = Color(0.58, 0.27, 0.27)
-const DANGER_HOVER: Color = Color(0.70, 0.34, 0.34)
-const DANGER_PRESSED: Color = Color(0.44, 0.19, 0.19)
-const DANGER_BORDER: Color = Color(0.96, 0.76, 0.72, 0.55)
-## The card's "Yes": the one answer that ends the run is the only green in the game's chrome,
-## so a player reads "this commits" from the colour before the word.
-const CONFIRM_YES_BG: Color = Color(0.22, 0.50, 0.21)
-const CONFIRM_YES_HOVER: Color = Color(0.29, 0.62, 0.27)
-const CONFIRM_YES_PRESSED: Color = Color(0.16, 0.38, 0.16)
-const CONFIRM_YES_BORDER: Color = Color(0.78, 0.95, 0.74, 0.55)
-const CONFIRM_BG: Color = Color(0.13, 0.20, 0.26, 0.98)
-const CONFIRM_BORDER: Color = Color(0.45, 0.60, 0.72, 0.85)
+## Palette lifted from the debug palette, so the menu is provably the same chrome as every other
+## HUD window. `DANGER_COLOR` is that palette's own warning tone - the red it already uses for a
+## card that will overflow the hand.
+const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
+const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
+const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
+const BODY_COLOR: Color = DebugMenuPopup.READOUT_COLOR
+const DANGER_COLOR: Color = DebugMenuPopup.OVERFLOW_COLOR
+## The stage behind the panel, matching the display-change confirmation and the consent gate:
+## dark enough to read against, light enough that the board still shows through as context.
+const DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.6)
 #endregion
 
 #region Public Variables
@@ -99,6 +103,7 @@ var confirm_no_button: Button
 var confirm_yes_button: Button
 var header_label: Label
 var confirm_label: Label
+var confirm_body_label: Label
 #endregion
 
 #region Private Variables
@@ -193,6 +198,8 @@ func refresh_text() -> void:
 		save_and_quit_button.text = TranslationLoader.translate_key(SAVE_QUIT_KEY, SAVE_QUIT_TEXT)
 	if confirm_label != null:
 		confirm_label.text = TranslationLoader.translate_key(CONFIRM_TITLE_KEY, CONFIRM_TITLE_TEXT)
+	if confirm_body_label != null:
+		confirm_body_label.text = TranslationLoader.translate_key(CONFIRM_BODY_KEY, CONFIRM_BODY_TEXT)
 	if confirm_no_button != null:
 		confirm_no_button.text = TranslationLoader.translate_key(CONFIRM_NO_KEY, CONFIRM_NO_TEXT)
 	if confirm_yes_button != null:
@@ -203,7 +210,7 @@ func refresh_text() -> void:
 func _build_ui() -> void:
 	var shade: ColorRect = ColorRect.new()
 	shade.name = "Shade"
-	shade.color = SHADE_COLOR
+	shade.color = DIM_COLOR
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
@@ -216,132 +223,117 @@ func _build_ui() -> void:
 
 
 func _build_stack() -> Control:
-	var centre: CenterContainer = CenterContainer.new()
-	centre.name = STACK_NAME
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var centre: Control = _make_centre(STACK_NAME)
+	var column: VBoxContainer = _add_frame(centre, PANEL_WIDTH)
 
-	var column: VBoxContainer = VBoxContainer.new()
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", ROW_SEPARATION)
-	centre.add_child(column)
-
-	header_label = Label.new()
-	header_label.name = "PausedTitle"
-	header_label.text = TranslationLoader.translate_key(HEADER_KEY, HEADER_TEXT)
-	header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	header_label.add_theme_font_size_override("font_size", HEADER_FONT_SIZE)
-	header_label.add_theme_color_override("font_color", TITLE_COLOR)
-	header_label.custom_minimum_size = Vector2(BUTTON_SIZE.x, 0.0)
+	header_label = _make_title("PausedTitle", TranslationLoader.translate_key(HEADER_KEY, HEADER_TEXT))
 	column.add_child(header_label)
 
-	var gap: Control = Control.new()
-	gap.name = "HeaderGap"
-	gap.custom_minimum_size = Vector2(0.0, float(HEADER_GAP))
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(gap)
-
-	resume_button = _add_row(column, "ResumeButton", ROW_BG)
+	resume_button = _add_row(column, "ResumeButton", RESUME_TEXT, false)
 	resume_button.pressed.connect(func() -> void: resume_requested.emit())
-	settings_button = _add_row(column, "PauseSettingsButton", ROW_BG)
+	settings_button = _add_row(column, "PauseSettingsButton", SETTINGS_TEXT, false)
 	settings_button.pressed.connect(func() -> void: settings_requested.emit())
-	give_up_button = _add_row(column, "GiveUpButton", DANGER_BG)
+	give_up_button = _add_row(column, "GiveUpButton", GIVE_UP_TEXT, true)
 	give_up_button.pressed.connect(show_confirm)
-	save_and_quit_button = _add_row(column, "SaveAndQuitButton", ROW_BG)
+	save_and_quit_button = _add_row(column, "SaveAndQuitButton", SAVE_QUIT_TEXT, false)
 	save_and_quit_button.pressed.connect(func() -> void: save_and_quit_requested.emit())
 	return centre
 
 
 func _build_confirm() -> Control:
-	var centre: CenterContainer = CenterContainer.new()
-	centre.name = CONFIRM_NAME
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var centre: Control = _make_centre(CONFIRM_NAME)
+	var column: VBoxContainer = _add_frame(centre, CONFIRM_WIDTH)
 
-	var frame: PanelContainer = PanelContainer.new()
-	frame.name = "ConfirmCard"
-	frame.custom_minimum_size = CONFIRM_SIZE
-	var frame_style: StyleBoxFlat = _row_box(CONFIRM_BG, CONFIRM_BORDER)
-	frame_style.set_corner_radius_all(BUTTON_CORNER_RADIUS * 2)
-	frame_style.set_content_margin_all(float(CARD_PADDING))
-	frame.add_theme_stylebox_override("panel", frame_style)
-	centre.add_child(frame)
-
-	var column: VBoxContainer = VBoxContainer.new()
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", HEADER_GAP)
-	frame.add_child(column)
-
-	confirm_label = Label.new()
-	confirm_label.name = "ConfirmTitle"
-	confirm_label.text = TranslationLoader.translate_key(CONFIRM_TITLE_KEY, CONFIRM_TITLE_TEXT)
+	confirm_label = _make_title(
+		"ConfirmTitle", TranslationLoader.translate_key(CONFIRM_TITLE_KEY, CONFIRM_TITLE_TEXT)
+	)
 	confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	confirm_label.add_theme_font_size_override("font_size", HEADER_FONT_SIZE)
-	confirm_label.add_theme_color_override("font_color", TITLE_COLOR)
 	column.add_child(confirm_label)
 
 	var body: Label = Label.new()
 	body.name = "ConfirmBody"
 	body.text = TranslationLoader.translate_key(CONFIRM_BODY_KEY, CONFIRM_BODY_TEXT)
-	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_theme_font_size_override("font_size", CONFIRM_BODY_FONT_SIZE)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	body.add_theme_color_override("font_color", BODY_COLOR)
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(body)
+	confirm_body_label = body
 
 	var row: HBoxContainer = HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", ROW_SEPARATION * 3)
+	row.name = "Answers"
+	row.add_theme_constant_override("separation", BUTTON_SEPARATION)
 	column.add_child(row)
-	confirm_no_button = _add_row(row, "ConfirmNoButton", DANGER_BG)
+	confirm_no_button = _add_row(row, "ConfirmNoButton", CONFIRM_NO_TEXT, false)
 	confirm_no_button.pressed.connect(show_stack)
-	confirm_yes_button = _add_row(row, "ConfirmYesButton", CONFIRM_YES_BG)
+	confirm_yes_button = _add_row(row, "ConfirmYesButton", CONFIRM_YES_TEXT, true)
 	confirm_yes_button.pressed.connect(func() -> void: give_up_confirmed.emit())
 	return centre
 
 
-func _add_row(parent: BoxContainer, node_name: String, fill: Color) -> Button:
+func _make_centre(node_name: String) -> Control:
+	var centre: CenterContainer = CenterContainer.new()
+	centre.name = node_name
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return centre
+
+
+# The panel every HUD window wears: the debug palette's background and accent border, square
+# corners, and one padding on every edge. The column it returns is where a view puts its rows.
+func _add_frame(centre: Control, width: float) -> VBoxContainer:
+	var frame: PanelContainer = PanelContainer.new()
+	frame.name = "Card"
+	frame.custom_minimum_size = Vector2(width, 0.0)
+	frame.mouse_filter = Control.MOUSE_FILTER_STOP
+	frame.add_theme_stylebox_override("panel", _frame_box())
+	centre.add_child(frame)
+
+	var column: VBoxContainer = VBoxContainer.new()
+	column.name = "Column"
+	column.add_theme_constant_override("separation", ROW_SEPARATION)
+	frame.add_child(column)
+	return column
+
+
+func _make_title(node_name: String, text: String) -> Label:
+	var title: Label = Label.new()
+	title.name = node_name
+	title.text = text
+	title.add_theme_font_size_override("font_size", TITLE_FONT_SIZE)
+	title.add_theme_color_override("font_color", TITLE_COLOR)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return title
+
+
+# One row: the shared control chrome, so its hover and its focus ring are the ones the options
+# pages already draw. `danger` recolours the text - and only the text - to the palette's warning
+# tone; the box keeps the one button language the window has.
+func _add_row(parent: BoxContainer, node_name: String, text: String, danger: bool) -> Button:
 	var button: Button = Button.new()
 	button.name = node_name
-	button.custom_minimum_size = BUTTON_SIZE
-	button.add_theme_font_size_override("font_size", BUTTON_FONT_SIZE)
-	button.add_theme_color_override("font_color", Color.WHITE)
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
-	button.add_theme_color_override("font_pressed_color", Color.WHITE)
-	_apply_row_chrome(button, fill)
+	button.text = text
+	button.custom_minimum_size = Vector2(0.0, BUTTON_HEIGHT)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	SettingsRowChrome.style_control(button)
+	if danger:
+		for state: String in INK_STATES:
+			button.add_theme_color_override("font_" + state, DANGER_COLOR)
 	parent.add_child(button)
 	return button
 
 
-# Every state a row draws goes through one box builder, so a hover cannot change the row's
-# height or shift the stack under the pointer.
-func _apply_row_chrome(button: Button, fill: Color) -> void:
-	var tones: Array[Color] = _row_tones(fill)
-	button.add_theme_stylebox_override("normal", _row_box(fill, tones[2]))
-	button.add_theme_stylebox_override("hover", _row_box(tones[0], tones[2]))
-	button.add_theme_stylebox_override("pressed", _row_box(tones[1], tones[2]))
-	button.add_theme_stylebox_override("focus", _row_box(tones[0], Color.WHITE))
-
-
-# The hover, pressed and border tones that belong to a row's fill.
-func _row_tones(fill: Color) -> Array[Color]:
-	if fill == DANGER_BG:
-		return [DANGER_HOVER, DANGER_PRESSED, DANGER_BORDER]
-	if fill == CONFIRM_YES_BG:
-		return [CONFIRM_YES_HOVER, CONFIRM_YES_PRESSED, CONFIRM_YES_BORDER]
-	return [ROW_HOVER, ROW_PRESSED, ROW_BORDER]
-
-
-func _row_box(fill: Color, border: Color) -> StyleBoxFlat:
+func _frame_box() -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = fill
-	box.border_color = border
-	box.set_border_width_all(BUTTON_BORDER_WIDTH)
-	box.set_corner_radius_all(BUTTON_CORNER_RADIUS)
-	box.content_margin_left = BUTTON_PAD_H
-	box.content_margin_right = BUTTON_PAD_H
-	box.content_margin_top = BUTTON_PAD_V
-	box.content_margin_bottom = BUTTON_PAD_V
+	box.bg_color = PANEL_BG
+	box.border_color = PANEL_BORDER
+	box.set_border_width_all(BORDER_WIDTH)
+	box.set_corner_radius_all(CORNER_RADIUS)
+	box.content_margin_left = float(PANEL_PADDING)
+	box.content_margin_right = float(PANEL_PADDING)
+	box.content_margin_top = float(PANEL_PADDING)
+	box.content_margin_bottom = float(PANEL_PADDING)
 	return box
 
 

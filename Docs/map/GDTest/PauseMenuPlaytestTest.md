@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/PauseMenuPlaytestTest.gd` — `class_name PauseMenuPlaytestTest` extends `GdUnitTestSuite`
 
-`294` lines · [back to the map](../../CODEBASE_MAP.md)
+`297` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own route through the pause menu: the top bar's Settings icon and the Escape key raise it, its four rows do what they say, and the board behi…
 
@@ -27,9 +27,9 @@ Public API:
 - L119-157 `test_the_top_bar_icon_raises_the_pause_menu_and_resume_closes_it() -> void`
 - L160-175 `test_escape_opens_the_menu_and_closes_it_again() -> void`
 - L179-199 `test_settings_opens_the_options_window_and_closes_the_menu() -> void`
-- L202-243 `test_give_up_asks_before_it_ends_the_run() -> void`
-- L247-266 `test_save_and_quit_keeps_the_run_on_disk_and_leaves_the_game() -> void`
-- L269-283 `test_the_menu_stays_shut_when_its_flag_is_off() -> void`
+- L202-246 `test_give_up_asks_before_it_ends_the_run() -> void`
+- L250-269 `test_save_and_quit_keeps_the_run_on_disk_and_leaves_the_game() -> void`
+- L272-286 `test_the_menu_stays_shut_when_its_flag_is_off() -> void`
 
 Private:
 - L53-63 `_remove_tree`
@@ -38,7 +38,7 @@ Private:
 - L99-103 `_dismiss_consent`
 - L106-111 `_wait_for_player_action`
 - L114-115 `_overlay`
-- L287-292 `_wait_for_result`
+- L290-295 `_wait_for_result`
 
 Uses: BattleScene, PauseMenuBinding, PauseMenuOverlay, RunSaveBinding, RunSaveStore, TelemetryConsent, TelemetryConsentPopup, UiInteractionDriver
 Used by: —
