@@ -29,6 +29,6 @@ Private:
 - L28-31 `_init`
 
 Uses: ItemShape
-Used by: Core/GameState.gd, Core/Hooks/InventoryLoadout.gd, Core/Hooks/ItemModifier.gd, Core/Inventory/GridInventory.gd, Core/Inventory/ItemProcResolver.gd, GDTest/GridInventoryTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/ItemStoneSocketTest.gd, Managers/DebugCommandRunner.gd, Scenes/HUD/InventoryGridCanvas.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd
+Used by: Core/GameState.gd, Core/Hooks/InventoryLoadout.gd, Core/Hooks/ItemModifier.gd, Core/Inventory/GridInventory.gd, Core/Inventory/ItemProcResolver.gd, GDTest/GridInventoryTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/ItemStoneSocketTest.gd, Managers/DebugCommandRunner.gd, Scenes/HUD/InventoryGridCanvas.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd
 Loads: —
 

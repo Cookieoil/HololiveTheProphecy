@@ -11,13 +11,17 @@ extends Control
 ## the piece that lands: what the player sees under the pointer is what fills the cells they drop it
 ## on, and a turn can never make it a different-looking item.
 ##
+## Where the piece sits is the whole gesture. Over the grid it is snapped onto the cell the drop
+## would land on, so the piece and the green/red ghost are the same rectangle and a release puts it
+## exactly there. Anywhere else it hangs on the pointer, centred on its own first cell: the offset
+## a piece used to carry - down and to the right of the cursor - read as the item being dragged
+## somewhere other than where the player was pointing.
+##
 ## Display-only: `MOUSE_FILTER_IGNORE` all the way down, so the pointer keeps reaching the cells and
 ## socket controls under it. The owner drives it from `_input()`, which is the one place both real
 ## pointer events and a playtest's synthetic ones arrive.
 
 #region Constants
-## Space between the pointer and the piece's top-left corner, in canvas pixels.
-const POINTER_OFFSET: Vector2 = Vector2(16.0, 12.0)
 ## How big one cell of the carried piece is drawn: a grid cell, exactly, so the carried piece is the
 ## item rather than a scaled sketch of it.
 const PREVIEW_CELL: float = InventoryGridCanvas.CELL_SIZE
@@ -36,8 +40,8 @@ var canvas: InventoryGridCanvas = null
 var _definition: ItemDefinition = null
 var _rotation: int = 0
 var _content: Control = null
-# Where the pointer was when the piece was last moved: a turn rebuilds the silhouette, and a fresh
-# control sits at the origin, so the rebuild is put back here rather than at the corner of the screen.
+# Where the pointer was: a turn rebuilds the silhouette, and a fresh control sits at the origin, so
+# the rebuild is put back here rather than at the corner of the screen.
 var _pointer: Vector2 = Vector2.ZERO
 #endregion
 
@@ -49,7 +53,7 @@ func _init() -> void:
 #endregion
 
 #region Public Methods
-## Lifts `definition`, turned `rotation`, and puts it under `pointer`. An empty definition clears the
+## Lifts `definition`, turned `rotation`, and hangs it on `pointer`. An empty definition clears the
 ## piece instead - the same call a let-go makes.
 ## @param pointer_position where the pointer is, in this control's own space
 func show_item(
@@ -70,27 +74,30 @@ func show_item(
 
 ## Turns the piece already in hand, rebuilding its silhouette so the new footprint is what the
 ## player sees - a rotation that only changed a number would be invisible until the drop. The new
-## silhouette is put back under the pointer: a rebuild makes a fresh control, and a fresh control
-## sits at the origin, which is the corner of the screen rather than the hand.
+## silhouette is put back where the old one was: a rebuild makes a fresh control, and a fresh
+## control sits at the origin, which is the corner of the screen rather than the hand.
 func rotate(rotation: int) -> void:
 	if _definition == null:
 		return
 	_rotation = rotation
 	_build()
-	move_to(_pointer)
+	_place(_pointer - _half_cell())
 
 
-## Follows the pointer. The piece hangs off the pointer's right and below it, and is pulled back
-## inside the window on a pointer near an edge rather than hanging half off the screen.
+## Follows the pointer: the piece's own first cell is centred on it, so the cursor sits inside the
+## piece instead of beside it. Pulled back inside the window on a pointer near an edge rather than
+## hanging half off the screen.
 func move_to(pointer_position: Vector2) -> void:
 	_pointer = pointer_position
-	if _content == null:
-		return
-	var origin: Vector2 = pointer_position + POINTER_OFFSET
-	var room: Vector2 = size - _content.size
-	origin.x = clampf(origin.x, 0.0, maxf(0.0, room.x))
-	origin.y = clampf(origin.y, 0.0, maxf(0.0, room.y))
-	_content.position = origin
+	_place(pointer_position - _half_cell())
+
+
+## Puts the piece's top-left corner exactly on `top_left`, which is where the drop would land. The
+## owner calls this whenever the pointer is over a cell, so the piece and the landing ghost are one
+## rectangle and no arithmetic sits between what the player sees and where the item goes.
+func snap_to(top_left: Vector2) -> void:
+	_pointer = top_left + _half_cell()
+	_place(top_left)
 
 
 ## Drops the piece - the player put the item down, let it go, or the window closed.
@@ -126,6 +133,20 @@ func _build() -> void:
 		return
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_content)
+
+
+func _place(origin: Vector2) -> void:
+	if _content == null:
+		return
+	var room: Vector2 = size - _content.size
+	_content.position = Vector2(
+		clampf(origin.x, 0.0, maxf(0.0, room.x)),
+		clampf(origin.y, 0.0, maxf(0.0, room.y))
+	)
+
+
+func _half_cell() -> Vector2:
+	return Vector2(PREVIEW_CELL, PREVIEW_CELL) * 0.5
 
 
 func _clear_children() -> void:

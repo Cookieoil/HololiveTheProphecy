@@ -17,25 +17,19 @@ signal item_hovered(item_id: String)
 #endregion
 
 #region Constants
-const NAME_FONT_SIZE: int = 12
-const SMALL_FONT_SIZE: int = 10
-const ROW_SEPARATION: int = 8
-const CARD_GAP: int = 6
+const NAME_FONT_SIZE: int = 13
+const BODY_FONT_SIZE: int = 11
+const ROW_SEPARATION: int = 12
+const CARD_GAP: int = 8
 const BORDER_WIDTH: int = 2
 const CORNER_RADIUS: int = 0
-const RECIPE_CELL: float = 6.0
-## One ingredient's framed silhouette: a cell big enough to name the shape it is, small enough that
-## a three-part recipe still fits beside the item's name.
-const INGREDIENT_CELL: float = 5.0
-const INGREDIENT_PAD: int = 2
-const INGREDIENT_GAP: int = 4
-## An ingredient the bag does not own yet: dimmed rather than hidden, so the shape of what is still
-## missing is on the card and the one that is in the bag is the one that stands out.
-const INGREDIENT_MISSING_ALPHA: float = 0.4
-## The readout the hovered ingredient is repeated in, at the right of the card.
-const PREVIEW_CELL: float = 9.0
+## The framed square the item's stand-in art sits in. Fixed, and vertically centred, so every card's
+## text starts at the same place no matter what art a row eventually carries.
+const ART_FRAME: Vector2 = Vector2(52.0, 52.0)
+const ART_SIZE: Vector2 = Vector2(44.0, 44.0)
+const ART_PAD: int = 4
 ## The Craft button, as the square icon button the top bar's actions wear.
-const CRAFT_BUTTON_SIZE: Vector2 = Vector2(30.0, 30.0)
+const CRAFT_BUTTON_SIZE: Vector2 = Vector2(36.0, 36.0)
 const CARD_BG: Color = Color(0.105, 0.135, 0.185, 1.0)
 const CARD_BG_READY: Color = Color(0.125, 0.205, 0.215, 1.0)
 const CARD_BORDER_READY: Color = Color(0.34, 0.62, 0.80, 0.9)
@@ -69,9 +63,7 @@ func setup(run: GameState) -> void:
 	refresh()
 
 
-## The band title. Which recipes are payable is read off the cards' own lit ingredient icons
-## (`InventoryItemVisuals.OK_COLOR` on a part the bag pays for, dimmed otherwise), so a count in the
-## header would be the same answer said twice.
+## The band title, so the fold that holds the bench can carry it.
 func title_text() -> String:
 	return InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE)
 
@@ -100,7 +92,7 @@ func refresh() -> void:
 	var rows: Array[Dictionary] = _rows()
 	if rows.is_empty():
 		add_child(InventoryItemVisuals.wrapped_label(
-			InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), SMALL_FONT_SIZE,
+			InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), BODY_FONT_SIZE,
 			InventoryItemVisuals.MUTED_COLOR, "BenchEmpty"
 		))
 		return
@@ -154,105 +146,70 @@ func _card(entry: Dictionary) -> Control:
 	var definition: ItemDefinition = _definition_of(entry)
 	if definition == null:
 		return null
-	var missing: PackedStringArray = _missing_of(entry)
-	var ready: bool = missing.is_empty()
+	var ready: bool = _missing_of(entry).is_empty()
 	var card: PanelContainer = PanelContainer.new()
 	card.name = "Craft_%s" % definition.item_id
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.add_theme_stylebox_override("panel", _card_box(ready))
+	# The parts are named here rather than drawn on the card: a row of five-cell silhouettes beside a
+	# name said nothing a player could read, and the one thing they cannot see - what the copy still
+	# needs - is already the card's own accent.
+	card.tooltip_text = "%s - %s" % [
+		definition.display_name,
+		InventoryItemVisuals.copy(KEY_BUILT_FROM, SOURCE_BUILT_FROM) % InventoryItemVisuals.names(
+			state.item_definitions(), definition.recipe
+		)
+	]
 	card.mouse_entered.connect(_on_card_hovered.bind(definition.item_id))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "Row"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", ROW_SEPARATION)
 	card.add_child(row)
-	row.add_child(InventoryItemVisuals.shape_icon(state.item_definitions(), definition.item_id, RECIPE_CELL))
-	# The readout sits between the text and the button, so a hovered ingredient is repeated where the
-	# eye already is and at a size the whole shape reads at - the small icon only says which is which.
-	var readout: HBoxContainer = _ingredient_readout()
-	row.add_child(_card_text(definition, readout))
-	row.add_child(readout)
+	row.add_child(_art_frame(definition))
+	row.add_child(_card_text(definition))
 	row.add_child(_craft_button(definition, ready))
 	return card
 
 
-func _card_text(definition: ItemDefinition, readout: HBoxContainer) -> Control:
+# The art frame is a fixed square at every card, centred on the row: the name beside it starts at the
+# same x on all of them, so the list reads as a column instead of a ragged edge.
+func _art_frame(definition: ItemDefinition) -> Control:
+	var frame: PanelContainer = PanelContainer.new()
+	frame.name = "Art"
+	frame.custom_minimum_size = ART_FRAME
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", InventoryChrome.well_box(ART_PAD, CORNER_RADIUS, 1))
+	var art: TextureRect = TextureRect.new()
+	art.name = "ArtImage"
+	art.texture = InventoryItemVisuals.tier_art(definition)
+	art.custom_minimum_size = ART_SIZE
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(art)
+	return frame
+
+
+func _card_text(definition: ItemDefinition) -> Control:
 	var text: VBoxContainer = VBoxContainer.new()
 	text.name = "Text"
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 2)
-	var title: HBoxContainer = HBoxContainer.new()
-	title.name = "Title"
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_theme_constant_override("separation", 6)
-	title.add_child(InventoryItemVisuals.label(
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text.add_theme_constant_override("separation", 4)
+	var item_name: Label = InventoryItemVisuals.label(
 		definition.display_name, NAME_FONT_SIZE, DebugMenuPopup.READOUT_COLOR
-	))
-	title.add_child(_ingredient_icons(definition, readout))
-	text.add_child(title)
+	)
+	item_name.name = "Name"
+	text.add_child(item_name)
 	var stats: Control = InventoryItemVisuals.stat_icon_row(definition.modifiers)
 	stats.name = "Stats"
 	text.add_child(stats)
 	return text
-
-
-# One framed silhouette per part the recipe eats, in recipe order, lit when the bag already pays for
-# that copy: a recipe that cannot be built says which part is short by which shape is dimmed, which
-# is why the card needs no "owned/needed" line under it.
-func _ingredient_icons(definition: ItemDefinition, readout: HBoxContainer) -> Control:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "Ingredients"
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", INGREDIENT_GAP)
-	var definitions: Dictionary = state.item_definitions()
-	var remaining: Dictionary = state.inventory.owned_counts()
-	for ingredient: String in definition.recipe:
-		var available: int = ModifierKeys.count(remaining.get(ingredient, 0))
-		if available > 0:
-			remaining[ingredient] = available - 1
-		row.add_child(_ingredient_icon(definitions, ingredient, available > 0, readout))
-	return row
-
-
-func _ingredient_icon(
-	definitions: Dictionary, item_id: String, paid: bool, readout: HBoxContainer
-) -> Control:
-	var chip: PanelContainer = PanelContainer.new()
-	chip.name = "Ingredient_%s" % item_id
-	chip.mouse_filter = Control.MOUSE_FILTER_PASS
-	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	chip.add_theme_stylebox_override("panel", _ingredient_box(paid))
-	chip.tooltip_text = InventoryItemVisuals.item_name(definitions, item_id)
-	var icon: ItemShapeIcon = InventoryItemVisuals.shape_icon(definitions, item_id, INGREDIENT_CELL)
-	icon.modulate = Color.WHITE if paid else Color(1.0, 1.0, 1.0, INGREDIENT_MISSING_ALPHA)
-	chip.add_child(icon)
-	chip.mouse_entered.connect(_on_ingredient_hovered.bind(definitions, item_id, readout))
-	chip.mouse_exited.connect(_on_ingredient_unhovered.bind(readout))
-	return chip
-
-
-func _ingredient_box(paid: bool) -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = CARD_BG
-	box.border_color = InventoryItemVisuals.OK_COLOR if paid else CARD_BORDER
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(CORNER_RADIUS)
-	box.content_margin_left = float(INGREDIENT_PAD)
-	box.content_margin_right = float(INGREDIENT_PAD)
-	box.content_margin_top = float(INGREDIENT_PAD)
-	box.content_margin_bottom = float(INGREDIENT_PAD)
-	return box
-
-
-# The slot a hovered part is repeated in: the part's own shape, larger, then its name.
-func _ingredient_readout() -> HBoxContainer:
-	var readout: HBoxContainer = HBoxContainer.new()
-	readout.name = "IngredientReadout"
-	readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	readout.add_theme_constant_override("separation", 6)
-	readout.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return readout
 
 
 func _craft_button(definition: ItemDefinition, ready: bool) -> Button:
@@ -290,19 +247,11 @@ func _card_box(ready: bool) -> StyleBoxFlat:
 	return box
 
 
+# Empties the list. Detached before it is freed, because a hover can land while a card is still
+# drawing itself.
 func _clear_children() -> void:
 	for child: Node in get_children():
 		remove_child(child)
-		child.queue_free()
-
-
-# Empties one row of the card. Detached before it is freed, because a hover can land while the row
-# is still drawing itself.
-func _clear(node: Node) -> void:
-	if node == null:
-		return
-	for child: Node in node.get_children():
-		node.remove_child(child)
 		child.queue_free()
 #endregion
 
@@ -313,30 +262,4 @@ func _on_craft_pressed(recipe_id: String) -> void:
 
 func _on_card_hovered(item_id: String) -> void:
 	item_hovered.emit(item_id)
-
-
-# A part is repeated beside the pointer's own card, bigger than the chip it came from: the chip only
-# carries the shape at a readable-at-a-glance size, and a part the player cannot identify is a part
-# they will not go and buy.
-func _on_ingredient_hovered(
-	definitions: Dictionary, item_id: String, readout: HBoxContainer
-) -> void:
-	_clear(readout)
-	if readout == null:
-		return
-	var icon: ItemShapeIcon = InventoryItemVisuals.shape_icon(definitions, item_id, PREVIEW_CELL)
-	icon.name = "ReadoutIcon"
-	readout.add_child(icon)
-	var part_name: Label = InventoryItemVisuals.label(
-		InventoryItemVisuals.item_name(definitions, item_id), SMALL_FONT_SIZE,
-		DebugMenuPopup.READOUT_COLOR
-	)
-	part_name.name = "ReadoutName"
-	part_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	part_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	readout.add_child(part_name)
-
-
-func _on_ingredient_unhovered(readout: HBoxContainer) -> void:
-	_clear(readout)
 #endregion
