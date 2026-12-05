@@ -35,6 +35,11 @@
 			"rollout_percent": 100,
 			"description": "The glossary a skill callout links into (Scenes/HUD/KeywordTooltipStack.gd and Scenes/HUD/TooltipInspectionState.gd, fed by Skills/KeywordGlossary.gd): every term the prose names - Gloom, Regeneration, Shield, True Damage, Moxie, a Value Modifier - is a link, and pointing at one opens the single card that explains it beside the callout, depth by depth, on terms the definitions themselves mention. Nothing is listed up front, the callout freezes while the pointer is inside it, and a tap or a held press pins it so the same route works without a hover (touch, pad, keyboard). Rolled out to every run for the GAMECRAFT Semester Showcase on Dec 11: every player meets the game cold at a booth and cannot be walked through the terms it uses, so the cards are the only route to reading a skill before losing HP to it, and a quarter-of-runs canary would hide them from three booth players in four. Pure content: the glossary resolves text and effects, never the board, so a hover cannot change a battle; the `enabled` switch stays as the kill switch."
 		},
+		"hook_pipeline": {
+			"enabled": true,
+			"rollout_percent": 100,
+			"description": "The unified hook and modifier pipeline (Core/Hooks/): every combat number - damage, shield, heal, card value, dice value, Moxie, draw count - and every lifecycle event - turn start, a card played, a merge, an Ultimate, the end of the player phase, the round tick, a wave spawning, a unit dying - is resolved through one ordered pipeline instead of a branch per mechanic, so a relic, a passive or a complex status can change the game without editing the skill effects or the turn machine. Shipped to every run rather than a canary on purpose, because with nothing installed the pipeline returns every number unchanged: the parity suite pins a shipped battle replaying identically with it on and off, so there is no behaviour to compare until a modifier exists, and a quarter-of-runs control group would only have hidden the refactor from three quarters of the play sessions. The `enabled` switch stays as the kill switch and falls back to the legacy arithmetic that shipped before it."
+		},
 		"named_rng_streams": {
 			"enabled": true,
 			"rollout_percent": 25,

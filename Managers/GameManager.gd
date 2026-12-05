@@ -95,6 +95,7 @@ func _spawn_wave(wave_index: int) -> void:
 			enemy_data.append(ud)
 		state.initialize_enemies(enemy_data)
 		EventBus.wave_started.emit(wave_index)
+		_run_hook(HookEvent.on_wave_start(state, wave_index))
 #endregion
 
 
@@ -162,6 +163,7 @@ func _begin_turn() -> void:
 	state.actions_left = state.actions_per_turn
 	state.merges_left = state.merges_per_turn
 	state.next_skill_bonus = 0
+	_run_hook(HookEvent.on_turn_start(state, state.turn_number))
 
 
 func _turn_header() -> String:
@@ -190,6 +192,7 @@ func _reset_turn_state() -> void:
 # final wave fell (the player's own action just won the run, so no enemy turn is left to
 # resolve), or CONTINUE_ROUND to let the enemy turn run.
 func _settle_player_phase() -> StepOutcome:
+	_run_hook(HookEvent.on_player_phase_end(state))
 	state.end_player_turn_cleanup()
 	if not state.all_enemies_dead():
 		return StepOutcome.CONTINUE_ROUND
@@ -405,6 +408,7 @@ func _handle_play(card: Card, ally: Unit) -> void:
 	
 	# Resolve gameplay first, then submit the dramatic presentation cue.
 	await _resolve_skill(skill, ctx)
+	_run_hook(HookEvent.on_card_played(state, card, ally))
 	for intent: EnemyIntent in current_intents:
 		intent.recalculate()
 	ui.show_enemy_intents(current_intents)
@@ -427,7 +431,8 @@ func _handle_play(card: Card, ally: Unit) -> void:
 	if _is_final_wave_cleared():
 		return
 
-	var moxie_gained: int = ally.gain_moxie(card.get_effective_value())
+	var moxie_gain: int = state.modified_value(ModifierQuery.MOXIE, card.get_effective_value(), ally, ally, card)
+	var moxie_gained: int = ally.gain_moxie(moxie_gain)
 	if moxie_gained > 0:
 		var moxie_str: String = ColorUtils.colorize(
 			"+%d Moxie (%d/%d)" % [moxie_gained, ally.moxie, ally.max_moxie],
@@ -460,6 +465,7 @@ func _handle_ally_ultimate(ally: Unit) -> void:
 	var ctx: SkillContext = _build_ally_context(ally, null)
 
 	await _resolve_skill(ult, ctx)
+	_run_hook(HookEvent.on_ultimate_cast(state, ult, ally))
 	state.next_skill_bonus += saved_bonus
 
 	await ui.play_unit_ultimate(ally)
@@ -490,6 +496,7 @@ func _handle_merge(a: Card, b: Card) -> void:
 	ui.on_cards_merged(a, b, result, state)
 	var result_str: String = ColorUtils.card_value(result.get_effective_value())
 	ui.show_message("Merged → %s" % result_str)
+	_run_hook(HookEvent.on_card_merged(state, result))
 
 
 func _handle_convert() -> void:
@@ -577,6 +584,13 @@ func _resolve_skill(skill: SkillData, ctx: SkillContext) -> void:
 #endregion
 
 
+#region Combat Hooks
+func _run_hook(event: HookEvent) -> void:
+	for record: Dictionary in state.dispatch_hook(event):
+		ui.show_message(str(record.get("text", "")))
+#endregion
+
+
 #region Enemy Turn
 func _roll_enemy_intents() -> void:
 	current_intents.clear()
@@ -587,7 +601,7 @@ func _roll_enemy_intents() -> void:
 		if enemy.is_dead:
 			continue
 		var roll: int = DiceRoller.roll(dice_sides, state.rng_for(RunRng.STREAM_ENEMY_INTENT))
-		var intent: EnemyIntent = EnemyIntent.new(enemy, roll)
+		var intent: EnemyIntent = EnemyIntent.new(enemy, roll, state)
 		current_intents.append(intent)
 
 
@@ -635,7 +649,7 @@ func _resolve_enemy_turns() -> void:
 			break
 			
 		if not intent.enemy.is_dead:
-			intent.enemy.gain_moxie(intent.effective_value)
+			intent.enemy.gain_moxie(intent.moxie_gain())
 			if intent.enemy.can_cast_ultimate:
 				await _execute_enemy_ultimate(intent.enemy)
 				telemetry.end_enemy_action()
@@ -656,13 +670,14 @@ func _execute_enemy_ultimate(enemy: Unit) -> void:
 	if ult.description != "":
 		ui.show_message(ColorUtils.colorize("> " + ult.description, ColorUtils.COLOR_DEAD))
 	
-	var dummy_intent: EnemyIntent = EnemyIntent.new(enemy, 0)
+	var dummy_intent: EnemyIntent = EnemyIntent.new(enemy, 0, state)
 	var ctx: SkillContext = _build_enemy_context(enemy, dummy_intent)
 	ctx.card_value = 0
 	ctx.is_merged = false
 
 	telemetry.begin_enemy_action(enemy, ult, null)
 	await _resolve_skill(ult, ctx)
+	_run_hook(HookEvent.on_ultimate_cast(state, ult, enemy))
 	await ui.play_unit_ultimate(enemy)
 #endregion
 
@@ -763,6 +778,8 @@ func _end_of_turn_cleanup() -> void:
 		for event: Dictionary in events:
 			_log_status_event(unit, event)
 
+	_run_hook(HookEvent.on_round_end(state, state.turn_number))
+
 
 # Formats one status tick result for the battle log. The tick's numbers are read
 # back out of the event Dictionary, so they arrive as Variants.
@@ -798,6 +815,7 @@ func _log_status_event(unit: Unit, event: Dictionary) -> void:
 					unit.data.display_name, status_id.capitalize()
 				], ColorUtils.COLOR_DEAD))
 				EventBus.unit_died.emit(unit)
+				_run_hook(HookEvent.on_unit_died(state, unit))
 			telemetry.end_status_tick()
 		"expired":
 			ui.show_message("  %s: %s expired on %s." % [

@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/GameState.gd` — `class_name GameState` extends `RefCounted`
 
-`690` lines · [back to the map](../../CODEBASE_MAP.md)
+`739` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pure game state. No nodes, no signals, no rendering. All mutation happens through methods that return result The presentation layer can react to.
 
-Sections: Initialisation · Card Operations · Merge Operations · Hand Queries · Helpers
+Sections: Initialisation · Card Operations · Merge Operations · Hand Queries · Combat Hooks · Helpers
 - L38-41 `enum WaveTransition` = FULL_TURN, IMMEDIATE_SKIP
 
 Constants:
@@ -42,58 +42,63 @@ State:
 - L66 `flags: Dictionary = {}` — The staged feature flags that are ON for this run (name -> true), resolved by apply_config() from res://Data/json/features.json. Empty means no experiment is ac…
 - L69 `_flag_definitions: Dictionary = {}`
 - L70 `_flag_overrides: Dictionary = {}`
+- L75 `hooks: HookPipeline = HookPipeline.new()` — The modifier pipeline every combat number and combat event goes through. It is held here rather than by the manager because the board is what it composes from,…
+- L79 `modifiers: Array[CombatModifier] = []` — Run-level modifiers: relics, turn buffs, anything that belongs to the run rather than to a unit. A unit's own modifiers - its statuses, its value modifier - are…
 
 Public API:
-- L74-77 `set_run_seed(value: int) -> void` — Seeds the run's generator. Call before the deck is built.
-- L84-93 `rng_for(stream: String) -> RandomNumberGenerator` — The generator `stream` draws from, cached per stream name so a purpose keeps its place in its own sequence. Returns the run's single `rng` - the pre-flag behavi…
-- L97-103 `shuffle_cards(cards: Array[Card]) -> void` — Seeded Fisher-Yates so a shuffle is reproducible from `run_seed`.
-- L107-113 `shuffle_units(units: Array[Unit]) -> void` — Seeded Fisher-Yates for units (enemy targeting), mirroring shuffle_cards.
-- L119-123 `initialize_allies(ally_data: Array[UnitData]) -> void` — Clear all allies from previous round, then add the allies into the allies unit array
-- L128-133 `initialize_enemies(enemy_data: Array[UnitData]) -> void` — Clear all enemies from previous round, then add the enemies into the enemies unit array
-- L139-157 `build_deck(decklist: Array = CURRENT_DECKLIST) -> void` — Clear are current cards in game Create a new deck with new default cards Numbers are coerced with int() because JSON parses every number as float.
-- L158-159 `set_dice_progression(prog: Array[int]) -> void`
-- L170-187 `draw_n_cards(count: int) -> Array[Card]` — Draw cards in hand up to count. Returns the cards drawn. Reshuffle when the deck runs out, then clear the discard pile. Add the new drawn card into the draw lis…
-- L191-197 `draw_cards_to_limit(hand_limit: int = -1) -> Array[Card]` — Draw until hand reaches hand_limit. Returns drawn cards.
-- L221-224 `discard_card(card: Card) -> void` — Removes the card from the hand and discards its underlying base cards.
-- L230-240 `play_card_on_ally(card: Card, _ally: Unit) -> bool` — Removes card from hand, deducts action if needed. Returns false if the play is illegal (not allowed).
-- L243-246 `end_player_turn_cleanup() -> void` — Move played cards to discard pile, clearing temporary buffs and unpacking any merged cards back into their base components.
-- L259-265 `spawn_debug_card(value: int, merged: bool = false, double_merged: bool = false) -> Card` — Tester/debug hook: builds a card that lives outside the deck's source set. The card is registered with *no* merge sources, so `_extract_base_cards()` makes it e…
-- L278-282 `can_cross_merge(a: Card, b: Card) -> bool` — cross merge checker Check two chosen cards if they're qualified to cross merge: 1. a and b must be base cards 2. a and b must be in hand 3. a and b are two sepe…
-- L291-298 `can_double_merge(merged_card: Card, other_card: Card) -> bool` — double merge checker Check two chosen cards if they're qualified to double merge: 1. merged_card must be a merged card 2. merged_card and other_card must be in…
-- L305-309 `can_merge_pair(a: Card, b: Card) -> bool` — This wrapper returns true if the pair can merge in either direction. It doesn't matters which card is chosen first or second.
-- L318-333 `cross_merge(a: Card, b: Card) -> Card` — cross merge logic Two unmerged (a,b) → one merged (c). Returns the new card. The new card set as a merged card The two cards used for merging are removed from h…
-- L343-360 `double_merge(merged_card: Card, other_card: Card) -> Card` — double merge logic merged + same-value → double-merged (value + 1, free play). Returns the new card. The new card set as a merged card The two cards used for me…
-- L373-391 `try_merge(a: Card, b: Card) -> Card` — This function is the router for merging mechanics. It uses merge checker funcs to see: 1. what kind of merge player is trying to do. 2. if that merge is valid,…
-- L409-417 `get_highest_card_in_hand(exclude: Card = null) -> Card` — Returns the card with the highest effective value in hand, or null. If `exclude` is provided, that card is skipped (used during hover previews where the card be…
-- L419-425 `get_lowest_card_in_hand() -> Card` — Returns the card with the lowest effective value in hand, or null.
-- L427-435 `get_top_n_cards(n: int) -> Array[Card]` — Returns the N highest-value cards in hand (sorted descending).
-- L461-463 `static scaled_value(value: int, divisor: int = 1) -> int` — Integer division, minimum 1
-- L465-471 `get_living_allies() -> Array[Unit]`
-- L472-478 `get_living_enemies() -> Array[Unit]`
-- L480-482 `get_dice_size(turn_index: int) -> int` — Returns the dice size for a given turn (0-based index).
-- L484-488 `all_enemies_dead() -> bool`
-- L490-495 `all_allies_dead() -> bool`
-- L496-530 `get_merge_error(a: Card, b: Card) -> String`
-- L539-562 `apply_config(config: Dictionary) -> void` — Applies a config.json-shaped dictionary to this run. The caller passes the flag definitions and any tester overrides in the same dictionary (`flag_definitions`,…
-- L567-572 `static seed_from_config(config: Dictionary) -> int` — The run seed: an explicit `seed` in the config (so a specific battle can be replayed), otherwise a fresh random value.
-- L649-650 `refresh_flags() -> void` — Re-resolves `flags` from the stored registry and overrides. `apply_config` calls it, and so does the tester tool that flips a flag, so both paths agree by const…
-- L655-660 `set_flag_override(flag_name: String, enabled: bool) -> bool` — Forces one staged flag on or off for this run. Returns false for a name the run does not know, so a stale panel cannot invent a flag.
-- L665-676 `flag_report() -> Dictionary` — The flags this run knows about, with their current value and what they are trying to find out, for the tester panel.
-- L684-689 `debug_set_flag(args: Dictionary) -> String` — Applies a tester tool's `set_flag` request and returns the line to log. The run is already flagged as debug-tainted by the debug action that carried this, so an…
+- L83-86 `set_run_seed(value: int) -> void` — Seeds the run's generator. Call before the deck is built.
+- L93-102 `rng_for(stream: String) -> RandomNumberGenerator` — The generator `stream` draws from, cached per stream name so a purpose keeps its place in its own sequence. Returns the run's single `rng` - the pre-flag behavi…
+- L106-112 `shuffle_cards(cards: Array[Card]) -> void` — Seeded Fisher-Yates so a shuffle is reproducible from `run_seed`.
+- L116-122 `shuffle_units(units: Array[Unit]) -> void` — Seeded Fisher-Yates for units (enemy targeting), mirroring shuffle_cards.
+- L128-132 `initialize_allies(ally_data: Array[UnitData]) -> void` — Clear all allies from previous round, then add the allies into the allies unit array
+- L137-142 `initialize_enemies(enemy_data: Array[UnitData]) -> void` — Clear all enemies from previous round, then add the enemies into the enemies unit array
+- L148-166 `build_deck(decklist: Array = CURRENT_DECKLIST) -> void` — Clear are current cards in game Create a new deck with new default cards Numbers are coerced with int() because JSON parses every number as float.
+- L167-168 `set_dice_progression(prog: Array[int]) -> void`
+- L179-196 `draw_n_cards(count: int) -> Array[Card]` — Draw cards in hand up to count. Returns the cards drawn. Reshuffle when the deck runs out, then clear the discard pile. Add the new drawn card into the draw lis…
+- L200-206 `draw_cards_to_limit(hand_limit: int = -1) -> Array[Card]` — Draw until hand reaches hand_limit. Returns drawn cards.
+- L230-233 `discard_card(card: Card) -> void` — Removes the card from the hand and discards its underlying base cards.
+- L239-249 `play_card_on_ally(card: Card, _ally: Unit) -> bool` — Removes card from hand, deducts action if needed. Returns false if the play is illegal (not allowed).
+- L252-255 `end_player_turn_cleanup() -> void` — Move played cards to discard pile, clearing temporary buffs and unpacking any merged cards back into their base components.
+- L268-274 `spawn_debug_card(value: int, merged: bool = false, double_merged: bool = false) -> Card` — Tester/debug hook: builds a card that lives outside the deck's source set. The card is registered with *no* merge sources, so `_extract_base_cards()` makes it e…
+- L287-291 `can_cross_merge(a: Card, b: Card) -> bool` — cross merge checker Check two chosen cards if they're qualified to cross merge: 1. a and b must be base cards 2. a and b must be in hand 3. a and b are two sepe…
+- L300-307 `can_double_merge(merged_card: Card, other_card: Card) -> bool` — double merge checker Check two chosen cards if they're qualified to double merge: 1. merged_card must be a merged card 2. merged_card and other_card must be in…
+- L314-318 `can_merge_pair(a: Card, b: Card) -> bool` — This wrapper returns true if the pair can merge in either direction. It doesn't matters which card is chosen first or second.
+- L327-342 `cross_merge(a: Card, b: Card) -> Card` — cross merge logic Two unmerged (a,b) → one merged (c). Returns the new card. The new card set as a merged card The two cards used for merging are removed from h…
+- L352-369 `double_merge(merged_card: Card, other_card: Card) -> Card` — double merge logic merged + same-value → double-merged (value + 1, free play). Returns the new card. The new card set as a merged card The two cards used for me…
+- L382-400 `try_merge(a: Card, b: Card) -> Card` — This function is the router for merging mechanics. It uses merge checker funcs to see: 1. what kind of merge player is trying to do. 2. if that merge is valid,…
+- L418-426 `get_highest_card_in_hand(exclude: Card = null) -> Card` — Returns the card with the highest effective value in hand, or null. If `exclude` is provided, that card is skipped (used during hover previews where the card be…
+- L428-434 `get_lowest_card_in_hand() -> Card` — Returns the card with the lowest effective value in hand, or null.
+- L436-444 `get_top_n_cards(n: int) -> Array[Card]` — Returns the N highest-value cards in hand (sorted descending).
+- L450-451 `hook_active() -> bool` — True when this run resolved the staged `hook_pipeline` flag on. Off is the legacy arithmetic, byte for byte, so a run can be rolled back without touching the bo…
+- L462-475 `modified_value(kind: StringName, base: int, source: Unit = null, target: Unit = null, card: Card = null) -> int` — Sends one combat number through the modifier pipeline and returns what the effect should use. With no modifiers - and with the flag off - it returns `base` unch…
+- L480-484 `dispatch_hook(event: HookEvent) -> Array[Dictionary]` — Runs one lifecycle hook and returns the lines its observers wrote, for the caller to print. `Core/` never reaches the UI, so a headless battle runs the same hoo…
+- L510-512 `static scaled_value(value: int, divisor: int = 1) -> int` — Integer division, minimum 1
+- L514-520 `get_living_allies() -> Array[Unit]`
+- L521-527 `get_living_enemies() -> Array[Unit]`
+- L529-531 `get_dice_size(turn_index: int) -> int` — Returns the dice size for a given turn (0-based index).
+- L533-537 `all_enemies_dead() -> bool`
+- L539-544 `all_allies_dead() -> bool`
+- L545-579 `get_merge_error(a: Card, b: Card) -> String`
+- L588-611 `apply_config(config: Dictionary) -> void` — Applies a config.json-shaped dictionary to this run. The caller passes the flag definitions and any tester overrides in the same dictionary (`flag_definitions`,…
+- L616-621 `static seed_from_config(config: Dictionary) -> int` — The run seed: an explicit `seed` in the config (so a specific battle can be replayed), otherwise a fresh random value.
+- L698-699 `refresh_flags() -> void` — Re-resolves `flags` from the stored registry and overrides. `apply_config` calls it, and so does the tester tool that flips a flag, so both paths agree by const…
+- L704-709 `set_flag_override(flag_name: String, enabled: bool) -> bool` — Forces one staged flag on or off for this run. Returns false for a name the run does not know, so a stale panel cannot invent a flag.
+- L714-725 `flag_report() -> Dictionary` — The flags this run knows about, with their current value and what they are trying to find out, for the tester panel.
+- L733-738 `debug_set_flag(args: Dictionary) -> String` — Applies a tester tool's `set_flag` request and returns the line to log. The run is already flagged as debug-tainted by the debug action that carried this, so an…
 
 Private:
-- L198-206 `_extract_base_cards`
-- L208-217 `_reset_and_discard`
-- L394-402 `_merge_slot`
-- L441-457 `_to_int`
-- L577-578 `_config_int`
-- L581-597 `_coerce_int`
-- L600-617 `_config_decklist`
-- L620-628 `_config_int_list`
-- L631-636 `_definitions_from`
-- L639-644 `_overrides_from`
+- L207-215 `_extract_base_cards`
+- L217-226 `_reset_and_discard`
+- L403-411 `_merge_slot`
+- L490-506 `_to_int`
+- L626-627 `_config_int`
+- L630-646 `_coerce_int`
+- L649-666 `_config_decklist`
+- L669-677 `_config_int_list`
+- L680-685 `_definitions_from`
+- L688-693 `_overrides_from`
 
-Uses: Card, FeatureFlags, RunRng, Unit, UnitData
-Used by: Core/DataLoader.gd, Core/GameUI.gd, Core/Telemetry/TelemetryDecision.gd, Core/Telemetry/TelemetrySchema.gd, GDTest/AccessibilityPlaytestTest.gd, GDTest/AllyKitTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/DataLoaderTest.gd, GDTest/DebugCommandRunnerTest.gd, GDTest/DebugMenuTest.gd, GDTest/DeterminismTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/FeatureFlagsTest.gd, GDTest/GameStateMergeTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunRngTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryDecisionTest.gd, GDTest/TelemetryTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/TurnLoopTest.gd, Managers/DebugCommandRunner.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/Cards/CardUI.gd, Scenes/Cards/HandBar.gd, Scenes/HUD/BattleOverlayController.gd, Skills/EffectBlock.gd, Skills/SkillContext.gd, Skills/SkillPreviewFormatter.gd, Tools/BattleSimulator.gd, Tools/GameDataValidator.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Uses: Card, CombatModifier, FeatureFlags, HookEvent, HookPipeline, ModifierQuery, RunRng, Unit, UnitData
+Used by: Core/DataLoader.gd, Core/EnemyIntent.gd, Core/GameUI.gd, Core/Hooks/HookEvent.gd, Core/Hooks/HookPipeline.gd, Core/Hooks/ModifierQuery.gd, Core/Telemetry/TelemetryDecision.gd, Core/Telemetry/TelemetrySchema.gd, GDTest/AccessibilityPlaytestTest.gd, GDTest/AllyKitTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/DataLoaderTest.gd, GDTest/DebugCommandRunnerTest.gd, GDTest/DebugMenuTest.gd, GDTest/DeterminismTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/FeatureFlagsTest.gd, GDTest/GameStateMergeTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HookPipelineTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunRngTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryDecisionTest.gd, GDTest/TelemetryTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/TurnLoopTest.gd, Managers/DebugCommandRunner.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/Cards/CardUI.gd, Scenes/Cards/HandBar.gd, Scenes/HUD/BattleOverlayController.gd, Skills/EffectBlock.gd, Skills/SkillContext.gd, Skills/SkillPreviewFormatter.gd, Tools/BattleSimulator.gd, Tools/GameDataValidator.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

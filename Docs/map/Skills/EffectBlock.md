@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Skills/EffectBlock.gd` — `class_name EffectBlock` extends `SkillEffect`
 
-`652` lines · [back to the map](../../CODEBASE_MAP.md)
+`659` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > The universal data skill effect component Use configureble resource for all effect scripts Execution pipeline: Phase 1: Resolve Targets Phase 2: Check Condition…
 
@@ -34,31 +34,31 @@ Exports:
 Public API:
 - L198-245 `compute_value_from_inputs(card_val: int, stored_val: int, state: GameState, sample_target: Unit = null, caster: Unit = null) -> int`
 - L253-310 `execute(ctx: SkillContext) -> void`
-- L594-630 `get_description() -> String`
+- L601-637 `get_description() -> String`
 
 Private:
 - L112-113 `_color_unit`
 - L116-174 `_resolve_targets`
 - L178-194 `_check_condition`
 - L247-249 `_resolve_value`
-- L311-335 `_deal_damage`
-- L337-356 `_gain_shield`
-- L358-376 `_reduce_shield`
-- L379-398 `_heal`
-- L401-422 `_deal_true_damage`
-- L425-431 `_add_bonus`
-- L434-444 `_apply_modifier`
-- L447-450 `_flash_auto_selected`
-- L453-483 `_modify_card`
-- L486-501 `_apply_card_mod`
-- L504-543 `_discard_card`
-- L546-554 `_draw_card`
-- L557-560 `_set_next_skill_bonus`
-- L563-578 `_apply_status`
-- L581-590 `_raise_max_hp`
-- L633-650 `_describe_value`
+- L311-337 `_deal_damage`
+- L339-359 `_gain_shield`
+- L361-379 `_reduce_shield`
+- L382-402 `_heal`
+- L405-428 `_deal_true_damage`
+- L431-437 `_add_bonus`
+- L440-450 `_apply_modifier`
+- L453-456 `_flash_auto_selected`
+- L459-489 `_modify_card`
+- L492-507 `_apply_card_mod`
+- L510-549 `_discard_card`
+- L552-561 `_draw_card`
+- L564-567 `_set_next_skill_bonus`
+- L570-585 `_apply_status`
+- L588-597 `_raise_max_hp`
+- L640-657 `_describe_value`
 
-Uses: Card, ColorUtils, GameState, SkillContext, SkillEffect, Unit
-Used by: Core/DataLoader.gd, GDTest/AllyKitTest.gd, GDTest/BattleEndTest.gd, GDTest/DeterminismTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd
+Uses: Card, ColorUtils, GameState, HookEvent, ModifierQuery, SkillContext, SkillEffect, Unit
+Used by: Core/DataLoader.gd, GDTest/AllyKitTest.gd, GDTest/BattleEndTest.gd, GDTest/DeterminismTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/HookPipelineTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd
 Loads: —
 

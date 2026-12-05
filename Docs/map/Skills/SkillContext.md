@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Skills/SkillContext.gd` — `class_name SkillContext` extends `RefCounted`
 
-`44` lines · [back to the map](../../CODEBASE_MAP.md)
+`66` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Runtime context passed to every EffectBlock.execute(). Three inter-block communication channels: card_value     – mutable skill value (bonus damage adds here) t…
 
@@ -20,11 +20,13 @@ State:
 
 Public API:
 - L41-43 `log(msg: String) -> void`
+- L52-55 `modified(kind: StringName, base: int, target: Unit = null) -> int` — One combat number resolved through the run's modifier pipeline, with this skill's own caster, target and card already attached. A context with no run behind it…
+- L61-65 `note_hook(event: HookEvent) -> void` — Runs one lifecycle hook for the run this skill is resolving in, and writes whatever its observers produced to the battle log. `HookEvent` says what each hook me…
 
 Private:
 - L30-39 `_init`
 
-Uses: Card, GameState, Unit
-Used by: GDTest/AllyKitTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/SkillContextFactoryTest.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd, Skills/EffectBlock.gd, Skills/SkillEffect.gd
+Uses: Card, GameState, HookEvent, Unit
+Used by: GDTest/AllyKitTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/HookPipelineTest.gd, GDTest/SkillContextFactoryTest.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd, Skills/EffectBlock.gd, Skills/SkillEffect.gd
 Loads: —
 

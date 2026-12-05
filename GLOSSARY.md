@@ -100,6 +100,14 @@ nodes, no rendering.
 depends on it.
 *Avoid*: message queue, pubsub.
 
+**Modifier** — something the combat pipeline asks to change a number (a **Status**, a unit
+passive, a turn buff, a relic). It answers a query and never mutates the board.
+*Avoid*: buff (that is a beneficial **Status**), patch.
+
+**Hook** — a combat event announced to every **Modifier** in force, in a fixed order, so a
+relic or a status can react without the turn loop knowing its name.
+*Avoid*: trigger (a **Skill**'s own condition), callback.
+
 **GameManager** — the orchestrator that holds the **GameState** and the **GameUI** and
 runs the loop.
 

@@ -41,3 +41,25 @@ func _init(p_caster: Unit, p_card: Card, p_state: GameState) -> void:
 func log(msg: String) -> void:
 	if log_message.is_valid():
 		log_message.call(msg)
+
+
+## One combat number resolved through the run's modifier pipeline, with this skill's own
+## caster, target and card already attached. A context with no run behind it - a lone caster
+## in a unit test - returns `base`, so a block never needs a null check of its own.
+## @param kind   one of the `ModifierQuery` kind constants (DAMAGE, SHIELD, HEAL, ...)
+## @param base   the number the effect asked for
+## @param target who it lands on, when the number has a target
+func modified(kind: StringName, base: int, target: Unit = null) -> int:
+	if game_state == null:
+		return base
+	return game_state.modified_value(kind, base, caster, target, card)
+
+
+## Runs one lifecycle hook for the run this skill is resolving in, and writes whatever its
+## observers produced to the battle log. `HookEvent` says what each hook means; the skill only
+## has to say when it happened.
+func note_hook(event: HookEvent) -> void:
+	if game_state == null or event == null:
+		return
+	for record: Dictionary in game_state.dispatch_hook(event):
+		self.log(str(record.get("text", "")))

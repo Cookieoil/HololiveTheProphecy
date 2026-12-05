@@ -37,6 +37,8 @@ static func build_card_on_ally_data(
 	var card_val := card.get_effective_value()
 	var bonus := state.next_skill_bonus if state != null else 0
 	var skill_val := card_val + bonus
+	if state != null:
+		skill_val = state.modified_value(ModifierQuery.CARD_VALUE, skill_val, ally, null, card)
 
 	var subtitle: String
 	if bonus != 0:
@@ -57,10 +59,13 @@ static func build_card_on_ally_data(
 		)
 		body_lines.append("\n[color=%s][font_size=12]%s[/font_size][/color]" % [COL_MUTED, merged_preview])
 
-	var next_moxie := mini(ally.max_moxie, ally.moxie + card_val)
+	var moxie_gain: int = card_val
+	if state != null:
+		moxie_gain = state.modified_value(ModifierQuery.MOXIE, card_val, ally, ally, card)
+	var next_moxie := mini(ally.max_moxie, ally.moxie + moxie_gain)
 	var ready_tag := "  [b][color=%s]ULT READY![/color][/b]" % COL_OK if next_moxie >= ally.max_moxie else ""
 	var footer := "[color=%s]Moxie: %d → %d/%d (+%d)[/color]%s" % [
-		COL_MOXIE, ally.moxie, next_moxie, ally.max_moxie, card_val, ready_tag
+		COL_MOXIE, ally.moxie, next_moxie, ally.max_moxie, moxie_gain, ready_tag
 	]
 
 	# Accent reflects the hovered unit's side only (ally = blue, enemy = red),
@@ -163,10 +168,11 @@ static func build_enemy_intent_data(
 		])
 		body_lines.append_array(ult_lines)
 
-	var next_moxie := mini(enemy.max_moxie, enemy.moxie + val)
+	var gain: int = intent.moxie_gain()
+	var next_moxie := mini(enemy.max_moxie, enemy.moxie + gain)
 	var ult_warn := "  [b][color=%s]CASTS ULT![/color][/b]" % COL_ULT if intent.will_trigger_ultimate() else ""
 	var footer := "[color=%s]Moxie after roll: %d → %d/%d (+%d)[/color]%s" % [
-		COL_MOXIE, enemy.moxie, next_moxie, enemy.max_moxie, val, ult_warn
+		COL_MOXIE, enemy.moxie, next_moxie, enemy.max_moxie, gain, ult_warn
 	]
 
 	return {

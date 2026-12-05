@@ -28,6 +28,12 @@ static func build_ally_context(
 		ui.show_message("  %s bonus value from Buff!" % bonus_str)
 		state.next_skill_bonus = 0
 
+	# The card's value goes through the modifier pipeline last, so a status or a relic that
+	# changes what a card is worth adjusts the number every block resolves against - and the
+	# tooltip preview resolves that same number.
+	if card != null:
+		ctx.card_value = ctx.modified(ModifierQuery.CARD_VALUE, ctx.card_value)
+
 	ctx.pick_n_target = func(count: int, filter: Callable) -> Array[Unit]:
 		var candidates: Array[Unit] = []
 		for u: Unit in state.allies:
