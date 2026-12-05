@@ -231,8 +231,11 @@ func _open_settings_master_slider(scene: BattleScene) -> HSlider:
 	assert_object(button).is_not_null()
 	if button == null:
 		return null
-	_driver.click_control(button)
+	var bar: Dictionary = _driver.click_control(button)
 	await _frames(SETTLE_FRAMES)
+	if UiInteractionDriver.report_ok(bar):
+		_driver.click_control(scene.pause_menu.overlay.settings_button)
+		await _frames(SETTLE_FRAMES)
 	assert_bool(scene.settings_popup.is_open()).is_true()
 	if not await _show_sound_page(scene.settings_popup):
 		return null

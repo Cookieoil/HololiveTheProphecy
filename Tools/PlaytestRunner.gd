@@ -5,11 +5,12 @@ extends Node
 ##   ... -- --dump-ui | -- --scenario Tools/playtest_scenario.txt | -- --output-dir reports/ui-playtest | -- --screenshot shot.png
 ##
 ## With no arguments it plays a canonical smoke pass: the consent gate blocks the top bar and
-## releases it, hovering a stat opens a tooltip slab, the Settings window opens and a slider is
-## dragged with a real pointer, F1 opens the tester palette, a card dragged into empty space is
-## handed back, and a card dragged onto its partner merges. `--dump-ui` prints every interactive
-## control with whether a pointer can reach it; `--scenario <file>` runs an action script
-## (Tools/PlaytestActions.gd), so a new gesture needs no test.
+## releases it, hovering a stat opens a tooltip slab, the pause menu's Settings path opens the
+## options window and a slider is dragged with a real pointer, F1 opens the tester palette, a
+## card dragged into empty space is handed back, and one dragged onto its partner merges.
+## `--dump-ui` prints every interactive control with whether a pointer can reach it;
+## `--scenario <file>` runs an action script (Tools/PlaytestActions.gd), so a new gesture needs
+## no test.
 ##
 ## Every step goes through Tools/UiInteractionDriver.gd: real events at real coordinates, read
 ## back with the engine's own hit test - the layer the headless gates and the pixel snapshots
@@ -264,7 +265,9 @@ func _tooltip_popup() -> Window:
 
 
 func _step_settings_window() -> void:
-	if not _check("open Settings from the top bar", _driver.click_control(_scene.settings_button)):
+	var reached: Dictionary = await _driver.reach_options(_scene.settings_button,
+		_scene.pause_menu.overlay.settings_button, _scene.pause_menu.is_open())
+	if not _check("open the options window from the pause menu", reached):
 		return
 	await _frames(SETTLE_FRAMES)
 	var opened: bool = _scene.settings_popup.is_open()
@@ -285,22 +288,20 @@ func _step_settings_window() -> void:
 	if not _check("drag the Music slider", _driver.interactable(slider)):
 		return
 	var rect: Rect2 = slider.get_global_rect()
-	var to_position: Vector2 = Vector2(
-		rect.position.x + rect.size.x * SLIDER_RATIO, rect.get_center().y
-	)
+	var to_position: Vector2 = Vector2(rect.position.x + rect.size.x * SLIDER_RATIO, rect.get_center().y)
 	_driver.drag_between(rect.get_center(), to_position)
 	await _frames(SETTLE_FRAMES)
 	_record("dragging the Music slider marks the mix dirty", _scene.settings_popup.is_dirty(), "")
 	var cancelled: Dictionary = _driver.click_control(_scene.settings_popup.cancel_button)
 	await _frames(SETTLE_FRAMES)
-	_record("cancel closes the Settings window",
-		UiInteractionDriver.report_ok(cancelled) and not _scene.settings_popup.is_open(), "")
+	_record("cancel closes the Settings window", UiInteractionDriver.report_ok(cancelled) and not _scene.settings_popup.is_open(), "")
 
 
 func _step_display_pages() -> void:
-	if not _check("open Settings for the display pages", _driver.click_control(_scene.settings_button)):
+	var reached: Dictionary = await _driver.reach_options(_scene.settings_button,
+		_scene.pause_menu.overlay.settings_button, _scene.pause_menu.is_open())
+	if not _check("open the options window from the pause menu", reached):
 		return
-	await _frames(SETTLE_FRAMES)
 	var tabs: TabContainer = _tabs_of("SettingsPopup")
 	if tabs == null:
 		_record("the Settings window has tabs", false, "no tab container")
@@ -318,8 +319,7 @@ func _step_display_pages() -> void:
 		_driver.click_control(_scene.settings_popup.cancel_button)
 		return
 	await _frames(SETTLE_FRAMES)
-	_record("the VSync step marks the settings dirty",
-		_scene.settings_popup.is_dirty() and _scene.display_options.settings.vsync_mode != vsync_before, "")
+	_record("the VSync step marks the settings dirty", _scene.settings_popup.is_dirty() and _scene.display_options.settings.vsync_mode != vsync_before, "")
 
 	var fullscreen_before: bool = _scene.display_options.settings.fullscreen
 	if not _check("tick Fullscreen", _driver.click_control(view.fullscreen_check)):
@@ -380,9 +380,10 @@ func _step_hotkey() -> void:
 
 
 func _step_hotkeys_page() -> void:
-	if not _check("open Settings for the Hotkeys page", _driver.click_control(_scene.settings_button)):
+	var reached: Dictionary = await _driver.reach_options(_scene.settings_button,
+		_scene.pause_menu.overlay.settings_button, _scene.pause_menu.is_open())
+	if not _check("open the options window from the pause menu", reached):
 		return
-	await _frames(SETTLE_FRAMES)
 	var tabs: TabContainer = _tabs_of("SettingsPopup")
 	if tabs == null:
 		_record("the Settings window has tabs", false, "no tab container")

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/SettingsViewportPlaytestTest.gd` — `class_name SettingsViewportPlaytestTest` extends `GdUnitTestSuite`
 
-`192` lines · [back to the map](../../CODEBASE_MAP.md)
+`201` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Holds the options window inside the screen the player is actually using. The UI scale the Accessibility page offers tops out at 150%, which on a 720p screen lea…
 
@@ -24,17 +24,18 @@ State:
 Public API:
 - L34-36 `before_test() -> void`
 - L39-48 `after_test() -> void`
-- L51-90 `test_settings_window_stays_on_screen_at_150_percent_ui_scale() -> void`
-- L99-126 `test_a_long_translation_widens_the_window_and_keeps_its_buttons_reachable() -> void` — A translation is longer than the English it replaced, and the window has to grow to fit the controls a player needs while still stopping at the screen's edge. A…
+- L51-89 `test_settings_window_stays_on_screen_at_150_percent_ui_scale() -> void`
+- L98-124 `test_a_long_translation_widens_the_window_and_keeps_its_buttons_reachable() -> void` — A translation is longer than the English it replaced, and the window has to grow to fit the controls a player needs while still stopping at the screen's edge. A…
 
 Private:
-- L129-147 `_open`
-- L150-154 `_dismiss_consent`
-- L157-159 `_frames`
-- L162-167 `_wait_for_player_action`
-- L170-173 `_tab_container`
-- L176-180 `_tab_index`
-- L183-191 `_remove_tree`
+- L127-145 `_open`
+- L148-152 `_dismiss_consent`
+- L157-163 `_open_options`
+- L166-168 `_frames`
+- L171-176 `_wait_for_player_action`
+- L179-182 `_tab_container`
+- L185-189 `_tab_index`
+- L192-200 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, HotkeysTabView, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —

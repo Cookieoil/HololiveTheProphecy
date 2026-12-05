@@ -61,8 +61,7 @@ func after_test() -> void:
 func test_the_window_opens_on_the_general_page() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	assert_bool(popup.is_open()).is_true()
 	assert_str(popup.current_tab_title()).is_equal(GeneralTabView.TAB_TITLE)
 
@@ -87,8 +86,7 @@ func test_the_window_opens_on_the_general_page() -> void:
 func test_the_player_picks_a_language_from_the_list() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	var view: GeneralTabView = popup.general_view
 	assert_object(view).is_not_null()
 	if view == null:
@@ -150,8 +148,7 @@ func test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void
 		var record: Dictionary = stored
 		assert_str(str(record.get("locale", ""))).is_equal("vi")
 
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	var view: GeneralTabView = popup.general_view
 	assert_object(view).is_not_null()
 	if view == null:
@@ -175,8 +172,7 @@ func test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void
 func test_the_speed_gauge_is_a_row_of_stops_a_player_can_click() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	var view: GeneralTabView = popup.general_view
 	assert_object(view).is_not_null()
 	if view == null:
@@ -212,8 +208,7 @@ func test_the_speed_gauge_is_a_row_of_stops_a_player_can_click() -> void:
 func test_applying_a_stop_keeps_it_and_defaults_put_the_shipped_pace_back() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	var view: GeneralTabView = popup.general_view
 	assert_object(view).is_not_null()
 	if view == null:
@@ -227,8 +222,7 @@ func test_applying_a_stop_keeps_it_and_defaults_put_the_shipped_pace_back() -> v
 	stored.load_from_path()
 	assert_float(stored.battle_speed).is_equal(1.25)
 
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	assert_int(_lit_stop(view)).is_equal(1)
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.restore_button))).is_true()
 	await _frames(SETTLE_FRAMES)
@@ -247,8 +241,7 @@ func test_applying_a_stop_keeps_it_and_defaults_put_the_shipped_pace_back() -> v
 func test_clicking_the_stop_already_lit_does_not_mark_the_window_dirty() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	var view: GeneralTabView = popup.general_view
 	assert_object(view).is_not_null()
 	if view == null:
@@ -287,8 +280,7 @@ func test_the_flag_off_hides_the_gauge_and_forces_the_shipped_pace() -> void:
 	).is_equal(2.0)
 	assert_float(BattleSpeedProfile.speed).is_equal(GameplaySettings.DEFAULT_SPEED)
 
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	var view: GeneralTabView = popup.general_view
 	assert_object(view).is_not_null()
 	if view == null:
@@ -408,9 +400,8 @@ func _face_order(font: Font) -> String:
 
 func _pick(scene: BattleScene, locale: String) -> bool:
 	var popup: SettingsPopup = scene.settings_popup
-	if not UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button)):
+	if not await _open_options(scene):
 		return false
-	await _frames(SETTLE_FRAMES)
 	var view: GeneralTabView = popup.general_view
 	if view == null:
 		return false
@@ -471,6 +462,17 @@ func _wait_for_player_action() -> void:
 		if state != null and state.hand.size() > 0 and state.actions_left > 0:
 			return
 		await get_tree().process_frame
+
+
+# The player's route into the options window: the top bar's icon raises the pause menu, and
+# the menu's own Settings row raises the window over it.
+func _open_options(scene: BattleScene) -> bool:
+	if not scene.pause_menu.is_open():
+		_driver.click_control(scene.settings_button)
+		await _frames(SETTLE_FRAMES)
+	var opened: bool = UiInteractionDriver.report_ok(_driver.click_control(scene.pause_menu.overlay.settings_button))
+	await _frames(SETTLE_FRAMES)
+	return opened
 
 
 func _frames(count: int) -> void:

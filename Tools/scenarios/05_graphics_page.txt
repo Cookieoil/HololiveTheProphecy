@@ -1,4 +1,6 @@
 click #SettingsButton
+wait 20
+click #PauseSettingsButton
 wait 30
 tab SettingsPopup:Graphics
 wait 20

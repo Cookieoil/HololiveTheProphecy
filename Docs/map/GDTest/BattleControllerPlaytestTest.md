@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/BattleControllerPlaytestTest.gd` — `class_name BattleControllerPlaytestTest` extends `GdUnitTestSuite`
 
-`248` lines · [back to the map](../../CODEBASE_MAP.md)
+`258` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own pad route through the battle scene: mount the shipped scene, then play it with real controller events. Every step is an `InputEventJoypad…
 
@@ -33,13 +33,14 @@ Public API:
 
 Private:
 - L167-188 `_open`
-- L193-201 `_open_controller_tab`
-- L204-208 `_dismiss_consent`
-- L211-213 `_frames`
-- L216-221 `_wait_for_player_action`
-- L224-230 `_wait_for_turn`
-- L233-236 `_tab_container`
-- L239-247 `_remove_tree`
+- L193-200 `_open_controller_tab`
+- L203-207 `_dismiss_consent`
+- L212-218 `_open_options`
+- L221-223 `_frames`
+- L226-231 `_wait_for_player_action`
+- L234-240 `_wait_for_turn`
+- L243-246 `_tab_container`
+- L249-257 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleControllerInput, BattleScene, BattleSpeedProfile, Card, ControllerSettings, ControllerTabView, GameState, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —

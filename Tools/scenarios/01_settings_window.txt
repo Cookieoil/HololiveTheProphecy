@@ -1,18 +1,21 @@
 click #SettingsButton
+wait 20
+shot 01_paused.png
+click #PauseSettingsButton
 wait 30
-shot 01_settings_open.png
+shot 02_settings_open.png
 drag_by field:SettingsPopup:header 160,60
 wait 20
-shot 02_settings_moved.png
+shot 03_settings_moved.png
 tab SettingsPopup:Sound
 wait 20
 scrub slider:Music 0.75
 scrub slider:SFX 0.3
 click mute:SFX
 wait 10
-shot 03_settings_edited.png
+shot 04_settings_edited.png
 click field:SettingsPopup:cancel_button
 wait 30
-shot 04_settings_cancelled.png
+shot 05_settings_cancelled.png
 assert_clickable #SettingsButton
 assert_clickable #EndTurnButton
