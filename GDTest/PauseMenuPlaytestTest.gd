@@ -211,6 +211,9 @@ func test_give_up_asks_before_it_ends_the_run() -> void:
 	await _frames(SETTLE_FRAMES)
 	assert_bool(overlay.is_confirm_shown()).is_true()
 	assert_str(overlay.confirm_label.text).is_equal(PauseMenuOverlay.CONFIRM_TITLE_TEXT)
+	# The warning is the whole point of the card: the player is told the run is a loss before
+	# the press that ends it, not after.
+	assert_str(overlay.confirm_body_label.text).is_equal(PauseMenuOverlay.CONFIRM_BODY_TEXT)
 	# The stack is swapped for the card, so neither the rows nor the board answer a pointer.
 	assert_bool(UiInteractionDriver.report_ok(
 		_driver.interactable(overlay.resume_button))).is_false()
