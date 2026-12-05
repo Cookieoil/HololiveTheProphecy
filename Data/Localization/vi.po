@@ -18,7 +18,7 @@ msgstr ""
 #. Item 'banner' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.banner.name"
-msgid "Banner"
+msgid "Item 4"
 msgstr ""
 
 #. Item 'buckler' description.
@@ -30,7 +30,7 @@ msgstr ""
 #. Item 'buckler' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.buckler.name"
-msgid "Buckler"
+msgid "Item 2"
 msgstr ""
 
 #. Item 'bulwark' description.
@@ -44,7 +44,7 @@ msgstr ""
 #. Item 'bulwark' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.bulwark.name"
-msgid "Bulwark"
+msgid "Item 7"
 msgstr ""
 
 #. Item 'choir' description.
@@ -56,7 +56,7 @@ msgstr ""
 #. Item 'choir' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.choir.name"
-msgid "Choir"
+msgid "Item 8"
 msgstr ""
 
 #. Item 'hollow_idol' description.
@@ -68,7 +68,7 @@ msgstr ""
 #. Item 'hollow_idol' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.hollow_idol.name"
-msgid "Hollow Idol"
+msgid "Item 9"
 msgstr ""
 
 #. Item 'salve' description.
@@ -80,7 +80,7 @@ msgstr ""
 #. Item 'salve' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.salve.name"
-msgid "Salve"
+msgid "Item 3"
 msgstr ""
 
 #. Item 'warblade' description.
@@ -92,7 +92,7 @@ msgstr ""
 #. Item 'warblade' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.warblade.name"
-msgid "Warblade"
+msgid "Item 6"
 msgstr ""
 
 #. Item 'warding_clasp' description.
@@ -104,7 +104,7 @@ msgstr ""
 #. Item 'warding_clasp' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.warding_clasp.name"
-msgid "Warding Clasp"
+msgid "Item 5"
 msgstr ""
 
 #. Item 'whetstone' description.
@@ -116,7 +116,7 @@ msgstr ""
 #. Item 'whetstone' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.whetstone.name"
-msgid "Whetstone"
+msgid "Item 1"
 msgstr ""
 
 #. Skill 'boss_enemy_1' description. Keep these tokens unchanged: [Value + 2]
@@ -403,6 +403,18 @@ msgctxt "ui.display_change.title"
 msgid "DISPLAY CHANGE"
 msgstr ""
 
+#. Interface label. Keep these tokens unchanged: %s
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.button.tooltip"
+msgid "Inventory - %s\nThe squad's shared inventory. Placed items buff every ally."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.button.tooltip.unbound"
+msgid "Inventory\nThe squad's shared inventory. Placed items buff every ally."
+msgstr ""
+
 #. Interface label. Keep these tokens unchanged: %d
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.cells"
@@ -424,7 +436,7 @@ msgstr ""
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.craft.empty"
-msgid "No recipes yet - the bag has no finished item to build."
+msgid "No recipes yet - the inventory has no finished item to build."
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %s
@@ -448,7 +460,7 @@ msgstr ""
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.crafted.placed"
-msgid "placed in the bag"
+msgid "placed in the inventory"
 msgstr ""
 
 #. Interface label.
@@ -487,8 +499,8 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.inspect.empty"
 msgid ""
-"Point at an item - in the bag, the stash or the bench - to read what it does"
-"."
+"Point at an item - in the inventory, the stash or the bench - to read what i"
+"t does."
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %s
@@ -524,7 +536,7 @@ msgstr ""
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.section.bag"
-msgid "ACTIVE BAG"
+msgid "ACTIVE INVENTORY"
 msgstr ""
 
 #. Interface label.
@@ -614,7 +626,7 @@ msgstr ""
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.title"
-msgid "SHARED BAG"
+msgid "INVENTORY"
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %d

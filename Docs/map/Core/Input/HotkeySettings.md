@@ -18,7 +18,7 @@ Constants:
 - L30 `ACTION_CONVERT: String = "convert"`
 - L31 `ACTION_END_TURN: String = "end_turn"`
 - L32 `ACTION_SETTINGS: String = "settings"`
-- L35 `ACTION_BAG: String = "bag"` — The shared bag's own key. It sits with the turn actions rather than with the card slots, because it opens a window rather than picking anything: pressing it twi…
+- L35 `ACTION_BAG: String = "bag"` — The shared inventory's own key. It sits with the turn actions rather than with the card slots, because it opens a window rather than picking anything: pressing…
 - L36 `ACTION_CARD_1: String = "card_1"`
 - L37 `ACTION_CARD_2: String = "card_2"`
 - L38 `ACTION_CARD_3: String = "card_3"`

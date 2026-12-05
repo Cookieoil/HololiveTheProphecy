@@ -1,13 +1,14 @@
 class_name InventoryGridCanvas
 extends Control
-## The drawn half of the shared bag: one cell per grid square, one tile per occupied cell of every
-## placed item, and a green/red preview of where the item in hand would land.
+## The drawn half of the shared inventory: one cell per grid square, one tile per occupied cell of
+## every placed item, and a green/red preview of where the item in hand would land.
 ##
-## An item is drawn as its own cells rather than as the box around them, so an L, a T or a Z reads
-## as that shape and the gaps inside it stay free: a one-cell item can be tucked into the notch of
-## an L, which is the packing decision the whole window exists for. Every tile carries the input
-## it covers - a click on a tile picks that item up, a click on a bare cell drops the item in hand
-## - and the preview sits above both and ignores the pointer.
+## The cells are drawn tiles, not one flat backdrop, so an empty grid still reads as the places an
+## item can go. An item is drawn as its own cells rather than as the box around them, so an L, a T
+## or a Z reads as that shape and the gaps inside it stay free: a one-cell item can be tucked into
+## the notch of an L, which is the packing decision the whole window exists for. Every cell carries
+## the input it covers - a click on a tile picks that item up, a click on a bare cell drops the item
+## in hand - and the preview sits above both and ignores the pointer.
 ##
 ## View-only: it reads a `GridInventory` and emits what the player did. Nothing here mutates the
 ## bag, so the window stays the one place that decides what a click means.
@@ -30,8 +31,12 @@ signal rotate_requested()
 #region Constants
 const CELL_SIZE: float = 56.0
 const CELL_GAP: float = 3.0
-const CELL_BG: Color = Color(0.055, 0.065, 0.085, 1.0)
-const CELL_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)
+## A cell is its own tile one step above the well behind the grid, so an empty bag reads as a grid
+## of slots rather than as one dark void with items floating on it.
+const CELL_BG: Color = Color(0.095, 0.115, 0.150, 1.0)
+const CELL_BORDER: Color = Color(0.25, 0.31, 0.40, 1.0)
+const CELL_BORDER_WIDTH: int = 1
+const CELL_CORNER_RADIUS: int = 3
 const COMPONENT_BG: Color = Color(0.14, 0.20, 0.27, 1.0)
 const FINISHED_BG: Color = Color(0.26, 0.18, 0.33, 1.0)
 const ITEM_BORDER: Color = Color(0.45, 0.78, 0.95, 0.75)
@@ -143,19 +148,32 @@ func item_control(instance_id: int) -> Control:
 #endregion
 
 #region Private Methods
+# Each square is a panel rather than a flat rect: its fill and its own outline are what carry the
+# grid lines, so every slot is readable before anything is placed in it and the seams between two
+# cells read as the gutter the packing happens across.
 func _build_cells() -> void:
+	var box: StyleBoxFlat = _cell_box()
 	for y: int in inventory.height:
 		for x: int in inventory.width:
 			var cell: Vector2i = Vector2i(x, y)
-			var square: ColorRect = ColorRect.new()
+			var square: Panel = Panel.new()
 			square.name = "Cell_%d_%d" % [x, y]
-			square.color = CELL_BG
+			square.add_theme_stylebox_override("panel", box)
 			square.position = _cell_rect(cell).position
 			square.size = Vector2(CELL_SIZE, CELL_SIZE)
 			square.mouse_filter = Control.MOUSE_FILTER_STOP
 			square.gui_input.connect(_on_cell_input.bind(cell))
 			square.mouse_entered.connect(_on_cell_entered.bind(cell))
 			_cells.add_child(square)
+
+
+func _cell_box() -> StyleBoxFlat:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = CELL_BG
+	box.border_color = CELL_BORDER
+	box.set_border_width_all(CELL_BORDER_WIDTH)
+	box.set_corner_radius_all(CELL_CORNER_RADIUS)
+	return box
 
 
 func _build_items() -> void:

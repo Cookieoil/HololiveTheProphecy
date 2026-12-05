@@ -34,7 +34,7 @@ const SOURCE_TITLE: String = "CRAFTING (%d ready)"
 const KEY_ACTION: String = "ui.inventory.craft.action"
 const SOURCE_ACTION: String = "Craft"
 const KEY_EMPTY: String = "ui.inventory.craft.empty"
-const SOURCE_EMPTY: String = "No recipes yet - the bag has no finished item to build."
+const SOURCE_EMPTY: String = "No recipes yet - the inventory has no finished item to build."
 const KEY_BUILT_FROM: String = "ui.inventory.inspect.built_from"
 const SOURCE_BUILT_FROM: String = "Built from %s"
 #endregion
@@ -181,8 +181,10 @@ func _card_text(definition: ItemDefinition, missing: PackedStringArray) -> Contr
 	title.add_child(InventoryItemVisuals.label(
 		definition.display_name, NAME_FONT_SIZE, DebugMenuPopup.READOUT_COLOR
 	))
-	title.add_child(InventoryItemVisuals.badge(
-		InventoryItemVisuals.tier_text(definition), InventoryItemVisuals.TITLE_COLOR, SMALL_FONT_SIZE
+	title.add_child(InventoryItemVisuals.icon_badge(
+		InventoryItemVisuals.tier_art(definition),
+		InventoryItemVisuals.TITLE_COLOR,
+		InventoryItemVisuals.tier_text(definition)
 	))
 	text.add_child(title)
 	text.add_child(InventoryItemVisuals.wrapped_label(

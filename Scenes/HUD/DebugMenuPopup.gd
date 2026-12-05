@@ -439,12 +439,12 @@ func _build_resources_tab(tabs: TabContainer) -> void:
 	mod_row.add_child(_make_button("Dice -1", CMD_STEP_DICE, {"delta": -1}))
 	mod_row.add_child(_make_button("Dice +1", CMD_STEP_DICE, {"delta": 1}))
 
-	page.add_child(_make_section("Shared bag"))
+	page.add_child(_make_section("Inventory"))
 	var bag_row := _make_row()
 	page.add_child(bag_row)
-	bag_row.add_child(_make_button("+Whetstone", CMD_GRANT_ITEM, {"item_id": "whetstone"}))
-	bag_row.add_child(_make_button("+Banner", CMD_GRANT_ITEM, {"item_id": "banner"}))
-	bag_row.add_child(_make_button("+Warblade", CMD_GRANT_ITEM, {"item_id": "warblade"}))
+	bag_row.add_child(_make_button("+Item 1", CMD_GRANT_ITEM, {"item_id": "whetstone"}))
+	bag_row.add_child(_make_button("+Item 4", CMD_GRANT_ITEM, {"item_id": "banner"}))
+	bag_row.add_child(_make_button("+Item 6", CMD_GRANT_ITEM, {"item_id": "warblade"}))
 
 
 func _build_units_tab(tabs: TabContainer) -> void:

@@ -15,6 +15,6 @@ Public API:
 - L38-44 `static without_items(modifiers: Array[CombatModifier]) -> Array[CombatModifier]` — `modifiers` without the items it already carries, so a re-sync replaces the loadout instead of doubling every number the bag touches.
 
 Uses: CombatModifier, GridInventory, ItemDefinition, ItemModifier, PlacedItem
-Used by: Core/GameState.gd, GDTest/GridInventoryTest.gd
+Used by: Core/GameState.gd, GDTest/GridInventoryTest.gd, GDTest/HookPipelineParityTest.gd
 Loads: —
 

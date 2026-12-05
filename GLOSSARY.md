@@ -112,10 +112,10 @@ grants its modifiers to every ally, or *stashed*, where it grants nothing until 
 *Avoid*: equipped, active, benched.
 
 **Inventory Window** — the overlay (`Scenes/HUD/InventoryPopup.gd`) that shows the grid, the
-stash and the crafting bench; opened from the **Bag** button on the top bar or the bag key
-(**I** by default, rebindable on the Hotkeys page). Escape gives a held item back first and only
-closes the window when nothing is held.
-*Avoid*: backpack screen.
+stash and the crafting bench; opened from the **Inventory** button on the top bar or the inventory
+key (**I** by default, rebindable on the Hotkeys page). Escape gives a held item back first and
+only closes the window when nothing is held.
+*Avoid*: backpack screen, bag screen.
 
 ## Codebase
 

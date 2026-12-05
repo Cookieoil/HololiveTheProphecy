@@ -1,9 +1,9 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryPopup.gd` — `class_name InventoryPopup` extends `Control`
 
-`891` lines · [back to the map](../../../CODEBASE_MAP.md)
+`893` lines · [back to the map](../../../CODEBASE_MAP.md)
 
-> The shared bag window: the grid the squad is packing, the stash of items that do not fit yet, the inspector that explains whichever item the pointer is on, and…
+> The shared inventory window: the grid the squad is packing, the stash of items that do not fit yet, the inspector that explains whichever item the pointer is on…
 
 Sections: Signals · Constants · Public Variables · Private Variables · Lifecycle Methods · Public Methods · Private Methods · Signal Handlers
 
@@ -42,7 +42,7 @@ Constants:
 - L62 `CHIP_CELL: float = 7.0`
 - L63 `INSPECTOR_CELL: float = 11.0`
 - L67 `KEY_TITLE: String = "ui.inventory.title"` — Interface copy, from Data/Localization/ui_strings.json. The English source is the fallback until a translator fills the catalog in.
-- L68 `SOURCE_TITLE: String = "SHARED BAG"`
+- L68 `SOURCE_TITLE: String = "INVENTORY"`
 - L69 `KEY_HINT: String = "ui.inventory.hint"`
 - L70 `SOURCE_HINT: String`
 - L71 `KEY_IDLE: String = "ui.inventory.idle"`
@@ -50,7 +50,7 @@ Constants:
 - L73 `KEY_HOLDING: String = "ui.inventory.holding"`
 - L74 `SOURCE_HOLDING: String`
 - L75 `KEY_BAG: String = "ui.inventory.section.bag"`
-- L76 `SOURCE_BAG: String = "ACTIVE BAG"`
+- L76 `SOURCE_BAG: String = "ACTIVE INVENTORY"`
 - L77 `KEY_ROTATE: String = "ui.inventory.rotate"`
 - L78 `SOURCE_ROTATE: String = "Rotate"`
 - L79 `KEY_ROTATE_HINT: String = "ui.inventory.rotate.hint"`
@@ -150,29 +150,29 @@ Private:
 - L586-599 `_refresh_stash`
 - L602-622 `_stash_chip`
 - L625-653 `_refresh_inspector`
-- L656-665 `_refresh_badges`
-- L670-687 `_recipe_text`
-- L690-710 `_refresh_summary`
-- L713-721 `_refresh_cells`
-- L724-735 `_refresh_hint`
-- L738-742 `_set_inspected`
-- L745-759 `_hold`
-- L762-769 `_let_go`
-- L772-778 `_preview_at_pointer`
-- L781-783 `_apply_change`
-- L786-794 `_announce_craft`
-- L797-802 `_clear_children`
-- L807-808 `_on_close_pressed`
-- L811-815 `_on_backdrop_input`
-- L818-824 `_on_cell_pressed`
-- L827-829 `_on_cell_hovered`
-- L832-836 `_on_item_pressed`
-- L839-846 `_on_item_alt_pressed`
-- L849-858 `_on_stash_input`
-- L861-865 `_on_stash_chip_input`
-- L868-873 `_on_instance_hovered`
-- L876-877 `_on_item_hovered`
-- L880-889 `_on_craft_pressed`
+- L656-667 `_refresh_badges`
+- L672-689 `_recipe_text`
+- L692-712 `_refresh_summary`
+- L715-723 `_refresh_cells`
+- L726-737 `_refresh_hint`
+- L740-744 `_set_inspected`
+- L747-761 `_hold`
+- L764-771 `_let_go`
+- L774-780 `_preview_at_pointer`
+- L783-785 `_apply_change`
+- L788-796 `_announce_craft`
+- L799-804 `_clear_children`
+- L809-810 `_on_close_pressed`
+- L813-817 `_on_backdrop_input`
+- L820-826 `_on_cell_pressed`
+- L829-831 `_on_cell_hovered`
+- L834-838 `_on_item_pressed`
+- L841-848 `_on_item_alt_pressed`
+- L851-860 `_on_stash_input`
+- L863-867 `_on_stash_chip_input`
+- L870-875 `_on_instance_hovered`
+- L878-879 `_on_item_hovered`
+- L882-891 `_on_craft_pressed`
 
 Uses: AccessibilityProfile, DebugMenuPopup, GameState, HudOptionsChrome, InventoryBenchView, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition, ItemShapeIcon, PlacedItem
 Used by: GDTest/InventoryPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd

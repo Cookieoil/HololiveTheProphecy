@@ -127,6 +127,15 @@ func _bag_button(scene: Node) -> Button:
 
 func _bag(scene: BattleScene) -> InventoryPopup:
 	return scene.battle_overlay.inventory_panel.popup
+
+
+# The example kit ships in config.json, so a test that aims a click at a named cell starts from an
+# empty grid: the two items it grants would otherwise be sitting where the click lands.
+func _clear_bag(scene: BattleScene) -> GameState:
+	var state: GameState = scene.game_manager.state
+	state.inventory.clear()
+	state.sync_inventory_modifiers()
+	return state
 #endregion
 
 
@@ -186,7 +195,7 @@ func test_the_button_is_absent_when_the_flag_is_off() -> void:
 ## the run's numbers follow it - the bag is the only thing that changed.
 func test_an_item_can_be_picked_up_and_moved_to_another_cell() -> void:
 	var scene: BattleScene = await _open(true)
-	var state: GameState = scene.game_manager.state
+	var state: GameState = _clear_bag(scene)
 	var shard: PlacedItem = state.grant_item("whetstone")
 	assert_object(shard).is_not_null()
 	var popup: InventoryPopup = _bag(scene)
@@ -207,7 +216,7 @@ func test_an_item_can_be_picked_up_and_moved_to_another_cell() -> void:
 ## notch sits in, which a bounding-box item panel would have swallowed as "pick the L up again".
 func test_a_component_tucks_into_the_notch_of_an_l_shaped_item() -> void:
 	var scene: BattleScene = await _open(true)
-	var state: GameState = scene.game_manager.state
+	var state: GameState = _clear_bag(scene)
 	var clasp: PlacedItem = state.grant_item("warding_clasp")
 	assert_object(clasp).is_not_null()
 	var shard: PlacedItem = state.grant_item("whetstone")
@@ -233,7 +242,7 @@ func test_a_component_tucks_into_the_notch_of_an_l_shaped_item() -> void:
 ## own tiles have to stop taking the press, or the same click would only pick it up again.
 func test_a_held_item_can_be_rotated_and_dropped_on_its_own_cells() -> void:
 	var scene: BattleScene = await _open(true)
-	var state: GameState = scene.game_manager.state
+	var state: GameState = _clear_bag(scene)
 	var buckler: PlacedItem = state.grant_item("buckler")
 	assert_object(buckler).is_not_null()
 	assert_vector(buckler.origin).is_equal(Vector2i(0, 0))
@@ -258,7 +267,7 @@ func test_a_held_item_can_be_rotated_and_dropped_on_its_own_cells() -> void:
 ## picks it straight back up.
 func test_a_placed_item_can_be_stashed_from_the_tray() -> void:
 	var scene: BattleScene = await _open(true)
-	var state: GameState = scene.game_manager.state
+	var state: GameState = _clear_bag(scene)
 	var shard: PlacedItem = state.grant_item("whetstone")
 	assert_object(shard).is_not_null()
 	var popup: InventoryPopup = _bag(scene)
@@ -283,7 +292,7 @@ func test_a_placed_item_can_be_stashed_from_the_tray() -> void:
 ## real button in a real list.
 func test_a_recipe_is_crafted_from_the_bench() -> void:
 	var scene: BattleScene = await _open(true)
-	var state: GameState = scene.game_manager.state
+	var state: GameState = _clear_bag(scene)
 	state.grant_item("whetstone")
 	state.grant_item("whetstone")
 	state.grant_item("banner")
@@ -300,7 +309,7 @@ func test_a_recipe_is_crafted_from_the_bench() -> void:
 ## and hovering a stash chip moves the panel to that item.
 func test_hovering_an_item_fills_the_inspector() -> void:
 	var scene: BattleScene = await _open(true)
-	var state: GameState = scene.game_manager.state
+	var state: GameState = _clear_bag(scene)
 	var shard: PlacedItem = state.grant_item("whetstone")
 	var stashed: PlacedItem = state.inventory.stash_item(state.item_definition("salve"))
 	assert_object(stashed).is_not_null()
@@ -316,4 +325,78 @@ func test_hovering_an_item_fills_the_inspector() -> void:
 	_driver.hover_control(popup.stash_control(stashed.instance_id))
 	await _frames(2)
 	assert_str(popup.inspected_item_id()).is_equal("salve")
+
+
+## The shipped config grants an example kit, so a first run opens onto two items of different
+## shapes already packed: the grid, the shapes and the squad bonus are all on screen instead of an
+## empty bag nobody can test against.
+func test_a_shipped_battle_starts_with_the_example_kit() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = scene.game_manager.state
+	var carried: Array[String] = []
+	for instance: PlacedItem in state.inventory.placed:
+		carried.append(instance.item_id)
+	assert_int(carried.size()).is_equal(2)
+	assert_array(carried).contains(["whetstone", "warding_clasp"])
+	assert_int(state.inventory.stash.size()).is_equal(0)
+
+	var popup: InventoryPopup = _bag(scene)
+	await _click(_bag_button(scene))
+	await _frames(4)
+	var shard: PlacedItem = state.inventory.item_at(Vector2i(0, 0))
+	assert_object(shard).is_not_null()
+	if shard == null:
+		return
+	_driver.hover_control(popup.canvas.item_control(shard.instance_id))
+	await _frames(2)
+	assert_str(popup.inspected_item_id()).is_equal("whetstone")
+	assert_object(popup.canvas.item_control(shard.instance_id)).is_not_null()
+
+
+## The inventory wears the bar's one icon-button shape - a 28 px square with a glyph, no label and
+## a two-line tooltip - so it reads as a fourth action beside Convert, End Turn and Settings.
+func test_the_inventory_button_is_one_of_the_bar_icons() -> void:
+	var scene: BattleScene = await _open(true)
+	var button: Button = _bag_button(scene)
+	assert_object(button).is_not_null()
+	if button == null:
+		return
+	assert_str(button.text).is_empty()
+	assert_bool(button.icon != null).is_true()
+	assert_bool(button.expand_icon).is_true()
+	assert_vector(button.custom_minimum_size).is_equal(Vector2(28.0, 28.0))
+	# Two lines, because the hover slab draws the first as its title.
+	assert_bool(button.tooltip_text.contains("\n")).is_true()
+	assert_bool(button.tooltip_text.contains("Inventory")).is_true()
+
+
+## The tags the inspector draws are placeholder icons, not words: the pill's tooltip still names
+## the tier and the side, so the meaning survives the stand-in art.
+func test_the_inspector_tags_are_icons_with_the_name_in_the_tooltip() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = scene.game_manager.state
+	var clasp: PlacedItem = state.inventory.item_at(Vector2i(0, 0))
+	if clasp == null:
+		clasp = state.grant_item("warding_clasp")
+	assert_object(clasp).is_not_null()
+	if clasp == null:
+		return
+	var popup: InventoryPopup = _bag(scene)
+	await _click(_bag_button(scene))
+	await _frames(4)
+	_driver.hover_control(popup.canvas.item_control(clasp.instance_id))
+	await _frames(2)
+
+	var tags: Array[Node] = popup.find_children(
+		InventoryItemVisuals.TAG_ICON_NAME, "TextureRect", true, false
+	)
+	assert_int(tags.size()).is_greater(1)
+	var tips: Array[String] = []
+	for node: Node in tags:
+		var icon: TextureRect = node as TextureRect
+		assert_bool(icon.texture != null).is_true()
+		var pill: Control = icon.get_parent_control() as Control
+		if pill != null:
+			tips.append(pill.tooltip_text)
+	assert_array(tips).contains(["Component", "Allies"])
 #endregion

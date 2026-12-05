@@ -1,10 +1,10 @@
 class_name InventoryPopup
 extends Control
-## The shared bag window: the grid the squad is packing, the stash of items that do not fit yet,
-## the inspector that explains whichever item the pointer is on, and the crafting bench.
+## The shared inventory window: the grid the squad is packing, the stash of items that do not fit
+## yet, the inspector that explains whichever item the pointer is on, and the crafting bench.
 ##
-## The layout follows the decision. Two panels side by side: the bag column on the left holds the
-## grid (what the squad actually gets) over the stash (what is being wasted until it fits); the
+## The layout follows the decision. Two panels side by side: the inventory column on the left holds
+## the grid (what the squad actually gets) over the stash (what is being wasted until it fits); the
 ## detail column on the right holds the inspector (what the item under the pointer is worth) over
 ## the bench (what the parts on hand already pay for). A footer states the bonus the placed items
 ## add and the penalty they add to the enemy side, so a stashed item can never look like it works.
@@ -65,7 +65,7 @@ const INSPECTOR_CELL: float = 11.0
 ## Interface copy, from Data/Localization/ui_strings.json. The English source is the fallback
 ## until a translator fills the catalog in.
 const KEY_TITLE: String = "ui.inventory.title"
-const SOURCE_TITLE: String = "SHARED BAG"
+const SOURCE_TITLE: String = "INVENTORY"
 const KEY_HINT: String = "ui.inventory.hint"
 const SOURCE_HINT: String = "Placed items buff every ally. Stashed items grant nothing until they fit."
 const KEY_IDLE: String = "ui.inventory.idle"
@@ -73,7 +73,7 @@ const SOURCE_IDLE: String = "Click an item to pick it up, or craft one below."
 const KEY_HOLDING: String = "ui.inventory.holding"
 const SOURCE_HOLDING: String = "Holding %s - click a cell to place it, right click or R to rotate, Escape to let go."
 const KEY_BAG: String = "ui.inventory.section.bag"
-const SOURCE_BAG: String = "ACTIVE BAG"
+const SOURCE_BAG: String = "ACTIVE INVENTORY"
 const KEY_ROTATE: String = "ui.inventory.rotate"
 const SOURCE_ROTATE: String = "Rotate"
 const KEY_ROTATE_HINT: String = "ui.inventory.rotate.hint"
@@ -87,7 +87,7 @@ const SOURCE_STASH_HINT: String = "Click an item to pick it up"
 const KEY_INSPECT: String = "ui.inventory.section.inspect"
 const SOURCE_INSPECT: String = "ITEM"
 const KEY_INSPECT_EMPTY: String = "ui.inventory.inspect.empty"
-const SOURCE_INSPECT_EMPTY: String = "Point at an item - in the bag, the stash or the bench - to read what it does."
+const SOURCE_INSPECT_EMPTY: String = "Point at an item - in the inventory, the stash or the bench - to read what it does."
 const KEY_BUILT_FROM: String = "ui.inventory.inspect.built_from"
 const SOURCE_BUILT_FROM: String = "Built from %s"
 const KEY_USED_IN: String = "ui.inventory.inspect.used_in"
@@ -655,13 +655,15 @@ func _refresh_inspector() -> void:
 
 func _refresh_badges(definition: ItemDefinition) -> void:
 	_clear_children(_inspector_badges)
-	_inspector_badges.add_child(InventoryItemVisuals.badge(
-		InventoryItemVisuals.tier_text(definition), InventoryItemVisuals.TITLE_COLOR, SMALL_FONT_SIZE
+	_inspector_badges.add_child(InventoryItemVisuals.icon_badge(
+		InventoryItemVisuals.tier_art(definition),
+		InventoryItemVisuals.TITLE_COLOR,
+		InventoryItemVisuals.tier_text(definition)
 	))
-	_inspector_badges.add_child(InventoryItemVisuals.badge(
-		InventoryItemVisuals.scope_text(definition),
+	_inspector_badges.add_child(InventoryItemVisuals.icon_badge(
+		InventoryItemVisuals.scope_art(definition),
 		InventoryItemVisuals.scope_color(definition),
-		SMALL_FONT_SIZE
+		InventoryItemVisuals.scope_text(definition)
 	))
 
 

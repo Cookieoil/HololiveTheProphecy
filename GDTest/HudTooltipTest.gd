@@ -38,6 +38,11 @@ const TOOLTIP_WIDGETS: Array[String] = [
 	"HUD/TopBar/Margin/HBox/RightGroup/EndTurnButton",
 	"HUD/TopBar/Margin/HBox/RightGroup/SettingsButton",
 ]
+## The bar's icon-only action buttons, in bar order. The inventory is built by
+## `Scenes/BattleScene/InventoryBinding.gd` rather than the scene, and it wears the same square.
+const ICON_BUTTONS: Array[String] = [
+	InventoryBinding.BUTTON_NAME, "ConvertButton", "EndTurnButton", "SettingsButton",
+]
 
 
 # Builds the tooltip content for one payload and hands it to the test tree, so the
@@ -343,7 +348,7 @@ func test_action_buttons_are_labelless_icons() -> void:
 	if scene == null:
 		return
 
-	for button_name: String in ["ConvertButton", "EndTurnButton", "SettingsButton"]:
+	for button_name: String in ICON_BUTTONS:
 		var path: String = "HUD/TopBar/Margin/HBox/RightGroup/%s" % button_name
 		var button: Button = scene.get_node_or_null(path) as Button
 		assert_object(button).is_not_null()
@@ -370,7 +375,7 @@ func test_action_buttons_light_up_on_hover() -> void:
 	if scene == null:
 		return
 
-	for button_name: String in ["ConvertButton", "EndTurnButton", "SettingsButton"]:
+	for button_name: String in ICON_BUTTONS:
 		var path: String = "HUD/TopBar/Margin/HBox/RightGroup/%s" % button_name
 		var button: Button = scene.get_node_or_null(path) as Button
 		assert_object(button).is_not_null()
