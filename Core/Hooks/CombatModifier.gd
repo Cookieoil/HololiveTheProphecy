@@ -1,11 +1,11 @@
 class_name CombatModifier
 extends RefCounted
 ## Base class for anything that changes how a combat number resolves, or reacts to a combat
-## event: a status, a unit passive, a turn buff, a relic, a card.
+## event: a status, a unit passive, a turn buff, an inventory item, a card.
 ##
 ## Extend it, override the stages you care about, and the pipeline calls you. The effect code
 ## (`Skills/EffectBlock.gd`) and the turn machine (`Managers/GameManager.gd`) never learn a
-## modifier's name, which is what stops the damage code from growing one branch per relic.
+## modifier's name, which is what stops the damage code from growing one branch per item.
 ##
 ## Two halves:
 ## - the *query* half (`modify_flat` / `modify_multiplier` / `modify_final`) changes a
@@ -14,18 +14,18 @@ extends RefCounted
 ##   the lines it wants logged into `HookEvent.records`.
 ##
 ## Ordering is fixed rather than incidental: the layer first (a card's own effect before a
-## status before a relic), then `priority` for a deliberate tie-break, then the owner's board
+## status before an item), then `priority` for a deliberate tie-break, then the owner's board
 ## slot, then the order the pipeline collected them in. Two runs of the same seed therefore
 ## resolve the same number the same way.
 
 #region Enums
-## What a modifier is, for the log line and for a future relic bar. It does not decide the
+## What a modifier is, for the log line and for the inventory window. It does not decide the
 ## resolution order - `layer()` does, and a subclass may override it.
 enum SourceKind {
 	STATUS,
 	PASSIVE,
 	TURN_BUFF,
-	RELIC,
+	ITEM,
 	CARD,
 }
 #endregion
@@ -36,13 +36,13 @@ const LAYER_CARD: int = 0
 const LAYER_STATUS: int = 1
 const LAYER_PASSIVE: int = 2
 const LAYER_TURN_BUFF: int = 3
-const LAYER_RELIC: int = 4
+const LAYER_ITEM: int = 4
 ## The owner slot a run-level modifier sorts under: allies are 0-2, enemies 10-12.
 const OWNERLESS_SLOT: int = 20
 #endregion
 
 #region Public Variables
-## A stable name for the log and the trace - a status id, a relic id, a card id. Never the
+## A stable name for the log and the trace - a status id, an item id, a card id. Never the
 ## display name, which localization rewrites.
 var source_id: String = ""
 var source_kind: int = SourceKind.PASSIVE
@@ -57,7 +57,7 @@ var order: int = 0
 #endregion
 
 #region Public Methods
-## The resolution layer. Defaults to the passive band; a status adapter or a relic says
+## The resolution layer. Defaults to the passive band; a status adapter or an item says
 ## otherwise.
 func layer() -> int:
 	return LAYER_PASSIVE

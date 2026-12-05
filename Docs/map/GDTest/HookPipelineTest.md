@@ -6,14 +6,14 @@
 > Locks the modifier pipeline in `Core/Hooks/`: the number it has to return unchanged when nothing is installed, the three-pass order, the deterministic sort behi…
 
 Sections: Fixtures · Helpers · The identity the pipeline has to be · The three passes · Deterministic order · Statuses as modifiers · A unit's value modifier feeds the dice · The reactive half · (+2 more)
-- L11 `class FlatRelic extends CombatModifier` (members are not indexed)
-- L27 `class CardValueRelic extends CombatModifier` (members are not indexed)
-- L43 `class ScaleRelic extends CombatModifier` (members are not indexed)
-- L59 `class CapRelic extends CombatModifier` (members are not indexed)
+- L11 `class FlatItem extends CombatModifier` (members are not indexed)
+- L27 `class CardValueItem extends CombatModifier` (members are not indexed)
+- L43 `class ScaleItem extends CombatModifier` (members are not indexed)
+- L59 `class CapItem extends CombatModifier` (members are not indexed)
 - L75 `class OrderProbe extends CombatModifier` (members are not indexed)
-- L99 `class RecursiveRelic extends CombatModifier` (members are not indexed)
-- L114 `class KillerRelic extends CombatModifier` (members are not indexed)
-- L133 `class WitnessRelic extends CombatModifier` (members are not indexed)
+- L99 `class RecursiveItem extends CombatModifier` (members are not indexed)
+- L114 `class KillerItem extends CombatModifier` (members are not indexed)
+- L133 `class WitnessItem extends CombatModifier` (members are not indexed)
 
 Public API:
 - L175-183 `test_with_nothing_installed_every_number_comes_back_unchanged() -> void`
@@ -35,7 +35,7 @@ Public API:
 - L349-363 `test_observers_are_snapshotted_so_a_death_cannot_disturb_them() -> void`
 - L366-372 `test_a_hook_chain_is_bounded() -> void`
 - L375-387 `test_the_hook_payload_matches_the_event() -> void`
-- L391-399 `test_a_relic_changes_a_played_skills_damage() -> void`
+- L391-399 `test_an_item_changes_a_played_skills_damage() -> void`
 - L402-410 `test_the_same_skill_is_untouched_with_the_flag_off() -> void`
 - L437-448 `test_a_card_value_modifier_reaches_the_tooltip_and_the_skill() -> void`
 - L451-462 `test_the_card_value_is_untouched_with_the_flag_off() -> void`

@@ -61,6 +61,7 @@ const CMD_CLEAR_WAVE: String = "clear_wave"               # {}
 const CMD_SHOW_VICTORY: String = "show_victory"           # {}
 const CMD_SHOW_DEFEAT: String = "show_defeat"             # {}
 const CMD_SET_FLAG: String = "set_flag"                   # { name: String, enabled: int }
+const CMD_GRANT_ITEM: String = "grant_item"
 ## Window and display tools. Sent on `display_tool_requested`, not on
 ## `debug_command_requested`, because they move the window rather than the battle.
 ## Payloads: next monitor `{}`, portrait test `{}`, reset window `{}`, oversampling
@@ -437,6 +438,13 @@ func _build_resources_tab(tabs: TabContainer) -> void:
 	mod_row.add_child(_make_button("Next skill +5", CMD_GRANT_NEXT_BONUS, {"amount": 5}))
 	mod_row.add_child(_make_button("Dice -1", CMD_STEP_DICE, {"delta": -1}))
 	mod_row.add_child(_make_button("Dice +1", CMD_STEP_DICE, {"delta": 1}))
+
+	page.add_child(_make_section("Shared bag"))
+	var bag_row := _make_row()
+	page.add_child(bag_row)
+	bag_row.add_child(_make_button("+Whetstone", CMD_GRANT_ITEM, {"item_id": "whetstone"}))
+	bag_row.add_child(_make_button("+Banner", CMD_GRANT_ITEM, {"item_id": "banner"}))
+	bag_row.add_child(_make_button("+Warblade", CMD_GRANT_ITEM, {"item_id": "warblade"}))
 
 
 func _build_units_tab(tabs: TabContainer) -> void:

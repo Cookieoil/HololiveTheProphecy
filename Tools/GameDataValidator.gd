@@ -64,6 +64,9 @@ var allies: Dictionary = {}
 var enemies: Dictionary = {}
 var waves: Dictionary = {}
 var config: Dictionary = {}
+## Item definitions (items.json) as parsed, so a recipe and a starting grant can be checked
+## against them.
+var items: Dictionary = {}
 #endregion
 
 
@@ -108,6 +111,7 @@ func validate(bundle: Dictionary) -> Dictionary:
 	enemies = as_dict(bundle.get("enemies", {}))
 	waves = as_dict(bundle.get("waves", {}))
 	config = as_dict(bundle.get("config", {}))
+	items = as_dict(bundle.get("items", {}))
 	_validate_skills(skills)
 	_validate_units(allies, "allies.json", false, _ally_ids)
 	_validate_units(enemies, "enemies.json", true, _enemy_ids)
@@ -115,6 +119,7 @@ func validate(bundle: Dictionary) -> Dictionary:
 	_validate_skill_usage()
 	_validate_waves(waves)
 	_validate_config(config)
+	_validate_items(items)
 	return {"errors": errors.duplicate(), "warnings": warnings.duplicate()}
 
 
@@ -867,4 +872,13 @@ func _validate_config_allies(config_json: Dictionary) -> void:
 			else:
 				fail("%s: references unknown unit '%s'" % [context, ally_id])
 
+
+# The inventory chapter lives in Tools/ItemRules.gd - its own file because this class is at its
+# size ceiling, and because a rule about a recipe belongs next to the vocabulary it checks.
+func _validate_items(items_json: Dictionary) -> void:
+	var report: Dictionary = ItemRules.check(items_json, config)
+	for raw_message: Variant in as_array(report.get("errors", [])):
+		fail(str(raw_message))
+	for raw_message: Variant in as_array(report.get("warnings", [])):
+		warn(str(raw_message))
 #endregion

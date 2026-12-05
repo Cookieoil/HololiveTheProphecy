@@ -212,6 +212,12 @@ def extract_sources(
              f"Skill '{skill_id}' description shown once the card is merged.", _rel(skills, base))
     waves = data / "waves.json"
     entries += _wave_entries(_read_object(waves), _rel(waves, base))
+    items = data / "items.json"
+    for item_id, item in _sorted_items(_read_object(items)):
+        _add(entries, f"item.{item_id}.name", item.get("display_name"),
+             f"Item '{item_id}' name shown on its card.", _rel(items, base))
+        _add(entries, f"item.{item_id}.desc", item.get("description"),
+             f"Item '{item_id}' description.", _rel(items, base))
     entries += _ui_entries(ui_strings_path, base)
     return sorted(entries, key=lambda entry: entry["key"])
 

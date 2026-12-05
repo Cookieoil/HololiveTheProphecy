@@ -33,10 +33,10 @@ Public API:
 - L69-72 `static on_card_merged(state: GameState, merged: Card) -> HookEvent` — Two cards became one. `merged` is the card that survives.
 - L76-80 `static on_ultimate_cast(state: GameState, ultimate: SkillData, caster: Unit) -> HookEvent` — An Ultimate finished resolving.
 - L84-85 `static on_player_phase_end(state: GameState) -> HookEvent` — The player phase is over, before the played cards are discarded.
-- L90-93 `static on_round_end(state: GameState, turn_number: int = 0) -> HookEvent` — Every status ticked. This runs after the tick rather than owning it, so a status keeps ticking the way it always has and a relic merely observes.
+- L90-93 `static on_round_end(state: GameState, turn_number: int = 0) -> HookEvent` — Every status ticked. This runs after the tick rather than owning it, so a status keeps ticking the way it always has and an item merely observes.
 - L97-100 `static on_wave_start(state: GameState, wave_index: int) -> HookEvent` — A wave spawned. `wave_index` is 0-based.
 - L104-108 `static on_unit_died(state: GameState, unit: Unit, source: Unit = null) -> HookEvent` — A unit died. `source` is whatever dealt the blow; null when nothing owned it.
-- L113-116 `note(source_id: String, text: String) -> void` — Records one line for the caller to print. `source_id` names the modifier that wrote it, so a log can say which relic paid out.
+- L113-116 `note(source_id: String, text: String) -> void` — Records one line for the caller to print. `source_id` names the modifier that wrote it, so a log can say which item paid out.
 
 Private:
 - L47-49 `_init`

@@ -48,6 +48,6 @@ Private:
 - L55-59 `_init`
 
 Uses: Card, GameState, Unit
-Used by: Core/EnemyIntent.gd, Core/GameState.gd, Core/Hooks/CombatModifier.gd, Core/Hooks/HookPipeline.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Hooks/UnitValueModifier.gd, GDTest/HookPipelineTest.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd, Skills/EffectBlock.gd, Skills/SkillPreviewFormatter.gd
+Used by: Core/EnemyIntent.gd, Core/GameState.gd, Core/Hooks/CombatModifier.gd, Core/Hooks/HookPipeline.gd, Core/Hooks/ItemModifier.gd, Core/Hooks/ModifierKeys.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Hooks/UnitValueModifier.gd, GDTest/GridInventoryTest.gd, GDTest/HookPipelineTest.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd, Skills/EffectBlock.gd, Skills/SkillPreviewFormatter.gd
 Loads: —
 

@@ -73,10 +73,16 @@ var _flag_overrides: Dictionary = {}
 ## rather than by the manager because the board is what it composes from, so the modifier list
 ## can never describe a board that has moved on. See Core/Hooks/HookPipeline.gd.
 var hooks: HookPipeline = HookPipeline.new()
-## Run-level modifiers: relics, turn buffs, anything that belongs to the run rather than to a
-## unit. A unit's own modifiers - its statuses, its value modifier - are collected from the
+## Run-level modifiers: inventory items, turn buffs, anything that belongs to the run rather than
+## to a unit. A unit's own modifiers - its statuses, its value modifier - are collected from the
 ## board on every evaluation, so they need no entry here.
 var modifiers: Array[CombatModifier] = []
+
+## The squad's shared bag. Everything *placed* in it changes every ally's numbers and a stash
+## entry changes nothing, so what the squad gets is decided by what the player packed in. See
+## Core/Inventory/GridInventory.gd.
+var inventory: GridInventory = GridInventory.new()
+var _item_definitions: Dictionary = {}
 
 
 ## Seeds the run's generator. Call before the deck is built.
@@ -606,9 +612,81 @@ func apply_config(config: Dictionary) -> void:
 
 	# Keep the registry and the overrides so the tester tools can re-resolve mid-run
 	# through the same code path a setup-time resolve uses.
-	_flag_definitions = _definitions_from(config)
-	_flag_overrides = _overrides_from(config)
+	_flag_definitions = _dict_from(config, "flag_definitions")
+	_flag_overrides = _dict_from(config, "flag_overrides")
 	refresh_flags()
+
+	inventory.resize(
+		_coerce_int(config.get("inventory_width", GridInventory.DEFAULT_WIDTH), GridInventory.DEFAULT_WIDTH),
+		_coerce_int(config.get("inventory_height", GridInventory.DEFAULT_HEIGHT), GridInventory.DEFAULT_HEIGHT)
+	)
+	inventory.clear()
+	_item_definitions = _dict_from(config, "item_definitions")
+	for raw_id: Variant in _array_from(config, "starting_items"):
+		grant_item(str(raw_id))
+	sync_inventory_modifiers()
+
+
+## Rebuilds the run-level item modifiers from the bag's grid. Call it after anything moves an
+## item: the pipeline reads `modifiers` on every evaluation and caches nothing, so a bonus
+## reaches the very next number resolved and a tooltip preview shows the same one.
+func sync_inventory_modifiers() -> void:
+	modifiers = InventoryLoadout.without_items(modifiers)
+	if not FeatureFlags.is_active(flags, InventoryLoadout.FLAG):
+		return
+	modifiers.append_array(InventoryLoadout.build(inventory, _item_definitions))
+
+
+## Gives the run one item, placing it in the first free spot and stashing it when the bag is
+## full. Returns the instance, or null when the id names no item the run was loaded with.
+func grant_item(item_id: String) -> PlacedItem:
+	var definition: ItemDefinition = item_definition(item_id)
+	if definition == null:
+		return null
+	var instance: PlacedItem = inventory.place_first_fit(definition)
+	if instance == null:
+		instance = inventory.stash_item(definition)
+	sync_inventory_modifiers()
+	return instance
+
+
+## The item definitions this run was loaded with, keyed by item id.
+func item_definitions() -> Dictionary:
+	return _item_definitions
+
+
+## One item definition by id, or null when the run has no such item.
+func item_definition(item_id: String) -> ItemDefinition:
+	return ItemDefinition.find(_item_definitions, item_id)
+
+
+## Moves one instance to `cell`, turned `rotation`, and re-syncs the bag's modifiers. False when
+## the footprint does not fit there, so a refused drop can never lose an item.
+func move_inventory_item(instance_id: int, cell: Vector2i, rotation: int) -> bool:
+	if not inventory.move_instance(instance_id, cell, rotation):
+		return false
+	sync_inventory_modifiers()
+	return true
+
+
+## Hands a placed instance back to the stash, where it grants nothing. False when there was no
+## such placed instance.
+func stash_inventory_item(instance_id: int) -> bool:
+	if inventory.unplace(instance_id) == null:
+		return false
+	sync_inventory_modifiers()
+	return true
+
+
+## Crafts one recipe out of the bag and returns the instance it built, or null when the components
+## are not all there. The finished item lands where its first component sat, takes the first free
+## spot if it cannot, and goes to the stash when the bag is full.
+func craft_inventory_item(recipe_id: String) -> PlacedItem:
+	var crafted: PlacedItem = inventory.craft(recipe_id, _item_definitions)
+	if crafted == null:
+		return null
+	sync_inventory_modifiers()
+	return crafted
 
 
 ## The run seed: an explicit `seed` in the config (so a specific battle can be
@@ -677,20 +755,20 @@ func _config_int_list(config: Dictionary, key: String) -> Array[int]:
 	return parsed
 
 
-func _definitions_from(config: Dictionary) -> Dictionary:
-	var raw: Variant = config.get("flag_definitions", {})
+func _dict_from(config: Dictionary, key: String) -> Dictionary:
+	var raw: Variant = config.get(key, {})
 	if raw is Dictionary:
-		var definitions: Dictionary = raw
-		return definitions
+		var found: Dictionary = raw
+		return found
 	return {}
 
 
-func _overrides_from(config: Dictionary) -> Dictionary:
-	var raw: Variant = config.get("flag_overrides", {})
-	if raw is Dictionary:
-		var overrides: Dictionary = raw
-		return overrides
-	return {}
+func _array_from(config: Dictionary, key: String) -> Array:
+	var raw: Variant = config.get(key, [])
+	if raw is Array:
+		var found: Array = raw
+		return found
+	return []
 
 
 ## Re-resolves `flags` from the stored registry and overrides. `apply_config` calls it,

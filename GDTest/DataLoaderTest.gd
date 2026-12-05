@@ -58,7 +58,7 @@ func _units() -> Dictionary:
 
 func _build(config_json: Dictionary, units: Dictionary = {}) -> Dictionary:
 	DataLoader.reload()
-	return DataLoader._build_config(config_json, units)
+	return DataLoader._build_config(config_json, units, {})
 
 
 # Every diagnostic building `config_json` produced, as one string so a failure shows

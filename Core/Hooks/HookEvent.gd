@@ -86,7 +86,7 @@ static func on_player_phase_end(state: GameState) -> HookEvent:
 
 
 ## Every status ticked. This runs after the tick rather than owning it, so a status keeps
-## ticking the way it always has and a relic merely observes.
+## ticking the way it always has and an item merely observes.
 static func on_round_end(state: GameState, turn_number: int = 0) -> HookEvent:
 	var event: HookEvent = HookEvent.new(ROUND_END, state)
 	event.amount = turn_number
@@ -109,7 +109,7 @@ static func on_unit_died(state: GameState, unit: Unit, source: Unit = null) -> H
 
 
 ## Records one line for the caller to print. `source_id` names the modifier that wrote it,
-## so a log can say which relic paid out.
+## so a log can say which item paid out.
 func note(source_id: String, text: String) -> void:
 	if text.strip_edges().is_empty():
 		return

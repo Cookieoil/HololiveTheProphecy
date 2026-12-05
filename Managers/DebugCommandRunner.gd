@@ -159,6 +159,8 @@ func _apply_loop_command(command: String, args: Dictionary, state: GameState, ui
 			log_line(ui, "Previewing the Defeat cutscene.")
 		"set_flag":
 			log_line(ui, state.debug_set_flag(args))
+		"grant_item":
+			_grant_item(state, ui, args)
 		_:
 			return false
 	return true
@@ -172,6 +174,19 @@ func log_line(ui: GameUI, message: String) -> void:
 
 
 #region Private Methods
+# Grants one item from items.json into the squad's shared bag. The instance goes to the first free
+# spot and falls back to the stash when the bag is full, so a tester can grant past the capacity
+# and watch the packing problem appear.
+func _grant_item(state: GameState, ui: GameUI, args: Dictionary) -> void:
+	var item_id: String = str(args.get("item_id", "")).strip_edges()
+	var instance: PlacedItem = state.grant_item(item_id)
+	if instance == null:
+		log_line(ui, "Unknown item '%s'." % item_id)
+		return
+	var where: String = "the bag" if instance.is_placed() else "the stash (the bag is full)"
+	log_line(ui, "Granted %s into %s." % [item_id, where])
+
+
 func _to_int(value: Variant, fallback: int) -> int:
 	if value is int:
 		var int_value: int = value

@@ -1,0 +1,82 @@
+{
+	"whetstone": {
+		"display_name": "Whetstone",
+		"description": "Each ally's skills deal 1 more damage.",
+		"tier": "component",
+		"cost": 300,
+		"shape": ["X"],
+		"damage_dealt_flat": 1
+	},
+	"buckler": {
+		"display_name": "Buckler",
+		"description": "Shields your allies grant are 1 stronger.",
+		"tier": "component",
+		"cost": 300,
+		"shape": ["X", "X"],
+		"shield_flat": 1
+	},
+	"salve": {
+		"display_name": "Salve",
+		"description": "Each ally is healed for 1 more.",
+		"tier": "component",
+		"cost": 300,
+		"shape": ["X"],
+		"heal_flat": 1
+	},
+	"banner": {
+		"display_name": "Banner",
+		"description": "Each ally's skills deal 10% more damage.",
+		"tier": "component",
+		"cost": 450,
+		"shape": ["X", "X", "X"],
+		"damage_dealt_multiplier": 1.1
+	},
+	"warding_clasp": {
+		"display_name": "Warding Clasp",
+		"description": "Each ally takes 5% less damage.",
+		"tier": "component",
+		"cost": 450,
+		"shape": ["X.", "XX"],
+		"damage_taken_multiplier": 0.95
+	},
+	"warblade": {
+		"display_name": "Warblade",
+		"description": "Each ally's skills deal 4 more damage, and 15% more again.",
+		"tier": "finished",
+		"cost": 700,
+		"shape": ["XX", "X.", ".X"],
+		"recipe": ["whetstone", "whetstone", "banner"],
+		"damage_dealt_flat": 4,
+		"damage_dealt_multiplier": 1.15
+	},
+	"bulwark": {
+		"display_name": "Bulwark",
+		"description": "Shields your allies grant are 50% stronger, and each ally takes 10% less damage.",
+		"tier": "finished",
+		"cost": 700,
+		"shape": ["XX", "XX"],
+		"recipe": ["buckler", "buckler", "warding_clasp"],
+		"shield_multiplier": 1.5,
+		"damage_taken_multiplier": 0.9
+	},
+	"choir": {
+		"display_name": "Choir",
+		"description": "Each ally is healed for 3 more, and 40% more again.",
+		"tier": "finished",
+		"cost": 650,
+		"shape": ["XXX", ".X."],
+		"recipe": ["salve", "salve", "banner"],
+		"heal_flat": 3,
+		"heal_multiplier": 1.4
+	},
+	"hollow_idol": {
+		"display_name": "Hollow Idol",
+		"description": "Every enemy deals 15% less damage.",
+		"tier": "finished",
+		"cost": 900,
+		"scope": "enemies",
+		"shape": ["XX", "XX"],
+		"recipe": ["banner", "whetstone", "buckler"],
+		"damage_dealt_multiplier": 0.85
+	}
+}

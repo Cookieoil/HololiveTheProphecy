@@ -18,6 +18,7 @@ const ENEMIES_PATH: String = "res://Data/json/enemies.json"
 const WAVES_PATH: String = "res://Data/json/waves.json"
 const CONFIG_PATH: String = "res://Data/json/config.json"
 const FLAGS_PATH: String = "res://Data/json/features.json"
+const ITEMS_PATH: String = "res://Data/json/items.json"
 
 const DEFAULT_MAX_MOXIE: int = 20
 const DEFAULT_MAX_HP: int = 10
@@ -116,7 +117,8 @@ static func load_database() -> GameDatabase:
 	database.units.merge(database.allies, true)
 	database.units.merge(database.enemies, true)
 	database.waves = _build_waves(_read_json_object(WAVES_PATH), database.units)
-	database.config = _build_config(_read_json_object(CONFIG_PATH), database.units)
+	database.items = _build_items(_read_json_object(ITEMS_PATH))
+	database.config = _build_config(_read_json_object(CONFIG_PATH), database.units, database.items)
 	database.flags = _build_flags(_read_json_object(FLAGS_PATH))
 	database.balance_hash = _compute_balance_hash()
 	if database.skills.is_empty():
@@ -169,12 +171,12 @@ static func _read_json_object(path: String) -> Dictionary:
 	return data
 
 
-# Deterministic SHA-256 over the five JSON data files, in a fixed order, so the
+# Deterministic SHA-256 over the six JSON data files, in a fixed order, so the
 # same balance numbers always produce the same hash on every machine. The raw
 # file text is hashed: any edit to a number, key or order changes the hash.
 static func _compute_balance_hash() -> String:
 	var parts: PackedStringArray = PackedStringArray()
-	for path: String in [SKILLS_PATH, ALLIES_PATH, ENEMIES_PATH, WAVES_PATH, CONFIG_PATH]:
+	for path: String in [SKILLS_PATH, ALLIES_PATH, ENEMIES_PATH, WAVES_PATH, CONFIG_PATH, ITEMS_PATH]:
 		parts.append(path)
 		parts.append(_read_text(path))
 	return ("\n".join(parts)).sha256_text()
@@ -467,6 +469,21 @@ static func _clone_unit(original: UnitData) -> UnitData:
 	clone.max_moxie = original.max_moxie
 	clone.is_enemy = original.is_enemy
 	return clone
+static func _build_items(items_json: Dictionary) -> Dictionary:
+	var items: Dictionary = {}
+	if items_json.is_empty():
+		_errors.append("[DataLoader] items.json is empty (the shared bag has nothing to hold)")
+		return items
+	for item_id: String in items_json:
+		var entry_raw: Variant = items_json[item_id]
+		if not (entry_raw is Dictionary):
+			_errors.append("[DataLoader] items.json '%s' is not an object" % item_id)
+			continue
+		var entry: Dictionary = entry_raw
+		items[item_id] = ItemDefinition.from_data(item_id, entry)
+	return items
+
+
 # Normalises res://Data/json/features.json through Core/FeatureFlags.gd and surfaces
 # its problems through get_errors(), so a malformed flag fails the data gate instead
 # of silently reading as off.
@@ -487,7 +504,7 @@ static func _build_flags(raw: Dictionary) -> Dictionary:
 # The runtime config, built section by section - each helper owns its own diagnostics - and
 # keeping any key the loader does not know, so a setting can reach the game before the code
 # that reads it exists.
-static func _build_config(config_json: Dictionary, units: Dictionary) -> Dictionary:
+static func _build_config(config_json: Dictionary, units: Dictionary, items: Dictionary) -> Dictionary:
 	if config_json.is_empty():
 		_errors.append("[DataLoader] config.json is empty")
 		return {}
@@ -499,6 +516,7 @@ static func _build_config(config_json: Dictionary, units: Dictionary) -> Diction
 		"dice_progression": _build_dice_progression(config_json),
 		"allies": _build_config_allies(config_json, units),
 		"wave_transition_mode": _get_string(config_json, "wave_transition_mode", "full_turn"),
+		"item_definitions": items,
 	}
 	# Keep unknown keys so new settings work without touching the loader.
 	for key: String in config_json:

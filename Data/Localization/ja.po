@@ -9,6 +9,116 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#. Item 'banner' description.
+#: Data/json/items.json
+msgctxt "item.banner.desc"
+msgid "Each ally's skills deal 10% more damage."
+msgstr ""
+
+#. Item 'banner' name shown on its card.
+#: Data/json/items.json
+msgctxt "item.banner.name"
+msgid "Banner"
+msgstr ""
+
+#. Item 'buckler' description.
+#: Data/json/items.json
+msgctxt "item.buckler.desc"
+msgid "Shields your allies grant are 1 stronger."
+msgstr ""
+
+#. Item 'buckler' name shown on its card.
+#: Data/json/items.json
+msgctxt "item.buckler.name"
+msgid "Buckler"
+msgstr ""
+
+#. Item 'bulwark' description.
+#: Data/json/items.json
+msgctxt "item.bulwark.desc"
+msgid ""
+"Shields your allies grant are 50% stronger, and each ally takes 10% less dam"
+"age."
+msgstr ""
+
+#. Item 'bulwark' name shown on its card.
+#: Data/json/items.json
+msgctxt "item.bulwark.name"
+msgid "Bulwark"
+msgstr ""
+
+#. Item 'choir' description.
+#: Data/json/items.json
+msgctxt "item.choir.desc"
+msgid "Each ally is healed for 3 more, and 40% more again."
+msgstr ""
+
+#. Item 'choir' name shown on its card.
+#: Data/json/items.json
+msgctxt "item.choir.name"
+msgid "Choir"
+msgstr ""
+
+#. Item 'hollow_idol' description.
+#: Data/json/items.json
+msgctxt "item.hollow_idol.desc"
+msgid "Every enemy deals 15% less damage."
+msgstr ""
+
+#. Item 'hollow_idol' name shown on its card.
+#: Data/json/items.json
+msgctxt "item.hollow_idol.name"
+msgid "Hollow Idol"
+msgstr ""
+
+#. Item 'salve' description.
+#: Data/json/items.json
+msgctxt "item.salve.desc"
+msgid "Each ally is healed for 1 more."
+msgstr ""
+
+#. Item 'salve' name shown on its card.
+#: Data/json/items.json
+msgctxt "item.salve.name"
+msgid "Salve"
+msgstr ""
+
+#. Item 'warblade' description.
+#: Data/json/items.json
+msgctxt "item.warblade.desc"
+msgid "Each ally's skills deal 4 more damage, and 15% more again."
+msgstr ""
+
+#. Item 'warblade' name shown on its card.
+#: Data/json/items.json
+msgctxt "item.warblade.name"
+msgid "Warblade"
+msgstr ""
+
+#. Item 'warding_clasp' description.
+#: Data/json/items.json
+msgctxt "item.warding_clasp.desc"
+msgid "Each ally takes 5% less damage."
+msgstr ""
+
+#. Item 'warding_clasp' name shown on its card.
+#: Data/json/items.json
+msgctxt "item.warding_clasp.name"
+msgid "Warding Clasp"
+msgstr ""
+
+#. Item 'whetstone' description.
+#: Data/json/items.json
+msgctxt "item.whetstone.desc"
+msgid "Each ally's skills deal 1 more damage."
+msgstr ""
+
+#. Item 'whetstone' name shown on its card.
+#: Data/json/items.json
+msgctxt "item.whetstone.name"
+msgid "Whetstone"
+msgstr ""
+
 #. Skill 'boss_enemy_1' description. Keep these tokens unchanged: [Value + 2]
 #: Data/json/skills.json
 msgctxt "skill.boss_enemy_1.desc"
@@ -291,6 +401,126 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.display_change.title"
 msgid "DISPLAY CHANGE"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.cells"
+msgid "%d of %d cells used"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.close"
+msgid "Close"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.craft"
+msgid "CRAFTING"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.craft.action"
+msgid "Craft"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %s
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.craft.need"
+msgid "needs %s"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %s
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.crafted"
+msgid "%s built - %s"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.crafted.placed"
+msgid "placed in the bag"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.crafted.stashed"
+msgid "no room yet, so it is in the stash"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.hint"
+msgid "Placed items buff every ally. Stashed items grant nothing until they fit."
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %s
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.holding"
+msgid "Holding %s - click a cell to place it, R to rotate, Escape to let go."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.idle"
+msgid "Click an item to pick it up, or craft one below."
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.stash"
+msgid "STASH (%d)"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.stash.empty"
+msgid "Empty - every item is placed."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.stat.damage"
+msgid "Damage"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.stat.damage_taken"
+msgid "Damage taken"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.stat.heal"
+msgid "Healing"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.stat.shield"
+msgid "Shield"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %s
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.summary"
+msgid "Squad bonus: %s"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.summary.empty"
+msgid "Squad bonus: none - place an item."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.title"
+msgid "SHARED BAG"
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %d

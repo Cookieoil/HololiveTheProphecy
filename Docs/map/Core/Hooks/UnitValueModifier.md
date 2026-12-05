@@ -8,7 +8,7 @@
 Sections: Lifecycle Methods · Public Methods
 
 Public API:
-- L21-22 `layer() -> int` — Resolves in the passive band: after a card's own effect and after a status, before a turn buff or a relic.
+- L21-22 `layer() -> int` — Resolves in the passive band: after a card's own effect and after a status, before a turn buff or an item.
 - L27-34 `modify_flat(query: ModifierQuery) -> void` — Only the owner's own roll. A `value_modifier` on a unit says nothing about anybody else's dice, and a card's value is the card's, not the caster's.
 
 Private:

@@ -1,0 +1,164 @@
+class_name ItemDefinition
+extends RefCounted
+## One entry of `res://Data/json/items.json`: what an item is called and looks like on its card,
+## which cells it takes, what it is built from, and which combat numbers it changes.
+##
+## A definition declares its numbers in the shared vocabulary of `Core/Hooks/ModifierKeys.gd`,
+## the same one a status uses, so "takes 25% less damage" means one thing to a designer no matter
+## what carries it. `scope` says whose exchange those numbers touch: `allies` (the squad the
+## player owns) or `enemies`.
+##
+## Crafting is League of Legends' shape rather than Slay the Spire's: a finished item names the
+## components its recipe consumes, and because a finished item is bigger than the parts it eats,
+## the crafting decision and the packing decision are the same decision.
+
+#region Constants
+## A base item that is bought or granted and can be eaten by a recipe.
+const TIER_COMPONENT: String = "component"
+## An item built out of components. It declares a recipe; a component does not.
+const TIER_FINISHED: String = "finished"
+const TIERS: PackedStringArray = [TIER_COMPONENT, TIER_FINISHED]
+## The side of the exchange an item speaks to.
+const SCOPE_ALLIES: String = "allies"
+const SCOPE_ENEMIES: String = "enemies"
+const SCOPES: PackedStringArray = [SCOPE_ALLIES, SCOPE_ENEMIES]
+#endregion
+
+#region Public Variables
+## The id its recipe and a grant name it by.
+var item_id: String = ""
+## The name the card draws. English source; localization rewrites it.
+var display_name: String = ""
+## The prose under the name. English source; localization rewrites it.
+var description: String = ""
+## `TIER_COMPONENT` or `TIER_FINISHED`.
+var tier: String = TIER_COMPONENT
+## What a shop charges for it, in gold. Never read by combat.
+var cost: int = 0
+## The cells it covers. Always valid; a missing `shape` is one cell.
+var shape: ItemShape = ItemShape.from_rect(1, 1)
+## The component ids this item consumes, empty for a component.
+var recipe: PackedStringArray = PackedStringArray()
+## `SCOPE_ALLIES` (the default) or `SCOPE_ENEMIES`.
+var scope: String = SCOPE_ALLIES
+## The combat numbers it changes, keyed by `ModifierKeys` vocabulary.
+var modifiers: Dictionary = {}
+#endregion
+
+#region Public Methods
+## Every key an item may declare: the shared modifier vocabulary minus `scale_per_stack`, which
+## only a status can use because only a status has stacks to count.
+static func modifier_keys() -> PackedStringArray:
+	var keys: PackedStringArray = PackedStringArray()
+	for key: String in ModifierKeys.keys():
+		if key == ModifierKeys.KEY_SCALE_PER_STACK:
+			continue
+		keys.append(key)
+	return keys
+
+
+## True when `key` is one of the modifier keys an item may declare.
+static func is_modifier_key(key: String) -> bool:
+	return modifier_keys().has(key)
+
+
+## Builds a definition from one parsed `items.json` entry. A malformed entry yields a definition
+## whose numbers are neutral rather than an exception, because the data gate is what refuses it -
+## the runtime only has to stay playable.
+static func from_data(id: String, entry: Dictionary) -> ItemDefinition:
+	var definition: ItemDefinition = ItemDefinition.new()
+	definition.item_id = id
+	definition.display_name = str(entry.get("display_name", id))
+	definition.description = str(entry.get("description", ""))
+	definition.tier = str(entry.get("tier", TIER_COMPONENT)).strip_edges().to_lower()
+	definition.cost = maxi(0, ModifierKeys.count(entry.get("cost", 0)))
+	definition.shape = _shape_of(entry)
+	definition.recipe = _recipe_of(entry)
+	definition.scope = str(entry.get("scope", SCOPE_ALLIES)).strip_edges().to_lower()
+	definition.modifiers = _modifiers_of(entry)
+	return definition
+
+
+## A number from a parsed JSON value. JSON gives a number as a float and a hand edit may leave a
+## string, so both are accepted.
+static func value_of(value: Variant) -> float:
+	return ModifierKeys.number(value)
+
+
+## The definition `item_id` names in `definitions`, or null when there is none. A dictionary lookup
+## hands back a `Variant`, and `as` on one is an unsafe cast the project refuses, so every lookup
+## goes through here.
+static func find(definitions: Dictionary, item_id: String) -> ItemDefinition:
+	var raw: Variant = definitions.get(item_id, null)
+	if raw is ItemDefinition:
+		var definition: ItemDefinition = raw
+		return definition
+	return null
+
+
+## True when the item changes at least one combat number.
+func has_modifiers() -> bool:
+	return not modifiers.is_empty()
+
+
+## The declared amount for one modifier key, or `fallback` when the item does not declare it.
+func modifier(key: String) -> float:
+	return ModifierKeys.number(modifiers.get(key, 0.0))
+
+
+## True when this item is on the side `unit` belongs to. An item with nobody on the end it names
+## touches nobody there, which is why an unattributed number never picks up a bonus meant for one
+## side.
+func applies_to(unit: Unit) -> bool:
+	if unit == null:
+		return false
+	return unit.is_ally if scope == SCOPE_ALLIES else not unit.is_ally
+
+
+## True when this item can be built right now out of `owned` (item id -> count).
+func buildable_from(owned: Dictionary) -> bool:
+	if recipe.is_empty():
+		return false
+	var remaining: Dictionary = owned.duplicate()
+	for ingredient: String in recipe:
+		var available: int = ModifierKeys.count(remaining.get(ingredient, 0))
+		if available <= 0:
+			return false
+		remaining[ingredient] = available - 1
+	return true
+#endregion
+
+#region Private Methods
+static func _shape_of(entry: Dictionary) -> ItemShape:
+	var raw: Variant = entry.get("shape", null)
+	if not (raw is Array):
+		return ItemShape.from_rect(1, 1)
+	var rows: Array = raw
+	var shape: ItemShape = ItemShape.from_rows(rows)
+	if not shape.is_valid():
+		return ItemShape.from_rect(1, 1)
+	return shape
+
+
+static func _recipe_of(entry: Dictionary) -> PackedStringArray:
+	var recipe: PackedStringArray = PackedStringArray()
+	var raw: Variant = entry.get("recipe", null)
+	if not (raw is Array):
+		return recipe
+	var entries: Array = raw
+	for ingredient: Variant in entries:
+		var ingredient_id: String = str(ingredient).strip_edges()
+		if not ingredient_id.is_empty():
+			recipe.append(ingredient_id)
+	return recipe
+
+
+static func _modifiers_of(entry: Dictionary) -> Dictionary:
+	var declared: Dictionary = {}
+	for raw_key: Variant in entry:
+		var key: String = str(raw_key)
+		if not is_modifier_key(key):
+			continue
+		declared[key] = value_of(entry[raw_key])
+	return declared
+#endregion

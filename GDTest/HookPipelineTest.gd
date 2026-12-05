@@ -4,68 +4,68 @@ extends GdUnitTestSuite
 ## nothing is installed, the three-pass order, the deterministic sort behind it, and the two
 ## modifier types a status and a unit's value modifier reach combat through.
 ##
-## The fixtures below double as the recipe for a relic: extend `CombatModifier`, override the
+## The fixtures below double as the recipe for a modifier: extend `CombatModifier`, override the
 ## stage you care about, and the pipeline calls you.
 
 #region Fixtures
-class FlatRelic extends CombatModifier:
+class FlatItem extends CombatModifier:
 	var amount: int = 0
 
-	func _init(p_amount: int = 0, p_id: String = "relic:flat") -> void:
+	func _init(p_amount: int = 0, p_id: String = "item:flat") -> void:
 		source_id = p_id
-		source_kind = CombatModifier.SourceKind.RELIC
+		source_kind = CombatModifier.SourceKind.ITEM
 		amount = p_amount
 
 	func layer() -> int:
-		return CombatModifier.LAYER_RELIC
+		return CombatModifier.LAYER_ITEM
 
 	func modify_flat(query: ModifierQuery) -> void:
 		if query.kind == ModifierQuery.DAMAGE:
 			query.add_flat(source_id, amount)
 
 
-class CardValueRelic extends CombatModifier:
+class CardValueItem extends CombatModifier:
 	var amount: int = 0
 
 	func _init(p_amount: int = 0) -> void:
-		source_id = "relic:card_value"
-		source_kind = CombatModifier.SourceKind.RELIC
+		source_id = "item:card_value"
+		source_kind = CombatModifier.SourceKind.ITEM
 		amount = p_amount
 
 	func layer() -> int:
-		return CombatModifier.LAYER_RELIC
+		return CombatModifier.LAYER_ITEM
 
 	func modify_flat(query: ModifierQuery) -> void:
 		if query.kind == ModifierQuery.CARD_VALUE:
 			query.add_flat(source_id, amount)
 
 
-class ScaleRelic extends CombatModifier:
+class ScaleItem extends CombatModifier:
 	var factor: float = 1.0
 
-	func _init(p_factor: float = 1.0, p_id: String = "relic:scale") -> void:
+	func _init(p_factor: float = 1.0, p_id: String = "item:scale") -> void:
 		source_id = p_id
-		source_kind = CombatModifier.SourceKind.RELIC
+		source_kind = CombatModifier.SourceKind.ITEM
 		factor = p_factor
 
 	func layer() -> int:
-		return CombatModifier.LAYER_RELIC
+		return CombatModifier.LAYER_ITEM
 
 	func modify_multiplier(query: ModifierQuery) -> void:
 		if query.kind == ModifierQuery.DAMAGE:
 			query.add_multiplier(source_id, factor)
 
 
-class CapRelic extends CombatModifier:
+class CapItem extends CombatModifier:
 	var cap: int = -1
 
 	func _init(p_cap: int = -1) -> void:
-		source_id = "relic:cap"
-		source_kind = CombatModifier.SourceKind.RELIC
+		source_id = "item:cap"
+		source_kind = CombatModifier.SourceKind.ITEM
 		cap = p_cap
 
 	func layer() -> int:
-		return CombatModifier.LAYER_RELIC
+		return CombatModifier.LAYER_ITEM
 
 	func modify_final(query: ModifierQuery) -> void:
 		if query.kind == ModifierQuery.DAMAGE:
@@ -89,39 +89,39 @@ class OrderProbe extends CombatModifier:
 				return CombatModifier.LAYER_CARD
 			CombatModifier.SourceKind.TURN_BUFF:
 				return CombatModifier.LAYER_TURN_BUFF
-		return CombatModifier.LAYER_RELIC
+		return CombatModifier.LAYER_ITEM
 
 	func modify_flat(query: ModifierQuery) -> void:
 		if query.kind == ModifierQuery.DAMAGE:
 			trail.append(label)
 
 
-class RecursiveRelic extends CombatModifier:
+class RecursiveItem extends CombatModifier:
 	var calls: int = 0
 
 	func _init() -> void:
-		source_id = "relic:recursive"
-		source_kind = CombatModifier.SourceKind.RELIC
+		source_id = "item:recursive"
+		source_kind = CombatModifier.SourceKind.ITEM
 
 	func layer() -> int:
-		return CombatModifier.LAYER_RELIC
+		return CombatModifier.LAYER_ITEM
 
 	func on_hook(event: HookEvent) -> void:
 		calls += 1
 		event.state.dispatch_hook(HookEvent.on_round_end(event.state))
 
 
-class KillerRelic extends CombatModifier:
+class KillerItem extends CombatModifier:
 	var seen: int = 0
 	var victim: Unit = null
 
 	func _init(p_victim: Unit) -> void:
-		source_id = "relic:killer"
-		source_kind = CombatModifier.SourceKind.RELIC
+		source_id = "item:killer"
+		source_kind = CombatModifier.SourceKind.ITEM
 		victim = p_victim
 
 	func layer() -> int:
-		return CombatModifier.LAYER_RELIC
+		return CombatModifier.LAYER_ITEM
 
 	func on_hook(event: HookEvent) -> void:
 		seen += 1
@@ -130,15 +130,15 @@ class KillerRelic extends CombatModifier:
 			victim.take_damage(999)
 
 
-class WitnessRelic extends CombatModifier:
+class WitnessItem extends CombatModifier:
 	var seen: int = 0
 
 	func _init() -> void:
-		source_id = "relic:witness"
-		source_kind = CombatModifier.SourceKind.RELIC
+		source_id = "item:witness"
+		source_kind = CombatModifier.SourceKind.ITEM
 
 	func layer() -> int:
-		return CombatModifier.LAYER_RELIC
+		return CombatModifier.LAYER_ITEM
 
 	func on_hook(_event: HookEvent) -> void:
 		seen += 1
@@ -185,7 +185,7 @@ func test_with_nothing_installed_every_number_comes_back_unchanged() -> void:
 
 func test_the_flag_off_path_is_the_number_it_shipped_with() -> void:
 	var state: GameState = _board(false)
-	state.modifiers.append(FlatRelic.new(3))
+	state.modifiers.append(FlatItem.new(3))
 	assert_int(state.modified_value(ModifierQuery.DAMAGE, 5)).is_equal(5)
 	assert_int(state.dispatch_hook(HookEvent.on_round_end(state)).size()).is_equal(0)
 
@@ -198,18 +198,18 @@ func test_an_unknown_kind_round_trips() -> void:
 #region The three passes
 func test_flat_runs_before_multipliers_and_a_cap_runs_last() -> void:
 	var state: GameState = _board()
-	state.modifiers.append(FlatRelic.new(3))
-	state.modifiers.append(ScaleRelic.new(2.0))
+	state.modifiers.append(FlatItem.new(3))
+	state.modifiers.append(ScaleItem.new(2.0))
 	assert_int(state.modified_value(ModifierQuery.DAMAGE, 5)).is_equal(16)
 
-	state.modifiers.append(CapRelic.new(10))
+	state.modifiers.append(CapItem.new(10))
 	assert_int(state.modified_value(ModifierQuery.DAMAGE, 5)).is_equal(10)
 
 
 func test_multipliers_stack_by_compounding() -> void:
 	var state: GameState = _board()
-	state.modifiers.append(ScaleRelic.new(1.5, "relic:a"))
-	state.modifiers.append(ScaleRelic.new(1.5, "relic:b"))
+	state.modifiers.append(ScaleItem.new(1.5, "item:a"))
+	state.modifiers.append(ScaleItem.new(1.5, "item:b"))
 	assert_int(state.modified_value(ModifierQuery.DAMAGE, 4)).is_equal(9)
 
 
@@ -222,14 +222,14 @@ func test_a_card_value_and_a_die_never_resolve_to_zero() -> void:
 
 func test_the_trace_names_what_changed_the_number() -> void:
 	var state: GameState = _board()
-	state.modifiers.append(FlatRelic.new(3))
+	state.modifiers.append(FlatItem.new(3))
 	var query: ModifierQuery = ModifierQuery.new(ModifierQuery.DAMAGE, 5, state)
 	state.hooks.evaluate(query)
 
 	assert_int(query.final_value).is_equal(8)
 	assert_bool(query.changed()).is_true()
 	assert_int(query.trace.size()).is_equal(1)
-	assert_str(str(query.trace[0]["source"])).is_equal("relic:flat")
+	assert_str(str(query.trace[0]["source"])).is_equal("item:flat")
 	assert_str(str(query.trace[0]["stage"])).is_equal(ModifierQuery.STAGE_FLAT)
 
 	var untouched: ModifierQuery = ModifierQuery.new(ModifierQuery.SHIELD, 5, state)
@@ -243,19 +243,19 @@ func test_modifiers_run_in_layer_order() -> void:
 	var state: GameState = _board()
 	var trail: Array[String] = []
 	state.allies.append(_unit("ally"))
-	state.modifiers.append(OrderProbe.new("relic", CombatModifier.SourceKind.RELIC, 0, trail))
+	state.modifiers.append(OrderProbe.new("item", CombatModifier.SourceKind.ITEM, 0, trail))
 	state.modifiers.append(OrderProbe.new("buff", CombatModifier.SourceKind.TURN_BUFF, 0, trail))
 	state.modifiers.append(OrderProbe.new("card", CombatModifier.SourceKind.CARD, 0, trail))
 
 	state.modified_value(ModifierQuery.DAMAGE, 5)
-	assert_array(trail).is_equal(["card", "buff", "relic"])
+	assert_array(trail).is_equal(["card", "buff", "item"])
 
 
 func test_priority_breaks_a_tie_inside_one_layer() -> void:
 	var state: GameState = _board()
 	var trail: Array[String] = []
-	state.modifiers.append(OrderProbe.new("late", CombatModifier.SourceKind.RELIC, 5, trail))
-	state.modifiers.append(OrderProbe.new("early", CombatModifier.SourceKind.RELIC, -5, trail))
+	state.modifiers.append(OrderProbe.new("late", CombatModifier.SourceKind.ITEM, 5, trail))
+	state.modifiers.append(OrderProbe.new("early", CombatModifier.SourceKind.ITEM, -5, trail))
 
 	state.modified_value(ModifierQuery.DAMAGE, 1)
 	assert_array(trail).is_equal(["early", "late"])
@@ -350,8 +350,8 @@ func test_observers_are_snapshotted_so_a_death_cannot_disturb_them() -> void:
 	var state: GameState = _board()
 	var victim: Unit = _unit("victim", false, 0, 5)
 	state.enemies.append(victim)
-	var killer: KillerRelic = KillerRelic.new(victim)
-	var witness: WitnessRelic = WitnessRelic.new()
+	var killer: KillerItem = KillerItem.new(victim)
+	var witness: WitnessItem = WitnessItem.new()
 	state.modifiers.append(killer)
 	state.modifiers.append(witness)
 
@@ -365,7 +365,7 @@ func test_observers_are_snapshotted_so_a_death_cannot_disturb_them() -> void:
 
 func test_a_hook_chain_is_bounded() -> void:
 	var state: GameState = _board()
-	var recursion: RecursiveRelic = RecursiveRelic.new()
+	var recursion: RecursiveItem = RecursiveItem.new()
 	state.modifiers.append(recursion)
 
 	state.dispatch_hook(HookEvent.on_round_end(state))
@@ -388,11 +388,11 @@ func test_the_hook_payload_matches_the_event() -> void:
 #endregion
 
 #region End to end through a real skill effect
-func test_a_relic_changes_a_played_skills_damage() -> void:
+func test_an_item_changes_a_played_skills_damage() -> void:
 	var state: GameState = _board()
 	var target: Unit = _unit("target", false, 0, 30)
 	state.enemies.append(target)
-	state.modifiers.append(FlatRelic.new(3))
+	state.modifiers.append(FlatItem.new(3))
 
 	var ctx: SkillContext = SkillContext.new(_unit("caster"), null, state)
 	await _damage_block(5).execute(ctx)
@@ -403,7 +403,7 @@ func test_the_same_skill_is_untouched_with_the_flag_off() -> void:
 	var state: GameState = _board(false)
 	var target: Unit = _unit("target", false, 0, 30)
 	state.enemies.append(target)
-	state.modifiers.append(FlatRelic.new(3))
+	state.modifiers.append(FlatItem.new(3))
 
 	var ctx: SkillContext = SkillContext.new(_unit("caster"), null, state)
 	await _damage_block(5).execute(ctx)
@@ -429,7 +429,7 @@ func _preview_board(flag_on: bool) -> Dictionary:
 	var ally: Unit = Unit.new(data, 0)
 	state.allies.append(ally)
 	state.enemies.append(_unit("target", false, 0, 30))
-	state.modifiers.append(CardValueRelic.new(2))
+	state.modifiers.append(CardValueItem.new(2))
 
 	return SkillPreviewFormatter.build_card_on_ally_data(ally, Card.new(5), state)
 
@@ -440,7 +440,7 @@ func test_a_card_value_modifier_reaches_the_tooltip_and_the_skill() -> void:
 	var state: GameState = _board()
 	var ally: Unit = _unit("caster")
 	state.allies.append(ally)
-	state.modifiers.append(CardValueRelic.new(2))
+	state.modifiers.append(CardValueItem.new(2))
 	var ui: BattleSimulator.Recorder = auto_free(BattleSimulator.Recorder.new())
 	var ctx: SkillContext = SkillContextFactory.build_ally_context(
 		ally, Card.new(5), state, ui, TelemetryManager.new()
@@ -454,7 +454,7 @@ func test_the_card_value_is_untouched_with_the_flag_off() -> void:
 	var state: GameState = _board(false)
 	var ally: Unit = _unit("caster")
 	state.allies.append(ally)
-	state.modifiers.append(CardValueRelic.new(2))
+	state.modifiers.append(CardValueItem.new(2))
 	var ui: BattleSimulator.Recorder = auto_free(BattleSimulator.Recorder.new())
 	var ctx: SkillContext = SkillContextFactory.build_ally_context(
 		ally, Card.new(5), state, ui, TelemetryManager.new()

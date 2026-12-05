@@ -27,6 +27,9 @@ const FLAG_NAME: String = "pile_viewer"
 ## window the player opened on purpose still covers it.
 const LAYER: int = 24
 const POPUP_NAME: String = "PileViewerPopup"
+## The two top-bar widgets that open a pile, resolved from the scene root by `setup`.
+const DECK_STAT_PATH: String = "HUD/TopBar/Margin/HBox/CenterGroup/DeckStat"
+const DISCARD_STAT_PATH: String = "HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat"
 ## The lift a stat wears while the pointer is on it or its pile is open. Same 6% hop a Moxie
 ## orb gives under the pointer, so the bar has one hover language.
 const HOVER_SCALE: float = 1.06
@@ -67,13 +70,13 @@ var _discard_tween: Tween
 
 #region Lifecycle Methods
 ## Wires the viewer to the scene root and to the two widgets that open it.
-## @param root         - the scene whose canvas the viewer is mounted on
-## @param deck_stat    - the top-bar widget that opens the draw pile
-## @param discard_stat - the top-bar widget that opens the discard pile
-func setup(root: Node, deck_stat: Control, discard_stat: Control) -> void:
+## @param root - the scene whose canvas the viewer is mounted on
+func setup(root: Node) -> void:
 	_root = root
-	_deck_stat = deck_stat
-	_discard_stat = discard_stat
+	_deck_stat = root.get_node_or_null(DECK_STAT_PATH) as Control
+	_discard_stat = root.get_node_or_null(DISCARD_STAT_PATH) as Control
+	if _deck_stat == null or _discard_stat == null:
+		return
 
 	layer = CanvasLayer.new()
 	layer.name = "PileViewerLayer"

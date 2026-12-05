@@ -3,7 +3,7 @@
 
 `97` lines · [back to the map](../../../CODEBASE_MAP.md)
 
-> The one place a combat number is modified and a combat event is observed. Relics, passives, turn buffs and statuses reach combat through this pipeline instead o…
+> The one place a combat number is modified and a combat event is observed. Items, passives, turn buffs and statuses reach combat through this pipeline instead of…
 
 Sections: Constants · Private Variables · Public Methods · Private Methods
 
@@ -24,6 +24,6 @@ Private:
 - L94-95 `_sorts_before`
 
 Uses: CombatModifier, GameState, HookEvent, ModifierQuery, StatusModifierAdapter, Unit, UnitValueModifier
-Used by: Core/GameState.gd, GDTest/HookPipelineParityTest.gd, GDTest/HookPipelineTest.gd
+Used by: Core/GameState.gd, GDTest/GridInventoryTest.gd, GDTest/HookPipelineParityTest.gd, GDTest/HookPipelineTest.gd
 Loads: —
 
