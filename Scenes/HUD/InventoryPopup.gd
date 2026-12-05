@@ -748,7 +748,7 @@ func _return_held_to_stash() -> void:
 
 func _fill_stash_slot() -> void:
 	if stash_view != null:
-		stash_view.set_lifted(0, true)
+		stash_view.set_lifted(0)
 
 
 func _on_craft_fold_toggled(open: bool) -> void:
