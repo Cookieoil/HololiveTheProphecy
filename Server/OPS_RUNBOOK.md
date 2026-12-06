@@ -92,6 +92,14 @@ binding) removes it.
    throttled player backs off instead of retrying early; a wave of `429`s with no backoff
    means the header is missing, not that the limit is wrong.
 
+If the flood is instead *concurrency* — every ingest serialising on the single `global` row in
+`telemetry_rate_limits` (see `v_ops_rate_limit_pressure` staying quiet while latency climbs) —
+spread the breaker: `supabase secrets set RATE_LIMIT_GLOBAL_SHARDS=8`, then redeploy. Each shard
+is capped at `ceil(max / 8)`, so the total ceiling is unchanged and only the row contention
+divides; a request still costs one counter round-trip. Keep it at `1` unless you actually see
+that contention, because a shard is picked at random per request and precision drops by up to
+one shard.
+
 ### 3b. Quota / storage alert
 
 `select * from v_ops_storage_footprint order by total_bytes desc;` shows the table, index and

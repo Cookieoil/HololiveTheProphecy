@@ -246,7 +246,7 @@ The function is four modules, and that split is what makes it testable:
 | --- | --- | --- |
 | `functions/telemetry-ingest/rows.ts` | the event → database row shapes, the input bounds (id caps, JSONB size cap, uuid check), the unix → ISO timestamp coercion, and the per-batch drop counters a schema drift shows up in | `node --test` (46 tests) |
 | `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation, the rate-limit and gateway-secret checks, the trusted-client-IP and correlation-id handling it logs, the `duration_ms` on its completion line, and the single `ingest_telemetry_batch` RPC the whole batch is handed to | `node --test` (39 tests) |
-| `functions/telemetry-ingest/rate_limit.ts` | the per-IP window and the global circuit breaker: how a client address is hashed (and trusted from the gateway's stamp), how a request is counted, the rotating gateway secret, and the `429` it answers with | `node --test` (14 tests) |
+| `functions/telemetry-ingest/rate_limit.ts` | the per-IP window and the global circuit breaker: how a client address is hashed (and trusted from the gateway's stamp), how a request is counted, the rotating gateway secret, the global-bucket sharding, and the `429` it answers with | `node --test` (18 tests) |
 | `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the pinned `esm.sh` import, the `Deno.serve` call and the log sink | `deno check --frozen-lockfile` (against `deno.lock`) |
 | `gateway/worker.ts` | the edge proxy in front of Supabase: the per-IP edge limit (native Rate Limiting binding, KV fallback), the streamed size guard, the JSON content-type guard, the bounded upstream wait, the correlation id, the `duration_ms` on its forward line, and the `X-Gateway-Secret` + `X-Client-IP` it stamps | `node --test` (30 tests) |
 | `gateway/parity.test.ts` | the contract the two layers must *agree* on, driven through the real gateway into the real handler: the body cap, the client-version token, the correlation id, the `405 POST only` both deploy probes key on, and the `X-Client-IP` → salted-hash handoff a rate-limit bucket depends on | `node --test` (6 tests) |
@@ -358,6 +358,14 @@ honours, so the client backs off exactly as told instead of hammering the endpoi
 the salt is what enables the limiter, a deployment that forgets it logs
 `{"stage":"rate_limit","outcome":"misconfigured"}` and passes traffic through unchanged -
 so check the function logs right after enabling it.
+
+`RATE_LIMIT_GLOBAL_SHARDS` (default `1`) spreads the global circuit breaker across that many
+counter buckets (`global`, `global:1` …), each capped at `ceil(max / N)`, so the total ceiling
+is unchanged while the row contention on the single `global` key in `telemetry_rate_limits`
+divides by N. One request still costs one counter round-trip; the cost of sharding is up to
+about one shard of precision, because a shard is picked at random per request. The default of a
+single shard keeps the exact key and behaviour this pipeline has always used, so raise it only
+under a burst that gets past the edge and would otherwise serialise every ingest on one row.
 
 **Privacy:** the game never collects an IP address, and no counter keeps one — the function
 salts and hashes the address into a bucket key (`hashedClientKey`), and the gateway keys its

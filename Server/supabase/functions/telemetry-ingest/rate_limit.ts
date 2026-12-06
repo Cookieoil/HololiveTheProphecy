@@ -44,6 +44,16 @@ export const RATE_LIMIT_RPC = "check_ingest_rate_limits";
 export const GLOBAL_BUCKET = "global";
 
 /**
+ * The global breaker's bucket key for one shard.
+ *
+ * Shard 0 is the plain `global` name, so a deployment that never raises
+ * `RATE_LIMIT_GLOBAL_SHARDS` keeps the exact key it always used; the rest are suffixed
+ * (`global:1`, `global:2`, …). See `DEFAULT_GLOBAL_SHARDS` for why sharding exists.
+ */
+export const globalBucketKey = (shard: number): string =>
+  shard <= 0 ? GLOBAL_BUCKET : `${GLOBAL_BUCKET}:${shard}`;
+
+/**
  * The headers a client address is read from, most trustworthy first, when no gateway is
  * configured.
  *
@@ -71,6 +81,20 @@ export const DEFAULT_MAX_EVENTS = 6000;
 export const DEFAULT_GLOBAL_MAX_REQUESTS = 2000;
 export const DEFAULT_GLOBAL_MAX_EVENTS = 400000;
 
+/**
+ * How many buckets the global circuit breaker is spread across.
+ *
+ * One (the default) keeps every request contending on the single `global` row in
+ * `telemetry_rate_limits`, which is correct and cheap at indie traffic but serialises every
+ * concurrent ingest on one Postgres row under a burst that gets past the edge. Raising this
+ * shards the breaker across N keys (`global`, `global:1` … `global:N-1`), each capped at
+ * `ceil(max / N)`, so the total ceiling is unchanged while the row contention divides by N.
+ * The cost is precision: a shard is picked at random per request, so the effective limit can
+ * sit up to about one shard below the ceiling rather than exactly on it.
+ */
+export const DEFAULT_GLOBAL_SHARDS = 1;
+export const MAX_GLOBAL_SHARDS = 64;
+
 /** The resolved limiter settings, read once per request from the function environment. */
 export type RateLimitConfig = {
   /** Whether the limiter is actually enforced (requested *and* a salt is configured). */
@@ -83,6 +107,8 @@ export type RateLimitConfig = {
   maxEvents: number;
   globalMaxRequests: number;
   globalMaxEvents: number;
+  /** How many buckets the global breaker is spread across (>= 1; see DEFAULT_GLOBAL_SHARDS). */
+  globalShards: number;
   /** When non-empty, requests must carry `X-Gateway-Secret` matching it or the previous one. */
   gatewaySecret: string;
   /**
@@ -121,6 +147,32 @@ const intEnv = (
 };
 
 /**
+ * An integer clamped into [min, max]; a blank or non-numeric value falls back rather than
+ * becoming NaN. Used for a setting whose 0 is not meaningful (`RATE_LIMIT_GLOBAL_SHARDS`),
+ * unlike `intEnv` where 0 legitimately means "not enforced".
+ */
+const clampIntEnv = (
+  getEnv: (name: string) => string | undefined,
+  name: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number => {
+  const raw = getEnv(name);
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(value)));
+};
+
+/**
+ * One shard's share of a global ceiling: `ceil(total / shards)`, so N shards sum back to at
+ * least the total. A ceiling of `0` means "not enforced" and stays `0`.
+ */
+const perShardCap = (total: number, shards: number): number =>
+  total <= 0 ? total : Math.max(1, Math.ceil(total / shards));
+
+/**
  * Resolves the limiter settings from the function environment.
  *
  * It is enabled when `RATE_LIMIT_ENABLED` asks for it, or automatically once
@@ -143,6 +195,13 @@ export const loadRateLimitConfig = (
     maxEvents: intEnv(getEnv, "RATE_LIMIT_MAX_EVENTS", DEFAULT_MAX_EVENTS),
     globalMaxRequests: intEnv(getEnv, "RATE_LIMIT_GLOBAL_MAX_REQUESTS", DEFAULT_GLOBAL_MAX_REQUESTS),
     globalMaxEvents: intEnv(getEnv, "RATE_LIMIT_GLOBAL_MAX_EVENTS", DEFAULT_GLOBAL_MAX_EVENTS),
+    globalShards: clampIntEnv(
+      getEnv,
+      "RATE_LIMIT_GLOBAL_SHARDS",
+      DEFAULT_GLOBAL_SHARDS,
+      1,
+      MAX_GLOBAL_SHARDS,
+    ),
     gatewaySecret: (getEnv("INGEST_GATEWAY_SECRET") ?? "").trim(),
     gatewaySecretPrevious: (getEnv("INGEST_GATEWAY_SECRET_PREVIOUS") ?? "").trim(),
   };
@@ -243,14 +302,18 @@ const checkBuckets = async (
   eventCost: number,
   config: RateLimitConfig,
 ): Promise<Decision | null> => {
+  // One shard is picked at random per request, so concurrent ingests spread across N rows
+  // instead of serialising on the single `global` one. At the default (1 shard) this is the
+  // `global` key unchanged.
+  const shard = config.globalShards > 1 ? Math.floor(Math.random() * config.globalShards) : 0;
   const { data, error } = await db.rpc(RATE_LIMIT_RPC, {
     p_ip_key: ipKey,
-    p_global_key: GLOBAL_BUCKET,
+    p_global_key: globalBucketKey(shard),
     p_event_cost: eventCost,
     p_max_requests: config.maxRequests,
     p_max_events: config.maxEvents,
-    p_global_max_requests: config.globalMaxRequests,
-    p_global_max_events: config.globalMaxEvents,
+    p_global_max_requests: perShardCap(config.globalMaxRequests, config.globalShards),
+    p_global_max_events: perShardCap(config.globalMaxEvents, config.globalShards),
     p_window_seconds: config.windowSeconds,
   });
   return error ? null : decisionOf(data);

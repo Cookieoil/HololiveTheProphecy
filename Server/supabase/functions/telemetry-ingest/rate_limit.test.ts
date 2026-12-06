@@ -19,14 +19,17 @@ import {
   clientIpFrom,
   DEFAULT_GLOBAL_MAX_EVENTS,
   DEFAULT_GLOBAL_MAX_REQUESTS,
+  DEFAULT_GLOBAL_SHARDS,
   DEFAULT_MAX_EVENTS,
   DEFAULT_MAX_REQUESTS,
   DEFAULT_WINDOW_SECONDS,
   enforceRateLimit,
   GLOBAL_BUCKET,
+  globalBucketKey,
   gatewaySecretOk,
   hashedClientKey,
   loadRateLimitConfig,
+  MAX_GLOBAL_SHARDS,
   RATE_LIMIT_RPC,
   type RateLimitDb,
 } from "./rate_limit.ts";
@@ -376,4 +379,65 @@ test("the limiter decides both windows in a single call, keyed by a hash", async
   assert.equal(String(call.p_ip_key).startsWith("ip:"), true);
   assert.equal(String(call.p_ip_key).includes("203.0.113.7"), false);
 });
+
+test("the global breaker's bucket key only shards above a single shard", () => {
+  // Shard 0 is the plain name, so the default deployment's key is byte-for-byte unchanged.
+  assert.equal(globalBucketKey(0), GLOBAL_BUCKET);
+  assert.equal(globalBucketKey(-1), GLOBAL_BUCKET);
+  assert.equal(globalBucketKey(1), `${GLOBAL_BUCKET}:1`);
+  assert.equal(globalBucketKey(3), `${GLOBAL_BUCKET}:3`);
+});
+
+test("the global shard count is read and clamped from the environment", () => {
+  // Unset stays at the default, which keeps the exact `global` key.
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper" }).globalShards, DEFAULT_GLOBAL_SHARDS);
+
+  // A valid value is honoured; 0 and a non-number fall back to the default (0 is not a shard
+  // count), and an over-large value is clamped to the documented ceiling.
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_GLOBAL_SHARDS: "4" }).globalShards, 4);
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_GLOBAL_SHARDS: "0" }).globalShards, DEFAULT_GLOBAL_SHARDS);
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_GLOBAL_SHARDS: "abc" }).globalShards, DEFAULT_GLOBAL_SHARDS);
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_GLOBAL_SHARDS: "9999" }).globalShards, MAX_GLOBAL_SHARDS);
+});
+
+test("a sharded breaker spreads the ceiling across keys without widening it", async () => {
+  const db = new FakeLimitDb();
+  const config = configWith({
+    RATE_LIMIT_SALT: "pepper",
+    RATE_LIMIT_GLOBAL_MAX_REQUESTS: "8",
+    RATE_LIMIT_GLOBAL_SHARDS: "4",
+  });
+
+  await enforceRateLimit(db.asClient(), "203.0.113.1", 1, config);
+
+  // One request now carries a sharded bucket key and one shard's share of the ceiling
+  // (ceil(8 / 4) = 2), rather than the whole `global` key at the full limit. Shard 0 keeps the
+  // plain `global` name, so the set of keys is `global`, `global:1`, `global:2`, `global:3`.
+  const call = db.calls[0];
+  assert.match(String(call.p_global_key), /^global(:[1-3])?$/);
+  assert.equal(call.p_global_max_requests, 2);
+  assert.equal(call.p_global_max_events, Math.ceil(DEFAULT_GLOBAL_MAX_EVENTS / 4));
+});
+
+test("sharding does not multiply the global limit", async () => {
+  const db = new FakeLimitDb();
+  // Four shards, each capped at one request: at most four requests can pass in total, not the
+  // sixteen a per-shard copy of the whole ceiling would have allowed.
+  const config = configWith({
+    RATE_LIMIT_SALT: "pepper",
+    RATE_LIMIT_GLOBAL_MAX_REQUESTS: "4",
+    RATE_LIMIT_GLOBAL_SHARDS: "4",
+  });
+
+  let allowed = 0;
+  for (let i = 0; i < 48; i += 1) {
+    // A fresh address each time, so only the shared breaker can refuse a request.
+    const outcome = await enforceRateLimit(db.asClient(), `203.0.113.${i + 1}`, 1, config);
+    if (outcome.ok) allowed += 1;
+  }
+
+  assert.ok(allowed >= 1, "at least one shard should have admitted a request");
+  assert.ok(allowed <= 4, `four shards of cap 1 must admit at most 4 requests, got ${allowed}`);
+});
+
 
