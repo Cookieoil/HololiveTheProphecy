@@ -249,6 +249,7 @@ The function is four modules, and that split is what makes it testable:
 | `functions/telemetry-ingest/rate_limit.ts` | the per-IP window and the global circuit breaker: how a client address is hashed (and trusted from the gateway's stamp), how a request is counted, the rotating gateway secret, and the `429` it answers with | `node --test` (14 tests) |
 | `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the pinned `esm.sh` import, the `Deno.serve` call and the log sink | `deno check --frozen-lockfile` (against `deno.lock`) |
 | `gateway/worker.ts` | the edge proxy in front of Supabase: the per-IP edge limit (native Rate Limiting binding, KV fallback), the streamed size guard, the JSON content-type guard, the bounded upstream wait, the correlation id, the `duration_ms` on its forward line, and the `X-Gateway-Secret` + `X-Client-IP` it stamps | `node --test` (30 tests) |
+| `gateway/parity.test.ts` | the contract the two layers must *agree* on, driven through the real gateway into the real handler: the body cap, the client-version token, the correlation id, the `405 POST only` both deploy probes key on, and the `X-Client-IP` → salted-hash handoff a rate-limit bucket depends on | `node --test` (6 tests) |
 
 ```powershell
 node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"   # behaviour
