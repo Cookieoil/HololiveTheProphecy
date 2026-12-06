@@ -420,7 +420,7 @@ server, or expect the newer events to be missing from the store.
 **Staging rehearses what the `validate` job cannot.** The `staging` environment (§7) puts a
 change against a second project before `production` sees it: a schedule, a secret rotation (§3c)
 and a backup restore are tried there first. The `validate` job covers the schema half without a
-deploy — it applies `001`–`021` to a plain PostgreSQL and asserts every view and ACL
+deploy — it applies `001`–`022` to a plain PostgreSQL and asserts every view and ACL
 (`Server/supabase/tests/`), and the restore drill in §6 runs the same SQL against a copy of the
 real store. Anything that cannot be undone by one `wrangler rollback` or one `functions deploy`
 should be rehearsed on `staging` (or in that plain PostgreSQL) before it is merged.

@@ -1,4 +1,4 @@
--- Executes migrations 001-021 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-022 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -47,7 +47,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-021 did not create the view %', view_name;
+            raise exception 'migrations 001-022 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -1996,7 +1996,7 @@ begin
 end $$;
 
 -- ===========================================================================
--- 12. The API roles are actually held out, and the ingest role is actually let in (008-021).
+-- 12. The API roles are actually held out, and the ingest role is actually let in (008-022).
 --
 -- Every migration from 008 onward states its privilege boundary behind
 -- `if exists (select 1 from pg_roles where rolname = ...)`. That guard is what lets one chain
@@ -2442,5 +2442,5 @@ end $$;
 
 truncate telemetry_rate_limits;
 
--- The test reverts its own fixtures: the database is left exactly as 001-021 made it.
+-- The test reverts its own fixtures: the database is left exactly as 001-022 made it.
 rollback;
