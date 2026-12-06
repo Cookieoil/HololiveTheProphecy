@@ -4,7 +4,7 @@ name: Deploy Server
 # Continuous deployment for the telemetry server. A merge to main that touches
 # Server/supabase/ applies the pending migrations and redeploys the Edge Function, so the
 # deployed schema and the deployed function are the ones the merge was validated with - the
-# `validate` job has already applied 001-020 to a real PostgreSQL, and this is the same
+# `validate` job has already applied 001-021 to a real PostgreSQL, and this is the same
 # chain against the real project.
 #
 # It then probes the deployed endpoint, because a deploy that reported success is not a deploy
@@ -122,7 +122,7 @@ jobs:
 
       # What the CLI reads locally next to what the project already has - the evidence a
       # `db push` rests on, and the first thing to read when the two disagree. The migrations
-      # are named 001..020, and the CLI's own parser (`^([0-9]+)_(.*)\.sql$`) is what turns
+      # are named 001..021, and the CLI's own parser (`^([0-9]+)_(.*)\.sql$`) is what turns
       # that prefix into the version it compares.
       #
       # `--remote` on every command that reaches the database, because the CLI defaults to a

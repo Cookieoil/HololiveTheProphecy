@@ -461,7 +461,7 @@ else {
         if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
     }
     # The three API roles a hosted project already has; Server/supabase/tests/supabase_roles.sql
-    # says why they have to exist *before* the chain. Migrations 008-020 state their privilege
+    # says why they have to exist *before* the chain. Migrations 008-021 state their privilege
     # boundary behind `if exists (select 1 from pg_roles ...)` guards, so without these the whole
     # boundary is a no-op here and this gate could never see it - which is how 018's missing
     # `service_role` grant reached production. Idempotent: an existing role (a local

@@ -35,7 +35,15 @@ Everything below is how to inspect, tune or hand-drive it. The function bounds t
 | noise | 14 days | developer builds, tester-tainted runs, orphan skeletons | debris, not balance data |
 | raw context | 60 days | `offered_options` / `immediate_outcome` (decisions) and `intents_json` / `hand_start_json` / `enemy_damage_json` (turns) | the bulk of the bytes; the promoted scalar columns stay, so the balance views keep answering |
 | age | 180 days | whole runs, cascading to turns and decisions | a run older than a balance patch has answered its question |
-| housekeeping | — | expired `telemetry_rate_limits` buckets, unreferenced `balance_versions` | throwaway state |
+| housekeeping | — | expired `telemetry_rate_limits` buckets (older than two hours), unreferenced `balance_versions` | throwaway state |
+
+The **housekeeping** row is also why the ingest request path contains no `DELETE`: `021` removed
+the counter's sampled 1% prune, so this hourly sweep is the only thing that clears buckets — and
+only once they are two hours old, which is past any window the counter accepts (`RATE_LIMIT_WINDOW_SECONDS`
+defaults to 60). A bucket is therefore always expired by the time it goes, and the table holds a
+couple of hours of keys instead of a day of them. Never add the delete back to the counter: it
+makes the one request that draws it pay for everyone else's backlog, at exactly the moment a
+backlog exists.
 
 A window of `0` turns that tier off. `chosen_payload` is deliberately **never** blanked:
 `v_win_loss_presence` reads it.

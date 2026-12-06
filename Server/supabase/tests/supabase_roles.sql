@@ -1,6 +1,6 @@
 -- The three API roles a hosted Supabase project already has, for the migration gate.
 --
--- Why this file exists: migrations 008-020 state their privilege boundary inside
+-- Why this file exists: migrations 008-021 state their privilege boundary inside
 -- `if exists (select 1 from pg_roles where rolname = 'anon')` guards (and the same for
 -- `authenticated` and `service_role`). On a plain PostgreSQL - which is exactly what the CI
 -- migration gate and Tools/preflight.ps1 create - those guards are all false, so every

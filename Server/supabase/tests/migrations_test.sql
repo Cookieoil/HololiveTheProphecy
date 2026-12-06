@@ -1,4 +1,4 @@
--- Executes migrations 001-020 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-021 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -47,7 +47,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-020 did not create the view %', view_name;
+            raise exception 'migrations 001-021 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -1996,7 +1996,7 @@ begin
 end $$;
 
 -- ===========================================================================
--- 12. The API roles are actually held out, and the ingest role is actually let in (008-020).
+-- 12. The API roles are actually held out, and the ingest role is actually let in (008-021).
 --
 -- Every migration from 008 onward states its privilege boundary behind
 -- `if exists (select 1 from pg_roles where rolname = ...)`. That guard is what lets one chain
@@ -2332,5 +2332,82 @@ end $$;
 
 truncate telemetry_rate_limits;
 
--- The test reverts its own fixtures: the database is left exactly as 001-020 made it.
+-- ===========================================================================
+-- 14. Bucket cleanup is the sweep's job, not a request's (021).
+--
+-- 010 and 017 both sampled `random() < 0.01` inside `check_ingest_rate_limits` and deleted
+-- expired buckets from there, so roughly one ingest request in a hundred paid for the whole
+-- backlog - the one statement in that path whose cost is not O(1), and a lottery rather than a
+-- throttle. 021 removes it, and this section is what keeps it removed.
+--
+-- The source is asserted directly, not by sampling: 200 calls against a 1% branch would pass
+-- about one run in seven even with the delete re-added, which is a test that reports green for
+-- a regression. The behavioural half below then proves the same thing from the outside, and
+-- the sweep's own half proves cleanup still happens - with the shorter window 021 gives it.
+-- ===========================================================================
+do $$
+declare
+    v_src text;
+    i     int;
+begin
+    select prosrc into v_src
+      from pg_proc
+     where oid = to_regprocedure('public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)');
+
+    if v_src ~* 'delete[[:space:]]+from[[:space:]]+telemetry_rate_limits' then
+        raise exception '021: check_ingest_rate_limits must not delete rate-limit buckets - that is prune_telemetry_data''s job';
+    end if;
+
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('021-expired', now() - interval '2 days', 1, 1);
+
+    for i in 1..50 loop
+        perform public.check_ingest_rate_limits('021-ip', '021-global', 1, 0, 0, 0, 0, 60);
+    end loop;
+
+    if not exists (select 1 from telemetry_rate_limits where bucket_key = '021-expired') then
+        raise exception '021: a request deleted an expired bucket, so the cleanup is still on the hot path';
+    end if;
+
+    -- The counter still answers: the check is a subtraction, not a disable.
+    if (public.check_ingest_rate_limits('021-ip', '021-global', 1, 0, 1, 0, 0, 60) ->> 'allowed')::boolean then
+        raise exception '021: the per-IP window must still refuse past its cap';
+    end if;
+end $$;
+
+do $$
+declare
+    report jsonb;
+begin
+    -- A bucket six hours old: past 021's two-hour window, but inside the day 011 used - so this
+    -- is the row that proves the sweep's window actually tightened rather than merely moved.
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('021-stale', now() - interval '6 hours', 1, 1);
+
+    report := public.prune_telemetry_data(14, 30, 180, 1000, true);
+    if (report ->> 'rate_limit_buckets')::int <> 2 then
+        raise exception '021 dry run: both expired buckets should be eligible, got %',
+            report ->> 'rate_limit_buckets';
+    end if;
+
+    report := public.prune_telemetry_data(14, 30, 180, 1000, false);
+    if (report ->> 'rate_limit_buckets')::int <> 2 then
+        raise exception '021: the committed sweep should report the buckets it cleared, got %',
+            report ->> 'rate_limit_buckets';
+    end if;
+
+    if exists (select 1 from telemetry_rate_limits
+                where bucket_key in ('021-expired', '021-stale')) then
+        raise exception '021: the sweep must clear a bucket older than two hours';
+    end if;
+
+    -- A bucket still inside its window is untouched: cleanup is age-based, not a truncate.
+    if not exists (select 1 from telemetry_rate_limits where bucket_key = '021-ip') then
+        raise exception '021: the sweep must not touch a bucket that is still inside its window';
+    end if;
+end $$;
+
+truncate telemetry_rate_limits;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-021 made it.
 rollback;
