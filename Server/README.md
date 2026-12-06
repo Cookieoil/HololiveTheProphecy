@@ -184,6 +184,22 @@ per-environment and none of them in the repository. The ref is read from the Var
 or the Secrets tab, whichever it was filed under, and every command runs from `Server/` —
 where the CLI finds `./supabase/`.
 
+It then **probes the deployed endpoint**, because `db push` and `functions deploy` both exit
+`0` for a function that fails to boot. The probe sends the publishable key out of
+`project.godot` — public by design, so it needs no new secret — which carries it past
+Supabase's own `401` and into `handler.ts`, whose `405 POST only` is the only answer that
+proves the deployed modules loaded. A `401` there is a failure, not a pass: it means the
+key the client ships would be refused too.
+
+`.github/workflows/deploy_gateway.yml` is the same story for the edge: a merge that touches
+`Server/gateway/` renders `wrangler.toml` from repository variables (the file names one
+environment and stays uncommitted), deploys the Worker with a pinned `wrangler`, then posts a
+batch with no events to the `telemetry/endpoint` `project.godot` names. A `200` is the only
+answer that proves the route, the gateway secret, the function's boot path and the ingest
+path together — none of which the database's own health checks can see. It never writes the
+Worker's two secrets, which are set once and rotated as a pair (`OPS_RUNBOOK.md` §3c); both
+deploy workflows skip loudly on a repository that has not been given the credentials.
+
 The Edge function no longer writes tables one at a time: it hands the whole batch to
 `public.ingest_telemetry_batch` (migration `009`), which writes the sections inside **one
 transaction** — so a batch commits or rolls back as a unit, instead of leaving the first

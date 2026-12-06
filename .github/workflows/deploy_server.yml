@@ -28,10 +28,10 @@ name: Deploy Server
 # directory and this repository keeps its project at Server/supabase/. From the repository root
 # `supabase link` finds no config to link and the deploy has nothing to read.
 #
-# The Cloudflare edge gateway is deliberately NOT deployed here: `wrangler.toml` is
-# per-zone (a route pattern, a KV namespace id, a ratelimit namespace id) and is not
-# committed, so the gateway stays a manual `wrangler deploy`.
-# Server/gateway/wrangler.toml.example is the template and Server/README.md is the steps.
+# The Cloudflare edge gateway is NOT deployed here, because it does not belong to this
+# project: it lives in its own account and zone. `.github/workflows/deploy_gateway.yml`
+# deploys it on a merge that touches `Server/gateway/`, and it renders the per-environment
+# `wrangler.toml` (which is gitignored) from repository variables rather than committing one.
 #
 # Actions are pinned to commit SHAs on purpose: a moving major tag is a supply chain risk.
 # The trailing comment records the version each SHA was verified at.
@@ -157,18 +157,24 @@ jobs:
       # up to 24 hours, and never at all on a project whose traffic is intermittent. So the
       # deployed endpoint is probed on the same run that deployed it.
       #
-      # The probe is a bare `GET`, and it is deliberate that it carries no key. With
-      # `verify_jwt = true` (Server/supabase/config.toml) Supabase's own gate answers it
-      # `401 UNAUTHORIZED_NO_AUTH_HEADER` before the function is ever invoked - which is still the
-      # right pass condition, because it proves DNS, TLS and the deployed route are all live while
-      # needing no secret beyond the project ref this job already holds. What it therefore does
-      # *not* prove is that the function's modules load: an import error surfaces as a 5xx only
-      # once something reaches it, so the job's first real batch is the rest of that story.
-      # Send the publishable key as `apikey` to push the probe one layer further in - the handler
-      # then answers `405 POST only`, which exercises the boot path too.
+      # The probe is *keyed*, and the key is the one already in the repository: the client's
+      # Supabase **publishable** key (`project.godot` -> `[telemetry] anon_key`), which is public
+      # by design and allowed by `.gitleaks.toml` for exactly that reason. Sending it costs no new
+      # secret and moves the probe one layer past Supabase's own gate:
       #
-      # Any answer below 500 passes. A 5xx is the one answer that means the deploy did not take,
-      # and it fails the run.
+      #   unkeyed GET -> `401 UNAUTHORIZED_NO_AUTH_HEADER` from the platform, before the function
+      #                  is invoked. That proves DNS, TLS and the route are live, and nothing else;
+      #   keyed GET   -> the platform accepts the key, the function *boots*, and `handler.ts`
+      #                  answers its own `405 POST only`. That is the answer that proves the
+      #                  deployed modules loaded - the failure an unkeyed probe cannot see.
+      #
+      # So `405` is the pass condition when the key is present, and `401` is a *failure*: it means
+      # the key was refused, and a client carrying that same key would be refused too. A 5xx is
+      # either way the deploy not taking (an import that throws at boot), and it fails the run.
+      #
+      # The key is read out of `project.godot` rather than a secret, because it is already public
+      # there; if it is ever removed the probe falls back to the unkeyed pass rule and says so in
+      # a warning, so the deploy cannot go red over a key it has no way to obtain.
       #
       # It is retried because a deploy is visible to the API gateway a few seconds before every
       # edge location has it, and a cold start can answer a 5xx once. Four attempts over ~15 s is
@@ -178,22 +184,43 @@ jobs:
         run: |
           set -euo pipefail
           url="https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/telemetry-ingest"
+          # `../project.godot` because this job's working directory is Server/.
+          key=$(sed -n 's/^anon_key="\(.*\)"$/\1/p' ../project.godot | head -n 1)
+          if [ -z "${key:-}" ]; then
+            echo "::warning::project.godot carries no [telemetry] anon_key, so the probe cannot reach the handler. It falls back to the unkeyed pass rule, which proves the route and NOT that the function boots."
+          fi
           code=000
           for attempt in 1 2 3 4; do
-            if ! code=$(curl -sS -o probe.json -w '%{http_code}' --max-time 20 "$url"); then
-              code=000
+            if [ -n "${key:-}" ]; then
+              if ! code=$(curl -sS -o probe.json -w '%{http_code}' --max-time 20 \
+                -H "apikey: ${key}" "$url"); then
+                code=000
+              fi
+            else
+              if ! code=$(curl -sS -o probe.json -w '%{http_code}' --max-time 20 "$url"); then
+                code=000
+              fi
             fi
-            if [ "$code" != "000" ] && [ "$code" -lt 500 ]; then break; fi
+            if [ -n "${key:-}" ] && [ "$code" = "405" ]; then break; fi
+            if [ -z "${key:-}" ] && [ "$code" != "000" ] && [ "$code" -lt 500 ]; then break; fi
             echo "attempt ${attempt}: HTTP ${code} from ${url}"
             [ "$attempt" = "4" ] || sleep 5
           done
           echo "probe answered HTTP ${code}"
           if [ -s probe.json ]; then head -c 400 probe.json; echo; fi
-          if [ "$code" = "000" ] || [ "$code" -ge 500 ]; then
-            echo "::error::the deployed telemetry-ingest endpoint answered HTTP ${code}. The deploy did not take - read the function logs (supabase functions logs telemetry-ingest) and Server/OPS_RUNBOOK.md section 1."
+          if [ -z "${key:-}" ]; then
+            if [ "$code" = "000" ] || [ "$code" -ge 500 ]; then
+              echo "::error::the deployed telemetry-ingest endpoint answered HTTP ${code}. The deploy did not take - read the function logs (supabase functions logs telemetry-ingest) and Server/OPS_RUNBOOK.md section 1."
+              exit 1
+            fi
+            echo "::notice::telemetry-ingest answered HTTP ${code} unkeyed - the route is live, but the boot path was not exercised. Set [telemetry] anon_key in project.godot to make this probe prove the modules load too."
+            exit 0
+          fi
+          if [ "$code" != "405" ]; then
+            echo "::error::the deployed telemetry-ingest answered HTTP ${code} to a keyed GET, expected 405 POST only. A 401 means the publishable key was refused (check [telemetry] anon_key against the project's key); a 5xx means the deployed function fails to boot (supabase functions logs telemetry-ingest). See Server/OPS_RUNBOOK.md section 1."
             exit 1
           fi
-          echo "::notice::telemetry-ingest answered HTTP ${code} - the route is live. A 401 is Supabase's own JWT gate (verify_jwt = true) refusing an unkeyed GET; a 405 is the handler refusing it. Both pass."
+          echo "::notice::telemetry-ingest answered HTTP 405 to a keyed GET - the request reached handler.ts, so the deployed modules load and the key the client ships is accepted."
 
       # The health check is the other half of "did the deploy take", and it needs a second secret
       # (`SUPABASE_DB_URL`, the Session pooler URI - see Server/OPS_RUNBOOK.md section 4). It is

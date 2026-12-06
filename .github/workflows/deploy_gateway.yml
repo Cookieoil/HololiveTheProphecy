@@ -1,0 +1,189 @@
+# .github/workflows/deploy_gateway.yml
+name: Deploy Edge Gateway
+
+# Continuous deployment for the Cloudflare Worker that fronts the telemetry-ingest Edge
+# Function (Server/gateway/worker.ts). It is the outermost rate-limit layer, and until this
+# workflow existed it was the one piece of the pipeline that only ever moved when somebody
+# remembered to run `wrangler deploy` by hand - so the edge in production could lag `main`
+# indefinitely, with nothing to notice.
+#
+# `.github/workflows/deploy_server.yml` deploys the Supabase half on a merge that touches
+# `Server/supabase/`; this is the matching half for `Server/gateway/`. Both skip loudly on a
+# repository that has not been given the credentials, because a job that fails red on every
+# merge is a job everyone learns to ignore.
+#
+# `wrangler.toml` is deliberately NOT committed (the route, the KV id and the ratelimit
+# namespace id name one environment), so this workflow *renders* it from repository
+# variables - with the values and the shape of the committed
+# `Server/gateway/wrangler.toml.example`, which stays the documented template. That keeps the
+# one thing the repository actually declares (the worker, its limits, its bindings) under
+# review, and the per-deployment ids out of git.
+#
+# The worker's two secrets are NOT managed here: `INGEST_GATEWAY_SECRET` and `RATE_LIMIT_SALT`
+# are set once with `wrangler secret put`, they survive a `wrangler deploy`, and rotating them
+# is a two-sided change with a grace value (`Server/OPS_RUNBOOK.md` section 3c) that must not
+# be raced by an unrelated deploy. A deploy that wiped them would silently turn the secret
+# check and the edge counter off - so this workflow never writes them.
+#
+# Configure once, under Settings -> Secrets and variables -> Actions:
+#
+#   secret    CLOUDFLARE_API_TOKEN      a token with Workers Scripts: Edit on the account
+#   variable  CLOUDFLARE_ACCOUNT_ID     the account id (the Secrets tab works too)
+#   variable  SUPABASE_PROJECT_REF      reused from deploy_server.yml: it is how the ingest URL
+#                                       is derived. Override with SUPABASE_INGEST_URL if the
+#                                       function is served from somewhere else (a custom domain).
+#   variable  GATEWAY_NAME              optional, defaults to `telemetry-ingest-gateway`
+#   variable  EDGE_WINDOW_SECONDS       optional, defaults to 60
+#   variable  EDGE_MAX_REQUESTS         optional, defaults to 60
+#
+# Actions are pinned to commit SHAs on purpose: a moving major tag is a supply chain risk.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Server/gateway/**"
+      - ".github/workflows/deploy_gateway.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a deploy part-way: a Worker torn down mid-upload is a route answering nothing,
+# and the next run would be indistinguishable from a healthy one until traffic noticed.
+concurrency:
+  group: deploy-gateway
+  cancel-in-progress: false
+
+env:
+  # Pinned, not a floating `wrangler@4`: the `[[ratelimits]]` binding, the deploy command and
+  # its exit codes are this workflow's whole interface, and a minor that changed them would
+  # otherwise change what ships without a commit here. Bump deliberately, with a run.
+  WRANGLER_VERSION: "4.171.0"
+
+jobs:
+  gateway:
+    name: Deploy the Cloudflare Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The Variables tab is the documented home for these (neither is sensitive), but a
+    # repository that filed one under Secrets is read too - the alternative is a job that
+    # skips with a notice nobody reads while the edge silently never updates.
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A job-level `if:` cannot read the `secrets` context, so the gate is a step and every
+      # real step below keys on its output.
+      - name: Check configuration
+        id: config
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || missing="${missing} CLOUDFLARE_API_TOKEN(secret)"
+          [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ] || missing="${missing} CLOUDFLARE_ACCOUNT_ID(variable or secret)"
+          [ -n "${SUPABASE_PROJECT_REF:-}" ] || missing="${missing} SUPABASE_PROJECT_REF(variable or secret)"
+          if [ -n "${missing}" ]; then
+            echo "::notice::Nothing to deploy to - not configured:${missing}"
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      # The committed `wrangler.toml.example` is the template; the ids it leaves as
+      # placeholders are the ones that name one environment, and the ingest URL is derived
+      # from the project ref so the two deploys cannot point at different projects. The
+      # `[[ratelimits]]` key is plural on purpose: a singular `[[ratelimit]]` is not a field
+      # wrangler knows, it warns once and deploys *without* the binding, and the edge counter
+      # is then silently off (Server/README.md, "Abuse limits").
+      - name: Render wrangler.toml
+        if: steps.config.outputs.configured == 'true'
+        env:
+          GATEWAY_NAME: ${{ vars.GATEWAY_NAME }}
+          EDGE_WINDOW_SECONDS: ${{ vars.EDGE_WINDOW_SECONDS }}
+          EDGE_MAX_REQUESTS: ${{ vars.EDGE_MAX_REQUESTS }}
+          SUPABASE_INGEST_URL: ${{ vars.SUPABASE_INGEST_URL }}
+        run: |
+          set -euo pipefail
+          gateway_name="${GATEWAY_NAME:-telemetry-ingest-gateway}"
+          ingest_url="${SUPABASE_INGEST_URL:-https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/telemetry-ingest}"
+          window_seconds="${EDGE_WINDOW_SECONDS:-60}"
+          max_requests="${EDGE_MAX_REQUESTS:-60}"
+          cat > Server/gateway/wrangler.toml <<EOF
+          # Rendered by .github/workflows/deploy_gateway.yml from the ${GITHUB_REF_NAME} branch.
+          # The committed template is Server/gateway/wrangler.toml.example; never edit this file.
+          name = "${gateway_name}"
+          main = "worker.ts"
+          compatibility_date = "2025-01-01"
+          workers_dev = true
+
+          [vars]
+          SUPABASE_INGEST_URL = "${ingest_url}"
+          EDGE_WINDOW_SECONDS = "${window_seconds}"
+          EDGE_MAX_REQUESTS = "${max_requests}"
+
+          [[ratelimits]]
+          name = "RATE_LIMITER"
+          namespace_id = "1001"
+
+          [ratelimits.simple]
+          limit = ${max_requests}
+          period = ${window_seconds}
+          EOF
+          # The secrets this deploy must NOT own are absent on purpose; say so loudly, because a
+          # Worker deployed without them passes traffic through uncounted.
+          echo "::notice::deploying ${gateway_name} -> ${ingest_url} (window ${window_seconds}s, ${max_requests} requests). INGEST_GATEWAY_SECRET and RATE_LIMIT_SALT are left as they are; confirm them with the probe below and Server/OPS_RUNBOOK.md section 1."
+
+      - name: Deploy the Worker
+        if: steps.config.outputs.configured == 'true'
+        working-directory: Server/gateway
+        run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy
+
+      # A deploy that reported success is not a deploy that works, and the edge is the one
+      # layer no database check can see. The probe posts a batch with no events - the function
+      # answers `{"stored": {...}}` and writes nothing - to the endpoint the *client* is
+      # configured with (`project.godot` -> `[telemetry] endpoint`, whose key ships in the same
+      # file). It therefore proves, end to end and in one request: the Worker route resolves,
+      # the Worker forwards, `X-Gateway-Secret` matches the function's, the function boots and
+      # the ingest path answers. A `403 gateway required` here means the Worker has no secret
+      # set; a `401` means the publishable key was refused; either fails the run.
+      - name: Probe the deployed gateway
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          set -euo pipefail
+          endpoint=$(sed -n 's/^endpoint="\(.*\)"$/\1/p' project.godot | head -n 1)
+          key=$(sed -n 's/^anon_key="\(.*\)"$/\1/p' project.godot | head -n 1)
+          if [ -z "${endpoint:-}" ] || [ -z "${key:-}" ]; then
+            echo "::warning::project.godot carries no [telemetry] endpoint/anon_key, so the deployed gateway cannot be probed from here. Set both to have this deploy prove the route, the secret and the function's boot path."
+            exit 0
+          fi
+          code=000
+          for attempt in 1 2 3 4; do
+            if ! code=$(curl -sS -o probe.json -w '%{http_code}' --max-time 25 \
+              -X POST -H 'content-type: application/json' \
+              -H "apikey: ${key}" -H "Authorization: Bearer ${key}" \
+              --data '{}' "$endpoint"); then
+              code=000
+            fi
+            if [ "$code" = "200" ]; then break; fi
+            echo "attempt ${attempt}: HTTP ${code} from ${endpoint}"
+            [ "$attempt" = "4" ] || sleep 5
+          done
+          echo "probe answered HTTP ${code}"
+          if [ -s probe.json ]; then head -c 400 probe.json; echo; fi
+          if [ "$code" != "200" ]; then
+            echo "::error::the deployed gateway at ${endpoint} answered HTTP ${code} to a batch with no events, expected 200. A 403 is the function refusing a request whose X-Gateway-Secret does not match (set it on the Worker); a 401 is the publishable key being refused; a 5xx is the upstream failing. See Server/OPS_RUNBOOK.md section 1."
+            exit 1
+          fi
+          echo "::notice::the gateway answered 200 to an empty batch - the route, the gateway secret, the function boot and the ingest path are all live."
