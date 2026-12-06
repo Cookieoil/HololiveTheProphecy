@@ -271,9 +271,13 @@ begin
     --    one.
     --
     --    The backlog is "rows that still carry their verbose JSONB on a run older than the
-    --    raw-context window", which is exactly what 011's tier 2 selects. Both counts stop at the
-    --    threshold plus one, so the scan is bounded by the answer rather than by the table: the
-    --    check only ever needs to know *is it past the line*, never by how much.
+    --    raw-context window", which is exactly what 011's tier 2 selects. The scan stops at the
+    --    threshold plus one, so it is bounded by the answer rather than by the table: the check
+    --    only ever needs to know *is it past the line*, never by how much. The turn count is
+    --    capped at whatever is left of that bound after the decisions, because the two together
+    --    are one number - bounding each at the full limit would report up to twice the threshold
+    --    and leave the "counting stopped at" figure in the advice wrong. A decision count already
+    --    past the line skips the second scan altogether: the verdict cannot change.
     --
     --    `p_raw_context_days` mirrors 011's default of 60. It is a mirror, not a read - the sweep
     --    takes its windows per call, so an operator who shortens them makes the real backlog
@@ -293,21 +297,23 @@ begin
                limit v_backlog_limit + 1
           ) decision_rows;
 
-        select count(*) into v_turn_backlog
-          from (
-              select 1
-                from telemetry_turns t
-               where (t.intents_json is not null or t.hand_start_json is not null
-                      or t.enemy_damage_json is not null)
-                 and exists (
-                     select 1 from telemetry_runs r
-                      where r.run_id = t.run_id
-                        and r.received_at < v_now - make_interval(days => v_raw_days)
-                 )
-               limit v_backlog_limit + 1
-          ) turn_rows;
+        if v_backlog <= v_backlog_limit then
+            select count(*) into v_turn_backlog
+              from (
+                  select 1
+                    from telemetry_turns t
+                   where (t.intents_json is not null or t.hand_start_json is not null
+                          or t.enemy_damage_json is not null)
+                     and exists (
+                         select 1 from telemetry_runs r
+                          where r.run_id = t.run_id
+                            and r.received_at < v_now - make_interval(days => v_raw_days)
+                     )
+                   limit (v_backlog_limit + 1) - v_backlog
+              ) turn_rows;
 
-        v_backlog := v_backlog + v_turn_backlog;
+            v_backlog := v_backlog + v_turn_backlog;
+        end if;
     end if;
 
     if v_backlog > v_backlog_limit then
@@ -338,13 +344,17 @@ begin
     --    `p_rate_limit_bucket_requests` has to track `RATE_LIMIT_MAX_REQUESTS` on the deployed
     --    function (default 30, the same default rate_limit.ts ships), which is why it is a
     --    parameter: that value lives in `supabase secrets set`, not in any migration.
-    select count(*) into v_buckets from v_ops_rate_limit_pressure;
-
-    select count(*) filter (where bucket_key <> 'global'),
+    --
+    --    The cap is a filter on the *counting*, not a `where` on the scan: that is what keeps the
+    --    breaker's own count a reading rather than a second verdict. A `where request_count >=
+    --    cap` would report the shared breaker as 0 whenever it is merely below the per-IP cap,
+    --    which is the ordinary state of a healthy endpoint and exactly what the advice line
+    --    exists to disprove.
+    select count(*),
+           count(*) filter (where bucket_key <> 'global' and request_count >= v_ip_cap),
            coalesce(max(case when bucket_key = 'global' then request_count end), 0)
-      into v_pressure, v_breaker_seen
-      from v_ops_rate_limit_pressure
-     where request_count >= v_ip_cap;
+      into v_buckets, v_pressure, v_breaker_seen
+      from v_ops_rate_limit_pressure;
 
     if v_pressure > 0 then
         return query select 'rate_limit_pressure', 'warning',
@@ -373,7 +383,7 @@ $$;
 -- This block is not optional here: the function was *dropped* above to change its arity, so
 -- unlike 016's `create or replace` there is no preserved ACL to lean on - a new function body
 -- starts with EXECUTE granted to PUBLIC. Guarded rather than unconditional, exactly like
--- 008-019: the migration test applies this chain to a plain PostgreSQL that may have none of
+-- 008-020: the migration test applies this chain to a plain PostgreSQL that may have none of
 -- these roles, and each step is a no-op where the role does not exist.
 -- ---------------------------------------------------------------------------
 revoke all on function public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int) from public;

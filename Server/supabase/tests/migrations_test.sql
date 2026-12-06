@@ -417,7 +417,7 @@ end $$;
 -- forever, so ingest silently stops while every other check stays green. That is the
 -- failure 018 removes, and it is invisible in a migration's text - only an ACL shows it.
 --
--- `service_role` need not exist on the plain PostgreSQL this test runs against (008-017
+-- `service_role` need not exist on the plain PostgreSQL this test runs against (008-020
 -- are all guarded that way), so the check is skipped there and says so, rather than
 -- passing as though it had run.
 -- ===========================================================================
@@ -2249,6 +2249,17 @@ begin
     if sev <> 'ok' then
         raise exception '020: a disabled raw-context tier has no backlog, got %', sev;
     end if;
+
+    -- The decisions and the turns are one number against one bound, so the count never passes the
+    -- threshold by more than one however many tables it spans: this fixture has one eligible row
+    -- in each, and a 0-row limit must report 1 (decisions) and stop - not 2, and above all not a
+    -- count that contradicts the "(counting stopped at 1)" the advice line states.
+    select observed into v_observed
+      from public.check_telemetry_health(p_retention_backlog_rows => 0)
+     where check_name = 'retention_backlog';
+    if v_observed not like 'at least 1 row(s)%counting stopped at 1%' then
+        raise exception '020: the backlog count must stop at the threshold plus one across both tables, got %', v_observed;
+    end if;
 end $$;
 
 -- One client at the function's own per-IP cap (rate_limit.ts's DEFAULT_MAX_REQUESTS, 30). The
@@ -2275,6 +2286,14 @@ begin
       from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
     if v_observed not like '%30-request cap%' then
         raise exception '020: the pressure verdict must name the cap it judged, got %', v_observed;
+    end if;
+
+    -- The breaker's count is a reading, not a second verdict: the shared bucket sits at 5 here,
+    -- well under the per-IP cap of 30, and has to be reported as 5. A `where request_count >= cap`
+    -- on the scan would answer 0 instead - the ordinary state of a healthy endpoint - which is
+    -- exactly the number an operator reads to rule the breaker *out*.
+    if v_observed not like '%shared breaker saw 5%' then
+        raise exception '020: the shared breaker must be reported at its real count, got %', v_observed;
     end if;
 
     -- The threshold is a parameter, because it has to track RATE_LIMIT_MAX_REQUESTS - a

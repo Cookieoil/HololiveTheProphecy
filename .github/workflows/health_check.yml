@@ -33,7 +33,8 @@ name: Telemetry Health Check
 # Optionally set `HEALTHCHECK_PING_URL` to a dead-man's-switch (healthchecks.io or similar) to
 # have the *absence* of a run alerted too - GitHub disables a scheduled workflow after 60 days of
 # inactivity, and a disabled cron looks exactly like a quiet store from in here (§4b of the
-# runbook).
+# runbook). It is pinged whenever the poll reached the SQL, a critical finding included: "did the
+# poll run" and "is the store healthy" are different questions and a red store is not a dead poll.
 #
 # The password inside that URI has to be percent-encoded, because a URI has no quoting: an
 # unencoded `@` moves the host boundary, and psql then fails resolving a domain that contains

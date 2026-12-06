@@ -18,7 +18,7 @@ dedicated role), never the shipped anon key.
 | retention is scheduled | `select * from cron.job where jobname = 'telemetry-retention';` | one row, `schedule = '0 * * * *'`. Migration `013` creates it and `016` sets it to hourly, but only where `pg_cron` is enabled (**Dashboard → Database → Extensions**) — a migration applies once, so enabling the extension afterwards will not re-apply either; run the `cron.schedule` snippet in `Server/README.md` instead |
 | the prune is succeeding | `select status, start_time from cron.job_run_details order by start_time desc limit 5;` | the recent rows are `succeeded`. A `failed` row is the store growing while every other check stays green — `check_telemetry_health()` reports it as `retention_ran` (`016`), and `cron.job_run_details.return_message` says why |
 | the ingest is fast | the `duration_ms` on the gateway's `forward` line and the function's `stored` line in the logs | comfortably under the client's `REQUEST_TIMEOUT` (20s) and the gateway's `UPSTREAM_TIMEOUT_MS` (25s); a p95 that climbs is the earliest sign of a slowdown, before any request starts timing out. Past 25 s the Worker gives up and answers **`504`**, which is the line between "slow" and "wedged" |
-| the deploy actually took | the `Probe the deployed endpoint` step in `.github/workflows/deploy_server.yml` | any HTTP answer below 500. The step sends a bare `GET`, which the handler refuses with `405`, so the *route* being live is the pass condition - it proves DNS, TLS, the Supabase gateway and the deployed function are all there, without needing a key. A 5xx fails the deploy run |
+| the deploy actually took | the `Probe the deployed endpoint` step in `.github/workflows/deploy_server.yml` | any HTTP answer below 500. The step sends a bare `GET` with no key, which Supabase's own JWT gate (`verify_jwt = true`) refuses with `401` before the function is invoked - so the pass condition is the *route*, not the handler: DNS, TLS and the deployed function's URL are all live. Send the publishable key as `apikey` to go one layer further and get the handler's `405 POST only`, which also proves the modules load. A 5xx fails the deploy run |
 | a forward failed, and which way | `{"stage":"forward","outcome":"timeout"}` or `"error"` in the Worker logs | absent. `timeout` is the `504` above (the upstream never answered - retry, then look at latency); `error` is a `502` (the upstream could not be reached at all - check `SUPABASE_INGEST_URL`, DNS and the project's status). Both are retried by the client, so neither loses a run |
 
 ## 2. Retention policy
@@ -203,6 +203,9 @@ unreachable pooler, a rotated password, an expired project — raises no finding
 `0` and the store looks exactly as quiet as a healthy one. The workflow therefore reads the poll
 step's own outcome, and an alert says *the check could not run* rather than pretending it passed;
 without that distinction the one failure that hides all the others is the one nobody hears about.
+That is also why the heartbeat below is sent whenever the SQL *ran*, a critical finding included:
+one answers "did the poll run", the other "is the store healthy", and folding them together would
+make a red store look like a dead poll.
 
 Percent-encode the password inside that URI. A URI has no quoting, so an unencoded `@` in the
 password moves the host boundary and psql fails with `could not translate host name` naming a
@@ -244,9 +247,12 @@ Every route above assumes the poll *ran*. GitHub disables a scheduled workflow a
 without repository activity, and a disabled cron is indistinguishable from a quiet store: both
 produce no finding and no red run. So set one more secret, **`HEALTHCHECK_PING_URL`** — a
 [healthchecks.io](https://healthchecks.io) check, or any URL that treats "no ping" as an alert —
-and the workflow pings it only when the poll *succeeded*. The period is then monitored from
-outside GitHub: no ping for a couple of hours is the alert, whether the cause is a disabled
-workflow, a revoked token, or GitHub being down.
+and the workflow pings it whenever the poll *reached the SQL*, which is a narrower claim than
+"the store is healthy": it is sent on a critical finding too, because a red store is not a dead
+poll and the two must not be confused. What is *not* pinged is a poll that never reached the
+database — that is a red run and an alert already. The period is then monitored from outside
+GitHub: no ping for a couple of hours is the alert, whether the cause is a disabled workflow, a
+revoked token, or GitHub being down.
 
 That is the only failure mode in this section that no database query can see, which is why it is
 the one thing here that is not a SQL check. Unset — the default — the workflow says so and the

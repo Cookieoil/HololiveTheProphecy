@@ -157,11 +157,18 @@ jobs:
       # up to 24 hours, and never at all on a project whose traffic is intermittent. So the
       # deployed endpoint is probed on the same run that deployed it.
       #
-      # The probe is a bare `GET`, which the function answers `405 POST only` once Supabase's own
-      # JWT gate has let it through (`verify_jwt = true` above). Any answer below 500 therefore
-      # proves DNS, TLS, the Supabase gateway and the deployed route are all live - with no
-      # secret beyond the project ref this job already holds. A 5xx is the one answer that means
-      # the deploy did not take, and it fails the run.
+      # The probe is a bare `GET`, and it is deliberate that it carries no key. With
+      # `verify_jwt = true` (Server/supabase/config.toml) Supabase's own gate answers it
+      # `401 UNAUTHORIZED_NO_AUTH_HEADER` before the function is ever invoked - which is still the
+      # right pass condition, because it proves DNS, TLS and the deployed route are all live while
+      # needing no secret beyond the project ref this job already holds. What it therefore does
+      # *not* prove is that the function's modules load: an import error surfaces as a 5xx only
+      # once something reaches it, so the job's first real batch is the rest of that story.
+      # Send the publishable key as `apikey` to push the probe one layer further in - the handler
+      # then answers `405 POST only`, which exercises the boot path too.
+      #
+      # Any answer below 500 passes. A 5xx is the one answer that means the deploy did not take,
+      # and it fails the run.
       #
       # It is retried because a deploy is visible to the API gateway a few seconds before every
       # edge location has it, and a cold start can answer a 5xx once. Four attempts over ~15 s is
@@ -186,7 +193,7 @@ jobs:
             echo "::error::the deployed telemetry-ingest endpoint answered HTTP ${code}. The deploy did not take - read the function logs (supabase functions logs telemetry-ingest) and Server/OPS_RUNBOOK.md section 1."
             exit 1
           fi
-          echo "::notice::telemetry-ingest answered HTTP ${code} - the route is live (a GET is refused with 405 by the handler, which is the pass condition)."
+          echo "::notice::telemetry-ingest answered HTTP ${code} - the route is live. A 401 is Supabase's own JWT gate (verify_jwt = true) refusing an unkeyed GET; a 405 is the handler refusing it. Both pass."
 
       # The health check is the other half of "did the deploy take", and it needs a second secret
       # (`SUPABASE_DB_URL`, the Session pooler URI - see Server/OPS_RUNBOOK.md section 4). It is
@@ -203,7 +210,10 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y -qq postgresql-client
           fi
-          psql -v ON_ERROR_STOP=0 -d "$SUPABASE_DB_URL" -f Server/check_health.sql 2>&1 \
+          # Relative to Server/, which is this job's working directory - `Server/check_health.sql`
+          # would resolve to Server/Server/check_health.sql and, behind `|| true`, print a `No such
+          # file` into the summary where the health report was meant to be.
+          psql -v ON_ERROR_STOP=0 -d "$SUPABASE_DB_URL" -f check_health.sql 2>&1 \
             | tee health.log || true
           {
             echo '### Telemetry health after the deploy'

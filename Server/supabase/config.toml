@@ -3,7 +3,7 @@
 # `supabase init` writes this file, and it is committed because a deploy is otherwise
 # whatever the deploying machine happens to hold. `supabase db push` takes the migration
 # order from migrations/ - the CLI parses a filename with `^([0-9]+)_(.*)\.sql$`, so the
-# 001..017 prefixes are the versions it compares against the project's history table - and
+# 001..020 prefixes are the versions it compares against the project's history table - and
 # `supabase functions deploy` takes the per-function settings below.
 #
 # The project *ref* is deliberately absent: it names one environment, `supabase link`

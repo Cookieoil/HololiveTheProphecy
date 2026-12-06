@@ -35,7 +35,7 @@
 --
 -- INSERT and UPDATE are what the RPC needs (it inserts every section, then updates the run
 -- and turn start/end halves); SELECT is what a service-role dashboard reads them with.
--- Guarded rather than unconditional, exactly like 008-017: the migration test applies this
+-- Guarded rather than unconditional, exactly like 008-020: the migration test applies this
 -- chain to a plain PostgreSQL that has neither `anon` nor `authenticated` nor
 -- `service_role`, and each step is a no-op where the role does not exist.
 -- ---------------------------------------------------------------------------
