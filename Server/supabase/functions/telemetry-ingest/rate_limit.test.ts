@@ -440,4 +440,24 @@ test("sharding does not multiply the global limit", async () => {
   assert.ok(allowed <= 4, `four shards of cap 1 must admit at most 4 requests, got ${allowed}`);
 });
 
+test("a disabled global cap stays disabled when the breaker is sharded", async () => {
+  const db = new FakeLimitDb();
+  const config = configWith({
+    RATE_LIMIT_SALT: "pepper",
+    RATE_LIMIT_GLOBAL_MAX_REQUESTS: "0",
+    RATE_LIMIT_GLOBAL_MAX_EVENTS: "0",
+    RATE_LIMIT_GLOBAL_SHARDS: "4",
+  });
+
+  const outcome = await enforceRateLimit(db.asClient(), "203.0.113.1", 1, config);
+
+  // 0 means "do not enforce the global breaker"; splitting it across shards must not turn it
+  // into one-request-per-shard and start refusing traffic nobody asked to bound.
+  assert.equal(outcome.ok, true);
+  const call = db.calls[0];
+  assert.equal(call.p_global_max_requests, 0);
+  assert.equal(call.p_global_max_events, 0);
+});
+
+
 

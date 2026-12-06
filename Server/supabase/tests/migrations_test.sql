@@ -2330,6 +2330,39 @@ begin
     end if;
 end $$;
 
+-- A sharded breaker (022) is still one logical breaker: `global:1` is the same shared budget
+-- as `global`, not a per-IP bucket. With 012's view it would have been counted as a throttled
+-- client (its cap is far above the per-IP one) and the breaker reading below would have missed
+-- it entirely; here the two shards collapse into one summed `global` row.
+insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+values ('global:1', now(), 99999, 99999)
+on conflict (bucket_key) do update set request_count = 99999, event_count = 99999;
+
+do $$
+declare
+    sev        text;
+    v_observed text;
+    v_globals  int;
+begin
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+    if sev <> 'ok' then
+        raise exception '022: a global shard must not read as a throttled client, got %', sev;
+    end if;
+    -- Summed across both shards (99999 + 99999), not the busiest single one.
+    if v_observed not like '%shared breaker saw 199998%' then
+        raise exception '022: the sharded breaker must be summed into one reading, got %', v_observed;
+    end if;
+
+    -- The view collapses every `global`/`global:*` key into one row, so the pressure count
+    -- above has nothing shard-shaped left to misread.
+    select count(*) into v_globals
+      from public.v_ops_rate_limit_pressure where bucket_key = 'global';
+    if v_globals <> 1 then
+        raise exception '022: the sharded breaker must collapse to one view row, got %', v_globals;
+    end if;
+end $$;
+
 truncate telemetry_rate_limits;
 
 -- ===========================================================================

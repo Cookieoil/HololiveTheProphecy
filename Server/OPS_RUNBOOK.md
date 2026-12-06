@@ -77,6 +77,9 @@ sweep is not keeping up — the window is too generous, or the schedule is missi
 
 `select * from v_ops_rate_limit_pressure;` lists the buckets still inside their window, keyed
 by a salted hash (never an address). Many buckets at once, or a few at the cap, is a script.
+The breaker appears as one `global` row whose counts are **summed across its shards** whenever
+`RATE_LIMIT_GLOBAL_SHARDS > 1` (022), so `global` near its cap is the whole endpoint throttling
+everyone, not one address.
 
 A Worker line with `{"stage":"edge_rate_limit","outcome":"fail_open"}` means the edge counter
 itself is down (`reason: limiter_error` on the native binding, `kv_error` on the fallback) —
