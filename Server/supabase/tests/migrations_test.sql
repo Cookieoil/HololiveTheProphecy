@@ -1,4 +1,4 @@
--- Executes migrations 001-018 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-019 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -47,7 +47,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-018 did not create the view %', view_name;
+            raise exception 'migrations 001-019 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -372,19 +372,21 @@ begin
 end $$;
 
 -- ===========================================================================
--- 1h. The health check exists, runs as the caller, and is not public (015).
+-- 1h. The health check exists, runs as the caller, and is not public (015, 019).
 --
 -- It reads no personal data - only counts and byte sizes - but it does report the operational
 -- picture, so it is locked down like 011/014 rather than left open for an anon-key holder to
--- poll.
+-- poll. The signature is the five-argument one 019 created: it dropped 015's four-argument
+-- function to add the storage critical tier (PostgreSQL resolves the zero-argument call by
+-- arity, so a defaulted fifth parameter would have made it ambiguous rather than extended it).
 -- ===========================================================================
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '015 did not create public.check_telemetry_health(int, int, numeric, bigint)';
+        raise exception '019 did not create public.check_telemetry_health(int, int, numeric, bigint, bigint)';
     end if;
 
     if (select prosecdef from pg_proc where oid = fn) then
@@ -1831,13 +1833,16 @@ end $$;
 -- The health function still runs as the caller and is still not executable by PUBLIC after the
 -- `create or replace` that added the check. Replacing a function keeps its ACL, so this is the
 -- assertion that would catch a future signature change quietly handing out a fresh default.
+-- 019 *did* change the signature (a storage critical tier needs a fifth argument, and arity is
+-- how PostgreSQL resolves the call), so the block below moved with it - and 019 re-states the
+-- revoke/grant for exactly that reason.
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '016 left no public.check_telemetry_health(int, int, numeric, bigint)';
+        raise exception '019 left no public.check_telemetry_health(int, int, numeric, bigint, bigint)';
     end if;
     if (select prosecdef from pg_proc where oid = fn) then
         raise exception '016: check_telemetry_health must still run with the caller privileges';
@@ -1988,5 +1993,159 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-018 made it.
+-- ===========================================================================
+-- 12. The API roles are actually held out, and the ingest role is actually let in (008-019).
+--
+-- Every migration from 008 onward states its privilege boundary behind
+-- `if exists (select 1 from pg_roles where rolname = ...)`. That guard is what lets one chain
+-- apply to both a hosted Supabase project and a plain PostgreSQL - and it is also why 018 had
+-- to be written at all: on a project where `service_role` held nothing on the 001 tables,
+-- `ingest_telemetry_batch` (security invoker) failed every batch with
+-- `42501 permission denied for table balance_versions`, while this file stayed green because
+-- there was no `service_role` here to grant to or to check.
+--
+-- `Server/supabase/tests/supabase_roles.sql` creates the three roles *before* the migration
+-- chain runs, so these assertions execute in CI and in Tools/preflight.ps1. Where the roles
+-- genuinely do not exist (a bare local PostgreSQL where somebody applied the chain by hand)
+-- the block says so instead of passing quietly: an assertion that is skipped and reads as
+-- green is exactly the failure this section exists to prevent.
+-- ===========================================================================
+do $$
+declare
+    tbl            text;
+    priv           text;
+    view_name      text;
+    sig            text;
+    fn             oid;
+    public_execute int;
+begin
+    if not exists (select 1 from pg_roles where rolname = 'anon')
+        or not exists (select 1 from pg_roles where rolname = 'authenticated')
+        or not exists (select 1 from pg_roles where rolname = 'service_role') then
+        raise notice 'SKIPPED section 12: this server is missing anon / authenticated / service_role, so the privilege boundary was not asserted. Apply Server/supabase/tests/supabase_roles.sql before the migrations to check it.';
+        return;
+    end if;
+
+    -- a. Nothing on the ingest path is reachable with the shipped anon key, in either API role.
+    --    A grant here would be a public read of every player's decisions over PostgREST.
+    foreach tbl in array array[
+        'balance_versions', 'telemetry_runs', 'telemetry_turns', 'telemetry_decisions',
+        'telemetry_rate_limits'
+    ] loop
+        foreach priv in array array[
+            'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'
+        ] loop
+            if has_table_privilege('anon', 'public.' || tbl, priv) then
+                raise exception 'the anon key must not hold % on public.%', priv, tbl;
+            end if;
+            if has_table_privilege('authenticated', 'public.' || tbl, priv) then
+                raise exception 'authenticated must not hold % on public.%', priv, tbl;
+            end if;
+        end loop;
+    end loop;
+
+    -- b. No analytics or ops view is readable with the anon key. 008/012 revoke SELECT from the
+    --    API roles *and* run each view security_invoker, so the RLS on the base tables applies
+    --    through it - the pair matters, and 008 exists because a view otherwise runs as its
+    --    owner and bypasses RLS entirely.
+    foreach view_name in array array[
+        'v_skill_pick_rates', 'v_ultimate_rates', 'v_card_rates', 'v_chose_instead',
+        'v_win_loss_presence', 'v_run_overview', 'v_situational_matchup',
+        'v_enemy_strategy', 'v_target_priority', 'v_roster_coverage',
+        'v_wasted_resources', 'v_cohort_pick_rates', 'v_defeat_causes',
+        'v_replayable_runs', 'v_flag_cohorts',
+        'v_ops_ingest_daily', 'v_ops_versions', 'v_ops_storage_footprint',
+        'v_ops_rate_limit_pressure'
+    ] loop
+        if has_table_privilege('anon', 'public.' || view_name, 'SELECT') then
+            raise exception 'the anon key must not be able to select public.%', view_name;
+        end if;
+        if has_table_privilege('authenticated', 'public.' || view_name, 'SELECT') then
+            raise exception 'authenticated must not be able to select public.%', view_name;
+        end if;
+        -- A service-role dashboard reads them, and 018 grants that explicitly rather than
+        -- leaning on a platform default it does not set.
+        if not has_table_privilege('service_role', 'public.' || view_name, 'SELECT') then
+            raise exception '018: service_role must hold SELECT on public.% (a dashboard reads it)', view_name;
+        end if;
+    end loop;
+
+
+    -- c. Every write, counter and operations entry point: executable by service_role (the role
+    --    the Edge Function connects as), and by nobody else. 018's missing grant is the one whose
+    --    absence only ever showed up as a 42501 on the first real batch, so it is asserted here
+    --    rather than trusted.
+    foreach sig in array array[
+        'public.ingest_telemetry_batch(jsonb)',
+        'public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)',
+        'public.check_telemetry_health(int, int, numeric, bigint, bigint)',
+        'public.prune_telemetry_data(int, int, int, int, boolean)',
+        'public.purge_player_data(uuid, boolean)'
+    ] loop
+        fn := to_regprocedure(sig);
+        if fn is null then
+            raise exception 'the migration chain left no %', sig;
+        end if;
+
+        if not has_function_privilege('service_role', sig, 'EXECUTE') then
+            raise exception 'service_role must hold EXECUTE on %', sig;
+        end if;
+        if has_function_privilege('anon', sig, 'EXECUTE') then
+            raise exception 'the anon key must not hold EXECUTE on %', sig;
+        end if;
+        if has_function_privilege('authenticated', sig, 'EXECUTE') then
+            raise exception 'authenticated must not hold EXECUTE on %', sig;
+        end if;
+
+        -- An entry point that ran as its owner would bypass RLS *and* make the table grants
+        -- above moot, so the security mode is part of the boundary rather than a detail.
+        if (select prosecdef from pg_proc where oid = fn) then
+            raise exception '% must run with the caller privileges, not the owner''s', sig;
+        end if;
+
+        -- Supabase grants EXECUTE to PUBLIC on a new function by default, and PostgREST
+        -- publishes it under /rest/v1/rpc - so an explicit revoke is the only thing between an
+        -- anon-key holder and a direct call that skips every bound in the Edge Function.
+        select count(*) into public_execute
+          from pg_proc p
+          cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+         where p.oid = fn
+           and acl.grantee = 0
+           and acl.privilege_type = 'EXECUTE';
+        if public_execute > 0 then
+            raise exception 'PUBLIC must not hold EXECUTE on %', sig;
+        end if;
+    end loop;
+end $$;
+
+-- 019's storage tier: one row either way, and the verdict follows the threshold it is judged
+-- against. The fixtures above are already gone by this point, so the only bytes here are the
+-- schema's own relations - which is still more than the 1-byte thresholds used below.
+do $$
+declare
+    sev        text;
+    v_observed text;
+begin
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health(p_storage_bytes => 1, p_storage_critical_bytes => 0)
+     where check_name = 'storage_growth';
+    if sev is null then
+        raise exception '019: check_telemetry_health must report a storage_growth check';
+    end if;
+    if sev <> 'warning' then
+        raise exception '019: a critical threshold of 0 must disable that tier and leave the warning, got %', sev;
+    end if;
+    if v_observed = '' then
+        raise exception '019: a storage verdict must still say what it saw';
+    end if;
+
+    select severity into sev
+      from public.check_telemetry_health(p_storage_bytes => 1, p_storage_critical_bytes => 1)
+     where check_name = 'storage_growth';
+    if sev <> 'critical' then
+        raise exception '019: past the critical line storage_growth must say critical, got %', sev;
+    end if;
+end $$;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-019 made it.
 rollback;

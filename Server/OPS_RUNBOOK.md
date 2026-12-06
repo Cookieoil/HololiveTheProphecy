@@ -183,6 +183,19 @@ direct `db.<ref>.supabase.co` host resolves to IPv6 only. A repository without t
 skips the run with a notice rather than failing. Key a pager on the run status, or run the
 command above from any cron that can reach the database.
 
+A **warning** is deliberately not a red run — paging somebody at 3am over a 2 GiB storage line is
+how an alerting channel gets muted — so `check_health.sql` prints one
+
+```
+telemetry-health-summary critical=N warning=M
+```
+
+line on every path (including the failing one) and the workflow reads the counts from it: they go
+on the run's summary page, and they are pushed to **`ALERT_WEBHOOK_URL`** when that second secret
+is a Slack or Discord incoming webhook. Unset — the default — nothing is posted and the job says
+so. Both payload shapes are sent (`text` for Slack, `content` for Discord) because each ignores
+the other's key.
+
 Percent-encode the password inside that URI. A URI has no quoting, so an unencoded `@` in the
 password moves the host boundary and psql fails with `could not translate host name` naming a
 domain that contains the rest of the password; only `A-Za-z0-9-._~` may appear raw (`@` is
@@ -200,6 +213,7 @@ error to be decoded by hand.
 | `clock_skew` | warning | a run's client clock is more than `p_clock_skew_secs` (default 1 day) off the server's |
 | `debug_share` | warning | more than `p_debug_share_pct` (default 25%) of the window's runs are a developer build or tester-tainted |
 | `storage_growth` | warning | the telemetry relations hold more than `p_storage_bytes` (default 2 GiB) |
+| `storage_growth` | critical | they hold more than `p_storage_critical_bytes` (default 6 GiB) — the plan quota is close, and past it every insert fails while the client keeps retrying, so the store silently stops moving (`019`) |
 
 Every check returns a row whether or not it fires, so the healthy picture is visible too — a check
 that only speaks when it is angry cannot be told apart from one that stopped running. Tune a

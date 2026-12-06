@@ -425,6 +425,35 @@ func test_no_credential_header_is_invented_without_a_key() -> void:
 	for header: String in uploader._headers():
 		assert_bool(header.begins_with("apikey:")).is_false()
 		assert_bool(header.begins_with("Authorization:")).is_false()
+
+
+## Every request names the build, with and without a key: it is what lets the gateway's `forward`
+## line and the function's `stored` line be filtered by client version during an incident. The
+## server does not trust it (the gateway re-derives its own copy), so it is a diagnostic, and it
+## must not be mistaken for a credential.
+func test_requests_name_the_build_in_both_headers() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	uploader.anon_key_override = "anon-key-123"
+	_mount(uploader)
+
+	var version: String = uploader._game_version()
+	var headers: PackedStringArray = uploader._headers()
+
+	assert_bool(_has_header(headers, "x-client-version", version)).is_true()
+	assert_bool(_has_header(
+		headers, "user-agent", "%s/%s" % [TelemetryUploader.USER_AGENT_PRODUCT, version]
+	)).is_true()
+
+
+## A build with no key still names itself: the header is not part of the credential, and a
+## deployment problem with the key would otherwise hide which build was talking.
+func test_the_build_is_named_even_without_a_key() -> void:
+	var uploader: TelemetryUploader = _new_uploader([], [])
+	uploader.overrides_are_authoritative = true
+	_mount(uploader)
+
+	assert_bool(_has_header(uploader._headers(), "x-client-version", uploader._game_version())).is_true()
 #endregion
 
 

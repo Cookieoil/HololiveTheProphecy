@@ -12,10 +12,21 @@ name: Telemetry Health Check
 # nothing. A schedule is the trigger that can see "the ingest stopped three hours ago",
 # which is the failure the runbook cannot catch on its own.
 #
+# Two things reach a human, and they are different in kind:
+#
+#   * a `critical` finding turns this run red (check_health.sql raises), and a red scheduled
+#     run is the alert for anyone watching the Actions tab;
+#   * a *warning* - storage growth past the 2 GiB line (019 makes the quota itself critical),
+#     a skewed client clock, an unusual share of developer builds - never turns the run red,
+#     because paging somebody at 3am over a warning is how alerting gets muted. It is written
+#     to the job summary, and pushed to `ALERT_WEBHOOK_URL` if that secret is set.
+#
 # Configure one secret, `SUPABASE_DB_URL`, under Settings -> Secrets and variables ->
 # Actions: the connection string from the project's Connect panel, password already in it.
 # Take the **Session pooler** URI rather than the direct `db.<ref>.supabase.co` host - a
 # GitHub runner has no IPv6 route, and a newer project's direct host resolves to IPv6 only.
+# Optionally set `ALERT_WEBHOOK_URL` to a Slack or Discord incoming webhook to have findings
+# pushed out of GitHub; without it the run status is the only alert and the job says so.
 #
 # The password inside that URI has to be percent-encoded, because a URI has no quoting: an
 # unencoded `@` moves the host boundary, and psql then fails resolving a domain that contains
@@ -105,17 +116,70 @@ jobs:
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -d "$SUPABASE_DB_URL" -f Server/check_health.sql 2>&1 | tee health.log
 
+      # The counts the rest of this job keys on. Server/check_health.sql always prints one
+      # `telemetry-health-summary critical=N warning=M` line - on the failing path too - so a
+      # warning is alertable without a second call to check_telemetry_health().
+      - name: Read the verdict counts
+        id: verdict
+        if: always() && steps.config.outputs.configured == 'true'
+        run: |
+          set -euo pipefail
+          line=$(grep -o 'telemetry-health-summary critical=[0-9]* warning=[0-9]*' health.log | tail -n 1 || true)
+          critical=$(printf '%s' "$line" | grep -o 'critical=[0-9]*' | cut -d= -f2 || true)
+          warning=$(printf '%s' "$line" | grep -o 'warning=[0-9]*' | cut -d= -f2 || true)
+          echo "critical=${critical:-0}" >> "$GITHUB_OUTPUT"
+          echo "warning=${warning:-0}" >> "$GITHUB_OUTPUT"
+          if [ -z "$line" ]; then
+            echo "::warning::health.log carried no telemetry-health-summary line, so the counts are 0. The poll may have failed before check_health.sql ran (a connection or credential problem) - read the log above."
+          fi
+
       # The check lines land on the run's own page, so a red run says what fired without
       # anyone opening the raw log.
       - name: Summarise
         if: always() && steps.config.outputs.configured == 'true'
         run: |
-          if [ -f health.log ]; then
-            {
-              echo '### Telemetry health'
-              echo ''
-              echo '```'
-              cat health.log
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '### Telemetry health'
+            echo ''
+            echo "**critical: ${{ steps.verdict.outputs.critical }}** · warning: ${{ steps.verdict.outputs.warning }}"
+            echo ''
+            echo '```'
+            if [ -f health.log ]; then cat health.log; else echo '(no log: the poll did not run)'; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The second half of the alerting story: a red run only reaches whoever watches this
+      # repository's Actions tab, and a warning never turns the run red at all. Set
+      # `ALERT_WEBHOOK_URL` to a Slack or Discord incoming webhook and a finding is pushed
+      # where somebody will actually see it. Both shapes are sent (`text` for Slack, `content`
+      # for Discord) because each ignores the other's key. Unconfigured - the default - this
+      # step posts nothing and says so, exactly like the `SUPABASE_DB_URL` gate above.
+      - name: Alert on findings
+        if: always() && steps.config.outputs.configured == 'true'
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          CRITICAL: ${{ steps.verdict.outputs.critical }}
+          WARNING: ${{ steps.verdict.outputs.warning }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ALERT_WEBHOOK_URL:-}" ]; then
+            echo "::notice::ALERT_WEBHOOK_URL is not set - the run status is the only alert."
+            exit 0
           fi
+          critical="${CRITICAL:-0}"
+          warning="${WARNING:-0}"
+          if [ "${critical}" = "0" ] && [ "${warning}" = "0" ]; then
+            echo "Nothing to alert: every check is quiet."
+            exit 0
+          fi
+          if [ "${critical}" != "0" ]; then
+            subject="CRITICAL: ${critical} telemetry health check(s) firing"
+          else
+            subject="Warning: ${warning} telemetry health check(s) reporting"
+          fi
+          findings=$(grep -E 'NOTICE:  (CRITICAL|WARNING)' health.log | sed 's/^NOTICE:  //' | head -n 20 || true)
+          message="${subject}"$'\n'"${RUN_URL}"$'\n\n'"${findings}"
+          body=$(jq -n --arg text "$message" --arg content "$message" '{text: $text, content: $content}')
+          curl -sSf -X POST -H 'Content-Type: application/json' --data "$body" "$ALERT_WEBHOOK_URL"
+          echo "Alert posted to ALERT_WEBHOOK_URL."

@@ -247,7 +247,7 @@ jobs:
       # to a fresh database at all - `supabase db push` stops there, before 005 or 006
       # run. No amount of review surfaces that; executing the chain does.
       #
-      # This applies 001-017 in order to a real PostgreSQL server and then asserts what
+      # This applies 001-019 in order to a real PostgreSQL server and then asserts what
       # the views answer, plus that the ingest RPC writes each half of a record once and
       # rolls a failed batch back, using the same fixtures Tools/analyze_telemetry_test.py
       # covers locally (the lopsided lift, the snapshot-less decision, the abandoned
@@ -268,6 +268,15 @@ jobs:
             -c 'drop database if exists telemetry_test with (force)'
           sudo -u postgres psql -v ON_ERROR_STOP=1 -d postgres -q \
             -c 'create database telemetry_test'
+          # The three API roles a hosted project already has. Migrations 008-019 state their
+          # privilege boundary behind `if exists (select 1 from pg_roles ...)` guards, so on a
+          # plain PostgreSQL every one of those REVOKE/GRANT statements is a silent no-op - which
+          # is exactly how 018's missing `service_role` grant (the one that made every ingest
+          # batch fail with 42501 in production) passed this job. Creating the roles *before* the
+          # chain is what makes the boundary assertable; migrations_test.sql section 12 asserts
+          # it, and this is the only reason that section does not skip.
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -d telemetry_test -q \
+            -f Server/supabase/tests/supabase_roles.sql
           # `cat … |` rather than `< …`: a redirect is performed by this (unprivileged)
           # shell, so `sudo` would not affect it - which is the confusion SC2024 warns
           # about, and it reads as a bug even in the cases where it happens to work.

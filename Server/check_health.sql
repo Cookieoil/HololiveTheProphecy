@@ -16,6 +16,12 @@
 -- file (see OPS_RUNBOOK.md section 4):
 --   select * from public.check_telemetry_health(p_window_hours => 6);
 --
+-- It always prints exactly one `telemetry-health-summary critical=N warning=M` line before it
+-- exits - on the healthy path and on the failing one alike - so the workflow that polls it can
+-- alert on a *warning* without re-parsing the human-oriented check lines, and a new check can be
+-- added without the parser changing. A warning still exits 0: it is a signal to read
+-- OPS_RUNBOOK.md, not a reason to page somebody at 3am.
+--
 -- This is deliberately NOT one of the CI gates. It reads a live deployment's data, and on an
 -- empty database every check is legitimately quiet, so a green run would prove nothing.
 
@@ -42,6 +48,10 @@ begin
             warned := warned + 1;
         end if;
     end loop;
+
+    -- One machine-readable line, emitted on both paths: a critical finding raises immediately
+    -- below, so this has to come first or the alerting workflow never sees the counts it keys on.
+    raise notice 'telemetry-health-summary critical=% warning=%', critical, warned;
 
     if critical > 0 then
         raise exception 'telemetry health: % critical check(s) firing - see Server/OPS_RUNBOOK.md', critical;

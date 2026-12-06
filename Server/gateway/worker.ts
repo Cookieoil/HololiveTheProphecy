@@ -21,7 +21,9 @@
 //   3. forwards to the Edge Function with the `X-Gateway-Secret` header the function
 //      requires, so traffic that skips the gateway by hitting the *.supabase.co URL
 //      directly is refused there, with an `X-Client-IP` (the address the edge saw, which
-//      Cloudflare would otherwise lose on the subrequest) and an `X-Request-Id` (`cf-ray`)
+//      Cloudflare would otherwise lose on the subrequest), an `X-Client-Version` (the build
+//      that sent the batch, sanitised - see `clientVersionOf` - so an incident can be sliced
+//      by client version without anyone parsing a body) and an `X-Request-Id` (`cf-ray`)
 //      so the gateway's log line and the function's can be joined;
 //   4. bounds the wait for the upstream (UPSTREAM_TIMEOUT_MS) and turns a failed forward
 //      into a clean 502, so a hung Supabase invocation cannot hold the Worker open.
@@ -169,6 +171,35 @@ export const requestIdOf = (request: Request): string => {
   const given = request.headers.get("x-request-id");
   if (given && SAFE_REQUEST_ID.test(given.trim())) return given.trim();
   return globalThis.crypto.randomUUID();
+};
+
+/**
+ * The shape a client version may take: a token, not free text. It is logged and forwarded, so
+ * the cap and the character class are what stop a hostile header bloating a log line or
+ * injecting a newline into it.
+ */
+const SAFE_CLIENT_VERSION = /^[A-Za-z0-9._+-]{1,32}$/;
+
+/**
+ * The build that sent the batch, so a log line answers "which client version is this?" without
+ * anyone parsing the request body.
+ *
+ * `x-client-version` is preferred, because Managers/TelemetryUploader.gd sends it explicitly and
+ * it is then the same value the client itself believes it is. Failing that, the token inside the
+ * `User-Agent` is used: Godot's own default is `GodotEngine/4.x (stable; ...)`, and the game
+ * overrides it with `HololiveTheProphecy/<version>`, so either form resolves to a version
+ * string. An absent or unsafe value yields `""`, which the forward simply omits - the header is
+ * a diagnostic, never a gate, so an unparsable one must not refuse the batch.
+ */
+export const clientVersionOf = (request: Request): string => {
+  const declared = request.headers.get("x-client-version");
+  if (declared) {
+    const trimmed = declared.trim();
+    if (SAFE_CLIENT_VERSION.test(trimmed)) return trimmed;
+  }
+  const agent = request.headers.get("user-agent") ?? "";
+  const match = /(?:HololiveTheProphecy|GodotEngine)\/([A-Za-z0-9._+-]{1,32})/i.exec(agent);
+  return match === null ? "" : match[1];
 };
 
 /** The outcome of reading a capped request body. */
@@ -406,6 +437,9 @@ export const createGateway =
     }
 
     const requestId = requestIdOf(request);
+    // Resolved once, then both logged and forwarded: the function's own `stored` line can then
+    // be filtered by build without either layer having to parse an event body.
+    const clientVersion = clientVersionOf(request);
 
     // The cheap rejections come first, before the body is ever read: the volume shed here
     // is volume the Supabase Edge Function never has to spend an invocation on.
@@ -445,8 +479,11 @@ export const createGateway =
     headers.delete("x-gateway-secret");
     headers.delete("cf-connecting-ip");
     headers.delete("x-client-ip");
+    // Rebuilt from the sanitised value, so a caller cannot forward free text as its build.
+    headers.delete("x-client-version");
     if (env.INGEST_GATEWAY_SECRET) headers.set("x-gateway-secret", env.INGEST_GATEWAY_SECRET);
     if (clientIp !== "") headers.set("x-client-ip", clientIp);
+    if (clientVersion !== "") headers.set("x-client-version", clientVersion);
     // The correlation id this gateway logged, so the Edge Function's lines carry the same
     // value and an incident can be followed across both.
     headers.set("x-request-id", requestId);
@@ -467,6 +504,7 @@ export const createGateway =
         status: upstream.status,
         duration_ms: deps.now() - forwardStarted,
         request_id: requestId,
+        client_version: clientVersion,
       });
       return upstream;
     } catch (error) {
@@ -475,6 +513,7 @@ export const createGateway =
         outcome: "error",
         duration_ms: deps.now() - forwardStarted,
         request_id: requestId,
+        client_version: clientVersion,
         message: String(error),
       });
       return json({ error: "upstream unavailable" }, 502);

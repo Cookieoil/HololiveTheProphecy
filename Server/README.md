@@ -120,15 +120,21 @@ Server/supabase/
                                          # views): the ingest RPC runs security invoker, so
                                          # without them every batch is a 42501 the client
                                          # retries forever
+  migrations/019_health_check_storage_critical.sql  # a second, higher storage threshold, so
+                                         # the quota is a critical (paging) finding before the
+                                         # database fills instead of a warning nobody reads
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
   functions/telemetry-ingest/rate_limit.ts  # per-IP window + global circuit breaker
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
-  tests/migrations_test.sql              # 001-018 applied to a real PostgreSQL, then
-                                         # the views, the RPC, the counter and the prune
-                                         # asserted
+  tests/supabase_roles.sql               # creates anon / authenticated / service_role, so the
+                                         # guarded ACL blocks in 008-019 actually execute in the
+                                         # gate; apply it BEFORE the migrations
+  tests/migrations_test.sql              # 001-019 applied to a real PostgreSQL, then the
+                                         # views, the RPC, the counter, the prune and the API
+                                         # role boundary asserted
 ```
 
 `telemetry_runs.flags` holds the staged flags that were ON for a run (see

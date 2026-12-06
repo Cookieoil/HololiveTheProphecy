@@ -25,6 +25,11 @@ extends Node
 ## the key is sent as both `apikey` and `Authorization: Bearer`, which are the two the
 ## Supabase gateway and the Edge function's JWT check read. With no endpoint the game
 ## stays local-only and this node does nothing at all.
+##
+## Every request also names the build (`User-Agent` and `X-Client-Version`, both derived from
+## `application/config/version`), so the gateway's `forward` line and the function's `stored`
+## line can be filtered by client version during an incident instead of someone reading event
+## bodies to find out.
 
 #region Signals
 ## Emitted after one drain pass: `sent` files moved to the archive, `failed` kept in
@@ -40,6 +45,14 @@ const ARCHIVE_DIR: String = "user://telemetry/archive"
 const REJECTED_DIR: String = "user://telemetry/rejected"
 const ENDPOINT_SETTING: String = "telemetry/endpoint"
 const ANON_KEY_SETTING: String = "telemetry/anon_key"
+## The product token in this client's `User-Agent`, so a gateway or function log can tell the game
+## apart from a `curl` without parsing a body.
+const USER_AGENT_PRODUCT: String = "HololiveTheProphecy"
+## Where the build's own version comes from - `application/config/version` in project.godot, the
+## same string the game shows and the telemetry payload reports as `game_version`. A build that
+## left it unset reports `unknown` rather than an empty field, so a log line can tell "not
+## configured" apart from "the client sent nothing".
+const GAME_VERSION_SETTING: String = "application/config/version"
 ## Events per POST; the Edge function rejects larger batches.
 const MAX_EVENTS: int = 500
 ## The largest request body the client will build, in UTF-8 bytes. The Edge function and the
@@ -368,14 +381,23 @@ func _post_current() -> void:
 # works with either key type. Both carry the same public, client-safe key - the secret key
 # never leaves the server - so neither header is a secret.
 func _headers() -> PackedStringArray:
+	var version: String = _game_version()
+	var headers: PackedStringArray = PackedStringArray([
+		"Content-Type: application/json",
+		"User-Agent: %s/%s" % [USER_AGENT_PRODUCT, version],
+		"X-Client-Version: " + version,
+	])
 	var key: String = anon_key()
 	if key.is_empty():
-		return PackedStringArray(["Content-Type: application/json"])
-	return PackedStringArray([
-		"Content-Type: application/json",
-		"apikey: " + key,
-		"Authorization: Bearer " + key,
-	])
+		return headers
+	headers.append("apikey: " + key)
+	headers.append("Authorization: Bearer " + key)
+	return headers
+
+
+func _game_version() -> String:
+	var configured: String = str(ProjectSettings.get_setting(GAME_VERSION_SETTING, "")).strip_edges()
+	return configured if not configured.is_empty() else "unknown"
 
 
 # Drives one batch through an injected transport, so a suite can exercise every
