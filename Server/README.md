@@ -203,6 +203,13 @@ path together — none of which the database's own health checks can see. It nev
 Worker's two secrets, which are set once and rotated as a pair (`OPS_RUNBOOK.md` §3c); both
 deploy workflows skip loudly on a repository that has not been given the credentials.
 
+`workers_dev` is rendered from `GATEWAY_WORKERS_DEV`, with an optional `routes` entry from
+`GATEWAY_ROUTE_PATTERN` + `GATEWAY_ZONE_NAME`. It defaults to `true` because the shipped client
+posts to the `*.workers.dev` hostname — which sits outside the zone's WAF, rate-limit and Access
+rules, so anything guarding the custom route does not guard that one. Set a route first, repoint
+`project.godot`'s `[telemetry] endpoint` at it, then turn `workers_dev` off; the workflow refuses
+`false` without a route, because that Worker would answer on no hostname at all.
+
 The Edge function no longer writes tables one at a time: it hands the whole batch to
 `public.ingest_telemetry_batch` (migration `009`), which writes the sections inside **one
 transaction** — so a batch commits or rolls back as a unit, instead of leaving the first

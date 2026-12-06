@@ -23,6 +23,18 @@ name = "telemetry-ingest-gateway"
 main = "worker.ts"
 compatibility_date = "2025-01-01"
 
+# The `*.workers.dev` hostname. It is `true` by default in wrangler, and this repository deploys
+# with it on because the game client posts to that URL (`project.godot` -> `[telemetry] endpoint`).
+# That hostname bypasses the zone's WAF, rate-limit rules and Access policies, so once the client
+# points at a custom route, turn it off - and never before, because a Worker with no route and
+# `workers_dev = false` answers on no hostname at all.
+#
+# `.github/workflows/deploy_gateway.yml` renders this file from repository variables at deploy
+# time (`GATEWAY_WORKERS_DEV`, `GATEWAY_ROUTE_PATTERN`, `GATEWAY_ZONE_NAME`, `GATEWAY_NAME`,
+# `EDGE_*`, `SUPABASE_INGEST_URL`), so this template is what that render is modelled on, not a
+# file the deploy reads.
+workers_dev = true
+
 # The public route the client posts to. Replace with a hostname you control.
 routes = [
   { pattern = "metrics.example.com/telemetry-ingest", zone_name = "example.com" }
