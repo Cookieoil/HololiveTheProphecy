@@ -28,6 +28,6 @@ Private:
 - L64-69 `_fnv1a`
 
 Uses: —
-Used by: Core/GameState.gd, Core/Inventory/StoneEffect.gd, GDTest/DeterminismTest.gd, GDTest/RunRngTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveSerializerTest.gd, Managers/DebugCommandRunner.gd, Managers/GameManager.gd
+Used by: Core/GameState.gd, Core/Inventory/StoneRunner.gd, GDTest/DeterminismTest.gd, GDTest/RunRngTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveSerializerTest.gd, Managers/DebugCommandRunner.gd, Managers/GameManager.gd
 Loads: —
 

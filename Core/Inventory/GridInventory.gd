@@ -393,7 +393,7 @@ func totals_for_scope(definitions: Dictionary, scope: String) -> Dictionary:
 		if definition == null or definition.scope != scope:
 			continue
 		var numbers: Dictionary = StoneEffect.effective_modifiers(
-			definition, socketed_definitions(instance, definitions)
+			definition, socketed_definitions(instance, definitions), instance.socket_gain
 		)
 		for raw_key: Variant in numbers:
 			var key: String = str(raw_key)
@@ -406,7 +406,7 @@ func totals_for_scope(definitions: Dictionary, scope: String) -> Dictionary:
 
 
 ## The definitions of the stones in `instance`'s sockets, one entry per slot and null for an empty
-## one. The shape `StoneEffect` reads: slot 0 overrides, every later slot adds.
+## one. The shape `StoneEffect` reads: slot 0 twists the item, every later slot compounds on it.
 func socketed_definitions(instance: PlacedItem, definitions: Dictionary) -> Array[ItemDefinition]:
 	var stones: Array[ItemDefinition] = []
 	if instance == null:

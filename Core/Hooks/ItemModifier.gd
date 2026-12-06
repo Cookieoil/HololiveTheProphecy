@@ -13,9 +13,9 @@ extends CombatModifier
 ## skipped - so a half-written entry is inert rather than dangerous, and the data gate is what
 ## refuses it.
 ##
-## Stones ride the item: `Core/Inventory/StoneEffect.gd` decides what the sockets do, this class
-## asks it for the numbers to add and hands it the two hooks it reacts to, so an item that was
-## socketed behaves differently without a branch here per stone.
+## Stones ride the item: `Core/Inventory/StoneEffect.gd` compiles the socket row into one effect,
+## `Core/Inventory/StoneRunner.gd` runs it, and this class asks the compiler for the numbers to add.
+## An item that was socketed behaves differently without a branch here per stone.
 
 #region Public Variables
 ## The name the inventory window and the log show. English source; localization rewrites it.
@@ -72,21 +72,20 @@ func applies_to(unit: Unit) -> bool:
 	return _definition.applies_to(unit)
 
 
-## The reactive half: a round-start stone pays out when the round starts, and an on-hit stone
-## rolls when a hit lands on the side this item speaks for.
+## The reactive half: every beat the item's socket row listens to is handed to `StoneRunner`, which
+## decides whether a trigger is about this event. The item never names a trigger itself, so a stone
+## that lands on a new beat of the turn needs no change here.
 func on_hook(event: HookEvent) -> void:
 	if event == null or _definition == null:
 		return
-	if event.hook_id == HookEvent.TURN_START:
-		StoneEffect.apply_round_start(event, _definition, _stones)
-	elif event.hook_id == HookEvent.ATTACK_HIT:
-		StoneEffect.apply_attack_hit(event, _definition, _stones, _bank())
+	var compiled: CompiledItemEffect = StoneEffect.compile(_definition, _stones)
+	StoneRunner.run(event, compiled, _definition, _bank())
 #endregion
 
 #region Private Methods
 # The numbers this item actually resolves with: the socket row's, not the definition's.
 func _numbers() -> Dictionary:
-	return StoneEffect.effective_modifiers(_definition, _stones)
+	return StoneEffect.effective_modifiers(_definition, _stones, _bank())
 
 
 # The instance's own book-keeping, or a throwaway one when the modifier was built without an

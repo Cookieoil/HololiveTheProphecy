@@ -97,6 +97,32 @@ Rules:
 
 ---
 
+## Items and stones (the inventory)
+
+The bag's copy follows the same rules, with one addition: **the scope is implicit**. An item or a
+socketed stone speaks to the whole squad, so a line never says "each ally" or "every round" - it
+says what happens and lets the panel's own header carry the scope. Only a side that is *not* the
+squad's is named.
+
+| Concept | Canonical wording | Avoid |
+| --- | --- | --- |
+| A stat the squad gains | `+6 Damage`, `+3 Shield, -2 Damage taken`, `+5 Healing` | deal 6 more damage, stronger shields |
+| A stat the enemy side loses | `Enemies deal 2 less damage.` | reduces enemy damage by 2 |
+| A round-start payout | `Heal all allies for 5 at round start.`, `Apply 3 Gloom to all enemies at round start.` | every round, at the beginning of each turn |
+| A proc | `When an ally takes damage, permanently gain +2 Damage (up to +12) (15% chance).` | on hit, X% of the time |
+| A second roll | `(35% chance to trigger twice)` | double proc, retrigger |
+| Any other beat | `After you play a card, ...`, `After you merge a card, ...`, `After an enemy dies, ...` | whenever, on play |
+| A stone's two roles | `Primary: ...` / `Support: ...` | main slot, bonus slot |
+
+Rules:
+- Write the **trigger** as a sentence, never as a bracket in front of a verb: `When an ally takes
+  damage, permanently gain +2 Damage`, not `[On damage taken] +2 Damage`.
+- A number the item will keep growing always states its ceiling in the same sentence:
+  `(up to +12)`. A chance below 100% always states the percent: `(15% chance)`.
+- The percentages are literal numbers, never words: `15%`, not "fifteen percent".
+
+---
+
 ## Templates
 
 **Ally base skill**

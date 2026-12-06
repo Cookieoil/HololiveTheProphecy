@@ -88,8 +88,8 @@ static func _check_sockets(entry: Dictionary, context: String, errors: Array[Str
 		errors.append("%s: a stone cannot itself offer a stone slot" % context)
 
 
-# What a stone does once socketed. Only a stone may declare it, and both blocks have to name a
-# mechanic this build runs - an unknown kind would be a socket that silently does nothing.
+# Only a stone may declare a socket operator, and each role takes only its own verbs - an unknown one
+# would be a socket that silently does nothing.
 static func _check_stone_effect(entry: Dictionary, context: String, errors: Array[String]) -> void:
 	var raw: Variant = entry.get("stone_effect", null)
 	if raw == null:
@@ -102,7 +102,8 @@ static func _check_stone_effect(entry: Dictionary, context: String, errors: Arra
 	if str(entry.get("tier", "")).strip_edges().to_lower() != ItemDefinition.TIER_STONE:
 		errors.append("%s: only a stone may declare 'stone_effect'" % context)
 	var blocks: Dictionary = raw
-	for role: String in [ItemDefinition.KEY_STONE_PRIMARY, ItemDefinition.KEY_STONE_SECONDARY]:
+	for primary: bool in [true, false]:
+		var role: String = ItemDefinition.KEY_STONE_PRIMARY if primary else ItemDefinition.KEY_STONE_SECONDARY
 		var raw_block: Variant = blocks.get(role, null)
 		if raw_block == null:
 			continue
@@ -110,47 +111,157 @@ static func _check_stone_effect(entry: Dictionary, context: String, errors: Arra
 			errors.append("%s: 'stone_effect.%s' must be an object" % [context, role])
 			continue
 		var block: Dictionary = raw_block
-		_check_stone_block(block, "%s stone_effect.%s" % [context, role], errors)
+		_check_stone_block(block, primary, "%s stone_effect.%s" % [context, role], errors)
 
 
-static func _check_stone_block(block: Dictionary, context: String, errors: Array[String]) -> void:
-	var kind: String = str(block.get(StoneEffect.KEY_KIND, "")).strip_edges().to_lower()
-	if not StoneEffect.is_kind(kind):
-		errors.append("%s: unknown kind '%s' (expected one of: %s)" % [
-			context, kind, ", ".join(StoneEffect.KINDS)
+static func _check_stone_block(
+	block: Dictionary, primary: bool, context: String, errors: Array[String]
+) -> void:
+	var op: String = str(block.get(StoneEffect.KEY_OP, "")).strip_edges().to_lower()
+	var allowed: PackedStringArray = StoneEffect.PRIMARY_OPS if primary else StoneEffect.SUPPORT_OPS
+	if not allowed.has(op):
+		errors.append("%s: unknown operator '%s' (expected one of: %s)" % [
+			context, op, ", ".join(allowed)
 		])
 		return
-	match kind:
-		StoneEffect.KIND_MODIFIER:
-			_check_block_modifiers(block, context, errors)
-		StoneEffect.KIND_ROUND_STATUS:
-			_check_block_status(block, context, errors)
-		_:
-			_check_whole_key(block, StoneEffect.KEY_AMOUNT, context, errors)
-	if kind == StoneEffect.KIND_ON_HIT_MAX_HP:
-		_check_whole_key(block, StoneEffect.KEY_CHANCE, context, errors)
-		_check_whole_key(block, StoneEffect.KEY_CAP, context, errors)
+	_check_trigger(block, context, errors)
+	_check_chance(block, context, errors)
+	match op:
+		StoneEffect.OP_AMPLIFY:
+			_check_optional_positive(block, StoneEffect.KEY_SCALE, context, errors)
+			_check_extra(block, StoneEffect.KEY_EXTRA, context, errors)
+		StoneEffect.OP_BOOST:
+			_check_whole_key(block, StoneEffect.KEY_PERCENT, context, errors)
+			_check_extra(block, StoneEffect.KEY_FLAT, context, errors)
+		StoneEffect.OP_ESCALATE:
+			_check_growth_block(block, context, errors)
+		StoneEffect.OP_CONVERT:
+			_check_convert_block(block, context, errors)
+		StoneEffect.OP_ATTACH:
+			_check_attach_block(block, context, errors)
+		StoneEffect.OP_ECHO:
+			_check_echo_block(block, context, errors)
 
 
-static func _check_block_modifiers(block: Dictionary, context: String, errors: Array[String]) -> void:
-	var declared: int = 0
-	for raw_key: Variant in block:
-		if str(raw_key) != StoneEffect.KEY_KIND:
-			declared += 1
-	if declared == 0:
-		errors.append("%s: a modifier stone has to declare at least one modifier key" % context)
-
-
-static func _check_block_status(block: Dictionary, context: String, errors: Array[String]) -> void:
-	var status_id: String = str(block.get(StoneEffect.KEY_STATUS, "")).strip_edges()
-	if not Unit.STATUS_DEFS.has(status_id):
-		var known: PackedStringArray = PackedStringArray()
-		for raw_id: Variant in Unit.STATUS_DEFS.keys():
-			known.append(str(raw_id))
-		errors.append("%s: unknown status_id '%s' (expected one of: %s)" % [
-			context, status_id, ", ".join(known)
+static func _check_trigger(block: Dictionary, context: String, errors: Array[String]) -> void:
+	if not block.has(StoneEffect.KEY_TRIGGER):
+		return
+	var trigger: String = str(block[StoneEffect.KEY_TRIGGER]).strip_edges().to_lower()
+	if not StoneEffect.is_trigger(trigger):
+		errors.append("%s: unknown trigger '%s' (expected one of: %s)" % [
+			context, trigger, ", ".join(StoneEffect.TRIGGERS)
 		])
+
+
+static func _check_chance(block: Dictionary, context: String, errors: Array[String]) -> void:
+	if not block.has(StoneEffect.KEY_CHANCE):
+		return
+	_check_whole_key(block, StoneEffect.KEY_CHANCE, context, errors)
+	var chance: int = ModifierKeys.count(block[StoneEffect.KEY_CHANCE])
+	if chance < 1 or chance > StoneEffect.MAX_CHANCE_PERCENT:
+		errors.append("%s: '%s' must be between 1 and %d (found %d)" % [
+			context, StoneEffect.KEY_CHANCE, StoneEffect.MAX_CHANCE_PERCENT, chance
+		])
+
+
+static func _check_growth_block(block: Dictionary, context: String, errors: Array[String]) -> void:
+	_check_whole_key(block, StoneEffect.KEY_STEP, context, errors)
+	_check_optional_positive(block, StoneEffect.KEY_CAP_SCALE, context, errors)
+	if not block.has(StoneEffect.KEY_STAT):
+		return
+	var stat: String = str(block[StoneEffect.KEY_STAT]).strip_edges()
+	if not StoneEffect.is_stat(stat):
+		errors.append("%s: unknown stat '%s' (expected a modifier key or '%s')" % [
+			context, stat, StoneEffect.STAT_PRIMARY
+		])
+
+
+static func _check_convert_block(block: Dictionary, context: String, errors: Array[String]) -> void:
+	if not block.has(StoneEffect.KEY_TO):
+		errors.append("%s: a convert stone has to name 'to' (expected one of: %s)" % [
+			context, ", ".join(StoneEffect.ACTIONS)
+		])
+		return
+	_check_payload(block, StoneEffect.KEY_TO, context, errors)
+	_check_optional_positive(block, StoneEffect.KEY_POWER_MULTIPLIER, context, errors)
+
+
+static func _check_attach_block(block: Dictionary, context: String, errors: Array[String]) -> void:
+	if not block.has(StoneEffect.KEY_ACTION):
+		errors.append("%s: an attach stone has to name 'action' (expected one of: %s)" % [
+			context, ", ".join(StoneEffect.ACTIONS)
+		])
+		return
+	_check_payload(block, StoneEffect.KEY_ACTION, context, errors)
 	_check_whole_key(block, StoneEffect.KEY_AMOUNT, context, errors)
+
+
+static func _check_echo_block(block: Dictionary, context: String, errors: Array[String]) -> void:
+	_check_whole_key(block, StoneEffect.KEY_PROC_CHANCE, context, errors)
+	_check_whole_key(block, StoneEffect.KEY_CAP_PERCENT, context, errors)
+	var raw: Variant = block.get(StoneEffect.KEY_GRANT, null)
+	if raw == null:
+		return
+	if not (raw is Dictionary):
+		errors.append("%s: 'grant' must be an object" % context)
+		return
+	var grant: Dictionary = raw
+	_check_trigger(grant, "%s grant" % context, errors)
+	_check_chance(grant, "%s grant" % context, errors)
+	_check_growth_block(grant, "%s grant" % context, errors)
+
+
+# One payload's action has to be something `StoneRunner` can apply, and a status payload has to name
+# a status the game ships - an id nothing ticks is a payload that silently does nothing.
+static func _check_payload(
+	block: Dictionary, key: String, context: String, errors: Array[String]
+) -> void:
+	var action: String = str(block[key]).strip_edges().to_lower()
+	if not StoneEffect.is_action(action):
+		errors.append("%s: unknown '%s' '%s' (expected one of: %s)" % [
+			context, key, action, ", ".join(StoneEffect.ACTIONS)
+		])
+		return
+	if action != StoneEffect.ACTION_STATUS:
+		return
+	var status_id: String = str(block.get(StoneEffect.KEY_STATUS, "")).strip_edges()
+	if Unit.STATUS_DEFS.has(status_id):
+		return
+	var known: PackedStringArray = PackedStringArray()
+	for raw_id: Variant in Unit.STATUS_DEFS.keys():
+		known.append(str(raw_id))
+	errors.append("%s: unknown status_id '%s' (expected one of: %s)" % [
+		context, status_id, ", ".join(known)
+	])
+
+
+static func _check_extra(
+	block: Dictionary, key: String, context: String, errors: Array[String]
+) -> void:
+	if not block.has(key):
+		return
+	var raw: Variant = block[key]
+	if not (raw is Dictionary):
+		errors.append("%s: '%s' must be an object of modifier keys" % [context, key])
+		return
+	var extra: Dictionary = raw
+	for raw_modifier: Variant in extra:
+		var modifier_key: String = str(raw_modifier)
+		if ItemDefinition.is_modifier_key(modifier_key):
+			continue
+		errors.append("%s: '%s' names unknown modifier '%s'" % [context, key, modifier_key])
+
+
+static func _check_optional_positive(
+	block: Dictionary, key: String, context: String, errors: Array[String]
+) -> void:
+	if not block.has(key):
+		return
+	var amount: float = ModifierKeys.number(block[key], NAN)
+	if is_nan(amount) or amount <= 0.0:
+		errors.append("%s: '%s' must be greater than 0 (found '%s')" % [
+			context, key, str(block[key])
+		])
 
 
 static func _check_whole_key(block: Dictionary, key: String, context: String, errors: Array[String]) -> void:

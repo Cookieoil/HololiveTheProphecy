@@ -20,11 +20,13 @@ var rotation: int = 0
 ## The footprint at rotation 0, normalised.
 var base_cells: Array[Vector2i] = []
 ## The stone instance ids sitting in this item's sockets, one entry per slot and 0 for an empty
-## one. Slot 0 is the primary slot: the stone there replaces the item's own effect, and every
-## later slot adds to it instead. Empty for anything that offers no slot.
+## one. Slot 0 is the primary slot: the stone there twists the item's own mechanic, and every later
+## slot compounds on it instead of replacing it. Empty for anything that offers no slot.
 var sockets: Array[int] = []
-## What the socketed stones have banked so far, keyed by stone item id - the progress a capped
-## effect keeps when the loadout is rebuilt, which happens on every bag change.
+## What the socket row has banked so far, as flat `String -> int` entries: `spent:<entry id>` for
+## the share of a cap already taken, and `stat:<modifier key>` for the permanent numbers a proc has
+## grown. Kept on the instance so a rebuild of the loadout - which happens on every bag change -
+## cannot lose the progress, and flat so a run checkpoint needs no schema of its own.
 var socket_gain: Dictionary = {}
 #endregion
 

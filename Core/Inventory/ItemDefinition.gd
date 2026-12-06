@@ -141,6 +141,34 @@ func modifier(key: String) -> float:
 	return ModifierKeys.number(modifiers.get(key, 0.0))
 
 
+## The item's numeric weight: how much it changes, ignoring direction. A socketed stone derives its
+## magnitudes from this, which is what makes the same stone worth more on a stronger item - the
+## skeleton decides how big the twist is, so no stone has to be authored twice.
+func power() -> int:
+	var total: float = 0.0
+	for raw_key: Variant in modifiers:
+		if str(raw_key).ends_with(ModifierKeys.KEY_MULTIPLIER):
+			continue
+		total += absf(ModifierKeys.number(modifiers[raw_key]))
+	return maxi(1, ceili(total))
+
+
+## The modifier this item is *about*: the largest magnitude it declares, ties broken by the shared
+## vocabulary's own order so two reads of one definition never disagree. Empty for an item that
+## declares no numbers at all.
+func primary_stat() -> String:
+	var best: String = ""
+	var best_amount: float = 0.0
+	for key: String in modifier_keys():
+		if not modifiers.has(key):
+			continue
+		var amount: float = absf(ModifierKeys.number(modifiers[key]))
+		if amount > best_amount:
+			best = key
+			best_amount = amount
+	return best
+
+
 ## True when this item is on the side `unit` belongs to. An item with nobody on the end it names
 ## touches nobody there, which is why an unattributed number never picks up a bonus meant for one
 ## side.

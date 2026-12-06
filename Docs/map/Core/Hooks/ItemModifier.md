@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Hooks/ItemModifier.gd` — `class_name ItemModifier` extends `CombatModifier`
 
-`123` lines · [back to the map](../../../CODEBASE_MAP.md)
+`122` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > One item sitting in the squad's bag, presented as a pipeline modifier. An item belongs to the run rather than to a unit, so it has no `owner` and sorts under `O…
 
@@ -18,15 +18,15 @@ Public API:
 - L58-59 `modify_flat(query: ModifierQuery) -> void` — Adds whatever flat keys the item resolves with for the end of the query its scope covers.
 - L63-64 `modify_multiplier(query: ModifierQuery) -> void` — Scales by whatever ratio keys the item resolves with for the end of the query its scope covers.
 - L69-72 `applies_to(unit: Unit) -> bool` — True when `unit` is on the side this item speaks to. A query with nobody on one end (a number that belongs to no unit) does not match that end, so it is never t…
-- L77-83 `on_hook(event: HookEvent) -> void` — The reactive half: a round-start stone pays out when the round starts, and an on-hit stone rolls when a hit lands on the side this item speaks for.
+- L78-82 `on_hook(event: HookEvent) -> void` — The reactive half: every beat the item's socket row listens to is handed to `StoneRunner`, which decides whether a trigger is about this event. The item never n…
 
 Private:
 - L36-47 `_init`
-- L88-89 `_numbers`
-- L94-97 `_bank`
-- L100-121 `_apply`
+- L87-88 `_numbers`
+- L93-96 `_bank`
+- L99-120 `_apply`
 
-Uses: CombatModifier, HookEvent, ItemDefinition, ModifierKeys, ModifierQuery, PlacedItem, StoneEffect, Unit
+Uses: CombatModifier, CompiledItemEffect, HookEvent, ItemDefinition, ModifierKeys, ModifierQuery, PlacedItem, StoneEffect, StoneRunner, Unit
 Used by: Core/Hooks/InventoryLoadout.gd, GDTest/ItemSocketTest.gd
 Loads: —
 

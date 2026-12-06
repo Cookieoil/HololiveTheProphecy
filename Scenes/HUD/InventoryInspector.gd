@@ -18,9 +18,11 @@ signal socket_pressed(slot: int)
 
 #region Constants
 ## The well the panel sits in, and the floor its height is allowed to fall to. The floor is the tallest
-## thing the panel ever draws - a picture, a two-line description, the numbers under them and the
-## socket row - so hovering from one item to the next never reflows the bench underneath it.
-const HEIGHT: float = 184.0
+## thing the panel ever draws - a picture, a description of up to five wrapped lines, the numbers
+## under them and the socket row - so hovering from one item to the next never reflows the bench
+## underneath it. A socketed item's line is generated from its compiled effect and can run longer than
+## the authored one, which is what the extra height is for.
+const HEIGHT: float = 204.0
 const PADDING: int = 10
 ## The gap between the item's footprint and the words beside it.
 const COLUMN_GAP: int = 12
@@ -263,40 +265,30 @@ func _stones_of(definitions: Dictionary) -> Array[ItemDefinition]:
 	return state.inventory.socketed_definitions(instance, definitions)
 
 
-# What the item does *now*. A stone in the primary slot replaces the item's own line, and every
-# later stone states its own addition under it, so the panel never promises a number the socketed
-# item no longer resolves.
+# What the socket row has banked on the described instance, so a proc's permanent gains read on the
+# same line as the numbers they grew.
+func _bank_of() -> Dictionary:
+	if state == null or _instance_id <= 0:
+		return {}
+	var instance: PlacedItem = state.inventory.find(_instance_id)
+	if instance == null:
+		return {}
+	return instance.socket_gain
+
+
+# What the item does *now*: its authored line while every socket is empty, and the composed effect
+# once a stone is in it - with the stone's own roles stated under it, because a stone a player is
+# about to commit needs to say what it will do in a slot it has not been put in yet.
 func _effect_text(definition: ItemDefinition, stones: Array[ItemDefinition]) -> String:
 	var lines: PackedStringArray = PackedStringArray()
-	var primary: ItemDefinition = StoneEffect.stone_at(stones, StoneEffect.SLOT_PRIMARY)
-	lines.append(definition.description if primary == null else _stone_line(primary, true))
-	for slot: int in range(StoneEffect.SLOT_PRIMARY + 1, stones.size()):
-		if stones[slot] != null:
-			lines.append(_stone_line(stones[slot], false))
+	var composed: String = StoneText.describe(definition, stones, _bank_of())
+	if not composed.is_empty():
+		lines.append(composed)
 	if definition.is_stone():
-		lines.append_array(_stone_socket_lines(definition))
-	while not lines.is_empty() and lines[0].is_empty():
-		lines.remove_at(0)
+		var socketable: String = StoneText.describe_stone(definition)
+		if not socketable.is_empty():
+			lines.append(socketable)
 	return "\n".join(lines)
-
-
-# A stone carries two effects its description never states: what it does in the primary slot, where
-# it replaces the item's mechanic, and what it does in a later one, where it only adds.
-func _stone_socket_lines(stone: ItemDefinition) -> PackedStringArray:
-	var lines: PackedStringArray = PackedStringArray()
-	var secondary_slot: int = StoneEffect.SLOT_PRIMARY + 1
-	for slot: int in [StoneEffect.SLOT_PRIMARY, secondary_slot]:
-		var sentence: String = StoneEffect.sentence(stone, slot == StoneEffect.SLOT_PRIMARY)
-		if not sentence.is_empty():
-			lines.append("%s: %s" % [StoneEffect.slot_label(slot), sentence])
-	return lines
-
-
-func _stone_line(stone: ItemDefinition, primary: bool) -> String:
-	var sentence: String = StoneEffect.sentence(stone, primary)
-	if sentence.is_empty():
-		return ""
-	return "%s: %s" % [stone.display_name, sentence]
 
 
 # One button per stone slot, in slot order. A held stone goes into the slot on a press and the stone
@@ -304,10 +296,10 @@ func _stone_line(stone: ItemDefinition, primary: bool) -> String:
 func _refresh_sockets(definition: ItemDefinition, stones: Array[ItemDefinition]) -> void:
 	_clear(_sockets)
 	for slot: int in definition.stone_slots:
-		_sockets.add_child(_socket_button(slot, StoneEffect.stone_at(stones, slot)))
+		_sockets.add_child(_socket_button(definition, slot, StoneEffect.stone_at(stones, slot)))
 
 
-func _socket_button(slot: int, stone: ItemDefinition) -> Button:
+func _socket_button(definition: ItemDefinition, slot: int, stone: ItemDefinition) -> Button:
 	var primary: bool = slot == StoneEffect.SLOT_PRIMARY
 	var button: Button = Button.new()
 	button.name = "Socket_%d" % slot
@@ -316,7 +308,7 @@ func _socket_button(slot: int, stone: ItemDefinition) -> Button:
 	button.expand_icon = true
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	# A square with no rounded corner, in the same shape as a grid cell: a socket is a cell the stone
-	# goes into, and the primary one is drawn lit because the stone there overrides the item.
+	# goes into, and the primary one is drawn lit because the stone there twists the item itself.
 	var rest: StyleBoxFlat = _socket_box(primary, false)
 	var glow: StyleBoxFlat = _socket_box(primary, true)
 	for state_name: String in ["normal", "disabled"]:
@@ -324,16 +316,19 @@ func _socket_button(slot: int, stone: ItemDefinition) -> Button:
 	for state_name: String in ["hover", "pressed", "focus"]:
 		button.add_theme_stylebox_override(state_name, glow)
 	button.pressed.connect(_on_socket_pressed.bind(slot))
-	var role: String = StoneEffect.role_label(slot)
+	var role: String = StoneText.role_label(slot)
 	if stone == null:
 		button.text = "+"
 		button.tooltip_text = "%s\n%s" % [
-			role, InventoryItemVisuals.copy(StoneEffect.KEY_SOCKET_FILL, StoneEffect.SOURCE_SOCKET_FILL)
+			role, InventoryItemVisuals.copy(StoneText.KEY_SOCKET_FILL, StoneText.SOURCE_SOCKET_FILL)
 		]
 		return button
 	button.icon = InventoryItemVisuals.tier_art(stone)
-	button.tooltip_text = "%s\n%s\n%s" % [role, stone.display_name, StoneEffect.sentence(stone, primary)]
+	button.tooltip_text = "%s\n%s\n%s" % [
+		role, stone.display_name, StoneText.describe_socket(definition, stone, primary, slot)
+	]
 	return button
+
 
 
 func _socket_box(primary: bool, lit: bool) -> StyleBoxFlat:

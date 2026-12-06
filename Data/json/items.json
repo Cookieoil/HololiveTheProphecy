@@ -1,7 +1,7 @@
 {
 	"whetstone": {
 		"display_name": "item 1",
-		"description": "Each ally's skills deal 1 more damage.",
+		"description": "+1 Damage.",
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X"],
@@ -9,7 +9,7 @@
 	},
 	"buckler": {
 		"display_name": "item 2",
-		"description": "Shields your allies grant are 1 stronger.",
+		"description": "+1 Shield.",
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X", "X"],
@@ -17,7 +17,7 @@
 	},
 	"salve": {
 		"display_name": "item 3",
-		"description": "Each ally is healed for 1 more.",
+		"description": "+1 Healing.",
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X"],
@@ -25,7 +25,7 @@
 	},
 	"banner": {
 		"display_name": "item 4",
-		"description": "Each ally's skills deal 2 more damage.",
+		"description": "+2 Damage.",
 		"tier": "component",
 		"cost": 450,
 		"shape": ["X", "X", "X"],
@@ -33,7 +33,7 @@
 	},
 	"warding_clasp": {
 		"display_name": "item 5",
-		"description": "Each ally takes 1 less damage.",
+		"description": "-1 Damage taken.",
 		"tier": "component",
 		"cost": 450,
 		"shape": ["X.", "XX"],
@@ -41,92 +41,111 @@
 	},
 	"warblade": {
 		"display_name": "item 6",
-		"description": "Each ally's skills deal 6 more damage.",
+		"description": "+6 Damage.",
 		"tier": "finished",
 		"cost": 700,
 		"shape": ["XX", "X.", ".X"],
 		"recipe": ["whetstone", "whetstone", "banner"],
-		"stone_slots": 2,
+		"stone_slots": 3,
 		"damage_dealt_flat": 6
 	},
 	"bulwark": {
 		"display_name": "item 7",
-		"description": "Shields your allies grant are 3 stronger, and each ally takes 2 less damage.",
+		"description": "+3 Shield, -2 Damage taken.",
 		"tier": "finished",
 		"cost": 700,
 		"shape": ["XX", "XX"],
 		"recipe": ["buckler", "buckler", "warding_clasp"],
-		"stone_slots": 2,
+		"stone_slots": 3,
 		"shield_flat": 3,
 		"damage_taken_flat": -2
 	},
 	"choir": {
 		"display_name": "item 8",
-		"description": "Each ally is healed for 5 more.",
+		"description": "+5 Healing.",
 		"tier": "finished",
 		"cost": 650,
 		"shape": ["XXX", ".X."],
 		"recipe": ["salve", "salve", "banner"],
-		"stone_slots": 2,
+		"stone_slots": 3,
 		"heal_flat": 5
 	},
 	"hollow_idol": {
 		"display_name": "item 9",
-		"description": "Every enemy deals 2 less damage.",
+		"description": "Enemies deal 2 less damage.",
 		"tier": "finished",
 		"cost": 900,
 		"scope": "enemies",
 		"shape": ["XX", "XX"],
 		"recipe": ["banner", "whetstone", "buckler"],
-		"stone_slots": 2,
+		"stone_slots": 3,
 		"damage_dealt_flat": -2
 	},
-	"gloom_stone": {
-		"display_name": "Gloom Stone",
-		"description": "Placed, it adds 1 damage.",
+	"damage_stone": {
+		"display_name": "Damage Stone",
+		"description": "Placed, it adds 1 Damage.",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
 		"damage_dealt_flat": 1,
 		"stone_effect": {
-			"primary": {"kind": "round_start_status", "status_id": "gloom", "amount": 2, "side": "enemies"},
-			"secondary": {"kind": "round_start_status", "status_id": "gloom", "amount": 1, "side": "enemies"}
+			"primary": {"op": "amplify", "scale": 1.5},
+			"secondary": {"op": "boost", "percent": 25, "flat": {"damage_dealt_flat": 1}}
 		}
 	},
 	"regen_stone": {
 		"display_name": "Regen Stone",
-		"description": "Placed, it adds 1 healing.",
+		"description": "Placed, it adds 1 Healing.",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
 		"heal_flat": 1,
 		"stone_effect": {
-			"primary": {"kind": "round_start_heal", "amount": 5},
-			"secondary": {"kind": "round_start_heal", "amount": 2}
+			"primary": {
+				"op": "convert", "to": "heal", "side": "allies",
+				"power_multiplier": 1, "trigger": "turn_start"
+			},
+			"secondary": {"op": "attach", "action": "heal", "amount": 2, "side": "allies"}
 		}
 	},
-	"damage_stone": {
-		"display_name": "Damage Stone",
-		"description": "Placed, it adds 1 damage.",
+	"gloom_stone": {
+		"display_name": "Gloom Stone",
+		"description": "Placed, it adds 1 Damage.",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
 		"damage_dealt_flat": 1,
 		"stone_effect": {
-			"primary": {"kind": "modifier", "damage_dealt_flat": 3},
-			"secondary": {"kind": "modifier", "damage_dealt_flat": 1}
+			"primary": {
+				"op": "convert", "to": "status", "status_id": "gloom", "side": "enemies",
+				"power_multiplier": 0.5, "trigger": "turn_start"
+			},
+			"secondary": {
+				"op": "attach", "action": "status", "status_id": "gloom", "amount": 1,
+				"side": "enemies"
+			}
 		}
 	},
 	"luck_stone": {
 		"display_name": "Luck Stone",
-		"description": "Placed, it adds 1 damage.",
+		"description": "Placed, it adds 1 Damage.",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
 		"damage_dealt_flat": 1,
 		"stone_effect": {
-			"primary": {"kind": "on_hit_max_hp", "chance_percent": 15, "amount": 2, "cap": 36},
-			"secondary": {"kind": "on_hit_max_hp", "chance_percent": 10, "amount": 1, "cap": 18}
+			"primary": {
+				"op": "escalate", "trigger": "on_damage_taken", "chance_percent": 15,
+				"step": 2, "cap_scale": 2, "stat": "primary"
+			},
+			"secondary": {
+				"op": "echo", "chance_percent": 35, "proc_chance": 10, "cap_percent": 50,
+				"grant": {
+					"trigger": "on_damage_taken", "chance_percent": 10, "step": 1,
+					"cap_scale": 1.5, "stat": "primary"
+				}
+			}
 		}
 	}
 }
+

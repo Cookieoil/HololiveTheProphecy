@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryWindowPlaytestTest.gd` — `class_name InventoryWindowPlaytestTest` extends `GdUnitTestSuite`
 
-`680` lines · [back to the map](../../CODEBASE_MAP.md)
+`707` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag window's own furniture through real input: the eight-by-eight grid it now draws, the chip a stashed item is lifted as and the travel home when it…
 
@@ -41,8 +41,9 @@ Public API:
 - L540-567 `test_a_held_stone_keeps_the_slotted_item_on_screen() -> void` — The socket row has to survive the trip to it. Lifting a stone must not move the panel onto the stone, and neither must the pointer crossing another piece on its…
 - L573-593 `test_a_stone_lifted_first_finds_the_item_it_belongs_in() -> void` — A player who lifts the stone first - without ever pointing at the item it belongs in - still gets the socket row: the panel goes to the first item the bag owns…
 - L599-624 `test_a_stone_dragged_onto_a_socket_fills_that_socket() -> void` — A stone dragged from the tray onto a socket button lands in that socket, not in the first one and not back in the tray. `begin_drag` presses on the chip and dra…
-- L630-650 `test_the_panel_states_what_a_stone_does_in_each_slot() -> void` — A stone is worth two sentences its description never carries: what it does in the primary slot, where it replaces the item's mechanic, and what it does in a lat…
-- L656-678 `test_the_carried_piece_glides_to_the_cell_it_is_heading_for() -> void` — The carried piece travels to the spot it is heading for instead of being written there. The frame the pointer lands on a far cell it is still where it was - the…
+- L630-646 `test_the_panel_states_what_a_stone_does_in_each_slot() -> void` — A stone is worth two lines its description never carries: what it does in the primary slot, where it twists the item's own mechanic, and what it does in a later…
+- L652-677 `test_the_panel_rewrites_a_socketed_items_line() -> void` — A socketed item reads as the effect its row actually compiles to, in this item's own numbers: the panel must not keep promising the authored line once a stone h…
+- L683-705 `test_the_carried_piece_glides_to_the_cell_it_is_heading_for() -> void` — The carried piece travels to the spot it is heading for instead of being written there. The frame the pointer lands on a far cell it is still where it was - the…
 
 Private:
 - L53-61 `_remove_tree`
@@ -57,7 +58,7 @@ Private:
 - L148-154 `_bonus_words`
 - L489-494 `_first_stashed_stone`
 
-Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, GridInventory, HudTooltipOverlay, InventoryBenchView, InventoryBinding, InventoryBonusView, InventoryGridCanvas, InventoryItemVisuals, InventoryPopup, ItemDefinition, PlacedItem, StoneEffect, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, GridInventory, HudTooltipOverlay, InventoryBenchView, InventoryBinding, InventoryBonusView, InventoryGridCanvas, InventoryItemVisuals, InventoryPopup, ItemDefinition, PlacedItem, StoneEffect, StoneText, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

@@ -150,6 +150,91 @@ func test_every_shipped_item_has_its_own_name() -> void:
 	).is_equal(shipped.size())
 
 
+## The shipped catalogue has to use the full socket row: a finished item that offers fewer slots than
+## `MAX_STONE_SLOTS` cannot be built into a three-stone combination, and the whole point of the row is
+## that a player can stack a primary twist with two supports.
+func test_every_shipped_finished_item_offers_the_full_socket_row() -> void:
+	var shipped: Dictionary = _shipped()
+	for raw_id: Variant in shipped:
+		var entry: Variant = shipped[raw_id]
+		if not (entry is Dictionary):
+			continue
+		var fields: Dictionary = entry
+		if str(fields.get("tier", "")) != ItemDefinition.TIER_FINISHED:
+			continue
+		assert_int(ModifierKeys.count(fields.get("stone_slots", 0))).override_failure_message(
+			"shipped finished item %s does not offer the full socket row" % str(raw_id)
+		).is_equal(ItemDefinition.MAX_STONE_SLOTS)
+
+
+func test_a_stone_block_must_name_a_known_operator() -> void:
+	var items: Dictionary = {"x": _stone({"primary": {"op": "transmogrify"}})}
+	assert_str(_errors(items)).contains("unknown operator 'transmogrify'")
+
+
+func test_a_primary_block_may_not_use_a_support_operator() -> void:
+	var items: Dictionary = {"x": _stone({"primary": {"op": StoneEffect.OP_BOOST, "percent": 10}})}
+	assert_str(_errors(items)).contains("unknown operator 'boost'")
+
+
+func test_a_convert_block_must_name_a_known_payload() -> void:
+	var items: Dictionary = {"x": _stone({"primary": {"op": StoneEffect.OP_CONVERT, "to": "teleport"}})}
+	assert_str(_errors(items)).contains("unknown 'to' 'teleport'")
+
+
+func test_a_status_payload_must_name_a_shipped_status() -> void:
+	var items: Dictionary = {"x": _stone({"primary": {
+		"op": StoneEffect.OP_CONVERT, "to": StoneEffect.ACTION_STATUS, "status_id": "doom",
+	}})}
+	assert_str(_errors(items)).contains("unknown status_id 'doom'")
+
+
+func test_a_growth_block_must_name_its_step() -> void:
+	var items: Dictionary = {"x": _stone({"primary": {"op": StoneEffect.OP_ESCALATE}})}
+	assert_str(_errors(items)).contains("missing 'step'")
+
+
+func test_a_growth_block_must_name_a_known_stat() -> void:
+	var items: Dictionary = {"x": _stone({"primary": {
+		"op": StoneEffect.OP_ESCALATE, "step": 1, "stat": "luck",
+	}})}
+	assert_str(_errors(items)).contains("unknown stat 'luck'")
+
+
+func test_an_unknown_trigger_is_an_error() -> void:
+	var items: Dictionary = {"x": _stone({"primary": {
+		"op": StoneEffect.OP_ESCALATE, "step": 1, "trigger": "on_sneeze",
+	}})}
+	assert_str(_errors(items)).contains("unknown trigger 'on_sneeze'")
+
+
+func test_a_chance_outside_the_die_is_an_error() -> void:
+	var items: Dictionary = {"x": _stone({"primary": {
+		"op": StoneEffect.OP_ESCALATE, "step": 1, "chance_percent": 150,
+	}})}
+	assert_str(_errors(items)).contains("must be between 1 and 100")
+
+
+func test_an_attach_block_must_name_its_amount() -> void:
+	var items: Dictionary = {"x": _stone({"secondary": {
+		"op": StoneEffect.OP_ATTACH, "action": StoneEffect.ACTION_HEAL,
+	}})}
+	assert_str(_errors(items)).contains("missing 'amount'")
+
+
+func test_only_a_stone_may_declare_an_operator_block() -> void:
+	var entry: Dictionary = _entry({"stone_effect": {"primary": {"op": StoneEffect.OP_AMPLIFY}}})
+	assert_str(_errors({"x": entry})).contains("only a stone may declare 'stone_effect'")
+
+
+func _stone(blocks: Dictionary) -> Dictionary:
+	return _entry({
+		"display_name": "Stone",
+		"tier": ItemDefinition.TIER_STONE,
+		"stone_effect": blocks,
+	})
+
+
 # The shipped catalogue, parsed the way `DataLoader` reads it.
 func _shipped() -> Dictionary:
 	var text: String = FileAccess.get_file_as_string(DataLoader.ITEMS_PATH)

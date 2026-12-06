@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Inventory/ItemDefinition.gd` — `class_name ItemDefinition` extends `RefCounted`
 
-`215` lines · [back to the map](../../../CODEBASE_MAP.md)
+`243` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > One entry of `res://Data/json/items.json`: what an item is called and looks like on its card, which cells it takes, what it is built from, and which combat numb…
 
@@ -45,16 +45,18 @@ Public API:
 - L130-131 `has_stone_effect() -> bool` — True when the item declares what it does once socketed. Only a stone does.
 - L135-136 `has_stone_slots() -> bool` — True when the item offers at least one place to put a stone.
 - L140-141 `modifier(key: String) -> float` — The declared amount for one modifier key, or `fallback` when the item does not declare it.
-- L147-150 `applies_to(unit: Unit) -> bool` — True when this item is on the side `unit` belongs to. An item with nobody on the end it names touches nobody there, which is why an unattributed number never pi…
-- L154-163 `buildable_from(owned: Dictionary) -> bool` — True when this item can be built right now out of `owned` (item id -> count).
+- L147-153 `power() -> int` — The item's numeric weight: how much it changes, ignoring direction. A socketed stone derives its magnitudes from this, which is what makes the same stone worth…
+- L159-169 `primary_stat() -> String` — The modifier this item is *about*: the largest magnitude it declares, ties broken by the shared vocabulary's own order so two reads of one definition never disa…
+- L175-178 `applies_to(unit: Unit) -> bool` — True when this item is on the side `unit` belongs to. An item with nobody on the end it names touches nobody there, which is why an unattributed number never pi…
+- L182-191 `buildable_from(owned: Dictionary) -> bool` — True when this item can be built right now out of `owned` (item id -> count).
 
 Private:
-- L167-175 `_shape_of`
-- L178-188 `_recipe_of`
-- L191-198 `_modifiers_of`
-- L203-213 `_stone_effect_of`
+- L195-203 `_shape_of`
+- L206-216 `_recipe_of`
+- L219-226 `_modifiers_of`
+- L231-241 `_stone_effect_of`
 
 Uses: ItemShape, ModifierKeys, Unit
-Used by: Core/DataLoader.gd, Core/GameState.gd, Core/Hooks/InventoryLoadout.gd, Core/Hooks/ItemModifier.gd, Core/Inventory/GridInventory.gd, Core/Inventory/InventorySockets.gd, Core/Inventory/StoneEffect.gd, Core/Save/RunSaveSerializer.gd, GDTest/GridInventoryTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemSocketTest.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryGridCanvas.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Tools/ItemRules.gd
+Used by: Core/DataLoader.gd, Core/GameState.gd, Core/Hooks/InventoryLoadout.gd, Core/Hooks/ItemModifier.gd, Core/Inventory/GridInventory.gd, Core/Inventory/InventorySockets.gd, Core/Inventory/StoneEffect.gd, Core/Inventory/StoneRunner.gd, Core/Inventory/StoneText.gd, Core/Save/RunSaveSerializer.gd, GDTest/GridInventoryTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemRulesTest.gd, GDTest/ItemSocketTest.gd, GDTest/StoneTextTest.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryGridCanvas.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Tools/ItemRules.gd
 Loads: —
 

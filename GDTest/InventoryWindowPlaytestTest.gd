@@ -624,8 +624,8 @@ func test_a_stone_dragged_onto_a_socket_fills_that_socket() -> void:
 	assert_int(popup.held_instance_id()).is_equal(0)
 
 
-## A stone is worth two sentences its description never carries: what it does in the primary slot,
-## where it replaces the item's mechanic, and what it does in a later one, where it only adds. Both
+## A stone is worth two lines its description never carries: what it does in the primary slot, where
+## it twists the item's own mechanic, and what it does in a later one, where it compounds on it. Both
 ## are on the panel, so the slot a player drops it in is a decision rather than a guess.
 func test_the_panel_states_what_a_stone_does_in_each_slot() -> void:
 	var scene: BattleScene = await _open()
@@ -642,12 +642,39 @@ func test_the_panel_states_what_a_stone_does_in_each_slot() -> void:
 	if words == null:
 		return
 	var definition: ItemDefinition = state.item_definition("regen_stone")
-	assert_str(words.text).contains("%s: %s" % [
-		StoneEffect.slot_label(StoneEffect.SLOT_PRIMARY), StoneEffect.sentence(definition, true)
-	])
-	assert_str(words.text).contains("%s: %s" % [
-		StoneEffect.slot_label(StoneEffect.SLOT_PRIMARY + 1), StoneEffect.sentence(definition, false)
-	])
+	assert_str(words.text).contains(StoneText.describe_op(definition, true))
+	assert_str(words.text).contains(StoneText.describe_op(definition, false))
+
+## A socketed item reads as the effect its row actually compiles to, in this item's own numbers: the
+## panel must not keep promising the authored line once a stone has changed what the item does. The
+## stone goes in through the socket button the player presses, so the line is proven to follow the
+## same click that moved the stone.
+func test_the_panel_rewrites_a_socketed_items_line() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var host: PlacedItem = state.grant_item("warblade")
+	var stone: PlacedItem = state.inventory.stash_item(state.item_definition("damage_stone"))
+	assert_object(host).is_not_null()
+	if host == null or stone == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	await _click(popup.stash_control(stone.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	var socket: Button = popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY)
+	assert_object(socket).is_not_null()
+	if socket == null:
+		return
+	await _click(socket)
+	await _frames(4)
+	assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(stone.instance_id)
+	var words: Label = popup.inspector.find_child("InspectorDescription", true, false) as Label
+	assert_object(words).is_not_null()
+	if words == null:
+		return
+	assert_str(words.text).contains("+9 Damage")
+	assert_bool(words.text.contains("+6 Damage")).is_false()
 
 ## The carried piece travels to the spot it is heading for instead of being written there. The frame
 ## the pointer lands on a far cell it is still where it was - the glide has begun, not finished - and

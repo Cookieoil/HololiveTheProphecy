@@ -124,20 +124,41 @@ grants its modifiers to every ally, or *stashed*, where it grants nothing until 
 
 **Stone** — a one-cell **Item** (`"tier": "stone"`) with two lives: **Placed** in the **Grid
 Inventory** it grants its own numbers like any other piece, and **socketed** into a **Finished**
-item it changes that item instead. The four shipped stones are `gloom_stone`, `regen_stone`,
-`damage_stone` and `luck_stone`.
+item it changes that item instead. The four shipped stones are `damage_stone`, `regen_stone`,
+`gloom_stone` and `luck_stone`.
 *Avoid*: gem, rune, disk.
 
+**Operator** — what a stone authors under `stone_effect`: a `primary` block (a **Twist**) and a
+`secondary` block (a **Support**). An operator names *how* it changes an item, never *which* item:
+every magnitude is read from the host's own numbers (`ItemDefinition.power()` and
+`primary_stat()`), which is why one stone produces a different mechanic on every item it is put in.
+The verbs are `amplify`, `escalate` and `convert` for the primary slot, `boost`, `attach` and
+`echo` for the support ones.
+*Avoid*: kind, mode, gem type.
+
+**Twist** — what a stone in the **Primary** slot does: it grows, escalates or re-expresses the host
+item's own mechanic, so a `+6 Damage` item socketed with `luck_stone` becomes an item that
+permanently grows its damage on a hit and socketed with `regen_stone` becomes one that heals the
+squad at round start. A twist is always strictly stronger than the item alone.
+*Avoid*: override, replace, swap.
+
 **Socket** — one of the slots a **Finished** **Item** offers for a **Stone** (`"stone_slots"`).
-Slot 0 is the **Primary** slot: the stone there *replaces* the item's own effect with its own
-mechanic at full strength. Every later slot is **Secondary** and only adds to whatever mechanic is
-running.
+Slot 0 is the **Primary** slot, where the stone **Twists** the item; every later slot is a
+**Support** slot, where the stone compounds on whatever the row already built.
 *Avoid*: gem slot, hole, rune socket.
 
-**Primary** / **Secondary** (a socket) — the overriding slot and the additive ones. A stone authors
-both strengths (`stone_effect.primary`, `stone_effect.secondary`), so one stone can be worth an
-override in slot 0 and a smaller bonus in slot 1.
-*Avoid*: main slot, bonus slot.
+**Primary** / **Support** (a socket) — the twisting slot and the compounding ones. A stone authors
+both roles (`stone_effect.primary`, `stone_effect.secondary`), so one stone is worth a twist in slot
+0 and a smaller rider, boost or echo in a later slot.
+*Avoid*: main slot, bonus slot, secondary slot.
+
+**Compiled effect** — what one item and its socket row actually do, as data
+(`Core/Inventory/CompiledItemEffect.gd`): the always-on numbers plus every trigger the stones
+authored, in socket order. `StoneEffect.compile()` builds it, `StoneRunner.run()` executes it and
+`StoneText` writes the sentence the panel draws, so the three can never disagree about what a
+socketed item does.
+*Avoid*: resolved item, final item.
+
 
 **Inventory Window** — the overlay (`Scenes/HUD/InventoryPopup.gd`) that shows the grid, the
 stash and the crafting bench; opened from the **Inventory** button on the top bar or the inventory
