@@ -114,7 +114,7 @@
 		"shape": ["X"],
 		"damage_dealt_flat": 1,
 		"stone_effect": {
-			"primary": {"op": "empower", "scale": 1.5},
+			"primary": {"op": "empower", "scale": 2.0},
 			"secondary": {"op": "empower", "percent": 25}
 		}
 	},
@@ -143,7 +143,7 @@
 		"stone_effect": {
 			"primary": {
 				"op": "twist",
-				"action": "status", "status_id": "gloom", "amount": 2, "side": "enemies"
+				"action": "status", "status_id": "gloom", "amount": 3, "side": "enemies"
 			},
 			"secondary": {
 				"op": "ride", "action": "status", "status_id": "gloom", "amount": 1, "side": "enemies"

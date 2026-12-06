@@ -679,12 +679,12 @@ func test_the_panel_rewrites_a_socketed_items_line() -> void:
 	assert_str(words.text).contains("gain 2 Moxie")
 	assert_bool(words.text.contains("gain 1 Moxie")).is_false()
 	# The grown number is a number, so it is drawn in the stat row and not spliced into the sentence.
-	assert_bool(words.text.contains("+ 3")).is_false()
+	assert_bool(words.text.contains("+ 4")).is_false()
 	var tile: Control = popup.inspector.find_child("Stat_damage_dealt_flat", true, false) as Control
 	assert_object(tile).is_not_null()
 	if tile == null:
 		return
-	assert_str((tile.get_child(0) as Label).text).is_equal("+ 3")
+	assert_str((tile.get_child(0) as Label).text).is_equal("+ 4")
 
 ## The carried piece travels to the spot it is heading for instead of being written there. The frame
 ## the pointer lands on a far cell it is still where it was - the glide has begun, not finished - and

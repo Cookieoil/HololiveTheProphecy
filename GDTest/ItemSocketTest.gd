@@ -108,7 +108,7 @@ func _stones() -> Dictionary:
 		"primary": {
 			"op": StoneEffect.OP_TWIST,
 			"action": StoneEffect.ACTION_STATUS, "status_id": Unit.STATUS_GLOOM,
-			"amount": 2, "side": ItemDefinition.SCOPE_ENEMIES,
+			"amount": 3, "side": ItemDefinition.SCOPE_ENEMIES,
 		},
 		"secondary": {
 			"op": StoneEffect.OP_RIDE, "action": StoneEffect.ACTION_STATUS,
@@ -215,6 +215,32 @@ func _heal_of(
 				continue
 			return ModifierKeys.count(payload.get(StoneEffect.KEY_AMOUNT, 0))
 	return 0
+
+
+# The shipped catalogue as definitions, so a case can read the pairs the game actually ships rather
+# than a fixture that has drifted away from it.
+func _shipped_catalogue() -> Dictionary:
+	var catalogue: Dictionary = {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DataLoader.ITEMS_PATH))
+	if not (parsed is Dictionary):
+		return catalogue
+	var shipped: Dictionary = parsed
+	for raw_id: Variant in shipped:
+		var entry: Variant = shipped[raw_id]
+		if entry is Dictionary:
+			var fields: Dictionary = entry
+			catalogue[str(raw_id)] = ItemDefinition.from_data(str(raw_id), fields)
+	return catalogue
+
+
+# What one item compiles to with `stone` in the primary slot and with the same stone in a support
+# slot, as one comparable string: the numbers it resolves with, then the sentence it draws.
+func _signature(host: ItemDefinition, stone: ItemDefinition, primary: bool) -> String:
+	var row: Array[ItemDefinition] = []
+	row.append(stone if primary else null)
+	row.append(stone if not primary else null)
+	var compiled: CompiledItemEffect = StoneEffect.compile(host, row)
+	return "%s|%s" % [JSON.stringify(compiled.passive), StoneText.describe_effect(host, row)]
 #endregion
 
 
@@ -463,6 +489,48 @@ func test_an_echo_stone_widens_the_rows_ceiling_and_its_second_roll() -> void:
 	assert_int(ModifierKeys.count(entry.get(StoneEffect.KEY_ECHO_CHANCE, 0))).is_equal(75)
 	var payload: Dictionary = CompiledItemEffect.payloads_of(entry)[0]
 	assert_int(ModifierKeys.count(payload.get(StoneEffect.KEY_CAP, 0))).is_equal(15)
+
+
+## The two slots grow different depths, which is what makes them two slots: a support empower turns the
+## item's always-on numbers and leaves its mechanic paying exactly what it paid before.
+func test_a_support_empower_grows_the_numbers_and_leaves_the_payoff_alone() -> void:
+	var catalogue: Dictionary = _catalogue()
+	var bag: GridInventory = _bag()
+	var host: PlacedItem = _host(catalogue, bag, "aegis")
+	_socket(catalogue, bag, host, "damage_stone", StoneEffect.SLOT_PRIMARY + 1)
+	assert_float(_amount(_numbers(catalogue, bag, host, "aegis"), "shield_flat")).is_equal(3.0)
+	var compiled: CompiledItemEffect = StoneEffect.compile(
+		_def(catalogue, "aegis"), bag.socketed_definitions(host, catalogue)
+	)
+	assert_int(compiled.effects.size()).is_equal(1)
+	if compiled.effects.is_empty():
+		return
+	var payload: Dictionary = CompiledItemEffect.payloads_of(compiled.effects[0])[0]
+	assert_int(ModifierKeys.count(payload.get(StoneEffect.KEY_AMOUNT, 0))).is_equal(2)
+
+
+## The defect this holds down: `damage_stone` promised +50% from the primary slot and +25% from a
+## support slot, and on a one- or two-point number both round up to the same integer - so a player
+## spent the twist on nothing. No shipped stone may buy the same thing from either slot of any
+## shipped item, read off the catalogue rather than off this file's fixtures.
+func test_no_shipped_stone_buys_the_same_thing_from_either_slot() -> void:
+	var catalogue: Dictionary = _shipped_catalogue()
+	assert_int(catalogue.size()).is_greater(0)
+	var ties: PackedStringArray = PackedStringArray()
+	for raw_item: Variant in catalogue:
+		var host: ItemDefinition = _def(catalogue, str(raw_item))
+		if host == null or host.is_stone() or not host.has_stone_slots():
+			continue
+		for raw_stone: Variant in catalogue:
+			var stone: ItemDefinition = _def(catalogue, str(raw_stone))
+			if stone == null or not stone.is_stone():
+				continue
+			if _signature(host, stone, true) == _signature(host, stone, false):
+				ties.append("%s + %s" % [host.item_id, stone.item_id])
+	assert_array(ties).override_failure_message(
+		"these pairs pay the same in both slots, so the primary slot buys nothing: %s"
+		% ", ".join(ties)
+	).is_empty()
 #endregion
 
 
@@ -501,9 +569,9 @@ func test_a_twist_stone_pays_its_effect_on_the_beat_the_item_already_owned() -> 
 		ally.take_damage(9)
 	state.dispatch_hook(HookEvent.on_turn_start(state, 1))
 	assert_int(state.allies[0].current_hp).is_equal(11)
-	assert_int(state.enemies[0].get_status_count(Unit.STATUS_GLOOM)).is_equal(2)
+	assert_int(state.enemies[0].get_status_count(Unit.STATUS_GLOOM)).is_equal(3)
 	state.dispatch_hook(HookEvent.on_attack_hit(state, state.enemies[0], state.allies[0], 1, true))
-	assert_int(state.enemies[0].get_status_count(Unit.STATUS_GLOOM)).is_equal(2)
+	assert_int(state.enemies[0].get_status_count(Unit.STATUS_GLOOM)).is_equal(3)
 
 
 ## A growth mechanic turns the beat into a permanent number, banked on the instance so the rebuild

@@ -71,7 +71,9 @@ const SOURCE_SOCKET_SECONDARY: String = "Support slot - adds to this item's effe
 const KEY_SOCKET_FILL: String = "ui.inventory.socket.fill"
 const SOURCE_SOCKET_FILL: String = "Socket the held stone here"
 const KEY_OP_EMPOWER: String = "ui.inventory.stone.op.empower"
-const SOURCE_OP_EMPOWER: String = "makes this item's numbers %d%% bigger"
+const SOURCE_OP_EMPOWER: String = "makes this item %d%% stronger, its numbers and its effect"
+const KEY_OP_EMPOWER_NUMBERS: String = "ui.inventory.stone.op.empower_numbers"
+const SOURCE_OP_EMPOWER_NUMBERS: String = "makes this item's numbers %d%% bigger"
 const KEY_OP_TWIST: String = "ui.inventory.stone.op.twist"
 const SOURCE_OP_TWIST: String = "replaces this item's effect with %s"
 const KEY_OP_RIDE: String = "ui.inventory.stone.op.ride"
@@ -253,7 +255,11 @@ static func _status_name(payload: Dictionary) -> String:
 static func _op_verb(stone: ItemDefinition, primary: bool, block: Dictionary) -> String:
 	match StoneEffect.op_of(stone, primary):
 		StoneEffect.OP_EMPOWER:
-			return _copy(KEY_OP_EMPOWER, SOURCE_OP_EMPOWER) % _empower_percent(block, primary)
+			# The two roles grow different depths, so they have to promise different things: the primary
+			# block turns the effect too, a support block only the numbers.
+			var verb: String = _copy(KEY_OP_EMPOWER, SOURCE_OP_EMPOWER) if primary \
+				else _copy(KEY_OP_EMPOWER_NUMBERS, SOURCE_OP_EMPOWER_NUMBERS)
+			return verb % _empower_percent(block, primary)
 		StoneEffect.OP_TWIST:
 			return _copy(KEY_OP_TWIST, SOURCE_OP_TWIST) \
 				% payload_clause(StoneEffect.payload_from(null, block))

@@ -143,7 +143,8 @@ shields the squad when an ally is hit, `choir` heals at round start, `hollow_ido
 
 **Operator** — what a stone authors under `stone_effect`: a `primary` block (a **Twist**) and a
 `secondary` block (a **Support**). An operator names *what* it does to the host's **Mechanic**, never
-*which* item and never *when*: the verbs are `empower` (grow what the item already does), `twist`
+*which* item and never *when*: the verbs are `empower` (grow what the item already does - its numbers,
+and in the **Primary** slot the numbers of its effect too), `twist`
 (replace what it pays out), `ride` (pay one more thing on the item's own trigger) and `echo` (a chance
 to fire twice, and a higher ceiling). The beat is always the item's, so no block names a `trigger`:
 the two roles take different verbs on purpose - a **Primary** block writes the payoff, a **Support**

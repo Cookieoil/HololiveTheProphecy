@@ -92,7 +92,7 @@ func _gloom() -> ItemDefinition:
 		"primary": {
 			"op": StoneEffect.OP_TWIST,
 			"action": StoneEffect.ACTION_STATUS, "status_id": Unit.STATUS_GLOOM,
-			"amount": 2, "side": ItemDefinition.SCOPE_ENEMIES,
+			"amount": 3, "side": ItemDefinition.SCOPE_ENEMIES,
 		},
 		"secondary": {
 			"op": StoneEffect.OP_RIDE, "action": StoneEffect.ACTION_STATUS,
@@ -141,7 +141,7 @@ func test_the_authored_line_is_what_the_mechanic_generates() -> void:
 func test_an_enemy_scoped_item_names_the_side_its_payload_lands_on() -> void:
 	assert_str(StoneText.describe_effect(_idol(), _row([]))).is_equal(_idol().description)
 	assert_str(StoneText.describe(_idol(), _row([_gloom()]))).is_equal(
-		"When an ally deals damage, apply 2 Gloom to all enemies."
+		"When an ally deals damage, apply 3 Gloom to all enemies."
 	)
 
 
@@ -204,6 +204,15 @@ func test_a_stone_says_what_it_does_in_each_role() -> void:
 	var regen: String = StoneText.describe_stone(_regen())
 	assert_str(regen).contains("Primary: replaces this item's effect with heal 3.")
 	assert_str(regen).contains("Support: also heal 1 when this item triggers.")
+
+
+## An empower promotes itself differently in each role, because the two roles grow different depths - a
+## line that promised "numbers" from the primary slot would be promising less than it delivers, and the
+## other way round it would be promising an effect the support slot never touches.
+func test_an_empower_promises_the_depth_its_role_grows() -> void:
+	var damage: String = StoneText.describe_stone(_damage())
+	assert_str(damage).contains("Primary: makes this item 50% stronger, its numbers and its effect.")
+	assert_str(damage).contains("Support: makes this item's numbers 25% bigger.")
 
 
 ## A socket hover answers "what will this item read like", so it is the item's whole line with that

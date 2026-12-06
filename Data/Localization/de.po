@@ -726,6 +726,12 @@ msgstr ""
 #. Interface label. Keep these tokens unchanged: %% %d
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.stone.op.empower"
+msgid "makes this item %d%% stronger, its numbers and its effect"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %% %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.stone.op.empower_numbers"
 msgid "makes this item's numbers %d%% bigger"
 msgstr ""
 

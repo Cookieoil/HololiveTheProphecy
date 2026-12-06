@@ -18,14 +18,17 @@ extends RefCounted
 ##   mechanic fires on is the item's: a stone changes the answer, not the question;
 ## - every **support** block only ever *adds* to what is there (`empower`, `ride`, `echo`), so it can
 ##   never take the mechanic away - which is what lets a support slot be filled while the primary
-##   slot stands empty and still read as "the item, plus more".
+##   slot stands empty and still read as "the item, plus more". A support `empower` therefore grows
+##   the item's always-on numbers and leaves its payoff alone; growing the payoff is the primary
+##   slot's job.
 ##
 ## Pure: `StoneRunner` executes a compiled effect, `StoneText` writes its sentence, and neither
 ## reaches the UI.
 
 #region Constants
-## Grow everything the host already does: its always-on numbers, and the numbers and caps of its
-## mechanic. The item stays itself, only bigger.
+## Grow what the host already does without changing its shape: in the primary slot it turns the item's
+## always-on numbers *and* the numbers and caps of its mechanic, while a support block turns only the
+## always-on numbers. The item stays itself, only bigger.
 const OP_EMPOWER: String = "empower"
 ## Add a payload of its own to the host's own trigger, so the item keeps doing what it did and
 ## starts doing one more thing at the same moment. Support only: a rider adds, it never rewrites.
@@ -324,14 +327,19 @@ static func _growth(host: ItemDefinition, block: Dictionary, action: String) -> 
 #endregion
 
 #region Operators
-# The primary block states its own multiplier; a support block states a percentage, because
-# "stronger" and "a quarter stronger" are how the two slots are written in the data.
+# The two roles write the same verb at different depths, and that depth is what makes them different
+# slots rather than one slot twice: the primary block states a multiplier and grows the item *and*
+# what its mechanic pays, while a support block states a percentage and grows only the always-on
+# numbers. Two multipliers alone would not have separated them - `ceil` rounds 1.5x and 1.25x of one
+# or two to the same integer, so a stone sized that way reads identically from either slot.
 static func _empower(compiled: CompiledItemEffect, block: Dictionary, primary: bool) -> void:
 	var factor: float = ModifierKeys.number(block.get(KEY_SCALE, 1.5), 1.5) if primary \
 		else 1.0 + float(ModifierKeys.count(block.get(KEY_PERCENT, 0))) / 100.0
 	if factor <= 1.0:
 		return
 	compiled.scale_modifiers(factor)
+	if not primary:
+		return
 	for effect: Dictionary in compiled.effects:
 		_scale_effect(effect, factor)
 
