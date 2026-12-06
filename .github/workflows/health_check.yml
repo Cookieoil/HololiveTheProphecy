@@ -12,14 +12,17 @@ name: Telemetry Health Check
 # nothing. A schedule is the trigger that can see "the ingest stopped three hours ago",
 # which is the failure the runbook cannot catch on its own.
 #
-# Two things reach a human, and they are different in kind:
+# Three things reach a human, and they are different in kind:
 #
 #   * a `critical` finding turns this run red (check_health.sql raises), and a red scheduled
 #     run is the alert for anyone watching the Actions tab;
 #   * a *warning* - storage growth past the 2 GiB line (019 makes the quota itself critical),
 #     a skewed client clock, an unusual share of developer builds - never turns the run red,
 #     because paging somebody at 3am over a warning is how alerting gets muted. It is written
-#     to the job summary, and pushed to `ALERT_WEBHOOK_URL` if that secret is set.
+#     to the job summary, and pushed to `ALERT_WEBHOOK_URL` if that secret is set;
+#   * a poll that *failed* - `psql` never reached the database, so no check ran and no count
+#     exists - is alerted as critical, because "no data" and "all clear" are the same three
+#     zeros and only the poll's own outcome tells them apart.
 #
 # Configure one secret, `SUPABASE_DB_URL`, under Settings -> Secrets and variables ->
 # Actions: the connection string from the project's Connect panel, password already in it.
@@ -109,6 +112,7 @@ jobs:
       # notices it prints on the way - one line per check, healthy or not, so a check that
       # stopped running is visible too - are kept for the summary below.
       - name: Poll the health checks
+        id: poll
         if: steps.config.outputs.configured == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -118,13 +122,18 @@ jobs:
 
       # The counts the rest of this job keys on. Server/check_health.sql always prints one
       # `telemetry-health-summary critical=N warning=M` line - on the failing path too - so a
-      # warning is alertable without a second call to check_telemetry_health().
+      # warning is alertable without a second call to check_telemetry_health(). The guard matters:
+      # a poll that died before psql opened the file leaves no log at all, and grepping for it
+      # would put a confusing `No such file` above the real error.
       - name: Read the verdict counts
         id: verdict
         if: always() && steps.config.outputs.configured == 'true'
         run: |
           set -euo pipefail
-          line=$(grep -o 'telemetry-health-summary critical=[0-9]* warning=[0-9]*' health.log | tail -n 1 || true)
+          line=''
+          if [ -f health.log ]; then
+            line=$(grep -o 'telemetry-health-summary critical=[0-9]* warning=[0-9]*' health.log | tail -n 1 || true)
+          fi
           critical=$(printf '%s' "$line" | grep -o 'critical=[0-9]*' | cut -d= -f2 || true)
           warning=$(printf '%s' "$line" | grep -o 'warning=[0-9]*' | cut -d= -f2 || true)
           echo "critical=${critical:-0}" >> "$GITHUB_OUTPUT"
@@ -154,12 +163,18 @@ jobs:
       # where somebody will actually see it. Both shapes are sent (`text` for Slack, `content`
       # for Discord) because each ignores the other's key. Unconfigured - the default - this
       # step posts nothing and says so, exactly like the `SUPABASE_DB_URL` gate above.
+      #
+      # A poll that *failed* is alerted too, and that case is the reason this step reads the
+      # poll's outcome: `psql` dying before the SQL runs (an unreachable pooler, a rotated
+      # password) leaves every count at 0, which without the outcome reads exactly like a
+      # healthy store - so the one alert that matters most would be the one that never fired.
       - name: Alert on findings
         if: always() && steps.config.outputs.configured == 'true'
         env:
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
           CRITICAL: ${{ steps.verdict.outputs.critical }}
           WARNING: ${{ steps.verdict.outputs.warning }}
+          POLL_OUTCOME: ${{ steps.poll.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -169,17 +184,31 @@ jobs:
           fi
           critical="${CRITICAL:-0}"
           warning="${WARNING:-0}"
-          if [ "${critical}" = "0" ] && [ "${warning}" = "0" ]; then
+          poll="${POLL_OUTCOME:-unknown}"
+          if [ "${poll}" = "failure" ] && [ "${critical}" = "0" ] && [ "${warning}" = "0" ]; then
+            subject="CRITICAL: the telemetry health poll failed before it produced a verdict"
+            subject="${subject} - the store may be unreachable, not healthy"
+          elif [ "${critical}" != "0" ]; then
+            subject="CRITICAL: ${critical} telemetry health check(s) firing"
+          elif [ "${warning}" != "0" ]; then
+            subject="Warning: ${warning} telemetry health check(s) reporting"
+          else
             echo "Nothing to alert: every check is quiet."
             exit 0
           fi
-          if [ "${critical}" != "0" ]; then
-            subject="CRITICAL: ${critical} telemetry health check(s) firing"
-          else
-            subject="Warning: ${warning} telemetry health check(s) reporting"
+          # psql prefixes a notice with `psql:<file>:<line>: `, so the whole prefix goes, not just
+          # the `NOTICE:` token - otherwise the file path lands in the alert body.
+          findings=''
+          if [ -f health.log ]; then
+            findings=$(grep -E 'NOTICE:  (CRITICAL|WARNING)' health.log | sed 's/^.*NOTICE:  //' | head -n 20 || true)
+            # A failed poll raises no notice, so the alert would otherwise arrive with nothing
+            # but a subject line. The log tail is the real error in that case.
+            if [ -z "${findings}" ]; then
+              findings=$(tail -n 15 health.log)
+            fi
           fi
-          findings=$(grep -E 'NOTICE:  (CRITICAL|WARNING)' health.log | sed 's/^NOTICE:  //' | head -n 20 || true)
           message="${subject}"$'\n'"${RUN_URL}"$'\n\n'"${findings}"
           body=$(jq -n --arg text "$message" --arg content "$message" '{text: $text, content: $content}')
-          curl -sSf -X POST -H 'Content-Type: application/json' --data "$body" "$ALERT_WEBHOOK_URL"
+          # A webhook that accepts the connection and never answers must not hold the job open.
+          curl -sSf --max-time 15 -X POST -H 'Content-Type: application/json' --data "$body" "$ALERT_WEBHOOK_URL"
           echo "Alert posted to ALERT_WEBHOOK_URL."

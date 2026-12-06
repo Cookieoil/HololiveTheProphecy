@@ -156,6 +156,36 @@ const requestIdOf = (headers: Headers): string => {
   return ray && SAFE_REQUEST_ID.test(ray.trim()) ? ray.trim() : "";
 };
 
+/**
+ * The shape a client version may take: a token, not free text. It reaches a log line, so the cap
+ * and the character class are what stop a hostile header bloating that line or injecting a
+ * newline into it. The same pattern the edge gateway applies (Server/gateway/worker.ts), so both
+ * layers agree on what a build string is.
+ */
+const SAFE_CLIENT_VERSION = /^[A-Za-z0-9._+-]{1,32}$/;
+
+/**
+ * The build that sent the batch, so a `stored` line answers "which client version is this?"
+ * without anyone parsing an event body.
+ *
+ * `x-client-version` is preferred - Managers/TelemetryUploader.gd sets it, and through the edge
+ * gateway it is already the sanitised value that gateway rebuilt - and the token inside a
+ * `User-Agent` (`HololiveTheProphecy/<version>`, or Godot's own `GodotEngine/4.x`) is the
+ * fallback for a direct hit on the *.supabase.co URL. An absent or unsafe value yields `""`,
+ * which the log simply omits: this is a diagnostic, never a gate, so a batch is never refused
+ * because of it.
+ */
+const clientVersionOf = (headers: Headers): string => {
+  const declared = headers.get("x-client-version");
+  if (declared) {
+    const trimmed = declared.trim();
+    if (SAFE_CLIENT_VERSION.test(trimmed)) return trimmed;
+  }
+  const agent = headers.get("user-agent") ?? "";
+  const match = /(?:HololiveTheProphecy|GodotEngine)\/([A-Za-z0-9._+-]{1,32})/i.exec(agent);
+  return match === null ? "" : match[1];
+};
+
 /** The RPC the Edge Function calls. Its write order and write-once rule live in 009. */
 export const INGEST_RPC = "ingest_telemetry_batch";
 
@@ -243,12 +273,18 @@ export const createIngestHandler =
     // Every log line for this request carries the gateway's correlation id, when it sent
     // one, so an operator can join a Worker line to the function line for the same request.
     const requestId = requestIdOf(request.headers);
+    // Resolved once and attached to every line this request logs, so the `stored` line can be
+    // filtered by build without anyone parsing an event body (see clientVersionOf).
+    const clientVersion = clientVersionOf(request.headers);
     // The clock is read once at the start, so a completion line's `duration_ms` measures the
     // whole request (validation, rate limit and the ingest RPC) rather than just the RPC.
     const now = deps.now ?? (() => Date.now());
     const started = now();
     const log = (event: Record<string, unknown>): void => {
-      deps.log?.(requestId ? { ...event, request_id: requestId } : event);
+      const line: Record<string, unknown> = { ...event };
+      if (requestId) line.request_id = requestId;
+      if (clientVersion) line.client_version = clientVersion;
+      deps.log?.(line);
     };
 
     const url = deps.getEnv("SUPABASE_URL");

@@ -196,6 +196,12 @@ is a Slack or Discord incoming webhook. Unset — the default — nothing is pos
 so. Both payload shapes are sent (`text` for Slack, `content` for Discord) because each ignores
 the other's key.
 
+A **failed poll** is pushed there too, as a critical. `psql` that never reaches the database — an
+unreachable pooler, a rotated password, an expired project — raises no finding, so every count is
+`0` and the store looks exactly as quiet as a healthy one. The workflow therefore reads the poll
+step's own outcome, and an alert says *the check could not run* rather than pretending it passed;
+without that distinction the one failure that hides all the others is the one nobody hears about.
+
 Percent-encode the password inside that URI. A URI has no quoting, so an unencoded `@` in the
 password moves the host boundary and psql fails with `could not translate host name` naming a
 domain that contains the rest of the password; only `A-Za-z0-9-._~` may appear raw (`@` is
