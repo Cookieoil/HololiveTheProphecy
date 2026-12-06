@@ -10,6 +10,8 @@
 // - a request under the window is forwarded with the `X-Gateway-Secret` stamped on it.
 // - the KV counter is keyed by a hash, so the client address is never stored, and a
 //   caller-supplied `X-Gateway-Secret` / `Host` is replaced or dropped on the way through.
+// - the client build is forwarded as a sanitised `X-Client-Version` (from that header or the
+//   `User-Agent`) and recorded on the forward log line, so an incident can be sliced by build.
 // - with no `RATE_LIMIT_SALT` the counter is skipped rather than keyed by a bare hash, and
 //   the misconfiguration is logged instead of being passed over silently.
 //
@@ -20,6 +22,7 @@ import { test } from "node:test";
 import {
   createGateway,
   MAX_BODY_BYTES,
+  UpstreamTimeout,
   type EdgeRateLimiter,
   type EdgeStore,
   type GatewayEnv,
@@ -79,6 +82,7 @@ type Outbound = {
   requestId: string | null;
   clientIp: string | null;
   connectingIp: string | null;
+  clientVersion: string | null;
   body: string;
 };
 
@@ -111,6 +115,7 @@ const gatewayFor = (
         requestId: request.headers.get("x-request-id"),
         clientIp: request.headers.get("x-client-ip"),
         connectingIp: request.headers.get("cf-connecting-ip"),
+        clientVersion: request.headers.get("x-client-version"),
         body: await request.text(),
       });
       return new Response(JSON.stringify({ stored: { decisions: 0 } }), { status: 200 });
@@ -343,6 +348,30 @@ test("a failing upstream is answered 502 instead of hanging the client", async (
   assert.equal(logs[0].outcome, "error");
 });
 
+test("an upstream that never answers is answered 504, not 502", async () => {
+  const logs: LogEvent[] = [];
+  const handler = createGateway(
+    { SUPABASE_INGEST_URL: INGEST_URL, RATE_LIMIT_SALT: "test-salt", RATE_LIMIT: new FakeKv() },
+    {
+      now: () => 1_000_000,
+      log: (event: LogEvent) => logs.push(event),
+      fetch: async () => {
+        // What the default export's `timeoutAwareFetch` raises once `UPSTREAM_TIMEOUT_MS`
+        // expires: a wedged Supabase invocation, not an unreachable one.
+        throw new UpstreamTimeout();
+      },
+    },
+  );
+
+  const response = await handler(post({ events: [] }));
+  // The pair is the point: both are 5xx and the client retries either, so the only thing that
+  // separates them is what they tell an operator. A timeout means "try again in a minute"; a
+  // 502 means the deployment is wrong and retrying will not help.
+  assert.equal(response.status, 504);
+  assert.equal(logs[0].stage, "forward");
+  assert.equal(logs[0].outcome, "timeout");
+});
+
 test("the gateway stamps the upstream request with its correlation id", async () => {
   const { handler, forwarded } = gatewayFor();
   await handler(post({ events: [] }, { "cf-ray": "ray-abc" }));
@@ -515,3 +544,38 @@ test("a response the gateway builds itself is uncacheable and cannot be sniffed"
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(response.headers.get("content-type"), "application/json");
 });
+
+test("the build that sent a batch is forwarded and lands on the log line", async () => {
+  const { handler, forwarded, logs } = gatewayFor();
+  await handler(post({ events: [] }, { "x-client-version": "0.1.0" }));
+
+  // Forwarded so the function's own `stored` line carries it, and logged here so an incident
+  // can be sliced by build without parsing an event body.
+  assert.equal(forwarded[0].clientVersion, "0.1.0");
+  const forward = logs.find((event) => event.stage === "forward");
+  assert.ok(forward !== undefined);
+  assert.equal(forward.client_version, "0.1.0");
+});
+
+test("a User-Agent naming the game resolves to its version when the header is absent", async () => {
+  const { handler, forwarded } = gatewayFor();
+  // What Managers/TelemetryUploader.gd sets; Godot's own `GodotEngine/4.x (stable; ...)` default
+  // resolves the same way, which is why the pattern accepts both prefixes.
+  await handler(post({ events: [] }, { "user-agent": "HololiveTheProphecy/0.2.0" }));
+
+  assert.equal(forwarded[0].clientVersion, "0.2.0");
+});
+
+test("an unsafe client version is dropped rather than forwarded", async () => {
+  const { handler, forwarded } = gatewayFor();
+  // A header value is valid HTTP here but not a token, so it is replaced by nothing at all: the
+  // header is a diagnostic and must never be the reason a batch is refused.
+  const response = await handler(
+    post({ events: [] }, { "x-client-version": "version with spaces", "user-agent": "curl/8.0" }),
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(forwarded.length, 1);
+  assert.equal(forwarded[0].clientVersion, null);
+});
+

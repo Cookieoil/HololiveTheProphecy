@@ -120,15 +120,24 @@ Server/supabase/
                                          # views): the ingest RPC runs security invoker, so
                                          # without them every batch is a 42501 the client
                                          # retries forever
+  migrations/019_health_check_storage_critical.sql  # a second, higher storage threshold, so
+                                         # the quota is a critical (paging) finding before the
+                                         # database fills instead of a warning nobody reads
+  migrations/020_health_check_retention_backlog.sql  # the two failures every other check calls
+                                         # healthy: retention succeeding but falling behind,
+                                         # and clients being throttled
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
   functions/telemetry-ingest/rate_limit.ts  # per-IP window + global circuit breaker
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
-  tests/migrations_test.sql              # 001-018 applied to a real PostgreSQL, then
-                                         # the views, the RPC, the counter and the prune
-                                         # asserted
+  tests/supabase_roles.sql               # creates anon / authenticated / service_role, so the
+                                         # guarded ACL blocks in 008-020 actually execute in the
+                                         # gate; apply it BEFORE the migrations
+  tests/migrations_test.sql              # 001-020 applied to a real PostgreSQL, then the
+                                         # views, the RPC, the counter, the prune and the API
+                                         # role boundary asserted
 ```
 
 `telemetry_runs.flags` holds the staged flags that were ON for a run (see
@@ -174,6 +183,22 @@ configured; its header lists the project ref and the two secrets it reads, all o
 per-environment and none of them in the repository. The ref is read from the Variables tab
 or the Secrets tab, whichever it was filed under, and every command runs from `Server/` —
 where the CLI finds `./supabase/`.
+
+It then **probes the deployed endpoint**, because `db push` and `functions deploy` both exit
+`0` for a function that fails to boot. The probe sends the publishable key out of
+`project.godot` — public by design, so it needs no new secret — which carries it past
+Supabase's own `401` and into `handler.ts`, whose `405 POST only` is the only answer that
+proves the deployed modules loaded. A `401` there is a failure, not a pass: it means the
+key the client ships would be refused too.
+
+`.github/workflows/deploy_gateway.yml` is the same story for the edge: a merge that touches
+`Server/gateway/` renders `wrangler.toml` from repository variables (the file names one
+environment and stays uncommitted), deploys the Worker with a pinned `wrangler`, then posts a
+batch with no events to the `telemetry/endpoint` `project.godot` names. A `200` is the only
+answer that proves the route, the gateway secret, the function's boot path and the ingest
+path together — none of which the database's own health checks can see. It never writes the
+Worker's two secrets, which are set once and rotated as a pair (`OPS_RUNBOOK.md` §3c); both
+deploy workflows skip loudly on a repository that has not been given the credentials.
 
 The Edge function no longer writes tables one at a time: it hands the whole batch to
 `public.ingest_telemetry_batch` (migration `009`), which writes the sections inside **one
@@ -419,6 +444,9 @@ only speaks when it is angry cannot be told apart from one that stopped running.
 | `clock_skew` | warning | a run's client clock is more than a day off the server's |
 | `debug_share` | warning | more than 25% of the window's runs are a developer build or tester-tainted |
 | `storage_growth` | warning | the telemetry relations hold more than 2 GiB |
+| `storage_growth` | critical | they hold more than 6 GiB — the plan quota is close, and past it every insert fails while the client keeps retrying (`019`) |
+| `retention_backlog` | warning | more than 25 000 rows on runs past the raw-context window still carry their verbose JSONB — the hourly sweep is **succeeding but falling behind**, which `retention_ran` cannot see (`020`) |
+| `rate_limit_pressure` | warning | a per-IP bucket reached its request cap in the last hour, so a real client is being handed `429`s — a dip `ingest_stalled` (which looks for zero) cannot see (`020`) |
 
 `Server/check_health.sql` polls it and **exits non-zero on a critical finding**, which is what
 makes it usable from cron, CI or a monitor: the alert keys on the process status rather than on
@@ -434,7 +462,7 @@ project's Connect panel - and prints a notice instead of failing where it is not
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`018` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`020` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
 `desperate`, never `winning`), the abandoned run that must not count as a loss, the
@@ -462,6 +490,11 @@ really removes the player's runs **and** their turns and decisions, the other pl
 untouched to the row, a dry run and a refused null change nothing, and a second call is a no-op.
 `015` is asserted by making each check fire on a crafted window and then silencing it through its
 own threshold, so the thresholds are proven live rather than decorative.
+`020` is asserted the same way, for the two failures that read as healthy to every check above:
+an old run still carrying its verbose JSONB is a backlog only once the row limit is lowered past
+it (and not at all while it sits inside the raw-context window, or when that tier is off), and a
+per-IP bucket at its cap is a warning that the cap parameter silences — while the shared
+`global` breaker is reported but never counted as a throttled client.
 `018` is asserted by reading the ACL the failure hid behind: wherever `service_role` exists it
 must hold INSERT and UPDATE on the four tables `001` created (the privileges a `security
 invoker` ingest needs), the four tables must keep RLS on, and on a plain PostgreSQL — which has

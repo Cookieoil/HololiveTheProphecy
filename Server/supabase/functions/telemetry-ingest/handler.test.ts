@@ -4,6 +4,9 @@
 // in-memory database, so the whole server-side contract is executable offline with no
 // Deno, no network and no database:
 //
+// - that a batch's `stored` line names the client build it came from (the header the gateway
+//   forwards, or the `User-Agent` on a direct hit), since that is how an incident is sliced by
+//   version,
 // - every status code (405 / 400 / 413 / 500 / 200),
 // - that the whole batch is one RPC call, and that a failure inside it commits nothing,
 // - the write-once rule each half of a record obeys: a replayed run or turn keeps the
@@ -427,10 +430,10 @@ const deps = (
   ...(now ? { now } : {}),
 });
 
-const post = (events: unknown): Request =>
+const post = (events: unknown, headers: Record<string, string> = {}): Request =>
   new Request(URL, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify({ events }),
   });
 
@@ -522,6 +525,50 @@ test("a stored batch is logged with its counts", async () => {
       decisions: 1,
     },
   ]);
+});
+
+// The build a batch came from is what lets an incident be sliced by client version instead of by
+// reading event bodies, and the gateway forwards it (Server/gateway/worker.ts). A direct hit on the
+// *.supabase.co URL has no gateway, so the `User-Agent` the client sets is the fallback.
+test("the build that sent a batch lands on its stored log line", async () => {
+  const db = new FakeDb();
+  const logged: Record<string, unknown>[] = [];
+  const response = await createIngestHandler(
+    deps(db, CONFIGURED, (event) => logged.push(event), clockOf(1000, 1007)),
+  )(post([runStarted()], { "x-client-version": "0.1.0" }));
+
+  assert.equal(response.status, 200);
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0].stage, "stored");
+  assert.equal(logged[0].client_version, "0.1.0");
+});
+
+test("a User-Agent naming the game resolves to its version when the header is absent", async () => {
+  const db = new FakeDb();
+  const logged: Record<string, unknown>[] = [];
+  // Exactly what Managers/TelemetryUploader.gd sets; Godot's own `GodotEngine/4.x (stable; ...)`
+  // default resolves the same way, which is why the pattern accepts both prefixes.
+  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(
+    post([runStarted()], { "user-agent": "HololiveTheProphecy/0.2.0" }),
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(logged[0].client_version, "0.2.0");
+});
+
+test("an unsafe client version is dropped rather than logged, and never refuses the batch", async () => {
+  const db = new FakeDb();
+  const logged: Record<string, unknown>[] = [];
+  // Valid HTTP, not a token: a log line is the one place a hostile header could forge a second
+  // line, so the value is discarded and the batch is stored exactly as it would have been.
+  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(
+    post([runStarted()], { "x-client-version": "version with spaces", "user-agent": "curl/8.0" }),
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(logged[0].stage, "stored");
+  assert.equal("client_version" in logged[0], false);
+  assert.equal(db.calls.length, 1);
 });
 
 test("the whole batch is one RPC call, keyed by the sections the SQL reads", async () => {

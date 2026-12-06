@@ -21,10 +21,15 @@
 //   3. forwards to the Edge Function with the `X-Gateway-Secret` header the function
 //      requires, so traffic that skips the gateway by hitting the *.supabase.co URL
 //      directly is refused there, with an `X-Client-IP` (the address the edge saw, which
-//      Cloudflare would otherwise lose on the subrequest) and an `X-Request-Id` (`cf-ray`)
+//      Cloudflare would otherwise lose on the subrequest), an `X-Client-Version` (the build
+//      that sent the batch, sanitised - see `clientVersionOf` - so an incident can be sliced
+//      by client version without anyone parsing a body) and an `X-Request-Id` (`cf-ray`)
 //      so the gateway's log line and the function's can be joined;
-//   4. bounds the wait for the upstream (UPSTREAM_TIMEOUT_MS) and turns a failed forward
-//      into a clean 502, so a hung Supabase invocation cannot hold the Worker open.
+//   4. bounds the wait for the upstream (UPSTREAM_TIMEOUT_MS) and turns a failed forward into
+//      a clean 5xx, so a hung Supabase invocation cannot hold the Worker open: `504` when the
+//      wait ran out, `502` when the upstream could not be reached at all. Both are statuses
+//      the client reads as transient and retries, but only one of them means "try again in a
+//      minute" rather than "the deployment is wrong".
 //
 // The request-handling logic is a pure factory of its environment and its `fetch`, so it
 // is exercised offline with `node --test` (worker.test.ts) exactly like the Edge
@@ -94,10 +99,36 @@ export const DEFAULT_EDGE_MAX_REQUESTS = 60;
  *
  * A Supabase invocation that hangs would otherwise hold the Worker open until Cloudflare's
  * own hard limit kills it, and the client would see no answer at all. A bounded wait turns
- * that into a clean `502` the client reads as transient and retries. It is applied in the
+ * that into a clean `504` the client reads as transient and retries. It is applied in the
  * default export's `fetch`, so `createGateway` itself stays free of the runtime.
+ *
+ * It is deliberately *above* `Managers/TelemetryUploader.gd`'s `REQUEST_TIMEOUT` (20 s), so a
+ * request the game itself gives up on is still answered by the edge rather than abandoned
+ * mid-flight - the `504` is then the record of what happened, for the log and for any client
+ * that waits longer than the game does. Both are read as transient either way, so nothing is
+ * lost whichever fires first.
  */
 export const UPSTREAM_TIMEOUT_MS = 25_000;
+
+/**
+ * Raised by the default export's `fetch` when `UPSTREAM_TIMEOUT_MS` is exhausted, so the
+ * handler can tell "the upstream never answered" from "the upstream refused the connection".
+ *
+ * They are different verdicts for the caller: a timeout is `504 Gateway Timeout` (the request
+ * may well succeed if retried later), while a connection failure is `502 Bad Gateway`. Both are
+ * 5xx and the client retries either, but an operator reading the logs needs to know which - a
+ * slow upstream and a broken one have different playbooks (Server/OPS_RUNBOOK.md section 1).
+ *
+ * It is exported so `worker.test.ts` can throw it through the `fetch` seam: the real
+ * `AbortSignal.timeout` is a runtime detail of the default export, and a test that had to
+ * reproduce it would be testing `AbortSignal`, not this gateway.
+ */
+export class UpstreamTimeout extends Error {
+  constructor() {
+    super(`the upstream did not answer within ${UPSTREAM_TIMEOUT_MS}ms`);
+    this.name = "UpstreamTimeout";
+  }
+}
 
 /**
  * The one JSON response shape. Every response the gateway builds itself carries
@@ -169,6 +200,35 @@ export const requestIdOf = (request: Request): string => {
   const given = request.headers.get("x-request-id");
   if (given && SAFE_REQUEST_ID.test(given.trim())) return given.trim();
   return globalThis.crypto.randomUUID();
+};
+
+/**
+ * The shape a client version may take: a token, not free text. It is logged and forwarded, so
+ * the cap and the character class are what stop a hostile header bloating a log line or
+ * injecting a newline into it.
+ */
+const SAFE_CLIENT_VERSION = /^[A-Za-z0-9._+-]{1,32}$/;
+
+/**
+ * The build that sent the batch, so a log line answers "which client version is this?" without
+ * anyone parsing the request body.
+ *
+ * `x-client-version` is preferred, because Managers/TelemetryUploader.gd sends it explicitly and
+ * it is then the same value the client itself believes it is. Failing that, the token inside the
+ * `User-Agent` is used: Godot's own default is `GodotEngine/4.x (stable; ...)`, and the game
+ * overrides it with `HololiveTheProphecy/<version>`, so either form resolves to a version
+ * string. An absent or unsafe value yields `""`, which the forward simply omits - the header is
+ * a diagnostic, never a gate, so an unparsable one must not refuse the batch.
+ */
+export const clientVersionOf = (request: Request): string => {
+  const declared = request.headers.get("x-client-version");
+  if (declared) {
+    const trimmed = declared.trim();
+    if (SAFE_CLIENT_VERSION.test(trimmed)) return trimmed;
+  }
+  const agent = request.headers.get("user-agent") ?? "";
+  const match = /(?:HololiveTheProphecy|GodotEngine)\/([A-Za-z0-9._+-]{1,32})/i.exec(agent);
+  return match === null ? "" : match[1];
 };
 
 /** The outcome of reading a capped request body. */
@@ -406,6 +466,9 @@ export const createGateway =
     }
 
     const requestId = requestIdOf(request);
+    // Resolved once, then both logged and forwarded: the function's own `stored` line can then
+    // be filtered by build without either layer having to parse an event body.
+    const clientVersion = clientVersionOf(request);
 
     // The cheap rejections come first, before the body is ever read: the volume shed here
     // is volume the Supabase Edge Function never has to spend an invocation on.
@@ -445,17 +508,23 @@ export const createGateway =
     headers.delete("x-gateway-secret");
     headers.delete("cf-connecting-ip");
     headers.delete("x-client-ip");
+    // Rebuilt from the sanitised value, so a caller cannot forward free text as its build.
+    headers.delete("x-client-version");
     if (env.INGEST_GATEWAY_SECRET) headers.set("x-gateway-secret", env.INGEST_GATEWAY_SECRET);
     if (clientIp !== "") headers.set("x-client-ip", clientIp);
+    if (clientVersion !== "") headers.set("x-client-version", clientVersion);
     // The correlation id this gateway logged, so the Edge Function's lines carry the same
     // value and an incident can be followed across both.
     headers.set("x-request-id", requestId);
 
     // A hung or failing upstream must not hang the client: the wait is bounded
-    // (UPSTREAM_TIMEOUT_MS, applied in the default export's fetch) and any rejection is
-    // turned into a clean 502 the client reads as transient and retries. Either way one
-    // line records what the upstream answered and how long it took, so a latency
-    // regression is visible in the logs before the client's own timeout starts firing.
+    // (UPSTREAM_TIMEOUT_MS, applied in the default export's fetch) and a rejection is turned
+    // into a status the client reads as transient and retries. The two rejections are kept
+    // apart, because they mean different things to whoever reads the logs: `504` is "the
+    // upstream never answered" (a slow or wedged invocation) and `502` is "the upstream could
+    // not be reached" (DNS, a bad SUPABASE_INGEST_URL, a refused connection). Either way one
+    // line records what happened and how long it took, so a latency regression is visible
+    // before the client's own timeout starts firing.
     const forwardStarted = deps.now();
     try {
       const upstream = await deps.fetch(
@@ -467,27 +536,52 @@ export const createGateway =
         status: upstream.status,
         duration_ms: deps.now() - forwardStarted,
         request_id: requestId,
+        client_version: clientVersion,
       });
       return upstream;
     } catch (error) {
+      const timedOut = error instanceof UpstreamTimeout;
       deps.log?.({
         stage: "forward",
-        outcome: "error",
+        outcome: timedOut ? "timeout" : "error",
         duration_ms: deps.now() - forwardStarted,
         request_id: requestId,
+        client_version: clientVersion,
         message: String(error),
       });
-      return json({ error: "upstream unavailable" }, 502);
+      return timedOut
+        ? json({ error: "upstream timeout" }, 504)
+        : json({ error: "upstream unavailable" }, 502);
     }
   };
+
+/**
+ * The runtime's own `fetch`, with the wait bounded and its rejection normalised.
+ *
+ * `AbortSignal.timeout` rejects with a `DOMException` named `TimeoutError`, which is a detail of
+ * the Cloudflare/`AbortSignal` implementation rather than of this gateway - so it is translated
+ * here into `UpstreamTimeout` and the handler never has to know the runtime's error shape. The
+ * name is matched rather than `instanceof` because that `DOMException` comes from the runtime's
+ * own realm, where `instanceof` across realms is unreliable. `AbortError` is included because a
+ * Worker torn down mid-request surfaces the same way, and "the wait was cut short" is the same
+ * answer to the client either way.
+ */
+const timeoutAwareFetch = async (outbound: Request): Promise<Response> => {
+  try {
+    return await fetch(outbound, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
+  } catch (error) {
+    const name = (error as { name?: unknown } | null)?.name;
+    if (name === "TimeoutError" || name === "AbortError") throw new UpstreamTimeout();
+    throw error;
+  }
+};
 
 export default {
   fetch: (request: Request, env: GatewayEnv): Promise<Response> =>
     createGateway(env, {
-      // Bounded wait for Supabase, so a hung invocation answers 502 instead of hanging the
+      // Bounded wait for Supabase, so a hung invocation answers 504 instead of hanging the
       // Worker until Cloudflare's own hard kill.
-      fetch: (outbound: Request) =>
-        fetch(outbound, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }),
+      fetch: timeoutAwareFetch,
       now: () => Date.now(),
       // The one line a deployer can alert on: it means the edge counter is not running.
       log: (event: Record<string, unknown>) => console.log(JSON.stringify(event)),

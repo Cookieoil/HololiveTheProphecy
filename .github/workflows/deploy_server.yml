@@ -4,8 +4,13 @@ name: Deploy Server
 # Continuous deployment for the telemetry server. A merge to main that touches
 # Server/supabase/ applies the pending migrations and redeploys the Edge Function, so the
 # deployed schema and the deployed function are the ones the merge was validated with - the
-# `validate` job has already applied 001-017 to a real PostgreSQL, and this is the same
+# `validate` job has already applied 001-020 to a real PostgreSQL, and this is the same
 # chain against the real project.
+#
+# It then probes the deployed endpoint, because a deploy that reported success is not a deploy
+# that works: `db push` and `functions deploy` both exit 0 for a function that fails to boot,
+# and the only symptom is telemetry quietly stopping - which the hourly health poll does not
+# report for up to 24 hours, and never at all on an intermittent-traffic project.
 #
 # It skips, loudly, on a repository that has not been given a project. The credentials are
 # per-environment and are not in the repository (gitleaks walks every commit), so with none
@@ -23,10 +28,10 @@ name: Deploy Server
 # directory and this repository keeps its project at Server/supabase/. From the repository root
 # `supabase link` finds no config to link and the deploy has nothing to read.
 #
-# The Cloudflare edge gateway is deliberately NOT deployed here: `wrangler.toml` is
-# per-zone (a route pattern, a KV namespace id, a ratelimit namespace id) and is not
-# committed, so the gateway stays a manual `wrangler deploy`.
-# Server/gateway/wrangler.toml.example is the template and Server/README.md is the steps.
+# The Cloudflare edge gateway is NOT deployed here, because it does not belong to this
+# project: it lives in its own account and zone. `.github/workflows/deploy_gateway.yml`
+# deploys it on a merge that touches `Server/gateway/`, and it renders the per-environment
+# `wrangler.toml` (which is gitignored) from repository variables rather than committing one.
 #
 # Actions are pinned to commit SHAs on purpose: a moving major tag is a supply chain risk.
 # The trailing comment records the version each SHA was verified at.
@@ -73,10 +78,22 @@ jobs:
       # A job-level `if:` cannot read the `secrets` context, so the gate is a step and every
       # real step below keys on its output. An unconfigured repository gets a notice rather
       # than a red run.
+      #
+      # `SUPABASE_DB_URL` is reported separately because it gates one *optional* step (the
+      # post-deploy health report) rather than the deploy itself: the deploy needs the CLI's
+      # own credentials, and the health check needs a connection string those credentials do
+      # not imply.
       - name: Check configuration
         id: config
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
+          if [ -n "${SUPABASE_DB_URL:-}" ]; then
+            echo "db_url=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "db_url=false" >> "$GITHUB_OUTPUT"
+          fi
           missing=""
           [ -n "${SUPABASE_PROJECT_REF}" ] || missing="${missing} SUPABASE_PROJECT_REF(variable or secret)"
           [ -n "${SUPABASE_ACCESS_TOKEN}" ] || missing="${missing} SUPABASE_ACCESS_TOKEN(secret)"
@@ -105,7 +122,7 @@ jobs:
 
       # What the CLI reads locally next to what the project already has - the evidence a
       # `db push` rests on, and the first thing to read when the two disagree. The migrations
-      # are named 001..017, and the CLI's own parser (`^([0-9]+)_(.*)\.sql$`) is what turns
+      # are named 001..020, and the CLI's own parser (`^([0-9]+)_(.*)\.sql$`) is what turns
       # that prefix into the version it compares.
       #
       # `--remote` on every command that reaches the database, because the CLI defaults to a
@@ -133,3 +150,102 @@ jobs:
       - name: Deploy the Edge Function
         if: steps.config.outputs.configured == 'true'
         run: supabase functions deploy telemetry-ingest --yes
+
+      # A deploy that reported success is not a deploy that works. `db push` and
+      # `functions deploy` both exit 0 for a function that then fails to boot, and the only
+      # symptom is telemetry quietly stopping - which `ingest_stalled` (015) does not report for
+      # up to 24 hours, and never at all on a project whose traffic is intermittent. So the
+      # deployed endpoint is probed on the same run that deployed it.
+      #
+      # The probe is *keyed*, and the key is the one already in the repository: the client's
+      # Supabase **publishable** key (`project.godot` -> `[telemetry] anon_key`), which is public
+      # by design and allowed by `.gitleaks.toml` for exactly that reason. Sending it costs no new
+      # secret and moves the probe one layer past Supabase's own gate:
+      #
+      #   unkeyed GET -> `401 UNAUTHORIZED_NO_AUTH_HEADER` from the platform, before the function
+      #                  is invoked. That proves DNS, TLS and the route are live, and nothing else;
+      #   keyed GET   -> the platform accepts the key, the function *boots*, and `handler.ts`
+      #                  answers its own `405 POST only`. That is the answer that proves the
+      #                  deployed modules loaded - the failure an unkeyed probe cannot see.
+      #
+      # So `405` is the pass condition when the key is present, and `401` is a *failure*: it means
+      # the key was refused, and a client carrying that same key would be refused too. A 5xx is
+      # either way the deploy not taking (an import that throws at boot), and it fails the run.
+      #
+      # The key is read out of `project.godot` rather than a secret, because it is already public
+      # there; if it is ever removed the probe falls back to the unkeyed pass rule and says so in
+      # a warning, so the deploy cannot go red over a key it has no way to obtain.
+      #
+      # It is retried because a deploy is visible to the API gateway a few seconds before every
+      # edge location has it, and a cold start can answer a 5xx once. Four attempts over ~15 s is
+      # long enough for that and short enough that a genuinely broken deploy still fails fast.
+      - name: Probe the deployed endpoint
+        if: steps.config.outputs.configured == 'true'
+        run: |
+          set -euo pipefail
+          url="https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/telemetry-ingest"
+          # `../project.godot` because this job's working directory is Server/.
+          key=$(sed -n 's/^anon_key="\(.*\)"$/\1/p' ../project.godot | head -n 1)
+          if [ -z "${key:-}" ]; then
+            echo "::warning::project.godot carries no [telemetry] anon_key, so the probe cannot reach the handler. It falls back to the unkeyed pass rule, which proves the route and NOT that the function boots."
+          fi
+          code=000
+          for attempt in 1 2 3 4; do
+            if [ -n "${key:-}" ]; then
+              if ! code=$(curl -sS -o probe.json -w '%{http_code}' --max-time 20 \
+                -H "apikey: ${key}" "$url"); then
+                code=000
+              fi
+            else
+              if ! code=$(curl -sS -o probe.json -w '%{http_code}' --max-time 20 "$url"); then
+                code=000
+              fi
+            fi
+            if [ -n "${key:-}" ] && [ "$code" = "405" ]; then break; fi
+            if [ -z "${key:-}" ] && [ "$code" != "000" ] && [ "$code" -lt 500 ]; then break; fi
+            echo "attempt ${attempt}: HTTP ${code} from ${url}"
+            [ "$attempt" = "4" ] || sleep 5
+          done
+          echo "probe answered HTTP ${code}"
+          if [ -s probe.json ]; then head -c 400 probe.json; echo; fi
+          if [ -z "${key:-}" ]; then
+            if [ "$code" = "000" ] || [ "$code" -ge 500 ]; then
+              echo "::error::the deployed telemetry-ingest endpoint answered HTTP ${code}. The deploy did not take - read the function logs (supabase functions logs telemetry-ingest) and Server/OPS_RUNBOOK.md section 1."
+              exit 1
+            fi
+            echo "::notice::telemetry-ingest answered HTTP ${code} unkeyed - the route is live, but the boot path was not exercised. Set [telemetry] anon_key in project.godot to make this probe prove the modules load too."
+            exit 0
+          fi
+          if [ "$code" != "405" ]; then
+            echo "::error::the deployed telemetry-ingest answered HTTP ${code} to a keyed GET, expected 405 POST only. A 401 means the publishable key was refused (check [telemetry] anon_key against the project's key); a 5xx means the deployed function fails to boot (supabase functions logs telemetry-ingest). See Server/OPS_RUNBOOK.md section 1."
+            exit 1
+          fi
+          echo "::notice::telemetry-ingest answered HTTP 405 to a keyed GET - the request reached handler.ts, so the deployed modules load and the key the client ships is accepted."
+
+      # The health check is the other half of "did the deploy take", and it needs a second secret
+      # (`SUPABASE_DB_URL`, the Session pooler URI - see Server/OPS_RUNBOOK.md section 4). It is
+      # deliberately advisory here: a deploy must not go red because a *pre-existing* finding was
+      # already firing, and `ingest_stalled` can legitimately trip on a quiet project at the
+      # moment of a deploy. The verdicts land on the run page, where the deployer reads them.
+      - name: Report the store's health
+        if: steps.config.outputs.configured == 'true' && steps.config.outputs.db_url == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          # Relative to Server/, which is this job's working directory - `Server/check_health.sql`
+          # would resolve to Server/Server/check_health.sql and, behind `|| true`, print a `No such
+          # file` into the summary where the health report was meant to be.
+          psql -v ON_ERROR_STOP=0 -d "$SUPABASE_DB_URL" -f check_health.sql 2>&1 \
+            | tee health.log || true
+          {
+            echo '### Telemetry health after the deploy'
+            echo ''
+            echo '```'
+            cat health.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

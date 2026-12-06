@@ -12,10 +12,29 @@ name: Telemetry Health Check
 # nothing. A schedule is the trigger that can see "the ingest stopped three hours ago",
 # which is the failure the runbook cannot catch on its own.
 #
+# Three things reach a human, and they are different in kind:
+#
+#   * a `critical` finding turns this run red (check_health.sql raises), and a red scheduled
+#     run is the alert for anyone watching the Actions tab;
+#   * a *warning* - storage growth past the 2 GiB line (019 makes the quota itself critical),
+#     a skewed client clock, an unusual share of developer builds - never turns the run red,
+#     because paging somebody at 3am over a warning is how alerting gets muted. It is written
+#     to the job summary, and pushed to `ALERT_WEBHOOK_URL` if that secret is set;
+#   * a poll that *failed* - `psql` never reached the database, so no check ran and no count
+#     exists - is alerted as critical, because "no data" and "all clear" are the same three
+#     zeros and only the poll's own outcome tells them apart.
+#
 # Configure one secret, `SUPABASE_DB_URL`, under Settings -> Secrets and variables ->
 # Actions: the connection string from the project's Connect panel, password already in it.
 # Take the **Session pooler** URI rather than the direct `db.<ref>.supabase.co` host - a
 # GitHub runner has no IPv6 route, and a newer project's direct host resolves to IPv6 only.
+# Optionally set `ALERT_WEBHOOK_URL` to a Slack or Discord incoming webhook to have findings
+# pushed out of GitHub; without it the run status is the only alert and the job says so.
+# Optionally set `HEALTHCHECK_PING_URL` to a dead-man's-switch (healthchecks.io or similar) to
+# have the *absence* of a run alerted too - GitHub disables a scheduled workflow after 60 days of
+# inactivity, and a disabled cron looks exactly like a quiet store from in here (§4b of the
+# runbook). It is pinged whenever the poll reached the SQL, a critical finding included: "did the
+# poll run" and "is the store healthy" are different questions and a red store is not a dead poll.
 #
 # The password inside that URI has to be percent-encoded, because a URI has no quoting: an
 # unencoded `@` moves the host boundary, and psql then fails resolving a domain that contains
@@ -98,6 +117,7 @@ jobs:
       # notices it prints on the way - one line per check, healthy or not, so a check that
       # stopped running is visible too - are kept for the summary below.
       - name: Poll the health checks
+        id: poll
         if: steps.config.outputs.configured == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -105,17 +125,127 @@ jobs:
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -d "$SUPABASE_DB_URL" -f Server/check_health.sql 2>&1 | tee health.log
 
+      # The counts the rest of this job keys on. Server/check_health.sql always prints one
+      # `telemetry-health-summary critical=N warning=M` line - on the failing path too - so a
+      # warning is alertable without a second call to check_telemetry_health(). The guard matters:
+      # a poll that died before psql opened the file leaves no log at all, and grepping for it
+      # would put a confusing `No such file` above the real error.
+      - name: Read the verdict counts
+        id: verdict
+        if: always() && steps.config.outputs.configured == 'true'
+        run: |
+          set -euo pipefail
+          line=''
+          if [ -f health.log ]; then
+            line=$(grep -o 'telemetry-health-summary critical=[0-9]* warning=[0-9]*' health.log | tail -n 1 || true)
+          fi
+          critical=$(printf '%s' "$line" | grep -o 'critical=[0-9]*' | cut -d= -f2 || true)
+          warning=$(printf '%s' "$line" | grep -o 'warning=[0-9]*' | cut -d= -f2 || true)
+          echo "critical=${critical:-0}" >> "$GITHUB_OUTPUT"
+          echo "warning=${warning:-0}" >> "$GITHUB_OUTPUT"
+          # Did the poll actually reach the SQL? check_health.sql prints the summary before it
+          # raises, so a critical finding still leaves one - which is what makes this "the poll
+          # ran" rather than "the store is healthy". The heartbeat below keys on it.
+          if [ -n "$line" ]; then
+            echo "ran=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ran=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -z "$line" ]; then
+            echo "::warning::health.log carried no telemetry-health-summary line, so the counts are 0. The poll may have failed before check_health.sql ran (a connection or credential problem) - read the log above."
+          fi
+
       # The check lines land on the run's own page, so a red run says what fired without
       # anyone opening the raw log.
       - name: Summarise
         if: always() && steps.config.outputs.configured == 'true'
         run: |
-          if [ -f health.log ]; then
-            {
-              echo '### Telemetry health'
-              echo ''
-              echo '```'
-              cat health.log
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '### Telemetry health'
+            echo ''
+            echo "**critical: ${{ steps.verdict.outputs.critical }}** · warning: ${{ steps.verdict.outputs.warning }}"
+            echo ''
+            echo '```'
+            if [ -f health.log ]; then cat health.log; else echo '(no log: the poll did not run)'; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The second half of the alerting story: a red run only reaches whoever watches this
+      # repository's Actions tab, and a warning never turns the run red at all. Set
+      # `ALERT_WEBHOOK_URL` to a Slack or Discord incoming webhook and a finding is pushed
+      # where somebody will actually see it. Both shapes are sent (`text` for Slack, `content`
+      # for Discord) because each ignores the other's key. Unconfigured - the default - this
+      # step posts nothing and says so, exactly like the `SUPABASE_DB_URL` gate above.
+      #
+      # A poll that *failed* is alerted too, and that case is the reason this step reads the
+      # poll's outcome: `psql` dying before the SQL runs (an unreachable pooler, a rotated
+      # password) leaves every count at 0, which without the outcome reads exactly like a
+      # healthy store - so the one alert that matters most would be the one that never fired.
+      - name: Alert on findings
+        if: always() && steps.config.outputs.configured == 'true'
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          CRITICAL: ${{ steps.verdict.outputs.critical }}
+          WARNING: ${{ steps.verdict.outputs.warning }}
+          POLL_OUTCOME: ${{ steps.poll.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ALERT_WEBHOOK_URL:-}" ]; then
+            echo "::notice::ALERT_WEBHOOK_URL is not set - the run status is the only alert."
+            exit 0
           fi
+          critical="${CRITICAL:-0}"
+          warning="${WARNING:-0}"
+          poll="${POLL_OUTCOME:-unknown}"
+          if [ "${poll}" = "failure" ] && [ "${critical}" = "0" ] && [ "${warning}" = "0" ]; then
+            subject="CRITICAL: the telemetry health poll failed before it produced a verdict"
+            subject="${subject} - the store may be unreachable, not healthy"
+          elif [ "${critical}" != "0" ]; then
+            subject="CRITICAL: ${critical} telemetry health check(s) firing"
+          elif [ "${warning}" != "0" ]; then
+            subject="Warning: ${warning} telemetry health check(s) reporting"
+          else
+            echo "Nothing to alert: every check is quiet."
+            exit 0
+          fi
+          # psql prefixes a notice with `psql:<file>:<line>: `, so the whole prefix goes, not just
+          # the `NOTICE:` token - otherwise the file path lands in the alert body.
+          findings=''
+          if [ -f health.log ]; then
+            findings=$(grep -E 'NOTICE:  (CRITICAL|WARNING)' health.log | sed 's/^.*NOTICE:  //' | head -n 20 || true)
+            # A failed poll raises no notice, so the alert would otherwise arrive with nothing
+            # but a subject line. The log tail is the real error in that case.
+            if [ -z "${findings}" ]; then
+              findings=$(tail -n 15 health.log)
+            fi
+          fi
+          message="${subject}"$'\n'"${RUN_URL}"$'\n\n'"${findings}"
+          body=$(jq -n --arg text "$message" --arg content "$message" '{text: $text, content: $content}')
+          # A webhook that accepts the connection and never answers must not hold the job open.
+          curl -sSf --max-time 15 -X POST -H 'Content-Type: application/json' --data "$body" "$ALERT_WEBHOOK_URL"
+          echo "Alert posted to ALERT_WEBHOOK_URL."
+
+      # The alert that watches the alert, and the one failure above that no query can see: a
+      # scheduled workflow GitHub disables after 60 days without repository activity produces no
+      # finding and no red run, which from here is indistinguishable from a quiet store. Set
+      # `HEALTHCHECK_PING_URL` (healthchecks.io, or anything that treats "no ping" as an alert)
+      # and it is pinged whenever the poll *ran*; the absence of a ping is then the alert, and
+      # the cause - a disabled workflow, a revoked token, a GitHub outage - does not have to be
+      # guessed at.
+      #
+      # It pings on a finding too, deliberately. This switch answers "did the poll run"; the
+      # steps above answer "is the store healthy". Folding the two together would make a red
+      # store look like a dead poll and a dead poll look like a red store.
+      - name: Heartbeat
+        if: always() && steps.config.outputs.configured == 'true' && steps.verdict.outputs.ran == 'true'
+        env:
+          HEALTHCHECK_PING_URL: ${{ secrets.HEALTHCHECK_PING_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HEALTHCHECK_PING_URL:-}" ]; then
+            echo "::notice::HEALTHCHECK_PING_URL is not set - nothing monitors whether this poll runs at all. See Server/OPS_RUNBOOK.md section 4b."
+            exit 0
+          fi
+          curl -sSf --max-time 15 -o /dev/null "$HEALTHCHECK_PING_URL"
+          echo "Heartbeat sent."

@@ -422,10 +422,12 @@ else {
 # view` cannot add a column in the middle of a view, so
 # Server/supabase/migrations/004_flag_cohorts_by_balance.sql never applied to a fresh
 # database at all - `supabase db push` stopped there, before 005 or 006 ran. This
-# applies 001-018 in order to a real PostgreSQL server and then asserts what the views
-# answer, that the ingest RPC writes each half of a record once, in one transaction, and
-# that the rate-limit counter (010, 017) counts and resets, using the fixtures
-# Tools/analyze_telemetry_test.py already covers. Same gate the CI `validate` job runs.
+# applies 001-019 in order to a real PostgreSQL server and then asserts what the views
+# answer, that the ingest RPC writes each half of a record once, in one transaction, that
+# the rate-limit counter (010, 017) counts and resets, and that the API roles are actually
+# held out of the tables, views and RPCs while `service_role` is actually let in - using the
+# fixtures Tools/analyze_telemetry_test.py already covers. Same gate the CI `validate` job
+# runs.
 #
 # `psql` is not part of the toolchain this repo installs, and the assertion file runs in
 # CI on every pull request, so a machine without it reports a SKIP rather than a failure
@@ -458,6 +460,17 @@ else {
         & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("create database $scratchDb")
         if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
     }
+    # The three API roles a hosted project already has; Server/supabase/tests/supabase_roles.sql
+    # says why they have to exist *before* the chain. Migrations 008-020 state their privilege
+    # boundary behind `if exists (select 1 from pg_roles ...)` guards, so without these the whole
+    # boundary is a no-op here and this gate could never see it - which is how 018's missing
+    # `service_role` grant reached production. Idempotent: an existing role (a local
+    # `supabase start` cluster, say) is noticed and left exactly as it is, and nothing is dropped.
+    if ($migrationOk) {
+        & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' 'Server/supabase/tests/supabase_roles.sql'
+        if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+    }
+
     if ($migrationOk) {
         foreach ($migration in (Get-ChildItem -LiteralPath 'Server/supabase/migrations' -Filter '*.sql' | Sort-Object Name)) {
             Write-Host ('  applying ' + $migration.Name) -ForegroundColor DarkGray
