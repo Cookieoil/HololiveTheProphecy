@@ -120,6 +120,27 @@ jobs:
           ingest_url="${SUPABASE_INGEST_URL:-https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/telemetry-ingest}"
           window_seconds="${EDGE_WINDOW_SECONDS:-60}"
           max_requests="${EDGE_MAX_REQUESTS:-60}"
+          # `limit` and `period` are written into the TOML unquoted, so a value that is not a
+          # bare positive integer fails as a file wrangler cannot parse - a message that names
+          # the file and not the variable that broke it, and one that arrives after the
+          # `wrangler deploy` half has already spent its turn. Check both here, where the
+          # variable's name is still in the message, and check the closed set Cloudflare
+          # documents for `period` (10 or 60 seconds) rather than let the API reject it.
+          for pair in "EDGE_MAX_REQUESTS=${max_requests}" "EDGE_WINDOW_SECONDS=${window_seconds}"; do
+            var_name="${pair%%=*}"
+            var_value="${pair#*=}"
+            if ! [[ "${var_value}" =~ ^[1-9][0-9]*$ ]]; then
+              echo "::error::${var_name} must be a bare positive integer (no quotes, no unit suffix); got '${var_value}'. Unset it to keep the default, or set it to a number such as 60."
+              exit 1
+            fi
+          done
+          case "${window_seconds}" in
+            10 | 60) ;;
+            *)
+              echo "::error::EDGE_WINDOW_SECONDS must be 10 or 60 - the native Rate Limiting API accepts no other period; got '${window_seconds}'."
+              exit 1
+              ;;
+          esac
           cat > Server/gateway/wrangler.toml <<EOF
           # Rendered by .github/workflows/deploy_gateway.yml from the ${GITHUB_REF_NAME} branch.
           # The committed template is Server/gateway/wrangler.toml.example; never edit this file.
