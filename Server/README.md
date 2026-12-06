@@ -126,6 +126,9 @@ Server/supabase/
   migrations/020_health_check_retention_backlog.sql  # the two failures every other check calls
                                          # healthy: retention succeeding but falling behind,
                                          # and clients being throttled
+  migrations/021_rate_limit_cleanup_off_the_hot_path.sql  # the counter stops sampling a
+                                         # DELETE on the request path; the hourly sweep owns
+                                         # bucket cleanup, on a two-hour window
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
@@ -133,9 +136,9 @@ Server/supabase/
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
   tests/supabase_roles.sql               # creates anon / authenticated / service_role, so the
-                                         # guarded ACL blocks in 008-020 actually execute in the
+                                         # guarded ACL blocks in 008-021 actually execute in the
                                          # gate; apply it BEFORE the migrations
-  tests/migrations_test.sql              # 001-020 applied to a real PostgreSQL, then the
+  tests/migrations_test.sql              # 001-021 applied to a real PostgreSQL, then the
                                          # views, the RPC, the counter, the prune and the API
                                          # role boundary asserted
 ```
@@ -199,6 +202,13 @@ answer that proves the route, the gateway secret, the function's boot path and t
 path together — none of which the database's own health checks can see. It never writes the
 Worker's two secrets, which are set once and rotated as a pair (`OPS_RUNBOOK.md` §3c); both
 deploy workflows skip loudly on a repository that has not been given the credentials.
+
+`workers_dev` is rendered from `GATEWAY_WORKERS_DEV`, with an optional `routes` entry from
+`GATEWAY_ROUTE_PATTERN` + `GATEWAY_ZONE_NAME`. It defaults to `true` because the shipped client
+posts to the `*.workers.dev` hostname — which sits outside the zone's WAF, rate-limit and Access
+rules, so anything guarding the custom route does not guard that one. Set a route first, repoint
+`project.godot`'s `[telemetry] endpoint` at it, then turn `workers_dev` off; the workflow refuses
+`false` without a route, because that Worker would answer on no hostname at all.
 
 The Edge function no longer writes tables one at a time: it hands the whole batch to
 `public.ingest_telemetry_batch` (migration `009`), which writes the sections inside **one
@@ -307,7 +317,7 @@ layers**, each catching what the one above it lets through:
 | --- | --- | --- | --- |
 | edge gateway | an approximate per-IP fixed window (Cloudflare's native Rate Limiting binding, or KV as a fallback), a JSON content-type guard, a streamed size guard, a bounded upstream wait, and the `X-Gateway-Secret` + `X-Client-IP` + `X-Request-Id` stamps; refuses the bulk of a flood before a Supabase invocation is spent, and fails **open** if its counter blips | `gateway/worker.ts` (Cloudflare Worker) | `wrangler.toml` (`[[ratelimits]]`, or `[[kv_namespaces]]` as a fallback), `EDGE_*` vars |
 | function | a per-IP window **and** a global circuit breaker, checked before the ingest RPC; accepts either the current or the previous `INGEST_GATEWAY_SECRET` so it can be rotated without downtime | `rate_limit.ts` + migration `017` | `RATE_LIMIT_*` vars, `INGEST_GATEWAY_SECRET`, `INGEST_GATEWAY_SECRET_PREVIOUS` |
-| database | the atomic fixed-window counter `check_ingest_rate_limits`, which decides both windows in one transaction so two concurrent requests cannot both read "under the limit" | `017_combined_rate_limit.sql` | the limits the function passes per call |
+| database | the atomic fixed-window counter `check_ingest_rate_limits`, which decides both windows in one transaction so two concurrent requests cannot both read "under the limit"; it counts and decides and nothing else — expired buckets are the hourly retention sweep's job (`021`), not a sampled `DELETE` on the request path | `017_combined_rate_limit.sql`, `021_rate_limit_cleanup_off_the_hot_path.sql` | the limits the function passes per call |
 
 The edge layer prefers Cloudflare's native Rate Limiting binding (`[[ratelimits]]`) and falls
 back to a KV namespace when one is not bound: KV allows roughly one write per second per key,
@@ -410,6 +420,13 @@ select cron.schedule('telemetry-retention', '0 * * * *',
 retention policy and the incident playbooks (flood, quota, secret rotation, bad build) that
 read them.
 
+`021_rate_limit_cleanup_off_the_hot_path.sql` finishes the same job for the rate-limit counter.
+`010` and `017` both sampled `random() < 0.01` inside `check_ingest_rate_limits` and deleted
+expired buckets from there, so roughly one ingest request in a hundred paid for the entire
+expired-bucket backlog - on the request path, and worst exactly when a backlog exists. `021`
+removes the branch (the counter is now only the two fixed-window upserts it was designed to be)
+and hands cleanup to this hourly sweep alone, on a two-hour window rather than `011`'s day.
+
 `014_purge_player_data.sql` is the other half of the store's lifecycle. `011` bounds it by
 *age*, which can never answer "whose is this?", so `014` adds
 `public.purge_player_data(player_anon_id, dry_run)` for the player who asks to be forgotten: it
@@ -462,7 +479,7 @@ project's Connect panel - and prints a notice instead of failing where it is not
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`020` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`021` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
 `desperate`, never `winning`), the abandoned run that must not count as a loss, the
@@ -482,6 +499,13 @@ refused with scope `ip`, a request over the global cap with scope `global`, a li
 means "not enforced", an empty per-IP key is bounded by the breaker alone, and a window that
 has already closed resets instead of blocking forever. It also pins the ordering 017 exists
 for: a request already over its per-IP cap never advances the global breaker.
+`021` is asserted against the function's own source and from the outside, because the thing it
+removes is a 1%-sampled `DELETE` that no fixture can reliably trigger: the counter's body must
+contain no delete of `telemetry_rate_limits` at all (a re-added branch fails the test instead of
+passing one run in seven), an expired bucket a request drives past fifty times is still there
+afterwards, the counter still refuses past its cap, and the hourly sweep still clears expired
+buckets — including one only six hours old, which is what proves 021 tightened the sweep's
+window from a day to the two hours the request path no longer spends.
 `013` is asserted conditionally in the same spirit: the `telemetry-retention` job and its
 schedule are checked wherever `pg_cron` is installed, and the section reports that it has
 nothing to check on a plain PostgreSQL instead of passing as though it had.
