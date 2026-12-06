@@ -9,9 +9,15 @@ extends RefCounted
 ##
 ## That ordering is the whole design. A stone never invents a mechanic and never names an item: it
 ## reads the mechanic the item already shipped with and rewrites it, so a socket always answers the
-## question "what does *this* item do now". `primary` is the stronger operator (slot 0, the twist)
-## and `secondary` the weaker one (slot 1 and later, the compounding), which is why the same stone
-## is worth more in the primary slot without either block being a special case.
+## question "what does *this* item do now".
+##
+## The two roles differ in kind, not only in degree, and `PRIMARY_OPS` / `SECONDARY_OPS` are that
+## difference:
+## - the **primary** block *writes* the mechanic - it amplifies it (`empower`), widens it (`echo`) or
+##   re-expresses it on a beat of its own (`twist`), and a `twist` may therefore name a trigger;
+## - every **support** block only ever *adds* to what is there (`empower`, `ride`, `echo`), so it can
+##   never take the mechanic away - which is what lets a support slot be filled while the primary
+##   slot stands empty and still read as "the item, plus more".
 ##
 ## Pure: `StoneRunner` executes a compiled effect, `StoneText` writes its sentence, and neither
 ## reaches the UI.
@@ -21,11 +27,21 @@ extends RefCounted
 ## mechanic. The item stays itself, only bigger.
 const OP_EMPOWER: String = "empower"
 ## Add a payload of its own to the host's own trigger, so the item keeps doing what it did and
-## starts doing one more thing at the same moment.
+## starts doing one more thing at the same moment. Support only: a rider adds, it never rewrites.
 const OP_RIDE: String = "ride"
 ## Widen the host's mechanic: a chance to fire twice, and a higher ceiling on anything it grows to.
 const OP_ECHO: String = "echo"
-const OPS: PackedStringArray = [OP_EMPOWER, OP_RIDE, OP_ECHO]
+## Re-express the host's mechanic on a beat of its own: the block names the trigger, and every payoff
+## the item already had is carried onto that beat rather than dropped. Primary only, because moving
+## the beat is the one thing a support slot must never do.
+const OP_TWIST: String = "twist"
+const OPS: PackedStringArray = [OP_EMPOWER, OP_TWIST, OP_RIDE, OP_ECHO]
+## What a stone in the primary slot may author: the operators that write the mechanic. `ride` is
+## absent on purpose - "pay one more thing on the beat the item already has" is an addition, and an
+## addition that claims the primary slot would leave a player with a twist that twists nothing.
+const PRIMARY_OPS: PackedStringArray = [OP_EMPOWER, OP_TWIST, OP_ECHO]
+## What a stone in a support slot may author: the operators that only ever add.
+const SECONDARY_OPS: PackedStringArray = [OP_EMPOWER, OP_RIDE, OP_ECHO]
 ## When a trigger entry may fire. Every one of these is a `HookEvent` the game already announces,
 ## so a completed item can sit on any beat of the turn without a line of new combat code.
 const TRIGGER_TURN_START: String = "turn_start"
@@ -101,6 +117,12 @@ static func is_op(op: String) -> bool:
 	return OPS.has(op)
 
 
+## The operators one role may author. The data gate reads this, so a block that names the other
+## role's verb is refused before it can compile into a socket that does nothing.
+static func ops_for(primary: bool) -> PackedStringArray:
+	return PRIMARY_OPS if primary else SECONDARY_OPS
+
+
 ## True when `trigger` is a beat this build announces.
 static func is_trigger(trigger: String) -> bool:
 	return TRIGGERS.has(trigger)
@@ -149,8 +171,8 @@ static func stone_at(stones: Array[ItemDefinition], slot: int) -> ItemDefinition
 #endregion
 
 #region Compiler
-## Folds a completed item and its socket row into one effect. The item's own mechanic goes in first,
-## then every socketed stone rewrites it in the order the player filled the slots.
+## Folds a completed item and its socket row into one effect. The item's own mechanic goes in first;
+## the primary slot then rewrites it, and every support slot adds to whatever is left.
 static func compile(host: ItemDefinition, stones: Array[ItemDefinition]) -> CompiledItemEffect:
 	var compiled: CompiledItemEffect = CompiledItemEffect.new()
 	if host == null:
@@ -270,9 +292,14 @@ static func _apply(
 ) -> void:
 	var primary: bool = slot == SLOT_PRIMARY
 	var block: Dictionary = block_of(stone, primary)
-	match op_of(stone, primary):
+	var op: String = op_of(stone, primary)
+	if not ops_for(primary).has(op):
+		return
+	match op:
 		OP_EMPOWER:
 			_empower(compiled, block, primary)
+		OP_TWIST:
+			_twist(compiled, host, stone, slot, block)
 		OP_RIDE:
 			_ride(compiled, host, stone, slot, block)
 		OP_ECHO:
@@ -305,6 +332,29 @@ static func _empower(compiled: CompiledItemEffect, block: Dictionary, primary: b
 	compiled.scale_modifiers(factor)
 	for effect: Dictionary in compiled.effects:
 		_scale_effect(effect, factor)
+
+
+# The primary slot writes the mechanic rather than adding to it: the block's own beat becomes the
+# mechanic's beat, and every payoff the item already had is carried onto that beat - merged when it
+# pays the same thing, appended when it does not - so a twist can only ever be the item, plus more.
+static func _twist(
+	compiled: CompiledItemEffect, host: ItemDefinition, stone: ItemDefinition, slot: int,
+	block: Dictionary
+) -> void:
+	var carried: Array = []
+	for effect: Dictionary in compiled.effects:
+		carried.append_array(CompiledItemEffect.payloads_of(effect).duplicate())
+	compiled.effects.clear()
+	var entry: Dictionary = entry_from(host, block, "%s@%d" % [stone.item_id, slot])
+	var payloads: Array = CompiledItemEffect.payloads_of(entry)
+	for raw: Variant in carried:
+		if raw is Dictionary:
+			var payload: Dictionary = raw
+			_attach(payloads, payload)
+	compiled.effects.append(entry)
+	var factor: float = ModifierKeys.number(block.get(KEY_SCALE, 1.0), 1.0)
+	if factor > 1.0:
+		compiled.scale_modifiers(factor)
 
 
 static func _ride(

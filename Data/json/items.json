@@ -1,7 +1,7 @@
 {
 	"whetstone": {
 		"display_name": "Whetstone",
-		"description": "+1 Damage.",
+		"description": "",
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X"],
@@ -9,7 +9,7 @@
 	},
 	"buckler": {
 		"display_name": "Buckler",
-		"description": "+1 Shield.",
+		"description": "",
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X", "X"],
@@ -17,7 +17,7 @@
 	},
 	"salve": {
 		"display_name": "Salve",
-		"description": "+1 Healing.",
+		"description": "",
 		"tier": "component",
 		"cost": 300,
 		"shape": ["X"],
@@ -25,7 +25,7 @@
 	},
 	"banner": {
 		"display_name": "Banner",
-		"description": "+2 Damage.",
+		"description": "",
 		"tier": "component",
 		"cost": 450,
 		"shape": ["X", "X", "X"],
@@ -33,7 +33,7 @@
 	},
 	"warding_clasp": {
 		"display_name": "Warding Clasp",
-		"description": "-1 Damage taken.",
+		"description": "",
 		"tier": "component",
 		"cost": 450,
 		"shape": ["X.", "XX"],
@@ -41,7 +41,7 @@
 	},
 	"warblade": {
 		"display_name": "Warblade",
-		"description": "+4 Damage. After you play a card, permanently gain +1 Damage (up to +8).",
+		"description": "After you play a card, permanently gain +1 Damage (up to +8).",
 		"tier": "finished",
 		"cost": 700,
 		"shape": ["XX", "X.", ".X"],
@@ -58,7 +58,7 @@
 	},
 	"bulwark": {
 		"display_name": "Bulwark",
-		"description": "-1 Damage taken, +2 Shield. When an ally takes damage, give all allies 2 Shield.",
+		"description": "When an ally takes damage, gain 2 Shield.",
 		"tier": "finished",
 		"cost": 700,
 		"shape": ["XX", "XX"],
@@ -75,7 +75,7 @@
 	},
 	"choir": {
 		"display_name": "Choir",
-		"description": "+3 Healing. Heal all allies for 3 at round start.",
+		"description": "At round start, heal 3.",
 		"tier": "finished",
 		"cost": 650,
 		"shape": ["XXX", ".X."],
@@ -91,7 +91,7 @@
 	},
 	"hollow_idol": {
 		"display_name": "Hollow Idol",
-		"description": "Enemies: -2 Damage. When an ally deals damage, apply 1 Gloom to all enemies.",
+		"description": "When an ally deals damage, apply 1 Gloom to all enemies.",
 		"tier": "finished",
 		"cost": 900,
 		"scope": "enemies",
@@ -109,7 +109,7 @@
 	},
 	"damage_stone": {
 		"display_name": "Damage Stone",
-		"description": "Placed, it adds 1 Damage.",
+		"description": "",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
@@ -121,26 +121,27 @@
 	},
 	"regen_stone": {
 		"display_name": "Regen Stone",
-		"description": "Placed, it adds 1 Healing.",
+		"description": "",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
 		"heal_flat": 1,
 		"stone_effect": {
-			"primary": {"op": "ride", "action": "heal", "amount": 3, "side": "allies"},
-			"secondary": {"op": "ride", "action": "heal", "amount": 1, "side": "allies"}
+			"primary": {"op": "twist", "trigger": "turn_start", "action": "heal", "amount": 3},
+			"secondary": {"op": "ride", "action": "heal", "amount": 1}
 		}
 	},
 	"gloom_stone": {
 		"display_name": "Gloom Stone",
-		"description": "Placed, it adds 1 Damage.",
+		"description": "",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
 		"damage_dealt_flat": 1,
 		"stone_effect": {
 			"primary": {
-				"op": "ride", "action": "status", "status_id": "gloom", "amount": 2, "side": "enemies"
+				"op": "twist", "trigger": "on_damage_dealt",
+				"action": "status", "status_id": "gloom", "amount": 2, "side": "enemies"
 			},
 			"secondary": {
 				"op": "ride", "action": "status", "status_id": "gloom", "amount": 1, "side": "enemies"
@@ -149,7 +150,7 @@
 	},
 	"luck_stone": {
 		"display_name": "Luck Stone",
-		"description": "Placed, it adds 1 Damage.",
+		"description": "",
 		"tier": "stone",
 		"cost": 300,
 		"shape": ["X"],
@@ -160,4 +161,5 @@
 		}
 	}
 }
+
 

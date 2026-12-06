@@ -808,8 +808,50 @@ func test_the_inspector_draws_only_the_rows_it_has() -> void:
 	assert_bool(is_equal_approx(popup.inspector.size.y, height)).is_true()
 
 
-## Every number the inventory ships is additive, so a stat reads as a signed amount: "+3" for a bonus
-## and "-1" for damage the squad shrugs off, never a scale and never the "x1.10" an item used to wear.
+## Every number the inventory ships is additive, so a stat reads as the phrase every inventory view
+## draws it as: the signed amount first, then the thing it counts - `+ 3 damage`, `- 1 damage taken`.
 func test_a_ships_stat_reads_as_a_signed_amount() -> void:
-	assert_str(InventoryItemVisuals.stat_text("damage_dealt_flat", 3)).is_equal("Damage +3")
-	assert_str(InventoryItemVisuals.stat_text("damage_taken_flat", -1)).is_equal("Damage taken -1")
+	assert_str(InventoryItemVisuals.stat_text("damage_dealt_flat", 3)).is_equal("+ 3 damage")
+	assert_str(InventoryItemVisuals.stat_text("damage_taken_flat", -1)).is_equal("- 1 damage taken")
+
+
+## An item's numbers are drawn once, as `+ N [icon] damage`: a component's whole line is that row, and
+## a finished item states its mechanic under the row without repeating its own number in prose. Two
+## readouts of one fact are read as two bonuses.
+func test_an_items_numbers_are_drawn_once() -> void:
+	var scene: BattleScene = await _open(true)
+	var state: GameState = _clear_bag(scene)
+	var shard: PlacedItem = state.grant_item("whetstone")
+	var blade: PlacedItem = state.grant_item("warblade")
+	assert_object(shard).is_not_null()
+	assert_object(blade).is_not_null()
+	if shard == null or blade == null:
+		return
+	var popup: InventoryPopup = _bag(scene)
+	await _click(_bag_button(scene))
+	await _frames(4)
+	_driver.hover_control(popup.canvas.item_control(shard.instance_id))
+	await _frames(2)
+	var words: Label = popup.inspector.find_child("InspectorDescription", true, false) as Label
+	assert_object(words).is_not_null()
+	assert_bool(words.visible).is_false()
+	var tile: Control = popup.inspector.find_child("Stat_damage_dealt_flat", true, false) as Control
+	assert_object(tile).is_not_null()
+	if tile == null:
+		return
+	assert_int(tile.get_child_count()).is_equal(3)
+	assert_str((tile.get_child(0) as Label).text).is_equal("+ 1")
+	assert_object(tile.get_child(1) as TextureRect).is_not_null()
+	assert_str((tile.get_child(2) as Label).text).is_equal(
+		InventoryItemVisuals.stat_name("damage_dealt_flat")
+	)
+
+	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
+	await _frames(2)
+	assert_bool(words.visible).is_true()
+	assert_bool(words.text.contains("+4")).is_false()
+	var grown: Control = popup.inspector.find_child("Stat_damage_dealt_flat", true, false) as Control
+	assert_object(grown).is_not_null()
+	if grown == null:
+		return
+	assert_str((grown.get_child(0) as Label).text).is_equal("+ 4")

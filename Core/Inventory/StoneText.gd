@@ -32,7 +32,7 @@ const STAT_LABELS: Dictionary = {
 ## The rule that says *when* an effect fires. Each is a sentence with the effect's own clause in the
 ## `%s`, so the trigger reads as prose instead of as a bracket in front of a verb.
 const RULES: Dictionary = {
-	StoneEffect.TRIGGER_TURN_START: ["ui.inventory.rule.round_start", "%s at round start"],
+	StoneEffect.TRIGGER_TURN_START: ["ui.inventory.rule.round_start", "at round start, %s"],
 	StoneEffect.TRIGGER_ON_DAMAGE_TAKEN: ["ui.inventory.rule.damage_taken", "when an ally takes damage, %s"],
 	StoneEffect.TRIGGER_ON_DAMAGE_DEALT: ["ui.inventory.rule.damage_dealt", "when an ally deals damage, %s"],
 	StoneEffect.TRIGGER_CARD_PLAYED: ["ui.inventory.rule.card_played", "after you play a card, %s"],
@@ -47,37 +47,33 @@ const SOURCE_TWICE: String = "(%d%% chance to trigger twice)"
 const KEY_CHANCE: String = "ui.inventory.rule.chance"
 const SOURCE_CHANCE: String = "(%d%% chance)"
 const KEY_HEAL: String = "ui.inventory.effect.heal"
-const SOURCE_HEAL: String = "heal %s for %d"
+const SOURCE_HEAL: String = "heal %d"
 const KEY_SHIELD: String = "ui.inventory.effect.shield"
-const SOURCE_SHIELD: String = "give %s %d Shield"
+const SOURCE_SHIELD: String = "gain %d Shield"
 const KEY_STATUS: String = "ui.inventory.effect.status"
-const SOURCE_STATUS: String = "apply %d %s to %s"
+const SOURCE_STATUS: String = "apply %d %s to all enemies"
+const KEY_STATUS_SELF: String = "ui.inventory.effect.status_self"
+const SOURCE_STATUS_SELF: String = "gain %d %s"
 const KEY_MOXIE: String = "ui.inventory.effect.moxie"
-const SOURCE_MOXIE: String = "give %s %d Moxie"
+const SOURCE_MOXIE: String = "gain %d Moxie"
 const KEY_GROW: String = "ui.inventory.effect.grow"
 const SOURCE_GROW: String = "permanently gain %+d %s (up to %+d)"
 const KEY_GROW_HP: String = "ui.inventory.effect.grow_hp"
 const SOURCE_GROW_HP: String = "permanently gain %+d max HP (up to +%d)"
-const KEY_GAIN: String = "ui.inventory.effect.gain"
-const SOURCE_GAIN: String = "%+d %s"
-const KEY_ALL_ALLIES: String = "ui.inventory.side.all_allies"
-const SOURCE_ALL_ALLIES: String = "all allies"
-const KEY_ALL_ENEMIES: String = "ui.inventory.side.all_enemies"
-const SOURCE_ALL_ENEMIES: String = "all enemies"
-const KEY_ENEMY_NUMBERS: String = "ui.inventory.side.enemy_numbers"
-const SOURCE_ENEMY_NUMBERS: String = "Enemies: %s"
 const KEY_SLOT_PRIMARY: String = "ui.inventory.socket.slot.primary"
 const SOURCE_SLOT_PRIMARY: String = "Primary"
 const KEY_SLOT_SECONDARY: String = "ui.inventory.socket.slot.secondary"
 const SOURCE_SLOT_SECONDARY: String = "Support"
 const KEY_SOCKET_PRIMARY: String = "ui.inventory.socket.primary"
-const SOURCE_SOCKET_PRIMARY: String = "Primary slot - twists this item's mechanic"
+const SOURCE_SOCKET_PRIMARY: String = "Primary slot - rewrites this item's mechanic"
 const KEY_SOCKET_SECONDARY: String = "ui.inventory.socket.secondary"
-const SOURCE_SOCKET_SECONDARY: String = "Support slot - compounds on this item's mechanic"
+const SOURCE_SOCKET_SECONDARY: String = "Support slot - adds to this item's mechanic"
 const KEY_SOCKET_FILL: String = "ui.inventory.socket.fill"
 const SOURCE_SOCKET_FILL: String = "Socket the held stone here"
 const KEY_OP_EMPOWER: String = "ui.inventory.stone.op.empower"
 const SOURCE_OP_EMPOWER: String = "makes this item's numbers %d%% bigger"
+const KEY_OP_TWIST: String = "ui.inventory.stone.op.twist"
+const SOURCE_OP_TWIST: String = "replaces this item's mechanic - %s"
 const KEY_OP_RIDE: String = "ui.inventory.stone.op.ride"
 const SOURCE_OP_RIDE: String = "also %s when this item triggers"
 const KEY_OP_ECHO: String = "ui.inventory.stone.op.echo"
@@ -88,52 +84,29 @@ const KEY_ROLE_LINE: String = "ui.inventory.stone.role"
 const SOURCE_ROLE_LINE: String = "%s: %s."
 
 #region Public Methods
-## What one item does *now*: its authored line while every socket is empty, and the composed effect
-## once a stone is in it, so the panel never promises a number the socketed item no longer resolves.
-static func describe(host: ItemDefinition, stones: Array[ItemDefinition], bank: Dictionary = {}) -> String:
+## What one item does *now*: its authored line while every socket is empty, and the composed mechanic
+## once a stone is in it, so the panel never promises a mechanic the socketed item no longer has.
+static func describe(host: ItemDefinition, stones: Array[ItemDefinition]) -> String:
 	if host == null:
 		return ""
 	if not has_stone(stones):
 		return host.description
-	return describe_effect(host, stones, bank)
+	return describe_effect(host, stones)
 
 
-## What the item resolves to as a sentence, whatever its socket row holds. The authored line is a
-## promise this has to keep, which is exactly what the catalogue's own test compares - so a
-## completed item cannot ship copy its mechanic does not back up.
-static func describe_effect(
-	host: ItemDefinition, stones: Array[ItemDefinition], bank: Dictionary = {}
-) -> String:
+## The mechanic the item resolves to as a sentence, whatever its socket row holds. The numbers are
+## not part of it: `InventoryItemVisuals.stat_row` draws those as `+ 4 [icon] damage`, and a line that
+## said the same thing twice would be read as two separate bonuses.
+static func describe_effect(host: ItemDefinition, stones: Array[ItemDefinition]) -> String:
 	if host == null:
 		return ""
 	var compiled: CompiledItemEffect = StoneEffect.compile(host, stones)
 	var lines: PackedStringArray = PackedStringArray()
-	var numbers: String = passive_line(compiled.passive, bank)
-	if not numbers.is_empty():
-		lines.append(_scoped_numbers(host, numbers))
 	for effect: Dictionary in compiled.effects:
 		var line: String = effect_line(effect)
 		if not line.is_empty():
 			lines.append(line)
 	return " ".join(lines)
-
-
-## One item's always-on numbers as a single line - `+6 Damage`, `+3 Shield, -2 Damage taken` - with
-## whatever a capped proc has banked folded in, so the panel's line and the battle's number agree.
-static func passive_line(passive: Dictionary, bank: Dictionary = {}) -> String:
-	var numbers: Dictionary = passive.duplicate()
-	for raw_key: Variant in bank:
-		var banked: String = str(raw_key)
-		if not banked.begins_with(StoneEffect.BANK_STAT):
-			continue
-		var stat: String = banked.substr(StoneEffect.BANK_STAT.length())
-		numbers[stat] = ModifierKeys.number(numbers.get(stat, 0.0)) + ModifierKeys.number(bank[raw_key])
-	var parts: PackedStringArray = PackedStringArray()
-	for key: String in sorted_keys(numbers):
-		parts.append(_copy(KEY_GAIN, SOURCE_GAIN) % [roundi(ModifierKeys.number(numbers[key])), stat_name(key)])
-	if parts.is_empty():
-		return ""
-	return ", ".join(parts) + "."
 
 
 ## One compiled trigger entry as the sentence a player reads and the battle log prints.
@@ -156,22 +129,24 @@ static func effect_line(effect: Dictionary) -> String:
 	return sentence + "."
 
 
-## One payload as the clause it reads as inside a sentence: `heal all allies for 2`,
-## `permanently gain +2 Damage (up to +12)`, `apply 1 Gloom to all enemies`.
+## One payload as the clause it reads as inside a sentence: `heal 2`, `gain 2 Shield`,
+## `permanently gain +2 Damage (up to +12)`, `apply 1 Gloom to all enemies`. The squad is the implicit
+## subject of everything the inventory draws, so only a payload that lands on the other side has to
+## say so - a heal and a shield never do.
 static func payload_clause(payload: Dictionary) -> String:
 	var amount: int = ModifierKeys.count(payload.get(StoneEffect.KEY_AMOUNT, 0))
 	var action: String = str(payload.get(StoneEffect.KEY_ACTION, ""))
 	match action:
 		StoneEffect.ACTION_HEAL:
-			return _copy(KEY_HEAL, SOURCE_HEAL) % [_side_word(payload), amount]
+			return _copy(KEY_HEAL, SOURCE_HEAL) % amount
 		StoneEffect.ACTION_SHIELD:
-			return _copy(KEY_SHIELD, SOURCE_SHIELD) % [_side_word(payload), amount]
+			return _copy(KEY_SHIELD, SOURCE_SHIELD) % amount
 		StoneEffect.ACTION_STATUS:
-			return _copy(KEY_STATUS, SOURCE_STATUS) % [
-				amount, _status_name(payload), _side_word(payload)
-			]
+			if _side_of(payload) == ItemDefinition.SCOPE_ENEMIES:
+				return _copy(KEY_STATUS, SOURCE_STATUS) % [amount, _status_name(payload)]
+			return _copy(KEY_STATUS_SELF, SOURCE_STATUS_SELF) % [amount, _status_name(payload)]
 		StoneEffect.ACTION_MOXIE:
-			return _copy(KEY_MOXIE, SOURCE_MOXIE) % [_side_word(payload), amount]
+			return _copy(KEY_MOXIE, SOURCE_MOXIE) % amount
 		_:
 			return _growth_clause(payload, amount)
 
@@ -241,14 +216,6 @@ static func has_stone(stones: Array[ItemDefinition]) -> bool:
 #endregion
 
 #region Private Methods
-# Whose numbers a line is about. The squad is the implicit subject of everything the inventory draws,
-# so only an item that speaks for the other side has to say so.
-static func _scoped_numbers(host: ItemDefinition, numbers: String) -> String:
-	if host.scope != ItemDefinition.SCOPE_ENEMIES:
-		return numbers
-	return _copy(KEY_ENEMY_NUMBERS, SOURCE_ENEMY_NUMBERS) % numbers
-
-
 static func _growth_clause(payload: Dictionary, amount: int) -> String:
 	var stat: String = str(payload.get(StoneEffect.KEY_STAT, ""))
 	var direction: float = ModifierKeys.number(payload.get(StoneEffect.KEY_SIGN, 1.0), 1.0)
@@ -262,17 +229,15 @@ static func _growth_clause(payload: Dictionary, amount: int) -> String:
 static func _rule_template(trigger: String) -> String:
 	var raw: Variant = RULES.get(trigger, null)
 	if not (raw is Array):
-		return "%s at round start"
+		return "at round start, %s"
 	var pair: Array = raw
 	if pair.size() < 2:
-		return "%s at round start"
+		return "at round start, %s"
 	return _copy(str(pair[0]), str(pair[1]))
 
 
-static func _side_word(payload: Dictionary) -> String:
-	var side: String = str(payload.get(StoneEffect.KEY_SIDE, ItemDefinition.SCOPE_ALLIES))
-	return _copy(KEY_ALL_ENEMIES, SOURCE_ALL_ENEMIES) if side == ItemDefinition.SCOPE_ENEMIES \
-		else _copy(KEY_ALL_ALLIES, SOURCE_ALL_ALLIES)
+static func _side_of(payload: Dictionary) -> String:
+	return str(payload.get(StoneEffect.KEY_SIDE, ItemDefinition.SCOPE_ALLIES))
 
 
 static func _status_name(payload: Dictionary) -> String:
@@ -289,6 +254,9 @@ static func _op_verb(stone: ItemDefinition, primary: bool, block: Dictionary) ->
 	match StoneEffect.op_of(stone, primary):
 		StoneEffect.OP_EMPOWER:
 			return _copy(KEY_OP_EMPOWER, SOURCE_OP_EMPOWER) % _empower_percent(block, primary)
+		StoneEffect.OP_TWIST:
+			return _copy(KEY_OP_TWIST, SOURCE_OP_TWIST) \
+				% _inline(effect_line(StoneEffect.entry_from(null, block, StoneEffect.OP_TWIST)))
 		StoneEffect.OP_RIDE:
 			return _copy(KEY_OP_RIDE, SOURCE_OP_RIDE) \
 				% payload_clause(StoneEffect.payload_from(null, block))
@@ -323,23 +291,22 @@ static func stat_name(key: String) -> String:
 	return _copy(str(labels[0]), str(labels[1]))
 
 
-## The keys of one modifier map, sorted: a readout that reordered itself between two reads of the
-## same bag would look like the item had changed.
-static func sorted_keys(numbers: Dictionary) -> PackedStringArray:
-	var keys: Array = numbers.keys()
-	keys.sort()
-	var ordered: PackedStringArray = PackedStringArray()
-	for raw_key: Variant in keys:
-		ordered.append(str(raw_key))
-	return ordered
-
-
 ## Upper-cases the first letter of a generated sentence, so a clause written as a verb can be glued
 ## behind a rule without the rule having to know which word comes next.
 static func capitalise(text: String) -> String:
 	if text.is_empty():
 		return text
 	return text.substr(0, 1).to_upper() + text.substr(1)
+
+
+# The other direction, for a generated sentence that is quoted *inside* another one: a twist's own
+# line is a whole sentence, and a role line that began "replaces this item's mechanic - At round
+# start" would read as two of them.
+static func _inline(text: String) -> String:
+	var trimmed: String = text.strip_edges().trim_suffix(".")
+	if trimmed.is_empty():
+		return trimmed
+	return trimmed.substr(0, 1).to_lower() + trimmed.substr(1)
 
 
 static func _copy(key: String, source: String) -> String:

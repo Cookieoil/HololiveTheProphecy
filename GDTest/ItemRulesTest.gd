@@ -209,6 +209,15 @@ func test_an_item_that_changes_nothing_is_an_error() -> void:
 	assert_str(_errors({"x": entry})).contains("declares nothing")
 
 
+## A fragment's line is its stat row, so its prose may be empty - but an item that has a mechanic has
+## to describe it, because that sentence is the only place the mechanic is written down.
+func test_a_mechanic_needs_the_line_that_describes_it() -> void:
+	assert_str(_errors({"x": _entry({"description": ""})})).is_empty()
+	assert_str(_errors(_with_shard(_finished({"description": ""})))).contains(
+		"needs a 'description'"
+	)
+
+
 func test_a_grant_naming_no_item_is_an_error() -> void:
 	var config: Dictionary = {"starting_items": ["ghost"]}
 	assert_str(_errors({"x": _entry()}, config)).contains("unknown item 'ghost'")
@@ -292,9 +301,10 @@ func test_every_shipped_finished_item_has_a_mechanic() -> void:
 	).is_equal(0)
 
 
-## A stone never owns a trigger: every one of them rides the beat its host already reacts to, which
-## is what keeps a socket reading as a change to the item rather than a second item in the same slot.
-func test_no_shipped_stone_owns_a_trigger() -> void:
+## A stone names a trigger only when it rewrites the mechanic - a `twist` in the primary slot - and
+## every other block rides the beat its host already reacts to, which is what keeps a socket reading
+## as a change to the item rather than as a second item in the same slot.
+func test_no_shipped_stone_owners_a_trigger_outside_a_twist() -> void:
 	var shipped: Dictionary = _shipped()
 	var owning: PackedStringArray = PackedStringArray()
 	for raw_id: Variant in shipped:
@@ -311,10 +321,14 @@ func test_no_shipped_stone_owns_a_trigger() -> void:
 			if not (block is Dictionary):
 				continue
 			var rider: Dictionary = block
-			if rider.has(StoneEffect.KEY_TRIGGER):
-				owning.append("%s.%s" % [str(raw_id), str(raw_role)])
+			if not rider.has(StoneEffect.KEY_TRIGGER):
+				continue
+			var op: String = str(rider.get(StoneEffect.KEY_OP, "")).strip_edges().to_lower()
+			if op == StoneEffect.OP_TWIST and str(raw_role) == ItemDefinition.KEY_STONE_PRIMARY:
+				continue
+			owning.append("%s.%s" % [str(raw_id), str(raw_role)])
 	assert_int(owning.size()).override_failure_message(
-		"shipped stones that name a trigger: %s" % ", ".join(owning)
+		"shipped stones that name a trigger outside a primary twist: %s" % ", ".join(owning)
 	).is_equal(0)
 
 
@@ -323,14 +337,46 @@ func test_a_stone_block_must_name_a_known_operator() -> void:
 	assert_str(_errors(items)).contains("unknown operator 'transmogrify'")
 
 
-## A stone rewrites the mechanic its item already has, so it may not move it to another beat: the
-## item's own `item_effect` owns the trigger, and a stone that named one would silently lose it.
-func test_a_stone_may_not_move_the_mechanic_to_another_beat() -> void:
+## The roles differ in kind: only the primary slot writes the mechanic, so a support block that
+## named a `twist` is refused - a socket that rewrote the beat from a support slot would undo the
+## twist above it.
+func test_a_support_slot_may_not_rewrite_the_mechanic() -> void:
+	var items: Dictionary = {"x": _stone({"secondary": {
+		"op": StoneEffect.OP_TWIST, "trigger": StoneEffect.TRIGGER_TURN_START,
+		"action": StoneEffect.ACTION_HEAL, "amount": 2,
+	}})}
+	assert_str(_errors(items)).contains("the support slot takes")
+
+
+## ...and the primary slot is the one that writes it, so a block that only adds (`ride`) is refused
+## there: a twist that twists nothing is a slot a player paid for and did not get.
+func test_a_primary_slot_may_not_only_add_to_the_mechanic() -> void:
 	var items: Dictionary = {"x": _stone({"primary": {
 		"op": StoneEffect.OP_RIDE, "action": StoneEffect.ACTION_HEAL, "amount": 2,
-		"trigger": StoneEffect.TRIGGER_TURN_START,
 	}})}
-	assert_str(_errors(items)).contains("must not name 'trigger'")
+	assert_str(_errors(items)).contains("the primary slot takes")
+
+
+## A twist replaces the mechanic, so it has to say when it now fires; every other operator rides the
+## trigger its item already has and must not name one.
+func test_only_a_twist_block_names_a_trigger() -> void:
+	var missing: Dictionary = {"x": _stone({"primary": {
+		"op": StoneEffect.OP_TWIST, "action": StoneEffect.ACTION_HEAL, "amount": 2,
+	}})}
+	assert_str(_errors(missing)).contains("missing 'trigger'")
+	var borrowed: Dictionary = {"x": _stone({"primary": {
+		"op": StoneEffect.OP_EMPOWER, "scale": 1.5, "trigger": StoneEffect.TRIGGER_TURN_START,
+	}})}
+	assert_str(_errors(borrowed)).contains("only a 'twist' block names a 'trigger'")
+
+
+## A twist may lift the item's own numbers along with its mechanic, but "bigger" has to mean bigger.
+func test_a_twist_scale_must_grow_the_item() -> void:
+	var items: Dictionary = {"x": _stone({"primary": {
+		"op": StoneEffect.OP_TWIST, "trigger": StoneEffect.TRIGGER_TURN_START,
+		"action": StoneEffect.ACTION_HEAL, "amount": 2, "scale": 1.0,
+	}})}
+	assert_str(_errors(items)).contains("must be greater than 1")
 
 
 func test_an_empower_block_is_sized_by_the_key_its_role_uses() -> void:
@@ -350,7 +396,7 @@ func test_an_empower_block_must_state_its_size() -> void:
 
 
 func test_a_ride_block_must_name_a_known_payload() -> void:
-	var items: Dictionary = {"x": _stone({"primary": {
+	var items: Dictionary = {"x": _stone({"secondary": {
 		"op": StoneEffect.OP_RIDE, "action": "teleport", "amount": 1,
 	}})}
 	assert_str(_errors(items)).contains("unknown 'action' 'teleport'")

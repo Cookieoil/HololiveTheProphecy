@@ -143,24 +143,29 @@ the squad when an ally is hit, `choir` heals at round start, `hollow_idol` hexes
 
 **Operator** — what a stone authors under `stone_effect`: a `primary` block (a **Twist**) and a
 `secondary` block (a **Support**). An operator names *how* it rewrites the host's **Mechanic**, never
-*which* item: the verbs are `empower` (grow what the item already does), `ride` (pay one more thing
-on the item's own trigger) and `echo` (a chance to fire twice, and a higher ceiling). No stone owns a
-trigger, which is why one stone produces a different mechanic on every item it is put in.
+*which* item: the verbs are `empower` (grow what the item already does), `twist` (replace it on a beat
+of the stone's own), `ride` (pay one more thing on the item's own trigger) and `echo` (a chance to
+fire twice, and a higher ceiling). The two roles take different verbs on purpose - a **Primary** block
+writes the mechanic and may name a `trigger`, a **Support** block only ever adds - which is why one
+stone produces a different mechanic on every item it is put in.
 *Avoid*: kind, mode, gem type.
 
-**Twist** — what a stone in the **Primary** slot does: it rewrites the host item's **Mechanic** at
-full strength. `damage_stone` on `warblade` makes the climb twice as steep with a higher ceiling;
-`regen_stone` on it adds *"and heal all allies for 3"* to the same card-play line; `luck_stone` gives
-that line a 50% chance to fire twice. A twist is always strictly stronger than the item alone.
+**Twist** — what a stone in the **Primary** slot does: it rewrites the host item's **Mechanic**. It
+either makes it bigger (`empower`), widens it (`echo`), or re-expresses it on a beat of its own
+(`twist`, the one operator that names a `trigger`). `regen_stone` on `warblade` moves the item to a
+round-start heal and carries the damage climb onto that beat; `luck_stone` gives that line a 50%
+chance to fire twice. A twist is always strictly stronger than the item alone, because nothing the
+item already paid is dropped.
 *Avoid*: override, replace, swap.
 
 **Socket** — one of the slots a **Finished** **Item** offers for a **Stone** (`"stone_slots"`).
 Slot 0 is the **Primary** slot, where the stone **Twists** the item; every later slot is a
-**Support** slot, where the stone compounds on whatever the row already built. A **Component**
+**Support** slot, where the stone only adds to whatever the row already built - so an item with an
+empty primary slot still keeps its own mechanic when a stone goes into slot 1. A **Component**
 offers none.
 *Avoid*: gem slot, hole, rune socket.
 
-**Primary** / **Support** (a socket) — the twisting slot and the compounding ones. A stone authors
+**Primary** / **Support** (a socket) — the twisting slot and the additive ones. A stone authors
 both roles (`stone_effect.primary`, `stone_effect.secondary`), so one stone is worth a full twist in
 slot 0 and a smaller rider, boost or echo in a later slot.
 *Avoid*: main slot, bonus slot, secondary slot.

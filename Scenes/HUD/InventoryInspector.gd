@@ -18,10 +18,10 @@ signal socket_pressed(slot: int)
 
 #region Constants
 ## The well the panel sits in, and the floor its height is allowed to fall to. The floor is the tallest
-## thing the panel ever draws - a picture, a description of up to five wrapped lines, the numbers
-## under them and the socket row - so hovering from one item to the next never reflows the bench
-## underneath it. A socketed item's line is generated from its compiled effect and can run longer than
-## the authored one, which is what the extra height is for.
+## thing the panel ever draws - a picture, the numbers it moves, a description of up to five wrapped
+## lines and the socket row - so hovering from one item to the next never reflows the bench underneath
+## it. A socketed item's line is generated from its compiled mechanic and can run longer than the
+## authored one, which is what the extra height is for.
 const HEIGHT: float = 204.0
 const PADDING: int = 10
 ## The gap between the item's footprint and the words beside it.
@@ -51,6 +51,8 @@ const SOCKET_BORDER_WIDTH: int = 2
 
 const KEY_EMPTY: String = "ui.inventory.inspect.empty"
 const SOURCE_EMPTY: String = "Point at an item - in the inventory, the stash or the bench - to read what it does."
+const KEY_ENEMIES: String = "ui.inventory.scope.enemies"
+const SOURCE_ENEMIES: String = "Enemies"
 #endregion
 
 #region Public Variables
@@ -152,13 +154,13 @@ func _build() -> void:
 	_recipe_icons.name = "InspectorRecipeIcons"
 	_recipe_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_child(_recipe_icons)
+	_stats_row = InventoryItemVisuals.stat_row({})
+	_stats_row.name = "InspectorStats"
+	body.add_child(_stats_row)
 	_description = InventoryItemVisuals.wrapped_label(
 		"", ROW_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR, "InspectorDescription"
 	)
 	body.add_child(_description)
-	_stats_row = InventoryItemVisuals.stat_icon_row({})
-	_stats_row.name = "InspectorStats"
-	body.add_child(_stats_row)
 	_sockets = HBoxContainer.new()
 	_sockets.name = "InspectorSockets"
 	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
@@ -201,7 +203,7 @@ func refresh() -> void:
 	var numbers: Dictionary = {}
 	var effect: String = ""
 	if known:
-		numbers = StoneEffect.effective_modifiers(definition, stones)
+		numbers = StoneEffect.effective_modifiers(definition, stones, _bank_of())
 		effect = _effect_text(definition, stones)
 	_shape.visible = known
 	_art.visible = known
@@ -212,7 +214,7 @@ func refresh() -> void:
 	_sockets.visible = known and definition.has_stone_slots()
 	_empty.visible = not known
 	if not known:
-		_swap(_stats_row, InventoryItemVisuals.stat_icon_row({}))
+		_swap(_stats_row, InventoryItemVisuals.stat_row({}))
 		_clear(_recipe_icons)
 		_clear(_sockets)
 		_icon.setup([], SHAPE_CELL, InventoryChrome.WELL_BG, InventoryChrome.WELL_BORDER, SHAPE_BOX)
@@ -226,7 +228,7 @@ func refresh() -> void:
 		InventoryItemVisuals.fill_for(definitions, definition.item_id),
 		InventoryGridCanvas.border_of(definition), SHAPE_BOX
 	)
-	_swap(_stats_row, InventoryItemVisuals.stat_icon_row(numbers))
+	_swap(_stats_row, _stat_row_of(definition, numbers))
 	_swap(_recipe_icons, InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe))
 	_refresh_sockets(definition, stones)
 
@@ -265,8 +267,7 @@ func _stones_of(definitions: Dictionary) -> Array[ItemDefinition]:
 	return state.inventory.socketed_definitions(instance, definitions)
 
 
-# What the socket row has banked on the described instance, so a proc's permanent gains read on the
-# same line as the numbers they grew.
+# What the socket row has banked, so a proc's gains read as the numbers they grew.
 func _bank_of() -> Dictionary:
 	if state == null or _instance_id <= 0:
 		return {}
@@ -276,12 +277,27 @@ func _bank_of() -> Dictionary:
 	return instance.socket_gain
 
 
-# What the item does *now*: its authored line while every socket is empty, and the composed effect
-# once a stone is in it - with the stone's own roles stated under it, because a stone a player is
-# about to commit needs to say what it will do in a slot it has not been put in yet.
+# The numbers the item resolves with, captioned when they land on the other side: a bare `- 2 damage`
+# would read as a debuff the squad carries.
+func _stat_row_of(definition: ItemDefinition, numbers: Dictionary) -> Control:
+	var row: Control = InventoryItemVisuals.stat_row(numbers)
+	if definition.scope != ItemDefinition.SCOPE_ENEMIES:
+		return row
+	var caption: Label = InventoryItemVisuals.label(
+		InventoryItemVisuals.copy(KEY_ENEMIES, SOURCE_ENEMIES), ROW_FONT_SIZE,
+		InventoryItemVisuals.MUTED_COLOR
+	)
+	caption.name = "InspectorStatsScope"
+	row.add_child(caption)
+	row.move_child(caption, 0)
+	return row
+
+
+# What the item does *now*: its authored line while every socket is empty, the composed mechanic once
+# a stone is in it, and the stone's own roles - it has to say what it will do in a slot it is not in.
 func _effect_text(definition: ItemDefinition, stones: Array[ItemDefinition]) -> String:
 	var lines: PackedStringArray = PackedStringArray()
-	var composed: String = StoneText.describe(definition, stones, _bank_of())
+	var composed: String = StoneText.describe(definition, stones)
 	if not composed.is_empty():
 		lines.append(composed)
 	if definition.is_stone():

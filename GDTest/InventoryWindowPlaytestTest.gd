@@ -426,19 +426,23 @@ func test_the_squad_bonus_lists_each_number_behind_its_icon() -> void:
 	assert_object(row).is_not_null()
 	if row == null:
 		return
-	var tile: Control = row.get_node_or_null("NamedStat_damage_taken_flat") as Control
+	var tile: Control = row.get_node_or_null("Stat_damage_taken_flat") as Control
 	assert_object(tile).is_not_null()
 	if tile == null:
 		return
-	var icon: TextureRect = tile.get_child(0) as TextureRect
-	var words: Label = tile.get_child(1) as Label
+	var amount: Label = tile.get_child(0) as Label
+	var icon: TextureRect = tile.get_child(1) as TextureRect
+	var words: Label = tile.get_child(2) as Label
+	assert_object(amount).is_not_null()
 	assert_object(icon).is_not_null()
 	assert_object(words).is_not_null()
-	if icon == null or words == null:
+	if amount == null or icon == null or words == null:
 		return
 	assert_object(icon.texture).is_not_null()
-	assert_bool(icon.get_global_rect().position.x < words.get_global_rect().position.x).is_true()
-	assert_str(words.text).is_equal(InventoryItemVisuals.stat_text("damage_taken_flat", -1))
+	assert_bool(amount.get_global_rect().position.x < words.get_global_rect().position.x).is_true()
+	assert_str(words.text).is_equal(InventoryItemVisuals.stat_name("damage_taken_flat"))
+	assert_str(InventoryItemVisuals.stat_text("damage_taken_flat", -1)).is_equal("- 1 damage taken")
+	assert_str(amount.text).is_equal("- 1")
 	assert_bool(_bonus_words(popup).contains("Placed items")).is_false()
 
 	# An item scoped to the enemies is drawn under its own caption, not folded into the allies' row.
@@ -470,7 +474,6 @@ func test_the_stashed_starting_stone_can_be_carried_into_the_bag() -> void:
 	# A press on the chip is the pickup; the click leaves the stone in the hand, on the tray's own chip.
 	await _click(popup.stash_control(stone.instance_id))
 	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
-	# The stone is in hand; the pointer goes to the cell it is to land on.
 	await _click(popup.canvas.cell_control(target))
 	await _frames(4)
 	var placed: PlacedItem = state.inventory.find(stone.instance_id)
@@ -673,9 +676,15 @@ func test_the_panel_rewrites_a_socketed_items_line() -> void:
 	assert_object(words).is_not_null()
 	if words == null:
 		return
-	assert_str(words.text).contains("+6 Damage")
 	assert_str(words.text).contains("permanently gain +2 Damage (up to +12)")
 	assert_bool(words.text.contains("(up to +8)")).is_false()
+	# The grown number is a number, so it is drawn in the stat row and not spliced into the sentence.
+	assert_bool(words.text.contains("+6 Damage")).is_false()
+	var tile: Control = popup.inspector.find_child("Stat_damage_dealt_flat", true, false) as Control
+	assert_object(tile).is_not_null()
+	if tile == null:
+		return
+	assert_str((tile.get_child(0) as Label).text).is_equal("+ 6")
 
 ## The carried piece travels to the spot it is heading for instead of being written there. The frame
 ## the pointer lands on a far cell it is still where it was - the glide has begun, not finished - and

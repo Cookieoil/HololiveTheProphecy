@@ -66,7 +66,7 @@ static func _check_entry(
 		return
 	var entry: Dictionary = raw
 	_require_text(entry, "display_name", context, errors)
-	_require_text(entry, "description", context, errors)
+	_check_description(entry, context, errors)
 	_check_tier(entry, context, errors)
 	_check_cost(entry, context, errors)
 	_check_shape(entry, context, errors)
@@ -79,8 +79,7 @@ static func _check_entry(
 	_check_stone_effect(entry, context, errors)
 
 
-# The line between a fragment and a completed item, which is the line the catalogue is built on: a
-# completed item has a mechanic of its own, and nothing else may.
+# Only a completed item has a mechanic of its own, and that line is what the catalogue is built on.
 static func _check_item_effect(
 	entry: Dictionary, context: String, errors: Array[String]
 ) -> bool:
@@ -118,9 +117,8 @@ static func _check_effect_keys(block: Dictionary, context: String, errors: Array
 		])
 
 
-# A completed item has to offer a place to put a stone: that is what its tier buys over the
-# components it ate. A fragment offers none - a component or a stone with a socket would ask a
-# player to nest a mechanic in a purchase, and nothing draws it.
+# A completed item has to offer somewhere to put a stone - that is what its tier buys; a fragment
+# offers none, because nothing draws a socket nested in a purchase.
 static func _check_sockets(entry: Dictionary, context: String, errors: Array[String]) -> void:
 	var tier: String = str(entry.get("tier", "")).strip_edges().to_lower()
 	var raw: Variant = entry.get("stone_slots", null)
@@ -142,8 +140,7 @@ static func _check_sockets(entry: Dictionary, context: String, errors: Array[Str
 		])
 
 
-# Only a stone may declare a socket operator, and each role takes only its own verbs - an unknown one
-# would be a socket that silently does nothing.
+# Only a stone may declare a socket operator, and each role takes only its own verbs.
 static func _check_stone_effect(entry: Dictionary, context: String, errors: Array[String]) -> void:
 	var raw: Variant = entry.get("stone_effect", null)
 	if raw == null:
@@ -177,13 +174,22 @@ static func _check_stone_block(
 			context, op, ", ".join(StoneEffect.OPS)
 		])
 		return
-	if block.has(StoneEffect.KEY_TRIGGER):
+	var allowed: PackedStringArray = StoneEffect.ops_for(primary)
+	if not allowed.has(op):
+		errors.append("%s: the %s slot takes %s, not '%s'" % [
+			context, "primary" if primary else "support", ", ".join(allowed), op
+		])
+		return
+	if block.has(StoneEffect.KEY_TRIGGER) and op != StoneEffect.OP_TWIST:
 		errors.append(
-			"%s: a stone rides the trigger its item already has, so it must not name 'trigger'" % context
+			"%s: only a '%s' block names a 'trigger' - every other operator rides the one its item has"
+			% [context, StoneEffect.OP_TWIST]
 		)
 	match op:
 		StoneEffect.OP_EMPOWER:
 			_check_empower(block, primary, context, errors)
+		StoneEffect.OP_TWIST:
+			_check_twist(block, context, errors)
 		StoneEffect.OP_RIDE:
 			_check_payload_block(block, context, errors)
 		StoneEffect.OP_ECHO:
@@ -209,6 +215,21 @@ static func _check_empower(
 	if is_nan(amount) or amount <= 0.0:
 		errors.append("%s: '%s' must be greater than 0 (found '%s')" % [
 			context, key, str(block[key])
+		])
+
+
+# A twist writes the mechanic, so it has to say when: the trigger is required here and forbidden
+# everywhere else. An optional `scale` lets it lift the item's own numbers too.
+static func _check_twist(block: Dictionary, context: String, errors: Array[String]) -> void:
+	_check_trigger(block, context, errors, true)
+	_check_chance(block, context, errors)
+	_check_payload_block(block, context, errors)
+	if not block.has(StoneEffect.KEY_SCALE):
+		return
+	var factor: float = ModifierKeys.number(block[StoneEffect.KEY_SCALE], NAN)
+	if is_nan(factor) or factor <= 1.0:
+		errors.append("%s: '%s' must be greater than 1 (found '%s')" % [
+			context, StoneEffect.KEY_SCALE, str(block[StoneEffect.KEY_SCALE])
 		])
 
 
@@ -350,6 +371,21 @@ static func _require_text(entry: Dictionary, key: String, context: String, error
 	var text: String = raw
 	if text.strip_edges().is_empty():
 		errors.append("%s: '%s' must not be empty" % [context, key])
+
+
+# A finished item's prose is the sentence its mechanic generates, so an item with a mechanic must
+# have one. A fragment's line is its stat row (`+ 1 [icon] damage`), so its prose may be empty.
+static func _check_description(entry: Dictionary, context: String, errors: Array[String]) -> void:
+	var raw: Variant = entry.get("description", null)
+	if not (raw is String):
+		errors.append("%s: missing or non-string 'description' (the item card draws it)" % context)
+		return
+	if not str(raw).strip_edges().is_empty():
+		return
+	if entry.has(ItemDefinition.KEY_ITEM_EFFECT):
+		errors.append(
+			"%s: an item with an 'item_effect' needs a 'description' - it is the line the panel draws for that mechanic" % context
+		)
 
 
 static func _check_tier(entry: Dictionary, context: String, errors: Array[String]) -> void:
@@ -557,10 +593,9 @@ static func _recipe_ids(entry: Dictionary) -> PackedStringArray:
 	return ingredients
 
 
-# The bag a run starts with: its size has to be drawable and every granted id has to exist. A
-# starting kit that cannot fit is a warning rather than an error - the surplus is stashed, and
-# the player is the one who decides what to rearrange. A stashed grant is not measured against the
-# bag at all: it opens in the tray, so it costs no cell.
+# The bag a run starts with: its size has to be drawable and every granted id has to exist. A kit
+# that cannot fit is a warning rather than an error - the surplus is stashed, and the player decides
+# what to rearrange. A stashed grant costs no cell, so it is not measured against the bag at all.
 static func _check_bag(
 	config: Dictionary,
 	definitions: Dictionary,
