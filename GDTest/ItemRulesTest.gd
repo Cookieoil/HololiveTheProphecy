@@ -301,10 +301,9 @@ func test_every_shipped_finished_item_has_a_mechanic() -> void:
 	).is_equal(0)
 
 
-## A stone names a trigger only when it rewrites the mechanic - a `twist` in the primary slot - and
-## every other block rides the beat its host already reacts to, which is what keeps a socket reading
-## as a change to the item rather than as a second item in the same slot.
-func test_no_shipped_stone_owners_a_trigger_outside_a_twist() -> void:
+## The beat belongs to the item: no shipped stone names a `trigger`, because a stone that moved the
+## mechanic onto a beat of its own would read as a second item in the same slot.
+func test_no_shipped_stone_names_a_trigger() -> void:
 	var shipped: Dictionary = _shipped()
 	var owning: PackedStringArray = PackedStringArray()
 	for raw_id: Variant in shipped:
@@ -321,14 +320,10 @@ func test_no_shipped_stone_owners_a_trigger_outside_a_twist() -> void:
 			if not (block is Dictionary):
 				continue
 			var rider: Dictionary = block
-			if not rider.has(StoneEffect.KEY_TRIGGER):
-				continue
-			var op: String = str(rider.get(StoneEffect.KEY_OP, "")).strip_edges().to_lower()
-			if op == StoneEffect.OP_TWIST and str(raw_role) == ItemDefinition.KEY_STONE_PRIMARY:
-				continue
-			owning.append("%s.%s" % [str(raw_id), str(raw_role)])
+			if rider.has(StoneEffect.KEY_TRIGGER):
+				owning.append("%s.%s" % [str(raw_id), str(raw_role)])
 	assert_int(owning.size()).override_failure_message(
-		"shipped stones that name a trigger outside a primary twist: %s" % ", ".join(owning)
+		"shipped stones that name a trigger: %s" % ", ".join(owning)
 	).is_equal(0)
 
 
@@ -337,12 +332,12 @@ func test_a_stone_block_must_name_a_known_operator() -> void:
 	assert_str(_errors(items)).contains("unknown operator 'transmogrify'")
 
 
-## The roles differ in kind: only the primary slot writes the mechanic, so a support block that
-## named a `twist` is refused - a socket that rewrote the beat from a support slot would undo the
-## twist above it.
+## The roles differ in kind: only the primary slot writes the payoff, so a support block that named a
+## `twist` is refused - a socket that replaced the payoff from a support slot would undo the twist above
+## it.
 func test_a_support_slot_may_not_rewrite_the_mechanic() -> void:
 	var items: Dictionary = {"x": _stone({"secondary": {
-		"op": StoneEffect.OP_TWIST, "trigger": StoneEffect.TRIGGER_TURN_START,
+		"op": StoneEffect.OP_TWIST,
 		"action": StoneEffect.ACTION_HEAL, "amount": 2,
 	}})}
 	assert_str(_errors(items)).contains("the support slot takes")
@@ -357,23 +352,29 @@ func test_a_primary_slot_may_not_only_add_to_the_mechanic() -> void:
 	assert_str(_errors(items)).contains("the primary slot takes")
 
 
-## A twist replaces the mechanic, so it has to say when it now fires; every other operator rides the
-## trigger its item already has and must not name one.
-func test_only_a_twist_block_names_a_trigger() -> void:
-	var missing: Dictionary = {"x": _stone({"primary": {
-		"op": StoneEffect.OP_TWIST, "action": StoneEffect.ACTION_HEAL, "amount": 2,
+## The beat is the item's, so no operator may name one - a twist replaces the payoff, not the moment,
+## and an operator that named a trigger would be a beat the host never asked for.
+func test_no_stone_block_names_a_trigger() -> void:
+	var twist: Dictionary = {"x": _stone({"primary": {
+		"op": StoneEffect.OP_TWIST, "trigger": StoneEffect.TRIGGER_TURN_START,
+		"action": StoneEffect.ACTION_HEAL, "amount": 2,
 	}})}
-	assert_str(_errors(missing)).contains("missing 'trigger'")
+	assert_str(_errors(twist)).contains("a stone never names a 'trigger'")
 	var borrowed: Dictionary = {"x": _stone({"primary": {
 		"op": StoneEffect.OP_EMPOWER, "scale": 1.5, "trigger": StoneEffect.TRIGGER_TURN_START,
 	}})}
-	assert_str(_errors(borrowed)).contains("only a 'twist' block names a 'trigger'")
+	assert_str(_errors(borrowed)).contains("a stone never names a 'trigger'")
+	var rolled: Dictionary = {"x": _stone({"secondary": {
+		"op": StoneEffect.OP_RIDE, "action": StoneEffect.ACTION_HEAL, "amount": 1,
+		"chance_percent": 50,
+	}})}
+	assert_str(_errors(rolled)).contains("a stone never names a 'chance_percent'")
 
 
-## A twist may lift the item's own numbers along with its mechanic, but "bigger" has to mean bigger.
+## A twist may lift the item's own numbers along with its payoff, but "bigger" has to mean bigger.
 func test_a_twist_scale_must_grow_the_item() -> void:
 	var items: Dictionary = {"x": _stone({"primary": {
-		"op": StoneEffect.OP_TWIST, "trigger": StoneEffect.TRIGGER_TURN_START,
+		"op": StoneEffect.OP_TWIST,
 		"action": StoneEffect.ACTION_HEAL, "amount": 2, "scale": 1.0,
 	}})}
 	assert_str(_errors(items)).contains("must be greater than 1")

@@ -180,11 +180,15 @@ static func _check_stone_block(
 			context, "primary" if primary else "support", ", ".join(allowed), op
 		])
 		return
-	if block.has(StoneEffect.KEY_TRIGGER) and op != StoneEffect.OP_TWIST:
+	if block.has(StoneEffect.KEY_TRIGGER):
 		errors.append(
-			"%s: only a '%s' block names a 'trigger' - every other operator rides the one its item has"
-			% [context, StoneEffect.OP_TWIST]
+			"%s: a stone never names a 'trigger' - the item owns the beat, and a stone only changes what that beat pays"
+			% context
 		)
+	if block.has(StoneEffect.KEY_CHANCE):
+		errors.append("%s: a stone never names a '%s' - the item owns the roll it rides" % [
+			context, StoneEffect.KEY_CHANCE
+		])
 	match op:
 		StoneEffect.OP_EMPOWER:
 			_check_empower(block, primary, context, errors)
@@ -218,11 +222,9 @@ static func _check_empower(
 		])
 
 
-# A twist writes the mechanic, so it has to say when: the trigger is required here and forbidden
-# everywhere else. An optional `scale` lets it lift the item's own numbers too.
+# A twist replaces what the item pays out on the beat it already reacts to, so it is sized by a payload
+# and an optional `scale` for the item's own numbers - never by a trigger.
 static func _check_twist(block: Dictionary, context: String, errors: Array[String]) -> void:
-	_check_trigger(block, context, errors, true)
-	_check_chance(block, context, errors)
 	_check_payload_block(block, context, errors)
 	if not block.has(StoneEffect.KEY_SCALE):
 		return

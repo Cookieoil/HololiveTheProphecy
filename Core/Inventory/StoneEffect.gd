@@ -13,8 +13,9 @@ extends RefCounted
 ##
 ## The two roles differ in kind, not only in degree, and `PRIMARY_OPS` / `SECONDARY_OPS` are that
 ## difference:
-## - the **primary** block *writes* the mechanic - it amplifies it (`empower`), widens it (`echo`) or
-##   re-expresses it on a beat of its own (`twist`), and a `twist` may therefore name a trigger;
+## - the **primary** block *writes what the mechanic pays* - it amplifies it (`empower`), widens it
+##   (`echo`) or replaces its payoff (`twist`) - and it never names a trigger, because the beat a
+##   mechanic fires on is the item's: a stone changes the answer, not the question;
 ## - every **support** block only ever *adds* to what is there (`empower`, `ride`, `echo`), so it can
 ##   never take the mechanic away - which is what lets a support slot be filled while the primary
 ##   slot stands empty and still read as "the item, plus more".
@@ -31,14 +32,15 @@ const OP_EMPOWER: String = "empower"
 const OP_RIDE: String = "ride"
 ## Widen the host's mechanic: a chance to fire twice, and a higher ceiling on anything it grows to.
 const OP_ECHO: String = "echo"
-## Re-express the host's mechanic on a beat of its own: the block names the trigger, and every payoff
-## the item already had is carried onto that beat rather than dropped. Primary only, because moving
-## the beat is the one thing a support slot must never do.
+## Replace what the host's mechanic pays out, on the beat the item already owns: the block names the
+## new payoff, and the trigger, chance and echo the item shipped with are kept - so a regen stone in a
+## warblade still reads "after you play a card". Primary only, because taking the payoff away is the
+## one thing a support slot must never do.
 const OP_TWIST: String = "twist"
 const OPS: PackedStringArray = [OP_EMPOWER, OP_TWIST, OP_RIDE, OP_ECHO]
-## What a stone in the primary slot may author: the operators that write the mechanic. `ride` is
-## absent on purpose - "pay one more thing on the beat the item already has" is an addition, and an
-## addition that claims the primary slot would leave a player with a twist that twists nothing.
+## What a stone in the primary slot may author: the operators that write the payoff. `ride` is absent
+## on purpose - "pay one more thing on the beat the item already has" is an addition, and an addition
+## that claimed the primary slot would leave a player with a twist that twists nothing.
 const PRIMARY_OPS: PackedStringArray = [OP_EMPOWER, OP_TWIST, OP_ECHO]
 ## What a stone in a support slot may author: the operators that only ever add.
 const SECONDARY_OPS: PackedStringArray = [OP_EMPOWER, OP_RIDE, OP_ECHO]
@@ -334,24 +336,19 @@ static func _empower(compiled: CompiledItemEffect, block: Dictionary, primary: b
 		_scale_effect(effect, factor)
 
 
-# The primary slot writes the mechanic rather than adding to it: the block's own beat becomes the
-# mechanic's beat, and every payoff the item already had is carried onto that beat - merged when it
-# pays the same thing, appended when it does not - so a twist can only ever be the item, plus more.
+# The primary slot swaps what the mechanic pays and keeps the beat it pays on: the item's own entry
+# keeps its trigger, chance and echo, and only its payloads are replaced - so a regen stone in a
+# warblade still reads "after you play a card", which is the mechanic the player bought.
 static func _twist(
 	compiled: CompiledItemEffect, host: ItemDefinition, stone: ItemDefinition, slot: int,
 	block: Dictionary
 ) -> void:
-	var carried: Array = []
-	for effect: Dictionary in compiled.effects:
-		carried.append_array(CompiledItemEffect.payloads_of(effect).duplicate())
-	compiled.effects.clear()
-	var entry: Dictionary = entry_from(host, block, "%s@%d" % [stone.item_id, slot])
-	var payloads: Array = CompiledItemEffect.payloads_of(entry)
-	for raw: Variant in carried:
-		if raw is Dictionary:
-			var payload: Dictionary = raw
-			_attach(payloads, payload)
-	compiled.effects.append(entry)
+	if compiled.effects.is_empty():
+		compiled.effects.append(entry_from(host, block, "%s@%d" % [stone.item_id, slot]))
+	else:
+		var payload: Dictionary = payload_from(host, block)
+		for effect: Dictionary in compiled.effects:
+			effect[KEY_PAYLOADS] = [payload.duplicate(true)]
 	var factor: float = ModifierKeys.number(block.get(KEY_SCALE, 1.0), 1.0)
 	if factor > 1.0:
 		compiled.scale_modifiers(factor)

@@ -90,7 +90,7 @@ msgstr ""
 #. Item 'warblade' description.
 #: Data/json/items.json
 msgctxt "item.warblade.desc"
-msgid "After you play a card, permanently gain +1 Damage (up to +8)."
+msgid "After you play a card, gain 1 Moxie."
 msgstr ""
 
 #. Item 'warblade' name shown on its card.
@@ -648,13 +648,13 @@ msgstr ""
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.socket.primary"
-msgid "Primary slot - rewrites this item's mechanic"
+msgid "Primary slot - rewrites this item's effect"
 msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.socket.secondary"
-msgid "Support slot - adds to this item's mechanic"
+msgid "Support slot - adds to this item's effect"
 msgstr ""
 
 #. Interface label.
@@ -738,7 +738,7 @@ msgstr ""
 #. Interface label. Keep these tokens unchanged: %s
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.stone.op.twist"
-msgid "replaces this item's mechanic - %s"
+msgid "replaces this item's effect with %s"
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %s

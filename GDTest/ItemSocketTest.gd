@@ -97,7 +97,7 @@ func _stones() -> Dictionary:
 	})
 	catalogue["regen_stone"] = _stone("regen_stone", {
 		"primary": {
-			"op": StoneEffect.OP_TWIST, "trigger": StoneEffect.TRIGGER_TURN_START,
+			"op": StoneEffect.OP_TWIST,
 			"action": StoneEffect.ACTION_HEAL, "amount": 3,
 		},
 		"secondary": {
@@ -106,7 +106,7 @@ func _stones() -> Dictionary:
 	})
 	catalogue["gloom_stone"] = _stone("gloom_stone", {
 		"primary": {
-			"op": StoneEffect.OP_TWIST, "trigger": StoneEffect.TRIGGER_ON_DAMAGE_DEALT,
+			"op": StoneEffect.OP_TWIST,
 			"action": StoneEffect.ACTION_STATUS, "status_id": Unit.STATUS_GLOOM,
 			"amount": 2, "side": ItemDefinition.SCOPE_ENEMIES,
 		},
@@ -356,9 +356,9 @@ func test_the_same_stone_rewrites_two_items_differently() -> void:
 	assert_bool(grown_aegis.has("damage_dealt_flat")).is_false()
 
 
-## A twist writes the mechanic: the primary slot moves the item onto the beat the block names and
-## carries the item's own payoff with it, so the item is never weaker for having been rewritten.
-func test_a_twist_stone_lands_on_the_beat_it_names() -> void:
+## A twist swaps what the mechanic pays and keeps the beat it paid on: the blade still answers a card
+## being played, and it pays the stone's heal instead of the damage climb it shipped with.
+func test_a_twist_stone_keeps_the_items_beat_and_replaces_its_payoff() -> void:
 	var catalogue: Dictionary = _catalogue()
 	var bag: GridInventory = _bag()
 	var host: PlacedItem = _host(catalogue, bag, "blade")
@@ -370,8 +370,10 @@ func test_a_twist_stone_lands_on_the_beat_it_names() -> void:
 	if compiled.effects.is_empty():
 		return
 	var entry: Dictionary = compiled.effects[0]
-	assert_str(str(entry.get(StoneEffect.KEY_TRIGGER, ""))).is_equal(StoneEffect.TRIGGER_TURN_START)
-	assert_int(CompiledItemEffect.payloads_of(entry).size()).is_equal(2)
+	assert_str(str(entry.get(StoneEffect.KEY_TRIGGER, ""))).is_equal(
+		StoneEffect.TRIGGER_CARD_PLAYED
+	)
+	assert_int(CompiledItemEffect.payloads_of(entry).size()).is_equal(1)
 	assert_int(_heal_of(catalogue, bag, host, "blade")).is_equal(3)
 
 
@@ -399,8 +401,8 @@ func test_two_riders_of_one_kind_add_up() -> void:
 	var catalogue: Dictionary = _catalogue()
 	var bag: GridInventory = _bag()
 	var host: PlacedItem = _host(catalogue, bag, "idol")
-	_socket(catalogue, bag, host, "gloom_stone", StoneEffect.SLOT_PRIMARY)
 	_socket(catalogue, bag, host, "gloom_stone", StoneEffect.SLOT_PRIMARY + 1)
+	_socket(catalogue, bag, host, "gloom_stone", StoneEffect.SLOT_PRIMARY + 2)
 	var compiled: CompiledItemEffect = StoneEffect.compile(
 		_def(catalogue, "idol"), bag.socketed_definitions(host, catalogue)
 	)
@@ -410,7 +412,7 @@ func test_two_riders_of_one_kind_add_up() -> void:
 	var payloads: Array = CompiledItemEffect.payloads_of(compiled.effects[0])
 	assert_int(payloads.size()).is_equal(1)
 	var gloom: Dictionary = payloads[0]
-	assert_int(ModifierKeys.count(gloom.get(StoneEffect.KEY_AMOUNT, 0))).is_equal(4)
+	assert_int(ModifierKeys.count(gloom.get(StoneEffect.KEY_AMOUNT, 0))).is_equal(3)
 #endregion
 
 
@@ -489,17 +491,18 @@ func test_a_support_stone_pays_out_on_the_items_own_beat() -> void:
 	assert_int(state.enemies[0].get_status_count(Unit.STATUS_GLOOM)).is_equal(1)
 
 
-## A twist moves the mechanic, so the beat the item used to answer goes quiet and the one the stone
-## named takes over - with no branch anywhere for either case.
-func test_a_twist_stone_moves_the_item_off_its_old_beat() -> void:
+## A twist keeps the beat, so the choir still pays out at round start - with the stone's Gloom instead
+## of its heal, and nothing at all on a beat the stone would otherwise have imposed. The beat is the
+## item's, and no branch anywhere has to know which stone landed.
+func test_a_twist_stone_pays_its_effect_on_the_beat_the_item_already_owned() -> void:
 	var catalogue: Dictionary = _catalogue()
 	var state: GameState = _board_with(catalogue, "choir", ["gloom_stone"])
 	for ally: Unit in state.allies:
 		ally.take_damage(9)
 	state.dispatch_hook(HookEvent.on_turn_start(state, 1))
 	assert_int(state.allies[0].current_hp).is_equal(11)
+	assert_int(state.enemies[0].get_status_count(Unit.STATUS_GLOOM)).is_equal(2)
 	state.dispatch_hook(HookEvent.on_attack_hit(state, state.enemies[0], state.allies[0], 1, true))
-	assert_int(state.allies[0].current_hp).is_equal(14)
 	assert_int(state.enemies[0].get_status_count(Unit.STATUS_GLOOM)).is_equal(2)
 
 

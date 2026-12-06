@@ -849,9 +849,9 @@ func test_an_items_numbers_are_drawn_once() -> void:
 	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
 	await _frames(2)
 	assert_bool(words.visible).is_true()
-	assert_bool(words.text.contains("+4")).is_false()
+	assert_bool(words.text.contains("+2")).is_false()
 	var grown: Control = popup.inspector.find_child("Stat_damage_dealt_flat", true, false) as Control
 	assert_object(grown).is_not_null()
 	if grown == null:
 		return
-	assert_str((grown.get_child(0) as Label).text).is_equal("+ 4")
+	assert_str((grown.get_child(0) as Label).text).is_equal("+ 2")

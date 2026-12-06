@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/ItemRulesTest.gd` — `class_name ItemRulesTest` extends `GdUnitTestSuite`
 
-`448` lines · [back to the map](../../CODEBASE_MAP.md)
+`449` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks every rule the game-data gate enforces on `items.json` and on the bag `config.json` declares (Tools/ItemRules.gd): the shape an author draws, the recipe t…
 
@@ -36,20 +36,20 @@ Public API:
 - L253-264 `test_every_shipped_item_has_its_own_name() -> void` — Two items with the same name are two items a player cannot tell apart on a card or a stash chip. The placeholder pass numbers them "item N", and this is what ke…
 - L270-281 `test_every_shipped_finished_item_offers_the_full_socket_row() -> void` — The shipped catalogue has to use the full socket row: a finished item that offers fewer slots than `MAX_STONE_SLOTS` cannot be built into a three-stone combinat…
 - L286-301 `test_every_shipped_finished_item_has_a_mechanic() -> void` — A completed item is bought for its mechanic, so the shipped catalogue has to give every one of them a mechanic. This is the rule that stops a "finished" item fr…
-- L307-332 `test_no_shipped_stone_owners_a_trigger_outside_a_twist() -> void` — A stone names a trigger only when it rewrites the mechanic - a `twist` in the primary slot - and every other block rides the beat its host already reacts to, wh…
-- L335-337 `test_a_stone_block_must_name_a_known_operator() -> void`
-- L343-348 `test_a_support_slot_may_not_rewrite_the_mechanic() -> void` — The roles differ in kind: only the primary slot writes the mechanic, so a support block that named a `twist` is refused - a socket that rewrote the beat from a…
-- L353-357 `test_a_primary_slot_may_not_only_add_to_the_mechanic() -> void` — ...and the primary slot is the one that writes it, so a block that only adds (`ride`) is refused there: a twist that twists nothing is a slot a player paid for…
-- L362-370 `test_only_a_twist_block_names_a_trigger() -> void` — A twist replaces the mechanic, so it has to say when it now fires; every other operator rides the trigger its item already has and must not name one.
-- L374-379 `test_a_twist_scale_must_grow_the_item() -> void` — A twist may lift the item's own numbers along with its mechanic, but "bigger" has to mean bigger.
-- L382-390 `test_an_empower_block_is_sized_by_the_key_its_role_uses() -> void`
-- L393-395 `test_an_empower_block_must_state_its_size() -> void`
-- L398-402 `test_a_ride_block_must_name_a_known_payload() -> void`
-- L405-409 `test_a_ride_block_must_name_its_amount() -> void`
-- L412-416 `test_a_ride_status_must_name_a_shipped_status() -> void`
-- L419-421 `test_an_echo_block_must_name_the_chance_it_adds() -> void`
-- L424-428 `test_an_echo_block_must_add_at_least_one_percent() -> void`
-- L431-435 `test_only_a_stone_may_declare_an_operator_block() -> void`
+- L306-327 `test_no_shipped_stone_names_a_trigger() -> void` — The beat belongs to the item: no shipped stone names a `trigger`, because a stone that moved the mechanic onto a beat of its own would read as a second item in…
+- L330-332 `test_a_stone_block_must_name_a_known_operator() -> void`
+- L338-343 `test_a_support_slot_may_not_rewrite_the_mechanic() -> void` — The roles differ in kind: only the primary slot writes the payoff, so a support block that named a `twist` is refused - a socket that replaced the payoff from a…
+- L348-352 `test_a_primary_slot_may_not_only_add_to_the_mechanic() -> void` — ...and the primary slot is the one that writes it, so a block that only adds (`ride`) is refused there: a twist that twists nothing is a slot a player paid for…
+- L357-371 `test_no_stone_block_names_a_trigger() -> void` — The beat is the item's, so no operator may name one - a twist replaces the payoff, not the moment, and an operator that named a trigger would be a beat the host…
+- L375-380 `test_a_twist_scale_must_grow_the_item() -> void` — A twist may lift the item's own numbers along with its payoff, but "bigger" has to mean bigger.
+- L383-391 `test_an_empower_block_is_sized_by_the_key_its_role_uses() -> void`
+- L394-396 `test_an_empower_block_must_state_its_size() -> void`
+- L399-403 `test_a_ride_block_must_name_a_known_payload() -> void`
+- L406-410 `test_a_ride_block_must_name_its_amount() -> void`
+- L413-417 `test_a_ride_status_must_name_a_shipped_status() -> void`
+- L420-422 `test_an_echo_block_must_name_the_chance_it_adds() -> void`
+- L425-429 `test_an_echo_block_must_add_at_least_one_percent() -> void`
+- L432-436 `test_only_a_stone_may_declare_an_operator_block() -> void`
 
 Private:
 - L8-18 `_entry`
@@ -60,7 +60,7 @@ Private:
 - L52-53 `_errors`
 - L56-57 `_warnings`
 - L60-68 `_messages`
-- L439-446 `_shipped`
+- L440-447 `_shipped`
 
 Uses: DataLoader, ItemDefinition, ItemRules, ModifierKeys, StoneEffect
 Used by: —

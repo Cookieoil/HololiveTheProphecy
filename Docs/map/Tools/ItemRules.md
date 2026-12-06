@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/ItemRules.gd` — `class_name ItemRules` extends `RefCounted`
 
-`684` lines · [back to the map](../../CODEBASE_MAP.md)
+`686` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > The data gate's inventory chapter: the rules `res://Data/json/items.json` and the bag `config.json` declares have to follow. It returns its diagnostics instead…
 
@@ -23,38 +23,38 @@ Private:
 - L110-117 `_check_effect_keys`
 - L122-140 `_check_sockets`
 - L144-165 `_check_stone_effect`
-- L168-196 `_check_stone_block`
-- L202-218 `_check_empower`
-- L223-233 `_check_twist`
-- L236-244 `_check_echo_block`
-- L249-271 `_check_payload_block`
-- L274-282 `_check_side`
-- L285-298 `_check_trigger`
-- L301-309 `_check_chance`
-- L312-322 `_check_positive_count`
-- L327-346 `_check_payload`
-- L349-354 `_check_whole_key`
-- L359-363 `_is_whole`
-- L366-373 `_require_text`
-- L378-388 `_check_description`
-- L391-402 `_check_tier`
-- L405-413 `_check_cost`
-- L416-427 `_check_scope`
-- L430-455 `_check_shape`
-- L458-475 `_check_shape_row`
-- L478-497 `_check_modifiers`
-- L500-521 `_check_amount`
-- L524-539 `_check_recipes`
-- L542-551 `_check_recipe_tier`
-- L554-560 `_check_cycles`
-- L563-580 `_reaches`
-- L583-593 `_recipe_ids`
-- L599-618 `_check_bag`
-- L621-645 `_check_grant_list`
-- L648-658 `_check_dimension`
-- L661-672 `_starting_cells`
-- L675-677 `_capacity`
-- L680-682 `_dimension`
+- L168-200 `_check_stone_block`
+- L206-222 `_check_empower`
+- L227-235 `_check_twist`
+- L238-246 `_check_echo_block`
+- L251-273 `_check_payload_block`
+- L276-284 `_check_side`
+- L287-300 `_check_trigger`
+- L303-311 `_check_chance`
+- L314-324 `_check_positive_count`
+- L329-348 `_check_payload`
+- L351-356 `_check_whole_key`
+- L361-365 `_is_whole`
+- L368-375 `_require_text`
+- L380-390 `_check_description`
+- L393-404 `_check_tier`
+- L407-415 `_check_cost`
+- L418-429 `_check_scope`
+- L432-457 `_check_shape`
+- L460-477 `_check_shape_row`
+- L480-499 `_check_modifiers`
+- L502-523 `_check_amount`
+- L526-541 `_check_recipes`
+- L544-553 `_check_recipe_tier`
+- L556-562 `_check_cycles`
+- L565-582 `_reaches`
+- L585-595 `_recipe_ids`
+- L601-620 `_check_bag`
+- L623-647 `_check_grant_list`
+- L650-660 `_check_dimension`
+- L663-674 `_starting_cells`
+- L677-679 `_capacity`
+- L682-684 `_dimension`
 
 Uses: GameDataValidator, GridInventory, ItemDefinition, ItemShape, ModifierKeys, StoneEffect, Unit
 Used by: GDTest/ItemRulesTest.gd, Tools/GameDataValidator.gd

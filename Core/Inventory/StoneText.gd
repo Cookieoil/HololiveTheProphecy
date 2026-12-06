@@ -65,15 +65,15 @@ const SOURCE_SLOT_PRIMARY: String = "Primary"
 const KEY_SLOT_SECONDARY: String = "ui.inventory.socket.slot.secondary"
 const SOURCE_SLOT_SECONDARY: String = "Support"
 const KEY_SOCKET_PRIMARY: String = "ui.inventory.socket.primary"
-const SOURCE_SOCKET_PRIMARY: String = "Primary slot - rewrites this item's mechanic"
+const SOURCE_SOCKET_PRIMARY: String = "Primary slot - rewrites this item's effect"
 const KEY_SOCKET_SECONDARY: String = "ui.inventory.socket.secondary"
-const SOURCE_SOCKET_SECONDARY: String = "Support slot - adds to this item's mechanic"
+const SOURCE_SOCKET_SECONDARY: String = "Support slot - adds to this item's effect"
 const KEY_SOCKET_FILL: String = "ui.inventory.socket.fill"
 const SOURCE_SOCKET_FILL: String = "Socket the held stone here"
 const KEY_OP_EMPOWER: String = "ui.inventory.stone.op.empower"
 const SOURCE_OP_EMPOWER: String = "makes this item's numbers %d%% bigger"
 const KEY_OP_TWIST: String = "ui.inventory.stone.op.twist"
-const SOURCE_OP_TWIST: String = "replaces this item's mechanic - %s"
+const SOURCE_OP_TWIST: String = "replaces this item's effect with %s"
 const KEY_OP_RIDE: String = "ui.inventory.stone.op.ride"
 const SOURCE_OP_RIDE: String = "also %s when this item triggers"
 const KEY_OP_ECHO: String = "ui.inventory.stone.op.echo"
@@ -256,7 +256,7 @@ static func _op_verb(stone: ItemDefinition, primary: bool, block: Dictionary) ->
 			return _copy(KEY_OP_EMPOWER, SOURCE_OP_EMPOWER) % _empower_percent(block, primary)
 		StoneEffect.OP_TWIST:
 			return _copy(KEY_OP_TWIST, SOURCE_OP_TWIST) \
-				% _inline(effect_line(StoneEffect.entry_from(null, block, StoneEffect.OP_TWIST)))
+				% payload_clause(StoneEffect.payload_from(null, block))
 		StoneEffect.OP_RIDE:
 			return _copy(KEY_OP_RIDE, SOURCE_OP_RIDE) \
 				% payload_clause(StoneEffect.payload_from(null, block))
@@ -297,16 +297,6 @@ static func capitalise(text: String) -> String:
 	if text.is_empty():
 		return text
 	return text.substr(0, 1).to_upper() + text.substr(1)
-
-
-# The other direction, for a generated sentence that is quoted *inside* another one: a twist's own
-# line is a whole sentence, and a role line that began "replaces this item's mechanic - At round
-# start" would read as two of them.
-static func _inline(text: String) -> String:
-	var trimmed: String = text.strip_edges().trim_suffix(".")
-	if trimmed.is_empty():
-		return trimmed
-	return trimmed.substr(0, 1).to_lower() + trimmed.substr(1)
 
 
 static func _copy(key: String, source: String) -> String:

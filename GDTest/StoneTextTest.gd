@@ -78,7 +78,7 @@ func _damage() -> ItemDefinition:
 func _regen() -> ItemDefinition:
 	return _stone({
 		"primary": {
-			"op": StoneEffect.OP_TWIST, "trigger": StoneEffect.TRIGGER_TURN_START,
+			"op": StoneEffect.OP_TWIST,
 			"action": StoneEffect.ACTION_HEAL, "amount": 3,
 		},
 		"secondary": {
@@ -90,7 +90,7 @@ func _regen() -> ItemDefinition:
 func _gloom() -> ItemDefinition:
 	return _stone({
 		"primary": {
-			"op": StoneEffect.OP_TWIST, "trigger": StoneEffect.TRIGGER_ON_DAMAGE_DEALT,
+			"op": StoneEffect.OP_TWIST,
 			"action": StoneEffect.ACTION_STATUS, "status_id": Unit.STATUS_GLOOM,
 			"amount": 2, "side": ItemDefinition.SCOPE_ENEMIES,
 		},
@@ -112,6 +112,16 @@ func _row(stones: Array[ItemDefinition]) -> Array[ItemDefinition]:
 	var row: Array[ItemDefinition] = []
 	row.append_array(stones)
 	return row
+
+
+# One entry of the shipped catalogue as a definition, so a case can read the pair the game actually
+# ships rather than a fixture that has drifted away from it.
+func _shipped(item_id: String, catalogue: Dictionary) -> ItemDefinition:
+	var raw: Variant = catalogue.get(item_id, null)
+	if not (raw is Dictionary):
+		return null
+	var fields: Dictionary = raw
+	return ItemDefinition.from_data(item_id, fields)
 #endregion
 
 #region Public Methods
@@ -127,11 +137,11 @@ func test_the_authored_line_is_what_the_mechanic_generates() -> void:
 
 
 ## The squad is the implicit subject of every line, so the one payload that lands on the other side
-## names it - and a twist in the primary slot rewrites the mechanic without changing whose it is.
+## names it - and a twist in the primary slot swaps the payoff without touching whose it is or when.
 func test_an_enemy_scoped_item_names_the_side_its_payload_lands_on() -> void:
 	assert_str(StoneText.describe_effect(_idol(), _row([]))).is_equal(_idol().description)
 	assert_str(StoneText.describe(_idol(), _row([_gloom()]))).is_equal(
-		"When an ally deals damage, apply 3 Gloom to all enemies."
+		"When an ally deals damage, apply 2 Gloom to all enemies."
 	)
 
 
@@ -142,11 +152,11 @@ func test_an_empower_stone_grows_the_mechanic_and_its_cap() -> void:
 	)
 
 
-## A twist writes the mechanic, and it carries the item's own payoff onto the beat it names: nothing
-## the item already did is lost, so the primary slot is always worth more than the item alone.
-func test_a_twist_stone_moves_the_mechanic_onto_the_beat_it_names() -> void:
+## A twist keeps the beat and swaps the payoff: the blade still answers a card being played, and what
+## it pays is the stone's line rather than the one the catalogue authored.
+func test_a_twist_stone_keeps_the_items_beat_and_swaps_its_payoff() -> void:
 	assert_str(StoneText.describe(_blade(), _row([_regen()]))).is_equal(
-		"At round start, heal 3 and permanently gain +1 Damage (up to +8)."
+		"After you play a card, heal 3."
 	)
 
 
@@ -192,7 +202,7 @@ func test_a_stone_says_what_it_does_in_each_role() -> void:
 	assert_str(luck).contains("Primary: adds 50% chance to trigger twice and raises its cap by 50%.")
 	assert_str(luck).contains("Support: adds 25% chance to trigger twice and raises its cap by 25%.")
 	var regen: String = StoneText.describe_stone(_regen())
-	assert_str(regen).contains("Primary: replaces this item's mechanic - at round start, heal 3.")
+	assert_str(regen).contains("Primary: replaces this item's effect with heal 3.")
 	assert_str(regen).contains("Support: also heal 1 when this item triggers.")
 
 
@@ -200,7 +210,7 @@ func test_a_stone_says_what_it_does_in_each_role() -> void:
 ## stone already in the slot - not a sentence about the stone on its own.
 func test_a_socket_hover_previews_the_item_with_that_stone_in_it() -> void:
 	assert_str(StoneText.describe_socket(_blade(), _regen(), true, StoneEffect.SLOT_PRIMARY)).is_equal(
-		"At round start, heal 3 and permanently gain +1 Damage (up to +8)."
+		"After you play a card, heal 3."
 	)
 
 
@@ -226,4 +236,26 @@ func test_every_shipped_completed_item_keeps_its_promise() -> void:
 		assert_str(StoneText.describe_effect(definition, empty)).override_failure_message(
 			"shipped item %s promises a line its mechanic does not generate" % str(raw_id)
 		).is_equal(definition.description)
+
+
+## The pair a player actually reaches for: a regen stone in the warblade's primary slot keeps the
+## blade's beat and pays the stone's line, because the beat belongs to the item and only the payoff
+## changes hands.
+func test_a_shipped_stone_swaps_the_payoff_without_moving_the_beat() -> void:
+	var text: String = FileAccess.get_file_as_string(DataLoader.ITEMS_PATH)
+	var parsed: Variant = JSON.parse_string(text)
+	assert_bool(parsed is Dictionary).is_true()
+	if not (parsed is Dictionary):
+		return
+	var catalogue: Dictionary = parsed
+	var blade: ItemDefinition = _shipped("warblade", catalogue)
+	var regen: ItemDefinition = _shipped("regen_stone", catalogue)
+	assert_object(blade).is_not_null()
+	assert_object(regen).is_not_null()
+	if blade == null or regen == null:
+		return
+	var line: String = StoneText.describe(blade, _row([regen]))
+	assert_str(line).starts_with("After you play a card")
+	assert_bool(line.contains("Regeneration")).is_true()
+	assert_bool(line.contains("Moxie")).is_false()
 #endregion

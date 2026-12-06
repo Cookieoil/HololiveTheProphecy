@@ -41,19 +41,18 @@
 	},
 	"warblade": {
 		"display_name": "Warblade",
-		"description": "After you play a card, permanently gain +1 Damage (up to +8).",
+		"description": "After you play a card, gain 1 Moxie.",
 		"tier": "finished",
 		"cost": 700,
 		"shape": ["XX", "X.", ".X"],
 		"recipe": ["whetstone", "whetstone", "banner"],
 		"stone_slots": 3,
-		"damage_dealt_flat": 4,
+		"damage_dealt_flat": 2,
 		"item_effect": {
 			"trigger": "card_played",
-			"action": "permanent_stat",
-			"stat": "primary",
-			"step": 1,
-			"cap": 8
+			"action": "moxie",
+			"amount": 1,
+			"side": "allies"
 		}
 	},
 	"bulwark": {
@@ -127,7 +126,10 @@
 		"shape": ["X"],
 		"heal_flat": 1,
 		"stone_effect": {
-			"primary": {"op": "twist", "trigger": "turn_start", "action": "heal", "amount": 3},
+			"primary": {
+				"op": "twist",
+				"action": "status", "status_id": "regeneration", "amount": 2, "side": "allies"
+			},
 			"secondary": {"op": "ride", "action": "heal", "amount": 1}
 		}
 	},
@@ -140,7 +142,7 @@
 		"damage_dealt_flat": 1,
 		"stone_effect": {
 			"primary": {
-				"op": "twist", "trigger": "on_damage_dealt",
+				"op": "twist",
 				"action": "status", "status_id": "gloom", "amount": 2, "side": "enemies"
 			},
 			"secondary": {

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Inventory/StoneText.gd` — `class_name StoneText` extends `RefCounted`
 
-`317` lines · [back to the map](../../../CODEBASE_MAP.md)
+`307` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns a compiled item effect into the sentence the inventory panel draws. The wording is generated, never authored per pair: the same code writes the line for a…
 
@@ -41,7 +41,7 @@ Constants:
 - L73 `KEY_OP_EMPOWER: String = "ui.inventory.stone.op.empower"`
 - L74 `SOURCE_OP_EMPOWER: String = "makes this item's numbers %d%% bigger"`
 - L75 `KEY_OP_TWIST: String = "ui.inventory.stone.op.twist"`
-- L76 `SOURCE_OP_TWIST: String = "replaces this item's mechanic - %s"`
+- L76 `SOURCE_OP_TWIST: String = "replaces this item's effect with %s"`
 - L77 `KEY_OP_RIDE: String = "ui.inventory.stone.op.ride"`
 - L78 `SOURCE_OP_RIDE: String = "also %s when this item triggers"`
 - L79 `KEY_OP_ECHO: String = "ui.inventory.stone.op.echo"`
@@ -73,8 +73,7 @@ Private:
 - L253-265 `_op_verb`
 - L270-274 `_empower_percent`
 - L277-282 `_echo_verb`
-- L305-309 `_inline`
-- L312-313 `_copy`
+- L302-303 `_copy`
 
 Uses: CompiledItemEffect, ItemDefinition, ModifierKeys, StoneEffect, TranslationLoader, Unit
 Used by: Core/Inventory/StoneRunner.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/StoneTextTest.gd, Scenes/HUD/InventoryInspector.gd

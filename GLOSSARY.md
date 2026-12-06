@@ -137,26 +137,27 @@ item it rewrites that item's mechanic instead. The four shipped stones are `dama
 
 **Mechanic** — what a **Finished** item does beyond its numbers (`"item_effect"`): a **Trigger**, a
 chance and a payoff, authored in the same vocabulary a **Stone** speaks. A mechanic is what makes a
-completed item worth building - `warblade` grows its damage after a card is played, `bulwark` shields
-the squad when an ally is hit, `choir` heals at round start, `hollow_idol` hexes the enemy side.
+completed item worth building - `warblade` pays the squad Moxie after a card is played, `bulwark`
+shields the squad when an ally is hit, `choir` heals at round start, `hollow_idol` hexes the enemy side.
 *Avoid*: passive, ability, special.
 
 **Operator** — what a stone authors under `stone_effect`: a `primary` block (a **Twist**) and a
-`secondary` block (a **Support**). An operator names *how* it rewrites the host's **Mechanic**, never
-*which* item: the verbs are `empower` (grow what the item already does), `twist` (replace it on a beat
-of the stone's own), `ride` (pay one more thing on the item's own trigger) and `echo` (a chance to
-fire twice, and a higher ceiling). The two roles take different verbs on purpose - a **Primary** block
-writes the mechanic and may name a `trigger`, a **Support** block only ever adds - which is why one
-stone produces a different mechanic on every item it is put in.
+`secondary` block (a **Support**). An operator names *what* it does to the host's **Mechanic**, never
+*which* item and never *when*: the verbs are `empower` (grow what the item already does), `twist`
+(replace what it pays out), `ride` (pay one more thing on the item's own trigger) and `echo` (a chance
+to fire twice, and a higher ceiling). The beat is always the item's, so no block names a `trigger`:
+the two roles take different verbs on purpose - a **Primary** block writes the payoff, a **Support**
+block only ever adds - which is why one stone produces a different mechanic on every item it is
+put in.
 *Avoid*: kind, mode, gem type.
 
-**Twist** — what a stone in the **Primary** slot does: it rewrites the host item's **Mechanic**. It
-either makes it bigger (`empower`), widens it (`echo`), or re-expresses it on a beat of its own
-(`twist`, the one operator that names a `trigger`). `regen_stone` on `warblade` moves the item to a
-round-start heal and carries the damage climb onto that beat; `luck_stone` gives that line a 50%
-chance to fire twice. A twist is always strictly stronger than the item alone, because nothing the
-item already paid is dropped.
-*Avoid*: override, replace, swap.
+**Twist** — what a stone in the **Primary** slot does: it rewrites the host item's **Mechanic** and
+keeps the beat that mechanic fires on. It either makes it bigger (`empower`), widens it (`echo`), or
+replaces what it pays out (`twist`). `regen_stone` on `warblade` still reads *after you play a card*
+and pays Regeneration instead of Moxie; `gloom_stone` puts the Gloom on whatever beat the item already
+owned. The trigger, the chance and the echo stay the item's, which is why a twist reads as that item
+with a different payoff rather than as a second item in the same slot.
+*Avoid*: override, swap, second mechanic.
 
 **Socket** — one of the slots a **Finished** **Item** offers for a **Stone** (`"stone_slots"`).
 Slot 0 is the **Primary** slot, where the stone **Twists** the item; every later slot is a
