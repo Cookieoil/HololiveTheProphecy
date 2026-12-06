@@ -30,6 +30,10 @@ name: Telemetry Health Check
 # GitHub runner has no IPv6 route, and a newer project's direct host resolves to IPv6 only.
 # Optionally set `ALERT_WEBHOOK_URL` to a Slack or Discord incoming webhook to have findings
 # pushed out of GitHub; without it the run status is the only alert and the job says so.
+# Optionally set `HEALTHCHECK_PING_URL` to a dead-man's-switch (healthchecks.io or similar) to
+# have the *absence* of a run alerted too - GitHub disables a scheduled workflow after 60 days of
+# inactivity, and a disabled cron looks exactly like a quiet store from in here (§4b of the
+# runbook).
 #
 # The password inside that URI has to be percent-encoded, because a URI has no quoting: an
 # unencoded `@` moves the host boundary, and psql then fails resolving a domain that contains
@@ -138,6 +142,14 @@ jobs:
           warning=$(printf '%s' "$line" | grep -o 'warning=[0-9]*' | cut -d= -f2 || true)
           echo "critical=${critical:-0}" >> "$GITHUB_OUTPUT"
           echo "warning=${warning:-0}" >> "$GITHUB_OUTPUT"
+          # Did the poll actually reach the SQL? check_health.sql prints the summary before it
+          # raises, so a critical finding still leaves one - which is what makes this "the poll
+          # ran" rather than "the store is healthy". The heartbeat below keys on it.
+          if [ -n "$line" ]; then
+            echo "ran=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ran=false" >> "$GITHUB_OUTPUT"
+          fi
           if [ -z "$line" ]; then
             echo "::warning::health.log carried no telemetry-health-summary line, so the counts are 0. The poll may have failed before check_health.sql ran (a connection or credential problem) - read the log above."
           fi
@@ -212,3 +224,27 @@ jobs:
           # A webhook that accepts the connection and never answers must not hold the job open.
           curl -sSf --max-time 15 -X POST -H 'Content-Type: application/json' --data "$body" "$ALERT_WEBHOOK_URL"
           echo "Alert posted to ALERT_WEBHOOK_URL."
+
+      # The alert that watches the alert, and the one failure above that no query can see: a
+      # scheduled workflow GitHub disables after 60 days without repository activity produces no
+      # finding and no red run, which from here is indistinguishable from a quiet store. Set
+      # `HEALTHCHECK_PING_URL` (healthchecks.io, or anything that treats "no ping" as an alert)
+      # and it is pinged whenever the poll *ran*; the absence of a ping is then the alert, and
+      # the cause - a disabled workflow, a revoked token, a GitHub outage - does not have to be
+      # guessed at.
+      #
+      # It pings on a finding too, deliberately. This switch answers "did the poll run"; the
+      # steps above answer "is the store healthy". Folding the two together would make a red
+      # store look like a dead poll and a dead poll look like a red store.
+      - name: Heartbeat
+        if: always() && steps.config.outputs.configured == 'true' && steps.verdict.outputs.ran == 'true'
+        env:
+          HEALTHCHECK_PING_URL: ${{ secrets.HEALTHCHECK_PING_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HEALTHCHECK_PING_URL:-}" ]; then
+            echo "::notice::HEALTHCHECK_PING_URL is not set - nothing monitors whether this poll runs at all. See Server/OPS_RUNBOOK.md section 4b."
+            exit 0
+          fi
+          curl -sSf --max-time 15 -o /dev/null "$HEALTHCHECK_PING_URL"
+          echo "Heartbeat sent."

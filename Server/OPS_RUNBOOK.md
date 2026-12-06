@@ -17,7 +17,9 @@ dedicated role), never the shipped anon key.
 | the gateway secret is wired | `curl` the `*.supabase.co` URL directly with the publishable key | `403 gateway required` (only the gateway sends `X-Gateway-Secret`) |
 | retention is scheduled | `select * from cron.job where jobname = 'telemetry-retention';` | one row, `schedule = '0 * * * *'`. Migration `013` creates it and `016` sets it to hourly, but only where `pg_cron` is enabled (**Dashboard → Database → Extensions**) — a migration applies once, so enabling the extension afterwards will not re-apply either; run the `cron.schedule` snippet in `Server/README.md` instead |
 | the prune is succeeding | `select status, start_time from cron.job_run_details order by start_time desc limit 5;` | the recent rows are `succeeded`. A `failed` row is the store growing while every other check stays green — `check_telemetry_health()` reports it as `retention_ran` (`016`), and `cron.job_run_details.return_message` says why |
-| the ingest is fast | the `duration_ms` on the gateway's `forward` line and the function's `stored` line in the logs | comfortably under the client's `REQUEST_TIMEOUT` (20s) and the gateway's `UPSTREAM_TIMEOUT_MS` (25s); a p95 that climbs is the earliest sign of a slowdown, before any request starts timing out |
+| the ingest is fast | the `duration_ms` on the gateway's `forward` line and the function's `stored` line in the logs | comfortably under the client's `REQUEST_TIMEOUT` (20s) and the gateway's `UPSTREAM_TIMEOUT_MS` (25s); a p95 that climbs is the earliest sign of a slowdown, before any request starts timing out. Past 25 s the Worker gives up and answers **`504`**, which is the line between "slow" and "wedged" |
+| the deploy actually took | the `Probe the deployed endpoint` step in `.github/workflows/deploy_server.yml` | any HTTP answer below 500. The step sends a bare `GET`, which the handler refuses with `405`, so the *route* being live is the pass condition - it proves DNS, TLS, the Supabase gateway and the deployed function are all there, without needing a key. A 5xx fails the deploy run |
+| a forward failed, and which way | `{"stage":"forward","outcome":"timeout"}` or `"error"` in the Worker logs | absent. `timeout` is the `504` above (the upstream never answered - retry, then look at latency); `error` is a `502` (the upstream could not be reached at all - check `SUPABASE_INGEST_URL`, DNS and the project's status). Both are retried by the client, so neither loses a run |
 
 ## 2. Retention policy
 
@@ -220,6 +222,8 @@ error to be decoded by hand.
 | `debug_share` | warning | more than `p_debug_share_pct` (default 25%) of the window's runs are a developer build or tester-tainted |
 | `storage_growth` | warning | the telemetry relations hold more than `p_storage_bytes` (default 2 GiB) |
 | `storage_growth` | critical | they hold more than `p_storage_critical_bytes` (default 6 GiB) — the plan quota is close, and past it every insert fails while the client keeps retrying, so the store silently stops moving (`019`) |
+| `retention_backlog` | warning | more than `p_retention_backlog_rows` (default 25 000) rows on runs older than `p_raw_context_days` (default 60) still carry their verbose JSONB — the hourly sweep is **succeeding but not keeping up**, which `retention_ran` cannot see (`020`) |
+| `rate_limit_pressure` | warning | a per-IP bucket in the last hour reached `p_rate_limit_bucket_requests` (default 30, the function's own `RATE_LIMIT_MAX_REQUESTS`), so a real client is being handed `429`s (`020`) |
 
 Every check returns a row whether or not it fires, so the healthy picture is visible too — a check
 that only speaks when it is angry cannot be told apart from one that stopped running. Tune a
@@ -233,6 +237,20 @@ Only the service role can execute it (`015` revokes EXECUTE from the API roles).
 this cannot see is a client whose `schema_version` outran the server: `rows.ts` drops those events
 before a row is written, so that one is the `dropped_*` counters on the function's `stored` log
 line, not a query.
+
+### 4b. The alert that watches the alert
+
+Every route above assumes the poll *ran*. GitHub disables a scheduled workflow after 60 days
+without repository activity, and a disabled cron is indistinguishable from a quiet store: both
+produce no finding and no red run. So set one more secret, **`HEALTHCHECK_PING_URL`** — a
+[healthchecks.io](https://healthchecks.io) check, or any URL that treats "no ping" as an alert —
+and the workflow pings it only when the poll *succeeded*. The period is then monitored from
+outside GitHub: no ping for a couple of hours is the alert, whether the cause is a disabled
+workflow, a revoked token, or GitHub being down.
+
+That is the only failure mode in this section that no database query can see, which is why it is
+the one thing here that is not a SQL check. Unset — the default — the workflow says so and the
+run status stays the only alert.
 
 ## 5. Capacity
 
@@ -252,4 +270,37 @@ Re-measure when that trigger fires, and measure the **real** store: restore a co
 queries above against it. A synthetic fixture only reproduces the JSON shapes its author
 remembered, and a view reading a field the fixture shaped wrongly either errors or quietly
 answers a different question.
+
+## 6. Backup and restore
+
+Retention (§2) bounds the store; it does not replace a backup. What protects the *current* store
+from a bad migration, a mistaken `delete` or a dropped project is the platform's own backup, and
+the value of that backup is entirely in whether it has been restored once.
+
+| what | where | why it is written down |
+| --- | --- | --- |
+| the backup tier | Supabase Dashboard → Database → Backups | record the tier and whether point-in-time recovery is on. "We have backups" is a different promise on each, and the difference is measured in hours |
+| the RPO | from the tier above | a daily backup can lose up to 24 h of telemetry; PITR, seconds. Telemetry is not money — a lost day costs a balance question, not a player — so a daily backup is a defensible choice, but it has to be a *chosen* one rather than an assumption nobody wrote down |
+| the RTO | measured, not guessed | restore the store once into a scratch project and write the elapsed time here. A runbook that says "a few minutes" without a measurement is a guess |
+| the secrets | the platform and the operator, never this repository | `SUPABASE_DB_PASSWORD`, `INGEST_GATEWAY_SECRET`, `RATE_LIMIT_SALT` and `SUPABASE_ACCESS_TOKEN` are in no backup and in no commit. A restore that loses them is a restore followed by a rotation (§3c) |
+
+**The drill** — once a quarter, and after any migration that touches the ingest path:
+
+1. Restore the most recent backup into a **scratch project**. Never over the live one: a restore
+   is destructive, and the live project is what clients are posting to while it runs.
+2. Apply `Server/supabase/tests/migrations_test.sql` to the restore. It rolls itself back, so a
+   backup that is missing a migration, a view or an ACL fails here instead of in production.
+3. Run `select * from public.check_telemetry_health();` and `select * from v_ops_ingest_daily;`
+   against it — the same calls the hourly poll makes, so a restore that cannot answer them is not
+   a usable restore.
+4. Delete the scratch project.
+
+A backup that has never been restored is a hypothesis.
+
+The client is the other half of this. A run the server never accepted is still in
+`user://telemetry/outbox/` (`Managers/TelemetryUploader.gd` retries it, with backoff, until it is
+accepted or refused outright), so a store that is restored within the outbox's retention catches
+up on its own as clients reconnect — **provided the restore keeps the same project ref**, because
+the client posts to whatever URL `telemetry/endpoint` names. A restore into a different project
+is a new endpoint, and only a client that ships with the new URL will ever reach it.
 

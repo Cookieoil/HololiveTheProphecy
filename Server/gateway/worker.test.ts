@@ -22,6 +22,7 @@ import { test } from "node:test";
 import {
   createGateway,
   MAX_BODY_BYTES,
+  UpstreamTimeout,
   type EdgeRateLimiter,
   type EdgeStore,
   type GatewayEnv,
@@ -345,6 +346,30 @@ test("a failing upstream is answered 502 instead of hanging the client", async (
   assert.equal(response.status, 502);
   assert.equal(logs[0].stage, "forward");
   assert.equal(logs[0].outcome, "error");
+});
+
+test("an upstream that never answers is answered 504, not 502", async () => {
+  const logs: LogEvent[] = [];
+  const handler = createGateway(
+    { SUPABASE_INGEST_URL: INGEST_URL, RATE_LIMIT_SALT: "test-salt", RATE_LIMIT: new FakeKv() },
+    {
+      now: () => 1_000_000,
+      log: (event: LogEvent) => logs.push(event),
+      fetch: async () => {
+        // What the default export's `timeoutAwareFetch` raises once `UPSTREAM_TIMEOUT_MS`
+        // expires: a wedged Supabase invocation, not an unreachable one.
+        throw new UpstreamTimeout();
+      },
+    },
+  );
+
+  const response = await handler(post({ events: [] }));
+  // The pair is the point: both are 5xx and the client retries either, so the only thing that
+  // separates them is what they tell an operator. A timeout means "try again in a minute"; a
+  // 502 means the deployment is wrong and retrying will not help.
+  assert.equal(response.status, 504);
+  assert.equal(logs[0].stage, "forward");
+  assert.equal(logs[0].outcome, "timeout");
 });
 
 test("the gateway stamps the upstream request with its correlation id", async () => {

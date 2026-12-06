@@ -1,4 +1,4 @@
--- Executes migrations 001-019 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-020 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -47,7 +47,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-019 did not create the view %', view_name;
+            raise exception 'migrations 001-020 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -372,21 +372,22 @@ begin
 end $$;
 
 -- ===========================================================================
--- 1h. The health check exists, runs as the caller, and is not public (015, 019).
+-- 1h. The health check exists, runs as the caller, and is not public (015, 019, 020).
 --
 -- It reads no personal data - only counts and byte sizes - but it does report the operational
 -- picture, so it is locked down like 011/014 rather than left open for an anon-key holder to
--- poll. The signature is the five-argument one 019 created: it dropped 015's four-argument
--- function to add the storage critical tier (PostgreSQL resolves the zero-argument call by
--- arity, so a defaulted fifth parameter would have made it ambiguous rather than extended it).
+-- poll. The signature is the eight-argument one 020 created: it dropped 019's five-argument
+-- function to add the retention-backlog and rate-limit-pressure checks (PostgreSQL resolves the
+-- zero-argument call by arity, so defaulted arguments would have made it ambiguous rather than
+-- extended it).
 -- ===========================================================================
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '019 did not create public.check_telemetry_health(int, int, numeric, bigint, bigint)';
+        raise exception '020 did not create public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)';
     end if;
 
     if (select prosecdef from pg_proc where oid = fn) then
@@ -1751,7 +1752,7 @@ begin
     end if;
 end $$;
 
--- The shape of the report is part of the contract: five named checks, a severity a caller can
+-- The shape of the report is part of the contract: eight named checks, a severity a caller can
 -- branch on, and a threshold + advice on every row - an alert that fires without saying what to
 -- do about it is half an alert.
 do $$
@@ -1761,8 +1762,8 @@ declare
 begin
     select string_agg(check_name, ',' order by check_name) into names
       from public.check_telemetry_health();
-    if names is distinct from 'clock_skew,debug_share,ingest_stalled,retention_ran,retention_scheduled,storage_growth' then
-        raise exception '015/016: the report should carry the six named checks, got %', coalesce(names, '(nothing)');
+    if names is distinct from 'clock_skew,debug_share,ingest_stalled,rate_limit_pressure,retention_backlog,retention_ran,retention_scheduled,storage_growth' then
+        raise exception '015/016/019/020: the report should carry the eight named checks, got %', coalesce(names, '(nothing)');
     end if;
 
     select string_agg(distinct severity, ',') into bad
@@ -1835,14 +1836,15 @@ end $$;
 -- assertion that would catch a future signature change quietly handing out a fresh default.
 -- 019 *did* change the signature (a storage critical tier needs a fifth argument, and arity is
 -- how PostgreSQL resolves the call), so the block below moved with it - and 019 re-states the
--- revoke/grant for exactly that reason.
+-- revoke/grant for exactly that reason. 020 moved it again (a retention backlog and a
+-- rate-limit pressure check need three more), with the same re-statement.
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '019 left no public.check_telemetry_health(int, int, numeric, bigint, bigint)';
+        raise exception '020 left no public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)';
     end if;
     if (select prosecdef from pg_proc where oid = fn) then
         raise exception '016: check_telemetry_health must still run with the caller privileges';
@@ -1994,7 +1996,7 @@ begin
 end $$;
 
 -- ===========================================================================
--- 12. The API roles are actually held out, and the ingest role is actually let in (008-019).
+-- 12. The API roles are actually held out, and the ingest role is actually let in (008-020).
 --
 -- Every migration from 008 onward states its privilege boundary behind
 -- `if exists (select 1 from pg_roles where rolname = ...)`. That guard is what lets one chain
@@ -2078,7 +2080,7 @@ begin
     foreach sig in array array[
         'public.ingest_telemetry_batch(jsonb)',
         'public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)',
-        'public.check_telemetry_health(int, int, numeric, bigint, bigint)',
+        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)',
         'public.prune_telemetry_data(int, int, int, int, boolean)',
         'public.purge_player_data(uuid, boolean)'
     ] loop
@@ -2147,5 +2149,169 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-019 made it.
+-- ===========================================================================
+-- 13. Retention that is falling behind, and clients being throttled (020).
+--
+-- Both failures read as healthy to every check above. `retention_ran` proves each hourly sweep
+-- finished, not that it kept up - a sweep that clears 1000 rows an hour while 1500 arrive
+-- succeeds every hour and still grows the store. And a throttled client is a *dip* in ingest
+-- volume, which `ingest_stalled` cannot see because it looks for zero. Each check is made to
+-- fire on a crafted fixture and then silenced by widening its own threshold, the same way §10
+-- proves 015's thresholds are live rather than decoration.
+-- ===========================================================================
+truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions;
+-- The counter table is UNLOGGED, is not part of the truncate above, and §1e left buckets sitting
+-- at their caps in it - so it is cleared here, or the pressure check would be judged against
+-- another section's fixtures.
+truncate telemetry_rate_limits;
+
+-- A store with nothing in it has no backlog and no buckets: both checks must be quiet, and both
+-- must still say what they saw (a check that only speaks when it is angry cannot be told apart
+-- from one that stopped running).
+do $$
+declare
+    sev        text;
+    v_observed text;
+begin
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'retention_backlog';
+    if sev <> 'ok' then
+        raise exception '020: an empty store must not report a retention backlog, got %', sev;
+    end if;
+    if v_observed is null or v_observed = '' then
+        raise exception '020: a quiet retention_backlog must still say what it saw';
+    end if;
+
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+    if sev <> 'ok' then
+        raise exception '020: an empty counter must not report rate-limit pressure, got %', sev;
+    end if;
+    if v_observed is null or v_observed = '' then
+        raise exception '020: a quiet rate_limit_pressure must still say what it saw';
+    end if;
+end $$;
+
+-- A run past the raw-context window (011's default of 60 days) that still carries its verbose
+-- JSONB, plus a turn that does too: exactly the backlog 011's tier 2 exists to chew through.
+insert into telemetry_runs (run_id, game_version, victory, run_seed, started_at, received_at)
+values ('00000000-0000-4000-8000-0000000000c1', '0.1', true, 1101,
+        now() - interval '70 days', now() - interval '70 days');
+
+insert into telemetry_decisions (
+    event_id, run_id, turn_number, decision_type, skill_id,
+    offered_skills, chosen_payload, offered_options, immediate_outcome
+) values
+    ('10000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000c1', 1,
+     'play_card', 's_old', '{s_old}', '{"applied": true}',
+     '["s_old", "s_other"]', '{"applied": true}');
+
+insert into telemetry_turns (run_id, turn_number, intents_json)
+values ('00000000-0000-4000-8000-0000000000c1', 1, '[{"enemy_id": "normal_enemy"}]');
+
+do $$
+declare
+    sev        text;
+    v_observed text;
+begin
+    -- Two eligible rows against the 25000-row default: not a backlog, so quiet.
+    select severity into sev
+      from public.check_telemetry_health() where check_name = 'retention_backlog';
+    if sev <> 'ok' then
+        raise exception '020: two rows is not a retention backlog, got %', sev;
+    end if;
+
+    -- The same two rows against a 0-row limit fire, which is what proves the check reads real
+    -- rows rather than reporting a constant.
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health(p_retention_backlog_rows => 0)
+     where check_name = 'retention_backlog';
+    if sev <> 'warning' then
+        raise exception '020: a backlog over a 0-row limit must warn, got %', sev;
+    end if;
+    if v_observed not like '%verbose context%' then
+        raise exception '020: the backlog verdict must say what it counted, got %', v_observed;
+    end if;
+
+    -- A run *inside* the raw-context window is not backlog: 011 only compacts runs past the
+    -- window, so counting it would report work the sweep is not supposed to have done.
+    select severity into sev
+      from public.check_telemetry_health(p_raw_context_days => 365, p_retention_backlog_rows => 0)
+     where check_name = 'retention_backlog';
+    if sev <> 'ok' then
+        raise exception '020: a run inside the raw-context window is not backlog, got %', sev;
+    end if;
+
+    -- A window of 0 turns that tier off in 011, so there is no backlog to keep up with.
+    select severity into sev
+      from public.check_telemetry_health(p_raw_context_days => 0, p_retention_backlog_rows => 0)
+     where check_name = 'retention_backlog';
+    if sev <> 'ok' then
+        raise exception '020: a disabled raw-context tier has no backlog, got %', sev;
+    end if;
+end $$;
+
+-- One client at the function's own per-IP cap (rate_limit.ts's DEFAULT_MAX_REQUESTS, 30). The
+-- counter increments *before* it decides, so 30 requests means a refusal happened in this
+-- window - which is the signal, not the volume on its own.
+insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+values ('ip:020-pressure', now(), 30, 300),
+       ('global', now(), 5, 300);
+
+do $$
+declare
+    sev        text;
+    v_observed text;
+begin
+    select severity into sev
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+    if sev <> 'warning' then
+        raise exception '020: a client at the per-IP cap must warn, got %', sev;
+    end if;
+
+    -- The verdict names the cap it judged and the breaker's own count, so an operator can tell
+    -- one throttled address from the whole endpoint being throttled.
+    select observed into v_observed
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+    if v_observed not like '%30-request cap%' then
+        raise exception '020: the pressure verdict must name the cap it judged, got %', v_observed;
+    end if;
+
+    -- The threshold is a parameter, because it has to track RATE_LIMIT_MAX_REQUESTS - a
+    -- `supabase secrets set` value no migration can read. Raising it past the bucket silences
+    -- the check, which is what proves the number is read rather than assumed.
+    select severity into sev
+      from public.check_telemetry_health(p_rate_limit_bucket_requests => 100)
+     where check_name = 'rate_limit_pressure';
+    if sev <> 'ok' then
+        raise exception '020: raising the cap above the bucket must silence the check, got %', sev;
+    end if;
+end $$;
+
+-- The shared breaker is not a per-IP bucket: `global` is every caller's budget, so counting it
+-- as one throttled address would send the operator to §3a's "tighten the edge" advice for what
+-- is really the whole endpoint being throttled. It is reported, never counted.
+delete from telemetry_rate_limits where bucket_key = 'ip:020-pressure';
+insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+values ('global', now(), 99999, 99999)
+on conflict (bucket_key) do update set request_count = 99999, event_count = 99999;
+
+do $$
+declare
+    sev        text;
+    v_observed text;
+begin
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+    if sev <> 'ok' then
+        raise exception '020: the shared breaker alone must not read as a throttled client, got %', sev;
+    end if;
+    if v_observed not like '%shared breaker saw 99999%' then
+        raise exception '020: the breaker count must still be reported, got %', v_observed;
+    end if;
+end $$;
+
+truncate telemetry_rate_limits;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-020 made it.
 rollback;
