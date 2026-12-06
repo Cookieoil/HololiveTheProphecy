@@ -66,7 +66,7 @@ msgstr ""
 #. Item 'damage_stone' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.damage_stone.name"
-msgid "item 12"
+msgid "Damage Stone"
 msgstr ""
 
 #. Item 'gloom_stone' description.
@@ -78,7 +78,7 @@ msgstr ""
 #. Item 'gloom_stone' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.gloom_stone.name"
-msgid "item 10"
+msgid "Gloom Stone"
 msgstr ""
 
 #. Item 'hollow_idol' description.
@@ -102,7 +102,7 @@ msgstr ""
 #. Item 'luck_stone' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.luck_stone.name"
-msgid "item 13"
+msgid "Luck Stone"
 msgstr ""
 
 #. Item 'regen_stone' description.
@@ -114,7 +114,7 @@ msgstr ""
 #. Item 'regen_stone' name shown on its card.
 #: Data/json/items.json
 msgctxt "item.regen_stone.name"
-msgid "item 11"
+msgid "Regen Stone"
 msgstr ""
 
 #. Item 'salve' description.
@@ -601,6 +601,18 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.socket.secondary"
 msgid "Secondary slot - adds a smaller bonus"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.socket.slot.primary"
+msgid "Primary"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.socket.slot.secondary"
+msgid "Secondary"
 msgstr ""
 
 #. Interface label.

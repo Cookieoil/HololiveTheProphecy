@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryInspector.gd` — `class_name InventoryInspector` extends `PanelContainer`
 
-`348` lines · [back to the map](../../../CODEBASE_MAP.md)
+`375` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The panel that explains one item: the item's own art and its footprint, its name, and the bare icons of the parts it is built from and of the numbers it moves.…
 
@@ -50,22 +50,24 @@ Public API:
 - L95-100 `inspect(item_id: String, instance_id: int = 0) -> void` — Describes `item_id`, reading the instance `instance_id` when one is named.
 - L104-105 `inspected_item_id() -> String` — The item currently described, or an empty id while the prompt is showing.
 - L109-110 `inspected_instance_id() -> int` — The instance the panel is reading, or 0 while it describes a definition alone.
-- L190-229 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
+- L189-229 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
 - L233-236 `socket_button(slot: int) -> Button` — The socket button of one slot, so tooling can press the real one instead of calling the handler.
+- L242-249 `socket_at(point: Vector2) -> int` — The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is let go over the panel, so a drop on a socket fills that socket…
 
 Private:
 - L75-80 `_init`
 - L83-84 `_ready`
-- L114-182 `_build`
-- L244-250 `_stones_of`
-- L256-265 `_effect_text`
-- L268-272 `_stone_line`
-- L277-280 `_refresh_sockets`
-- L283-309 `_socket_button`
-- L312-321 `_socket_box`
-- L326-333 `_swap`
-- L336-341 `_clear`
-- L345-346 `_on_socket_pressed`
+- L114-181 `_build`
+- L257-263 `_stones_of`
+- L269-280 `_effect_text`
+- L285-292 `_stone_socket_lines`
+- L295-299 `_stone_line`
+- L304-307 `_refresh_sockets`
+- L310-336 `_socket_button`
+- L339-348 `_socket_box`
+- L353-360 `_swap`
+- L363-368 `_clear`
+- L372-373 `_on_socket_pressed`
 
 Uses: GameState, InventoryChrome, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition, ItemShapeIcon, PlacedItem, StoneEffect
 Used by: Scenes/HUD/InventoryPopup.gd

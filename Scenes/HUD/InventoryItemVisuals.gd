@@ -109,7 +109,9 @@ static func chip_panel(definitions: Dictionary, item_id: String) -> PanelContain
 	chip.custom_minimum_size = Vector2(0.0, CHIP_HEIGHT)
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_theme_stylebox_override("panel", InventoryChrome.chip_box(
-		fill_for(definitions, item_id), InventoryGridCanvas.ITEM_BORDER, 0, CHIP_PAD_H, CHIP_PAD_V
+		fill_for(definitions, item_id),
+		InventoryGridCanvas.border_of(ItemDefinition.find(definitions, item_id)),
+		0, CHIP_PAD_H, CHIP_PAD_V
 	))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "Chip"
@@ -126,12 +128,11 @@ static func chip_panel(definitions: Dictionary, item_id: String) -> PanelContain
 	return chip
 
 
-## The fill an item wears: the finished tone for a built item, the component tone otherwise.
+## The fill an item wears: the finished tone for a built item, the warm stone tone for a socketable
+## one, the component tone otherwise. Delegated to `InventoryGridCanvas`, which draws the grid with
+## the same answer, so a chip and the piece it becomes are never two different colours.
 static func fill_for(definitions: Dictionary, item_id: String) -> Color:
-	var definition: ItemDefinition = ItemDefinition.find(definitions, item_id)
-	if definition != null and definition.tier == ItemDefinition.TIER_FINISHED:
-		return InventoryGridCanvas.FINISHED_BG
-	return InventoryGridCanvas.COMPONENT_BG
+	return InventoryGridCanvas.fill_of(ItemDefinition.find(definitions, item_id))
 
 
 ## A bare icon with its name on a hover instead of in a pill beside it. The tag's own art is
@@ -202,6 +203,15 @@ static func tier_art(definition: ItemDefinition) -> Texture2D:
 	if definition != null and definition.tier == ItemDefinition.TIER_FINISHED:
 		return TAG_ART_FINISHED
 	return TAG_ART_COMPONENT
+
+
+## The tint that stand-in art is drawn with. The picture itself is the same stand-in for every tier
+## until the art pass, so a stone wears the gold of its cells instead: a piece whose home is another
+## item's slot must not be drawn as the component it no longer behaves like.
+static func tier_art_tint(definition: ItemDefinition) -> Color:
+	if definition != null and definition.tier == ItemDefinition.TIER_STONE:
+		return InventoryGridCanvas.STONE_BORDER
+	return Color.WHITE
 
 
 ## The name a player reads for `item_id`, or the id itself when the run does not carry it.

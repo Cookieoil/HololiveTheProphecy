@@ -14,16 +14,13 @@ extends Control
 ## window two-thirds empty. The stash is never folded - it is a drop target, and a target that has to
 ## be opened first is a target a dragged piece cannot find.
 ##
-## A piece in hand is answered from the pointer, never from the control under it. Over a cell it is
-## drawn on the very cell the drop would land on, so the piece and the green/red ghost are one
-## rectangle; anywhere else it hangs on the pointer, its first cell centred on the cursor. A stashed
-## item is lifted as the chip it sits in and turns into the grid piece the moment it leaves the
-## tray; let go over the tray, it travels back to that chip instead of staying in the hand. The
-## release that lands it is read in `_input()`: Godot delivers a release to whichever control took
-## the press, so a piece lifted off the grid would otherwise be handed straight back to the cell it
-## came from and the tray would never hear about the drop. A press becomes a drag only once the
-## pointer has travelled, or the click that lifts a chip would put it back down on the tray it came
-## from.
+## A piece in hand is answered from the pointer, never from the control under it: over a cell it is
+## drawn on the very cell the drop would land on, and anywhere else it hangs on the cursor. The
+## gestures themselves - the lift as a chip, the travel home, the drag threshold - are documented on
+## `Scenes/HUD/InventoryHeldPreview.gd` and `Scenes/HUD/InventoryStashView.gd`, which draw them.
+##
+## A stone in hand is the one thing that changes what the panel shows: the panel keeps describing the
+## item the stone is for, so the socket row cannot disappear from under the pointer carrying it.
 ##
 ## Built in code like the pile viewer and the options window, so no `.tscn` is hand-edited for it.
 ## It calls down into `GameState` for every change (`move_inventory_item`, `stash_inventory_item`,
@@ -142,6 +139,9 @@ var _held_rotation: int = 0
 var _hover_cell: Vector2i = Vector2i(-1, -1)
 var _inspected_item_id: String = ""
 var _inspected_instance_id: int = 0
+# The last slotted item the panel described, so lifting a stone can put the panel back on the item
+# the stone is meant for instead of on the stone itself.
+var _last_slotted_instance_id: int = 0
 var _pointer: Vector2 = Vector2.ZERO
 var _pointer_valid: bool = false
 var _drag_origin: Vector2 = Vector2.ZERO
@@ -397,9 +397,8 @@ func _build_grid_well() -> Control:
 	return well
 
 
-# The rotate control lives beside the grid rather than in the header: it acts on the item in hand,
-# so it is dead exactly when nothing is lifted, and a press must be able to reach it without the
-# pointer travelling away from the cells it is aiming at.
+# The rotate control sits beside the grid, not in the header: it acts on the piece in hand, so it is
+# dead exactly when nothing is lifted and must be reachable without the pointer leaving the cells.
 func _build_grid_tools() -> Control:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "GridTools"
@@ -563,10 +562,16 @@ func _hold(instance_id: int) -> void:
 	_held_from_stash = state.inventory.stash.has(instance)
 	canvas.preview_ignore_id = instance_id
 	stash_view.set_lifted(instance_id if _held_from_stash else 0)
-	# Holding a stone leaves the inspector where it is: the stone is on the pointer, readable in the
-	# carried piece, and a click on it would describe it twice.
 	var held_definition: ItemDefinition = state.item_definition(instance.item_id)
-	if held_definition == null or not held_definition.is_stone():
+	if held_definition != null and held_definition.is_stone():
+		var focus: int = InventorySockets.hold_focus(
+			state, _inspected_instance_id, _last_slotted_instance_id
+		)
+		_last_slotted_instance_id = focus
+		var host: PlacedItem = state.inventory.find(focus)
+		if host != null:
+			_set_inspected(host.item_id, focus)
+	else:
 		_set_inspected(instance.item_id, instance_id)
 	# The picked-up item's tiles stop taking clicks, so a press on its own footprint lands on the
 	# cell beneath and rotates or nudges it in place instead of picking the same item up again.
@@ -658,12 +663,30 @@ func _cell_under_pointer() -> Vector2i:
 
 
 func _drop_at_pointer() -> void:
+	if _socket_at_drop():
+		return
 	if _pointer_over(stash_view):
 		_stash_held()
 		return
 	var cell: Vector2i = _cell_under_pointer()
 	if cell.x >= 0:
 		_on_cell_pressed(cell)
+
+
+# A stone let go over a socket button, or over a finished item's chip in the tray, fills that item's
+# slot. False for everything else, so the release carries on to the tray and then to the cells.
+func _socket_at_drop() -> bool:
+	var slot: int = inspector.socket_at(_pointer) if inspector != null else -1
+	var host: int = _inspected_instance_id
+	if slot < 0:
+		host = stash_view.instance_at(_pointer) if stash_view != null else 0
+	if host <= 0:
+		return false
+	if not InventorySockets.socket(state, host, _held_instance_id, slot):
+		return false
+	_let_go()
+	_apply_change()
+	return true
 
 
 func _sync_held_preview() -> void:
@@ -830,12 +853,19 @@ func _on_stash_instance_pressed(instance_id: int) -> void:
 func _on_instance_hovered(instance_id: int) -> void:
 	if state == null:
 		return
+	if InventorySockets.keeps_focus(state, _held_instance_id, _inspected_instance_id, instance_id):
+		return
 	var instance: PlacedItem = state.inventory.find(instance_id)
-	if instance != null:
-		_set_inspected(instance.item_id, instance_id)
+	if instance == null:
+		return
+	if InventorySockets.is_socket_target(state, instance_id):
+		_last_slotted_instance_id = instance_id
+	_set_inspected(instance.item_id, instance_id)
 
 
 func _on_item_hovered(item_id: String) -> void:
+	if InventorySockets.keeps_focus(state, _held_instance_id, _inspected_instance_id, 0):
+		return
 	_set_inspected(item_id, 0)
 
 

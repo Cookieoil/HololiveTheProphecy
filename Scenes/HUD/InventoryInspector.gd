@@ -126,8 +126,7 @@ func _build() -> void:
 	_art.custom_minimum_size = ART_SIZE
 	_art.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_art.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	# The art is a picture, not a target: a control that took the pointer would starve the words
-	# beside it.
+	# The art is a picture, not a target: a control that took the pointer would starve the words.
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(_art)
 
@@ -219,10 +218,11 @@ func refresh() -> void:
 	name_label.text = definition.display_name
 	_description.text = effect
 	_art.texture = InventoryItemVisuals.tier_art(definition)
+	_art.modulate = InventoryItemVisuals.tier_art_tint(definition)
 	_icon.setup(
 		definition.shape.cells, SHAPE_CELL,
 		InventoryItemVisuals.fill_for(definitions, definition.item_id),
-		InventoryGridCanvas.ITEM_BORDER, SHAPE_BOX
+		InventoryGridCanvas.border_of(definition), SHAPE_BOX
 	)
 	_swap(_stats_row, InventoryItemVisuals.stat_icon_row(numbers))
 	_swap(_recipe_icons, InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe))
@@ -234,6 +234,19 @@ func socket_button(slot: int) -> Button:
 	if _sockets == null:
 		return null
 	return _sockets.get_node_or_null("Socket_%d" % slot) as Button
+
+
+## The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is
+## let go over the panel, so a drop on a socket fills that socket instead of being handed to the
+## cells (or to nothing) behind it.
+func socket_at(point: Vector2) -> int:
+	if _sockets == null or not _sockets.is_visible_in_tree():
+		return -1
+	for slot: int in _sockets.get_child_count():
+		var button: Control = _sockets.get_child(slot) as Control
+		if button != null and button.get_global_rect().has_point(point):
+			return slot
+	return -1
 #endregion
 
 
@@ -260,9 +273,23 @@ func _effect_text(definition: ItemDefinition, stones: Array[ItemDefinition]) -> 
 	for slot: int in range(StoneEffect.SLOT_PRIMARY + 1, stones.size()):
 		if stones[slot] != null:
 			lines.append(_stone_line(stones[slot], false))
+	if definition.is_stone():
+		lines.append_array(_stone_socket_lines(definition))
 	while not lines.is_empty() and lines[0].is_empty():
 		lines.remove_at(0)
 	return "\n".join(lines)
+
+
+# A stone carries two effects its description never states: what it does in the primary slot, where
+# it replaces the item's mechanic, and what it does in a later one, where it only adds.
+func _stone_socket_lines(stone: ItemDefinition) -> PackedStringArray:
+	var lines: PackedStringArray = PackedStringArray()
+	var secondary_slot: int = StoneEffect.SLOT_PRIMARY + 1
+	for slot: int in [StoneEffect.SLOT_PRIMARY, secondary_slot]:
+		var sentence: String = StoneEffect.sentence(stone, slot == StoneEffect.SLOT_PRIMARY)
+		if not sentence.is_empty():
+			lines.append("%s: %s" % [StoneEffect.slot_label(slot), sentence])
+	return lines
 
 
 func _stone_line(stone: ItemDefinition, primary: bool) -> String:

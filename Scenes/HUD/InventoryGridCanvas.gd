@@ -43,6 +43,11 @@ const CELL_BORDER_WIDTH: int = 1
 const CELL_CORNER_RADIUS: int = 0
 const COMPONENT_BG: Color = Color(0.14, 0.20, 0.27, 1.0)
 const FINISHED_BG: Color = Color(0.26, 0.18, 0.33, 1.0)
+## A stone's own tone. It is not a component and not a built item: it is the one piece whose home is
+## another item's slot, so it has to be told apart from both at a glance in the grid, the tray and
+## the panel. Warm gold against the components' slate blue, and against the finished items' violet.
+const STONE_BG: Color = Color(0.36, 0.27, 0.10, 1.0)
+const STONE_BORDER: Color = Color(0.96, 0.78, 0.34, 0.85)
 const ITEM_BORDER: Color = Color(0.45, 0.78, 0.95, 0.75)
 const PREVIEW_OK: Color = Color(0.30, 0.80, 0.45, 0.55)
 const PREVIEW_BAD: Color = Color(0.88, 0.28, 0.28, 0.55)
@@ -102,6 +107,29 @@ func setup(p_inventory: GridInventory, p_definitions: Dictionary) -> void:
 	inventory = p_inventory
 	definitions = p_definitions
 	rebuild()
+
+
+## The fill an item's own cells are drawn with: the finished tone for a built item, the warm stone
+## tone for a socketable one, the component tone otherwise. Every surface that draws an item - the
+## grid, the carried piece, the tray chips and the panel's footprint - asks here, so a stone can
+## never look like a component in one of them and not in another.
+static func fill_of(definition: ItemDefinition) -> Color:
+	if definition == null:
+		return COMPONENT_BG
+	match definition.tier:
+		ItemDefinition.TIER_FINISHED:
+			return FINISHED_BG
+		ItemDefinition.TIER_STONE:
+			return STONE_BG
+	return COMPONENT_BG
+
+
+## The outline an item's cells wear: gold on a stone, so a piece whose home is another item's slot
+## reads as one even where the fill is a single small square.
+static func border_of(definition: ItemDefinition) -> Color:
+	if definition != null and definition.tier == ItemDefinition.TIER_STONE:
+		return STONE_BORDER
+	return ITEM_BORDER
 
 
 ## The silhouette of `definition`, turned `rotation`, as a free-standing control: one tile per
@@ -312,11 +340,9 @@ func _socket_pips(instance: PlacedItem) -> Control:
 
 func _pip_box(item_id: String, primary: bool) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = COMPONENT_BG
 	var definition: ItemDefinition = ItemDefinition.find(definitions, item_id)
-	if definition != null and definition.tier == ItemDefinition.TIER_FINISHED:
-		box.bg_color = FINISHED_BG
-	box.border_color = PIP_PRIMARY_BORDER if primary else ITEM_BORDER
+	box.bg_color = fill_of(definition)
+	box.border_color = PIP_PRIMARY_BORDER if primary else border_of(definition)
 	box.set_border_width_all(2 if primary else 1)
 	box.set_corner_radius_all(1)
 	return box
@@ -378,10 +404,8 @@ func _grid_size() -> Vector2:
 # that face a gap, so the item reads as one piece and two neighbours still show their seam.
 func _item_box(definition: ItemDefinition, offset: Vector2i, offsets: Array[Vector2i]) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = COMPONENT_BG
-	if definition != null and definition.tier == ItemDefinition.TIER_FINISHED:
-		box.bg_color = FINISHED_BG
-	box.border_color = ITEM_BORDER
+	box.bg_color = fill_of(definition)
+	box.border_color = border_of(definition)
 	box.border_width_left = 0 if offsets.has(offset + Vector2i.LEFT) else TILE_BORDER_WIDTH
 	box.border_width_right = 0 if offsets.has(offset + Vector2i.RIGHT) else TILE_BORDER_WIDTH
 	box.border_width_top = 0 if offsets.has(offset + Vector2i.UP) else TILE_BORDER_WIDTH

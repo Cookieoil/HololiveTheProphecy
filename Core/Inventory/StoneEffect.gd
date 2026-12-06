@@ -50,6 +50,12 @@ const KEY_SOCKET_FILL: String = "ui.inventory.socket.fill"
 const SOURCE_SOCKET_FILL: String = "Socket the held stone here"
 const KEY_SOCKET_TAKE: String = "ui.inventory.socket.take"
 const SOURCE_SOCKET_TAKE: String = "Click to take this stone back"
+## Short forms of the two roles, for a line of prose in the item panel: the long labels above are a
+## tooltip on a socket button, where there is room for the whole sentence.
+const KEY_SLOT_PRIMARY: String = "ui.inventory.socket.slot.primary"
+const SOURCE_SLOT_PRIMARY: String = "Primary"
+const KEY_SLOT_SECONDARY: String = "ui.inventory.socket.slot.secondary"
+const SOURCE_SLOT_SECONDARY: String = "Secondary"
 const KEY_ROUND_HEAL: String = "ui.inventory.stone.round_heal"
 const SOURCE_ROUND_HEAL: String = "Heals every ally for %d at the start of every round."
 const KEY_ROUND_STATUS: String = "ui.inventory.stone.round_status"
@@ -230,6 +236,13 @@ static func sentence(stone: ItemDefinition, primary: bool) -> String:
 static func role_label(slot: int) -> String:
 	return _copy(KEY_SOCKET_PRIMARY, SOURCE_SOCKET_PRIMARY) if slot == SLOT_PRIMARY \
 		else _copy(KEY_SOCKET_SECONDARY, SOURCE_SOCKET_SECONDARY)
+
+
+## The one-word name of a slot, for a line of prose that prefixes an effect with the role it lands
+## in. `slot_label(0)` is "Primary" and every later slot is "Secondary".
+static func slot_label(slot: int) -> String:
+	return _copy(KEY_SLOT_PRIMARY, SOURCE_SLOT_PRIMARY) if slot == SLOT_PRIMARY \
+		else _copy(KEY_SLOT_SECONDARY, SOURCE_SLOT_SECONDARY)
 #endregion
 
 #region Private Methods

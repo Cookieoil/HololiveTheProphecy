@@ -82,7 +82,7 @@
 		"damage_dealt_flat": -2
 	},
 	"gloom_stone": {
-		"display_name": "item 10",
+		"display_name": "Gloom Stone",
 		"description": "Placed, it adds 1 damage.",
 		"tier": "stone",
 		"cost": 300,
@@ -94,7 +94,7 @@
 		}
 	},
 	"regen_stone": {
-		"display_name": "item 11",
+		"display_name": "Regen Stone",
 		"description": "Placed, it adds 1 healing.",
 		"tier": "stone",
 		"cost": 300,
@@ -106,7 +106,7 @@
 		}
 	},
 	"damage_stone": {
-		"display_name": "item 12",
+		"display_name": "Damage Stone",
 		"description": "Placed, it adds 1 damage.",
 		"tier": "stone",
 		"cost": 300,
@@ -118,7 +118,7 @@
 		}
 	},
 	"luck_stone": {
-		"display_name": "item 13",
+		"display_name": "Luck Stone",
 		"description": "Placed, it adds 1 damage.",
 		"tier": "stone",
 		"cost": 300,

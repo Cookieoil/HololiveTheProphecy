@@ -1,11 +1,11 @@
 key I
 wait 30
-hover #StashItem_3
+hover #StashItem_5
 wait 16
-shot 01_socket_row_empty.png
-click #StashItem_5
-wait 12
+shot 01_stone_panel.png
 hover #StashItem_3
+wait 12
+click #StashItem_5
 wait 14
 shot 02_socket_row_holding_stone.png
 click #Socket_0
