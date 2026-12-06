@@ -1,7 +1,16 @@
 class_name ItemDefinition
 extends RefCounted
 ## One entry of `res://Data/json/items.json`: what an item is called and looks like on its card,
-## which cells it takes, what it is built from, and which combat numbers it changes.
+## which cells it takes, what it is built from, which combat numbers it changes and what it does
+## when something happens on the board.
+##
+## Two kinds of entry live here, and the difference is the difference between a fragment and a
+## completed item in a game like Teamfight Tactics:
+## - a *fragment* (`component`, `stone`) is a stat stick. It changes numbers and offers no socket,
+##   because the last thing a build wants is two sockets to think about on a purchase.
+## - a *completed item* (`finished`) carries its components' numbers **and** one real mechanic of
+##   its own (`item_effect`): a trigger, a chance and a payoff, which is the thing a player picks
+##   it for. It also offers the sockets a stone can twist that mechanic through.
 ##
 ## A definition declares its numbers in the shared vocabulary of `Core/Hooks/ModifierKeys.gd`,
 ## the same one a status uses, so "takes 25% less damage" means one thing to a designer no matter
@@ -13,25 +22,29 @@ extends RefCounted
 ## the crafting decision and the packing decision are the same decision.
 
 #region Constants
-## A base item that is bought or granted and can be eaten by a recipe.
+## A fragment that is bought or granted and can be eaten by a recipe. Stats only, no socket.
 const TIER_COMPONENT: String = "component"
-## An item built out of components. It declares a recipe; a component does not.
+## A completed item built out of fragments. It declares a recipe, a real `item_effect` and at
+## least one stone slot.
 const TIER_FINISHED: String = "finished"
-## A one-cell stone: it adds its own numbers like any other piece, and never declares a recipe. A
-## stone is also the only tier that declares a `stone_effect`, which is what it does once it is
-## socketed into an item instead of placed on its own.
+## A one-cell stone: it adds its own numbers like any other fragment, and never declares a recipe
+## or a socket. A stone is also the only tier that declares a `stone_effect`, which is how it
+## rewrites the mechanic of the completed item it is socketed into.
 const TIER_STONE: String = "stone"
 const TIERS: PackedStringArray = [TIER_COMPONENT, TIER_FINISHED, TIER_STONE]
 ## The side of the exchange an item speaks to.
 const SCOPE_ALLIES: String = "allies"
 const SCOPE_ENEMIES: String = "enemies"
 const SCOPES: PackedStringArray = [SCOPE_ALLIES, SCOPE_ENEMIES]
-## How many stones an item can hold. Slot 0 is the primary slot - the stone there replaces the
-## item's own effect - and every later slot adds to it at the stone's secondary strength.
+## How many stones an item can hold. Slot 0 is the primary slot - the stone there twists the
+## item's own mechanic at full strength - and every later slot compounds on it at the stone's
+## secondary strength.
 const KEY_STONE_SLOTS: String = "stone_slots"
 const KEY_STONE_EFFECT: String = "stone_effect"
 const KEY_STONE_PRIMARY: String = "primary"
 const KEY_STONE_SECONDARY: String = "secondary"
+## The mechanic a completed item has of its own, which is what a stone then rewrites.
+const KEY_ITEM_EFFECT: String = "item_effect"
 ## The widest a socket row may get, so a typo cannot draw a strip of slots nobody can fill.
 const MAX_STONE_SLOTS: int = 3
 #endregion
@@ -58,8 +71,12 @@ var modifiers: Dictionary = {}
 ## How many stones it can hold. A finished item always offers at least one; a stone and a loose
 ## component offer none.
 var stone_slots: int = 0
+## The mechanic this item has of its own: `{trigger, action, amount/step, cap, side, ...}`, one
+## authored block in the vocabulary of `Core/Inventory/StoneEffect.gd`. Declared by a finished item
+## and by nothing else, because it *is* what a finished item buys over its components.
+var item_effect: Dictionary = {}
 ## What the stone does once socketed: `{"primary": {...}, "secondary": {...}}`, each block a
-## `StoneEffect` mechanic. Empty for everything that is not a stone.
+## `StoneEffect` operator. Empty for everything that is not a stone.
 var stone_effect: Dictionary = {}
 #endregion
 
@@ -95,6 +112,7 @@ static func from_data(id: String, entry: Dictionary) -> ItemDefinition:
 	definition.scope = str(entry.get("scope", SCOPE_ALLIES)).strip_edges().to_lower()
 	definition.modifiers = _modifiers_of(entry)
 	definition.stone_slots = clampi(ModifierKeys.count(entry.get(KEY_STONE_SLOTS, 0)), 0, MAX_STONE_SLOTS)
+	definition.item_effect = _block_of(entry, KEY_ITEM_EFFECT)
 	definition.stone_effect = _stone_effect_of(entry)
 	return definition
 
@@ -131,6 +149,13 @@ func has_stone_effect() -> bool:
 	return not stone_effect.is_empty()
 
 
+## True when the item has a mechanic of its own rather than only numbers. Only a finished item does,
+## and the data gate refuses a finished item without one: an upgrade that is nothing but bigger
+## numbers is a bigger component, not a completed item.
+func has_item_effect() -> bool:
+	return not item_effect.is_empty()
+
+
 ## True when the item offers at least one place to put a stone.
 func has_stone_slots() -> bool:
 	return stone_slots > 0
@@ -141,21 +166,10 @@ func modifier(key: String) -> float:
 	return ModifierKeys.number(modifiers.get(key, 0.0))
 
 
-## The item's numeric weight: how much it changes, ignoring direction. A socketed stone derives its
-## magnitudes from this, which is what makes the same stone worth more on a stronger item - the
-## skeleton decides how big the twist is, so no stone has to be authored twice.
-func power() -> int:
-	var total: float = 0.0
-	for raw_key: Variant in modifiers:
-		if str(raw_key).ends_with(ModifierKeys.KEY_MULTIPLIER):
-			continue
-		total += absf(ModifierKeys.number(modifiers[raw_key]))
-	return maxi(1, ceili(total))
-
-
 ## The modifier this item is *about*: the largest magnitude it declares, ties broken by the shared
 ## vocabulary's own order so two reads of one definition never disagree. Empty for an item that
-## declares no numbers at all.
+## declares no numbers at all. A growth payload authored as `stat: "primary"` resolves through
+## here, which is why one growth block grows Damage on one item and Shield on the next.
 func primary_stat() -> String:
 	var best: String = ""
 	var best_amount: float = 0.0
@@ -226,14 +240,20 @@ static func _modifiers_of(entry: Dictionary) -> Dictionary:
 	return declared
 
 
-# The two blocks a stone authors, keyed by role. A block that is not an object is dropped rather
-# than half-read, so a typo leaves an inert socket instead of a mechanic with a stray number.
+# One optionally-declared object block. A block that is not an object is dropped rather than
+# half-read, so a typo leaves an inert entry instead of a mechanic with a stray number.
+static func _block_of(entry: Dictionary, key: String) -> Dictionary:
+	var raw: Variant = entry.get(key, null)
+	if raw is Dictionary:
+		var block: Dictionary = raw
+		return block
+	return {}
+
+
+# The two blocks a stone authors, keyed by role.
 static func _stone_effect_of(entry: Dictionary) -> Dictionary:
 	var declared: Dictionary = {}
-	var raw: Variant = entry.get(KEY_STONE_EFFECT, null)
-	if not (raw is Dictionary):
-		return declared
-	var blocks: Dictionary = raw
+	var blocks: Dictionary = _block_of(entry, KEY_STONE_EFFECT)
 	for role: String in [KEY_STONE_PRIMARY, KEY_STONE_SECONDARY]:
 		var block: Variant = blocks.get(role, null)
 		if block is Dictionary:

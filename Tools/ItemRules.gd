@@ -16,7 +16,19 @@ extends RefCounted
 ## Keys an item entry carries besides its modifier vocabulary.
 const ITEM_TEXT_KEYS: PackedStringArray = [
 	"display_name", "description", "tier", "cost", "shape", "recipe", "scope",
-	"stone_slots", "stone_effect",
+	"stone_slots", "stone_effect", ItemDefinition.KEY_ITEM_EFFECT,
+]
+## The keys an authored `item_effect` may hold. An unknown one is an error rather than a warning,
+## because it would read as a mechanic while doing nothing.
+const ITEM_EFFECT_KEYS: PackedStringArray = [
+	StoneEffect.KEY_TRIGGER, StoneEffect.KEY_CHANCE, StoneEffect.KEY_ACTION,
+	StoneEffect.KEY_AMOUNT, StoneEffect.KEY_STATUS, StoneEffect.KEY_SIDE,
+	StoneEffect.KEY_STEP, StoneEffect.KEY_CAP, StoneEffect.KEY_STAT,
+]
+## The actions that grow a number instead of paying one out, so they are sized by a `step` and a
+## `cap` rather than by an `amount`.
+const GROWTH_ACTIONS: PackedStringArray = [
+	StoneEffect.ACTION_PERMANENT_STAT, StoneEffect.ACTION_PERMANENT_MAX_HP,
 ]
 ## Tolerance for a whole-number check. A JSON number arrives as a float, so 2.0000001 is a typo
 ## worth reporting while 2.0 is not.
@@ -60,15 +72,55 @@ static func _check_entry(
 	_check_shape(entry, context, errors)
 	_check_scope(entry, context, errors)
 	var declared: int = _check_modifiers(entry, context, errors, warnings)
-	if declared == 0:
-		errors.append("%s: declares no modifier (an item that changes nothing is a typo)" % context)
+	var mechanic: bool = _check_item_effect(entry, context, errors)
+	if declared == 0 and not mechanic:
+		errors.append("%s: declares nothing - an item with no number and no mechanic is a typo" % context)
 	_check_sockets(entry, context, errors)
 	_check_stone_effect(entry, context, errors)
 
 
-# A finished item has to offer a place to put a stone: an upgrade that cannot be improved is a typo,
-# and it is the bug the shipped catalogue used to have. A component and a stone offer none, because
-# a stone socketed into a stone would nest the mechanic in a way nothing draws.
+# The line between a fragment and a completed item, which is the line the catalogue is built on: a
+# completed item has a mechanic of its own, and nothing else may.
+static func _check_item_effect(
+	entry: Dictionary, context: String, errors: Array[String]
+) -> bool:
+	var tier: String = str(entry.get("tier", "")).strip_edges().to_lower()
+	var raw: Variant = entry.get(ItemDefinition.KEY_ITEM_EFFECT, null)
+	if raw == null:
+		if tier == ItemDefinition.TIER_FINISHED:
+			errors.append(
+				"%s: a finished item must declare 'item_effect' - an upgrade that only adds numbers is a bigger component" % context
+			)
+		return false
+	if not (raw is Dictionary):
+		errors.append("%s: 'item_effect' must be an object (found %s)" % [
+			context, GameDataValidator.type_name(raw)
+		])
+		return false
+	if tier != ItemDefinition.TIER_FINISHED:
+		errors.append("%s: only a finished item may declare 'item_effect'" % context)
+	var block: Dictionary = raw
+	var scope: String = "%s item_effect" % context
+	_check_effect_keys(block, scope, errors)
+	_check_trigger(block, scope, errors, true)
+	_check_chance(block, scope, errors)
+	_check_payload_block(block, scope, errors)
+	return true
+
+
+static func _check_effect_keys(block: Dictionary, context: String, errors: Array[String]) -> void:
+	for raw_key: Variant in block:
+		var key: String = str(raw_key)
+		if ITEM_EFFECT_KEYS.has(key):
+			continue
+		errors.append("%s: unknown key '%s' (expected one of: %s)" % [
+			context, key, ", ".join(ITEM_EFFECT_KEYS)
+		])
+
+
+# A completed item has to offer a place to put a stone: that is what its tier buys over the
+# components it ate. A fragment offers none - a component or a stone with a socket would ask a
+# player to nest a mechanic in a purchase, and nothing draws it.
 static func _check_sockets(entry: Dictionary, context: String, errors: Array[String]) -> void:
 	var tier: String = str(entry.get("tier", "")).strip_edges().to_lower()
 	var raw: Variant = entry.get("stone_slots", null)
@@ -84,8 +136,10 @@ static func _check_sockets(entry: Dictionary, context: String, errors: Array[Str
 		errors.append("%s: 'stone_slots' must be between 0 and %d (found %d)" % [
 			context, ItemDefinition.MAX_STONE_SLOTS, slots
 		])
-	if slots > 0 and tier == ItemDefinition.TIER_STONE:
-		errors.append("%s: a stone cannot itself offer a stone slot" % context)
+	if slots > 0 and tier != ItemDefinition.TIER_FINISHED:
+		errors.append("%s: only a finished item may offer a stone slot (found %d on a %s)" % [
+			context, slots, tier
+		])
 
 
 # Only a stone may declare a socket operator, and each role takes only its own verbs - an unknown one
@@ -118,33 +172,103 @@ static func _check_stone_block(
 	block: Dictionary, primary: bool, context: String, errors: Array[String]
 ) -> void:
 	var op: String = str(block.get(StoneEffect.KEY_OP, "")).strip_edges().to_lower()
-	var allowed: PackedStringArray = StoneEffect.PRIMARY_OPS if primary else StoneEffect.SUPPORT_OPS
-	if not allowed.has(op):
+	if not StoneEffect.is_op(op):
 		errors.append("%s: unknown operator '%s' (expected one of: %s)" % [
-			context, op, ", ".join(allowed)
+			context, op, ", ".join(StoneEffect.OPS)
 		])
 		return
-	_check_trigger(block, context, errors)
-	_check_chance(block, context, errors)
+	if block.has(StoneEffect.KEY_TRIGGER):
+		errors.append(
+			"%s: a stone rides the trigger its item already has, so it must not name 'trigger'" % context
+		)
 	match op:
-		StoneEffect.OP_AMPLIFY:
-			_check_optional_positive(block, StoneEffect.KEY_SCALE, context, errors)
-			_check_extra(block, StoneEffect.KEY_EXTRA, context, errors)
-		StoneEffect.OP_BOOST:
-			_check_whole_key(block, StoneEffect.KEY_PERCENT, context, errors)
-			_check_extra(block, StoneEffect.KEY_FLAT, context, errors)
-		StoneEffect.OP_ESCALATE:
-			_check_growth_block(block, context, errors)
-		StoneEffect.OP_CONVERT:
-			_check_convert_block(block, context, errors)
-		StoneEffect.OP_ATTACH:
-			_check_attach_block(block, context, errors)
+		StoneEffect.OP_EMPOWER:
+			_check_empower(block, primary, context, errors)
+		StoneEffect.OP_RIDE:
+			_check_payload_block(block, context, errors)
 		StoneEffect.OP_ECHO:
 			_check_echo_block(block, context, errors)
 
 
-static func _check_trigger(block: Dictionary, context: String, errors: Array[String]) -> void:
+# The two roles state an empower differently on purpose: the primary block names the multiplier it
+# applies, a support block the share it adds. Naming the other role's key is an error, because it
+# would be a number the compiler never reads.
+static func _check_empower(
+	block: Dictionary, primary: bool, context: String, errors: Array[String]
+) -> void:
+	var key: String = StoneEffect.KEY_SCALE if primary else StoneEffect.KEY_PERCENT
+	var other: String = StoneEffect.KEY_PERCENT if primary else StoneEffect.KEY_SCALE
+	if block.has(other):
+		errors.append("%s: an %s block is sized by '%s', not '%s'" % [
+			context, "primary" if primary else "support", key, other
+		])
+	if not block.has(key):
+		errors.append("%s: an empower stone has to name '%s'" % [context, key])
+		return
+	var amount: float = ModifierKeys.number(block[key], NAN)
+	if is_nan(amount) or amount <= 0.0:
+		errors.append("%s: '%s' must be greater than 0 (found '%s')" % [
+			context, key, str(block[key])
+		])
+
+
+static func _check_echo_block(block: Dictionary, context: String, errors: Array[String]) -> void:
+	if not block.has(StoneEffect.KEY_TWICE_PERCENT):
+		errors.append("%s: an echo stone has to name '%s'" % [
+			context, StoneEffect.KEY_TWICE_PERCENT
+		])
+		return
+	_check_positive_count(block, StoneEffect.KEY_TWICE_PERCENT, context, errors)
+	if block.has(StoneEffect.KEY_CAP_PERCENT):
+		_check_positive_count(block, StoneEffect.KEY_CAP_PERCENT, context, errors)
+
+
+# The payload a mechanic or a rider names: an action with an amount, or a growth with a step and a
+# ceiling. Every payload is checked against the same rules, so a mechanic and a rider cannot drift.
+static func _check_payload_block(
+	block: Dictionary, context: String, errors: Array[String]
+) -> void:
+	if not block.has(StoneEffect.KEY_ACTION):
+		errors.append("%s: missing 'action' (expected one of: %s)" % [
+			context, ", ".join(StoneEffect.ACTIONS)
+		])
+		return
+	_check_payload(block, StoneEffect.KEY_ACTION, context, errors)
+	_check_side(block, context, errors)
+	var action: String = str(block[StoneEffect.KEY_ACTION]).strip_edges().to_lower()
+	if not GROWTH_ACTIONS.has(action):
+		_check_positive_count(block, StoneEffect.KEY_AMOUNT, context, errors)
+		return
+	_check_positive_count(block, StoneEffect.KEY_STEP, context, errors)
+	_check_positive_count(block, StoneEffect.KEY_CAP, context, errors)
+	if not block.has(StoneEffect.KEY_STAT):
+		return
+	var stat: String = str(block[StoneEffect.KEY_STAT]).strip_edges()
+	if not StoneEffect.is_stat(stat):
+		errors.append("%s: unknown stat '%s' (expected a modifier key, '%s' or '%s')" % [
+			context, stat, StoneEffect.STAT_PRIMARY, StoneEffect.STAT_MAX_HP
+		])
+
+
+static func _check_side(block: Dictionary, context: String, errors: Array[String]) -> void:
+	if not block.has(StoneEffect.KEY_SIDE):
+		return
+	var side: String = str(block[StoneEffect.KEY_SIDE]).strip_edges().to_lower()
+	if ItemDefinition.SCOPES.has(side):
+		return
+	errors.append("%s: unknown side '%s' (expected one of: %s)" % [
+		context, side, ", ".join(ItemDefinition.SCOPES)
+	])
+
+
+static func _check_trigger(
+	block: Dictionary, context: String, errors: Array[String], required: bool = false
+) -> void:
 	if not block.has(StoneEffect.KEY_TRIGGER):
+		if required:
+			errors.append("%s: missing 'trigger' (expected one of: %s)" % [
+				context, ", ".join(StoneEffect.TRIGGERS)
+			])
 		return
 	var trigger: String = str(block[StoneEffect.KEY_TRIGGER]).strip_edges().to_lower()
 	if not StoneEffect.is_trigger(trigger):
@@ -164,51 +288,17 @@ static func _check_chance(block: Dictionary, context: String, errors: Array[Stri
 		])
 
 
-static func _check_growth_block(block: Dictionary, context: String, errors: Array[String]) -> void:
-	_check_whole_key(block, StoneEffect.KEY_STEP, context, errors)
-	_check_optional_positive(block, StoneEffect.KEY_CAP_SCALE, context, errors)
-	if not block.has(StoneEffect.KEY_STAT):
+static func _check_positive_count(
+	block: Dictionary, key: String, context: String, errors: Array[String]
+) -> void:
+	if not block.has(key):
+		errors.append("%s: missing '%s'" % [context, key])
 		return
-	var stat: String = str(block[StoneEffect.KEY_STAT]).strip_edges()
-	if not StoneEffect.is_stat(stat):
-		errors.append("%s: unknown stat '%s' (expected a modifier key or '%s')" % [
-			context, stat, StoneEffect.STAT_PRIMARY
-		])
-
-
-static func _check_convert_block(block: Dictionary, context: String, errors: Array[String]) -> void:
-	if not block.has(StoneEffect.KEY_TO):
-		errors.append("%s: a convert stone has to name 'to' (expected one of: %s)" % [
-			context, ", ".join(StoneEffect.ACTIONS)
-		])
+	if not _is_whole(block[key]):
+		errors.append("%s: '%s' must be a whole number (found '%s')" % [context, key, str(block[key])])
 		return
-	_check_payload(block, StoneEffect.KEY_TO, context, errors)
-	_check_optional_positive(block, StoneEffect.KEY_POWER_MULTIPLIER, context, errors)
-
-
-static func _check_attach_block(block: Dictionary, context: String, errors: Array[String]) -> void:
-	if not block.has(StoneEffect.KEY_ACTION):
-		errors.append("%s: an attach stone has to name 'action' (expected one of: %s)" % [
-			context, ", ".join(StoneEffect.ACTIONS)
-		])
-		return
-	_check_payload(block, StoneEffect.KEY_ACTION, context, errors)
-	_check_whole_key(block, StoneEffect.KEY_AMOUNT, context, errors)
-
-
-static func _check_echo_block(block: Dictionary, context: String, errors: Array[String]) -> void:
-	_check_whole_key(block, StoneEffect.KEY_PROC_CHANCE, context, errors)
-	_check_whole_key(block, StoneEffect.KEY_CAP_PERCENT, context, errors)
-	var raw: Variant = block.get(StoneEffect.KEY_GRANT, null)
-	if raw == null:
-		return
-	if not (raw is Dictionary):
-		errors.append("%s: 'grant' must be an object" % context)
-		return
-	var grant: Dictionary = raw
-	_check_trigger(grant, "%s grant" % context, errors)
-	_check_chance(grant, "%s grant" % context, errors)
-	_check_growth_block(grant, "%s grant" % context, errors)
+	if ModifierKeys.count(block[key]) < 1:
+		errors.append("%s: '%s' must be at least 1 (found '%s')" % [context, key, str(block[key])])
 
 
 # One payload's action has to be something `StoneRunner` can apply, and a status payload has to name
@@ -233,35 +323,6 @@ static func _check_payload(
 	errors.append("%s: unknown status_id '%s' (expected one of: %s)" % [
 		context, status_id, ", ".join(known)
 	])
-
-
-static func _check_extra(
-	block: Dictionary, key: String, context: String, errors: Array[String]
-) -> void:
-	if not block.has(key):
-		return
-	var raw: Variant = block[key]
-	if not (raw is Dictionary):
-		errors.append("%s: '%s' must be an object of modifier keys" % [context, key])
-		return
-	var extra: Dictionary = raw
-	for raw_modifier: Variant in extra:
-		var modifier_key: String = str(raw_modifier)
-		if ItemDefinition.is_modifier_key(modifier_key):
-			continue
-		errors.append("%s: '%s' names unknown modifier '%s'" % [context, key, modifier_key])
-
-
-static func _check_optional_positive(
-	block: Dictionary, key: String, context: String, errors: Array[String]
-) -> void:
-	if not block.has(key):
-		return
-	var amount: float = ModifierKeys.number(block[key], NAN)
-	if is_nan(amount) or amount <= 0.0:
-		errors.append("%s: '%s' must be greater than 0 (found '%s')" % [
-			context, key, str(block[key])
-		])
 
 
 static func _check_whole_key(block: Dictionary, key: String, context: String, errors: Array[String]) -> void:
@@ -378,8 +439,6 @@ static func _check_shape_row(
 		return
 
 
-# Every declared modifier key, checked against the vocabulary the pipeline reads. Returns how many
-# it found, so an entry that changes nothing is reported once rather than twice.
 static func _check_modifiers(
 	entry: Dictionary,
 	context: String,
@@ -426,8 +485,6 @@ static func _check_amount(
 		warnings.append("%s: '%s' is 0 and changes nothing" % [context, key])
 
 
-# A finished item needs a recipe and a component must not have one, because a component that
-# builds out of something would be indistinguishable from a finished item in the window.
 static func _check_recipes(
 	definitions: Dictionary,
 	errors: Array[String]
@@ -458,8 +515,6 @@ static func _check_recipe_tier(
 		errors.append("items.json '%s': a component must not declare a 'recipe'" % item_id)
 
 
-# One walk per item: a recipe that reaches its own id again can never be built, so the gate
-# refuses it rather than letting the craft button promise something it cannot finish.
 static func _check_cycles(definitions: Dictionary, errors: Array[String]) -> void:
 	for raw_id: Variant in definitions:
 		var item_id: String = str(raw_id)
@@ -528,7 +583,6 @@ static func _check_bag(
 		])
 
 
-# One grant list: every entry has to be a non-empty id the catalogue knows.
 static func _check_grant_list(
 	config: Dictionary,
 	key: String,

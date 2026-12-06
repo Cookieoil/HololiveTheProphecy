@@ -64,6 +64,8 @@ const KEY_ALL_ALLIES: String = "ui.inventory.side.all_allies"
 const SOURCE_ALL_ALLIES: String = "all allies"
 const KEY_ALL_ENEMIES: String = "ui.inventory.side.all_enemies"
 const SOURCE_ALL_ENEMIES: String = "all enemies"
+const KEY_ENEMY_NUMBERS: String = "ui.inventory.side.enemy_numbers"
+const SOURCE_ENEMY_NUMBERS: String = "Enemies: %s"
 const KEY_SLOT_PRIMARY: String = "ui.inventory.socket.slot.primary"
 const SOURCE_SLOT_PRIMARY: String = "Primary"
 const KEY_SLOT_SECONDARY: String = "ui.inventory.socket.slot.secondary"
@@ -74,24 +76,16 @@ const KEY_SOCKET_SECONDARY: String = "ui.inventory.socket.secondary"
 const SOURCE_SOCKET_SECONDARY: String = "Support slot - compounds on this item's mechanic"
 const KEY_SOCKET_FILL: String = "ui.inventory.socket.fill"
 const SOURCE_SOCKET_FILL: String = "Socket the held stone here"
-const KEY_OP_AMPLIFY: String = "ui.inventory.stone.op.amplify"
-const SOURCE_OP_AMPLIFY: String = "Primary: makes this item %d%% stronger."
-const KEY_OP_ESCALATE: String = "ui.inventory.stone.op.escalate"
-const SOURCE_OP_ESCALATE: String = "Primary: %d%% chance to permanently gain more of this item's main stat."
-const KEY_OP_CONVERT: String = "ui.inventory.stone.op.convert"
-const SOURCE_OP_CONVERT: String = "Primary: re-expresses this item's power as %s."
-const KEY_OP_BOOST: String = "ui.inventory.stone.op.boost"
-const SOURCE_OP_BOOST: String = "Support: makes this item's effect %d%% stronger."
-const KEY_OP_ATTACH: String = "ui.inventory.stone.op.attach"
-const SOURCE_OP_ATTACH: String = "Support: also %s whenever this item triggers."
+const KEY_OP_EMPOWER: String = "ui.inventory.stone.op.empower"
+const SOURCE_OP_EMPOWER: String = "makes this item's numbers %d%% bigger"
+const KEY_OP_RIDE: String = "ui.inventory.stone.op.ride"
+const SOURCE_OP_RIDE: String = "also %s when this item triggers"
 const KEY_OP_ECHO: String = "ui.inventory.stone.op.echo"
-const SOURCE_OP_ECHO: String = "Support: adds %d%% proc chance, then %d%% chance to trigger twice."
-const KEY_AS_STATUS: String = "ui.inventory.stone.as.status"
-const SOURCE_AS_STATUS: String = "a round-start status"
-const KEY_AS_HEAL: String = "ui.inventory.stone.as.heal"
-const SOURCE_AS_HEAL: String = "a round-start heal"
-const KEY_AS_SHIELD: String = "ui.inventory.stone.as.shield"
-const SOURCE_AS_SHIELD: String = "round-start Shield"
+const SOURCE_OP_ECHO: String = "adds %d%% chance to trigger twice and raises its cap by %d%%"
+const KEY_OP_ECHO_ONLY: String = "ui.inventory.stone.op.echo_only"
+const SOURCE_OP_ECHO_ONLY: String = "adds %d%% chance to trigger twice"
+const KEY_ROLE_LINE: String = "ui.inventory.stone.role"
+const SOURCE_ROLE_LINE: String = "%s: %s."
 
 #region Public Methods
 ## What one item does *now*: its authored line while every socket is empty, and the composed effect
@@ -101,17 +95,26 @@ static func describe(host: ItemDefinition, stones: Array[ItemDefinition], bank: 
 		return ""
 	if not has_stone(stones):
 		return host.description
+	return describe_effect(host, stones, bank)
+
+
+## What the item resolves to as a sentence, whatever its socket row holds. The authored line is a
+## promise this has to keep, which is exactly what the catalogue's own test compares - so a
+## completed item cannot ship copy its mechanic does not back up.
+static func describe_effect(
+	host: ItemDefinition, stones: Array[ItemDefinition], bank: Dictionary = {}
+) -> String:
+	if host == null:
+		return ""
 	var compiled: CompiledItemEffect = StoneEffect.compile(host, stones)
 	var lines: PackedStringArray = PackedStringArray()
 	var numbers: String = passive_line(compiled.passive, bank)
 	if not numbers.is_empty():
-		lines.append(numbers)
+		lines.append(_scoped_numbers(host, numbers))
 	for effect: Dictionary in compiled.effects:
 		var line: String = effect_line(effect)
 		if not line.is_empty():
 			lines.append(line)
-	if lines.is_empty():
-		return host.description
 	return " ".join(lines)
 
 
@@ -173,19 +176,20 @@ static func payload_clause(payload: Dictionary) -> String:
 			return _growth_clause(payload, amount)
 
 
-## What a stone does in the slot it is aimed at, in this item's own numbers where they exist - so a
-## hover on slot 0 answers "what will this stone do to *this* item", not what the stone does in
-## general.
+## What a stone would do in the slot it is aimed at, shown as the item's whole line with that stone
+## already in it - so a hover on slot 0 answers "what will this item read like once I commit this",
+## not what the stone does in general.
 static func describe_socket(
 	host: ItemDefinition, stone: ItemDefinition, primary: bool, slot: int
 ) -> String:
 	if stone == null:
 		return ""
-	var block: Dictionary = StoneEffect.block_of(stone, primary)
-	var op: String = StoneEffect.op_of(stone, primary)
-	if host != null and (op == StoneEffect.OP_ESCALATE or op == StoneEffect.OP_CONVERT):
-		return effect_line(StoneEffect.effect_from(host, stone, slot, block))
-	return describe_op(stone, primary)
+	if host == null or not host.has_item_effect():
+		return describe_op(stone, primary)
+	var row: Array[ItemDefinition] = []
+	for index: int in slot + 1:
+		row.append(stone if index == slot else null)
+	return describe(host, row)
 #endregion
 
 #region Role Copy
@@ -217,32 +221,14 @@ static func describe_stone(stone: ItemDefinition) -> String:
 
 
 ## One role's operator, as prose sized by the block alone (no host, so the numbers are the stone's
-## own constants rather than a particular item's power).
+## own constants rather than a particular item's).
 static func describe_op(stone: ItemDefinition, primary: bool) -> String:
 	var block: Dictionary = StoneEffect.block_of(stone, primary)
-	match StoneEffect.op_of(stone, primary):
-		StoneEffect.OP_AMPLIFY:
-			return _copy(KEY_OP_AMPLIFY, SOURCE_OP_AMPLIFY) % _grown_percent(ModifierKeys.number(block.get(StoneEffect.KEY_SCALE, 1.0), 1.0))
-		StoneEffect.OP_ESCALATE:
-			return _copy(KEY_OP_ESCALATE, SOURCE_OP_ESCALATE) % ModifierKeys.count(
-				block.get(StoneEffect.KEY_CHANCE, StoneEffect.MAX_CHANCE_PERCENT)
-			)
-		StoneEffect.OP_CONVERT:
-			return _copy(KEY_OP_CONVERT, SOURCE_OP_CONVERT) % _converted_name(block)
-		StoneEffect.OP_BOOST:
-			return _copy(KEY_OP_BOOST, SOURCE_OP_BOOST) % ModifierKeys.count(
-				block.get(StoneEffect.KEY_PERCENT, 0)
-			)
-		StoneEffect.OP_ATTACH:
-			return _copy(KEY_OP_ATTACH, SOURCE_OP_ATTACH) % payload_clause(
-				StoneEffect.payload_from(null, block)
-			)
-		StoneEffect.OP_ECHO:
-			return _copy(KEY_OP_ECHO, SOURCE_OP_ECHO) % [
-				ModifierKeys.count(block.get(StoneEffect.KEY_PROC_CHANCE, 0)),
-				ModifierKeys.count(block.get(StoneEffect.KEY_CHANCE, 0)),
-			]
-	return ""
+	var verb: String = _op_verb(stone, primary, block)
+	if verb.is_empty():
+		return ""
+	var role: int = StoneEffect.SLOT_PRIMARY if primary else StoneEffect.SLOT_PRIMARY + 1
+	return _copy(KEY_ROLE_LINE, SOURCE_ROLE_LINE) % [slot_label(role), verb]
 
 
 ## True when at least one slot holds a stone, which is what decides between an item's authored line
@@ -255,6 +241,14 @@ static func has_stone(stones: Array[ItemDefinition]) -> bool:
 #endregion
 
 #region Private Methods
+# Whose numbers a line is about. The squad is the implicit subject of everything the inventory draws,
+# so only an item that speaks for the other side has to say so.
+static func _scoped_numbers(host: ItemDefinition, numbers: String) -> String:
+	if host.scope != ItemDefinition.SCOPE_ENEMIES:
+		return numbers
+	return _copy(KEY_ENEMY_NUMBERS, SOURCE_ENEMY_NUMBERS) % numbers
+
+
 static func _growth_clause(payload: Dictionary, amount: int) -> String:
 	var stat: String = str(payload.get(StoneEffect.KEY_STAT, ""))
 	var direction: float = ModifierKeys.number(payload.get(StoneEffect.KEY_SIGN, 1.0), 1.0)
@@ -290,17 +284,34 @@ static func _status_name(payload: Dictionary) -> String:
 	return status_id
 
 
-static func _converted_name(block: Dictionary) -> String:
-	var action: String = str(block.get(StoneEffect.KEY_TO, StoneEffect.ACTION_HEAL)).strip_edges()
-	if action == StoneEffect.ACTION_STATUS:
-		return _copy(KEY_AS_STATUS, SOURCE_AS_STATUS)
-	if action == StoneEffect.ACTION_SHIELD:
-		return _copy(KEY_AS_SHIELD, SOURCE_AS_SHIELD)
-	return _copy(KEY_AS_HEAL, SOURCE_AS_HEAL)
+# What one operator does to the host, as the verb a role line ends in.
+static func _op_verb(stone: ItemDefinition, primary: bool, block: Dictionary) -> String:
+	match StoneEffect.op_of(stone, primary):
+		StoneEffect.OP_EMPOWER:
+			return _copy(KEY_OP_EMPOWER, SOURCE_OP_EMPOWER) % _empower_percent(block, primary)
+		StoneEffect.OP_RIDE:
+			return _copy(KEY_OP_RIDE, SOURCE_OP_RIDE) \
+				% payload_clause(StoneEffect.payload_from(null, block))
+		StoneEffect.OP_ECHO:
+			return _echo_verb(block)
+	return ""
 
 
-static func _grown_percent(scale: float) -> int:
+# The percentage an empower states, which the two roles write differently on purpose: the primary
+# slot names the multiplier it applies and a support slot the share it adds.
+static func _empower_percent(block: Dictionary, primary: bool) -> int:
+	if not primary:
+		return ModifierKeys.count(block.get(StoneEffect.KEY_PERCENT, 0))
+	var scale: float = ModifierKeys.number(block.get(StoneEffect.KEY_SCALE, 1.0), 1.0)
 	return roundi((absf(scale) - 1.0) * 100.0)
+
+
+static func _echo_verb(block: Dictionary) -> String:
+	var twice: int = ModifierKeys.count(block.get(StoneEffect.KEY_TWICE_PERCENT, 0))
+	var cap: int = ModifierKeys.count(block.get(StoneEffect.KEY_CAP_PERCENT, 0))
+	if cap <= 0:
+		return _copy(KEY_OP_ECHO_ONLY, SOURCE_OP_ECHO_ONLY) % twice
+	return _copy(KEY_OP_ECHO, SOURCE_OP_ECHO) % [twice, cap]
 
 
 ## The name a stat is written as in a generated line. An unmapped key falls back to the key itself,

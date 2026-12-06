@@ -1,42 +1,33 @@
 class_name StoneEffect
 extends RefCounted
-## The vocabulary a stone speaks, and the compiler that folds one socket row into a
+## The vocabulary a completed item and a stone share, and the compiler that folds the two into one
 ## `CompiledItemEffect`.
 ##
-## A stone authors two roles. `stone_effect.primary` is the operator that lands in slot 0 and
-## *twists* the host item; `stone_effect.secondary` is the operator for every later slot and never
-## replaces the mechanic, it compounds on whatever the row already built.
+## Two authored blocks live in this vocabulary. A completed item authors an `item_effect` - its own
+## mechanic: a trigger, a chance and a payoff - and a stone authors `stone_effect.primary` and
+## `stone_effect.secondary`, the operators it applies to whatever mechanic its host already has.
 ##
-## No operator names an item, and no item names an operator. Every magnitude is derived from the
-## host - `ItemDefinition.power()` and `ItemDefinition.primary_stat()` - so the same stone twists
-## into a different mechanic on each item it lands in, and a new finished item or a new stone
-## composes with every existing pair without an edit here. That is the whole design: the item is
-## the skeleton, the stone is the transform, and the socket row is the program.
+## That ordering is the whole design. A stone never invents a mechanic and never names an item: it
+## reads the mechanic the item already shipped with and rewrites it, so a socket always answers the
+## question "what does *this* item do now". `primary` is the stronger operator (slot 0, the twist)
+## and `secondary` the weaker one (slot 1 and later, the compounding), which is why the same stone
+## is worth more in the primary slot without either block being a special case.
 ##
 ## Pure: `StoneRunner` executes a compiled effect, `StoneText` writes its sentence, and neither
 ## reaches the UI.
 
 #region Constants
-## The primary operators, each a different way of twisting a skeleton.
-## Grow the skeleton's own numbers: the item stays itself, only stronger.
-const OP_AMPLIFY: String = "amplify"
-## Turn one of the skeleton's numbers into a proc that permanently grows it on a trigger.
-const OP_ESCALATE: String = "escalate"
-## Re-express the skeleton's power as a different payload (a round-start heal, Shield or status).
-const OP_CONVERT: String = "convert"
-## The support operators, which land in slot 1 and later and compound on the row.
-## Grow everything the row already built by a percentage, then add a flat number of its own.
-const OP_BOOST: String = "boost"
-## Ride the row's active trigger with a payload of its own.
-const OP_ATTACH: String = "attach"
-## Widen the row's proc chance and cap, and give it a chance to fire twice.
+## Grow everything the host already does: its always-on numbers, and the numbers and caps of its
+## mechanic. The item stays itself, only bigger.
+const OP_EMPOWER: String = "empower"
+## Add a payload of its own to the host's own trigger, so the item keeps doing what it did and
+## starts doing one more thing at the same moment.
+const OP_RIDE: String = "ride"
+## Widen the host's mechanic: a chance to fire twice, and a higher ceiling on anything it grows to.
 const OP_ECHO: String = "echo"
-## The operators each role may use, so the data gate can refuse the other role's vocabulary.
-const PRIMARY_OPS: PackedStringArray = [OP_AMPLIFY, OP_ESCALATE, OP_CONVERT]
-const SUPPORT_OPS: PackedStringArray = [OP_BOOST, OP_ATTACH, OP_ECHO]
-const OPS: PackedStringArray = [OP_AMPLIFY, OP_ESCALATE, OP_CONVERT, OP_BOOST, OP_ATTACH, OP_ECHO]
+const OPS: PackedStringArray = [OP_EMPOWER, OP_RIDE, OP_ECHO]
 ## When a trigger entry may fire. Every one of these is a `HookEvent` the game already announces,
-## so a stone can move an item onto any beat of the turn without a line of new combat code.
+## so a completed item can sit on any beat of the turn without a line of new combat code.
 const TRIGGER_TURN_START: String = "turn_start"
 const TRIGGER_ON_DAMAGE_TAKEN: String = "on_damage_taken"
 const TRIGGER_ON_DAMAGE_DEALT: String = "on_damage_dealt"
@@ -63,10 +54,11 @@ const ACTIONS: PackedStringArray = [
 	ACTION_PERMANENT_MAX_HP,
 ]
 ## The two stats a block can name that are not ordinary modifier keys. `primary` means "whatever
-## this item is about", which is how one stone escalates Damage on one item and Shield on the next.
+## this item is about", which is how one growth block grows Damage on one item and Shield on the
+## next.
 const STAT_PRIMARY: String = "primary"
 const STAT_MAX_HP: String = "max_hp"
-## Slot 0 is the one that twists; every later slot compounds.
+## Slot 0 holds the operator that twists; every later slot compounds.
 const SLOT_PRIMARY: int = 0
 ## The die a percent chance is rolled on, so a percent chance is a percent.
 const MAX_CHANCE_PERCENT: int = 100
@@ -79,32 +71,26 @@ const BANK_SPENT: String = "spent:"
 
 
 #region Authoring Keys
-## The keys an authored block is written with. A block is a small program: which operator, what it
-## lands on, how hard and how often.
+## The keys an authored block is written with. `item_effect` and a stone operator draw from the same
+## set, because they describe the same kind of thing: what fires, how often and what it pays.
 const KEY_OP: String = "op"
 const KEY_SCALE: String = "scale"
-const KEY_EXTRA: String = "extra"
+const KEY_PERCENT: String = "percent"
 const KEY_TRIGGER: String = "trigger"
 const KEY_CHANCE: String = "chance_percent"
 const KEY_STEP: String = "step"
-const KEY_CAP_SCALE: String = "cap_scale"
+const KEY_CAP: String = "cap"
 const KEY_STAT: String = "stat"
-const KEY_TO: String = "to"
 const KEY_STATUS: String = "status_id"
 const KEY_SIDE: String = "side"
-const KEY_POWER_MULTIPLIER: String = "power_multiplier"
-const KEY_PERCENT: String = "percent"
-const KEY_FLAT: String = "flat"
 const KEY_ACTION: String = "action"
 const KEY_AMOUNT: String = "amount"
-const KEY_PROC_CHANCE: String = "proc_chance"
+const KEY_TWICE_PERCENT: String = "twice_percent"
 const KEY_CAP_PERCENT: String = "cap_percent"
-const KEY_GRANT: String = "grant"
 ## The keys a *compiled* entry carries, which `StoneRunner` and `StoneText` read.
 const KEY_PAYLOADS: String = "payloads"
 const KEY_ID: String = "id"
 const KEY_ECHO_CHANCE: String = "echo_chance"
-const KEY_CAP: String = "cap"
 const KEY_SIGN: String = "sign"
 #endregion
 
@@ -125,13 +111,13 @@ static func is_action(action: String) -> bool:
 	return ACTIONS.has(action)
 
 
-## True when `stat` is something a growth block may permanently bank: a modifier key, or one of the
-## two names that are not keys (`primary`, `max_hp`).
+## True when `stat` is something a growth payload may grow: a modifier key, or one of the two names
+## that are not keys (`primary`, `max_hp`).
 static func is_stat(stat: String) -> bool:
 	return stat == STAT_PRIMARY or stat == STAT_MAX_HP or ItemDefinition.is_modifier_key(stat)
 
 
-## The authored block for one role, or an empty dictionary when the stone declares none.
+## The authored operator block for one role, or an empty dictionary when the stone declares none.
 static func block_of(stone: ItemDefinition, primary: bool) -> Dictionary:
 	if stone == null:
 		return {}
@@ -160,29 +146,52 @@ static func stone_at(stones: Array[ItemDefinition], slot: int) -> ItemDefinition
 	if slot < 0 or slot >= stones.size():
 		return null
 	return stones[slot]
+#endregion
 
 #region Compiler
-## Folds a host item and its socket row into one effect. The skeleton goes in first, the primary
-## slot twists it, and every later slot compounds in the order the player filled them.
+## Folds a completed item and its socket row into one effect. The item's own mechanic goes in first,
+## then every socketed stone rewrites it in the order the player filled the slots.
 static func compile(host: ItemDefinition, stones: Array[ItemDefinition]) -> CompiledItemEffect:
 	var compiled: CompiledItemEffect = CompiledItemEffect.new()
 	if host == null:
 		return compiled
 	for raw_key: Variant in host.modifiers:
 		compiled.add_modifier(str(raw_key), ModifierKeys.number(host.modifiers[raw_key]))
+	var mechanic: Dictionary = item_effect_of(host)
+	if not mechanic.is_empty():
+		compiled.effects.append(mechanic)
 	for slot: int in stones.size():
 		var stone: ItemDefinition = stones[slot]
-		if stone == null:
-			continue
-		if slot == SLOT_PRIMARY:
-			_apply_primary(compiled, host, stone, slot)
-			continue
-		_apply_support(compiled, host, stone, slot)
+		if stone != null:
+			_apply(compiled, host, stone, slot)
 	return compiled
 
 
-## The numbers an item actually resolves with once its sockets are read: the skeleton as the row
-## twisted it, plus every permanent number a capped proc has banked so far. `bank` is the owning
+## The compiled entry a completed item's own `item_effect` describes, or an empty dictionary for an
+## item that has no mechanic of its own - which is every fragment.
+static func item_effect_of(host: ItemDefinition) -> Dictionary:
+	if host == null or not host.has_item_effect():
+		return {}
+	return entry_from(host, host.item_effect, "%s@item" % host.item_id)
+
+
+## One authored block turned into a compiled trigger entry. Shared by the item's own mechanic and by
+## every operator that opens an entry of its own, so a block means the same thing wherever it is
+## written.
+static func entry_from(host: ItemDefinition, block: Dictionary, entry_id: String) -> Dictionary:
+	return {
+		KEY_ID: entry_id,
+		KEY_TRIGGER: trigger_of(block),
+		KEY_CHANCE: clampi(
+			ModifierKeys.count(block.get(KEY_CHANCE, MAX_CHANCE_PERCENT)), 1, MAX_CHANCE_PERCENT
+		),
+		KEY_ECHO_CHANCE: 0,
+		KEY_PAYLOADS: [payload_from(host, block)],
+	}
+
+
+## The numbers an item actually resolves with once its sockets are read: its own as the row grew
+## them, plus every permanent number a capped proc has banked so far. `bank` is the owning
 ## `PlacedItem.socket_gain`, so one instance's progress never leaks into another's.
 static func effective_modifiers(
 	host: ItemDefinition, stones: Array[ItemDefinition], bank: Dictionary = {}
@@ -208,61 +217,97 @@ static func banked_modifiers(bank: Dictionary) -> Dictionary:
 	return numbers
 #endregion
 
-#region Twist Operators
-static func _apply_primary(
-	compiled: CompiledItemEffect, host: ItemDefinition, stone: ItemDefinition, slot: int
-) -> void:
-	var block: Dictionary = block_of(stone, true)
-	match op_of(stone, true):
-		OP_AMPLIFY:
-			_amplify(compiled, block)
-		OP_ESCALATE, OP_CONVERT:
-			compiled.effects.append(effect_from(host, stone, slot, block))
+#region Payload Builders
+## The payload an authored block names. A payload is either an action with an amount, or a permanent
+## growth that names the number it grows and the ceiling it stops at.
+static func payload_from(host: ItemDefinition, block: Dictionary) -> Dictionary:
+	var action: String = str(block.get(KEY_ACTION, ACTION_HEAL)).strip_edges().to_lower()
+	if action == ACTION_PERMANENT_STAT or action == ACTION_PERMANENT_MAX_HP:
+		return _growth(host, block, action)
+	var payload: Dictionary = {
+		KEY_ACTION: action,
+		KEY_AMOUNT: maxi(1, ModifierKeys.count(block.get(KEY_AMOUNT, 0))),
+		KEY_SIDE: side_of(block, action),
+	}
+	if action == ACTION_STATUS:
+		payload[KEY_STATUS] = str(block.get(KEY_STATUS, "")).strip_edges()
+	return payload
 
 
-# Grows the skeleton and then adds whatever extra numbers the stone names, so an amplify stone on a
-# defensive item can hand it a little offence - a twist no item-specific table would have written
-# for that pair, and the reason the operator reads the host instead of a lookup.
-static func _amplify(compiled: CompiledItemEffect, block: Dictionary) -> void:
-	var scale: float = ModifierKeys.number(block.get(KEY_SCALE, 1.0), 1.0)
-	compiled.scale_modifiers(scale)
-	var raw: Variant = block.get(KEY_EXTRA, null)
-	if not (raw is Dictionary):
-		return
-	var extra: Dictionary = raw
-	for key: Variant in extra:
-		compiled.add_modifier(str(key), ModifierKeys.number(extra[key]))
+## The stat a growth block grows, resolved against the host. An item that declares no numbers has
+## nothing to be about, so the answer falls back to the first key of the shared vocabulary.
+static func subject_of(host: ItemDefinition, named: String) -> String:
+	if named == STAT_MAX_HP:
+		return STAT_MAX_HP
+	if named != STAT_PRIMARY and ItemDefinition.is_modifier_key(named):
+		return named
+	var primary: String = host.primary_stat() if host != null else ""
+	return primary if not primary.is_empty() else ItemDefinition.modifier_keys()[0]
+
+
+## Which side a payload lands on: what the block says, else the side the payload's own nature
+## implies - a status is a thing you do to the enemy, a heal is a thing you do for the squad.
+static func side_of(block: Dictionary, action: String) -> String:
+	var declared: String = str(block.get(KEY_SIDE, "")).strip_edges().to_lower()
+	if declared == ItemDefinition.SCOPE_ALLIES or declared == ItemDefinition.SCOPE_ENEMIES:
+		return declared
+	return ItemDefinition.SCOPE_ENEMIES if action == ACTION_STATUS else ItemDefinition.SCOPE_ALLIES
+
+
+## True when two payloads pay the same thing to the same side, which is what makes them add up
+## rather than stack up as two clauses.
+static func same_payload(first: Dictionary, second: Dictionary) -> bool:
+	if str(first.get(KEY_ACTION, "")) != str(second.get(KEY_ACTION, "")):
+		return false
+	if str(first.get(KEY_SIDE, "")) != str(second.get(KEY_SIDE, "")):
+		return false
+	return str(first.get(KEY_STATUS, "")) == str(second.get(KEY_STATUS, ""))
 #endregion
 
-
-#region Support Operators
-static func _apply_support(
+#region Private Methods
+static func _apply(
 	compiled: CompiledItemEffect, host: ItemDefinition, stone: ItemDefinition, slot: int
 ) -> void:
-	var block: Dictionary = block_of(stone, false)
-	match op_of(stone, false):
-		OP_BOOST:
-			_boost(compiled, block)
-		OP_ATTACH:
-			_attach(compiled, host, stone, slot, block)
+	var primary: bool = slot == SLOT_PRIMARY
+	var block: Dictionary = block_of(stone, primary)
+	match op_of(stone, primary):
+		OP_EMPOWER:
+			_empower(compiled, block, primary)
+		OP_RIDE:
+			_ride(compiled, host, stone, slot, block)
 		OP_ECHO:
-			_echo(compiled, host, stone, slot, block)
+			_echo(compiled, block)
 
 
-static func _boost(compiled: CompiledItemEffect, block: Dictionary) -> void:
-	var factor: float = 1.0 + float(ModifierKeys.count(block.get(KEY_PERCENT, 0))) / 100.0
+# A growth payload keeps the direction of the number it grows, so an item that reduces something
+# keeps reducing it instead of growing toward the other side.
+static func _growth(host: ItemDefinition, block: Dictionary, action: String) -> Dictionary:
+	var named: String = str(block.get(KEY_STAT, STAT_PRIMARY)).strip_edges()
+	var key: String = subject_of(host, named) if action == ACTION_PERMANENT_STAT else STAT_MAX_HP
+	var direction: float = -1.0 if host != null and host.modifier(key) < 0.0 else 1.0
+	return {
+		KEY_ACTION: ACTION_PERMANENT_STAT if key != STAT_MAX_HP else ACTION_PERMANENT_MAX_HP,
+		KEY_STAT: key,
+		KEY_AMOUNT: maxi(1, ModifierKeys.count(block.get(KEY_STEP, 1))),
+		KEY_CAP: maxi(1, ModifierKeys.count(block.get(KEY_CAP, 1))),
+		KEY_SIGN: direction,
+	}
+#endregion
+
+#region Operators
+# The primary block states its own multiplier; a support block states a percentage, because
+# "stronger" and "a quarter stronger" are how the two slots are written in the data.
+static func _empower(compiled: CompiledItemEffect, block: Dictionary, primary: bool) -> void:
+	var factor: float = ModifierKeys.number(block.get(KEY_SCALE, 1.5), 1.5) if primary \
+		else 1.0 + float(ModifierKeys.count(block.get(KEY_PERCENT, 0))) / 100.0
+	if factor <= 1.0:
+		return
 	compiled.scale_modifiers(factor)
 	for effect: Dictionary in compiled.effects:
 		_scale_effect(effect, factor)
-	var raw: Variant = block.get(KEY_FLAT, null)
-	if not (raw is Dictionary):
-		return
-	var flat: Dictionary = raw
-	for key: Variant in flat:
-		compiled.add_modifier(str(key), ModifierKeys.number(flat[key]))
 
 
-static func _attach(
+static func _ride(
 	compiled: CompiledItemEffect, host: ItemDefinition, stone: ItemDefinition, slot: int,
 	block: Dictionary
 ) -> void:
@@ -270,48 +315,37 @@ static func _attach(
 	if compiled.effects.is_empty():
 		compiled.effects.append({
 			KEY_ID: "%s@%d" % [stone.item_id, slot],
-			KEY_TRIGGER: trigger_of(block),
+			KEY_TRIGGER: TRIGGER_TURN_START,
 			KEY_CHANCE: MAX_CHANCE_PERCENT,
 			KEY_ECHO_CHANCE: 0,
 			KEY_PAYLOADS: [payload],
 		})
 		return
-	CompiledItemEffect.payloads_of(compiled.effects[0]).append(payload)
+	_attach(CompiledItemEffect.payloads_of(compiled.effects[0]), payload)
 
 
-static func _echo(
-	compiled: CompiledItemEffect, host: ItemDefinition, stone: ItemDefinition, slot: int,
-	block: Dictionary
-) -> void:
-	if compiled.effects.is_empty():
-		_grant(compiled, host, stone, slot, block)
+# Two riders that pay the same thing to the same side are one rider with their amounts added, so
+# two Gloom stones read as "apply 3 Gloom" instead of naming the same payload twice on one line.
+static func _attach(payloads: Array, payload: Dictionary) -> void:
+	for raw: Variant in payloads:
+		if not (raw is Dictionary):
+			continue
+		var existing: Dictionary = raw
+		if not same_payload(existing, payload):
+			continue
+		existing[KEY_AMOUNT] = ModifierKeys.count(existing.get(KEY_AMOUNT, 0)) \
+			+ ModifierKeys.count(payload.get(KEY_AMOUNT, 0))
 		return
-	var proc_chance: int = clampi(ModifierKeys.count(block.get(KEY_PROC_CHANCE, 0)), 0, MAX_CHANCE_PERCENT)
-	var echo_chance: int = clampi(ModifierKeys.count(block.get(KEY_CHANCE, 0)), 0, MAX_CHANCE_PERCENT)
+	payloads.append(payload)
+
+
+static func _echo(compiled: CompiledItemEffect, block: Dictionary) -> void:
+	var twice: int = clampi(ModifierKeys.count(block.get(KEY_TWICE_PERCENT, 0)), 0, MAX_CHANCE_PERCENT)
 	var cap_percent: int = maxi(0, ModifierKeys.count(block.get(KEY_CAP_PERCENT, 0)))
 	for effect: Dictionary in compiled.effects:
-		var chance: int = ModifierKeys.count(effect.get(KEY_CHANCE, MAX_CHANCE_PERCENT))
-		effect[KEY_CHANCE] = mini(MAX_CHANCE_PERCENT, chance + proc_chance)
-		var twice: int = ModifierKeys.count(effect.get(KEY_ECHO_CHANCE, 0))
-		effect[KEY_ECHO_CHANCE] = maxi(twice, echo_chance)
+		var already: int = ModifierKeys.count(effect.get(KEY_ECHO_CHANCE, 0))
+		effect[KEY_ECHO_CHANCE] = mini(MAX_CHANCE_PERCENT, already + twice)
 		_raise_caps(effect, cap_percent)
-
-
-# An echo stone with nothing to echo still has to do something: the row had no proc for it to widen,
-# so it becomes one, authored by its own `grant` block.
-static func _grant(
-	compiled: CompiledItemEffect, host: ItemDefinition, stone: ItemDefinition, slot: int,
-	block: Dictionary
-) -> void:
-	var raw: Variant = block.get(KEY_GRANT, null)
-	if not (raw is Dictionary):
-		return
-	var grant: Dictionary = raw
-	if not grant.has(KEY_OP):
-		var stamped: Dictionary = grant.duplicate()
-		stamped[KEY_OP] = OP_ESCALATE
-		grant = stamped
-	compiled.effects.append(effect_from(host, stone, slot, grant))
 
 
 static func _scale_effect(effect: Dictionary, factor: float) -> void:
@@ -338,82 +372,4 @@ static func _raise_caps(effect: Dictionary, percent: int) -> void:
 			continue
 		var cap: int = ModifierKeys.count(payload[KEY_CAP])
 		payload[KEY_CAP] = maxi(cap, roundi(CompiledItemEffect.scaled(cap, factor)))
-#endregion
-
-
-#region Payload Builders
-## One authored block turned into a compiled trigger entry. Every operator shares this, so a block
-## means the same thing wherever it is written - including inside an echo stone's `grant`.
-static func effect_from(
-	host: ItemDefinition, stone: ItemDefinition, slot: int, block: Dictionary
-) -> Dictionary:
-	var op: String = str(block.get(KEY_OP, OP_ESCALATE)).strip_edges().to_lower()
-	var payload: Dictionary = payload_from(host, block) if op == OP_CONVERT else _growth(host, block)
-	return {
-		KEY_ID: "%s@%d" % [stone.item_id, slot],
-		KEY_TRIGGER: trigger_of(block),
-		KEY_CHANCE: clampi(
-			ModifierKeys.count(block.get(KEY_CHANCE, MAX_CHANCE_PERCENT)), 1, MAX_CHANCE_PERCENT
-		),
-		KEY_ECHO_CHANCE: 0,
-		KEY_PAYLOADS: [payload],
-	}
-
-
-## The payload a `convert` or an `attach` block names. A `convert` sizes itself from the host's
-## power, so the same block pays out more on a bigger item; an `attach` that names its own `amount`
-## keeps it, because a support stone's rider is a constant the author chose.
-static func payload_from(host: ItemDefinition, block: Dictionary) -> Dictionary:
-	var action: String = str(
-		block.get(KEY_TO, block.get(KEY_ACTION, ACTION_HEAL))
-	).strip_edges().to_lower()
-	var power: int = host.power() if host != null else 1
-	var declared: int = ModifierKeys.count(block.get(KEY_AMOUNT, 0))
-	var derived: int = maxi(1, ceili(
-		power * ModifierKeys.number(block.get(KEY_POWER_MULTIPLIER, 1.0), 1.0)
-	))
-	var payload: Dictionary = {
-		KEY_ACTION: action,
-		KEY_AMOUNT: declared if declared > 0 else derived,
-		KEY_SIDE: side_of(block, action),
-	}
-	if action == ACTION_STATUS:
-		payload[KEY_STATUS] = str(block.get(KEY_STATUS, "")).strip_edges()
-	return payload
-
-
-# The payload an `escalate` block names: a proc that permanently grows one of the host's numbers,
-# carrying the host's own direction so a stat that reduces something keeps reducing it.
-static func _growth(host: ItemDefinition, block: Dictionary) -> Dictionary:
-	var named: String = str(block.get(KEY_STAT, STAT_PRIMARY)).strip_edges()
-	var key: String = subject_of(host, named)
-	return {
-		KEY_ACTION: ACTION_PERMANENT_MAX_HP if key == STAT_MAX_HP else ACTION_PERMANENT_STAT,
-		KEY_STAT: key,
-		KEY_AMOUNT: maxi(1, ModifierKeys.count(block.get(KEY_STEP, 1))),
-		KEY_CAP: maxi(1, ceili(host.power() * ModifierKeys.number(block.get(KEY_CAP_SCALE, 2.0), 2.0))),
-		KEY_SIGN: -1.0 if host.modifier(key) < 0.0 else 1.0,
-	}
-
-
-## The stat a growth block grows, resolved against the host. An item that declares no numbers has
-## nothing to grow from, so the answer falls back to the first key of the shared vocabulary.
-static func subject_of(host: ItemDefinition, named: String) -> String:
-	if named == STAT_MAX_HP:
-		return STAT_MAX_HP
-	if named != STAT_PRIMARY and ItemDefinition.is_modifier_key(named):
-		return named
-	var primary: String = host.primary_stat()
-	return primary if not primary.is_empty() else ItemDefinition.modifier_keys()[0]
-
-
-## Which side a payload lands on: what the block says, else the side the payload's own nature
-## implies - a status is a thing you do to the enemy, a heal is a thing you do for the squad.
-static func side_of(block: Dictionary, action: String) -> String:
-	var declared: String = str(block.get(KEY_SIDE, "")).strip_edges().to_lower()
-	if declared == ItemDefinition.SCOPE_ALLIES or declared == ItemDefinition.SCOPE_ENEMIES:
-		return declared
-	return ItemDefinition.SCOPE_ENEMIES if action == ACTION_STATUS else ItemDefinition.SCOPE_ALLIES
-#endregion
-
 #endregion

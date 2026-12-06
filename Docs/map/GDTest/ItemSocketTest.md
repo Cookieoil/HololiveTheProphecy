@@ -1,51 +1,53 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/ItemSocketTest.gd` — `class_name ItemSocketTest` extends `GdUnitTestSuite`
 
-`495` lines · [back to the map](../../CODEBASE_MAP.md)
+`557` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the compositional socket system in `Core/Inventory/`: a finished item is a skeleton, a stone is an operator on it, and the socket row is the program the t…
 
-Sections: Fixtures · Helpers · Slots · Socketing · Twists · Support · What a socketed stone does in combat
+Sections: Fixtures · Helpers · Slots · Socketing · Mechanics · Support · What a completed item does in combat
 
 Public API:
-- L180-185 `test_a_finished_item_offers_the_slots_it_declares() -> void`
-- L188-194 `test_a_placed_item_carries_the_slots_its_definition_declares() -> void`
-- L197-206 `test_a_crafted_item_arrives_with_its_slots_open() -> void`
-- L210-219 `test_socketing_a_stone_takes_it_out_of_the_tray() -> void`
-- L222-229 `test_a_socketed_stone_is_not_a_free_component() -> void`
-- L232-239 `test_a_socketed_stone_cannot_be_moved_or_stashed_on_its_own() -> void`
-- L242-252 `test_taking_a_stone_back_returns_it_to_the_tray() -> void`
-- L255-265 `test_a_full_socket_row_refuses_another_stone() -> void`
-- L268-276 `test_crafting_hands_back_the_stones_a_component_was_carrying() -> void`
-- L283-289 `test_a_primary_stone_grows_the_items_own_numbers() -> void` — The point of the primary slot: the stone twists the item instead of replacing it. A blade's six damage becomes nine, and the operator never learns the word "bla…
-- L294-306 `test_the_same_stone_twists_two_items_differently() -> void` — The same stone, the same operator, a different item - and a different mechanic out the other end. That is the property an item-keyed table could never have: the…
-- L311-320 `test_a_convert_stone_sizes_its_payload_from_the_host() -> void` — A convert stone turns the skeleton's weight into its own payload, so a heavier item converts into more of it: six damage of blade is six healing, five points of…
-- L327-333 `test_a_support_stone_compounds_on_the_primary() -> void` — A support stone compounds: it grows what the row already built and then adds its own flat number, which is why socketing order is a build decision rather than a…
-- L336-345 `test_three_stones_stack_in_socket_order() -> void`
-- L350-362 `test_a_support_stone_rides_the_primary_mechanic() -> void` — A rider rides: the regen stone in a later slot does not start a mechanic of its own, it lands on the proc the primary slot already installed.
-- L367-380 `test_a_support_stone_alone_opens_its_own_round_start_line() -> void` — With nothing to ride, a support stone still has to do something: it opens the row's own round-start line instead of vanishing.
-- L385-401 `test_an_echo_stone_widens_the_rows_proc_and_its_cap() -> void` — An echo stone widens the proc it lands on and doubles down on it: the cap grows, and the same roll gets a second chance to fire.
-- L406-413 `test_a_convert_stone_heals_every_ally_at_round_start() -> void`
-- L416-421 `test_a_convert_stone_puts_its_status_on_the_side_it_names() -> void`
-- L426-440 `test_a_growth_proc_banks_a_permanent_stat_up_to_its_cap() -> void` — A growth proc turns hits into a permanent number, banked on the instance so the rebuild every bag change causes cannot eat it - and capped, so one item cannot g…
-- L446-452 `test_a_growth_proc_on_max_hp_raises_the_unit_that_took_the_hit() -> void` — The same proc can grow a unit instead of a stat: `max_hp` is the one entry that lands on the board, because a hit that grows a stat the item owns and a hit that…
-- L457-466 `test_an_echo_proc_pays_out_twice_on_one_hit() -> void` — Two procs on one row are one proc plus an echo: the same roll fires twice, so one hit pays out twice as much. That is the support-slot payoff a "smaller bonus"…
-- L471-481 `test_a_proc_fires_only_on_the_beat_its_trigger_names() -> void` — The trigger vocabulary is what a stone picks its beat from: the same growth block that fires on a wave start stays silent when the turn starts, with no branch a…
-- L486-493 `test_a_banked_number_reaches_the_squad_totals() -> void` — A permanent number a proc banked is a number the item resolves with, so the squad strip and the damage the board actually deals cannot disagree.
+- L222-227 `test_a_finished_item_offers_the_slots_it_declares() -> void`
+- L230-236 `test_a_placed_item_carries_the_slots_its_definition_declares() -> void`
+- L239-248 `test_a_crafted_item_arrives_with_its_slots_open() -> void`
+- L252-261 `test_socketing_a_stone_takes_it_out_of_the_tray() -> void`
+- L264-271 `test_a_socketed_stone_is_not_a_free_component() -> void`
+- L274-281 `test_a_socketed_stone_cannot_be_moved_or_stashed_on_its_own() -> void`
+- L284-294 `test_taking_a_stone_back_returns_it_to_the_tray() -> void`
+- L297-307 `test_a_full_socket_row_refuses_another_stone() -> void`
+- L310-318 `test_crafting_hands_back_the_stones_a_component_was_carrying() -> void`
+- L325-339 `test_a_primary_stone_grows_the_items_own_numbers() -> void` — The point of the primary slot: the stone rewrites the mechanic the item already had, so a blade's four damage becomes six and its climb gets steeper, and the op…
+- L344-356 `test_the_same_stone_rewrites_two_items_differently() -> void` — The same stone, the same operator, a different item - and a different mechanic out the other end, because the mechanism it found there was a different one.
+- L361-375 `test_a_ride_stone_lands_on_the_items_own_trigger() -> void` — A rider does not open a second mechanic: it lands on the trigger the item already owned, which is the property that makes a socket read as a change to the item.
+- L380-393 `test_a_ride_stone_alone_opens_its_own_line() -> void` — An item with no mechanic of its own leaves the rider nowhere to land, so the rider opens the row's own round-start line instead of vanishing.
+- L398-413 `test_two_riders_of_one_kind_add_up() -> void` — Two riders that pay the same thing are one clause with their amounts added, so a second Gloom stone deepens the debuff instead of naming it twice.
+- L420-426 `test_a_support_stone_compounds_on_the_primary() -> void` — A support stone compounds on whatever the row already built, which is why socketing order is a build decision rather than a cosmetic one: the blade's grown six…
+- L429-438 `test_three_stones_stack_in_socket_order() -> void`
+- L443-463 `test_an_echo_stone_widens_the_rows_ceiling_and_its_second_roll() -> void` — An echo stone widens the mechanic it lands on and doubles down on it: the ceiling grows, and the same roll gets a second chance to fire.
+- L470-477 `test_a_completed_item_reacts_on_its_own_beat() -> void` — A completed item's mechanic runs through the same pipeline with no stone in it at all: the choir's round-start heal is the reason a player buys the choir.
+- L482-489 `test_a_rider_pays_out_on_the_items_own_beat() -> void` — A rider pays out on the beat its host owns: the choir's heal and the stone's Gloom both land at round start, because the stone moved nothing.
+- L494-506 `test_a_growth_mechanic_banks_a_permanent_stat_up_to_its_cap() -> void` — A growth mechanic turns the beat into a permanent number, banked on the instance so the rebuild every bag change causes cannot eat it - and capped, so one item…
+- L511-517 `test_a_growth_mechanic_on_max_hp_raises_the_unit_that_took_the_hit() -> void` — `max_hp` is the one growth that lands on the board instead of on the item, because a hit that grows a number the item owns and a hit that grows the ally that to…
+- L522-530 `test_an_echo_stone_pays_the_mechanic_out_twice_on_one_beat() -> void` — An echo stone makes the mechanic fire twice on one roll, which is the payoff a support slot has to deliver: the blade's climb gains two on the one card instead…
+- L535-544 `test_a_mechanic_fires_only_on_the_beat_its_item_names() -> void` — The beat is the item's, not the stone's: a mechanic that grew on a wave start stays silent when the turn starts, with no branch anywhere for either case.
+- L549-555 `test_a_banked_number_reaches_the_squad_totals() -> void` — A permanent number a mechanic banked is a number the item resolves with, so the squad strip and the damage the board actually deals cannot disagree.
 
 Private:
-- L13-83 `_catalogue`
-- L86-90 `_stone`
-- L93-94 `_def`
-- L97-98 `_bag`
-- L102-103 `_host`
-- L106-110 `_socket`
-- L113-118 `_numbers`
-- L121-122 `_amount`
-- L125-132 `_unit`
-- L136-145 `_board`
-- L149-156 `_board_with`
-- L161-175 `_heal_of`
+- L14-19 `_catalogue`
+- L22-89 `_equipment`
+- L92-125 `_stones`
+- L128-132 `_stone`
+- L135-136 `_def`
+- L139-140 `_bag`
+- L144-145 `_host`
+- L148-152 `_socket`
+- L155-160 `_numbers`
+- L163-164 `_amount`
+- L167-174 `_unit`
+- L178-187 `_board`
+- L191-198 `_board_with`
+- L203-217 `_heal_of`
 
 Uses: CombatModifier, CompiledItemEffect, GameState, GridInventory, HookEvent, HookPipeline, ItemDefinition, ItemModifier, ModifierKeys, PlacedItem, StoneEffect, Unit, UnitData
 Used by: —

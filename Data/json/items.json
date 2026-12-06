@@ -1,6 +1,6 @@
 {
 	"whetstone": {
-		"display_name": "item 1",
+		"display_name": "Whetstone",
 		"description": "+1 Damage.",
 		"tier": "component",
 		"cost": 300,
@@ -8,7 +8,7 @@
 		"damage_dealt_flat": 1
 	},
 	"buckler": {
-		"display_name": "item 2",
+		"display_name": "Buckler",
 		"description": "+1 Shield.",
 		"tier": "component",
 		"cost": 300,
@@ -16,7 +16,7 @@
 		"shield_flat": 1
 	},
 	"salve": {
-		"display_name": "item 3",
+		"display_name": "Salve",
 		"description": "+1 Healing.",
 		"tier": "component",
 		"cost": 300,
@@ -24,7 +24,7 @@
 		"heal_flat": 1
 	},
 	"banner": {
-		"display_name": "item 4",
+		"display_name": "Banner",
 		"description": "+2 Damage.",
 		"tier": "component",
 		"cost": 450,
@@ -32,7 +32,7 @@
 		"damage_dealt_flat": 2
 	},
 	"warding_clasp": {
-		"display_name": "item 5",
+		"display_name": "Warding Clasp",
 		"description": "-1 Damage taken.",
 		"tier": "component",
 		"cost": 450,
@@ -40,46 +40,72 @@
 		"damage_taken_flat": -1
 	},
 	"warblade": {
-		"display_name": "item 6",
-		"description": "+6 Damage.",
+		"display_name": "Warblade",
+		"description": "+4 Damage. After you play a card, permanently gain +1 Damage (up to +8).",
 		"tier": "finished",
 		"cost": 700,
 		"shape": ["XX", "X.", ".X"],
 		"recipe": ["whetstone", "whetstone", "banner"],
 		"stone_slots": 3,
-		"damage_dealt_flat": 6
+		"damage_dealt_flat": 4,
+		"item_effect": {
+			"trigger": "card_played",
+			"action": "permanent_stat",
+			"stat": "primary",
+			"step": 1,
+			"cap": 8
+		}
 	},
 	"bulwark": {
-		"display_name": "item 7",
-		"description": "+3 Shield, -2 Damage taken.",
+		"display_name": "Bulwark",
+		"description": "-1 Damage taken, +2 Shield. When an ally takes damage, give all allies 2 Shield.",
 		"tier": "finished",
 		"cost": 700,
 		"shape": ["XX", "XX"],
 		"recipe": ["buckler", "buckler", "warding_clasp"],
 		"stone_slots": 3,
-		"shield_flat": 3,
-		"damage_taken_flat": -2
+		"shield_flat": 2,
+		"damage_taken_flat": -1,
+		"item_effect": {
+			"trigger": "on_damage_taken",
+			"action": "shield",
+			"amount": 2,
+			"side": "allies"
+		}
 	},
 	"choir": {
-		"display_name": "item 8",
-		"description": "+5 Healing.",
+		"display_name": "Choir",
+		"description": "+3 Healing. Heal all allies for 3 at round start.",
 		"tier": "finished",
 		"cost": 650,
 		"shape": ["XXX", ".X."],
-		"recipe": ["salve", "salve", "banner"],
+		"recipe": ["salve", "salve", "salve"],
 		"stone_slots": 3,
-		"heal_flat": 5
+		"heal_flat": 3,
+		"item_effect": {
+			"trigger": "turn_start",
+			"action": "heal",
+			"amount": 3,
+			"side": "allies"
+		}
 	},
 	"hollow_idol": {
-		"display_name": "item 9",
-		"description": "Enemies deal 2 less damage.",
+		"display_name": "Hollow Idol",
+		"description": "Enemies: -2 Damage. When an ally deals damage, apply 1 Gloom to all enemies.",
 		"tier": "finished",
 		"cost": 900,
 		"scope": "enemies",
 		"shape": ["XX", "XX"],
-		"recipe": ["banner", "whetstone", "buckler"],
+		"recipe": ["banner", "whetstone", "whetstone"],
 		"stone_slots": 3,
-		"damage_dealt_flat": -2
+		"damage_dealt_flat": -2,
+		"item_effect": {
+			"trigger": "on_damage_dealt",
+			"action": "status",
+			"status_id": "gloom",
+			"amount": 1,
+			"side": "enemies"
+		}
 	},
 	"damage_stone": {
 		"display_name": "Damage Stone",
@@ -89,8 +115,8 @@
 		"shape": ["X"],
 		"damage_dealt_flat": 1,
 		"stone_effect": {
-			"primary": {"op": "amplify", "scale": 1.5},
-			"secondary": {"op": "boost", "percent": 25, "flat": {"damage_dealt_flat": 1}}
+			"primary": {"op": "empower", "scale": 1.5},
+			"secondary": {"op": "empower", "percent": 25}
 		}
 	},
 	"regen_stone": {
@@ -101,11 +127,8 @@
 		"shape": ["X"],
 		"heal_flat": 1,
 		"stone_effect": {
-			"primary": {
-				"op": "convert", "to": "heal", "side": "allies",
-				"power_multiplier": 1, "trigger": "turn_start"
-			},
-			"secondary": {"op": "attach", "action": "heal", "amount": 2, "side": "allies"}
+			"primary": {"op": "ride", "action": "heal", "amount": 3, "side": "allies"},
+			"secondary": {"op": "ride", "action": "heal", "amount": 1, "side": "allies"}
 		}
 	},
 	"gloom_stone": {
@@ -117,12 +140,10 @@
 		"damage_dealt_flat": 1,
 		"stone_effect": {
 			"primary": {
-				"op": "convert", "to": "status", "status_id": "gloom", "side": "enemies",
-				"power_multiplier": 0.5, "trigger": "turn_start"
+				"op": "ride", "action": "status", "status_id": "gloom", "amount": 2, "side": "enemies"
 			},
 			"secondary": {
-				"op": "attach", "action": "status", "status_id": "gloom", "amount": 1,
-				"side": "enemies"
+				"op": "ride", "action": "status", "status_id": "gloom", "amount": 1, "side": "enemies"
 			}
 		}
 	},
@@ -134,17 +155,8 @@
 		"shape": ["X"],
 		"damage_dealt_flat": 1,
 		"stone_effect": {
-			"primary": {
-				"op": "escalate", "trigger": "on_damage_taken", "chance_percent": 15,
-				"step": 2, "cap_scale": 2, "stat": "primary"
-			},
-			"secondary": {
-				"op": "echo", "chance_percent": 35, "proc_chance": 10, "cap_percent": 50,
-				"grant": {
-					"trigger": "on_damage_taken", "chance_percent": 10, "step": 1,
-					"cap_scale": 1.5, "stat": "primary"
-				}
-			}
+			"primary": {"op": "echo", "twice_percent": 50, "cap_percent": 50},
+			"secondary": {"op": "echo", "twice_percent": 25, "cap_percent": 25}
 		}
 	}
 }

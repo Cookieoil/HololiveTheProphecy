@@ -673,8 +673,9 @@ func test_the_panel_rewrites_a_socketed_items_line() -> void:
 	assert_object(words).is_not_null()
 	if words == null:
 		return
-	assert_str(words.text).contains("+9 Damage")
-	assert_bool(words.text.contains("+6 Damage")).is_false()
+	assert_str(words.text).contains("+6 Damage")
+	assert_str(words.text).contains("permanently gain +2 Damage (up to +12)")
+	assert_bool(words.text.contains("(up to +8)")).is_false()
 
 ## The carried piece travels to the spot it is heading for instead of being written there. The frame
 ## the pointer lands on a far cell it is still where it was - the glide has begun, not finished - and

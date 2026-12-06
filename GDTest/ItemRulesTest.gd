@@ -2,7 +2,8 @@ class_name ItemRulesTest
 extends GdUnitTestSuite
 ## Locks every rule the game-data gate enforces on `items.json` and on the bag `config.json`
 ## declares (Tools/ItemRules.gd): the shape an author draws, the recipe that has to be payable, the
-## modifier vocabulary the pipeline actually reads, and the grant a run starts with.
+## modifier vocabulary the pipeline actually reads, the line between a fragment and a completed item,
+## and the grant a run starts with.
 
 func _entry(overrides: Dictionary = {}) -> Dictionary:
 	var entry: Dictionary = {
@@ -15,6 +16,37 @@ func _entry(overrides: Dictionary = {}) -> Dictionary:
 	for key: Variant in overrides:
 		entry[key] = overrides[key]
 	return entry
+
+
+func _finished(overrides: Dictionary = {}) -> Dictionary:
+	var entry: Dictionary = _entry({
+		"display_name": "Blade",
+		"tier": ItemDefinition.TIER_FINISHED,
+		"recipe": ["shard"],
+		"stone_slots": 3,
+		"item_effect": {"trigger": "turn_start", "action": "heal", "amount": 2, "side": "allies"},
+	})
+	for key: Variant in overrides:
+		entry[key] = overrides[key]
+	return entry
+
+
+func _stone(blocks: Dictionary) -> Dictionary:
+	return _entry({
+		"display_name": "Stone",
+		"tier": ItemDefinition.TIER_STONE,
+		"stone_effect": blocks,
+	})
+
+
+# One finished item beside the fragment its recipe eats, so a case can assert what it meant to
+# assert instead of tripping over an unpaid recipe on the way.
+func _with_shard(entry: Dictionary) -> Dictionary:
+	return {"shard": _entry(), "x": entry}
+
+
+func _effect(block: Dictionary) -> Dictionary:
+	return _with_shard(_finished({"item_effect": block}))
 
 
 func _errors(definitions: Dictionary, config: Dictionary = {}) -> String:
@@ -73,9 +105,82 @@ func test_a_component_must_not_declare_a_recipe() -> void:
 
 
 func test_a_finished_item_needs_a_recipe() -> void:
-	assert_str(_errors({"x": _entry({"tier": "finished"})})).contains(
+	assert_str(_errors(_with_shard(_finished({"recipe": []})))).contains(
 		"a finished item needs a non-empty 'recipe'"
 	)
+
+
+func test_a_finished_item_needs_a_mechanic_of_its_own() -> void:
+	var entry: Dictionary = _finished()
+	entry.erase("item_effect")
+	assert_str(_errors(_with_shard(entry))).contains("a finished item must declare 'item_effect'")
+
+
+func test_a_fragment_may_not_declare_a_mechanic() -> void:
+	var entry: Dictionary = _entry({
+		"item_effect": {"trigger": "turn_start", "action": "heal", "amount": 2},
+	})
+	assert_str(_errors({"x": entry})).contains("only a finished item may declare 'item_effect'")
+
+
+func test_a_fragment_may_not_offer_a_socket() -> void:
+	var entry: Dictionary = _entry({"stone_slots": 1})
+	assert_str(_errors({"x": entry})).contains("only a finished item may offer a stone slot")
+
+
+func test_a_mechanic_key_the_engine_never_reads_is_an_error() -> void:
+	assert_str(_errors(_effect({
+		"trigger": "turn_start", "action": "heal", "amount": 2, "when": "sometimes",
+	}))).contains("unknown key 'when'")
+
+
+func test_a_mechanic_must_name_its_beat() -> void:
+	assert_str(_errors(_effect({"action": "heal", "amount": 2}))).contains("missing 'trigger'")
+
+
+func test_a_mechanic_must_name_a_beat_the_game_announces() -> void:
+	assert_str(_errors(_effect({
+		"trigger": "on_sneeze", "action": "heal", "amount": 2,
+	}))).contains("unknown trigger 'on_sneeze'")
+
+
+func test_a_mechanic_that_pays_out_needs_an_amount() -> void:
+	assert_str(_errors(_effect({"trigger": "turn_start", "action": "heal"}))).contains(
+		"missing 'amount'"
+	)
+
+
+func test_a_mechanic_that_grows_needs_its_step_and_its_ceiling() -> void:
+	assert_str(_errors(_effect({
+		"trigger": "card_played", "action": "permanent_stat", "step": 1,
+	}))).contains("missing 'cap'")
+	assert_str(_errors(_effect({
+		"trigger": "card_played", "action": "permanent_stat", "cap": 4,
+	}))).contains("missing 'step'")
+
+
+func test_a_mechanic_must_grow_a_number_that_exists() -> void:
+	assert_str(_errors(_effect({
+		"trigger": "card_played", "action": "permanent_stat", "step": 1, "cap": 4, "stat": "luck",
+	}))).contains("unknown stat 'luck'")
+
+
+func test_a_status_mechanic_must_name_a_shipped_status() -> void:
+	assert_str(_errors(_effect({
+		"trigger": "on_damage_dealt", "action": "status", "status_id": "doom", "amount": 1,
+	}))).contains("unknown status_id 'doom'")
+
+
+func test_a_mechanic_chance_outside_the_die_is_an_error() -> void:
+	assert_str(_errors(_effect({
+		"trigger": "turn_start", "action": "heal", "amount": 2, "chance_percent": 150,
+	}))).contains("must be between 1 and 100")
+
+
+func test_a_mechanic_must_pay_a_side_the_game_has() -> void:
+	assert_str(_errors(_effect({
+		"trigger": "turn_start", "action": "heal", "amount": 2, "side": "both",
+	}))).contains("unknown side 'both'")
 
 
 func test_a_shape_row_may_only_hold_a_cell_or_a_gap() -> void:
@@ -101,7 +206,7 @@ func test_a_multiplier_of_zero_is_an_error() -> void:
 func test_an_item_that_changes_nothing_is_an_error() -> void:
 	var entry: Dictionary = _entry()
 	entry.erase("damage_dealt_flat")
-	assert_str(_errors({"x": entry})).contains("declares no modifier")
+	assert_str(_errors({"x": entry})).contains("declares nothing")
 
 
 func test_a_grant_naming_no_item_is_an_error() -> void:
@@ -167,72 +272,121 @@ func test_every_shipped_finished_item_offers_the_full_socket_row() -> void:
 		).is_equal(ItemDefinition.MAX_STONE_SLOTS)
 
 
+## A completed item is bought for its mechanic, so the shipped catalogue has to give every one of
+## them a mechanic. This is the rule that stops a "finished" item from being a bigger component.
+func test_every_shipped_finished_item_has_a_mechanic() -> void:
+	var shipped: Dictionary = _shipped()
+	var missing: PackedStringArray = PackedStringArray()
+	for raw_id: Variant in shipped:
+		var entry: Variant = shipped[raw_id]
+		if not (entry is Dictionary):
+			continue
+		var fields: Dictionary = entry
+		if str(fields.get("tier", "")) != ItemDefinition.TIER_FINISHED:
+			continue
+		var definition: ItemDefinition = ItemDefinition.from_data(str(raw_id), fields)
+		if not definition.has_item_effect():
+			missing.append(str(raw_id))
+	assert_int(missing.size()).override_failure_message(
+		"shipped finished items without a mechanic: %s" % ", ".join(missing)
+	).is_equal(0)
+
+
+## A stone never owns a trigger: every one of them rides the beat its host already reacts to, which
+## is what keeps a socket reading as a change to the item rather than a second item in the same slot.
+func test_no_shipped_stone_owns_a_trigger() -> void:
+	var shipped: Dictionary = _shipped()
+	var owning: PackedStringArray = PackedStringArray()
+	for raw_id: Variant in shipped:
+		var entry: Variant = shipped[raw_id]
+		if not (entry is Dictionary):
+			continue
+		var fields: Dictionary = entry
+		var raw: Variant = fields.get(ItemDefinition.KEY_STONE_EFFECT, null)
+		if not (raw is Dictionary):
+			continue
+		var blocks: Dictionary = raw
+		for raw_role: Variant in blocks:
+			var block: Variant = blocks[raw_role]
+			if not (block is Dictionary):
+				continue
+			var rider: Dictionary = block
+			if rider.has(StoneEffect.KEY_TRIGGER):
+				owning.append("%s.%s" % [str(raw_id), str(raw_role)])
+	assert_int(owning.size()).override_failure_message(
+		"shipped stones that name a trigger: %s" % ", ".join(owning)
+	).is_equal(0)
+
+
 func test_a_stone_block_must_name_a_known_operator() -> void:
 	var items: Dictionary = {"x": _stone({"primary": {"op": "transmogrify"}})}
 	assert_str(_errors(items)).contains("unknown operator 'transmogrify'")
 
 
-func test_a_primary_block_may_not_use_a_support_operator() -> void:
-	var items: Dictionary = {"x": _stone({"primary": {"op": StoneEffect.OP_BOOST, "percent": 10}})}
-	assert_str(_errors(items)).contains("unknown operator 'boost'")
-
-
-func test_a_convert_block_must_name_a_known_payload() -> void:
-	var items: Dictionary = {"x": _stone({"primary": {"op": StoneEffect.OP_CONVERT, "to": "teleport"}})}
-	assert_str(_errors(items)).contains("unknown 'to' 'teleport'")
-
-
-func test_a_status_payload_must_name_a_shipped_status() -> void:
+## A stone rewrites the mechanic its item already has, so it may not move it to another beat: the
+## item's own `item_effect` owns the trigger, and a stone that named one would silently lose it.
+func test_a_stone_may_not_move_the_mechanic_to_another_beat() -> void:
 	var items: Dictionary = {"x": _stone({"primary": {
-		"op": StoneEffect.OP_CONVERT, "to": StoneEffect.ACTION_STATUS, "status_id": "doom",
+		"op": StoneEffect.OP_RIDE, "action": StoneEffect.ACTION_HEAL, "amount": 2,
+		"trigger": StoneEffect.TRIGGER_TURN_START,
 	}})}
-	assert_str(_errors(items)).contains("unknown status_id 'doom'")
+	assert_str(_errors(items)).contains("must not name 'trigger'")
 
 
-func test_a_growth_block_must_name_its_step() -> void:
-	var items: Dictionary = {"x": _stone({"primary": {"op": StoneEffect.OP_ESCALATE}})}
-	assert_str(_errors(items)).contains("missing 'step'")
+func test_an_empower_block_is_sized_by_the_key_its_role_uses() -> void:
+	var primary: Dictionary = {"x": _stone({"primary": {
+		"op": StoneEffect.OP_EMPOWER, "percent": 25,
+	}})}
+	assert_str(_errors(primary)).contains("is sized by 'scale', not 'percent'")
+	var support: Dictionary = {"x": _stone({"secondary": {
+		"op": StoneEffect.OP_EMPOWER, "percent": 0,
+	}})}
+	assert_str(_errors(support)).contains("must be greater than 0")
 
 
-func test_a_growth_block_must_name_a_known_stat() -> void:
+func test_an_empower_block_must_state_its_size() -> void:
+	var items: Dictionary = {"x": _stone({"secondary": {"op": StoneEffect.OP_EMPOWER}})}
+	assert_str(_errors(items)).contains("has to name 'percent'")
+
+
+func test_a_ride_block_must_name_a_known_payload() -> void:
 	var items: Dictionary = {"x": _stone({"primary": {
-		"op": StoneEffect.OP_ESCALATE, "step": 1, "stat": "luck",
+		"op": StoneEffect.OP_RIDE, "action": "teleport", "amount": 1,
 	}})}
-	assert_str(_errors(items)).contains("unknown stat 'luck'")
+	assert_str(_errors(items)).contains("unknown 'action' 'teleport'")
 
 
-func test_an_unknown_trigger_is_an_error() -> void:
-	var items: Dictionary = {"x": _stone({"primary": {
-		"op": StoneEffect.OP_ESCALATE, "step": 1, "trigger": "on_sneeze",
-	}})}
-	assert_str(_errors(items)).contains("unknown trigger 'on_sneeze'")
-
-
-func test_a_chance_outside_the_die_is_an_error() -> void:
-	var items: Dictionary = {"x": _stone({"primary": {
-		"op": StoneEffect.OP_ESCALATE, "step": 1, "chance_percent": 150,
-	}})}
-	assert_str(_errors(items)).contains("must be between 1 and 100")
-
-
-func test_an_attach_block_must_name_its_amount() -> void:
+func test_a_ride_block_must_name_its_amount() -> void:
 	var items: Dictionary = {"x": _stone({"secondary": {
-		"op": StoneEffect.OP_ATTACH, "action": StoneEffect.ACTION_HEAL,
+		"op": StoneEffect.OP_RIDE, "action": StoneEffect.ACTION_HEAL,
 	}})}
 	assert_str(_errors(items)).contains("missing 'amount'")
 
 
+func test_a_ride_status_must_name_a_shipped_status() -> void:
+	var items: Dictionary = {"x": _stone({"secondary": {
+		"op": StoneEffect.OP_RIDE, "action": StoneEffect.ACTION_STATUS, "status_id": "doom", "amount": 1,
+	}})}
+	assert_str(_errors(items)).contains("unknown status_id 'doom'")
+
+
+func test_an_echo_block_must_name_the_chance_it_adds() -> void:
+	var items: Dictionary = {"x": _stone({"primary": {"op": StoneEffect.OP_ECHO, "cap_percent": 50}})}
+	assert_str(_errors(items)).contains("has to name 'twice_percent'")
+
+
+func test_an_echo_block_must_add_at_least_one_percent() -> void:
+	var items: Dictionary = {"x": _stone({"primary": {
+		"op": StoneEffect.OP_ECHO, "twice_percent": 0,
+	}})}
+	assert_str(_errors(items)).contains("must be at least 1")
+
+
 func test_only_a_stone_may_declare_an_operator_block() -> void:
-	var entry: Dictionary = _entry({"stone_effect": {"primary": {"op": StoneEffect.OP_AMPLIFY}}})
-	assert_str(_errors({"x": entry})).contains("only a stone may declare 'stone_effect'")
-
-
-func _stone(blocks: Dictionary) -> Dictionary:
-	return _entry({
-		"display_name": "Stone",
-		"tier": ItemDefinition.TIER_STONE,
-		"stone_effect": blocks,
+	var entry: Dictionary = _entry({
+		"stone_effect": {"primary": {"op": StoneEffect.OP_EMPOWER, "scale": 1.5}},
 	})
+	assert_str(_errors({"x": entry})).contains("only a stone may declare 'stone_effect'")
 
 
 # The shipped catalogue, parsed the way `DataLoader` reads it.

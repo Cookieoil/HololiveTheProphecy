@@ -4,13 +4,56 @@ extends GdUnitTestSuite
 ##
 ## The line is generated from the compiled effect, so these cases are what keeps it honest: the scope
 ## stays implicit (`all allies` never `each ally`), the trigger is a sentence rather than a bracket in
-## front of a verb, and a chance or a cap is stated where a player will look for it.
+## front of a verb, and a chance or a cap is stated where a player will look for it. The one property
+## that ties the copy to the mechanic is `test_the_authored_line_is_what_the_mechanic_generates`: the
+## catalogue promises a line, and the generator is what has to print it back.
 
 #region Fixtures
+# A completed item whose mechanic is a growth: the Guinsoo's shape, a number that climbs.
 func _blade() -> ItemDefinition:
 	return ItemDefinition.from_data("blade", {
-		"display_name": "Blade", "description": "+6 Damage.", "tier": ItemDefinition.TIER_FINISHED,
-		"shape": ["XX"], "recipe": ["shard"], "stone_slots": 3, "damage_dealt_flat": 6,
+		"display_name": "Blade",
+		"description": "+4 Damage. After you play a card, permanently gain +1 Damage (up to +8).",
+		"tier": ItemDefinition.TIER_FINISHED,
+		"shape": ["XX"], "recipe": ["shard"], "stone_slots": 3, "damage_dealt_flat": 4,
+		"item_effect": {
+			"trigger": StoneEffect.TRIGGER_CARD_PLAYED,
+			"action": StoneEffect.ACTION_PERMANENT_STAT,
+			"stat": StoneEffect.STAT_PRIMARY,
+			"step": 1, "cap": 8,
+		},
+	})
+
+
+# A completed item whose mechanic is a reaction: the Bramble shape, a shield when the squad is hit.
+func _aegis() -> ItemDefinition:
+	return ItemDefinition.from_data("aegis", {
+		"display_name": "Aegis",
+		"description": "-1 Damage taken, +2 Shield. When an ally takes damage, give all allies 2 Shield.",
+		"tier": ItemDefinition.TIER_FINISHED,
+		"shape": ["XX", "XX"], "recipe": ["shard"], "stone_slots": 3,
+		"shield_flat": 2, "damage_taken_flat": -1,
+		"item_effect": {
+			"trigger": StoneEffect.TRIGGER_ON_DAMAGE_TAKEN,
+			"action": StoneEffect.ACTION_SHIELD,
+			"amount": 2, "side": ItemDefinition.SCOPE_ALLIES,
+		},
+	})
+
+
+# A completed item that speaks for the other side, so the one line that has to name its subject is
+# covered by the same invariant.
+func _idol() -> ItemDefinition:
+	return ItemDefinition.from_data("idol", {
+		"display_name": "Idol",
+		"description": "Enemies: -2 Damage. When an ally deals damage, apply 1 Gloom to all enemies.",
+		"tier": ItemDefinition.TIER_FINISHED, "scope": ItemDefinition.SCOPE_ENEMIES,
+		"shape": ["XX", "XX"], "recipe": ["shard"], "stone_slots": 3, "damage_dealt_flat": -2,
+		"item_effect": {
+			"trigger": StoneEffect.TRIGGER_ON_DAMAGE_DEALT,
+			"action": StoneEffect.ACTION_STATUS,
+			"status_id": Unit.STATUS_GLOOM, "amount": 1, "side": ItemDefinition.SCOPE_ENEMIES,
+		},
 	})
 
 
@@ -22,29 +65,44 @@ func _stone(blocks: Dictionary) -> ItemDefinition:
 	})
 
 
-func _amplify() -> ItemDefinition:
-	return _stone({"primary": {"op": StoneEffect.OP_AMPLIFY, "scale": 1.5}})
+func _damage() -> ItemDefinition:
+	return _stone({
+		"primary": {"op": StoneEffect.OP_EMPOWER, "scale": 1.5},
+		"secondary": {"op": StoneEffect.OP_EMPOWER, "percent": 25},
+	})
 
 
 func _regen() -> ItemDefinition:
-	return _stone({"primary": {
-		"op": StoneEffect.OP_CONVERT, "to": StoneEffect.ACTION_HEAL, "side": "allies",
-		"power_multiplier": 1, "trigger": StoneEffect.TRIGGER_TURN_START,
-	}})
+	return _stone({
+		"primary": {
+			"op": StoneEffect.OP_RIDE, "action": StoneEffect.ACTION_HEAL, "amount": 3,
+			"side": ItemDefinition.SCOPE_ALLIES,
+		},
+		"secondary": {
+			"op": StoneEffect.OP_RIDE, "action": StoneEffect.ACTION_HEAL, "amount": 1,
+			"side": ItemDefinition.SCOPE_ALLIES,
+		},
+	})
 
 
 func _gloom() -> ItemDefinition:
-	return _stone({"primary": {
-		"op": StoneEffect.OP_CONVERT, "to": StoneEffect.ACTION_STATUS,
-		"status_id": Unit.STATUS_GLOOM, "side": "enemies", "power_multiplier": 0.5,
-	}})
+	return _stone({
+		"primary": {
+			"op": StoneEffect.OP_RIDE, "action": StoneEffect.ACTION_STATUS,
+			"status_id": Unit.STATUS_GLOOM, "amount": 2, "side": ItemDefinition.SCOPE_ENEMIES,
+		},
+		"secondary": {
+			"op": StoneEffect.OP_RIDE, "action": StoneEffect.ACTION_STATUS,
+			"status_id": Unit.STATUS_GLOOM, "amount": 1, "side": ItemDefinition.SCOPE_ENEMIES,
+		},
+	})
 
 
 func _luck() -> ItemDefinition:
-	return _stone({"primary": {
-		"op": StoneEffect.OP_ESCALATE, "trigger": StoneEffect.TRIGGER_ON_DAMAGE_TAKEN,
-		"chance_percent": 15, "step": 2, "cap_scale": 2, "stat": StoneEffect.STAT_PRIMARY,
-	}})
+	return _stone({
+		"primary": {"op": StoneEffect.OP_ECHO, "twice_percent": 50, "cap_percent": 50},
+		"secondary": {"op": StoneEffect.OP_ECHO, "twice_percent": 25, "cap_percent": 25},
+	})
 
 
 func _row(stones: Array[ItemDefinition]) -> Array[ItemDefinition]:
@@ -55,52 +113,103 @@ func _row(stones: Array[ItemDefinition]) -> Array[ItemDefinition]:
 
 #region Public Methods
 func test_an_item_with_no_stones_reads_its_authored_line() -> void:
-	assert_str(StoneText.describe(_blade(), _row([]))).is_equal("+6 Damage.")
+	assert_str(StoneText.describe(_blade(), _row([]))).is_equal(_blade().description)
 
 
-func test_an_amplify_stone_reads_as_a_bigger_number() -> void:
-	assert_str(StoneText.describe(_blade(), _row([_amplify()]))).is_equal("+9 Damage.")
+## The invariant the whole readout rests on: the line the catalogue promises is the line the mechanic
+## actually prints. A hand edit to either half that forgets the other fails here.
+func test_the_authored_line_is_what_the_mechanic_generates() -> void:
+	assert_str(StoneText.describe_effect(_blade(), _row([]))).is_equal(_blade().description)
+	assert_str(StoneText.describe_effect(_aegis(), _row([]))).is_equal(_aegis().description)
 
 
-func test_a_convert_stone_reads_as_a_round_start_line() -> void:
+## The squad is the implicit subject of every line, so the one item that speaks for the other side
+## names it - and a stone socketed into it changes the mechanic without changing whose it is.
+func test_an_enemy_scoped_item_names_whose_numbers_it_moves() -> void:
+	assert_str(StoneText.describe_effect(_idol(), _row([]))).is_equal(_idol().description)
+	assert_str(StoneText.describe(_idol(), _row([_gloom()]))).is_equal(
+		"Enemies: -2 Damage. When an ally deals damage, apply 3 Gloom to all enemies."
+	)
+
+
+## An empower stone grows the mechanic and the numbers under it, because both are what the item is.
+func test_an_empower_stone_grows_the_mechanic_and_its_cap() -> void:
+	assert_str(StoneText.describe(_blade(), _row([_damage()]))).is_equal(
+		"+6 Damage. After you play a card, permanently gain +2 Damage (up to +12)."
+	)
+
+
+## The line a rider writes is the item's own beat with one more clause - never a second sentence
+## about a different moment of the turn.
+func test_a_ride_stone_keeps_the_beat_the_item_already_had() -> void:
 	assert_str(StoneText.describe(_blade(), _row([_regen()]))).is_equal(
-		"+6 Damage. Heal all allies for 6 at round start."
+		"+4 Damage. After you play a card, permanently gain +1 Damage (up to +8) and heal all allies for 3."
 	)
 
 
-func test_a_status_convert_reads_against_the_side_it_names() -> void:
-	assert_str(StoneText.describe(_blade(), _row([_gloom()]))).is_equal(
-		"+6 Damage. Apply 3 Gloom to all enemies at round start."
+func test_a_status_rider_reads_against_the_side_it_names() -> void:
+	assert_str(StoneText.describe(_aegis(), _row([_gloom()]))).is_equal(
+		"-1 Damage taken, +2 Shield. When an ally takes damage, give all allies 2 Shield and apply 2 Gloom to all enemies."
 	)
 
 
-## A proc states its chance, its step and its cap on the same line, because a number the item will
-## keep growing is meaningless without the ceiling it grows to.
-func test_a_growth_proc_states_its_chance_and_its_cap() -> void:
+## Two riders that pay the same thing add up instead of repeating: one clause, the summed amount.
+func test_two_riders_of_one_kind_add_up() -> void:
+	assert_str(StoneText.describe(_aegis(), _row([_gloom(), _gloom()]))).contains(
+		"apply 3 Gloom to all enemies"
+	)
+
+
+func test_an_echo_stone_states_the_second_chance_and_the_ceiling_it_raises() -> void:
 	assert_str(StoneText.describe(_blade(), _row([_luck()]))).is_equal(
-		"+6 Damage. When an ally takes damage, permanently gain +2 Damage (up to +12) (15% chance)."
+		"+4 Damage. After you play a card, permanently gain +1 Damage (up to +12) (50% chance to trigger twice)."
 	)
-
-
-func test_an_echo_stone_states_the_second_chance_it_adds() -> void:
-	var echo: ItemDefinition = _stone({
-		"secondary": {"op": StoneEffect.OP_ECHO, "chance_percent": 35, "proc_chance": 10,
-			"cap_percent": 50},
-	})
-	var line: String = StoneText.describe(_blade(), _row([_luck(), echo]))
-	assert_str(line).contains("(35% chance to trigger twice)")
-	assert_str(line).contains("(25% chance)")
 
 
 ## A permanent number a proc banked is part of what the item does now, so the line grows with it.
 func test_a_banked_number_shows_in_the_line() -> void:
 	var bank: Dictionary = {"stat:damage_dealt_flat": 4}
-	var line: String = StoneText.describe(_blade(), _row([_amplify()]), bank)
-	assert_str(line).starts_with("+13 Damage.")
+	var line: String = StoneText.describe(_blade(), _row([_damage()]), bank)
+	assert_str(line).starts_with("+10 Damage.")
 
 
 func test_a_stone_says_what_it_does_in_each_role() -> void:
 	var words: String = StoneText.describe_stone(_luck())
-	assert_str(words).contains("Primary:")
-	assert_str(StoneText.describe_stone(_regen())).contains("Primary: re-expresses")
+	assert_str(words).contains("Primary: adds 50% chance to trigger twice and raises its cap by 50%.")
+	assert_str(words).contains("Support: adds 25% chance to trigger twice and raises its cap by 25%.")
+	assert_str(StoneText.describe_stone(_regen())).contains(
+		"Primary: also heal all allies for 3 when this item triggers."
+	)
+
+
+## A socket hover answers "what will this item read like", so it is the item's whole line with that
+## stone already in the slot - not a sentence about the stone on its own.
+func test_a_socket_hover_previews_the_item_with_that_stone_in_it() -> void:
+	assert_str(StoneText.describe_socket(_blade(), _regen(), true, StoneEffect.SLOT_PRIMARY)).is_equal(
+		"+4 Damage. After you play a card, permanently gain +1 Damage (up to +8) and heal all allies for 3."
+	)
+
+
+## Every completed item the game ships promises a line in `items.json`, and the generator has to print
+## that line back. A mechanic edit that forgets the copy - or copy that promises a mechanic the item
+## does not have - fails here rather than reaching a player.
+func test_every_shipped_completed_item_keeps_its_promise() -> void:
+	var text: String = FileAccess.get_file_as_string(DataLoader.ITEMS_PATH)
+	var parsed: Variant = JSON.parse_string(text)
+	assert_bool(parsed is Dictionary).is_true()
+	if not (parsed is Dictionary):
+		return
+	var shipped: Dictionary = parsed
+	var empty: Array[ItemDefinition] = []
+	for raw_id: Variant in shipped:
+		var entry: Variant = shipped[raw_id]
+		if not (entry is Dictionary):
+			continue
+		var fields: Dictionary = entry
+		var definition: ItemDefinition = ItemDefinition.from_data(str(raw_id), fields)
+		if not definition.has_item_effect():
+			continue
+		assert_str(StoneText.describe_effect(definition, empty)).override_failure_message(
+			"shipped item %s promises a line its mechanic does not generate" % str(raw_id)
+		).is_equal(definition.description)
 #endregion

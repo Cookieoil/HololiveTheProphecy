@@ -35,19 +35,21 @@ static func run(
 	if event == null or event.state == null or compiled == null or host == null:
 		return
 	for entry: Dictionary in compiled.effects:
-		if not matches(event, entry, host):
+		if not matches(event, entry):
 			continue
 		_fire(event, entry, host, bank)
 
 
 ## True when `entry` is about this event: its trigger names this beat, and for a damage trigger the
-## hit landed on the side the item speaks for.
-static func matches(event: HookEvent, entry: Dictionary, host: ItemDefinition) -> bool:
+## hit happened to the squad. Both damage triggers read "an ally" in the generated line, so that is
+## what gates them - the item's `scope` says which side its *numbers* touch, which is a different
+## question from whose turn it reacts to (an enemy-scope item can still watch the squad get hit).
+static func matches(event: HookEvent, entry: Dictionary) -> bool:
 	var trigger: String = str(entry.get(StoneEffect.KEY_TRIGGER, StoneEffect.TRIGGER_TURN_START))
 	if trigger == StoneEffect.TRIGGER_ON_DAMAGE_TAKEN:
-		return event.hook_id == HookEvent.ATTACK_HIT and host.applies_to(event.target)
+		return event.hook_id == HookEvent.ATTACK_HIT and _is_ally(event.target)
 	if trigger == StoneEffect.TRIGGER_ON_DAMAGE_DEALT:
-		return event.hook_id == HookEvent.ATTACK_HIT and host.applies_to(event.source)
+		return event.hook_id == HookEvent.ATTACK_HIT and _is_ally(event.source)
 	var raw: Variant = TRIGGER_HOOKS.get(trigger, null)
 	if not (raw is StringName):
 		return false
@@ -69,6 +71,10 @@ static func units_on(state: GameState, side: String) -> Array[Unit]:
 	return living
 
 #region Private Methods
+static func _is_ally(unit: Unit) -> bool:
+	return unit != null and unit.is_ally
+
+
 static func _fire(event: HookEvent, entry: Dictionary, host: ItemDefinition, bank: Dictionary) -> void:
 	if not _roll(event, ModifierKeys.count(entry.get(StoneEffect.KEY_CHANCE, 0))):
 		return
