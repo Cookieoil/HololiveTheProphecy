@@ -173,7 +173,7 @@ export const requestIdOf = (request: Request): string => {
 
 /** The outcome of reading a capped request body. */
 type BodyResult =
-  | { ok: true; text: string }
+  | { ok: true; bytes: Uint8Array }
   | { ok: false; reason: "too_large" | "unreadable" };
 
 /**
@@ -181,14 +181,19 @@ type BodyResult =
  * `Transfer-Encoding: chunked` and no `Content-Length` - cannot be buffered past
  * MAX_BODY_BYTES before it is refused. `request.text()` would read the whole payload into
  * memory first, which is the cost this cap exists to avoid; the Edge Function's handler.ts
- * uses the same reader, so the two layers agree on where "too large" is.
+ * uses the same cap, so the two layers agree on where "too large" is.
+ *
+ * The bytes are returned *undecoded*, so the gateway forwards the body it received. That is
+ * what keeps a `Content-Encoding: gzip` request intact: decoding it to text here would
+ * corrupt the compressed stream before the function could decompress it. The compressed body
+ * is what the cap bounds at the edge; the function bounds the decompressed size.
  */
 const readBodyCapped = async (request: Request): Promise<BodyResult> => {
   const declared = Number(request.headers.get("content-length") ?? Number.NaN);
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
     return { ok: false, reason: "too_large" };
   }
-  if (request.body === null) return { ok: true, text: "" };
+  if (request.body === null) return { ok: true, bytes: new Uint8Array(0) };
 
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -215,8 +220,17 @@ const readBodyCapped = async (request: Request): Promise<BodyResult> => {
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return { ok: true, text: new TextDecoder().decode(merged) };
+  return { ok: true, bytes: merged };
 };
+
+/**
+ * The forwarded request body, as an `ArrayBuffer` slice. Deno's `BodyInit` union only accepts
+ * a non-shared `ArrayBuffer`-backed view, and a `Uint8Array` widened to `<ArrayBufferLike>`
+ * does not satisfy it structurally - slicing the exact range yields the `ArrayBuffer` it wants
+ * without changing the bytes.
+ */
+const asRequestBody = (bytes: Uint8Array): ArrayBuffer =>
+  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
 /**
  * The one-way key for a client address: a salted SHA-256 of the normalised address.
@@ -425,7 +439,7 @@ export const createGateway =
         ? json({ error: "payload too large" }, 413)
         : json({ error: "unreadable body" }, 400);
     }
-    const body = read.text;
+    const body = read.bytes;
 
     // The header is this gateway's own proof of origin, so it is always rebuilt from this
     // deployment's configuration - a caller-supplied value is deleted first, or a client
@@ -459,7 +473,7 @@ export const createGateway =
     const forwardStarted = deps.now();
     try {
       const upstream = await deps.fetch(
-        new Request(env.SUPABASE_INGEST_URL, { method: "POST", headers, body }),
+        new Request(env.SUPABASE_INGEST_URL, { method: "POST", headers, body: asRequestBody(body) }),
       );
       deps.log?.({
         stage: "forward",
