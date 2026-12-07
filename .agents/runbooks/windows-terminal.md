@@ -23,6 +23,23 @@ gate can *look* failed while it actually passed. Launch each gate with
 `Start-Process -Wait -PassThru` and judge `.ExitCode`; that is exactly what
 `Tools/preflight.ps1` does.
 
+## Running one Godot command without scratch files
+
+Re-deriving that dance for a single gate, or hand-rolling `-RedirectStandardOutput` into
+`foo.log`, is how the repo root fills with stray `*.log` / `*.err` / `*.txt` evidence files.
+`Tools/run_godot.ps1` wraps it: it resolves the binary (honouring `-Godot`), runs the
+remaining arguments through `Start-Process -Wait -PassThru`, echoes stdout/stderr captured in
+the OS temp dir (never the working tree), and exits with Godot's own code:
+
+```powershell
+pwsh -File Tools/run_godot.ps1 --headless --path . --script res://Tools/check_scripts.gd
+pwsh -File Tools/run_godot.ps1 --headless --path . res://Tools/validator.tscn -- --strict
+if ($LASTEXITCODE -eq 0) { 'green' }
+```
+
+Use it whenever you want one gate's output inline instead of the whole `preflight.ps1` sweep.
+
+
 ## Two traps when detaching a run
 
 A detached `pwsh -File Tools/preflight.ps1` inherits the **session** PATH, so after
