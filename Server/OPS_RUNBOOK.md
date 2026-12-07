@@ -163,6 +163,54 @@ be matched here; it ages out through §2 instead.
 Only the service role can call it — `014` revokes EXECUTE from PUBLIC and the API roles — so an
 anon-key holder reaching `/rest/v1/rpc` cannot erase anyone.
 
+### 3f. Rollback and recovery
+
+The two halves of the deploy revert differently, and a migration is **forward-only**, so the
+one thing never to do is edit an already-applied migration file in place - `supabase db push`
+records each version it applied, and rewriting the file leaves the hosted schema and the local
+chain describing different things.
+
+**A bad Edge Function deploy.** The function holds no state, so a rollback is a redeploy of the
+previous code:
+
+1. `git revert <merge-sha>` on a branch, open the PR, let `validate` go green, merge it -
+   `.github/workflows/deploy_server.yml` redeploys `telemetry-ingest` from `main` on that
+   merge. (A hand-run `supabase functions deploy telemetry-ingest` from the known-good commit
+   does the same when the pipeline is unavailable.)
+2. Nothing is lost while it is broken: a client that cannot sync keeps spooling to
+   `user://telemetry/outbox/` and drains the backlog once the endpoint answers `2xx` again, so
+   a short rollback window is a delay, not data loss.
+
+**A bad or half-applied migration.** `supabase db push` cannot go backwards, so there are two
+honest options - pick by whether data was damaged:
+
+1. **Data intact, schema wrong** - write a *new*, higher-numbered migration that undoes or
+   fixes the change, and push it through the normal PR path. This is the default: the chain
+   stays linear and the fix is reviewed by the same gate that applied `001`-`018`.
+2. **Data damaged** - restore, do not patch. Restore the project to a point *before* the bad
+   migration from **Dashboard → Database → Backups** (daily backups on Pro; Point-in-time
+   Recovery recovers to an arbitrary second on the PITR add-on), then re-apply the good chain
+   with `supabase db push`. Telemetry is regenerable game data, so losing the minutes between
+   the last recovery point and the incident costs nothing that the retention windows did not
+   already intend to discard.
+
+**The edge gateway.** Cloudflare keeps recent Worker versions, so `wrangler rollback` restores
+the previous one immediately, or `git revert` + the `Deploy Edge Gateway` workflow redeploys the
+prior `worker.ts` from `main`. Because the gateway fails **open** on a counter error and the two
+layers beneath it stay authoritative, a gateway rollback never refuses real traffic - the worst
+case is a brief loss of the outermost filter.
+
+**Restore drill (do this quarterly).** A backup nobody has restored is a hope, not a backup:
+
+1. Confirm backups (and PITR, if used) are enabled under Dashboard → Database → Backups, and
+   that `v_ops_ingest_daily` shows the traffic you expect the backup to hold.
+2. Restore into a *scratch* project (never over production), run
+   `psql -d "<scratch-db>" -f Server/supabase/tests/migrations_test.sql` and
+   `psql -d "<scratch-db>" -f Server/check_health.sql` against it.
+3. Record the measured **RPO** (how far back the newest recoverable point is) and **RTO** (how
+   long the restore took) next to this section, so the next incident has a number instead of a
+   guess.
+
 ## 4. Alerting
 
 Section 1's checks are what a human runs *after* a deploy; this is what tells them to. Migration
@@ -182,6 +230,12 @@ the project's Connect panel, because a GitHub runner has no IPv6 route and a new
 direct `db.<ref>.supabase.co` host resolves to IPv6 only. A repository without the secret
 skips the run with a notice rather than failing. Key a pager on the run status, or run the
 command above from any cron that can reach the database.
+
+A red run is easy to miss and cannot reach a pager, so set one more optional secret,
+`ALERT_WEBHOOK_URL` - a Discord or Slack incoming webhook - and the workflow also posts the
+failing checks to it on a critical finding (one payload carries both `content` and `text`, so it
+is valid for either). It is additive: unset, the run behaves exactly as before, and a webhook
+that cannot be reached only logs a warning, never masking the health-check exit code.
 
 Percent-encode the password inside that URI. A URI has no quoting, so an unencoded `@` in the
 password moves the host boundary and psql fails with `could not translate host name` naming a
@@ -213,6 +267,28 @@ Only the service role can execute it (`015` revokes EXECUTE from the API roles).
 this cannot see is a client whose `schema_version` outran the server: `rows.ts` drops those events
 before a row is written, so that one is the `dropped_*` counters on the function's `stored` log
 line, not a query.
+
+### 4b. Runtime log alerts (the signals the schema cannot see)
+
+`check_telemetry_health()` reads the *schema*. The failures it cannot see are runtime-only, and
+they live on the structured logs the gateway and the Edge Function emit
+(`console.log(JSON.stringify(...))`). They read as a healthy `200 OK` unless something parses
+them, so connect a log drain - Supabase **Log Drains** for the function, Cloudflare **Logpush**
+for the Worker - to a sink that can alert, and key these rules on the JSON fields:
+
+| field(s) | meant when | alert on |
+| --- | --- | --- |
+| `stage:"rpc"` / `value:"error"` | the whole batch failed to write (the real Postgres error is here and nowhere else) | any occurrence, or a rate above baseline |
+| `outcome:"misconfigured"` | `RATE_LIMIT_SALT` is unset - the limiter (or the edge counter) is **off** | any occurrence |
+| `outcome:"fail_open"` (with `stage:"rate_limit"` / `stage:"edge_rate_limit"`) | a counter blipped and let a request through - a degradation, not a gap | a sustained spike |
+| `dropped_schema` / `dropped_run_id` / `dropped_event_id` / `dropped_unknown_type` present on a `stored` line | a client is sending events the server cannot use (a stale or tampered build) - otherwise a healthy `200` | any non-zero |
+| `duration_ms` on `stored` (function) and `forward` (gateway) | ingest latency | p95 approaching `REQUEST_TIMEOUT` (20s) / `UPSTREAM_TIMEOUT_MS` (25s) |
+| `status` on a `forward` line | what the function answered the gateway | a rising share of `5xx` |
+
+A `was_debug_tainted` run, an unknown `game_version`/`balance_hash`, and a burst of `429`s are
+the same story: each is a specific field on a line, not a column a view can aggregate. Set the
+rules on the fields above rather than grepping text - the drain delivers them as JSON, and a
+rule that keys on a field survives a message-wording change that a text match would not.
 
 ## 5. Capacity
 

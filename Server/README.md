@@ -173,7 +173,18 @@ migrations and redeploys the function on every merge to `main` that touches
 configured; its header lists the project ref and the two secrets it reads, all of them
 per-environment and none of them in the repository. The ref is read from the Variables tab
 or the Secrets tab, whichever it was filed under, and every command runs from `Server/` —
-where the CLI finds `./supabase/`.
+where the CLI finds `./supabase/`. After the CLI steps it **smoke-tests the deployed
+function** (a `GET` must answer `405`/`401`/`403` - anything live - not `404` or `5xx`) and,
+when `SUPABASE_DB_URL` is set, runs `check_health.sql` against the just-migrated schema, so a
+deploy that "succeeded" but broke a view or a privilege fails on the merge that broke it.
+
+The **edge gateway** deploys the same way: `.github/workflows/deploy_gateway.yml` runs on a
+merge that touches `Server/gateway/`, renders the gitignored `wrangler.toml` from repository
+variables (the zone, route, ingest URL and optional ratelimit/KV ids), runs the gateway's own
+`node --test` suite, and `wrangler deploy`s. It skips with a notice until those variables and
+`CLOUDFLARE_API_TOKEN` are configured, so `worker.ts` on `main` and the Worker on Cloudflare
+can no longer drift. The `.github/workflows/health_check.yml` alert is the run going red; set
+`ALERT_WEBHOOK_URL` (a Discord/Slack webhook) to also be *told* on a critical finding.
 
 The Edge function no longer writes tables one at a time: it hands the whole batch to
 `public.ingest_telemetry_batch` (migration `009`), which writes the sections inside **one

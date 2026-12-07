@@ -23,9 +23,10 @@ name: Deploy Server
 # directory and this repository keeps its project at Server/supabase/. From the repository root
 # `supabase link` finds no config to link and the deploy has nothing to read.
 #
-# The Cloudflare edge gateway is deliberately NOT deployed here: `wrangler.toml` is
-# per-zone (a route pattern, a KV namespace id, a ratelimit namespace id) and is not
-# committed, so the gateway stays a manual `wrangler deploy`.
+# The Cloudflare edge gateway is NOT deployed here: `wrangler.toml` is per-zone (a route
+# pattern, a KV namespace id, a ratelimit namespace id) and is not committed, so the gateway
+# has its own deploy, `.github/workflows/deploy_gateway.yml`, which renders that file from
+# repository variables and runs `wrangler deploy` on a merge that touches Server/gateway/.
 # Server/gateway/wrangler.toml.example is the template and Server/README.md is the steps.
 #
 # Actions are pinned to commit SHAs on purpose: a moving major tag is a supply chain risk.
@@ -133,3 +134,47 @@ jobs:
       - name: Deploy the Edge Function
         if: steps.config.outputs.configured == 'true'
         run: supabase functions deploy telemetry-ingest --yes
+
+      # A deploy is not done when the CLI exits 0. This probes the deployed function so a
+      # broken deploy is caught on the merge that broke it, instead of by a player whose
+      # telemetry silently stops. A GET is the probe because the function only serves POST:
+      # a 405 proves the code is live and answering, a 401/403 means the platform is up and
+      # gating before the handler (verify_jwt / a missing gateway secret), and a 404 means
+      # the function is not deployed at all - whichever of the first three it is, the
+      # function exists; 404 or an unreachable host is the failure.
+      - name: Smoke test the Edge Function
+        if: steps.config.outputs.configured == 'true'
+        env:
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          url="https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/telemetry-ingest"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' -X GET "$url" || echo 000)"
+          echo "GET $url -> $code"
+          case "$code" in
+            405|401|403) echo "::notice::telemetry-ingest is live (answered $code)." ;;
+            404) echo "::error::telemetry-ingest is not deployed (404)."; exit 1 ;;
+            000) echo "::error::Could not reach telemetry-ingest after deploy."; exit 1 ;;
+            *) echo "::error::telemetry-ingest answered unexpected status $code after deploy."; exit 1 ;;
+          esac
+
+      # The migrations just applied, but a `db push` only proves the DDL parsed. Running the
+      # same health poll the hourly monitor runs catches a migration that broke a view or a
+      # privilege on the merge that introduced it. Skipped (with a notice) when the database
+      # URL is not configured, so an unconfigured repository is not failed over it. The
+      # command runs from Server/ (the job's working directory), where check_health.sql lives.
+      - name: Post-deploy health check
+        if: steps.config.outputs.configured == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_DB_URL}" ]; then
+            echo "::notice::SUPABASE_DB_URL is not set - skipping the post-deploy health check."
+            exit 0
+          fi
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 -d "$SUPABASE_DB_URL" -f check_health.sql

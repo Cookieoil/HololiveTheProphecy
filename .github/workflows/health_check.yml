@@ -119,3 +119,32 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      # A red run is the alert, but a GitHub notification is easy to miss and cannot reach a
+      # pager. When ALERT_WEBHOOK_URL is set (a Discord or Slack incoming webhook), post a
+      # short message on a *failing* run so an operator learns about a critical check without
+      # watching the Actions tab. Discord reads `content`, Slack reads `text`, so one payload
+      # carrying both is valid for either target without a per-server branch. The step never
+      # masks the health-check exit code - it is additive and skipped when the secret is unset,
+      # so a repository that has not configured a webhook keeps behaving exactly as before.
+      - name: Notify on failure
+        if: failure() && steps.config.outputs.configured == 'true'
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ALERT_WEBHOOK_URL}" ]; then
+            echo "::notice::ALERT_WEBHOOK_URL is not set - skipping the failure notification."
+            exit 0
+          fi
+          tail_checks="$(tail -n 20 health.log 2>/dev/null || true)"
+          # Discord (`content`) and Slack (`text`) share a JSON body, so both keys are set.
+          payload="$(jq -nc \
+            --arg content "Telemetry health check fired critical - ${RUN_URL}" \
+            --arg text "Telemetry health check fired critical: ${RUN_URL}" \
+            --arg detail "${tail_checks}" \
+            '{content: ($content + "\n```\n" + $detail + "\n```"), text: ($text + "\n```\n" + $detail + "\n```")}')"
+          curl -sSf -X POST -H 'Content-Type: application/json' \
+            --data "${payload}" "${ALERT_WEBHOOK_URL}" \
+            || echo "::warning::Failed to post the alert webhook (the health-check failure still stands)."

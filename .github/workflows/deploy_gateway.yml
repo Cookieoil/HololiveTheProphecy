@@ -1,0 +1,185 @@
+# .github/workflows/deploy_gateway.yml
+name: Deploy Edge Gateway
+
+# Continuous deployment for the Cloudflare edge gateway (Server/gateway/worker.ts). Without
+# this the Worker on Cloudflare drifts from the `worker.ts` on `main`: the deploy_server.yml
+# workflow keeps the Supabase side in step with a merge, but the gateway was only ever a
+# manual `wrangler deploy`, so a change to worker.ts could be validated and merged and never
+# actually ship.
+#
+# `wrangler.toml` is per-zone (a route pattern, a KV namespace id, a ratelimit namespace id)
+# and is gitignored, so this workflow *renders* it from repository variables into the ignored
+# path, deploys, and never commits it. The secrets (`CLOUDFLARE_API_TOKEN`, and the two the
+# Worker reads) come from the repository and are set on the Worker with `wrangler secret put`
+# on every run, which is idempotent.
+#
+# It skips, loudly, on a repository that has not been given the gateway configuration - the
+# same posture as deploy_server.yml. Configure under Settings -> Secrets and variables ->
+# Actions:
+#
+#   variable  CLOUDFLARE_ACCOUNT_ID        the Cloudflare account id
+#   variable  CF_ZONE_NAME                 the zone the route belongs to (e.g. example.com)
+#   variable  CF_ROUTE_PATTERN             the public route (e.g. metrics.example.com/telemetry-ingest)
+#   variable  SUPABASE_INGEST_URL          the deployed Edge Function's full URL
+#   variable  CF_RATELIMIT_NAMESPACE_ID    the native Rate Limiting binding's namespace id (optional)
+#   variable  CF_KV_NAMESPACE_ID           the KV fallback namespace id (optional; either works)
+#   secret    CLOUDFLARE_API_TOKEN         an API token scoped to Workers Scripts: Edit
+#   secret    INGEST_GATEWAY_SECRET        the same value the Edge Function holds
+#   secret    RATE_LIMIT_SALT              enables the salted edge counter
+#
+# Actions are pinned to commit SHAs on purpose: a moving major tag is a supply chain risk.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Server/gateway/**"
+      - ".github/workflows/deploy_gateway.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a deploy part-way: a half-applied Worker deploy leaves the route serving an
+# unknown mix. Queue behind it instead.
+concurrency:
+  group: deploy-gateway
+  cancel-in-progress: false
+
+jobs:
+  gateway:
+    name: Deploy the Cloudflare Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The CLI resolves `worker.ts`, `wrangler.toml` and `.wrangler/` against the working
+    # directory, and the gateway lives under Server/gateway/.
+    defaults:
+      run:
+        working-directory: Server/gateway
+    env:
+      # wrangler reads both of these from the environment, so every command below inherits
+      # the credentials without repeating them.
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A job-level `if:` cannot read the `secrets` context, so the gate is a step and every
+      # real step below keys on its output. An unconfigured repository gets a notice rather
+      # than a red run on every push that touches the gateway.
+      - name: Check configuration
+        id: config
+        env:
+          CF_ZONE_NAME: ${{ vars.CF_ZONE_NAME }}
+          CF_ROUTE_PATTERN: ${{ vars.CF_ROUTE_PATTERN }}
+          SUPABASE_INGEST_URL: ${{ vars.SUPABASE_INGEST_URL }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "${CLOUDFLARE_API_TOKEN}" ] || missing="${missing} CLOUDFLARE_API_TOKEN(secret)"
+          [ -n "${CLOUDFLARE_ACCOUNT_ID}" ] || missing="${missing} CLOUDFLARE_ACCOUNT_ID(variable or secret)"
+          [ -n "${CF_ZONE_NAME}" ] || missing="${missing} CF_ZONE_NAME(variable)"
+          [ -n "${CF_ROUTE_PATTERN}" ] || missing="${missing} CF_ROUTE_PATTERN(variable)"
+          [ -n "${SUPABASE_INGEST_URL}" ] || missing="${missing} SUPABASE_INGEST_URL(variable)"
+          if [ -n "${missing}" ]; then
+            echo "::notice::Nothing to deploy to - not configured:${missing}"
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      # The gateway's request-handling logic is verified here before it ships - the same suite
+      # the `validate` job runs, so a change that merged green is re-checked against the exact
+      # code about to be deployed.
+      - name: Edge gateway tests
+        if: steps.config.outputs.configured == 'true'
+        timeout-minutes: 5
+        run: node --test "*.test.ts"
+
+      # The real `wrangler.toml` is gitignored (it names one zone). Render it from the
+      # repository variables so the deploy is reproducible from the repo alone, then show it -
+      # a deployer should be able to read exactly what shipped.
+      - name: Render wrangler.toml
+        if: steps.config.outputs.configured == 'true'
+        env:
+          CF_ZONE_NAME: ${{ vars.CF_ZONE_NAME }}
+          CF_ROUTE_PATTERN: ${{ vars.CF_ROUTE_PATTERN }}
+          SUPABASE_INGEST_URL: ${{ vars.SUPABASE_INGEST_URL }}
+          CF_RATELIMIT_NAMESPACE_ID: ${{ vars.CF_RATELIMIT_NAMESPACE_ID }}
+          CF_KV_NAMESPACE_ID: ${{ vars.CF_KV_NAMESPACE_ID }}
+        run: |
+          set -euo pipefail
+          {
+            cat <<EOF
+          name = "telemetry-ingest-gateway"
+          main = "worker.ts"
+          compatibility_date = "2025-01-01"
+
+          routes = [
+            { pattern = "${CF_ROUTE_PATTERN}", zone_name = "${CF_ZONE_NAME}" }
+          ]
+
+          [vars]
+          SUPABASE_INGEST_URL = "${SUPABASE_INGEST_URL}"
+          EDGE_WINDOW_SECONDS = "60"
+          EDGE_MAX_REQUESTS = "60"
+          EOF
+            if [ -n "${CF_RATELIMIT_NAMESPACE_ID}" ]; then
+              cat <<EOF
+
+          [[ratelimits]]
+          name = "RATE_LIMITER"
+          namespace_id = "${CF_RATELIMIT_NAMESPACE_ID}"
+
+          [ratelimits.simple]
+          limit = 60
+          period = 60
+          EOF
+            fi
+            if [ -n "${CF_KV_NAMESPACE_ID}" ]; then
+              cat <<EOF
+
+          [[kv_namespaces]]
+          binding = "RATE_LIMIT"
+          id = "${CF_KV_NAMESPACE_ID}"
+          EOF
+            fi
+          } > wrangler.toml
+          echo "::notice::Rendered wrangler.toml:"; cat wrangler.toml
+
+      # wrangler is pinned to the version the deploy was verified against rather than a
+      # floating `@4`: it is the interface these commands talk to, and the pin holds that
+      # interface still. Bump it deliberately, with a run to check the commands.
+      - name: Deploy the Worker
+        if: steps.config.outputs.configured == 'true'
+        env:
+          INGEST_GATEWAY_SECRET: ${{ secrets.INGEST_GATEWAY_SECRET }}
+          RATE_LIMIT_SALT: ${{ secrets.RATE_LIMIT_SALT }}
+        run: |
+          set -euo pipefail
+          WRANGLER_VERSION=4.171.1
+          # Re-setting the Worker's secrets each deploy is idempotent and keeps the deployed
+          # values in step with the repository's secrets. Only the ones that are configured
+          # are pushed, so a repository that uses a platform-default is not blanked.
+          if [ -n "${INGEST_GATEWAY_SECRET}" ]; then
+            printf '%s' "${INGEST_GATEWAY_SECRET}" | npx --yes "wrangler@${WRANGLER_VERSION}" secret put INGEST_GATEWAY_SECRET
+          else
+            echo "::warning::INGEST_GATEWAY_SECRET is not set - the edge / function secret pairing stays unenforced."
+          fi
+          if [ -n "${RATE_LIMIT_SALT}" ]; then
+            printf '%s' "${RATE_LIMIT_SALT}" | npx --yes "wrangler@${WRANGLER_VERSION}" secret put RATE_LIMIT_SALT
+          else
+            echo "::warning::RATE_LIMIT_SALT is not set - the edge counter will log misconfigured and stay off."
+          fi
+          # `--dry-run` fails on a malformed config or an unknown binding before anything
+          # ships, then the real deploy follows on success.
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy
