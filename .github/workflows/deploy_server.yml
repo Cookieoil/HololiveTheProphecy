@@ -42,6 +42,12 @@ on:
       - "Server/supabase/**"
       - ".github/workflows/deploy_server.yml"
   workflow_dispatch:
+    inputs:
+      target_environment:
+        description: "GitHub Environment to deploy into (staging rehearses, production ships)"
+        type: choice
+        options: [staging, production]
+        default: staging
 
 permissions:
   contents: read
@@ -57,6 +63,11 @@ jobs:
     name: Deploy migrations and the Edge Function
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Bind to a GitHub Environment so its scoped project ref, secrets and database URL apply.
+    # A push to main deploys `production` (the input is empty there); a manual run defaults to
+    # `staging`, so a rehearsal does not touch the live project. A repository with no such
+    # environment still works - GitHub creates it empty and the repository-level values apply.
+    environment: ${{ inputs.target_environment || 'production' }}
     # A job default rather than a per-step setting, so a step added later inherits it: the CLI
     # discovers the project from `./supabase/` relative to the working directory.
     defaults:
