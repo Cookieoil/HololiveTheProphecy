@@ -53,9 +53,11 @@ permissions:
   contents: read
 
 # Never cancel a deploy part-way: a cancelled `db push` leaves a half-applied chain, and the
-# next run would have to work out where it stopped. Queue behind it instead.
+# next run would have to work out where it stopped. Queue behind it instead. The group is scoped
+# by target environment: a `production` run parked on its reviewer would otherwise hold the lock
+# a `staging` rehearsal needs, and the two never touch the same project, so they need not queue.
 concurrency:
-  group: deploy-server
+  group: deploy-server-${{ inputs.target_environment || 'production' }}
   cancel-in-progress: false
 
 jobs:

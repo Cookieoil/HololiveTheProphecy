@@ -66,9 +66,12 @@ permissions:
   contents: read
 
 # Never cancel a deploy part-way: a Worker torn down mid-upload is a route answering nothing,
-# and the next run would be indistinguishable from a healthy one until traffic noticed.
+# and the next run would be indistinguishable from a healthy one until traffic noticed. The group
+# is scoped by target environment: a `production` run parked on its reviewer would otherwise hold
+# the lock a `staging` rehearsal needs, and the two never touch the same Worker, so they need not
+# queue behind each other.
 concurrency:
-  group: deploy-gateway
+  group: deploy-gateway-${{ inputs.target_environment || 'production' }}
   cancel-in-progress: false
 
 env:
@@ -147,7 +150,10 @@ jobs:
           # value once here, so the messages below name the setting the maintainer actually set.
           trim() { printf '%s' "$1" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
           gateway_name="$(trim "${GATEWAY_NAME:-telemetry-ingest-gateway}")"
-          ingest_url="$(trim "${SUPABASE_INGEST_URL:-https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/telemetry-ingest}")"
+          # Trim the project ref before it is interpolated, or a stray space in it lands *inside*
+          # the derived URL where the outer trim cannot reach.
+          project_ref="$(trim "${SUPABASE_PROJECT_REF:-}")"
+          ingest_url="$(trim "${SUPABASE_INGEST_URL:-https://${project_ref}.supabase.co/functions/v1/telemetry-ingest}")"
           window_seconds="$(trim "${EDGE_WINDOW_SECONDS:-60}")"
           max_requests="$(trim "${EDGE_MAX_REQUESTS:-60}")"
           # `true` unless a maintainer turned it off. The value is written into the TOML
