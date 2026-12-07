@@ -58,10 +58,11 @@ with `rg -n '^name\t' Docs/symbols.tsv` and read only the line range it gives. N
 `addons/` or `Trash/` unless the task is about them.
 
 ## Shell (Windows / PowerShell 7)
-Steam's `godot.exe` is GUI-subsystem, so PowerShell never waits for it and `$LASTEXITCODE`
-stays empty — judge a gate by `.ExitCode` via `Start-Process -Wait -PassThru`, which is what
-`Tools/preflight.ps1` does. PATH and detached-run / `Start-Process` quoting gotchas:
-`.agents/runbooks/windows-terminal.md`.
+Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShell wait and
+`$LASTEXITCODE` stays empty. Run one gate through
+`pwsh -File Tools/run_godot.ps1 <godot args>` — it waits and returns the real exit code;
+`Tools/preflight.ps1` wraps the whole sweep the same way. PATH and detached-run /
+`Start-Process` quoting gotchas: `.agents/runbooks/windows-terminal.md`.
 
 ## Workflows
 When a task has real design branches, a hard bug, or a test-first build, use a skill from
