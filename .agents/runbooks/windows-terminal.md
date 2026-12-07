@@ -39,6 +39,18 @@ if ($LASTEXITCODE -eq 0) { 'green' }
 
 Use it whenever you want one gate's output inline instead of the whole `preflight.ps1` sweep.
 
+## Fast pre-commit back-pressure
+
+`.githooks/pre-commit` runs only the sub-second checks (anti-slop lint, ruff, localization
+token/BBCode validity, and a refusal of scratch files like `reports/` or a Godot `~` temp)
+so a mechanical mistake never reaches history. It is opt-in per clone; enable it with:
+
+```powershell
+git config core.hooksPath .githooks
+```
+
+The full gate sweep in `Tools/preflight.ps1` and CI still owns everything the hook skips.
+
 
 ## Two traps when detaching a run
 

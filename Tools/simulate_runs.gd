@@ -1,26 +1,25 @@
 extends Node
 ## Replays a run seed headlessly, or sweeps a range of seeds, and prints what happened.
 ##
-## A seed is only worth recording if it can be re-run, and this is the command that does
-## it: a seed from a telemetry report (the triage output lists them) or from a bug report
-## can be played back here, and its per-turn trace compared with the report. It runs the
-## shipped battle through Tools/BattleSimulator.gd, the same harness the determinism test
-## uses, so the seed replayed here is the seed that suite pins.
+## A seed is only worth recording if it can be re-run, so a seed from a telemetry or bug
+## report is played back here through Tools/BattleSimulator.gd, the same harness the
+## determinism test uses, and its per-turn trace compared with the report.
 ##
-## Usage:
-##   godot --headless --path . res://Tools/simulate_runs.tscn -- --seed 20260101
-##   godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 50
-##   godot --headless --path . res://Tools/simulate_runs.tscn -- --seed 7 --flag my_experiment
+## Usage (`--seeds N` sweeps from `--seed`, default 20260101):
+##   res://Tools/simulate_runs.tscn -- --seed 20260101
+##   res://Tools/simulate_runs.tscn -- --seeds 50 --max-turns 40
+##   res://Tools/simulate_runs.tscn -- --seeds 50 --min-win-rate 0.1 --max-win-rate 0.9
+##   res://Tools/simulate_runs.tscn -- --seed 7 --flag my_experiment
 ##
-## `--seed N` replays one seed and prints its trace; `--seeds N` sweeps N seeds starting
-## at `--seed` (default 20260101) and prints a summary. `--flag NAME` (repeatable) forces
-## a staged feature flag on, the same way `BattleScene.flag_overrides` does.
+## `--max-turns` fails a seed that runs longer than N turns (a soft-lock guard); the
+## `--min-win-rate`/`--max-win-rate` band fails a sweep whose win rate drifts, but all
+## three are enforced only when passed, so the three-seed smoke run stays a crash check.
+## `--flag NAME` (repeatable) forces a staged flag on like `BattleScene.flag_overrides`.
 ##
 ## Exit code 0 = every run finished with the board's invariants intact, 1 otherwise.
 ##
 ## It is a scene on purpose, not a `--script`: a main-loop script compiles its
-## dependencies before the autoload singletons exist, and GameManager needs EventBus
-## to compile.
+## dependencies before the autoload singletons exist, and GameManager needs EventBus.
 
 
 #region Constants
@@ -78,16 +77,70 @@ func _replay(seed_value: int) -> void:
 
 func _sweep(seed_value: int, count: int) -> void:
 	var victories: int = 0
+	var finished: int = 0
+	var total_turns: int = 0
+	var longest_turns: int = 0
+	var shortest_turns: int = -1
+	var total_decisions: int = 0
+	var turn_cap: int = _arg_int("--max-turns", 0)
 	for offset: int in count:
 		var sim: BattleSimulator = await _run(seed_value + offset)
 		if sim == null:
 			continue
+		finished += 1
 		if not sim.manager.state.all_allies_dead():
 			victories += 1
+		var turns: int = sim.manager.state.turn_number
+		total_turns += turns
+		total_decisions += sim.recorder.decisions.size()
+		longest_turns = maxi(longest_turns, turns)
+		shortest_turns = turns if shortest_turns < 0 else mini(shortest_turns, turns)
 		_report(seed_value + offset, sim)
+		_check_turn_cap(seed_value + offset, turns, turn_cap)
 		sim.queue_free()
+	_print_sweep_summary(seed_value, count, victories, finished, total_turns, shortest_turns, longest_turns, total_decisions)
+	_check_win_rate(seed_value, victories, finished)
+
+
+# A soft-lock guard: a data edit that lets a battle never reach a conclusion blows the
+# turn count up long before the watchdog fires, so a sweep can fail on the count itself.
+func _check_turn_cap(seed_value: int, turns: int, cap: int) -> void:
+	if cap > 0 and turns > cap:
+		_fail("seed %d ran %d turn(s), over the soft-lock cap of %d" % [seed_value, turns, cap])
+
+
+# An optional win-rate band for a data or skill change: a sweep that has stopped being a
+# game (nobody ever wins, or everybody does) fails here instead of needing a human eye.
+# Both bounds are -1 unless passed, so the three-seed smoke run enforces nothing.
+func _check_win_rate(seed_value: int, victories: int, finished: int) -> void:
+	if finished <= 0:
+		return
+	var min_rate: float = _arg_float("--min-win-rate", -1.0)
+	var max_rate: float = _arg_float("--max-win-rate", -1.0)
+	var rate: float = float(victories) / float(finished)
+	if min_rate >= 0.0 and rate < min_rate:
+		_fail("%d seed(s) from %d: win rate %.0f%% is below the floor of %.0f%%" % [
+			finished, seed_value, rate * 100.0, min_rate * 100.0,
+		])
+	if max_rate >= 0.0 and rate > max_rate:
+		_fail("%d seed(s) from %d: win rate %.0f%% is above the ceiling of %.0f%%" % [
+			finished, seed_value, rate * 100.0, max_rate * 100.0,
+		])
+
+
+# The one-line summary a balance sweep is read for: outcomes plus the turn and decision
+# averages, so a drifted data edit shows up in the PR log without opening a trace.
+func _print_sweep_summary(seed_value: int, count: int, victories: int, finished: int, total_turns: int, shortest_turns: int, longest_turns: int, total_decisions: int) -> void:
 	print("[simulate] %d seed(s) from %d: %d victory(ies), %d defeat(s)" % [
-		count, seed_value, victories, count - victories
+		count, seed_value, victories, finished - victories,
+	])
+	if finished <= 0:
+		return
+	var avg_turns: float = float(total_turns) / float(finished)
+	var avg_decisions: float = float(total_decisions) / float(finished)
+	var win_rate: float = float(victories) / float(finished)
+	print("[simulate] win rate %.0f%% · turns avg %.1f (min %d, max %d) · decisions avg %.1f" % [
+		win_rate * 100.0, avg_turns, shortest_turns, longest_turns, avg_decisions,
 	])
 
 
@@ -144,6 +197,17 @@ func _arg_int(flag_name: String, fallback: int) -> int:
 		_fail("%s expects a number, got '%s'" % [flag_name, raw])
 		return fallback
 	return raw.to_int()
+
+
+# The floating-point value after `name` on the command line, or `fallback`.
+func _arg_float(flag_name: String, fallback: float) -> float:
+	var raw: String = _arg_value(flag_name, "")
+	if raw.is_empty():
+		return fallback
+	if not raw.is_valid_float():
+		_fail("%s expects a number, got '%s'" % [flag_name, raw])
+		return fallback
+	return raw.to_float()
 
 
 # The value after `flag_name` on the command line, or `fallback`.

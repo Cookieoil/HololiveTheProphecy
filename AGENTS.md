@@ -35,9 +35,8 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
 - Find a symbol instead of grepping: `rg -n '^get_effective_value\t' Docs/symbols.tsv` gives
   `path:start-end`; read only that range, never a whole file for one function.
 - **`Docs/` is generated** by `Tools/gen_code_index.gd` (`Tools/CodeIndexParser.gd`) — never hand-
-  edit. Regenerate after changing any script/scene/data: `godot --headless --path . --script
-  res://Tools/gen_code_index.gd` (or `pwsh -File Tools/preflight.ps1 -FixIndex`). Staleness is a gate
-  (`Tools/check_navigation.gd`, run by preflight and CI); `GDTest/CodeIndexTest.gd` pins the parser.
+  edit; regenerate with the command in `.clinerules` gate 3. Staleness is a gate
+  (`Tools/check_navigation.gd`); `GDTest/CodeIndexTest.gd` pins the parser.
 ## Strict Coding Rules
 - **100% static typing.** Every var, param and return annotated; untyped declarations are compiler errors.
 - **Warnings are errors** in `project.godot` (`unsafe_property_access`, `unsafe_method_access`,
@@ -112,6 +111,6 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
 
 ## Verification
 - After editing a `.gd`, clear VS Code (Godot LSP) diagnostics at the root cause, no `@warning_ignore`.
-- After editing under `Scenes/`/`Shaders/`, play it: run `res://Tools/playtest_runner.tscn` and add a
-  `GDTest/` case that pushes real input via `Tools/UiInteractionDriver.gd`. `pressed.emit()` /
-  `_gui_input()` directly proves nothing about a player being able to click it.
+- UI/shader changes also need a `GDTest/` case that pushes real input via `Tools/UiInteractionDriver.gd`
+  (gate 13 in `.clinerules` plays it); `pressed.emit()` / `_gui_input()` proves nothing about a player
+  being able to click it.

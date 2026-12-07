@@ -22,6 +22,11 @@ extends SceneTree
 const MAP_PATH: String = "res://Docs/CODEBASE_MAP.md"
 const SYMBOLS_PATH: String = "res://Docs/symbols.tsv"
 const MAP_DIR: String = "res://Docs/map"
+## The sibling tables the slim overview links to; the signal and data checks read these.
+const SCRIPTS_PATH: String = "res://Docs/SCRIPTS.md"
+const SIGNALS_PATH: String = "res://Docs/SIGNALS.md"
+const SCENES_PATH: String = "res://Docs/SCENES.md"
+const DATA_PATH: String = "res://Docs/DATA_SHAPES.md"
 const GENERATOR_PATH: String = "res://Tools/gen_code_index.gd"
 const GENERATE_COMMAND: String = "godot --headless --path . --script res://Tools/gen_code_index.gd"
 const ROOT_DIR: String = "res://"
@@ -56,23 +61,11 @@ const ARG_BENCHMARK: String = "--benchmark"
 const ARG_CHECK: String = "--check"
 const ARG_OUTPUT_DIR: String = "--output-dir"
 const ENV_GITHUB_ACTIONS: String = "GITHUB_ACTIONS"
-## The overview is the file a reader opens first, so it has a hard size budget. The budget
-## is expressed as the allowance the map had when it listed `MAP_BASE_ENTRIES` entries
-## plus a small allowance for every entry beyond that, because a *fixed* number means the
-## next permanent tool cannot be indexed without hand-bumping a constant - which is how a
-## budget quietly becomes a rubber stamp. The property worth keeping is "the overview stays
-## a bounded fraction of what it summarises", and the benchmark below measures that.
-const MAP_MAX_LINES: int = 200
-const MAP_MAX_BYTES: int = 24000
-## The indexed entries the budget above was sized for (scripts + tests + scenes + data).
-const MAP_BASE_ENTRIES: int = 124
-const MAP_LINES_PER_EXTRA_ENTRY: int = 2
-## What one map row actually costs: the path, the class name, the line count and a role
-## clipped to 61 bytes, which measures out at 190-200 bytes across the current set. It was
-## 160, which is below the real cost, so each new script left the map a handful of bytes over
-## a budget it was still comfortably inside in proportion - a failure that says nothing about
-## the map and everything about the allowance. Sized from the rows, not from the last fit.
-const MAP_BYTES_PER_EXTRA_ENTRY: int = 192
+## The overview is now a fixed-size directory (subsystems plus links), so it has a hard,
+## fixed cap that does not grow with the codebase - only the sibling tables do. The
+## benchmark below still proves each recipe reads less than the sources it summarises.
+const MAP_MAX_LINES: int = 70
+const MAP_MAX_BYTES: int = 7000
 const MAX_REPORTED_FAILURES: int = 20
 #endregion
 
@@ -182,12 +175,11 @@ func _check_committed_artifacts() -> void:
 		return
 	var map_text: String = _read(MAP_PATH)
 	var map_lines: int = _read_lines(MAP_PATH).size()
-	var extra: int = maxi(0, _indexed_entry_count() - MAP_BASE_ENTRIES)
-	var line_budget: int = MAP_MAX_LINES + extra * MAP_LINES_PER_EXTRA_ENTRY
-	var byte_budget: int = MAP_MAX_BYTES + extra * MAP_BYTES_PER_EXTRA_ENTRY
-	_check(map_lines <= line_budget, "overview grew past %d lines (%d)" % [line_budget, map_lines])
-	_check(map_text.length() <= byte_budget, "overview grew past %d bytes (%d)" % [byte_budget, map_text.length()])
+	_check(map_lines <= MAP_MAX_LINES, "overview grew past %d lines (%d)" % [MAP_MAX_LINES, map_lines])
+	_check(map_text.length() <= MAP_MAX_BYTES, "overview grew past %d bytes (%d)" % [MAP_MAX_BYTES, map_text.length()])
 	_check(FileAccess.file_exists(SYMBOLS_PATH), "missing %s" % SYMBOLS_PATH)
+	for sibling: String in [SCRIPTS_PATH, SIGNALS_PATH, SCENES_PATH, DATA_PATH]:
+		_check(FileAccess.file_exists(sibling), "missing sibling table %s" % sibling)
 	var rows: Array[Dictionary] = _parse_symbol_rows()
 	if not _check(not rows.is_empty(), "symbols.tsv has no rows"):
 		return
@@ -196,8 +188,8 @@ func _check_committed_artifacts() -> void:
 	_check_declaration_coverage(rows)
 	_check_links()
 	_check_scenes()
-	_check_signal_table(map_text)
-	_check_data_table(map_text)
+	_check_signal_table(_read(SIGNALS_PATH))
+	_check_data_table(_read(DATA_PATH))
 
 
 func _parse_symbol_rows() -> Array[Dictionary]:
@@ -386,10 +378,13 @@ func _declaration_kind(line: String) -> String:
 
 func _check_links() -> void:
 	var broken_map_links: PackedStringArray = PackedStringArray()
-	for link: String in _extract_links(_read(MAP_PATH)):
-		if not FileAccess.file_exists("res://Docs/" + link):
-			broken_map_links.append(link)
-	_check(broken_map_links.is_empty(), "map links do not resolve: %s" % _join(broken_map_links))
+	for overview: String in [MAP_PATH, SCRIPTS_PATH, SIGNALS_PATH, SCENES_PATH, DATA_PATH]:
+		if not FileAccess.file_exists(overview):
+			continue
+		for link: String in _extract_links(_read(overview)):
+			if not FileAccess.file_exists("res://Docs/" + link):
+				broken_map_links.append("%s -> %s" % [CodeIndexParser.repo_path(overview), link])
+	_check(broken_map_links.is_empty(), "overview links do not resolve: %s" % _join(broken_map_links))
 	var pages: PackedStringArray = PackedStringArray()
 	_collect(MAP_DIR, ".md", pages)
 	pages.sort()
@@ -693,7 +688,7 @@ func _benchmark_tasks() -> Array[Dictionary]:
 	})
 	tasks.append({
 		"name": "who emits and listens to a signal",
-		"indexed": [_grep(MAP_PATH, "turn_started")],
+		"indexed": [_grep(SIGNALS_PATH, "turn_started")],
 		"naive": [
 			_whole("res://Managers/EventBus.gd"),
 			_whole("res://Managers/GameManager.gd"),
@@ -707,7 +702,7 @@ func _benchmark_tasks() -> Array[Dictionary]:
 	})
 	tasks.append({
 		"name": "data file schema",
-		"indexed": [_grep(MAP_PATH, "Data/json/skills.json")],
+		"indexed": [_grep(DATA_PATH, "Data/json/skills.json")],
 		"naive": [_whole("res://Data/json/skills.json")],
 	})
 	tasks.append({

@@ -83,7 +83,7 @@
     "Tools/dataBuilder.gd": 17,
     "Tools/gen_code_index.gd": 33,
     "Tools/review_diff.gd": 31,
-    "Tools/simulate_runs.gd": 22,
+    "Tools/simulate_runs.gd": 21,
     "Tools/triage.gd": 21,
     "Tools/validate_gameData.gd": 18
   }

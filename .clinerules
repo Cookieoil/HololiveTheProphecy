@@ -52,7 +52,8 @@ Standards/Spec axes, the Fowler smell baseline, the blast-radius tiers) are in
 `.agents/standards/review.md`; the workflow is in `.agents/skills/code-review.md`.
 
 ## Explore without reading everything
-Read **`Docs/CODEBASE_MAP.md`** first, then a per-script page under `Docs/map/`; find a symbol
+Read **`Docs/CODEBASE_MAP.md`** first (a slim overview linking `Docs/SCRIPTS.md`, `SIGNALS.md`,
+`SCENES.md`, `DATA_SHAPES.md`), then a per-script page under `Docs/map/`; find a symbol
 with `rg -n '^name\t' Docs/symbols.tsv` and read only the line range it gives. Never open
 `addons/` or `Trash/` unless the task is about them.
 
