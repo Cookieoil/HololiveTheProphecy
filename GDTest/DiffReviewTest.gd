@@ -845,4 +845,3 @@ func test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() ->
 	assert_bool(_rules(strict).has("assertionless_test")).is_true()
 	var covered: Dictionary = _review(_test_fixture(true))
 	assert_bool(_rules(covered).has("assertionless_test")).is_false()
-

@@ -610,9 +610,9 @@ DEFEAT_SEAL	const	Scenes/HUD/BattleResultOverlay.gd:80-80	: Color = Color(0.82, 
 DEFEAT_TITLE	const	Scenes/HUD/BattleResultOverlay.gd:77-77	: Color = Color(0.86, 0.42, 0.40, 1.0)
 DENSITY_MAX	const	Scenes/Cards/CardSurfaceRig.gd:31-31	: float = 4.0
 DENSITY_MIN	const	Scenes/Cards/CardSurfaceRig.gd:30-30	: float = 0.5
-DEPLOY_WORKFLOW_PREFIX	const	Tools/OneWayDoorClassifier.gd:24-24	: String = ".github/workflows/deploy_"
+DEPLOY_WORKFLOW_PREFIX	const	Tools/OneWayDoorClassifier.gd:25-25	: String = ".github/workflows/deploy_"
 DESIGN_WIDTH	const	Tools/FontProbe.gd:48-48	: float = 1280.0
-DESTRUCTIVE_SQL_PATTERN	const	Tools/OneWayDoorClassifier.gd:22-22	: String
+DESTRUCTIVE_SQL_PATTERN	const	Tools/OneWayDoorClassifier.gd:23-23	: String
 DIAGNOSTIC_PATHS	const	Tools/validate_gameData.gd:37-37	: Dictionary = {
 DICE_VALUE	const	Core/Hooks/ModifierQuery.gd:22-22	: StringName = &"dice_value"
 DIM_COLOR	const	Scenes/HUD/DisplayRevertDialog.gd:61-61	: Color = Color(0.0, 0.0, 0.0, 0.6)
@@ -745,7 +745,8 @@ EVENT_BUS_PATH	const	Tools/gen_code_index.gd:44-44	: String = "res://Managers/Ev
 EXCLUDED_DIRS	const	Tools/check_navigation.gd:31-31	: PackedStringArray = [
 EXCLUDED_DIRS	const	Tools/check_scripts.gd:13-13	: PackedStringArray = [
 EXCLUDED_DIRS	const	Tools/gen_code_index.gd:55-55	: PackedStringArray = [
-EXTERNAL_SURFACE_PREFIXES	const	Tools/OneWayDoorClassifier.gd:26-26	: Array[String]
+EXTERNAL_SURFACE_NON_SHIPPED	const	Tools/OneWayDoorClassifier.gd:30-30	: Array[String] = [".test.ts", "_test.ts", "README.md"]
+EXTERNAL_SURFACE_PREFIXES	const	Tools/OneWayDoorClassifier.gd:27-27	: Array[String]
 EffectBlock	class	Skills/EffectBlock.gd:1-1	extends SkillEffect
 EffectBlockMessageTest	class	GDTest/EffectBlockMessageTest.gd:1-1	extends GdUnitTestSuite
 EnemyIntent	class	Core/EnemyIntent.gd:1-1	extends RefCounted
@@ -2895,7 +2896,7 @@ _detect	func	GDTest/SteamInputDetectorTest.gd:36-37	(overrides: Dictionary) -> D
 _dict	func	GDTest/OneWayDoorReviewTest.gd:26-30	(raw: Variant) -> Dictionary
 _dict	func	Tools/DiffReviewFormatter.gd:247-251	static (raw: Variant) -> Dictionary
 _dict	func	Tools/DiffReviewParser.gd:523-527	static (raw: Variant) -> Dictionary
-_dict	func	Tools/OneWayDoorClassifier.gd:116-120	static (raw: Variant) -> Dictionary
+_dict	func	Tools/OneWayDoorClassifier.gd:141-145	static (raw: Variant) -> Dictionary
 _dict	func	Tools/TriageParser.gd:441-445	static (raw: Variant) -> Dictionary
 _dict_bool	func	Tools/GameDataValidator.gd:209-214	(source: Dictionary, key: String, fallback: bool) -> bool
 _dict_from	func	Core/GameState.gd:784-789	(config: Dictionary, key: String) -> Dictionary
@@ -3144,6 +3145,7 @@ _flag_declaration	func	Tools/DiffReviewParser.gd:490-501	static (entries: Array,
 _flag_definitions	var	Core/GameState.gd:69-69	: Dictionary = {}
 _flag_enabled	func	Scenes/HUD/DebugMenuPopup.gd:610-619	(flags: Dictionary, flag_name: String) -> bool
 _flag_labels	var	Scenes/HUD/DebugMenuPopup.gd:151-151	: PackedStringArray = PackedStringArray()
+_flag_name	func	Tools/OneWayDoorClassifier.gd:115-122	static (text: String) -> String
 _flag_of	func	Scenes/HUD/KeywordTooltipStack.gd:266-271	(card: Dictionary, key: String) -> bool
 _flag_overrides	var	Core/GameState.gd:70-70	: Dictionary = {}
 _flag_toggles	var	Scenes/HUD/DebugMenuPopup.gd:152-152	: Dictionary[String, CheckButton] = {}
@@ -3447,14 +3449,14 @@ _is_chrome_node	func	Scenes/HUD/BattleOverlayController.gd:630-635	(node: Node) 
 _is_consumed	var	Scenes/Cards/CardAnimator.gd:85-85	: Callable
 _is_consumed	var	Scenes/Cards/CardUI.gd:93-93	: bool = false
 _is_debuff	func	Skills/KeywordGlossary.gd:295-306	static (id: String) -> bool
-_is_destructive_migration	func	Tools/OneWayDoorClassifier.gd:61-70	static (path_value: String, entries: Array) -> bool
+_is_destructive_migration	func	Tools/OneWayDoorClassifier.gd:65-74	static (path_value: String, entries: Array) -> bool
 _is_diff_header	func	Tools/DiffReviewParser.gd:554-558	static (raw: String) -> bool
 _is_disabled	func	Tools/UiInteractionDriver.gd:496-503	(control: Control) -> bool
 _is_drag_hovering	var	Scenes/BattleUnit/UnitUI.gd:91-91	: bool = false
 _is_drawing	var	Scenes/Cards/CardAnimator.gd:89-89	: bool = false
 _is_excluded	func	Tools/check_scripts.gd:70-74	(dir_path: String) -> bool
 _is_excluded	func	Tools/gen_code_index.gd:164-172	(dir_path: String) -> bool
-_is_external_surface	func	Tools/OneWayDoorClassifier.gd:73-77	static (path_value: String) -> bool
+_is_external_surface	func	Tools/OneWayDoorClassifier.gd:77-84	static (path_value: String) -> bool
 _is_final_wave_cleared	func	Managers/GameManager.gd:753-754	() -> bool
 _is_flat_sdr	func	GDTest/BattleEndTest.gd:516-517	(color: Color) -> bool
 _is_hovered	var	Scenes/HUD/BattleResultPrompt.gd:52-52	: bool = false
@@ -3690,7 +3692,7 @@ _markdown_section	func	Tools/DiffReviewFormatter.gd:217-236	static (title: Strin
 _marker_tasks	func	Tools/TriageParser.gd:325-340	static (markers: Array[Dictionary]) -> Array[Dictionary]
 _mat	var	Scenes/HUD/OutlineGlow.gd:30-30	: ShaderMaterial
 _match	func	GDTest/AgentReferenceLibraryTest.gd:47-53	(text: String, pattern: String) -> PackedStringArray
-_matches	func	Tools/OneWayDoorClassifier.gd:100-104	static (pattern: String, text: String) -> bool
+_matches	func	Tools/OneWayDoorClassifier.gd:125-129	static (pattern: String, text: String) -> bool
 _matches_artifact	func	Tools/gen_code_index.gd:195-198	(res_path: String, expected: String) -> bool
 _material	var	Scenes/BattleUnit/SpinePortrait.gd:69-69	: ShaderMaterial
 _material	var	Scenes/HUD/ColorblindOverlay.gd:25-25	: ShaderMaterial
@@ -4304,7 +4306,7 @@ _reapply_canvas_contract	func	Scenes/BattleScene/DisplayOptionBinding.gd:560-566
 _reason	func	GDTest/TurnLoopTest.gd:350-351	(sink: MemorySink) -> String
 _reason	func	Scenes/HUD/ControllerTabView.gd:351-357	() -> String
 _reason_strings	func	Tools/DiffReviewFormatter.gd:198-206	static (rev: Dictionary) -> PackedStringArray
-_reasons	func	Tools/OneWayDoorClassifier.gd:44-56	static (file: Dictionary) -> Array[Dictionary]
+_reasons	func	Tools/OneWayDoorClassifier.gd:48-60	static (file: Dictionary) -> Array[Dictionary]
 _rebind_uis	func	Scenes/HUD/BattleOverlayController.gd:260-265	(uis: Array[UnitUI]) -> void
 _rebuild_category_icons	func	Scenes/HUD/SkillTooltipPopup.gd:345-363	(categories: PackedStringArray) -> void
 _rebuild_flags	func	Scenes/HUD/DebugMenuPopup.gd:558-573	(snapshot: Dictionary) -> void
@@ -4380,7 +4382,7 @@ _remove_tree	func	GDTest/TelemetryTest.gd:131-138	(path: String) -> void
 _remove_tree	func	GDTest/TelemetryUploaderTest.gd:44-51	(path: String) -> void
 _remove_tree	func	GDTest/TooltipInspectionPlaytestTest.gd:517-525	(path: String) -> void
 _remove_tree	func	GDTest/TurnLoopTest.gd:197-205	(path: String) -> void
-_removes_feature_flag	func	Tools/OneWayDoorClassifier.gd:83-97	static (path_value: String, entries: Array) -> bool
+_removes_feature_flag	func	Tools/OneWayDoorClassifier.gd:91-110	static (path_value: String, entries: Array) -> bool
 _renamed_signature_fixture	func	GDTest/DiffReviewTest.gd:88-99	() -> String
 _render	func	Scenes/HUD/ControllerTabView.gd:284-292	() -> void
 _render	func	Scenes/HUD/HotkeysTabView.gd:422-432	() -> void
@@ -4709,7 +4711,7 @@ _spine	var	Scenes/BattleUnit/SpinePortrait.gd:67-67	: Node2D
 _split_batches	func	Managers/TelemetryUploader.gd:345-362	(events: Array) -> Array
 _spool_dir	var	Managers/TelemetryManager.gd:66-66	: String = DEFAULT_SPOOL_DIR
 _sprite_texture	func	Scenes/HUD/BattleOverlayController.gd:665-678	(sprite: Sprite2D) -> Texture2D
-_sql_code_part	func	Tools/OneWayDoorClassifier.gd:109-113	static (text: String) -> String
+_sql_code_part	func	Tools/OneWayDoorClassifier.gd:134-138	static (text: String) -> String
 _stagger_style	var	Scenes/BattleUnit/UnitUI.gd:89-89	: StyleBoxEmpty
 _start_brand_pop	func	Scenes/Cards/CardAnimator.gd:549-566	() -> void
 _start_file	func	Tools/DiffReviewParser.gd:530-538	static (header: String, old_path: String) -> Dictionary
@@ -5467,7 +5469,7 @@ chosen_play	func	Core/Telemetry/TelemetryDecision.gd:104-118	static (action: Dic
 chosen_ultimate	func	Core/Telemetry/TelemetryDecision.gd:135-144	static (action: Dictionary) -> Dictionary
 clamp_deadzone	func	Core/Input/ControllerSettings.gd:325-326	static (value: float) -> float
 clamp_origin	func	Core/Graphics/DisplayModePlan.gd:158-167	static (origin: Vector2i, window_size: Vector2i, bounds: Rect2i) -> Vector2i
-classify	func	Tools/OneWayDoorClassifier.gd:32-39	static (files: Array[Dictionary]) -> Dictionary
+classify	func	Tools/OneWayDoorClassifier.gd:36-43	static (files: Array[Dictionary]) -> Dictionary
 clear	func	Core/Inventory/GridInventory.gd:48-51	() -> void
 clear	func	Scenes/HUD/CanvasDropdown.gd:145-151	() -> void
 clear	func	Scenes/HUD/InventoryHeldPreview.gd:87-93	() -> void
@@ -7164,6 +7166,7 @@ test_a_target_prompt_offers_both_sides_of_the_board	func	GDTest/SkillContextFact
 test_a_targeted_action_without_a_target_mode_is_an_error	func	GDTest/GameDataValidatorTest.gd:341-344	() -> void
 test_a_term_is_only_ever_listed_once	func	GDTest/KeywordGlossaryTest.gd:105-113	() -> void
 test_a_term_the_description_names_opens_the_chain	func	GDTest/KeywordGlossaryTest.gd:78-86	() -> void
+test_a_test_file_under_an_external_surface_is_a_two_way_door	func	GDTest/OneWayDoorReviewTest.gd:153-165	() -> void
 test_a_test_may_wait_for_a_layout_frame_but_shipped_code_may_not	func	GDTest/DiffReviewTest.gd:306-338	() -> void
 test_a_test_that_fakes_the_click_is_flagged	func	GDTest/DiffReviewTest.gd:247-260	() -> void
 test_a_tester_choice_replaces_the_policy_and_zero_returns_to_it	func	GDTest/FontOversamplingTest.gd:48-50	() -> void
@@ -7605,6 +7608,7 @@ test_regeneration_icon_is_placed_left_of_the_keyword	func	GDTest/TooltipIconCata
 test_regions_and_two_line_annotations_are_collected	func	GDTest/CodeIndexTest.gd:159-176	() -> void
 test_removed_card_leaves_the_row_at_once	func	GDTest/CardDrawAnimationTest.gd:278-292	() -> void
 test_removing_a_feature_flag_is_a_one_way_door	func	GDTest/OneWayDoorReviewTest.gd:100-114	() -> void
+test_removing_one_flag_while_adding_another_is_still_a_door	func	GDTest/OneWayDoorReviewTest.gd:170-185	() -> void
 test_requests_carry_the_anon_key_as_a_bearer_token_too	func	GDTest/TelemetryUploaderTest.gd:402-412	() -> void
 test_requests_name_the_build_in_both_headers	func	GDTest/TelemetryUploaderTest.gd:434-446	() -> void
 test_reroll_and_respawn_are_requests_not_calls	func	GDTest/DebugCommandRunnerTest.gd:116-131	() -> void

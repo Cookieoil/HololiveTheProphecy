@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/OneWayDoorReviewTest.gd` — `class_name OneWayDoorReviewTest` extends `GdUnitTestSuite`
 
-`149` lines · [back to the map](../../CODEBASE_MAP.md)
+`186` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Fixture tests for the reversibility axis of Tools/review_diff.gd: is a change a one-way door (it acts outside the repo, so a revert does not undo it) or a two-w…
 
@@ -14,6 +14,8 @@ Public API:
 - L119-131 `test_moving_a_feature_flag_line_keeps_the_switch() -> void` — Moving the `"enabled"` line (a removed one paired with an added one) keeps the switch, so it is not a door.
 - L134-142 `test_the_report_names_the_one_way_door() -> void`
 - L145-148 `test_a_leaf_change_is_a_two_way_door() -> void`
+- L153-165 `test_a_test_file_under_an_external_surface_is_a_two_way_door() -> void` — A test file under an external surface never runs in the deploy, so editing it does not change what a client talks to: a two-way door.
+- L170-185 `test_removing_one_flag_while_adding_another_is_still_a_door() -> void` — Removing flag A while adding flag B is still a door: A's kill switch is gone even though a different flag gained one.
 
 Private:
 - L10-11 `_review`

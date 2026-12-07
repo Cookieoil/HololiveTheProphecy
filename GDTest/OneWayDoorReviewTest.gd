@@ -146,3 +146,40 @@ func test_a_leaf_change_is_a_two_way_door() -> void:
 	var result: Dictionary = _review(_leaf_fixture())
 	assert_str(_tier(result)).is_equal("two_way")
 	assert_bool(DiffReviewFormatter.format_markdown(result).contains("two-way door")).is_true()
+
+
+## A test file under an external surface never runs in the deploy, so editing it does not
+## change what a client talks to: a two-way door.
+func test_a_test_file_under_an_external_surface_is_a_two_way_door() -> void:
+	var fixture: String = "\n".join([
+		"diff --git a/Server/gateway/worker.test.ts b/Server/gateway/worker.test.ts",
+		"--- a/Server/gateway/worker.test.ts",
+		"+++ b/Server/gateway/worker.test.ts",
+		"@@ -1,1 +1,2 @@",
+		" test('x', () => {})",
+		"+test('y', () => {})",
+		"",
+	])
+	var result: Dictionary = _review(fixture)
+	assert_str(_tier(result)).is_equal("two_way")
+	assert_bool(_rules(result).has("one_way_door")).is_false()
+
+
+## Removing flag A while adding flag B is still a door: A's kill switch is gone even though a
+## different flag gained one.
+func test_removing_one_flag_while_adding_another_is_still_a_door() -> void:
+	var fixture: String = "\n".join([
+		"diff --git a/Data/json/features.json b/Data/json/features.json",
+		"--- a/Data/json/features.json",
+		"+++ b/Data/json/features.json",
+		"@@ -1,4 +1,4 @@",
+		" {",
+		"   \"flags\": {",
+		"-    \"old_flag\": {\"enabled\": true, \"description\": \"x\"},",
+		"+    \"new_flag\": {\"enabled\": true, \"description\": \"y\"}",
+		"   }",
+		"",
+	])
+	var result: Dictionary = _review(fixture)
+	assert_str(_tier(result)).is_equal("one_way")
+	assert_bool(_rules(result).has("one_way_door")).is_true()

@@ -25,6 +25,9 @@ const DESTRUCTIVE_SQL_PATTERN: String = "(?i)\\bDROP\\s+(?:TABLE|COLUMN|VIEW|FUN
 const DEPLOY_WORKFLOW_PREFIX: String = ".github/workflows/deploy_"
 ## The external surface real clients talk to: the edge Worker and the Edge Functions.
 const EXTERNAL_SURFACE_PREFIXES: Array[String] = ["Server/gateway/", "Server/supabase/functions/"]
+## Files under an external surface that a client never runs: a test or a doc edit does not
+## change what is deployed, so it is not a door.
+const EXTERNAL_SURFACE_NON_SHIPPED: Array[String] = [".test.ts", "_test.ts", "README.md"]
 #endregion
 
 #region Public Methods
@@ -72,6 +75,9 @@ static func _is_destructive_migration(path_value: String, entries: Array) -> boo
 
 
 static func _is_external_surface(path_value: String) -> bool:
+	for suffix: String in EXTERNAL_SURFACE_NON_SHIPPED:
+		if path_value.ends_with(suffix):
+			return false
 	for prefix: String in EXTERNAL_SURFACE_PREFIXES:
 		if path_value.begins_with(prefix):
 			return true
@@ -79,23 +85,41 @@ static func _is_external_surface(path_value: String) -> bool:
 
 
 # Removing a flag's `"enabled"` line takes its kill switch with it: there is then nothing to
-# flip to restore the old behaviour, only a code revert. An edit that moves the line (a
-# removed `"enabled"` paired with an added one) keeps the switch and is not a door.
+# flip to restore the old behaviour, only a code revert. Tracked by flag name, so an edit that
+# moves the line (the same flag re-added) keeps the switch, while removing one flag even
+# alongside adding a different one is still a door.
 static func _removes_feature_flag(path_value: String, entries: Array) -> bool:
 	if path_value != FEATURES_PATH:
 		return false
-	var removed: bool = false
-	var added: bool = false
+	var removed: Array[String] = []
+	var added: Array[String] = []
 	for raw: Variant in entries:
 		var entry: Dictionary = _dict(raw)
-		if not CodeIndexParser.dict_string(entry, "text").contains(ENABLED_KEY):
+		var text: String = CodeIndexParser.dict_string(entry, "text")
+		if not text.contains(ENABLED_KEY):
 			continue
+		var name: String = _flag_name(text)
 		var kind: String = CodeIndexParser.dict_string(entry, "kind")
 		if kind == "removed":
-			removed = true
+			removed.append(name)
 		elif kind == "added":
-			added = true
-	return removed and not added
+			added.append(name)
+	for name: String in removed:
+		if not added.has(name):
+			return true
+	return false
+
+
+# The flag name on a features.json line: the first quoted token, e.g. `"old_flag"` in
+# `"old_flag": {"enabled": true, ...}`.
+static func _flag_name(text: String) -> String:
+	var first: int = text.find("\"")
+	if first < 0:
+		return ""
+	var second: int = text.find("\"", first + 1)
+	if second < 0:
+		return ""
+	return text.substr(first + 1, second - first - 1)
 
 
 static func _matches(pattern: String, text: String) -> bool:
