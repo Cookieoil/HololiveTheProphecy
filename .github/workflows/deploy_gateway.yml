@@ -141,14 +141,19 @@ jobs:
           SUPABASE_INGEST_URL: ${{ vars.SUPABASE_INGEST_URL || secrets.SUPABASE_INGEST_URL }}
         run: |
           set -euo pipefail
-          gateway_name="${GATEWAY_NAME:-telemetry-ingest-gateway}"
-          ingest_url="${SUPABASE_INGEST_URL:-https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/telemetry-ingest}"
-          window_seconds="${EDGE_WINDOW_SECONDS:-60}"
-          max_requests="${EDGE_MAX_REQUESTS:-60}"
+          # A value pasted into the dashboard often carries a trailing space or a CRLF, and one
+          # that is right except for that whitespace fails as a wrangler parse error naming the
+          # rendered field (`name`, `period`) and not the variable it came from. Normalise every
+          # value once here, so the messages below name the setting the maintainer actually set.
+          trim() { printf '%s' "$1" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+          gateway_name="$(trim "${GATEWAY_NAME:-telemetry-ingest-gateway}")"
+          ingest_url="$(trim "${SUPABASE_INGEST_URL:-https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/telemetry-ingest}")"
+          window_seconds="$(trim "${EDGE_WINDOW_SECONDS:-60}")"
+          max_requests="$(trim "${EDGE_MAX_REQUESTS:-60}")"
           # `true` unless a maintainer turned it off. The value is written into the TOML
           # unquoted and must be one of TOML's two booleans, so it is checked here while the
           # variable's name is still in the message rather than left to wrangler's parse error.
-          workers_dev="${GATEWAY_WORKERS_DEV:-true}"
+          workers_dev="$(trim "${GATEWAY_WORKERS_DEV:-true}")"
           case "${workers_dev}" in
             true | false) ;;
             *)
@@ -160,8 +165,8 @@ jobs:
           # template publishes the Worker, so false with no route would leave it with no hostname
           # at all, and the probe below would report that as an upstream 5xx rather than as the
           # configuration mistake it is.
-          route_pattern="${GATEWAY_ROUTE_PATTERN:-}"
-          zone_name="${GATEWAY_ZONE_NAME:-}"
+          route_pattern="$(trim "${GATEWAY_ROUTE_PATTERN:-}")"
+          zone_name="$(trim "${GATEWAY_ZONE_NAME:-}")"
           if [ -n "${route_pattern}" ] && [ -z "${zone_name}" ]; then
             echo "::error::GATEWAY_ROUTE_PATTERN is set but GATEWAY_ZONE_NAME is not; wrangler needs both to attach a route, e.g. pattern metrics.example.com/telemetry-ingest with zone example.com."
             exit 1
