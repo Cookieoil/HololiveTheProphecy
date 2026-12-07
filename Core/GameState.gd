@@ -261,16 +261,8 @@ func end_player_turn_cleanup() -> void:
 	played_this_turn.clear()
 
 
-## Tester/debug hook: builds a card that lives outside the deck's source set.
-##
-## The card is registered with *no* merge sources, so `_extract_base_cards()` makes
-## it evaporate when it is played or discarded instead of pushing its value into the
-## discard pile. Without that, a spawned "20 DMV" token would decompose into a
-## permanent 20-value base card and quietly poison the deck on the next reshuffle.
-## @param value         the card's value (min 1)
-## @param merged        true for an MV card
-## @param double_merged true for a DMV card
-## @return Card - the spawned card, already registered as ephemeral
+## Tester/debug hook: builds a card outside the deck's source set, registered with no merge
+## sources so it evaporates when played or discarded instead of poisoning the deck's reshuffle.
 func spawn_debug_card(value: int, merged: bool = false, double_merged: bool = false) -> Card:
 	var card: Card = Card.new(maxi(1, value))
 	card.is_merged = merged or double_merged
@@ -346,15 +338,9 @@ func cross_merge(a: Card, b: Card) -> Card:
 	hand.append(c)
 	return c
 	
-## double merge logic
-## merged + same-value → double-merged (value + 1, free play). 
-## Returns the new card.
-## The new card set as a merged card
-## The two cards used for merging are removed from hand.
-## Source base cards are recorded so they can be restored on discard.
-## @param merged_card - the first merged card
-## @param other_card - the second same-value card (merged or unmerged)
-## @return Card - the merged card from double merging (value + 1, free play).
+## Double merge: merged + same-value card -> double-merged (value + 1, free play). The
+## result is a merged card; both inputs leave the hand and their base cards are recorded
+## so they can be restored on discard.
 func double_merge(merged_card: Card, other_card: Card) -> Card:
 	var c := Card.new(0)
 	c.current_value = merged_card.get_effective_value() \
@@ -373,18 +359,9 @@ func double_merge(merged_card: Card, other_card: Card) -> Card:
 	hand.append(c)
 	return c
 	
-## This function is the router for merging mechanics.
-## It uses merge checker funcs to see:
-## 1. what kind of merge player is trying to do.
-## 2. if that merge is valid, merge the cards 
-##    and returns the merged card.
-## 3. don't merge if there's no valid merge.
-##
-## The merged card takes the slot of the card the player merged *into* (`b`, the
-## drop target), so a merge never teleports the result to the far right of hand.
-## @param a - the card that was dragged
-## @param b - the card it was dropped onto
-## @return Card - the merged card
+## Router for merging: detects the merge kind and returns the merged card (or null). The
+## result takes the dropped-on card's slot (`b`), so a merge never teleports the result to
+## the far right of hand.
 func try_merge(a: Card, b: Card) -> Card:
 	# Where the target sat, counted among the cards that survive the merge.
 	var slot: int = _merge_slot(a, b)

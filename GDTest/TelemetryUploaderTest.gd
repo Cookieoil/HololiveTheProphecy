@@ -517,18 +517,12 @@ func test_an_event_larger_than_the_budget_becomes_its_own_batch() -> void:
 	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
 
 
-## The budget is counted in UTF-8 *bytes*, because that is what the server's 1 MiB cap counts. A
-## character count under-reads every event a player sends in a non-Latin script - one CJK character
-## is three bytes - so a run that looked comfortably inside the budget would still be refused with a
-## permanent 413 and quarantined. The padding below is deliberately wider in bytes than in
-## characters, so the two readings cannot agree about how many events fit one POST: at a budget of
-## 100, one event fits either way, all three fit a character reading, and not even two fit a byte
-## one. The premise assertions below state that, so a failure on them is not mistaken for a failure
-## of the split, and 3 POSTs of one event each is what only the byte reading produces.
-##
-## `_write_wide_run` writes the fixture, and its events deliberately carry no numeric field: the
-## parser returns a number as a float, which re-serialises two bytes longer than this case measured,
-## and that is enough to blur the boundary the budget is set against.
+## The budget counts UTF-8 *bytes* - what the server's 1 MiB cap counts - not characters, or
+## a CJK run (three bytes a glyph) reads inside the budget yet is refused with a permanent
+## 413. The fixture is byte-wider than character-wide so the two readings disagree: at a
+## budget of 100 one event fits either way, three fit in characters, and not even two fit in
+## bytes, so 3 POSTs of one event prove the byte reading. Events carry no numeric field (the
+## parser re-serialises a float two bytes longer), which would blur the boundary.
 func test_the_byte_budget_measures_utf8_bytes_and_not_characters() -> void:
 	var calls: Array[String] = []
 	var uploader: TelemetryUploader = _new_uploader([], calls)

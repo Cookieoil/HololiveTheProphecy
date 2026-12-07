@@ -236,6 +236,59 @@ check("regions are structure, not comments",
 check("a region is never a violation", not region_errors, str(region_errors))
 
 
+# ------------------------------------------------------------- doc-block ceilings
+# A member doc and a file-header doc are told apart by what sits above them: a header has only
+# the class_name/extends preamble above it, a member doc has a real declaration above it. Every
+# fixture below keeps a declaration above the doc under test so the classification is exercised.
+HDR = ["class_name X", "extends RefCounted", "## Header one.", "## Header two.", ""]
+check("a block under only the preamble is a file header", slop._is_header_block(HDR, 2))
+MEMBER = [
+    "class_name X", "extends RefCounted", "", "func g() -> void:", "\tpass", "",
+    "## A member doc.", "## second line.", "func f() -> void:", "\tpass",
+]
+check("a block above a func (after another member) is not a header",
+      not slop._is_header_block(MEMBER, 6))
+check("one header block of two lines",
+      slop._doc_blocks(HDR) == [(2, 2, True)], str(slop._doc_blocks(HDR)))
+
+SYM = (
+    ["extends RefCounted", "", "func g() -> void:", "\tpass", ""]
+    + ["## line %d" % index for index in range(9)]
+    + ["func f() -> void:", "\tpass"]
+)
+sym_errors: list = []
+slop._check_doc_blocks("x.gd", SYM, slop.DEFAULT_MAX_SYMBOL_DOC_LINES, sym_errors)
+check("a 9-line member doc is over the 8-line cap", len(sym_errors) == 1, str(sym_errors))
+check("the member-doc error names the line", ":6:" in sym_errors[0], str(sym_errors))
+
+OK_DOC = ["extends RefCounted", "", "func g() -> void:", "\tpass", "",
+          "## a", "## b", "func f() -> void:", "\tpass"]
+ok_doc_errors: list = []
+slop._check_doc_blocks("x.gd", OK_DOC, slop.DEFAULT_MAX_SYMBOL_DOC_LINES, ok_doc_errors)
+check("a short member doc passes", not ok_doc_errors, str(ok_doc_errors))
+
+# An over-cap header is not a member-doc error - _check_doc_blocks returns its length so the
+# caller can ratchet it per file instead.
+long_header = ["class_name X", "extends RefCounted"] + ["## h%d" % i for i in range(20)] + [""]
+header_errors: list = []
+longest = slop._check_doc_blocks("x.gd", long_header, slop.DEFAULT_MAX_SYMBOL_DOC_LINES, header_errors)
+check("an over-cap header is not a member-doc error", not header_errors, str(header_errors))
+check("_check_doc_blocks returns the header length", longest == 20, str(longest))
+
+# The always-loaded steering docs are capped by bytes, because every turn pays for them in full.
+steer = Path(tempfile.mkdtemp(prefix="steer-"))
+(steer / "AGENTS.md").write_text("x" * (slop.STEERING_DOC_CAPS["AGENTS.md"] + 1), encoding="utf-8")
+steer_errors: list = []
+slop._check_steering_docs(steer, steer_errors)
+check("an over-cap AGENTS.md fails", len(steer_errors) == 1 and "AGENTS.md" in steer_errors[0],
+      str(steer_errors))
+(steer / "AGENTS.md").write_text("ok", encoding="utf-8")
+steer_ok: list = []
+slop._check_steering_docs(steer, steer_ok)
+check("a small AGENTS.md passes and a missing .clinerules is skipped", not steer_ok, str(steer_ok))
+
+
+
 # --------------------------------------------------------------- ratchet maths
 def ratchet(measured: int, allowed: int, tracked: bool) -> tuple[list, list]:
     errors: list = []
@@ -264,7 +317,8 @@ write_baseline({"defaults": {"max_file_lines": 900}})
 loaded = slop._load_baseline(WORK)
 check("missing sections are filled in", all(
     section in loaded
-    for section in ("defaults", "files", "functions", "complexity", "get_parent", "comments")
+    for section in ("defaults", "files", "functions", "complexity", "get_parent", "comments",
+                    "doc_header")
 ))
 
 
@@ -438,6 +492,33 @@ clicky = "## A doc line that mentions #region is prose, not a marker.\n"
 scene({"Managers/Thing.gd": clicky + CLEAN_SCRIPT})
 code, output = run_lint()
 check("a region word inside a doc line is not a marker", code == 0, output)
+
+
+# ------------------------------------- end to end: doc ceilings and steering docs
+LONG_MEMBER = (
+    "extends RefCounted\n\n\nfunc g() -> void:\n\tpass\n\n"
+    + "\n".join("## line %d" % index for index in range(10))
+    + "\nfunc f() -> void:\n\tpass\n"
+)
+scene({"Managers/Thing.gd": LONG_MEMBER})
+code, output = run_lint()
+check("a 10-line member doc fails the gate", code == 1 and "member is over" in output, output)
+
+LONG_HEADER = (
+    "class_name X\nextends RefCounted\n"
+    + "\n".join("## h%d" % index for index in range(20))
+    + "\n"
+)
+scene({"Managers/Thing.gd": LONG_HEADER})
+code, output = run_lint()
+check("an over-cap header with no baseline fails", code == 1 and "file-header" in output, output)
+scene({"Managers/Thing.gd": LONG_HEADER}, {"doc_header": {"Managers/Thing.gd": 20}})
+check("a recorded header passes at its own size", run_lint()[0] == 0)
+
+STALE_HEADER = {"doc_header": {"Managers/Gone.gd": 18}}
+scene({"Managers/Thing.gd": CLEAN_SCRIPT}, STALE_HEADER)
+check("a stale doc_header entry warns too", "Gone.gd" in run_lint()[1])
+
 
 
 # -------------------------------------------------------- the repository itself

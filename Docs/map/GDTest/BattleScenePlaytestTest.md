@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/BattleScenePlaytestTest.gd` — `class_name BattleScenePlaytestTest` extends `GdUnitTestSuite`
 
-`901` lines · [back to the map](../../CODEBASE_MAP.md)
+`897` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own route through the battle scene: mount the shipped scene, then drive it the way a person does. Nothing here opens a panel through `open_me…
 
@@ -39,39 +39,39 @@ Public API:
 - L433-451 `test_player_selects_a_card_and_plays_it_by_keyboard() -> void`
 - L454-467 `test_player_converts_and_ends_the_turn_by_keyboard() -> void`
 - L470-485 `test_player_quick_casts_a_card_onto_the_hovered_ally() -> void`
-- L497-535 `test_every_control_on_the_hotkeys_page_is_reachable_and_framed() -> void` — The page has to be reachable *and* look reachable: every keycap and every quick-cast chip hit-testable, the chip's glyph centred, its box framed on every state,…
-- L540-563 `test_a_rebind_through_apply_ends_the_turn_on_the_new_key_only() -> void` — A rebind is only worth anything if it reaches the board: Apply, then the new key ends the turn and the old one does nothing at all.
-- L568-590 `test_a_shifted_slot_key_merges_two_cards() -> void` — The chord a physical keyboard sends for `Shift+2` is `!` on key `2`; reading only the character made the merge work in a synthetic test and do nothing for a pla…
-- L596-626 `test_turning_off_switch_on_press_makes_a_second_slot_merge() -> void` — The two option checkboxes have to change the keyboard, or they are decoration. They sit at the bottom of a page that is taller than the window, so the page is s…
-- L629-648 `test_the_indicator_option_decides_what_a_missed_quick_cast_does() -> void`
-- L651-668 `test_escape_gives_back_a_held_card_before_it_opens_settings() -> void`
-- L671-692 `test_a_ready_ultimate_previews_then_casts_on_the_second_press() -> void`
+- L493-531 `test_every_control_on_the_hotkeys_page_is_reachable_and_framed() -> void` — The page must be reachable *and* look reachable: every keycap and quick-cast chip hit-testable, the chip's glyph centred and framed on every state, sitting unde…
+- L536-559 `test_a_rebind_through_apply_ends_the_turn_on_the_new_key_only() -> void` — A rebind is only worth anything if it reaches the board: Apply, then the new key ends the turn and the old one does nothing at all.
+- L564-586 `test_a_shifted_slot_key_merges_two_cards() -> void` — The chord a physical keyboard sends for `Shift+2` is `!` on key `2`; reading only the character made the merge work in a synthetic test and do nothing for a pla…
+- L592-622 `test_turning_off_switch_on_press_makes_a_second_slot_merge() -> void` — The two option checkboxes have to change the keyboard, or they are decoration. They sit at the bottom of a page that is taller than the window, so the page is s…
+- L625-644 `test_the_indicator_option_decides_what_a_missed_quick_cast_does() -> void`
+- L647-664 `test_escape_gives_back_a_held_card_before_it_opens_settings() -> void`
+- L667-688 `test_a_ready_ultimate_previews_then_casts_on_the_second_press() -> void`
 
 Private:
 - L57-65 `_remove_tree`
-- L695-714 `_open`
-- L718-722 `_dismiss_consent`
-- L725-727 `_frames`
-- L730-733 `_focused`
-- L736-742 `_press_until_tab`
-- L745-751 `_tab_until`
-- L754-759 `_wait_for_player_action`
-- L762-768 `_wait_for_turn`
-- L771-772 `_press_slot_key`
-- L775-781 `_open_hotkeys_page`
-- L784-799 `_answer_target_prompts_by_key`
-- L802-807 `_music_slider`
-- L810-813 `_tab_container`
-- L816-823 `_tab_page`
-- L826-833 `_audit_paths`
-- L836-840 `_tab_index`
-- L843-847 `_card_ui`
-- L850-858 `_card_ui_for`
-- L861-869 `_mergeable_pair`
-- L872-873 `_ally_control`
-- L876-882 `_click_living_enemies`
-- L885-891 `_enemy_fingerprint`
-- L894-899 `_orb_for`
+- L691-710 `_open`
+- L714-718 `_dismiss_consent`
+- L721-723 `_frames`
+- L726-729 `_focused`
+- L732-738 `_press_until_tab`
+- L741-747 `_tab_until`
+- L750-755 `_wait_for_player_action`
+- L758-764 `_wait_for_turn`
+- L767-768 `_press_slot_key`
+- L771-777 `_open_hotkeys_page`
+- L780-795 `_answer_target_prompts_by_key`
+- L798-803 `_music_slider`
+- L806-809 `_tab_container`
+- L812-819 `_tab_page`
+- L822-829 `_audit_paths`
+- L832-836 `_tab_index`
+- L839-843 `_card_ui`
+- L846-854 `_card_ui_for`
+- L857-865 `_mergeable_pair`
+- L868-869 `_ally_control`
+- L872-878 `_click_living_enemies`
+- L881-887 `_enemy_fingerprint`
+- L890-895 `_orb_for`
 
 Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, BattleSpeedProfile, Card, CardUI, DebugMenuPopup, DisplayOptionBinding, DisplayRevertDialog, GameState, GraphicsTabView, HotkeySettings, HotkeysTabView, MoxieOrbUI, SettingsPopup, SoundTabView, TelemetryConsent, UiInteractionDriver, Unit
 Used by: —

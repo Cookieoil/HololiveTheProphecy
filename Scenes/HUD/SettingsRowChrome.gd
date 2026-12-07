@@ -114,18 +114,12 @@ static func make_check(tooltip: String) -> CheckBox:
 	return box
 
 
-## A row of mutually exclusive stops of one width each - the Battle Speed gauge.
-##
-## Every stop is on screen at once and one click moves the pace, which a stepper cannot do:
-## reaching the top stop from the bottom one would be four presses, and the stops in between
-## would stay hidden until the player went looking for them. The stops are toggle buttons in
-## one `ButtonGroup`, so the engine draws the lit one *and* a press on the stop already lit
-## leaves it lit instead of leaving the gauge with nothing selected.
-##
-## The caller refreshes by handing every stop its own pressed state rather than trusting the
-## group to unpaint its neighbours: a programmatic `set_pressed_no_signal()` does not go
-## through the group, and two lit stops is a state the page would draw and no player could
-## explain.
+## A row of mutually exclusive stops of one width each - the Battle Speed gauge. Every stop is
+## on screen at once (a stepper would hide the in-between stops behind presses) and they share
+## one `ButtonGroup`, so the engine draws the lit one and a press on the lit stop leaves it lit.
+## The caller must refresh each stop's own pressed state rather than trusting the group: a
+## programmatic `set_pressed_no_signal()` bypasses the group, and two lit stops would render an
+## unexplainable state.
 static func make_segment_bar(
 	row: HBoxContainer, tooltip: String, labels: Array[String], on_selected: Callable
 ) -> Array[Button]:
@@ -209,21 +203,10 @@ static func make_readout(width: float) -> Label:
 	return readout
 
 
-## Wraps a page so its rows scroll instead of being clipped when the window is shorter
-## than they are.
-##
-## The UI-scale setting offers 150%, which on a 720p screen leaves an 853x480 logical
-## viewport - 40 px shorter than the options window ships as. A page taller than the space
-## it was given had nowhere to go: it drew over the footer, and a player who needs the
-## larger text could not reach Apply or Cancel at all. Scrolling the page keeps the type at
-## the size they asked for, which is the whole point of the setting.
-##
-## Sideways scrolling stays off, because a caption that slides out of view is unreadable,
-## and `follow_focus` is on so a control reached with Tab or a pad is scrolled into view
-## rather than being focused somewhere the player cannot see.
-##
-## The wrapper carries the tab title: a TabContainer labels a page with the page node's own
-## name, so the wrapper has to be named where the page used to be.
+## Wraps a page so its rows scroll instead of clipping when the window is short (150% UI scale
+## on 720p leaves a viewport shorter than the options window, drawing rows over the footer).
+## Sideways scrolling stays off and `follow_focus` is on, so a Tab/pad focus scrolls into view.
+## The wrapper takes the tab title, because a TabContainer labels a page by its node's name.
 static func wrap_scrollable(page: Control, title: String) -> ScrollContainer:
 	var scroll := ScrollContainer.new()
 	scroll.name = title

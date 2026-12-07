@@ -64,17 +64,11 @@ const BANNED_PATTERNS: Array[String] = [
 ## containers lay out, so flagging it here would cry wolf on the tests that are doing the
 ## right thing. Timers and upward tree walks stay banned everywhere, tests included.
 const FRAME_PUMP_PATTERN: String = "await get_tree().process_frame"
-## How a test fakes a UI interaction instead of performing one: emitting a button's
-## `pressed` signal, or calling a widget's `_gui_input` / `_on_*_gui_input` handler
-## directly. Both skip the engine's own hit test, so a backdrop over the button, a
-## collapsed hit box or a modal that never unblocks the board stays invisible - which is
-## how an obvious interaction bug reaches a screenshot-perfect build. Real input goes
-## through Tools/UiInteractionDriver.gd. Only test suites are checked (shipped code
-## legitimately handles its own `_gui_input`) and a quoted literal is data, not a call.
-##
-## The leading dot matters: a test that *defines* `_gui_input` on a fixture widget is
-## writing the widget, not driving one, and flagging it would train the reader to ignore
-## this rule.
+## How a test fakes a UI interaction instead of performing one: emitting `pressed`, or calling
+## `_gui_input` / `_on_*_gui_input` directly. Both skip the engine hit test, so a backdrop, a
+## collapsed hit box or an unblocking modal bug reaches a screenshot-perfect build. Real input
+## goes through Tools/UiInteractionDriver.gd; only tests are checked, a quoted literal is data,
+## and the leading dot means a fixture that *defines* `_gui_input` is not flagged.
 const UI_BYPASS_PATTERN: String = "\\.pressed\\.emit\\(|\\._gui_input\\(|\\._on_[a-z0-9_]*_gui_input\\("
 ## Core/ is the pure-logic layer; a Node type there cannot be tested headlessly.
 const CORE_NODE_TYPES: Array[String] = [

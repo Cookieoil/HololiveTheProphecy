@@ -11,15 +11,11 @@ signal statuses_changed()
 #endregion
 
 #region Constants
-## Known buff/debuff definitions keyed by the status id used in skills.json
-## ("apply_status" effects). "count_mode" decides what the icon counter means:
-##   duration -> the number counts down at the end of every round, then expires
-##   stacks   -> the number accumulates every time the status is applied
-## "tick_kind" is what the status does at the end of a round, "tick_scale" says whether
-## its "tick_amount" is one amount per round (flat) or per stack held (per_stack), and
-## a status that declares no "tick_kind" only counts down. Adding a tick status is an
-## entry here, never a branch in tick_round_end_statuses().
-## Unknown ids still work, they just tick without an extra effect.
+## Known buff/debuff definitions keyed by the status id used in skills.json ("apply_status").
+## "count_mode": duration counts down each round then expires, stacks accumulate. "tick_kind"
+## (what it does at round end) + "tick_scale" (flat = one amount/round, per_stack = per stack)
+## + "tick_amount"; a status with no "tick_kind" only counts down. Add a status as an entry
+## here, never a branch in tick_round_end_statuses(); an unknown id still ticks with no effect.
 const COUNT_MODE_DURATION: String = "duration"
 const COUNT_MODE_STACKS: String = "stacks"
 const DEFAULT_COUNT_MODE: String = COUNT_MODE_STACKS

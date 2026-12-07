@@ -26,6 +26,14 @@ the remaining `#` lines are ratcheted per file so they cannot grow back. The
 are read as the file's structure and an unmatched marker mislabels everything
 below it.
 
+`##` docs get a size rule too, because the essay that restates the body right
+beside it is the comment that rots fastest. A member's `##` block (on a `func`/
+`var`/`const`) is hard-capped and trimmed, never baselined; a file-header `##`
+block (the class contract the map renders) is ratcheted per file so it may only
+shrink. And the always-loaded steering docs (`AGENTS.md`, `.clinerules`) are
+capped by bytes, because every AI turn pays for their whole length - so a rule
+that needs more room puts its detail in `.agents/`, which is read on demand.
+
 Usage:
     python Tools/line_godot_slop.py            # repo root inferred from this file
     python Tools/line_godot_slop.py --root .   # explicit root
@@ -105,6 +113,29 @@ DEFAULT_MAX_GET_PARENT = 0
 ## not grow past the ceiling: a change that wants more prose has to move it into a
 ## `##` contract on the symbol it describes, or delete it.
 DEFAULT_MAX_COMMENTS = 12
+## `##` doc lines on a single member (`func`/`var`/`const`/`signal`/`enum`). This is
+## the one `##` shape that reliably turns into an essay - a step-by-step narration of
+## the body, a history, an argument with a reviewer - because it sits right next to
+## the code it restates. Kept short on purpose: the contract (what it does, its
+## inputs) fits in a line or two, and the rest belongs in `#region` structure or the
+## code. A hard ceiling, not a ratchet: an over-long member doc is trimmed, never
+## baselined (`GameManager.setup_game` used to narrate its own steps here).
+DEFAULT_MAX_SYMBOL_DOC_LINES = 8
+## `##` lines in the file-header block (the class contract the generated map renders
+## as the page's opening). A class contract legitimately runs longer than a member's,
+## so it is a per-file ratchet rather than a fixed ceiling: whatever a file has now it
+## may only shrink, and a new file starts at this ceiling. That freezes header bloat
+## without forcing a rewrite of the descriptive pages that are genuinely useful.
+DEFAULT_MAX_HEADER_DOC_LINES = 16
+## The always-loaded steering docs and the byte cap each may grow to. Every AI turn pays
+## for these in full, so they are the one place an appended paragraph is charged again on
+## every request; the detail belongs in `.agents/`, read only when its branch fires. Kept
+## generous enough that a real rule fits, tight enough that the file cannot turn into a
+## manual (AGENTS.md had reached ~33 KB before this cap).
+STEERING_DOC_CAPS = {
+    "AGENTS.md": 16_000,
+    ".clinerules": 8_000,
+}
 
 # --- comment hygiene ---------------------------------------------------------
 # Only the shapes that *always* rot are banned, so a `#` line that states a real
@@ -233,7 +264,8 @@ def _load_baseline(root: pathlib.Path) -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise SystemExit(f"ERROR: {BASELINE_RELATIVE} is not valid JSON: {exc}")
-    for section in ("defaults", "files", "functions", "complexity", "get_parent", "comments"):
+    for section in ("defaults", "files", "functions", "complexity", "get_parent", "comments",
+                    "doc_header"):
         data.setdefault(section, {})
     return data
 
@@ -307,6 +339,94 @@ def _declaration_after(lines: list[str], index: int) -> str:
     while index < len(lines) and ANNOTATION_LINE.match(lines[index]):
         index += 1
     return lines[index].strip() if index < len(lines) else ""
+
+
+def _is_header_block(lines: list[str], start: int) -> bool:
+    """True when a `##` block opens the file: only the preamble (`class_name`,
+    `extends`, annotations, other comments and blanks) sits above it.
+
+    The two `##` ceilings are told apart this way. The repo convention puts every class
+    contract right under `class_name`/`extends` (at lines 1-4), so a block with a real
+    member above it can only be a member's doc - and that is the shape that turns into a
+    step-by-step essay, so it earns the tighter ceiling.
+    """
+    for up in range(start - 1, -1, -1):
+        stripped = lines[up].strip()
+        if stripped == "" or stripped.startswith("#"):
+            continue
+        if stripped.startswith("class_name") or stripped.startswith("extends"):
+            continue
+        if ANNOTATION_LINE.match(lines[up]):
+            continue
+        return False
+    return True
+
+
+def _doc_blocks(lines: list[str]) -> list[tuple[int, int, bool]]:
+    """`(start_index, line_count, is_header)` for every contiguous `##` block.
+
+    A blank line splits two blocks: a `##` run with no gap in it is a single doc,
+    whether it documents the class or the member below it.
+    """
+    blocks: list[tuple[int, int, bool]] = []
+    index = 0
+    while index < len(lines):
+        if not lines[index].strip().startswith(DOC_PREFIX):
+            index += 1
+            continue
+        end = index
+        while end < len(lines) and _is_standalone_comment(lines[end]) \
+                and _comment_text(lines[end]).startswith(DOC_PREFIX):
+            end += 1
+        blocks.append((index, end - index, _is_header_block(lines, index)))
+        index = end
+    return blocks
+
+
+def _check_doc_blocks(
+    rel: str, lines: list[str], max_symbol_doc: int, errors: list[str]
+) -> int:
+    """Bans an essay-length `##` block on a member; returns the longest header block.
+
+    The member ceiling is hard, not ratcheted: an over-long doc on a `func`/`var`/`const`
+    restates the body right beside it and rots fastest, so it is trimmed rather than
+    baselined. The file header is a class contract the generated map renders, so its
+    longest block is returned for the caller to ratchet per file instead of forcing a
+    rewrite of the descriptive pages that are genuinely useful.
+    """
+    longest_header = 0
+    for start, count, is_header in _doc_blocks(lines):
+        if is_header:
+            longest_header = max(longest_header, count)
+            continue
+        if count > max_symbol_doc:
+            errors.append(
+                f"{rel}:{start + 1}: ERROR: {count}-line `##` doc on a member is over the "
+                f"ceiling of {max_symbol_doc}. Keep the contract to a line or two and move "
+                "the narration into the code or a `#region`, not a doc that restates the body."
+            )
+    return longest_header
+
+
+def _check_steering_docs(root: pathlib.Path, errors: list[str]) -> None:
+    """Caps the always-loaded steering docs, whose size is a per-turn tax on the agent.
+
+    These two files are injected on every turn, so an essay appended to one costs more
+    than the same text anywhere else - it is paid again on every request. The cap is hard:
+    a rule that wants more room belongs in `.agents/` (read on demand, so free until it is),
+    with the loaded file carrying only the one-line rule and a pointer to it.
+    """
+    for name, cap in STEERING_DOC_CAPS.items():
+        path = root / name
+        if not path.is_file():
+            continue
+        size = path.stat().st_size
+        if size > cap:
+            errors.append(
+                f"{name}: ERROR: {size} bytes is over the steering-doc cap of {cap}. These "
+                "files load on every turn, so keep the rule here and move the detail into a "
+                "pointer under `.agents/`, which is read on demand."
+            )
 
 
 def _junk_comments(rel: str, line_no: int, comment: str) -> list[str]:
@@ -483,11 +603,14 @@ def lint(root: pathlib.Path, strict: bool) -> int:
     max_function_lines = int(defaults.get("max_function_lines", DEFAULT_MAX_FUNCTION_LINES))
     max_complexity = int(defaults.get("max_complexity", DEFAULT_MAX_COMPLEXITY))
     max_comments = int(defaults.get("max_comments", DEFAULT_MAX_COMMENTS))
+    max_symbol_doc = int(defaults.get("max_symbol_doc_lines", DEFAULT_MAX_SYMBOL_DOC_LINES))
+    max_header_doc = int(defaults.get("max_header_doc_lines", DEFAULT_MAX_HEADER_DOC_LINES))
     file_baseline: dict = baseline["files"]
     function_baseline: dict = baseline["functions"]
     complexity_baseline: dict = baseline["complexity"]
     get_parent_baseline: dict = baseline["get_parent"]
     comment_baseline: dict = baseline["comments"]
+    doc_header_baseline: dict = baseline["doc_header"]
 
     errors: list[str] = []
     warnings: list[str] = []
@@ -495,6 +618,10 @@ def lint(root: pathlib.Path, strict: bool) -> int:
     seen_functions: set[str] = set()
     seen_get_parent: set[str] = set()
     seen_comments: set[str] = set()
+    seen_doc_header: set[str] = set()
+
+    _check_steering_docs(root, errors)
+
 
     for path in _iter_scripts(root):
         rel = _rel(path, root)
@@ -504,6 +631,18 @@ def lint(root: pathlib.Path, strict: bool) -> int:
         _check_banned_lines(rel, path, lines, errors)
         _check_core_purity(rel, path, lines, errors)
         _check_region_balance(rel, lines, errors)
+
+        seen_doc_header.add(rel)
+        longest_header = _check_doc_blocks(rel, lines, max_symbol_doc, errors)
+        _check_ratchet(
+            f"`{rel}` file-header `##` doc lines",
+            longest_header,
+            int(doc_header_baseline.get(rel, max_header_doc)),
+            rel in doc_header_baseline,
+            "Trim the class contract toward the ceiling.",
+            errors,
+            warnings,
+        )
         _check_ratchet(
             rel,
             len(lines),
@@ -564,6 +703,7 @@ def lint(root: pathlib.Path, strict: bool) -> int:
     _warn_stale(set(complexity_baseline), seen_functions, "function", warnings)
     _warn_stale(set(get_parent_baseline), seen_get_parent, "file", warnings)
     _warn_stale(set(comment_baseline), seen_comments, "file", warnings)
+    _warn_stale(set(doc_header_baseline), seen_doc_header, "file", warnings)
 
     for message in warnings:
         print(message)

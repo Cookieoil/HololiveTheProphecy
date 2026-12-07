@@ -238,15 +238,10 @@ func play_skill_and_wait(skill_index: int, rank: int = 0, lead: float = 1.0) -> 
 	while (await action_lead_reached) != anim:
 		pass
 
-## Seconds the caller waits before the next actor may start, for an action that
-## lasts `duration` and an overlap request of `lead_fraction`.
-##
-## -1.0 means "wait for the whole animation" (a fraction of 1.0 or more). Below
-## that the wait is a slice of the animation itself, so longer or slower
-## animations keep their natural proportions instead of a fixed wall-clock gap.
-##
-## Static and pure, so the overlap policy stays unit-testable without a Spine
-## setup and stays independent of any timer.
+## Seconds the caller waits before the next actor may start, for an action lasting `duration`
+## with an overlap request of `lead_fraction`. -1.0 means "wait for the whole animation" (a
+## fraction >= 1.0); below that the wait is a slice of the animation, so slower animations keep
+## their proportions. Static and pure, so the overlap policy stays unit-testable without Spine.
 static func lead_wait_seconds(duration: float, lead_fraction: float) -> float:
 	if lead_fraction >= 1.0:
 		return -1.0

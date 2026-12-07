@@ -485,15 +485,11 @@ func test_player_quick_casts_a_card_onto_the_hovered_ally() -> void:
 	assert_int(state.actions_left).is_equal(actions_before - 1)
 
 
-## The page has to be reachable *and* look reachable: every keycap and every
-## quick-cast chip hit-testable, the chip's glyph centred, its box framed on every
-## state, and the chip sitting directly under its own keycap. `audit_interactables`
-## names the blocker when something is not, which is the failure a screenshot of a
-## perfect-looking page cannot show.
-##
-## The page is taller than the space the window gives it - before it scrolled, the last two
-## options were drawn outside the window altogether - so the audit runs with the page at its
-## top and again at its bottom, and only a control that is blocked at both ends is blocked.
+## The page must be reachable *and* look reachable: every keycap and quick-cast chip
+## hit-testable, the chip's glyph centred and framed on every state, sitting under its own
+## keycap. `audit_interactables` names the blocker a screenshot of a perfect-looking page
+## cannot show. The page scrolls, so the audit runs at its top and its bottom; only a
+## control blocked at both ends is blocked.
 func test_every_control_on_the_hotkeys_page_is_reachable_and_framed() -> void:
 	var scene: BattleScene = await _open()
 	var view: HotkeysTabView = await _open_hotkeys_page(scene)

@@ -65,15 +65,11 @@ var content_aspect: String = ASPECT_KEEP
 #endregion
 
 #region Public Methods
-## The window one record asks for. `usable_rects` is one entry per attached monitor, in the
-## order the display reports them, so the monitor, the size and the position are all checked
-## against the surface the window will really open on. An empty array means the display could
-## not be read, and then nothing is clamped and nothing is moved.
-##
-## `primary_screen` is the monitor the OS calls primary, which is the monitor the shipped
-## record names instead of a number: the panel a desktop enumerates first can be a vertical
-## one, and opening a 1280x720 window there shrinks it - and everything drawn in it - to a
-## fraction of its size.
+## The window one record asks for, clamped against `usable_rects` (one entry per attached
+## monitor, in display order; empty means the display could not be read, so nothing is moved).
+## `primary_screen` is the OS-primary monitor the shipped record names instead of a number,
+## because the first-enumerated panel can be vertical - a 1280x720 window opened there shrinks
+## the whole frame to a fraction of its size.
 static func of(
 	record: GraphicsSettings,
 	usable_rects: Array[Rect2i],
