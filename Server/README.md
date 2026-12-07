@@ -163,7 +163,11 @@ without one the gateway answers `401 UNAUTHORIZED_NO_AUTH_HEADER` — but the ke
 the game, so it identifies nobody. What actually bounds this endpoint is the function's own:
 the 1 MiB body cap and the envelope validation (`handler.ts`), the per-IP window and the
 global breaker (`rate_limit.ts`), and the `X-Gateway-Secret` check that only a deployed edge
-gateway can satisfy. The client sends the key as **both** `apikey` and `Authorization: Bearer`
+gateway can satisfy. The body cap is enforced on the *decompressed* size: a request may send
+`Content-Encoding: gzip`, which the function gunzips through the same 1 MiB bound, so
+compression cannot smuggle a larger payload past it (any other coding is a `415`, and a corrupt
+or over-expanding stream a `400`/`413`). The client sends the key as **both** `apikey` and
+`Authorization: Bearer`
 (`Managers/TelemetryUploader.gd`), which is what makes it work with a publishable key and with
 a legacy anon JWT alike.
 
@@ -185,6 +189,13 @@ variables (the zone, route, ingest URL and optional ratelimit/KV ids), runs the 
 `CLOUDFLARE_API_TOKEN` are configured, so `worker.ts` on `main` and the Worker on Cloudflare
 can no longer drift. The `.github/workflows/health_check.yml` alert is the run going red; set
 `ALERT_WEBHOOK_URL` (a Discord/Slack webhook) to also be *told* on a critical finding.
+
+The offline suites above run with a fake DB and no network. `.github/workflows/server_e2e.yml`
+is the one job that boots the real stack (`supabase start` + `supabase functions serve`) and
+POSTs a batch through the deployed function into a real Postgres, proving the migrations, the
+`ingest_telemetry_batch` RPC, the local secrets wiring and gzip decompression all work
+together. It is path-filtered on `Server/**` so it never slows a gameplay or UI pull request,
+and it is not a required check.
 
 The Edge function no longer writes tables one at a time: it hands the whole batch to
 `public.ingest_telemetry_batch` (migration `009`), which writes the sections inside **one
