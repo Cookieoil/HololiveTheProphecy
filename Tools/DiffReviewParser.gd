@@ -17,7 +17,9 @@ extends RefCounted
 ## Review depth is a gradient, not a constant: `blast_radius` marks a change that moved
 ## trunk code (shared state, the core loops, the gates) as needing a line-by-line read
 ## and a leaf one as safe to skim behind green gates, and `feature_gated` says whether a
-## kill switch bounds it. Turning that into a comment, a terminal report or the
+## kill switch bounds it. `reversibility` answers a different question - whether a revert
+## actually undoes the change - so a small deploy or a destructive migration still demands
+## a human sign-off. Turning that into a comment, a terminal report or the
 ## context-isolated brief is Tools/DiffReviewFormatter.gd, so this file stays a rule set.
 
 #region Constants
@@ -207,6 +209,8 @@ static func review(diff_text: String, options: Dictionary = {}) -> Dictionary:
 	advisory.append_array(_change_findings(changed, files))
 	advisory.append_array(_assertionless_findings(files))
 	advisory.append_array(_rollout_findings(files))
+	var door: Dictionary = reversibility(files)
+	advisory.append_array(_one_way_findings(door))
 	var trunk: PackedStringArray = _trunk_paths(changed, options)
 	var result: Dictionary = {
 		"files": files,
@@ -217,6 +221,7 @@ static func review(diff_text: String, options: Dictionary = {}) -> Dictionary:
 		"blast_radius": _radius(changed, trunk),
 		"trunk_paths": trunk,
 		"feature_gated": _feature_gated(files),
+		"reversibility": door,
 	}
 	if CodeIndexParser.dict_bool(options, "strict"):
 		_promote_strict(result)
@@ -287,6 +292,16 @@ static func fan_in_from_map(page_text: String) -> int:
 	return 0
 
 
+## Classifies a change as a one-way door (it takes effect outside the repo, so a revert does
+## not undo it) or a two-way door (a revert or a flag flip restores the old state), with the
+## concrete reasons. Returns `{tier, reasons}` where each reason is `{path, detail}`. This is
+## a separate axis from `blast_radius`: depth of review and reversibility are not the same
+## question, and a one-way door deserves a human sign-off however small the diff. The rules
+## live in Tools/OneWayDoorClassifier.gd.
+static func reversibility(files: Array[Dictionary]) -> Dictionary:
+	return OneWayDoorClassifier.classify(files)
+
+
 #endregion
 
 #region Private Methods
@@ -347,6 +362,16 @@ static func _added_texts(file: Dictionary) -> PackedStringArray:
 		if CodeIndexParser.dict_string(entry, "kind") == "added":
 			texts.append(CodeIndexParser.dict_string(entry, "text"))
 	return texts
+
+
+static func _one_way_findings(reversibility_result: Dictionary) -> Array[Dictionary]:
+	var findings: Array[Dictionary] = []
+	for raw: Variant in CodeIndexParser.dict_array(reversibility_result, "reasons"):
+		var reason: Dictionary = _dict(raw)
+		findings.append(_finding("one_way_door",
+			CodeIndexParser.dict_string(reason, "path"), 0,
+			CodeIndexParser.dict_string(reason, "detail")))
+	return findings
 
 
 # A test that cannot fail is not proof, it is coverage theatre. Only *newly added*

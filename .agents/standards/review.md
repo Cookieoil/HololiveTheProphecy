@@ -28,6 +28,25 @@ leads with the tier (and the fan-in, read off `Docs/map/<path>.md`):
   once the gates are green and confirm the flag-off path.
 - **`low`** — tests, tools, docs. The gates are the reviewer.
 
+## Reversibility is a separate axis from blast radius
+
+`review_diff.gd` also reports `Reversibility: ONE-WAY DOOR` or `two-way door`. Blast radius
+says how much code a change touches; reversibility says whether a revert actually undoes it.
+They are independent — a one-file deploy workflow is a one-way door, and a large trunk
+refactor behind a flag is not:
+
+- **One-way door** — the change acts *outside the repo*, so reverting the commit does not
+  restore the old state: a destructive migration (`DROP`/`TRUNCATE`/`DELETE FROM` — the rows
+  are already gone), a `deploy_*` workflow (it deploys on merge, before any revert), a change
+  to the live external surface (`Server/gateway/`, `Server/supabase/functions/`), or the
+  removal of a feature flag's `"enabled"` line (the kill switch is gone). These need a human
+  sign-off before they land, whatever their tier.
+- **Two-way door** — a revert or a flag flip restores the old state. Safe to leave to the
+  gates and the automated proof.
+
+The reviewer does not re-derive this; it reads the line the tool prints and treats a
+one-way door as "a person approves this", not "skim it".
+
 ## Fowler smell baseline (judgement calls, always)
 
 Applies even where the repo documents nothing. The repo's own standard always wins; each

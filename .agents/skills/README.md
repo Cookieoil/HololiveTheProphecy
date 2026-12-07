@@ -13,6 +13,7 @@ Nothing here is loaded until you open it — that is the point.
 | [tdd](tdd.md) | you are building a feature or fixing a bug test-first |
 | [diagnose](diagnose.md) | a bug or a performance regression is reported |
 | [code-review](code-review.md) | a change is ready to review before opening a PR |
+| [verify](verify.md) | you changed behaviour and need to prove it the way a player meets it, then keep the proof |
 | [improve-architecture](improve-architecture.md) | the codebase feels hard to navigate, or after a surge of development |
 | [retro](retro.md) | a session is done and the environment should improve for the next one |
 
