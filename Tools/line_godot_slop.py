@@ -348,10 +348,14 @@ def _is_header_block(lines: list[str], start: int) -> bool:
     The two `##` ceilings are told apart this way. The repo convention puts every class
     contract right under `class_name`/`extends` (at lines 1-4), so a block with a real
     member above it can only be a member's doc - and that is the shape that turns into a
-    step-by-step essay, so it earns the tighter ceiling.
+    step-by-step essay, so it earns the tighter ceiling. A block with another `##` block
+    above it (a blank line between them) is a member doc that merely follows the class
+    header, not a second header: it is capped as a member, not ratcheted as a contract.
     """
     for up in range(start - 1, -1, -1):
         stripped = lines[up].strip()
+        if stripped.startswith(DOC_PREFIX):
+            return False
         if stripped == "" or stripped.startswith("#"):
             continue
         if stripped.startswith("class_name") or stripped.startswith("extends"):

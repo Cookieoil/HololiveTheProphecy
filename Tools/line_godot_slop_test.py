@@ -275,6 +275,21 @@ longest = slop._check_doc_blocks("x.gd", long_header, slop.DEFAULT_MAX_SYMBOL_DO
 check("an over-cap header is not a member-doc error", not header_errors, str(header_errors))
 check("_check_doc_blocks returns the header length", longest == 20, str(longest))
 
+# A member doc can follow the class header (a blank line between them). It is not a second
+# header: a block with another `##` block above it is capped as a member, so a 9-line doc
+# there trips the 8-line ceiling while only the real contract is measured.
+BEHIND_HEADER = (
+    ["class_name X", "extends RefCounted", "", "## Header contract.", ""]
+    + ["## member line %d" % index for index in range(9)]
+    + ["func f() -> void:", "\tpass"]
+)
+check("a doc below the class header is not a header", not slop._is_header_block(BEHIND_HEADER, 5))
+behind_errors: list = []
+behind_longest = slop._check_doc_blocks(
+    "x.gd", BEHIND_HEADER, slop.DEFAULT_MAX_SYMBOL_DOC_LINES, behind_errors)
+check("a 9-line member doc below the header is capped", len(behind_errors) == 1, str(behind_errors))
+check("only the real header is measured below the header case", behind_longest == 1, str(behind_longest))
+
 # The always-loaded steering docs are capped by bytes, because every turn pays for them in full.
 steer = Path(tempfile.mkdtemp(prefix="steer-"))
 (steer / "AGENTS.md").write_text("x" * (slop.STEERING_DOC_CAPS["AGENTS.md"] + 1), encoding="utf-8")
@@ -286,6 +301,7 @@ check("an over-cap AGENTS.md fails", len(steer_errors) == 1 and "AGENTS.md" in s
 steer_ok: list = []
 slop._check_steering_docs(steer, steer_ok)
 check("a small AGENTS.md passes and a missing .clinerules is skipped", not steer_ok, str(steer_ok))
+shutil.rmtree(steer, ignore_errors=True)
 
 
 
