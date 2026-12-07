@@ -64,5 +64,7 @@ stays empty — judge a gate by `.ExitCode` via `Start-Process -Wait -PassThru`,
 
 ## Workflows
 When a task has real design branches, a hard bug, or a test-first build, use a skill from
-`.agents/skills/` (grill-with-docs, tdd, diagnose, code-review, improve-architecture, retro)
-rather than improvising.
+`.agents/skills/` (grill-with-docs, tdd, diagnose, code-review, verify, improve-architecture,
+retro) rather than improvising. Touching a player-facing screen starts at
+`.agents/feature-map.md`: it turns the player's words into the owning script, the playtest
+targets and the proof that already exists, and `.agents/skills/verify.md` turns that into a run.
