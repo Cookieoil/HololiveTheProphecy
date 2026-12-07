@@ -1,0 +1,118 @@
+# .github/workflows/server_e2e.yml
+name: Server E2E
+
+# Path-filtered on purpose. `supabase start` pulls the whole local stack (Postgres, PostgREST
+# and the Edge Runtime) and takes minutes, so this runs only when the server itself changed -
+# never on a gameplay or UI pull request. The `validate` job already unit-tests the handler and
+# the gateway offline and applies the migration chain to a bare PostgreSQL; this job is the one
+# that boots the two together and POSTs a batch through the deployed function into a real
+# database, which is the only place the migrations, the `ingest_telemetry_batch` RPC, the local
+# secrets wiring and gzip decompression are exercised as one path.
+#
+# It is additive to branch protection: `validate` and `Scripts and tests` remain the required
+# checks, so a repository that never configures this job is not blocked by it.
+on:
+  pull_request:
+    paths:
+      - "Server/**"
+      - ".github/workflows/server_e2e.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Server/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same ref supersedes the previous run.
+concurrency:
+  group: server-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Ingest end-to-end (local stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Every command runs from Server/, because the CLI resolves `./supabase/` against the
+    # working directory and this repository keeps its project at Server/supabase/.
+    defaults:
+      run:
+        working-directory: Server
+    env:
+      E2E_INGEST_URL: http://127.0.0.1:54321/functions/v1/telemetry-ingest
+      # A fixed, non-secret value: it only has to match the INGEST_GATEWAY_SECRET written into
+      # the function's env file below, so the test can present the header the gateway would.
+      E2E_GATEWAY_SECRET: e2e-gateway-secret
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
+        with:
+          version: 3.5.0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      # Boots Postgres + PostgREST + the Edge Runtime and applies Server/supabase/migrations in
+      # order, so the schema the test writes into is the chain the repository ships.
+      - name: Start the local stack
+        run: supabase start
+
+      # The function's own secrets and the local connection details are written to an env file
+      # in the runner temp dir - never into the repository, so no secret can be committed and
+      # gitleaks has nothing to find. `supabase status -o env` prints `KEY="value"` lines that
+      # `eval` assigns; the values are then re-emitted unquoted for `--env-file`.
+      - name: Prepare the function environment
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          {
+            echo "SUPABASE_URL=${API_URL}"
+            echo "SUPABASE_ANON_KEY=${ANON_KEY}"
+            echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY}"
+            echo "SUPABASE_DB_URL=${DB_URL}"
+            echo "INGEST_GATEWAY_SECRET=${E2E_GATEWAY_SECRET}"
+            echo "RATE_LIMIT_SALT=test-salt"
+          } > "${RUNNER_TEMP}/fn.env"
+
+      - name: Serve the Edge Function
+        run: |
+          set -euo pipefail
+          supabase functions serve telemetry-ingest --no-verify-jwt \
+            --env-file "${RUNNER_TEMP}/fn.env" > "${RUNNER_TEMP}/fn.log" 2>&1 &
+          echo "$!" > "${RUNNER_TEMP}/fn.pid"
+          # The function is up once a GET answers 405 (POST only), whatever the secret. Poll a
+          # bounded 2 minutes; on timeout, dump the serve log so the failure is diagnosable.
+          code=""
+          for _ in $(seq 1 60); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "${E2E_INGEST_URL}" || true)"
+            if [ "${code}" = "405" ]; then echo "function is up"; break; fi
+            sleep 2
+          done
+          if [ "${code}" != "405" ]; then
+            echo "::error::the function did not come up (last status: ${code:-none})"
+            cat "${RUNNER_TEMP}/fn.log"
+            exit 1
+          fi
+
+      - name: End-to-end ingest test
+        timeout-minutes: 5
+        run: node --test supabase/tests/e2e_ingest.test.ts
+
+      - name: Function log (on failure)
+        if: failure()
+        run: cat "${RUNNER_TEMP}/fn.log" || true
+
+      - name: Stop the local stack
+        if: always()
+        run: |
+          if [ -f "${RUNNER_TEMP}/fn.pid" ]; then kill "$(cat "${RUNNER_TEMP}/fn.pid")" 2>/dev/null || true; fi
+          supabase stop --no-backup || true
