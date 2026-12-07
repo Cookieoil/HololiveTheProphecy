@@ -65,6 +65,11 @@
 			"enabled": true,
 			"rollout_percent": 100,
 			"description": "Run Save / Resume: the battle is checkpointed to one crash-safe file (user://run_save.json, written through a temporary copy and read back with its previous copy as a fallback) at the start of every player phase and after every committed action, and the next launch offers to continue that run instead of starting a new one. The snapshot is the whole of Core/GameState.gd - the board, both piles and the played pile, the merge table, the shared bag, the rolled enemy intents, the turn counters and the exact state of every seeded generator - so a resumed run continues the run it was in rather than replaying it: the same cards are in hand, the same enemy intents are showing, and the next shuffle lands on the same cards. Pure Core makes this possible (ADR-0001): GameState is plain data with no nodes, so a snapshot is a dictionary rather than a scene dump, and the serializer (Core/Save/RunSaveSerializer.gd) is unit-tested headlessly. Shipped to every run rather than a canary because losing a run to a closed window is not an experiment anyone wants to be in the control group of; the `enabled` switch stays as the kill switch and stops both the checkpoint writes and the resume offer, leaving a launch exactly as it shipped."
+		},
+		"telemetry_gzip_upload": {
+			"enabled": true,
+			"rollout_percent": 100,
+			"description": "Compress the telemetry upload body with `Content-Encoding: gzip` (Managers/TelemetryUploader.gd) when the compressed payload is no larger than the plain JSON - the Edge function gunzips it through the same 1 MiB cap, so a battle that is mostly repeated JSON keys travels a fraction of the size at no change in content, and a request too small to shrink stays plain so it never grows by the gzip header. Rolled out to every run rather than a canary because the wire format is invisible to the player and the server treats a gzip body exactly like a plain one, so there is no behaviour to compare; the `enabled` switch stays as the kill switch and falls back to the plain JSON body byte for byte, which the server accepts unchanged."
 		}
 	}
 }

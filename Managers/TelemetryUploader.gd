@@ -40,6 +40,18 @@ const ARCHIVE_DIR: String = "user://telemetry/archive"
 const REJECTED_DIR: String = "user://telemetry/rejected"
 const ENDPOINT_SETTING: String = "telemetry/endpoint"
 const ANON_KEY_SETTING: String = "telemetry/anon_key"
+## Staged flag that switches a batch to a `Content-Encoding: gzip` body (see
+## Core/FeatureFlags.gd). Off for a run that has not resolved it on, so the plain body is the
+## shipped default and rollback is one JSON edit.
+const GZIP_FLAG: String = "telemetry_gzip_upload"
+## The bucket gzip is resolved on. Unlike a gameplay experiment this is not per-run - the
+## uploader drains files from many runs, so no run seed can describe the client - so one fixed
+## key decides it for the whole client. It is still evaluated through the registry, so an
+## `enabled` of false or a rollout below 100 turns it off.
+const UPLOAD_BUCKET: String = "telemetry-upload"
+## Added to the headers only when the body really is gzip, so a tiny batch that would grow by
+## the gzip header and trailer stays plain and keeps no misleading encoding label.
+const HEADER_CONTENT_ENCODING: String = "Content-Encoding: gzip"
 ## Events per POST; the Edge function rejects larger batches.
 const MAX_EVENTS: int = 500
 ## The largest request body the client will build, in UTF-8 bytes. The Edge function and the
@@ -116,6 +128,16 @@ var overrides_are_authoritative: bool = false
 var ignore_gates: bool = false
 ## Diagnostics only: files quarantined by the most recent drain pass.
 var last_rejected: int = 0
+## Test/tooling seam: the flag registry gzip reads. When empty it falls back to
+## `DataLoader.db().flags`, so a normal run uses the same `features.json` the battle resolved.
+var flag_definitions: Dictionary = {}
+## Test seam: forces gzip on (1) or off (0); -1 resolves the staged flag. A suite uses it to
+## exercise the encoder without standing a whole database up.
+var gzip_override: int = -1
+## Test seam: receives the encoded payload so a suite can inspect the gzip header and badge
+## without a socket. `Callable(url: String, headers: PackedStringArray, bytes: PackedByteArray)
+## -> Array` returning `[HTTPRequest.Result, int]`, the same shape as `transport_override`.
+var raw_transport_override: Callable = Callable()
 #endregion
 
 #region Private Variables
@@ -187,6 +209,35 @@ func anon_key() -> String:
 	if not anon_key_override.is_empty():
 		return anon_key_override
 	return str(ProjectSettings.get_setting(ANON_KEY_SETTING, ""))
+
+
+## True when a batch should go on the wire with `Content-Encoding: gzip`. The override forces
+## it for a suite; otherwise the staged `telemetry_gzip_upload` flag decides, and an unknown or
+## off flag reads as false, so the plain body is always the safe default.
+func gzip_enabled() -> bool:
+	if gzip_override >= 0:
+		return gzip_override == 1
+	var resolved: Dictionary = FeatureFlags.resolve(GZIP_FLAG, _flag_definitions(), {}, UPLOAD_BUCKET)
+	var enabled: Variant = resolved.get("enabled", false)
+	if enabled is bool:
+		var on: bool = enabled
+		return on
+	return false
+
+
+## The bytes and headers one POST carries: `{bytes: PackedByteArray, headers: PackedStringArray}`.
+## Gzip is used only when the flag is on *and* the compressed body is smaller than the plain
+## UTF-8 one, so a request too small to shrink keeps the plain body and its truthful headers.
+func encode_payload(json_body: String) -> Dictionary:
+	var headers: PackedStringArray = _headers()
+	var bytes: PackedByteArray = json_body.to_utf8_buffer()
+	if not gzip_enabled():
+		return {"bytes": bytes, "headers": headers}
+	var compressed: PackedByteArray = bytes.compress(FileAccess.COMPRESSION_GZIP)
+	if compressed.is_empty() or compressed.size() >= bytes.size():
+		return {"bytes": bytes, "headers": headers}
+	headers.append(HEADER_CONTENT_ENCODING)
+	return {"bytes": compressed, "headers": headers}
 
 
 ## The four telemetry directories, resolved from `telemetry_root` so a suite only
@@ -358,9 +409,37 @@ func _post_current() -> void:
 	if transport_override.is_valid():
 		_apply_transport(url, body)
 		return
-	var error: int = _http.request(url, _headers(), HTTPClient.METHOD_POST, body)
+	var payload: Dictionary = encode_payload(body)
+	var headers: PackedStringArray = _payload_headers(payload)
+	var bytes: PackedByteArray = _payload_bytes(payload)
+	if raw_transport_override.is_valid():
+		_apply_raw_transport(url, headers, bytes)
+		return
+	var error: int = _http.request_raw(url, headers, HTTPClient.METHOD_POST, bytes)
 	if error != OK:
 		_fail_current()
+
+
+func _flag_definitions() -> Dictionary:
+	if not flag_definitions.is_empty():
+		return flag_definitions
+	return DataLoader.db().flags
+
+
+func _payload_headers(payload: Dictionary) -> PackedStringArray:
+	var raw: Variant = payload.get("headers")
+	if raw is PackedStringArray:
+		var found: PackedStringArray = raw
+		return found
+	return PackedStringArray()
+
+
+func _payload_bytes(payload: Dictionary) -> PackedByteArray:
+	var raw: Variant = payload.get("bytes")
+	if raw is PackedByteArray:
+		var found: PackedByteArray = raw
+		return found
+	return PackedByteArray()
 
 
 # Supabase reads the key on two headers: `apikey` at the API gateway, and, for a legacy anon
@@ -382,6 +461,19 @@ func _headers() -> PackedStringArray:
 # status code without opening a socket.
 func _apply_transport(url: String, body: String) -> void:
 	var raw: Variant = transport_override.call(url, anon_key(), body)
+	if not (raw is Array):
+		_fail_current()
+		return
+	var response: Array = raw
+	_apply_response(
+		_coerce_int(response, 0, HTTPRequest.RESULT_CANT_CONNECT),
+		_coerce_int(response, 1, 0),
+		_coerce_headers(response)
+	)
+
+
+func _apply_raw_transport(url: String, headers: PackedStringArray, bytes: PackedByteArray) -> void:
+	var raw: Variant = raw_transport_override.call(url, headers, bytes)
 	if not (raw is Array):
 		_fail_current()
 		return

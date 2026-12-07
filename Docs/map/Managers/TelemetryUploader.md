@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/TelemetryUploader.gd` — `class_name TelemetryUploader` extends `Node`
 
-`560` lines · [back to the map](../../CODEBASE_MAP.md)
+`652` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drains the telemetry outbox to the metric server, in the background. It picks up the per-run JSONL files HttpBatchSink leaves in user://telemetry/outbox/, POSTs…
 
@@ -16,85 +16,97 @@ Constants:
 - L40 `REJECTED_DIR: String = "user://telemetry/rejected"` — Files the server refused outright (a malformed batch) are parked here instead of being retried forever, which would block every later run behind them.
 - L41 `ENDPOINT_SETTING: String = "telemetry/endpoint"`
 - L42 `ANON_KEY_SETTING: String = "telemetry/anon_key"`
-- L44 `MAX_EVENTS: int = 500` — Events per POST; the Edge function rejects larger batches.
-- L52 `MAX_BATCH_BYTES: int = 786432` — The largest request body the client will build, in UTF-8 bytes. The Edge function and the edge gateway both refuse a body past their own `MAX_BODY_BYTES` (1 MiB…
-- L55 `BATCH_ENVELOPE_BYTES: int = 16` — The `{"events":[...]}` envelope, charged to `MAX_BATCH_BYTES` so the budget bounds the bytes that go on the wire rather than the events alone.
-- L57 `BATCH_SEPARATOR_BYTES: int = 1` — The comma the serialiser puts between two events in the array.
-- L58 `REQUEST_TIMEOUT: float = 20.0`
-- L61 `RETRY_DELAY: float = 60.0` — Seconds to wait before retrying the outbox after a failed drain, and the ceiling the exponential backoff climbs to.
-- L62 `RETRY_MAX_DELAY: float = 600.0`
-- L67 `RETRY_JITTER: float = 0.25` — Fraction of the exponential backoff that is randomised. A fleet that all failed at the same moment (a server restart, a shared outage) would otherwise retry in…
-- L71 `ARCHIVE_KEEP: int = 200` — How many delivered runs the local archive keeps. The archive is a diagnostic trail, not the record (the server holds that), so it is capped rather than left to…
-- L74 `REJECTED_KEEP: int = 50` — How many quarantined runs the rejected folder keeps, so a permanently bad batch cannot grow that folder without bound.
-- L77 `OUTBOX_KEEP: int = 200` — How many undelivered runs the outbox keeps. A player who returns after a long time offline must not hand the server an unbounded backlog (or fill their disk).
+- L46 `GZIP_FLAG: String = "telemetry_gzip_upload"` — Staged flag that switches a batch to a `Content-Encoding: gzip` body (see Core/FeatureFlags.gd). Off for a run that has not resolved it on, so the plain body is…
+- L51 `UPLOAD_BUCKET: String = "telemetry-upload"` — The bucket gzip is resolved on. Unlike a gameplay experiment this is not per-run - the uploader drains files from many runs, so no run seed can describe the cli…
+- L54 `HEADER_CONTENT_ENCODING: String = "Content-Encoding: gzip"` — Added to the headers only when the body really is gzip, so a tiny batch that would grow by the gzip header and trailer stays plain and keeps no misleading encod…
+- L56 `MAX_EVENTS: int = 500` — Events per POST; the Edge function rejects larger batches.
+- L64 `MAX_BATCH_BYTES: int = 786432` — The largest request body the client will build, in UTF-8 bytes. The Edge function and the edge gateway both refuse a body past their own `MAX_BODY_BYTES` (1 MiB…
+- L67 `BATCH_ENVELOPE_BYTES: int = 16` — The `{"events":[...]}` envelope, charged to `MAX_BATCH_BYTES` so the budget bounds the bytes that go on the wire rather than the events alone.
+- L69 `BATCH_SEPARATOR_BYTES: int = 1` — The comma the serialiser puts between two events in the array.
+- L70 `REQUEST_TIMEOUT: float = 20.0`
+- L73 `RETRY_DELAY: float = 60.0` — Seconds to wait before retrying the outbox after a failed drain, and the ceiling the exponential backoff climbs to.
+- L74 `RETRY_MAX_DELAY: float = 600.0`
+- L79 `RETRY_JITTER: float = 0.25` — Fraction of the exponential backoff that is randomised. A fleet that all failed at the same moment (a server restart, a shared outage) would otherwise retry in…
+- L83 `ARCHIVE_KEEP: int = 200` — How many delivered runs the local archive keeps. The archive is a diagnostic trail, not the record (the server holds that), so it is capped rather than left to…
+- L86 `REJECTED_KEEP: int = 50` — How many quarantined runs the rejected folder keeps, so a permanently bad batch cannot grow that folder without bound.
+- L89 `OUTBOX_KEEP: int = 200` — How many undelivered runs the outbox keeps. A player who returns after a long time offline must not hand the server an unbounded backlog (or fill their disk).
 
 Exports:
-- L82 `endpoint_override: String = ""` — Overrides the `telemetry/endpoint` project setting when set (tests use this).
-- L84 `anon_key_override: String = ""` — Overrides the `telemetry/anon_key` project setting when set (tests use this).
+- L94 `endpoint_override: String = ""` — Overrides the `telemetry/endpoint` project setting when set (tests use this).
+- L96 `anon_key_override: String = ""` — Overrides the `telemetry/anon_key` project setting when set (tests use this).
 
 State:
-- L91 `telemetry_root: String = "user://telemetry"` — The folder the telemetry subdirectories live in. Defaults to the real `user://telemetry`; a suite points it at a scratch folder so it never reads or moves the p…
-- L94 `archive_keep: int = ARCHIVE_KEEP` — How many delivered runs the archive keeps (see ARCHIVE_KEEP); a suite lowers it instead of creating hundreds of files.
-- L96 `rejected_keep: int = REJECTED_KEEP` — How many quarantined runs the rejected folder keeps (see REJECTED_KEEP).
-- L98 `outbox_keep: int = OUTBOX_KEEP` — How many undelivered runs the outbox keeps (see OUTBOX_KEEP).
-- L101 `max_batch_bytes: int = MAX_BATCH_BYTES` — The POST byte budget (see MAX_BATCH_BYTES); a suite lowers it instead of building hundreds of kilobytes of events to prove a run is split by size.
-- L104 `retry_jitter: float = RETRY_JITTER` — Fraction of the exponential backoff that is randomised (see RETRY_JITTER). A suite sets it to 0 so the deterministic backoff assertions stay exact.
-- L108 `transport_override: Callable = Callable()` — Test seam: when set, replaces the HTTPRequest so a suite can drive response codes without a socket. `Callable(url: String, anon_key: String, body: String) -> Ar…
-- L113 `overrides_are_authoritative: bool = false` — Test seam: makes `endpoint_override` and `anon_key_override` the whole configuration, so an empty override means "none" rather than "fall back to the project se…
-- L116 `ignore_gates: bool = false` — Test seam: skips the headless / consent gates so a suite can exercise the drain state machine. Never set in game code.
-- L118 `last_rejected: int = 0` — Diagnostics only: files quarantined by the most recent drain pass.
-- L122 `_http: HTTPRequest`
-- L125 `_retry_timer: Timer`
-- L126 `_jitter_rng: RandomNumberGenerator`
-- L127 `_busy: bool = false`
-- L128 `_pending_files: PackedStringArray = PackedStringArray()`
-- L129 `_current_file: String = ""`
-- L130 `_current_batches: Array = []`
-- L131 `_current_index: int = 0`
-- L132 `_sent: int = 0`
-- L133 `_failed: int = 0`
-- L134 `_rejected: int = 0`
-- L135 `_retry_delay: float = RETRY_DELAY`
+- L103 `telemetry_root: String = "user://telemetry"` — The folder the telemetry subdirectories live in. Defaults to the real `user://telemetry`; a suite points it at a scratch folder so it never reads or moves the p…
+- L106 `archive_keep: int = ARCHIVE_KEEP` — How many delivered runs the archive keeps (see ARCHIVE_KEEP); a suite lowers it instead of creating hundreds of files.
+- L108 `rejected_keep: int = REJECTED_KEEP` — How many quarantined runs the rejected folder keeps (see REJECTED_KEEP).
+- L110 `outbox_keep: int = OUTBOX_KEEP` — How many undelivered runs the outbox keeps (see OUTBOX_KEEP).
+- L113 `max_batch_bytes: int = MAX_BATCH_BYTES` — The POST byte budget (see MAX_BATCH_BYTES); a suite lowers it instead of building hundreds of kilobytes of events to prove a run is split by size.
+- L116 `retry_jitter: float = RETRY_JITTER` — Fraction of the exponential backoff that is randomised (see RETRY_JITTER). A suite sets it to 0 so the deterministic backoff assertions stay exact.
+- L120 `transport_override: Callable = Callable()` — Test seam: when set, replaces the HTTPRequest so a suite can drive response codes without a socket. `Callable(url: String, anon_key: String, body: String) -> Ar…
+- L125 `overrides_are_authoritative: bool = false` — Test seam: makes `endpoint_override` and `anon_key_override` the whole configuration, so an empty override means "none" rather than "fall back to the project se…
+- L128 `ignore_gates: bool = false` — Test seam: skips the headless / consent gates so a suite can exercise the drain state machine. Never set in game code.
+- L130 `last_rejected: int = 0` — Diagnostics only: files quarantined by the most recent drain pass.
+- L133 `flag_definitions: Dictionary = {}` — Test/tooling seam: the flag registry gzip reads. When empty it falls back to `DataLoader.db().flags`, so a normal run uses the same `features.json` the battle r…
+- L136 `gzip_override: int = -1` — Test seam: forces gzip on (1) or off (0); -1 resolves the staged flag. A suite uses it to exercise the encoder without standing a whole database up.
+- L140 `raw_transport_override: Callable = Callable()` — Test seam: receives the encoded payload so a suite can inspect the gzip header and badge without a socket. `Callable(url: String, headers: PackedStringArray, by…
+- L144 `_http: HTTPRequest`
+- L147 `_retry_timer: Timer`
+- L148 `_jitter_rng: RandomNumberGenerator`
+- L149 `_busy: bool = false`
+- L150 `_pending_files: PackedStringArray = PackedStringArray()`
+- L151 `_current_file: String = ""`
+- L152 `_current_batches: Array = []`
+- L153 `_current_index: int = 0`
+- L154 `_sent: int = 0`
+- L155 `_failed: int = 0`
+- L156 `_rejected: int = 0`
+- L157 `_retry_delay: float = RETRY_DELAY`
 
 Public API:
-- L164-173 `is_enabled() -> bool` — True when an endpoint is configured and the player agreed to telemetry during this launch (a stored answer from an earlier session is not enough).
-- L176-181 `endpoint() -> String`
-- L184-189 `anon_key() -> String`
-- L195-196 `outbox_path() -> String` — The four telemetry directories, resolved from `telemetry_root` so a suite only has to redirect one path. Each is derived from the same constant the game uses (H…
-- L200-201 `archive_path() -> String` — Where a delivered run is parked (see `_archive`).
-- L205-206 `rejected_path() -> String` — Where a batch the server refused outright is parked (see `_reject_current`).
-- L210-211 `spool_path() -> String` — The Stage 1 spool, swept for crash orphans when a server is configured.
-- L216-225 `drain() -> void` — Starts one drain pass. Safe to call often: a second call while a pass is in flight is ignored, and a disabled uploader does nothing.
-- L235-240 `retry_later(min_delay: float = 0.0) -> void` — Waits, then tries the whole outbox again (a dropped connection is temporary). The wait doubles after each failed pass so a server that is down is not hammered o…
-- L251-263 `retry_after_from(headers: PackedStringArray) -> float` — The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none. Only the delta-seconds form (RFC 9110 `1*DIGIT`) is read: the HTTP-date form is…
+- L186-195 `is_enabled() -> bool` — True when an endpoint is configured and the player agreed to telemetry during this launch (a stored answer from an earlier session is not enough).
+- L198-203 `endpoint() -> String`
+- L206-211 `anon_key() -> String`
+- L217-225 `gzip_enabled() -> bool` — True when a batch should go on the wire with `Content-Encoding: gzip`. The override forces it for a suite; otherwise the staged `telemetry_gzip_upload` flag dec…
+- L231-240 `encode_payload(json_body: String) -> Dictionary` — The bytes and headers one POST carries: `{bytes: PackedByteArray, headers: PackedStringArray}`. Gzip is used only when the flag is on *and* the compressed body…
+- L246-247 `outbox_path() -> String` — The four telemetry directories, resolved from `telemetry_root` so a suite only has to redirect one path. Each is derived from the same constant the game uses (H…
+- L251-252 `archive_path() -> String` — Where a delivered run is parked (see `_archive`).
+- L256-257 `rejected_path() -> String` — Where a batch the server refused outright is parked (see `_reject_current`).
+- L261-262 `spool_path() -> String` — The Stage 1 spool, swept for crash orphans when a server is configured.
+- L267-276 `drain() -> void` — Starts one drain pass. Safe to call often: a second call while a pass is in flight is ignored, and a disabled uploader does nothing.
+- L286-291 `retry_later(min_delay: float = 0.0) -> void` — Waits, then tries the whole outbox again (a dropped connection is temporary). The wait doubles after each failed pass so a server that is down is not hammered o…
+- L302-314 `retry_after_from(headers: PackedStringArray) -> float` — The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none. Only the delta-seconds form (RFC 9110 `1*DIGIT`) is read: the HTTP-date form is…
 
 Private:
-- L139-158 `_ready`
-- L269-277 `_list_files`
-- L284-288 `_promote_orphans`
-- L291-306 `_next_file`
-- L309-329 `_read_batches`
-- L332-349 `_split_batches`
-- L352-363 `_post_current`
-- L370-378 `_headers`
-- L383-393 `_apply_transport`
-- L396-407 `_coerce_headers`
-- L410-420 `_coerce_int`
-- L423-430 `_apply_response`
-- L433-434 `_is_success`
-- L446-453 `_is_transient`
-- L456-466 `_advance_batch`
-- L471-475 `_archive`
-- L480-487 `_reject_current`
-- L492-498 `_move_to`
-- L502-506 `_fail_current`
-- L509-512 `_finish`
-- L515-516 `_reset_backoff`
-- L519-524 `_jittered_delay`
-- L529-546 `_prune_dir`
-- L551-557 `_on_request_completed`
+- L161-180 `_ready`
+- L320-328 `_list_files`
+- L335-339 `_promote_orphans`
+- L342-357 `_next_file`
+- L360-380 `_read_batches`
+- L383-400 `_split_batches`
+- L403-420 `_post_current`
+- L423-426 `_flag_definitions`
+- L429-434 `_payload_headers`
+- L437-442 `_payload_bytes`
+- L449-457 `_headers`
+- L462-472 `_apply_transport`
+- L475-485 `_apply_raw_transport`
+- L488-499 `_coerce_headers`
+- L502-512 `_coerce_int`
+- L515-522 `_apply_response`
+- L525-526 `_is_success`
+- L538-545 `_is_transient`
+- L548-558 `_advance_batch`
+- L563-567 `_archive`
+- L572-579 `_reject_current`
+- L584-590 `_move_to`
+- L594-598 `_fail_current`
+- L601-604 `_finish`
+- L607-608 `_reset_backoff`
+- L611-616 `_jittered_delay`
+- L621-638 `_prune_dir`
+- L643-649 `_on_request_completed`
 
-Uses: JsonlFileSink, TelemetryConsent
+Uses: DataLoader, FeatureFlags, JsonlFileSink, TelemetryConsent
 Used by: GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/ConsentGateBinding.gd
 Loads: —
 

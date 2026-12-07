@@ -76,6 +76,27 @@ func _new_uploader(responses: Array, calls: Array[String]) -> TelemetryUploader:
 	return uploader
 
 
+func _new_raw_uploader(responses: Array, headers_out: Array[PackedStringArray], bytes_out: Array[PackedByteArray]) -> TelemetryUploader:
+	var uploader: TelemetryUploader = TelemetryUploader.new()
+	uploader.name = "TestRawUploader"
+	uploader.telemetry_root = "%s/%s" % [TEMP_ROOT, TelemetrySchema.new_id()]
+	uploader.endpoint_override = ENDPOINT
+	uploader.ignore_gates = true
+	uploader.archive_keep = 3
+	uploader.retry_jitter = 0.0
+	var queue: Array = responses.duplicate(true)
+	uploader.raw_transport_override = func(_url: String, headers: PackedStringArray, bytes: PackedByteArray) -> Array:
+		headers_out.append(headers)
+		bytes_out.append(bytes)
+		if queue.is_empty():
+			return [HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_OK]
+		var response: Array = queue[0]
+		queue.remove_at(0)
+		return response
+	return uploader
+
+
+
 func _mount(uploader: TelemetryUploader) -> void:
 	add_child(uploader)
 	auto_free(uploader)
@@ -553,6 +574,106 @@ func test_an_empty_run_file_is_archived_without_a_request() -> void:
 
 	assert_int(calls.size()).is_equal(0)
 	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
+#endregion
+
+
+#region Gzip encoding
+## Without the flag (the override is enough to state it) the body is the plain UTF-8 JSON and
+## carries no `Content-Encoding`, so a server that never opted in sees exactly what shipped.
+func test_gzip_off_sends_plain_utf8_without_an_encoding_header() -> void:
+	var uploader: TelemetryUploader = TelemetryUploader.new()
+	uploader.gzip_override = 0
+
+	var payload: Dictionary = uploader.encode_payload("{\"events\":[]}")
+
+	var headers: PackedStringArray = uploader._payload_headers(payload)
+	var bytes: PackedByteArray = uploader._payload_bytes(payload)
+	uploader.free()
+
+	assert_bool(_has_encoding_header(headers)).is_false()
+	assert_str(bytes.get_string_from_utf8()).is_equal("{\"events\":[]}")
+
+
+## With the flag on, a body large enough to shrink goes out gzip-ed: the `Content-Encoding`
+## header is set and the bytes are gzip (magic 1f 8b) that decompress back to the exact JSON.
+func test_gzip_on_sends_compressed_body_that_decompresses_to_the_json() -> void:
+	var uploader: TelemetryUploader = TelemetryUploader.new()
+	uploader.gzip_override = 1
+	var body: String = "{\"events\":[%s]}" % "{\"i\":0,\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxx\"},".repeat(40).trim_suffix(",")
+
+	var payload: Dictionary = uploader.encode_payload(body)
+
+	var headers: PackedStringArray = uploader._payload_headers(payload)
+	var bytes: PackedByteArray = uploader._payload_bytes(payload)
+	uploader.free()
+
+	assert_bool(_has_encoding_header(headers)).is_true()
+	assert_int(bytes.size()).is_less(body.to_utf8_buffer().size())
+	assert_int(bytes[0]).is_equal(0x1f)
+	assert_int(bytes[1]).is_equal(0x8b)
+	assert_str(bytes.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()).is_equal(body)
+
+
+## A request too small to shrink keeps the plain body: gzip would add a header and a trailer
+## and make it larger, and a truthful body is worth more than an unused encoding label.
+func test_a_tiny_batch_stays_plain_even_with_gzip_on() -> void:
+	var uploader: TelemetryUploader = TelemetryUploader.new()
+	uploader.gzip_override = 1
+
+	var payload: Dictionary = uploader.encode_payload("{}")
+
+	var headers: PackedStringArray = uploader._payload_headers(payload)
+	var bytes: PackedByteArray = uploader._payload_bytes(payload)
+	uploader.free()
+
+	assert_bool(_has_encoding_header(headers)).is_false()
+	assert_str(bytes.get_string_from_utf8()).is_equal("{}")
+
+
+## The flag resolves through the registry, not a hard-coded on: an entry switched off, a share
+## of zero, or a name the registry does not know all read as plain.
+func test_gzip_follows_the_staged_flag() -> void:
+	var uploader: TelemetryUploader = TelemetryUploader.new()
+	uploader.flag_definitions = {
+		TelemetryUploader.GZIP_FLAG: {"enabled": true, "rollout_percent": 100, "description": "on"},
+	}
+	assert_bool(uploader.gzip_enabled()).is_true()
+
+	uploader.flag_definitions = {
+		TelemetryUploader.GZIP_FLAG: {"enabled": false, "rollout_percent": 100, "description": "off"},
+	}
+	assert_bool(uploader.gzip_enabled()).is_false()
+
+	uploader.flag_definitions = {"some_other_flag": {"enabled": true, "rollout_percent": 100, "description": "x"}}
+	assert_bool(uploader.gzip_enabled()).is_false()
+	uploader.free()
+
+
+## The real drain path routes the encoded payload to the raw transport, so a run is delivered
+## as gzip and the file is archived exactly as when the body was plain.
+func test_a_drained_run_is_sent_gzip_through_the_raw_transport() -> void:
+	var headers_out: Array[PackedStringArray] = []
+	var bytes_out: Array[PackedByteArray] = []
+	var uploader: TelemetryUploader = _new_raw_uploader([], headers_out, bytes_out)
+	uploader.gzip_override = 1
+	_write_padded_run(uploader.outbox_path(), "run_gzip.jsonl", 60, 40)
+
+	_mount(uploader)
+	uploader.drain()
+
+	assert_int(headers_out.size()).is_greater(0)
+	assert_int(bytes_out.size()).is_greater(0)
+	assert_bool(_has_encoding_header(headers_out[0])).is_true()
+	var decoded: String = bytes_out[0].decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()
+	assert_bool(decoded.contains("\"events\":")).is_true()
+	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
+
+
+func _has_encoding_header(headers: PackedStringArray) -> bool:
+	for header: String in headers:
+		if header.to_lower() == TelemetryUploader.HEADER_CONTENT_ENCODING.to_lower():
+			return true
+	return false
 #endregion
 
 
