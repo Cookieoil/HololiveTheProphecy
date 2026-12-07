@@ -77,6 +77,9 @@ sweep is not keeping up — the window is too generous, or the schedule is missi
 
 `select * from v_ops_rate_limit_pressure;` lists the buckets still inside their window, keyed
 by a salted hash (never an address). Many buckets at once, or a few at the cap, is a script.
+The breaker appears as one `global` row whose counts are **summed across its shards** whenever
+`RATE_LIMIT_GLOBAL_SHARDS > 1` (022), so `global` near its cap is the whole endpoint throttling
+everyone, not one address.
 
 A Worker line with `{"stage":"edge_rate_limit","outcome":"fail_open"}` means the edge counter
 itself is down (`reason: limiter_error` on the native binding, `kv_error` on the fallback) —
@@ -91,6 +94,14 @@ binding) removes it.
 3. Confirm the client honours it — `Managers/TelemetryUploader.gd` reads `Retry-After`, so a
    throttled player backs off instead of retrying early; a wave of `429`s with no backoff
    means the header is missing, not that the limit is wrong.
+
+If the flood is instead *concurrency* — every ingest serialising on the single `global` row in
+`telemetry_rate_limits` (see `v_ops_rate_limit_pressure` staying quiet while latency climbs) —
+spread the breaker: `supabase secrets set RATE_LIMIT_GLOBAL_SHARDS=8`, then redeploy. Each shard
+is capped at `ceil(max / 8)`, so the total ceiling is unchanged and only the row contention
+divides; a request still costs one counter round-trip. Keep it at `1` unless you actually see
+that contention, because a shard is picked at random per request and precision drops by up to
+one shard.
 
 ### 3b. Quota / storage alert
 
@@ -267,6 +278,28 @@ That is the only failure mode in this section that no database query can see, wh
 the one thing here that is not a SQL check. Unset — the default — the workflow says so and the
 run status stays the only alert.
 
+### 4c. Where the log signals go
+
+Everything §4 polls is what reached the **store**. Four signals never do, because they are
+written before a row exists — an event the ingest refused, a limiter that was off, a forward
+that failed, a request that took too long. Both layers emit them as one JSON line each
+(`Server/gateway/worker.ts`, `Server/supabase/functions/telemetry-ingest/handler.ts`):
+
+| line | means | act when |
+| --- | --- | --- |
+| `stage: "stored"` with any `dropped_*` > 0 | a client is sending events this server cannot use — a newer `schema_version`, a non-uuid id, an unknown `type` | at once: a bumped client against an old server loses telemetry while every answer is `200 OK`, and the store cannot see it (015's header says so) |
+| `stage: "edge_rate_limit"`, `outcome: "misconfigured"` | the Worker has no salt, or a salt and no store — the edge counter is **off** | after any Worker deploy (§1 checks it by hand) |
+| `outcome: "fail_open"` (`reason: kv_error` / `limiter_error`) | the counter itself is down; the function and the database layers still enforce | under a flood, where the KV fallback's one-write-per-second limit is the cause (§3a) |
+| `stage: "forward"`, `outcome: "timeout"` / `"error"`, or a rising `duration_ms` | the upstream is slow (`504`) or unreachable (`502`) | when it repeats; p95 climbing is the earliest sign, well before a client timeout |
+
+**Nothing in this repository ships a log sink**, so today those lines are only readable live
+(`wrangler tail --format json` for the Worker, `supabase functions logs telemetry-ingest` for
+the function) and by hand. Closing that gap is one decision and one piece of configuration:
+point a drain at both emitters (Cloudflare Logpush for the Worker, a log-drain integration for
+the project) and alert on the four conditions above by their `stage` and `outcome` values —
+the fields are already stable, single-line JSON for exactly that. Until then, treat the
+`dropped_*` counter as unmonitored and check it after every client release.
+
 ## 5. Capacity
 
 The store's size is bounded by retention (§2), so it reaches a steady state instead of growing
@@ -344,3 +377,50 @@ instead of shared at the repository level. A manual run (`workflow_dispatch`) ta
   on the merge — an idempotent `db push` + `functions deploy` against `production`. The
   `health_check.yml` poll is intentionally NOT environment-bound: it must run unattended
   hourly, so its `ALERT_WEBHOOK_URL` (and `SUPABASE_DB_URL`) are repository-level secrets.
+
+## 8. Rollback and promotion
+
+The three layers deploy separately and roll back separately, and the order matters: the
+stateless ones first, the one with state last. A Worker or a function rollback costs nothing but
+a redeploy; a database rollback costs data, so it is the last resort rather than the first move.
+
+| layer | roll back with | what it costs |
+| --- | --- | --- |
+| the Worker | `wrangler rollback` (`wrangler deployments list` names the versions), or redeploy the last good commit's `wrangler.toml` | one request window of `502`s at most; no state, no secret touched |
+| the Edge Function | check out the last good commit and `supabase functions deploy telemetry-ingest` from `Server/` | a few seconds of cold starts; no state |
+| the schema | a **new** numbered migration that reverses the change — never an edit to an applied file | nothing if the forward change was additive (expand/contract, below); a restore (§6) if it was not |
+
+The Edge Function's rollback unit is therefore the git commit, which is why it is deployed only
+from a merge (`.github/workflows/deploy_server.yml`) and never by hand: a hand deploy is a
+deployment with no version to return to. The Worker's is the deployment id Wrangler keeps, so a
+hand `wrangler deploy` is recoverable.
+
+**Expand, then contract.** `db push` and `functions deploy` are two commands against two
+moments in time, and a rollback puts them back out of step — the function can be old while the
+schema is new, or the reverse. So a schema change that the function would have to agree with is
+written in two steps, and never in one:
+
+1. **Expand** — a migration that only *adds* (a nullable column, a new `insert`-only RPC beside
+   the old one) ships and deploys first. The function on `main` keeps working against it.
+2. **Switch** — the function is changed to use the new shape and deployed. From here either
+   side can be rolled back and the pair still agrees.
+3. **Contract** — a later migration drops what nothing reads any more, once no deployed
+   function version refers to it.
+
+`009`'s `ingest_telemetry_batch` and `017`'s `check_ingest_rate_limits` are the shape to copy:
+`create or replace` a new function beside the old name, switch the caller, then drop the old one
+(`017`'s step 2) — which is a rollback that needs no second deploy window.
+
+**A rolled-back server does not stall a newer client.** `rows.ts` drops an event whose
+`schema_version` it does not speak and still answers `200`, so a client that shipped ahead of
+its server keeps uploading — but those events are discarded, and the only trace is the
+`dropped_schema` counter on the function's `stored` line (§4c). Roll a client back with the
+server, or expect the newer events to be missing from the store.
+
+**Staging rehearses what the `validate` job cannot.** The `staging` environment (§7) puts a
+change against a second project before `production` sees it: a schedule, a secret rotation (§3c)
+and a backup restore are tried there first. The `validate` job covers the schema half without a
+deploy — it applies `001`–`022` to a plain PostgreSQL and asserts every view and ACL
+(`Server/supabase/tests/`), and the restore drill in §6 runs the same SQL against a copy of the
+real store. Anything that cannot be undone by one `wrangler rollback` or one `functions deploy`
+should be rehearsed on `staging` (or in that plain PostgreSQL) before it is merged.

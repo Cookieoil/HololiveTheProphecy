@@ -247,7 +247,7 @@ jobs:
       # to a fresh database at all - `supabase db push` stops there, before 005 or 006
       # run. No amount of review surfaces that; executing the chain does.
       #
-      # This applies 001-021 in order to a real PostgreSQL server and then asserts what
+      # This applies 001-022 in order to a real PostgreSQL server and then asserts what
       # the views answer, plus that the ingest RPC writes each half of a record once and
       # rolls a failed batch back, using the same fixtures Tools/analyze_telemetry_test.py
       # covers locally (the lopsided lift, the snapshot-less decision, the abandoned
@@ -268,7 +268,7 @@ jobs:
             -c 'drop database if exists telemetry_test with (force)'
           sudo -u postgres psql -v ON_ERROR_STOP=1 -d postgres -q \
             -c 'create database telemetry_test'
-          # The three API roles a hosted project already has. Migrations 008-021 state their
+          # The three API roles a hosted project already has. Migrations 008-022 state their
           # privilege boundary behind `if exists (select 1 from pg_roles ...)` guards, so on a
           # plain PostgreSQL every one of those REVOKE/GRANT statements is a silent no-op - which
           # is exactly how 018's missing `service_role` grant (the one that made every ingest

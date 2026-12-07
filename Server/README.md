@@ -129,6 +129,10 @@ Server/supabase/
   migrations/021_rate_limit_cleanup_off_the_hot_path.sql  # the counter stops sampling a
                                          # DELETE on the request path; the hourly sweep owns
                                          # bucket cleanup, on a two-hour window
+  migrations/022_sharded_global_breaker_in_ops_view.sql  # v_ops_rate_limit_pressure folds
+                                         # the `global`/`global:*` shards into one summed
+                                         # breaker row, so the health check stays correct
+                                         # when RATE_LIMIT_GLOBAL_SHARDS > 1
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
@@ -136,9 +140,9 @@ Server/supabase/
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
   tests/supabase_roles.sql               # creates anon / authenticated / service_role, so the
-                                         # guarded ACL blocks in 008-021 actually execute in the
+                                         # guarded ACL blocks in 008-022 actually execute in the
                                          # gate; apply it BEFORE the migrations
-  tests/migrations_test.sql              # 001-021 applied to a real PostgreSQL, then the
+  tests/migrations_test.sql              # 001-022 applied to a real PostgreSQL, then the
                                          # views, the RPC, the counter, the prune and the API
                                          # role boundary asserted
 ```
@@ -246,9 +250,10 @@ The function is four modules, and that split is what makes it testable:
 | --- | --- | --- |
 | `functions/telemetry-ingest/rows.ts` | the event → database row shapes, the input bounds (id caps, JSONB size cap, uuid check), the unix → ISO timestamp coercion, and the per-batch drop counters a schema drift shows up in | `node --test` (46 tests) |
 | `functions/telemetry-ingest/handler.ts` | the status codes, the body cap, the envelope validation, the rate-limit and gateway-secret checks, the trusted-client-IP and correlation-id handling it logs, the `duration_ms` on its completion line, and the single `ingest_telemetry_batch` RPC the whole batch is handed to | `node --test` (39 tests) |
-| `functions/telemetry-ingest/rate_limit.ts` | the per-IP window and the global circuit breaker: how a client address is hashed (and trusted from the gateway's stamp), how a request is counted, the rotating gateway secret, and the `429` it answers with | `node --test` (14 tests) |
+| `functions/telemetry-ingest/rate_limit.ts` | the per-IP window and the global circuit breaker: how a client address is hashed (and trusted from the gateway's stamp), how a request is counted, the rotating gateway secret, the global-bucket sharding, and the `429` it answers with | `node --test` (19 tests) |
 | `functions/telemetry-ingest/index.ts` | the Deno entrypoint: the pinned `esm.sh` import, the `Deno.serve` call and the log sink | `deno check --frozen-lockfile` (against `deno.lock`) |
 | `gateway/worker.ts` | the edge proxy in front of Supabase: the per-IP edge limit (native Rate Limiting binding, KV fallback), the streamed size guard, the JSON content-type guard, the bounded upstream wait, the correlation id, the `duration_ms` on its forward line, and the `X-Gateway-Secret` + `X-Client-IP` it stamps | `node --test` (30 tests) |
+| `gateway/parity.test.ts` | the contract the two layers must *agree* on, driven through the real gateway into the real handler: the body cap, the client-version token, the correlation id, the `405 POST only` both deploy probes key on, and the `X-Client-IP` → salted-hash handoff a rate-limit bucket depends on | `node --test` (6 tests) |
 
 ```powershell
 node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"   # behaviour
@@ -357,6 +362,14 @@ honours, so the client backs off exactly as told instead of hammering the endpoi
 the salt is what enables the limiter, a deployment that forgets it logs
 `{"stage":"rate_limit","outcome":"misconfigured"}` and passes traffic through unchanged -
 so check the function logs right after enabling it.
+
+`RATE_LIMIT_GLOBAL_SHARDS` (default `1`) spreads the global circuit breaker across that many
+counter buckets (`global`, `global:1` …), each capped at `ceil(max / N)`, so the total ceiling
+is unchanged while the row contention on the single `global` key in `telemetry_rate_limits`
+divides by N. One request still costs one counter round-trip; the cost of sharding is up to
+about one shard of precision, because a shard is picked at random per request. The default of a
+single shard keeps the exact key and behaviour this pipeline has always used, so raise it only
+under a burst that gets past the edge and would otherwise serialise every ingest on one row.
 
 **Privacy:** the game never collects an IP address, and no counter keeps one — the function
 salts and hashes the address into a bucket key (`hashedClientKey`), and the gateway keys its
@@ -479,7 +492,7 @@ project's Connect panel - and prints a notice instead of failing where it is not
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`021` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`022` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
 `desperate`, never `winning`), the abandoned run that must not count as a loss, the
