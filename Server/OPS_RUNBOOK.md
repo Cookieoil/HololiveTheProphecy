@@ -319,3 +319,28 @@ up on its own as clients reconnect — **provided the restore keeps the same pro
 the client posts to whatever URL `telemetry/endpoint` names. A restore into a different project
 is a new endpoint, and only a client that ships with the new URL will ever reach it.
 
+## 7. Staging and the deploy environment
+
+Both deploy workflows (`.github/workflows/deploy_server.yml` and `deploy_gateway.yml`) bind to a
+GitHub **Environment** (`environment:`), so the secrets a deploy reads can be scoped per target
+instead of shared at the repository level. A manual run (`workflow_dispatch`) takes a
+`target_environment` input — `staging` (the default) or `production`; a push to `main` deploys
+`production` (the input is empty there).
+
+- **Create the environments** under Settings → Environments. Put a second Supabase project's
+  `SUPABASE_PROJECT_REF` / `SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD` / `SUPABASE_DB_URL`
+  into `staging`, and the gateway's `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` /
+  `SUPABASE_INGEST_URL` (plus any `GATEWAY_*` / `EDGE_*` overrides) into `staging` too. Every
+  value may live in the Variables or the Secrets tab; the workflow reads whichever is set.
+- **Give staging its own Worker name.** A `wrangler deploy` uses `GATEWAY_NAME` (default
+  `telemetry-ingest-gateway`); if staging shares the account, set `GATEWAY_NAME` in the
+  `staging` environment (e.g. `telemetry-ingest-gateway-staging`) so a rehearsal cannot overwrite
+  the production Worker.
+- **Production reviewers gate the auto-deploy.** If the `production` environment has
+  *Required reviewers* on, a push-to-`main` deploy now waits for an approval instead of shipping
+  immediately. That is deliberate; turn it off if merges should deploy unattended.
+- **A workflow-file change triggers its own deploy.** Each deploy's `paths:` filter includes its
+  own workflow file, so editing `deploy_server.yml` (as this change does) fires `Deploy Server`
+  on the merge — an idempotent `db push` + `functions deploy` against `production`. The
+  `health_check.yml` poll is intentionally NOT environment-bound: it must run unattended
+  hourly, so its `ALERT_WEBHOOK_URL` (and `SUPABASE_DB_URL`) are repository-level secrets.

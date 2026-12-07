@@ -25,7 +25,9 @@ name: Deploy Edge Gateway
 # be raced by an unrelated deploy. A deploy that wiped them would silently turn the secret
 # check and the edge counter off - so this workflow never writes them.
 #
-# Configure once, under Settings -> Secrets and variables -> Actions:
+# Configure once, under Settings -> Secrets and variables -> Actions (repository level) or per
+# environment (Settings -> Environments; a deploy of a matching `target_environment` binds to
+# it). Any value below may live in the Variables or the Secrets tab - the workflow reads either:
 #
 #   secret    CLOUDFLARE_API_TOKEN      a token with Workers Scripts: Edit on the account
 #   variable  CLOUDFLARE_ACCOUNT_ID     the account id (the Secrets tab works too)
@@ -53,6 +55,12 @@ on:
       - "Server/gateway/**"
       - ".github/workflows/deploy_gateway.yml"
   workflow_dispatch:
+    inputs:
+      target_environment:
+        description: "GitHub Environment to deploy into (staging rehearses, production ships)"
+        type: choice
+        options: [staging, production]
+        default: staging
 
 permissions:
   contents: read
@@ -74,6 +82,11 @@ jobs:
     name: Deploy the Cloudflare Worker
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Bind to a GitHub Environment so its scoped token, account id and settings apply: the input
+    # selects one on a manual run (default staging) and a push to main deploys `production`. A
+    # repository with no such environment still works - the values fall back to the repository
+    # level, and the config gate below skips loudly if even those are absent.
+    environment: ${{ inputs.target_environment || 'production' }}
     # The Variables tab is the documented home for these (neither is sensitive), but a
     # repository that filed one under Secrets is read too - the alternative is a job that
     # skips with a notice nobody reads while the edge silently never updates.
@@ -119,13 +132,13 @@ jobs:
       - name: Render wrangler.toml
         if: steps.config.outputs.configured == 'true'
         env:
-          GATEWAY_NAME: ${{ vars.GATEWAY_NAME }}
-          EDGE_WINDOW_SECONDS: ${{ vars.EDGE_WINDOW_SECONDS }}
-          EDGE_MAX_REQUESTS: ${{ vars.EDGE_MAX_REQUESTS }}
-          GATEWAY_WORKERS_DEV: ${{ vars.GATEWAY_WORKERS_DEV }}
-          GATEWAY_ROUTE_PATTERN: ${{ vars.GATEWAY_ROUTE_PATTERN }}
-          GATEWAY_ZONE_NAME: ${{ vars.GATEWAY_ZONE_NAME }}
-          SUPABASE_INGEST_URL: ${{ vars.SUPABASE_INGEST_URL }}
+          GATEWAY_NAME: ${{ vars.GATEWAY_NAME || secrets.GATEWAY_NAME }}
+          EDGE_WINDOW_SECONDS: ${{ vars.EDGE_WINDOW_SECONDS || secrets.EDGE_WINDOW_SECONDS }}
+          EDGE_MAX_REQUESTS: ${{ vars.EDGE_MAX_REQUESTS || secrets.EDGE_MAX_REQUESTS }}
+          GATEWAY_WORKERS_DEV: ${{ vars.GATEWAY_WORKERS_DEV || secrets.GATEWAY_WORKERS_DEV }}
+          GATEWAY_ROUTE_PATTERN: ${{ vars.GATEWAY_ROUTE_PATTERN || secrets.GATEWAY_ROUTE_PATTERN }}
+          GATEWAY_ZONE_NAME: ${{ vars.GATEWAY_ZONE_NAME || secrets.GATEWAY_ZONE_NAME }}
+          SUPABASE_INGEST_URL: ${{ vars.SUPABASE_INGEST_URL || secrets.SUPABASE_INGEST_URL }}
         run: |
           set -euo pipefail
           gateway_name="${GATEWAY_NAME:-telemetry-ingest-gateway}"
