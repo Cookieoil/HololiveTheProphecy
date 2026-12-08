@@ -116,10 +116,13 @@ else {
     # A failing run is read for the failure, not for the few hundred PASSED lines above it:
     # the excerpt starts at the first failure marker, so the assertion, its stack and the
     # statistics block all survive, and the saved log carries anything before that point.
-    $failureMarkers = 'FAILED|ERROR|Assertion|Statistics:|Overall Summary'
+    # Case-sensitive on purpose: gdUnit4 writes FAILED/ERROR in upper case, so a *passing*
+    # `test_error_handling` line no longer looks like the failure and truncates the excerpt
+    # above the one that actually failed. The `(\s|$)` keeps `test_ERROR_case` from matching.
+    $failureMarkers = '(FAILED|ERROR)(\s|$)|Assertion|Statistics:|Overall Summary'
     $firstFailure = -1
     for ($i = 0; $i -lt $lines.Count; $i++) {
-        if ($lines[$i] -match $failureMarkers) { $firstFailure = $i; break }
+        if ($lines[$i] -cmatch $failureMarkers) { $firstFailure = $i; break }
     }
     if ($firstFailure -ge 0) {
         @($lines[$firstFailure..($lines.Count - 1)]) | ForEach-Object { Write-Output $_ }

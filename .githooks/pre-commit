@@ -64,7 +64,9 @@ fi
 #    they run only when a script or scene is staged and godot is reachable (GODOT_BIN overrides
 #    PATH). A script that does not parse and a stale symbol index are exactly the mistakes a
 #    long, compacted session drops - and both are silent until someone opens the editor.
-if git diff --cached --name-only --diff-filter=ACM | grep -qE '\.(gd|tscn|tres)$'; then
+#    Deletions and renames count: a removed script leaves its Docs/ page behind, and a stale
+#    index is exactly what this step exists to catch.
+if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '\.(gd|tscn|tres)$'; then
     GODOT=""
     if [ -n "${GODOT_BIN:-}" ]; then GODOT="${GODOT_BIN}"
     elif command -v godot >/dev/null 2>&1; then GODOT="godot"
