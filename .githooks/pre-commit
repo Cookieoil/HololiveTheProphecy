@@ -60,4 +60,30 @@ if command -v gitleaks >/dev/null 2>&1; then
     fi
 fi
 
+# 6. GDScript compile + the generated Docs/ index: the two fast gates that need the engine, so
+#    they run only when a script or scene is staged and godot is reachable (GODOT_BIN overrides
+#    PATH). A script that does not parse and a stale symbol index are exactly the mistakes a
+#    long, compacted session drops - and both are silent until someone opens the editor.
+if git diff --cached --name-only --diff-filter=ACM | grep -qE '\.(gd|tscn|tres)$'; then
+    GODOT=""
+    if [ -n "${GODOT_BIN:-}" ]; then GODOT="${GODOT_BIN}"
+    elif command -v godot >/dev/null 2>&1; then GODOT="godot"
+    elif command -v godot4 >/dev/null 2>&1; then GODOT="godot4"
+    fi
+    if [ -z "$GODOT" ]; then
+        echo "pre-commit: no godot on PATH (set GODOT_BIN); compile and Docs/ index unchecked" >&2
+    elif command -v pwsh >/dev/null 2>&1; then
+        if ! pwsh -NoProfile -File Tools/run_godot.ps1 -Godot "$GODOT" --headless --path . --script res://Tools/check_scripts.gd >/dev/null 2>&1; then
+            echo "pre-commit: a script does not compile. Run: pwsh -File Tools/run_godot.ps1 --headless --path . --script res://Tools/check_scripts.gd" >&2
+            fail=1
+        fi
+        if ! pwsh -NoProfile -File Tools/run_godot.ps1 -Godot "$GODOT" --headless --path . --script res://Tools/check_navigation.gd >/dev/null 2>&1; then
+            echo "pre-commit: Docs/ is stale. Run: pwsh -File Tools/run_godot.ps1 --headless --path . --script res://Tools/gen_code_index.gd" >&2
+            fail=1
+        fi
+    else
+        echo "pre-commit: pwsh not found; compile and Docs/ index unchecked" >&2
+    fi
+fi
+
 exit $fail

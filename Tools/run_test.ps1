@@ -10,8 +10,10 @@
 #   pwsh -File Tools/run_test.ps1 -All                     # the same sweep as gate 4
 #   pwsh -File Tools/run_test.ps1 -Suite CardTest -Godot 'C:\path\to\godot.exe'
 #
-# A green run prints only the statistics block; a failing run replays the whole log,
-# because that is the one case where any line might be the clue.
+# A green run prints only the statistics block; a failing run prints from the first failure
+# marker to the end, so the assertion and its stack survive without replaying the hundreds of
+# PASSED lines above it. The whole log is written to reports/test-logs/ either way and named on
+# the last line, so a clue outside the excerpt is one read away instead of a re-run.
 #
 # Exit codes: 0 all green, 1 a test failed, 2 the suite name did not resolve.
 param(
@@ -82,10 +84,23 @@ $log = & pwsh -NoProfile -File $runGodot @godotArgs 2>&1 | Out-String
 $code = $LASTEXITCODE
 $lines = @($log -split "\r?\n" | ForEach-Object { $_ -replace "`e\[[0-9;]*m", '' })
 
-if ($Full -or $code -ne 0) {
+# The whole log lands on disk whatever the outcome: a failure is read for its failure, but the
+# line that explains it stays reachable by one read instead of another run (and another context).
+$logDir = Join-Path $repoRoot 'reports/test-logs'
+New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+$guardPath = Join-Path $repoRoot 'reports/.gdignore'
+if (-not (Test-Path -LiteralPath $guardPath)) {
+    # The guard Tools/ReportsDir.gd writes for the Godot-side captures: reports/ holds no
+    # project resources, and an unguarded tree makes the editor import every capture it finds.
+    Set-Content -LiteralPath $guardPath -Encoding utf8 -Value '# Written by Tools/run_test.ps1 - generated captures, not project resources.'
+}
+$logPath = Join-Path $logDir ((($target -replace '^res://', '') -replace '[/\\]', '-') + '.log')
+Set-Content -LiteralPath $logPath -Encoding utf8 -Value $lines
+
+if ($Full) {
     $lines | ForEach-Object { Write-Output $_ }
 }
-else {
+elseif ($code -eq 0) {
     $summaryPattern = '^\s*(Statistics:|Overall Summary|Executed test suites|Executed test cases|Total execution time|Exit code:|\s*res://\S+ > \S+ (FAILED|ERROR))'
     $summary = @($lines | Where-Object { $_ -match $summaryPattern })
     if ($summary.Count -eq 0) {
@@ -97,6 +112,23 @@ else {
         $summary | ForEach-Object { Write-Output $_ }
     }
 }
+else {
+    # A failing run is read for the failure, not for the few hundred PASSED lines above it:
+    # the excerpt starts at the first failure marker, so the assertion, its stack and the
+    # statistics block all survive, and the saved log carries anything before that point.
+    $failureMarkers = 'FAILED|ERROR|Assertion|Statistics:|Overall Summary'
+    $firstFailure = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match $failureMarkers) { $firstFailure = $i; break }
+    }
+    if ($firstFailure -ge 0) {
+        @($lines[$firstFailure..($lines.Count - 1)]) | ForEach-Object { Write-Output $_ }
+    }
+    else {
+        $lines | Select-Object -Last 40 | ForEach-Object { Write-Output $_ }
+    }
+}
+Write-Host ('Full log: ' + $logPath) -ForegroundColor DarkGray
 
 if ($code -ne 0) {
     Write-Host ('FAILED (exit ' + $code + '): ' + $target) -ForegroundColor Red

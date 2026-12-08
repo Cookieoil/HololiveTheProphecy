@@ -41,9 +41,12 @@ Use it whenever you want one gate's output inline instead of the whole `prefligh
 
 ## Fast pre-commit back-pressure
 
-`.githooks/pre-commit` runs only the sub-second checks (anti-slop lint, ruff, localization
-token/BBCode validity, and a refusal of scratch files like `reports/` or a Godot `~` temp)
-so a mechanical mistake never reaches history. It is opt-in per clone; enable it with:
+`.githooks/pre-commit` runs the sub-second checks (anti-slop lint, ruff, localization
+token/BBCode validity, and a refusal of scratch files like `reports/` or a Godot `~` temp), plus
+— only when a `.gd`/`.tscn`/`.tres` is staged and godot is reachable — the two engine gates a
+compacted session forgets: the compile sweep and the `Docs/` index check. Set `GODOT_BIN` when
+godot is not on PATH (`-Godot` is what the wrapper actually takes); a missing engine prints that
+the two were unchecked rather than passing them silently. It is opt-in per clone; enable it with:
 
 ```powershell
 git config core.hooksPath .githooks
