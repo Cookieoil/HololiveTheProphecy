@@ -81,7 +81,7 @@ When a task has real design branches, a hard bug, or a test-first build, use a s
 `.agents/skills/` (grill-with-docs, tdd, diagnose, code-review, verify, improve-architecture,
 retro, handoff) rather than improvising; each is also a native Cline skill under `.cline/skills/`
 (frontmatter only), so a matching prompt fires it unprompted, and the repeatable ones are slash
-commands under `.cline/workflows/` (`/gates`, `/checkpoint`, `/compact`, `/verify`, `/review`,
+commands under `.cline/workflows/` (`/gates`, `/checkpoint`, `/compress`, `/verify`, `/review`,
 `/diagnose`, `/spec`). A long
 session starts and ends with `handoff`, so the next one resumes from the gitignored
 `HANDOFF.md` at the repo root instead of re-deriving; `/checkpoint` writes the same note
@@ -94,6 +94,6 @@ targets and the proof that already exists, and `.agents/skills/verify.md` turns 
 An auto-summary keeps the narrative and drops the evidence, so three things must come back after
 one: the exact failing command with its error, the `file:line` a half-finished edit sits at, and
 every dead end with the reason it failed. Raw tool output and files opened but never touched may
-go. `/checkpoint` writes those lines to `HANDOFF.md`; `/compact` writes the same note and then runs
+go. `/checkpoint` writes those lines to `HANDOFF.md`; `/compress` writes the same note and then runs
 `/smol`, so the summary stands on recorded facts instead of a lossy log. The template is
 `.agents/skills/handoff.md`.
