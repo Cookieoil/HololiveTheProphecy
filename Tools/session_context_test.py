@@ -18,6 +18,7 @@ exits 0: a skip on a machine that cannot run the script is honest, and silence i
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -88,7 +89,7 @@ def repo(name: str, handoff: str = "") -> Path:
     return root
 
 
-def run(root: Path, ceiling: str = "") -> tuple[int, str]:
+def run(root: Path, ceiling: str = "", arguments: tuple[str, ...] = ()) -> tuple[int, str]:
     environment = dict(os.environ)
     if ceiling:
         # Left to itself git walks up out of the scratch directory and can find a
@@ -96,14 +97,19 @@ def run(root: Path, ceiling: str = "") -> tuple[int, str]:
         # the "outside a repository" case into a report about somebody else's tree.
         environment["GIT_CEILING_DIRECTORIES"] = ceiling
     completed = subprocess.run(
-        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(SCRIPT)],
+        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), *arguments],
         cwd=str(root),
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         env=environment,
     )
-    return completed.returncode, completed.stdout + completed.stderr
+    # PowerShell writes CRLF, and an assertion about a multi-line excerpt should not depend
+    # on the line ending of the machine that ran it.
+    text = (completed.stdout + completed.stderr).replace("\r\n", "\n")
+    return completed.returncode, text
 
 
 PWSH = find_pwsh()
@@ -181,6 +187,76 @@ outside.mkdir(parents=True)
 code, out = run(outside, ceiling=str(WORK))
 check("outside a repository it refuses instead of reporting an empty session",
       code == 1 and "not inside a git repository" in out, tail(out))
+
+# ------------------------------------------------- the compaction anchor (summary evidence)
+# -ForCompaction is what `.cline/workflows/compress.md` hands to `/smol`, so these cases pin
+# the three things an auto-summary gets wrong: it promotes an unverified gate to green, it
+# loses the exact failing command, and it drops the "do not retry" list.
+anchor = repo(
+    "anchor",
+    "# Handoff\n"
+    "- Branch / commit: main @ abc1234\n"
+    "\n"
+    "## Verified (ran and passed)\n"
+    "- `pwsh -File Tools/preflight.ps1 -Summary` - every gate green\n"
+    "\n"
+    "## Next step\n"
+    "- Tools/session_context.ps1: add the anchor mode\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- guessing at the ledger format - it is tab separated\n"
+    "\n"
+    "## Checklist\n"
+    "- [x] write the anchor\n"
+    "- [ ] pin it\n",
+)
+(anchor / "reports").mkdir(parents=True)
+(anchor / "reports" / "last_gate_summary.txt").write_text(
+    "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD abc1234\n"
+    "# result<TAB>gate<TAB>first line of failure output\n"
+    "PASS\tImport project\t\n"
+    "PASS\tCompile all scripts\t\n"
+    "FAIL\tAnti-slop lint\tScenes/HUD/Thing.gd:12: banned pattern\n",
+    encoding="utf-8",
+)
+code, out = run(anchor, arguments=("-ForCompaction",))
+check("the anchor states the branch at its commit",
+      re.search(r"^branch: \S+ @ [0-9a-f]{7,}", out, re.MULTILINE) is not None, tail(out))
+check("...and the gate ledger as counts, not as a replay",
+      "gates:  2 PASS, 1 FAIL, 0 SKIP" in out, tail(out))
+check("...naming the failing gate with its first line",
+      "FAIL Anti-slop lint - Scenes/HUD/Thing.gd:12: banned pattern" in out, tail(out))
+check("...and leaving a passing gate out of the body", "Import project" not in out, tail(out))
+check("...carrying the exact verified command verbatim",
+      "=== Keep: Verified ===\n- `pwsh -File Tools/preflight.ps1 -Summary` - every gate green" in out,
+      tail(out))
+check("...the next step and the dead ends too",
+      "=== Keep: Next step ===" in out and "=== Keep: Dead ends ===" in out, tail(out))
+check("...and never echoing the whole note it summarised",
+      HANDOFF_MARKER not in out, tail(out))
+check("...while still reporting the checklist it must not promote",
+      "checklist: 1/2 met, next unchecked: pin it" in out, tail(out))
+check("...and exiting 0, because an anchor is a report", code == 0, str(code))
+
+# A scratch repository with no sweep recorded and no handoff sections: the anchor has to
+# refuse to imply a green run rather than print an empty verdict, and it still has to fit
+# one screen - that is the whole reason it exists next to the full ledger.
+blank = repo(
+    "anchor-blank",
+    "- [ ] real task\n"
+    "\n"
+    "```markdown\n"
+    "- [ ] example inside a fence\n"
+    "```\n",
+)
+code, out = run(blank, arguments=("-ForCompaction",))
+check("with no ledger the anchor refuses to imply a pass",
+      "no sweep recorded" in out, tail(out))
+check("...and a fenced box is still not the next task",
+      "next unchecked: real task" in out, tail(out))
+check("...and the whole anchor stays one screen",
+      len([line for line in out.splitlines() if line.strip()]) <= 20,
+      tail(out, 800))
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

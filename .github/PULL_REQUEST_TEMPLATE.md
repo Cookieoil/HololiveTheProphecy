@@ -29,6 +29,7 @@ Touched: `…`
 
 ## Proof (paste the output)
 - [ ] `pwsh -File Tools/preflight.ps1` — every gate green (paste the last line)
+- [ ] `pwsh -File Tools/verify_done.ps1 -Strict -Proof` — the sweep is still about this tree (paste the block)
 - [ ] Deterministic replay: seed `…` reproduces the change
 - [ ] Tests added/changed: `<GDTest/…>` asserting `<the behaviour>`
 - [ ] UI proof — required if `Scenes/` or `Shaders/` changed: `reports/ui-snapshots/` before/after

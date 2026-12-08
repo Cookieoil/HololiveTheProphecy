@@ -9,10 +9,14 @@ those — point at it.
 
 ## Finish a task
 After the task and all gates pass:
-1. `git status --short` — confirm every staged path is intentional; delete or gitignore
+1. `pwsh -File Tools/verify_done.ps1 -Strict` must print `VERIFIED` — the sweep has to be
+   newer than every change and name every load-bearing gate. `.githooks/pre-commit` enforces
+   the `-Staged` form, so a commit cannot carry bytes the ledger never judged; a WIP commit
+   takes `SKIP_VERIFY=1` and owes the full sweep before the PR.
+2. `git status --short` — confirm every staged path is intentional; delete or gitignore
    scratch files (logs, temp exports). Never commit `reports/` or Godot `~*` temp files.
-2. `git add .`
-3. `git commit -m "<conventional-commit message>"`
+3. `git add .`
+4. `git commit -m "<conventional-commit message>"`
 
 One logical change per commit.
 
@@ -25,6 +29,8 @@ Run from the repo root; these are exactly the gates CI runs.
 5. Anti-slop lint: `python Tools/line_godot_slop.py --strict` — also caps member `##` docs (8 lines), ratchets the file-header doc, and byte-caps AGENTS.md/`.clinerules` so junk prose cannot creep back
 6. Python lint: `ruff check Tools/ --config Tools/ruff.toml` — defect rules only, held at zero; `Tools/ruff.toml` says why the style rules are out
 7. Python tooling tests: `python Tools/line_godot_slop_test.py` plus the other `Tools/<module>_test.py` suites
+   (the drift audit among them — `python Tools/audit_entropy.py` fails on a flag no runtime script
+   gates and on an EventBus signal nothing emits or connects)
 8. Localization parity: `python Tools/extract_localization.py --check` then `python Tools/validate_localization.py`
 9. Secret scan: `gitleaks git . --no-banner --redact` — the whole history, not just the working tree
 10. Workflow lint: `actionlint` — the YAML, the expressions and the shell embedded in `.github/workflows/`
@@ -82,7 +88,7 @@ When a task has real design branches, a hard bug, or a test-first build, use a s
 retro, handoff) rather than improvising; each is also a native Cline skill under `.cline/skills/`
 (frontmatter only), so a matching prompt fires it unprompted, and the repeatable ones are slash
 commands under `.cline/workflows/` (`/gates`, `/checkpoint`, `/compress`, `/verify`, `/review`,
-`/diagnose`, `/spec`). A long
+`/diagnose`, `/spec`, `/ship`, `/gc`). A long
 session starts and ends with `handoff`, so the next one resumes from the gitignored
 `HANDOFF.md` at the repo root instead of re-deriving; `/checkpoint` writes the same note
 mid-session, before a compaction can reconstruct it from a lossy log. Touching a player-facing

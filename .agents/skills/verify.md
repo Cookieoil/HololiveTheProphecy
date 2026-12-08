@@ -43,6 +43,9 @@ the step between "the compiler is happy" and "I saw it work".
 
 ## Guardrails
 
+- **Green gates are not the same as verified gates.** `pwsh -File Tools/verify_done.ps1 -Strict`
+  is the check that the sweep still covers the bytes you are about to call done; the moment you
+  edit anything after the sweep it says so, where memory would say "I already ran that".
 - Never fake the input: `pressed.emit()` and a direct `_gui_input` call skip the engine's hit
   test, so a backdrop over the button stays invisible. `review_diff.gd` flags that as
   `synthetic_ui_bypass`.

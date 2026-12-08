@@ -189,6 +189,15 @@ jobs:
           # The session ledger's checklist section is what stops a compaction from promoting
           # an open `- [ ]` line to done, so its parser is pinned same as the other gates.
           python3 Tools/session_context_test.py
+          # The stop gate certifies that the other gates are still about this tree; a false
+          # pass here is a green tick over code nobody verified, so its failure modes are
+          # pinned the same way. It shells out to `pwsh` and reports a skip where absent.
+          python3 Tools/verify_done_test.py
+          # The drift audit is the only gate that reads across files for what each one
+          # cannot see: a flag nothing gates, an EventBus signal nothing raises or listens
+          # to. Its rules are pinned in both directions before its verdict is trusted.
+          python3 Tools/audit_entropy_test.py
+          python3 Tools/audit_entropy.py
 
       # The Python tooling is a gate suite in its own right - 15 scripts whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a
