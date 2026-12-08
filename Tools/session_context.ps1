@@ -39,7 +39,8 @@
 # one bullet to the matching handoff section instead of rewriting the note. They exist for the
 # two facts a compaction destroys first, recorded in the turn that learned them rather than
 # remembered until a checkpoint, and both are idempotent: a retried command is not a second
-# proof, so re-running the same append adds nothing.
+# proof, so re-running the same append adds nothing. A section is found by its short name, so a
+# hand-written `## Verified` and the seeded `## Verified (ran and passed)` are one section.
 #
 # -Quiet drops the success line of a write mode, so Tools/preflight.ps1, Tools/quick_check.ps1
 # and Tools/run_test.ps1 can refresh the note as a side effect of a run without adding a line
@@ -56,7 +57,8 @@
 # An entry is taken literally. Backticks cannot be used to mark a command, because PowerShell
 # consumes them as escapes before the value reaches the script; write the command plainly.
 #
-# Exit codes: 0 when a repository is found, 1 otherwise.
+# Exit codes: 0 when a repository is found and the mode succeeded, 1 outside a repository or
+# when the call is refused (two write modes at once, or an entry that is empty once trimmed).
 param(
     [switch]$ForCompaction,
     [switch]$Snapshot,
@@ -249,12 +251,26 @@ function Get-HandoffSeed {
     )
 }
 
+# The title a section is created under when the note does not have it yet: the seed's spelling
+# (`## Verified (ran and passed)`), so an append cannot leave the note with two names for one
+# section - the anchor and every reader look for the seeded title.
+function Get-HandoffTitle([string]$Name) {
+    foreach ($line in (Get-HandoffSeed)) {
+        if ($line -match '^##\s+(.*)$' -and $Matches[1].Trim() -like ($Name + '*')) {
+            return $Matches[1].Trim()
+        }
+    }
+    return $Name
+}
+
 # Append one bullet to a named handoff section, creating the section (and the note) only when
-# it is missing. The insert lands after the section's last non-blank line so the order the note
-# was written in survives, a bullet already present is reported instead of duplicated (a retried
-# command is not a second proof), and the note's own unfilled seed placeholder is dropped as soon
-# as a real line replaces it - a summary carrying the placeholder would read as evidence. Only
-# the named section is rewritten; the derived snapshot block above it is untouched.
+# it is missing. The bullet follows the section's last real line directly, matching the seed's
+# tight list, and a bullet already present is reported instead of duplicated (a retried command
+# is not a second proof). Only the target's own unfilled placeholder is dropped - another
+# section's `<...>` is still the question the next turn answers - and only the named section is
+# rewritten: the derived snapshot block above it is untouched. Returns a State ('added' or
+# 'present') with the Title the note uses, so the caller reports the section that actually
+# changed rather than one it assumed.
 function Add-HandoffEntry([string]$Path, [string]$Section, [string]$Entry) {
     $bullet = '- ' + $Entry.Trim()
     # Placeholders are matched by the exact strings the seed writes, not by a `<...>` shape: a
@@ -265,21 +281,31 @@ function Add-HandoffEntry([string]$Path, [string]$Section, [string]$Entry) {
     else { $lines = @(Get-HandoffSeed) }
 
     $heading = -1
+    $title = Get-HandoffTitle $Section
     for ($i = 0; $i -lt $lines.Count; $i++) {
-        if ($lines[$i] -match '^#{1,6}\s+(.*)$' -and $Matches[1].Trim() -like ($Section + '*')) {
+        if ($lines[$i] -notmatch '^#{1,6}\s+(.*)$') { continue }
+        # Short-name prefix: the template titles a section with its parenthetical and a
+        # hand-written note may use the bare name; both are one section, and seeding a second
+        # spelling of it beside the first is the drift this mode exists to prevent.
+        $candidate = $Matches[1].Trim()
+        if ($candidate -like ($Section + '*')) {
             $heading = $i
+            $title = $candidate
             break
         }
     }
 
     if ($heading -lt 0) {
-        $lines = @($lines | Where-Object { $placeholders -notcontains $_.Trim() })
-        while ($lines.Count -gt 0 -and $lines[$lines.Count - 1].Trim() -eq '') {
-            $lines = @($lines | Select-Object -SkipLast 1)
+        # Nothing is filtered out of the existing note: a `<...>` under some other heading is
+        # still the question the next turn has to answer, and only the target's placeholder
+        # (which this branch never has) would be stale.
+        $trimmed = @($lines)
+        while ($trimmed.Count -gt 0 -and $trimmed[$trimmed.Count - 1].Trim() -eq '') {
+            $trimmed = @($trimmed | Select-Object -SkipLast 1)
         }
-        $lines += @('', ('## ' + $Section), $bullet)
-        Set-Content -LiteralPath $Path -Encoding utf8 -Value $lines
-        return 'added'
+        $trimmed += @('', ('## ' + $title), $bullet)
+        Set-Content -LiteralPath $Path -Encoding utf8 -Value $trimmed
+        return [pscustomobject]@{ State = 'added'; Title = $title }
     }
 
     $end = $lines.Count
@@ -291,16 +317,21 @@ function Add-HandoffEntry([string]$Path, [string]$Section, [string]$Entry) {
     $body = @()
     if ($end -gt $heading + 1) { $body = @($lines[($heading + 1)..($end - 1)]) }
     foreach ($line in $body) {
-        if ($line.Trim() -eq $bullet) { return 'present' }
+        if ($line.Trim() -eq $bullet) { return [pscustomobject]@{ State = 'present'; Title = $title } }
     }
     $kept = @($body | Where-Object { $placeholders -notcontains $_.Trim() })
     while ($kept.Count -gt 0 -and $kept[$kept.Count - 1].Trim() -eq '') {
         $kept = @($kept | Select-Object -SkipLast 1)
     }
-    $rebuilt = @($lines | Select-Object -First ($heading + 1)) + $kept + @('', $bullet)
-    if ($end -lt $lines.Count) { $rebuilt += @('', @($lines | Select-Object -Skip $end)) }
+    # A tight list: the bullet follows the last real line (or the heading) directly, the shape
+    # the seed writes, so appending does not grow a blank line after a heading or between two
+    # entries. `+` concatenates flat, which a nested `@('', @(...))` does not.
+    $rebuilt = @($lines | Select-Object -First ($heading + 1)) + $kept + @($bullet)
+    if ($end -lt $lines.Count) {
+        $rebuilt = @($rebuilt) + @('') + @($lines | Select-Object -Skip $end)
+    }
     Set-Content -LiteralPath $Path -Encoding utf8 -Value $rebuilt
-    return 'added'
+    return [pscustomobject]@{ State = 'added'; Title = $title }
 }
 
 # Bail out before printing anything if there is no repository: a "branch: HEAD,
@@ -320,26 +351,29 @@ $handoffPath = Join-Path $root 'HANDOFF.md'
 # destroys first are on disk in the turn that learned them instead of at a checkpoint that may
 # never arrive. The modes are mutually exclusive with each other and with the read/write modes:
 # two sections in one call would make "which mode ran" ambiguous, and a note half-written by two
-# of them is the kind of drift the note exists to prevent.
-if ($DeadEnd -or $Verify) {
-    if ($Snapshot -or $ForCompaction -or ($DeadEnd -and $Verify)) {
+# of them is the kind of drift the note exists to prevent. "Was the switch passed" is asked of
+# $PSBoundParameters, not of the value, so `-Verify ""` refuses instead of printing the report.
+$verifyGiven = $PSBoundParameters.ContainsKey('Verify')
+$deadEndGiven = $PSBoundParameters.ContainsKey('DeadEnd')
+if ($verifyGiven -or $deadEndGiven) {
+    if ($Snapshot -or $ForCompaction -or ($verifyGiven -and $deadEndGiven)) {
         Write-Output 'session_context.ps1: -DeadEnd and -Verify write different sections; -Snapshot/-ForCompaction are separate modes. Run one at a time.'
         exit 1
     }
-    $target = 'Dead ends (do not retry)'
+    $target = 'Dead ends'
     $entry = $DeadEnd
-    if ($Verify) { $target = 'Verified (ran and passed)'; $entry = $Verify }
+    if ($verifyGiven) { $target = 'Verified'; $entry = $Verify }
     if ($entry.Trim().Length -eq 0) {
-        Write-Output ('session_context.ps1: nothing to append under ' + $target + ' - the entry is empty.')
+        Write-Output ('session_context.ps1: nothing to append under ' + (Get-HandoffTitle $target) + ' - the entry is empty.')
         exit 1
     }
     $result = Add-HandoffEntry $handoffPath $target $entry
     if (-not $Quiet) {
-        if ($result -eq 'present') {
-            Write-Output ('already recorded under ' + $target + ' - nothing appended')
+        if ($result.State -eq 'present') {
+            Write-Output ('already recorded under ' + $result.Title + ' - nothing appended')
         }
         else {
-            Write-Output ('appended under ' + $target + ': ' + $entry.Trim())
+            Write-Output ('appended under ' + $result.Title + ': ' + $entry.Trim())
         }
         Write-Output ('  ' + $handoffPath)
     }

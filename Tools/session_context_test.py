@@ -507,6 +507,95 @@ code, out = run(append_snap, arguments=("-Snapshot", "-Quiet"))
 check("-Quiet keeps a side-effect snapshot out of the output it would pollute",
       out.strip() == "" and code == 0, tail(out))
 
+# ------------------------------------- the append keeps the note's shape (not just its content)
+# The compaction anchor strips blank lines and matches on a prefix, so three defects are
+# invisible to it and to any check that reads the note back through the tool: a blank line
+# between the heading and its first bullet, a blank line between two bullets (which turns a
+# tight list loose), and a second spelling of a section the note already had.
+shape = repo(
+    "append-shape",
+    "# Handoff\n"
+    "\n"
+    "## Verified (ran and passed)\n"
+    "- `python Tools/doc_links.py` - every path resolves\n"
+    "\n"
+    "## Next step\n"
+    "- Core/Card.gd: wire the resolver\n",
+)
+run(shape, arguments=("-Verify", "first command - one proof"))
+run(shape, arguments=("-Verify", "second command - another proof"))
+shape_note = (shape / "HANDOFF.md").read_text(encoding="utf-8")
+check("two appends build one tight list under the existing heading",
+      "## Verified (ran and passed)\n"
+      "- `python Tools/doc_links.py` - every path resolves\n"
+      "- first command - one proof\n"
+      "- second command - another proof\n" in shape_note,
+      shape_note)
+check("...with no blank line opening the list", "## Verified (ran and passed)\n\n" not in shape_note,
+      shape_note)
+check("...and no blank line between the two bullets", "- one proof\n\n" not in shape_note,
+      shape_note)
+check("...while the section below the insert is still intact",
+      "## Next step\n- Core/Card.gd: wire the resolver" in shape_note, shape_note)
+
+# A section the note lacks is created at the bottom, and creating it must not tidy up anything
+# else: an unfilled `<...>` under another heading is the question the next turn answers, so
+# sweeping every placeholder out of the file loses work rather than a placeholder.
+spare = repo(
+    "append-keeps-placeholders",
+    "# Handoff\n"
+    "- Goal: <one sentence: what \"done\" means>\n"
+    "\n"
+    "## Verified (ran and passed)\n"
+    "- `x` - y\n"
+    "\n"
+    "## In progress\n"
+    "- <file>:<symbol> - <what is half-done, and what is left>\n"
+    "\n"
+    "## Next step\n"
+    "- <the single next concrete action: file plus edit>\n"
+    "\n"
+    "## Open questions / assumptions\n"
+    "- <what a reviewer must decide, or what you assumed>\n",
+)
+code, out = run(spare, arguments=("-DeadEnd", "a timer hack - it desynced the turn"))
+spare_note = (spare / "HANDOFF.md").read_text(encoding="utf-8")
+check("a missing section is created under the seeded title, not the bare name",
+      "## Dead ends (do not retry)\n- a timer hack - it desynced the turn" in spare_note, spare_note)
+check("...and the other sections' placeholders are left to be answered",
+      "- <file>:<symbol> - <what is half-done, and what is left>" in spare_note
+      and "- <the single next concrete action: file plus edit>" in spare_note
+      and "- <what a reviewer must decide, or what you assumed>" in spare_note,
+      spare_note)
+
+# A note a person wrote may use the bare heading. Prefix matching is what makes it one section:
+# appending beside it instead of under it leaves two `## Verified` headings, and the anchor then
+# reads whichever one it finds first.
+short = repo("append-short-heading", "# Handoff\n\n## Verified\n- `x` - y\n")
+code, out = run(short, arguments=("-Verify", "pwsh -File Tools/quick_check.ps1 - green"))
+short_note = (short / "HANDOFF.md").read_text(encoding="utf-8")
+check("a bare heading is the same section as the seeded one", short_note.count("## Verified") == 1,
+      short_note)
+check("...so the bullet lands under it instead of in a new section",
+      "## Verified\n- `x` - y\n- pwsh -File Tools/quick_check.ps1 - green" in short_note, short_note)
+check("...and the run reports the heading the note actually uses",
+      "appended under Verified:" in out and "appended under Verified (ran and passed)" not in out,
+      tail(out))
+
+# An entry that is empty once trimmed would write a `- ` bullet that reads as evidence. It is
+# refused before the note is touched - and a switch passed with an empty value must not fall
+# through to the boot report, which is what testing the value instead of $PSBoundParameters does.
+guarded = repo("append-guards", "# Handoff\n\n## Verified\n- `x` - y\n")
+before = (guarded / "HANDOFF.md").read_text(encoding="utf-8")
+code, out = run(guarded, arguments=("-Verify", "   "))
+check("a whitespace-only entry is refused instead of writing a blank bullet",
+      code == 1 and "nothing to append" in out, tail(out))
+check("...leaving the note byte-identical", (guarded / "HANDOFF.md").read_text(encoding="utf-8") == before,
+      (guarded / "HANDOFF.md").read_text(encoding="utf-8"))
+code, out = run(guarded, arguments=("-Verify", ""))
+check("...and an empty value does not silently become the boot report",
+      code == 1 and "nothing to append" in out, tail(out))
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
