@@ -413,6 +413,11 @@ else {
         # writes itself, fenced example boxes included. It shells out to `pwsh`; on a
         # machine without PowerShell it reports a skip rather than a false pass.
         @{ Name = 'Session ledger checklist'; Script = 'Tools/session_context_test.py' },
+        # The stop gate is the one tool whose false pass is unrecoverable: it is what
+        # certifies the other gates are still about this tree, so its four failure modes -
+        # a FAIL line, an edit after the sweep, a deletion after it, a subset sweep passed
+        # off as full - are pinned here, plus the ignored paths that must not fire.
+        @{ Name = 'Stop gate (verify_done)'; Script = 'Tools/verify_done_test.py' },
         # The drift audit reads the flag table and the EventBus for the one thing a
         # file-level gate cannot see: a flag nothing gates, a signal nothing raises. Both
         # directions are pinned before the tool is trusted to answer, and the failure that

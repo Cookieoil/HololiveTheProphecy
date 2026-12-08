@@ -1,0 +1,217 @@
+#!/usr/bin/env pwsh
+# Answer one question with a deterministic verdict: is the last recorded gate sweep
+# still a valid proof of the tree in front of us?
+#
+# Why a separate tool instead of a rule: "run the gates before you call it done" is
+# an instruction the model has to *remember*, and the failure mode it prevents is
+# exactly the one a long or compacted session cannot see - the ledger says PASS but
+# the source changed afterwards, so the verdict is about a commit nobody has. This
+# turns the instruction into a check any agent, hook or human can run for a boolean:
+# the sweep must exist, it must have no FAIL line, and nothing it judged may have
+# moved since it ran. `git status` cannot tell you that and neither can memory.
+#
+# It reads `reports/last_gate_summary.txt` - the tab-separated ledger Tools/preflight.ps1
+# writes and Tools/session_context.ps1 reads back - so the three tools can never
+# disagree about what the last sweep said.
+#
+# -Staged judges only the index (what a commit would contain) instead of the whole
+# working tree; `.githooks/pre-commit` uses it, because a scratch file left in the
+# tree must not block a commit it is not part of.
+#
+# -Strict also requires that the sweep was a full one (not `-Fast`) and that the
+# four load-bearing gates are named in the ledger. The list is deliberate: a stop
+# gate that quietly accepts a subset is the same bug it exists to catch, so a gate
+# rename must be reflected here rather than silently dropping out.
+#
+# -Proof prints a paste-ready block for the "Proof" section of
+# .github/PULL_REQUEST_TEMPLATE.md, so the reviewer reads evidence instead of a claim.
+#
+# Usage:
+#   pwsh -File Tools/verify_done.ps1
+#   pwsh -File Tools/verify_done.ps1 -Staged -Strict
+#   pwsh -File Tools/verify_done.ps1 -Proof
+#
+# Exit codes: 0 the sweep still proves this tree, 1 it does not, 2 it cannot tell
+# (no repository, or no ledger at all - which is "unverified", never "verified").
+
+param(
+    [switch]$Staged,
+    [switch]$Strict,
+    [switch]$Proof
+)
+
+$ErrorActionPreference = 'Stop'
+
+# `-Fast` leaves these four in place, so a subset run can never satisfy -Strict:
+# the data gate, the compile gate, the unit tests and the anti-slop ratchet are what
+# the cheap loop is allowed to skip and the commit is not.
+$requiredGates = @('Validate game data', 'Compile all scripts', 'Unit tests (gdUnit4)', 'Anti-slop lint')
+
+# State that lives beside the sources but is not a source change: the sweep writes
+# reports/ and Docs/ itself, the editor caches .godot/, and the rest is scratch. A
+# file under one of these cannot invalidate a verdict it did not inform.
+$ignoredPaths = @(
+    '^reports/',
+    '^Docs/',
+    '^\.godot/',
+    '^Trash/',
+    '^__pycache__/',
+    '^\.ruff_cache/',
+    '^\.venv/',
+    '^supabase/\.temp/',
+    '^supabase/\.branches/'
+)
+$ignoredNames = @('HANDOFF.md', '.gdignore')
+
+$git = Get-Command git -ErrorAction SilentlyContinue
+if (-not $git) {
+    Write-Output 'verify_done: git not found on PATH, so the sweep cannot be tied to a tree.'
+    exit 2
+}
+
+$root = & $git.Source 'rev-parse' '--show-toplevel' 2>$null
+if ($LASTEXITCODE -ne 0 -or -not $root) {
+    Write-Output 'verify_done: not inside a git repository.'
+    exit 2
+}
+$root = ([string]$root).Trim()
+
+$ledgerPath = Join-Path $root 'reports/last_gate_summary.txt'
+if (-not (Test-Path -LiteralPath $ledgerPath)) {
+    Write-Output 'NOT VERIFIED: no gate sweep recorded.'
+    Write-Output '  run: pwsh -File Tools/preflight.ps1 -Summary'
+    Write-Output '  a missing ledger is unverified, never a pass.'
+    exit 2
+}
+
+# The header is the sweep's own account of itself; the `#` lines are not verdicts.
+$sweepWhen = ''
+$sweepMode = ''
+$sweepHead = ''
+$verdicts = @()
+foreach ($line in (Get-Content -LiteralPath $ledgerPath)) {
+    if ($line.StartsWith('#')) {
+        if ($line -match '^#\s*Tools/preflight\.ps1\s*-\s*(?<when>.+?)\s*-\s*mode:\s*(?<mode>.+?)\s*-\s*HEAD\s*(?<head>.*)$') {
+            $sweepWhen = $Matches['when']
+            $sweepMode = $Matches['mode']
+            $sweepHead = $Matches['head']
+        }
+        continue
+    }
+    $fields = $line -split "`t"
+    if ($fields.Count -lt 2) { continue }
+    $detail = ''
+    if ($fields.Count -ge 3) { $detail = ($fields[2..($fields.Count - 1)] -join "`t") }
+    $verdicts += [pscustomobject]@{ Status = $fields[0]; Name = $fields[1]; Detail = $detail }
+}
+
+$sweepTimeUtc = (Get-Item -LiteralPath $ledgerPath).LastWriteTimeUtc
+$passed = @($verdicts | Where-Object { $_.Status -eq 'PASS' }).Count
+$failed = @($verdicts | Where-Object { $_.Status -eq 'FAIL' })
+$skipped = @($verdicts | Where-Object { $_.Status -eq 'SKIP' })
+
+$problems = @()
+
+# 1. A recorded failure is the whole answer: nothing about the tree can make it green.
+foreach ($verdict in $failed) {
+    $line = '  FAIL ' + $verdict.Name
+    if ($verdict.Detail) { $line += ' - ' + $verdict.Detail }
+    $problems += $line
+}
+
+# 2. A subset sweep is not a proof of a commit. Only -Strict asks, because the inner
+# loop is allowed to be a subset and the caller knows which one it wants.
+if ($Strict) {
+    if ($sweepMode -notmatch '^full') {
+        $problems += ('  the sweep was a subset (mode: ' + $sweepMode + '), so the gates it skipped are unproven')
+    }
+    foreach ($required in $requiredGates) {
+        $recorded = @($verdicts | Where-Object { $_.Name -eq $required })
+        if ($recorded.Count -eq 0) {
+            $problems += ('  the ledger never names the gate "' + $required + '"; a full sweep always does')
+        }
+    }
+}
+
+# 3. Freshness: a verdict is about the bytes it read. Anything that changed after the
+# ledger was written - staged or not, added or deleted - makes it a verdict about a
+# previous tree.
+$changedPaths = @()
+if ($Staged) {
+    $changedPaths = @(& $git.Source 'diff' '--cached' '--name-only' '--diff-filter=ACMRD' 2>$null)
+    if ($LASTEXITCODE -ne 0) {
+        $problems += '  could not list the staged paths, so freshness is unproven'
+    }
+}
+else {
+    $changedPaths = @(& $git.Source 'diff' '--name-only' 'HEAD' 2>$null)
+    if ($LASTEXITCODE -ne 0) {
+        # No commit yet, or a repository git cannot diff: say so rather than pass.
+        $problems += '  could not list changes against HEAD, so freshness is unproven'
+    }
+    $untracked = @(& $git.Source 'ls-files' '--others' '--exclude-standard' 2>$null)
+    if ($untracked) { $changedPaths += $untracked }
+}
+
+$stale = @()
+foreach ($entry in $changedPaths) {
+    $relative = ([string]$entry).Trim()
+    if ($relative -eq '') { continue }
+    $normalised = $relative -replace '\\', '/'
+
+    $skip = $false
+    foreach ($pattern in $ignoredPaths) {
+        if ($normalised -match $pattern) { $skip = $true; break }
+    }
+    if (-not $skip) {
+        $leaf = Split-Path -Leaf $normalised
+        foreach ($ignoredName in $ignoredNames) {
+            if ($leaf -eq $ignoredName) { $skip = $true; break }
+        }
+    }
+    if ($skip) { continue }
+
+    $onDisk = Join-Path $root ($normalised -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+    if (-not (Test-Path -LiteralPath $onDisk)) {
+        # A deleted script or scene invalidates the sweep at once: a deletion has no
+        # mtime, and there is no timestamp that could prove it was already gone.
+        $stale += ($normalised + ' (deleted since the sweep)')
+        continue
+    }
+    # Two seconds of grace for filesystem timestamp granularity: gate logs and copies
+    # land inside the same second as the ledger and must not read as later edits.
+    if ((Get-Item -LiteralPath $onDisk).LastWriteTimeUtc -gt $sweepTimeUtc.AddSeconds(2)) {
+        $stale += $normalised
+    }
+}
+foreach ($path in $stale) {
+    $problems += ('  changed after the sweep: ' + $path)
+}
+if ($stale.Count -gt 0) {
+    $problems += '  re-run: pwsh -File Tools/preflight.ps1 -Summary'
+}
+
+$sweepLabel = 'mode: ' + $sweepMode
+if ($sweepWhen) { $sweepLabel += ', ' + $sweepWhen }
+if ($sweepHead) { $sweepLabel += ', HEAD ' + $sweepHead }
+
+if ($problems.Count -gt 0) {
+    Write-Output ('NOT VERIFIED: the last sweep (' + $sweepLabel + ') does not prove this tree.')
+    foreach ($problem in $problems) { Write-Output $problem }
+    exit 1
+}
+
+if ($Proof) {
+    Write-Output '## Proof (Tools/verify_done.ps1)'
+    Write-Output ('- Sweep: ' + $sweepLabel + ' - ' + $verdicts.Count + ' gates, ' + $passed + ' PASS, ' + $skipped.Count + ' SKIP')
+    foreach ($verdict in $skipped) {
+        $line = '- SKIP: ' + $verdict.Name
+        if ($verdict.Detail) { $line += ' - ' + $verdict.Detail }
+        Write-Output $line
+    }
+    Write-Output '- Nothing the sweep judged has changed since it ran.'
+    exit 0
+}
+
+Write-Output ('VERIFIED: the last sweep (' + $sweepLabel + ') still covers this tree - ' + $passed + '/' + $verdicts.Count + ' gates PASS, ' + $skipped.Count + ' SKIP.')
+exit 0

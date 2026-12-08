@@ -9,10 +9,14 @@ those — point at it.
 
 ## Finish a task
 After the task and all gates pass:
-1. `git status --short` — confirm every staged path is intentional; delete or gitignore
+1. `pwsh -File Tools/verify_done.ps1 -Strict` must print `VERIFIED` — the sweep has to be
+   newer than every change and name every load-bearing gate. `.githooks/pre-commit` enforces
+   the `-Staged` form, so a commit cannot carry bytes the ledger never judged; a WIP commit
+   takes `SKIP_VERIFY=1` and owes the full sweep before the PR.
+2. `git status --short` — confirm every staged path is intentional; delete or gitignore
    scratch files (logs, temp exports). Never commit `reports/` or Godot `~*` temp files.
-2. `git add .`
-3. `git commit -m "<conventional-commit message>"`
+3. `git add .`
+4. `git commit -m "<conventional-commit message>"`
 
 One logical change per commit.
 

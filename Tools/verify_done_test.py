@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""Regression suite for Tools/verify_done.ps1 - the deterministic stop gate.
+
+    python Tools/verify_done_test.py
+
+Why this exists: the tool's whole value is that it refuses to call a stale sweep a
+proof, and a check that passes when it should not is worse than no check at all - it
+manufactures the confidence the tool was added to remove. So each case runs the script
+the way a hook does - `pwsh -File` inside a scratch git repository, reading stdout and
+the exit code - against the four ways a verdict can be wrong: a ledger with a FAIL, a
+file edited after the sweep, a file deleted after it, and a subset sweep passed off as
+a full one. The ignored paths get the mirror-image cases, because a gate that fires on
+`reports/` or a hand-written `HANDOFF.md` would be turned off within a day.
+
+Timestamps are set explicitly rather than slept for: the freshness rule has a two-second
+grace for filesystem granularity, so a test that relies on "now" would pass for the wrong
+reason on a slow machine. Where `pwsh` is genuinely absent the suite says so and exits 0.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("verify_done.ps1")
+
+FULL_HEADER = "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD abc1234\n# result<TAB>gate<TAB>first line of failure output\n"
+
+# The four names -Strict insists on. A full sweep always records them.
+REQUIRED = [
+    "PASS\tValidate game data\t\n",
+    "PASS\tCompile all scripts\t\n",
+    "PASS\tUnit tests (gdUnit4)\t\n",
+    "PASS\tAnti-slop lint\t\n",
+]
+
+results: list[tuple[str, bool, str]] = []
+
+
+def check(name: str, condition: bool, detail: str = "") -> None:
+    results.append((name, bool(condition), detail))
+
+
+def find_pwsh() -> str:
+    for name in ("pwsh", "powershell"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return ""
+
+
+def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-C", str(root), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def repo(name: str) -> Path:
+    """A scratch git repository with one commit and nothing staged."""
+    root = WORK / name
+    if root.exists():
+        shutil.rmtree(root)
+    root.mkdir(parents=True)
+    git(root, "init", "-q")
+    git(
+        root,
+        "-c",
+        "user.name=verify done test",
+        "-c",
+        "user.email=test@example.com",
+        "commit",
+        "--allow-empty",
+        "-q",
+        "-m",
+        "scratch",
+    )
+    return root
+
+
+def write_ledger(root: Path, body: str) -> float:
+    """Write the ledger and return its mtime, which every other file is dated against."""
+    reports = root / "reports"
+    reports.mkdir(parents=True, exist_ok=True)
+    ledger = reports / "last_gate_summary.txt"
+    ledger.write_text(body, encoding="utf-8")
+    return ledger.stat().st_mtime
+
+
+def dated(path: Path, when: float) -> None:
+    os.utime(path, (when, when))
+
+
+def run(root: Path, arguments: tuple[str, ...] = (), ceiling: str = "") -> tuple[int, str]:
+    environment = dict(os.environ)
+    if ceiling:
+        environment["GIT_CEILING_DIRECTORIES"] = ceiling
+    completed = subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), *arguments],
+        cwd=str(root),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        env=environment,
+    )
+    text = (completed.stdout + completed.stderr).replace("\r\n", "\n")
+    return completed.returncode, text
+
+
+PWSH = find_pwsh()
+if not PWSH:
+    print("SKIPPED: no pwsh on PATH, so the stop gate cannot be run here.")
+    raise SystemExit(0)
+
+WORK = Path(tempfile.mkdtemp(prefix="verify-done-test-"))
+
+
+# ------------------------------------------------------------- no ledger at all
+missing = repo("no-ledger")
+code, out = run(missing)
+check("with no ledger it refuses to imply a pass", "no gate sweep recorded" in out, out)
+check("...and exits 2, because unverified is not the same as unproven",
+      code == 2, str(code))
+
+# ------------------------------------------------------- a green, fresh tree
+clean = repo("clean")
+clean_mtime = write_ledger(clean, FULL_HEADER + "".join(REQUIRED))
+(clean / "Core").mkdir()
+(clean / "Core" / "Turn.gd").write_text("# committed already\n", encoding="utf-8")
+dated(clean / "Core" / "Turn.gd", clean_mtime - 60)
+git(clean, "add", "Core/Turn.gd")
+git(clean, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "src")
+code, out = run(clean)
+check("a green sweep over an unchanged tree verifies", code == 0, str(code))
+check("...naming the sweep it judged and the counts", "VERIFIED:" in out and "4/4 gates PASS" in out, out)
+code, out = run(clean, ("-Strict",))
+check("-Strict accepts a full sweep that names every load-bearing gate", code == 0, str(code))
+
+# --------------------------------------------- the mirror image: a FAIL line
+broken = repo("broken")
+write_ledger(broken, FULL_HEADER + "".join(REQUIRED) + "FAIL\tAnti-slop lint\tScenes/HUD/Thing.gd:12: banned pattern\n")
+code, out = run(broken)
+check("a recorded failure is never reported as verified", code == 1, str(code))
+check("...and the failing gate is named with its first line",
+      "FAIL Anti-slop lint - Scenes/HUD/Thing.gd:12: banned pattern" in out, out)
+
+# --------------------------------- a source file edited after the sweep ran
+edited = repo("edited")
+edited_mtime = write_ledger(edited, FULL_HEADER + "".join(REQUIRED))
+(edited / "Core").mkdir()
+(edited / "Core" / "Turn.gd").write_text("# v1\n", encoding="utf-8")
+git(edited, "add", "Core/Turn.gd")
+git(edited, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "src")
+# Now the sweep is the newest thing, and then the source moves past it. The content has
+# to change as well as the timestamp: git compares content, so a bare touch is invisible
+# to the diff the tool reads, and the test would pass for the wrong reason.
+dated(edited / "reports" / "last_gate_summary.txt", edited_mtime - 60)
+(edited / "Core" / "Turn.gd").write_text("# v2, edited after the sweep\n", encoding="utf-8")
+dated(edited / "Core" / "Turn.gd", edited_mtime - 30)
+code, out = run(edited)
+check("a source edited after the sweep invalidates the verdict", code == 1, str(code))
+check("...and the changed path is named rather than summarised",
+      "changed after the sweep: Core/Turn.gd" in out, out)
+check("...with the command that re-verifies it", "Tools/preflight.ps1" in out, out)
+
+# ------------------------------------------- a source deleted after the sweep
+deleted = repo("deleted")
+deleted_mtime = write_ledger(deleted, FULL_HEADER + "".join(REQUIRED))
+(deleted / "Core").mkdir()
+(doomed := deleted / "Core" / "Gone.gd").write_text("# doomed\n", encoding="utf-8")
+git(deleted, "add", "Core/Gone.gd")
+git(deleted, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "src")
+dated(deleted / "reports" / "last_gate_summary.txt", deleted_mtime - 60)
+dated(doomed, deleted_mtime - 60)
+doomed.unlink()
+code, out = run(deleted)
+check("a deletion has no timestamp, so it invalidates at once", code == 1, str(code))
+check("...and says it was deleted rather than edited",
+      "Core/Gone.gd (deleted since the sweep)" in out, out)
+
+# ------------------------------------ state the sweep wrote is not a source change
+noise = repo("noise")
+noise_mtime = write_ledger(noise, FULL_HEADER + "".join(REQUIRED))
+(noise / "Docs").mkdir()
+(noise / "Docs" / "CODEBASE_MAP.md").write_text("# generated\n", encoding="utf-8")
+(noise / "HANDOFF.md").write_text("# Handoff\n", encoding="utf-8")
+dated(noise / "Docs" / "CODEBASE_MAP.md", noise_mtime + 60)
+dated(noise / "HANDOFF.md", noise_mtime + 60)
+code, out = run(noise)
+check("generated Docs/ and a session HANDOFF.md cannot fail the gate", code == 0, str(code))
+check("...because a gate that fires on its own output gets switched off",
+      "changed after the sweep" not in out, out)
+
+# ------------------------------------------------ a subset sweep is not a proof
+subset = repo("subset")
+write_ledger(subset, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: fast (subset) - HEAD abc1234\n"
+             "# header\nPASS\tCompile all scripts\t\nPASS\tAnti-slop lint\t\n")
+code, out = run(subset)
+check("a subset sweep still passes a plain run, which is what the inner loop wants",
+      code == 0, str(code))
+code, out = run(subset, ("-Strict",))
+check("...but -Strict refuses it", code == 1, str(code))
+check("...naming what was skipped", "subset" in out, out)
+
+partial = repo("partial")
+write_ledger(partial, FULL_HEADER + "PASS\tCompile all scripts\t\nPASS\tAnti-slop lint\t\n")
+code, out = run(partial, ("-Strict",))
+check("-Strict refuses a full sweep that never names the data gate",
+      code == 1 and '"Validate game data"' in out, out)
+
+# ----------------------------------- -Staged judges the index, not the whole tree
+staged = repo("staged")
+staged_mtime = write_ledger(staged, FULL_HEADER + "".join(REQUIRED))
+(staged / "Core").mkdir()
+(staged / "Core" / "A.gd").write_text("# a\n", encoding="utf-8")
+(staged / "Core" / "B.gd").write_text("# b\n", encoding="utf-8")
+git(staged, "add", "Core")
+git(staged, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "src")
+dated(staged / "reports" / "last_gate_summary.txt", staged_mtime - 120)
+dated(staged / "Core" / "A.gd", staged_mtime - 60)
+dated(staged / "Core" / "B.gd", staged_mtime - 60)
+# B is edited but left out of the index: a scratch edit must not block the commit.
+(staged / "Core" / "B.gd").write_text("# b, still being written\n", encoding="utf-8")
+dated(staged / "Core" / "B.gd", staged_mtime + 60)
+code, out = run(staged, ("-Staged",))
+check("an unstaged edit does not block a commit it is not part of", code == 0, str(code))
+code, out = run(staged)
+check("...while a whole-tree check does see it", code == 1, str(code))
+# A is edited and staged: now the commit carries bytes the sweep never read.
+(staged / "Core" / "A.gd").write_text("# a, changed after the sweep\n", encoding="utf-8")
+dated(staged / "Core" / "A.gd", staged_mtime + 60)
+git(staged, "add", "Core/A.gd")
+code, out = run(staged, ("-Staged",))
+check("a staged edit the sweep never read fails the stop gate",
+      code == 1 and "Core/A.gd" in out, out)
+
+# --------------------------------------------------------- the proof block
+code, out = run(clean, ("-Proof",))
+check("the proof block is paste-ready for the PR template",
+      "## Proof (Tools/verify_done.ps1)" in out and "gates, 4 PASS, 0 SKIP" in out, out)
+check("...and exits 0, because printing proof is not a check", code == 0, str(code))
+
+# ------------------------------------------------------- outside a repository
+outside = WORK / "outside"
+outside.mkdir()
+code, out = run(outside, ceiling=str(WORK))
+check("outside a repository it refuses instead of reporting a pass",
+      code == 2 and "not inside a git repository" in out, out)
+
+# --------------------------------------------------------------------- summary
+failures = [entry for entry in results if not entry[1]]
+for name, ok, detail in results:
+    if not ok:
+        print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
+shutil.rmtree(WORK, ignore_errors=True)
+print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
+raise SystemExit(1 if failures else 0)
