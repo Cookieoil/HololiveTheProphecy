@@ -9,6 +9,10 @@
 # read notes, grep for where I was) with one bounded read, so a new session boots
 # from the last one's conclusions instead of re-deriving them.
 #
+# Every line goes to the success stream (never Write-Host), so `> file` or a pipe
+# - including the AI agent reading stdout - keeps every section intact; colour
+# would be noise to a machine reader, so none is emitted.
+#
 # Usage:
 #   pwsh -File Tools/session_context.ps1
 #
@@ -17,41 +21,45 @@ $ErrorActionPreference = 'Stop'
 
 $git = Get-Command git -ErrorAction SilentlyContinue
 if (-not $git) {
-    Write-Host 'session_context.ps1: git not found on PATH.' -ForegroundColor Red
+    Write-Output 'session_context.ps1: git not found on PATH.'
     exit 1
 }
 
 function Write-Section([string]$Title) {
-    Write-Host ''
-    Write-Host ('=== ' + $Title + ' ===') -ForegroundColor Cyan
+    Write-Output ''
+    Write-Output ('=== ' + $Title + ' ===')
 }
 
 # Bail out before printing anything if there is no repository: a "branch: HEAD,
 # clean tree" report from outside a repo would read as a real, empty session.
 $branch = & $git.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null
 if ($LASTEXITCODE -ne 0) {
-    Write-Host 'session_context.ps1: not inside a git repository.' -ForegroundColor Red
+    Write-Output 'session_context.ps1: not inside a git repository.'
     exit 1
 }
+
+# The handoff lives at the repository root, not the caller's cwd, so the script
+# works the same from any subdirectory (`Tools/`, `Server/`, ...).
+$root = & $git.Source 'rev-parse' '--show-toplevel' 2>$null
 
 Write-Section 'Branch'
 Write-Output $branch
 
 Write-Section 'Working tree (git status --short)'
 $status = & $git.Source 'status' '--short'
-if ($status) { Write-Output $status } else { Write-Host '(clean)' -ForegroundColor DarkGray }
+if ($status) { Write-Output $status } else { Write-Output '(clean)' }
 
 Write-Section 'Recent commits'
 # --no-pager so the output is captured here instead of handed to less.
 & $git.Source '--no-pager' 'log' '--oneline' '-5'
 
 Write-Section 'Handoff (.agents/HANDOFF.md)'
-$handoff = '.agents/HANDOFF.md'
-if (Test-Path -LiteralPath $handoff) {
-    Get-Content -LiteralPath $handoff
+$handoffPath = Join-Path $root '.agents/HANDOFF.md'
+if (Test-Path -LiteralPath $handoffPath) {
+    Get-Content -LiteralPath $handoffPath
 }
 else {
-    Write-Host 'No handoff yet. End a long session with the `handoff` skill' -ForegroundColor DarkGray
-    Write-Host '(write .agents/HANDOFF.md) so the next one resumes instead of re-deriving.' -ForegroundColor DarkGray
+    Write-Output 'No handoff yet. End a long session with the `handoff` skill'
+    Write-Output '(write .agents/HANDOFF.md) so the next one resumes instead of re-deriving.'
 }
 exit 0
