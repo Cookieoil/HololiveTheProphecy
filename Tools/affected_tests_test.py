@@ -45,16 +45,20 @@ FILES = {
     "GDTest/SceneKeeperTest.gd": "class_name SceneKeeperTest\nfunc t() -> void:\n\tvar s := 'res://Scenes/Keeper.tscn'\n",
     "GDTest/TurnQueueTest.gd": "class_name TurnQueueTest\nfunc t() -> void:\n\tpass\n",
     "GDTest/GoneTest.gd": "class_name GoneTest\nfunc t() -> void:\n\tvar s := 'res://Core/Missing.gd'\n",
+    "GDTest/BusTest.gd": "class_name BusTest\nfunc t() -> void:\n\tvar b: EventBus = null\n",
     "Core/Card.gd": "class_name Card\nextends RefCounted\n",
     "Core/TurnQueue.gd": "class_name TurnQueue\nextends RefCounted\n",
     "Core/Missing.gd": "class_name Missing\nextends RefCounted\n",
+    "Managers/EventBus.gd": "extends Node\nsignal changed\n",
     "Scenes/HUD/DebugMenuPopup.gd": "class_name DebugMenuPopup\nextends Control\n",
+    "Scenes/HUD/InventoryChrome.gd": "class_name InventoryChrome\nextends Control\n",
+    "Tools/orphan_tool.gd": "extends EditorScript\n",
     "Scenes/Keeper.tscn": (
         "[gd_scene load_steps=2 format=3]\n\n"
         '[ext_resource type="Script" path="res://Scenes/HUD/DebugMenuPopup.gd" id="1_abc"]\n'
     ),
     "Data/json/cards.json": '{"cards": []}\n',
-    "project.godot": "config_version=5\n",
+    "project.godot": 'config_version=5\n\n[autoload]\n\nEventBus="*uid://ddut3jex7xgkl"\n',
     "README.md": "# readme\n",
 }
 
@@ -66,8 +70,8 @@ for relative, text in FILES.items():
     target.write_text(text, encoding="utf-8")
 
 
-def run(*arguments: str) -> tuple[int, list[str], str]:
-    completed = subprocess.run(
+def execute(*arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
         [sys.executable, str(SCRIPT), "--root", str(ROOT), *arguments],
         capture_output=True,
         text=True,
@@ -75,6 +79,10 @@ def run(*arguments: str) -> tuple[int, list[str], str]:
         errors="replace",
         check=False,
     )
+
+
+def run(*arguments: str) -> tuple[int, list[str], str]:
+    completed = execute(*arguments)
     lines = [line.strip() for line in completed.stdout.splitlines() if line.strip()]
     return completed.returncode, lines, (completed.stdout + completed.stderr).strip()
 
@@ -116,6 +124,34 @@ code, lines, out = run("--paths", "Data/json/cards.json")
 check("a data change asks for every suite", lines == ["ALL"], out)
 code, lines, out = run("--paths", "project.godot")
 check("a project setting change asks for every suite", lines == ["ALL"], out)
+
+# ------------------------------------------- a runtime script no suite names: not scoped
+# grep silence is not evidence nothing runs it - the bench a script sits in drives it - so
+# the honest answer is the sweep, and the reason has to travel on stderr where a caller
+# reading a suite list cannot mistake it for one.
+completed = execute("--paths", "Scenes/HUD/InventoryChrome.gd")
+check("a runtime script no suite names asks for every suite",
+      completed.stdout.split() == ["ALL"], completed.stdout + completed.stderr)
+check("...and says which file escalated, on a channel a suite list does not read",
+      "InventoryChrome.gd" in completed.stderr and "ALL" not in completed.stderr,
+      completed.stderr)
+code, lines, out = run("--json", "--paths", "Scenes/HUD/InventoryChrome.gd")
+check("...in the machine-readable shape too",
+      json.loads(lines[0]) == {"run_all": True, "suites": []}, out)
+
+# An autoload is a singleton by name, so one suite naming it does not make the change
+# scoped: the other 83 suites can still touch it without ever writing the name.
+completed = execute("--paths", "Managers/EventBus.gd")
+check("a suite naming the script does not scope an autoload singleton",
+      completed.stdout.split() == ["ALL"], completed.stdout + completed.stderr)
+check("...and the reason names the autoload rule", "autoload" in completed.stderr,
+      completed.stderr)
+
+# Editor tooling is not reachable from a scene, so a tool no suite names honestly maps to
+# nothing - escalating here would spend 84 suites to answer a question quick_check owns.
+code, lines, out = run("--paths", "Tools/orphan_tool.gd")
+check("an unnamed editor tool maps to nothing rather than the whole sweep",
+      lines == [] and code == 0, out)
 
 # ----------------------------------------------------------- a deleted script still maps
 code, lines, out = run("--paths", "Core/Missing.gd")

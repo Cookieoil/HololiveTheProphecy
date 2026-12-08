@@ -21,10 +21,16 @@ How a suite is found, in the order it is tried:
   * for a `.tscn`, the scripts it references count as changed too, plus a suite naming
     the scene path itself.
 
+Text matching finds a *name*, and a name is not a reach: a suite can drive
+`Scenes/HUD/InventoryInspector.gd` through the bench it sits in without ever spelling it
+out, and `Managers/EventBus.gd` is an autoload every scene can touch. Those cases are
+indistinguishable from dead code by grep, so the tool answers `ALL` rather than let a
+scoped run certify a claim it never exercised - a runtime script no suite names, or an
+`[autoload]` singleton, escalates and says so on stderr.
+
 Two changes are deliberately *not* scoped to one suite - `project.godot` and anything
-under `Data/json/` - because every suite builds its state through them, so a partial run
-would certify a claim it never exercised. They print `ALL` instead, and the caller falls
-back to the full sweep.
+under `Data/json/` - because every suite builds its state through them. They print `ALL`
+too, and the caller falls back to the full sweep.
 
 A `.md`, a Python tool or an asset maps to nothing: there is no suite to run, and saying
 so is the answer (`Tools/quick_check.ps1` is that loop).
@@ -49,6 +55,11 @@ TEST_DIR = "GDTest"
 # partial run would prove nothing about the run it claims to have exercised.
 RUN_ALL_PREFIXES = ("Data/json/",)
 RUN_ALL_FILES = ("project.godot",)
+
+# The game's own code: a script here that no suite names is still reachable through the
+# node tree, so grep silence is not evidence that nothing runs it. `Tools/` is editor
+# tooling the game never loads, so a stray script there may honestly map to nothing.
+RUNTIME_PREFIXES = ("Core/", "Managers/", "Scenes/", "Shaders/", "Skills/")
 
 CLASS_NAME = re.compile(r"^class_name[ \t]+([A-Za-z_]\w*)", re.MULTILINE)
 SCENE_SCRIPT = re.compile(r'path="res://([^"]+\.gd)"')
@@ -119,10 +130,61 @@ def scene_scripts(root: pathlib.Path, relative: str) -> set[str]:
     return set(SCENE_SCRIPT.findall(path.read_text(encoding="utf-8", errors="replace")))
 
 
+def suites_for(root: pathlib.Path, relative: str, suites: dict[str, str]) -> set[str]:
+    """The suites one changed path reaches, by convention, by name, or through a scene."""
+    path = pathlib.PurePosixPath(relative)
+    if path.suffix == ".gd":
+        if relative.startswith(TEST_DIR + "/"):
+            return {path.stem}
+        found = matching_suites(script_names(root, relative), suites)
+        # The convention is a promise about names, so it holds even when the suite never
+        # spells the script out (`Core/TurnQueue.gd` -> `GDTest/TurnQueueTest.gd`).
+        convention = path.stem + "Test"
+        if convention in suites:
+            found.add(convention)
+        return found
+    if path.suffix == ".tscn":
+        found = set()
+        for script in scene_scripts(root, relative):
+            found |= matching_suites(script_names(root, script), suites)
+        return found | {suite for suite, text in suites.items() if "res://" + relative in text}
+    return set()
+
+
+def autoload_names(root: pathlib.Path) -> set[str]:
+    """The `[autoload]` singletons, whose script every scene can reach by name."""
+    project = root / "project.godot"
+    if not project.is_file():
+        return set()
+    names: set[str] = set()
+    in_section = False
+    for line in project.read_text(encoding="utf-8", errors="replace").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("["):
+            in_section = stripped == "[autoload]"
+            continue
+        if in_section and "=" in stripped:
+            names.add(stripped.split("=", 1)[0].strip().strip('"'))
+    return names
+
+
+def unscoped_reason(relative: str, found: set[str], singletons: set[str]) -> str:
+    """Why this path's answer is really "every suite", or "" when a scoped run is honest."""
+    path = pathlib.PurePosixPath(relative)
+    if path.suffix != ".gd" or relative.startswith(TEST_DIR + "/"):
+        return ""
+    if path.stem in singletons:
+        return "an autoload every scene reaches"
+    if not found and relative.startswith(RUNTIME_PREFIXES):
+        return "runtime code no suite names, so a scoped run would not have looked at it"
+    return ""
+
+
 def resolve(
     root: pathlib.Path, changed: list[str], suites: dict[str, str]
 ) -> tuple[set[str], bool]:
     """The suites the diff reaches, and whether the answer is really "all of them"."""
+    singletons = autoload_names(root)
     wanted: set[str] = set()
     for raw in changed:
         relative = raw.strip().strip('"').replace("\\", "/")
@@ -131,22 +193,15 @@ def resolve(
         if relative in RUN_ALL_FILES or relative.startswith(RUN_ALL_PREFIXES):
             return set(suites), True
 
-        path = pathlib.PurePosixPath(relative)
-        if path.suffix == ".gd":
-            if relative.startswith(TEST_DIR + "/"):
-                wanted.add(path.stem)
-                continue
-            wanted |= matching_suites(script_names(root, relative), suites)
-            # The convention is a promise about names, so it holds even when the suite
-            # never spells the script out (`Core/TurnQueue.gd` -> `GDTest/TurnQueueTest.gd`).
-            convention = path.stem + "Test"
-            if convention in suites:
-                wanted.add(convention)
-        elif path.suffix == ".tscn":
-            for script in scene_scripts(root, relative):
-                wanted |= matching_suites(script_names(root, script), suites)
-            wanted |= {suite for suite, text in suites.items() if "res://" + relative in text}
-    return wanted & set(suites), False
+        found = suites_for(root, relative, suites) & set(suites)
+        reason = unscoped_reason(relative, found, singletons)
+        if reason:
+            # Naming the file matters: an ALL that looks like a data change's ALL would
+            # teach a caller to distrust the tool the one time it is being careful.
+            print(f"affected_tests: {relative} is {reason}; every suite.", file=sys.stderr)
+            return set(suites), True
+        wanted |= found
+    return wanted, False
 
 
 def main(argv: list[str]) -> int:

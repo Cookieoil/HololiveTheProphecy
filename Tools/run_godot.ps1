@@ -106,8 +106,12 @@ $stdout = $outTask.Result
 $stderr = $errTask.Result
 
 # One word covers the shapes a failure arrives in: `SCRIPT ERROR:`, the validator's own
-# `ERROR:`/`WARNING:` lines, a parse error, a missing resource.
-$digestMarker = '(?i)\b(errors?|failed|failure|fatal|invalid|warnings?|expected|cannot|could not|not found|missing)\b'
+# `ERROR:`/`WARNING:` lines, a parse error, a missing resource. The last two alternatives
+# carry the *address* rather than the words: engine detail lines are indented
+# `at: SomeCall (res://path.gd:N)` and a failed-file list is a bare `  - res://path.gd`,
+# and neither says "error" - dropping them would keep the message and lose the line number
+# that makes it fixable.
+$digestMarker = '(?i)\b(errors?|failed|failure|fatal|invalid|warnings?|expected|cannot|could not|not found|missing)\b|^\s*at:.*res://[^\s:]+\.gd:\d+|^\s*-\s+res://\S+\.gd\s*$'
 
 function Write-Digest([string]$Text, [int]$Code) {
     $repoRoot = Split-Path -Parent $PSScriptRoot

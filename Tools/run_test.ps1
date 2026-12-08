@@ -82,9 +82,14 @@ elseif ($Changed) {
         Write-Host ('run_test.ps1: Tools/affected_tests.py could not read the diff: ' + ($picked -join ' ')) -ForegroundColor Red
         exit 2
     }
+    # affected_tests.py explains an escalated ALL on stderr; that note is not a suite name,
+    # so it is dropped here rather than handed to Resolve-Suite as one.
     $picked = @($picked | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -ne '' })
+    $notes = @($picked | Where-Object { $_.StartsWith('affected_tests:') })
+    $picked = @($picked | Where-Object { -not $_.StartsWith('affected_tests:') })
+    foreach ($note in $notes) { Write-Host $note -ForegroundColor DarkGray }
     if ($picked -contains 'ALL') {
-        Write-Host 'Changed: the diff reaches every suite (game data or project settings).' -ForegroundColor DarkGray
+        Write-Host 'Changed: the diff reaches every suite (shared data, project settings, or shared code).' -ForegroundColor DarkGray
         $targets = @('res://GDTest')
     }
     elseif ($picked.Count -eq 0) {
@@ -179,35 +184,37 @@ function Write-Excerpt([string[]]$lines, [int]$code, [bool]$everyLine) {
 # before anything can filter it per line. gdUnit4 colours its console output with SGR
 # escapes even through a pipe, and those bytes defeat both the filter above and a reader,
 # so they are stripped once, per run.
-$failed = @()
-$passed = @()
-foreach ($target in $targets) {
-    $godotArgs = @('--headless', '--path', '.', '-s', 'res://addons/gdUnit4/bin/GdUnitCmdTool.gd', '-a', $target, '-c', '--ignoreHeadlessMode')
-    if ($Godot -ne 'godot') { $godotArgs = @('-Godot', $Godot) + $godotArgs }
+# One engine launch carries every target: gdUnit4 accumulates a repeated `-a`, and a launch
+# per suite pays the ~4 s startup again for a test that then runs in milliseconds. Launched
+# separately, the 28 suites a trunk edit reaches took longer than the whole sweep.
+$godotArgs = @('--headless', '--path', '.', '-s', 'res://addons/gdUnit4/bin/GdUnitCmdTool.gd')
+foreach ($target in $targets) { $godotArgs += @('-a', $target) }
+$godotArgs += @('-c', '--ignoreHeadlessMode')
+if ($Godot -ne 'godot') { $godotArgs = @('-Godot', $Godot) + $godotArgs }
 
-    Write-Host ('Suite: ' + $target) -ForegroundColor Cyan
-    $log = & pwsh -NoProfile -File $runGodot @godotArgs 2>&1 | Out-String
-    $code = $LASTEXITCODE
-    $lines = @($log -split "\r?\n" | ForEach-Object { $_ -replace "`e\[[0-9;]*m", '' })
+# `res://GDTest` is the directory, not a suite: naming it as one would read as a single
+# suite passing when the whole sweep just ran.
+$sweep = $targets.Count -eq 1 -and $targets[0] -eq 'res://GDTest'
+$label = if ($sweep) { 'all of res://GDTest' } else { (($targets | ForEach-Object { $_ -replace '^res://GDTest/?', '' }) -join ', ') }
+Write-Host ('Suites: ' + $label) -ForegroundColor Cyan
+$log = & pwsh -NoProfile -File $runGodot @godotArgs 2>&1 | Out-String
+$code = $LASTEXITCODE
+$lines = @($log -split "\r?\n" | ForEach-Object { $_ -replace "`e\[[0-9;]*m", '' })
 
-    $logPath = Join-Path $logDir ((($target -replace '^res://', '') -replace '[/\\]', '-') + '.log')
-    Set-Content -LiteralPath $logPath -Encoding utf8 -Value $lines
-    Write-Excerpt -lines $lines -code $code -everyLine $Full.IsPresent
-    Write-Host ('Full log: ' + $logPath) -ForegroundColor DarkGray
-
-    if ($code -ne 0) {
-        Write-Host ('FAILED (exit ' + $code + '): ' + $target) -ForegroundColor Red
-        $failed += $target
-    }
-    else {
-        Write-Host ('PASSED: ' + $target) -ForegroundColor Green
-        $passed += $target
-    }
+$logName = if ($targets.Count -eq 1) {
+    (($targets[0] -replace '^res://', '') -replace '[/\\]', '-') + '.log'
 }
+else {
+    'GDTest-changed-' + $targets.Count + '.log'
+}
+$logPath = Join-Path $logDir $logName
+Set-Content -LiteralPath $logPath -Encoding utf8 -Value $lines
+Write-Excerpt -lines $lines -code $code -everyLine $Full.IsPresent
+Write-Host ('Full log: ' + $logPath) -ForegroundColor DarkGray
 
-if ($failed.Count -gt 0) {
-    Write-Host ('FAILED ' + $failed.Count + ' of ' + $targets.Count + ' suite(s): ' + ($failed -join ', ')) -ForegroundColor Red
+if ($code -ne 0) {
+    Write-Host ('FAILED (exit ' + $code + '): ' + $label + ' ran, not all green.') -ForegroundColor Red
     exit 1
 }
-Write-Host ('PASSED ' + $passed.Count + ' suite(s).') -ForegroundColor Green
+Write-Host ('PASSED: ' + $label + '.') -ForegroundColor Green
 exit 0
