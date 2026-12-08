@@ -70,19 +70,19 @@ with `rg -n '^name\t' Docs/symbols.tsv` and read only the line range it gives. N
 
 ## Shell (Windows / PowerShell 7)
 Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShell wait and
-`$LASTEXITCODE` stays empty. Run one gate through
-`pwsh -File Tools/run_godot.ps1 <godot args>` — it waits and returns the real exit code;
-`Tools/preflight.ps1` wraps the whole sweep the same way. PATH and detached-run /
-`Start-Process` quoting gotchas: `.agents/runbooks/windows-terminal.md`.
+`$LASTEXITCODE` stays empty. Run one gate through `pwsh -File Tools/run_godot.ps1 <godot args>`
+(it waits, real exit code); PATH and detached-run quoting gotchas live in
+`.agents/runbooks/windows-terminal.md`.
 - Inner loop while editing: `pwsh -File Tools/quick_check.ps1` is the one-edit check (anti-slop
-  + doc links, about a second; `-Compile` adds the engine, `-Index` the generated index).
+  + doc links, about a second; `-Files <paths>` scopes it to the scripts just edited, `-Compile`
+  adds the engine, `-Index` the generated index).
   `pwsh -File Tools/preflight.ps1 -Fast -Summary` is the wider inner loop (compile + anti-slop
   + navigation + doc links, one line per gate); tests with `run_test.ps1 -Suite <name>` or
   `-Changed` (the suites the diff reaches, picked by `Tools/affected_tests.py`), `-Digest` to
   fold a green run into one line; one gate's
   output without the engine banner with `run_godot.ps1 -Digest`; run the full
-  `Tools/preflight.ps1` before committing. There is no `--quiet` flag to build: `-Summary`
-  exists because gate output is evidence to read when a gate fails and noise when it passes.
+  `Tools/preflight.ps1` before committing. Anything else that prints a lot goes through
+  `Tools/digest.ps1`, which returns the failure-shaped lines and leaves the log on disk.
 
 ## Workflows
 When a task has real design branches, a hard bug, or a test-first build, use a skill from

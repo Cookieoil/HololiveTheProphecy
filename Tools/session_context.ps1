@@ -122,6 +122,65 @@ function Get-ChangedSymbols($Git) {
     return @($entries | Select-Object -Unique)
 }
 
+# `Docs/symbols.tsv` is the generated index (`Tools/gen_code_index.gd`): name, kind, and a
+# `path:start-end` location. A declaration named by the diff plus its line range is what
+# makes a summary resumable - without the range the next turn re-opens the whole file to
+# find the function the diff had already named. A missing or stale index is not an error:
+# the entry simply prints without a range, because the diff is still the evidence.
+function Get-SymbolRanges([string]$Root) {
+    $ranges = @{}
+    $indexPath = Join-Path $Root 'Docs/symbols.tsv'
+    if (-not (Test-Path -LiteralPath $indexPath)) { return $ranges }
+    foreach ($line in (Get-Content -LiteralPath $indexPath)) {
+        if ($line.StartsWith('#')) { continue }
+        $fields = $line -split "`t"
+        if ($fields.Count -lt 3) { continue }
+        if ($fields[2] -notmatch '^(?<path>.+):(?<start>\d+)-(?<end>\d+)$') { continue }
+        $key = $fields[0] + '|' + $Matches['path']
+        if (-not $ranges.ContainsKey($key)) {
+            $ranges[$key] = $Matches['start'] + '-' + $Matches['end']
+        }
+    }
+    return $ranges
+}
+
+# Every `.gd` file the working tree touches, tracked or not: the symbols above name the
+# declarations that moved, and a file whose only edit was inside a body moves none of them.
+function Get-ChangedFiles($Git) {
+    $files = @(& $Git.Source 'diff' '--name-only' 'HEAD' '--' '*.gd' 2>$null)
+    $files += @(& $Git.Source 'ls-files' '--others' '--exclude-standard' '--' '*.gd' 2>$null)
+    return @($files | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim() } | Select-Object -Unique)
+}
+
+# The single "what was in progress" list both modes print: the changed declarations with the
+# line range the index gives them, then any file the diff touched without moving one. Shared
+# so the note and the compaction anchor can never disagree about the working set.
+function Get-WorkingSet($Git, [string]$Root) {
+    $entries = @()
+    $ranges = Get-SymbolRanges $Root
+    $named = @()
+    foreach ($symbol in (Get-ChangedSymbols $Git)) {
+        $text = [string]$symbol
+        if ($text -match '^(?<path>[^:]+):\s*(?:static func|func|signal|class_name|const|var)\s+(?<name>[A-Za-z_]\w*)$') {
+            $named += $Matches['path']
+            $key = $Matches['name'] + '|' + $Matches['path']
+            if ($ranges.ContainsKey($key)) {
+                $entries += ($text + ' (lines ' + $ranges[$key] + ')')
+                continue
+            }
+        }
+        else {
+            $named += ($text -split ': ')[0]
+        }
+        $entries += $text
+    }
+    foreach ($file in (Get-ChangedFiles $Git)) {
+        if ($named -contains $file) { continue }
+        $entries += ($file + ': body-only edits, no declaration moved')
+    }
+    return @($entries | Select-Object -Unique)
+}
+
 # One `##` section of the note, verbatim, without its heading and without the blank
 # lines around it: the evidence a compaction has to carry on, not the note it came from.
 function Get-HandoffSection([string]$Path, [string]$Name) {
@@ -190,13 +249,13 @@ if ($Snapshot) {
         }
     }
 
-    $symbols = Get-ChangedSymbols $git
-    if ($symbols.Count -gt 0) {
-        $block += ('- Working set (.gd declarations the diff touches: ' + $symbols.Count + '):')
-        foreach ($entry in @($symbols | Select-Object -First 6)) { $block += ('  - ' + $entry) }
-        if ($symbols.Count -gt 6) { $block += ('  - ... ' + ($symbols.Count - 6) + ' more in `git diff`') }
+    $workingSet = Get-WorkingSet $git $root
+    if ($workingSet.Count -gt 0) {
+        $block += ('- Working set (what the diff touches: ' + $workingSet.Count + '):')
+        foreach ($entry in @($workingSet | Select-Object -First 6)) { $block += ('  - ' + $entry) }
+        if ($workingSet.Count -gt 6) { $block += ('  - ... ' + ($workingSet.Count - 6) + ' more in `git diff`') }
     }
-    else { $block += '- Working set: no .gd declaration changed against HEAD' }
+    else { $block += '- Working set: no .gd file changed against HEAD' }
 
     $checklist = Get-Checklist $handoffPath
     if ($checklist.Open.Count -gt 0) {
@@ -316,14 +375,16 @@ if ($ForCompaction) {
         Write-Output ('checklist: ' + $checklist.Done + '/' + $checklist.Total + ' met, next unchecked: ' + $checklist.Open[0])
     }
 
-    # Work the note cannot describe because it was never written: the symbols the tree has
-    # touched. Capped so the anchor still fits a screen - the full diff is one command away.
-    $symbols = Get-ChangedSymbols $git
-    if ($symbols.Count -gt 0) {
+    # Work the note cannot describe because it was never written: what the tree has touched,
+    # with the line range the symbol index gives each changed declaration, so the resumed
+    # session reads those lines instead of re-opening whole files. Capped so the anchor still
+    # fits a screen - the full diff is one command away.
+    $workingSet = Get-WorkingSet $git $root
+    if ($workingSet.Count -gt 0) {
         Write-Section 'In progress (derived from the diff)'
-        foreach ($entry in @($symbols | Select-Object -First 6)) { Write-Output ('- ' + $entry) }
-        if ($symbols.Count -gt 6) {
-            Write-Output ('- ... ' + ($symbols.Count - 6) + ' more in `git diff`; do not summarise past this line')
+        foreach ($entry in @($workingSet | Select-Object -First 6)) { Write-Output ('- ' + $entry) }
+        if ($workingSet.Count -gt 6) {
+            Write-Output ('- ... ' + ($workingSet.Count - 6) + ' more in `git diff`; do not summarise past this line')
         }
     }
 

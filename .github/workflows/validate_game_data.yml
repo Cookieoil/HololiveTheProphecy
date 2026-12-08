@@ -189,6 +189,9 @@ jobs:
           # The session ledger's checklist section is what stops a compaction from promoting
           # an open `- [ ]` line to done, so its parser is pinned same as the other gates.
           python3 Tools/session_context_test.py
+          # The output filter decides what a session never sees, so an invented verdict and a
+          # lost clue are both pinned; it shells out to `pwsh` and skips where absent.
+          python3 Tools/digest_test.py
           # The affected-suite picker decides what an inner loop does not run, so a mapping
           # too shy would skip the very test that would have caught the edit.
           python3 Tools/affected_tests_test.py
@@ -202,7 +205,7 @@ jobs:
           python3 Tools/audit_entropy_test.py
           python3 Tools/audit_entropy.py
 
-      # The Python tooling is a gate suite in its own right - 15 scripts whose output is
+      # The Python tooling is a gate suite in its own right - every script whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a
       # comma that went missing between two string literals only surfaced when the tool
       # ran. The rule set is Tools/ruff.toml, scoped to defects rather than taste, and it

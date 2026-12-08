@@ -30,6 +30,11 @@ and `## Open questions` stay hand-written, because a tool cannot invent why an a
 and a guessed one names a different command. `/checkpoint` and `/compress` run `-Snapshot`
 first, so the note is current even when the compaction arrives mid-step.
 
+Each changed declaration in that working set also carries the line range `Docs/symbols.tsv`
+gives it, and a `.gd` file whose edit moved no declaration is named as a body-only change: a
+summary that says `Core/Card.gd: func play` without the range sends the next turn through the
+whole file to find it, which is the cost the anchor exists to remove.
+
 The rule a future change has to respect: **a check that can be a script is a script.** Adopting
 a new agent-side ritual means adding a mode or a tool plus a case in `Tools/session_context_test.py`,
 not a new paragraph in `.clinerules` — the byte cap on that file (8 KB) is the budget that keeps

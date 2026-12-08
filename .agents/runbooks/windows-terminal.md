@@ -39,6 +39,29 @@ if ($LASTEXITCODE -eq 0) { 'green' }
 
 Use it whenever you want one gate's output inline instead of the whole `preflight.ps1` sweep.
 
+## Keeping a long command's output out of the context window
+
+`Tools/run_godot.ps1` and `Tools/run_test.ps1` own Godot and gdUnit4. Everything else an agent
+runs ad-hoc — `git diff` after a refactor, `ruff`, `rg`, `psql` — still arrives at full length,
+and in a single long session that is the largest single source of context rot. `Tools/digest.ps1`
+runs one command, writes the whole log to `reports/cmd-logs/`, and prints only the failure-shaped
+lines plus a verdict line naming the log:
+
+```powershell
+pwsh -File Tools/digest.ps1 -- git --no-pager diff --stat HEAD
+pwsh -File Tools/digest.ps1 -Keep 'error|Failed' -Max 60 -- ruff check Tools/
+pwsh -File Tools/digest.ps1 -Tail 20 -- psql -d scratch -f Server/supabase/tests/migrations_test.sql
+```
+
+It starts the command directly with an `ArgumentList` (no shell re-parse, so an argument with a
+space survives) and exits with that command's own code — so it never turns a failure into a pass.
+A pipe or a redirect inside the command is not supported: compose it in a script, or run it
+plainly and read the log. `-Keep`, `-Max` and `-Tail` are the only knobs, and a command that
+matched nothing says `OK: <n> line(s)` rather than printing nothing.
+
+There is no `--quiet` flag to build on any of these wrappers: `-Summary` and `-Digest` exist
+because gate output is evidence to read when a gate fails and noise when it passes.
+
 ## Fast pre-commit back-pressure
 
 `.githooks/pre-commit` runs the sub-second checks (anti-slop lint, ruff, localization

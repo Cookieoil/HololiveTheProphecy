@@ -413,6 +413,11 @@ else {
         # writes itself, fenced example boxes included. It shells out to `pwsh`; on a
         # machine without PowerShell it reports a skip rather than a false pass.
         @{ Name = 'Session ledger checklist'; Script = 'Tools/session_context_test.py' },
+        # The output filter is trusted to decide what a session never sees, so the two ways
+        # that goes wrong are pinned: an invented verdict (a failing command's exit code
+        # dropped) and a lost clue (the excerpt showing nothing while the log holds the only
+        # line that explains the failure). Shells out to `pwsh`; skips honestly where absent.
+        @{ Name = 'Command output digest'; Script = 'Tools/digest_test.py' },
         # The affected-suite picker decides what the inner loop does *not* run, so both
         # failure directions are pinned: a mapping too eager wastes the sweep it was meant
         # to save, and one too shy reports a green tick over an edit no test exercised.

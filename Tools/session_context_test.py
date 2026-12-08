@@ -274,6 +274,64 @@ check("...so the note saying nothing about it is not a hole in the summary",
       "finish the guard" in out, tail(out))
 check("...and the derived section costs no note edit, only a diff", code == 0, str(code))
 
+# -------------------------------- the anchor reads the index, so a resume reads the lines
+# A summary that names `Core/Both.gd: func added` still sends the next turn through the whole
+# file to find it. Docs/symbols.tsv already knows the range, so the anchor carries it - and a
+# file whose edit moved no declaration is still work in progress, so the diff names it too.
+ranged = repo("ranges", "# Handoff\n\n## Next step\n- Core/Both.gd: finish the guard\n")
+(ranged / "Core").mkdir(parents=True, exist_ok=True)
+(ranged / "Docs").mkdir(parents=True, exist_ok=True)
+BOTH_BASE = (
+    "class_name Both\n"
+    "extends RefCounted\n"
+    "\n"
+    "\n"
+    "func target() -> void:\n"
+    "\tpass\n"
+)
+BAZ_BASE = (
+    "class_name Baz\n"
+    "extends RefCounted\n"
+    "\n"
+    "\n"
+    "func run() -> void:\n"
+    "\tvar a := 1\n"
+)
+(ranged / "Core" / "Both.gd").write_text(BOTH_BASE, encoding="utf-8")
+(ranged / "Core" / "Baz.gd").write_text(BAZ_BASE, encoding="utf-8")
+(ranged / "Docs" / "symbols.tsv").write_text(
+    "#name\tkind\tlocation\tdetail\n"
+    "target\tfunc\tCore/Both.gd:5-6\t() -> void\n"
+    "added\tfunc\tCore/Both.gd:9-11\t() -> void\n",
+    encoding="utf-8",
+)
+git(ranged, "add", "-A")
+git(
+    ranged,
+    "-c", "user.name=session context test",
+    "-c", "user.email=test@example.com",
+    "commit", "-q", "-m", "base",
+)
+(ranged / "Core" / "Both.gd").write_text(
+    BOTH_BASE + "\n\nfunc added() -> void:\n\tpass\n", encoding="utf-8"
+)
+(ranged / "Core" / "Baz.gd").write_text(
+    BAZ_BASE.replace("var a := 1", "var a := 2"), encoding="utf-8"
+)
+code, out = run(ranged, arguments=("-ForCompaction",))
+check("the anchor carries the line range the index gives a changed declaration",
+      "Core/Both.gd: func added (lines 9-11)" in out, tail(out))
+check("...and names a file whose edit moved no declaration",
+      "Core/Baz.gd: body-only edits, no declaration moved" in out, tail(out))
+check("...citing the index it read, so a stale one is visible rather than implied",
+      "(lines " in out and code == 0, tail(out))
+
+code, out = run(ranged, arguments=("-Snapshot",))
+ranged_note = (ranged / "HANDOFF.md").read_text(encoding="utf-8")
+check("the snapshot carries the same working set, so the two modes cannot disagree",
+      "Core/Both.gd: func added (lines 9-11)" in ranged_note, ranged_note[:900])
+
+
 # A scratch repository with no sweep recorded and no handoff sections: the anchor has to
 # refuse to imply a green run rather than print an empty verdict, and it still has to fit
 # one screen - that is the whole reason it exists next to the full ledger.

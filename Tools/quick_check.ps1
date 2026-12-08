@@ -11,17 +11,24 @@
 # -Compile adds the GDScript compile gate (a few seconds: it starts Godot headless, which
 # is the only way to typecheck GDScript) and -Index adds the generated-index check.
 #
+# -Files runs the anti-slop lint over just the scripts it is handed, which is the check an
+# agent wants on the turn after an edit: the same rules, one file, well under a second, so
+# the loop closes before the next tool call instead of at the next sweep. It is not the
+# gate - the whole-tree run is - and the lint says so on its own first line.
+#
 # Usage:
 #   pwsh -File Tools/quick_check.ps1
 #   pwsh -File Tools/quick_check.ps1 -Compile
 #   pwsh -File Tools/quick_check.ps1 -Compile -Index
+#   pwsh -File Tools/quick_check.ps1 -Files Core/Card.gd,Scenes/HUD/Bar.gd
 #   pwsh -File Tools/quick_check.ps1 -Godot 'C:\path\to\godot.exe'
 #
 # Exits 0 when every check selected is green, 1 otherwise.
 param(
     [string]$Godot = 'godot',
     [switch]$Compile,
-    [switch]$Index
+    [switch]$Index,
+    [string[]]$Files = @()
 )
 
 $ErrorActionPreference = 'Continue'
@@ -52,6 +59,12 @@ if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
 if (-not $python) {
     Write-Host 'FAILED: python not found (required by the anti-slop and doc-link checks)' -ForegroundColor Red
     $failed += 'python'
+}
+elseif ($Files.Count -gt 0) {
+    # A scoped run answers one question - did the edit I just made break the rules - and it
+    # skips the doc-link check on purpose: a .gd edit cannot move a path the steering docs name.
+    Invoke-Check -Name ('Anti-slop lint (scoped: ' + $Files.Count + ' file(s))') `
+        -FilePath $python.Source -Arguments (@('Tools/line_godot_slop.py', '--files') + $Files)
 }
 else {
     Invoke-Check -Name 'Anti-slop lint' -FilePath $python.Source -Arguments @('Tools/line_godot_slop.py', '--strict')
