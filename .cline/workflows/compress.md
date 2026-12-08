@@ -21,11 +21,14 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
 1. **Write the note before the summary.** Follow the checkpoint section of the handoff skill:
    rewrite `HANDOFF.md` in its fixed sections, carrying every **Verified** line with its exact
    command and every **Dead end** with why it failed.
-2. **Read the ledger.** `pwsh -File Tools/session_context.ps1` prints the branch, the working
-   tree, the last gate verdicts and the checklist progress. An open `- [ ]` line is the next
-   step — do not let the summary promote an unchecked line to done.
-3. **Run `/smol`.** When it asks what to keep, name in order: the **Next step** as a file plus
-   the edit, the **Verified** commands that still pass, and the **Dead ends** — never retry
-   those. Everything else (tool output, explored files) may go.
+2. **Read the anchor.** `pwsh -File Tools/session_context.ps1 -ForCompaction` prints the ledger
+   cut down to what a summary must keep: the branch at its commit, the gate verdicts as counts
+   plus only the failing lines, the first open checklist item, and the five handoff sections a
+   compaction destroys first. It is short by design — that is what makes it usable as the
+   keep-list instead of a second transcript. The full ledger (`pwsh -File Tools/session_context.ps1`)
+   is still there when the anchor raises a question.
+3. **Run `/smol`.** When it asks what to keep, name what the anchor printed, in its order: the
+   **Next step** as a file plus the edit, the **Verified** commands that still pass, and the
+   **Dead ends** — never retry those. Everything else (tool output, explored files) may go.
 4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if
    a rebase happened since it was recorded.
