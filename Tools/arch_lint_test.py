@@ -131,6 +131,14 @@ check(
     output,
 )
 
+scene({"Core/Card.gd": 'const PATH: Dictionary = {"core": "res://Core/Card.gd", "view": "res://Scenes/HUD/Bar.tscn"}\n'})
+code, output = run()
+check(
+    "the message quotes the forbidden path, not an allowed one earlier on the line",
+    code == 1 and "`res://Scenes/HUD/Bar.tscn`" in output,
+    output,
+)
+
 scene({"Scenes/HUD/Bar.gd": 'func go(tree: SceneTree) -> void:\n\ttree.get_node("/root/Game")\n'})
 code, output = run()
 check(

@@ -128,6 +128,16 @@ jobs:
         timeout-minutes: 2
         run: python3 Tools/line_godot_slop.py --strict
 
+      # The layer direction AGENTS.md and ADR 0001 promise: Core/ and Skills/ name no
+      # manager, scene or shader, Managers/ names no scene or shader, and no shipped script
+      # hardcodes a `/root/...` tree path. The anti-slop lint bans a Core/ script that
+      # *extends* a Node but cannot see one that preloads a scene, so an upward reference
+      # used to reach main and only show up as a headless suite that suddenly wanted a
+      # SceneTree. Same script Tools/preflight.ps1 runs.
+      - name: Architecture lint
+        timeout-minutes: 2
+        run: python3 Tools/arch_lint.py
+
       # .github/workflows/ is the pipeline that guards main, and a mistake in it is
       # invisible until GitHub refuses to run the job: a `needs.<job>.outputs` that does
       # not exist, an expression that never resolves, a `run:` line that is not valid
@@ -179,6 +189,10 @@ jobs:
         timeout-minutes: 2
         run: |
           python3 Tools/line_godot_slop_test.py
+          # The architecture gate holds at zero findings, which is exactly why its two failure
+          # directions are pinned: too eager reddens a legitimate downward reference, too lax
+          # waves through the upward one it exists to catch.
+          python3 Tools/arch_lint_test.py
           python3 Tools/analyze_telemetry_test.py
           python3 Tools/rig_combat_actor_test.py
           python3 Tools/compare_snapshots_test.py

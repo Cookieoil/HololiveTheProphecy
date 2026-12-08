@@ -103,8 +103,10 @@ def _check_layers(rel: str, parts: tuple[str, ...], lines: list[str], errors: li
                 continue
             # The whole `res://...` literal, not just the layer prefix: the file it names is
             # what the fix has to move, and a message quoting `res://Scenes/` alone sends the
-            # reader looking for which of the layer's files it was.
-            target = FULL_PATH.search(line)
+            # reader looking for which of the layer's files it was. Search from the offending
+            # prefix, not the start of the line, or a legitimate path earlier on the same line
+            # gets quoted instead of the forbidden one.
+            target = FULL_PATH.search(line, match.start())
             named = target.group(0) if target else match.group(0)
             errors.append(
                 f"{rel}:{line_no}: ERROR: `{parts[0]}/` names `{named}`, a layer above it. "
