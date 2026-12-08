@@ -35,15 +35,34 @@
 # `.cline/workflows/compress.md` hands to `/smol`, so the summary that replaces a
 # long transcript is anchored to recorded evidence instead of narrated into being.
 #
+# -DeadEnd "<approach> - <why it failed>" and -Verify "<command> - <what it proved>" append
+# one bullet to the matching handoff section instead of rewriting the note. They exist for the
+# two facts a compaction destroys first, recorded in the turn that learned them rather than
+# remembered until a checkpoint, and both are idempotent: a retried command is not a second
+# proof, so re-running the same append adds nothing.
+#
+# -Quiet drops the success line of a write mode, so Tools/preflight.ps1, Tools/quick_check.ps1
+# and Tools/run_test.ps1 can refresh the note as a side effect of a run without adding a line
+# to the output a gate is judged on.
+#
 # Usage:
 #   pwsh -File Tools/session_context.ps1
 #   pwsh -File Tools/session_context.ps1 -ForCompaction
 #   pwsh -File Tools/session_context.ps1 -Snapshot
+#   pwsh -File Tools/session_context.ps1 -Verify "pwsh -File Tools/preflight.ps1 - all gates green"
+#   pwsh -File Tools/session_context.ps1 -DeadEnd "guessing the ledger format - it is tab separated"
+#   pwsh -File Tools/session_context.ps1 -Snapshot -Quiet
+#
+# An entry is taken literally. Backticks cannot be used to mark a command, because PowerShell
+# consumes them as escapes before the value reaches the script; write the command plainly.
 #
 # Exit codes: 0 when a repository is found, 1 otherwise.
 param(
     [switch]$ForCompaction,
-    [switch]$Snapshot
+    [switch]$Snapshot,
+    [switch]$Quiet,
+    [string]$DeadEnd = '',
+    [string]$Verify = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -205,6 +224,85 @@ function Get-HandoffSection([string]$Path, [string]$Name) {
     return $collected
 }
 
+# The note's skeleton, written only when there is no note at all: an empty section is a question
+# the next turn answers, an absent one is forgotten. Shared by the snapshot and the append modes
+# so a note seeded by either has the five headings the compaction anchor looks for.
+function Get-HandoffSeed {
+    return @(
+        '# Handoff',
+        '- Goal: <one sentence: what "done" means>',
+        '',
+        '## Verified (ran and passed)',
+        '- `<exact command>` - <what it proved>',
+        '',
+        '## In progress',
+        '- <file>:<symbol> - <what is half-done, and what is left>',
+        '',
+        '## Next step',
+        '- <the single next concrete action: file plus edit>',
+        '',
+        '## Dead ends (do not retry)',
+        '- <approach tried> - <why it failed>',
+        '',
+        '## Open questions / assumptions',
+        '- <what a reviewer must decide, or what you assumed>'
+    )
+}
+
+# Append one bullet to a named handoff section, creating the section (and the note) only when
+# it is missing. The insert lands after the section's last non-blank line so the order the note
+# was written in survives, a bullet already present is reported instead of duplicated (a retried
+# command is not a second proof), and the note's own unfilled seed placeholder is dropped as soon
+# as a real line replaces it - a summary carrying the placeholder would read as evidence. Only
+# the named section is rewritten; the derived snapshot block above it is untouched.
+function Add-HandoffEntry([string]$Path, [string]$Section, [string]$Entry) {
+    $bullet = '- ' + $Entry.Trim()
+    # Placeholders are matched by the exact strings the seed writes, not by a `<...>` shape: a
+    # real entry may contain angle brackets or backticks, and dropping it would lose evidence.
+    $placeholders = @(Get-HandoffSeed | Where-Object { $_ -match '^- .*<' })
+    $lines = @()
+    if (Test-Path -LiteralPath $Path) { $lines = @(Get-Content -LiteralPath $Path) }
+    else { $lines = @(Get-HandoffSeed) }
+
+    $heading = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^#{1,6}\s+(.*)$' -and $Matches[1].Trim() -like ($Section + '*')) {
+            $heading = $i
+            break
+        }
+    }
+
+    if ($heading -lt 0) {
+        $lines = @($lines | Where-Object { $placeholders -notcontains $_.Trim() })
+        while ($lines.Count -gt 0 -and $lines[$lines.Count - 1].Trim() -eq '') {
+            $lines = @($lines | Select-Object -SkipLast 1)
+        }
+        $lines += @('', ('## ' + $Section), $bullet)
+        Set-Content -LiteralPath $Path -Encoding utf8 -Value $lines
+        return 'added'
+    }
+
+    $end = $lines.Count
+    for ($i = $heading + 1; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^#{1,6}\s') { $end = $i; break }
+    }
+    # A `$a..$b` range runs backwards when `$b` is below `$a`, so an empty section (a heading
+    # immediately followed by the next one) needs the explicit guard rather than a slice.
+    $body = @()
+    if ($end -gt $heading + 1) { $body = @($lines[($heading + 1)..($end - 1)]) }
+    foreach ($line in $body) {
+        if ($line.Trim() -eq $bullet) { return 'present' }
+    }
+    $kept = @($body | Where-Object { $placeholders -notcontains $_.Trim() })
+    while ($kept.Count -gt 0 -and $kept[$kept.Count - 1].Trim() -eq '') {
+        $kept = @($kept | Select-Object -SkipLast 1)
+    }
+    $rebuilt = @($lines | Select-Object -First ($heading + 1)) + $kept + @('', $bullet)
+    if ($end -lt $lines.Count) { $rebuilt += @('', @($lines | Select-Object -Skip $end)) }
+    Set-Content -LiteralPath $Path -Encoding utf8 -Value $rebuilt
+    return 'added'
+}
+
 # Bail out before printing anything if there is no repository: a "branch: HEAD,
 # clean tree" report from outside a repo would read as a real, empty session.
 $branch = & $git.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null
@@ -217,6 +315,36 @@ if ($LASTEXITCODE -ne 0) {
 # works the same from any subdirectory (`Tools/`, `Server/`, ...).
 $root = & $git.Source 'rev-parse' '--show-toplevel' 2>$null
 $handoffPath = Join-Path $root 'HANDOFF.md'
+
+# -DeadEnd / -Verify: one structured bullet into the note, so the two facts a compaction
+# destroys first are on disk in the turn that learned them instead of at a checkpoint that may
+# never arrive. The modes are mutually exclusive with each other and with the read/write modes:
+# two sections in one call would make "which mode ran" ambiguous, and a note half-written by two
+# of them is the kind of drift the note exists to prevent.
+if ($DeadEnd -or $Verify) {
+    if ($Snapshot -or $ForCompaction -or ($DeadEnd -and $Verify)) {
+        Write-Output 'session_context.ps1: -DeadEnd and -Verify write different sections; -Snapshot/-ForCompaction are separate modes. Run one at a time.'
+        exit 1
+    }
+    $target = 'Dead ends (do not retry)'
+    $entry = $DeadEnd
+    if ($Verify) { $target = 'Verified (ran and passed)'; $entry = $Verify }
+    if ($entry.Trim().Length -eq 0) {
+        Write-Output ('session_context.ps1: nothing to append under ' + $target + ' - the entry is empty.')
+        exit 1
+    }
+    $result = Add-HandoffEntry $handoffPath $target $entry
+    if (-not $Quiet) {
+        if ($result -eq 'present') {
+            Write-Output ('already recorded under ' + $target + ' - nothing appended')
+        }
+        else {
+            Write-Output ('appended under ' + $target + ': ' + $entry.Trim())
+        }
+        Write-Output ('  ' + $handoffPath)
+    }
+    exit 0
+}
 
 # -Snapshot: the same evidence -ForCompaction prints, written into the note instead so it
 # survives a compaction that arrives unannounced. The block between the markers is the whole
@@ -274,27 +402,8 @@ if ($Snapshot) {
 
     $block += '<!-- snapshot:end -->'
 
-    # The shape `.agents/skills/handoff.md` prescribes, seeded only when there is no note:
-    # an empty section is a question the next turn answers, an absent one is forgotten.
-    $seed = @(
-        '# Handoff',
-        '- Goal: <one sentence: what "done" means>',
-        '',
-        '## Verified (ran and passed)',
-        '- `<exact command>` - <what it proved>',
-        '',
-        '## In progress',
-        '- <file>:<symbol> - <what is half-done, and what is left>',
-        '',
-        '## Next step',
-        '- <the single next concrete action: file plus edit>',
-        '',
-        '## Dead ends (do not retry)',
-        '- <approach tried> - <why it failed>',
-        '',
-        '## Open questions / assumptions',
-        '- <what a reviewer must decide, or what you assumed>'
-    )
+    # The shape `.agents/skills/handoff.md` prescribes, seeded only when there is no note.
+    $seed = Get-HandoffSeed
     $existing = $seed
     if (Test-Path -LiteralPath $handoffPath) { $existing = @(Get-Content -LiteralPath $handoffPath) }
 
@@ -330,9 +439,11 @@ if ($Snapshot) {
     }
     Set-Content -LiteralPath $handoffPath -Encoding utf8 -Value $content
 
-    Write-Output ('snapshot: HANDOFF.md refreshed - ' + $block.Count + ' derived line(s), ' + $kept.Count + ' hand-written line(s) kept')
-    Write-Output ('  ' + $handoffPath)
-    Write-Output 'Only the block between the snapshot markers was rewritten; fill the sections below it.'
+    if (-not $Quiet) {
+        Write-Output ('snapshot: HANDOFF.md refreshed - ' + $block.Count + ' derived line(s), ' + $kept.Count + ' hand-written line(s) kept')
+        Write-Output ('  ' + $handoffPath)
+        Write-Output 'Only the block between the snapshot markers was rewritten; fill the sections below it.'
+    }
     exit 0
 }
 

@@ -115,6 +115,17 @@ function Write-GateSummary {
     Set-Content -LiteralPath $path -Value $lines -Encoding utf8
 }
 
+# Compaction insurance, not a gate: the sweep has just rewritten reports/last_gate_summary.txt,
+# so the derived block in HANDOFF.md is refreshed from it before the next turn can be compacted
+# away. Best-effort by design - no git, a read-only tree or a note a person is editing must never
+# turn a green sweep red - and it runs in this process instead of spawning PowerShell, so the
+# checkpoint costs a few git calls rather than a second engine start.
+function Update-SessionSnapshot {
+    $sessionContext = Join-Path $PSScriptRoot 'session_context.ps1'
+    if (-not (Test-Path -LiteralPath $sessionContext)) { return }
+    try { & $sessionContext -Snapshot -Quiet | Out-Null } catch { }
+}
+
 # A failing gate is read for its failure, not for everything it printed: the first lines
 # carry the assertion or the compiler error, and the few hundred PASSED lines above them
 # are context the next turn cannot use. The whole output still lands in `reports/gates/`,
@@ -284,6 +295,7 @@ if ($Fast) {
     }
     Write-Host ''
     Write-GateSummary
+    Update-SessionSnapshot
     if ($failed.Count -gt 0) {
         Write-Host ('FAST PRE-FLIGHT FAILED: ' + ($failed -join ', ')) -ForegroundColor Red
         exit 1
@@ -830,6 +842,7 @@ if ($skipped.Count -gt 0) {
 }
 Write-Host ''
 Write-GateSummary
+Update-SessionSnapshot
 if ($failed.Count -gt 0) {
     Write-Host ('PRE-FLIGHT FAILED: ' + ($failed -join ', ')) -ForegroundColor Red
     exit 1

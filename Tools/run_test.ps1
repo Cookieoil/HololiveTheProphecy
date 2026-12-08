@@ -46,6 +46,16 @@ function Get-SuiteNames {
     Get-ChildItem -LiteralPath $testDir -Filter '*.gd' | ForEach-Object { $_.BaseName } | Sort-Object
 }
 
+# A green suite run is the moment a session is most likely to be compacted (the loop is closed,
+# the next task is picked), so the note is refreshed here from the tree the run proved. It is
+# not a check: a failure inside the snapshot is swallowed, and it runs in this process so a
+# single-suite loop does not pay a second PowerShell start.
+function Update-SessionSnapshot {
+    $sessionContext = Join-Path $PSScriptRoot 'session_context.ps1'
+    if (-not (Test-Path -LiteralPath $sessionContext)) { return }
+    try { & $sessionContext -Snapshot -Quiet | Out-Null } catch { }
+}
+
 if ($List) {
     Get-SuiteNames
     exit 0
@@ -256,6 +266,7 @@ else {
     Write-Excerpt -lines $lines -code $code -everyLine $Full.IsPresent
 }
 Write-Host ('Full log: ' + $logPath) -ForegroundColor DarkGray
+Update-SessionSnapshot
 
 if ($code -ne 0) {
     Write-Host ('FAILED (exit ' + $code + '): ' + $label + ' ran, not all green.') -ForegroundColor Red

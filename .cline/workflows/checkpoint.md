@@ -22,6 +22,9 @@ rule it protects ("never mark done what you have not seen pass") are in
 2. Rewrite the note in its five fixed sections, carrying forward every **Verified** line
    with the exact command behind it, and every **Dead end** with the reason it failed.
    Those two lists are what a compaction destroys first. Leave the snapshot block alone —
-   the next run of step 1 owns it.
+   the next run of step 1 owns it. For a single fact, prefer the one-call append over the
+   rewrite: `pwsh -File Tools/session_context.ps1 -Verify "<command> - <what it proved>"` and
+   `-DeadEnd "<approach> - <why it failed>"` insert one bullet, idempotently, and leave the
+   rest of the note untouched.
 3. Put the single next action under **Next step** as a file plus the edit, not a paragraph.
 4. Save the file and keep working. Do not commit `HANDOFF.md` — it is deliberately ignored.

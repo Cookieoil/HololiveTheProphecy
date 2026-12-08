@@ -35,7 +35,9 @@ The mechanical half is `pwsh -File Tools/session_context.ps1 -Snapshot`: it rewr
 delimited block at the top of the note (branch, gate verdicts, the changed `.gd` declarations, the
 open boxes) and carries every hand-written line through untouched, so the evidence is on disk
 before an automatic compaction drops it — with no hook to install, because Cline's hooks are
-CLI/SDK-only (`../adr/0007-session-state-is-a-tool-not-a-hook.md`).
+CLI/SDK-only (`../adr/0007-session-state-is-a-tool-not-a-hook.md`). `Tools/preflight.ps1`,
+`Tools/quick_check.ps1` and `Tools/run_test.ps1` call it as `-Snapshot -Quiet` before they exit,
+so the block is already current when a compaction interrupts a run.
 
 The same file serves a second purpose in a single long session: rewritten *before* the
 conversation is compacted or the work switches subtask, it is the summary the compaction
@@ -54,7 +56,10 @@ different command.
 
 1. Update the sections in place — **Verified**, **Dead ends** and **Next step** first,
    because those are what a summary loses: the exact failing command, the approach already
-   ruled out, the file plus edit you were mid-way through.
+   ruled out, the file plus edit you were mid-way through. One fact needs no rewrite at all:
+   `-Verify "<command> - <what it proved>"` and `-DeadEnd "<approach> - <why it failed>"`
+   append a single bullet, idempotently, so they are safe to run the moment the fact is known —
+   the entry is taken literally, because PowerShell eats backticks before the value arrives.
 2. Carry a **Verified** line forward only while its command still passes; a command whose
    result you have not seen since the last rebase moves to **Open questions**.
 3. Keep the screen. A checkpoint that grows into a transcript is a second conversation to

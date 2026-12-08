@@ -434,6 +434,79 @@ check("...naming the failing gate with its first line",
 check("...and leaving a passing gate out of the note", "Import project" not in note_gates,
       note_gates[:700])
 
+# ------------------------------------------- the append modes (a verified line, a dead end)
+# -Verify / -DeadEnd exist because the two facts a compaction destroys first are the two nobody
+# types often enough: the exact command that passed, and the reason an approach failed. These
+# cases pin the three ways an append goes wrong - it duplicates a retried command, it clobbers a
+# hand-written line, and it eats the placeholder the seed wrote (which would then read as proof).
+append_verify = repo(
+    "append-verify",
+    "# Handoff\n"
+    "\n"
+    "## Verified (ran and passed)\n"
+    "- `python Tools/doc_links.py` - every path resolves\n"
+    "\n"
+    "## Next step\n"
+    "- Core/Card.gd: wire the resolver\n",
+)
+code, out = run(
+    append_verify,
+    arguments=("-Verify", "pwsh -File Tools/preflight.ps1 -Summary - all gates green"),
+)
+note_verify = (append_verify / "HANDOFF.md").read_text(encoding="utf-8")
+check("-Verify appends a bullet to the Verified section", code == 0 and "all gates green" in note_verify, note_verify)
+check("...without disturbing the line already there",
+      "- `python Tools/doc_links.py` - every path resolves" in note_verify, note_verify)
+check("...and the write mode names what it recorded",
+      "appended under Verified (ran and passed)" in out, tail(out))
+
+code, out = run(
+    append_verify,
+    arguments=("-Verify", "pwsh -File Tools/preflight.ps1 -Summary - all gates green"),
+)
+twice_note = (append_verify / "HANDOFF.md").read_text(encoding="utf-8")
+check("a retried command is not a second proof",
+      twice_note.count("all gates green") == 1 and twice_note == note_verify, twice_note)
+check("...and the run says it was already recorded, not that it appended",
+      "already recorded under Verified" in out, tail(out))
+
+append_dead = repo("append-dead", "# Handoff\n\n## Verified (ran and passed)\n- `x` - y\n")
+code, out = run(append_dead, arguments=("-DeadEnd", "guessing the ledger format - it is tab separated"))
+note_dead = (append_dead / "HANDOFF.md").read_text(encoding="utf-8")
+check("a section the note never had is created by the append", "## Dead ends (do not retry)" in note_dead, note_dead)
+check("...with the entry under it and the earlier section intact",
+      "it is tab separated" in note_dead and "- `x` - y" in note_dead, note_dead)
+
+append_new = repo("append-new")
+code, out = run(append_new, arguments=("-DeadEnd", "a retried timer hack - it desynced the turn"))
+seeded = (append_new / "HANDOFF.md").read_text(encoding="utf-8")
+check("with no note the append seeds the skeleton the anchor reads", seeded.startswith("# Handoff"), seeded[:300])
+check("...writes the entry under its section", "it desynced the turn" in seeded, seeded[:600])
+check("...and drops the unfilled placeholder, which must never read as evidence",
+      "- <approach tried> - <why it failed>" not in seeded, seeded[:900])
+check("...while the other empty sections stay to be answered", "## Next step" in seeded, seeded[:600])
+
+append_snap = repo("append-snapshot")
+run(append_snap, arguments=("-Snapshot",))
+run(append_snap, arguments=("-Verify", "pwsh -File Tools/quick_check.ps1 - green"))
+run(append_snap, arguments=("-Snapshot",))
+merged = (append_snap / "HANDOFF.md").read_text(encoding="utf-8")
+check("an appended line survives the next snapshot", "quick_check.ps1 - green" in merged, merged[:900])
+check("...replacing the seed placeholder rather than sitting under it",
+      "- `<exact command>` - <what it proved>" not in merged, merged[:900])
+check("...which still owns exactly one block", merged.count("<!-- snapshot:start") == 1, merged[:900])
+code, out = run(append_snap, arguments=("-ForCompaction",))
+check("...and the compaction anchor carries it as a verified keep",
+      "=== Keep: Verified ===\n- pwsh -File Tools/quick_check.ps1 - green" in out, out)
+
+code, out = run(append_snap, arguments=("-DeadEnd", "one", "-Verify", "two"))
+check("the two append modes are refused in one call instead of writing two sections",
+      code == 1 and "Run one at a time" in out, tail(out))
+
+code, out = run(append_snap, arguments=("-Snapshot", "-Quiet"))
+check("-Quiet keeps a side-effect snapshot out of the output it would pollute",
+      out.strip() == "" and code == 0, tail(out))
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

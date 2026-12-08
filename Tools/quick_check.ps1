@@ -53,6 +53,16 @@ function Invoke-Check {
     }
 }
 
+# The note's derived block is refreshed from the working tree as a side effect of the check, so
+# a compaction that arrives mid-edit finds HANDOFF.md describing the tree it is looking at.
+# Best-effort: the snapshot is not a check, so a failure inside it cannot fail the loop - and it
+# runs in this process (no PowerShell start) to keep the one-edit loop at about a second.
+function Update-SessionSnapshot {
+    $sessionContext = Join-Path $PSScriptRoot 'session_context.ps1'
+    if (-not (Test-Path -LiteralPath $sessionContext)) { return }
+    try { & $sessionContext -Snapshot -Quiet | Out-Null } catch { }
+}
+
 $python = Get-Command python -ErrorAction SilentlyContinue
 if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
 if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
@@ -83,6 +93,8 @@ if ($Index) {
     Invoke-Check -Name 'Navigation index' -FilePath $pwsh `
         -Arguments @('-File', 'Tools/run_godot.ps1', '-Godot', $Godot, '--headless', '--path', '.', '--script', 'res://Tools/check_navigation.gd')
 }
+
+Update-SessionSnapshot
 
 Write-Host ''
 if ($failed.Count -gt 0) {

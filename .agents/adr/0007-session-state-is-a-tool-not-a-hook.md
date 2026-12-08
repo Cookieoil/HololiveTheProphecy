@@ -35,6 +35,15 @@ gives it, and a `.gd` file whose edit moved no declaration is named as a body-on
 summary that says `Core/Card.gd: func play` without the range sends the next turn through the
 whole file to find it, which is the cost the anchor exists to remove.
 
+A checkpoint is therefore not a ritual anyone has to remember. `Tools/preflight.ps1`,
+`Tools/quick_check.ps1` and `Tools/run_test.ps1` refresh the block with `-Snapshot -Quiet` before
+they exit, so the note is written by the command that already ran and an auto-compaction arriving
+mid-run finds a block describing the tree it interrupted; the write is best-effort, so it can
+never turn a green gate red. `-Verify` and `-DeadEnd` append one bullet to the matching section
+for the turn that already knows the answer, because those two facts — the command that just
+passed and the reason an approach just failed — are exactly what a compaction destroys first and
+exactly what nobody types twice. Both are idempotent: a retried command is not a second proof.
+
 The rule a future change has to respect: **a check that can be a script is a script.** Adopting
 a new agent-side ritual means adding a mode or a tool plus a case in `Tools/session_context_test.py`,
 not a new paragraph in `.clinerules` — the byte cap on that file (8 KB) is the budget that keeps
@@ -45,6 +54,9 @@ every turn cheap.
 - The note survives an unannounced compaction, and `GDTest`-free Python tests pin the three ways
   the write can go wrong: a hand-written line lost, a copied `- [ ]` box counted twice, and a
   blank line growing on every run until the diff of the note means nothing.
+- Because the gate runners refresh the block themselves, the note is current without anyone
+  asking; the cost is a few git calls per gate run, and the same suite pins the append modes
+  against a duplicated bullet and against the seed's placeholder surviving as if it were proof.
 - No dependency on a Cline feature this environment cannot run, so the same commands work in
   the extension, a terminal, or CI.
 - The derived block is only as good as what git and `reports/last_gate_summary.txt` can show; a
