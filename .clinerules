@@ -31,6 +31,11 @@ Run from the repo root; these are exactly the gates CI runs.
 11. Replay a seed: `godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 3`
 12. Migration parity: `psql -v ON_ERROR_STOP=1 -d <scratch-db> -f Server/supabase/tests/migrations_test.sql` (skipped when `psql` is absent)
 13. Play the UI with real input — **required for any change under `Scenes/` or `Shaders/`**: `godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn`
+14. Steering docs still true: `python Tools/doc_links.py` — every path `AGENTS.md`, `.clinerules`, `.agents/` and `.cline/` name must exist, spelling included
+
+Every run writes `reports/last_gate_summary.txt` (one `PASS`/`FAIL`/`SKIP` line per gate
+plus the first failing line); `pwsh -File Tools/session_context.ps1` prints it, so a resumed
+or compacted session reads the verdicts instead of re-running the sweep for them.
 
 One-shot on Windows: `pwsh -File Tools/preflight.ps1` (`-FixIndex` regenerates `Docs/` first;
 `-SkipIndexCheck` leaves it alone). `Docs/` is generated — never hand-edit it; if gate 3 is
@@ -63,8 +68,10 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
 `pwsh -File Tools/run_godot.ps1 <godot args>` — it waits and returns the real exit code;
 `Tools/preflight.ps1` wraps the whole sweep the same way. PATH and detached-run /
 `Start-Process` quoting gotchas: `.agents/runbooks/windows-terminal.md`.
-- Inner loop while editing: `pwsh -File Tools/preflight.ps1 -Fast -Summary` (compile +
-  anti-slop + navigation only, one line per gate); one suite at a time with
+- Inner loop while editing: `pwsh -File Tools/quick_check.ps1` is the one-edit check (anti-slop
+  + doc links, about a second; `-Compile` adds the engine, `-Index` the generated index).
+  `pwsh -File Tools/preflight.ps1 -Fast -Summary` is the wider inner loop (compile + anti-slop
+  + navigation + doc links, one line per gate); one suite at a time with
   `pwsh -File Tools/run_test.ps1 -Suite <name>`; run the full `Tools/preflight.ps1` before
   committing. There is no `--quiet` flag to build: `-Summary` exists because gate output is
   evidence to read when a gate fails and noise when it passes.

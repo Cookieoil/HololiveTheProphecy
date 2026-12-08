@@ -20,7 +20,10 @@ tree and the last five commits.
 
 ## Resume from the handoff (start of a session)
 
-1. Run `pwsh -File Tools/session_context.ps1` and read the branch, the tree and the note.
+1. Run `pwsh -File Tools/session_context.ps1` and read the branch, the tree and the note. It
+   also prints `reports/last_gate_summary.txt` — the `PASS`/`FAIL`/`SKIP` line of every gate
+   in the last sweep — so the note's **Verified** lines start from a recorded verdict rather
+   than a remembered one.
 2. Re-run the command the note lists under **Verified** to confirm the state still holds — a
    test that passed yesterday can fail after a rebase, and trusting it silently hides the drift.
 3. Start at **Next step**, not at the top of the task. If the note is missing or stale, say so

@@ -5,7 +5,7 @@ description: Use when the codebase feels hard to navigate, after a surge of deve
 
 # Improve architecture
 
-The procedure is [`.agents/skills/improve-architecture.md`](../../.agents/skills/improve-architecture.md):
+The procedure is [`.agents/skills/improve-architecture.md`](../../../.agents/skills/improve-architecture.md):
 read it, then present deepening candidates instead of refactoring unprompted.
 
 A deep module puts a lot of behaviour behind a small interface. Apply the deletion test to

@@ -4,7 +4,7 @@
 # Usage:
 #   pwsh -File Tools/preflight.ps1
 #   pwsh -File Tools/preflight.ps1 -Godot 'C:\path\to\godot.exe'
-#   pwsh -File Tools/preflight.ps1 -Fast              # inner loop: compile + slop + nav + ruff
+#   pwsh -File Tools/preflight.ps1 -Fast              # inner loop: compile + slop + nav + doc links + ruff
 #   pwsh -File Tools/preflight.ps1 -FixIndex          # regenerate Docs/ first
 #   pwsh -File Tools/preflight.ps1 -SkipIndexCheck    # leave Docs/ alone
 #   pwsh -File Tools/preflight.ps1 -Snapshots         # also render UI snapshots
@@ -49,6 +49,72 @@ $failed = @()
 # in the summary, never swallowed: a skipped gate is not a passing gate.
 $skipped = @()
 
+# Every gate's verdict, in the order it ran. At the end of the sweep this is written to
+# reports/last_gate_summary.txt, which is what Tools/session_context.ps1 reads back: a
+# resumed or compacted session then knows which gates actually passed, without a log in
+# its context window and without taking the previous session's word for it.
+$script:gateResults = @()
+
+function Add-GateResult {
+    param([string]$Name, [string]$Status, [string]$Detail = '')
+    $script:gateResults += [pscustomobject]@{ Name = $Name; Status = $Status; Detail = $Detail }
+}
+
+# `reports/` is gitignored, so this is state, not source: one line per gate plus the first
+# line of whatever the failing gate printed. The detail is capped because the point of the
+# file is a screen the next session can read in one call, not a transcript.
+function Write-GateSummary {
+    $directory = Join-Path (Get-Location) 'reports'
+    if (-not (Test-Path -LiteralPath $directory)) {
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    }
+    # A gate that reports its own failure inline (the "python not found" branches do)
+    # never passes through Invoke-Gate, so the two lists are reconciled here rather than
+    # at twenty call sites: the ledger must name every gate this run did not pass.
+    $recorded = @{}
+    foreach ($result in $script:gateResults) { $recorded[$result.Name] = $true }
+    $entries = @($script:gateResults)
+    foreach ($name in $script:failed) {
+        if (-not $recorded.ContainsKey($name)) {
+            $entries += [pscustomobject]@{ Name = $name; Status = 'FAIL'; Detail = '' }
+        }
+    }
+    foreach ($name in $script:skipped) {
+        if (-not $recorded.ContainsKey($name)) {
+            $entries += [pscustomobject]@{ Name = $name; Status = 'SKIP'; Detail = 'missing tool (CI runs it)' }
+        }
+    }
+    # The header says which sweep wrote this and what it was run against: a `-Fast` run
+    # overwrites a full one, and a ledger recorded before the last commit no longer
+    # describes HEAD. Both are the difference between "the gates are green" and "the gates
+    # were green when this file did not exist yet" for whoever reads it next.
+    $mode = 'full'
+    if ($Fast) { $mode = 'fast (subset)' }
+    $head = 'unknown'
+    $gitExe = Get-Command git -ErrorAction SilentlyContinue
+    if ($gitExe) {
+        $sha = & $gitExe.Source 'rev-parse' '--short' 'HEAD' 2>$null
+        if ($LASTEXITCODE -eq 0 -and $sha) {
+            $head = ([string]$sha).Trim()
+            # A sweep over a dirty tree is not a verdict on the commit it names, so the
+            # ledger says which of the two it is instead of leaving the reader to guess.
+            $pending = & $gitExe.Source 'status' '--porcelain' 2>$null
+            if ($pending) { $head += ' + uncommitted changes' }
+        }
+    }
+    $path = Join-Path $directory 'last_gate_summary.txt'
+    $lines = @(
+        ('# Tools/preflight.ps1 - ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' - mode: ' + $mode + ' - HEAD ' + $head),
+        '# result<TAB>gate<TAB>first line of failure output (read by Tools/session_context.ps1)'
+    )
+    foreach ($entry in $entries) {
+        $detail = ([string]$entry.Detail) -replace '\s+', ' '
+        if ($detail.Length -gt 300) { $detail = $detail.Substring(0, 300) }
+        $lines += ($entry.Status + "`t" + $entry.Name + "`t" + $detail)
+    }
+    Set-Content -LiteralPath $path -Value $lines -Encoding utf8
+}
+
 # Gate output is evidence, not narration: the same lines are worth reading when the gate
 # fails and are noise when it passes. -Summary captures a gate's stdout/stderr in memory
 # and replays it only on failure, so a green sweep costs one line per gate - which is what
@@ -71,6 +137,7 @@ function Invoke-Gate {
             $proc = Start-Process -FilePath $FilePath -ArgumentList $Arguments -NoNewWindow -Wait -PassThru
         }
         $exitCode = $proc.ExitCode
+        $captured = @()
     }
     else {
         $psi = [System.Diagnostics.ProcessStartInfo]::new()
@@ -89,8 +156,9 @@ function Invoke-Gate {
         $stderrTask = $child.StandardError.ReadToEndAsync()
         $child.WaitForExit()
         $exitCode = $child.ExitCode
+        $captured = @($stdoutTask.Result, $stderrTask.Result)
         if ($exitCode -ne 0) {
-            foreach ($block in @($stdoutTask.Result, $stderrTask.Result)) {
+            foreach ($block in $captured) {
                 if ($block -and $block.Trim().Length -gt 0) { Write-Output $block.TrimEnd() }
             }
         }
@@ -98,10 +166,20 @@ function Invoke-Gate {
     if ($exitCode -ne 0) {
         Write-Host ('FAILED (exit ' + $exitCode + '): ' + $Name) -ForegroundColor Red
         $script:failed += $Name
+        # The first line the gate printed is the one the ledger keeps: it is enough to
+        # recognise the failure on the next run, and short enough to stay a screen.
+        $firstLine = ''
+        foreach ($block in $captured) {
+            foreach ($line in ([string]$block -split "`r?`n")) {
+                if ($line.Trim().Length -gt 0) { $firstLine = $line.Trim(); break }
+            }
+            if ($firstLine.Length -gt 0) { break }
+        }
+        Add-GateResult -Name $Name -Status 'FAIL' -Detail $firstLine
+        return
     }
-    else {
-        Write-Host ('PASSED: ' + $Name + $PassSuffix) -ForegroundColor Green
-    }
+    Write-Host ('PASSED: ' + $Name + $PassSuffix) -ForegroundColor Green
+    Add-GateResult -Name $Name -Status 'PASS'
 }
 
 # -FixIndex regenerates the symbol index before any gate runs, so a stale index
@@ -149,6 +227,15 @@ if ($Fast) {
         Invoke-Gate -Name 'Anti-slop lint' -FilePath $fastPython.Source -Arguments @('Tools/line_godot_slop.py', '--strict')
     }
     Write-Host ''
+    Write-Host '=== Doc links (steering docs) ===' -ForegroundColor Cyan
+    if ($fastPython) {
+        Invoke-Gate -Name 'Doc links' -FilePath $fastPython.Source -Arguments @('Tools/doc_links.py')
+    }
+    else {
+        Write-Host 'SKIPPED: python not found (reported by the anti-slop gate above)' -ForegroundColor Red
+        $skipped += 'Doc links'
+    }
+    Write-Host ''
     Write-Host '=== Python lint (ruff) ===' -ForegroundColor Cyan
     $fastRuff = Get-Command ruff -ErrorAction SilentlyContinue
     if (-not $fastRuff) {
@@ -159,6 +246,7 @@ if ($Fast) {
         Invoke-Gate -Name 'Python lint' -FilePath $fastRuff.Source -Arguments @('check', 'Tools/', '--config', 'Tools/ruff.toml')
     }
     Write-Host ''
+    Write-GateSummary
     if ($failed.Count -gt 0) {
         Write-Host ('FAST PRE-FLIGHT FAILED: ' + ($failed -join ', ')) -ForegroundColor Red
         exit 1
@@ -243,6 +331,22 @@ else {
     }
 }
 
+# The steering documents are the only files in the repository that name other files and
+# are read by nobody's compiler: the navigation index parses `.gd` and `.tscn` only. A
+# rename or a delete therefore leaves `AGENTS.md`, `.clinerules`, `.agents/` or `.cline/`
+# pointing at a path that no longer exists, and the next session pays for it by resolving
+# a dead reference before it can trust the surrounding sentence. This is the gate that
+# keeps those promises honest, spelling included (the CI runner is case-sensitive).
+Write-Host ''
+Write-Host '=== Doc links (steering docs) ===' -ForegroundColor Cyan
+if (-not $python) {
+    Write-Host 'SKIPPED: python not found (reported by the anti-slop gate above)' -ForegroundColor Red
+    $skipped += 'Doc links'
+}
+else {
+    Invoke-Gate -Name 'Doc links' -FilePath $python.Source -Arguments @('Tools/doc_links.py')
+}
+
 Write-Host ''
 Write-Host '=== Python tooling tests ===' -ForegroundColor Cyan
 if (-not $python) {
@@ -262,15 +366,19 @@ else {
         # extractor and validator end to end against a repository the suite writes itself.
         @{ Name = 'Localization library'; Script = 'Tools/localization_test.py' },
         @{ Name = 'Localization extractor'; Script = 'Tools/extract_localization_test.py' },
-        @{ Name = 'Localization validator'; Script = 'Tools/validate_localization_test.py' }
+        @{ Name = 'Localization validator'; Script = 'Tools/validate_localization_test.py' },
+        # The doc-rot gate reads prose, so its two failure modes are silent: too eager
+        # turns a green repository red, too lax reports "0 problems" over a document that
+        # names a file nobody can open. Both directions are pinned here.
+        @{ Name = 'Doc link rules'; Script = 'Tools/doc_links_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)
     }
 }
 
-# The Python tooling is a gate suite in its own right - 15 scripts whose output is read
-# as evidence - and until this gate existed nothing checked them statically, so an
+# The Python tooling is a gate suite in its own right - its output is read as evidence -
+# and until this gate existed nothing checked it statically, so an
 # undefined name or a comma that went missing between two string literals only surfaced
 # when the tool ran. The rule set is Tools/ruff.toml and is scoped to defects rather
 # than taste (the comment there says why the style rules are out of scope). It sits at
@@ -656,6 +764,8 @@ Write-Host ''
 if ($skipped.Count -gt 0) {
     Write-Host ('PRE-FLIGHT SKIPPED (missing tool, CI runs them): ' + ($skipped -join ', ')) -ForegroundColor Yellow
 }
+Write-Host ''
+Write-GateSummary
 if ($failed.Count -gt 0) {
     Write-Host ('PRE-FLIGHT FAILED: ' + ($failed -join ', ')) -ForegroundColor Red
     exit 1

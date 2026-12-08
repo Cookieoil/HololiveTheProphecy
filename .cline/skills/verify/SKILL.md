@@ -5,8 +5,8 @@ description: Use when behaviour changed and it must be proven the way a player m
 
 # Verify
 
-The procedure is [`.agents/skills/verify.md`](../../.agents/skills/verify.md); the scenario
-language and the recipe are [`.agents/runbooks/ui-proof.md`](../../.agents/runbooks/ui-proof.md).
+The procedure is [`.agents/skills/verify.md`](../../../.agents/skills/verify.md); the scenario
+language and the recipe are [`.agents/runbooks/ui-proof.md`](../../../.agents/runbooks/ui-proof.md).
 Green gates rasterise nothing and click nothing, so this is the step between "it compiles" and
 "I watched it work".
 

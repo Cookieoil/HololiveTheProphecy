@@ -22,7 +22,7 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
 - `res://Managers/` — global managers (`EventBus`, `GameManager`) + `ColorUtils.gd` (static BBCode
   helpers, a `class_name` not an autoload).
 - `res://Scenes/` — all UI, flat, one level deep: `BattleScene/` (+`Assets/`), `BattleUnit/`,
-  `Cards/`, `HUD/`, `Textures/`. `HUD/DebugMenuPopup.gd` is the `F1` tester palette: view-only, it
+  `Cards/`, `HUD/`, `Textures/`. `Scenes/HUD/DebugMenuPopup.gd` is the `F1` tester palette: view-only, it
   emits `debug_command_requested` and `GameManager._handle_debug_command()` runs each tool as a
   `"debug"` action inside the normal loop, so a debug tool can never desync the turn machine.
 - `res://Shaders/`, `res://Skills/`, `res://Tools/` — shared shaders, skill/effect logic, and the
@@ -71,8 +71,9 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
   signals `snake_case` past tense (`health_depleted`); private prefix `_`.
 - `@export` on inspector vars, `@onready` on node refs, each in its region.
 ## Game Data Pipeline
-- **`res://Data/json/` is the single source of truth.** `skills/allies/enemies/waves/config/features.json`
-  load at runtime through `Core/DataLoader.gd` (`FileAccess`+`JSON.parse_string`). Never read
+- **`res://Data/json/` is the single source of truth.** `skills.json`, `allies.json`,
+  `enemies.json`, `waves.json`, `config.json` and `features.json` load at runtime through
+  `Core/DataLoader.gd` (`FileAccess`+`JSON.parse_string`). Never read
   `.xlsx` at runtime — `Data/xlsx/game_data.xlsx` is an authoring tool (`Tools/xlsx_reader.gd` +
   `Tools/dataBuilder.gd` convert it). Quick-balance = edit JSON directly; keep enum values readable
   strings (`"deal_damage"`, `"pick_n_enemy"`), never ordinals. Effects live inside their skill's

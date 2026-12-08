@@ -5,7 +5,7 @@ description: Use when a bug, a crash, a flaky test or a performance regression i
 
 # Diagnose
 
-The procedure is [`.agents/skills/diagnose.md`](../../.agents/skills/diagnose.md): read it, then
+The procedure is [`.agents/skills/diagnose.md`](../../../.agents/skills/diagnose.md): read it, then
 work its six phases. This file is only the trigger.
 
 Reproduction seams, cheapest first: a failing `GDTest/` case at the lowest seam, a seeded

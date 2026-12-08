@@ -5,7 +5,7 @@ description: Use when a session is done and the environment — not the code —
 
 # Retro
 
-The procedure is [`.agents/skills/retro.md`](../../.agents/skills/retro.md): read it, then
+The procedure is [`.agents/skills/retro.md`](../../../.agents/skills/retro.md): read it, then
 present candidates most severe first, and default to building the check rather than adding prose.
 
 Before proposing a check, confirm the existing one is not merely unwired or silently broken —

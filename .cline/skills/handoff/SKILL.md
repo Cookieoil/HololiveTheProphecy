@@ -5,7 +5,7 @@ description: Use when a session is starting or ending, or when context is about 
 
 # Handoff
 
-The procedure is [`.agents/skills/handoff.md`](../../.agents/skills/handoff.md); the mid-session
+The procedure is [`.agents/skills/handoff.md`](../../../.agents/skills/handoff.md); the mid-session
 version is the `/checkpoint` command in `.cline/workflows/`.
 
 Start with `pwsh -File Tools/session_context.ps1`, then rewrite the gitignored `HANDOFF.md` in its

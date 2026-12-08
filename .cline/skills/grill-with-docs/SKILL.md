@@ -5,7 +5,7 @@ description: Use when a plan or design still has real branches to resolve, befor
 
 # Grill with docs
 
-The procedure is [`.agents/skills/grill-with-docs.md`](../../.agents/skills/grill-with-docs.md):
+The procedure is [`.agents/skills/grill-with-docs.md`](../../../.agents/skills/grill-with-docs.md):
 read it, then walk the design tree until the branches are resolved.
 
 Crystallise as you go: a domain term lands in [GLOSSARY.md](../../../GLOSSARY.md), a hard-to-
