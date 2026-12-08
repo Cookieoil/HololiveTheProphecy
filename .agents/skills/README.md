@@ -7,6 +7,11 @@ reach for it; keep them small and adapt them.
 
 Nothing here is loaded until you open it — that is the point.
 
+Each skill is also registered as a native Cline skill in `.cline/skills/`, whose `SKILL.md`
+carries only the frontmatter (`name` + `description`) that lets a matching prompt trigger it.
+The body stays in this folder, so the procedure has exactly one home and cannot drift; a new
+skill needs both files, and `GDTest/AgentReferenceLibraryTest.gd` fails if one is missing.
+
 | Skill | Use when |
 | --- | --- |
 | [grill-with-docs](grill-with-docs.md) | you are about to build something with real design branches, and want the branches resolved before code |
