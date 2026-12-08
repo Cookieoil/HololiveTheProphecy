@@ -2,7 +2,7 @@
 # Print everything a fresh AI session needs to orient itself, in one call: the
 # current branch, the working-tree state, the last five commits and - when one
 # exists - the structured handoff the previous session left behind
-# (.agents/HANDOFF.md, written by the `handoff` skill and gitignored on purpose,
+# (HANDOFF.md at the repo root, written by the `handoff` skill and gitignored on purpose,
 # because it is ephemeral state rather than source).
 #
 # The point is to replace five ad-hoc calls (git branch, git status, git log,
@@ -53,13 +53,13 @@ Write-Section 'Recent commits'
 # --no-pager so the output is captured here instead of handed to less.
 & $git.Source '--no-pager' 'log' '--oneline' '-5'
 
-Write-Section 'Handoff (.agents/HANDOFF.md)'
-$handoffPath = Join-Path $root '.agents/HANDOFF.md'
+Write-Section 'Handoff (HANDOFF.md)'
+$handoffPath = Join-Path $root 'HANDOFF.md'
 if (Test-Path -LiteralPath $handoffPath) {
     Get-Content -LiteralPath $handoffPath
 }
 else {
     Write-Output 'No handoff yet. End a long session with the `handoff` skill'
-    Write-Output '(write .agents/HANDOFF.md) so the next one resumes instead of re-deriving.'
+    Write-Output '(write HANDOFF.md at the repo root) so the next one resumes instead of re-deriving.'
 }
 exit 0

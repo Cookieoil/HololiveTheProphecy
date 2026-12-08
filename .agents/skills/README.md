@@ -15,7 +15,7 @@ Nothing here is loaded until you open it — that is the point.
 | [code-review](code-review.md) | a change is ready to review before opening a PR |
 | [verify](verify.md) | you changed behaviour and need to prove it the way a player meets it, then keep the proof |
 | [improve-architecture](improve-architecture.md) | the codebase feels hard to navigate, or after a surge of development |
-| [handoff](handoff.md) | a session is ending or starting, and the next one must resume from `.agents/HANDOFF.md` instead of re-deriving |
+| [handoff](handoff.md) | a session is ending or starting, and the next one must resume from `HANDOFF.md` instead of re-deriving |
 | [retro](retro.md) | a session is done and the environment should improve for the next one |
 
 ## Writing a new skill

@@ -40,7 +40,9 @@ reports/
 
 # The agent's session handoff (`.agents/skills/handoff.md`). Ephemeral state that
 # orients the *next* session, not source: rewritten every session, never committed.
-.agents/HANDOFF.md
+# Lives at the repo root, not inside `.agents/`, so the reference-library tests never
+# mistake it for a document a reader must be routed to.
+/HANDOFF.md
 
 # The Cloudflare edge gateway's deploy config. `wrangler.toml` is per-zone - a route pattern,
 # a KV namespace id, a ratelimit namespace id - so it names one environment, which is why

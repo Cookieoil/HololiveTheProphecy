@@ -4,7 +4,7 @@
 session must pick up without re-deriving what this one learned — or when you are *starting* a
 session and need to orient in one read instead of five greps.
 
-The artifact is `.agents/HANDOFF.md`: gitignored session state that the agent can still read
+The artifact is `HANDOFF.md` at the repo root: gitignored session state the agent can still read
 (unlike `reports/`, which `.clineignore` hides), rewritten every session so it is the current
 state and never a log. `Tools/session_context.ps1` prints it alongside the branch, the working
 tree and the last five commits.

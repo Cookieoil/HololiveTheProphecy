@@ -5,7 +5,7 @@ behaviours, each with a box that flips only after a real check runs — so an ag
 the whole feature done because part of it looks finished, and cannot quietly widen the scope one
 session at a time.
 
-Copy the block into the issue, a scratch note, or the top of `.agents/HANDOFF.md`. Tick a line
+Copy the block into the issue, a scratch note, or the top of `HANDOFF.md`. Tick a line
 only when its **Check** command has actually passed *this* session.
 
 ```markdown
