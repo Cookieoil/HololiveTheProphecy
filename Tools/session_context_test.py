@@ -319,6 +319,10 @@ check("a second snapshot rewrites the block instead of appending a copy",
       again[:600])
 check("...carrying the note's own sections through both writes",
       "## Next step" in again and "## Open questions / assumptions" in again, again[:600])
+code, out = run(snapshot_new, arguments=("-Snapshot",))
+third = (snapshot_new / "HANDOFF.md").read_text(encoding="utf-8")
+check("...and a third write is byte-identical, so a checkpoint costs no drift",
+      third == again, third[:600])
 
 snapshot_kept = repo(
     "snapshot-kept",
@@ -338,6 +342,13 @@ check("a hand-written verified line survives the snapshot",
 check("...and so does a hand-written dead end", "it is tab separated" in kept, kept)
 check("...without seeding a second copy of a section the note already has",
       kept.count("## Verified") == 1, kept)
+
+code, out = run(snapshot_kept, arguments=("-Snapshot",))
+twice = (snapshot_kept / "HANDOFF.md").read_text(encoding="utf-8")
+check("a repeated snapshot over a real note is byte-identical",
+      twice == kept, twice)
+check("...so the note cannot grow a blank line on every checkpoint",
+      "\n\n\n" not in twice, repr(twice[:400]))
 
 snapshot_boxes = repo("snapshot-boxes", "# Handoff\n\n- [x] one\n- [ ] two\n")
 code, out = run(snapshot_boxes, arguments=("-Snapshot",))

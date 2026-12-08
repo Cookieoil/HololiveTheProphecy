@@ -60,6 +60,8 @@ SpineSource/
 *.kra
 *.blend1
 *.skel
+
+# --- IDE & OS Files ---
 .vscode/
 .idea/
 .DS_Store

@@ -8,13 +8,18 @@
 #   pwsh -File Tools/run_test.ps1 -Suite CardTest
 #   pwsh -File Tools/run_test.ps1 -Suite res://GDTest/CardTest.gd -Full
 #   pwsh -File Tools/run_test.ps1 -Changed                 # only the suites the diff reaches
+#   pwsh -File Tools/run_test.ps1 -Changed -Digest          # ...and one line for a green run
 #   pwsh -File Tools/run_test.ps1 -All                     # the same sweep as gate 4
 #   pwsh -File Tools/run_test.ps1 -Suite CardTest -Godot 'C:\path\to\godot.exe'
 #
 # A green run prints only the statistics block; a failing run prints from the first failure
 # marker to the end, so the assertion and its stack survive without replaying the hundreds of
-# PASSED lines above it. The whole log is written to reports/test-logs/ either way and named on
-# the last line, so a clue outside the excerpt is one read away instead of a re-run.
+# PASSED lines above it. -Digest sums a green run's per-suite statistics into one line, which is
+# what a `-Changed` run on a trunk edit needs: 28 suite blocks and their sum say the same thing,
+# and only one of them fits a context window. The whole log is written to reports/test-logs/
+# either way and named on the last line, so a clue outside the excerpt is one read away instead
+# of a re-run. A failing run keeps the failure excerpt under -Digest too - there the per-suite
+# detail is the answer.
 #
 # Exit codes: 0 all green, 1 a test failed, 2 the suite name did not resolve.
 param(
@@ -23,10 +28,16 @@ param(
     [switch]$All,
     [switch]$List,
     [switch]$Changed,
-    [switch]$Full
+    [switch]$Full,
+    [switch]$Digest
 )
 
 $ErrorActionPreference = 'Continue'
+
+if ($Full -and $Digest) {
+    Write-Host 'run_test.ps1: -Full and -Digest answer opposite questions; pick one.' -ForegroundColor Red
+    exit 2
+}
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $testDir = Join-Path $repoRoot 'GDTest'
@@ -141,6 +152,35 @@ if (-not (Test-Path -LiteralPath $guardPath)) {
     Set-Content -LiteralPath $guardPath -Encoding utf8 -Value '# Written by Tools/run_test.ps1 - generated captures, not project resources.'
 }
 
+# -Digest folds a green run down to one line: every suite prints its own statistics block, and
+# on a `-Changed` run that reaches a trunk edit the blocks are 28 copies of the same verdict.
+# The sums are read from those blocks, not counted again, so a suite that reported zero and a
+# suite that failed to report cannot be confused for one another - and when nothing matches the
+# statistics shape the tail is printed instead, because a changed gdUnit4 banner has to be
+# visible rather than silently called a pass.
+function Write-Digest([string[]]$lines, [string]$Label) {
+    $statistics = '^\s*Statistics:\s*(\d+)\s+test cases\s*\|\s*(\d+)\s+errors\s*\|\s*(\d+)\s+failures.*?\b(PASSED|FAILED)\s+(\d+)ms'
+    $cases = 0
+    $errors = 0
+    $failures = 0
+    $millis = 0
+    $suites = 0
+    foreach ($line in $lines) {
+        if ($line -cmatch $statistics) {
+            $suites++
+            $cases += [int]$Matches[1]
+            $errors += [int]$Matches[2]
+            $failures += [int]$Matches[3]
+            $millis += [int]$Matches[5]
+        }
+    }
+    if ($suites -eq 0) {
+        $lines | Select-Object -Last 12 | ForEach-Object { Write-Output $_ }
+        return
+    }
+    Write-Output ('Statistics: ' + $cases + ' test cases | ' + $errors + ' errors | ' + $failures + ' failures | ' + $suites + ' suite(s): ' + $Label + ' | PASSED ' + $millis + 'ms')
+}
+
 # One excerpt rule for every suite, so a multi-suite -Changed run reads exactly like the
 # single-suite run it replaces and neither can drift from the other.
 function Write-Excerpt([string[]]$lines, [int]$code, [bool]$everyLine) {
@@ -209,7 +249,12 @@ else {
 }
 $logPath = Join-Path $logDir $logName
 Set-Content -LiteralPath $logPath -Encoding utf8 -Value $lines
-Write-Excerpt -lines $lines -code $code -everyLine $Full.IsPresent
+if ($Digest -and $code -eq 0) {
+    Write-Digest -lines $lines -Label $label
+}
+else {
+    Write-Excerpt -lines $lines -code $code -everyLine $Full.IsPresent
+}
 Write-Host ('Full log: ' + $logPath) -ForegroundColor DarkGray
 
 if ($code -ne 0) {

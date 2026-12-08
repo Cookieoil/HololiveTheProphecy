@@ -37,8 +37,9 @@ every turn cheap.
 
 ## Consequences
 
-- The note survives an unannounced compaction, and `GDTest`-free Python tests pin the two ways
-  the write can go wrong: a hand-written line lost, and a copied `- [ ]` box counted twice.
+- The note survives an unannounced compaction, and `GDTest`-free Python tests pin the three ways
+  the write can go wrong: a hand-written line lost, a copied `- [ ]` box counted twice, and a
+  blank line growing on every run until the diff of the note means nothing.
 - No dependency on a Cline feature this environment cannot run, so the same commands work in
   the extension, a terminal, or CI.
 - The derived block is only as good as what git and `reports/last_gate_summary.txt` can show; a
@@ -55,7 +56,8 @@ every turn cheap.
   `GLOSSARY.md`, `Docs/CODEBASE_MAP.md` and the ADRs, and a duplicate is a cache that goes
   stale. The one thing it adds (current focus) is what this block and the handoff sections
   already are.
-- **`rtk` / external output filters** — `Tools/run_godot.ps1 -Digest` and `Tools/run_test.ps1`
-  already cut a raw log down to its failure lines and name the full log; a second binary in the
-  loop would duplicate that with another install step.
+- **`rtk` / external output filters** — `Tools/run_godot.ps1` keeps a gate's failure-shaped
+  lines under its `-Digest` flag, and `Tools/run_test.ps1` folds a green test run into one line;
+  both name the full log, so a second binary in the loop would duplicate that with another
+  install step.
 - **Subagents** — deliberately out of scope: this project is worked in one session.

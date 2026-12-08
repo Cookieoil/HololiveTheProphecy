@@ -253,11 +253,18 @@ if ($Snapshot) {
     # Under the title when there is one, so the note still reads like a note.
     $content = @()
     if ($kept.Count -gt 0 -and $kept[0] -match '^#\s') {
+        $tail = @($kept | Select-Object -Skip 1)
+        # The previous block was lifted out from between two blank lines, so the tail still
+        # starts with them: keeping those would add a blank pair on every run, and a note that
+        # grows a little each checkpoint is a note whose diff stops meaning anything.
+        while ($tail.Count -gt 0 -and $tail[0].Trim() -eq '') {
+            $tail = @($tail | Select-Object -Skip 1)
+        }
         $content += $kept[0]
         $content += ''
         $content += $block
         $content += ''
-        if ($kept.Count -gt 1) { $content += @($kept | Select-Object -Skip 1) }
+        if ($tail.Count -gt 0) { $content += $tail }
     }
     else {
         $content = @($block) + @('') + @($kept)
