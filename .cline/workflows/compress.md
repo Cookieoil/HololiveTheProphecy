@@ -18,9 +18,11 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
 
 ## Steps
 
-1. **Read the anchor.** `pwsh -File Tools/session_context.ps1 -ForCompaction` prints what a
-   summary must keep and nothing else: the branch at its commit, the gate verdicts as counts
-   plus only the failing lines, the first open checklist item, the symbols the working tree has
+1. **Snapshot, then read the anchor.** `pwsh -File Tools/session_context.ps1 -Snapshot` writes
+   the derived block into `HANDOFF.md` first, so the note is current even when the compaction
+   arrives before step 2 is finished. Then `pwsh -File Tools/session_context.ps1 -ForCompaction`
+   prints what a summary must keep and nothing else: the branch at its commit, the gate verdicts
+   as counts plus only the failing lines, the first open checklist item, the symbols the working tree has
    changed (read from the diff, so it is true whether or not a note was ever written), and the
    five handoff sections when one exists. It is short by design — that is what makes it usable
    as the keep-list instead of a second transcript. The full ledger

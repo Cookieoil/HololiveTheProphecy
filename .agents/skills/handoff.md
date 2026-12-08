@@ -31,6 +31,12 @@ tree and the last five commits.
 
 ## Checkpoint mid-session (before a pivot or a compaction)
 
+The mechanical half is `pwsh -File Tools/session_context.ps1 -Snapshot`: it rewrites only the
+delimited block at the top of the note (branch, gate verdicts, the changed `.gd` declarations, the
+open boxes) and carries every hand-written line through untouched, so the evidence is on disk
+before an automatic compaction drops it — with no hook to install, because Cline's hooks are
+CLI/SDK-only (`../adr/0007-session-state-is-a-tool-not-a-hook.md`).
+
 The same file serves a second purpose in a single long session: rewritten *before* the
 conversation is compacted or the work switches subtask, it is the summary the compaction
 would otherwise reconstruct from a lossy log. The `/checkpoint` workflow in

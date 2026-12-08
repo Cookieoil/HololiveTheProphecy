@@ -1,0 +1,61 @@
+# 0007. Session state is refreshed by a tool, not by an agent hook
+
+- **Status:** Accepted
+- **Decision:** The evidence a compaction destroys is written to `HANDOFF.md` by
+  `Tools/session_context.ps1 -Snapshot`, and every steering fact that can be checked is a
+  script or a gate — never a lifecycle hook.
+
+## Context
+
+Anthropic's *Claude Code Best Practices* and *Effective Context Engineering*, and OpenAI's
+*Harness Engineering*, agree on the shape of a working agent setup: a short always-loaded
+steering file, deterministic checks the agent can run instead of instructions it must remember,
+and a summary that is anchored to recorded evidence rather than reconstructed from a
+transcript ("context rot" — recall degrades as the window fills).
+
+This project runs a single long session in the **VS Code Cline extension**, which is the
+constraint that decides the mechanism: Cline's `hooks` and plugins are SDK/CLI-only and
+"not applicable on VSCode and JetBrains Extension". A prose rule saying *remember to checkpoint
+before compaction* is exactly the kind of instruction that is skipped under pressure, and an
+automatic compaction fires without asking. So the checkpoint has to be a command anyone — the
+agent, a person, CI — can run, and it has to be cheap enough to run often.
+
+## Decision
+
+`Tools/session_context.ps1` carries three modes over the same three parsers: the full boot
+ledger, `-ForCompaction` (the keep-list a summary must preserve), and `-Snapshot` (that same
+evidence written into the delimited block at the top of `HANDOFF.md`). The block is the only
+part of the note a tool owns; `## Verified`, `## In progress`, `## Next step`, `## Dead ends`
+and `## Open questions` stay hand-written, because a tool cannot invent why an approach failed
+and a guessed one names a different command. `/checkpoint` and `/compress` run `-Snapshot`
+first, so the note is current even when the compaction arrives mid-step.
+
+The rule a future change has to respect: **a check that can be a script is a script.** Adopting
+a new agent-side ritual means adding a mode or a tool plus a case in `Tools/session_context_test.py`,
+not a new paragraph in `.clinerules` — the byte cap on that file (8 KB) is the budget that keeps
+every turn cheap.
+
+## Consequences
+
+- The note survives an unannounced compaction, and `GDTest`-free Python tests pin the two ways
+  the write can go wrong: a hand-written line lost, and a copied `- [ ]` box counted twice.
+- No dependency on a Cline feature this environment cannot run, so the same commands work in
+  the extension, a terminal, or CI.
+- The derived block is only as good as what git and `reports/last_gate_summary.txt` can show; a
+  session that has run no gate and changed no `.gd` file gets a note that says so, which is
+  honest rather than empty.
+- Someone must still write the failure reason into **Dead ends** — the one section no script
+  can produce.
+
+## Alternatives considered
+
+- **Cline PreCompact/PostToolUse hooks** — the right mechanism in the CLI, unavailable in this
+  extension; a plugin here would be dead metadata.
+- **Cline Memory Bank (six files)** — five of its six files duplicate `AGENTS.md`,
+  `GLOSSARY.md`, `Docs/CODEBASE_MAP.md` and the ADRs, and a duplicate is a cache that goes
+  stale. The one thing it adds (current focus) is what this block and the handoff sections
+  already are.
+- **`rtk` / external output filters** — `Tools/run_godot.ps1 -Digest` and `Tools/run_test.ps1`
+  already cut a raw log down to its failure lines and name the full log; a second binary in the
+  loop would duplicate that with another install step.
+- **Subagents** — deliberately out of scope: this project is worked in one session.

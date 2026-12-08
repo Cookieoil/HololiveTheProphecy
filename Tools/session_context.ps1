@@ -16,6 +16,15 @@
 # - including the AI agent reading stdout - keeps every section intact; colour
 # would be noise to a machine reader, so none is emitted.
 #
+# -Snapshot writes the derived half of HANDOFF.md instead of printing it: the four
+# facts an automatic compaction destroys (the branch, the gate verdicts, the symbols
+# the working tree changed, the open checklist boxes) land on disk before the summary
+# replaces the transcript, so the note is current even when nobody ran /checkpoint in
+# time. It is the deterministic stand-in for a Cline PreCompact hook, which the VS Code
+# extension does not run (`.agents/adr/0007-session-state-is-a-tool-not-a-hook.md`).
+# Only the block between the two snapshot markers is rewritten; every hand-written
+# line is carried through untouched, because that is the half no tool can reconstruct.
+#
 # -ForCompaction prints the same facts cut down to what a summary must keep and
 # nothing else: the branch at its commit, whether the tree is dirty, the gate
 # verdicts as counts plus only the failing and skipped lines, the first open
@@ -29,10 +38,12 @@
 # Usage:
 #   pwsh -File Tools/session_context.ps1
 #   pwsh -File Tools/session_context.ps1 -ForCompaction
+#   pwsh -File Tools/session_context.ps1 -Snapshot
 #
 # Exit codes: 0 when a repository is found, 1 otherwise.
 param(
-    [switch]$ForCompaction
+    [switch]$ForCompaction,
+    [switch]$Snapshot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -147,6 +158,117 @@ if ($LASTEXITCODE -ne 0) {
 # works the same from any subdirectory (`Tools/`, `Server/`, ...).
 $root = & $git.Source 'rev-parse' '--show-toplevel' 2>$null
 $handoffPath = Join-Path $root 'HANDOFF.md'
+
+# -Snapshot: the same evidence -ForCompaction prints, written into the note instead so it
+# survives a compaction that arrives unannounced. The block between the markers is the whole
+# of what this mode owns; a hand-written line is never touched, and the markers are stripped
+# before re-inserting so a copied block cannot be counted twice.
+if ($Snapshot) {
+    $block = @()
+    $block += '<!-- snapshot:start - written by Tools/session_context.ps1 -Snapshot; this block is rewritten, never hand-edited -->'
+
+    $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
+    $place = ([string]$branch).Trim()
+    if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
+    $block += ('- Branch / commit: ' + $place)
+
+    $status = & $git.Source 'status' '--short'
+    if ($status) { $block += ('- Tree: ' + (@($status).Count) + ' path(s) changed') }
+    else { $block += '- Tree: clean' }
+
+    $verdicts = Get-GateVerdicts (Join-Path $root 'reports/last_gate_summary.txt')
+    if ($verdicts.Count -eq 0) {
+        $block += '- Gates: no sweep recorded - `pwsh -File Tools/preflight.ps1 -Summary`'
+    }
+    else {
+        $pass = @($verdicts | Where-Object { $_.Status -eq 'PASS' }).Count
+        $fail = @($verdicts | Where-Object { $_.Status -eq 'FAIL' }).Count
+        $skip = @($verdicts | Where-Object { $_.Status -eq 'SKIP' }).Count
+        $block += ('- Gates: ' + $pass + ' PASS, ' + $fail + ' FAIL, ' + $skip + ' SKIP')
+        foreach ($verdict in @($verdicts | Where-Object { $_.Status -ne 'PASS' })) {
+            $block += ('  - ' + $verdict.Status + ' ' + $verdict.Name + ' - ' + $verdict.Detail)
+        }
+    }
+
+    $symbols = Get-ChangedSymbols $git
+    if ($symbols.Count -gt 0) {
+        $block += ('- Working set (.gd declarations the diff touches: ' + $symbols.Count + '):')
+        foreach ($entry in @($symbols | Select-Object -First 6)) { $block += ('  - ' + $entry) }
+        if ($symbols.Count -gt 6) { $block += ('  - ... ' + ($symbols.Count - 6) + ' more in `git diff`') }
+    }
+    else { $block += '- Working set: no .gd declaration changed against HEAD' }
+
+    $checklist = Get-Checklist $handoffPath
+    if ($checklist.Open.Count -gt 0) {
+        # Deliberately not `- [ ]`: the checklist parser counts those lines, so a snapshot
+        # that copied them would turn one open task into two.
+        $block += ('- Open items (' + $checklist.Done + '/' + $checklist.Total + ' met):')
+        foreach ($item in @($checklist.Open | Select-Object -First 5)) { $block += ('  - open: ' + $item) }
+        if ($checklist.Open.Count -gt 5) {
+            $block += ('  - open: ... ' + ($checklist.Open.Count - 5) + ' more in the checklist below')
+        }
+    }
+    elseif ($checklist.Total -gt 0) {
+        $block += ('- Open items: none - ' + $checklist.Done + '/' + $checklist.Total + ' met, re-run each Check command')
+    }
+    else { $block += '- Open items: no checklist in this note yet' }
+
+    $block += '<!-- snapshot:end -->'
+
+    # The shape `.agents/skills/handoff.md` prescribes, seeded only when there is no note:
+    # an empty section is a question the next turn answers, an absent one is forgotten.
+    $seed = @(
+        '# Handoff',
+        '- Goal: <one sentence: what "done" means>',
+        '',
+        '## Verified (ran and passed)',
+        '- `<exact command>` - <what it proved>',
+        '',
+        '## In progress',
+        '- <file>:<symbol> - <what is half-done, and what is left>',
+        '',
+        '## Next step',
+        '- <the single next concrete action: file plus edit>',
+        '',
+        '## Dead ends (do not retry)',
+        '- <approach tried> - <why it failed>',
+        '',
+        '## Open questions / assumptions',
+        '- <what a reviewer must decide, or what you assumed>'
+    )
+    $existing = $seed
+    if (Test-Path -LiteralPath $handoffPath) { $existing = @(Get-Content -LiteralPath $handoffPath) }
+
+    $kept = @()
+    $inBlock = $false
+    foreach ($line in $existing) {
+        if ($line -like '*<!-- snapshot:start*') { $inBlock = $true; continue }
+        if ($line -like '*<!-- snapshot:end*') { $inBlock = $false; continue }
+        if (-not $inBlock) { $kept += $line }
+    }
+    while ($kept.Count -gt 0 -and $kept[0].Trim() -eq '') {
+        $kept = @($kept | Select-Object -Skip 1)
+    }
+
+    # Under the title when there is one, so the note still reads like a note.
+    $content = @()
+    if ($kept.Count -gt 0 -and $kept[0] -match '^#\s') {
+        $content += $kept[0]
+        $content += ''
+        $content += $block
+        $content += ''
+        if ($kept.Count -gt 1) { $content += @($kept | Select-Object -Skip 1) }
+    }
+    else {
+        $content = @($block) + @('') + @($kept)
+    }
+    Set-Content -LiteralPath $handoffPath -Encoding utf8 -Value $content
+
+    Write-Output ('snapshot: HANDOFF.md refreshed - ' + $block.Count + ' derived line(s), ' + $kept.Count + ' hand-written line(s) kept')
+    Write-Output ('  ' + $handoffPath)
+    Write-Output 'Only the block between the snapshot markers was rewritten; fill the sections below it.'
+    exit 0
+}
 
 # -ForCompaction: the ledger as a summary anchor. One screen, evidence only, so the
 # summary that replaces a long transcript cannot invent a verdict the sweep never gave.

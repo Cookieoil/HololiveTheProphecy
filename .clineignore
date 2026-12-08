@@ -42,7 +42,24 @@ SpineSource/
 *.res
 *.scn
 
-# --- IDE & OS Files ---
+# --- Generated Logs, Archives and Media ---
+# Tool output, archives and source art: large, binary, or regenerated - never the answer to
+# "how does this work", and each one costs a read to discover it is noise.
+*.log
+*.tmp
+*.TMP
+*.zip
+*.7z
+*.rar
+*.tar
+*.mp4
+*.webm
+*.mov
+*.psd
+*.aseprite
+*.kra
+*.blend1
+*.skel
 .vscode/
 .idea/
 .DS_Store

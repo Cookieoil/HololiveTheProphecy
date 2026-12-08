@@ -294,6 +294,77 @@ check("...and the whole anchor stays one screen",
       len([line for line in out.splitlines() if line.strip()]) <= 20,
       tail(out, 800))
 
+# ------------------------------------------------- the snapshot mode (a pre-compaction write)
+# -Snapshot is the deterministic stand-in for a PreCompact hook, which the VS Code extension
+# does not run: it writes the derived half of the note before an automatic compaction can drop
+# it. These cases pin the two ways that write fails - a hand-written line overwritten, and a
+# snapshot that copies `- [ ]` boxes and turns one open task into two.
+snapshot_new = repo("snapshot-new")
+code, out = run(snapshot_new, arguments=("-Snapshot",))
+note = (snapshot_new / "HANDOFF.md").read_text(encoding="utf-8")
+check("the snapshot creates the note when the session wrote none",
+      note.startswith("# Handoff"), note[:300])
+check("...with the derived block between its markers",
+      "<!-- snapshot:start" in note and "<!-- snapshot:end -->" in note, note[:400])
+check("...and the sections the next turn fills left in place",
+      "## Dead ends (do not retry)" in note and "## Next step" in note, note[:400])
+check("...deriving the branch it actually read",
+      re.search(r"- Branch / commit: \S+ @ [0-9a-f]{7,}", note) is not None, note[:400])
+check("...and exiting 0, because a snapshot is a write, not a verdict", code == 0, str(code))
+
+code, out = run(snapshot_new, arguments=("-Snapshot",))
+again = (snapshot_new / "HANDOFF.md").read_text(encoding="utf-8")
+check("a second snapshot rewrites the block instead of appending a copy",
+      again.count("<!-- snapshot:start") == 1 and again.count("<!-- snapshot:end -->") == 1,
+      again[:600])
+check("...carrying the note's own sections through both writes",
+      "## Next step" in again and "## Open questions / assumptions" in again, again[:600])
+
+snapshot_kept = repo(
+    "snapshot-kept",
+    "# Handoff\n"
+    "- Goal: stop the drift\n"
+    "\n"
+    "## Verified (ran and passed)\n"
+    "- `python Tools/doc_links.py` - every path resolves\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- guessing at the ledger format - it is tab separated\n",
+)
+code, out = run(snapshot_kept, arguments=("-Snapshot",))
+kept = (snapshot_kept / "HANDOFF.md").read_text(encoding="utf-8")
+check("a hand-written verified line survives the snapshot",
+      "- `python Tools/doc_links.py` - every path resolves" in kept, kept)
+check("...and so does a hand-written dead end", "it is tab separated" in kept, kept)
+check("...without seeding a second copy of a section the note already has",
+      kept.count("## Verified") == 1, kept)
+
+snapshot_boxes = repo("snapshot-boxes", "# Handoff\n\n- [x] one\n- [ ] two\n")
+code, out = run(snapshot_boxes, arguments=("-Snapshot",))
+note_boxes = (snapshot_boxes / "HANDOFF.md").read_text(encoding="utf-8")
+code, full = run(snapshot_boxes)
+check("a snapshot never turns one open task into two",
+      "1/2 criteria met, 1 open." in progress_block(full), progress_block(full))
+check("...while still naming it in the derived block", "- open: two" in note_boxes, note_boxes[:700])
+
+snapshot_gates = repo("snapshot-gates")
+(snapshot_gates / "reports").mkdir(parents=True)
+(snapshot_gates / "reports" / "last_gate_summary.txt").write_text(
+    "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD abc1234\n"
+    "PASS\tImport project\t\n"
+    "FAIL\tAnti-slop lint\tScenes/HUD/Thing.gd:12: banned pattern\n",
+    encoding="utf-8",
+)
+code, out = run(snapshot_gates, arguments=("-Snapshot",))
+note_gates = (snapshot_gates / "HANDOFF.md").read_text(encoding="utf-8")
+check("the snapshot records the ledger as counts",
+      "- Gates: 1 PASS, 1 FAIL, 0 SKIP" in note_gates, note_gates[:700])
+check("...naming the failing gate with its first line",
+      "FAIL Anti-slop lint - Scenes/HUD/Thing.gd:12: banned pattern" in note_gates,
+      note_gates[:700])
+check("...and leaving a passing gate out of the note", "Import project" not in note_gates,
+      note_gates[:700])
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

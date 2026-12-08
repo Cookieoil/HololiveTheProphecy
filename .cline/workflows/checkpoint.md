@@ -15,10 +15,13 @@ rule it protects ("never mark done what you have not seen pass") are in
 
 ## Steps
 
-1. `pwsh -File Tools/session_context.ps1` — read the branch, the working tree, the last
-   five commits and the note as it stands.
+1. `pwsh -File Tools/session_context.ps1 -Snapshot` — rewrite the derived block at the top of
+   `HANDOFF.md` (branch, gate verdicts, changed `.gd` declarations, open boxes) without touching
+   a hand-written line. Then `pwsh -File Tools/session_context.ps1` — read the branch, the working
+   tree, the last five commits and the note as it stands.
 2. Rewrite the note in its five fixed sections, carrying forward every **Verified** line
    with the exact command behind it, and every **Dead end** with the reason it failed.
-   Those two lists are what a compaction destroys first.
+   Those two lists are what a compaction destroys first. Leave the snapshot block alone —
+   the next run of step 1 owns it.
 3. Put the single next action under **Next step** as a file plus the edit, not a paragraph.
 4. Save the file and keep working. Do not commit `HANDOFF.md` — it is deliberately ignored.
