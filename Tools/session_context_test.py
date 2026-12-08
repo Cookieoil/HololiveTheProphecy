@@ -238,6 +238,42 @@ check("...while still reporting the checklist it must not promote",
       "checklist: 1/2 met, next unchecked: pin it" in out, tail(out))
 check("...and exiting 0, because an anchor is a report", code == 0, str(code))
 
+# ------------------------------------ the anchor derives work in progress from the diff
+# A session that never wrote HANDOFF.md still has evidence on disk: the declarations its
+# working tree changed. That is the part of "what was I doing" a summary invents when the
+# note is empty, so it is read from the diff itself and printed as the keep-list.
+derived = repo("derived", "# Handoff\n\n## Next step\n- Core/Bar.gd: finish the guard\n")
+(derived / "Core").mkdir(parents=True, exist_ok=True)
+(derived / "Core" / "Bar.gd").write_text(
+    "class_name Bar\nextends RefCounted\n\nfunc keep_me() -> void:\n\tpass\n",
+    encoding="utf-8",
+)
+git(derived, "add", "-A")
+git(
+    derived,
+    "-c", "user.name=session context test",
+    "-c", "user.email=test@example.com",
+    "commit", "-q", "-m", "base",
+)
+(derived / "Core" / "Bar.gd").write_text(
+    "class_name Bar\nextends RefCounted\n\nfunc renamed_guard() -> void:\n\tpass\n",
+    encoding="utf-8",
+)
+(derived / "Core" / "Fresh.gd").write_text(
+    "class_name Fresh\nextends RefCounted\n\nfunc first_step() -> void:\n\tpass\n",
+    encoding="utf-8",
+)
+code, out = run(derived, arguments=("-ForCompaction",))
+check("the anchor names the section the diff supplies",
+      "=== In progress (derived from the diff) ===" in out, tail(out))
+check("...with the file and the function being written",
+      "Core/Bar.gd: func renamed_guard" in out, tail(out))
+check("...and an untracked script as work with nothing in the diff yet",
+      "Core/Fresh.gd: new script" in out, tail(out))
+check("...so the note saying nothing about it is not a hole in the summary",
+      "finish the guard" in out, tail(out))
+check("...and the derived section costs no note edit, only a diff", code == 0, str(code))
+
 # A scratch repository with no sweep recorded and no handoff sections: the anchor has to
 # refuse to imply a green run rather than print an empty verdict, and it still has to fit
 # one screen - that is the whole reason it exists next to the full ledger.

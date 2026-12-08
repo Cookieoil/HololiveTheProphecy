@@ -19,8 +19,10 @@
 # -ForCompaction prints the same facts cut down to what a summary must keep and
 # nothing else: the branch at its commit, whether the tree is dirty, the gate
 # verdicts as counts plus only the failing and skipped lines, the first open
-# checklist item, and the five handoff sections a compaction destroys first
-# (Verified, In progress, Next step, Dead ends, Open questions). It is what
+# checklist item, the symbols the working tree has changed (read from the diff, so
+# it survives a session that never wrote a note), and the five handoff sections a
+# compaction destroys first (Verified, In progress, Next step, Dead ends, Open
+# questions). It is what
 # `.cline/workflows/compress.md` hands to `/smol`, so the summary that replaces a
 # long transcript is anchored to recorded evidence instead of narrated into being.
 #
@@ -81,6 +83,32 @@ function Get-Checklist([string]$Path) {
         elseif ($line -match '^\s*-\s*\[[xX]\]\s*(.+)$') { $done++ }
     }
     return [pscustomobject]@{ Open = $open; Done = $done; Total = ($done + $open.Count) }
+}
+
+# The one piece of evidence a compaction destroys that the note cannot supply when the
+# session never wrote one: which declarations the working tree has changed. It is read from
+# the diff's own added and removed lines - a `+func` names the function being written, a
+# `-func` the one being replaced - because a summary that paraphrases "I was editing the
+# resolver" loses which function, and re-deriving that costs the fold it was meant to save.
+function Get-ChangedSymbols($Git) {
+    $entries = @()
+    $diff = & $Git.Source '--no-pager' 'diff' '-U0' 'HEAD' '--' '*.gd' 2>$null
+    if ($LASTEXITCODE -eq 0 -and $diff) {
+        $current = ''
+        foreach ($line in @($diff)) {
+            if ($line -match '^\+\+\+ b/(.+)$') { $current = $Matches[1]; continue }
+            # `+++ /dev/null` is a deletion: it names no file, so its symbols would be orphaned.
+            if ($line -match '^\+\+\+ /dev/null') { $current = ''; continue }
+            if ($line -match '^[-+](static func|func|signal|class_name|const|var)\s+([A-Za-z_]\w*)') {
+                $entries += ($current + ': ' + $Matches[1] + ' ' + $Matches[2])
+            }
+        }
+    }
+    $untracked = @(& $Git.Source 'ls-files' '--others' '--exclude-standard' '--' '*.gd' 2>$null)
+    foreach ($path in $untracked) {
+        if ($path) { $entries += ([string]$path + ': new script, nothing in the diff yet') }
+    }
+    return @($entries | Select-Object -Unique)
 }
 
 # One `##` section of the note, verbatim, without its heading and without the blank
@@ -157,6 +185,17 @@ if ($ForCompaction) {
     }
     else {
         Write-Output ('checklist: ' + $checklist.Done + '/' + $checklist.Total + ' met, next unchecked: ' + $checklist.Open[0])
+    }
+
+    # Work the note cannot describe because it was never written: the symbols the tree has
+    # touched. Capped so the anchor still fits a screen - the full diff is one command away.
+    $symbols = Get-ChangedSymbols $git
+    if ($symbols.Count -gt 0) {
+        Write-Section 'In progress (derived from the diff)'
+        foreach ($entry in @($symbols | Select-Object -First 6)) { Write-Output ('- ' + $entry) }
+        if ($symbols.Count -gt 6) {
+            Write-Output ('- ... ' + ($symbols.Count - 6) + ' more in `git diff`; do not summarise past this line')
+        }
     }
 
     # The five sections a compaction destroys first. They are carried verbatim: a

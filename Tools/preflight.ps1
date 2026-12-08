@@ -413,6 +413,10 @@ else {
         # writes itself, fenced example boxes included. It shells out to `pwsh`; on a
         # machine without PowerShell it reports a skip rather than a false pass.
         @{ Name = 'Session ledger checklist'; Script = 'Tools/session_context_test.py' },
+        # The affected-suite picker decides what the inner loop does *not* run, so both
+        # failure directions are pinned: a mapping too eager wastes the sweep it was meant
+        # to save, and one too shy reports a green tick over an edit no test exercised.
+        @{ Name = 'Affected suites'; Script = 'Tools/affected_tests_test.py' },
         # The stop gate is the one tool whose false pass is unrecoverable: it is what
         # certifies the other gates are still about this tree, so its four failure modes -
         # a FAIL line, an edit after the sweep, a deletion after it, a subset sweep passed

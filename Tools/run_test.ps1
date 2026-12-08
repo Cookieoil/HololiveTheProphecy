@@ -7,6 +7,7 @@
 #   pwsh -File Tools/run_test.ps1 -List
 #   pwsh -File Tools/run_test.ps1 -Suite CardTest
 #   pwsh -File Tools/run_test.ps1 -Suite res://GDTest/CardTest.gd -Full
+#   pwsh -File Tools/run_test.ps1 -Changed                 # only the suites the diff reaches
 #   pwsh -File Tools/run_test.ps1 -All                     # the same sweep as gate 4
 #   pwsh -File Tools/run_test.ps1 -Suite CardTest -Godot 'C:\path\to\godot.exe'
 #
@@ -21,6 +22,7 @@ param(
     [string]$Godot = 'godot',
     [switch]$All,
     [switch]$List,
+    [switch]$Changed,
     [switch]$Full
 )
 
@@ -50,18 +52,69 @@ function Resolve-Suite([string]$requestedPath) {
     return 'res://' + ($path -replace '\\', '/')
 }
 
-$target = 'res://GDTest'
-if (-not $All) {
+# -Changed asks Tools/affected_tests.py, which reads the diff and names the suites that can
+# see it: the convention `<Stem>Test`, a suite whose text names the script or scene, and a
+# changed suite itself. It answers ALL when the change reaches every suite (the data files,
+# project.godot) and nothing at all when no suite can see it - which is an answer, not a
+# failure, because the edit belongs to Tools/quick_check.ps1's loop instead.
+$targets = @()
+if ($All -and ($Changed -or -not [string]::IsNullOrWhiteSpace($Suite))) {
+    Write-Host 'run_test.ps1: -All, -Suite and -Changed answer different questions; pick one.' -ForegroundColor Red
+    exit 2
+}
+if ($All) {
+    $targets = @('res://GDTest')
+}
+elseif ($Changed) {
+    if (-not [string]::IsNullOrWhiteSpace($Suite)) {
+        Write-Host 'run_test.ps1: -Changed and -Suite answer different questions; pick one.' -ForegroundColor Red
+        exit 2
+    }
+    $python = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+    if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
+    if (-not $python) {
+        Write-Host 'run_test.ps1: python not found, and Tools/affected_tests.py is what reads the diff.' -ForegroundColor Red
+        exit 2
+    }
+    $picked = @(& $python.Source (Join-Path $PSScriptRoot 'affected_tests.py') '--root' $repoRoot 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host ('run_test.ps1: Tools/affected_tests.py could not read the diff: ' + ($picked -join ' ')) -ForegroundColor Red
+        exit 2
+    }
+    $picked = @($picked | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -ne '' })
+    if ($picked -contains 'ALL') {
+        Write-Host 'Changed: the diff reaches every suite (game data or project settings).' -ForegroundColor DarkGray
+        $targets = @('res://GDTest')
+    }
+    elseif ($picked.Count -eq 0) {
+        Write-Host 'run_test.ps1: no suite sees this diff - Tools/quick_check.ps1 is the loop for it.' -ForegroundColor DarkGray
+        exit 0
+    }
+    else {
+        foreach ($name in $picked) {
+            $resolved = Resolve-Suite $name
+            if ($resolved -eq '') {
+                Write-Host ('run_test.ps1: affected_tests.py named "' + $name + '", which is not a suite.') -ForegroundColor Red
+                exit 2
+            }
+            $targets += $resolved
+        }
+    }
+}
+else {
     if ([string]::IsNullOrWhiteSpace($Suite)) {
-        Write-Host 'run_test.ps1: name a suite with -Suite <name>, or sweep them all with -All.' -ForegroundColor Red
+        Write-Host 'run_test.ps1: name a suite with -Suite <name>, take the ones the diff reaches' -ForegroundColor Red
+        Write-Host '  with -Changed, or sweep them all with -All.' -ForegroundColor Red
         Write-Host ('  suites: ' + ((Get-SuiteNames) -join ', ')) -ForegroundColor DarkGray
         exit 2
     }
-    $target = Resolve-Suite $Suite
-    if ($target -eq '') {
+    $resolved = Resolve-Suite $Suite
+    if ($resolved -eq '') {
         Write-Host ('run_test.ps1: no suite matches "' + $Suite + '". Run -List to see them.') -ForegroundColor Red
         exit 2
     }
+    $targets = @($resolved)
 }
 
 # run_godot.ps1 owns the launch dance for a GUI-subsystem godot.exe; it is spawned as a
@@ -71,18 +124,6 @@ if (-not (Test-Path -LiteralPath $runGodot)) {
     Write-Host 'run_test.ps1: Tools/run_godot.ps1 is missing; it owns the launch dance.' -ForegroundColor Red
     exit 2
 }
-
-$godotArgs = @('--headless', '--path', '.', '-s', 'res://addons/gdUnit4/bin/GdUnitCmdTool.gd', '-a', $target, '-c', '--ignoreHeadlessMode')
-if ($Godot -ne 'godot') { $godotArgs = @('-Godot', $Godot) + $godotArgs }
-
-Write-Host ('Suite: ' + $target) -ForegroundColor Cyan
-# run_godot.ps1 hands its child's log back as one string, so it is split into lines here
-# before anything can filter it per line. gdUnit4 colours its console output with SGR
-# escapes even through a pipe, and those bytes defeat both the filter below and a reader,
-# so they are stripped once, here.
-$log = & pwsh -NoProfile -File $runGodot @godotArgs 2>&1 | Out-String
-$code = $LASTEXITCODE
-$lines = @($log -split "\r?\n" | ForEach-Object { $_ -replace "`e\[[0-9;]*m", '' })
 
 # The whole log lands on disk whatever the outcome: a failure is read for its failure, but the
 # line that explains it stays reachable by one read instead of another run (and another context).
@@ -94,48 +135,79 @@ if (-not (Test-Path -LiteralPath $guardPath)) {
     # project resources, and an unguarded tree makes the editor import every capture it finds.
     Set-Content -LiteralPath $guardPath -Encoding utf8 -Value '# Written by Tools/run_test.ps1 - generated captures, not project resources.'
 }
-$logPath = Join-Path $logDir ((($target -replace '^res://', '') -replace '[/\\]', '-') + '.log')
-Set-Content -LiteralPath $logPath -Encoding utf8 -Value $lines
 
-if ($Full) {
-    $lines | ForEach-Object { Write-Output $_ }
-}
-elseif ($code -eq 0) {
-    $summaryPattern = '^\s*(Statistics:|Overall Summary|Executed test suites|Executed test cases|Total execution time|Exit code:|\s*res://\S+ > \S+ (FAILED|ERROR))'
-    $summary = @($lines | Where-Object { $_ -match $summaryPattern })
-    if ($summary.Count -eq 0) {
-        # Nothing matched the summary shape: print the tail rather than call a log we
-        # could not read a pass. A changed gdUnit4 banner has to be visible, not hidden.
-        $lines | Select-Object -Last 12 | ForEach-Object { Write-Output $_ }
+# One excerpt rule for every suite, so a multi-suite -Changed run reads exactly like the
+# single-suite run it replaces and neither can drift from the other.
+function Write-Excerpt([string[]]$lines, [int]$code, [bool]$everyLine) {
+    if ($everyLine) {
+        $lines | ForEach-Object { Write-Output $_ }
+    }
+    elseif ($code -eq 0) {
+        $summaryPattern = '^\s*(Statistics:|Overall Summary|Executed test suites|Executed test cases|Total execution time|Exit code:|\s*res://\S+ > \S+ (FAILED|ERROR))'
+        $summary = @($lines | Where-Object { $_ -match $summaryPattern })
+        if ($summary.Count -eq 0) {
+            # Nothing matched the summary shape: print the tail rather than call a log we
+            # could not read a pass. A changed gdUnit4 banner has to be visible, not hidden.
+            $lines | Select-Object -Last 12 | ForEach-Object { Write-Output $_ }
+        }
+        else {
+            $summary | ForEach-Object { Write-Output $_ }
+        }
     }
     else {
-        $summary | ForEach-Object { Write-Output $_ }
+        # A failing run is read for the failure, not for the few hundred PASSED lines above
+        # it: the excerpt starts at the first failure marker, so the assertion, its stack and
+        # the statistics block all survive, and the saved log carries anything before that.
+        # Case-sensitive on purpose: gdUnit4 writes FAILED/ERROR in upper case, so a *passing*
+        # `test_error_handling` line no longer looks like the failure and truncates the
+        # excerpt above the one that failed. The `(\s|$)` keeps `test_ERROR_case` out too.
+        $failureMarkers = '(FAILED|ERROR)(\s|$)|Assertion|Statistics:|Overall Summary'
+        $firstFailure = -1
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -cmatch $failureMarkers) { $firstFailure = $i; break }
+        }
+        if ($firstFailure -ge 0) {
+            @($lines[$firstFailure..($lines.Count - 1)]) | ForEach-Object { Write-Output $_ }
+        }
+        else {
+            $lines | Select-Object -Last 40 | ForEach-Object { Write-Output $_ }
+        }
     }
 }
-else {
-    # A failing run is read for the failure, not for the few hundred PASSED lines above it:
-    # the excerpt starts at the first failure marker, so the assertion, its stack and the
-    # statistics block all survive, and the saved log carries anything before that point.
-    # Case-sensitive on purpose: gdUnit4 writes FAILED/ERROR in upper case, so a *passing*
-    # `test_error_handling` line no longer looks like the failure and truncates the excerpt
-    # above the one that actually failed. The `(\s|$)` keeps `test_ERROR_case` from matching.
-    $failureMarkers = '(FAILED|ERROR)(\s|$)|Assertion|Statistics:|Overall Summary'
-    $firstFailure = -1
-    for ($i = 0; $i -lt $lines.Count; $i++) {
-        if ($lines[$i] -cmatch $failureMarkers) { $firstFailure = $i; break }
-    }
-    if ($firstFailure -ge 0) {
-        @($lines[$firstFailure..($lines.Count - 1)]) | ForEach-Object { Write-Output $_ }
+
+# run_godot.ps1 hands its child's log back as one string, so it is split into lines here
+# before anything can filter it per line. gdUnit4 colours its console output with SGR
+# escapes even through a pipe, and those bytes defeat both the filter above and a reader,
+# so they are stripped once, per run.
+$failed = @()
+$passed = @()
+foreach ($target in $targets) {
+    $godotArgs = @('--headless', '--path', '.', '-s', 'res://addons/gdUnit4/bin/GdUnitCmdTool.gd', '-a', $target, '-c', '--ignoreHeadlessMode')
+    if ($Godot -ne 'godot') { $godotArgs = @('-Godot', $Godot) + $godotArgs }
+
+    Write-Host ('Suite: ' + $target) -ForegroundColor Cyan
+    $log = & pwsh -NoProfile -File $runGodot @godotArgs 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    $lines = @($log -split "\r?\n" | ForEach-Object { $_ -replace "`e\[[0-9;]*m", '' })
+
+    $logPath = Join-Path $logDir ((($target -replace '^res://', '') -replace '[/\\]', '-') + '.log')
+    Set-Content -LiteralPath $logPath -Encoding utf8 -Value $lines
+    Write-Excerpt -lines $lines -code $code -everyLine $Full.IsPresent
+    Write-Host ('Full log: ' + $logPath) -ForegroundColor DarkGray
+
+    if ($code -ne 0) {
+        Write-Host ('FAILED (exit ' + $code + '): ' + $target) -ForegroundColor Red
+        $failed += $target
     }
     else {
-        $lines | Select-Object -Last 40 | ForEach-Object { Write-Output $_ }
+        Write-Host ('PASSED: ' + $target) -ForegroundColor Green
+        $passed += $target
     }
 }
-Write-Host ('Full log: ' + $logPath) -ForegroundColor DarkGray
 
-if ($code -ne 0) {
-    Write-Host ('FAILED (exit ' + $code + '): ' + $target) -ForegroundColor Red
+if ($failed.Count -gt 0) {
+    Write-Host ('FAILED ' + $failed.Count + ' of ' + $targets.Count + ' suite(s): ' + ($failed -join ', ')) -ForegroundColor Red
     exit 1
 }
-Write-Host ('PASSED: ' + $target) -ForegroundColor Green
+Write-Host ('PASSED ' + $passed.Count + ' suite(s).') -ForegroundColor Green
 exit 0

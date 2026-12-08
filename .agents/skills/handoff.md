@@ -40,9 +40,11 @@ rather than the transcript (it avoids the `/compact` name because Cline already 
 its built-in `/smol`). `Tools/session_context.ps1` parses the checklist boxes out of the
 note and prints the open ones, so an unchecked `- [ ]` line surfaces as the next step instead
 of being summarised away. Its `-ForCompaction` switch is the same read cut to the keep-list:
-the gate ledger as counts plus only the failing lines, the first open box, and the
-**Verified**, **In progress**, **Next step**, **Dead ends** and **Open questions** sections
-verbatim — a paraphrase of the command that failed names a different command.
+the gate ledger as counts plus only the failing lines, the first open box, the symbols the
+working tree has changed (read from the diff, so a session that wrote no note still shows its
+work in progress), and the **Verified**, **In progress**, **Next step**, **Dead ends** and
+**Open questions** sections verbatim — a paraphrase of the command that failed names a
+different command.
 
 1. Update the sections in place — **Verified**, **Dead ends** and **Next step** first,
    because those are what a summary loses: the exact failing command, the approach already

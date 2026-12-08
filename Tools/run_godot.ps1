@@ -23,6 +23,14 @@
 #   pwsh -File Tools/run_godot.ps1 --headless --path . --script res://Tools/check_scripts.gd
 #   pwsh -File Tools/run_godot.ps1 --headless --path . res://Tools/validator.tscn -- --strict
 #   pwsh -File Tools/run_godot.ps1 -Godot 'C:\path\to\godot.exe' --headless --import
+#   pwsh -File Tools/run_godot.ps1 -Digest --headless --path . --script res://Tools/check_scripts.gd
+#
+# -Digest keeps the failure-shaped lines and the count instead of the engine's whole log,
+# which is what an agent session wants: the import banner and the per-file parse chatter buy
+# nothing and cost context, while the one line naming the broken script is the answer. The
+# untruncated log is still written to reports/gate-logs/ and named on the last line, so a
+# detail outside the excerpt is one read away instead of another run. Without -Digest the
+# output is passed through untouched, which is what Tools/preflight.ps1 needs.
 #
 # Exit code is Godot's own, so `if ($LASTEXITCODE -eq 0) { ... }` reads the gate.
 # Usage errors (no arguments, or `-Godot` with no path) exit 2 without launching.
@@ -36,12 +44,17 @@ function Write-Usage {
 
 $godot = 'godot'
 $godotArgs = @()
+$digest = $false
 $beforeSeparator = $true
 for ($i = 0; $i -lt $args.Count; $i++) {
     $token = [string]$args[$i]
     if ($beforeSeparator -and $token -eq '--') {
         $beforeSeparator = $false
         $godotArgs += $token
+        continue
+    }
+    if ($beforeSeparator -and $token -eq '-Digest') {
+        $digest = $true
         continue
     }
     if ($beforeSeparator -and $token -eq '-Godot') {
@@ -92,8 +105,48 @@ $proc.WaitForExit()
 $stdout = $outTask.Result
 $stderr = $errTask.Result
 
-if ($stdout -and $stdout.Trim().Length -gt 0) { Write-Output $stdout.TrimEnd() }
-if ($stderr -and $stderr.Trim().Length -gt 0) { Write-Output $stderr.TrimEnd() }
+# One word covers the shapes a failure arrives in: `SCRIPT ERROR:`, the validator's own
+# `ERROR:`/`WARNING:` lines, a parse error, a missing resource.
+$digestMarker = '(?i)\b(errors?|failed|failure|fatal|invalid|warnings?|expected|cannot|could not|not found|missing)\b'
+
+function Write-Digest([string]$Text, [int]$Code) {
+    $repoRoot = Split-Path -Parent $PSScriptRoot
+    $logDir = Join-Path $repoRoot 'reports/gate-logs'
+    New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+    $guardPath = Join-Path $repoRoot 'reports/.gdignore'
+    if (-not (Test-Path -LiteralPath $guardPath)) {
+        # The guard Tools/ReportsDir.gd writes for the Godot-side captures: reports/ holds
+        # no project resources, and an unguarded tree imports every capture it finds.
+        Set-Content -LiteralPath $guardPath -Encoding utf8 -Value '# Written by Tools/run_godot.ps1 - generated captures, not project resources.'
+    }
+    $logPath = Join-Path $logDir ('run-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
+    Set-Content -LiteralPath $logPath -Encoding utf8 -Value $Text
+
+    $lines = @($Text -split "`r?`n" | ForEach-Object { $_ -replace "`e\[[0-9;]*m", '' })
+    $keep = @($lines | Where-Object { $_ -match $digestMarker })
+    if ($keep.Count -eq 0 -and $Code -ne 0) {
+        # A silent failure is still a failure, and the tail is the only evidence there is.
+        $keep = @($lines | Select-Object -Last 12)
+    }
+    if ($keep.Count -gt 40) {
+        $dropped = $keep.Count - 40
+        $keep = @($keep[0..39]) + @('... ' + $dropped + ' more matching line(s) in the full log')
+    }
+    foreach ($line in $keep) { Write-Output $line }
+    if ($keep.Count -eq 0) {
+        Write-Output ('OK: ' + $lines.Count + ' line(s) of engine output, none failure-shaped.')
+    }
+    Write-Host ('Full log: ' + $logPath) -ForegroundColor DarkGray
+}
+
+if ($digest) {
+    $combined = @(($stdout, $stderr) | Where-Object { $_ -and $_.Trim().Length -gt 0 }) -join "`n"
+    Write-Digest -Text $combined -Code $proc.ExitCode
+}
+else {
+    if ($stdout -and $stdout.Trim().Length -gt 0) { Write-Output $stdout.TrimEnd() }
+    if ($stderr -and $stderr.Trim().Length -gt 0) { Write-Output $stderr.TrimEnd() }
+}
 
 exit $proc.ExitCode
 

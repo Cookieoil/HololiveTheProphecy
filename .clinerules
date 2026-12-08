@@ -77,10 +77,11 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
 - Inner loop while editing: `pwsh -File Tools/quick_check.ps1` is the one-edit check (anti-slop
   + doc links, about a second; `-Compile` adds the engine, `-Index` the generated index).
   `pwsh -File Tools/preflight.ps1 -Fast -Summary` is the wider inner loop (compile + anti-slop
-  + navigation + doc links, one line per gate); one suite at a time with
-  `pwsh -File Tools/run_test.ps1 -Suite <name>`; run the full `Tools/preflight.ps1` before
-  committing. There is no `--quiet` flag to build: `-Summary` exists because gate output is
-  evidence to read when a gate fails and noise when it passes.
+  + navigation + doc links, one line per gate); tests with `run_test.ps1 -Suite <name>` or
+  `-Changed` (the suites the diff reaches, picked by `Tools/affected_tests.py`); one gate's
+  output without the engine banner with `run_godot.ps1 -Digest`; run the full
+  `Tools/preflight.ps1` before committing. There is no `--quiet` flag to build: `-Summary`
+  exists because gate output is evidence to read when a gate fails and noise when it passes.
 
 ## Workflows
 When a task has real design branches, a hard bug, or a test-first build, use a skill from
