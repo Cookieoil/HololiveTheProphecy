@@ -4,6 +4,7 @@
 # Usage:
 #   pwsh -File Tools/preflight.ps1
 #   pwsh -File Tools/preflight.ps1 -Godot 'C:\path\to\godot.exe'
+#   pwsh -File Tools/preflight.ps1 -Fast              # inner loop: compile + slop + nav + ruff
 #   pwsh -File Tools/preflight.ps1 -FixIndex          # regenerate Docs/ first
 #   pwsh -File Tools/preflight.ps1 -SkipIndexCheck    # leave Docs/ alone
 #   pwsh -File Tools/preflight.ps1 -Snapshots         # also render UI snapshots
@@ -14,6 +15,7 @@
 # Exits 0 when every gate is green, 1 otherwise.
 param(
     [string]$Godot = 'godot',
+    [switch]$Fast,
     [switch]$FixIndex,
     [switch]$SkipIndexCheck,
     [switch]$Snapshots,
@@ -45,8 +47,9 @@ $failed = @()
 # in the summary, never swallowed: a skipped gate is not a passing gate.
 $skipped = @()
 
-# -FixIndex regenerates the symbol index before the gates run, so a stale index
-# is repaired in the same invocation instead of costing another round trip.
+# -FixIndex regenerates the symbol index before any gate runs, so a stale index
+# is repaired in the same invocation instead of costing another round trip. It
+# runs first so it also repairs the index that -Fast would otherwise re-check.
 if ($FixIndex) {
     Write-Host ''
     Write-Host '=== Regenerate symbol index (-FixIndex) ===' -ForegroundColor Cyan
@@ -59,6 +62,82 @@ if ($FixIndex) {
     else {
         Write-Host 'PASSED: Regenerate symbol index' -ForegroundColor Green
     }
+}
+
+# -Fast is the inner loop: the three cheap checks that catch a broken edit
+# (GDScript compile, anti-slop lint, navigation index) plus ruff when present,
+# without the data validation, replay, unit tests or the Node/Deno/psql gates.
+# It is not a substitute for a full run before a commit - it exists so iteration
+# does not wait on the whole suite on every save.
+if ($Fast) {
+    Write-Host ''
+    Write-Host '=== FAST inner loop (run full preflight before committing) ===' -ForegroundColor Cyan
+    $fastGates = @(
+        @{ Name = 'Compile all scripts'; Args = @('--headless', '--path', '.', '--script', 'res://Tools/check_scripts.gd') }
+    )
+    if ($SkipIndexCheck) {
+        Write-Host 'Skipping the navigation index gate (-SkipIndexCheck).' -ForegroundColor Yellow
+    }
+    else {
+        $fastGates += @{ Name = 'Navigation index checks'; Args = @('--headless', '--path', '.', '--script', 'res://Tools/check_navigation.gd') }
+    }
+    foreach ($gate in $fastGates) {
+        Write-Host ''
+        Write-Host ('=== ' + $gate.Name + ' ===') -ForegroundColor Cyan
+        $a = [string[]]$gate.Args
+        $proc = Start-Process -FilePath $godotExe -ArgumentList $a -NoNewWindow -Wait -PassThru
+        if ($proc.ExitCode -ne 0) {
+            Write-Host ('FAILED (exit ' + $proc.ExitCode + '): ' + $gate.Name) -ForegroundColor Red
+            $failed += $gate.Name
+        }
+        else {
+            Write-Host ('PASSED: ' + $gate.Name) -ForegroundColor Green
+        }
+    }
+    Write-Host ''
+    Write-Host '=== Anti-slop lint ===' -ForegroundColor Cyan
+    $fastPython = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $fastPython) { $fastPython = Get-Command python3 -ErrorAction SilentlyContinue }
+    if (-not $fastPython) { $fastPython = Get-Command py -ErrorAction SilentlyContinue }
+    if (-not $fastPython) {
+        Write-Host 'FAILED: python not found (required by Tools/line_godot_slop.py)' -ForegroundColor Red
+        $failed += 'Anti-slop lint'
+    }
+    else {
+        $fastLint = Start-Process -FilePath $fastPython.Source -ArgumentList 'Tools/line_godot_slop.py', '--strict' -NoNewWindow -Wait -PassThru
+        if ($fastLint.ExitCode -ne 0) {
+            Write-Host ('FAILED (exit ' + $fastLint.ExitCode + '): Anti-slop lint') -ForegroundColor Red
+            $failed += 'Anti-slop lint'
+        }
+        else {
+            Write-Host 'PASSED: Anti-slop lint' -ForegroundColor Green
+        }
+    }
+    Write-Host ''
+    Write-Host '=== Python lint (ruff) ===' -ForegroundColor Cyan
+    $fastRuff = Get-Command ruff -ErrorAction SilentlyContinue
+    if (-not $fastRuff) {
+        Write-Host 'SKIPPED: ruff not found. Install with `uv tool install ruff` to run this locally.' -ForegroundColor Yellow
+        $skipped += 'Python lint'
+    }
+    else {
+        $fastRuffArgs = @('check', 'Tools/', '--config', 'Tools/ruff.toml')
+        $fastRuffRun = Start-Process -FilePath $fastRuff.Source -ArgumentList $fastRuffArgs -NoNewWindow -Wait -PassThru
+        if ($fastRuffRun.ExitCode -ne 0) {
+            Write-Host ('FAILED (exit ' + $fastRuffRun.ExitCode + '): Python lint') -ForegroundColor Red
+            $failed += 'Python lint'
+        }
+        else {
+            Write-Host 'PASSED: Python lint' -ForegroundColor Green
+        }
+    }
+    Write-Host ''
+    if ($failed.Count -gt 0) {
+        Write-Host ('FAST PRE-FLIGHT FAILED: ' + ($failed -join ', ')) -ForegroundColor Red
+        exit 1
+    }
+    Write-Host 'FAST PRE-FLIGHT PASSED. Run the full Tools/preflight.ps1 before committing.' -ForegroundColor Green
+    exit 0
 }
 
 $gates = @(

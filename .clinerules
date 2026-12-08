@@ -63,6 +63,8 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
 `pwsh -File Tools/run_godot.ps1 <godot args>` — it waits and returns the real exit code;
 `Tools/preflight.ps1` wraps the whole sweep the same way. PATH and detached-run /
 `Start-Process` quoting gotchas: `.agents/runbooks/windows-terminal.md`.
+- Inner loop while editing: `pwsh -File Tools/preflight.ps1 -Fast` (compile +
+  anti-slop + navigation only); run the full `Tools/preflight.ps1` before committing.
 
 ## Workflows
 When a task has real design branches, a hard bug, or a test-first build, use a skill from
