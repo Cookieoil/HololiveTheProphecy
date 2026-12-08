@@ -164,7 +164,7 @@ BACKDROP_COLOR	const	Scenes/HUD/InventoryPopup.gd:39-39	: Color = Color(0.0, 0.0
 BACKDROP_COLOR	const	Scenes/HUD/PileViewerPopup.gd:50-50	: Color = Color(0.0, 0.0, 0.0, 0.55)
 BACKDROP_FADE_TIME	const	Scenes/HUD/BattleResultOverlay.gd:66-66	: float = 0.24
 BACKDROP_SHADER	const	Scenes/HUD/BattleResultOverlay.gd:33-33	: Shader
-BACKTICK_SPAN	const	GDTest/AgentReferenceLibraryTest.gd:34-34	: String = "`([^`]+)`"
+BACKTICK_SPAN	const	GDTest/AgentReferenceLibraryTest.gd:52-52	: String = "`([^`]+)`"
 BADGE_SIZE	const	Scenes/BattleUnit/UnitStatusStrip.gd:17-17	: float = 24.0
 BAG_COLUMN_WIDTH	const	Scenes/HUD/InventoryPopup.gd:51-51	: float = 430.0
 BAND_OPEN_TIME	const	Scenes/HUD/BattleResultOverlay.gd:67-67	: float = 0.42
@@ -361,6 +361,7 @@ CHIP_PRESSED_BG	const	Scenes/HUD/ControllerTabView.gd:52-52	: Color = HotkeysTab
 CHIP_SIZE	const	Scenes/HUD/ControllerTabView.gd:40-40	: Vector2 = HotkeysTabView.KEYCAP_SIZE
 CLEAR	const	Scenes/HUD/HudOptionsChrome.gd:22-22	: Color = Color(0.0, 0.0, 0.0, 0.0)
 CLICK_AT	const	GDTest/UiInteractionTest.gd:16-16	: Vector2 = Vector2(120.0, 120.0)
+CLINE_PREFIX	const	GDTest/AgentReferenceLibraryTest.gd:15-15	: String = ".cline/"
 CLOSE_BUTTON_SIZE	const	Scenes/HUD/InventoryPopup.gd:48-48	: Vector2 = Vector2(28.0, 24.0)
 CLOSE_BUTTON_SIZE	const	Scenes/HUD/PileViewerPopup.gd:63-63	: Vector2 = Vector2(28.0, 24.0)
 CLOSE_TAG	const	GDTest/EffectBlockMessageTest.gd:15-15	: String = "[/color]"
@@ -728,7 +729,7 @@ ENEMY_SOCKET_FLOOR_COLOR	const	Scenes/HUD/MoxieOrbUI.gd:33-33	= Color(0.115, 0.0
 ENEMY_TAG	const	GDTest/EffectBlockMessageTest.gd:14-14	: String
 ENGINE_TOOLTIP_DELAY_SEC	const	Scenes/HUD/HudTooltipOverlay.gd:39-39	: float = 3600.0
 ENTER_TWEEN_TIME	const	Scenes/Cards/HandBar.gd:11-11	: float = 0.22
-ENTRY_PATHS	const	GDTest/AgentReferenceLibraryTest.gd:14-14	: Array[String] = [
+ENTRY_PATHS	const	GDTest/AgentReferenceLibraryTest.gd:32-32	: Array[String] = [
 ENV_DECK	const	Core/Input/SteamInputDetector.gd:32-32	: String = "SteamDeck"
 ENV_GITHUB_ACTIONS	const	Tools/ValidationReporter.gd:14-14	: String = "GITHUB_ACTIONS"
 ENV_GITHUB_ACTIONS	const	Tools/check_navigation.gd:63-63	: String = "GITHUB_ACTIONS"
@@ -1140,6 +1141,8 @@ LEGACY	const	GDTest/HookPipelineParityTest.gd:18-18	: Dictionary
 LETTER_OFFSET	const	Tools/xlsx_reader.gd:15-15	: int = 64
 LIBRARY_DIR	const	GDTest/AgentReferenceLibraryTest.gd:11-11	: String = "res://.agents"
 LIBRARY_PREFIX	const	GDTest/AgentReferenceLibraryTest.gd:12-12	: String = ".agents/"
+LIBRARY_SKILL_DIR	const	GDTest/AgentReferenceLibraryTest.gd:22-22	: String = "res://.agents/skills"
+LIBRARY_SKILL_INDEX	const	GDTest/AgentReferenceLibraryTest.gd:23-23	: String = "README.md"
 LIFT_OUTLIER	const	Tools/TriageParser.gd:34-34	: float = 0.20
 LINE_SCRIPT	const	GDTest/PlaytestActionsTest.gd:9-9	: String
 LINE_SEPARATION	const	Scenes/HUD/HudTooltip.gd:27-27	: int = 2
@@ -1178,7 +1181,7 @@ MAP_FILE_NAME	const	Tools/gen_code_index.gd:41-41	: String = "CODEBASE_MAP.md"
 MAP_MAX_BYTES	const	Tools/check_navigation.gd:68-68	: int = 7000
 MAP_MAX_LINES	const	Tools/check_navigation.gd:67-67	: int = 70
 MAP_PATH	const	Tools/check_navigation.gd:22-22	: String = "res://Docs/CODEBASE_MAP.md"
-MARKDOWN_LINK	const	GDTest/AgentReferenceLibraryTest.gd:33-33	: String = "\\]\\(([^)]+)\\)"
+MARKDOWN_LINK	const	GDTest/AgentReferenceLibraryTest.gd:51-51	: String = "\\]\\(([^)]+)\\)"
 MARKERS	const	Tools/TriageParser.gd:44-44	: Array[String] = ["TODO:", "FIXME("]
 MARKER_FIXME	const	Tools/DiffReviewParser.gd:78-78	: String = "FIXME"
 MARKER_TODO	const	Tools/DiffReviewParser.gd:77-77	: String = "TODO"
@@ -1206,6 +1209,7 @@ MAX_REGIONS_LISTED	const	Tools/gen_code_index.gd:73-73	: int = 8
 MAX_REPORTED_FAILURES	const	Tools/check_navigation.gd:69-69	: int = 20
 MAX_REPORTED_FINDINGS	const	Tools/DiffReviewFormatter.gd:16-16	: int = 30
 MAX_ROWS	const	Core/Telemetry/TelemetrySchema.gd:17-17	: int = 40
+MAX_SKILL_DESCRIPTION	const	GDTest/AgentReferenceLibraryTest.gd:25-25	: int = 1024
 MAX_STONE_SLOTS	const	Core/Inventory/ItemDefinition.gd:25-25	: int = 2
 MAX_TASKS_PER_KIND	const	Tools/TriageParser.gd:40-40	: int = 5
 MAX_WAIT_FRAMES	const	GDTest/AccessibilityPlaytestTest.gd:15-15	: int = 900
@@ -1394,7 +1398,7 @@ PLAYER_ID_PATH	const	Managers/TelemetryManager.gd:20-20	: String = "user://telem
 PLAYER_PHASE_END	const	Core/Hooks/HookEvent.gd:25-25	: StringName = &"player_phase_end"
 PNG_SUFFIX	const	Tools/PlaytestActions.gd:45-45	: String = ".png"
 POINTER_OFFSET	const	Scenes/HUD/InventoryHeldPreview.gd:19-19	: Vector2 = Vector2(16.0, 12.0)
-POINTER_SOURCES	const	GDTest/AgentReferenceLibraryTest.gd:24-24	: Array[String] = [
+POINTER_SOURCES	const	GDTest/AgentReferenceLibraryTest.gd:42-42	: Array[String] = [
 POPUP_NAME	const	Scenes/BattleScene/InventoryBinding.gd:21-21	: String = "InventoryPopup"
 POPUP_NAME	const	Scenes/BattleScene/PileViewerBinding.gd:29-29	: String = "PileViewerPopup"
 PORTRAIT_PANEL	const	GDTest/DisplayModePlanTest.gd:11-11	: Rect2i = Rect2i(0, 0, 1080, 1920)
@@ -1510,8 +1514,8 @@ ROLLOUT_KEY	const	Tools/DiffReviewParser.gd:84-84	: String = "rollout_percent"
 ROOT_DIR	const	Tools/check_navigation.gd:32-32	: String = "res://"
 ROOT_DIR	const	Tools/check_scripts.gd:19-19	: String = "res://"
 ROOT_DIR	const	Tools/gen_code_index.gd:37-37	: String = "res://"
-ROOT_DOCS	const	GDTest/AgentReferenceLibraryTest.gd:30-30	: Array[String] = ["GLOSSARY.md", "AGENTS.md"]
-ROOT_INDEXES	const	GDTest/AgentReferenceLibraryTest.gd:32-32	: Array[String] = ["res://.agents/README.md"]
+ROOT_DOCS	const	GDTest/AgentReferenceLibraryTest.gd:48-48	: Array[String] = ["GLOSSARY.md", "AGENTS.md"]
+ROOT_INDEXES	const	GDTest/AgentReferenceLibraryTest.gd:50-50	: Array[String] = ["res://.agents/README.md"]
 ROUND_END	const	Core/Hooks/HookEvent.gd:27-27	: StringName = &"round_end"
 ROW_ACTIVE_BORDER	const	Scenes/HUD/CanvasDropdown.gd:51-51	: Color = SettingsRowChrome.CONTROL_ACTIVE_BORDER
 ROW_BG	const	Scenes/HUD/CanvasDropdown.gd:48-48	: Color = SettingsRowChrome.CONTROL_BG
@@ -1532,6 +1536,7 @@ ROW_SEPARATION	const	Scenes/HUD/SettingsRowChrome.gd:28-28	: int = 6
 ROW_SEPARATION	const	Scenes/HUD/SoundTabView.gd:32-32	: int = 8
 ROW_STATES	const	Scenes/HUD/CanvasDropdown.gd:53-53	: Array[String] = ["normal", "hover", "pressed"]
 ROW_TEXT	const	Scenes/HUD/CanvasDropdown.gd:52-52	: Color = DebugMenuPopup.READOUT_COLOR
+RULE_DIR	const	GDTest/AgentReferenceLibraryTest.gd:17-17	: String = "res://.cline/rules"
 RULE_WIPE_TIME	const	Scenes/HUD/BattleResultOverlay.gd:68-68	: float = 0.52
 RUNETERRA_BLUE_MID	const	GDTest/CardUITest.gd:11-11	: Color = Color(0.18, 0.70, 1.00) # RUNETERRA_BLUE
 RUNETERRA_BLUE_MID	const	GDTest/EnemyUltAuraTest.gd:13-13	: Color = Color(0.18, 0.70, 1.00) # RUNETERRA_BLUE
@@ -1714,6 +1719,8 @@ SKILLS_FILE	const	Tools/dataBuilder.gd:28-28	: String = "skills.json"
 SKILLS_PATH	const	Core/DataLoader.gd:15-15	: String = "res://Data/json/skills.json"
 SKILLS_PATH	const	Tools/validate_gameData.gd:24-24	: String = JSON_DIR + "/skills.json"
 SKILL_DEFAULTS	const	Tools/dataBuilder.gd:51-51	: Dictionary = {
+SKILL_DIR	const	GDTest/AgentReferenceLibraryTest.gd:20-20	: String = "res://.cline/skills"
+SKILL_FILE	const	GDTest/AgentReferenceLibraryTest.gd:21-21	: String = "SKILL.md"
 SLAB_NAME	const	Scenes/HUD/HudTooltipOverlay.gd:34-34	: String = "HudTooltipSlab"
 SLIDER_AT	const	GDTest/UiInteractionTest.gd:26-26	: Vector2 = Vector2(760.0, 400.0)
 SLIDER_MIN_WIDTH	const	Scenes/HUD/AccessibilityTabView.gd:26-26	: float = 220.0
@@ -2037,6 +2044,7 @@ TOOLTIP_LAYER_PATH	const	Tools/PlaytestRunner.gd:30-30	: String = "HudTooltipLay
 TOOLTIP_PADDING	const	Tools/gen_ui_theme.gd:22-22	: float = 10.0
 TOOLTIP_TYPE	const	Tools/gen_ui_theme.gd:20-20	: StringName = &"TooltipPanel"
 TOOLTIP_WIDGETS	const	GDTest/HudTooltipTest.gd:30-30	: Array[String] = [
+TOOL_PREFIX	const	GDTest/AgentReferenceLibraryTest.gd:26-26	: String = "Tools/"
 TRACE_AT	const	GDTest/UiInteractionTest.gd:24-24	: Vector2 = Vector2(760.0, 520.0)
 TRACE_LIMIT	const	Tools/simulate_runs.gd:29-29	: int = 40
 TRACK_SIZE	const	GDTest/UiInteractionTest.gd:31-31	: Vector2 = Vector2(200.0, 24.0)
@@ -2108,6 +2116,7 @@ UNIT_SKILL_SLOTS	const	Tools/dataBuilder.gd:38-38	: PackedStringArray = ["skill_
 UNIT_UI_SCENE	const	GDTest/AccessibilityProfileCoverageTest.gd:12-12	: String = "res://Scenes/BattleUnit/UnitUI.tscn"
 UNIT_UI_SCENE_PATH	const	GDTest/EnemyUltAuraTest.gd:9-9	: String = "res://Scenes/BattleUnit/UnitUI.tscn"
 UNMUTE_ICON	const	Scenes/HUD/SoundTabView.gd:49-49	: Texture2D
+UNRESOLVABLE_MARKERS	const	GDTest/AgentReferenceLibraryTest.gd:30-30	: Array[String] = [" ", "<", ">", "$"]
 USER_AGENT_PRODUCT	const	Managers/TelemetryUploader.gd:50-50	: String = "HololiveTheProphecy"
 USER_ROOT_GUARD	const	GDTest/ReportsDirTest.gd:22-22	: String = "user://" + ReportsDir.GUARD_NAME
 UiFontCoverageTest	class	GDTest/UiFontCoverageTest.gd:1-1	extends GdUnitTestSuite
@@ -2180,6 +2189,7 @@ WINDOW_SIZE	const	Tools/SnapshotRunner.gd:54-54	: Vector2i = Vector2i(1280, 720)
 WORKBOOK_PATH	const	Tools/validate_gameData.gd:31-31	: String = "res://Data/xlsx/game_data.xlsx"
 WORKBOOK_PATH	const	Tools/xlsx_reader.gd:11-11	: String = "xl/workbook.xml"
 WORKBOOK_RELS_PATH	const	Tools/xlsx_reader.gd:12-12	: String = "xl/_rels/workbook.xml.rels"
+WORKFLOW_DIR	const	GDTest/AgentReferenceLibraryTest.gd:16-16	: String = "res://.cline/workflows"
 WaveTransition	enum	Core/GameState.gd:38-41	FULL_TURN, IMMEDIATE_SKIP
 XBOX_GUID	const	GDTest/SteamInputDetectorTest.gd:14-14	: String = "030000005e0400008e02000014010000"
 XlsxReader	class	Tools/xlsx_reader.gd:1-1	extends RefCounted
@@ -2740,6 +2750,7 @@ _click_living_enemies	func	GDTest/BattleScenePlaytestTest.gd:872-878	() -> void
 _click_stop	func	GDTest/GeneralTabPlaytestTest.gd:335-340	(view: GeneralTabView, index: int) -> void
 _click_with_panel_open	func	Scenes/HUD/BattleOverlayController.gd:132-142	(click: InputEventMouseButton) -> void
 _clicks	var	GDTest/KeywordInspectionTest.gd:18-18	: Array[String] = []
+_cline_documents	func	GDTest/AgentReferenceLibraryTest.gd:100-106	() -> PackedStringArray
 _clone_unit	func	Core/DataLoader.gd:460-471	static (original: UnitData) -> UnitData
 _close	func	Scenes/HUD/DisplayRevertDialog.gd:182-187	() -> void
 _close_button	var	Scenes/HUD/DebugMenuPopup.gd:136-136	: Button
@@ -2767,7 +2778,7 @@ _collect_from_containers	func	Scenes/BattleUnit/StatusIconCatalog.gd:139-160	(un
 _collect_from_known_properties	func	Scenes/BattleUnit/StatusIconCatalog.gd:162-175	(unit: Object, result: Array[Dictionary], seen_ids: Dictionary[String, bool]) -> void
 _collect_from_script_variables	func	Scenes/BattleUnit/StatusIconCatalog.gd:214-230	(unit: Object, result: Array[Dictionary]) -> void
 _collect_global_signals	func	Tools/gen_code_index.gd:434-464	() -> Array[Dictionary]
-_collect_markdown	func	GDTest/AgentReferenceLibraryTest.gd:63-71	(dir_path: String, found: PackedStringArray) -> void
+_collect_markdown	func	GDTest/AgentReferenceLibraryTest.gd:109-117	(dir_path: String, found: PackedStringArray) -> void
 _collect_markers	func	Tools/triage.gd:78-86	() -> Array[Dictionary]
 _collect_rigs	func	Tools/check_spine_runtime.gd:80-93	(dir_path: String, result: PackedStringArray) -> void
 _collect_scenes	func	Tools/gen_code_index.gd:469-473	() -> Array[Dictionary]
@@ -3062,7 +3073,7 @@ _escape_swallowed	var	Scenes/HUD/BattleOverlayController.gd:47-47	: bool = false
 _events_of	func	GDTest/TelemetryTest.gd:184-189	(sink: MemorySink, type_name: String) -> Array
 _events_of	func	GDTest/TurnLoopTest.gd:319-324	(sink: MemorySink, type_name: String) -> Array
 _execute_enemy_ultimate	func	Managers/GameManager.gd:652-671	(enemy: Unit) -> void
-_exists	func	GDTest/AgentReferenceLibraryTest.gd:41-44	(path_value: String) -> bool
+_exists	func	GDTest/AgentReferenceLibraryTest.gd:59-62	(path_value: String) -> bool
 _exit_tree	func	Managers/AudioManager.gd:76-78	() -> void
 _exit_tree	func	Managers/GameManager.gd:247-250	() -> void
 _exit_tree	func	Scenes/Cards/CardUI.gd:248-258	() -> void
@@ -3206,6 +3217,7 @@ _frames	func	Tools/PlaytestRunner.gd:111-113	(count: int) -> void
 _fresh_catalog	func	GDTest/TooltipIconCatalogTest.gd:10-11	() -> TooltipIconCatalog
 _fresh_scratch_path	func	Tools/PlaytestRunner.gd:118-122	(file_name: String) -> String
 _fresh_scratch_path	func	Tools/SnapshotRunner.gd:442-446	(file_name: String) -> String
+_frontmatter_value	func	GDTest/AgentReferenceLibraryTest.gd:74-79	(text_value: String, key: String) -> String
 _function_named	func	GDTest/CodeIndexTest.gd:58-64	(info: Dictionary, function_name: String) -> Dictionary
 _gain_shield	func	Skills/EffectBlock.gd:342-362	(ctx: SkillContext, targets: Array[Unit], amount: int) -> void
 _game_change_fixture	func	GDTest/DiffReviewTest.gd:48-66	(with_test: bool) -> String
@@ -3295,6 +3307,7 @@ _has_band	func	GDTest/SettingsChromePlaytestTest.gd:138-140	(root: Node, title: 
 _has_cached_ally_colors	var	Scenes/HUD/MoxieOrbUI.gd:81-81	: bool = false
 _has_delta	func	Tools/PlaytestActions.gd:247-252	static (step: Dictionary) -> bool
 _has_enum	func	Tools/dataBuilder.gd:521-522	(enums: Dictionary, enum_name: String) -> bool
+_has_frontmatter	func	GDTest/AgentReferenceLibraryTest.gd:67-69	(text_value: String) -> bool
 _has_header	func	GDTest/TelemetryUploaderTest.gd:145-153	(headers: PackedStringArray, header_name: String, value: String) -> bool
 _has_keyword	func	Skills/SkillPreviewFormatter.gd:530-534	static (cards: Array[Dictionary], id: String) -> bool
 _has_label_text	func	GDTest/SettingsChromePlaytestTest.gd:143-148	(root: Node, text: String) -> bool
@@ -3699,11 +3712,11 @@ _map_path	func	Tools/gen_code_index.gd:125-126	() -> String
 _margin	var	Scenes/HUD/SkillTooltipPopup.gd:42-42	: MarginContainer
 _mark	var	Scenes/HUD/BattleResultOverlay.gd:105-105	: VBoxContainer
 _mark_slider_focus	func	Scenes/HUD/HotkeysTabView.gd:375-386	static (slider: Range, focused: bool) -> void
-_markdown_files	func	GDTest/AgentReferenceLibraryTest.gd:56-60	() -> PackedStringArray
+_markdown_files	func	GDTest/AgentReferenceLibraryTest.gd:91-95	() -> PackedStringArray
 _markdown_section	func	Tools/DiffReviewFormatter.gd:217-236	static (title: String, findings: Array) -> PackedStringArray
 _marker_tasks	func	Tools/TriageParser.gd:325-340	static (markers: Array[Dictionary]) -> Array[Dictionary]
 _mat	var	Scenes/HUD/OutlineGlow.gd:30-30	: ShaderMaterial
-_match	func	GDTest/AgentReferenceLibraryTest.gd:47-53	(text: String, pattern: String) -> PackedStringArray
+_match	func	GDTest/AgentReferenceLibraryTest.gd:82-88	(text: String, pattern: String) -> PackedStringArray
 _matches	func	Tools/OneWayDoorClassifier.gd:125-129	static (pattern: String, text: String) -> bool
 _matches_artifact	func	Tools/gen_code_index.gd:208-211	(res_path: String, expected: String) -> bool
 _material	var	Scenes/BattleUnit/SpinePortrait.gd:69-69	: ShaderMaterial
@@ -4163,7 +4176,7 @@ _pointer_on_ally	func	Scenes/HUD/BattleOverlayController.gd:188-189	(point: Vect
 _pointer_on_anchor	func	Scenes/HUD/BattleOverlayController.gd:182-183	(point: Vector2) -> bool
 _pointer_on_panels	func	Scenes/HUD/BattleOverlayController.gd:173-179	(point: Vector2) -> bool
 _pointer_seen	var	Scenes/HUD/BattleOverlayController.gd:46-46	: bool = false
-_pointer_target	func	GDTest/AgentReferenceLibraryTest.gd:85-91	(token: String) -> String
+_pointer_target	func	GDTest/AgentReferenceLibraryTest.gd:132-141	(token: String) -> String
 _pointer_valid	var	Scenes/HUD/InventoryPopup.gd:134-134	: bool = false
 _policy_at	func	Tools/FontProbe.gd:454-455	(target: float) -> ProbeRow
 _popup	var	GDTest/SettingsChromePlaytestTest.gd:16-16	: SettingsPopup
@@ -4247,7 +4260,7 @@ _rate_text	func	Tools/TriageParser.gd:435-438	static (wins: int, total: int) -> 
 _raw_text	var	Tools/validate_gameData.gd:69-69	: Dictionary = {}
 _reachable	func	Tools/PlaytestRunner.gd:805-808	(control: Control) -> Dictionary
 _reaches	func	Tools/ItemRules.gd:367-384	static (target: String, current: String, definitions: Dictionary, path: PackedStringArray) -> bool
-_read	func	GDTest/AgentReferenceLibraryTest.gd:37-38	(path_value: String) -> String
+_read	func	GDTest/AgentReferenceLibraryTest.gd:55-56	(path_value: String) -> String
 _read	func	Tools/check_navigation.gd:118-119	(res_path: String) -> String
 _read_aspect	func	Core/Graphics/GraphicsSettings.gd:352-357	(raw: Variant, fallback: String) -> String
 _read_batches	func	Managers/TelemetryUploader.gd:322-342	(path: String) -> Array
@@ -4439,7 +4452,7 @@ _reset_enemy_shields	func	Managers/GameManager.gd:198-201	() -> void
 _reset_hover_immediate	func	Scenes/Cards/CardUI.gd:352-353	() -> void
 _reset_preview	func	Scenes/BattleUnit/UnitUI.gd:483-495	() -> void
 _reset_turn_state	func	Managers/GameManager.gd:171-177	() -> void
-_resolve	func	GDTest/AgentReferenceLibraryTest.gd:76-80	(base_dir: String, target: String) -> String
+_resolve	func	GDTest/AgentReferenceLibraryTest.gd:122-126	(base_dir: String, target: String) -> String
 _resolve	func	Tools/PlaytestRunner.gd:666-671	(text: String) -> Control
 _resolve_description_lines	func	Skills/SkillPreviewFormatter.gd:251-290	static (skill: SkillData, caster: Unit, initial_val: int, is_merged: bool, state: GameState, tooltip_catalog: TooltipIconCatalog = null, exclude_card: Card = null) -> PackedStringArray
 _resolve_enemy_clear_after_action	func	Managers/GameManager.gd:352-361	() -> bool
@@ -7431,7 +7444,7 @@ test_escape_gives_back_a_held_card_before_it_opens_settings	func	GDTest/BattleSc
 test_escape_puts_a_tapped_terms_card_away_with_the_kit	func	GDTest/TooltipInspectionPlaytestTest.gd:354-378	() -> void
 test_escape_reverts_the_mode_without_closing_the_window	func	GDTest/DisplayRevertPlaytestTest.gd:157-176	() -> void
 test_evaluate_reports_flags_in_name_order	func	GDTest/FeatureFlagsTest.gd:122-128	() -> void
-test_every_agents_pointer_in_the_steering_files_resolves	func	GDTest/AgentReferenceLibraryTest.gd:121-134	() -> void
+test_every_agents_pointer_in_the_steering_files_resolves	func	GDTest/AgentReferenceLibraryTest.gd:171-184	() -> void
 test_every_aspect_ratio_offers_at_least_one_windowed_resolution	func	GDTest/GraphicsSettingsTest.gd:64-74	() -> void
 test_every_bus_signal_has_a_shipped_emitter	func	GDTest/EventBusContractTest.gd:91-99	() -> void
 test_every_bus_signal_has_a_shipped_listener	func	GDTest/EventBusContractTest.gd:76-88	() -> void
@@ -7439,19 +7452,23 @@ test_every_card_owns_its_fake_3d_material	func	GDTest/CardDrawAnimationTest.gd:9
 test_every_card_wears_the_same_frame	func	GDTest/CardMergeAnimationTest.gd:508-523	() -> void
 test_every_cjk_layer_asks_for_the_weight_of_its_chain	func	GDTest/UiFontCoverageTest.gd:172-192	() -> void
 test_every_cjk_script_declares_its_platform_families	func	GDTest/UiFontCoverageTest.gd:141-165	() -> void
+test_every_cline_skill_matches_its_library_page	func	GDTest/AgentReferenceLibraryTest.gd:249-284	() -> void
 test_every_control_on_the_hotkeys_page_is_reachable_and_framed	func	GDTest/BattleScenePlaytestTest.gd:493-531	() -> void
 test_every_display_mode_field_is_a_change_that_has_to_be_confirmed	func	GDTest/GraphicsSettingsTest.gd:242-255	() -> void
 test_every_display_page_control_takes_a_real_click	func	GDTest/BattleScenePlaytestTest.gd:147-194	() -> void
-test_every_library_document_is_reached_from_the_index	func	GDTest/AgentReferenceLibraryTest.gd:139-155	() -> void
-test_every_link_in_the_library_resolves	func	GDTest/AgentReferenceLibraryTest.gd:104-118	() -> void
+test_every_library_document_is_reached_from_the_index	func	GDTest/AgentReferenceLibraryTest.gd:189-205	() -> void
+test_every_link_in_the_library_resolves	func	GDTest/AgentReferenceLibraryTest.gd:154-168	() -> void
 test_every_locale_carries_preview_copy	func	GDTest/LanguageSettingsTest.gd:39-56	() -> void
 test_every_mixer_slider_wears_an_opaque_handle	func	GDTest/SettingsChromePlaytestTest.gd:77-93	() -> void
 test_every_options_group_opens_with_a_heading_band	func	GDTest/SettingsChromePlaytestTest.gd:46-71	() -> void
+test_every_pointer_in_the_cline_layer_resolves	func	GDTest/AgentReferenceLibraryTest.gd:289-302	() -> void
+test_every_project_rule_is_path_scoped	func	GDTest/AgentReferenceLibraryTest.gd:229-242	() -> void
 test_every_rich_text_item_is_filled	func	GDTest/UiFontCoverageTest.gd:79-88	() -> void
 test_every_rng_allowlist_entry_is_still_needed	func	GDTest/DeterminismTest.gd:405-415	() -> void
 test_every_sample_is_drawable_by_the_project_theme	func	GDTest/LanguageSettingsTest.gd:62-81	() -> void
 test_every_shipped_skill_chains_drawable_cards	func	GDTest/KeywordGlossaryTest.gd:273-285	() -> void
 test_every_signal_produces_its_task	func	GDTest/TriageParserTest.gd:44-51	() -> void
+test_every_slash_command_workflow_is_discoverable	func	GDTest/AgentReferenceLibraryTest.gd:210-224	() -> void
 test_every_status_def_is_well_formed	func	GDTest/StatusCatalogTest.gd:144-179	() -> void
 test_every_stop_shortens_a_duration_without_reaching_zero	func	GDTest/GameplaySettingsTest.gd:124-139	() -> void
 test_every_stop_writes_its_own_label	func	GDTest/GameplaySettingsTest.gd:61-68	() -> void
@@ -7737,7 +7754,7 @@ test_the_echo_of_the_records_own_change_is_not_re_applied	func	GDTest/DisplayOpt
 test_the_echo_of_the_records_own_change_re_derives_the_canvas_contract	func	GDTest/DisplayOptionBindingTest.gd:567-584	() -> void
 test_the_engine_tooltip_popup_is_never_built	func	GDTest/HudTooltipOverlayPlaytestTest.gd:88-97	() -> void
 test_the_engine_tooltip_popup_is_parked	func	GDTest/HudTooltipTest.gd:290-296	() -> void
-test_the_entry_documents_exist_and_carry_text	func	GDTest/AgentReferenceLibraryTest.gd:94-101	() -> void
+test_the_entry_documents_exist_and_carry_text	func	GDTest/AgentReferenceLibraryTest.gd:144-151	() -> void
 test_the_evidence_carries_the_numbers_and_the_seeds	func	GDTest/TriageParserTest.gd:54-63	() -> void
 test_the_factor_is_never_below_the_scale_the_engine_would_pick	func	GDTest/FontOversamplingTest.gd:35-40	() -> void
 test_the_filter_never_swallows_a_click	func	GDTest/ColorblindOverlayTest.gd:29-32	() -> void

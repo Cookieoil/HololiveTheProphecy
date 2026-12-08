@@ -147,6 +147,16 @@ jobs:
           /tmp/actionlint -version
           /tmp/actionlint
 
+      # The steering documents are the only files in the repository that name other files
+      # and are read by no compiler: the navigation index parses `.gd` and `.tscn` only. A
+      # rename or a delete leaves AGENTS.md / .clinerules / .agents/ / .cline/ pointing at
+      # a path nobody can open, and the next session pays for it by resolving the dead
+      # reference before it can trust the sentence around it. Spelling is checked too,
+      # because this runner is case-sensitive and a Windows checkout is not.
+      - name: Doc links (steering docs)
+        timeout-minutes: 2
+        run: python3 Tools/doc_links.py
+
       # The translation catalogs have to match the strings the game actually draws, and
       # every translation has to keep the tokens the runtime resolves ([Value], %d/%s,
       # {icon:...}) with its BBCode balanced. Each of those is silent at runtime - a
@@ -175,6 +185,7 @@ jobs:
           python3 Tools/localization_test.py
           python3 Tools/extract_localization_test.py
           python3 Tools/validate_localization_test.py
+          python3 Tools/doc_links_test.py
 
       # The Python tooling is a gate suite in its own right - 15 scripts whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a

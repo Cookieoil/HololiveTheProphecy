@@ -20,11 +20,29 @@ tree and the last five commits.
 
 ## Resume from the handoff (start of a session)
 
-1. Run `pwsh -File Tools/session_context.ps1` and read the branch, the tree and the note.
+1. Run `pwsh -File Tools/session_context.ps1` and read the branch, the tree and the note. It
+   also prints `reports/last_gate_summary.txt` — the `PASS`/`FAIL`/`SKIP` line of every gate
+   in the last sweep — so the note's **Verified** lines start from a recorded verdict rather
+   than a remembered one.
 2. Re-run the command the note lists under **Verified** to confirm the state still holds — a
    test that passed yesterday can fail after a rebase, and trusting it silently hides the drift.
 3. Start at **Next step**, not at the top of the task. If the note is missing or stale, say so
    before exploring, so the divergence is visible rather than rediscovered.
+
+## Checkpoint mid-session (before a pivot or a compaction)
+
+The same file serves a second purpose in a single long session: rewritten *before* the
+conversation is compacted or the work switches subtask, it is the summary the compaction
+would otherwise reconstruct from a lossy log. The `/checkpoint` workflow in
+`.cline/workflows/checkpoint.md` runs this list.
+
+1. Update the sections in place — **Verified**, **Dead ends** and **Next step** first,
+   because those are what a summary loses: the exact failing command, the approach already
+   ruled out, the file plus edit you were mid-way through.
+2. Carry a **Verified** line forward only while its command still passes; a command whose
+   result you have not seen since the last rebase moves to **Open questions**.
+3. Keep the screen. A checkpoint that grows into a transcript is a second conversation to
+   read at the start of the next one.
 
 ## Template
 
