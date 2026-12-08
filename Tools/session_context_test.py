@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("session_context.ps1")
-PROGRESS_MARKER = "=== Task progress (checklist in HANDOFF.md) ==="
+PROGRESS_MARKER = "=== Task progress (checklist in PLAN.md / HANDOFF.md) ==="
 HANDOFF_MARKER = "=== Handoff (HANDOFF.md) ==="
 
 results: list[tuple[str, bool, str]] = []
@@ -125,7 +125,7 @@ WORK = Path(tempfile.mkdtemp(prefix="session-context-test-"))
 missing = repo("no-handoff")
 code, out = run(missing)
 check("with no handoff the ledger says the checklist is absent",
-      "No handoff yet, so no checklist." in out, tail(out))
+      "No handoff or PLAN.md yet, so no checklist." in out, tail(out))
 check("...and still exits 0, because a boot report is not a failure", code == 0, str(code))
 check("...after printing the branch it actually read", "=== Branch ===" in out, tail(out))
 
@@ -133,7 +133,7 @@ check("...after printing the branch it actually read", "=== Branch ===" in out, 
 plain = repo("no-checklist", "# Handoff\n\n## Verified\n- gate 3 passed\n")
 code, out = run(plain)
 check("a handoff with no boxes reports no checklist",
-      "No checklist in HANDOFF.md." in out, tail(out))
+      "No checklist in PLAN.md or HANDOFF.md." in out, tail(out))
 check("...and a plain list item is not mistaken for one",
       "criteria met" not in progress_block(out), progress_block(out))
 check("...while the note itself is still printed in full", "- gate 3 passed" in out, tail(out))
@@ -159,6 +159,29 @@ check("an uppercase X counts as done, as a hand-edited box may be",
       "2/2 criteria met, 0 open." in out, tail(out))
 check("...and a finished list asks for the check command before it is called done",
       "Every criterion is checked" in out, tail(out))
+# ------------------------------------------- a durable PLAN.md is the same list
+# A feature that spans sessions keeps its boxes in PLAN.md at the repository root; the session
+# note keeps its own. Reading them as one list is what stops "1/1 met" being reported twice.
+planned = repo("planned", "- [x] rename the workflow\n")
+(planned / "PLAN.md").write_text(
+    "# Feature: collision\n- [ ] add the collision test\n", encoding="utf-8"
+)
+code, out = run(planned)
+check("a PLAN.md box is counted beside the handoff's",
+      "1/2 criteria met, 1 open." in out, tail(out))
+check("...and it is named as the next unchecked item",
+      "Next unchecked: add the collision test" in out, tail(out))
+
+# ...and with only a PLAN.md, the ledger still reports progress instead of "no handoff".
+only_plan = repo("only-plan")
+(only_plan / "PLAN.md").write_text(
+    "# Feature: collision\n- [ ] add the collision test\n", encoding="utf-8"
+)
+code, out = run(only_plan)
+check("a PLAN.md alone is enough to report progress",
+      "0/1 criteria met, 1 open." in out, tail(out))
+
+
 
 # ------------------------------------------------- a fenced block is not a task
 fenced = repo(

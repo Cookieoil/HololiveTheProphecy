@@ -180,7 +180,10 @@ def main() -> int:
         print("\n".join(findings))
         print(
             f"\nEntropy audit failed: {len(findings)} finding(s). Fix the drift at its "
-            "source - no gate can see a flag that gates nothing."
+            "source - no gate can see a flag that gates nothing.\n"
+            "  FIX: a dead flag is deleted from `Data/json/features.json` (or read by the "
+            "script that should gate on it); an orphan signal is deleted from "
+            "`Managers/EventBus.gd` (or emitted and connected where it was promised)."
         )
         return 1
     print(

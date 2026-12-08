@@ -92,7 +92,10 @@ different command.
 
 - A feature that spans several sessions also gets a checklist, so scope cannot quietly grow and
   "done" is measured one criterion at a time: see
-  [`../templates/feature_checklist.md`](../templates/feature_checklist.md).
+  [`../templates/feature_checklist.md`](../templates/feature_checklist.md). When it outlives one
+  session keep it in a gitignored `PLAN.md` at the repo root - `Tools/session_context.ps1` reads
+  `PLAN.md` and `HANDOFF.md` as one checklist, so the durable plan and the session note cannot
+  disagree about what is still open.
 - Automatic compaction keeps the conversation flowing but drops the branch name, the exact
   failing command and the "do not retry" list; this note is what survives the reset.
 - Keep it to a screen. A handoff nobody reads is a handoff nobody wrote.

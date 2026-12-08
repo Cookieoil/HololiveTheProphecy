@@ -26,7 +26,7 @@ Run from the repo root; these are exactly the gates CI runs.
 2. Compile every script: `godot --headless --path . --script res://Tools/check_scripts.gd`
 3. Symbol index current: `godot --headless --path . --script res://Tools/check_navigation.gd`
 4. Unit tests: `godot --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest -c --ignoreHeadlessMode`
-5. Anti-slop lint: `python Tools/line_godot_slop.py --strict` — also caps member `##` docs (8 lines), ratchets the file-header doc, and byte-caps AGENTS.md/`.clinerules` so junk prose cannot creep back
+5. Anti-slop lint: `python Tools/line_godot_slop.py --strict` — also caps member `##` docs (8 lines), ratchets the file-header doc, and byte-caps AGENTS.md/`.clinerules` so junk prose cannot creep back; `python Tools/arch_lint.py` holds the layer direction at zero
 6. Python lint: `ruff check Tools/ --config Tools/ruff.toml` — defect rules only, held at zero; `Tools/ruff.toml` says why the style rules are out
 7. Python tooling tests: `python Tools/line_godot_slop_test.py` plus the other `Tools/<module>_test.py` suites
    (the drift audit among them — `python Tools/audit_entropy.py` fails on a flag no runtime script

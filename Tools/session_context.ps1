@@ -101,18 +101,21 @@ function Get-GateVerdicts([string]$Path) {
 
 # A `- [ ]` line is work the next turn still owes, and a fenced block is a snippet to
 # copy - a `- [ ]` inside one is an example, so adopting it would invent a task.
-function Get-Checklist([string]$Path) {
+# Several files are read as one checklist: HANDOFF.md is the session note, and PLAN.md (when a
+# feature has one at the repository root) is the durable plan it belongs to. Aggregating them
+# keeps a single answer to "what is still owed" instead of two lists that can disagree.
+function Get-Checklist([string[]]$Paths) {
     $open = @()
     $done = 0
-    if (-not (Test-Path -LiteralPath $Path)) {
-        return [pscustomobject]@{ Open = $open; Done = $done; Total = 0 }
-    }
-    $inFence = $false
-    foreach ($line in (Get-Content -LiteralPath $Path)) {
-        if ($line.Trim().StartsWith('```')) { $inFence = -not $inFence; continue }
-        if ($inFence) { continue }
-        if ($line -match '^\s*-\s*\[\s*\]\s*(.+)$') { $open += $Matches[1].Trim() }
-        elseif ($line -match '^\s*-\s*\[[xX]\]\s*(.+)$') { $done++ }
+    foreach ($Path in $Paths) {
+        if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { continue }
+        $inFence = $false
+        foreach ($line in (Get-Content -LiteralPath $Path)) {
+            if ($line.Trim().StartsWith('```')) { $inFence = -not $inFence; continue }
+            if ($inFence) { continue }
+            if ($line -match '^\s*-\s*\[\s*\]\s*(.+)$') { $open += $Matches[1].Trim() }
+            elseif ($line -match '^\s*-\s*\[[xX]\]\s*(.+)$') { $done++ }
+        }
     }
     return [pscustomobject]@{ Open = $open; Done = $done; Total = ($done + $open.Count) }
 }
@@ -346,6 +349,9 @@ if ($LASTEXITCODE -ne 0) {
 # works the same from any subdirectory (`Tools/`, `Server/`, ...).
 $root = & $git.Source 'rev-parse' '--show-toplevel' 2>$null
 $handoffPath = Join-Path $root 'HANDOFF.md'
+# PLAN.md is the durable, feature-scoped counterpart to the session note: a checkbox list that
+# outlives one session, kept at the repository root and read as part of the same checklist.
+$planPath = Join-Path $root 'PLAN.md'
 
 # -DeadEnd / -Verify: one structured bullet into the note, so the two facts a compaction
 # destroys first are on disk in the turn that learned them instead of at a checkpoint that may
@@ -419,7 +425,7 @@ if ($Snapshot) {
     }
     else { $block += '- Working set: no .gd file changed against HEAD' }
 
-    $checklist = Get-Checklist $handoffPath
+    $checklist = Get-Checklist @($planPath, $handoffPath)
     if ($checklist.Open.Count -gt 0) {
         # Deliberately not `- [ ]`: the checklist parser counts those lines, so a snapshot
         # that copied them would turn one open task into two.
@@ -509,9 +515,9 @@ if ($ForCompaction) {
         }
     }
 
-    $checklist = Get-Checklist $handoffPath
+    $checklist = Get-Checklist @($planPath, $handoffPath)
     if ($checklist.Total -eq 0) {
-        Write-Output 'checklist: none in HANDOFF.md'
+        Write-Output 'checklist: none in PLAN.md or HANDOFF.md'
     }
     elseif ($checklist.Open.Count -eq 0) {
         Write-Output ('checklist: ' + $checklist.Done + '/' + $checklist.Total + ' met - re-run each Check command before calling it done')
@@ -588,29 +594,28 @@ else {
     Write-Output 'the verdicts appear here, so the next session reads them instead of re-running.'
 }
 
-Write-Section 'Task progress (checklist in HANDOFF.md)'
+Write-Section 'Task progress (checklist in PLAN.md / HANDOFF.md)'
 # The feature checklist (`.agents/templates/feature_checklist.md`) is the one part of the note a
 # summary must never promote: a `- [ ]` line is work the next turn still owes. Printing the open
 # count and the first open item ahead of the note itself lets a resumed session start at the next
 # unchecked line, and lets a compaction see that "done" is measured one criterion at a time.
-if (Test-Path -LiteralPath $handoffPath) {
-    $checklist = Get-Checklist $handoffPath
-    if ($checklist.Total -eq 0) {
-        Write-Output 'No checklist in HANDOFF.md. A multi-session feature adds the block from'
-        Write-Output '.agents/templates/feature_checklist.md so "done" is one line at a time.'
+# A durable `PLAN.md` at the repository root and the session's `HANDOFF.md` are read as one list.
+$checklist = Get-Checklist @($planPath, $handoffPath)
+if ($checklist.Total -gt 0) {
+    Write-Output ('{0}/{1} criteria met, {2} open.' -f $checklist.Done, $checklist.Total, $checklist.Open.Count)
+    if ($checklist.Open.Count -gt 0) {
+        Write-Output ('Next unchecked: ' + $checklist.Open[0])
     }
     else {
-        Write-Output ('{0}/{1} criteria met, {2} open.' -f $checklist.Done, $checklist.Total, $checklist.Open.Count)
-        if ($checklist.Open.Count -gt 0) {
-            Write-Output ('Next unchecked: ' + $checklist.Open[0])
-        }
-        else {
-            Write-Output 'Every criterion is checked; re-run each Check command before calling it done.'
-        }
+        Write-Output 'Every criterion is checked; re-run each Check command before calling it done.'
     }
 }
+elseif (Test-Path -LiteralPath $handoffPath) {
+    Write-Output 'No checklist in PLAN.md or HANDOFF.md. A multi-session feature adds the block from'
+    Write-Output '.agents/templates/feature_checklist.md so "done" is one line at a time.'
+}
 else {
-    Write-Output 'No handoff yet, so no checklist. See the handoff skill before a long session.'
+    Write-Output 'No handoff or PLAN.md yet, so no checklist. See the handoff skill before a long session.'
 }
 
 Write-Section 'Handoff (HANDOFF.md)'

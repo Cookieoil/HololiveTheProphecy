@@ -4,7 +4,7 @@
 # Usage:
 #   pwsh -File Tools/preflight.ps1
 #   pwsh -File Tools/preflight.ps1 -Godot 'C:\path\to\godot.exe'
-#   pwsh -File Tools/preflight.ps1 -Fast              # inner loop: compile + slop + nav + doc links + ruff
+#   pwsh -File Tools/preflight.ps1 -Fast              # inner loop: compile + slop + arch + nav + doc links + ruff
 #   pwsh -File Tools/preflight.ps1 -FixIndex          # regenerate Docs/ first
 #   pwsh -File Tools/preflight.ps1 -SkipIndexCheck    # leave Docs/ alone
 #   pwsh -File Tools/preflight.ps1 -Snapshots         # also render UI snapshots
@@ -284,6 +284,15 @@ if ($Fast) {
         $skipped += 'Doc links'
     }
     Write-Host ''
+    Write-Host '=== Architecture lint ===' -ForegroundColor Cyan
+    if ($fastPython) {
+        Invoke-Gate -Name 'Architecture lint' -FilePath $fastPython.Source -Arguments @('Tools/arch_lint.py')
+    }
+    else {
+        Write-Host 'SKIPPED: python not found (reported by the anti-slop gate above)' -ForegroundColor Red
+        $skipped += 'Architecture lint'
+    }
+    Write-Host ''
     Write-Host '=== Python lint (ruff) ===' -ForegroundColor Cyan
     $fastRuff = Get-Command ruff -ErrorAction SilentlyContinue
     if (-not $fastRuff) {
@@ -396,6 +405,21 @@ else {
     Invoke-Gate -Name 'Doc links' -FilePath $python.Source -Arguments @('Tools/doc_links.py')
 }
 
+# The layer direction and the hardcoded-tree-path ban: the sentences in `AGENTS.md` and
+# `.agents/adr/0001-pure-core-logic.md` that nothing else reads. A `Core/` script that
+# preloads a scene still compiles, and a `get_node("/root/...")` still passes every test that
+# does not reparent the scene, so both only surface as a headless suite that suddenly needs a
+# SceneTree - three layers from the line that caused it.
+Write-Host ''
+Write-Host '=== Architecture lint ===' -ForegroundColor Cyan
+if (-not $python) {
+    Write-Host 'SKIPPED: python not found (reported by the anti-slop gate above)' -ForegroundColor Red
+    $skipped += 'Architecture lint'
+}
+else {
+    Invoke-Gate -Name 'Architecture lint' -FilePath $python.Source -Arguments @('Tools/arch_lint.py')
+}
+
 Write-Host ''
 Write-Host '=== Python tooling tests ===' -ForegroundColor Cyan
 if (-not $python) {
@@ -404,6 +428,11 @@ if (-not $python) {
 else {
     $pythonSuites = @(
         @{ Name = 'Anti-slop lint rules'; Script = 'Tools/line_godot_slop_test.py' },
+        # The layer-direction gate is green at zero findings across the whole tree, so its two
+        # failure directions are pinned before it is trusted: too eager reddens a legitimate
+        # downward reference, too lax passes the `res://Scenes/` path that made a headless
+        # suite need a SceneTree.
+        @{ Name = 'Architecture lint rules'; Script = 'Tools/arch_lint_test.py' },
         @{ Name = 'Telemetry report maths'; Script = 'Tools/analyze_telemetry_test.py' },
         @{ Name = 'Spine rig patcher'; Script = 'Tools/rig_combat_actor_test.py' },
         # The only tool that can see a UI regression, so its decoder is pinned before it is

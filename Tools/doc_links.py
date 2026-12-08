@@ -209,8 +209,11 @@ def main() -> int:
     if problems:
         print("\n".join(problems))
         print(
-            f"\nDoc links failed: {len(problems)} of {checked} reference(s) do not resolve. "
-            "Fix the path, or restore the file the document promises."
+            f"\nDoc links failed: {len(problems)} of {checked} reference(s) do not resolve.\n"
+            "  FIX: correct the path in the document, or restore the file it promises - a "
+            "reference a steering doc makes is an instruction the next session follows blind.\n"
+            "  A `is spelled ... on disk` line names the exact spelling that resolves on the "
+            "case-sensitive Linux runner."
         )
         return 1
     print(f"Doc links passed ({checked} reference(s) resolved).")

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/check_navigation.gd` extends `SceneTree`
 
-`774` lines · [back to the map](../../CODEBASE_MAP.md)
+`776` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Test harness for the generated navigation set in Docs/. Two jobs: 1. Verify the committed artifacts against the sources with independent scans (coverage, ranges…
 
@@ -40,48 +40,48 @@ State:
 Private:
 - L78-92 `_initialize`
 - L96-104 `_check`
-- L107-115 `_report`
-- L118-119 `_read`
-- L122-123 `_read_lines`
-- L129-134 `_indexed_entry_count`
-- L137-159 `_collect`
-- L162-169 `_tree_fingerprints`
-- L172-192 `_check_committed_artifacts`
-- L195-222 `_parse_symbol_rows`
-- L225-241 `_parse_location`
-- L244-272 `_check_rows_are_valid`
-- L276-289 `_check_lookup_recipes`
-- L292-297 `_rows_named`
-- L300-304 `_join`
-- L308-328 `_check_declaration_coverage`
-- L331-338 `_is_indexed`
-- L343-357 `_scan_declarations`
-- L360-368 `_declaration_rest`
-- L371-376 `_declaration_kind`
-- L379-407 `_check_links`
-- L410-425 `_extract_links`
-- L428-436 `_resolve_relative`
-- L439-458 `_check_scenes`
-- L461-470 `_scan_node_names`
-- L474-497 `_check_signal_table`
-- L500-504 `_signal_row`
-- L508-533 `_check_data_table`
-- L538-565 `_run_isolated_generation_tests`
-- L568-581 `_expect_generator`
-- L584-585 `_project_dir`
-- L588-594 `_first_page`
-- L597-598 `_append_text`
-- L601-610 `_write_text`
-- L613-624 `_remove_dir`
-- L627-639 `_collect_dirs`
-- L642-644 `_check_committed_docs_untouched`
-- L647-669 `_run_benchmark`
-- L672-713 `_benchmark_tasks`
-- L716-717 `_whole`
-- L720-721 `_grep`
-- L724-732 `_row_range`
-- L737-747 `_used_by_files`
-- L750-772 `_measure`
+- L107-117 `_report`
+- L120-121 `_read`
+- L124-125 `_read_lines`
+- L131-136 `_indexed_entry_count`
+- L139-161 `_collect`
+- L164-171 `_tree_fingerprints`
+- L174-194 `_check_committed_artifacts`
+- L197-224 `_parse_symbol_rows`
+- L227-243 `_parse_location`
+- L246-274 `_check_rows_are_valid`
+- L278-291 `_check_lookup_recipes`
+- L294-299 `_rows_named`
+- L302-306 `_join`
+- L310-330 `_check_declaration_coverage`
+- L333-340 `_is_indexed`
+- L345-359 `_scan_declarations`
+- L362-370 `_declaration_rest`
+- L373-378 `_declaration_kind`
+- L381-409 `_check_links`
+- L412-427 `_extract_links`
+- L430-438 `_resolve_relative`
+- L441-460 `_check_scenes`
+- L463-472 `_scan_node_names`
+- L476-499 `_check_signal_table`
+- L502-506 `_signal_row`
+- L510-535 `_check_data_table`
+- L540-567 `_run_isolated_generation_tests`
+- L570-583 `_expect_generator`
+- L586-587 `_project_dir`
+- L590-596 `_first_page`
+- L599-600 `_append_text`
+- L603-612 `_write_text`
+- L615-626 `_remove_dir`
+- L629-641 `_collect_dirs`
+- L644-646 `_check_committed_docs_untouched`
+- L649-671 `_run_benchmark`
+- L674-715 `_benchmark_tasks`
+- L718-719 `_whole`
+- L722-723 `_grep`
+- L726-734 `_row_range`
+- L739-749 `_used_by_files`
+- L752-774 `_measure`
 
 Uses: CodeIndexParser
 Used by: —

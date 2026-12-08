@@ -470,7 +470,9 @@ def _check_steering_docs(root: pathlib.Path, errors: list[str]) -> None:
             errors.append(
                 f"{name}: ERROR: {size} bytes is over the steering-doc cap of {cap}. These "
                 "files load on every turn, so keep the rule here and move the detail into a "
-                "pointer under `.agents/`, which is read on demand."
+                "pointer under `.agents/`, which is read on demand.\n"
+                f"  FIX: move the detail into `.agents/` and leave a one-line pointer here; "
+                f"`python Tools/line_godot_slop.py` re-reports the byte count after the trim."
             )
 
 

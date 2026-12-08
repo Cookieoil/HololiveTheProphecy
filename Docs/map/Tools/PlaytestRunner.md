@@ -1,42 +1,43 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestRunner.gd` extends `Node`
 
-`900` lines · [back to the map](../../CODEBASE_MAP.md)
+`899` lines · [back to the map](../../CODEBASE_MAP.md)
 
-> Opens the real battle scene and plays it with real mouse and keyboard input, then reports every step. Usage: godot --audio-driver Dummy --position -4000,-4000 -…
+> Opens the real battle scene and plays it with real mouse and keyboard input, reporting every step. godot --audio-driver Dummy --position -4000,-4000 --fixed-fps…
 
 Sections: Constants · Private Variables · Lifecycle Methods · Private Methods
 
 Constants:
-- L28 `SCENE_PATH: String`
-- L30 `TOOLTIP_LAYER_PATH: String = "HudTooltipLayer"` — The layer `HudTooltipOverlay` hangs off, so a step can check it paints above the Settings window.
-- L31 `OUTPUT_DIR: String = "res://reports/ui-playtest"`
-- L32 `MANIFEST_NAME: String = "manifest.json"`
-- L35 `CONSENT_FILE_NAME: String = "_playtest_consent.json"` — Throwaway consent/audio/bind/language files: playing the game must never overwrite a real `user://` answer, mix, set of keybinds or language choice.
-- L36 `AUDIO_FILE_NAME: String = "_playtest_audio.json"`
-- L37 `HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"`
-- L38 `CONTROLLER_FILE_NAME: String = "_playtest_controller.json"`
-- L39 `LANGUAGE_FILE_NAME: String = "_playtest_language.json"`
-- L40 `DISPLAY_DIR_NAME: String = "display"`
-- L43 `SEED: int = 424242` — A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs - a step that fails then fails for the same reason twice.
-- L44 `SETTLE_FRAMES: int = 24`
-- L45 `MAX_WAIT_FRAMES: int = 600`
-- L48 `SLIDER_RATIO: float = 0.35` — Where on the Music slider the pointer is dragged to: far enough to move the value, not so far that it pins at either end.
-- L51 `CARD_LIFT: Vector2 = Vector2(640.0, 300.0)` — The point a card is dragged to and released on: board space, where nothing accepts a drop, which is exactly the cancel path.
-- L52 `ARG_OUTPUT_DIR: String = "--output-dir"`
-- L53 `ARG_SCENARIO: String = "--scenario"`
-- L54 `ARG_DUMP: String = "--dump-ui"`
+- L22 `SCENE_PATH: String`
+- L24 `TOOLTIP_LAYER_PATH: String = "HudTooltipLayer"` — The layer `HudTooltipOverlay` hangs off, so a step can check it paints above the Settings window.
+- L25 `OUTPUT_DIR: String = "res://reports/ui-playtest"`
+- L26 `MANIFEST_NAME: String = "manifest.json"`
+- L29 `CONSENT_FILE_NAME: String = "_playtest_consent.json"` — Throwaway consent/audio/bind/language files: playing the game must never overwrite a real `user://` answer, mix, set of keybinds or language choice.
+- L30 `AUDIO_FILE_NAME: String = "_playtest_audio.json"`
+- L31 `HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"`
+- L32 `CONTROLLER_FILE_NAME: String = "_playtest_controller.json"`
+- L33 `LANGUAGE_FILE_NAME: String = "_playtest_language.json"`
+- L34 `DISPLAY_DIR_NAME: String = "display"`
+- L37 `SEED: int = 424242` — A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs - a step that fails then fails for the same reason twice.
+- L38 `SETTLE_FRAMES: int = 24`
+- L39 `MAX_WAIT_FRAMES: int = 600`
+- L42 `SLIDER_RATIO: float = 0.35` — Where on the Music slider the pointer is dragged to: far enough to move the value, not so far that it pins at either end.
+- L45 `CARD_LIFT: Vector2 = Vector2(640.0, 300.0)` — The point a card is dragged to and released on: board space, where nothing accepts a drop, which is exactly the cancel path.
+- L46 `ARG_OUTPUT_DIR: String = "--output-dir"`
+- L47 `ARG_SCENARIO: String = "--scenario"`
+- L48 `ARG_DUMP: String = "--dump-ui"`
+- L50 `ARG_SCREENSHOT: String = "--screenshot"` — Captures the exercised board to `<name>` in the output directory when the run finishes.
 
 State:
-- L58 `_output_abs: String = ""`
-- L59 `_failures: PackedStringArray = PackedStringArray()`
-- L60 `_steps: Array[Dictionary] = []`
-- L61 `_scene: BattleScene`
-- L62 `_driver: UiInteractionDriver`
-- L63 `_shots: PackedStringArray = PackedStringArray()`
+- L54 `_output_abs: String = ""`
+- L55 `_failures: PackedStringArray = PackedStringArray()`
+- L56 `_steps: Array[Dictionary] = []`
+- L57 `_scene: BattleScene`
+- L58 `_driver: UiInteractionDriver`
+- L59 `_shots: PackedStringArray = PackedStringArray()`
 
 Private:
-- L67-82 `_ready`
+- L63-82 `_ready`
 - L86-108 `_open_scene`
 - L111-113 `_frames`
 - L118-122 `_fresh_scratch_path`
@@ -95,11 +96,11 @@ Private:
 - L820-824 `_path_of`
 - L827-838 `_shot`
 - L841-842 `_scenario_path`
-- L847-850 `_script_path`
-- L853-858 `_arg_value`
-- L861-874 `_write_manifest`
-- L877-882 `_failed_step_count`
-- L885-895 `_finish`
+- L846-849 `_script_path`
+- L852-857 `_arg_value`
+- L860-873 `_write_manifest`
+- L876-881 `_failed_step_count`
+- L884-894 `_finish`
 
 Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, DisplayRevertDialog, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, HudTooltipOverlay, InventoryBinding, MoxieOrbUI, PileViewerBinding, PlaytestActions, ReportsDir, SoundTabView, UiInteractionDriver, Unit
 Used by: —

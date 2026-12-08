@@ -4,9 +4,9 @@
 # Tools/preflight.ps1: the data gate, the replay, the unit tests and the real-input
 # playtest are what "green" means before a commit, and none of them run here.
 #
-# Default (roughly a second): the anti-slop lint over the tree and the doc-link check over
-# the steering documents. Both read files only, so they need no engine start - which is
-# exactly why they are cheap enough to run on every edit.
+# Default (roughly a second): the anti-slop lint, the architecture lint and the doc-link check.
+# All three read files only, so they need no engine start - which
+# is exactly why they are cheap enough to run on every edit.
 #
 # -Compile adds the GDScript compile gate (a few seconds: it starts Godot headless, which
 # is the only way to typecheck GDScript) and -Index adds the generated-index check.
@@ -75,9 +75,13 @@ elseif ($Files.Count -gt 0) {
     # skips the doc-link check on purpose: a .gd edit cannot move a path the steering docs name.
     Invoke-Check -Name ('Anti-slop lint (scoped: ' + $Files.Count + ' file(s))') `
         -FilePath $python.Source -Arguments (@('Tools/line_godot_slop.py', '--files') + $Files)
+    # The layer-direction rules have no --files scope and no baseline: the whole tree is
+    # cheap to read, and a new upward reference anywhere is worth catching on this edit.
+    Invoke-Check -Name 'Architecture lint' -FilePath $python.Source -Arguments @('Tools/arch_lint.py')
 }
 else {
     Invoke-Check -Name 'Anti-slop lint' -FilePath $python.Source -Arguments @('Tools/line_godot_slop.py', '--strict')
+    Invoke-Check -Name 'Architecture lint' -FilePath $python.Source -Arguments @('Tools/arch_lint.py')
     Invoke-Check -Name 'Doc links' -FilePath $python.Source -Arguments @('Tools/doc_links.py')
 }
 
