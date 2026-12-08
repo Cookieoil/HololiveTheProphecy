@@ -11,7 +11,7 @@
 #   pwsh -File Tools/preflight.ps1 -Playtest          # also play the UI with real input
 #   pwsh -File Tools/preflight.ps1 -FontProbe         # also measure text sharpness at 0.9375
 #   pwsh -File Tools/preflight.ps1 -Review            # also review the branch vs origin/main
-#   pwsh -File Tools/preflight.ps1 -Summary           # one line per gate, full log only on failure
+#   pwsh -File Tools/preflight.ps1 -Summary           # one line per gate, failing log head only
 #
 # Exits 0 when every gate is green, 1 otherwise.
 param(
@@ -115,6 +115,45 @@ function Write-GateSummary {
     Set-Content -LiteralPath $path -Value $lines -Encoding utf8
 }
 
+# A failing gate is read for its failure, not for everything it printed: the first lines
+# carry the assertion or the compiler error, and the few hundred PASSED lines above them
+# are context the next turn cannot use. The whole output still lands in `reports/gates/`,
+# so the line that explains the failure is one read away instead of another run - the same
+# contract Tools/run_test.ps1 keeps for a suite. `reports/` is gitignored state, so nothing
+# here can be mistaken for source, and the `.gdignore` guard is the one Tools/run_test.ps1
+# also writes: an unguarded folder makes the editor import every capture it finds.
+function Write-FailureExcerpt {
+    param([string]$Name, [string[]]$Blocks)
+    $lines = @()
+    foreach ($block in $Blocks) {
+        if (-not $block) { continue }
+        foreach ($line in ([string]$block -split "`r?`n")) {
+            if ($lines.Count -eq 0 -and $line.Trim().Length -eq 0) { continue }
+            $lines += $line
+        }
+    }
+    while ($lines.Count -gt 0 -and $lines[$lines.Count - 1].Trim().Length -eq 0) {
+        $lines = @($lines | Select-Object -SkipLast 1)
+    }
+    $directory = Join-Path (Get-Location) 'reports/gates'
+    if (-not (Test-Path -LiteralPath $directory)) {
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    }
+    $guard = Join-Path (Get-Location) 'reports/.gdignore'
+    if (-not (Test-Path -LiteralPath $guard)) {
+        Set-Content -LiteralPath $guard -Encoding utf8 -Value '# Written by Tools/preflight.ps1 - generated captures, not project resources.'
+    }
+    $slug = ($Name -replace '[^A-Za-z0-9]+', '-').Trim('-').ToLowerInvariant()
+    $logPath = Join-Path $directory ($slug + '.log')
+    Set-Content -LiteralPath $logPath -Encoding utf8 -Value $lines
+    $head = 30
+    foreach ($line in @($lines | Select-Object -First $head)) { Write-Output $line }
+    if ($lines.Count -gt $head) {
+        Write-Output ('... (+' + ($lines.Count - $head) + ' more lines: ' + $logPath + ')')
+    }
+}
+
+
 # Gate output is evidence, not narration: the same lines are worth reading when the gate
 # fails and are noise when it passes. -Summary captures a gate's stdout/stderr in memory
 # and replays it only on failure, so a green sweep costs one line per gate - which is what
@@ -158,9 +197,7 @@ function Invoke-Gate {
         $exitCode = $child.ExitCode
         $captured = @($stdoutTask.Result, $stderrTask.Result)
         if ($exitCode -ne 0) {
-            foreach ($block in $captured) {
-                if ($block -and $block.Trim().Length -gt 0) { Write-Output $block.TrimEnd() }
-            }
+            Write-FailureExcerpt -Name $Name -Blocks $captured
         }
     }
     if ($exitCode -ne 0) {
@@ -375,11 +412,19 @@ else {
         # an open `- [ ]` line to done, so the parser is pinned against handoffs the suite
         # writes itself, fenced example boxes included. It shells out to `pwsh`; on a
         # machine without PowerShell it reports a skip rather than a false pass.
-        @{ Name = 'Session ledger checklist'; Script = 'Tools/session_context_test.py' }
+        @{ Name = 'Session ledger checklist'; Script = 'Tools/session_context_test.py' },
+        # The drift audit reads the flag table and the EventBus for the one thing a
+        # file-level gate cannot see: a flag nothing gates, a signal nothing raises. Both
+        # directions are pinned before the tool is trusted to answer, and the failure that
+        # matters most - a tree with no runtime script left to read - is pinned as a failure.
+        @{ Name = 'Entropy audit rules'; Script = 'Tools/audit_entropy_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)
     }
+    # The audit itself, once its rules are pinned above: a repository whose flags or
+    # signals have drifted fails here instead of on the next reader who trusts them.
+    Invoke-Gate -Name 'Entropy audit' -FilePath $python.Source -Arguments @('Tools/audit_entropy.py')
 }
 
 # The Python tooling is a gate suite in its own right - its output is read as evidence -
