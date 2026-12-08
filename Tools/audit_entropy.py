@@ -45,9 +45,18 @@ EVENT_BUS_PATH = "Managers/EventBus.gd"
 
 SIGNAL_DECLARATION = re.compile(r"^signal[ \t]+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE)
 
+# A `#` line is prose, not a use: a flag named only in a doc comment gates nothing, and a
+# `.connect(` quoted in a comment listens to nothing. Stripping the lines before the search
+# is what keeps the audit from being satisfied by a mention.
+COMMENT_LINE = re.compile(r"^[ \t]*#.*$", re.MULTILINE)
+
 
 def _runtime_sources(root: pathlib.Path) -> list[tuple[str, str]]:
-    """Every first-party runtime script, as (repository path, text), in a stable order."""
+    """Every first-party runtime script, as (repository path, code), in a stable order.
+
+    Code, not source: the `#` lines are removed here so neither the flag search nor the
+    signal search can be satisfied by a comment that merely names the thing.
+    """
     sources: list[tuple[str, str]] = []
     for directory in RUNTIME_DIRS:
         base = root / directory
@@ -55,12 +64,8 @@ def _runtime_sources(root: pathlib.Path) -> list[tuple[str, str]]:
             continue
         for path in sorted(base.rglob("*.gd")):
             if path.is_file():
-                sources.append(
-                    (
-                        path.relative_to(root).as_posix(),
-                        path.read_text(encoding="utf-8", errors="replace"),
-                    )
-                )
+                text = path.read_text(encoding="utf-8", errors="replace")
+                sources.append((path.relative_to(root).as_posix(), COMMENT_LINE.sub("", text)))
     return sources
 
 
@@ -121,6 +126,14 @@ def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]:
     else:
         declared = SIGNAL_DECLARATION.findall(bus.read_text(encoding="utf-8", errors="replace"))
         counts["signals"] = len(declared)
+        if not declared:
+            # A file with no `signal` line at all is a parser that stopped seeing the file,
+            # not an EventBus with nothing to announce: report it rather than pass with a
+            # count nobody reads.
+            findings.append(
+                f"{EVENT_BUS_PATH}: no `signal` declaration matched - the parser has "
+                "stopped seeing this file, so no signal was judged"
+            )
         for name in declared:
             emitted = any(("EventBus." + name + ".emit") in text for _, text in sources)
             connected = any(("." + name + ".connect") in text for _, text in sources)

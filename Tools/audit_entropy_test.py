@@ -108,6 +108,19 @@ problems, _, _ = audit_entropy.check(test_only)
 check("a flag only a test names is still dead for the run",
       len(problems) == 1 and "ghost_flag" in problems[0], str(problems))
 
+# a mention in a comment is not a use: the flag has to be read by code, not by prose.
+commented = repo("commented", {
+    "Data/json/features.json": flags(("ghost_flag", '{"enabled": true, "rollout_percent": 100}')),
+    "Managers/EventBus.gd": "signal turn_started(turn: int)\n",
+    "Core/Thing.gd": (
+        "## The `ghost_flag` rollout is decided in Managers/GameManager.gd.\n"
+        "func _ready() -> void:\n\tEventBus.turn_started.emit(1)\n"
+    ),
+})
+problems, _, _ = audit_entropy.check(commented)
+check("a flag named only in a doc comment is still dead",
+      len(problems) == 1 and "ghost_flag" in problems[0], str(problems))
+
 # ------------------------------------------------------------------- an orphan signal
 orphan = repo("orphan", {
     "Data/json/features.json": flags(),
@@ -118,6 +131,18 @@ problems, _, _ = audit_entropy.check(orphan)
 check("a signal with no emitter and no listener is a finding",
       len(problems) == 1 and "nobody_listens" in problems[0], str(problems))
 check("...and the one in use is not reported", "turn_started" not in str(problems), str(problems))
+
+# An EventBus whose declarations stopped matching (indented inside a region, say) must be a
+# finding: a parser that sees nothing and passes is the gate that has stopped gating.
+unparsed = repo("unparsed", {
+    "Data/json/features.json": flags(),
+    "Managers/EventBus.gd": "#region Signals\n\tsignal turn_started(turn: int)\n#endregion\n",
+    "Core/Thing.gd": "func _ready() -> void:\n\tEventBus.turn_started.emit(1)\n",
+})
+problems, _, counts = audit_entropy.check(unparsed)
+check("an EventBus whose declarations no longer parse is a finding, not a green zero",
+      len(problems) == 1 and "stopped seeing this file" in problems[0] and counts["signals"] == 0,
+      str(problems))
 
 
 
