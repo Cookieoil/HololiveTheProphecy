@@ -157,11 +157,15 @@ def _resolve(root: pathlib.Path, doc: pathlib.Path, cleaned: str) -> str | None:
             # Outside the repository: nothing this gate can promise about it.
             continue
         judged = True
-        if not candidate.exists():
-            continue
+        # Spelling is judged before existence, and by listing the directories instead of
+        # asking the filesystem: on a case-sensitive checkout `Tools/Tool.py` simply does
+        # not exist, so an existence-first check would report "missing" and hide the
+        # one-word fix - and the two platforms would disagree about the same reference.
         mismatch = _case_mismatch(base, parts)
         if mismatch:
             return f"is spelled `{mismatch}` on disk, so a case-sensitive checkout breaks"
+        if not candidate.exists():
+            continue
         return None
     # Every candidate escaped the repository, so no reading of this reference is in scope.
     return "does not exist" if judged else None

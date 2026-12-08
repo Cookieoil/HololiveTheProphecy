@@ -131,6 +131,17 @@ check("a path whose case differs on disk is a problem", len(problems) == 1, str(
 check("...and names the spelling the disk uses, so the message says what to write",
       any("is spelled `tool.py` on disk" in problem for problem in problems), str(problems))
 
+# The verdict above may not come from `candidate.exists()`: that answer is case-insensitive
+# on Windows and case-sensitive on Linux, so on the CI runner `Tools/Tool.py` simply does
+# not exist and the reference would read as "missing" - the same document judged two ways.
+# The scan lists directory entries itself, which is what these two cases pin.
+scan_root = repo("scan", {"Tools/tool.py": "x = 1\n"})
+check("the spelling scan finds the disk name by listing, not by asking the filesystem",
+      doc_links._case_mismatch(scan_root, ("Tools", "Tool.py")) == "tool.py",
+      str(doc_links._case_mismatch(scan_root, ("Tools", "Tool.py"))))
+check("...and stays silent about a name absent in every case, leaving that to existence",
+      doc_links._case_mismatch(scan_root, ("Tools", "gone.py")) == "", "")
+
 # ------------------------------------------------- an escape from the repository
 outside = repo("outside", {"AGENTS.md": "See `../../elsewhere/file.md`.\n"})
 problems, _ = failures_of(outside)
