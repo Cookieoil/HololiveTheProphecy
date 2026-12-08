@@ -14,6 +14,17 @@ const LIBRARY_PREFIX: String = ".agents/"
 ## path-scoped so they cost nothing on a turn that does not touch their paths.
 const CLINE_PREFIX: String = ".cline/"
 const WORKFLOW_DIR: String = "res://.cline/workflows"
+## Slash commands Cline binds itself. A workflow file with one of these names is shadowed by the
+## built-in, which fires instead: `/compact` runs Cline's summariser and the checkpoint the
+## workflow exists for is skipped without a trace.
+const RESERVED_WORKFLOW_NAMES: Array[String] = [
+	"compact",
+	"smol",
+	"newtask",
+	"newrule",
+	"reportbug",
+	"deep-planning",
+]
 const RULE_DIR: String = "res://.cline/rules"
 # Cline's native skill layer: a directory per skill whose only content is the frontmatter that
 # lets a matching prompt trigger it. The procedure itself stays in the library, never here.
@@ -222,6 +233,22 @@ func test_every_slash_command_workflow_is_discoverable() -> void:
 			"%s declares no `description:`, so the menu shows a name and no explanation."
 			% document
 		).is_true()
+
+
+## A workflow named after a Cline built-in never runs: the built-in handler wins the slash
+## command, so the file is dead weight that reads like working procedure.
+func test_no_workflow_is_named_after_a_cline_builtin() -> void:
+	var workflows: PackedStringArray = PackedStringArray()
+	_collect_markdown(WORKFLOW_DIR, workflows)
+	assert_int(workflows.size()).override_failure_message(
+		"no workflow was found under %s, so this case checked nothing." % WORKFLOW_DIR
+	).is_greater(0)
+	for document: String in workflows:
+		var command_name: String = document.get_file().get_basename().to_lower()
+		assert_bool(RESERVED_WORKFLOW_NAMES.has(command_name)).override_failure_message(
+			"%s claims `/%s`, which Cline already binds; the built-in runs and this file never does."
+			% [document, command_name]
+		).is_false()
 
 
 ## A rule without `paths:` is loaded on every turn, which is the cost the `.clinerules` byte

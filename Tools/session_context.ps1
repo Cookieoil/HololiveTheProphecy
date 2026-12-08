@@ -89,7 +89,12 @@ Write-Section 'Task progress (checklist in HANDOFF.md)'
 if (Test-Path -LiteralPath $handoffPath) {
     $open = @()
     $done = 0
+    $inFence = $false
     foreach ($line in (Get-Content -LiteralPath $handoffPath)) {
+        # A fenced block is a snippet to copy, not a record of work: a `- [ ]` inside one is an
+        # example, so adopting it as the next step would invent a task nobody agreed to.
+        if ($line.Trim().StartsWith('```')) { $inFence = -not $inFence; continue }
+        if ($inFence) { continue }
         if ($line -match '^\s*-\s*\[\s\]\s*(.+)$') { $open += $Matches[1].Trim() }
         elseif ($line -match '^\s*-\s*\[[xX]\]\s*(.+)$') { $done++ }
     }
