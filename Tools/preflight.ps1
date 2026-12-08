@@ -11,6 +11,7 @@
 #   pwsh -File Tools/preflight.ps1 -Playtest          # also play the UI with real input
 #   pwsh -File Tools/preflight.ps1 -FontProbe         # also measure text sharpness at 0.9375
 #   pwsh -File Tools/preflight.ps1 -Review            # also review the branch vs origin/main
+#   pwsh -File Tools/preflight.ps1 -Summary           # one line per gate, full log only on failure
 #
 # Exits 0 when every gate is green, 1 otherwise.
 param(
@@ -21,7 +22,8 @@ param(
     [switch]$Snapshots,
     [switch]$Playtest,
     [switch]$FontProbe,
-    [switch]$Review
+    [switch]$Review,
+    [switch]$Summary
 )
 
 $ErrorActionPreference = 'Continue'
@@ -47,6 +49,61 @@ $failed = @()
 # in the summary, never swallowed: a skipped gate is not a passing gate.
 $skipped = @()
 
+# Gate output is evidence, not narration: the same lines are worth reading when the gate
+# fails and are noise when it passes. -Summary captures a gate's stdout/stderr in memory
+# and replays it only on failure, so a green sweep costs one line per gate - which is what
+# keeps an AI session's context window (the expensive resource) out of the engine's logs.
+# Without the switch the child streams straight to the console, exactly as it always has,
+# so the default remains the live, watch-it-happen run. `$script:failed` because the
+# assignment has to land on the run's list, not on a copy local to the helper.
+function Invoke-Gate {
+    param(
+        [string]$Name,
+        [string]$FilePath,
+        [string[]]$Arguments,
+        [string]$PassSuffix = ''
+    )
+    if (-not $Summary) {
+        if ($Arguments.Count -eq 0) {
+            $proc = Start-Process -FilePath $FilePath -NoNewWindow -Wait -PassThru
+        }
+        else {
+            $proc = Start-Process -FilePath $FilePath -ArgumentList $Arguments -NoNewWindow -Wait -PassThru
+        }
+        $exitCode = $proc.ExitCode
+    }
+    else {
+        $psi = [System.Diagnostics.ProcessStartInfo]::new()
+        $psi.FileName = $FilePath
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+        $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+        foreach ($argument in $Arguments) { $psi.ArgumentList.Add([string]$argument) }
+        $child = [System.Diagnostics.Process]::Start($psi)
+        # Both pipes are drained concurrently: reading one to the end first deadlocks as
+        # soon as the unread pipe's buffer fills.
+        $stdoutTask = $child.StandardOutput.ReadToEndAsync()
+        $stderrTask = $child.StandardError.ReadToEndAsync()
+        $child.WaitForExit()
+        $exitCode = $child.ExitCode
+        if ($exitCode -ne 0) {
+            foreach ($block in @($stdoutTask.Result, $stderrTask.Result)) {
+                if ($block -and $block.Trim().Length -gt 0) { Write-Output $block.TrimEnd() }
+            }
+        }
+    }
+    if ($exitCode -ne 0) {
+        Write-Host ('FAILED (exit ' + $exitCode + '): ' + $Name) -ForegroundColor Red
+        $script:failed += $Name
+    }
+    else {
+        Write-Host ('PASSED: ' + $Name + $PassSuffix) -ForegroundColor Green
+    }
+}
+
 # -FixIndex regenerates the symbol index before any gate runs, so a stale index
 # is repaired in the same invocation instead of costing another round trip. It
 # runs first so it also repairs the index that -Fast would otherwise re-check.
@@ -54,14 +111,7 @@ if ($FixIndex) {
     Write-Host ''
     Write-Host '=== Regenerate symbol index (-FixIndex) ===' -ForegroundColor Cyan
     $fixArgs = @('--headless', '--path', '.', '--script', 'res://Tools/gen_code_index.gd')
-    $fix = Start-Process -FilePath $godotExe -ArgumentList $fixArgs -NoNewWindow -Wait -PassThru
-    if ($fix.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $fix.ExitCode + '): Regenerate symbol index') -ForegroundColor Red
-        $failed += 'Regenerate symbol index'
-    }
-    else {
-        Write-Host 'PASSED: Regenerate symbol index' -ForegroundColor Green
-    }
+    Invoke-Gate -Name 'Regenerate symbol index' -FilePath $godotExe -Arguments $fixArgs
 }
 
 # -Fast is the inner loop: the three cheap checks that catch a broken edit
@@ -84,15 +134,7 @@ if ($Fast) {
     foreach ($gate in $fastGates) {
         Write-Host ''
         Write-Host ('=== ' + $gate.Name + ' ===') -ForegroundColor Cyan
-        $a = [string[]]$gate.Args
-        $proc = Start-Process -FilePath $godotExe -ArgumentList $a -NoNewWindow -Wait -PassThru
-        if ($proc.ExitCode -ne 0) {
-            Write-Host ('FAILED (exit ' + $proc.ExitCode + '): ' + $gate.Name) -ForegroundColor Red
-            $failed += $gate.Name
-        }
-        else {
-            Write-Host ('PASSED: ' + $gate.Name) -ForegroundColor Green
-        }
+        Invoke-Gate -Name $gate.Name -FilePath $godotExe -Arguments ([string[]]$gate.Args)
     }
     Write-Host ''
     Write-Host '=== Anti-slop lint ===' -ForegroundColor Cyan
@@ -104,14 +146,7 @@ if ($Fast) {
         $failed += 'Anti-slop lint'
     }
     else {
-        $fastLint = Start-Process -FilePath $fastPython.Source -ArgumentList 'Tools/line_godot_slop.py', '--strict' -NoNewWindow -Wait -PassThru
-        if ($fastLint.ExitCode -ne 0) {
-            Write-Host ('FAILED (exit ' + $fastLint.ExitCode + '): Anti-slop lint') -ForegroundColor Red
-            $failed += 'Anti-slop lint'
-        }
-        else {
-            Write-Host 'PASSED: Anti-slop lint' -ForegroundColor Green
-        }
+        Invoke-Gate -Name 'Anti-slop lint' -FilePath $fastPython.Source -Arguments @('Tools/line_godot_slop.py', '--strict')
     }
     Write-Host ''
     Write-Host '=== Python lint (ruff) ===' -ForegroundColor Cyan
@@ -121,15 +156,7 @@ if ($Fast) {
         $skipped += 'Python lint'
     }
     else {
-        $fastRuffArgs = @('check', 'Tools/', '--config', 'Tools/ruff.toml')
-        $fastRuffRun = Start-Process -FilePath $fastRuff.Source -ArgumentList $fastRuffArgs -NoNewWindow -Wait -PassThru
-        if ($fastRuffRun.ExitCode -ne 0) {
-            Write-Host ('FAILED (exit ' + $fastRuffRun.ExitCode + '): Python lint') -ForegroundColor Red
-            $failed += 'Python lint'
-        }
-        else {
-            Write-Host 'PASSED: Python lint' -ForegroundColor Green
-        }
+        Invoke-Gate -Name 'Python lint' -FilePath $fastRuff.Source -Arguments @('check', 'Tools/', '--config', 'Tools/ruff.toml')
     }
     Write-Host ''
     if ($failed.Count -gt 0) {
@@ -167,16 +194,7 @@ else {
 foreach ($gate in $gates) {
     Write-Host ''
     Write-Host ('=== ' + $gate.Name + ' ===') -ForegroundColor Cyan
-    $a = [string[]]$gate.Args
-    $proc = Start-Process -FilePath $godotExe -ArgumentList $a -NoNewWindow -Wait -PassThru
-    $code = $proc.ExitCode
-    if ($code -ne 0) {
-        Write-Host ('FAILED (exit ' + $code + '): ' + $gate.Name) -ForegroundColor Red
-        $failed += $gate.Name
-    }
-    else {
-        Write-Host ('PASSED: ' + $gate.Name) -ForegroundColor Green
-    }
+    Invoke-Gate -Name $gate.Name -FilePath $godotExe -Arguments ([string[]]$gate.Args)
 }
 
 # Anti-slop lint: banned patterns plus the size / branching / get_parent ratchets.
@@ -195,14 +213,7 @@ if (-not $python) {
     $failed += 'Anti-slop lint'
 }
 else {
-    $lint = Start-Process -FilePath $python.Source -ArgumentList 'Tools/line_godot_slop.py', '--strict' -NoNewWindow -Wait -PassThru
-    if ($lint.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $lint.ExitCode + '): Anti-slop lint') -ForegroundColor Red
-        $failed += 'Anti-slop lint'
-    }
-    else {
-        Write-Host 'PASSED: Anti-slop lint' -ForegroundColor Green
-    }
+    Invoke-Gate -Name 'Anti-slop lint' -FilePath $python.Source -Arguments @('Tools/line_godot_slop.py', '--strict')
 }
 
 # The two Python tools are covered by their own dependency-free suites
@@ -228,15 +239,7 @@ else {
         @{ Name = 'Localization catalogs valid'; Script = 'Tools/validate_localization.py'; Extra = @() }
     )
     foreach ($gate in $localizationGates) {
-        $a = [string[]](@($gate.Script) + $gate.Extra)
-        $proc = Start-Process -FilePath $python.Source -ArgumentList $a -NoNewWindow -Wait -PassThru
-        if ($proc.ExitCode -ne 0) {
-            Write-Host ('FAILED (exit ' + $proc.ExitCode + '): ' + $gate.Name) -ForegroundColor Red
-            $failed += ('Localization (' + $gate.Name + ')')
-        }
-        else {
-            Write-Host ('PASSED: ' + $gate.Name) -ForegroundColor Green
-        }
+        Invoke-Gate -Name $gate.Name -FilePath $python.Source -Arguments ([string[]](@($gate.Script) + $gate.Extra))
     }
 }
 
@@ -262,14 +265,7 @@ else {
         @{ Name = 'Localization validator'; Script = 'Tools/validate_localization_test.py' }
     )
     foreach ($suite in $pythonSuites) {
-        $suites = Start-Process -FilePath $python.Source -ArgumentList $suite.Script -NoNewWindow -Wait -PassThru
-        if ($suites.ExitCode -ne 0) {
-            Write-Host ('FAILED (exit ' + $suites.ExitCode + '): ' + $suite.Name) -ForegroundColor Red
-            $failed += ('Python tooling tests (' + $suite.Name + ')')
-        }
-        else {
-            Write-Host ('PASSED: ' + $suite.Name) -ForegroundColor Green
-        }
+        Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)
     }
 }
 
@@ -288,15 +284,7 @@ if (-not $ruff) {
     $skipped += 'Python lint'
 }
 else {
-    $ruffArgs = @('check', 'Tools/', '--config', 'Tools/ruff.toml')
-    $ruffRun = Start-Process -FilePath $ruff.Source -ArgumentList $ruffArgs -NoNewWindow -Wait -PassThru
-    if ($ruffRun.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $ruffRun.ExitCode + '): Python lint') -ForegroundColor Red
-        $failed += 'Python lint'
-    }
-    else {
-        Write-Host 'PASSED: Python lint' -ForegroundColor Green
-    }
+    Invoke-Gate -Name 'Python lint' -FilePath $ruff.Source -Arguments @('check', 'Tools/', '--config', 'Tools/ruff.toml')
 }
 
 # ruff only runs its `EXE` rules on Unix, so on Windows nothing in the gate above sees the
@@ -356,15 +344,7 @@ if (-not $node) {
     $failed += 'Telemetry ingest tests'
 }
 else {
-    $nodeArgs = @('--test', 'Server/supabase/functions/telemetry-ingest/*.test.ts')
-    $nodeTests = Start-Process -FilePath $node.Source -ArgumentList $nodeArgs -NoNewWindow -Wait -PassThru
-    if ($nodeTests.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $nodeTests.ExitCode + '): Telemetry ingest tests') -ForegroundColor Red
-        $failed += 'Telemetry ingest tests'
-    }
-    else {
-        Write-Host 'PASSED: Telemetry ingest tests' -ForegroundColor Green
-    }
+    Invoke-Gate -Name 'Telemetry ingest tests' -FilePath $node.Source -Arguments @('--test', 'Server/supabase/functions/telemetry-ingest/*.test.ts')
 }
 
 # The edge gateway (Server/gateway/) is the outermost rate-limit layer and is TypeScript
@@ -378,15 +358,7 @@ if (-not $node) {
     $failed += 'Edge gateway tests'
 }
 else {
-    $gatewayArgs = @('--test', 'Server/gateway/*.test.ts')
-    $gatewayTests = Start-Process -FilePath $node.Source -ArgumentList $gatewayArgs -NoNewWindow -Wait -PassThru
-    if ($gatewayTests.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $gatewayTests.ExitCode + '): Edge gateway tests') -ForegroundColor Red
-        $failed += 'Edge gateway tests'
-    }
-    else {
-        Write-Host 'PASSED: Edge gateway tests' -ForegroundColor Green
-    }
+    Invoke-Gate -Name 'Edge gateway tests' -FilePath $node.Source -Arguments @('--test', 'Server/gateway/*.test.ts')
 }
 
 # index.ts is the one file the Node suite cannot import: it owns the
@@ -420,14 +392,7 @@ else {
         'Server/supabase/functions/telemetry-ingest/index.ts',
         'Server/gateway/worker.ts'
     )
-    $denoCheck = Start-Process -FilePath $deno.Source -ArgumentList $denoArgs -NoNewWindow -Wait -PassThru
-    if ($denoCheck.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $denoCheck.ExitCode + '): Deno entrypoint types') -ForegroundColor Red
-        $failed += 'Deno entrypoint types'
-    }
-    else {
-        Write-Host 'PASSED: Deno entrypoint types' -ForegroundColor Green
-    }
+    Invoke-Gate -Name 'Deno entrypoint types' -FilePath $deno.Source -Arguments $denoArgs
 }
 
 # .github/workflows/ is the pipeline that guards main, and a mistake in it is invisible
@@ -455,19 +420,80 @@ else {
     # the YAML and the expression grammar when shellcheck is not on PATH - silently, which
     # is how an `SC2024`-class finding (a redirect that `sudo` never sees) reached CI. The
     # gap is reported as a skip so a trimmed run can never be read as a fully green one.
+    #
+    # The pair has a Windows failure mode with no verdict at all: shellcheck 0.11.0 and the
+    # pinned actionlint stand still on `.github/workflows/deploy_gateway.yml` (reproducible
+    # on the run block that renders wrangler.toml), so the sweep never finished and nothing
+    # was reported. A hang is worse than either answer, so this gate gets a clock; when the
+    # clock runs out the shell half is reported as a SKIP and the YAML/expression half is
+    # still checked, which is what a person can act on. CI runs the same pair on the
+    # platform where it works.
     $shellcheck = Get-Command shellcheck -ErrorAction SilentlyContinue
-    if (-not $shellcheck) {
+    $shellcheckExe = ''
+    if ($shellcheck) { $shellcheckExe = $shellcheck.Source }
+    # scoop installs a shim in `shims\` that re-spawns the real binary; handing actionlint
+    # the real executable keeps one process between the two gates.
+    $shellcheckDir = Split-Path -Parent $shellcheckExe
+    if ($shellcheckExe -and (Split-Path -Leaf $shellcheckDir) -eq 'shims') {
+        $scoopRoot = Split-Path -Parent $shellcheckDir
+        $realShellcheck = Join-Path $scoopRoot 'apps\shellcheck\current\shellcheck.exe'
+        if (Test-Path -LiteralPath $realShellcheck) { $shellcheckExe = $realShellcheck }
+    }
+    if (-not $shellcheckExe) {
         Write-Host 'WARNING: shellcheck not found - the shell embedded in a `run:` block is NOT being checked.' -ForegroundColor Yellow
         Write-Host '         Install with `scoop install shellcheck` to get the answer CI gives.' -ForegroundColor DarkGray
         $skipped += 'Workflow lint (shellcheck)'
     }
-    $actionlintRun = Start-Process -FilePath $actionlint.Source -NoNewWindow -Wait -PassThru
-    if ($actionlintRun.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $actionlintRun.ExitCode + '): Workflow lint') -ForegroundColor Red
+    $lintArguments = @()
+    if ($shellcheckExe) { $lintArguments = @('-shellcheck=' + $shellcheckExe) }
+    $lintStart = [System.Diagnostics.ProcessStartInfo]::new()
+    $lintStart.FileName = $actionlint.Source
+    $lintStart.UseShellExecute = $false
+    $lintStart.CreateNoWindow = $true
+    $lintStart.RedirectStandardOutput = $true
+    $lintStart.RedirectStandardError = $true
+    $lintStart.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    $lintStart.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+    foreach ($argument in $lintArguments) { $lintStart.ArgumentList.Add([string]$argument) }
+    $lint = [System.Diagnostics.Process]::Start($lintStart)
+    $lintOut = $lint.StandardOutput.ReadToEndAsync()
+    $lintErr = $lint.StandardError.ReadToEndAsync()
+    $timedOut = -not $lint.WaitForExit(60000)
+    if ($timedOut) {
+        $lint.Kill($true)
+        $lint.WaitForExit()
+    }
+    if ($timedOut -and $shellcheckExe) {
+        Write-Host 'WARNING: actionlint did not finish with shellcheck; the shell in a `run:` block is NOT checked in this run.' -ForegroundColor Yellow
+        $skipped += 'Workflow lint (shellcheck)'
+        $lintStart.ArgumentList.Add('-shellcheck=')
+        $lint = [System.Diagnostics.Process]::Start($lintStart)
+        $lintOut = $lint.StandardOutput.ReadToEndAsync()
+        $lintErr = $lint.StandardError.ReadToEndAsync()
+        $timedOut = -not $lint.WaitForExit(60000)
+        if ($timedOut) {
+            $lint.Kill($true)
+            $lint.WaitForExit()
+        }
+    }
+    if ($timedOut) {
+        Write-Host 'FAILED: Workflow lint (no verdict in 60s)' -ForegroundColor Red
         $failed += 'Workflow lint'
     }
     else {
-        Write-Host 'PASSED: Workflow lint' -ForegroundColor Green
+        $lintCode = $lint.ExitCode
+        foreach ($block in @($lintOut.Result, $lintErr.Result)) {
+            if ($lintCode -ne 0 -and $block -and $block.Trim().Length -gt 0) {
+                Write-Output $block.TrimEnd()
+            }
+        }
+        if ($lintCode -ne 0) {
+            Write-Host ('FAILED (exit ' + $lintCode + '): Workflow lint') -ForegroundColor Red
+            $failed += 'Workflow lint'
+        }
+        else {
+            Write-Host 'PASSED: Workflow lint' -ForegroundColor Green
+        }
     }
 }
 
@@ -486,15 +512,7 @@ if (-not $gitleaks) {
     $skipped += 'Secret scan'
 }
 else {
-    $gitleaksArgs = @('git', '.', '--no-banner', '--redact')
-    $gitleaksRun = Start-Process -FilePath $gitleaks.Source -ArgumentList $gitleaksArgs -NoNewWindow -Wait -PassThru
-    if ($gitleaksRun.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $gitleaksRun.ExitCode + '): Secret scan') -ForegroundColor Red
-        $failed += 'Secret scan'
-    }
-    else {
-        Write-Host 'PASSED: Secret scan' -ForegroundColor Green
-    }
+    Invoke-Gate -Name 'Secret scan' -FilePath $gitleaks.Source -Arguments @('git', '.', '--no-banner', '--redact')
 }
 
 # The migrations were, until this gate existed, only ever *read*: `create or replace
@@ -532,41 +550,55 @@ else {
         $psqlArgs += @('-U', 'postgres')
         Write-Host '  PGUSER is not set, so psql connects as `postgres`. Set PGUSER to use another role.' -ForegroundColor DarkGray
     }
-    $migrationOk = $true
-    & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("drop database if exists $scratchDb with (force)")
-    if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-    if ($migrationOk) {
-        & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("create database $scratchDb")
-        if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-    }
-    # The three API roles a hosted project already has; Server/supabase/tests/supabase_roles.sql
-    # says why they have to exist *before* the chain. Migrations 008-022 state their privilege
-    # boundary behind `if exists (select 1 from pg_roles ...)` guards, so without these the whole
-    # boundary is a no-op here and this gate could never see it - which is how 018's missing
-    # `service_role` grant reached production. Idempotent: an existing role (a local
-    # `supabase start` cluster, say) is noticed and left exactly as it is, and nothing is dropped.
-    if ($migrationOk) {
-        & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' 'Server/supabase/tests/supabase_roles.sql'
-        if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-    }
-
-    if ($migrationOk) {
-        foreach ($migration in (Get-ChildItem -LiteralPath 'Server/supabase/migrations' -Filter '*.sql' | Sort-Object Name)) {
-            Write-Host ('  applying ' + $migration.Name) -ForegroundColor DarkGray
-            & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' $migration.FullName
-            if ($LASTEXITCODE -ne 0) { $migrationOk = $false; break }
+    # A stopped local server is an environment gap exactly like a missing `psql`, and CI runs
+    # this gate on every pull request. Probing first means the summary says SKIPPED - loudly,
+    # with libpq's own reason - instead of painting the whole sweep red for a service the
+    # machine simply is not running, which is how a real migration break gets ignored.
+    $probeOutput = & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' 'select 1' 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host 'SKIPPED: no PostgreSQL server answered; CI runs this gate on every pull request.' -ForegroundColor Yellow
+        foreach ($probeLine in ($probeOutput.Trim() -split "\r?\n")) {
+            if ($probeLine.Trim().Length -gt 0) { Write-Host ('  ' + $probeLine.Trim()) -ForegroundColor DarkGray }
         }
-    }
-    if ($migrationOk) {
-        & $psql.Source @psqlArgs '-d' $scratchDb '-f' 'Server/supabase/tests/migrations_test.sql'
-        if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-    }
-    if ($migrationOk) {
-        Write-Host 'PASSED: Migration parity' -ForegroundColor Green
+        $skipped += 'Migration parity'
     }
     else {
-        Write-Host 'FAILED: Migration parity' -ForegroundColor Red
-        $failed += 'Migration parity'
+        $migrationOk = $true
+        & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("drop database if exists $scratchDb with (force)")
+        if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+        if ($migrationOk) {
+            & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("create database $scratchDb")
+            if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+        }
+        # The three API roles a hosted project already has; Server/supabase/tests/supabase_roles.sql
+        # says why they have to exist *before* the chain. Migrations 008-022 state their privilege
+        # boundary behind `if exists (select 1 from pg_roles ...)` guards, so without these the whole
+        # boundary is a no-op here and this gate could never see it - which is how 018's missing
+        # `service_role` grant reached production. Idempotent: an existing role (a local
+        # `supabase start` cluster, say) is noticed and left exactly as it is, and nothing is dropped.
+        if ($migrationOk) {
+            & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' 'Server/supabase/tests/supabase_roles.sql'
+            if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+        }
+
+        if ($migrationOk) {
+            foreach ($migration in (Get-ChildItem -LiteralPath 'Server/supabase/migrations' -Filter '*.sql' | Sort-Object Name)) {
+                Write-Host ('  applying ' + $migration.Name) -ForegroundColor DarkGray
+                & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' $migration.FullName
+                if ($LASTEXITCODE -ne 0) { $migrationOk = $false; break }
+            }
+        }
+        if ($migrationOk) {
+            & $psql.Source @psqlArgs '-d' $scratchDb '-f' 'Server/supabase/tests/migrations_test.sql'
+            if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+        }
+        if ($migrationOk) {
+            Write-Host 'PASSED: Migration parity' -ForegroundColor Green
+        }
+        else {
+            Write-Host 'FAILED: Migration parity' -ForegroundColor Red
+            $failed += 'Migration parity'
+        }
     }
 }
 
@@ -579,14 +611,7 @@ if ($Snapshots) {
     Write-Host ''
     Write-Host '=== UI snapshots (rendered) ===' -ForegroundColor Cyan
     $snapArgs = @('--audio-driver', 'Dummy', '--position', '-4000,-4000', '--fixed-fps', '60', '--path', '.', 'res://Tools/snapshot_runner.tscn')
-    $snap = Start-Process -FilePath $godotExe -ArgumentList $snapArgs -NoNewWindow -Wait -PassThru
-    if ($snap.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $snap.ExitCode + '): UI snapshots') -ForegroundColor Red
-        $failed += 'UI snapshots'
-    }
-    else {
-        Write-Host 'PASSED: UI snapshots (reports/ui-snapshots/)' -ForegroundColor Green
-    }
+    Invoke-Gate -Name 'UI snapshots' -FilePath $godotExe -Arguments $snapArgs -PassSuffix ' (reports/ui-snapshots/)'
 }
 
 # -Playtest is the one gate that can see an *interaction* bug: it opens the real battle
@@ -601,14 +626,7 @@ if ($Playtest) {
     Write-Host ''
     Write-Host '=== UI playtest (real input) ===' -ForegroundColor Cyan
     $playArgs = @('--audio-driver', 'Dummy', '--position', '-4000,-4000', '--fixed-fps', '60', '--path', '.', 'res://Tools/playtest_runner.tscn')
-    $play = Start-Process -FilePath $godotExe -ArgumentList $playArgs -NoNewWindow -Wait -PassThru
-    if ($play.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $play.ExitCode + '): UI playtest') -ForegroundColor Red
-        $failed += 'UI playtest'
-    }
-    else {
-        Write-Host 'PASSED: UI playtest (reports/ui-playtest/)' -ForegroundColor Green
-    }
+    Invoke-Gate -Name 'UI playtest' -FilePath $godotExe -Arguments $playArgs -PassSuffix ' (reports/ui-playtest/)'
 }
 
 # -FontProbe measures text sharpness where it goes wrong: a 1280-wide design canvas on a
@@ -621,14 +639,7 @@ if ($FontProbe) {
     Write-Host ''
     Write-Host '=== Font sharpness (rendered) ===' -ForegroundColor Cyan
     $probeArgs = @('--audio-driver', 'Dummy', '--position', '-4000,-4000', '--fixed-fps', '60', '--path', '.', 'res://Tools/font_probe.tscn', '--', '--gate')
-    $probe = Start-Process -FilePath $godotExe -ArgumentList $probeArgs -NoNewWindow -Wait -PassThru
-    if ($probe.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $probe.ExitCode + '): Font sharpness') -ForegroundColor Red
-        $failed += 'Font sharpness'
-    }
-    else {
-        Write-Host 'PASSED: Font sharpness (reports/font-probe/)' -ForegroundColor Green
-    }
+    Invoke-Gate -Name 'Font sharpness' -FilePath $godotExe -Arguments $probeArgs -PassSuffix ' (reports/font-probe/)'
 }
 
 # -Review is the optional second-pass diff review. It is deliberately not one of the
@@ -638,17 +649,7 @@ if ($Review) {
     Write-Host ''
     Write-Host '=== Second-pass review (-Review) ===' -ForegroundColor Cyan
     $reviewArgs = @('--headless', '--path', '.', '--script', 'res://Tools/review_diff.gd', '--', '--base', 'origin/main', '--strict')
-    # The process handle must not be named `$review`: PowerShell variables are
-    # case-insensitive, so `$review` is the `-Review` switch itself, and assigning a
-    # Process to a SwitchParameter throws before the exit code can be read.
-    $reviewRun = Start-Process -FilePath $godotExe -ArgumentList $reviewArgs -NoNewWindow -Wait -PassThru
-    if ($reviewRun.ExitCode -ne 0) {
-        Write-Host ('FAILED (exit ' + $reviewRun.ExitCode + '): Second-pass review') -ForegroundColor Red
-        $failed += 'Second-pass review'
-    }
-    else {
-        Write-Host 'PASSED: Second-pass review' -ForegroundColor Green
-    }
+    Invoke-Gate -Name 'Second-pass review' -FilePath $godotExe -Arguments $reviewArgs
 }
 
 Write-Host ''

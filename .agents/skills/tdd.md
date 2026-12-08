@@ -35,4 +35,5 @@ good test is; every cycle below consults it.
 - If the only available seam is too shallow to reproduce the real bug, that is itself a
   finding — note it and flag it for `improve-architecture`, do not write false-confidence
   coverage.
-- Run the suite with `godot --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest -c --ignoreHeadlessMode`.
+- Run one suite while the loop is red: `pwsh -File Tools/run_test.ps1 -Suite <name>` (the
+  whole sweep is `-All`, which is gate 4 and belongs before a commit, not in the loop).

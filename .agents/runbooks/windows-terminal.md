@@ -102,6 +102,21 @@ nothing about the shell — silently. That is the half CI fails on: an `SC2024`-
 now prints the missing half as a `SKIPPED` line, so a trimmed run cannot be read as a fully
 green one, but installing `shellcheck` is what actually closes the gap.
 
+### `actionlint` can hang on Windows with `shellcheck` installed
+
+`actionlint` feeds each embedded `run:` script to `shellcheck` and waits for it. With
+`shellcheck 0.11.0` and the pinned `actionlint 1.7.12`, `.github/workflows/deploy_gateway.yml`
+never returns: the workflow-lint gate sat with no output instead of reporting, and the whole
+sweep looked stuck. It is one file, not the pair — the other workflows answer in under a
+second, and `actionlint '-shellcheck='` (the empty value turns the integration off) answers in
+0.1 s, which is also the way to check the YAML and the expressions by hand.
+
+`Tools/preflight.ps1` therefore gives that gate a 60-second clock: on a timeout it prints a
+warning, reports `Workflow lint (shellcheck)` as a **skipped** half, and re-runs with
+`-shellcheck=` so the YAML and the expression grammar are still checked. A skipped half is
+never silent, and CI runs the same pair on Linux where it works. If a workflow-lint gate
+ever hangs again, this pair is the reason.
+
 `ruff` only runs its `EXE` rules on Unix, so on Windows nothing sees a `Tools/*.py` whose
 `#!` line git stores as `100644` — a permission error on any Unix checkout, and invisible
 here. `Tools/preflight.ps1` re-checks that pair straight out of `git ls-files -s`, which
