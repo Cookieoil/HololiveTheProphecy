@@ -21,6 +21,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | write or fix a test | [`standards/testing.md`](standards/testing.md) |
 | prove a change works the way a player meets it, then keep the proof | [`skills/verify.md`](skills/verify.md) |
 | run a repeatable workflow (grill, tdd, diagnose, retro…) | [`skills/`](skills/README.md) |
+| end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
 
 ## Layout
 
@@ -30,6 +31,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 - `standards/` — the judgement calls a reviewer applies (they are read during review, not
   during implementation).
 - `skills/` — small, composable workflows an agent follows on demand.
+- `templates/` — copyable shapes (a feature checklist) the skills point at, not read on their own.
 
 ## Keeping this honest
 

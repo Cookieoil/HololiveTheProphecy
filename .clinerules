@@ -67,6 +67,8 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
 ## Workflows
 When a task has real design branches, a hard bug, or a test-first build, use a skill from
 `.agents/skills/` (grill-with-docs, tdd, diagnose, code-review, verify, improve-architecture,
-retro) rather than improvising. Touching a player-facing screen starts at
+retro, handoff) rather than improvising. A long session starts and ends with `handoff`, so the
+next one resumes from `.agents/HANDOFF.md` instead of re-deriving. Touching a player-facing
+screen starts at
 `.agents/feature-map.md`: it turns the player's words into the owning script, the playtest
 targets and the proof that already exists, and `.agents/skills/verify.md` turns that into a run.

@@ -49,4 +49,15 @@ if command -v ruff >/dev/null 2>&1; then
     fi
 fi
 
+# 5. Secret scan of what is actually staged - a key pasted into a fixture is a live
+# credential the moment it is committed, and git history then keeps it. `git --staged`
+# is the modern form (v8.19+ removed `gitleaks protect`). Only when gitleaks is
+# installed: a missing local tool is CI's job (gate 9), not a block here.
+if command -v gitleaks >/dev/null 2>&1; then
+    if ! gitleaks git --staged --no-banner --redact >/dev/null 2>&1; then
+        echo "pre-commit: gitleaks found a secret in the staged changes. Run: gitleaks git --staged --no-banner --redact" >&2
+        fail=1
+    fi
+fi
+
 exit $fail
