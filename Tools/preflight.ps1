@@ -370,7 +370,12 @@ else {
         # The doc-rot gate reads prose, so its two failure modes are silent: too eager
         # turns a green repository red, too lax reports "0 problems" over a document that
         # names a file nobody can open. Both directions are pinned here.
-        @{ Name = 'Doc link rules'; Script = 'Tools/doc_links_test.py' }
+        @{ Name = 'Doc link rules'; Script = 'Tools/doc_links_test.py' },
+        # The session ledger's checklist section is what stops a compaction from promoting
+        # an open `- [ ]` line to done, so the parser is pinned against handoffs the suite
+        # writes itself, fenced example boxes included. It shells out to `pwsh`; on a
+        # machine without PowerShell it reports a skip rather than a false pass.
+        @{ Name = 'Session ledger checklist'; Script = 'Tools/session_context_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)

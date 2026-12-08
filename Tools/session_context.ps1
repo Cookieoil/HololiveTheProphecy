@@ -4,7 +4,9 @@
 # the last five commits, the verdicts of the last gate sweep (reports/last_gate_summary.txt,
 # written by Tools/preflight.ps1) and - when one exists - the structured handoff the
 # previous session left behind (HANDOFF.md at the repo root, written by the `handoff`
-# skill and gitignored on purpose, because it is ephemeral state rather than source).
+# skill and gitignored on purpose, because it is ephemeral state rather than source),
+# plus the feature-checklist progress parsed out of that handoff: an open `- [ ]` line
+# is work the next turn still owes, and a summary must not promote it to done.
 #
 # The point is to replace five ad-hoc calls (git branch, git status, git log,
 # read notes, grep for where I was) with one bounded read, so a new session boots
@@ -77,8 +79,45 @@ else {
     Write-Output 'the verdicts appear here, so the next session reads them instead of re-running.'
 }
 
-Write-Section 'Handoff (HANDOFF.md)'
 $handoffPath = Join-Path $root 'HANDOFF.md'
+
+Write-Section 'Task progress (checklist in HANDOFF.md)'
+# The feature checklist (`.agents/templates/feature_checklist.md`) is the one part of the note a
+# summary must never promote: a `- [ ]` line is work the next turn still owes. Printing the open
+# count and the first open item ahead of the note itself lets a resumed session start at the next
+# unchecked line, and lets a compaction see that "done" is measured one criterion at a time.
+if (Test-Path -LiteralPath $handoffPath) {
+    $open = @()
+    $done = 0
+    $inFence = $false
+    foreach ($line in (Get-Content -LiteralPath $handoffPath)) {
+        # A fenced block is a snippet to copy, not a record of work: a `- [ ]` inside one is an
+        # example, so adopting it as the next step would invent a task nobody agreed to.
+        if ($line.Trim().StartsWith('```')) { $inFence = -not $inFence; continue }
+        if ($inFence) { continue }
+        if ($line -match '^\s*-\s*\[\s\]\s*(.+)$') { $open += $Matches[1].Trim() }
+        elseif ($line -match '^\s*-\s*\[[xX]\]\s*(.+)$') { $done++ }
+    }
+    $total = $done + $open.Count
+    if ($total -eq 0) {
+        Write-Output 'No checklist in HANDOFF.md. A multi-session feature adds the block from'
+        Write-Output '.agents/templates/feature_checklist.md so "done" is one line at a time.'
+    }
+    else {
+        Write-Output ('{0}/{1} criteria met, {2} open.' -f $done, $total, $open.Count)
+        if ($open.Count -gt 0) {
+            Write-Output ('Next unchecked: ' + $open[0])
+        }
+        else {
+            Write-Output 'Every criterion is checked; re-run each Check command before calling it done.'
+        }
+    }
+}
+else {
+    Write-Output 'No handoff yet, so no checklist. See the handoff skill before a long session.'
+}
+
+Write-Section 'Handoff (HANDOFF.md)'
 if (Test-Path -LiteralPath $handoffPath) {
     Get-Content -LiteralPath $handoffPath
 }
