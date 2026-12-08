@@ -14,11 +14,14 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | --- | --- |
 | name a domain concept (a mechanic, a module, a test) | [`../GLOSSARY.md`](../GLOSSARY.md) |
 | wonder *why* the code is shaped this way | [`adr/`](adr/README.md) |
+| touch a player-facing screen, or turn "fix the sidebar" into a node and a test | [`feature-map.md`](feature-map.md) |
 | change UI or a shader and need visual / interaction proof | [`runbooks/ui-proof.md`](runbooks/ui-proof.md) |
 | run a command from a shell | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) |
 | review a diff before pushing | [`standards/review.md`](standards/review.md) |
 | write or fix a test | [`standards/testing.md`](standards/testing.md) |
+| prove a change works the way a player meets it, then keep the proof | [`skills/verify.md`](skills/verify.md) |
 | run a repeatable workflow (grill, tdd, diagnose, retro…) | [`skills/`](skills/README.md) |
+| end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
 
 ## Layout
 
@@ -28,6 +31,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 - `standards/` — the judgement calls a reviewer applies (they are read during review, not
   during implementation).
 - `skills/` — small, composable workflows an agent follows on demand.
+- `templates/` — copyable shapes (a feature checklist) the skills point at, not read on their own.
 
 ## Keeping this honest
 

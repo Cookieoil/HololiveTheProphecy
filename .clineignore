@@ -19,6 +19,11 @@ reports/
 Trash/
 *.xlsx
 
+# Dependency and export scratch: reinstalled / regenerated, never source to read
+.venv/
+node_modules/
+SpineSource/
+
 # --- Binary Assets (Huge token wasters) ---
 # AI cannot read the pixel data of images or audio anyway
 *.png

@@ -4,12 +4,13 @@ extends SceneTree
 ## Parses every first-party GDScript source and writes the navigation set that
 ## replaces reading the sources:
 ##
-##   Docs/CODEBASE_MAP.md   slim overview (scripts, tests, EventBus, scenes, data)
+##   Docs/CODEBASE_MAP.md   slim overview: subsystems plus links to the tables below
+##   Docs/SCRIPTS.md · SIGNALS.md · SCENES.md · DATA_SHAPES.md   those four tables
 ##   Docs/symbols.tsv       flat symbol -> location table, one line per symbol
 ##   Docs/map/<file>.md     one detail page per script and per scene
 ##
-## The overview stays small on purpose: it is the file a reader (or an agent)
-## opens first, and the per-script detail lives in its own page so that reading
+## The overview stays tiny on purpose: it is the file a reader (or an agent) opens
+## first, and the detail lives in sibling files and per-script pages, so reading
 ## one script's API never costs the whole codebase.
 ##
 ## res://addons/, res://Trash/, res://bin/, res://reports/ and res://.godot/ are
@@ -30,8 +31,7 @@ extends SceneTree
 ## All parsing lives in Tools/CodeIndexParser.gd (pure, unit tested by
 ## GDTest/CodeIndexTest.gd); this file only collects files, renders and writes.
 ##
-## Exit code 0 = artifacts written (or already up to date), 1 = write failure,
-## stale artifact or missing source.
+## Exit code 0 = artifacts written (or up to date), 1 = write failure or a stale artifact.
 
 #region Constants
 const ROOT_DIR: String = "res://"
@@ -41,6 +41,15 @@ const DEFAULT_DOCS_DIR: String = "res://Docs"
 const MAP_FILE_NAME: String = "CODEBASE_MAP.md"
 const SYMBOLS_FILE_NAME: String = "symbols.tsv"
 const MAP_DIR_NAME: String = "map"
+## Sibling tables the slim overview links to, so no single cold-start read carries them.
+const SCRIPTS_FILE_NAME: String = "SCRIPTS.md"
+const SIGNALS_FILE_NAME: String = "SIGNALS.md"
+const SCENES_FILE_NAME: String = "SCENES.md"
+const DATA_FILE_NAME: String = "DATA_SHAPES.md"
+## The non-page artifacts: the overview, symbols, and the four sibling tables. Page
+## count is `artifacts.size() - OVERVIEW_ARTIFACT_COUNT`.
+const OVERVIEW_ARTIFACT_COUNT: int = 6
+const GENERATED_NOTICE: String = "<!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd from the first-party sources. -->"
 const EVENT_BUS_PATH: String = "res://Managers/EventBus.gd"
 const DATA_JSON_DIR: String = "res://Data/json"
 const GENERATE_COMMAND: String = "godot --headless --path . --script res://Tools/gen_code_index.gd"
@@ -135,7 +144,11 @@ func _build_artifacts(global_signals: Array[Dictionary], scenes: Array[Dictionar
 	for scene: Dictionary in scenes:
 		artifacts[_scene_page_path(CodeIndexParser.dict_string(scene, "path"))] = _render_scene_page(scene)
 	artifacts[_symbols_path()] = _render_symbols()
-	artifacts[_map_path()] = _render_map(global_signals, scenes, data_files)
+	artifacts[_docs_dir + "/" + SCRIPTS_FILE_NAME] = _render_scripts()
+	artifacts[_docs_dir + "/" + SIGNALS_FILE_NAME] = _render_signals(global_signals)
+	artifacts[_docs_dir + "/" + SCENES_FILE_NAME] = _render_scenes(scenes)
+	artifacts[_docs_dir + "/" + DATA_FILE_NAME] = _render_data(data_files)
+	artifacts[_map_path()] = _render_map(scenes, data_files)
 	return artifacts
 
 
@@ -223,7 +236,7 @@ func _report_staleness(artifacts: Dictionary) -> int:
 			artifacts.size(),
 			CodeIndexParser.repo_path(_map_path()),
 			CodeIndexParser.repo_path(_symbols_path()),
-			artifacts.size() - 2,
+			artifacts.size() - OVERVIEW_ARTIFACT_COUNT,
 		])
 		return 0
 	var in_ci: bool = OS.get_environment(ENV_GITHUB_ACTIONS) == "true"
@@ -249,7 +262,7 @@ func _write_artifacts(artifacts: Dictionary) -> int:
 	print("[code-index] wrote %s, %s and %d page(s) for %d script(s) and %d scene(s)" % [
 		CodeIndexParser.repo_path(_map_path()),
 		CodeIndexParser.repo_path(_symbols_path()),
-		artifacts.size() - 2,
+		artifacts.size() - OVERVIEW_ARTIFACT_COUNT,
 		_infos.size(),
 		_scene_paths.size(),
 	])
@@ -469,30 +482,28 @@ func _collect_data_files() -> Array[Dictionary]:
 		result.append(CodeIndexParser.parse_data_file(res_path, _normalized_text(res_path)))
 	return result
 
-func _render_map(global_signals: Array[Dictionary], scenes: Array[Dictionary], data_files: Array[Dictionary]) -> String:
+func _render_map(scenes: Array[Dictionary], data_files: Array[Dictionary]) -> String:
 	var out: PackedStringArray = PackedStringArray()
 	out.append("# Codebase Map — Hololive: The Prophecy")
 	out.append("")
-	out.append("<!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd from the first-party sources. -->")
+	out.append(GENERATED_NOTICE)
 	out.append("")
 	out.append("```powershell")
 	out.append(GENERATE_COMMAND + "       # regenerate")
 	out.append("godot --headless --path . --script res://Tools/check_navigation.gd  # staleness gate")
 	out.append("```")
 	out.append("")
-	out.append("## How to use this map (overview here, details in their own page)")
+	out.append("The overview is deliberately small. Each table it needs is its own generated file:")
 	out.append("")
-	out.append("- **Detail:** section 1 lists every game script and section 2 every test - `class_name`, size, role, and a link to a page with the API and line numbers (sections 4's scenes get their node tree).")
+	out.append("- **Scripts & tests** — [SCRIPTS.md](SCRIPTS.md): every game script and test, `class_name`, size and role, with a link to its API page.")
+	out.append("- **Global signals** — [SIGNALS.md](SIGNALS.md): every EventBus signal with who emits and listens.")
+	out.append("- **Scenes** — [SCENES.md](SCENES.md): every scene's root, node count and root script.")
+	out.append("- **Game data** — [DATA_SHAPES.md](DATA_SHAPES.md): each JSON file's shape, entry count and keys, so the file rarely has to be opened.")
 	out.append("- **Find a symbol:** `rg -n '^get_effective_value\\t' Docs/symbols.tsv` returns `path:start-end`; drop the `^name\\t` anchor to search loosely.")
-	out.append("- **Impact of a change:** the `Uses` / `Used by` lines on a script's page, and the emit/listen table in section 3.")
-	out.append("- **Balancing:** section 5 lists each JSON file's shape, entry count and keys, so the file rarely has to be opened.")
+	out.append("- **Impact of a change:** the `Uses` / `Used by` lines on a script's page, and the SIGNALS.md emit/listen table.")
 	out.append("- **Measure it:** `check_navigation.gd -- --benchmark` prints what each recipe above costs to read.")
 	out.append("")
-	_append_script_table(out, "## 1. Game scripts at a glance", _game_infos())
-	_append_script_table(out, "## 2. Tests at a glance", _test_infos())
-	_append_signal_table(out, global_signals)
-	_append_scene_table(out, scenes)
-	_append_data_table(out, data_files)
+	_append_subsystem_table(out)
 	out.append("---")
 	out.append("")
 	out.append("Indexed %d script(s) (%d game, %d test), %d scene(s), %d data file(s)." % [
@@ -502,6 +513,89 @@ func _render_map(global_signals: Array[Dictionary], scenes: Array[Dictionary], d
 		scenes.size(),
 		data_files.size(),
 	])
+	return "\n".join(out) + "\n"
+
+
+func _append_subsystem_table(out: PackedStringArray) -> void:
+	out.append("## Subsystems (scripts per area)")
+	out.append("")
+	out.append("| Area | scripts | role |")
+	out.append("| --- | --- | --- |")
+	for area: Dictionary in _subsystem_rows():
+		out.append("| `%s` | %d | %s |" % [
+			CodeIndexParser.dict_string(area, "area"),
+			CodeIndexParser.dict_int(area, "count"),
+			CodeIndexParser.dict_string(area, "role"),
+		])
+	out.append("")
+
+
+func _subsystem_rows() -> Array[Dictionary]:
+	var areas: Array[String] = ["Core", "Managers", "Scenes", "Skills", "Tools", "GDTest"]
+	var roles: Dictionary = {
+		"Core": "game loops and base classes (the GameUI contract), pure so they test headlessly",
+		"Managers": "global managers (EventBus, GameManager) plus ColorUtils",
+		"Scenes": "all UI, one level deep (BattleScene, BattleUnit, Cards, HUD, Textures)",
+		"Skills": "skill and effect logic",
+		"Tools": "editor and CI tooling (validator, simulator, index generator, playtest driver)",
+		"GDTest": "gdUnit4 suites (the tests)",
+	}
+	var rows: Array[Dictionary] = []
+	for area: String in areas:
+		var count: int = 0
+		for info: Dictionary in _infos:
+			if _area_of(CodeIndexParser.dict_string(info, "path")) == area:
+				count += 1
+		rows.append({"area": area, "count": count, "role": CodeIndexParser.dict_string(roles, area)})
+	return rows
+
+
+func _area_of(path_value: String) -> String:
+	var slash: int = path_value.find("/")
+	return path_value.substr(0, slash) if slash > 0 else path_value
+
+
+func _render_scripts() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	out.append(GENERATED_NOTICE)
+	out.append("# Scripts & tests — Hololive: The Prophecy")
+	out.append("")
+	out.append("[back to the codebase map](CODEBASE_MAP.md)")
+	out.append("")
+	_append_script_table(out, "## Game scripts at a glance", _game_infos())
+	_append_script_table(out, "## Tests at a glance", _test_infos())
+	return "\n".join(out) + "\n"
+
+
+func _render_signals(global_signals: Array[Dictionary]) -> String:
+	var out: PackedStringArray = PackedStringArray()
+	out.append(GENERATED_NOTICE)
+	out.append("# Global signals — Managers/EventBus.gd")
+	out.append("")
+	out.append("[back to the codebase map](CODEBASE_MAP.md)")
+	_append_signal_table(out, "## Every EventBus signal", global_signals)
+	return "\n".join(out) + "\n"
+
+
+func _render_scenes(scenes: Array[Dictionary]) -> String:
+	var out: PackedStringArray = PackedStringArray()
+	out.append(GENERATED_NOTICE)
+	out.append("# Scenes — Hololive: The Prophecy")
+	out.append("")
+	out.append("[back to the codebase map](CODEBASE_MAP.md)")
+	out.append("")
+	out.append("Node trees live on each scene's page.")
+	_append_scene_table(out, "## Every scene", scenes)
+	return "\n".join(out) + "\n"
+
+
+func _render_data(data_files: Array[Dictionary]) -> String:
+	var out: PackedStringArray = PackedStringArray()
+	out.append(GENERATED_NOTICE)
+	out.append("# Game data shapes — Data/json")
+	out.append("")
+	out.append("[back to the codebase map](CODEBASE_MAP.md)")
+	_append_data_table(out, "## Every JSON file", data_files)
 	return "\n".join(out) + "\n"
 
 
@@ -731,8 +825,8 @@ func _append_section(out: PackedStringArray, title: String, parts: PackedStringA
 
 
 
-func _append_signal_table(out: PackedStringArray, global_signals: Array[Dictionary]) -> void:
-	out.append("## 3. Global signals (Managers/EventBus.gd)")
+func _append_signal_table(out: PackedStringArray, title: String, global_signals: Array[Dictionary]) -> void:
+	out.append(title)
 	out.append("")
 	if global_signals.is_empty():
 		out.append("No EventBus signals indexed.")
@@ -750,10 +844,8 @@ func _append_signal_table(out: PackedStringArray, global_signals: Array[Dictiona
 	out.append("")
 
 
-func _append_scene_table(out: PackedStringArray, scenes: Array[Dictionary]) -> void:
-	out.append("## 4. Scenes (%d)" % [scenes.size()])
-	out.append("")
-	out.append("Node trees live on each scene's page.")
+func _append_scene_table(out: PackedStringArray, title: String, scenes: Array[Dictionary]) -> void:
+	out.append("%s (%d)" % [title, scenes.size()])
 	out.append("")
 	out.append("| scene | root | nodes | script |")
 	out.append("| --- | --- | --- | --- |")
@@ -774,8 +866,8 @@ func _append_scene_table(out: PackedStringArray, scenes: Array[Dictionary]) -> v
 	out.append("")
 
 
-func _append_data_table(out: PackedStringArray, data_files: Array[Dictionary]) -> void:
-	out.append("## 5. Game data (Data/json)")
+func _append_data_table(out: PackedStringArray, title: String, data_files: Array[Dictionary]) -> void:
+	out.append(title)
 	out.append("")
 	out.append("| file | shape | entries | per-entry keys |")
 	out.append("| --- | --- | --- | --- |")

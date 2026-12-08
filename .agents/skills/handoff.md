@@ -1,0 +1,59 @@
+# Skill — handoff
+
+**Use when** a session is ending (or its context is about to be compacted) and the next
+session must pick up without re-deriving what this one learned — or when you are *starting* a
+session and need to orient in one read instead of five greps.
+
+The artifact is `HANDOFF.md` at the repo root: gitignored session state the agent can still read
+(unlike `reports/`, which `.clineignore` hides), rewritten every session so it is the current
+state and never a log. `Tools/session_context.ps1` prints it alongside the branch, the working
+tree and the last five commits.
+
+## Write the handoff (end of a session)
+
+1. Run `pwsh -File Tools/session_context.ps1` and copy the branch and short HEAD into the note.
+2. Fill the template below in its fixed sections. Every line is one decision, one command that
+   passed, or one dead end — verbose prose is a tax the next session pays on its first turn.
+3. Do not mark anything "done" you have not seen pass. A green claim with no command behind it
+   is the exact failure this artifact exists to prevent.
+4. Overwrite the file. History belongs in git, not in a note that grows a screen at a time.
+
+## Resume from the handoff (start of a session)
+
+1. Run `pwsh -File Tools/session_context.ps1` and read the branch, the tree and the note.
+2. Re-run the command the note lists under **Verified** to confirm the state still holds — a
+   test that passed yesterday can fail after a rebase, and trusting it silently hides the drift.
+3. Start at **Next step**, not at the top of the task. If the note is missing or stale, say so
+   before exploring, so the divergence is visible rather than rediscovered.
+
+## Template
+
+```markdown
+# Handoff
+- Branch / commit: <branch> @ <short-sha>
+- Goal: <one sentence: what "done" means>
+
+## Verified (ran and passed)
+- `<exact command>` — <what it proved>
+
+## In progress
+- <file>:<symbol> — <what is half-done, and what is left>
+
+## Next step
+- <the single next concrete action: file plus edit>
+
+## Dead ends (do not retry)
+- <approach tried> — <why it failed>
+
+## Open questions / assumptions
+- <what a reviewer must decide, or what you assumed>
+```
+
+## Reference
+
+- A feature that spans several sessions also gets a checklist, so scope cannot quietly grow and
+  "done" is measured one criterion at a time: see
+  [`../templates/feature_checklist.md`](../templates/feature_checklist.md).
+- Automatic compaction keeps the conversation flowing but drops the branch name, the exact
+  failing command and the "do not retry" list; this note is what survives the reset.
+- Keep it to a screen. A handoff nobody reads is a handoff nobody wrote.

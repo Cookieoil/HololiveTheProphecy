@@ -209,31 +209,12 @@ func restore_defaults() -> void:
 	refresh()
 
 
-## Re-applies the display contract to the window as it is now, rather than to the record as
-## it was written.
-##
-## Called by the keeper when the player drags the window onto another monitor, and by the
-## debug tools after they move it. Only what is actually wrong is corrected: the monitor the
-## window is really on is adopted into the record, a window that no longer fits its monitor is
-## cut down to fit, and the canvas contract is written again so the text rasterises for the
-## surface it has landed on - the letterbox mode, the UI scale and the atlas density, all
-## re-derived for the scale the window came out at. A window that still fits where the player
-## put it is left there.
-##
-## Cheap and idempotent - writing a value the window already has raises no notification - so
-## the keeper can call it on every burst without starting another one. The first resync after
-## this binding wrote the window itself is spent rather than applied: the notification that
-## arrives a frame later is the echo of our own call, not the player moving the window, and
-## re-applying it would size the window a second time while the OS is still finishing the first.
-##
-## A fullscreen window keeps the monitor's size: only the canvas contract is re-applied while it
-## covers the screen, because cutting it down to the usable rect would fight the mode it is
-## meant to be in.
-##
-## The frame the OS finishes the write on is also the first one the new surface's scale can be
-## read from, so the echo re-derives the canvas contract even though it leaves the placement
-## alone: otherwise the atlas and the letterbox keep the scale of the monitor the window came
-## from until something else asks for a resync.
+## Re-applies the display contract to the window as it is now (not as the record was written):
+## adopts the monitor it is really on, cuts a window that no longer fits down to fit, and
+## re-derives the canvas contract (letterbox, UI scale, atlas density) for the surface it landed
+## on. A window that still fits is left where the player put it; fullscreen keeps the monitor's
+## size. Idempotent, so the keeper may call it every burst; the first call after this binding
+## wrote the window is spent (it is the echo of our own write, not a move).
 func resync() -> void:
 	if _applying or _scratch_records or window_backend == null:
 		return

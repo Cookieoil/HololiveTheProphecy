@@ -47,19 +47,9 @@ func _ready() -> void:
 
 
 #region Setup
-## The game state initializer (kickoff): 
-## 1. It takes the starting data to configures the game state.
-## 2. Initialize both allies and enemies to assign them unit data.
-## 3. Stores the enemy units for waves into the game state so 
-## to knows what enemies to bring out in later rounds.
-## 4. Setup the game UI (GameUI.tscn)
-## 5. Create a new deck for the game.
-## 6. Run the game loop (and the turn counter)
-## 
-## @param ally_data - the unit data for ally 
-##                    (enemy data is handled in _spawn_wave).
-## @param wave_defs - Array of Array[UnitData]
-## @param p_ui - the game 2D scene for UI (GameUI)
+## Kickoff: seeds the run, applies config, wires allies/enemies and the wave roster, sets up
+## the UI and deck, then runs the loop. `ally_data` supplies the allies (enemies spawn in
+## _spawn_wave); `wave_defs` is an array of Array[UnitData]; `p_ui` is the game UI scene.
 func setup_game(
 	ally_data: Array[UnitData],
 	wave_defs: Array,

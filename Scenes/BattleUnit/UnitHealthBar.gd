@@ -61,17 +61,11 @@ var _shatter_shards: Array[Dictionary] = []
 #endregion
 
 #region Public Methods
-## One frame of the bar. `delays` carries the two reaction delays the owner reads off
-## the sprite (`hit_flash` for a hit, `death` for the death visual) and `canvas_size` is
-## the canvas the bar draws on, needed when the death shatter is cut from it.
-##
-## Returns the side effects the owner has to apply, so the bar never reaches back into
-## the unit widget:
-##   `died_now`       the death visual started on this frame (drop the intro, the skill
-##                    HUD and the intent, and refresh the outline glow)
-##   `hit_flash`      0..1 flash strength to push into the sprite's hit shader
-##   `is_dead_visual` the bar is showing the death visual, so the owner tints the sprite
-##   `needs_redraw`   the bar's pixels changed this frame
+## One frame of the bar. `delays` carries the sprite's two reaction delays (`hit_flash`,
+## `death`); `canvas_size` is the canvas it draws on. Returns the side effects the owner must
+## apply, so the bar never reaches into the unit widget: `died_now` (death visual started this
+## frame - drop intro/skill HUD/intent, refresh glow), `hit_flash` (0..1 sprite flash),
+## `is_dead_visual` (tint the sprite), `needs_redraw` (pixels changed this frame).
 func step(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> Dictionary:
 	var max_hp: float = maxf(1.0, float(unit.max_hp))
 	var real_hp: float = clampf(float(unit.current_hp), 0.0, max_hp)

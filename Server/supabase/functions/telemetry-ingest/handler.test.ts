@@ -21,6 +21,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { gzipSync } from "node:zlib";
 import { createIngestHandler, INGEST_RPC, MAX_BATCH, MAX_BODY_BYTES } from "./handler.ts";
 import type { DbClient, IngestDeps } from "./handler.ts";
 import { SCHEMA_VERSION } from "./rows.ts";
@@ -437,6 +438,14 @@ const post = (events: unknown, headers: Record<string, string> = {}): Request =>
     body: JSON.stringify({ events }),
   });
 
+/** The same batch, gzip-compressed and announced as such - the transport the game uses. */
+const gzipPost = (events: unknown): Request =>
+  new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-encoding": "gzip" },
+    body: gzipSync(new TextEncoder().encode(JSON.stringify({ events }))),
+  });
+
 const stored = async (response: Response): Promise<Record<string, unknown>> => {
   const body: unknown = await response.json();
   return (body as { stored?: Record<string, unknown> }).stored ?? {};
@@ -468,6 +477,58 @@ test("an unparsable body is refused", async () => {
   const response = await createIngestHandler(deps(db))(request);
   assert.equal(response.status, 400);
   assert.equal(await errorOf(response), "invalid JSON body");
+  assert.equal(db.calls.length, 0);
+});
+
+test("a gzip body is decompressed and stored", async () => {
+  const db = new FakeDb();
+  const response = await createIngestHandler(deps(db))(gzipPost([runStarted(), runEnded()]));
+  assert.equal(response.status, 200);
+  const counts = await stored(response);
+  assert.equal(counts.run_starts, 1);
+  assert.equal(counts.run_ends, 1);
+});
+
+test("a gzip body that expands past the cap is refused before it is decoded", async () => {
+  const db = new FakeDb();
+  // "a" repeated compresses to a couple of KB but expands past MAX_BODY_BYTES: the classic
+  // zip bomb. The cap has to apply to the *decompressed* size, or compression smuggles it in.
+  const huge = "a".repeat(MAX_BODY_BYTES + 1);
+  const request = new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-encoding": "gzip" },
+    body: gzipSync(new TextEncoder().encode(JSON.stringify({ events: [], pad: huge }))),
+  });
+  const response = await createIngestHandler(deps(db))(request);
+  assert.equal(response.status, 413);
+  assert.equal(await errorOf(response), "payload too large");
+  assert.equal(db.calls.length, 0);
+});
+
+test("a corrupt gzip body is refused as unreadable", async () => {
+  const db = new FakeDb();
+  const request = new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-encoding": "gzip" },
+    // A gzip magic header followed by a broken deflate stream: decompression errors mid-read.
+    body: new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xde, 0xad]),
+  });
+  const response = await createIngestHandler(deps(db))(request);
+  assert.equal(response.status, 400);
+  assert.equal(await errorOf(response), "unreadable body");
+  assert.equal(db.calls.length, 0);
+});
+
+test("an unsupported content-encoding is refused", async () => {
+  const db = new FakeDb();
+  const request = new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", "content-encoding": "br" },
+    body: "{}",
+  });
+  const response = await createIngestHandler(deps(db))(request);
+  assert.equal(response.status, 415);
+  assert.equal(await errorOf(response), "unsupported content-encoding");
   assert.equal(db.calls.length, 0);
 });
 

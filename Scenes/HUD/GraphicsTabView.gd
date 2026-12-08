@@ -94,18 +94,12 @@ func _init() -> void:
 #endregion
 
 #region Public Methods
-## Pushes a GraphicsSettings into the controls without emitting a change signal, so
-## a refresh from the scene is never mistaken for a player edit.
-##
-## `monitors` is one size per attached screen, in the order the display reports them, and
-## `primary_screen` names the one the OS calls primary. The monitor row shows both, so a player
-## can see which screen the game is about to open on before it moves there.
-##
-## `embedded` says the game is running inside the editor's embedded game window, where the
-## engine refuses every window call. The record is still rendered in full - a player switching
-## to a floating window keeps the mode they picked - but the four controls that move the window
-## are locked, and the notice above them says why. Without it every click landed on the record
-## and nothing happened on screen, which reads as the page being broken.
+## Pushes a GraphicsSettings into the controls without emitting a change signal, so a refresh
+## from the scene is never mistaken for a player edit. `monitors` is one size per screen (in
+## display order) and `primary_screen` names the OS primary, so the monitor row shows which
+## screen the game opens on. `embedded` marks the editor's embedded game window, where the
+## engine refuses window calls: the record still renders in full but the four controls that move
+## the window are locked, with a notice saying why.
 func refresh(
 	settings: GraphicsSettings, monitors: Array[Vector2i], primary_screen: int = 0,
 	embedded: bool = false, msaa_supported: bool = true

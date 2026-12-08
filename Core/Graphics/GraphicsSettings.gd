@@ -113,19 +113,11 @@ static func resolutions_for(aspect: String) -> Array[Vector2i]:
 	return presets
 
 
-## True when the two snapshots describe a different window or monitor rather than a
-## different way of drawing the one that is already there. The four keys are exactly the
-## ones that can leave a player unable to see or reach the window, so they are the ones a
-## change has to confirm before it is kept (Scenes/HUD/DisplayRevertDialog.gd).
-##
-## `screens` is how many monitors the display reports. A record written on a two-monitor
-## desktop can name a monitor that is no longer plugged in; the page clamps its dropdown to
-## the monitors that exist, so comparing the saved index as-is would read as a monitor move
-## and raise a countdown for an edit that never touched the monitor. Zero (the default) skips
-## the clamp rather than treating every index as the first monitor.
-##
-## `primary_screen` is the monitor the OS calls primary, so the shipped default and the row
-## that names the primary monitor compare as the same monitor rather than as a move.
+## True when two snapshots differ in window size, fullscreen, aspect or monitor - the four
+## keys that can leave a player unable to reach the window, so a change to one has to be
+## confirmed (Scenes/HUD/DisplayRevertDialog.gd). `screens` clamps a saved index to the
+## monitors that exist (0 skips the clamp); `primary_screen` makes the shipped default compare
+## as the same monitor, so an untouched default never reads as a move.
 static func is_display_mode_change(
 	before: Dictionary, after: Dictionary, screens: int = 0, primary_screen: int = 0
 ) -> bool:

@@ -205,16 +205,11 @@ func note_merge_release(card: Card, global_centre: Vector2) -> void:
 	_has_merge_release = true
 
 
-## Merges two cards in hand where the player left them: the card they were
-## carrying drifts out of the point they released it at into the card they
-## dropped it on, the two fold closed into a single edge, and the merged card
-## opens back out of that edge.
-##
-## `card_a` is the card that was dragged and `card_b` the card it was dropped on;
-## the merged card takes the target's slot, exactly like GameState.try_merge. The
-## reconciliation happens here so the two cards are already mounted on the frame
-## the row changes, and the hand refresh that follows reuses the merged card
-## instead of tearing the merge down.
+## Merges two cards where the player left them: the dragged card drifts into the one it was
+## dropped on, they fold to a single edge, and the merged card opens back out. `card_a` was
+## dragged, `card_b` dropped on; the result takes the target's slot (as GameState.try_merge).
+## Reconciling here keeps both cards mounted on the frame the row changes, so the hand refresh
+## that follows reuses the merged card instead of tearing the merge down.
 func play_merge(
 	card_a: Card,
 	card_b: Card,

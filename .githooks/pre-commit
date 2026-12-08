@@ -1,0 +1,63 @@
+#!/bin/sh
+# Fast local back-pressure: run only the sub-second checks here so a mechanical mistake
+# (a banned comment shape, a ruff defect, a broken translation token, a stray scratch
+# file) is caught before it enters history. The full gate sweep stays in Tools/preflight.ps1
+# and CI; this hook is the cheap first line, not a replacement for them.
+#
+# Enable once per clone: git config core.hooksPath .githooks
+set -eu
+
+fail=0
+
+# Resolve a Python interpreter (the same three the Windows runbook falls back through).
+PY=""
+for cand in python python3 py; do
+    if command -v "$cand" >/dev/null 2>&1; then PY="$cand"; break; fi
+done
+
+# 1. Refuse scratch, generated or editor-temp files nobody meant to commit.
+git diff --cached --name-only --diff-filter=ACM | while IFS= read -r f; do
+    case "$f" in
+        reports/*|*~|*.log|*.err|*.txt.tmp)
+            echo "pre-commit: refusing to commit scratch file: $f" >&2
+            echo "            (reports/ and Godot '~' temp files are gitignored evidence)" >&2
+            exit 1
+            ;;
+    esac
+done || fail=1
+
+# 2. Anti-slop lint: the banned comment shapes and the size / branching ratchets.
+if [ -n "$PY" ]; then
+    if ! "$PY" Tools/line_godot_slop.py --strict >/dev/null; then
+        echo "pre-commit: anti-slop lint failed. Run: $PY Tools/line_godot_slop.py --strict" >&2
+        fail=1
+    fi
+    # 3. Localization: token ([Value]/%d/{icon:...}) and BBCode balance, silent at runtime.
+    if ! "$PY" Tools/validate_localization.py >/dev/null; then
+        echo "pre-commit: localization validation failed. Run: $PY Tools/validate_localization.py" >&2
+        fail=1
+    fi
+else
+    echo "pre-commit: python not found; skipping the lint and localization checks" >&2
+fi
+
+# 4. Python lint (ruff), only when installed - a missing tool is CI's job, not a block here.
+if command -v ruff >/dev/null 2>&1; then
+    if ! ruff check Tools/ --config Tools/ruff.toml >/dev/null; then
+        echo "pre-commit: ruff found defects. Run: ruff check Tools/ --config Tools/ruff.toml" >&2
+        fail=1
+    fi
+fi
+
+# 5. Secret scan of what is actually staged - a key pasted into a fixture is a live
+# credential the moment it is committed, and git history then keeps it. `git --staged`
+# is the modern form (v8.19+ removed `gitleaks protect`). Only when gitleaks is
+# installed: a missing local tool is CI's job (gate 9), not a block here.
+if command -v gitleaks >/dev/null 2>&1; then
+    if ! gitleaks git --staged --no-banner --redact >/dev/null 2>&1; then
+        echo "pre-commit: gitleaks found a secret in the staged changes. Run: gitleaks git --staged --no-banner --redact" >&2
+        fail=1
+    fi
+fi
+
+exit $fail

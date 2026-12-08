@@ -71,26 +71,25 @@ export const MAX_BATCH: number = MAX_EVENTS;
  */
 export const MAX_BODY_BYTES: number = 1_048_576;
 
-/** The outcome of reading a capped request body. */
+/** The outcome of reading a request body, once `Content-Encoding` is honoured. */
 type BodyResult =
   | { ok: true; text: string }
+  | { ok: false; reason: "too_large" | "unreadable" | "unsupported_encoding" };
+
+/** The outcome of draining a byte stream under MAX_BODY_BYTES. */
+type StreamResult =
+  | { ok: true; bytes: Uint8Array }
   | { ok: false; reason: "too_large" | "unreadable" };
 
 /**
- * Reads the request body while counting *bytes*, so a hostile streamed body - one sent
+ * Drains a byte stream while counting *bytes*, so a hostile streamed body - one sent
  * with `Transfer-Encoding: chunked` and no `Content-Length` - cannot be buffered past
  * MAX_BODY_BYTES before it is refused. `request.text()` would read the whole payload
- * into memory first, which is the cost this cap exists to avoid. A `Content-Length`
- * header, when present and honest, is the cheap fast path.
+ * into memory first, which is the cost this cap exists to avoid. The same reader caps a
+ * *decompressed* stream, so a gzip bomb stops at the bound it would have had without gzip.
  */
-const readBodyCapped = async (request: Request): Promise<BodyResult> => {
-  const declared = Number(request.headers.get("content-length") ?? Number.NaN);
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
-    return { ok: false, reason: "too_large" };
-  }
-  if (request.body === null) return { ok: true, text: "" };
-
-  const reader = request.body.getReader();
+const readStreamCapped = async (stream: ReadableStream<Uint8Array>): Promise<StreamResult> => {
+  const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
@@ -115,7 +114,67 @@ const readBodyCapped = async (request: Request): Promise<BodyResult> => {
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return { ok: true, text: new TextDecoder().decode(merged) };
+  return { ok: true, bytes: merged };
+};
+
+/** Feeds one in-memory buffer into a stream, so a decompressor can read it. */
+const streamOf = (bytes: Uint8Array): ReadableStream<Uint8Array> =>
+  new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+
+/**
+ * Gunzips a capped buffer through a byte-capped reader, so a small compressed payload that
+ * expands past MAX_BODY_BYTES (a zip bomb) is refused at the same bound rather than decoded
+ * into memory. A corrupt or truncated stream surfaces as `unreadable` when the decompressor
+ * errors mid-read.
+ */
+const gunzipCapped = async (compressed: Uint8Array): Promise<BodyResult> => {
+  let decompressed: ReadableStream<Uint8Array>;
+  try {
+    // Deno types DecompressionStream's writable as `<BufferSource>` while its readable is
+    // `<Uint8Array>`, so the pair does not match `pipeThrough`'s chunk type even though it is
+    // pipe-compatible at runtime; the cast through `unknown` bridges that lib mismatch only.
+    const transform = new DecompressionStream("gzip") as unknown as TransformStream<Uint8Array, Uint8Array>;
+    decompressed = streamOf(compressed).pipeThrough(transform);
+  } catch {
+    return { ok: false, reason: "unreadable" };
+  }
+  const result = await readStreamCapped(decompressed);
+  if (!result.ok) {
+    return { ok: false, reason: result.reason === "too_large" ? "too_large" : "unreadable" };
+  }
+  return { ok: true, text: new TextDecoder().decode(result.bytes) };
+};
+
+/**
+ * Reads the request body under the byte cap, honouring `Content-Encoding: gzip`.
+ *
+ * A plain or `identity` body is drained and decoded directly. A `gzip` body is drained to
+ * its *compressed* cap first, then gunzipped through the *same* cap, so compression cannot
+ * smuggle a payload past MAX_BODY_BYTES. Any other coding (`br`, `deflate`, a chain) is
+ * refused as `unsupported_encoding`: the client is the game, which sends plain JSON or gzip,
+ * so an unexpected coding is a bug to surface rather than guess at. A `Content-Length`
+ * header, when present, is the cheap fast path before any stream is touched.
+ */
+const readBody = async (request: Request): Promise<BodyResult> => {
+  const encoding = (request.headers.get("content-encoding") ?? "").trim().toLowerCase();
+  if (encoding !== "" && encoding !== "identity" && encoding !== "gzip") {
+    return { ok: false, reason: "unsupported_encoding" };
+  }
+  const declared = Number(request.headers.get("content-length") ?? Number.NaN);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return { ok: false, reason: "too_large" };
+  }
+  if (request.body === null) return { ok: true, text: "" };
+
+  const raw = await readStreamCapped(request.body);
+  if (!raw.ok) return { ok: false, reason: raw.reason };
+  if (encoding === "gzip") return gunzipCapped(raw.bytes);
+  return { ok: true, text: new TextDecoder().decode(raw.bytes) };
 };
 
 /**
@@ -309,11 +368,13 @@ export const createIngestHandler =
     // Refuse an over-large body before reading it into memory. `Content-Length` is the
     // cheap check; the byte count of the stream actually read is the backstop when the
     // header is absent (a chunked body) or a lie.
-    const body = await readBodyCapped(request);
+    const body = await readBody(request);
     if (!body.ok) {
-      return body.reason === "too_large"
-        ? json({ error: "payload too large" }, 413)
-        : json({ error: "unreadable body" }, 400);
+      if (body.reason === "too_large") return json({ error: "payload too large" }, 413);
+      if (body.reason === "unsupported_encoding") {
+        return json({ error: "unsupported content-encoding" }, 415);
+      }
+      return json({ error: "unreadable body" }, 400);
     }
     const raw: string = body.text;
 

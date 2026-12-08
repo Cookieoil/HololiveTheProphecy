@@ -357,16 +357,11 @@ static func parse_data_file(res_path: String, text: String) -> Dictionary:
 	return entry
 
 
-## Records which `class_name` symbols and res:// paths each script touches, so a
-## page can answer "what else do I have to check if I change this?".
-##
-## Two scans, because the two kinds of reference live in different places. A `res://`
-## path only ever appears *inside* a quoted literal (`preload("res://...")`), so `refs`
-## reads the comment-stripped text with the literals intact. A `class_name` reference is
-## code, so `uses` reads that same text with the literals blanked out: without that, a
-## tool's rule list, a fixture or a doc-example string that merely *names* a class (a
-## reviewer's question about `GameState`, a scene path in `TRUNK_FILES`) would be
-## recorded as a real dependency and quietly inflate the class's `Used by` fan-in.
+## Records which `class_name` symbols and res:// paths each script touches, so a page can
+## answer "what else must I check if I change this?". Two scans: `refs` reads the
+## comment-stripped text with literals intact (a `res://` path only appears inside a literal),
+## while `uses` blanks literals first so a rule list or doc example that merely *names* a class
+## is not recorded as a real dependency and inflating the class's `Used by` fan-in.
 static func apply_dependencies(infos: Array[Dictionary], texts: Dictionary, class_names: PackedStringArray) -> void:
 	for info: Dictionary in infos:
 		var repo_path_value: String = dict_string(info, "path")

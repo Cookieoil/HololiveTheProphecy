@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/DisplayOptionBinding.gd` — `class_name DisplayOptionBinding` extends `RefCounted`
 
-`694` lines · [back to the map](../../../CODEBASE_MAP.md)
+`675` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the display and accessibility halves of the options window: the GraphicsSettings and AccessibilitySettings records, the colour-blind overlay and the engine…
 
@@ -40,54 +40,54 @@ Public API:
 - L179-182 `save() -> void` — Keeps both records and writes them to disk. Called by the window's Apply.
 - L186-195 `restore() -> void` — Puts both records back to the state the window opened with. Called by Cancel.
 - L204-209 `restore_defaults() -> void` — Puts both records back where they shipped. Called by Restore Defaults. Deliberately unconfirmed: the default display mode is windowed 1280x720 on the monitor th…
-- L237-252 `resync() -> void` — Re-applies the display contract to the window as it is now, rather than to the record as it was written. Called by the keeper when the player drags the window o…
-- L259-293 `display_snapshot() -> Dictionary` — The window's live display state, as the debug palette shows it: which monitor it is on, what shape that monitor and the window are, the scale the canvas is draw…
-- L299-318 `handle_display_tool(command: String, args: Dictionary) -> void` — Applies one window or display tool from the tester palette. These are the tester's own hand on the window, not a stored preference: they are honoured even on a…
-- L448-449 `supports_msaa() -> bool` — Whether the renderer can anti-alias 2D at all. The GL Compatibility renderer cannot - `2D MSAA is not yet supported for GLES3.` is the only thing the call produ…
+- L218-233 `resync() -> void` — Re-applies the display contract to the window as it is now (not as the record was written): adopts the monitor it is really on, cuts a window that no longer fit…
+- L240-274 `display_snapshot() -> Dictionary` — The window's live display state, as the debug palette shows it: which monitor it is on, what shape that monitor and the window are, the scale the canvas is draw…
+- L280-299 `handle_display_tool(command: String, args: Dictionary) -> void` — Applies one window or display tool from the tester palette. These are the tester's own hand on the window, not a stored preference: they are honoured even on a…
+- L429-430 `supports_msaa() -> bool` — Whether the renderer can anti-alias 2D at all. The GL Compatibility renderer cannot - `2D MSAA is not yet supported for GLES3.` is the only thing the call produ…
 
 Private:
-- L324-327 `_state`
-- L333-337 `_feature_active`
-- L340-343 `_path_in`
-- L346-356 `_build_revert_dialog`
-- L361-365 `_open_revert`
-- L371-374 `_drop_pending`
-- L379-382 `_restore_keyboard`
-- L385-393 `_apply_graphics`
-- L396-402 `_apply_window`
-- L405-408 `_screen_count`
-- L411-418 `_monitor_sizes`
-- L421-424 `_primary_screen`
-- L427-430 `_apply_vsync`
-- L433-442 `_vsync_mode`
-- L452-458 `_apply_msaa`
-- L461-470 `_msaa_level`
-- L473-480 `_apply_accessibility`
-- L483-486 `_refresh_unit_accessibility`
-- L489-495 `_apply_log_contrast`
-- L498-504 `_apply_content_aspect`
-- L507-513 `_apply_ui_scale`
-- L517-530 `_apply_oversampling`
-- L533-536 `_canvas_writable`
-- L539-542 `_embedded`
-- L545-550 `_window`
-- L553-557 `_build_scale_keeper`
-- L560-566 `_reapply_canvas_contract`
-- L569-584 `_reconcile_window`
-- L587-595 `_hop_monitor`
-- L598-605 `_open_portrait_window`
-- L608-614 `_debug_popup`
-- L617-623 `_bind_debug_menu`
-- L626-630 `_refresh_debug_menu`
-- L633-640 `_to_float`
-- L644-645 `_on_opened`
-- L648-658 `_on_graphics_changed`
-- L661-664 `_on_accessibility_changed`
-- L667-668 `_on_accepted`
-- L671-672 `_on_cancelled`
-- L675-676 `_on_restore_defaults`
-- L679-681 `_on_revert_kept`
-- L684-692 `_on_revert_reverted`
+- L305-308 `_state`
+- L314-318 `_feature_active`
+- L321-324 `_path_in`
+- L327-337 `_build_revert_dialog`
+- L342-346 `_open_revert`
+- L352-355 `_drop_pending`
+- L360-363 `_restore_keyboard`
+- L366-374 `_apply_graphics`
+- L377-383 `_apply_window`
+- L386-389 `_screen_count`
+- L392-399 `_monitor_sizes`
+- L402-405 `_primary_screen`
+- L408-411 `_apply_vsync`
+- L414-423 `_vsync_mode`
+- L433-439 `_apply_msaa`
+- L442-451 `_msaa_level`
+- L454-461 `_apply_accessibility`
+- L464-467 `_refresh_unit_accessibility`
+- L470-476 `_apply_log_contrast`
+- L479-485 `_apply_content_aspect`
+- L488-494 `_apply_ui_scale`
+- L498-511 `_apply_oversampling`
+- L514-517 `_canvas_writable`
+- L520-523 `_embedded`
+- L526-531 `_window`
+- L534-538 `_build_scale_keeper`
+- L541-547 `_reapply_canvas_contract`
+- L550-565 `_reconcile_window`
+- L568-576 `_hop_monitor`
+- L579-586 `_open_portrait_window`
+- L589-595 `_debug_popup`
+- L598-604 `_bind_debug_menu`
+- L607-611 `_refresh_debug_menu`
+- L614-621 `_to_float`
+- L625-626 `_on_opened`
+- L629-639 `_on_graphics_changed`
+- L642-645 `_on_accessibility_changed`
+- L648-649 `_on_accepted`
+- L652-653 `_on_cancelled`
+- L656-657 `_on_restore_defaults`
+- L660-662 `_on_revert_kept`
+- L665-673 `_on_revert_reverted`
 
 Uses: AccessibilityProfile, AccessibilitySettings, BattleScene, ColorblindOverlay, DebugMenuPopup, DisplayModePlan, DisplayRevertDialog, DisplayScaleKeeper, DisplayWindowBackend, FeatureFlags, FontOversampling, GameState, GraphicsSettings, SettingsPopup
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/BattleScene/BattleScene.gd

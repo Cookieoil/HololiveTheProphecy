@@ -7,11 +7,13 @@ extends SceneTree
 ## data validator). This is the *review* layer: no rule here fails the build unless
 ## `--strict` is passed, which promotes the high-signal rules for a pre-push run.
 ##
-## It also answers the two questions that decide how deep a review has to go: the
-## blast radius (trunk code needs a line-by-line read, leaf code can be skimmed once
-## the gates are green) and whether a staged feature flag already bounds the change.
-## The fan-in behind that tier comes from the generated map, so the measure is the
-## codebase's own dependency graph rather than a guess.
+## It also answers the questions that decide how deep a review has to go: the blast
+## radius (trunk code needs a line-by-line read, leaf code can be skimmed once the gates
+## are green), whether a staged feature flag already bounds the change, and whether the
+## change is a one-way door (it acts outside the repo, so a revert does not undo it - a
+## dropped column, a merged deploy - and needs a human sign-off however small). The fan-in
+## behind the tier comes from the generated map, so the measure is the codebase's own
+## dependency graph rather than a guess.
 ##
 ## The rules live in Tools/DiffReviewParser.gd and the rendering in
 ## Tools/DiffReviewFormatter.gd; this file is only the git plumbing and the CLI.

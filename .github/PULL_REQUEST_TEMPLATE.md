@@ -22,6 +22,11 @@ Touched: `…`
 - With the flag off, the previous behaviour is unchanged: `yes / no / N/A`
 - Rollback: flip `enabled` to `false` (kill switch) — or revert commit `…`
 
+## Reversibility
+<!-- `review_diff.gd` prints this line. A one-way door needs a human sign-off before it lands. -->
+- [ ] **Two-way door** — a revert or a flag flip restores the old state.
+- [ ] **One-way door** — acts outside the repo (destructive migration, deploy workflow, live external surface, or a removed flag kill switch); a revert does **not** undo it. Reviewed and approved by: `…`
+
 ## Proof (paste the output)
 - [ ] `pwsh -File Tools/preflight.ps1` — every gate green (paste the last line)
 - [ ] Deterministic replay: seed `…` reproduces the change

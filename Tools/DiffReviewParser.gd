@@ -17,7 +17,9 @@ extends RefCounted
 ## Review depth is a gradient, not a constant: `blast_radius` marks a change that moved
 ## trunk code (shared state, the core loops, the gates) as needing a line-by-line read
 ## and a leaf one as safe to skim behind green gates, and `feature_gated` says whether a
-## kill switch bounds it. Turning that into a comment, a terminal report or the
+## kill switch bounds it. `reversibility` answers a different question - whether a revert
+## actually undoes the change - so a small deploy or a destructive migration still demands
+## a human sign-off. Turning that into a comment, a terminal report or the
 ## context-isolated brief is Tools/DiffReviewFormatter.gd, so this file stays a rule set.
 
 #region Constants
@@ -62,17 +64,11 @@ const BANNED_PATTERNS: Array[String] = [
 ## containers lay out, so flagging it here would cry wolf on the tests that are doing the
 ## right thing. Timers and upward tree walks stay banned everywhere, tests included.
 const FRAME_PUMP_PATTERN: String = "await get_tree().process_frame"
-## How a test fakes a UI interaction instead of performing one: emitting a button's
-## `pressed` signal, or calling a widget's `_gui_input` / `_on_*_gui_input` handler
-## directly. Both skip the engine's own hit test, so a backdrop over the button, a
-## collapsed hit box or a modal that never unblocks the board stays invisible - which is
-## how an obvious interaction bug reaches a screenshot-perfect build. Real input goes
-## through Tools/UiInteractionDriver.gd. Only test suites are checked (shipped code
-## legitimately handles its own `_gui_input`) and a quoted literal is data, not a call.
-##
-## The leading dot matters: a test that *defines* `_gui_input` on a fixture widget is
-## writing the widget, not driving one, and flagging it would train the reader to ignore
-## this rule.
+## How a test fakes a UI interaction instead of performing one: emitting `pressed`, or calling
+## `_gui_input` / `_on_*_gui_input` directly. Both skip the engine hit test, so a backdrop, a
+## collapsed hit box or an unblocking modal bug reaches a screenshot-perfect build. Real input
+## goes through Tools/UiInteractionDriver.gd; only tests are checked, a quoted literal is data,
+## and the leading dot means a fixture that *defines* `_gui_input` is not flagged.
 const UI_BYPASS_PATTERN: String = "\\.pressed\\.emit\\(|\\._gui_input\\(|\\._on_[a-z0-9_]*_gui_input\\("
 ## Core/ is the pure-logic layer; a Node type there cannot be tested headlessly.
 const CORE_NODE_TYPES: Array[String] = [
@@ -207,6 +203,8 @@ static func review(diff_text: String, options: Dictionary = {}) -> Dictionary:
 	advisory.append_array(_change_findings(changed, files))
 	advisory.append_array(_assertionless_findings(files))
 	advisory.append_array(_rollout_findings(files))
+	var door: Dictionary = reversibility(files)
+	advisory.append_array(_one_way_findings(door))
 	var trunk: PackedStringArray = _trunk_paths(changed, options)
 	var result: Dictionary = {
 		"files": files,
@@ -217,6 +215,7 @@ static func review(diff_text: String, options: Dictionary = {}) -> Dictionary:
 		"blast_radius": _radius(changed, trunk),
 		"trunk_paths": trunk,
 		"feature_gated": _feature_gated(files),
+		"reversibility": door,
 	}
 	if CodeIndexParser.dict_bool(options, "strict"):
 		_promote_strict(result)
@@ -287,6 +286,16 @@ static func fan_in_from_map(page_text: String) -> int:
 	return 0
 
 
+## Classifies a change as a one-way door (it takes effect outside the repo, so a revert does
+## not undo it) or a two-way door (a revert or a flag flip restores the old state), with the
+## concrete reasons. Returns `{tier, reasons}` where each reason is `{path, detail}`. This is
+## a separate axis from `blast_radius`: depth of review and reversibility are not the same
+## question, and a one-way door deserves a human sign-off however small the diff. The rules
+## live in Tools/OneWayDoorClassifier.gd.
+static func reversibility(files: Array[Dictionary]) -> Dictionary:
+	return OneWayDoorClassifier.classify(files)
+
+
 #endregion
 
 #region Private Methods
@@ -347,6 +356,16 @@ static func _added_texts(file: Dictionary) -> PackedStringArray:
 		if CodeIndexParser.dict_string(entry, "kind") == "added":
 			texts.append(CodeIndexParser.dict_string(entry, "text"))
 	return texts
+
+
+static func _one_way_findings(reversibility_result: Dictionary) -> Array[Dictionary]:
+	var findings: Array[Dictionary] = []
+	for raw: Variant in CodeIndexParser.dict_array(reversibility_result, "reasons"):
+		var reason: Dictionary = _dict(raw)
+		findings.append(_finding("one_way_door",
+			CodeIndexParser.dict_string(reason, "path"), 0,
+			CodeIndexParser.dict_string(reason, "detail")))
+	return findings
 
 
 # A test that cannot fail is not proof, it is coverage theatre. Only *newly added*

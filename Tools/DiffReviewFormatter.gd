@@ -113,6 +113,12 @@ static func adversarial_section(result: Dictionary, collapsible: bool = false) -
 	else:
 		out.append("Deep context (read these in full): " + ", ".join(trunk))
 	out.append("")
+	var rev: Dictionary = _dict(result.get("reversibility"))
+	if CodeIndexParser.dict_string(rev, "tier") == OneWayDoorClassifier.ONE_WAY_DOOR:
+		out.append("Reversibility: ONE-WAY DOOR — this change acts outside the repo, so a revert does not undo it. A human signs off before it ships: " + "; ".join(_reason_strings(rev)))
+	else:
+		out.append("Reversibility: two-way door — a revert or a flag flip restores the old state.")
+	out.append("")
 	out.append("Attack these invariants:")
 	for question: String in ADVERSARIAL_QUESTIONS:
 		out.append("- " + question)
@@ -143,6 +149,7 @@ static func _radius_section(result: Dictionary) -> PackedStringArray:
 		out.append("Trunk (read line by line): " + ", ".join(trunk))
 	out.append("")
 	out.append(_gate_line(CodeIndexParser.dict_bool(result, "feature_gated")))
+	out.append(_reversibility_markdown(result))
 	if needs_ui_proof(CodeIndexParser.dict_string_array(result, "changed_paths")):
 		out.append("Visual proof: required — `Scenes/`/`Shaders/` changed, so check `reports/ui-snapshots/` (`pwsh -File Tools/preflight.ps1 -Snapshots`).")
 		out.append("Interaction proof: required — a snapshot cannot show a click that never lands; play it with `pwsh -File Tools/preflight.ps1 -Playtest` and paste the step list from `reports/ui-playtest/manifest.json`.")
@@ -157,6 +164,8 @@ static func _radius_lines(result: Dictionary) -> PackedStringArray:
 		CodeIndexParser.dict_string_array(result, "trunk_paths").size(),
 		str(CodeIndexParser.dict_bool(result, "feature_gated")),
 	])
+	out.append(_reversibility_text(result))
+
 	if needs_ui_proof(CodeIndexParser.dict_string_array(result, "changed_paths")):
 		out.append("visual_proof: required (Scenes/ or Shaders/ changed; see reports/ui-snapshots/)")
 		out.append("interaction_proof: required (Scenes/ or Shaders/ changed; see reports/ui-playtest/manifest.json)")
@@ -167,6 +176,34 @@ static func _gate_line(feature_gated: bool) -> String:
 	if feature_gated:
 		return "Feature gate: present — the change is behind (or is) a staged flag, so a rollback is one JSON edit."
 	return "Feature gate: none — nothing to kill-switch; the change is live as soon as it merges."
+
+
+# Reversibility is not blast radius: a one-way door needs a human sign-off however small the
+# diff, because a revert cannot undo what already left the repo.
+static func _reversibility_markdown(result: Dictionary) -> String:
+	var rev: Dictionary = _dict(result.get("reversibility"))
+	if CodeIndexParser.dict_string(rev, "tier") != OneWayDoorClassifier.ONE_WAY_DOOR:
+		return "Reversibility: two-way door — a revert or a flag flip restores the old state."
+	var detail: String = "; ".join(_reason_strings(rev))
+	return "**Reversibility: ONE-WAY DOOR** — human sign-off required; reverting the commit does not undo it. %s" % detail
+
+
+static func _reversibility_text(result: Dictionary) -> String:
+	var rev: Dictionary = _dict(result.get("reversibility"))
+	if CodeIndexParser.dict_string(rev, "tier") != OneWayDoorClassifier.ONE_WAY_DOOR:
+		return "reversibility: two_way"
+	return "reversibility: one_way  " + "; ".join(_reason_strings(rev))
+
+
+static func _reason_strings(rev: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for raw: Variant in CodeIndexParser.dict_array(rev, "reasons"):
+		var reason: Dictionary = _dict(raw)
+		out.append("%s: %s" % [
+			CodeIndexParser.dict_string(reason, "path"),
+			CodeIndexParser.dict_string(reason, "detail"),
+		])
+	return out
 
 
 static func _radius_hint(radius: String) -> String:

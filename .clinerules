@@ -22,7 +22,7 @@ Run from the repo root; these are exactly the gates CI runs.
 2. Compile every script: `godot --headless --path . --script res://Tools/check_scripts.gd`
 3. Symbol index current: `godot --headless --path . --script res://Tools/check_navigation.gd`
 4. Unit tests: `godot --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest -c --ignoreHeadlessMode`
-5. Anti-slop lint: `python Tools/line_godot_slop.py --strict`
+5. Anti-slop lint: `python Tools/line_godot_slop.py --strict` — also caps member `##` docs (8 lines), ratchets the file-header doc, and byte-caps AGENTS.md/`.clinerules` so junk prose cannot creep back
 6. Python lint: `ruff check Tools/ --config Tools/ruff.toml` — defect rules only, held at zero; `Tools/ruff.toml` says why the style rules are out
 7. Python tooling tests: `python Tools/line_godot_slop_test.py` plus the other `Tools/<module>_test.py` suites
 8. Localization parity: `python Tools/extract_localization.py --check` then `python Tools/validate_localization.py`
@@ -52,17 +52,23 @@ Standards/Spec axes, the Fowler smell baseline, the blast-radius tiers) are in
 `.agents/standards/review.md`; the workflow is in `.agents/skills/code-review.md`.
 
 ## Explore without reading everything
-Read **`Docs/CODEBASE_MAP.md`** first, then a per-script page under `Docs/map/`; find a symbol
+Read **`Docs/CODEBASE_MAP.md`** first (a slim overview linking `Docs/SCRIPTS.md`, `SIGNALS.md`,
+`SCENES.md`, `DATA_SHAPES.md`), then a per-script page under `Docs/map/`; find a symbol
 with `rg -n '^name\t' Docs/symbols.tsv` and read only the line range it gives. Never open
 `addons/` or `Trash/` unless the task is about them.
 
 ## Shell (Windows / PowerShell 7)
-Steam's `godot.exe` is GUI-subsystem, so PowerShell never waits for it and `$LASTEXITCODE`
-stays empty — judge a gate by `.ExitCode` via `Start-Process -Wait -PassThru`, which is what
-`Tools/preflight.ps1` does. PATH and detached-run / `Start-Process` quoting gotchas:
-`.agents/runbooks/windows-terminal.md`.
+Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShell wait and
+`$LASTEXITCODE` stays empty. Run one gate through
+`pwsh -File Tools/run_godot.ps1 <godot args>` — it waits and returns the real exit code;
+`Tools/preflight.ps1` wraps the whole sweep the same way. PATH and detached-run /
+`Start-Process` quoting gotchas: `.agents/runbooks/windows-terminal.md`.
 
 ## Workflows
 When a task has real design branches, a hard bug, or a test-first build, use a skill from
-`.agents/skills/` (grill-with-docs, tdd, diagnose, code-review, improve-architecture, retro)
-rather than improvising.
+`.agents/skills/` (grill-with-docs, tdd, diagnose, code-review, verify, improve-architecture,
+retro, handoff) rather than improvising. A long session starts and ends with `handoff`, so the
+next one resumes from the gitignored `HANDOFF.md` at the repo root instead of re-deriving. Touching a player-facing
+screen starts at
+`.agents/feature-map.md`: it turns the player's words into the owning script, the playtest
+targets and the proof that already exists, and `.agents/skills/verify.md` turns that into a run.

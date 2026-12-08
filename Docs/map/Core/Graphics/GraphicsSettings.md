@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Graphics/GraphicsSettings.gd` — `class_name GraphicsSettings` extends `RefCounted`
 
-`390` lines · [back to the map](../../../CODEBASE_MAP.md)
+`382` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's display preferences: fullscreen, monitor, resolution, aspect ratio, window resizing, VSync, frame cap and MSAA. Pure on purpose, like AudioSettings…
 
@@ -54,39 +54,39 @@ State:
 
 Public API:
 - L100-113 `static resolutions_for(aspect: String) -> Array[Vector2i]` — The windowed resolutions that fit one aspect ratio. The Graphics page renders this list, so a ratio and a resolution can never disagree.
-- L129-136 `static is_display_mode_change(before: Dictionary, after: Dictionary, screens: int = 0, primary_screen: int = 0) -> bool` — True when the two snapshots describe a different window or monitor rather than a different way of drawing the one that is already there. The four keys are exact…
-- L142-143 `static resolve_display_index(saved: int, primary: int) -> int` — The monitor a saved index really means: a negative one names the monitor the OS calls primary. Static because "is this the same monitor?" is asked about two sna…
-- L150-151 `static stored_index(row: int, primary: int) -> int` — The index a dropdown row stores. Picking the row of the primary monitor records `DISPLAY_INDEX_PRIMARY` rather than that monitor's number, so the record keeps m…
-- L155-156 `resolved_display_index(primary: int) -> int` — The monitor this record really means. See `resolve_display_index()`.
-- L161-164 `copy() -> GraphicsSettings` — A detached copy, so a preview can be edited and thrown away without touching the record the scene is holding.
-- L168-176 `restore_defaults() -> void` — Puts every option back where it shipped.
-- L180-190 `to_dict() -> Dictionary` — A plain snapshot for the Cancel rollback and for the JSON file.
-- L195-203 `apply_dict(snapshot: Dictionary) -> void` — Restores a snapshot. A missing or malformed key keeps the current value, so a hand-edited or older file cannot break the window.
-- L208-215 `set_aspect(aspect: String) -> void` — Picks an aspect ratio and moves the resolution into its list, so the two can never describe a window that does not exist.
-- L219-220 `cycle_vsync(direction: int) -> void` — The VSync stepper's left/right move. Wraps, so a player can never walk off the end.
-- L224-225 `cycle_fps(direction: int) -> void` — The frame-cap stepper's left/right move.
-- L229-230 `cycle_msaa(direction: int) -> void` — The MSAA stepper's left/right move.
-- L234-235 `vsync_title() -> String` — The VSync label the stepper shows.
-- L239-242 `fps_title() -> String` — The frame-cap label the stepper shows.
-- L246-247 `msaa_title() -> String` — The MSAA label the stepper shows.
-- L251-252 `resolution_title() -> String` — The resolution label the dropdown shows.
-- L257-264 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place, so a first launch or a damaged save never blocks the game.
-- L268-277 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
+- L121-128 `static is_display_mode_change(before: Dictionary, after: Dictionary, screens: int = 0, primary_screen: int = 0) -> bool` — True when two snapshots differ in window size, fullscreen, aspect or monitor - the four keys that can leave a player unable to reach the window, so a change to…
+- L134-135 `static resolve_display_index(saved: int, primary: int) -> int` — The monitor a saved index really means: a negative one names the monitor the OS calls primary. Static because "is this the same monitor?" is asked about two sna…
+- L142-143 `static stored_index(row: int, primary: int) -> int` — The index a dropdown row stores. Picking the row of the primary monitor records `DISPLAY_INDEX_PRIMARY` rather than that monitor's number, so the record keeps m…
+- L147-148 `resolved_display_index(primary: int) -> int` — The monitor this record really means. See `resolve_display_index()`.
+- L153-156 `copy() -> GraphicsSettings` — A detached copy, so a preview can be edited and thrown away without touching the record the scene is holding.
+- L160-168 `restore_defaults() -> void` — Puts every option back where it shipped.
+- L172-182 `to_dict() -> Dictionary` — A plain snapshot for the Cancel rollback and for the JSON file.
+- L187-195 `apply_dict(snapshot: Dictionary) -> void` — Restores a snapshot. A missing or malformed key keeps the current value, so a hand-edited or older file cannot break the window.
+- L200-207 `set_aspect(aspect: String) -> void` — Picks an aspect ratio and moves the resolution into its list, so the two can never describe a window that does not exist.
+- L211-212 `cycle_vsync(direction: int) -> void` — The VSync stepper's left/right move. Wraps, so a player can never walk off the end.
+- L216-217 `cycle_fps(direction: int) -> void` — The frame-cap stepper's left/right move.
+- L221-222 `cycle_msaa(direction: int) -> void` — The MSAA stepper's left/right move.
+- L226-227 `vsync_title() -> String` — The VSync label the stepper shows.
+- L231-234 `fps_title() -> String` — The frame-cap label the stepper shows.
+- L238-239 `msaa_title() -> String` — The MSAA label the stepper shows.
+- L243-244 `resolution_title() -> String` — The resolution label the dropdown shows.
+- L249-256 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place, so a first launch or a damaged save never blocks the game.
+- L260-269 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
 
 Private:
 - L91-93 `_init`
-- L282-290 `_nearest_resolution`
-- L293-297 `_cycle_string`
-- L300-304 `_cycle_int`
-- L307-312 `_title_for`
-- L315-319 `_read_bool`
-- L324-331 `_read_int`
-- L337-346 `_mode_value`
-- L349-357 `_read_resolution`
-- L360-365 `_read_aspect`
-- L368-373 `_read_vsync`
-- L376-380 `_read_fps`
-- L383-388 `_read_msaa`
+- L274-282 `_nearest_resolution`
+- L285-289 `_cycle_string`
+- L292-296 `_cycle_int`
+- L299-304 `_title_for`
+- L307-311 `_read_bool`
+- L316-323 `_read_int`
+- L329-338 `_mode_value`
+- L341-349 `_read_resolution`
+- L352-357 `_read_aspect`
+- L360-365 `_read_vsync`
+- L368-372 `_read_fps`
+- L375-380 `_read_msaa`
 
 Uses: —
 Used by: Core/Graphics/DisplayModePlan.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayModePlanTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/GraphicsSettingsTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/DisplayWindowBackend.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd

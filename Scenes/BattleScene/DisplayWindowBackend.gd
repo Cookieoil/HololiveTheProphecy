@@ -132,18 +132,12 @@ func apply_for(record: GraphicsSettings) -> void:
 	))
 
 
-## Applies one plan, in the order a multi-monitor machine needs.
-##
-## The window is never sent to a monitor while it covers one: the engine drops that screen
-## change, and the size and position that follow are written against the monitor the window is
-## still on. So a plan that leaves fullscreen or changes monitor comes down first, is sized and
-## placed inside the monitor it is going to, and only then takes its final mode - a fullscreen
-## window that is bigger than its new monitor would otherwise resolve back to the old one.
-##
-## A plan with no opinion about where the window sits - the record kept its monitor and its mode -
-## still owns the monitor it opens on, so a window left on a panel that is no longer attached (or
-## remembered at a corner no longer on any screen) is pulled back inside. Nothing that actually
-## fits is moved: that is the player's placement, not the game's to tidy up.
+## Applies one plan in the order a multi-monitor machine needs: a plan that leaves fullscreen or
+## changes monitor comes down first, is sized and placed inside its target monitor, then takes its
+## final mode - a fullscreen window bigger than its new monitor would otherwise resolve back to
+## the old one. A window left on a now-detached panel (or a corner off every screen) is pulled
+## back inside; nothing that actually fits is moved - that is the player's placement, not the
+## game's to tidy.
 func apply(plan: DisplayModePlan) -> void:
 	if not can_move_window():
 		return

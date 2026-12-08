@@ -1,0 +1,89 @@
+# .github/workflows/balance_sim.yml
+name: Balance Sweep
+
+# A data, skill or Core edit can turn a winnable battle into a soft-lock (or a walkover)
+# without any single gate noticing: the three-seed smoke run in validate_game_data.yml
+# proves the replay CLI and the board invariants, not that a 50-deep seed sweep still
+# finishes. This job replays 50 shipped seeds and fails on a soft-lock (`--max-turns`) while
+# printing the win rate and turn averages to the job summary, so a balance-breaking edit is
+# caught before a human ever plays it.
+#
+# It is deliberately NOT a required status check: it is path-filtered to the inputs that can
+# move balance, and a required check that never runs would leave every unrelated PR waiting.
+on:
+  pull_request:
+    paths:
+      - "Data/json/**"
+      - "Skills/**"
+      - "Core/**"
+      - ".github/workflows/balance_sim.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: balance-sim-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    name: Resolve Godot version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      godot: ${{ steps.read.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read version from project.godot
+        id: read
+        run: |
+          set -euo pipefail
+          VERSION="$(grep -oE 'features=PackedStringArray\([^)]*\)' project.godot \
+                    | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not read config/features from project.godot"
+            exit 1
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            VERSION="${VERSION}.0"
+          fi
+          echo "Resolved Godot version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  sweep:
+    name: 50-seed balance sweep
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        with:
+          version: ${{ needs.version.outputs.godot }}
+          use-dotnet: false
+      - name: Import project
+        timeout-minutes: 5
+        run: godot --headless --path . --import
+      # --max-turns is the soft-lock guard (a battle that never concludes blows the turn
+      # count up); the win rate and turn averages are printed, not asserted, because a
+      # balance re-tune legitimately moves them and only a human decides where they belong.
+      - name: Replay 50 seeds (soft-lock guard)
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 50 --max-turns 40 | tee /tmp/sim.txt
+          {
+            echo '### Balance sweep (50 seeds)'
+            echo ''
+            echo '```'
+            grep simulate /tmp/sim.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

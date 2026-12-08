@@ -19,6 +19,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { gzipSync } from "node:zlib";
 import {
   createGateway,
   MAX_BODY_BYTES,
@@ -83,6 +84,9 @@ type Outbound = {
   clientIp: string | null;
   connectingIp: string | null;
   clientVersion: string | null;
+  encoding: string | null;
+  /** The body exactly as forwarded, undecoded, so a gzip passthrough can be compared. */
+  bytes: Uint8Array;
   body: string;
 };
 
@@ -108,6 +112,7 @@ const gatewayFor = (
     now: () => options.now ?? 1_000_000,
     log: (event: LogEvent) => logs.push(event),
     fetch: async (request: Request) => {
+      const bytes = new Uint8Array(await request.arrayBuffer());
       forwarded.push({
         url: request.url,
         secret: request.headers.get("x-gateway-secret"),
@@ -116,7 +121,9 @@ const gatewayFor = (
         clientIp: request.headers.get("x-client-ip"),
         connectingIp: request.headers.get("cf-connecting-ip"),
         clientVersion: request.headers.get("x-client-version"),
-        body: await request.text(),
+        encoding: request.headers.get("content-encoding"),
+        bytes,
+        body: new TextDecoder().decode(bytes),
       });
       return new Response(JSON.stringify({ stored: { decisions: 0 } }), { status: 200 });
     },
@@ -161,6 +168,29 @@ test("a request under the window is forwarded with the gateway secret stamped on
   // The secret is what the Edge Function checks to tell gateway traffic from a direct hit.
   assert.equal(forwarded[0].secret, "s3cret");
   assert.equal(forwarded[0].body, JSON.stringify({ events: [{ type: "run_started" }] }));
+});
+
+test("a gzip body is forwarded byte-for-byte with its content-encoding preserved", async () => {
+  const { handler, forwarded } = gatewayFor();
+  const compressed = gzipSync(
+    new TextEncoder().encode(JSON.stringify({ events: [{ type: "run_started" }] })),
+  );
+  const response = await handler(new Request(INGEST_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "content-encoding": "gzip",
+      "cf-connecting-ip": "203.0.113.7",
+    },
+    body: compressed,
+  }));
+
+  assert.equal(response.status, 200);
+  assert.equal(forwarded.length, 1);
+  // The gateway forwards the compressed bytes it received, not their UTF-8 decode, and keeps
+  // the encoding header - so the function can decompress a body the proxy never corrupted.
+  assert.equal(forwarded[0].encoding, "gzip");
+  assert.deepEqual(forwarded[0].bytes, new Uint8Array(compressed));
 });
 
 test("a request over the edge window is throttled without spending an invocation", async () => {
