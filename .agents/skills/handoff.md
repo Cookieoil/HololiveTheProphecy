@@ -34,7 +34,11 @@ tree and the last five commits.
 The same file serves a second purpose in a single long session: rewritten *before* the
 conversation is compacted or the work switches subtask, it is the summary the compaction
 would otherwise reconstruct from a lossy log. The `/checkpoint` workflow in
-`.cline/workflows/checkpoint.md` runs this list.
+`.cline/workflows/checkpoint.md` runs this list; `/compact` in `.cline/workflows/compact.md`
+writes the note and then runs `/smol`, so the generated summary stands on recorded facts
+rather than the transcript. `Tools/session_context.ps1` parses the checklist boxes out of the
+note and prints the open ones, so an unchecked `- [ ]` line surfaces as the next step instead
+of being summarised away.
 
 1. Update the sections in place — **Verified**, **Dead ends** and **Next step** first,
    because those are what a summary loses: the exact failing command, the approach already
