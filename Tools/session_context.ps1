@@ -68,7 +68,7 @@
 # consumes them as escapes before the value reaches the script; write the command plainly.
 #
 # Exit codes: 0 when a repository is found and the mode succeeded, 1 outside a repository or
-# when the call is refused (two write modes at once, or an entry that is empty once trimmed).
+# when the call is refused (two modes in one call, or an entry that is empty once trimmed).
 param(
     [switch]$ForCompaction,
     [switch]$SmolPrompt,

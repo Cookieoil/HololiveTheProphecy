@@ -159,10 +159,14 @@ def main() -> int:
         return 1
 
     print(f"{args.symbol}: {len(lines)} reference(s) in {files} file(s)")
-    for line in lines[: max(args.limit, 1)]:
+    # The count printed and the count cut have to be the same number: `--limit 0` still shows one
+    # line (a report with no lines reads as "no references"), so the remainder is measured against
+    # what was shown, never against the number that was typed.
+    shown = max(args.limit, 1)
+    for line in lines[:shown]:
         print(line)
-    if len(lines) > args.limit:
-        print(f"... {len(lines) - args.limit} more; raise --limit or narrow the symbol.")
+    if len(lines) > shown:
+        print(f"... {len(lines) - shown} more; raise --limit or narrow the symbol.")
     if not (root / INDEX_RELATIVE).is_file():
         print(
             f"  NOTE: {INDEX_RELATIVE.as_posix()} is absent, so no hit carries a declaring "

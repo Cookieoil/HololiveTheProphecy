@@ -160,6 +160,14 @@ code, out = run_cli(many, "hit", "--limit", "2")
 check("the excerpt honours --limit", out.count("var v") == 2, out)
 check("...and says how many it left out, so a cut is never silent", "... 3 more" in out, out)
 
+code, out = run_cli(many, "hit", "--limit", "0")
+check("--limit 0 shows one line rather than an empty report", out.count("var v") == 1, out)
+check("...and counts the cut from the line it printed, not from the 0 it was given",
+      "... 4 more" in out, out)
+
+code, out = run_cli(many, "hit", "--limit", "50")
+check("a limit above the reference count announces no cut it did not make", "more" not in out, out)
+
 missing = repo("missing", {"Core/Walker.gd": WALKER})
 code, out = run_cli(missing, "not_a_symbol")
 check("a name with no reference exits 1 instead of reporting a green nothing", code == 1, out)

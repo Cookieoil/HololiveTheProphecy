@@ -19,8 +19,10 @@
 # -Changed answers the question an agent actually has after an edit - did the change I just made
 # break a rule - from the diff instead of from a list it has to type: the tracked `.gd` files that
 # moved plus the untracked ones, the same set Tools/run_test.ps1 -Changed feeds to the affected
-# suites. A diff that touches no `.gd` file falls through to the whole-tree run, because a scoped
-# run over nothing prints a green tick over nothing.
+# suites. A deleted script is not in the set (there is nothing left to lint, and the lint fails on
+# a path that names no file, so an honest deletion would turn the loop red), and a diff that leaves
+# no `.gd` file to read falls through to the whole-tree run, because a scoped run over nothing
+# prints a green tick over nothing.
 #
 # Usage:
 #   pwsh -File Tools/quick_check.ps1
@@ -80,11 +82,16 @@ if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
 if ($Changed -and $Files.Count -eq 0) {
     $git = Get-Command git -ErrorAction SilentlyContinue
     if ($git) {
-        $moved = @(& $git.Source 'diff' '--name-only' 'HEAD' '--' '*.gd' 2>$null)
+        # `--diff-filter=ACMRT` drops a deleted path (D) before it can reach the lint, and the
+        # `Test-Path` repeats the judgement against the working tree for anything a rename or a
+        # checkout has already emptied. Both exist for the same reason: the scoped lint exits 1 on
+        # a path that names no file, so a deleted script would make an honest deletion look red.
+        $moved = @(& $git.Source 'diff' '--name-only' '--diff-filter=ACMRT' 'HEAD' '--' '*.gd' 2>$null)
         $fresh = @(& $git.Source 'ls-files' '--others' '--exclude-standard' '--' '*.gd' 2>$null)
         $changedFiles = @($moved + $fresh |
             Where-Object { $_ } |
             ForEach-Object { ([string]$_).Trim() } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
             Select-Object -Unique)
         if ($changedFiles.Count -gt 0) {
             $Files = $changedFiles

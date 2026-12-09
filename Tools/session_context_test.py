@@ -696,6 +696,13 @@ code, out = run(smol, arguments=("-SmolPrompt", "-Snapshot"))
 check("two read modes are refused in one call instead of printing both",
       code == 1 and "Run one at a time" in out, tail(out))
 
+note_before = (smol / "HANDOFF.md").read_text(encoding="utf-8")
+code, out = run(smol, arguments=("-SmolPrompt", "-Verify", "pwsh -File Tools/quick_check.ps1 - green"))
+check("a read mode beside a write mode is refused rather than doing one of them",
+      code == 1 and "Run one at a time" in out, tail(out))
+check("...before the note is touched, so a refused call leaves no half-written section",
+      (smol / "HANDOFF.md").read_text(encoding="utf-8") == note_before, note_before)
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
