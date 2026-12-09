@@ -417,6 +417,14 @@ def build_addendum(missing: list[str]) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    # A CJK or em-dash bullet is ordinary summary text, and Windows encodes a redirected stdout
+    # with the ANSI page: without this the check dies on its own report instead of printing it.
+    # `getattr` because the test harness swaps in a StringIO, which has nothing to reconfigure.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
     parser = argparse.ArgumentParser(
         description="Verify a compaction summary against the gate ledger and the working tree.",
     )

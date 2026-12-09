@@ -462,6 +462,24 @@ except SystemExit as exit_code:
 check("--clipboard and --summary are refused together, so the checked source is never ambiguous",
       ambiguous, str(ambiguous))
 
+# A CJK or em-dash bullet is ordinary summary text, so the report must carry it rather than die on
+# the console page: the detail names the dropped bullet verbatim, and the harness's StringIO stands
+# in for the redirected stdout where a cp1252 encode would have raised mid-report.
+cjk = repo("cjk", {
+    "HANDOFF.md": "# Handoff\n\n## Dead ends\n\n- guessing the 日本語 ledger - it failed\n",
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+for arguments in (["init", "-q"], ["add", "-A"],
+                  ["-c", "user.email=test@example.com", "-c", "user.name=test",
+                   "commit", "-m", "seed", "-q"]):
+    subprocess.run(["git", "-C", str(cjk), *arguments], capture_output=True, check=False)
+(WORK / "cjk.md").write_text(
+    "# Summary\n\nNothing.\n\n## Next step\n\n- edit Tools/x.py line 1\n", encoding="utf-8"
+)
+code, out, _err = run_cli(cjk, "--summary", str(WORK / "cjk.md"))
+check("a non-ASCII bullet is reported verbatim instead of crashing the check",
+      code == 1 and "日本語" in out, out)
+
 captured: list[str] = []
 
 
