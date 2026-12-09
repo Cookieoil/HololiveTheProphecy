@@ -60,6 +60,12 @@
 # nothing. A section is found by its short name, so a hand-written `## Verified` and the seeded
 # `## Verified (ran and passed)` are one section.
 #
+# -Intent "<the one-line goal>" records what the session exists to reach, once, in
+# `reports/session_intent.txt` (gitignored, tool-owned, rewritten rather than appended so a second
+# goal replaces the first). Every later -Resume, -ForCompaction, -SmolPrompt and -Snapshot states
+# it, because the goal is the first thing a compaction drops and the one field a note full of
+# correct paths cannot recover: Factory's compression benchmark ranks intent above the rest.
+#
 # -Resume prints a boot card instead of the full ledger: the branch at its commit, the gate
 # verdicts with only the failing lines, the next open checklist box with the Check command that
 # closes it, the note's Next step, and how many dead ends are recorded - about six lines, plus a
@@ -82,6 +88,7 @@
 #   pwsh -File Tools/session_context.ps1 -Verify "pwsh -File Tools/preflight.ps1 - all gates green"
 #   pwsh -File Tools/session_context.ps1 -DeadEnd "guessing the ledger format - it is tab separated"
 #   pwsh -File Tools/session_context.ps1 -Decision "a tool, not a hook - the extension runs no hooks"
+#   pwsh -File Tools/session_context.ps1 -Intent "ship the suffix rename - done when preflight is green"
 #   pwsh -File Tools/session_context.ps1 -Snapshot -Quiet
 #
 # An entry is taken literally. Backticks cannot be used to mark a command, because PowerShell
@@ -97,7 +104,8 @@ param(
     [switch]$Quiet,
     [string]$DeadEnd = '',
     [string]$Decision = '',
-    [string]$Verify = ''
+    [string]$Verify = '',
+    [string]$Intent = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -497,6 +505,30 @@ function Get-TaskProgress([string]$Root) {
     return $line
 }
 
+# The session's one-line goal (`-Intent`), kept beside the snapshot baseline under `reports/`:
+# gitignored, tool-owned, rewritten rather than appended. Empty when the session never recorded one,
+# so every mode that carries it reads exactly as it did before - the line appears only when there is
+# a goal to state.
+function Read-SessionIntent([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return '' }
+    $lines = @(Get-Content -LiteralPath $Path -ErrorAction SilentlyContinue)
+    if ($lines.Count -eq 0) { return '' }
+    return ([string]$lines[0]).Trim()
+}
+
+# The declarations `Tools/repo_mcp.py` has already opened this session, from its own trail
+# (`reports/session_reads.txt`, one line each, newest last). A compaction keeps the files the tree
+# *changed* and drops the ones the turn *read*, so naming them is what stops the next turn spending
+# its window on a file the transcript already covered. Capped, and silent when nothing was read.
+function Get-ReadTrail([string]$Root, [int]$Cap = 8) {
+    $path = Join-Path $Root 'reports/session_reads.txt'
+    if (-not (Test-Path -LiteralPath $path)) { return @() }
+    $lines = @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue |
+        Where-Object { $_.Trim().Length -gt 0 })
+    if ($lines.Count -eq 0) { return @() }
+    return @($lines | Select-Object -Last $Cap | ForEach-Object { $_.Trim() })
+}
+
 # The single "what was in progress" list both modes print: the changed declarations with the
 # line range the index gives them, then any file the diff touched without moving one. Shared
 # so the note and the compaction anchor can never disagree about the working set.
@@ -680,6 +712,9 @@ $planPath = Join-Path $root 'PLAN.md'
 # compaction in one long session be told only what is new. Both are read by name in three modes.
 $gateSummaryPath = Join-Path $root 'reports/last_gate_summary.txt'
 $snapshotStatePath = Join-Path $root 'reports/snapshot_state.txt'
+# The goal `-Intent` records, beside the baseline and gitignored with it: read by every mode that
+# carries it, written only by the one mode that sets it.
+$intentPath = Join-Path $root 'reports/session_intent.txt'
 
 # -DeadEnd / -Decision / -Verify: one structured bullet into the note, so the facts a compaction
 # destroys first are on disk in the turn that learned them instead of at a checkpoint that may
@@ -690,11 +725,31 @@ $snapshotStatePath = Join-Path $root 'reports/snapshot_state.txt'
 $verifyGiven = $PSBoundParameters.ContainsKey('Verify')
 $deadEndGiven = $PSBoundParameters.ContainsKey('DeadEnd')
 $decisionGiven = $PSBoundParameters.ContainsKey('Decision')
-if ($verifyGiven -or $deadEndGiven -or $decisionGiven) {
-    $writers = @(@($verifyGiven, $deadEndGiven, $decisionGiven) | Where-Object { $_ }).Count
+$intentGiven = $PSBoundParameters.ContainsKey('Intent')
+if ($verifyGiven -or $deadEndGiven -or $decisionGiven -or $intentGiven) {
+    $writers = @(@($verifyGiven, $deadEndGiven, $decisionGiven, $intentGiven) | Where-Object { $_ }).Count
     if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $Resume -or $writers -gt 1) {
-        Write-Output 'session_context.ps1: -DeadEnd, -Decision and -Verify write different sections; -Resume/-Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
+        Write-Output 'session_context.ps1: -Intent, -DeadEnd, -Decision and -Verify write different state; -Resume/-Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
         exit 1
+    }
+    # The goal is state, not a bullet: a second -Intent replaces the first, because two goals in one
+    # session is exactly the drift the line exists to prevent, and a replaced goal is not a retry.
+    if ($intentGiven) {
+        $goal = $Intent.Trim()
+        if ($goal.Length -eq 0) {
+            Write-Output 'session_context.ps1: -Intent needs the one-line goal this session serves.'
+            exit 1
+        }
+        $parent = Split-Path -Parent $intentPath
+        if ($parent -and -not (Test-Path -LiteralPath $parent)) {
+            New-Item -ItemType Directory -Path $parent -Force | Out-Null
+        }
+        Set-Content -LiteralPath $intentPath -Encoding utf8 -Value $goal
+        if (-not $Quiet) {
+            Write-Output ('intent: ' + $goal)
+            Write-Output ('  ' + $intentPath)
+        }
+        exit 0
     }
     $target = 'Dead ends'
     $entry = $DeadEnd
@@ -738,6 +793,11 @@ if ($Resume) {
     if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
     $tree = Format-Tree $git
     Write-Output ('branch: ' + $place + ' (tree: ' + $tree + ')')
+
+    # The goal first when one was recorded: a resumed session that reads six correct facts but not
+    # what it is for still works in the wrong direction.
+    $intent = Read-SessionIntent $intentPath
+    if ($intent) { Write-Output ('intent: ' + $intent) }
 
     $verdicts = Get-GateVerdicts ($gateSummaryPath)
     if ($verdicts.Count -eq 0) {
@@ -837,7 +897,15 @@ if ($SmolPrompt) {
     Write-Output 'paraphrase one:'
     Write-Output ''
     Write-Output '## Session intent'
-    Write-Output '- <the goal this session serves> - <what "done" looks like>'
+    $intent = Read-SessionIntent $intentPath
+    if ($intent) {
+        # A goal the session recorded replaces the blank: `verify_summary.py` rejects a section left
+        # as the labelled placeholder, and a recorded goal is the answer, not a blank.
+        Write-Output ('- ' + $intent)
+    }
+    else {
+        Write-Output '- <the goal this session serves> - <what "done" looks like>'
+    }
     Write-Output ''
     Write-Output '## State'
     Write-Output ('- Branch / commit: ' + $place + ' (tree: ' + $tree + ')')
@@ -885,6 +953,14 @@ if ($SmolPrompt) {
         Write-Output ('- Already recorded (carry these verbatim): ' + ($recorded -join ', '))
     }
 
+    # What this session has already opened, from the server's own trail: a compaction keeps the files
+    # the tree changed and drops the ones the turn read, so naming them is what stops the next turn
+    # re-reading a file the transcript already covered.
+    $reads = @(Get-ReadTrail $root)
+    if ($reads.Count -gt 0) {
+        Write-Output ('- Already opened (do not re-read): ' + ($reads -join '; '))
+    }
+
     # The skeleton itself: a heading plus one labelled blank per fact, so the answer has a fixed
     # shape. `Tools/verify_summary.py` probes exactly these fields on the way out.
     Write-Output ''
@@ -921,6 +997,10 @@ if ($Snapshot) {
     $place = ([string]$branch).Trim()
     if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
     $block += ('- Branch / commit: ' + $place)
+    # The goal the session recorded, carried into the note so a compaction that reads the note rather
+    # than the prompt still sees what the work is for.
+    $intent = Read-SessionIntent $intentPath
+    if ($intent) { $block += ('- Intent: ' + $intent) }
 
     $block += ('- Tree: ' + (Format-Tree $git))
 
@@ -1053,6 +1133,10 @@ if ($ForCompaction) {
 
     Write-Output ('branch: ' + $place)
     Write-Output ('tree:   ' + $tree)
+    # The goal, when the session recorded one: the field a compaction drops first and the one a note
+    # full of correct paths cannot reconstruct.
+    $intent = Read-SessionIntent $intentPath
+    if ($intent) { Write-Output ('intent: ' + $intent) }
     if ($verdicts.Count -eq 0) {
         Write-Output 'gates:  no sweep recorded - run `pwsh -File Tools/preflight.ps1 -Summary`'
         Write-Output '        before the summary calls anything done'
@@ -1100,6 +1184,14 @@ if ($ForCompaction) {
     if ($artifactLines.Count -gt 0) {
         Write-Section 'Artifacts touched (created / modified / deleted)'
         foreach ($line in $artifactLines) { Write-Output $line.TrimStart() }
+    }
+
+    # What this session already opened, from the server's own trail: the other half of the artifact
+    # trail, because a compaction keeps the files that changed and drops the ones that were read.
+    $reads = @(Get-ReadTrail $root)
+    if ($reads.Count -gt 0) {
+        Write-Section 'Already opened (do not re-read)'
+        foreach ($entry in $reads) { Write-Output ('- ' + $entry) }
     }
 
     # A second (or third) compaction in one long session: what moved since the note was last

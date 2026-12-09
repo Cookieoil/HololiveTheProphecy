@@ -968,6 +968,57 @@ code, out = run(tasks, arguments=("-ForCompaction",))
 check("an all-met list still asks for the checks to be re-run before it is called done",
       "tasks: 1/1 met - re-run each Check before calling it done" in out, tail(out))
 
+# ------------------------------------------------- the recorded goal (the field a summary drops)
+# `-Intent` records the one line a compaction forgets first. It is state, not a bullet: a second call
+# replaces the goal instead of stacking a second one, and every read mode states it, so a summary
+# full of correct paths cannot leave out what the work was for.
+goal = repo("session-intent", "# Handoff\n\n## Next step\n- Tools/a.py: keep going\n")
+code, out = run(goal, arguments=("-Intent", "ship the suffix rename - done when preflight is green"))
+check("the intent is recorded where the other session state lives",
+      code == 0 and (goal / "reports" / "session_intent.txt").is_file(), tail(out))
+code, out = run(goal, arguments=("-Resume",))
+check("the resume card states the recorded goal", "intent: ship the suffix rename" in out, tail(out))
+code, out = run(goal, arguments=("-ForCompaction",))
+check("...and so does the compaction anchor", "intent: ship the suffix rename" in out, tail(out))
+code, out = run(goal, arguments=("-SmolPrompt",))
+check("...while the /smol prompt fills the intent section instead of handing out a blank",
+      "## Session intent\n- ship the suffix rename - done when preflight is green" in out, tail(out))
+code, out = run(goal, arguments=("-Snapshot",))
+check("...and the snapshot carries the goal into the note itself",
+      "- Intent: ship the suffix rename" in (goal / "HANDOFF.md").read_text(encoding="utf-8"), tail(out))
+code, out = run(goal, arguments=("-Intent", "a second goal"))
+intent_text = (goal / "reports" / "session_intent.txt").read_text(encoding="utf-8")
+check("a second goal replaces the first rather than stacking two",
+      code == 0 and "a second goal" in intent_text and "suffix rename" not in intent_text, intent_text)
+code, out = run(goal, arguments=("-Intent", "   "))
+check("an empty intent is refused rather than recorded blank",
+      code == 1 and "one-line goal" in out, tail(out))
+code, out = run(goal, arguments=("-Intent", "x", "-Snapshot"))
+check("...and the intent mode refuses to share a call with another mode",
+      code == 1 and "Run one at a time" in out, tail(out))
+
+# `Tools/repo_mcp.py` records the declarations it has opened; the keep-list names them so the next
+# turn does not spend its window re-opening a file the transcript already covered.
+reads = repo("session-reads")
+(reads / "reports").mkdir(parents=True)
+(reads / "reports" / "session_reads.txt").write_text(
+    "repo_read_symbol: get_effective_value (Core/Card.gd:4-5)\n"
+    "repo_context: Core/GameUI.gd\n",
+    encoding="utf-8",
+)
+code, out = run(reads, arguments=("-SmolPrompt",))
+check("the /smol prompt names what the session already read",
+      "- Already opened (do not re-read): repo_read_symbol: get_effective_value (Core/Card.gd:4-5); "
+      "repo_context: Core/GameUI.gd" in out, tail(out))
+code, out = run(reads, arguments=("-ForCompaction",))
+check("...and the anchor carries the same list rather than re-reading them",
+      "=== Already opened (do not re-read) ===\n"
+      "- repo_read_symbol: get_effective_value (Core/Card.gd:4-5)\n"
+      "- repo_context: Core/GameUI.gd" in out, tail(out))
+code, out = run(reads, arguments=("-Resume",))
+check("...while the boot card stays six lines and leaves the trail to the keep-list",
+      "Already opened" not in out, tail(out))
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

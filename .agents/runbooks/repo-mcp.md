@@ -64,7 +64,7 @@ so it asks.
 | `repo_diff_summary` | the change as files, counts and the declarations each touched | `Tools/diff_summary.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
 | `repo_verify_edits` | one verdict for the edit: scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
-| `repo_session` | resume card · compaction keep-list · the `/smol` prompt · snapshot · append a fact | `Tools/session_context.ps1` |
+| `repo_session` | resume card · compaction keep-list · the `/smol` prompt · snapshot · the session's one-line intent · append a fact | `Tools/session_context.ps1` |
 | `repo_session_lessons` | which dead ends and decisions keep coming back, and how often | `Tools/session_lessons.py` |
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |
 | `repo_verify_summary` | are the five compaction probes kept by this summary | `Tools/verify_summary.py` |
@@ -74,6 +74,30 @@ so it asks.
 
 A tool result is an error result when the command it wrapped failed, so a red gate cannot read as
 a green answer.
+
+## What each tool says about itself
+
+Three things exist for the caller being a model rather than a human at a terminal (Anthropic's
+*Writing effective tools for agents*):
+
+- **`annotations` on every tool** in `tools/list` - `readOnlyHint`, `destructiveHint`,
+  `idempotentHint`, `openWorldHint` (always false: nothing here reaches the network). A client
+  decides from those which calls it may auto-approve and which may not be retried blindly;
+  `repo_task_progress` is the one destructive, non-idempotent tool, because `remove` deletes a task
+  and `add` is not a retry.
+- **A `next:` line on every error result**, naming the recovery instead of leaving the caller to
+  re-derive it from an exit code: `repo_read_symbol` says to pass `path` when a name is declared
+  twice, `repo_gate_ledger` says to run the sweep, `repo_verify_summary` says a REDO means re-running
+  `/smol` with the keep-list.
+- **`reports/session_reads.txt`**, one line per declaration `repo_context` or `repo_read_symbol` has
+  opened, newest last and capped. It is the half of Factory's artifact trail a compaction drops - the
+  files that were *read* rather than changed - and `Tools/session_context.ps1` inlines it into
+  `-SmolPrompt` and `-ForCompaction` as *do not re-read*. Gitignored with the rest of `reports/`,
+  best-effort, never a gate.
+
+`repo_session` `mode: "intent"` is the other half: one recorded line in
+`reports/session_intent.txt` naming what the session is for, stated by every later resume card and
+keep-list so a summary cannot keep every path and forget the goal.
 
 ## The cap is part of the contract
 

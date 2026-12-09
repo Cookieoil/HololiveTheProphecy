@@ -26,6 +26,13 @@ and let the derived anchor carry it. Before you compress, close the loop so the 
 -Changed` then `pwsh -File Tools/run_test.ps1 -Changed -Digest`. `-SmolPrompt` then inlines the
 branch, the gate counts and the working set, so that one paste is the whole anchor.
 
+If the session recorded its goal (`pwsh -File Tools/session_context.ps1 -Intent "<goal> - <what
+done looks like>"`, or `repo_session` mode `intent`), `-SmolPrompt` fills `## Session intent` with
+it instead of handing out a blank: intent is the field Factory's compression benchmark finds lost
+first, and the one a note full of correct paths cannot recover. `-SmolPrompt`/`-ForCompaction` also
+list what the session has already opened (`reports/session_reads.txt`, written by the `repo` server)
+as **do not re-read**, so the next turn does not spend its window on a file the transcript covered.
+
 ## Steps
 
 1. **Snapshot, then read the anchor.** `pwsh -File Tools/session_context.ps1 -Snapshot` writes
