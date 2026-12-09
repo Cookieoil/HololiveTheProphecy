@@ -16,10 +16,17 @@
 # the loop closes before the next tool call instead of at the next sweep. It is not the
 # gate - the whole-tree run is - and the lint says so on its own first line.
 #
+# -Changed answers the question an agent actually has after an edit - did the change I just made
+# break a rule - from the diff instead of from a list it has to type: the tracked `.gd` files that
+# moved plus the untracked ones, the same set Tools/run_test.ps1 -Changed feeds to the affected
+# suites. A diff that touches no `.gd` file falls through to the whole-tree run, because a scoped
+# run over nothing prints a green tick over nothing.
+#
 # Usage:
 #   pwsh -File Tools/quick_check.ps1
 #   pwsh -File Tools/quick_check.ps1 -Compile
 #   pwsh -File Tools/quick_check.ps1 -Compile -Index
+#   pwsh -File Tools/quick_check.ps1 -Changed
 #   pwsh -File Tools/quick_check.ps1 -Files Core/Card.gd,Scenes/HUD/Bar.gd
 #   pwsh -File Tools/quick_check.ps1 -Godot 'C:\path\to\godot.exe'
 #
@@ -28,6 +35,7 @@ param(
     [string]$Godot = 'godot',
     [switch]$Compile,
     [switch]$Index,
+    [switch]$Changed,
     [string[]]$Files = @()
 )
 
@@ -66,6 +74,25 @@ function Update-SessionSnapshot {
 $python = Get-Command python -ErrorAction SilentlyContinue
 if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
 if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
+
+# The diff is read before the checks are chosen, so `-Changed` and an explicit `-Files` list go down
+# the same scoped path and nothing downstream has to know where the list came from.
+if ($Changed -and $Files.Count -eq 0) {
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    if ($git) {
+        $moved = @(& $git.Source 'diff' '--name-only' 'HEAD' '--' '*.gd' 2>$null)
+        $fresh = @(& $git.Source 'ls-files' '--others' '--exclude-standard' '--' '*.gd' 2>$null)
+        $changedFiles = @($moved + $fresh |
+            Where-Object { $_ } |
+            ForEach-Object { ([string]$_).Trim() } |
+            Select-Object -Unique)
+        if ($changedFiles.Count -gt 0) {
+            $Files = $changedFiles
+            Write-Host ('-Changed: ' + $changedFiles.Count + ' changed script(s) taken from the diff') -ForegroundColor DarkGray
+        }
+    }
+}
+
 if (-not $python) {
     Write-Host 'FAILED: python not found (required by the anti-slop and doc-link checks)' -ForegroundColor Red
     $failed += 'python'

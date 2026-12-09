@@ -209,6 +209,10 @@ jobs:
           # The affected-suite picker decides what an inner loop does not run, so a mapping
           # too shy would skip the very test that would have caught the edit.
           python3 Tools/affected_tests_test.py
+          # The caller lookup labels each reference with the declaration it sits in, and a
+          # wrong label sends the next turn to the wrong function - the enclosing rule and
+          # the word boundary are pinned.
+          python3 Tools/find_refs_test.py
           # The stop gate certifies that the other gates are still about this tree; a false
           # pass here is a green tick over code nobody verified, so its failure modes are
           # pinned the same way. It shells out to `pwsh` and reports a skip where absent.

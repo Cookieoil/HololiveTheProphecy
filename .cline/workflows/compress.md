@@ -6,8 +6,9 @@ description: Compress a long session into a summary anchored to git and gate sta
 
 Use this when the conversation is long enough that Cline is about to auto-compact, or when a
 debugging loop has left more thread than the question needs. It is the anchor followed by
-`/smol`: the evidence is gathered from the repository first, so the summary that replaces the
-transcript has something true to stand on.
+`/smol`: the evidence is gathered from the repository first, and `-SmolPrompt` turns it into the
+instruction to paste, so the summary that replaces the transcript has something true to stand
+on.
 
 This is deliberately *not* named `/compact`: Cline already binds `/compact` to its built-in
 `/smol`, and that built-in would skip the checkpoint step this workflow exists for.
@@ -31,9 +32,10 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    exact command behind it, and every **Dead end** with why it failed — the checkpoint section
    of the handoff skill. A single session with neither can skip the file entirely; the derived
    section already carries the work in progress.
-3. **Run `/smol`.** When it asks what to keep, name what the anchor printed, in its order: the
-   **Next step** as a file plus the edit, the changed symbols, the **Verified** commands that
-   still pass, and the **Dead ends** — never retry those. Everything else (tool output,
-   explored files) may go.
+3. **Ask for the summary with `-SmolPrompt`.** Run
+   `pwsh -File Tools/session_context.ps1 -SmolPrompt` and paste what it prints when `/smol`
+   asks what to keep. That block is the keep-list as an instruction, with the branch, the
+   verdicts and the open box already inlined, so the summary cannot restate a FAIL as done
+   or promote an unchecked `- [ ]` line. Everything else (tool output, explored files) may go.
 4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if
    a rebase happened since it was recorded.

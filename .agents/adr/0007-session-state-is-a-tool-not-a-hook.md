@@ -22,12 +22,15 @@ agent, a person, CI — can run, and it has to be cheap enough to run often.
 
 ## Decision
 
-`Tools/session_context.ps1` carries three modes over the same three parsers: the full boot
-ledger, `-ForCompaction` (the keep-list a summary must preserve), and `-Snapshot` (that same
-evidence written into the delimited block at the top of `HANDOFF.md`). The block is the only
-part of the note a tool owns; `## Verified`, `## In progress`, `## Next step`, `## Dead ends`
-and `## Open questions` stay hand-written, because a tool cannot invent why an approach failed
-and a guessed one names a different command. `/checkpoint` and `/compress` run `-Snapshot`
+`Tools/session_context.ps1` carries four modes over the same three parsers: the full boot
+ledger, `-ForCompaction` (the keep-list a summary must preserve), `-Snapshot` (that same
+evidence written into the delimited block at the top of `HANDOFF.md`), and `-SmolPrompt` (the
+keep-list as the instruction to paste into `/smol`, with the branch, verdicts and open box
+inlined, so the summary cannot promote a FAIL or an unchecked box). The block is the only
+part of the note a tool owns; `## Verified`, `## Decisions`, `## In progress`, `## Next step`,
+`## Dead ends` and `## Open questions` stay hand-written, because a tool cannot invent why an
+approach failed or why a design went the way it did, and a guessed one names a different
+command. `/checkpoint` and `/compress` run `-Snapshot`
 first, so the note is current even when the compaction arrives mid-step.
 
 Each changed declaration in that working set also carries the line range `Docs/symbols.tsv`
@@ -39,10 +42,11 @@ A checkpoint is therefore not a ritual anyone has to remember. `Tools/preflight.
 `Tools/quick_check.ps1` and `Tools/run_test.ps1` refresh the block with `-Snapshot -Quiet` before
 they exit, so the note is written by the command that already ran and an auto-compaction arriving
 mid-run finds a block describing the tree it interrupted; the write is best-effort, so it can
-never turn a green gate red. `-Verify` and `-DeadEnd` append one bullet to the matching section
-for the turn that already knows the answer, because those two facts — the command that just
-passed and the reason an approach just failed — are exactly what a compaction destroys first and
-exactly what nobody types twice. Both are idempotent: a retried command is not a second proof.
+never turn a green gate red. `-Verify`, `-Decision` and `-DeadEnd` append one bullet to the
+matching section for the turn that already knows the answer, because those three facts — the
+command that just passed, the choice just made, and the reason an approach just failed — are
+exactly what a compaction destroys first and exactly what nobody types twice. All three are
+idempotent: a retried command is not a second proof.
 
 The rule a future change has to respect: **a check that can be a script is a script.** Adopting
 a new agent-side ritual means adding a mode or a tool plus a case in `Tools/session_context_test.py`,

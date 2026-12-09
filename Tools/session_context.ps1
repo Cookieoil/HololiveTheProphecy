@@ -35,12 +35,20 @@
 # `.cline/workflows/compress.md` hands to `/smol`, so the summary that replaces a
 # long transcript is anchored to recorded evidence instead of narrated into being.
 #
-# -DeadEnd "<approach> - <why it failed>" and -Verify "<command> - <what it proved>" append
-# one bullet to the matching handoff section instead of rewriting the note. They exist for the
-# two facts a compaction destroys first, recorded in the turn that learned them rather than
-# remembered until a checkpoint, and both are idempotent: a retried command is not a second
-# proof, so re-running the same append adds nothing. A section is found by its short name, so a
-# hand-written `## Verified` and the seeded `## Verified (ran and passed)` are one section.
+# -SmolPrompt prints the instruction to paste into Cline's /smol when it asks what to keep: the
+# deterministic facts inlined (branch, gate counts plus only the failing lines, the working set,
+# the open box) and the keep rules stated once, so a summary cannot promote a FAIL or an
+# unchecked `- [ ]` line to done. -ForCompaction is the anchor to *read*; this is the text to
+# *send*, which is why it is a separate mode rather than one more line in that report.
+#
+# -DeadEnd "<approach> - <why it failed>", -Decision "<choice> - <why>" and -Verify
+# "<command> - <what it proved>" append one bullet to the matching handoff section instead of
+# rewriting the note. They exist for the facts a compaction destroys first - the exact failing
+# command, the approach already ruled out, the reason a design went the way it did - recorded in
+# the turn that learned them rather than remembered until a checkpoint, and all three are
+# idempotent: a retried command is not a second proof, so re-running the same append adds
+# nothing. A section is found by its short name, so a hand-written `## Verified` and the seeded
+# `## Verified (ran and passed)` are one section.
 #
 # -Quiet drops the success line of a write mode, so Tools/preflight.ps1, Tools/quick_check.ps1
 # and Tools/run_test.ps1 can refresh the note as a side effect of a run without adding a line
@@ -49,9 +57,11 @@
 # Usage:
 #   pwsh -File Tools/session_context.ps1
 #   pwsh -File Tools/session_context.ps1 -ForCompaction
+#   pwsh -File Tools/session_context.ps1 -SmolPrompt
 #   pwsh -File Tools/session_context.ps1 -Snapshot
 #   pwsh -File Tools/session_context.ps1 -Verify "pwsh -File Tools/preflight.ps1 - all gates green"
 #   pwsh -File Tools/session_context.ps1 -DeadEnd "guessing the ledger format - it is tab separated"
+#   pwsh -File Tools/session_context.ps1 -Decision "a tool, not a hook - the extension runs no hooks"
 #   pwsh -File Tools/session_context.ps1 -Snapshot -Quiet
 #
 # An entry is taken literally. Backticks cannot be used to mark a command, because PowerShell
@@ -61,9 +71,11 @@
 # when the call is refused (two write modes at once, or an entry that is empty once trimmed).
 param(
     [switch]$ForCompaction,
+    [switch]$SmolPrompt,
     [switch]$Snapshot,
     [switch]$Quiet,
     [string]$DeadEnd = '',
+    [string]$Decision = '',
     [string]$Verify = ''
 )
 
@@ -231,7 +243,7 @@ function Get-HandoffSection([string]$Path, [string]$Name) {
 
 # The note's skeleton, written only when there is no note at all: an empty section is a question
 # the next turn answers, an absent one is forgotten. Shared by the snapshot and the append modes
-# so a note seeded by either has the five headings the compaction anchor looks for.
+# so a note seeded by either has the headings the compaction anchor looks for.
 function Get-HandoffSeed {
     return @(
         '# Handoff',
@@ -248,6 +260,9 @@ function Get-HandoffSeed {
         '',
         '## Dead ends (do not retry)',
         '- <approach tried> - <why it failed>',
+        '',
+        '## Decisions (made in this session)',
+        '- <choice you made> - <why, in one line>',
         '',
         '## Open questions / assumptions',
         '- <what a reviewer must decide, or what you assumed>'
@@ -353,7 +368,7 @@ $handoffPath = Join-Path $root 'HANDOFF.md'
 # outlives one session, kept at the repository root and read as part of the same checklist.
 $planPath = Join-Path $root 'PLAN.md'
 
-# -DeadEnd / -Verify: one structured bullet into the note, so the two facts a compaction
+# -DeadEnd / -Decision / -Verify: one structured bullet into the note, so the facts a compaction
 # destroys first are on disk in the turn that learned them instead of at a checkpoint that may
 # never arrive. The modes are mutually exclusive with each other and with the read/write modes:
 # two sections in one call would make "which mode ran" ambiguous, and a note half-written by two
@@ -361,14 +376,17 @@ $planPath = Join-Path $root 'PLAN.md'
 # $PSBoundParameters, not of the value, so `-Verify ""` refuses instead of printing the report.
 $verifyGiven = $PSBoundParameters.ContainsKey('Verify')
 $deadEndGiven = $PSBoundParameters.ContainsKey('DeadEnd')
-if ($verifyGiven -or $deadEndGiven) {
-    if ($Snapshot -or $ForCompaction -or ($verifyGiven -and $deadEndGiven)) {
-        Write-Output 'session_context.ps1: -DeadEnd and -Verify write different sections; -Snapshot/-ForCompaction are separate modes. Run one at a time.'
+$decisionGiven = $PSBoundParameters.ContainsKey('Decision')
+if ($verifyGiven -or $deadEndGiven -or $decisionGiven) {
+    $writers = @(@($verifyGiven, $deadEndGiven, $decisionGiven) | Where-Object { $_ }).Count
+    if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $writers -gt 1) {
+        Write-Output 'session_context.ps1: -DeadEnd, -Decision and -Verify write different sections; -Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
         exit 1
     }
     $target = 'Dead ends'
     $entry = $DeadEnd
     if ($verifyGiven) { $target = 'Verified'; $entry = $Verify }
+    elseif ($decisionGiven) { $target = 'Decisions'; $entry = $Decision }
     if ($entry.Trim().Length -eq 0) {
         Write-Output ('session_context.ps1: nothing to append under ' + (Get-HandoffTitle $target) + ' - the entry is empty.')
         exit 1
@@ -383,6 +401,68 @@ if ($verifyGiven -or $deadEndGiven) {
         }
         Write-Output ('  ' + $handoffPath)
     }
+    exit 0
+}
+
+# The read modes are exclusive for the same reason the write ones are: a call that both prints the
+# compaction anchor and refreshes the note is ambiguous about which one the caller wanted, and the
+# two outputs are read differently (one is evidence, one is an instruction to send).
+$readModes = @(@($Snapshot, $ForCompaction, $SmolPrompt) | Where-Object { $_ }).Count
+if ($readModes -gt 1) {
+    Write-Output 'session_context.ps1: -Snapshot, -ForCompaction and -SmolPrompt are separate modes. Run one at a time.'
+    exit 1
+}
+
+# -SmolPrompt: the text to paste into Cline's /smol when it asks what to keep. -ForCompaction
+# prints the evidence to read; this prints the instruction to send, with the deterministic facts
+# already inlined so the summary cannot restate a FAIL as done or promote an unchecked box. It is
+# deliberately one screen of plain lines and no `===` headings: the block is copied verbatim.
+if ($SmolPrompt) {
+    $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
+    $place = ([string]$branch).Trim()
+    if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
+    $status = & $git.Source 'status' '--short'
+    $tree = 'clean'
+    if ($status) { $tree = (@($status).Count).ToString() + ' path(s) changed' }
+
+    $verdicts = Get-GateVerdicts (Join-Path $root 'reports/last_gate_summary.txt')
+    $pass = @($verdicts | Where-Object { $_.Status -eq 'PASS' }).Count
+    $fail = @($verdicts | Where-Object { $_.Status -eq 'FAIL' }).Count
+    $skip = @($verdicts | Where-Object { $_.Status -eq 'SKIP' }).Count
+    $gateLine = 'no sweep recorded - never call this done'
+    if ($verdicts.Count -gt 0) { $gateLine = ($pass.ToString() + ' PASS, ' + $fail + ' FAIL, ' + $skip + ' SKIP') }
+    foreach ($verdict in @($verdicts | Where-Object { $_.Status -eq 'FAIL' } | Select-Object -First 3)) {
+        $gateLine = $gateLine + ' (' + $verdict.Name + ': ' + $verdict.Detail + ')'
+    }
+
+    $checklist = Get-Checklist @($planPath, $handoffPath)
+    $boxLine = 'none in PLAN.md or HANDOFF.md'
+    if ($checklist.Total -gt 0) {
+        $boxLine = ($checklist.Done.ToString() + '/' + $checklist.Total + ' met')
+        if ($checklist.Open.Count -gt 0) { $boxLine = $boxLine + '; next unchecked: ' + $checklist.Open[0] }
+    }
+
+    # One trailing sentence per fact, so the pasted block reads as an instruction rather than as a
+    # second transcript. The working set is capped exactly as the anchor caps it.
+    Write-Output 'Summarise this session as a note the next turn resumes from. Keep only the following,'
+    Write-Output 'in this order, and copy a command, a path or a line range verbatim - never paraphrase one:'
+    Write-Output ('- Branch / commit: ' + $place + ' (tree: ' + $tree + ')')
+    Write-Output ('- Gates: ' + $gateLine)
+    $workingSet = Get-WorkingSet $git $root
+    if ($workingSet.Count -gt 0) {
+        $listed = @($workingSet | Select-Object -First 6) -join '; '
+        $more = ''
+        if ($workingSet.Count -gt 6) { $more = '; ... ' + ($workingSet.Count - 6) + ' more in `git diff`' }
+        Write-Output ('- In progress (the declarations the diff touches): ' + $listed + $more)
+    }
+    else { Write-Output '- In progress: no .gd file changed against HEAD' }
+    Write-Output ('- Checklist: ' + $boxLine)
+    Write-Output '- Keep these sections word for word when the note has them: Verified (the exact command'
+    Write-Output '  that passed), Decisions (each choice with its one-line reason), Next step (one file'
+    Write-Output '  plus one edit), Dead ends (why each failed - do not retry them), Open questions.'
+    Write-Output 'Drop everything else: gate logs, tool output, files opened and never touched, the narration.'
+    Write-Output 'Never mark anything done without a passing command behind it, and never promote an'
+    Write-Output 'unchecked `- [ ]` line to met.'
     exit 0
 }
 
@@ -539,9 +619,9 @@ if ($ForCompaction) {
         }
     }
 
-    # The five sections a compaction destroys first. They are carried verbatim: a
+    # The six sections a compaction destroys first. They are carried verbatim: a
     # paraphrase of "the command that failed" is a different command.
-    $keepNames = @('Verified', 'In progress', 'Next step', 'Dead ends', 'Open questions')
+    $keepNames = @('Verified', 'Decisions', 'In progress', 'Next step', 'Dead ends', 'Open questions')
     $found = 0
     foreach ($name in $keepNames) {
         $section = Get-HandoffSection $handoffPath $name

@@ -619,6 +619,83 @@ code, out = run(guarded, arguments=("-Verify", ""))
 check("...and an empty value does not silently become the boot report",
       code == 1 and "nothing to append" in out, tail(out))
 
+# ------------------------------------------------- the decisions appendix (a why, not a what)
+# A design choice - "a tool, not a hook", "JSON is the source of truth" - is the part of a session
+# no diff can reconstruct: the code shows what was built, never why the alternative was dropped.
+# -Decision records one, and the anchor carries it as a keep so a summary cannot lose it.
+decided = repo(
+    "append-decision",
+    "# Handoff\n"
+    "\n"
+    "## Next step\n"
+    "- Tools/session_context.ps1: add the decisions append\n",
+)
+code, out = run(
+    decided,
+    arguments=("-Decision", "a tool, not a hook - the extension runs no hooks"),
+)
+decisions_note = (decided / "HANDOFF.md").read_text(encoding="utf-8")
+check("a decision lands under its own seeded section",
+      "## Decisions (made in this session)\n- a tool, not a hook - the extension runs no hooks"
+      in decisions_note, decisions_note)
+check("...leaving the section beside it intact",
+      "## Next step\n- Tools/session_context.ps1: add the decisions append" in decisions_note,
+      decisions_note)
+check("...and the write mode names the section the note uses",
+      "appended under Decisions (made in this session)" in out, tail(out))
+
+code, out = run(
+    decided,
+    arguments=("-Decision", "a tool, not a hook - the extension runs no hooks"),
+)
+check("a re-recorded decision is not a second line",
+      (decided / "HANDOFF.md").read_text(encoding="utf-8") == decisions_note, decisions_note)
+check("...and the run says it was already recorded",
+      "already recorded under Decisions" in out, tail(out))
+
+code, out = run(decided, arguments=("-ForCompaction",))
+check("the anchor carries the decisions as a keep section",
+      "=== Keep: Decisions ===\n- a tool, not a hook - the extension runs no hooks" in out, out)
+
+code, out = run(decided, arguments=("-Decision", "one - two", "-Verify", "three - four"))
+check("the three write modes still refuse to run in one call",
+      code == 1 and "Run one at a time" in out, tail(out))
+
+# ------------------------------------- the paste-ready /smol instruction (the text to send)
+# -ForCompaction prints the evidence to read; /smol needs the instruction to send. These cases pin
+# what that instruction must state - the branch, the verdicts with only the failing lines, the open
+# box - and that it keeps the shape of an instruction: no section headings, and short enough that
+# it cannot displace the summary it is asking for.
+smol = repo("smol-prompt", "# Handoff\n\n## Checklist\n- [x] one\n- [ ] two\n")
+(smol / "reports").mkdir(parents=True)
+(smol / "reports" / "last_gate_summary.txt").write_text(
+    "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD abc1234\n"
+    "PASS\tImport project\t\n"
+    "FAIL\tAnti-slop lint\tScenes/HUD/Thing.gd:12: banned pattern\n",
+    encoding="utf-8",
+)
+code, out = run(smol, arguments=("-SmolPrompt",))
+check("the smol prompt states the branch at its commit",
+      re.search(r"^- Branch / commit: \S+ @ [0-9a-f]{7,} \(tree: ", out, re.MULTILINE) is not None,
+      tail(out))
+check("...the verdicts as counts plus the failing gate with its first line",
+      "- Gates: 1 PASS, 1 FAIL, 0 SKIP (Anti-slop lint: Scenes/HUD/Thing.gd:12: banned pattern)"
+      in out, tail(out))
+check("...leaving the passing gate out of it", "Import project" not in out, tail(out))
+check("...the open box it must not promote",
+      "- Checklist: 1/2 met; next unchecked: two" in out, tail(out))
+check("...and the two rules a summary breaks, stated once",
+      "Never mark anything done without a passing command" in out
+      and "unchecked `- [ ]` line to met" in out, tail(out))
+check("...as an instruction rather than the ledger's sectioned report", "===" not in out, tail(out))
+check("...one screen long, so it cannot displace the summary it asks for",
+      len([line for line in out.splitlines() if line.strip()]) <= 16, tail(out, 800))
+check("...and exiting 0, because a prompt is a report", code == 0, str(code))
+
+code, out = run(smol, arguments=("-SmolPrompt", "-Snapshot"))
+check("two read modes are refused in one call instead of printing both",
+      code == 1 and "Run one at a time" in out, tail(out))
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

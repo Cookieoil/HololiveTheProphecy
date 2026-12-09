@@ -50,16 +50,19 @@ note and prints the open ones, so an unchecked `- [ ]` line surfaces as the next
 of being summarised away. Its `-ForCompaction` switch is the same read cut to the keep-list:
 the gate ledger as counts plus only the failing lines, the first open box, the symbols the
 working tree has changed (read from the diff, so a session that wrote no note still shows its
-work in progress), and the **Verified**, **In progress**, **Next step**, **Dead ends** and
-**Open questions** sections verbatim — a paraphrase of the command that failed names a
-different command.
+work in progress), and the **Verified**, **Decisions**, **In progress**, **Next step**,
+**Dead ends** and **Open questions** sections verbatim — a paraphrase of the command that
+failed names a different command. `-SmolPrompt` is the other half of that pair: instead of the
+evidence to read, it prints the instruction to send, with the branch, the verdicts, the working
+set and the open box already inlined, so the summary cannot restate a FAIL as done.
 
-1. Update the sections in place — **Verified**, **Dead ends** and **Next step** first,
-   because those are what a summary loses: the exact failing command, the approach already
-   ruled out, the file plus edit you were mid-way through. One fact needs no rewrite at all:
-   `-Verify "<command> - <what it proved>"` and `-DeadEnd "<approach> - <why it failed>"`
-   append a single bullet, idempotently, so they are safe to run the moment the fact is known —
-   the entry is taken literally, because PowerShell eats backticks before the value arrives.
+1. Update the sections in place — **Verified**, **Decisions**, **Dead ends** and **Next step**
+   first, because those are what a summary loses: the exact failing command, the reason a design
+   went the way it did, the approach already ruled out, the file plus edit you were mid-way
+   through. One fact needs no rewrite at all: `-Verify "<command> - <what it proved>"`,
+   `-Decision "<choice> - <why>"` and `-DeadEnd "<approach> - <why it failed>"` append a single
+   bullet, idempotently, so they are safe to run the moment the fact is known — the entry is taken
+   literally, because PowerShell eats backticks before the value arrives.
 2. Carry a **Verified** line forward only while its command still passes; a command whose
    result you have not seen since the last rebase moves to **Open questions**.
 3. Keep the screen. A checkpoint that grows into a transcript is a second conversation to
@@ -83,6 +86,9 @@ different command.
 
 ## Dead ends (do not retry)
 - <approach tried> — <why it failed>
+
+## Decisions (made in this session)
+- <choice you made> — <why, in one line>
 
 ## Open questions / assumptions
 - <what a reviewer must decide, or what you assumed>
