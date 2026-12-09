@@ -19,6 +19,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | touch a player-facing screen, or turn "fix the sidebar" into a node and a test | [`feature-map.md`](feature-map.md) |
 | understand what is there before writing code, then compact at that boundary | [`skills/research.md`](skills/research.md) (`/research`) |
 | change UI or a shader and need visual / interaction proof | [`runbooks/ui-proof.md`](runbooks/ui-proof.md) |
+| look at the rendered screens in one call, or pixel-diff two captures | `repo_ui_snapshot` (the `repo` MCP server, `runbooks/repo-mcp.md`) |
 | run a command from a shell | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) |
 | run one specific gate, or ask what a red one means | [`runbooks/gates.md`](runbooks/gates.md) |
 | keep one long command's output out of the context window | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) (`Tools/digest.ps1`) |

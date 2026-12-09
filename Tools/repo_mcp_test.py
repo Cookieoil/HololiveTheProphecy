@@ -74,7 +74,7 @@ tools = registry.get("tools") if isinstance(registry, dict) else None
 entries = tools if isinstance(tools, list) else []
 check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
 names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
-check("the registry is the fifteen documented tools", len(entries) == 15 and len(set(names)) == 15, str(names))
+check("the registry is the sixteen documented tools", len(entries) == 16 and len(set(names)) == 16, str(names))
 check("every tool carries a description a caller can choose on",
       all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
 schemas_ok = True
@@ -125,7 +125,7 @@ runbook = SCRIPT.parent.parent / ".agents" / "runbooks" / "repo-mcp.md"
 runbook_text = runbook.read_text(encoding="utf-8") if runbook.is_file() else ""
 check("the runbook documents every advertised tool",
       bool(names) and all(f"`{name}`" in runbook_text for name in names), str(names))
-approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The fifteen calls")[0])
+approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The sixteen calls")[0])
 check("...and the autoApprove example it prints names advertised tools, not renamed ones",
       bool(approvals) and all(name in names for name in approvals), str(approvals))
 check("...including the read-only tools a retro and a commit reach for",
@@ -149,7 +149,7 @@ check("...and advertises the tools capability the registry needs",
       isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
 served = reply[1].get("result") if len(reply) > 1 else {}
 listed = served.get("tools") if isinstance(served, dict) else None
-check("tools/list answers the same fifteen tools", isinstance(listed, list) and len(listed) == 15, str(served))
+check("tools/list answers the same sixteen tools", isinstance(listed, list) and len(listed) == 16, str(served))
 
 reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
                   "params": {"protocolVersion": "1999-01-01"}}], WORK)
@@ -722,6 +722,68 @@ check("...a bare filename in two log dirs is refused as ambiguous",
 empty = execute(["--root", str(log_root), "--call", "repo_log_tail", '{"log": "empty.log"}'])
 check("...an empty log reads as empty, not as a pass with nothing to show",
       empty.returncode == 0 and "is empty" in empty.stdout, empty.stdout)
+
+# ---------------------------------------------------- the real-renderer capture, one call, no shell
+# Every headless gate runs the dummy renderer, which rasterises nothing, so the pixels a player
+# sees are only provable by the real one. The tool must refuse a checkout that has no runner of its
+# own instead of launching something else, keep a capture inside reports/ (a `label` is one path
+# segment, not a route out), and answer red when no manifest landed - a green result over a
+# capture that never happened is the blindness the tool exists to end.
+capture_root = WORK / "ui-capture"
+capture_root.mkdir(parents=True, exist_ok=True)
+refused = execute(["--root", str(capture_root), "--call", "repo_ui_snapshot", "{}"])
+check("repo_ui_snapshot refuses a checkout without its own runner instead of launching one",
+      refused.returncode == 1 and "run_godot.ps1" in refused.stdout, refused.stdout)
+
+guard_root = WORK / "ui-guard"
+(guard_root / "Tools").mkdir(parents=True, exist_ok=True)
+(guard_root / "Tools" / "run_godot.ps1").write_text("exit 2\n", encoding="utf-8")
+escaping = execute(["--root", str(guard_root), "--call", "repo_ui_snapshot", '{"label": "../elsewhere"}'])
+check("...a label that steps out of reports/ is refused before anything is captured",
+      escaping.returncode == 1 and "one path segment" in escaping.stdout, escaping.stdout)
+unpaired = execute(["--root", str(guard_root), "--call", "repo_ui_snapshot", '{"compare_to": "before"}'])
+check("...and a diff with no capture of its own is refused, not run against one directory",
+      unpaired.returncode == 1 and "needs a `label`" in unpaired.stdout, unpaired.stdout)
+silent = execute(["--root", str(guard_root), "--call", "repo_ui_snapshot", "{}"])
+check("...a capture that wrote no manifest reads as a red result, not a green one",
+      silent.returncode == 1 and "did not finish" in silent.stdout, silent.stdout)
+check("...and every red result still carries the tool's own `next:` line",
+      "next:" in silent.stdout, silent.stdout)
+
+# The listing is the half that matters after a successful run: the caller opens a shot instead of
+# inferring the layout, so the manifest's own names have to travel back.
+manifest_root = WORK / "ui-manifest"
+(manifest_root / "Tools").mkdir(parents=True, exist_ok=True)
+(manifest_root / "Tools" / "run_godot.ps1").write_text("exit 0\n", encoding="utf-8")
+(manifest_root / "reports" / "ui-snapshots").mkdir(parents=True, exist_ok=True)
+(manifest_root / "reports" / "ui-snapshots" / "manifest.json").write_text(json.dumps({
+    "seed": 424242,
+    "window": {"width": 1280, "height": 720},
+    "shots": [
+        {"file": "01_consent_modal.png", "bytes": 40167, "width": 1280, "height": 720, "sha256": "a"},
+        {"file": "02_battle_turn_start.png", "bytes": 89988, "width": 1280, "height": 720, "sha256": "b"},
+    ],
+    "failures": [],
+}), encoding="utf-8")
+listed = execute(["--root", str(manifest_root), "--call", "repo_ui_snapshot", "{}"])
+check("...a finished capture names every shot it wrote, so the caller can open one",
+      listed.returncode == 0 and "reports/ui-snapshots/02_battle_turn_start.png" in listed.stdout
+      and "read_files" in listed.stdout, listed.stdout)
+check("...as a green result, because a written manifest is a finished capture",
+      listed.returncode == 0 and "FAILED:" not in listed.stdout, listed.stdout)
+
+# A capture that rendered but failed a sanity check wrote a manifest with `failures` in it: the
+# shots are still named (the frame is the evidence) and the call is red, so the failure cannot be
+# mistaken for a pass with a short listing.
+(manifest_root / "reports" / "ui-snapshots" / "manifest.json").write_text(json.dumps({
+    "seed": 424242,
+    "window": {"width": 1280, "height": 720},
+    "shots": [{"file": "01_consent_modal.png", "bytes": 40167, "width": 1280, "height": 720, "sha256": "a"}],
+    "failures": ["03_ultimate_callout.png: only 3 distinct sampled colours - the frame is blank"],
+}), encoding="utf-8")
+blank = execute(["--root", str(manifest_root), "--call", "repo_ui_snapshot", "{}"])
+check("...and a blank frame is a red result that says which shot failed",
+      blank.returncode == 1 and "the frame is blank" in blank.stdout, blank.stdout)
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

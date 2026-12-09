@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as fifteen bounded calls.
+"""A local MCP server that hands a session this repository's own tools as sixteen bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
@@ -49,7 +49,7 @@ import sys
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.2.0"
+SERVER_VERSION = "1.3.0"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
@@ -67,6 +67,13 @@ READ_TRAIL_LIMIT = 20
 CAPTURE_LOG_DIRS = ("reports/cmd-logs", "reports/test-logs", "reports/mcp")
 CAPTURE_LOG_SUFFIXES = (".log", ".txt")
 MAX_LOG_LISTING = 30
+# The real-renderer capture `Tools/snapshot_runner.tscn` writes: one PNG per canonical screen
+# plus a manifest. It lives under `reports/` like every other capture, so the shots are gitignored
+# and the tool's answer is the only thing that reaches the conversation.
+SNAPSHOT_DIR = "reports/ui-snapshots"
+SNAPSHOT_MANIFEST = "manifest.json"
+SNAPSHOT_SCENE = "res://Tools/snapshot_runner.tscn"
+SNAPSHOT_ARG = "--output-dir"
 # The failure shapes `Tools/digest.ps1` keeps: a line that names a verdict rather than mood - an
 # error, a warning, a conflict, or the `at: SomeCall (res://x.gd:12)` address that makes it fixable.
 FAILURE_LINE = re.compile(
@@ -735,6 +742,102 @@ def handle_log_tail(arguments: dict[str, object], root: pathlib.Path) -> tuple[s
     return "\n".join(blocks), False
 
 
+def optional_label(arguments: dict[str, object], key: str) -> str:
+    """A capture subdirectory name: one path segment, never a route out of `reports/`."""
+    value = arguments.get(key)
+    if value is None:
+        return ""
+    if not isinstance(value, str) or not value.strip():
+        raise ToolError(f"`{key}` must be a non-empty string when given")
+    cleaned = value.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}", cleaned):
+        raise ToolError(
+            f"`{key}` must be one path segment (letters, digits, dot, dash, underscore), got `{cleaned}`"
+        )
+    return cleaned
+
+
+def handle_ui_snapshot(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`Tools/snapshot_runner.tscn`: render the canonical screens and name the PNGs to look at.
+
+    Every headless gate runs the dummy renderer, which rasterises nothing, so a margin, a clipped
+    label or a shader regression passes all of them and reaches a player. This runs the real
+    OpenGL renderer on a fixed clock and a fixed seed - two captures of the same code are
+    comparable - then lists the shots so the caller opens one instead of inferring the layout
+    from the control tree. `compare_to` hands the pair to `compare_snapshots.py` and returns its
+    per-screen table, which is the proof a refactor moved nothing. It starts the engine, so it is
+    the one expensive call among the cheap ones.
+    """
+    runner = root / "Tools" / "run_godot.ps1"
+    if not runner.is_file():
+        raise ToolError(f"no Tools/run_godot.ps1 under {root}; the capture needs this checkout's runner")
+    label = optional_label(arguments, "label")
+    compare_to = optional_label(arguments, "compare_to")
+    if compare_to and not label:
+        raise ToolError("`compare_to` needs a `label`, so the two captures are not the same directory")
+    target = f"{SNAPSHOT_DIR}/{label}" if label else SNAPSHOT_DIR
+    engine = [
+        shell_tool(),
+        "-NoProfile",
+        "-File",
+        str(runner),
+        "--audio-driver",
+        "Dummy",
+        "--position",
+        "-4000,-4000",
+        "--fixed-fps",
+        "60",
+        "--path",
+        ".",
+        SNAPSHOT_SCENE,
+    ]
+    if label:
+        engine += ["--", SNAPSHOT_ARG, f"res://{target}"]
+    text, failed = run(engine, root)
+    manifest = root.joinpath(*target.split("/")) / SNAPSHOT_MANIFEST
+    try:
+        parsed = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        parsed = None
+    if not isinstance(parsed, dict):
+        # No manifest means the runner died before its first shot; the engine's own lines are the
+        # only clue, and a green answer here would be the exact blindness the tool exists to end.
+        return "\n".join([
+            f"ui_snapshot: {target} has no readable {SNAPSHOT_MANIFEST}; the capture did not finish",
+            text[-1200:],
+        ]), True
+    raw_shots = parsed.get("shots")
+    shots = [shot for shot in (raw_shots if isinstance(raw_shots, list) else []) if isinstance(shot, dict)]
+    raw_failures = parsed.get("failures")
+    failures = raw_failures if isinstance(raw_failures, list) else []
+    window = parsed.get("window")
+    size = f" at {window.get('width')}x{window.get('height')}" if isinstance(window, dict) else ""
+    limit = bounded_int(arguments, "limit", 20, 40)
+    pairs: list[tuple[str, dict[str, object]]] = []
+    for shot in shots[:limit]:
+        name = shot.get("file")
+        if isinstance(name, str) and name:
+            pairs.append((f"{target}/{name}", shot))
+    blocks = [f"ui_snapshot: {len(shots)} shot(s) in {target}{size} (seed {parsed.get('seed')})"]
+    blocks += [f"  {path} ({shot.get('bytes')} B)" for path, shot in pairs]
+    if len(shots) > limit:
+        blocks.append(f"  ... {len(shots) - limit} more shot(s) in {target}/{SNAPSHOT_MANIFEST}")
+    blocks += [f"  FAILED: {failure}" for failure in failures]
+    blocks.append(f"manifest: {target}/{SNAPSHOT_MANIFEST}")
+    if pairs:
+        blocks.append(f"look: open one with read_files - start at {pairs[0][0]}")
+    if compare_to:
+        before = f"{SNAPSHOT_DIR}/{compare_to}"
+        table, differed = run(python_tool("compare_snapshots", "--before", before, "--after", target), root)
+        blocks.append(f"## Pixel diff vs {before}")
+        blocks.append(table)
+        return "\n".join(blocks), failed or differed
+    if failed or failures:
+        blocks.append(text[-1200:])
+        return "\n".join(blocks), True
+    return "\n".join(blocks), False
+
+
 TOOLS: dict[str, dict[str, object]] = {
     "repo_context": {
         "description": (
@@ -1090,6 +1193,37 @@ TOOLS: dict[str, dict[str, object]] = {
         "annotations": annotations("Capture log tail", read_only=True),
         "recovery": "omit `log` to list the capture logs; a path must be a file under reports/, and a bare name that matches two of them must be named in full",
         "handler": handle_log_tail,
+    },
+    "repo_ui_snapshot": {
+        "description": (
+            "Render the canonical screens with the real OpenGL renderer and name the PNGs to "
+            "look at - the one proof a headless gate cannot give, because the dummy renderer "
+            "rasterises nothing. Fixed seed and clock, so two captures compare: pass `label` for "
+            "a branch directory and `compare_to` for the per-screen pixel table "
+            "(compare_snapshots.py). Starts the engine, so it is a deliberate call."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "type": "string",
+                    "description": "Subdirectory under reports/ui-snapshots (e.g. before, after).",
+                },
+                "compare_to": {
+                    "type": "string",
+                    "description": "An earlier `label` to pixel-diff against; needs `label` too.",
+                },
+                "limit": {"type": "integer", "description": "Shots listed before the rest is a count (default 20, max 40)."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "annotations": annotations("UI snapshots", read_only=False, idempotent=True),
+        "recovery": (
+            "the real renderer is needed: run it where a display exists (or under xvfb); a shot "
+            "that failed names why in the manifest's `failures`, and `compare_to` needs a `label`"
+        ),
+        "handler": handle_ui_snapshot,
     },
 }
 
