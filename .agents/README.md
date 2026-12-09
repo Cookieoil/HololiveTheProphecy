@@ -14,6 +14,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | --- | --- |
 | name a domain concept (a mechanic, a module, a test) | [`../GLOSSARY.md`](../GLOSSARY.md) |
 | wonder *why* the code is shaped this way | [`adr/`](adr/README.md) |
+| answer "what is this, and what breaks if I change it" in one call | `python Tools/context_pack.py <symbol or path>` |
 | touch a player-facing screen, or turn "fix the sidebar" into a node and a test | [`feature-map.md`](feature-map.md) |
 | change UI or a shader and need visual / interaction proof | [`runbooks/ui-proof.md`](runbooks/ui-proof.md) |
 | run a command from a shell | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) |
@@ -24,6 +25,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | prove a change works the way a player meets it, then keep the proof | [`skills/verify.md`](skills/verify.md) |
 | run a repeatable workflow (grill, tdd, diagnose, retro…) | [`skills/`](skills/README.md) |
 | end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
+| check a compaction summary against the tree before trusting it | `python Tools/verify_summary.py --summary <file>` |
 | re-orient in six lines after a compaction | `pwsh -File Tools/session_context.ps1 -Resume` |
 | ask where the sweep's time and failures actually go | `python Tools/gate_stats.py` (`reports/gate_history.jsonl`) |
 | keep a plan wider than one session, with its open boxes | [`templates/feature_checklist.md`](templates/feature_checklist.md) (`PLAN.md`, read with the handoff) |

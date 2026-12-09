@@ -21,11 +21,15 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
 
 1. **Snapshot, then read the anchor.** `pwsh -File Tools/session_context.ps1 -Snapshot` writes
    the derived block into `HANDOFF.md` first, so the note is current even when the compaction
-   arrives before step 2 is finished. Then `pwsh -File Tools/session_context.ps1 -ForCompaction`
-   prints what a summary must keep and nothing else: the branch at its commit, the gate verdicts
-   as counts plus only the failing lines, the first open checklist item, the symbols the working tree has
-   changed (read from the diff, so it is true whether or not a note was ever written), and the
-   five handoff sections when one exists. It is short by design — that is what makes it usable
+   arrives before step 2 is finished. It also records a baseline (commit, tree, gate verdicts) in
+   `reports/snapshot_state.txt`, which is what makes a second or third compaction in one long
+   session anchored instead of re-narrated: the anchor and the prompt then carry only the delta.
+   Then `pwsh -File Tools/session_context.ps1 -ForCompaction` prints what a summary must keep and
+   nothing else: the branch at its commit, the gate verdicts as counts plus only the failing lines,
+   the first open checklist item, the symbols the working tree has
+   changed (read from the diff, so it is true whether or not a note was ever written), the delta
+   since the last snapshot, and the
+   six handoff sections when one exists. It is short by design — that is what makes it usable
    as the keep-list instead of a second transcript. The full ledger
    (`pwsh -File Tools/session_context.ps1`) is still there when the anchor raises a question.
 2. **Write `HANDOFF.md` only for what the diff cannot show:** every **Verified** line with the
@@ -43,10 +47,16 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
 4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if
    a rebase happened since it was recorded.
 5. **Probe the summary before trusting it.** `/smol` can drop a file or soften a FAIL without
-   saying so, so read three answers back out of what it wrote: **Recall** — does the exact failing
-   command or error message appear character for character? **Artifact** — is every file in the
-   anchor's `- Files touched` line named, or has the summary kept only the `.gd` half of the work?
-   **Continuation** — is the next action a file plus an edit, or a paragraph of intent? A miss is
-   the re-read the summary existed to prevent, so re-run `/smol` with the block from step 3 again,
-   or paste the missing lines from `HANDOFF.md` in yourself. Artifact recall is the one summaries
-   fail most, which is why the trail is derived from `git status` rather than from the note.
+   saying so, and the four probes it has to survive are **Recall** (the exact failing gate or
+   error message appears character for character), **Artifact** (every file the tree touched is
+   named, not just the `.gd` half of the work), **Continuation** (the next action is a file plus
+   an edit, not a paragraph of intent) and **Preservation** (every **Decisions** and **Dead ends**
+   bullet survives — a lost dead end is the next turn retrying it). Paste the summary into a file —
+   `reports/last_summary.md` is gitignored — and let the tool make that comparison instead of
+   reading it over: `python Tools/verify_summary.py --summary reports/last_summary.md`. It answers
+   `KEPT` or `REDO` and names each missing path, gate or dropped bullet, because the three facts it
+   checks against (`reports/last_gate_summary.txt`, `git status` and `HANDOFF.md`) were on disk the
+   whole time. On a `REDO`, add `--patch` to print a single **Missing evidence addendum** block:
+   paste it into the summary at the top and re-run the check, which is one edit instead of a second
+   `/smol` over a transcript that is already gone. Artifact recall is the one summaries fail most,
+   which is why the trail is derived from `git status` rather than from the note.

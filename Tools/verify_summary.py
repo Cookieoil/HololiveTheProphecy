@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""Check a compaction summary against the repository, so its four probes are evidence not vibes.
+
+    pwsh -File Tools/session_context.ps1 -SmolPrompt > reports/keep.txt
+    # ... paste /smol's summary into reports/last_summary.md ...
+    python Tools/verify_summary.py --summary reports/last_summary.md
+    python Tools/verify_summary.py --summary reports/last_summary.md --patch
+    Get-Content reports/last_summary.md | python Tools/verify_summary.py --json
+
+Why this exists: `.cline/workflows/compress.md` step 5 tells the agent to read four answers back
+out of the summary `/smol` wrote - Recall (does the exact failing gate or error survive), Artifact
+(is every file the working tree touched named, or did the summary keep only the `.gd` half),
+Continuation (is the next action a file plus an edit), and Preservation (does every **Decisions**
+and **Dead ends** bullet in `HANDOFF.md` survive). Those probes are done by eye in the turn
+*after* the transcript is gone, which is the one moment nothing is left to check against. The
+facts they compare to are already on disk - `reports/last_gate_summary.txt`, `git status` and
+`HANDOFF.md` - so the comparison is mechanical and belongs in a tool.
+
+The artifact probe is the one that matters most: a summary that keeps only the prose half of a
+change reads as complete, and the next session re-derives the half it lost. So a changed path
+counts as named only when its full repository path appears, or its bare file name appears and no
+other changed file shares that name (an ambiguous name is not evidence). Both matches are whole
+tokens, so a summary that mentions `MyCard.gd` has not named `Card.gd`.
+
+The preservation probe is Factory's fourth compression probe (a recorded decision and a ruled-out
+approach are the two facts a summary paraphrases away first, and the next turn then retries the
+dead end). It is deliberately lenient - a bullet counts as kept when any three-word window of its
+choice survives, so a summary may compress the wording but not drop the choice.
+
+`--patch` prints the missing lines as one addendum block to paste into the summary, so a REDO is
+one edit rather than a second `/smol` run over a transcript that is already gone. The block is
+complete by construction - the pasted lines are the evidence the probe then looks for, so a
+truncated block would re-report the same miss forever. Past 40 missing lines it says the summary
+lost too much to patch instead, because a block that long is the transcript again.
+
+Exit codes: 0 all four probes passed, 1 a probe failed, 2 no summary or no git answer.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+GATE_SUMMARY = pathlib.Path("reports") / "last_gate_summary.txt"
+HANDOFF = pathlib.Path("HANDOFF.md")
+HEADING = re.compile(r"^(?P<hashes>#{1,6})\s*(?P<text>.+)$")
+NEXT_STEP = re.compile(r"^next(?:\s+(?:step|action)s?)?\b", re.IGNORECASE)
+PATH_TOKEN = re.compile(
+    r"[\w.\-]+(?:/[\w.\-]+)+\.\w+"  # a repository path, `Tools/preflight.ps1`
+    r"|\b[\w\-]+\.(?:gd|tscn|py|ps1|md|json|gdshader|shader|toml|ya?ml|sql|ts)\b"
+)
+NOTHING_QUEUED = re.compile(
+    r"\bnothing\b|\bnone\b|\bno next\b|\bblocked\b|\bwaiting\b",
+    re.IGNORECASE,
+)
+WORD = re.compile(r"[a-z0-9]+")
+BULLET = re.compile(r"^\s*-\s+(?P<text>\S.*)$")
+# The two handoff sections a summary paraphrases away first: a decision loses "why" and a dead end
+# loses the reason it failed, which is exactly what the next turn needs to not retry it.
+PRESERVED = ("Decisions", "Dead ends")
+# A bullet counts as kept when any window this wide survives: short enough that ordinary
+# compression still matches, long enough that "we decided things" does not.
+WINDOW = 3
+PROBES = ("recall", "artifact", "continuation", "preservation")
+# A committed change can touch dozens of files; the console report has to stay a verdict, so the
+# printed list is capped and the count carries the rest. The cap is display-only: the `--patch`
+# addendum is pasted back into the summary, and a truncated addendum leaves a re-check that can
+# never converge - the pasted lines are exactly the evidence the probe looks for.
+MISSING_SHOWN = 8
+# Past this, the summary lost far more than a line or two, and an addendum that long is a transcript
+# with a heading on it. The block then says so instead of pretending one paste will fix it.
+ADDENDUM_LIMIT = 40
+
+
+def read_summary(source: str) -> str:
+    """The summary text, from a file or `-` for stdin; `""` when it cannot be read."""
+    if source == "-":
+        return sys.stdin.read()
+    path = pathlib.Path(source)
+    return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+
+
+def read_gates(root: pathlib.Path) -> list[dict[str, str]]:
+    """Every verdict line from the last sweep, in the order the sweep wrote them."""
+    path = root / GATE_SUMMARY
+    if not path.is_file():
+        return []
+    gates: list[dict[str, str]] = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith("#") or not line.strip():
+            continue
+        fields = line.split("\t")
+        if len(fields) < 2:
+            continue
+        gates.append(
+            {
+                "status": fields[0].strip(),
+                "gate": fields[1].strip(),
+                "detail": fields[2].strip() if len(fields) > 2 else "",
+            }
+        )
+    return gates
+
+
+def parse_status(output: str) -> list[str]:
+    """The paths a `git status --porcelain` listing names, forward-slashed, renames resolved."""
+    paths: list[str] = []
+    for line in output.splitlines():
+        if len(line) < 4:
+            continue
+        rest = line[3:].strip()
+        # A rename reads `old -> new`; the file the next turn must find is the new one.
+        if " -> " in rest:
+            rest = rest.split(" -> ", 1)[1]
+        paths.append(rest.strip().strip('"').replace("\\", "/"))
+    return paths
+
+
+def read_changed(root: pathlib.Path) -> list[str] | None:
+    """The paths the working tree created, modified or deleted, or None when git cannot answer.
+
+    `git status` answers for the whole repository, not for the directory it is pointed at, so a
+    root that is merely inside some repository would bring back every change under its parent -
+    thousands of paths that are not this tree's work - and the probe would report them all as
+    artifacts the summary must name. The toplevel is therefore checked first: only a root that
+    *is* the repository gets an answer, and anything else is honestly unanswered.
+    """
+    toplevel = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if toplevel.returncode != 0:
+        return None
+    if pathlib.Path(toplevel.stdout.strip()).resolve() != root.resolve():
+        return None
+    result = subprocess.run(
+        ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return None if result.returncode != 0 else parse_status(result.stdout)
+
+
+def read_handoff_sections(root: pathlib.Path) -> list[dict[str, str]]:
+    """Every filled bullet under the note's **Decisions** and **Dead ends**, with its section."""
+    path = root / HANDOFF
+    if not path.is_file():
+        return []
+    entries: list[dict[str, str]] = []
+    section = ""
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        heading = HEADING.match(line.strip())
+        if heading is not None:
+            title = heading.group("text").strip()
+            section = next((name for name in PRESERVED if title.startswith(name)), "")
+            continue
+        if not section:
+            continue
+        bullet = BULLET.match(line)
+        if bullet is None:
+            continue
+        text = bullet.group("text").strip()
+        # An unfilled template line (`- <choice you made> - <why>`) is a question the note still
+        # owes an answer to, not evidence a summary has to carry.
+        if "<" in text:
+            continue
+        entries.append({"section": section, "key": text.split(" - ")[0].strip()})
+    return entries
+
+
+def windows(text: str) -> list[str]:
+    """The three-word windows of a bullet, as space-joined token strings."""
+    tokens = WORD.findall(text.lower())
+    if not tokens:
+        return []
+    if len(tokens) <= WINDOW:
+        return [" ".join(tokens)]
+    return [" ".join(tokens[start : start + WINDOW]) for start in range(len(tokens) - WINDOW + 1)]
+
+
+def flat(text: str) -> str:
+    """The summary with runs of whitespace collapsed, so a line wrap is never a mismatch."""
+    return " ".join(text.split())
+
+
+def probe_recall(gates: list[dict[str, str]], summary: str) -> tuple[bool, str, list[str]]:
+    """Every failing gate is named; a skipped one is noted and never required."""
+    failing = [gate for gate in gates if gate["status"] == "FAIL"]
+    skipped = [gate for gate in gates if gate["status"] == "SKIP"]
+    if not failing:
+        return (True, f"no FAIL gate in the last sweep ({len(skipped)} SKIP, not required)", [])
+    missing = [gate["gate"] for gate in failing if gate["gate"] not in summary]
+    detail = f"{len(failing) - len(missing)}/{len(failing)} FAIL gate(s) named"
+    if missing:
+        detail = f"{len(missing)} FAIL gate(s) dropped: " + "; ".join(missing)
+    return (not missing, detail, [f"FAIL gate not named: {name}" for name in missing])
+
+
+def names_token(text: str, token: str) -> bool:
+    """True when `token` appears as a whole path, so `MyCard.gd` is not evidence of `Card.gd`."""
+    # The lookarounds are the whole point: a plain `in` would let `Scenes/Card.gd` satisfy
+    # `Tools/Card.gd`, and a summary that named the wrong one would print KEPT over lost work.
+    pattern = r"(?<![\w.\-])" + re.escape(token) + r"(?![\w\-]|\.\w)"
+    return re.search(pattern, text) is not None
+
+
+def probe_artifact(changed: list[str], summary: str) -> tuple[bool, str, list[str]]:
+    """Every changed path is named - by full path, or by a file name no other change shares."""
+    if not changed:
+        return (True, "the working tree is clean, nothing to keep", [])
+    names = [pathlib.PurePosixPath(path).name for path in changed]
+    text = summary.replace("\\", "/")
+    missing = [
+        path
+        for path, name in zip(changed, names)
+        if not names_token(text, path) and not (names.count(name) == 1 and names_token(text, name))
+    ]
+    detail = f"{len(changed) - len(missing)}/{len(changed)} changed path(s) named"
+    if missing:
+        # A wide change must not bury the verdict under a list: the count carries the size and
+        # the first few carry the shape, which is what the redo needs to start from.
+        shown = ", ".join(missing[:MISSING_SHOWN])
+        rest = f" (+{len(missing) - MISSING_SHOWN} more)" if len(missing) > MISSING_SHOWN else ""
+        detail = f"{len(missing)} changed path(s) dropped: {shown}{rest}"
+    listed = [f"changed path not named: {path}" for path in missing]
+    return (not missing, detail, listed)
+
+
+def probe_preservation(root: pathlib.Path, summary: str) -> tuple[bool, str, list[str]]:
+    """Every recorded decision and dead end survives - by any three-word window of its choice."""
+    recorded = read_handoff_sections(root)
+    if not recorded:
+        return (True, "HANDOFF.md records no decisions or dead ends to carry", [])
+    text = " " + " ".join(WORD.findall(summary.lower())) + " "
+    missing = [
+        entry
+        for entry in recorded
+        if not any(f" {window} " in text for window in windows(entry["key"]))
+    ]
+    if not missing:
+        return (True, f"all {len(recorded)} decision/dead-end bullet(s) carried", [])
+    listed = [
+        f"{'dead end' if entry['section'] == 'Dead ends' else 'decision'} dropped: {entry['key']}"
+        for entry in missing
+    ]
+    shown = "; ".join(entry["key"] for entry in missing[:MISSING_SHOWN])
+    rest = f" (+{len(missing) - MISSING_SHOWN} more)" if len(missing) > MISSING_SHOWN else ""
+    detail = f"{len(missing)}/{len(recorded)} decision/dead-end bullet(s) dropped: {shown}{rest}"
+    return (False, detail, listed)
+
+
+def next_step_body(summary: str) -> str | None:
+    """The text under a `Next`/`Next step`/`Next action` heading, up to the next heading anywhere."""
+    lines = summary.splitlines()
+    for index, line in enumerate(lines):
+        heading = HEADING.match(line.strip())
+        if heading is None or NEXT_STEP.search(heading.group("text").strip()) is None:
+            continue
+        body: list[str] = []
+        for following in lines[index + 1 :]:
+            if HEADING.match(following.strip()):
+                break
+            body.append(following)
+        return "\n".join(body).strip()
+    return None
+
+
+def probe_continuation(summary: str) -> tuple[bool, str, list[str]]:
+    """The next action is a file plus an edit, or an honest statement that nothing is queued."""
+    body = next_step_body(summary)
+    if body is None:
+        return (
+            False,
+            "no `Next step` section, so the summary cannot be resumed from",
+            ["add a Next step section naming the file and the edit"],
+        )
+    if PATH_TOKEN.search(body):
+        return (True, "the Next step names a file to open", [])
+    if NOTHING_QUEUED.search(body):
+        return (True, "the Next step says nothing is queued (an honest no-op)", [])
+    return (
+        False,
+        "the Next step names no file: a paragraph of intent is not a resume point",
+        ["name the file and the edit under Next step"],
+    )
+
+
+def build_addendum(missing: list[str]) -> list[str]:
+    """The missing lines as one block to paste into the summary; empty when nothing went missing.
+
+    Every missing line is included, because the block is pasted back in and re-checked: a truncated
+    addendum would report the same miss forever. Past `ADDENDUM_LIMIT` it stops pretending - a
+    summary that lost that much is re-run from the keep-list, not patched.
+    """
+    if not missing:
+        return []
+    if len(missing) > ADDENDUM_LIMIT:
+        excess = len(missing) - ADDENDUM_LIMIT
+        return [
+            "## Missing evidence addendum",
+            "",
+            *[f"- {line}" for line in missing[:ADDENDUM_LIMIT]],
+            f"- and {excess} more: the summary lost too much to patch - re-run /smol with the keep-list",
+            "",
+            "Keep every line above verbatim in the summary, then re-run this check.",
+        ]
+    return [
+        "## Missing evidence addendum",
+        "",
+        *[f"- {line}" for line in missing],
+        "",
+        "Keep every line above verbatim in the summary, then re-run this check.",
+    ]
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        description="Verify a compaction summary against the gate ledger and the working tree.",
+    )
+    parser.add_argument("--summary", default="-", help="the summary file, or `-` for stdin")
+    parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
+    parser.add_argument("--json", action="store_true", help="machine-readable verdicts")
+    parser.add_argument(
+        "--patch",
+        action="store_true",
+        help="print the missing lines as one addendum block to paste into the summary",
+    )
+    arguments = parser.parse_args(argv)
+
+    root = (
+        pathlib.Path(arguments.root).resolve()
+        if arguments.root
+        else pathlib.Path(__file__).resolve().parent.parent
+    )
+    summary = read_summary(arguments.summary)
+    if not summary.strip():
+        print(f"verify_summary.py: no summary text from `{arguments.summary}`.", file=sys.stderr)
+        return 2
+
+    changed = read_changed(root)
+    if changed is None:
+        print("verify_summary.py: git could not list the working tree.", file=sys.stderr)
+        return 2
+
+    text = flat(summary)
+    results = {
+        "recall": probe_recall(read_gates(root), text),
+        "artifact": probe_artifact(changed, text),
+        "continuation": probe_continuation(summary),
+        "preservation": probe_preservation(root, summary),
+    }
+    verdicts = [
+        {
+            "probe": name,
+            "status": "PASS" if results[name][0] else "FAIL",
+            "detail": results[name][1],
+            "missing": results[name][2],
+        }
+        for name in PROBES
+    ]
+    passed = all(results[name][0] for name in PROBES)
+    addendum = build_addendum([line for name in PROBES for line in results[name][2]]) if arguments.patch else []
+
+    if arguments.json:
+        payload: dict[str, object] = {
+            "summary": arguments.summary,
+            "passed": passed,
+            "probes": verdicts,
+        }
+        if arguments.patch:
+            payload["addendum"] = addendum
+        print(json.dumps(payload, indent=2))
+    else:
+        print(f"verify_summary: {arguments.summary} ({len(summary)} chars)")
+        for verdict in verdicts:
+            print(f"{verdict['status']:<4} {verdict['probe']:<13} {verdict['detail']}")
+            # The console stays a verdict; `--patch` is what carries the complete list.
+            for line in verdict["missing"][:MISSING_SHOWN]:
+                print(f"       {line}")
+            extra = len(verdict["missing"]) - MISSING_SHOWN
+            if extra > 0:
+                print(f"       ... {extra} more (the --patch block lists them all)")
+        if passed:
+            print("KEPT: every probe passed - the summary can replace the transcript.")
+        else:
+            print("REDO: re-run /smol with the keep-list, or paste the missing lines from HANDOFF.md.")
+            if addendum:
+                print("")
+                # The addendum is the whole point of `--patch`: one paste turns a REDO into a
+                # KEPT without a second `/smol` over a transcript that is already gone.
+                for line in addendum:
+                    print(line)
+
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

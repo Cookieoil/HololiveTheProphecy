@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""What the steering documents cost a context window, and which one is spending it.
+
+    python Tools/context_budget.py
+    python Tools/context_budget.py --strict
+    python Tools/context_budget.py --root <checkout>
+
+Why this exists: the context window is a budget every turn pays into, and the documents loaded on
+*every* turn are the only ones charged again on each request. Anthropic's *Effective Context
+Engineering* names the failure - recall degrades as the window fills, so the fix is the smallest
+set of high-signal tokens, not more prose - and it is invisible without a measurement: nobody
+notices a steering file that grew 2 KB, because that is one paragraph.
+
+So the tool answers three questions in one screen: what the always-loaded docs cost (with the byte
+caps `Tools/line_godot_slop.py` enforces, read from that module so the two cannot disagree), what
+the on-demand library costs when it is *not* loaded (free until its branch fires), and how long the
+session note has grown - a `HANDOFF.md` that became a transcript is a second conversation the next
+session reads before it can work.
+
+Approximate tokens are bytes / 4, which is close enough for English prose and deliberately not a
+tokenizer: the number exists to compare files against each other and against the cap, not to
+predict a bill.
+
+Exit codes: 0 every document is inside its budget, 1 a cap is exceeded (always-loaded docs always,
+the advisory caps only under `--strict`), 2 the root is not a directory.
+"""
+
+from __future__ import annotations
+
+import argparse
+import pathlib
+import sys
+
+# The always-loaded docs: charged on every turn, and hard-capped by the anti-slop lint.
+ALWAYS = (".clinerules", "AGENTS.md")
+# Read on demand, so free until their branch fires - listed because a reader deciding where to put
+# a paragraph needs to see how much room the on-demand side already has.
+ON_DEMAND = (
+    ".agents/feature-map.md",
+    "GLOSSARY.md",
+    "Docs/CODEBASE_MAP.md",
+)
+BRANCH_RULES = pathlib.Path(".cline") / "rules"
+SESSION_STATE = ("HANDOFF.md", "PLAN.md")
+# Advisory ceilings. A branch rule is only loaded when its branch fires, so the cap is a nudge; a
+# note that outgrew one screen is the failure this file exists to make visible.
+ON_DEMAND_CAP = 12_000
+SESSION_CAP = 6_000
+BYTES_PER_TOKEN = 4
+LABEL_WIDTH = 22
+
+
+def steering_caps() -> dict[str, int]:
+    """The always-loaded caps, read from the anti-slop lint so the two can never disagree."""
+    tools = pathlib.Path(__file__).resolve().parent
+    if str(tools) not in sys.path:
+        sys.path.insert(0, str(tools))
+    from line_godot_slop import STEERING_DOC_CAPS  # imported here because sys.path goes first
+
+    return dict(STEERING_DOC_CAPS)
+
+
+def measure(path: pathlib.Path) -> int | None:
+    """The bytes a document costs, or None when it is not there."""
+    if not path.is_file():
+        return None
+    return len(path.read_bytes())
+
+
+def tokens(size: int) -> str:
+    """The rough token count, rounded, as a column string."""
+    return f"{round(size / BYTES_PER_TOKEN):,}"
+
+
+def row(label: str, path: pathlib.Path, cap: int | None, group: str) -> dict[str, object]:
+    return {"label": label, "path": path, "bytes": measure(path), "cap": cap, "group": group}
+
+
+def collect(root: pathlib.Path) -> list[dict[str, object]]:
+    """Every document the report measures, in the order a reader scans them."""
+    caps = steering_caps()
+    rows = [row(name, root / name, caps.get(name), "always") for name in ALWAYS]
+    rows += [row(name, root / name, ON_DEMAND_CAP, "demand") for name in ON_DEMAND]
+    rules = root / BRANCH_RULES
+    if rules.is_dir():
+        rows += [
+            row((BRANCH_RULES / rule.name).as_posix(), rule, ON_DEMAND_CAP, "demand")
+            for rule in sorted(rules.glob("*.md"))
+        ]
+    rows += [row(name, root / name, SESSION_CAP, "session") for name in SESSION_STATE]
+    return rows
+
+
+def status(entry: dict[str, object]) -> str:
+    """`ok`, `over`, `absent`, or `advisory` - the verdict printed in the last column."""
+    size = entry["bytes"]
+    if size is None:
+        return "absent"
+    cap = entry["cap"]
+    if cap is None:
+        return "advisory"
+    return "ok" if int(size) <= int(cap) else "over"
+
+
+def overruns(rows: list[dict[str, object]], strict: bool) -> list[dict[str, object]]:
+    """The rows that fail: an always-loaded doc past its cap, and (under `--strict`) the rest."""
+    failed: list[dict[str, object]] = []
+    for entry in rows:
+        verdict = status(entry)
+        if verdict == "over" and (entry["group"] == "always" or strict):
+            failed.append(entry)
+        elif verdict == "absent" and strict and entry["group"] == "always":
+            failed.append(entry)
+    return failed
+
+
+def print_group(title: str, entries: list[dict[str, object]]) -> None:
+    """One titled block; an absent document prints as `absent` rather than as a zero."""
+    if not entries:
+        return
+    print("")
+    print(title)
+    for entry in entries:
+        size = entry["bytes"]
+        cap = entry["cap"]
+        label = str(entry["label"])
+        if size is None:
+            print(f"  {label:<{LABEL_WIDTH}}  absent")
+            continue
+        cap_text = f"cap {int(cap):>7,}" if cap is not None else " " * 11
+        print(
+            f"  {label:<{LABEL_WIDTH}}  {int(size):>7,} B  ~{tokens(int(size)):>6} tok  "
+            f"{cap_text}  {status(entry)}"
+        )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--root",
+        type=pathlib.Path,
+        default=pathlib.Path(__file__).resolve().parent.parent,
+        help="Repository root (defaults to the parent of Tools/).",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Also fail when an on-demand or session document is over its advisory cap.",
+    )
+    arguments = parser.parse_args()
+
+    if not arguments.root.is_dir():
+        print(f"context_budget.py: {arguments.root} is not a directory.")
+        return 2
+
+    rows = collect(arguments.root)
+    print(f"context_budget.py - {arguments.root.resolve().as_posix()}")
+    print(f"approximate tokens = bytes / {BYTES_PER_TOKEN} - a comparison, not a tokenizer")
+
+    always = [entry for entry in rows if entry["group"] == "always"]
+    demand = [entry for entry in rows if entry["group"] == "demand"]
+    session = [entry for entry in rows if entry["group"] == "session"]
+    print_group("always loaded - every turn pays this, capped by the anti-slop lint:", always)
+    total = sum(int(entry["bytes"]) for entry in always if entry["bytes"] is not None)
+    if total:
+        print(f"  {'total':<{LABEL_WIDTH}}  {total:>7,} B  ~{tokens(total):>6} tok")
+    print_group("read on demand - free until its branch fires:", demand)
+    print_group("session state - one screen is the target:", session)
+
+    failed = overruns(rows, arguments.strict)
+    scope = "including the advisory caps" if arguments.strict else "on the always-loaded docs"
+    print("")
+    if failed:
+        names = ", ".join(str(entry["label"]) for entry in failed)
+        print(f"OVER: {len(failed)} document(s) past a cap ({scope}): {names}")
+        print("  Move the detail into `.agents/` (read on demand) and leave a one-line pointer.")
+        return 1
+    print(f"OK: no document is past a cap ({scope}).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

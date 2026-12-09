@@ -42,7 +42,10 @@ delimited block at the top of the note (branch, gate verdicts, the changed `.gd`
 artifact trail of every other file the tree created, modified or deleted, and the
 open boxes) and carries every hand-written line through untouched, so the evidence is on disk
 before an automatic compaction drops it — with no hook to install, because Cline's hooks are
-CLI/SDK-only (`../adr/0007-session-state-is-a-tool-not-a-hook.md`). `Tools/preflight.ps1`,
+CLI/SDK-only (`../adr/0007-session-state-is-a-tool-not-a-hook.md`). It also records a baseline
+(commit, tree fingerprint, gate verdicts) in `reports/snapshot_state.txt`, so the second or third
+compaction in one long session is told only what moved since instead of re-summarising settled
+work. `Tools/preflight.ps1`,
 `Tools/quick_check.ps1` and `Tools/run_test.ps1` call it as `-Snapshot -Quiet` before they exit,
 so the block is already current when a compaction interrupts a run.
 

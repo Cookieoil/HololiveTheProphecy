@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""Regression suite for Tools/verify_summary.py - the compaction summary's own check.
+
+    python Tools/verify_summary_test.py
+
+Why this exists: the tool judges a summary *after* the transcript it described is gone, so a
+wrong verdict is unrecoverable in both directions. A probe that is too eager tells the agent to
+re-run `/smol` over a summary that was fine, and the cheap habit is to stop running the tool; one
+that is too lax prints KEPT over a summary that dropped half the change, which is a green tick
+over lost work. So each probe is pinned with the case it must catch and the case it must not:
+
+  * recall - a FAIL gate the summary never names, and a SKIP that is a note rather than a miss;
+  * artifact - the `.gd` half named and the `.py` half silently gone, plus the ambiguous file
+    name that must not count as evidence;
+  * continuation - a Next step that names a file, one that honestly says nothing is queued, and
+    the paragraph of intent that reads like a plan but cannot be resumed from;
+  * preservation - the decision and the dead end the summary paraphrased away, the compressed
+    wording that still counts as kept, and the unfilled template line that is a question rather
+    than evidence.
+
+The `--patch` block is pinned end to end at the size where it is easy to get wrong: pasting it must
+make the re-check KEPT, because a block that stops at the display cap re-reports the same miss
+forever and the reader stops trusting the check.
+
+The probes are called directly with the facts a repository would supply, because the comparison
+is the part that can be wrong; `parse_status` and `read_gates` are pinned on the exact shapes the
+sweep and git write, and the CLI's three exit codes are pinned end to end.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+MODULE = Path(__file__).with_name("verify_summary.py")
+WORK = Path(tempfile.mkdtemp(prefix="verify-summary-test-"))
+
+spec = importlib.util.spec_from_file_location("verify_summary", MODULE)
+verify_summary = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(verify_summary)
+
+results: list[tuple[str, bool, str]] = []
+
+
+def check(name: str, condition: bool, detail: str = "") -> None:
+    results.append((name, bool(condition), detail))
+
+
+def repo(name: str, files: dict[str, str]) -> Path:
+    """A scratch repository with the given files, built fresh per case."""
+    root = WORK / name
+    if root.exists():
+        shutil.rmtree(root)
+    for relative, text in files.items():
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (root / relative).write_text(text, encoding="utf-8")
+    return root
+
+
+def run_cli(root: Path, *arguments: str) -> tuple[int, str, str]:
+    """`main()` as a caller reaches it, with both streams captured and the root at the scratch tree."""
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        code = verify_summary.main([*arguments, "--root", str(root)])
+    return code, stdout.getvalue(), stderr.getvalue()
+
+
+def gates(*rows: tuple[str, str]) -> list[dict[str, str]]:
+    """A gate ledger as `read_gates` returns one, so a probe is judged on facts, not a format."""
+    return [{"status": status, "gate": name, "detail": ""} for status, name in rows]
+
+
+# --------------------------------------------------------------------- probe: recall
+passed, detail, missing = verify_summary.probe_recall(
+    gates(("PASS", "Compile all scripts"), ("FAIL", "Anti-slop lint")),
+    "the sweep is green apart from nothing",
+)
+check("a FAIL gate the summary never names fails the probe", passed is False, detail)
+check("...and is named, so the redo has something to paste", "Anti-slop lint" in " ".join(missing), detail)
+
+passed, detail, _ = verify_summary.probe_recall(
+    gates(("FAIL", "Anti-slop lint")),
+    "Anti-slop lint failed on Tools/x.py:4",
+)
+check("a FAIL gate the summary names passes", passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_recall(gates(("SKIP", "Migration parity")), "all green")
+check("a SKIP is a note, never a miss: the summary is not asked to record it", passed is True, detail)
+check("...and the count is reported so the reader knows what was not required",
+      "1 SKIP" in detail, detail)
+
+passed, detail, _ = verify_summary.probe_recall([], "nothing ran")
+check("a sweep that recorded no gate at all still passes recall without inventing a failure",
+      passed is True, detail)
+
+# --------------------------------------------------------------------- probe: artifact
+CHANGED = ["Tools/context_pack.py", "Scenes/Cards/CardUI.gd"]
+
+passed, detail, missing = verify_summary.probe_artifact(CHANGED, "added Tools/context_pack.py")
+check("a summary that kept only one half of the change fails the artifact probe", passed is False, detail)
+check("...and names the half that went missing, not just a count",
+      missing == ["changed path not named: Scenes/Cards/CardUI.gd"], str(missing))
+
+passed, detail, _ = verify_summary.probe_artifact(CHANGED, "edited Tools/context_pack.py and CardUI.gd")
+check("a unique bare file name counts as named - the reader can find it", passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_artifact(
+    ["Core/Card.gd", "GDTest/Card.gd"], "touched Card.gd"
+)
+check("an ambiguous bare name is not evidence, so both stays missing", passed is False, detail)
+
+passed, detail, _ = verify_summary.probe_artifact([], "no files changed")
+check("a clean tree asks the summary for no artifacts at all", passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_artifact(["Tools/x.py"], "edited Tools\\x.py")
+check("a Windows-separated path in the summary still matches", passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_artifact(["Core/Card.gd"], "edited MyCard.gd")
+check("a longer name is not evidence of a shorter one, so MyCard.gd never names Card.gd",
+      passed is False, detail)
+
+passed, detail, _ = verify_summary.probe_artifact(["Tools/context_pack.py"], "ran Tools/context_pack_test.py")
+check("...and a suffixed sibling does not count either", passed is False, detail)
+
+passed, detail, _ = verify_summary.probe_artifact(["Core/Card.gd"], "edited res://Core/Card.gd")
+check("a path under a scheme prefix still matches, because the slash is a boundary",
+      passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_artifact(["Tools/preflight.ps1"], "edited the file preflight.ps1.")
+check("a bare name at the end of a sentence matches, because punctuation is a boundary",
+      passed is True, detail)
+
+# ----------------------------------------------------------------- probe: continuation
+summary_ok = "# Summary\n\n## Next step\n\n- edit `Tools/verify_summary.py`: drop the unused probe.\n"
+passed, detail, _ = verify_summary.probe_continuation(summary_ok)
+check("a Next step naming a file passes continuation", passed is True, detail)
+
+summary_none = "## Next step\n\n- nothing queued; the branch is merged.\n"
+passed, detail, _ = verify_summary.probe_continuation(summary_none)
+check("an honest \"nothing queued\" passes rather than demanding an invented file", passed is True, detail)
+
+summary_vague = "## Next step\n\n- continue the work on the parser.\n"
+passed, detail, missing = verify_summary.probe_continuation(summary_vague)
+check("a paragraph of intent fails: it cannot be resumed from", passed is False, detail)
+check("...and the fix is stated as file plus edit", "name the file and the edit" in " ".join(missing), detail)
+
+passed, detail, _ = verify_summary.probe_continuation("# Summary\n\nall finished.\n")
+check("a summary with no Next step section fails instead of passing by omission", passed is False, detail)
+
+# `/smol` and Cline's own auto-summary both title the section `Next`, so the probe has to read
+# the heading the summary actually writes rather than the one the runbook prefers.
+for heading in ("## Next", "## Next steps", "## Next action"):
+    spelled = f"# Summary\n\n{heading}\n\n- edit `Tools/verify_summary.py`: widen the heading.\n"
+    passed, detail, _ = verify_summary.probe_continuation(spelled)
+    check(f"`{heading}` is a Next section too", passed is True, detail)
+
+capped = "## Next step\n\n- edit Tools/a.py\n\n## Dead ends\n\n- Card.gd guessed\n"
+check("the Next step body stops at the next heading, so a Dead ends path is not borrowed",
+      "a.py" in (verify_summary.next_step_body(capped) or "")
+      and "Card.gd" not in (verify_summary.next_step_body(capped) or ""),
+      str(verify_summary.next_step_body(capped)))
+
+# ------------------------------------------------------------------ the ledger reading
+ledger = repo("ledger", {
+    "reports/last_gate_summary.txt": (
+        "# Tools/preflight.ps1 - 2026-12-08 - mode: full - HEAD a46d1e8\n"
+        "# result<TAB>gate<TAB>first line of failure output\n"
+        "PASS\tCompile all scripts\n"
+        "FAIL\tAnti-slop lint\tTools/x.py:4: banner\n"
+        "SKIP\tMigration parity\tmissing tool (CI runs it)\n"
+    ),
+})
+read = verify_summary.read_gates(ledger)
+check("the ledger's comment header is not read as a gate", len(read) == 3, str(read))
+check("...and the failing line's detail survives for the reader", read[1]["detail"] == "Tools/x.py:4: banner", str(read))
+check("a missing ledger is an empty ledger, not a crash", verify_summary.read_gates(WORK) == [], "raised")
+
+# --------------------------------------------------------------------- status parsing
+renamed = verify_summary.parse_status("R  Core/Old.gd -> Core/New.gd\n?? Tools/new.py\n")
+check("a rename resolves to the file that exists now", renamed == ["Core/New.gd", "Tools/new.py"], str(renamed))
+spaced = verify_summary.parse_status('?? "Data/my file.json"\n')
+check("a quoted path is unquoted before it is searched for", spaced == ["Data/my file.json"], str(spaced))
+
+# ---------------------------------------------------------------------------- the CLI
+def git_repo(name: str, files: dict[str, str]) -> Path:
+    """A scratch tree git can list, committed clean so only the later files count as work."""
+    root = repo(name, files)
+    # `git add` has no `-q`, so each step carries only the quiet it actually accepts.
+    for arguments in (
+        ["init", "-q"],
+        ["add", "-A"],
+        ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+    ):
+        subprocess.run(["git", "-C", str(root), *arguments], capture_output=True, check=False)
+    return root
+
+
+tree = git_repo("cli", {
+    ".gitignore": "reports/\n",
+    "Tools/fresh.py": "print('seed')\n",
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+# The one real artifact: a file added after the seed commit, so the probe has exactly one path
+# to keep and the expectation is a single line rather than a directory listing.
+(tree / "Tools" / "late.py").write_text("print('late')\n", encoding="utf-8")
+
+(WORK / "good.md").write_text(
+    "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    encoding="utf-8",
+)
+code, out, err = run_cli(tree, "--summary", str(WORK / "good.md"))
+check("a summary that names the artifact and the file to edit exits 0", code == 0, out + err)
+check("...and says the summary may replace the transcript", "KEPT" in out, out)
+check("...saying nothing on stderr, because a passing check is not a warning", err == "", err)
+
+(WORK / "bad.md").write_text("# Summary\n\nstuff happened.\n", encoding="utf-8")
+code, out, err = run_cli(tree, "--summary", str(WORK / "bad.md"))
+check("a summary that names nothing exits 1", code == 1, out)
+check("...and says what to do instead of only that it failed", "REDO" in out, out)
+check("...naming the file it dropped", "Tools/late.py" in out, out)
+
+code, out, _err = run_cli(tree, "--summary", str(WORK / "good.md"), "--json")
+check("--json carries the verdict for a caller", '"passed": true' in out, out)
+
+(WORK / "empty.md").write_text("   \n", encoding="utf-8")
+code, _out, err = run_cli(tree, "--summary", str(WORK / "empty.md"))
+check("an empty summary is exit 2, not a pass over nothing", code == 2, str(code))
+check("...and says which source it could not read, on stderr", "no summary text" in err, err)
+
+# A root that is only *inside* some repository must not inherit that repository's changes: git
+# answers for the whole tree, so the tool has to refuse rather than report the parent's work.
+plain = repo("not-a-repo", {"notes.md": "x\n"})
+(WORK / "s.md").write_text("# Summary\n\n## Next step\n\n- edit Tools/a.py\n", encoding="utf-8")
+code, out, err = run_cli(plain, "--summary", str(WORK / "s.md"))
+check("a root git does not own is exit 2 rather than a silent clean working tree", code == 2, str(code))
+check("...and says so on stderr, not as a passing summary", "could not list" in err and "KEPT" not in out, err)
+
+
+# -------------------------------------------------------------- probe: preservation
+NOTE = (
+    "# Handoff\n"
+    "\n"
+    "## Decisions (made in this session)\n"
+    "- a tool, not a hook - the extension runs no hooks\n"
+    "- one read mode per call - two would print both\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- guessing the ledger format - it is tab separated\n"
+)
+
+noted = repo("preserve", {"HANDOFF.md": NOTE})
+recorded = verify_summary.read_handoff_sections(noted)
+check("the note's decisions and dead ends are read as bullets to carry", len(recorded) == 3, str(recorded))
+
+passed, detail, missing = verify_summary.probe_preservation(
+    noted,
+    "Decided a tool, not a hook. Kept one read mode per call. Do not retry guessing the ledger format.",
+)
+check("a summary that keeps the recorded choices passes preservation", passed is True, detail)
+
+passed, detail, missing = verify_summary.probe_preservation(
+    noted, "Decided a tool, not a hook. Kept one read mode per call."
+)
+check("a summary that drops a dead end fails, because the next turn would retry it", passed is False, detail)
+check("...and names the approach that went missing, not just a count",
+      any("dead end dropped: guessing the ledger format" == line for line in missing), str(missing))
+
+passed, detail, _ = verify_summary.probe_preservation(
+    noted, "a tool, not a hook; one read mode per call; guessing the ledger format failed."
+)
+check("...while a compressed paraphrase of the same choice still counts as kept", passed is True, detail)
+
+template = repo("preserve-template", {
+    "HANDOFF.md": (
+        "# Handoff\n\n## Decisions (made in this session)\n- <choice you made> - <why, in one line>\n"
+        "\n## Dead ends (do not retry)\n- <approach tried> - <why it failed>\n"
+    ),
+})
+passed, detail, _ = verify_summary.probe_preservation(template, "nothing to carry yet")
+check("an unfilled template line is a question, never evidence a summary must keep", passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_preservation(repo("preserve-empty", {"notes.md": "x\n"}), "whatever")
+check("a tree with no note has nothing to preserve, and says so rather than inventing a miss",
+      passed is True and "no decisions or dead ends" in detail, detail)
+
+check("an addendum for nothing missing is empty, so a KEPT summary gets no noise",
+      verify_summary.build_addendum([]) == [], str(verify_summary.build_addendum([])))
+
+# ------------------------------------------------------------------- the addendum (--patch)
+(WORK / "dropped.md").write_text(
+    "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    encoding="utf-8",
+)
+patched = repo("patch", {
+    "HANDOFF.md": NOTE,
+    "Tools/fresh.py": "print('seed')\n",
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+for arguments in (["init", "-q"], ["add", "-A"],
+                  ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"]):
+    subprocess.run(["git", "-C", str(patched), *arguments], capture_output=True, check=False)
+
+code, out, _err = run_cli(patched, "--summary", str(WORK / "dropped.md"), "--patch")
+check("a summary that dropped the dead ends exits 1 with --patch too", code == 1, out)
+check("...and prints the addendum block to paste instead of asking for a second /smol",
+      "## Missing evidence addendum" in out, out)
+check("...naming the dropped approach verbatim, so the paste is the fix", "- dead end dropped: guessing" in out, out)
+
+(WORK / "kept.md").write_text(
+    "# Summary\n\nAdded Tools/late.py. A tool, not a hook; one read mode per call; "
+    "guessing the ledger format failed.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    encoding="utf-8",
+)
+code, out, _err = run_cli(patched, "--summary", str(WORK / "kept.md"), "--patch")
+check("a summary that keeps everything is KEPT with --patch and prints no addendum", code == 0 and "KEPT" in out, out)
+check("...so the block only appears when there is something to patch in",
+      "Missing evidence addendum" not in out, out)
+
+code, out, _err = run_cli(patched, "--summary", str(WORK / "dropped.md"), "--json", "--patch")
+check("--json carries the addendum when asked", '"addendum"' in out and "Missing evidence addendum" in out, out)
+
+# The addendum is pasted back in and re-checked, so it has to be complete. A block cut at the
+# display cap reports the same miss forever, which teaches the reader the tool cannot be trusted -
+# exactly the habit the check exists to prevent.
+wide = repo("patch-wide", {
+    "HANDOFF.md": NOTE,
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+for arguments in (["init", "-q"], ["add", "-A"],
+                  ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"]):
+    subprocess.run(["git", "-C", str(wide), *arguments], capture_output=True, check=False)
+(wide / "Tools").mkdir(exist_ok=True)
+wide_count = verify_summary.MISSING_SHOWN + 2
+for index in range(wide_count):
+    (wide / f"Tools/wide_{index}.py").write_text("x = 1\n", encoding="utf-8")
+
+wide_summary = WORK / "wide_dropped.md"
+wide_summary.write_text(
+    "# Summary\n\nNothing worth naming.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    encoding="utf-8",
+)
+code, out, _err = run_cli(wide, "--summary", str(wide_summary), "--patch")
+check("a summary that dropped more paths than the display cap still exits 1", code == 1, out)
+check("...and the addendum names every one of them, not just the first screenful",
+      all(f"- changed path not named: Tools/wide_{index}.py" in out for index in range(wide_count)), out)
+check("...while the console verdict stays capped, so a wide change cannot bury the result",
+      "(the --patch block lists them all)" in out, out)
+
+wide_patched = WORK / "wide_patched.md"
+wide_patched.write_text(
+    wide_summary.read_text(encoding="utf-8") + "\n" + out[out.index("## Missing evidence addendum"):],
+    encoding="utf-8",
+)
+code, out, _err = run_cli(wide, "--summary", str(wide_patched))
+check("...so pasting that block once converges: the re-check is KEPT", code == 0 and "KEPT" in out, out)
+
+over = verify_summary.build_addendum(
+    [f"evidence {index}" for index in range(verify_summary.ADDENDUM_LIMIT + 5)]
+)
+check("past its limit the addendum stops pretending one paste will fix the summary",
+      any("lost too much to patch" in line for line in over), "\n".join(over))
+check("...and still shows the first lines, so the shape of the loss is visible",
+      sum(1 for line in over if line.startswith("- evidence")) == verify_summary.ADDENDUM_LIMIT,
+      "\n".join(over))
+
+# --------------------------------------------------------------------- summary
+failures = [entry for entry in results if not entry[1]]
+for name, ok, detail in results:
+    if not ok:
+        print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
+shutil.rmtree(WORK, ignore_errors=True)
+print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
+raise SystemExit(1 if failures else 0)

@@ -37,6 +37,9 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
 - Find its callers instead of dumping a grep: `python Tools/find_refs.py <name>` prints one line per
   reference with the declaration that encloses it, so a "who calls this" question costs a screen
   rather than a re-read of every match.
+- Ask all four of those at once: `python Tools/context_pack.py <symbol or path>` prints the index
+  row, the map doc, the labelled callers and the affected suites in one bounded block (`--limit`
+  caps it), so the common question costs one call instead of four.
 - **`Docs/` is generated** by `Tools/gen_code_index.gd` (`Tools/CodeIndexParser.gd`) — never hand-
   edit; regenerate with the command in `.clinerules` gate 3. Staleness is a gate
   (`Tools/check_navigation.gd`); `GDTest/CodeIndexTest.gd` pins the parser.
@@ -118,3 +121,6 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
 - UI/shader changes also need a `GDTest/` case that pushes real input via `Tools/UiInteractionDriver.gd`
   (gate 13 in `.clinerules` plays it); `pressed.emit()` / `_gui_input()` proves nothing about a player
   being able to click it.
+- Every AI turn pays for `.clinerules` and `AGENTS.md` in full: `python Tools/context_budget.py` reports
+  what that costs and which document is spending it (the caps come from `Tools/line_godot_slop.py`), so
+  a paragraph that belongs in `.agents/` does not quietly become a per-turn tax.
