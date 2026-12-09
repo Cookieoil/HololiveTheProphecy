@@ -39,6 +39,7 @@ tree and the last five commits.
 
 The mechanical half is `pwsh -File Tools/session_context.ps1 -Snapshot`: it rewrites only the
 delimited block at the top of the note (branch, gate verdicts, the changed `.gd` declarations, the
+artifact trail of every other file the tree created, modified or deleted, and the
 open boxes) and carries every hand-written line through untouched, so the evidence is on disk
 before an automatic compaction drops it — with no hook to install, because Cline's hooks are
 CLI/SDK-only (`../adr/0007-session-state-is-a-tool-not-a-hook.md`). `Tools/preflight.ps1`,
@@ -58,11 +59,15 @@ closes it travels with it rather than being remembered. Its `-ForCompaction` swi
 read cut to the keep-list:
 the gate ledger as counts plus only the failing lines, the first open box, the symbols the
 working tree has changed (read from the diff, so a session that wrote no note still shows its
-work in progress), and the **Verified**, **Decisions**, **In progress**, **Next step**,
+work in progress), the artifact trail of every other file the tree created, modified or deleted
+(read from `git status`, so a JSON balance edit or a shader is not invisible for having no
+declaration), and the **Verified**, **Decisions**, **In progress**, **Next step**,
 **Dead ends** and **Open questions** sections verbatim — a paraphrase of the command that
 failed names a different command. `-SmolPrompt` is the other half of that pair: instead of the
 evidence to read, it prints the instruction to send, with the branch, the verdicts, the working
-set and the open box already inlined, so the summary cannot restate a FAIL as done.
+set, the artifact trail, the open box and the note sections already carrying bullets (with their
+counts) inlined, so the summary cannot restate a FAIL as done or drop a file it was never told
+about.
 
 1. Update the sections in place — **Verified**, **Decisions**, **Dead ends** and **Next step**
    first, because those are what a summary loses: the exact failing command, the reason a design

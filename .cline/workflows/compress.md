@@ -42,3 +42,11 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    or promote an unchecked `- [ ]` line. Everything else (tool output, explored files) may go.
 4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if
    a rebase happened since it was recorded.
+5. **Probe the summary before trusting it.** `/smol` can drop a file or soften a FAIL without
+   saying so, so read three answers back out of what it wrote: **Recall** — does the exact failing
+   command or error message appear character for character? **Artifact** — is every file in the
+   anchor's `- Files touched` line named, or has the summary kept only the `.gd` half of the work?
+   **Continuation** — is the next action a file plus an edit, or a paragraph of intent? A miss is
+   the re-read the summary existed to prevent, so re-run `/smol` with the block from step 3 again,
+   or paste the missing lines from `HANDOFF.md` in yourself. Artifact recall is the one summaries
+   fail most, which is why the trail is derived from `git status` rather than from the note.

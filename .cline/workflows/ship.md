@@ -25,7 +25,13 @@ of a change that is already green. The proof standard is `.github/PULL_REQUEST_T
    least-sure risk — the reviewer reads those four before the diff.
 5. **Wait for the checks.** `gh pr checks <n>` until `validate` and `Scripts and tests`
    are green. A red gate is a root cause: fix it on the branch, never weaken the gate.
-6. **Merge and resync.** `gh pr merge <n> --merge --delete-branch` (`--merge`, not
+6. **Promote a dead end, or drop it.** Read `## Dead ends` in `HANDOFF.md` before merging. A trap
+   that will recur becomes a deterministic check — a rule in `Tools/line_godot_slop.py` or
+   `Tools/arch_lint.py`, a gate, a scenario in `Tools/playtest_scenario.txt` — and the prose
+   describing it is deleted in the same commit. One that will not recur is dropped, because the
+   note is gitignored and nothing carries it forward: a rule no mistake needs is a gate that only
+   costs time. This is the one place a session's mistake becomes the next session's guardrail.
+7. **Merge and resync.** `gh pr merge <n> --merge --delete-branch` (`--merge`, not
    `--squash`), then `git switch main; git pull --ff-only`.
-7. **Record what shipped** in `HANDOFF.md`: the PR number, the merge commit and the flags
+8. **Record what shipped** in `HANDOFF.md`: the PR number, the merge commit and the flags
    the change left staged, so the next session does not re-derive them.

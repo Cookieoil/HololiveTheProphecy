@@ -16,7 +16,8 @@ rule it protects ("never mark done what you have not seen pass") are in
 ## Steps
 
 1. `pwsh -File Tools/session_context.ps1 -Snapshot` — rewrite the derived block at the top of
-   `HANDOFF.md` (branch, gate verdicts, changed `.gd` declarations, open boxes) without touching
+   `HANDOFF.md` (branch, gate verdicts, changed `.gd` declarations, the artifact trail of every
+   other file the tree created, modified or deleted, open boxes) without touching
    a hand-written line. Then `pwsh -File Tools/session_context.ps1` — read the branch, the working
    tree, the last five commits and the note as it stands.
 2. Rewrite the note in its six fixed sections, carrying forward every **Verified** line
