@@ -41,14 +41,15 @@ checkout's own:
 }
 ```
 
-`autoApprove` is the cheap read-only eight. `repo_quick_check` runs gates, `repo_verify_summary`
+`autoApprove` is the cheap read-only eight. `repo_quick_check` runs gates, `repo_verify_edits`
+chains gates and can start the engine, `repo_verify_summary`
 writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
 `repo_session` writes `HANDOFF.md`, so those stay behind a click: a write that happens unasked is
 the one thing a session should have to mean. (`repo_session_lessons` is read-only for the same
 reason at one remove: its `--archive` write is a deliberate handoff step, not a tool call.)
 `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff, so it asks.
 
-## The thirteen calls
+## The fourteen calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
@@ -59,6 +60,7 @@ reason at one remove: its `--archive` write is a deliberate handoff step, not a 
 | `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
 | `repo_diff_summary` | the change as files, counts and the declarations each touched | `Tools/diff_summary.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
+| `repo_verify_edits` | one verdict for the edit: scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
 | `repo_session` | resume card · compaction keep-list · the `/smol` prompt · snapshot · append a fact | `Tools/session_context.ps1` |
 | `repo_session_lessons` | which dead ends and decisions keep coming back, and how often | `Tools/session_lessons.py` |
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |

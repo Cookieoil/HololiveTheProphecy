@@ -23,6 +23,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | run one specific gate, or ask what a red one means | [`runbooks/gates.md`](runbooks/gates.md) |
 | keep one long command's output out of the context window | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) (`Tools/digest.ps1`) |
 | close the loop on the file just edited, without the whole sweep | `pwsh -File Tools/quick_check.ps1 -Files <paths>` |
+| ask for one verdict covering the lint and the affected suites | `repo_verify_edits` (the `repo` MCP server, next row) |
 | review a diff before pushing | [`standards/review.md`](standards/review.md) |
 | write or fix a test | [`standards/testing.md`](standards/testing.md) |
 | prove a change works the way a player meets it, then keep the proof | [`skills/verify.md`](skills/verify.md) |

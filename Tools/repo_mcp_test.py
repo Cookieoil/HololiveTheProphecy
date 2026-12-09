@@ -74,7 +74,7 @@ tools = registry.get("tools") if isinstance(registry, dict) else None
 entries = tools if isinstance(tools, list) else []
 check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
 names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
-check("the registry is the thirteen documented tools", len(entries) == 13 and len(set(names)) == 13, str(names))
+check("the registry is the fourteen documented tools", len(entries) == 14 and len(set(names)) == 14, str(names))
 check("every tool carries a description a caller can choose on",
       all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
 schemas_ok = True
@@ -96,7 +96,7 @@ runbook = SCRIPT.parent.parent / ".agents" / "runbooks" / "repo-mcp.md"
 runbook_text = runbook.read_text(encoding="utf-8") if runbook.is_file() else ""
 check("the runbook documents every advertised tool",
       bool(names) and all(f"`{name}`" in runbook_text for name in names), str(names))
-approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The thirteen calls")[0])
+approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The fourteen calls")[0])
 check("...and the autoApprove example it prints names advertised tools, not renamed ones",
       bool(approvals) and all(name in names for name in approvals), str(approvals))
 check("...including the read-only tools a retro and a commit reach for",
@@ -120,7 +120,7 @@ check("...and advertises the tools capability the registry needs",
       isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
 served = reply[1].get("result") if len(reply) > 1 else {}
 listed = served.get("tools") if isinstance(served, dict) else None
-check("tools/list answers the same thirteen tools", isinstance(listed, list) and len(listed) == 13, str(served))
+check("tools/list answers the same fourteen tools", isinstance(listed, list) and len(listed) == 14, str(served))
 
 reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
                   "params": {"protocolVersion": "1999-01-01"}}], WORK)
@@ -202,6 +202,68 @@ shell = shutil.which("pwsh") or shutil.which("powershell")
 completed = execute(["--call", "repo_quick_check", '{"paths": ["Tools/repo_mcp.py", "Tools/session_lessons.py"]}'])
 check("every path handed to quick_check is checked, not just the first",
       ("scoped to 2 file(s)" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+
+# --------------------------------------------------------- the one-call loop after an edit
+# `repo_verify_edits` composes the scoped quick check and the affected-suite lookup, so the turn
+# after an edit reads one verdict instead of gathering two answers. A wrapper that dropped
+# `-Changed` would still answer, so the case proves it judged the working-tree diff: the changed
+# script's `<Stem>Test` convention names the suite that must appear.
+verify_root = WORK / "verify"
+(verify_root / "Core").mkdir(parents=True, exist_ok=True)
+(verify_root / "GDTest").mkdir(parents=True, exist_ok=True)
+(verify_root / "Core" / "Card.gd").write_text("class_name Card\n", encoding="utf-8")
+(verify_root / "GDTest" / "CardTest.gd").write_text("class_name CardTest\n", encoding="utf-8")
+for git_arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(verify_root), *git_arguments], capture_output=True, check=False)
+(verify_root / "Core" / "Card.gd").write_text(
+    "class_name Card\n\nfunc get_value() -> int:\n\treturn 3\n", encoding="utf-8"
+)
+completed = execute(["--root", str(verify_root), "--call", "repo_verify_edits", "{}"])
+check("repo_verify_edits answers the quick check and the suites in one call",
+      ("verify_edits:" in completed.stdout and "## Quick check" in completed.stdout
+       and "## Suites this diff reaches" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+check("...naming the suite the changed script's convention reaches, from the diff",
+      ("CardTest" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+check("...and leaving the engine-backed test run off unless run_tests asks for it",
+      ("not run" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+completed = execute(["--root", str(verify_root), "--call", "repo_verify_edits", '{"run_tests": "yes"}'])
+check("...and a non-boolean run_tests does not trigger the engine run",
+      ("not run" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+# The verdict is the whole reason to call the tool, so it is pinned in the direction that matters:
+# the scratch root has no `Tools/`, so the scoped lint cannot run there and the answer must be a
+# red `verify_edits: FAIL` with a non-zero exit. A wrapper that swallowed `quick_check`'s code
+# would print `PASS` here - a green tick over an edit nothing checked.
+check("...and a red quick check reads as verify_edits: FAIL with a non-zero exit",
+      (completed.returncode != 0 and "verify_edits: FAIL" in completed.stdout)
+      if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+
+# The opt-in has two sides: `run_tests: true` must not start the engine when the diff reaches no
+# suite at all. A prose edit is that diff - `affected_tests.py` names nothing for it, so the tool
+# says so rather than launching a sweep that would answer for the wrong question.
+no_suite_root = WORK / "verify-nosuite"
+no_suite_root.mkdir(parents=True, exist_ok=True)
+(no_suite_root / "README.md").write_text("# seed\n", encoding="utf-8")
+for git_arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(no_suite_root), *git_arguments], capture_output=True, check=False)
+(no_suite_root / "README.md").write_text("# seed\n\nprose edit\n", encoding="utf-8")
+completed = execute(["--root", str(no_suite_root), "--call", "repo_verify_edits", '{"run_tests": true}'])
+check("...and run_tests over a diff no suite reaches says so instead of starting the engine",
+      ("skipped - no suite reaches this diff" in completed.stdout)
+      if shell else ("PowerShell" in completed.stdout),
       completed.stdout)
 
 # ------------------------------------------------------------------ the failing ledger line

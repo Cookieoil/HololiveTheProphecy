@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as thirteen bounded calls.
+"""A local MCP server that hands a session this repository's own tools as fourteen bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
     python Tools/repo_mcp.py --call repo_context '{"argument": "Core/Card.gd"}'
 
 Why this exists: `context_pack.py`, `find_refs.py`, `affected_tests.py`, `review_bundle.py`,
-`diff_summary.py`, `session_lessons.py`, `gate_stats.py`, `verify_summary.py`, `quick_check.ps1` and
-`session_context.ps1` answer the questions a session asks constantly, but reaching one costs a
+`diff_summary.py`, `session_lessons.py`, `gate_stats.py`, `verify_summary.py`, `quick_check.ps1`,
+`run_test.ps1` and `session_context.ps1` answer the questions a session asks constantly, but reaching one costs a
 shell invocation, a PowerShell start-up, a quoting rule and a
 full stdout - and that ritual is paid again on every turn that runs one. MCP is the transport the
 client already speaks, so one call with a schema replaces it. Every handler below is a thin wrapper
@@ -285,6 +285,67 @@ def handle_quick_check(arguments: dict[str, object], root: pathlib.Path) -> tupl
     if arguments.get("compile") is True:
         argv.append("-Compile")
     return run(argv, root)
+
+
+def handle_verify_edits(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """The one call that closes the loop after an edit: the scoped lint, the suites, and their run.
+
+    This is the deterministic half of the `PostToolUse` hook a big-company harness runs on every
+    edit, rebuilt as a tool because the VS Code extension executes no hooks
+    (`.agents/adr/0007-session-state-is-a-tool-not-a-hook.md`): the checked paths come from the
+    working-tree diff instead of a list the model retypes, so a script it edited is a script this
+    saw. `quick_check.ps1 -Changed` is the anti-slop and architecture lint over exactly those
+    files; `affected_tests.py` names the gdUnit4 suites the same diff reaches; `run_tests` then
+    runs them through `run_test.ps1 -Changed -Digest`, which folds a green multi-suite run into
+    one line. The verdict is the whole of `isError`, so a red edit cannot read as a finished one.
+
+    `run_tests` is off by default: the lint and the suite lookup need no engine, so the common
+    turn stays cheap, and the engine-backed run is the deliberate opt-in that spends a few seconds.
+    """
+    shell = shell_tool()
+    if not shell:
+        return "verify_edits needs PowerShell (pwsh or powershell) on PATH", True
+
+    failed = False
+    blocks: list[str] = []
+
+    quick_argv = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "quick_check.ps1"), "-Changed"]
+    quick_text, quick_failed = run(quick_argv, root)
+    failed = failed or quick_failed
+    blocks += ["## Quick check (the files the diff touches)", quick_text or "(no output)"]
+
+    suite_text, suite_failed = run(python_tool("affected_tests", "--root", str(root)), root)
+    # `affected_tests.py` explains an escalated ALL on stderr, which `run` merges in: those lines
+    # are a note, not a suite, so they are lifted out before the suite list is read.
+    suite_lines = [line.strip() for line in suite_text.splitlines() if line.strip()]
+    notes = [line for line in suite_lines if line.startswith("affected_tests:")]
+    names = [line for line in suite_lines if not line.startswith("affected_tests:")]
+    # `run` stamps a silent command with this sentinel; it is not a suite name.
+    names = [name for name in names if not name.startswith("(no output")]
+    run_all = "ALL" in names
+    has_suites = bool(names) or run_all
+    if run_all:
+        suite_line = "ALL - the diff reaches every suite (pwsh -File Tools/run_test.ps1 -All)"
+    elif names:
+        suite_line = ", ".join(names)
+    else:
+        suite_line = "none - no suite reaches this diff (Tools/quick_check.ps1 is that loop)"
+    failed = failed or suite_failed
+    blocks += ["## Suites this diff reaches", suite_line, *notes]
+
+    if arguments.get("run_tests") is not True:
+        blocks += ["## Tests", "not run (pass run_tests: true to run the affected suites)"]
+    elif not has_suites:
+        blocks += ["## Tests", "skipped - no suite reaches this diff"]
+    else:
+        test_argv = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "run_test.ps1"), "-Changed", "-Digest"]
+        test_text, test_failed = run(test_argv, root)
+        failed = failed or test_failed
+        blocks += ["## Tests", test_text or "(no output)"]
+
+    verdict = "FAIL" if failed else "PASS"
+    header = f"verify_edits: {verdict} (quick check + affected suites for the working-tree diff)"
+    return "\n".join([header, *blocks]), failed
 
 
 def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -575,6 +636,27 @@ TOOLS: dict[str, dict[str, object]] = {
             "additionalProperties": False,
         },
         "handler": handle_quick_check,
+    },
+    "repo_verify_edits": {
+        "description": (
+            "One call that closes the loop after an edit, the way a PostToolUse hook would: the "
+            "scoped anti-slop + architecture lint for the files the working-tree diff touches, "
+            "the gdUnit4 suites that diff reaches, and - with `run_tests` - those suites run with "
+            "a green run folded into one digest line. An error result means a check is red, so the "
+            "edit is not finished; that verdict is the whole reason to call it instead of guessing."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "run_tests": {
+                    "type": "boolean",
+                    "description": "Also run the affected suites through the engine (a few seconds). Default off.",
+                },
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "handler": handle_verify_edits,
     },
     "repo_session": {
         "description": (

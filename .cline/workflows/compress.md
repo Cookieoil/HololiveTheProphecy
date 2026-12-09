@@ -17,6 +17,15 @@ The failure this prevents: an auto-summary keeps the narrative and drops the evi
 exact failing command, the `file:line` a half-finished edit sits at, and every dead end with
 the reason it failed. Those are the three things the next turn cannot re-derive.
 
+## Single session, no handoff
+
+Nothing here needs a second session: when the work ends with this transcript, skip `HANDOFF.md`
+and let the derived anchor carry it. Before you compress, close the loop so the summary's
+**Verified** section names a real verdict instead of a memory — `repo_verify_edits` (with
+`run_tests: true`) through the `repo` MCP server, or, by hand, `pwsh -File Tools/quick_check.ps1
+-Changed` then `pwsh -File Tools/run_test.ps1 -Changed -Digest`. `-SmolPrompt` then inlines the
+branch, the gate counts and the working set, so that one paste is the whole anchor.
+
 ## Steps
 
 1. **Snapshot, then read the anchor.** `pwsh -File Tools/session_context.ps1 -Snapshot` writes
