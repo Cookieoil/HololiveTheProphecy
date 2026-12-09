@@ -611,6 +611,45 @@ missing = execute(["--root", str(log_root), "--call", "repo_log_tail", '{"log": 
 check("...and an unknown log is an error result that says to list them",
       missing.returncode == 1 and "no log matches" in missing.stdout, missing.stdout)
 
+# A relative `..` traversal must not walk out either: the absolute case above proves one spelling,
+# not the one a caller is likeliest to type.
+traversal = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                     '{"log": "../elsewhere.log"}'])
+check("...a relative `..` path that steps out is refused, not read",
+      traversal.returncode == 1 and "outside this checkout" in traversal.stdout, traversal.stdout)
+
+# The tool is auto-approved, so it may read only a capture log under reports/ - a file elsewhere in
+# the checkout (an untracked secret, HANDOFF.md) is a different tool's target, not this one's.
+(log_root / "notes.txt").write_text("SENSITIVE\n", encoding="utf-8")
+inside = execute(["--root", str(log_root), "--call", "repo_log_tail", '{"log": "notes.txt"}'])
+check("...a file inside the checkout but outside reports/ is refused, not read",
+      inside.returncode == 1 and "not a capture log under reports/" in inside.stdout
+      and "SENSITIVE" not in inside.stdout, inside.stdout)
+
+# A caller can narrow the verdict set (a stack frame, one suite name) and a bad regex is named.
+kept = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                json.dumps({"log": "GDTest-changed-CardTest.log", "keep": "expected 3"})])
+check("...a custom `keep` regex selects the lines it names",
+      kept.returncode == 0 and "FAILED: CardTest.gd:42 expected 3 but was 4" in kept.stdout
+      and "1 suite, 1 failed" not in kept.stdout, kept.stdout)
+bad_keep = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                    json.dumps({"log": "GDTest-changed-CardTest.log", "keep": "("})])
+check("...and an invalid `keep` regex is an error result, not a crash",
+      bad_keep.returncode == 1 and "not a valid regex" in bad_keep.stdout, bad_keep.stdout)
+
+# A bare filename that lives in more than one log dir answers for the wrong file, so it must ask.
+(log_root / "reports" / "test-logs" / "shared.log").write_text("FAILED: in test-logs\n", encoding="utf-8")
+(log_root / "reports" / "cmd-logs" / "shared.log").write_text("FAILED: in cmd-logs\n", encoding="utf-8")
+ambiguous = execute(["--root", str(log_root), "--call", "repo_log_tail", '{"log": "shared.log"}'])
+check("...a bare filename in two log dirs is refused as ambiguous",
+      ambiguous.returncode == 1 and "logs match" in ambiguous.stdout, ambiguous.stdout)
+
+# An empty log is neither a failure nor a silent green: it is named as empty.
+(log_root / "reports" / "cmd-logs" / "empty.log").write_text("", encoding="utf-8")
+empty = execute(["--root", str(log_root), "--call", "repo_log_tail", '{"log": "empty.log"}'])
+check("...an empty log reads as empty, not as a pass with nothing to show",
+      empty.returncode == 0 and "is empty" in empty.stdout, empty.stdout)
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

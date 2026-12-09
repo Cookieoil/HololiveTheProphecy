@@ -542,9 +542,10 @@ def handle_retro_stats(arguments: dict[str, object], root: pathlib.Path) -> tupl
 
 def capture_logs(root: pathlib.Path) -> list[pathlib.Path]:
     """Every capture log under `CAPTURE_LOG_DIRS`, newest first by modification time."""
+    resolved_root = root.resolve()
     found: list[pathlib.Path] = []
     for directory in CAPTURE_LOG_DIRS:
-        base = root.joinpath(*directory.split("/"))
+        base = resolved_root.joinpath(*directory.split("/"))
         if not base.is_dir():
             continue
         for entry in base.rglob("*"):
@@ -554,23 +555,34 @@ def capture_logs(root: pathlib.Path) -> list[pathlib.Path]:
 
 
 def resolve_capture_log(root: pathlib.Path, needle: str) -> pathlib.Path:
-    """A log the caller named: a path under the checkout, or a bare filename in the log dirs."""
+    """A capture log the caller named: a file under `reports/`, or a bare filename in the log dirs."""
     cleaned = needle.replace("\\", "/")
     for prefix in ("res://", "./"):
         if cleaned.startswith(prefix):
             cleaned = cleaned[len(prefix):]
-    cleaned = cleaned.strip("/")
     resolved_root = root.resolve()
-    direct = (root / cleaned).resolve()
+    reports = (resolved_root / "reports").resolve()
+    # Judge the name as given: an absolute path, or one that steps out with `..`, already escapes,
+    # so stripping a leading slash first would turn `/tmp/x.log` into a relative miss on POSIX.
+    direct = pathlib.Path(cleaned)
+    if not direct.is_absolute():
+        direct = resolved_root / cleaned
+    direct = direct.resolve()
     if direct.is_file():
         if not direct.is_relative_to(resolved_root):
             raise ToolError(f"`{needle}` is outside this checkout")
+        if not direct.is_relative_to(reports):
+            raise ToolError(f"`{needle}` is not a capture log under reports/")
         return direct
-    matches = [path for path in capture_logs(root) if path.name == cleaned or path.relative_to(root).as_posix().endswith("/" + cleaned)]
+    bare = cleaned.strip("/")
+    matches = [
+        path for path in capture_logs(root)
+        if path.name == bare or path.relative_to(resolved_root).as_posix().endswith("/" + bare)
+    ]
     if not matches:
         raise ToolError(f"no log matches `{needle}`; omit `log` to list the logs available")
     if len(matches) > 1:
-        listing = "\n".join(f"  {path.relative_to(root).as_posix()}" for path in matches[:MAX_LOG_LISTING])
+        listing = "\n".join(f"  {path.relative_to(resolved_root).as_posix()}" for path in matches[:MAX_LOG_LISTING])
         raise ToolError(f"{len(matches)} logs match `{needle}`; name one fully:\n{listing}")
     return matches[0]
 
@@ -586,6 +598,7 @@ def bounded_int(arguments: dict[str, object], key: str, default: int, ceiling: i
 def log_listing(root: pathlib.Path) -> str:
     """The capture logs `reports/` holds, newest first: the answer to `repo_log_tail` with no log."""
     files = capture_logs(root)
+    resolved_root = root.resolve()
     if not files:
         return (
             "no capture logs yet: reports/cmd-logs (Tools/digest.ps1), reports/test-logs "
@@ -596,7 +609,7 @@ def log_listing(root: pathlib.Path) -> str:
     for path in files[:MAX_LOG_LISTING]:
         stat = path.stat()
         when = datetime.datetime.fromtimestamp(stat.st_mtime).isoformat(timespec="minutes")
-        lines.append(f"  {when}  {stat.st_size:>8} B  {path.relative_to(root).as_posix()}")
+        lines.append(f"  {when}  {stat.st_size:>8} B  {path.relative_to(resolved_root).as_posix()}")
     if len(files) > MAX_LOG_LISTING:
         lines.append(f"  ... {len(files) - MAX_LOG_LISTING} older log(s)")
     return "\n".join(lines)
@@ -625,14 +638,15 @@ def handle_log_tail(arguments: dict[str, object], root: pathlib.Path) -> tuple[s
         raise ToolError(f"`keep` is not a valid regex: {refusal}") from refusal
     max_lines = bounded_int(arguments, "max", 40, 500)
     tail_lines = bounded_int(arguments, "tail", 12, 200)
+    resolved_root = root.resolve()
     try:
         raw = path.read_text(encoding="utf-8", errors="replace")
     except OSError as failure:
-        raise ToolError(f"could not read {path.relative_to(root).as_posix()}: {failure}") from failure
+        raise ToolError(f"could not read {path.relative_to(resolved_root).as_posix()}: {failure}") from failure
     lines = [ANSI_ESCAPE.sub("", line) for line in raw.splitlines()]
     while lines and lines[-1] == "":
         lines.pop()
-    relative = path.relative_to(root).as_posix()
+    relative = path.relative_to(resolved_root).as_posix()
     if not lines:
         return f"log_tail: {relative} is empty", False
     matched = [line for line in lines if pattern.search(line)]
@@ -940,7 +954,7 @@ TOOLS: dict[str, dict[str, object]] = {
             "properties": {
                 "log": {
                     "type": "string",
-                    "description": "A log path under the checkout (e.g. reports/test-logs/x.log), or a bare filename in the three log dirs. Omit to list.",
+                    "description": "A capture log path under reports/ (e.g. reports/test-logs/x.log), or a bare filename in the three log dirs. Omit to list.",
                 },
                 "keep": {
                     "type": "string",
