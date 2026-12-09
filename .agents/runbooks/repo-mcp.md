@@ -26,7 +26,16 @@ checkout's own:
       "command": "C:\\GodotProjects\\HololiveTheProphecy\\.venv\\Scripts\\python.exe",
       "args": ["C:\\GodotProjects\\HololiveTheProphecy\\Tools\\repo_mcp.py"],
       "disabled": false,
-      "autoApprove": ["repo_context", "repo_refs", "repo_read_symbol", "repo_review_bundle", "repo_gate_ledger"]
+      "autoApprove": [
+        "repo_context",
+        "repo_refs",
+        "repo_read_symbol",
+        "repo_review_bundle",
+        "repo_gate_ledger",
+        "repo_diff_summary",
+        "repo_session_lessons",
+        "repo_retro_stats"
+      ]
     }
   }
 }
@@ -37,6 +46,7 @@ writes the summary history under `reports/`, `repo_task_progress` can add/run/re
 `repo_session` writes `HANDOFF.md`, so those stay behind a click: a write that happens unasked is
 the one thing a session should have to mean. (`repo_session_lessons` is read-only for the same
 reason at one remove: its `--archive` write is a deliberate handoff step, not a tool call.)
+`repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff, so it asks.
 
 ## The thirteen calls
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -88,6 +89,19 @@ for entry in entries:
     # declared property is a tool the model can never call.
     schemas_ok = schemas_ok and all(key in schema["properties"] for key in schema["required"])
 check("every inputSchema is an object whose required keys are declared", schemas_ok, str(entries))
+
+# The runbook is where a client's reader learns which names to auto-approve, and it drifts
+# silently when a tool lands: a name the table never mentions is a call the reader cannot choose.
+runbook = SCRIPT.parent.parent / ".agents" / "runbooks" / "repo-mcp.md"
+runbook_text = runbook.read_text(encoding="utf-8") if runbook.is_file() else ""
+check("the runbook documents every advertised tool",
+      bool(names) and all(f"`{name}`" in runbook_text for name in names), str(names))
+approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The thirteen calls")[0])
+check("...and the autoApprove example it prints names advertised tools, not renamed ones",
+      bool(approvals) and all(name in names for name in approvals), str(approvals))
+check("...including the read-only tools a retro and a commit reach for",
+      {"repo_diff_summary", "repo_session_lessons", "repo_retro_stats"} <= set(approvals),
+      str(approvals))
 
 # ---------------------------------------------------------------------------- the transport
 reply = session([
@@ -430,6 +444,14 @@ check("...and a readable one-file change is a green result", completed.returncod
 completed = execute(["--root", str(diff_root), "--call", "repo_diff_summary", '{"staged": true}'])
 check("...while `staged` answers for the index, which holds nothing yet",
       "working tree is clean" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(diff_root), "--call", "repo_diff_summary", '{"json": true}'])
+parsed_diff = json.loads(completed.stdout) if completed.stdout.lstrip().startswith("{") else {}
+parsed_files = parsed_diff.get("files") if isinstance(parsed_diff, dict) else None
+first_file = parsed_files[0] if isinstance(parsed_files, list) and parsed_files else {}
+check("...and json mode carries the same entry, so a client reads it instead of scraping",
+      isinstance(first_file, dict) and first_file.get("path") == "Core/Card.gd"
+      and first_file.get("added") == 1 and "get_effective_value" in str(first_file.get("symbols")),
+      completed.stdout)
 
 # --------------------------------------------------- what recurs in the handoff's lessons
 # The store outlives the note, so the report has to rank a repeated approach rather than list it
@@ -455,6 +477,9 @@ check("...json mode carries the same grouping for a client to read",
 completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "bogus"}'])
 check("...and a bad mode names the modes it accepts",
       completed.returncode == 1 and "must be report" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "archive"}'])
+check("...while `archive` is refused, so the store cannot grow without the session meaning it",
+      completed.returncode == 1 and "deliberate step" in completed.stdout, completed.stdout)
 
 # ------------------------------------------------------- the two numbers a retro acts on
 # One call, two readings: which gate fails and which compaction probe keeps losing evidence.
