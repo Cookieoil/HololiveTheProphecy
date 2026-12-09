@@ -1,28 +1,22 @@
 extends Node
-## Opens the real battle scene and plays it with real mouse and keyboard input, then
-## reports every step.
+## Opens the real battle scene and plays it with real mouse and keyboard input, reporting every step.
 ##
-## Usage:
 ##   godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
-##   ... -- --dump-ui | -- --scenario Tools/playtest_scenario.txt | -- --output-dir reports/ui-playtest
+##   ... -- --dump-ui | -- --scenario Tools/playtest_scenario.txt | -- --output-dir reports/ui-playtest | -- --screenshot shot.png
 ##
-## Three modes. With no arguments it plays a canonical smoke pass over the board: the consent
-## gate blocks the top bar and releases it, hovering a stat opens a tooltip slab the board
-## draws on its own canvas, the Settings window opens from the top bar and a page slider is
-## dragged with a real pointer, F1 opens the tester palette, a card dragged into empty space
-## is handed back, and a card dragged onto its partner merges. `--dump-ui` prints every
-## interactive control with whether a pointer can actually reach it, and `--scenario <file>`
-## runs an action script (Tools/PlaytestActions.gd), so a new gesture needs no test.
+## With no arguments it plays a canonical smoke pass: the consent gate blocks the top bar and
+## releases it, hovering a stat opens a tooltip slab, the Settings window opens and a slider is
+## dragged with a real pointer, F1 opens the tester palette, a card dragged into empty space is
+## handed back, and a card dragged onto its partner merges. `--dump-ui` prints every interactive
+## control with whether a pointer can reach it; `--scenario <file>` runs an action script
+## (Tools/PlaytestActions.gd), so a new gesture needs no test.
 ##
 ## Every step goes through Tools/UiInteractionDriver.gd: real events at real coordinates, read
 ## back with the engine's own hit test - the layer the headless gates and the pixel snapshots
-## cannot see, which is why a UI that looked right still shipped with a backdrop over it.
-##
-## It is a scene on purpose, not a `--script`: a main-loop script compiles its dependencies
+## cannot see. A scene on purpose, not a `--script`: a main-loop script compiles its dependencies
 ## before the autoload singletons exist, and BattleScene needs EventBus and ColorUtils.
 ##
-## Exit code 0 = every step passed, 1 otherwise. The step list and the control audit are
-## written to `reports/ui-playtest/manifest.json`.
+## Exit code 0 = every step passed. The step list and the control audit are written to manifest.json.
 
 #region Constants
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
@@ -52,6 +46,8 @@ const CARD_LIFT: Vector2 = Vector2(640.0, 300.0)
 const ARG_OUTPUT_DIR: String = "--output-dir"
 const ARG_SCENARIO: String = "--scenario"
 const ARG_DUMP: String = "--dump-ui"
+## Captures the exercised board to `<name>` in the output directory when the run finishes.
+const ARG_SCREENSHOT: String = "--screenshot"
 #endregion
 
 #region Private Variables
@@ -79,6 +75,10 @@ func _ready() -> void:
 		await _run_scenario(_scenario_path())
 	else:
 		await _run_smoke()
+	# After the mode, so the frame is the exercised board - every step already waited for its draw.
+	var capture_name: String = _arg_value(ARG_SCREENSHOT, "")
+	if not capture_name.is_empty():
+		_shot(capture_name)
 	_finish()
 #endregion
 
@@ -842,8 +842,7 @@ func _scenario_path() -> String:
 	return _arg_value(ARG_SCENARIO, "")
 
 
-# A script on the command line may be given as a repo path (`Tools/playtest_scenario.txt`)
-# or as a `res://` path; both answer to the same file.
+# A script may be given as a repo path (`Tools/playtest_scenario.txt`) or a `res://` path.
 func _script_path(path: String) -> String:
 	if path.contains(":"):
 		return path

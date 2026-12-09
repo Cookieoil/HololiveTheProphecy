@@ -38,6 +38,11 @@ Usage:
     python Tools/line_godot_slop.py            # repo root inferred from this file
     python Tools/line_godot_slop.py --root .   # explicit root
     python Tools/line_godot_slop.py --strict   # warnings are fatal too
+    python Tools/line_godot_slop.py --files Core/Card.gd Scenes/HUD/Bar.gd   # one edit's files
+
+`--files` is the after-edit loop, not the gate: it lints only the scripts it is handed,
+skips the checks that need the whole tree (the steering-doc caps and the stale-baseline
+sweep) and says so on its first line, so a scoped pass can never be quoted as the gate.
 
 Exit codes: 0 clean, 1 violations (or warnings with --strict).
 
@@ -189,15 +194,51 @@ TOP_LEVEL = re.compile(
 )
 
 
-def _iter_scripts(root: pathlib.Path):
+def _iter_scripts(root: pathlib.Path, only: frozenset[str] | None = None):
     for path in sorted(root.rglob("*.gd")):
         if EXCLUDED_PARTS.intersection(path.parts):
+            continue
+        if only is not None and _rel(path, root) not in only:
             continue
         yield path
 
 
 def _rel(path: pathlib.Path, root: pathlib.Path) -> str:
     return path.relative_to(root).as_posix()
+
+
+def _normalise_selection(root: pathlib.Path, files) -> tuple[frozenset[str], list[str]]:
+    """The repo-relative paths an explicit `--files` scope names, plus an error per path it cannot.
+
+    A scope that silently matches nothing is the failure this guards: it would print a clean
+    pass over zero files, which reads exactly like a green gate. So a path that names no file,
+    or names generated code the lint never reads, is an error rather than a skip.
+    """
+    selected: set[str] = set()
+    problems: list[str] = []
+    resolved_root = root.resolve()
+    for raw in files:
+        text = str(raw).strip().replace("\\", "/")
+        if text.startswith("res://"):
+            text = text[6:]
+        while text.startswith("./"):
+            text = text[2:]
+        candidate = (root / text).resolve()
+        try:
+            rel = candidate.relative_to(resolved_root).as_posix()
+        except ValueError:
+            problems.append(f"{text}: ERROR: --files named a path outside the repository root.")
+            continue
+        if not candidate.is_file():
+            problems.append(f"{text}: ERROR: --files named a path that is not a file.")
+            continue
+        if EXCLUDED_PARTS.intersection(candidate.parts):
+            problems.append(
+                f"{rel}: ERROR: --files named generated or third-party code, which is never linted."
+            )
+            continue
+        selected.add(rel)
+    return frozenset(selected), problems
 
 
 def _function_bodies(lines: list[str]) -> list[tuple[str, int, int]]:
@@ -429,7 +470,9 @@ def _check_steering_docs(root: pathlib.Path, errors: list[str]) -> None:
             errors.append(
                 f"{name}: ERROR: {size} bytes is over the steering-doc cap of {cap}. These "
                 "files load on every turn, so keep the rule here and move the detail into a "
-                "pointer under `.agents/`, which is read on demand."
+                "pointer under `.agents/`, which is read on demand.\n"
+                f"  FIX: move the detail into `.agents/` and leave a one-line pointer here; "
+                f"`python Tools/line_godot_slop.py` re-reports the byte count after the trim."
             )
 
 
@@ -600,7 +643,7 @@ def _warn_stale(tracked: set[str], seen: set[str], what: str, warnings: list[str
         )
 
 
-def lint(root: pathlib.Path, strict: bool) -> int:
+def lint(root: pathlib.Path, strict: bool, only=None) -> int:
     baseline = _load_baseline(root)
     defaults = baseline["defaults"]
     max_file_lines = int(defaults.get("max_file_lines", DEFAULT_MAX_FILE_LINES))
@@ -624,10 +667,21 @@ def lint(root: pathlib.Path, strict: bool) -> int:
     seen_comments: set[str] = set()
     seen_doc_header: set[str] = set()
 
-    _check_steering_docs(root, errors)
+    scope: frozenset[str] | None = None
+    if only is not None:
+        scope, problems = _normalise_selection(root, only)
+        errors.extend(problems)
+        if not scope and not problems:
+            errors.append("--files named no script, so nothing was linted.")
+        if scope:
+            print(
+                f"Anti-slop lint: scoped to {len(scope)} file(s) named on the command line. "
+                "The whole-tree `--strict` run is the gate, not this."
+            )
+    else:
+        _check_steering_docs(root, errors)
 
-
-    for path in _iter_scripts(root):
+    for path in _iter_scripts(root, scope):
         rel = _rel(path, root)
         seen_files.add(rel)
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -702,12 +756,15 @@ def lint(root: pathlib.Path, strict: bool) -> int:
             warnings,
         )
 
-    _warn_stale(set(file_baseline), seen_files, "file", warnings)
-    _warn_stale(set(function_baseline), seen_functions, "function", warnings)
-    _warn_stale(set(complexity_baseline), seen_functions, "function", warnings)
-    _warn_stale(set(get_parent_baseline), seen_get_parent, "file", warnings)
-    _warn_stale(set(comment_baseline), seen_comments, "file", warnings)
-    _warn_stale(set(doc_header_baseline), seen_doc_header, "file", warnings)
+    if scope is None:
+        # A scoped run sees a handful of files, so every baseline entry it did not read
+        # looks missing: the whole-tree sweep alone can judge a stale ratchet entry.
+        _warn_stale(set(file_baseline), seen_files, "file", warnings)
+        _warn_stale(set(function_baseline), seen_functions, "function", warnings)
+        _warn_stale(set(complexity_baseline), seen_functions, "function", warnings)
+        _warn_stale(set(get_parent_baseline), seen_get_parent, "file", warnings)
+        _warn_stale(set(comment_baseline), seen_comments, "file", warnings)
+        _warn_stale(set(doc_header_baseline), seen_doc_header, "file", warnings)
 
     for message in warnings:
         print(message)
@@ -719,7 +776,13 @@ def lint(root: pathlib.Path, strict: bool) -> int:
         print(f"\nAnti-slop lint failed: {len(warnings)} warning(s) under --strict.")
         return 1
 
-    print(f"Anti-slop lint passed ({len(warnings)} warning(s)).")
+    if scope is not None:
+        print(
+            f"Anti-slop lint passed on the {len(scope)} file(s) named ({len(warnings)} warning(s)). "
+            "Run it with no --files before a commit."
+        )
+    else:
+        print(f"Anti-slop lint passed ({len(warnings)} warning(s)).")
     return 0
 
 
@@ -736,8 +799,19 @@ def main() -> int:
         action="store_true",
         help="Treat warnings as failures (stale ratchet baselines).",
     )
+    parser.add_argument(
+        "--files",
+        nargs="+",
+        metavar="PATH",
+        default=None,
+        help=(
+            "Lint only these scripts, named relative to the repository root (a res:// prefix "
+            "is accepted). This is the after-edit loop: it skips the checks that need the "
+            "whole tree, so it cannot stand in for the gate."
+        ),
+    )
     args = parser.parse_args()
-    return lint(args.root.resolve(), args.strict)
+    return lint(args.root.resolve(), args.strict, args.files)
 
 
 if __name__ == "__main__":

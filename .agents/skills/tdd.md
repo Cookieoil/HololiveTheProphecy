@@ -37,3 +37,5 @@ good test is; every cycle below consults it.
   coverage.
 - Run one suite while the loop is red: `pwsh -File Tools/run_test.ps1 -Suite <name>` (the
   whole sweep is `-All`, which is gate 4 and belongs before a commit, not in the loop).
+  `-Digest` folds a green run into one line; leave it off while red, where the failure
+  excerpt is the answer.

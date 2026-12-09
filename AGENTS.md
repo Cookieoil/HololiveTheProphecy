@@ -34,6 +34,9 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
   tree so `@onready` paths need no `.tscn` open.
 - Find a symbol instead of grepping: `rg -n '^get_effective_value\t' Docs/symbols.tsv` gives
   `path:start-end`; read only that range, never a whole file for one function.
+- Find its callers instead of dumping a grep: `python Tools/find_refs.py <name>` prints one line per
+  reference with the declaration that encloses it, so a "who calls this" question costs a screen
+  rather than a re-read of every match.
 - **`Docs/` is generated** by `Tools/gen_code_index.gd` (`Tools/CodeIndexParser.gd`) — never hand-
   edit; regenerate with the command in `.clinerules` gate 3. Staleness is a gate
   (`Tools/check_navigation.gd`); `GDTest/CodeIndexTest.gd` pins the parser.

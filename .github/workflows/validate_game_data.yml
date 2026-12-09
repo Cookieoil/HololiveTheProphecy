@@ -128,6 +128,16 @@ jobs:
         timeout-minutes: 2
         run: python3 Tools/line_godot_slop.py --strict
 
+      # The layer direction AGENTS.md and ADR 0001 promise: Core/ and Skills/ name no
+      # manager, scene or shader, Managers/ names no scene or shader, and no shipped script
+      # hardcodes a `/root/...` tree path. The anti-slop lint bans a Core/ script that
+      # *extends* a Node but cannot see one that preloads a scene, so an upward reference
+      # used to reach main and only show up as a headless suite that suddenly wanted a
+      # SceneTree. Same script Tools/preflight.ps1 runs.
+      - name: Architecture lint
+        timeout-minutes: 2
+        run: python3 Tools/arch_lint.py
+
       # .github/workflows/ is the pipeline that guards main, and a mistake in it is
       # invisible until GitHub refuses to run the job: a `needs.<job>.outputs` that does
       # not exist, an expression that never resolves, a `run:` line that is not valid
@@ -179,6 +189,10 @@ jobs:
         timeout-minutes: 2
         run: |
           python3 Tools/line_godot_slop_test.py
+          # The architecture gate holds at zero findings, which is exactly why its two failure
+          # directions are pinned: too eager reddens a legitimate downward reference, too lax
+          # waves through the upward one it exists to catch.
+          python3 Tools/arch_lint_test.py
           python3 Tools/analyze_telemetry_test.py
           python3 Tools/rig_combat_actor_test.py
           python3 Tools/compare_snapshots_test.py
@@ -189,6 +203,16 @@ jobs:
           # The session ledger's checklist section is what stops a compaction from promoting
           # an open `- [ ]` line to done, so its parser is pinned same as the other gates.
           python3 Tools/session_context_test.py
+          # The output filter decides what a session never sees, so an invented verdict and a
+          # lost clue are both pinned; it shells out to `pwsh` and skips where absent.
+          python3 Tools/digest_test.py
+          # The affected-suite picker decides what an inner loop does not run, so a mapping
+          # too shy would skip the very test that would have caught the edit.
+          python3 Tools/affected_tests_test.py
+          # The caller lookup labels each reference with the declaration it sits in, and a
+          # wrong label sends the next turn to the wrong function - the enclosing rule and
+          # the word boundary are pinned.
+          python3 Tools/find_refs_test.py
           # The stop gate certifies that the other gates are still about this tree; a false
           # pass here is a green tick over code nobody verified, so its failure modes are
           # pinned the same way. It shells out to `pwsh` and reports a skip where absent.
@@ -199,7 +223,7 @@ jobs:
           python3 Tools/audit_entropy_test.py
           python3 Tools/audit_entropy.py
 
-      # The Python tooling is a gate suite in its own right - 15 scripts whose output is
+      # The Python tooling is a gate suite in its own right - every script whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a
       # comma that went missing between two string literals only surfaced when the tool
       # ran. The rule set is Tools/ruff.toml, scoped to defects rather than taste, and it

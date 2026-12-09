@@ -45,6 +45,18 @@ is dragged with a pointer, `F1` opens the tester palette, a cancelled drag hands
 back and a dropped card merges. Steps and every control's reachability go to
 `reports/ui-playtest/manifest.json`; `-- --dump-ui` prints them.
 
+### Take one frame to look at it yourself
+
+```powershell
+godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn -- --screenshot opening.png
+```
+
+Captures the board the run ended on — consent dismissed, the hand real and every step already
+drawn — to `reports/ui-playtest/opening.png`, and prints the path. Read the image back
+(`read_files` on that path) rather than inferring the layout from the control audit: a clipped
+label or a panel over the board is visible in the frame and invisible in every assertion. For a
+frame mid-gesture, put a `shot` step in a scenario instead.
+
 **Lock the gesture in a `GDTest/` case** that pushes real input through the driver —
 `GDTest/BattleScenePlaytestTest.gd` is the reference. Never call `pressed.emit()` or a
 `_gui_input` handler directly: that shortcut hides an occlusion behind a green test.

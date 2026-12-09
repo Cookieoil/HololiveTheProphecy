@@ -26,6 +26,11 @@ Goal: <what a player or the engine can do when every box is checked>
   when the hand is full", not "add a sidebar toggle").
 - A criterion with no runnable **Check** is not a criterion: give it a `GDTest/` case, a playtest
   scenario (`Tools/scenarios/`) or a gate command first.
+- The **Check** line stays indented directly under its box: `Tools/session_context.ps1` reads it
+  there and prints the open box as `<behaviour> (Check: <command>)` in the boot card, the
+  compaction anchor and the `/smol` keep-list. That is what stops a criterion being ticked on a
+  command nobody can name — and a box whose proof is the *next* box's command reads as a tick
+  over the wrong thing, so the pairing is positional on purpose.
 - Anything behind a feature flag lists both paths — on (the behaviour) and off (no regression).
 - When every box is checked the feature graduates: delete the flag, fold its proof into the
   normal gates, and remove the checklist.

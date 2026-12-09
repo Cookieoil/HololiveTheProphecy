@@ -4,7 +4,7 @@
 # Usage:
 #   pwsh -File Tools/preflight.ps1
 #   pwsh -File Tools/preflight.ps1 -Godot 'C:\path\to\godot.exe'
-#   pwsh -File Tools/preflight.ps1 -Fast              # inner loop: compile + slop + nav + doc links + ruff
+#   pwsh -File Tools/preflight.ps1 -Fast              # inner loop: compile + slop + arch + nav + doc links + ruff
 #   pwsh -File Tools/preflight.ps1 -FixIndex          # regenerate Docs/ first
 #   pwsh -File Tools/preflight.ps1 -SkipIndexCheck    # leave Docs/ alone
 #   pwsh -File Tools/preflight.ps1 -Snapshots         # also render UI snapshots
@@ -56,8 +56,8 @@ $skipped = @()
 $script:gateResults = @()
 
 function Add-GateResult {
-    param([string]$Name, [string]$Status, [string]$Detail = '')
-    $script:gateResults += [pscustomobject]@{ Name = $Name; Status = $Status; Detail = $Detail }
+    param([string]$Name, [string]$Status, [string]$Detail = '', [int]$DurationMs = 0)
+    $script:gateResults += [pscustomobject]@{ Name = $Name; Status = $Status; Detail = $Detail; Ms = $DurationMs }
 }
 
 # `reports/` is gitignored, so this is state, not source: one line per gate plus the first
@@ -76,12 +76,12 @@ function Write-GateSummary {
     $entries = @($script:gateResults)
     foreach ($name in $script:failed) {
         if (-not $recorded.ContainsKey($name)) {
-            $entries += [pscustomobject]@{ Name = $name; Status = 'FAIL'; Detail = '' }
+            $entries += [pscustomobject]@{ Name = $name; Status = 'FAIL'; Detail = ''; Ms = 0 }
         }
     }
     foreach ($name in $script:skipped) {
         if (-not $recorded.ContainsKey($name)) {
-            $entries += [pscustomobject]@{ Name = $name; Status = 'SKIP'; Detail = 'missing tool (CI runs it)' }
+            $entries += [pscustomobject]@{ Name = $name; Status = 'SKIP'; Detail = 'missing tool (CI runs it)'; Ms = 0 }
         }
     }
     # The header says which sweep wrote this and what it was run against: a `-Fast` run
@@ -113,6 +113,53 @@ function Write-GateSummary {
         $lines += ($entry.Status + "`t" + $entry.Name + "`t" + $detail)
     }
     Set-Content -LiteralPath $path -Value $lines -Encoding utf8
+    Write-GateHistory -Entries $entries -Mode $mode -Head $head
+}
+
+# The ledger above answers "is this tree green *now*". It cannot answer the question a `retro`
+# asks - which gate fails most often, which one costs the most wall-clock time, whether the
+# inner loop is getting slower - because every sweep overwrites it. So each sweep also appends
+# one line to `reports/gate_history.jsonl`: the mode, the commit, and every gate's status plus
+# its measured duration. State, not source (`reports/` is gitignored), and bounded to the last
+# HISTORY_LIMIT sweeps so the file cannot grow without limit. Best-effort by design: a read-only
+# tree must never turn a green sweep red, so a failed write is swallowed.
+$script:HISTORY_LIMIT = 500
+function Write-GateHistory {
+    param($Entries, [string]$Mode, [string]$Head)
+    try {
+        $directory = Join-Path (Get-Location) 'reports'
+        if (-not (Test-Path -LiteralPath $directory)) {
+            New-Item -ItemType Directory -Path $directory -Force | Out-Null
+        }
+        $historyPath = Join-Path $directory 'gate_history.jsonl'
+        $record = [ordered]@{
+            when  = (Get-Date -Format 'yyyy-MM-ddTHH:mm:ss')
+            mode  = $Mode
+            head  = $Head
+            gates = @($Entries | ForEach-Object {
+                [ordered]@{ name = [string]$_.Name; status = [string]$_.Status; ms = [int]$_.Ms }
+            })
+        }
+        ($record | ConvertTo-Json -Compress -Depth 5) | Add-Content -LiteralPath $historyPath -Encoding utf8
+        # Bounded growth: keep the newest HISTORY_LIMIT sweep lines and drop the rest.
+        $all = @(Get-Content -LiteralPath $historyPath)
+        if ($all.Count -gt $script:HISTORY_LIMIT) {
+            $all = @($all | Select-Object -Last $script:HISTORY_LIMIT)
+            Set-Content -LiteralPath $historyPath -Encoding utf8 -Value $all
+        }
+    }
+    catch { }
+}
+
+# Compaction insurance, not a gate: the sweep has just rewritten reports/last_gate_summary.txt,
+# so the derived block in HANDOFF.md is refreshed from it before the next turn can be compacted
+# away. Best-effort by design - no git, a read-only tree or a note a person is editing must never
+# turn a green sweep red - and it runs in this process instead of spawning PowerShell, so the
+# checkpoint costs a few git calls rather than a second engine start.
+function Update-SessionSnapshot {
+    $sessionContext = Join-Path $PSScriptRoot 'session_context.ps1'
+    if (-not (Test-Path -LiteralPath $sessionContext)) { return }
+    try { & $sessionContext -Snapshot -Quiet | Out-Null } catch { }
 }
 
 # A failing gate is read for its failure, not for everything it printed: the first lines
@@ -168,6 +215,9 @@ function Invoke-Gate {
         [string[]]$Arguments,
         [string]$PassSuffix = ''
     )
+    # The sweep times every gate as well as judging it: `reports/gate_history.jsonl` is what a
+    # `retro` or a slow-loop question reads, and a duration measured here costs nothing extra.
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
     if (-not $Summary) {
         if ($Arguments.Count -eq 0) {
             $proc = Start-Process -FilePath $FilePath -NoNewWindow -Wait -PassThru
@@ -200,6 +250,8 @@ function Invoke-Gate {
             Write-FailureExcerpt -Name $Name -Blocks $captured
         }
     }
+    $clock.Stop()
+    $durationMs = [int]$clock.ElapsedMilliseconds
     if ($exitCode -ne 0) {
         Write-Host ('FAILED (exit ' + $exitCode + '): ' + $Name) -ForegroundColor Red
         $script:failed += $Name
@@ -212,11 +264,11 @@ function Invoke-Gate {
             }
             if ($firstLine.Length -gt 0) { break }
         }
-        Add-GateResult -Name $Name -Status 'FAIL' -Detail $firstLine
+        Add-GateResult -Name $Name -Status 'FAIL' -Detail $firstLine -DurationMs $durationMs
         return
     }
     Write-Host ('PASSED: ' + $Name + $PassSuffix) -ForegroundColor Green
-    Add-GateResult -Name $Name -Status 'PASS'
+    Add-GateResult -Name $Name -Status 'PASS' -DurationMs $durationMs
 }
 
 # -FixIndex regenerates the symbol index before any gate runs, so a stale index
@@ -273,6 +325,15 @@ if ($Fast) {
         $skipped += 'Doc links'
     }
     Write-Host ''
+    Write-Host '=== Architecture lint ===' -ForegroundColor Cyan
+    if ($fastPython) {
+        Invoke-Gate -Name 'Architecture lint' -FilePath $fastPython.Source -Arguments @('Tools/arch_lint.py')
+    }
+    else {
+        Write-Host 'SKIPPED: python not found (reported by the anti-slop gate above)' -ForegroundColor Red
+        $skipped += 'Architecture lint'
+    }
+    Write-Host ''
     Write-Host '=== Python lint (ruff) ===' -ForegroundColor Cyan
     $fastRuff = Get-Command ruff -ErrorAction SilentlyContinue
     if (-not $fastRuff) {
@@ -284,6 +345,7 @@ if ($Fast) {
     }
     Write-Host ''
     Write-GateSummary
+    Update-SessionSnapshot
     if ($failed.Count -gt 0) {
         Write-Host ('FAST PRE-FLIGHT FAILED: ' + ($failed -join ', ')) -ForegroundColor Red
         exit 1
@@ -384,6 +446,21 @@ else {
     Invoke-Gate -Name 'Doc links' -FilePath $python.Source -Arguments @('Tools/doc_links.py')
 }
 
+# The layer direction and the hardcoded-tree-path ban: the sentences in `AGENTS.md` and
+# `.agents/adr/0001-pure-core-logic.md` that nothing else reads. A `Core/` script that
+# preloads a scene still compiles, and a `get_node("/root/...")` still passes every test that
+# does not reparent the scene, so both only surface as a headless suite that suddenly needs a
+# SceneTree - three layers from the line that caused it.
+Write-Host ''
+Write-Host '=== Architecture lint ===' -ForegroundColor Cyan
+if (-not $python) {
+    Write-Host 'SKIPPED: python not found (reported by the anti-slop gate above)' -ForegroundColor Red
+    $skipped += 'Architecture lint'
+}
+else {
+    Invoke-Gate -Name 'Architecture lint' -FilePath $python.Source -Arguments @('Tools/arch_lint.py')
+}
+
 Write-Host ''
 Write-Host '=== Python tooling tests ===' -ForegroundColor Cyan
 if (-not $python) {
@@ -392,6 +469,11 @@ if (-not $python) {
 else {
     $pythonSuites = @(
         @{ Name = 'Anti-slop lint rules'; Script = 'Tools/line_godot_slop_test.py' },
+        # The layer-direction gate is green at zero findings across the whole tree, so its two
+        # failure directions are pinned before it is trusted: too eager reddens a legitimate
+        # downward reference, too lax passes the `res://Scenes/` path that made a headless
+        # suite need a SceneTree.
+        @{ Name = 'Architecture lint rules'; Script = 'Tools/arch_lint_test.py' },
         @{ Name = 'Telemetry report maths'; Script = 'Tools/analyze_telemetry_test.py' },
         @{ Name = 'Spine rig patcher'; Script = 'Tools/rig_combat_actor_test.py' },
         # The only tool that can see a UI regression, so its decoder is pinned before it is
@@ -413,6 +495,20 @@ else {
         # writes itself, fenced example boxes included. It shells out to `pwsh`; on a
         # machine without PowerShell it reports a skip rather than a false pass.
         @{ Name = 'Session ledger checklist'; Script = 'Tools/session_context_test.py' },
+        # The output filter is trusted to decide what a session never sees, so the two ways
+        # that goes wrong are pinned: an invented verdict (a failing command's exit code
+        # dropped) and a lost clue (the excerpt showing nothing while the log holds the only
+        # line that explains the failure). Shells out to `pwsh`; skips honestly where absent.
+        @{ Name = 'Command output digest'; Script = 'Tools/digest_test.py' },
+        # The affected-suite picker decides what the inner loop does *not* run, so both
+        # failure directions are pinned: a mapping too eager wastes the sweep it was meant
+        # to save, and one too shy reports a green tick over an edit no test exercised.
+        @{ Name = 'Affected suites'; Script = 'Tools/affected_tests_test.py' },
+        # The caller lookup labels each reference with the declaration it sits in, and a wrong
+        # label is worse than none: it sends the next turn to the wrong function. The
+        # tightest-enclosing rule, the word boundary and the "index absent, hits still found"
+        # case are pinned before the labels are trusted.
+        @{ Name = 'Symbol reference lookup'; Script = 'Tools/find_refs_test.py' },
         # The stop gate is the one tool whose false pass is unrecoverable: it is what
         # certifies the other gates are still about this tree, so its four failure modes -
         # a FAIL line, an edit after the sweep, a deletion after it, a subset sweep passed
@@ -422,7 +518,11 @@ else {
         # file-level gate cannot see: a flag nothing gates, a signal nothing raises. Both
         # directions are pinned before the tool is trusted to answer, and the failure that
         # matters most - a tree with no runtime script left to read - is pinned as a failure.
-        @{ Name = 'Entropy audit rules'; Script = 'Tools/audit_entropy_test.py' }
+        @{ Name = 'Entropy audit rules'; Script = 'Tools/audit_entropy_test.py' },
+        # The gate report decides where a `retro` spends its next hour, so the three answers a
+        # wrong number would corrupt are pinned: a skip is not a pass, a killed sweep's partial
+        # line costs one line and not the history, and the slowest gate is the measured one.
+        @{ Name = 'Gate history report'; Script = 'Tools/gate_stats_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)
@@ -821,6 +921,7 @@ if ($skipped.Count -gt 0) {
 }
 Write-Host ''
 Write-GateSummary
+Update-SessionSnapshot
 if ($failed.Count -gt 0) {
     Write-Host ('PRE-FLIGHT FAILED: ' + ($failed -join ', ')) -ForegroundColor Red
     exit 1

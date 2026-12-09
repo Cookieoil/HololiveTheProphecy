@@ -17,11 +17,16 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | touch a player-facing screen, or turn "fix the sidebar" into a node and a test | [`feature-map.md`](feature-map.md) |
 | change UI or a shader and need visual / interaction proof | [`runbooks/ui-proof.md`](runbooks/ui-proof.md) |
 | run a command from a shell | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) |
+| keep one long command's output out of the context window | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) (`Tools/digest.ps1`) |
+| close the loop on the file just edited, without the whole sweep | `pwsh -File Tools/quick_check.ps1 -Files <paths>` |
 | review a diff before pushing | [`standards/review.md`](standards/review.md) |
 | write or fix a test | [`standards/testing.md`](standards/testing.md) |
 | prove a change works the way a player meets it, then keep the proof | [`skills/verify.md`](skills/verify.md) |
 | run a repeatable workflow (grill, tdd, diagnose, retro…) | [`skills/`](skills/README.md) |
 | end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
+| re-orient in six lines after a compaction | `pwsh -File Tools/session_context.ps1 -Resume` |
+| ask where the sweep's time and failures actually go | `python Tools/gate_stats.py` (`reports/gate_history.jsonl`) |
+| keep a plan wider than one session, with its open boxes | [`templates/feature_checklist.md`](templates/feature_checklist.md) (`PLAN.md`, read with the handoff) |
 | land a green branch as a pull request, with the proof pasted | [`../.cline/workflows/ship.md`](../.cline/workflows/ship.md) |
 | sweep the drift no single-file gate can see (dead flags, orphan signals) | [`../.cline/workflows/gc.md`](../.cline/workflows/gc.md) |
 | invoke a ritual as one word instead of re-writing the prompt | [`../.cline/workflows/`](../.cline/workflows) |

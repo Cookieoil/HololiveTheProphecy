@@ -112,6 +112,8 @@ func _report() -> int:
 	printerr("NAVIGATION CHECKS FAILED (%d of %d check(s)):" % [_failures.size(), _checks])
 	for i: int in range(mini(_failures.size(), MAX_REPORTED_FAILURES)):
 		printerr("  - %s" % _failures[i])
+	printerr("  FIX: Docs/ is generated - run `godot --headless --path . --script res://Tools/gen_code_index.gd`")
+	printerr("       (or `pwsh -File Tools/preflight.ps1 -FixIndex`), then re-run this check.")
 	return 1
 
 

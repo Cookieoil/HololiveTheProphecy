@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("session_context.ps1")
-PROGRESS_MARKER = "=== Task progress (checklist in HANDOFF.md) ==="
+PROGRESS_MARKER = "=== Task progress (checklist in PLAN.md / HANDOFF.md) ==="
 HANDOFF_MARKER = "=== Handoff (HANDOFF.md) ==="
 
 results: list[tuple[str, bool, str]] = []
@@ -125,7 +125,7 @@ WORK = Path(tempfile.mkdtemp(prefix="session-context-test-"))
 missing = repo("no-handoff")
 code, out = run(missing)
 check("with no handoff the ledger says the checklist is absent",
-      "No handoff yet, so no checklist." in out, tail(out))
+      "No handoff or PLAN.md yet, so no checklist." in out, tail(out))
 check("...and still exits 0, because a boot report is not a failure", code == 0, str(code))
 check("...after printing the branch it actually read", "=== Branch ===" in out, tail(out))
 
@@ -133,7 +133,7 @@ check("...after printing the branch it actually read", "=== Branch ===" in out, 
 plain = repo("no-checklist", "# Handoff\n\n## Verified\n- gate 3 passed\n")
 code, out = run(plain)
 check("a handoff with no boxes reports no checklist",
-      "No checklist in HANDOFF.md." in out, tail(out))
+      "No checklist in PLAN.md or HANDOFF.md." in out, tail(out))
 check("...and a plain list item is not mistaken for one",
       "criteria met" not in progress_block(out), progress_block(out))
 check("...while the note itself is still printed in full", "- gate 3 passed" in out, tail(out))
@@ -159,6 +159,29 @@ check("an uppercase X counts as done, as a hand-edited box may be",
       "2/2 criteria met, 0 open." in out, tail(out))
 check("...and a finished list asks for the check command before it is called done",
       "Every criterion is checked" in out, tail(out))
+# ------------------------------------------- a durable PLAN.md is the same list
+# A feature that spans sessions keeps its boxes in PLAN.md at the repository root; the session
+# note keeps its own. Reading them as one list is what stops "1/1 met" being reported twice.
+planned = repo("planned", "- [x] rename the workflow\n")
+(planned / "PLAN.md").write_text(
+    "# Feature: collision\n- [ ] add the collision test\n", encoding="utf-8"
+)
+code, out = run(planned)
+check("a PLAN.md box is counted beside the handoff's",
+      "1/2 criteria met, 1 open." in out, tail(out))
+check("...and it is named as the next unchecked item",
+      "Next unchecked: add the collision test" in out, tail(out))
+
+# ...and with only a PLAN.md, the ledger still reports progress instead of "no handoff".
+only_plan = repo("only-plan")
+(only_plan / "PLAN.md").write_text(
+    "# Feature: collision\n- [ ] add the collision test\n", encoding="utf-8"
+)
+code, out = run(only_plan)
+check("a PLAN.md alone is enough to report progress",
+      "0/1 criteria met, 1 open." in out, tail(out))
+
+
 
 # ------------------------------------------------- a fenced block is not a task
 fenced = repo(
@@ -238,6 +261,100 @@ check("...while still reporting the checklist it must not promote",
       "checklist: 1/2 met, next unchecked: pin it" in out, tail(out))
 check("...and exiting 0, because an anchor is a report", code == 0, str(code))
 
+# ------------------------------------ the anchor derives work in progress from the diff
+# A session that never wrote HANDOFF.md still has evidence on disk: the declarations its
+# working tree changed. That is the part of "what was I doing" a summary invents when the
+# note is empty, so it is read from the diff itself and printed as the keep-list.
+derived = repo("derived", "# Handoff\n\n## Next step\n- Core/Bar.gd: finish the guard\n")
+(derived / "Core").mkdir(parents=True, exist_ok=True)
+(derived / "Core" / "Bar.gd").write_text(
+    "class_name Bar\nextends RefCounted\n\nfunc keep_me() -> void:\n\tpass\n",
+    encoding="utf-8",
+)
+git(derived, "add", "-A")
+git(
+    derived,
+    "-c", "user.name=session context test",
+    "-c", "user.email=test@example.com",
+    "commit", "-q", "-m", "base",
+)
+(derived / "Core" / "Bar.gd").write_text(
+    "class_name Bar\nextends RefCounted\n\nfunc renamed_guard() -> void:\n\tpass\n",
+    encoding="utf-8",
+)
+(derived / "Core" / "Fresh.gd").write_text(
+    "class_name Fresh\nextends RefCounted\n\nfunc first_step() -> void:\n\tpass\n",
+    encoding="utf-8",
+)
+code, out = run(derived, arguments=("-ForCompaction",))
+check("the anchor names the section the diff supplies",
+      "=== In progress (derived from the diff) ===" in out, tail(out))
+check("...with the file and the function being written",
+      "Core/Bar.gd: func renamed_guard" in out, tail(out))
+check("...and an untracked script as work with nothing in the diff yet",
+      "Core/Fresh.gd: new script" in out, tail(out))
+check("...so the note saying nothing about it is not a hole in the summary",
+      "finish the guard" in out, tail(out))
+check("...and the derived section costs no note edit, only a diff", code == 0, str(code))
+
+# -------------------------------- the anchor reads the index, so a resume reads the lines
+# A summary that names `Core/Both.gd: func added` still sends the next turn through the whole
+# file to find it. Docs/symbols.tsv already knows the range, so the anchor carries it - and a
+# file whose edit moved no declaration is still work in progress, so the diff names it too.
+ranged = repo("ranges", "# Handoff\n\n## Next step\n- Core/Both.gd: finish the guard\n")
+(ranged / "Core").mkdir(parents=True, exist_ok=True)
+(ranged / "Docs").mkdir(parents=True, exist_ok=True)
+BOTH_BASE = (
+    "class_name Both\n"
+    "extends RefCounted\n"
+    "\n"
+    "\n"
+    "func target() -> void:\n"
+    "\tpass\n"
+)
+BAZ_BASE = (
+    "class_name Baz\n"
+    "extends RefCounted\n"
+    "\n"
+    "\n"
+    "func run() -> void:\n"
+    "\tvar a := 1\n"
+)
+(ranged / "Core" / "Both.gd").write_text(BOTH_BASE, encoding="utf-8")
+(ranged / "Core" / "Baz.gd").write_text(BAZ_BASE, encoding="utf-8")
+(ranged / "Docs" / "symbols.tsv").write_text(
+    "#name\tkind\tlocation\tdetail\n"
+    "target\tfunc\tCore/Both.gd:5-6\t() -> void\n"
+    "added\tfunc\tCore/Both.gd:9-11\t() -> void\n",
+    encoding="utf-8",
+)
+git(ranged, "add", "-A")
+git(
+    ranged,
+    "-c", "user.name=session context test",
+    "-c", "user.email=test@example.com",
+    "commit", "-q", "-m", "base",
+)
+(ranged / "Core" / "Both.gd").write_text(
+    BOTH_BASE + "\n\nfunc added() -> void:\n\tpass\n", encoding="utf-8"
+)
+(ranged / "Core" / "Baz.gd").write_text(
+    BAZ_BASE.replace("var a := 1", "var a := 2"), encoding="utf-8"
+)
+code, out = run(ranged, arguments=("-ForCompaction",))
+check("the anchor carries the line range the index gives a changed declaration",
+      "Core/Both.gd: func added (lines 9-11)" in out, tail(out))
+check("...and names a file whose edit moved no declaration",
+      "Core/Baz.gd: body-only edits, no declaration moved" in out, tail(out))
+check("...citing the index it read, so a stale one is visible rather than implied",
+      "(lines " in out and code == 0, tail(out))
+
+code, out = run(ranged, arguments=("-Snapshot",))
+ranged_note = (ranged / "HANDOFF.md").read_text(encoding="utf-8")
+check("the snapshot carries the same working set, so the two modes cannot disagree",
+      "Core/Both.gd: func added (lines 9-11)" in ranged_note, ranged_note[:900])
+
+
 # A scratch repository with no sweep recorded and no handoff sections: the anchor has to
 # refuse to imply a green run rather than print an empty verdict, and it still has to fit
 # one screen - that is the whole reason it exists next to the full ledger.
@@ -257,6 +374,405 @@ check("...and a fenced box is still not the next task",
 check("...and the whole anchor stays one screen",
       len([line for line in out.splitlines() if line.strip()]) <= 20,
       tail(out, 800))
+
+# ------------------------------------------- the boot card (what a resumed session reads first)
+# -Resume is the full ledger cut to the six lines that decide the first action of a resumed turn:
+# the branch, the gate verdicts with only the failures, the open box *with the command that closes
+# it*, the note's own Next step, and the dead ends still on the list. The Check line is the part
+# that makes the card actionable - a task without its proof is what a summary promotes.
+resumed = repo(
+    "resume",
+    "# Handoff\n"
+    "\n"
+    "## Next step\n"
+    "- Tools/session_context.ps1: add the resume card\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- a hook - the extension runs none\n"
+    "\n"
+    "## Checklist\n"
+    "- [x] write the card\n"
+    "- [ ] pin it\n"
+    "      Check: `python Tools/gate_stats_test.py`\n",
+)
+(resumed / "reports").mkdir(parents=True)
+(resumed / "reports" / "last_gate_summary.txt").write_text(
+    "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD abc1234\n"
+    "PASS\tCompile all scripts\t\n"
+    "FAIL\tAnti-slop lint\tScenes/HUD/Thing.gd:12: banned pattern\n",
+    encoding="utf-8",
+)
+code, out = run(resumed, arguments=("-Resume",))
+check("the resume card states the branch at its commit and the tree",
+      re.search(r"^branch: \S+ @ [0-9a-f]{7,} \(tree: ", out, re.MULTILINE) is not None, tail(out))
+check("...the verdicts with only the failing gate named",
+      "gates:  1 PASS, 1 FAIL, 0 SKIP - FAIL Anti-slop lint - Scenes/HUD/Thing.gd:12: banned pattern"
+      in out, tail(out))
+check("...the open box with the Check command that closes it",
+      "open:   1/2 met; next: pin it (Check: `python Tools/gate_stats_test.py`)" in out, tail(out))
+check("...the note's own next step, which no derived fact can reproduce",
+      "next:   Tools/session_context.ps1: add the resume card" in out, tail(out))
+check("...and the dead ends still on the do-not-retry list",
+      "avoid:  1 dead end(s) recorded" in out, tail(out))
+check("...as a boot card rather than the ledger",
+      "===" not in out and len([line for line in out.splitlines() if line.strip()]) <= 7,
+      tail(out, 800))
+check("...and exiting 0, because a card is a report", code == 0, str(code))
+
+code, out = run(resumed, arguments=("-Resume", "-SmolPrompt"))
+check("the resume card is refused beside another read mode",
+      code == 1 and "Run one at a time" in out, tail(out))
+
+# The Check line reaches the full ledger and the compaction anchor too, so the two modes that
+# name the next task always name the proof with it.
+code, out = run(resumed)
+check("the full ledger names the open box with its Check command",
+      "Next unchecked: pin it (Check: `python Tools/gate_stats_test.py`)" in out, tail(out))
+code, out = run(resumed, arguments=("-ForCompaction",))
+check("the compaction anchor carries the Check command as well",
+      "checklist: 1/2 met, next unchecked: pin it (Check: `python Tools/gate_stats_test.py`)" in out,
+      tail(out))
+
+# A box must not inherit its neighbour's command: a criterion whose only proof belongs to another
+# criterion is a tick over the wrong thing.
+adjacent = repo(
+    "adjacent-boxes",
+    "# Handoff\n"
+    "- [ ] one\n"
+    "- [ ] two\n"
+    "      Check: `run two`\n",
+)
+code, out = run(adjacent)
+check("an open box does not inherit the Check line of the box below it",
+      "Next unchecked: one\n" in out or "Next unchecked: one\r" in out, tail(out))
+
+# ------------------------------------------------- the snapshot mode (a pre-compaction write)
+# -Snapshot is the deterministic stand-in for a PreCompact hook, which the VS Code extension
+# does not run: it writes the derived half of the note before an automatic compaction can drop
+# it. These cases pin the two ways that write fails - a hand-written line overwritten, and a
+# snapshot that copies `- [ ]` boxes and turns one open task into two.
+snapshot_new = repo("snapshot-new")
+code, out = run(snapshot_new, arguments=("-Snapshot",))
+note = (snapshot_new / "HANDOFF.md").read_text(encoding="utf-8")
+check("the snapshot creates the note when the session wrote none",
+      note.startswith("# Handoff"), note[:300])
+check("...with the derived block between its markers",
+      "<!-- snapshot:start" in note and "<!-- snapshot:end -->" in note, note[:400])
+check("...and the sections the next turn fills left in place",
+      "## Dead ends (do not retry)" in note and "## Next step" in note, note[:400])
+check("...deriving the branch it actually read",
+      re.search(r"- Branch / commit: \S+ @ [0-9a-f]{7,}", note) is not None, note[:400])
+check("...and exiting 0, because a snapshot is a write, not a verdict", code == 0, str(code))
+
+code, out = run(snapshot_new, arguments=("-Snapshot",))
+again = (snapshot_new / "HANDOFF.md").read_text(encoding="utf-8")
+check("a second snapshot rewrites the block instead of appending a copy",
+      again.count("<!-- snapshot:start") == 1 and again.count("<!-- snapshot:end -->") == 1,
+      again[:600])
+check("...carrying the note's own sections through both writes",
+      "## Next step" in again and "## Open questions / assumptions" in again, again[:600])
+code, out = run(snapshot_new, arguments=("-Snapshot",))
+third = (snapshot_new / "HANDOFF.md").read_text(encoding="utf-8")
+check("...and a third write is byte-identical, so a checkpoint costs no drift",
+      third == again, third[:600])
+
+snapshot_kept = repo(
+    "snapshot-kept",
+    "# Handoff\n"
+    "- Goal: stop the drift\n"
+    "\n"
+    "## Verified (ran and passed)\n"
+    "- `python Tools/doc_links.py` - every path resolves\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- guessing at the ledger format - it is tab separated\n",
+)
+code, out = run(snapshot_kept, arguments=("-Snapshot",))
+kept = (snapshot_kept / "HANDOFF.md").read_text(encoding="utf-8")
+check("a hand-written verified line survives the snapshot",
+      "- `python Tools/doc_links.py` - every path resolves" in kept, kept)
+check("...and so does a hand-written dead end", "it is tab separated" in kept, kept)
+check("...without seeding a second copy of a section the note already has",
+      kept.count("## Verified") == 1, kept)
+
+code, out = run(snapshot_kept, arguments=("-Snapshot",))
+twice = (snapshot_kept / "HANDOFF.md").read_text(encoding="utf-8")
+check("a repeated snapshot over a real note is byte-identical",
+      twice == kept, twice)
+check("...so the note cannot grow a blank line on every checkpoint",
+      "\n\n\n" not in twice, repr(twice[:400]))
+
+snapshot_boxes = repo("snapshot-boxes", "# Handoff\n\n- [x] one\n- [ ] two\n")
+code, out = run(snapshot_boxes, arguments=("-Snapshot",))
+note_boxes = (snapshot_boxes / "HANDOFF.md").read_text(encoding="utf-8")
+code, full = run(snapshot_boxes)
+check("a snapshot never turns one open task into two",
+      "1/2 criteria met, 1 open." in progress_block(full), progress_block(full))
+check("...while still naming it in the derived block", "- open: two" in note_boxes, note_boxes[:700])
+
+snapshot_gates = repo("snapshot-gates")
+(snapshot_gates / "reports").mkdir(parents=True)
+(snapshot_gates / "reports" / "last_gate_summary.txt").write_text(
+    "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD abc1234\n"
+    "PASS\tImport project\t\n"
+    "FAIL\tAnti-slop lint\tScenes/HUD/Thing.gd:12: banned pattern\n",
+    encoding="utf-8",
+)
+code, out = run(snapshot_gates, arguments=("-Snapshot",))
+note_gates = (snapshot_gates / "HANDOFF.md").read_text(encoding="utf-8")
+check("the snapshot records the ledger as counts",
+      "- Gates: 1 PASS, 1 FAIL, 0 SKIP" in note_gates, note_gates[:700])
+check("...naming the failing gate with its first line",
+      "FAIL Anti-slop lint - Scenes/HUD/Thing.gd:12: banned pattern" in note_gates,
+      note_gates[:700])
+check("...and leaving a passing gate out of the note", "Import project" not in note_gates,
+      note_gates[:700])
+
+# ------------------------------------------- the append modes (a verified line, a dead end)
+# -Verify / -DeadEnd exist because the two facts a compaction destroys first are the two nobody
+# types often enough: the exact command that passed, and the reason an approach failed. These
+# cases pin the three ways an append goes wrong - it duplicates a retried command, it clobbers a
+# hand-written line, and it eats the placeholder the seed wrote (which would then read as proof).
+append_verify = repo(
+    "append-verify",
+    "# Handoff\n"
+    "\n"
+    "## Verified (ran and passed)\n"
+    "- `python Tools/doc_links.py` - every path resolves\n"
+    "\n"
+    "## Next step\n"
+    "- Core/Card.gd: wire the resolver\n",
+)
+code, out = run(
+    append_verify,
+    arguments=("-Verify", "pwsh -File Tools/preflight.ps1 -Summary - all gates green"),
+)
+note_verify = (append_verify / "HANDOFF.md").read_text(encoding="utf-8")
+check("-Verify appends a bullet to the Verified section", code == 0 and "all gates green" in note_verify, note_verify)
+check("...without disturbing the line already there",
+      "- `python Tools/doc_links.py` - every path resolves" in note_verify, note_verify)
+check("...and the write mode names what it recorded",
+      "appended under Verified (ran and passed)" in out, tail(out))
+
+code, out = run(
+    append_verify,
+    arguments=("-Verify", "pwsh -File Tools/preflight.ps1 -Summary - all gates green"),
+)
+twice_note = (append_verify / "HANDOFF.md").read_text(encoding="utf-8")
+check("a retried command is not a second proof",
+      twice_note.count("all gates green") == 1 and twice_note == note_verify, twice_note)
+check("...and the run says it was already recorded, not that it appended",
+      "already recorded under Verified" in out, tail(out))
+
+append_dead = repo("append-dead", "# Handoff\n\n## Verified (ran and passed)\n- `x` - y\n")
+code, out = run(append_dead, arguments=("-DeadEnd", "guessing the ledger format - it is tab separated"))
+note_dead = (append_dead / "HANDOFF.md").read_text(encoding="utf-8")
+check("a section the note never had is created by the append", "## Dead ends (do not retry)" in note_dead, note_dead)
+check("...with the entry under it and the earlier section intact",
+      "it is tab separated" in note_dead and "- `x` - y" in note_dead, note_dead)
+
+append_new = repo("append-new")
+code, out = run(append_new, arguments=("-DeadEnd", "a retried timer hack - it desynced the turn"))
+seeded = (append_new / "HANDOFF.md").read_text(encoding="utf-8")
+check("with no note the append seeds the skeleton the anchor reads", seeded.startswith("# Handoff"), seeded[:300])
+check("...writes the entry under its section", "it desynced the turn" in seeded, seeded[:600])
+check("...and drops the unfilled placeholder, which must never read as evidence",
+      "- <approach tried> - <why it failed>" not in seeded, seeded[:900])
+check("...while the other empty sections stay to be answered", "## Next step" in seeded, seeded[:600])
+
+append_snap = repo("append-snapshot")
+run(append_snap, arguments=("-Snapshot",))
+run(append_snap, arguments=("-Verify", "pwsh -File Tools/quick_check.ps1 - green"))
+run(append_snap, arguments=("-Snapshot",))
+merged = (append_snap / "HANDOFF.md").read_text(encoding="utf-8")
+check("an appended line survives the next snapshot", "quick_check.ps1 - green" in merged, merged[:900])
+check("...replacing the seed placeholder rather than sitting under it",
+      "- `<exact command>` - <what it proved>" not in merged, merged[:900])
+check("...which still owns exactly one block", merged.count("<!-- snapshot:start") == 1, merged[:900])
+code, out = run(append_snap, arguments=("-ForCompaction",))
+check("...and the compaction anchor carries it as a verified keep",
+      "=== Keep: Verified ===\n- pwsh -File Tools/quick_check.ps1 - green" in out, out)
+
+code, out = run(append_snap, arguments=("-DeadEnd", "one", "-Verify", "two"))
+check("the two append modes are refused in one call instead of writing two sections",
+      code == 1 and "Run one at a time" in out, tail(out))
+
+code, out = run(append_snap, arguments=("-Snapshot", "-Quiet"))
+check("-Quiet keeps a side-effect snapshot out of the output it would pollute",
+      out.strip() == "" and code == 0, tail(out))
+
+# ------------------------------------- the append keeps the note's shape (not just its content)
+# The compaction anchor strips blank lines and matches on a prefix, so three defects are
+# invisible to it and to any check that reads the note back through the tool: a blank line
+# between the heading and its first bullet, a blank line between two bullets (which turns a
+# tight list loose), and a second spelling of a section the note already had.
+shape = repo(
+    "append-shape",
+    "# Handoff\n"
+    "\n"
+    "## Verified (ran and passed)\n"
+    "- `python Tools/doc_links.py` - every path resolves\n"
+    "\n"
+    "## Next step\n"
+    "- Core/Card.gd: wire the resolver\n",
+)
+run(shape, arguments=("-Verify", "first command - one proof"))
+run(shape, arguments=("-Verify", "second command - another proof"))
+shape_note = (shape / "HANDOFF.md").read_text(encoding="utf-8")
+check("two appends build one tight list under the existing heading",
+      "## Verified (ran and passed)\n"
+      "- `python Tools/doc_links.py` - every path resolves\n"
+      "- first command - one proof\n"
+      "- second command - another proof\n" in shape_note,
+      shape_note)
+check("...with no blank line opening the list", "## Verified (ran and passed)\n\n" not in shape_note,
+      shape_note)
+check("...and no blank line between the two bullets", "- one proof\n\n" not in shape_note,
+      shape_note)
+check("...while the section below the insert is still intact",
+      "## Next step\n- Core/Card.gd: wire the resolver" in shape_note, shape_note)
+
+# A section the note lacks is created at the bottom, and creating it must not tidy up anything
+# else: an unfilled `<...>` under another heading is the question the next turn answers, so
+# sweeping every placeholder out of the file loses work rather than a placeholder.
+spare = repo(
+    "append-keeps-placeholders",
+    "# Handoff\n"
+    "- Goal: <one sentence: what \"done\" means>\n"
+    "\n"
+    "## Verified (ran and passed)\n"
+    "- `x` - y\n"
+    "\n"
+    "## In progress\n"
+    "- <file>:<symbol> - <what is half-done, and what is left>\n"
+    "\n"
+    "## Next step\n"
+    "- <the single next concrete action: file plus edit>\n"
+    "\n"
+    "## Open questions / assumptions\n"
+    "- <what a reviewer must decide, or what you assumed>\n",
+)
+code, out = run(spare, arguments=("-DeadEnd", "a timer hack - it desynced the turn"))
+spare_note = (spare / "HANDOFF.md").read_text(encoding="utf-8")
+check("a missing section is created under the seeded title, not the bare name",
+      "## Dead ends (do not retry)\n- a timer hack - it desynced the turn" in spare_note, spare_note)
+check("...and the other sections' placeholders are left to be answered",
+      "- <file>:<symbol> - <what is half-done, and what is left>" in spare_note
+      and "- <the single next concrete action: file plus edit>" in spare_note
+      and "- <what a reviewer must decide, or what you assumed>" in spare_note,
+      spare_note)
+
+# A note a person wrote may use the bare heading. Prefix matching is what makes it one section:
+# appending beside it instead of under it leaves two `## Verified` headings, and the anchor then
+# reads whichever one it finds first.
+short = repo("append-short-heading", "# Handoff\n\n## Verified\n- `x` - y\n")
+code, out = run(short, arguments=("-Verify", "pwsh -File Tools/quick_check.ps1 - green"))
+short_note = (short / "HANDOFF.md").read_text(encoding="utf-8")
+check("a bare heading is the same section as the seeded one", short_note.count("## Verified") == 1,
+      short_note)
+check("...so the bullet lands under it instead of in a new section",
+      "## Verified\n- `x` - y\n- pwsh -File Tools/quick_check.ps1 - green" in short_note, short_note)
+check("...and the run reports the heading the note actually uses",
+      "appended under Verified:" in out and "appended under Verified (ran and passed)" not in out,
+      tail(out))
+
+# An entry that is empty once trimmed would write a `- ` bullet that reads as evidence. It is
+# refused before the note is touched - and a switch passed with an empty value must not fall
+# through to the boot report, which is what testing the value instead of $PSBoundParameters does.
+guarded = repo("append-guards", "# Handoff\n\n## Verified\n- `x` - y\n")
+before = (guarded / "HANDOFF.md").read_text(encoding="utf-8")
+code, out = run(guarded, arguments=("-Verify", "   "))
+check("a whitespace-only entry is refused instead of writing a blank bullet",
+      code == 1 and "nothing to append" in out, tail(out))
+check("...leaving the note byte-identical", (guarded / "HANDOFF.md").read_text(encoding="utf-8") == before,
+      (guarded / "HANDOFF.md").read_text(encoding="utf-8"))
+code, out = run(guarded, arguments=("-Verify", ""))
+check("...and an empty value does not silently become the boot report",
+      code == 1 and "nothing to append" in out, tail(out))
+
+# ------------------------------------------------- the decisions appendix (a why, not a what)
+# A design choice - "a tool, not a hook", "JSON is the source of truth" - is the part of a session
+# no diff can reconstruct: the code shows what was built, never why the alternative was dropped.
+# -Decision records one, and the anchor carries it as a keep so a summary cannot lose it.
+decided = repo(
+    "append-decision",
+    "# Handoff\n"
+    "\n"
+    "## Next step\n"
+    "- Tools/session_context.ps1: add the decisions append\n",
+)
+code, out = run(
+    decided,
+    arguments=("-Decision", "a tool, not a hook - the extension runs no hooks"),
+)
+decisions_note = (decided / "HANDOFF.md").read_text(encoding="utf-8")
+check("a decision lands under its own seeded section",
+      "## Decisions (made in this session)\n- a tool, not a hook - the extension runs no hooks"
+      in decisions_note, decisions_note)
+check("...leaving the section beside it intact",
+      "## Next step\n- Tools/session_context.ps1: add the decisions append" in decisions_note,
+      decisions_note)
+check("...and the write mode names the section the note uses",
+      "appended under Decisions (made in this session)" in out, tail(out))
+
+code, out = run(
+    decided,
+    arguments=("-Decision", "a tool, not a hook - the extension runs no hooks"),
+)
+check("a re-recorded decision is not a second line",
+      (decided / "HANDOFF.md").read_text(encoding="utf-8") == decisions_note, decisions_note)
+check("...and the run says it was already recorded",
+      "already recorded under Decisions" in out, tail(out))
+
+code, out = run(decided, arguments=("-ForCompaction",))
+check("the anchor carries the decisions as a keep section",
+      "=== Keep: Decisions ===\n- a tool, not a hook - the extension runs no hooks" in out, out)
+
+code, out = run(decided, arguments=("-Decision", "one - two", "-Verify", "three - four"))
+check("the three write modes still refuse to run in one call",
+      code == 1 and "Run one at a time" in out, tail(out))
+
+# ------------------------------------- the paste-ready /smol instruction (the text to send)
+# -ForCompaction prints the evidence to read; /smol needs the instruction to send. These cases pin
+# what that instruction must state - the branch, the verdicts with only the failing lines, the open
+# box - and that it keeps the shape of an instruction: no section headings, and short enough that
+# it cannot displace the summary it is asking for.
+smol = repo("smol-prompt", "# Handoff\n\n## Checklist\n- [x] one\n- [ ] two\n")
+(smol / "reports").mkdir(parents=True)
+(smol / "reports" / "last_gate_summary.txt").write_text(
+    "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD abc1234\n"
+    "PASS\tImport project\t\n"
+    "FAIL\tAnti-slop lint\tScenes/HUD/Thing.gd:12: banned pattern\n",
+    encoding="utf-8",
+)
+code, out = run(smol, arguments=("-SmolPrompt",))
+check("the smol prompt states the branch at its commit",
+      re.search(r"^- Branch / commit: \S+ @ [0-9a-f]{7,} \(tree: ", out, re.MULTILINE) is not None,
+      tail(out))
+check("...the verdicts as counts plus the failing gate with its first line",
+      "- Gates: 1 PASS, 1 FAIL, 0 SKIP (Anti-slop lint: Scenes/HUD/Thing.gd:12: banned pattern)"
+      in out, tail(out))
+check("...leaving the passing gate out of it", "Import project" not in out, tail(out))
+check("...the open box it must not promote",
+      "- Checklist: 1/2 met; next unchecked: two" in out, tail(out))
+check("...and the two rules a summary breaks, stated once",
+      "Never mark anything done without a passing command" in out
+      and "unchecked `- [ ]` line to met" in out, tail(out))
+check("...as an instruction rather than the ledger's sectioned report", "===" not in out, tail(out))
+check("...one screen long, so it cannot displace the summary it asks for",
+      len([line for line in out.splitlines() if line.strip()]) <= 16, tail(out, 800))
+check("...and exiting 0, because a prompt is a report", code == 0, str(code))
+
+code, out = run(smol, arguments=("-SmolPrompt", "-Snapshot"))
+check("two read modes are refused in one call instead of printing both",
+      code == 1 and "Run one at a time" in out, tail(out))
+
+note_before = (smol / "HANDOFF.md").read_text(encoding="utf-8")
+code, out = run(smol, arguments=("-SmolPrompt", "-Verify", "pwsh -File Tools/quick_check.ps1 - green"))
+check("a read mode beside a write mode is refused rather than doing one of them",
+      code == 1 and "Run one at a time" in out, tail(out))
+check("...before the note is touched, so a refused call leaves no half-written section",
+      (smol / "HANDOFF.md").read_text(encoding="utf-8") == note_before, note_before)
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

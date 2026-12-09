@@ -44,6 +44,11 @@ reports/
 # mistake it for a document a reader must be routed to.
 /HANDOFF.md
 
+# The durable feature plan for work that spans sessions (`.agents/templates/feature_checklist.md`).
+# Same reason as `/HANDOFF.md`: a checkbox list that is rewritten as the work proceeds, read by
+# `Tools/session_context.ps1` as one checklist with the handoff, never committed.
+/PLAN.md
+
 # The Cloudflare edge gateway's deploy config. `wrangler.toml` is per-zone - a route pattern,
 # a KV namespace id, a ratelimit namespace id - so it names one environment, which is why
 # Server/gateway/wrangler.toml.example is the committed template and the real file is created

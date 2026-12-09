@@ -23,6 +23,7 @@ import contextlib
 import importlib.util
 import io
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -97,12 +98,47 @@ ignored = repo("ignored", {
         "See [the site](https://example.com/a/b.md).\n"
         "Jump to [the rules](#the-rules).\n"
         "The ledger is `reports/last_gate_summary.txt`.\n"
+        "The task lives in `.vscode/tasks.json`.\n"
     ),
 })
 problems, checked = failures_of(ignored)
 check("a command carrying arguments is not a path", problems == [], str(problems))
 check("...nor is a directory, a template, a URL or an anchor", checked == 0, str(checked))
-check("...nor is a gitignored artifact only a run produces", problems == [], str(problems))
+check("...nor is a gitignored artifact, with no git to ask", problems == [], str(problems))
+
+# ------------------------------------------------- a path git cannot carry
+# The failure these pin is the one that only shows on the runner: a document naming a file
+# that exists here because a local tool wrote it and in no clone at all. `.vscode/` is
+# gitignored for exactly that reason, so a green local run used to mean nothing.
+gitignored = repo("gitignored", {
+    ".gitignore": ".vscode/\n*.log\n",
+    "AGENTS.md": "The task lives in `.vscode/tasks.json`; a run writes `Tools/run.log`.\n",
+    ".vscode/tasks.json": "{}\n",
+    "Tools/run.log": "noise\n",
+})
+tracked = repo("tracked", {
+    ".gitignore": "Tools/*.py\n",
+    "AGENTS.md": "The gate is `Tools/tool.py`.\n",
+    "Tools/tool.py": "x = 1\n",
+})
+if shutil.which("git"):
+    subprocess.run(["git", "init", "--quiet", str(gitignored)], check=False)
+    problems, checked = failures_of(gitignored)
+    check("a path git ignores is not judged, even though the file is here",
+          problems == [], str(problems))
+    check("...and is not counted as a resolved reference either", checked == 0, str(checked))
+    # `Tools/*.py` also matches this one, but git carries it, so a clone has it and the
+    # document is right: `check-ignore` answers for untracked paths only, which is why it is
+    # the tool to ask rather than a matcher reading the ignore file itself.
+    subprocess.run(["git", "init", "--quiet", str(tracked)], check=False)
+    subprocess.run(["git", "-C", str(tracked), "add", "-f", "Tools/tool.py"], check=False)
+    problems, checked = failures_of(tracked)
+    check("a file git tracks stays a promise however the ignore file reads",
+          problems == [] and checked == 1, f"{problems} {checked}")
+else:
+    check("a path git ignores is not judged, even though the file is here", True, "no git")
+    check("...and is not counted as a resolved reference either", True, "no git")
+    check("a file git tracks stays a promise however the ignore file reads", True, "no git")
 
 # ------------------------------------------------------- normalisation of a target
 normalised = repo("normalised", {

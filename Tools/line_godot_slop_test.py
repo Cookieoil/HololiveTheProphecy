@@ -85,11 +85,15 @@ def scene(scripts: dict, baseline: dict | None = None) -> None:
     write_baseline(baseline if baseline is not None else {})
 
 
-def run_lint(strict: bool = False) -> tuple[int, str]:
-    """Runs the real gate over the scratch tree, capturing what it printed."""
+def run_lint(strict: bool = False, files: list[str] | None = None) -> tuple[int, str]:
+    """Runs the real gate over the scratch tree, capturing what it printed.
+
+    `files` is the `--files` scope: the same entry point an editor-driven after-edit check
+    uses, so the scoped cases below are pinned against the tool rather than a copy of it.
+    """
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        code = slop.lint(WORK, strict)
+        code = slop.lint(WORK, strict, files)
     return code, buffer.getvalue()
 
 
@@ -535,6 +539,36 @@ STALE_HEADER = {"doc_header": {"Managers/Gone.gd": 18}}
 scene({"Managers/Thing.gd": CLEAN_SCRIPT}, STALE_HEADER)
 check("a stale doc_header entry warns too", "Gone.gd" in run_lint()[1])
 
+
+
+# ------------------------------------------------- the scoped after-edit run (--files)
+# `--files` is the loop an edit closes on, so it has to be honest in two directions: it
+# judges only what it was handed, and it never reports as the gate.
+scene({"Managers/Good.gd": CLEAN_SCRIPT, "Managers/Bad.gd": "# Bad.gd\n" + CLEAN_SCRIPT})
+code, output = run_lint(files=["Managers/Good.gd"])
+check("a scoped run passes when the named file is clean",
+      code == 0 and "scoped to 1 file(s)" in output, output)
+check("...and never claims to be the whole-tree gate",
+      "whole-tree" in output and "Run it with no --files" in output, output)
+
+code, output = run_lint(files=["Managers/Bad.gd"])
+check("a scoped run still fails the file it was handed",
+      code == 1 and "file-path header" in output, output)
+
+code, output = run_lint(files=["Managers/Missing.gd"])
+check("a scope naming a file that is not there errors instead of passing",
+      code == 1 and "not a file" in output, output)
+
+code, output = run_lint(files=["res://Managers/Good.gd"])
+check("a res:// path names the same file the editor has open",
+      code == 0 and "scoped to 1 file(s)" in output, output)
+
+scene({"Managers/Thing.gd": CLEAN_SCRIPT}, {"files": {"Managers/Gone.gd": 10}})
+code, output = run_lint(strict=True, files=["Managers/Thing.gd"])
+check("a scoped run does not warn about baselines it never read",
+      code == 0 and "Gone.gd" not in output, output)
+check("...while the whole-tree strict run still does",
+      run_lint(strict=True)[0] == 1)
 
 
 # -------------------------------------------------------- the repository itself

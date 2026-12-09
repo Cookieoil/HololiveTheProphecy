@@ -16,21 +16,75 @@
 # - including the AI agent reading stdout - keeps every section intact; colour
 # would be noise to a machine reader, so none is emitted.
 #
+# -Snapshot writes the derived half of HANDOFF.md instead of printing it: the four
+# facts an automatic compaction destroys (the branch, the gate verdicts, the symbols
+# the working tree changed, the open checklist boxes) land on disk before the summary
+# replaces the transcript, so the note is current even when nobody ran /checkpoint in
+# time. It is the deterministic stand-in for a Cline PreCompact hook, which the VS Code
+# extension does not run (`.agents/adr/0007-session-state-is-a-tool-not-a-hook.md`).
+# Only the block between the two snapshot markers is rewritten; every hand-written
+# line is carried through untouched, because that is the half no tool can reconstruct.
+#
 # -ForCompaction prints the same facts cut down to what a summary must keep and
 # nothing else: the branch at its commit, whether the tree is dirty, the gate
 # verdicts as counts plus only the failing and skipped lines, the first open
-# checklist item, and the five handoff sections a compaction destroys first
-# (Verified, In progress, Next step, Dead ends, Open questions). It is what
+# checklist item, the symbols the working tree has changed (read from the diff, so
+# it survives a session that never wrote a note), and the five handoff sections a
+# compaction destroys first (Verified, In progress, Next step, Dead ends, Open
+# questions). It is what
 # `.cline/workflows/compress.md` hands to `/smol`, so the summary that replaces a
 # long transcript is anchored to recorded evidence instead of narrated into being.
 #
+# -SmolPrompt prints the instruction to paste into Cline's /smol when it asks what to keep: the
+# deterministic facts inlined (branch, gate counts plus only the failing lines, the working set,
+# the open box) and the keep rules stated once, so a summary cannot promote a FAIL or an
+# unchecked `- [ ]` line to done. -ForCompaction is the anchor to *read*; this is the text to
+# *send*, which is why it is a separate mode rather than one more line in that report.
+#
+# -DeadEnd "<approach> - <why it failed>", -Decision "<choice> - <why>" and -Verify
+# "<command> - <what it proved>" append one bullet to the matching handoff section instead of
+# rewriting the note. They exist for the facts a compaction destroys first - the exact failing
+# command, the approach already ruled out, the reason a design went the way it did - recorded in
+# the turn that learned them rather than remembered until a checkpoint, and all three are
+# idempotent: a retried command is not a second proof, so re-running the same append adds
+# nothing. A section is found by its short name, so a hand-written `## Verified` and the seeded
+# `## Verified (ran and passed)` are one section.
+#
+# -Resume prints a boot card instead of the full ledger: the branch at its commit, the gate
+# verdicts with only the failing lines, the next open checklist box with the Check command that
+# closes it, the note's Next step, and how many dead ends are recorded - about six lines. It is
+# what a resumed (or just-compacted) session reads first, so re-orienting costs a screen rather
+# than a file sweep, and the full ledger stays one command away when the card raises a question.
+#
+# -Quiet drops the success line of a write mode, so Tools/preflight.ps1, Tools/quick_check.ps1
+# and Tools/run_test.ps1 can refresh the note as a side effect of a run without adding a line
+# to the output a gate is judged on.
+#
 # Usage:
 #   pwsh -File Tools/session_context.ps1
+#   pwsh -File Tools/session_context.ps1 -Resume
 #   pwsh -File Tools/session_context.ps1 -ForCompaction
+#   pwsh -File Tools/session_context.ps1 -SmolPrompt
+#   pwsh -File Tools/session_context.ps1 -Snapshot
+#   pwsh -File Tools/session_context.ps1 -Verify "pwsh -File Tools/preflight.ps1 - all gates green"
+#   pwsh -File Tools/session_context.ps1 -DeadEnd "guessing the ledger format - it is tab separated"
+#   pwsh -File Tools/session_context.ps1 -Decision "a tool, not a hook - the extension runs no hooks"
+#   pwsh -File Tools/session_context.ps1 -Snapshot -Quiet
 #
-# Exit codes: 0 when a repository is found, 1 otherwise.
+# An entry is taken literally. Backticks cannot be used to mark a command, because PowerShell
+# consumes them as escapes before the value reaches the script; write the command plainly.
+#
+# Exit codes: 0 when a repository is found and the mode succeeded, 1 outside a repository or
+# when the call is refused (two modes in one call, or an entry that is empty once trimmed).
 param(
-    [switch]$ForCompaction
+    [switch]$Resume,
+    [switch]$ForCompaction,
+    [switch]$SmolPrompt,
+    [switch]$Snapshot,
+    [switch]$Quiet,
+    [string]$DeadEnd = '',
+    [string]$Decision = '',
+    [string]$Verify = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -67,20 +121,126 @@ function Get-GateVerdicts([string]$Path) {
 
 # A `- [ ]` line is work the next turn still owes, and a fenced block is a snippet to
 # copy - a `- [ ]` inside one is an example, so adopting it would invent a task.
-function Get-Checklist([string]$Path) {
+# Several files are read as one checklist: HANDOFF.md is the session note, and PLAN.md (when a
+# feature has one at the repository root) is the durable plan it belongs to. Aggregating them
+# keeps a single answer to "what is still owed" instead of two lists that can disagree.
+# The `Check:` line indented under a box (`.agents/templates/feature_checklist.md`) is carried
+# with the open box as ` (Check: <command>)`, because a task without the command that closes it
+# is what a summary promotes: the next turn needs the proof, not only the wording.
+function Get-Checklist([string[]]$Paths) {
     $open = @()
     $done = 0
-    if (-not (Test-Path -LiteralPath $Path)) {
-        return [pscustomobject]@{ Open = $open; Done = $done; Total = 0 }
-    }
-    $inFence = $false
-    foreach ($line in (Get-Content -LiteralPath $Path)) {
-        if ($line.Trim().StartsWith('```')) { $inFence = -not $inFence; continue }
-        if ($inFence) { continue }
-        if ($line -match '^\s*-\s*\[\s*\]\s*(.+)$') { $open += $Matches[1].Trim() }
-        elseif ($line -match '^\s*-\s*\[[xX]\]\s*(.+)$') { $done++ }
+    foreach ($Path in $Paths) {
+        if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { continue }
+        $lines = @(Get-Content -LiteralPath $Path)
+        $inFence = $false
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $line = $lines[$i]
+            if ($line.Trim().StartsWith('```')) { $inFence = -not $inFence; continue }
+            if ($inFence) { continue }
+            if ($line -match '^\s*-\s*\[\s*\]\s*(.+)$') {
+                $text = $Matches[1].Trim()
+                # The first non-blank line below the box is its annotation line: a `Check:` there
+                # is the command that closes it, and the loop stops either way so a box two lines
+                # apart cannot inherit its neighbour's command.
+                for ($j = $i + 1; $j -lt $lines.Count; $j++) {
+                    if ($lines[$j].Trim().Length -eq 0) { continue }
+                    if ($lines[$j] -match '^\s+[-*]?\s*Check:\s*(.+)$') {
+                        $text = $text + ' (Check: ' + $Matches[1].Trim() + ')'
+                    }
+                    break
+                }
+                $open += $text
+            }
+            elseif ($line -match '^\s*-\s*\[[xX]\]\s*(.+)$') { $done++ }
+        }
     }
     return [pscustomobject]@{ Open = $open; Done = $done; Total = ($done + $open.Count) }
+}
+
+# The one piece of evidence a compaction destroys that the note cannot supply when the
+# session never wrote one: which declarations the working tree has changed. It is read from
+# the diff's own added and removed lines - a `+func` names the function being written, a
+# `-func` the one being replaced - because a summary that paraphrases "I was editing the
+# resolver" loses which function, and re-deriving that costs the fold it was meant to save.
+function Get-ChangedSymbols($Git) {
+    $entries = @()
+    $diff = & $Git.Source '--no-pager' 'diff' '-U0' 'HEAD' '--' '*.gd' 2>$null
+    if ($LASTEXITCODE -eq 0 -and $diff) {
+        $current = ''
+        foreach ($line in @($diff)) {
+            if ($line -match '^\+\+\+ b/(.+)$') { $current = $Matches[1]; continue }
+            # `+++ /dev/null` is a deletion: it names no file, so its symbols would be orphaned.
+            if ($line -match '^\+\+\+ /dev/null') { $current = ''; continue }
+            if ($line -match '^[-+](static func|func|signal|class_name|const|var)\s+([A-Za-z_]\w*)') {
+                $entries += ($current + ': ' + $Matches[1] + ' ' + $Matches[2])
+            }
+        }
+    }
+    $untracked = @(& $Git.Source 'ls-files' '--others' '--exclude-standard' '--' '*.gd' 2>$null)
+    foreach ($path in $untracked) {
+        if ($path) { $entries += ([string]$path + ': new script, nothing in the diff yet') }
+    }
+    return @($entries | Select-Object -Unique)
+}
+
+# `Docs/symbols.tsv` is the generated index (`Tools/gen_code_index.gd`): name, kind, and a
+# `path:start-end` location. A declaration named by the diff plus its line range is what
+# makes a summary resumable - without the range the next turn re-opens the whole file to
+# find the function the diff had already named. A missing or stale index is not an error:
+# the entry simply prints without a range, because the diff is still the evidence.
+function Get-SymbolRanges([string]$Root) {
+    $ranges = @{}
+    $indexPath = Join-Path $Root 'Docs/symbols.tsv'
+    if (-not (Test-Path -LiteralPath $indexPath)) { return $ranges }
+    foreach ($line in (Get-Content -LiteralPath $indexPath)) {
+        if ($line.StartsWith('#')) { continue }
+        $fields = $line -split "`t"
+        if ($fields.Count -lt 3) { continue }
+        if ($fields[2] -notmatch '^(?<path>.+):(?<start>\d+)-(?<end>\d+)$') { continue }
+        $key = $fields[0] + '|' + $Matches['path']
+        if (-not $ranges.ContainsKey($key)) {
+            $ranges[$key] = $Matches['start'] + '-' + $Matches['end']
+        }
+    }
+    return $ranges
+}
+
+# Every `.gd` file the working tree touches, tracked or not: the symbols above name the
+# declarations that moved, and a file whose only edit was inside a body moves none of them.
+function Get-ChangedFiles($Git) {
+    $files = @(& $Git.Source 'diff' '--name-only' 'HEAD' '--' '*.gd' 2>$null)
+    $files += @(& $Git.Source 'ls-files' '--others' '--exclude-standard' '--' '*.gd' 2>$null)
+    return @($files | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim() } | Select-Object -Unique)
+}
+
+# The single "what was in progress" list both modes print: the changed declarations with the
+# line range the index gives them, then any file the diff touched without moving one. Shared
+# so the note and the compaction anchor can never disagree about the working set.
+function Get-WorkingSet($Git, [string]$Root) {
+    $entries = @()
+    $ranges = Get-SymbolRanges $Root
+    $named = @()
+    foreach ($symbol in (Get-ChangedSymbols $Git)) {
+        $text = [string]$symbol
+        if ($text -match '^(?<path>[^:]+):\s*(?:static func|func|signal|class_name|const|var)\s+(?<name>[A-Za-z_]\w*)$') {
+            $named += $Matches['path']
+            $key = $Matches['name'] + '|' + $Matches['path']
+            if ($ranges.ContainsKey($key)) {
+                $entries += ($text + ' (lines ' + $ranges[$key] + ')')
+                continue
+            }
+        }
+        else {
+            $named += ($text -split ': ')[0]
+        }
+        $entries += $text
+    }
+    foreach ($file in (Get-ChangedFiles $Git)) {
+        if ($named -contains $file) { continue }
+        $entries += ($file + ': body-only edits, no declaration moved')
+    }
+    return @($entries | Select-Object -Unique)
 }
 
 # One `##` section of the note, verbatim, without its heading and without the blank
@@ -107,6 +267,117 @@ function Get-HandoffSection([string]$Path, [string]$Name) {
     return $collected
 }
 
+# The note's skeleton, written only when there is no note at all: an empty section is a question
+# the next turn answers, an absent one is forgotten. Shared by the snapshot and the append modes
+# so a note seeded by either has the headings the compaction anchor looks for.
+function Get-HandoffSeed {
+    return @(
+        '# Handoff',
+        '- Goal: <one sentence: what "done" means>',
+        '',
+        '## Verified (ran and passed)',
+        '- `<exact command>` - <what it proved>',
+        '',
+        '## In progress',
+        '- <file>:<symbol> - <what is half-done, and what is left>',
+        '',
+        '## Next step',
+        '- <the single next concrete action: file plus edit>',
+        '',
+        '## Dead ends (do not retry)',
+        '- <approach tried> - <why it failed>',
+        '',
+        '## Decisions (made in this session)',
+        '- <choice you made> - <why, in one line>',
+        '',
+        '## Open questions / assumptions',
+        '- <what a reviewer must decide, or what you assumed>'
+    )
+}
+
+# The title a section is created under when the note does not have it yet: the seed's spelling
+# (`## Verified (ran and passed)`), so an append cannot leave the note with two names for one
+# section - the anchor and every reader look for the seeded title.
+function Get-HandoffTitle([string]$Name) {
+    foreach ($line in (Get-HandoffSeed)) {
+        if ($line -match '^##\s+(.*)$' -and $Matches[1].Trim() -like ($Name + '*')) {
+            return $Matches[1].Trim()
+        }
+    }
+    return $Name
+}
+
+# Append one bullet to a named handoff section, creating the section (and the note) only when
+# it is missing. The bullet follows the section's last real line directly, matching the seed's
+# tight list, and a bullet already present is reported instead of duplicated (a retried command
+# is not a second proof). Only the target's own unfilled placeholder is dropped - another
+# section's `<...>` is still the question the next turn answers - and only the named section is
+# rewritten: the derived snapshot block above it is untouched. Returns a State ('added' or
+# 'present') with the Title the note uses, so the caller reports the section that actually
+# changed rather than one it assumed.
+function Add-HandoffEntry([string]$Path, [string]$Section, [string]$Entry) {
+    $bullet = '- ' + $Entry.Trim()
+    # Placeholders are matched by the exact strings the seed writes, not by a `<...>` shape: a
+    # real entry may contain angle brackets or backticks, and dropping it would lose evidence.
+    $placeholders = @(Get-HandoffSeed | Where-Object { $_ -match '^- .*<' })
+    $lines = @()
+    if (Test-Path -LiteralPath $Path) { $lines = @(Get-Content -LiteralPath $Path) }
+    else { $lines = @(Get-HandoffSeed) }
+
+    $heading = -1
+    $title = Get-HandoffTitle $Section
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -notmatch '^#{1,6}\s+(.*)$') { continue }
+        # Short-name prefix: the template titles a section with its parenthetical and a
+        # hand-written note may use the bare name; both are one section, and seeding a second
+        # spelling of it beside the first is the drift this mode exists to prevent.
+        $candidate = $Matches[1].Trim()
+        if ($candidate -like ($Section + '*')) {
+            $heading = $i
+            $title = $candidate
+            break
+        }
+    }
+
+    if ($heading -lt 0) {
+        # Nothing is filtered out of the existing note: a `<...>` under some other heading is
+        # still the question the next turn has to answer, and only the target's placeholder
+        # (which this branch never has) would be stale.
+        $trimmed = @($lines)
+        while ($trimmed.Count -gt 0 -and $trimmed[$trimmed.Count - 1].Trim() -eq '') {
+            $trimmed = @($trimmed | Select-Object -SkipLast 1)
+        }
+        $trimmed += @('', ('## ' + $title), $bullet)
+        Set-Content -LiteralPath $Path -Encoding utf8 -Value $trimmed
+        return [pscustomobject]@{ State = 'added'; Title = $title }
+    }
+
+    $end = $lines.Count
+    for ($i = $heading + 1; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^#{1,6}\s') { $end = $i; break }
+    }
+    # A `$a..$b` range runs backwards when `$b` is below `$a`, so an empty section (a heading
+    # immediately followed by the next one) needs the explicit guard rather than a slice.
+    $body = @()
+    if ($end -gt $heading + 1) { $body = @($lines[($heading + 1)..($end - 1)]) }
+    foreach ($line in $body) {
+        if ($line.Trim() -eq $bullet) { return [pscustomobject]@{ State = 'present'; Title = $title } }
+    }
+    $kept = @($body | Where-Object { $placeholders -notcontains $_.Trim() })
+    while ($kept.Count -gt 0 -and $kept[$kept.Count - 1].Trim() -eq '') {
+        $kept = @($kept | Select-Object -SkipLast 1)
+    }
+    # A tight list: the bullet follows the last real line (or the heading) directly, the shape
+    # the seed writes, so appending does not grow a blank line after a heading or between two
+    # entries. `+` concatenates flat, which a nested `@('', @(...))` does not.
+    $rebuilt = @($lines | Select-Object -First ($heading + 1)) + $kept + @($bullet)
+    if ($end -lt $lines.Count) {
+        $rebuilt = @($rebuilt) + @('') + @($lines | Select-Object -Skip $end)
+    }
+    Set-Content -LiteralPath $Path -Encoding utf8 -Value $rebuilt
+    return [pscustomobject]@{ State = 'added'; Title = $title }
+}
+
 # Bail out before printing anything if there is no repository: a "branch: HEAD,
 # clean tree" report from outside a repo would read as a real, empty session.
 $branch = & $git.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null
@@ -119,6 +390,271 @@ if ($LASTEXITCODE -ne 0) {
 # works the same from any subdirectory (`Tools/`, `Server/`, ...).
 $root = & $git.Source 'rev-parse' '--show-toplevel' 2>$null
 $handoffPath = Join-Path $root 'HANDOFF.md'
+# PLAN.md is the durable, feature-scoped counterpart to the session note: a checkbox list that
+# outlives one session, kept at the repository root and read as part of the same checklist.
+$planPath = Join-Path $root 'PLAN.md'
+
+# -DeadEnd / -Decision / -Verify: one structured bullet into the note, so the facts a compaction
+# destroys first are on disk in the turn that learned them instead of at a checkpoint that may
+# never arrive. The modes are mutually exclusive with each other and with the read/write modes:
+# two sections in one call would make "which mode ran" ambiguous, and a note half-written by two
+# of them is the kind of drift the note exists to prevent. "Was the switch passed" is asked of
+# $PSBoundParameters, not of the value, so `-Verify ""` refuses instead of printing the report.
+$verifyGiven = $PSBoundParameters.ContainsKey('Verify')
+$deadEndGiven = $PSBoundParameters.ContainsKey('DeadEnd')
+$decisionGiven = $PSBoundParameters.ContainsKey('Decision')
+if ($verifyGiven -or $deadEndGiven -or $decisionGiven) {
+    $writers = @(@($verifyGiven, $deadEndGiven, $decisionGiven) | Where-Object { $_ }).Count
+    if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $Resume -or $writers -gt 1) {
+        Write-Output 'session_context.ps1: -DeadEnd, -Decision and -Verify write different sections; -Resume/-Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
+        exit 1
+    }
+    $target = 'Dead ends'
+    $entry = $DeadEnd
+    if ($verifyGiven) { $target = 'Verified'; $entry = $Verify }
+    elseif ($decisionGiven) { $target = 'Decisions'; $entry = $Decision }
+    if ($entry.Trim().Length -eq 0) {
+        Write-Output ('session_context.ps1: nothing to append under ' + (Get-HandoffTitle $target) + ' - the entry is empty.')
+        exit 1
+    }
+    $result = Add-HandoffEntry $handoffPath $target $entry
+    if (-not $Quiet) {
+        if ($result.State -eq 'present') {
+            Write-Output ('already recorded under ' + $result.Title + ' - nothing appended')
+        }
+        else {
+            Write-Output ('appended under ' + $result.Title + ': ' + $entry.Trim())
+        }
+        Write-Output ('  ' + $handoffPath)
+    }
+    exit 0
+}
+
+# The read modes are exclusive for the same reason the write ones are: a call that both prints the
+# compaction anchor and refreshes the note is ambiguous about which one the caller wanted, and the
+# two outputs are read differently (one is evidence, one is an instruction to send).
+$readModes = @(@($Snapshot, $ForCompaction, $SmolPrompt, $Resume) | Where-Object { $_ }).Count
+if ($readModes -gt 1) {
+    Write-Output 'session_context.ps1: -Resume, -Snapshot, -ForCompaction and -SmolPrompt are separate modes. Run one at a time.'
+    exit 1
+}
+
+# -Resume: the boot card a resumed (or just-compacted) session reads first. It is the full
+# ledger's six most load-bearing lines and nothing else - the branch at its commit, the gate
+# verdicts with only the failing lines, the next open box with the Check command that closes it,
+# the note's own Next step, and the dead ends still on the do-not-retry list - so re-orienting
+# costs a screen instead of a sweep of `git status`, the note and the gate log. The full ledger
+# is one command away when the card raises a question, and that is the last line it prints.
+if ($Resume) {
+    $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
+    $place = ([string]$branch).Trim()
+    if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
+    $status = & $git.Source 'status' '--short'
+    $tree = 'clean'
+    if ($status) { $tree = (@($status).Count).ToString() + ' path(s) changed' }
+    Write-Output ('branch: ' + $place + ' (tree: ' + $tree + ')')
+
+    $verdicts = Get-GateVerdicts (Join-Path $root 'reports/last_gate_summary.txt')
+    if ($verdicts.Count -eq 0) {
+        Write-Output 'gates:  none recorded - run `pwsh -File Tools/preflight.ps1 -Summary` before trusting anything'
+    }
+    else {
+        $pass = @($verdicts | Where-Object { $_.Status -eq 'PASS' }).Count
+        $fail = @($verdicts | Where-Object { $_.Status -eq 'FAIL' }).Count
+        $skip = @($verdicts | Where-Object { $_.Status -eq 'SKIP' }).Count
+        $gateLine = 'gates:  ' + $pass + ' PASS, ' + $fail + ' FAIL, ' + $skip + ' SKIP'
+        # Only the failures are inlined: a green gate's line is evidence already recorded, and the
+        # card's whole value is that it is shorter than the file it summarises.
+        foreach ($verdict in @($verdicts | Where-Object { $_.Status -eq 'FAIL' } | Select-Object -First 2)) {
+            $gateLine = $gateLine + ' - FAIL ' + $verdict.Name + ' - ' + $verdict.Detail
+        }
+        Write-Output $gateLine
+    }
+
+    $checklist = Get-Checklist @($planPath, $handoffPath)
+    if ($checklist.Total -eq 0) {
+        Write-Output 'open:   no checklist in PLAN.md or HANDOFF.md'
+    }
+    elseif ($checklist.Open.Count -eq 0) {
+        Write-Output ('open:   ' + $checklist.Done + '/' + $checklist.Total + ' met; re-run each Check before calling it done')
+    }
+    else {
+        Write-Output ('open:   ' + $checklist.Done + '/' + $checklist.Total + ' met; next: ' + $checklist.Open[0])
+    }
+
+    # The note's own next step is the one fact the derived block cannot reconstruct: the file plus
+    # the edit. Only a filled bullet counts - the seed's `<...>` placeholder names no edit.
+    $next = ''
+    foreach ($line in (Get-HandoffSection $handoffPath 'Next step')) {
+        if ($line -notmatch '^\s*-\s*(.+)$') { continue }
+        $candidate = $Matches[1].Trim()
+        if ($candidate.Contains('<')) { continue }
+        $next = $candidate
+        break
+    }
+    if ($next) { Write-Output ('next:   ' + $next) }
+
+    $deadEnds = @(Get-HandoffSection $handoffPath 'Dead ends' | Where-Object { $_ -match '^\s*-\s*\S' -and $_ -notmatch '<' })
+    if ($deadEnds.Count -gt 0) {
+        Write-Output ('avoid:  ' + $deadEnds.Count + ' dead end(s) recorded - see ## Dead ends in HANDOFF.md')
+    }
+    Write-Output 'full:   pwsh -File Tools/session_context.ps1 (the whole ledger)'
+    exit 0
+}
+
+# -SmolPrompt: the text to paste into Cline's /smol when it asks what to keep. -ForCompaction
+# prints the evidence to read; this prints the instruction to send, with the deterministic facts
+# already inlined so the summary cannot restate a FAIL as done or promote an unchecked box. It is
+# deliberately one screen of plain lines and no `===` headings: the block is copied verbatim.
+if ($SmolPrompt) {
+    $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
+    $place = ([string]$branch).Trim()
+    if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
+    $status = & $git.Source 'status' '--short'
+    $tree = 'clean'
+    if ($status) { $tree = (@($status).Count).ToString() + ' path(s) changed' }
+
+    $verdicts = Get-GateVerdicts (Join-Path $root 'reports/last_gate_summary.txt')
+    $pass = @($verdicts | Where-Object { $_.Status -eq 'PASS' }).Count
+    $fail = @($verdicts | Where-Object { $_.Status -eq 'FAIL' }).Count
+    $skip = @($verdicts | Where-Object { $_.Status -eq 'SKIP' }).Count
+    $gateLine = 'no sweep recorded - never call this done'
+    if ($verdicts.Count -gt 0) { $gateLine = ($pass.ToString() + ' PASS, ' + $fail + ' FAIL, ' + $skip + ' SKIP') }
+    foreach ($verdict in @($verdicts | Where-Object { $_.Status -eq 'FAIL' } | Select-Object -First 3)) {
+        $gateLine = $gateLine + ' (' + $verdict.Name + ': ' + $verdict.Detail + ')'
+    }
+
+    $checklist = Get-Checklist @($planPath, $handoffPath)
+    $boxLine = 'none in PLAN.md or HANDOFF.md'
+    if ($checklist.Total -gt 0) {
+        $boxLine = ($checklist.Done.ToString() + '/' + $checklist.Total + ' met')
+        if ($checklist.Open.Count -gt 0) { $boxLine = $boxLine + '; next unchecked: ' + $checklist.Open[0] }
+    }
+
+    # One trailing sentence per fact, so the pasted block reads as an instruction rather than as a
+    # second transcript. The working set is capped exactly as the anchor caps it.
+    Write-Output 'Summarise this session as a note the next turn resumes from. Keep only the following,'
+    Write-Output 'in this order, and copy a command, a path or a line range verbatim - never paraphrase one:'
+    Write-Output ('- Branch / commit: ' + $place + ' (tree: ' + $tree + ')')
+    Write-Output ('- Gates: ' + $gateLine)
+    $workingSet = Get-WorkingSet $git $root
+    if ($workingSet.Count -gt 0) {
+        $listed = @($workingSet | Select-Object -First 6) -join '; '
+        $more = ''
+        if ($workingSet.Count -gt 6) { $more = '; ... ' + ($workingSet.Count - 6) + ' more in `git diff`' }
+        Write-Output ('- In progress (the declarations the diff touches): ' + $listed + $more)
+    }
+    else { Write-Output '- In progress: no .gd file changed against HEAD' }
+    Write-Output ('- Checklist: ' + $boxLine)
+    Write-Output '- Keep these sections word for word when the note has them: Verified (the exact command'
+    Write-Output '  that passed), Decisions (each choice with its one-line reason), Next step (one file'
+    Write-Output '  plus one edit), Dead ends (why each failed - do not retry them), Open questions.'
+    Write-Output 'Drop everything else: gate logs, tool output, files opened and never touched, the narration.'
+    Write-Output 'Never mark anything done without a passing command behind it, and never promote an'
+    Write-Output 'unchecked `- [ ]` line to met.'
+    exit 0
+}
+
+# -Snapshot: the same evidence -ForCompaction prints, written into the note instead so it
+# survives a compaction that arrives unannounced. The block between the markers is the whole
+# of what this mode owns; a hand-written line is never touched, and the markers are stripped
+# before re-inserting so a copied block cannot be counted twice.
+if ($Snapshot) {
+    $block = @()
+    $block += '<!-- snapshot:start - written by Tools/session_context.ps1 -Snapshot; this block is rewritten, never hand-edited -->'
+
+    $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
+    $place = ([string]$branch).Trim()
+    if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
+    $block += ('- Branch / commit: ' + $place)
+
+    $status = & $git.Source 'status' '--short'
+    if ($status) { $block += ('- Tree: ' + (@($status).Count) + ' path(s) changed') }
+    else { $block += '- Tree: clean' }
+
+    $verdicts = Get-GateVerdicts (Join-Path $root 'reports/last_gate_summary.txt')
+    if ($verdicts.Count -eq 0) {
+        $block += '- Gates: no sweep recorded - `pwsh -File Tools/preflight.ps1 -Summary`'
+    }
+    else {
+        $pass = @($verdicts | Where-Object { $_.Status -eq 'PASS' }).Count
+        $fail = @($verdicts | Where-Object { $_.Status -eq 'FAIL' }).Count
+        $skip = @($verdicts | Where-Object { $_.Status -eq 'SKIP' }).Count
+        $block += ('- Gates: ' + $pass + ' PASS, ' + $fail + ' FAIL, ' + $skip + ' SKIP')
+        foreach ($verdict in @($verdicts | Where-Object { $_.Status -ne 'PASS' })) {
+            $block += ('  - ' + $verdict.Status + ' ' + $verdict.Name + ' - ' + $verdict.Detail)
+        }
+    }
+
+    $workingSet = Get-WorkingSet $git $root
+    if ($workingSet.Count -gt 0) {
+        $block += ('- Working set (what the diff touches: ' + $workingSet.Count + '):')
+        foreach ($entry in @($workingSet | Select-Object -First 6)) { $block += ('  - ' + $entry) }
+        if ($workingSet.Count -gt 6) { $block += ('  - ... ' + ($workingSet.Count - 6) + ' more in `git diff`') }
+    }
+    else { $block += '- Working set: no .gd file changed against HEAD' }
+
+    $checklist = Get-Checklist @($planPath, $handoffPath)
+    if ($checklist.Open.Count -gt 0) {
+        # Deliberately not `- [ ]`: the checklist parser counts those lines, so a snapshot
+        # that copied them would turn one open task into two.
+        $block += ('- Open items (' + $checklist.Done + '/' + $checklist.Total + ' met):')
+        foreach ($item in @($checklist.Open | Select-Object -First 5)) { $block += ('  - open: ' + $item) }
+        if ($checklist.Open.Count -gt 5) {
+            $block += ('  - open: ... ' + ($checklist.Open.Count - 5) + ' more in the checklist below')
+        }
+    }
+    elseif ($checklist.Total -gt 0) {
+        $block += ('- Open items: none - ' + $checklist.Done + '/' + $checklist.Total + ' met, re-run each Check command')
+    }
+    else { $block += '- Open items: no checklist in this note yet' }
+
+    $block += '<!-- snapshot:end -->'
+
+    # The shape `.agents/skills/handoff.md` prescribes, seeded only when there is no note.
+    $seed = Get-HandoffSeed
+    $existing = $seed
+    if (Test-Path -LiteralPath $handoffPath) { $existing = @(Get-Content -LiteralPath $handoffPath) }
+
+    $kept = @()
+    $inBlock = $false
+    foreach ($line in $existing) {
+        if ($line -like '*<!-- snapshot:start*') { $inBlock = $true; continue }
+        if ($line -like '*<!-- snapshot:end*') { $inBlock = $false; continue }
+        if (-not $inBlock) { $kept += $line }
+    }
+    while ($kept.Count -gt 0 -and $kept[0].Trim() -eq '') {
+        $kept = @($kept | Select-Object -Skip 1)
+    }
+
+    # Under the title when there is one, so the note still reads like a note.
+    $content = @()
+    if ($kept.Count -gt 0 -and $kept[0] -match '^#\s') {
+        $tail = @($kept | Select-Object -Skip 1)
+        # The previous block was lifted out from between two blank lines, so the tail still
+        # starts with them: keeping those would add a blank pair on every run, and a note that
+        # grows a little each checkpoint is a note whose diff stops meaning anything.
+        while ($tail.Count -gt 0 -and $tail[0].Trim() -eq '') {
+            $tail = @($tail | Select-Object -Skip 1)
+        }
+        $content += $kept[0]
+        $content += ''
+        $content += $block
+        $content += ''
+        if ($tail.Count -gt 0) { $content += $tail }
+    }
+    else {
+        $content = @($block) + @('') + @($kept)
+    }
+    Set-Content -LiteralPath $handoffPath -Encoding utf8 -Value $content
+
+    if (-not $Quiet) {
+        Write-Output ('snapshot: HANDOFF.md refreshed - ' + $block.Count + ' derived line(s), ' + $kept.Count + ' hand-written line(s) kept')
+        Write-Output ('  ' + $handoffPath)
+        Write-Output 'Only the block between the snapshot markers was rewritten; fill the sections below it.'
+    }
+    exit 0
+}
 
 # -ForCompaction: the ledger as a summary anchor. One screen, evidence only, so the
 # summary that replaces a long transcript cannot invent a verdict the sweep never gave.
@@ -148,9 +684,9 @@ if ($ForCompaction) {
         }
     }
 
-    $checklist = Get-Checklist $handoffPath
+    $checklist = Get-Checklist @($planPath, $handoffPath)
     if ($checklist.Total -eq 0) {
-        Write-Output 'checklist: none in HANDOFF.md'
+        Write-Output 'checklist: none in PLAN.md or HANDOFF.md'
     }
     elseif ($checklist.Open.Count -eq 0) {
         Write-Output ('checklist: ' + $checklist.Done + '/' + $checklist.Total + ' met - re-run each Check command before calling it done')
@@ -159,9 +695,22 @@ if ($ForCompaction) {
         Write-Output ('checklist: ' + $checklist.Done + '/' + $checklist.Total + ' met, next unchecked: ' + $checklist.Open[0])
     }
 
-    # The five sections a compaction destroys first. They are carried verbatim: a
+    # Work the note cannot describe because it was never written: what the tree has touched,
+    # with the line range the symbol index gives each changed declaration, so the resumed
+    # session reads those lines instead of re-opening whole files. Capped so the anchor still
+    # fits a screen - the full diff is one command away.
+    $workingSet = Get-WorkingSet $git $root
+    if ($workingSet.Count -gt 0) {
+        Write-Section 'In progress (derived from the diff)'
+        foreach ($entry in @($workingSet | Select-Object -First 6)) { Write-Output ('- ' + $entry) }
+        if ($workingSet.Count -gt 6) {
+            Write-Output ('- ... ' + ($workingSet.Count - 6) + ' more in `git diff`; do not summarise past this line')
+        }
+    }
+
+    # The six sections a compaction destroys first. They are carried verbatim: a
     # paraphrase of "the command that failed" is a different command.
-    $keepNames = @('Verified', 'In progress', 'Next step', 'Dead ends', 'Open questions')
+    $keepNames = @('Verified', 'Decisions', 'In progress', 'Next step', 'Dead ends', 'Open questions')
     $found = 0
     foreach ($name in $keepNames) {
         $section = Get-HandoffSection $handoffPath $name
@@ -214,29 +763,28 @@ else {
     Write-Output 'the verdicts appear here, so the next session reads them instead of re-running.'
 }
 
-Write-Section 'Task progress (checklist in HANDOFF.md)'
+Write-Section 'Task progress (checklist in PLAN.md / HANDOFF.md)'
 # The feature checklist (`.agents/templates/feature_checklist.md`) is the one part of the note a
 # summary must never promote: a `- [ ]` line is work the next turn still owes. Printing the open
 # count and the first open item ahead of the note itself lets a resumed session start at the next
 # unchecked line, and lets a compaction see that "done" is measured one criterion at a time.
-if (Test-Path -LiteralPath $handoffPath) {
-    $checklist = Get-Checklist $handoffPath
-    if ($checklist.Total -eq 0) {
-        Write-Output 'No checklist in HANDOFF.md. A multi-session feature adds the block from'
-        Write-Output '.agents/templates/feature_checklist.md so "done" is one line at a time.'
+# A durable `PLAN.md` at the repository root and the session's `HANDOFF.md` are read as one list.
+$checklist = Get-Checklist @($planPath, $handoffPath)
+if ($checklist.Total -gt 0) {
+    Write-Output ('{0}/{1} criteria met, {2} open.' -f $checklist.Done, $checklist.Total, $checklist.Open.Count)
+    if ($checklist.Open.Count -gt 0) {
+        Write-Output ('Next unchecked: ' + $checklist.Open[0])
     }
     else {
-        Write-Output ('{0}/{1} criteria met, {2} open.' -f $checklist.Done, $checklist.Total, $checklist.Open.Count)
-        if ($checklist.Open.Count -gt 0) {
-            Write-Output ('Next unchecked: ' + $checklist.Open[0])
-        }
-        else {
-            Write-Output 'Every criterion is checked; re-run each Check command before calling it done.'
-        }
+        Write-Output 'Every criterion is checked; re-run each Check command before calling it done.'
     }
 }
+elseif (Test-Path -LiteralPath $handoffPath) {
+    Write-Output 'No checklist in PLAN.md or HANDOFF.md. A multi-session feature adds the block from'
+    Write-Output '.agents/templates/feature_checklist.md so "done" is one line at a time.'
+}
 else {
-    Write-Output 'No handoff yet, so no checklist. See the handoff skill before a long session.'
+    Write-Output 'No handoff or PLAN.md yet, so no checklist. See the handoff skill before a long session.'
 }
 
 Write-Section 'Handoff (HANDOFF.md)'

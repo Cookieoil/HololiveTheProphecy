@@ -75,7 +75,7 @@
     "Tools/DiffReviewParser.gd": 21,
     "Tools/FontProbe.gd": 36,
     "Tools/PlaytestActions.gd": 25,
-    "Tools/PlaytestRunner.gd": 24,
+    "Tools/PlaytestRunner.gd": 18,
     "Tools/SnapshotRunner.gd": 27,
     "Tools/UiInteractionDriver.gd": 18,
     "Tools/check_navigation.gd": 18,

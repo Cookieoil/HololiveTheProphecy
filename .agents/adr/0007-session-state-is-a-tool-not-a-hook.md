@@ -1,0 +1,84 @@
+# 0007. Session state is refreshed by a tool, not by an agent hook
+
+- **Status:** Accepted
+- **Decision:** The evidence a compaction destroys is written to `HANDOFF.md` by
+  `Tools/session_context.ps1 -Snapshot`, and every steering fact that can be checked is a
+  script or a gate — never a lifecycle hook.
+
+## Context
+
+Anthropic's *Claude Code Best Practices* and *Effective Context Engineering*, and OpenAI's
+*Harness Engineering*, agree on the shape of a working agent setup: a short always-loaded
+steering file, deterministic checks the agent can run instead of instructions it must remember,
+and a summary that is anchored to recorded evidence rather than reconstructed from a
+transcript ("context rot" — recall degrades as the window fills).
+
+This project runs a single long session in the **VS Code Cline extension**, which is the
+constraint that decides the mechanism: Cline's `hooks` and plugins are SDK/CLI-only and
+"not applicable on VSCode and JetBrains Extension". A prose rule saying *remember to checkpoint
+before compaction* is exactly the kind of instruction that is skipped under pressure, and an
+automatic compaction fires without asking. So the checkpoint has to be a command anyone — the
+agent, a person, CI — can run, and it has to be cheap enough to run often.
+
+## Decision
+
+`Tools/session_context.ps1` carries four modes over the same three parsers: the full boot
+ledger, `-ForCompaction` (the keep-list a summary must preserve), `-Snapshot` (that same
+evidence written into the delimited block at the top of `HANDOFF.md`), and `-SmolPrompt` (the
+keep-list as the instruction to paste into `/smol`, with the branch, verdicts and open box
+inlined, so the summary cannot promote a FAIL or an unchecked box). The block is the only
+part of the note a tool owns; `## Verified`, `## Decisions`, `## In progress`, `## Next step`,
+`## Dead ends` and `## Open questions` stay hand-written, because a tool cannot invent why an
+approach failed or why a design went the way it did, and a guessed one names a different
+command. `/checkpoint` and `/compress` run `-Snapshot`
+first, so the note is current even when the compaction arrives mid-step.
+
+Each changed declaration in that working set also carries the line range `Docs/symbols.tsv`
+gives it, and a `.gd` file whose edit moved no declaration is named as a body-only change: a
+summary that says `Core/Card.gd: func play` without the range sends the next turn through the
+whole file to find it, which is the cost the anchor exists to remove.
+
+A checkpoint is therefore not a ritual anyone has to remember. `Tools/preflight.ps1`,
+`Tools/quick_check.ps1` and `Tools/run_test.ps1` refresh the block with `-Snapshot -Quiet` before
+they exit, so the note is written by the command that already ran and an auto-compaction arriving
+mid-run finds a block describing the tree it interrupted; the write is best-effort, so it can
+never turn a green gate red. `-Verify`, `-Decision` and `-DeadEnd` append one bullet to the
+matching section for the turn that already knows the answer, because those three facts — the
+command that just passed, the choice just made, and the reason an approach just failed — are
+exactly what a compaction destroys first and exactly what nobody types twice. All three are
+idempotent: a retried command is not a second proof.
+
+The rule a future change has to respect: **a check that can be a script is a script.** Adopting
+a new agent-side ritual means adding a mode or a tool plus a case in `Tools/session_context_test.py`,
+not a new paragraph in `.clinerules` — the byte cap on that file (8 KB) is the budget that keeps
+every turn cheap.
+
+## Consequences
+
+- The note survives an unannounced compaction, and `GDTest`-free Python tests pin the three ways
+  the write can go wrong: a hand-written line lost, a copied `- [ ]` box counted twice, and a
+  blank line growing on every run until the diff of the note means nothing.
+- Because the gate runners refresh the block themselves, the note is current without anyone
+  asking; the cost is a few git calls per gate run, and the same suite pins the append modes
+  against a duplicated bullet and against the seed's placeholder surviving as if it were proof.
+- No dependency on a Cline feature this environment cannot run, so the same commands work in
+  the extension, a terminal, or CI.
+- The derived block is only as good as what git and `reports/last_gate_summary.txt` can show; a
+  session that has run no gate and changed no `.gd` file gets a note that says so, which is
+  honest rather than empty.
+- Someone must still write the failure reason into **Dead ends** — the one section no script
+  can produce.
+
+## Alternatives considered
+
+- **Cline PreCompact/PostToolUse hooks** — the right mechanism in the CLI, unavailable in this
+  extension; a plugin here would be dead metadata.
+- **Cline Memory Bank (six files)** — five of its six files duplicate `AGENTS.md`,
+  `GLOSSARY.md`, `Docs/CODEBASE_MAP.md` and the ADRs, and a duplicate is a cache that goes
+  stale. The one thing it adds (current focus) is what this block and the handoff sections
+  already are.
+- **`rtk` / external output filters** — `Tools/run_godot.ps1` keeps a gate's failure-shaped
+  lines under its `-Digest` flag, and `Tools/run_test.ps1` folds a green test run into one line;
+  both name the full log, so a second binary in the loop would duplicate that with another
+  install step.
+- **Subagents** — deliberately out of scope: this project is worked in one session.
