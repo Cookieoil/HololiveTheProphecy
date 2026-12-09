@@ -28,7 +28,10 @@ dead end). It is deliberately lenient - a bullet counts as kept when any three-w
 choice survives, so a summary may compress the wording but not drop the choice.
 
 `--patch` prints the missing lines as one addendum block to paste into the summary, so a REDO is
-one edit rather than a second `/smol` run over a transcript that is already gone.
+one edit rather than a second `/smol` run over a transcript that is already gone. The block is
+complete by construction - the pasted lines are the evidence the probe then looks for, so a
+truncated block would re-report the same miss forever. Past 40 missing lines it says the summary
+lost too much to patch instead, because a block that long is the transcript again.
 
 Exit codes: 0 all four probes passed, 1 a probe failed, 2 no summary or no git answer.
 """
@@ -63,9 +66,14 @@ PRESERVED = ("Decisions", "Dead ends")
 # compression still matches, long enough that "we decided things" does not.
 WINDOW = 3
 PROBES = ("recall", "artifact", "continuation", "preservation")
-# A committed change can touch dozens of files; the report has to stay a verdict, so the missing
-# list is capped and the count carries the rest.
+# A committed change can touch dozens of files; the console report has to stay a verdict, so the
+# printed list is capped and the count carries the rest. The cap is display-only: the `--patch`
+# addendum is pasted back into the summary, and a truncated addendum leaves a re-check that can
+# never converge - the pasted lines are exactly the evidence the probe looks for.
 MISSING_SHOWN = 8
+# Past this, the summary lost far more than a line or two, and an addendum that long is a transcript
+# with a heading on it. The block then says so instead of pretending one paste will fix it.
+ADDENDUM_LIMIT = 40
 
 
 def read_summary(source: str) -> str:
@@ -221,9 +229,7 @@ def probe_artifact(changed: list[str], summary: str) -> tuple[bool, str, list[st
         shown = ", ".join(missing[:MISSING_SHOWN])
         rest = f" (+{len(missing) - MISSING_SHOWN} more)" if len(missing) > MISSING_SHOWN else ""
         detail = f"{len(missing)} changed path(s) dropped: {shown}{rest}"
-    listed = [f"changed path not named: {path}" for path in missing[:MISSING_SHOWN]]
-    if len(missing) > MISSING_SHOWN:
-        listed.append(f"... {len(missing) - MISSING_SHOWN} more changed path(s) not named")
+    listed = [f"changed path not named: {path}" for path in missing]
     return (not missing, detail, listed)
 
 
@@ -242,13 +248,11 @@ def probe_preservation(root: pathlib.Path, summary: str) -> tuple[bool, str, lis
         return (True, f"all {len(recorded)} decision/dead-end bullet(s) carried", [])
     listed = [
         f"{'dead end' if entry['section'] == 'Dead ends' else 'decision'} dropped: {entry['key']}"
-        for entry in missing[:MISSING_SHOWN]
+        for entry in missing
     ]
-    if len(missing) > MISSING_SHOWN:
-        listed.append(f"... {len(missing) - MISSING_SHOWN} more decision/dead-end bullet(s) dropped")
-    detail = f"{len(missing)}/{len(recorded)} decision/dead-end bullet(s) dropped: " + "; ".join(
-        entry["key"] for entry in missing[:MISSING_SHOWN]
-    )
+    shown = "; ".join(entry["key"] for entry in missing[:MISSING_SHOWN])
+    rest = f" (+{len(missing) - MISSING_SHOWN} more)" if len(missing) > MISSING_SHOWN else ""
+    detail = f"{len(missing)}/{len(recorded)} decision/dead-end bullet(s) dropped: {shown}{rest}"
     return (False, detail, listed)
 
 
@@ -289,9 +293,24 @@ def probe_continuation(summary: str) -> tuple[bool, str, list[str]]:
 
 
 def build_addendum(missing: list[str]) -> list[str]:
-    """The missing lines as one block to paste into the summary; empty when nothing went missing."""
+    """The missing lines as one block to paste into the summary; empty when nothing went missing.
+
+    Every missing line is included, because the block is pasted back in and re-checked: a truncated
+    addendum would report the same miss forever. Past `ADDENDUM_LIMIT` it stops pretending - a
+    summary that lost that much is re-run from the keep-list, not patched.
+    """
     if not missing:
         return []
+    if len(missing) > ADDENDUM_LIMIT:
+        excess = len(missing) - ADDENDUM_LIMIT
+        return [
+            "## Missing evidence addendum",
+            "",
+            *[f"- {line}" for line in missing[:ADDENDUM_LIMIT]],
+            f"- and {excess} more: the summary lost too much to patch - re-run /smol with the keep-list",
+            "",
+            "Keep every line above verbatim in the summary, then re-run this check.",
+        ]
     return [
         "## Missing evidence addendum",
         "",
@@ -362,8 +381,12 @@ def main(argv: list[str]) -> int:
         print(f"verify_summary: {arguments.summary} ({len(summary)} chars)")
         for verdict in verdicts:
             print(f"{verdict['status']:<4} {verdict['probe']:<13} {verdict['detail']}")
-            for line in verdict["missing"]:
+            # The console stays a verdict; `--patch` is what carries the complete list.
+            for line in verdict["missing"][:MISSING_SHOWN]:
                 print(f"       {line}")
+            extra = len(verdict["missing"]) - MISSING_SHOWN
+            if extra > 0:
+                print(f"       ... {extra} more (the --patch block lists them all)")
         if passed:
             print("KEPT: every probe passed - the summary can replace the transcript.")
         else:

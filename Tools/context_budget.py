@@ -91,7 +91,6 @@ def collect(root: pathlib.Path) -> list[dict[str, object]]:
     return rows
 
 
-
 def status(entry: dict[str, object]) -> str:
     """`ok`, `over`, `absent`, or `advisory` - the verdict printed in the last column."""
     size = entry["bytes"]

@@ -13,7 +13,14 @@ over lost work. So each probe is pinned with the case it must catch and the case
   * artifact - the `.gd` half named and the `.py` half silently gone, plus the ambiguous file
     name that must not count as evidence;
   * continuation - a Next step that names a file, one that honestly says nothing is queued, and
-    the paragraph of intent that reads like a plan but cannot be resumed from.
+    the paragraph of intent that reads like a plan but cannot be resumed from;
+  * preservation - the decision and the dead end the summary paraphrased away, the compressed
+    wording that still counts as kept, and the unfilled template line that is a question rather
+    than evidence.
+
+The `--patch` block is pinned end to end at the size where it is easy to get wrong: pasting it must
+make the re-check KEPT, because a block that stops at the display cap re-reports the same miss
+forever and the reader stops trusting the check.
 
 The probes are called directly with the facts a repository would supply, because the comparison
 is the part that can be wrong; `parse_status` and `read_gates` are pinned on the exact shapes the
@@ -316,6 +323,50 @@ check("...so the block only appears when there is something to patch in",
 
 code, out, _err = run_cli(patched, "--summary", str(WORK / "dropped.md"), "--json", "--patch")
 check("--json carries the addendum when asked", '"addendum"' in out and "Missing evidence addendum" in out, out)
+
+# The addendum is pasted back in and re-checked, so it has to be complete. A block cut at the
+# display cap reports the same miss forever, which teaches the reader the tool cannot be trusted -
+# exactly the habit the check exists to prevent.
+wide = repo("patch-wide", {
+    "HANDOFF.md": NOTE,
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+for arguments in (["init", "-q"], ["add", "-A"],
+                  ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"]):
+    subprocess.run(["git", "-C", str(wide), *arguments], capture_output=True, check=False)
+(wide / "Tools").mkdir(exist_ok=True)
+wide_count = verify_summary.MISSING_SHOWN + 2
+for index in range(wide_count):
+    (wide / f"Tools/wide_{index}.py").write_text("x = 1\n", encoding="utf-8")
+
+wide_summary = WORK / "wide_dropped.md"
+wide_summary.write_text(
+    "# Summary\n\nNothing worth naming.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    encoding="utf-8",
+)
+code, out, _err = run_cli(wide, "--summary", str(wide_summary), "--patch")
+check("a summary that dropped more paths than the display cap still exits 1", code == 1, out)
+check("...and the addendum names every one of them, not just the first screenful",
+      all(f"- changed path not named: Tools/wide_{index}.py" in out for index in range(wide_count)), out)
+check("...while the console verdict stays capped, so a wide change cannot bury the result",
+      "(the --patch block lists them all)" in out, out)
+
+wide_patched = WORK / "wide_patched.md"
+wide_patched.write_text(
+    wide_summary.read_text(encoding="utf-8") + "\n" + out[out.index("## Missing evidence addendum"):],
+    encoding="utf-8",
+)
+code, out, _err = run_cli(wide, "--summary", str(wide_patched))
+check("...so pasting that block once converges: the re-check is KEPT", code == 0 and "KEPT" in out, out)
+
+over = verify_summary.build_addendum(
+    [f"evidence {index}" for index in range(verify_summary.ADDENDUM_LIMIT + 5)]
+)
+check("past its limit the addendum stops pretending one paste will fix the summary",
+      any("lost too much to patch" in line for line in over), "\n".join(over))
+check("...and still shows the first lines, so the shape of the loss is visible",
+      sum(1 for line in over if line.startswith("- evidence")) == verify_summary.ADDENDUM_LIMIT,
+      "\n".join(over))
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
