@@ -735,7 +735,10 @@ if ($verifyGiven -or $deadEndGiven -or $decisionGiven -or $intentGiven) {
     # The goal is state, not a bullet: a second -Intent replaces the first, because two goals in one
     # session is exactly the drift the line exists to prevent, and a replaced goal is not a retry.
     if ($intentGiven) {
-        $goal = $Intent.Trim()
+        # Every line break and run of whitespace folds into one space: the file is one line by
+        # contract (`Read-SessionIntent` reads `$lines[0]`), so a multi-line goal would be written
+        # whole and read back truncated to its first line.
+        $goal = ($Intent -replace '\s+', ' ').Trim()
         if ($goal.Length -eq 0) {
             Write-Output 'session_context.ps1: -Intent needs the one-line goal this session serves.'
             exit 1

@@ -993,6 +993,13 @@ check("a second goal replaces the first rather than stacking two",
 code, out = run(goal, arguments=("-Intent", "   "))
 check("an empty intent is refused rather than recorded blank",
       code == 1 and "one-line goal" in out, tail(out))
+# The file is read back as `$lines[0]`, so a goal that arrives with a line break in it (a client
+# pasting a paragraph, say) has to be folded into the one line the reader will see the whole of.
+code, out = run(goal, arguments=("-Intent", "ship the rename\nand the docs that follow it"))
+folded = (goal / "reports" / "session_intent.txt").read_text(encoding="utf-8").replace("\r\n", "\n")
+check("a goal carrying a line break is folded to the one line the reader keeps",
+      code == 0 and folded.strip() == "ship the rename and the docs that follow it",
+      repr(folded))
 code, out = run(goal, arguments=("-Intent", "x", "-Snapshot"))
 check("...and the intent mode refuses to share a call with another mode",
       code == 1 and "Run one at a time" in out, tail(out))

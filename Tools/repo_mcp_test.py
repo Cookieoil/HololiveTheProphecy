@@ -206,6 +206,22 @@ check("...and the whole of it is on disk, gitignored with the rest of reports/",
       spilled.is_file() and len(spilled.read_text(encoding="utf-8")) > len(completed.stdout),
       str(spilled))
 
+# The recovery line is what makes an error actionable, and the failures that run past the cap are
+# exactly the ones a reader cannot find the fix in. So the `next:` line is reserved out of the
+# budget and appended after the truncation pointer: a red sweep that is 8800 characters long must
+# still end with what to do about it.
+red = WORK / "red-ledger"
+(red / "reports").mkdir(parents=True, exist_ok=True)
+red_rows = ["# Tools/preflight.ps1 - fixture", "# result<TAB>gate<TAB>first line"]
+red_rows += [f"FAIL\tgate {index:03}\tred line {index} of a sweep that failed" for index in range(200)]
+(red / "reports" / "last_gate_summary.txt").write_text("\n".join(red_rows) + "\n", encoding="utf-8")
+completed = execute(["--root", str(red), "--call", "repo_gate_ledger", '{"limit": 200}'])
+check("a failed result long enough to be capped still ends with its `next:` line",
+      completed.returncode == 1 and "... truncated at" in completed.stdout
+      and completed.stdout.rstrip().splitlines()[-1].startswith(
+          "next: run `pwsh -File Tools/preflight.ps1 -Summary`"),
+      completed.stdout[-400:])
+
 # --------------------------------------------------------------- a probe of the other lists
 # A client validates each capability list against its own shape, so a `resources/list` that also
 # carries `prompts` is a reply it did not ask for.

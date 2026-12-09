@@ -86,20 +86,25 @@ class ToolError(ValueError):
     """An argument a handler cannot work with; reported to the caller as `isError`."""
 
 
-def bounded(name: str, text: str, root: pathlib.Path) -> str:
-    """The head of a long result, with the whole of it left on disk under `reports/mcp/`."""
-    if len(text) <= MAX_RESULT_CHARS:
+def bounded(name: str, text: str, root: pathlib.Path, reserve: int = 0) -> str:
+    """The head of a long result, with the whole of it left on disk under `reports/mcp/`.
+
+    `reserve` is room the caller needs *after* the head - the `next:` recovery line of a failed
+    call - so the cap cannot cut off the one sentence that says what to do about the failure.
+    """
+    budget = max(MAX_RESULT_CHARS - max(reserve, 0), 1)
+    if len(text) <= budget:
         return text
     log = root.joinpath(*LOG_DIR_RELATIVE.parts) / f"{name}.log"
     try:
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text(text, encoding="utf-8")
-        pointer = f"\n... truncated at {MAX_RESULT_CHARS} chars; full output: {log.relative_to(root).as_posix()}"
+        pointer = f"\n... truncated at {budget} chars; full output: {log.relative_to(root).as_posix()}"
     except OSError:
         # A read-only checkout must not turn a useful answer into an error: the head is
         # still the head, and where the rest went is the only thing lost.
-        pointer = f"\n... truncated at {MAX_RESULT_CHARS} chars; the full output could not be written"
-    return text[:MAX_RESULT_CHARS].rstrip() + pointer
+        pointer = f"\n... truncated at {budget} chars; the full output could not be written"
+    return text[:budget].rstrip() + pointer
 
 
 def record_read(root: pathlib.Path, label: str) -> None:
@@ -111,8 +116,10 @@ def record_read(root: pathlib.Path, label: str) -> None:
     missing `reports/` must never turn a useful answer into an error, because the trail is a hint
     for the next summary, not a fact any gate reads. A repeated label moves to the end rather than
     appearing twice, so the tail is the most recently opened and the file cannot grow unbounded.
+    Every line break is folded into one space, not just `\\n`: a label carrying `\\r\\n` would
+    otherwise read back as two entries, and the trail is read with `splitlines()` in three places.
     """
-    cleaned = label.strip().replace("\n", " ")
+    cleaned = " ".join(label.split())
     if not cleaned:
         return
     trail = root / READ_TRAIL
@@ -1118,11 +1125,16 @@ def call_tool(name: str, arguments: dict[str, object], root: pathlib.Path) -> di
         text, failed = handler(arguments, root)  # type: ignore[operator]
     except ToolError as refusal:
         text, failed = str(refusal), True
+    # The recovery line is reserved out of the cap and appended after it, not before: a failed
+    # sweep's output routinely runs past 6000 characters, and appending first would let the
+    # truncation slice off the one line that names the fix.
+    recovery = ""
     if failed:
-        recovery = entry.get("recovery")
-        if isinstance(recovery, str) and recovery.strip():
-            text = f"{text}\nnext: {recovery.strip()}"
-    return {"content": [{"type": "text", "text": bounded(name, text, root)}], "isError": failed}
+        hint = entry.get("recovery")
+        if isinstance(hint, str) and hint.strip():
+            recovery = f"\nnext: {hint.strip()}"
+    content = bounded(name, text, root, reserve=len(recovery)) + recovery
+    return {"content": [{"type": "text", "text": content}], "isError": failed}
 
 
 def error_response(identifier: object, code: int, message: str) -> dict[str, object]:
