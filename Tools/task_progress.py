@@ -29,12 +29,22 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import pathlib
 import subprocess
 import sys
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 STATE_RELATIVE = pathlib.PurePosixPath("reports/task_progress.json")
+
+# A check that never returns would hang the tool (and the MCP server that calls it), so a run is
+# bounded: a timeout is a failed check, which is the honest answer - done was not proven.
+DEFAULT_TIMEOUT = 120
+
+
+def is_int(value: object) -> bool:
+    """A real integer id, never a bool (`isinstance(True, int)` is true, and `"id": true` is not an id)."""
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def state_path(root: pathlib.Path) -> pathlib.Path:
@@ -57,16 +67,23 @@ def load(root: pathlib.Path) -> dict[str, object]:
     next_id = decoded.get("next_id")
     if not isinstance(found, list):
         found = []
-    if not isinstance(next_id, int):
+    if not is_int(next_id):
         next_id = max((int(item.get("id", 0)) for item in found if isinstance(item, dict)), default=0) + 1
     return {"items": found, "next_id": next_id}
 
 
 def save(root: pathlib.Path, state: dict[str, object]) -> None:
-    """Write the state, creating `reports/` the way every other tool does."""
+    """Write the state atomically, creating `reports/` the way every other tool does.
+
+    A truncate-in-place write interrupted mid-flight would leave a half-written file that `load()`
+    reads as empty - the whole list lost to a crash. A temp file renamed over the target means the
+    old state survives a failure and the new one appears whole.
+    """
     path = state_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
 
 
 def items(state: dict[str, object]) -> list[dict[str, object]]:
@@ -74,7 +91,7 @@ def items(state: dict[str, object]) -> list[dict[str, object]]:
     found = state.get("items")
     if not isinstance(found, list):
         return []
-    return [item for item in found if isinstance(item, dict) and isinstance(item.get("id"), int)]
+    return [item for item in found if isinstance(item, dict) and is_int(item.get("id"))]
 
 
 def now() -> str:
@@ -92,7 +109,7 @@ def add(root: pathlib.Path, description: str, check: str) -> dict[str, object]:
     state = load(root)
     found = items(state)
     identity = state.get("next_id")
-    identity = identity if isinstance(identity, int) else len(found) + 1
+    identity = identity if is_int(identity) else len(found) + 1
     item = {"id": identity, "description": description.strip(), "check": check.strip(),
             "passes": False, "added": now()}
     found.append(item)
@@ -119,24 +136,37 @@ def find(root: pathlib.Path, identity: int) -> dict[str, object] | None:
     return None
 
 
-def run_check(root: pathlib.Path, identity: int) -> tuple[dict[str, object] | None, int, str]:
-    """Run an item's check command; flip `passes` on exit 0 and record the proof. `(item, code, output)`."""
+def run_check(root: pathlib.Path, identity: int, timeout: int = DEFAULT_TIMEOUT) -> tuple[dict[str, object] | None, int, str]:
+    """Run an item's check command; flip `passes` on exit 0 and record the proof. `(item, code, output)`.
+
+    A check that overruns `timeout` is a failed check, not a hang: the task stays un-passed and the
+    reason says why, which is the same honest answer a red exit code gives.
+    """
     item = find(root, identity)
     if item is None:
         return None, 1, f"task_progress.py: no task {identity}."
     command = str(item.get("check", "")).strip()
     if not command:
         return item, 1, f"task_progress.py: task {identity} has no check command, so it cannot be verified."
+    code = 1
+    output = ""
     try:
         done = subprocess.run(
             command, cwd=str(root), shell=True, capture_output=True, text=True,
-            encoding="utf-8", errors="replace", check=False,
+            encoding="utf-8", errors="replace", check=False, timeout=timeout,
         )
+        code = done.returncode
+        output = (done.stdout + done.stderr).strip()
+    except subprocess.TimeoutExpired as expired:
+        partial = expired.stdout or ""
+        if isinstance(partial, bytes):
+            partial = partial.decode("utf-8", "replace")
+        output = (str(partial) + f"\ntask_progress.py: the check did not finish within {timeout}s").strip()
     except (OSError, subprocess.SubprocessError) as failure:
-        return item, 1, f"task_progress.py: could not run the check: {failure}"
-    output = (done.stdout + done.stderr).strip()
-    passed = done.returncode == 0
+        output = f"task_progress.py: could not run the check: {failure}"
+    passed = code == 0
     state = load(root)
+    updated = item
     for entry in items(state):
         if int(entry.get("id", 0)) != identity:
             continue
@@ -147,8 +177,9 @@ def run_check(root: pathlib.Path, identity: int) -> tuple[dict[str, object] | No
         else:
             entry.pop("verified_command", None)
             entry.pop("verified_at", None)
+        updated = entry
     save(root, state)
-    return item, done.returncode, output
+    return updated, code, output
 
 
 def summary_line(state: dict[str, object]) -> str:
@@ -183,8 +214,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--list", action="store_true", help="print every task with its state")
     parser.add_argument("--open", action="store_true", help="the one-line summary a compaction carries")
     parser.add_argument("--json", action="store_true", help="print the whole state as JSON")
-    parser.add_argument("--run", type=int, default=0, help="run the check for this task id")
-    parser.add_argument("--remove", type=int, default=0, help="drop this task id")
+    parser.add_argument("--run", type=int, default=None, help="run the check for this task id")
+    parser.add_argument("--remove", type=int, default=None, help="drop this task id")
+    parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT,
+                        help=f"seconds a --run check may take before it counts as failed (default {DEFAULT_TIMEOUT})")
     arguments = parser.parse_args(argv)
 
     root = pathlib.Path(arguments.root).resolve() if arguments.root else TOOLS_DIR.parent
@@ -193,14 +226,14 @@ def main(argv: list[str]) -> int:
         item = add(root, arguments.add, arguments.check)
         print(f"added task {int(item['id'])}: {describe(item)}")
         return 0
-    if arguments.remove:
+    if arguments.remove is not None:
         if remove(root, arguments.remove):
             print(f"removed task {arguments.remove}")
             return 0
         print(f"task_progress.py: no task {arguments.remove}.")
         return 1
-    if arguments.run:
-        item, code, output = run_check(root, arguments.run)
+    if arguments.run is not None:
+        item, code, output = run_check(root, arguments.run, arguments.timeout)
         if item is None:
             print(output)
             return 1

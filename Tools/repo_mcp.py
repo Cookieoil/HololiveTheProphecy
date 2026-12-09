@@ -316,11 +316,15 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
 
 
 def required_id(arguments: dict[str, object], key: str) -> int:
-    """An integer argument a task mutation cannot work without, refused rather than coerced from text."""
+    """A positive integer task id, refused rather than coerced: `1.5` must not silently become `1`.
+
+    A bool is an `int` subclass in Python and `0` is falsy in the tool it feeds, so both are refused
+    here where the message can say what was wrong instead of a downstream usage error.
+    """
     value = arguments.get(key)
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ToolError(f"`{key}` is required and must be a number")
-    return int(value)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ToolError(f"`{key}` is required and must be a positive integer")
+    return value
 
 
 def handle_task_progress(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -340,8 +344,11 @@ def handle_task_progress(arguments: dict[str, object], root: pathlib.Path) -> tu
     elif mode == "add":
         argv += ["--add", required_text(arguments, "description")]
         check_command = arguments.get("check")
-        if isinstance(check_command, str) and check_command.strip():
-            argv += ["--check", check_command.strip()]
+        if check_command is not None:
+            if not isinstance(check_command, str):
+                raise ToolError("`check` must be a string when given")
+            if check_command.strip():
+                argv += ["--check", check_command.strip()]
     elif mode == "run":
         argv += ["--run", str(required_id(arguments, "id"))]
     elif mode == "remove":

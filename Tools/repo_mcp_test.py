@@ -388,6 +388,16 @@ completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '
 check("...and a failing check is an error result, not a green one", completed.returncode == 1, completed.stdout)
 completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "bogus"}'])
 check("...a bad mode names the modes it accepts", "must be open" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "list"}'])
+check("...list shows the met and open tasks", "[x] 1" in completed.stdout and "[ ] 2" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "json"}'])
+check("...json carries the whole state", '"items"' in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "run"}'])
+check("...a run with no id is refused, not silently skipped", completed.returncode == 1 and "`id`" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "run", "id": 0}'])
+check("...and id 0 is refused as not a positive integer", completed.returncode == 1 and "positive integer" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "remove", "id": 2}'])
+check("...remove drops the task and says which", completed.returncode == 0 and "removed task 2" in completed.stdout, completed.stdout)
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

@@ -107,6 +107,35 @@ check("--json carries the whole state as one object", isinstance(parsed, dict) a
 check("...with a next_id that does not reuse a live id",
       isinstance(parsed.get("next_id"), int) and parsed["next_id"] > 1, out)
 
+# --------------------------------------------------------------------- id and timeout hygiene
+# `--run 0` must not fall through to the usage error: a caller asked about task 0, and the honest
+# answer is that no such task exists. The same holds for a task a check never proves in time.
+ids = fresh("ids")
+run(ids, "--add", "a real task", "--check", PASS)
+code, out = run(ids, "--run", "0")
+check("--run 0 answers about task 0 instead of falling through to usage", code == 1 and "no task 0" in out, out)
+code, out = run(ids, "--remove", "0")
+check("--remove 0 is refused the same way", code == 1 and "no task 0" in out, out)
+
+slow = fresh("slow")
+run(slow, "--add", "a check that never returns", "--check", f'"{sys.executable}" -c "import time; time.sleep(5)"')
+code, out = run(slow, "--run", "1", "--timeout", "1")
+check("a check that overruns the timeout is a failed check", code == 1 and "did not finish within 1s" in out, out)
+check("...and the task stays unchecked, never a hang that looks green", "tasks: 0/1 met" in out, out)
+
+# A truncated or hand-broken state file must read as empty rather than crash, and the next write must
+# repair it - the save is atomic, so no half-written `.tmp` is left behind either.
+broken = fresh("broken")
+(broken / "reports").mkdir(parents=True)
+(broken / "reports" / "task_progress.json").write_text('{"items": [', encoding="utf-8")
+code, out = run(broken, "--open")
+check("a truncated state file reads as empty, not a traceback", code == 0 and "none recorded" in out, out)
+code, out = run(broken, "--add", "recover the store")
+check("...and the next add repairs it with a valid file", code == 0 and "added task 1" in out, out)
+repaired = json.loads((broken / "reports" / "task_progress.json").read_text(encoding="utf-8"))
+check("...written whole, with no leftover temp file",
+      len(repaired["items"]) == 1 and not list((broken / "reports").glob("*.tmp")), str(repaired))
+
 # --------------------------------------------------------------------- the honest empty answers
 empty = fresh("empty")
 code, out = run(empty, "--open")
