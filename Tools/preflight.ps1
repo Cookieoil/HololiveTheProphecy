@@ -522,7 +522,18 @@ else {
         # The gate report decides where a `retro` spends its next hour, so the three answers a
         # wrong number would corrupt are pinned: a skip is not a pass, a killed sweep's partial
         # line costs one line and not the history, and the slowest gate is the measured one.
-        @{ Name = 'Gate history report'; Script = 'Tools/gate_stats_test.py' }
+        @{ Name = 'Gate history report'; Script = 'Tools/gate_stats_test.py' },
+        # The one-call answer a reader gets instead of four lookups (index row, map doc, callers,
+        # suites), so the two ways it can mislead are pinned: a symbol the index does not hold
+        # must not be invented, and a cut must say how much it left out rather than read as
+        # complete.
+        @{ Name = 'Context pack'; Script = 'Tools/context_pack_test.py' },
+        # A compaction summary is judged after the transcript it described is gone, so its three
+        # probes (Recall, Artifact, Continuation) are pinned in both directions - the fact that
+        # must be kept, and the honest "nothing queued" that must not read as a miss. The git
+        # listing is pinned at its worst: a root that is only *inside* a repository must be
+        # refused instead of inheriting the parent's thousands of changed paths.
+        @{ Name = 'Compaction summary check'; Script = 'Tools/verify_summary_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)

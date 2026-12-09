@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Check a compaction summary against the repository, so its three probes are evidence not vibes.
+
+    pwsh -File Tools/session_context.ps1 -SmolPrompt > reports/keep.txt
+    # ... paste /smol's summary into reports/last_summary.md ...
+    python Tools/verify_summary.py --summary reports/last_summary.md
+    Get-Content reports/last_summary.md | python Tools/verify_summary.py --json
+
+Why this exists: `.cline/workflows/compress.md` step 5 tells the agent to read three answers back
+out of the summary `/smol` wrote - Recall (does the exact failing gate or error survive), Artifact
+(is every file the working tree touched named, or did the summary keep only the `.gd` half), and
+Continuation (is the next action a file plus an edit). Those probes are done by eye in the turn
+*after* the transcript is gone, which is the one moment nothing is left to check against. Both
+facts they compare to are already on disk - `reports/last_gate_summary.txt` and `git status` - so
+the comparison is mechanical and belongs in a tool.
+
+The artifact probe is the one that matters most: a summary that keeps only the prose half of a
+change reads as complete, and the next session re-derives the half it lost. So a changed path
+counts as named only when its full repository path appears, or its bare file name appears and no
+other changed file shares that name (an ambiguous name is not evidence).
+
+Exit codes: 0 all three probes passed, 1 a probe failed, 2 no summary or no git answer.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+GATE_SUMMARY = pathlib.Path("reports") / "last_gate_summary.txt"
+HEADING = re.compile(r"^(?P<hashes>#{1,6})\s*(?P<text>.+)$")
+NEXT_STEP = re.compile(r"^next\s+(?:step|action)\b", re.IGNORECASE)
+PATH_TOKEN = re.compile(
+    r"[\w.\-]+(?:/[\w.\-]+)+\.\w+"  # a repository path, `Tools/preflight.ps1`
+    r"|\b[\w\-]+\.(?:gd|tscn|py|ps1|md|json|gdshader|shader|toml|ya?ml|sql|ts)\b"
+)
+NOTHING_QUEUED = re.compile(
+    r"\bnothing\b|\bnone\b|\bno next\b|\bblocked\b|\bwaiting\b",
+    re.IGNORECASE,
+)
+PROBES = ("recall", "artifact", "continuation")
+# A committed change can touch dozens of files; the report has to stay a verdict, so the missing
+# list is capped and the count carries the rest.
+MISSING_SHOWN = 8
+
+
+def read_summary(source: str) -> str:
+    """The summary text, from a file or `-` for stdin; `""` when it cannot be read."""
+    if source == "-":
+        return sys.stdin.read()
+    path = pathlib.Path(source)
+    return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+
+
+def read_gates(root: pathlib.Path) -> list[dict[str, str]]:
+    """Every verdict line from the last sweep, in the order the sweep wrote them."""
+    path = root / GATE_SUMMARY
+    if not path.is_file():
+        return []
+    gates: list[dict[str, str]] = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith("#") or not line.strip():
+            continue
+        fields = line.split("\t")
+        if len(fields) < 2:
+            continue
+        gates.append(
+            {
+                "status": fields[0].strip(),
+                "gate": fields[1].strip(),
+                "detail": fields[2].strip() if len(fields) > 2 else "",
+            }
+        )
+    return gates
+
+
+def parse_status(output: str) -> list[str]:
+    """The paths a `git status --porcelain` listing names, forward-slashed, renames resolved."""
+    paths: list[str] = []
+    for line in output.splitlines():
+        if len(line) < 4:
+            continue
+        rest = line[3:].strip()
+        # A rename reads `old -> new`; the file the next turn must find is the new one.
+        if " -> " in rest:
+            rest = rest.split(" -> ", 1)[1]
+        paths.append(rest.strip().strip('"').replace("\\", "/"))
+    return paths
+
+
+def read_changed(root: pathlib.Path) -> list[str] | None:
+    """The paths the working tree created, modified or deleted, or None when git cannot answer.
+
+    `git status` answers for the whole repository, not for the directory it is pointed at, so a
+    root that is merely inside some repository would bring back every change under its parent -
+    thousands of paths that are not this tree's work - and the probe would report them all as
+    artifacts the summary must name. The toplevel is therefore checked first: only a root that
+    *is* the repository gets an answer, and anything else is honestly unanswered.
+    """
+    toplevel = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if toplevel.returncode != 0:
+        return None
+    if pathlib.Path(toplevel.stdout.strip()).resolve() != root.resolve():
+        return None
+    result = subprocess.run(
+        ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return None if result.returncode != 0 else parse_status(result.stdout)
+
+
+def flat(text: str) -> str:
+    """The summary with runs of whitespace collapsed, so a line wrap is never a mismatch."""
+    return " ".join(text.split())
+
+
+def probe_recall(gates: list[dict[str, str]], summary: str) -> tuple[bool, str, list[str]]:
+    """Every failing gate is named; a skipped one is noted and never required."""
+    failing = [gate for gate in gates if gate["status"] == "FAIL"]
+    skipped = [gate for gate in gates if gate["status"] == "SKIP"]
+    if not failing:
+        return (True, f"no FAIL gate in the last sweep ({len(skipped)} SKIP, not required)", [])
+    missing = [gate["gate"] for gate in failing if gate["gate"] not in summary]
+    detail = f"{len(failing) - len(missing)}/{len(failing)} FAIL gate(s) named"
+    if missing:
+        detail = f"{len(missing)} FAIL gate(s) dropped: " + "; ".join(missing)
+    return (not missing, detail, [f"FAIL gate not named: {name}" for name in missing])
+
+
+def probe_artifact(changed: list[str], summary: str) -> tuple[bool, str, list[str]]:
+    """Every changed path is named - by full path, or by a file name no other change shares."""
+    if not changed:
+        return (True, "the working tree is clean, nothing to keep", [])
+    names = [pathlib.PurePosixPath(path).name for path in changed]
+    text = summary.replace("\\", "/")
+    missing = [
+        path
+        for path, name in zip(changed, names)
+        if path not in text and (names.count(name) > 1 or name not in text)
+    ]
+    detail = f"{len(changed) - len(missing)}/{len(changed)} changed path(s) named"
+    if missing:
+        # A wide change must not bury the verdict under a list: the count carries the size and
+        # the first few carry the shape, which is what the redo needs to start from.
+        shown = ", ".join(missing[:MISSING_SHOWN])
+        rest = f" (+{len(missing) - MISSING_SHOWN} more)" if len(missing) > MISSING_SHOWN else ""
+        detail = f"{len(missing)} changed path(s) dropped: {shown}{rest}"
+    listed = [f"changed path not named: {path}" for path in missing[:MISSING_SHOWN]]
+    if len(missing) > MISSING_SHOWN:
+        listed.append(f"... {len(missing) - MISSING_SHOWN} more changed path(s) not named")
+    return (not missing, detail, listed)
+
+
+def next_step_body(summary: str) -> str | None:
+    """The text under a `Next step` heading, up to the next heading of any level."""
+    lines = summary.splitlines()
+    for index, line in enumerate(lines):
+        heading = HEADING.match(line.strip())
+        if heading is None or NEXT_STEP.search(heading.group("text").strip()) is None:
+            continue
+        body: list[str] = []
+        for following in lines[index + 1 :]:
+            if HEADING.match(following.strip()):
+                break
+            body.append(following)
+        return "\n".join(body).strip()
+    return None
+
+
+def probe_continuation(summary: str) -> tuple[bool, str, list[str]]:
+    """The next action is a file plus an edit, or an honest statement that nothing is queued."""
+    body = next_step_body(summary)
+    if body is None:
+        return (
+            False,
+            "no `Next step` section, so the summary cannot be resumed from",
+            ["add a Next step section naming the file and the edit"],
+        )
+    if PATH_TOKEN.search(body):
+        return (True, "the Next step names a file to open", [])
+    if NOTHING_QUEUED.search(body):
+        return (True, "the Next step says nothing is queued (an honest no-op)", [])
+    return (
+        False,
+        "the Next step names no file: a paragraph of intent is not a resume point",
+        ["name the file and the edit under Next step"],
+    )
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        description="Verify a compaction summary against the gate ledger and the working tree.",
+    )
+    parser.add_argument("--summary", default="-", help="the summary file, or `-` for stdin")
+    parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
+    parser.add_argument("--json", action="store_true", help="machine-readable verdicts")
+    arguments = parser.parse_args(argv)
+
+    root = (
+        pathlib.Path(arguments.root).resolve()
+        if arguments.root
+        else pathlib.Path(__file__).resolve().parent.parent
+    )
+    summary = read_summary(arguments.summary)
+    if not summary.strip():
+        print(f"verify_summary.py: no summary text from `{arguments.summary}`.", file=sys.stderr)
+        return 2
+
+    changed = read_changed(root)
+    if changed is None:
+        print("verify_summary.py: git could not list the working tree.", file=sys.stderr)
+        return 2
+
+    text = flat(summary)
+    results = {
+        "recall": probe_recall(read_gates(root), text),
+        "artifact": probe_artifact(changed, text),
+        "continuation": probe_continuation(summary),
+    }
+    verdicts = [
+        {
+            "probe": name,
+            "status": "PASS" if results[name][0] else "FAIL",
+            "detail": results[name][1],
+            "missing": results[name][2],
+        }
+        for name in PROBES
+    ]
+    passed = all(results[name][0] for name in PROBES)
+
+    if arguments.json:
+        print(json.dumps({"summary": arguments.summary, "passed": passed, "probes": verdicts}, indent=2))
+    else:
+        print(f"verify_summary: {arguments.summary} ({len(summary)} chars)")
+        for verdict in verdicts:
+            print(f"{verdict['status']:<4} {verdict['probe']:<13} {verdict['detail']}")
+            for line in verdict["missing"]:
+                print(f"       {line}")
+        if passed:
+            print("KEPT: every probe passed - the summary can replace the transcript.")
+        else:
+            print("REDO: re-run /smol with the keep-list, or paste the missing lines from HANDOFF.md.")
+
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

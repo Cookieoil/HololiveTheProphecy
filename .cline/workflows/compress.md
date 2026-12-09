@@ -43,10 +43,14 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
 4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if
    a rebase happened since it was recorded.
 5. **Probe the summary before trusting it.** `/smol` can drop a file or soften a FAIL without
-   saying so, so read three answers back out of what it wrote: **Recall** — does the exact failing
-   command or error message appear character for character? **Artifact** — is every file in the
-   anchor's `- Files touched` line named, or has the summary kept only the `.gd` half of the work?
-   **Continuation** — is the next action a file plus an edit, or a paragraph of intent? A miss is
-   the re-read the summary existed to prevent, so re-run `/smol` with the block from step 3 again,
-   or paste the missing lines from `HANDOFF.md` in yourself. Artifact recall is the one summaries
+   saying so, and the three probes it has to survive are **Recall** (the exact failing gate or
+   error message appears character for character), **Artifact** (every file the tree touched is
+   named, not just the `.gd` half of the work) and **Continuation** (the next action is a file plus
+   an edit, not a paragraph of intent). Paste the summary into a file — `reports/last_summary.md`
+   is gitignored — and let the tool make that comparison instead of reading it over:
+   `python Tools/verify_summary.py --summary reports/last_summary.md`. It answers `KEPT` or `REDO`
+   and names each missing path or gate, because the two facts it checks against
+   (`reports/last_gate_summary.txt` and `git status`) were on disk the whole time. A miss is the
+   re-read the summary existed to prevent, so re-run `/smol` with the block from step 3 again, or
+   paste the missing lines from `HANDOFF.md` in yourself. Artifact recall is the one summaries
    fail most, which is why the trail is derived from `git status` rather than from the note.
