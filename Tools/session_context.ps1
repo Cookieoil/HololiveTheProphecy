@@ -25,15 +25,18 @@
 # extension does not run (`.agents/adr/0007-session-state-is-a-tool-not-a-hook.md`).
 # Only the block between the two snapshot markers is rewritten; every hand-written
 # line is carried through untouched, because that is the half no tool can reconstruct.
+# It also records a baseline (`reports/snapshot_state.txt`: commit, tree fingerprint,
+# gate verdicts), which is what lets the second and third compaction in one long
+# session be told only the delta instead of re-summarising settled work.
 #
 # -ForCompaction prints the same facts cut down to what a summary must keep and
 # nothing else: the branch at its commit, whether the tree is dirty, the gate
 # verdicts as counts plus only the failing and skipped lines, the first open
 # checklist item, the symbols the working tree has changed (read from the diff, so
 # it survives a session that never wrote a note), the artifact trail of the files
-# the diff and the untracked set name, and the five handoff sections a
-# compaction destroys first (Verified, In progress, Next step, Dead ends, Open
-# questions). It is what
+# the diff and the untracked set name, what moved since the last -Snapshot, and the
+# six handoff sections a compaction destroys first (Verified, Decisions, In progress,
+# Next step, Dead ends, Open questions). It is what
 # `.cline/workflows/compress.md` hands to `/smol`, so the summary that replaces a
 # long transcript is anchored to recorded evidence instead of narrated into being.
 #
@@ -271,6 +274,135 @@ function Format-ArtifactTrail($Trail, [int]$Cap = 4) {
     return $lines
 }
 
+# The working tree as a comparable fingerprint (`status code path`), with the same exclusions the
+# artifact trail applies: generated output, the gate ledger and the note itself are rewritten by a
+# tool, so counting them would make every snapshot look like a change.
+function Get-TreeFingerprint($Git) {
+    $entries = @()
+    foreach ($line in @(& $Git.Source 'status' '--porcelain' '-uall' 2>$null)) {
+        if (-not $line -or $line.Length -lt 4) { continue }
+        $code = $line.Substring(0, 2)
+        $path = $line.Substring(3).Trim().Trim('"')
+        if ($path -match ' -> ') { $path = ($path -split ' -> ')[-1].Trim().Trim('"') }
+        if ($path -eq 'HANDOFF.md' -or $path -eq 'PLAN.md') { continue }
+        if ($path -match '^(Docs|reports|\.godot)/' -or $path -match '\.uid$') { continue }
+        $entries += ($code + ' ' + $path)
+    }
+    return @($entries | Sort-Object -Unique)
+}
+
+# The tree count a summary cares about: the work paths only. Generated output, the note and the
+# gate ledger are rewritten by a tool, so counting them would make every checkpoint after the
+# first look like an edit - and a checkpoint that is not byte-identical is drift.
+function Format-Tree($Git) {
+    $entries = @(Get-TreeFingerprint $Git)
+    if ($entries.Count -eq 0) { return 'clean' }
+    return ($entries.Count.ToString() + ' path(s) changed')
+}
+
+# The last snapshot's own evidence - its commit, its tree fingerprint and its gate verdicts - as
+# one tab-separated record per line under `reports/` (gitignored, tool-owned, never swept up by the
+# artifact trail). A missing or unreadable file is simply "no baseline", never an error.
+function Read-SnapshotState([string]$Path) {
+    $state = [pscustomobject]@{ Commit = ''; Tree = @(); Gates = @() }
+    if (-not (Test-Path -LiteralPath $Path)) { return $state }
+    foreach ($line in (Get-Content -LiteralPath $Path)) {
+        $fields = $line -split "`t"
+        if ($fields.Count -lt 2) { continue }
+        switch ($fields[0]) {
+            'commit' { $state.Commit = $fields[1] }
+            'tree' { $state.Tree += $fields[1] }
+            'gate' { if ($fields.Count -ge 3) { $state.Gates += ($fields[1] + ' ' + $fields[2]) } }
+        }
+    }
+    return $state
+}
+
+function Save-SnapshotState([string]$Path, [string]$Commit, [string[]]$Tree, [string[]]$Gates) {
+    $parent = Split-Path -Parent $Path
+    if ($parent -and -not (Test-Path -LiteralPath $parent)) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    $lines = @('commit' + "`t" + $Commit)
+    foreach ($entry in @($Tree)) { $lines += ('tree' + "`t" + $entry) }
+    # `status name`: the name carries spaces, so the status is split off at the first space and the
+    # rest stays one field rather than becoming a column the reader has to rejoin.
+    foreach ($entry in @($Gates)) {
+        $parts = ([string]$entry) -split ' ', 2
+        if ($parts.Count -eq 2) { $lines += ('gate' + "`t" + $parts[0] + "`t" + $parts[1]) }
+    }
+    Set-Content -LiteralPath $Path -Encoding utf8 -Value $lines
+}
+
+# What changed since the note was last refreshed: the paths the tree gained or settled, and the
+# gate verdicts that flipped. A second (or third) compaction in one long session otherwise
+# re-summarises work the previous summary already anchored, which is where an anchored iterative
+# summary drifts. A commit that moved since the snapshot makes every path look new, so that case
+# reports a stale baseline instead of a list of false surprises.
+function Get-SnapshotDelta($Git, [string]$StatePath, [string]$GatePath) {
+    $state = Read-SnapshotState $StatePath
+    $commit = ([string](& $Git.Source 'rev-parse' '--short' 'HEAD' 2>$null)).Trim()
+    $delta = [pscustomobject]@{
+        Baseline = ($state.Commit -ne '' -and $state.Commit -eq $commit)
+        Stale    = ($state.Commit -ne '' -and $state.Commit -ne $commit)
+        At       = $state.Commit
+        New      = @()
+        Settled  = @()
+        Gates    = @()
+    }
+    if (-not $delta.Baseline) { return $delta }
+
+    $paths = @(Get-TreeFingerprint $Git | ForEach-Object { ($_ -split ' ', 2)[1] })
+    $before = @($state.Tree | ForEach-Object { ($_ -split ' ', 2)[1] })
+    $delta.New = @($paths | Where-Object { $before -notcontains $_ })
+    $delta.Settled = @($before | Where-Object { $paths -notcontains $_ })
+
+    $was = @{}
+    foreach ($entry in @($state.Gates)) {
+        $parts = $entry -split ' ', 2
+        if ($parts.Count -eq 2) { $was[$parts[1]] = $parts[0] }
+    }
+    $now = @{}
+    foreach ($verdict in @(Get-GateVerdicts $GatePath)) { $now[$verdict.Name] = $verdict.Status }
+    foreach ($name in @($now.Keys | Sort-Object)) {
+        $previous = 'absent'
+        if ($was.ContainsKey($name)) { $previous = $was[$name] }
+        if ($previous -ne $now[$name]) { $delta.Gates += ($name + ': ' + $previous + ' -> ' + $now[$name]) }
+    }
+    foreach ($name in @($was.Keys | Sort-Object)) {
+        if (-not $now.ContainsKey($name)) { $delta.Gates += ($name + ': ' + $was[$name] + ' -> absent') }
+    }
+    return $delta
+}
+
+# The delta as the one or two lines a summary has to be told, capped like every other list here.
+# Empty when there is no baseline (a first snapshot) or nothing moved, so a first compaction reads
+# exactly as it did before.
+function Format-SnapshotDelta($Delta, [int]$Cap = 4) {
+    if (-not $Delta.Baseline) {
+        if ($Delta.Stale) {
+            return @('the last snapshot was against ' + $Delta.At + ', not HEAD - treat every path as new')
+        }
+        return @()
+    }
+    $lines = @()
+    if ($Delta.New.Count -gt 0) {
+        $listed = @($Delta.New | Select-Object -First $Cap) -join ', '
+        if ($Delta.New.Count -gt $Cap) { $listed = $listed + ', +' + ($Delta.New.Count - $Cap) + ' more' }
+        $lines += ('new: ' + $listed)
+    }
+    if ($Delta.Settled.Count -gt 0) {
+        $listed = @($Delta.Settled | Select-Object -First $Cap) -join ', '
+        if ($Delta.Settled.Count -gt $Cap) { $listed = $listed + ', +' + ($Delta.Settled.Count - $Cap) + ' more' }
+        $lines += ('settled since then: ' + $listed)
+    }
+    if ($Delta.Gates.Count -gt 0) {
+        $lines += ('gates: ' + (@($Delta.Gates | Select-Object -First $Cap) -join '; '))
+    }
+    if ($lines.Count -eq 0) { return @('nothing has changed since the last snapshot') }
+    return $lines
+}
+
 # The single "what was in progress" list both modes print: the changed declarations with the
 # line range the index gives them, then any file the diff touched without moving one. Shared
 # so the note and the compaction anchor can never disagree about the working set.
@@ -450,6 +582,10 @@ $handoffPath = Join-Path $root 'HANDOFF.md'
 # PLAN.md is the durable, feature-scoped counterpart to the session note: a checkbox list that
 # outlives one session, kept at the repository root and read as part of the same checklist.
 $planPath = Join-Path $root 'PLAN.md'
+# The gate ledger `Tools/preflight.ps1` writes, and the snapshot baseline that lets a second
+# compaction in one long session be told only what is new. Both are read by name in three modes.
+$gateSummaryPath = Join-Path $root 'reports/last_gate_summary.txt'
+$snapshotStatePath = Join-Path $root 'reports/snapshot_state.txt'
 
 # -DeadEnd / -Decision / -Verify: one structured bullet into the note, so the facts a compaction
 # destroys first are on disk in the turn that learned them instead of at a checkpoint that may
@@ -506,12 +642,10 @@ if ($Resume) {
     $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
     $place = ([string]$branch).Trim()
     if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
-    $status = & $git.Source 'status' '--short'
-    $tree = 'clean'
-    if ($status) { $tree = (@($status).Count).ToString() + ' path(s) changed' }
+    $tree = Format-Tree $git
     Write-Output ('branch: ' + $place + ' (tree: ' + $tree + ')')
 
-    $verdicts = Get-GateVerdicts (Join-Path $root 'reports/last_gate_summary.txt')
+    $verdicts = Get-GateVerdicts ($gateSummaryPath)
     if ($verdicts.Count -eq 0) {
         Write-Output 'gates:  none recorded - run `pwsh -File Tools/preflight.ps1 -Summary` before trusting anything'
     }
@@ -567,11 +701,9 @@ if ($SmolPrompt) {
     $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
     $place = ([string]$branch).Trim()
     if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
-    $status = & $git.Source 'status' '--short'
-    $tree = 'clean'
-    if ($status) { $tree = (@($status).Count).ToString() + ' path(s) changed' }
+    $tree = Format-Tree $git
 
-    $verdicts = Get-GateVerdicts (Join-Path $root 'reports/last_gate_summary.txt')
+    $verdicts = Get-GateVerdicts ($gateSummaryPath)
     $pass = @($verdicts | Where-Object { $_.Status -eq 'PASS' }).Count
     $fail = @($verdicts | Where-Object { $_.Status -eq 'FAIL' }).Count
     $skip = @($verdicts | Where-Object { $_.Status -eq 'SKIP' }).Count
@@ -612,6 +744,14 @@ if ($SmolPrompt) {
     }
     Write-Output ('- Checklist: ' + $boxLine)
 
+    # The one line a second compaction needs and a first one does not: what moved since the note
+    # was last refreshed, so the summary is anchored to the delta instead of re-narrating settled
+    # work. Absent on a first snapshot, which keeps the prompt exactly as long as it was.
+    $deltaLines = @(Format-SnapshotDelta (Get-SnapshotDelta $git $snapshotStatePath $gateSummaryPath))
+    if ($deltaLines.Count -gt 0) {
+        Write-Output ('- Since the last snapshot: ' + ($deltaLines -join '; '))
+    }
+
     # A section that already carries a bullet is evidence the summary must copy, not summarise; the
     # count is what stops it dropping one silently, and an unfilled `<...>` placeholder is not a
     # bullet, so a note nobody has filled yet prints no line.
@@ -646,11 +786,9 @@ if ($Snapshot) {
     if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
     $block += ('- Branch / commit: ' + $place)
 
-    $status = & $git.Source 'status' '--short'
-    if ($status) { $block += ('- Tree: ' + (@($status).Count) + ' path(s) changed') }
-    else { $block += '- Tree: clean' }
+    $block += ('- Tree: ' + (Format-Tree $git))
 
-    $verdicts = Get-GateVerdicts (Join-Path $root 'reports/last_gate_summary.txt')
+    $verdicts = Get-GateVerdicts ($gateSummaryPath)
     if ($verdicts.Count -eq 0) {
         $block += '- Gates: no sweep recorded - `pwsh -File Tools/preflight.ps1 -Summary`'
     }
@@ -735,6 +873,19 @@ if ($Snapshot) {
     }
     Set-Content -LiteralPath $handoffPath -Encoding utf8 -Value $content
 
+    # The baseline the next `-SmolPrompt`/`-ForCompaction` diff against. Best-effort on purpose:
+    # this runs inside every gate runner, and a note that could not be anchored must never turn a
+    # green gate red.
+    try {
+        $baselineCommit = ([string](& $git.Source 'rev-parse' '--short' 'HEAD' 2>$null)).Trim()
+        $baselineTree = @(Get-TreeFingerprint $git)
+        $baselineGates = @(Get-GateVerdicts $gateSummaryPath | ForEach-Object { $_.Status + ' ' + $_.Name })
+        Save-SnapshotState $snapshotStatePath $baselineCommit $baselineTree $baselineGates
+    }
+    catch {
+        if (-not $Quiet) { Write-Output ('snapshot: baseline not written (' + $_.Exception.Message + ')') }
+    }
+
     if (-not $Quiet) {
         Write-Output ('snapshot: HANDOFF.md refreshed - ' + $block.Count + ' derived line(s), ' + $kept.Count + ' hand-written line(s) kept')
         Write-Output ('  ' + $handoffPath)
@@ -751,9 +902,9 @@ if ($ForCompaction) {
     if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
     $status = & $git.Source 'status' '--short'
     $tree = '(clean)'
-    if ($status) { $tree = (@($status).Count).ToString() + ' path(s) changed (see the full ledger)' }
+    if ($status) { $tree = (Format-Tree $git) + ' (see the full ledger)' }
 
-    $verdicts = Get-GateVerdicts (Join-Path $root 'reports/last_gate_summary.txt')
+    $verdicts = Get-GateVerdicts ($gateSummaryPath)
     $pass = @($verdicts | Where-Object { $_.Status -eq 'PASS' }).Count
     $fail = @($verdicts | Where-Object { $_.Status -eq 'FAIL' }).Count
     $skip = @($verdicts | Where-Object { $_.Status -eq 'SKIP' }).Count
@@ -804,6 +955,15 @@ if ($ForCompaction) {
         foreach ($line in $artifactLines) { Write-Output $line.TrimStart() }
     }
 
+    # A second (or third) compaction in one long session: what moved since the note was last
+    # refreshed. Anchoring the new summary to this delta is what stops it from re-summarising the
+    # settled work the previous summary already carries.
+    $deltaLines = @(Format-SnapshotDelta (Get-SnapshotDelta $git $snapshotStatePath $gateSummaryPath))
+    if ($deltaLines.Count -gt 0) {
+        Write-Section 'Since the last snapshot (the delta this summary adds)'
+        foreach ($line in $deltaLines) { Write-Output ('- ' + $line) }
+    }
+
     # The six sections a compaction destroys first. They are carried verbatim: a
     # paraphrase of "the command that failed" is a different command.
     $keepNames = @('Verified', 'Decisions', 'In progress', 'Next step', 'Dead ends', 'Open questions')
@@ -850,7 +1010,6 @@ Write-Section 'Last gate run (reports/last_gate_summary.txt)'
 # The ledger Tools/preflight.ps1 writes: one line per gate, PASS/FAIL/SKIP, plus the first
 # line a failing gate printed. It is the one part of a verification run worth carrying into
 # a new session - the log itself is noise, the verdict is the fact.
-$gateSummaryPath = Join-Path $root 'reports/last_gate_summary.txt'
 if (Test-Path -LiteralPath $gateSummaryPath) {
     Get-Content -LiteralPath $gateSummaryPath -TotalCount 40
 }

@@ -398,9 +398,11 @@ check("the smol prompt names every file the summary must not drop",
 check("...and the sections already carrying evidence, with their counts",
       "- Already recorded (carry these verbatim): Next step (1)" in out, tail(out))
 
-(trailed / "Docs").mkdir()
+(trailed / "Docs").mkdir(exist_ok=True)
 (trailed / "Docs" / "CODEBASE_MAP.md").write_text("# map\n", encoding="utf-8")
-(trailed / "reports").mkdir()
+# `-Snapshot` creates `reports/` for its own baseline file, so the ledger is written into a
+# directory that already exists by the time this case adds one.
+(trailed / "reports").mkdir(exist_ok=True)
 (trailed / "reports" / "last_gate_summary.txt").write_text(
     "PASS\tImport project\t\n", encoding="utf-8"
 )
@@ -826,6 +828,48 @@ check("a read mode beside a write mode is refused rather than doing one of them"
       code == 1 and "Run one at a time" in out, tail(out))
 check("...before the note is touched, so a refused call leaves no half-written section",
       (smol / "HANDOFF.md").read_text(encoding="utf-8") == note_before, note_before)
+
+# ---------------------------------- the delta since the last snapshot (anchored iteration)
+# A second (or third) compaction in one long session must not re-summarise work the previous
+# summary already anchored - that is where an anchored summary drifts. `-Snapshot` records a
+# baseline and the prompt/anchor print only what moved since. Four directions are pinned: nothing
+# moved, a path created after it, a flipped gate verdict, and a HEAD that moved (which makes every
+# path look new, so it has to be reported as a stale baseline rather than as surprises).
+delta = repo("snapshot-delta", "# Handoff\n\n## Next step\n- Tools/a.py: keep going\n")
+(delta / "Tools").mkdir()
+(delta / "Tools" / "a.py").write_text("print('a')\n", encoding="utf-8")
+(delta / "reports").mkdir()
+(delta / "reports" / "last_gate_summary.txt").write_text("PASS\tCompile all scripts\n", encoding="utf-8")
+git(delta, "add", "-A")
+git(delta, "-c", "user.name=session context test", "-c", "user.email=test@example.com",
+    "commit", "-q", "-m", "seed")
+
+code, out = run(delta, arguments=("-Snapshot",))
+check("the snapshot records the baseline the next prompt diffs against",
+      code == 0 and (delta / "reports" / "snapshot_state.txt").is_file(), tail(out))
+
+code, out = run(delta, arguments=("-SmolPrompt",))
+check("a prompt with nothing moved says so instead of implying new work",
+      "- Since the last snapshot: nothing has changed since the last snapshot" in out, tail(out))
+
+(delta / "Tools" / "b.py").write_text("print('b')\n", encoding="utf-8")
+code, out = run(delta, arguments=("-SmolPrompt",))
+check("...and a file created after the snapshot is named as the delta", "new: Tools/b.py" in out, tail(out))
+
+(delta / "reports" / "last_gate_summary.txt").write_text(
+    "FAIL\tCompile all scripts\tboom\n", encoding="utf-8"
+)
+code, out = run(delta, arguments=("-ForCompaction",))
+check("a flipped gate verdict is carried as the delta, not left to be guessed",
+      "=== Since the last snapshot (the delta this summary adds) ===" in out
+      and "- gates: Compile all scripts: PASS -> FAIL" in out, tail(out))
+
+git(delta, "add", "-A")
+git(delta, "-c", "user.name=session context test", "-c", "user.email=test@example.com",
+    "commit", "-q", "-m", "moved")
+code, out = run(delta, arguments=("-SmolPrompt",))
+check("a HEAD that moved since the snapshot is reported as a stale baseline, not as new work",
+      "the last snapshot was against" in out and "treat every path as new" in out, tail(out))
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

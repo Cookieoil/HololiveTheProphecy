@@ -121,3 +121,6 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
 - UI/shader changes also need a `GDTest/` case that pushes real input via `Tools/UiInteractionDriver.gd`
   (gate 13 in `.clinerules` plays it); `pressed.emit()` / `_gui_input()` proves nothing about a player
   being able to click it.
+- Every AI turn pays for `.clinerules` and `AGENTS.md` in full: `python Tools/context_budget.py` reports
+  what that costs and which document is spending it (the caps come from `Tools/line_godot_slop.py`), so
+  a paragraph that belongs in `.agents/` does not quietly become a per-turn tax.

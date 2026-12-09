@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Check a compaction summary against the repository, so its three probes are evidence not vibes.
+"""Check a compaction summary against the repository, so its four probes are evidence not vibes.
 
     pwsh -File Tools/session_context.ps1 -SmolPrompt > reports/keep.txt
     # ... paste /smol's summary into reports/last_summary.md ...
     python Tools/verify_summary.py --summary reports/last_summary.md
+    python Tools/verify_summary.py --summary reports/last_summary.md --patch
     Get-Content reports/last_summary.md | python Tools/verify_summary.py --json
 
-Why this exists: `.cline/workflows/compress.md` step 5 tells the agent to read three answers back
+Why this exists: `.cline/workflows/compress.md` step 5 tells the agent to read four answers back
 out of the summary `/smol` wrote - Recall (does the exact failing gate or error survive), Artifact
-(is every file the working tree touched named, or did the summary keep only the `.gd` half), and
-Continuation (is the next action a file plus an edit). Those probes are done by eye in the turn
-*after* the transcript is gone, which is the one moment nothing is left to check against. Both
-facts they compare to are already on disk - `reports/last_gate_summary.txt` and `git status` - so
-the comparison is mechanical and belongs in a tool.
+(is every file the working tree touched named, or did the summary keep only the `.gd` half),
+Continuation (is the next action a file plus an edit), and Preservation (does every **Decisions**
+and **Dead ends** bullet in `HANDOFF.md` survive). Those probes are done by eye in the turn
+*after* the transcript is gone, which is the one moment nothing is left to check against. The
+facts they compare to are already on disk - `reports/last_gate_summary.txt`, `git status` and
+`HANDOFF.md` - so the comparison is mechanical and belongs in a tool.
 
 The artifact probe is the one that matters most: a summary that keeps only the prose half of a
 change reads as complete, and the next session re-derives the half it lost. So a changed path
@@ -20,7 +22,15 @@ counts as named only when its full repository path appears, or its bare file nam
 other changed file shares that name (an ambiguous name is not evidence). Both matches are whole
 tokens, so a summary that mentions `MyCard.gd` has not named `Card.gd`.
 
-Exit codes: 0 all three probes passed, 1 a probe failed, 2 no summary or no git answer.
+The preservation probe is Factory's fourth compression probe (a recorded decision and a ruled-out
+approach are the two facts a summary paraphrases away first, and the next turn then retries the
+dead end). It is deliberately lenient - a bullet counts as kept when any three-word window of its
+choice survives, so a summary may compress the wording but not drop the choice.
+
+`--patch` prints the missing lines as one addendum block to paste into the summary, so a REDO is
+one edit rather than a second `/smol` run over a transcript that is already gone.
+
+Exit codes: 0 all four probes passed, 1 a probe failed, 2 no summary or no git answer.
 """
 
 from __future__ import annotations
@@ -33,6 +43,7 @@ import subprocess
 import sys
 
 GATE_SUMMARY = pathlib.Path("reports") / "last_gate_summary.txt"
+HANDOFF = pathlib.Path("HANDOFF.md")
 HEADING = re.compile(r"^(?P<hashes>#{1,6})\s*(?P<text>.+)$")
 NEXT_STEP = re.compile(r"^next(?:\s+(?:step|action)s?)?\b", re.IGNORECASE)
 PATH_TOKEN = re.compile(
@@ -43,7 +54,15 @@ NOTHING_QUEUED = re.compile(
     r"\bnothing\b|\bnone\b|\bno next\b|\bblocked\b|\bwaiting\b",
     re.IGNORECASE,
 )
-PROBES = ("recall", "artifact", "continuation")
+WORD = re.compile(r"[a-z0-9]+")
+BULLET = re.compile(r"^\s*-\s+(?P<text>\S.*)$")
+# The two handoff sections a summary paraphrases away first: a decision loses "why" and a dead end
+# loses the reason it failed, which is exactly what the next turn needs to not retry it.
+PRESERVED = ("Decisions", "Dead ends")
+# A bullet counts as kept when any window this wide survives: short enough that ordinary
+# compression still matches, long enough that "we decided things" does not.
+WINDOW = 3
+PROBES = ("recall", "artifact", "continuation", "preservation")
 # A committed change can touch dozens of files; the report has to stay a verdict, so the missing
 # list is capped and the count carries the rest.
 MISSING_SHOWN = 8
@@ -121,6 +140,43 @@ def read_changed(root: pathlib.Path) -> list[str] | None:
     return None if result.returncode != 0 else parse_status(result.stdout)
 
 
+def read_handoff_sections(root: pathlib.Path) -> list[dict[str, str]]:
+    """Every filled bullet under the note's **Decisions** and **Dead ends**, with its section."""
+    path = root / HANDOFF
+    if not path.is_file():
+        return []
+    entries: list[dict[str, str]] = []
+    section = ""
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        heading = HEADING.match(line.strip())
+        if heading is not None:
+            title = heading.group("text").strip()
+            section = next((name for name in PRESERVED if title.startswith(name)), "")
+            continue
+        if not section:
+            continue
+        bullet = BULLET.match(line)
+        if bullet is None:
+            continue
+        text = bullet.group("text").strip()
+        # An unfilled template line (`- <choice you made> - <why>`) is a question the note still
+        # owes an answer to, not evidence a summary has to carry.
+        if "<" in text:
+            continue
+        entries.append({"section": section, "key": text.split(" - ")[0].strip()})
+    return entries
+
+
+def windows(text: str) -> list[str]:
+    """The three-word windows of a bullet, as space-joined token strings."""
+    tokens = WORD.findall(text.lower())
+    if not tokens:
+        return []
+    if len(tokens) <= WINDOW:
+        return [" ".join(tokens)]
+    return [" ".join(tokens[start : start + WINDOW]) for start in range(len(tokens) - WINDOW + 1)]
+
+
 def flat(text: str) -> str:
     """The summary with runs of whitespace collapsed, so a line wrap is never a mismatch."""
     return " ".join(text.split())
@@ -171,6 +227,31 @@ def probe_artifact(changed: list[str], summary: str) -> tuple[bool, str, list[st
     return (not missing, detail, listed)
 
 
+def probe_preservation(root: pathlib.Path, summary: str) -> tuple[bool, str, list[str]]:
+    """Every recorded decision and dead end survives - by any three-word window of its choice."""
+    recorded = read_handoff_sections(root)
+    if not recorded:
+        return (True, "HANDOFF.md records no decisions or dead ends to carry", [])
+    text = " " + " ".join(WORD.findall(summary.lower())) + " "
+    missing = [
+        entry
+        for entry in recorded
+        if not any(f" {window} " in text for window in windows(entry["key"]))
+    ]
+    if not missing:
+        return (True, f"all {len(recorded)} decision/dead-end bullet(s) carried", [])
+    listed = [
+        f"{'dead end' if entry['section'] == 'Dead ends' else 'decision'} dropped: {entry['key']}"
+        for entry in missing[:MISSING_SHOWN]
+    ]
+    if len(missing) > MISSING_SHOWN:
+        listed.append(f"... {len(missing) - MISSING_SHOWN} more decision/dead-end bullet(s) dropped")
+    detail = f"{len(missing)}/{len(recorded)} decision/dead-end bullet(s) dropped: " + "; ".join(
+        entry["key"] for entry in missing[:MISSING_SHOWN]
+    )
+    return (False, detail, listed)
+
+
 def next_step_body(summary: str) -> str | None:
     """The text under a `Next`/`Next step`/`Next action` heading, up to the next heading anywhere."""
     lines = summary.splitlines()
@@ -207,6 +288,19 @@ def probe_continuation(summary: str) -> tuple[bool, str, list[str]]:
     )
 
 
+def build_addendum(missing: list[str]) -> list[str]:
+    """The missing lines as one block to paste into the summary; empty when nothing went missing."""
+    if not missing:
+        return []
+    return [
+        "## Missing evidence addendum",
+        "",
+        *[f"- {line}" for line in missing],
+        "",
+        "Keep every line above verbatim in the summary, then re-run this check.",
+    ]
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Verify a compaction summary against the gate ledger and the working tree.",
@@ -214,6 +308,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--summary", default="-", help="the summary file, or `-` for stdin")
     parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
     parser.add_argument("--json", action="store_true", help="machine-readable verdicts")
+    parser.add_argument(
+        "--patch",
+        action="store_true",
+        help="print the missing lines as one addendum block to paste into the summary",
+    )
     arguments = parser.parse_args(argv)
 
     root = (
@@ -236,6 +335,7 @@ def main(argv: list[str]) -> int:
         "recall": probe_recall(read_gates(root), text),
         "artifact": probe_artifact(changed, text),
         "continuation": probe_continuation(summary),
+        "preservation": probe_preservation(root, summary),
     }
     verdicts = [
         {
@@ -247,9 +347,17 @@ def main(argv: list[str]) -> int:
         for name in PROBES
     ]
     passed = all(results[name][0] for name in PROBES)
+    addendum = build_addendum([line for name in PROBES for line in results[name][2]]) if arguments.patch else []
 
     if arguments.json:
-        print(json.dumps({"summary": arguments.summary, "passed": passed, "probes": verdicts}, indent=2))
+        payload: dict[str, object] = {
+            "summary": arguments.summary,
+            "passed": passed,
+            "probes": verdicts,
+        }
+        if arguments.patch:
+            payload["addendum"] = addendum
+        print(json.dumps(payload, indent=2))
     else:
         print(f"verify_summary: {arguments.summary} ({len(summary)} chars)")
         for verdict in verdicts:
@@ -260,6 +368,12 @@ def main(argv: list[str]) -> int:
             print("KEPT: every probe passed - the summary can replace the transcript.")
         else:
             print("REDO: re-run /smol with the keep-list, or paste the missing lines from HANDOFF.md.")
+            if addendum:
+                print("")
+                # The addendum is the whole point of `--patch`: one paste turns a REDO into a
+                # KEPT without a second `/smol` over a transcript that is already gone.
+                for line in addendum:
+                    print(line)
 
     return 0 if passed else 1
 

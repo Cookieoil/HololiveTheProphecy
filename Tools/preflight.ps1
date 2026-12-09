@@ -528,12 +528,16 @@ else {
         # must not be invented, and a cut must say how much it left out rather than read as
         # complete.
         @{ Name = 'Context pack'; Script = 'Tools/context_pack_test.py' },
-        # A compaction summary is judged after the transcript it described is gone, so its three
-        # probes (Recall, Artifact, Continuation) are pinned in both directions - the fact that
-        # must be kept, and the honest "nothing queued" that must not read as a miss. The git
-        # listing is pinned at its worst: a root that is only *inside* a repository must be
+        # A compaction summary is judged after the transcript it described is gone, so its four
+        # probes (Recall, Artifact, Continuation, Preservation) are pinned in both directions - the
+        # fact that must be kept, and the honest "nothing queued" that must not read as a miss. The
+        # git listing is pinned at its worst: a root that is only *inside* a repository must be
         # refused instead of inheriting the parent's thousands of changed paths.
-        @{ Name = 'Compaction summary check'; Script = 'Tools/verify_summary_test.py' }
+        @{ Name = 'Compaction summary check'; Script = 'Tools/verify_summary_test.py' },
+        # The context budget makes an invisible cost visible, so its caps are asserted against the
+        # anti-slop lint rather than against a literal: a drifted cap would report `ok` over a
+        # steering file the gate already refuses, and a missing document must not read as free.
+        @{ Name = 'Context budget'; Script = 'Tools/context_budget_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)

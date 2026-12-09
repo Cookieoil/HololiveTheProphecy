@@ -234,6 +234,89 @@ check("a root git does not own is exit 2 rather than a silent clean working tree
 check("...and says so on stderr, not as a passing summary", "could not list" in err and "KEPT" not in out, err)
 
 
+# -------------------------------------------------------------- probe: preservation
+NOTE = (
+    "# Handoff\n"
+    "\n"
+    "## Decisions (made in this session)\n"
+    "- a tool, not a hook - the extension runs no hooks\n"
+    "- one read mode per call - two would print both\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- guessing the ledger format - it is tab separated\n"
+)
+
+noted = repo("preserve", {"HANDOFF.md": NOTE})
+recorded = verify_summary.read_handoff_sections(noted)
+check("the note's decisions and dead ends are read as bullets to carry", len(recorded) == 3, str(recorded))
+
+passed, detail, missing = verify_summary.probe_preservation(
+    noted,
+    "Decided a tool, not a hook. Kept one read mode per call. Do not retry guessing the ledger format.",
+)
+check("a summary that keeps the recorded choices passes preservation", passed is True, detail)
+
+passed, detail, missing = verify_summary.probe_preservation(
+    noted, "Decided a tool, not a hook. Kept one read mode per call."
+)
+check("a summary that drops a dead end fails, because the next turn would retry it", passed is False, detail)
+check("...and names the approach that went missing, not just a count",
+      any("dead end dropped: guessing the ledger format" == line for line in missing), str(missing))
+
+passed, detail, _ = verify_summary.probe_preservation(
+    noted, "a tool, not a hook; one read mode per call; guessing the ledger format failed."
+)
+check("...while a compressed paraphrase of the same choice still counts as kept", passed is True, detail)
+
+template = repo("preserve-template", {
+    "HANDOFF.md": (
+        "# Handoff\n\n## Decisions (made in this session)\n- <choice you made> - <why, in one line>\n"
+        "\n## Dead ends (do not retry)\n- <approach tried> - <why it failed>\n"
+    ),
+})
+passed, detail, _ = verify_summary.probe_preservation(template, "nothing to carry yet")
+check("an unfilled template line is a question, never evidence a summary must keep", passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_preservation(repo("preserve-empty", {"notes.md": "x\n"}), "whatever")
+check("a tree with no note has nothing to preserve, and says so rather than inventing a miss",
+      passed is True and "no decisions or dead ends" in detail, detail)
+
+check("an addendum for nothing missing is empty, so a KEPT summary gets no noise",
+      verify_summary.build_addendum([]) == [], str(verify_summary.build_addendum([])))
+
+# ------------------------------------------------------------------- the addendum (--patch)
+(WORK / "dropped.md").write_text(
+    "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    encoding="utf-8",
+)
+patched = repo("patch", {
+    "HANDOFF.md": NOTE,
+    "Tools/fresh.py": "print('seed')\n",
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+for arguments in (["init", "-q"], ["add", "-A"],
+                  ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"]):
+    subprocess.run(["git", "-C", str(patched), *arguments], capture_output=True, check=False)
+
+code, out, _err = run_cli(patched, "--summary", str(WORK / "dropped.md"), "--patch")
+check("a summary that dropped the dead ends exits 1 with --patch too", code == 1, out)
+check("...and prints the addendum block to paste instead of asking for a second /smol",
+      "## Missing evidence addendum" in out, out)
+check("...naming the dropped approach verbatim, so the paste is the fix", "- dead end dropped: guessing" in out, out)
+
+(WORK / "kept.md").write_text(
+    "# Summary\n\nAdded Tools/late.py. A tool, not a hook; one read mode per call; "
+    "guessing the ledger format failed.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    encoding="utf-8",
+)
+code, out, _err = run_cli(patched, "--summary", str(WORK / "kept.md"), "--patch")
+check("a summary that keeps everything is KEPT with --patch and prints no addendum", code == 0 and "KEPT" in out, out)
+check("...so the block only appears when there is something to patch in",
+      "Missing evidence addendum" not in out, out)
+
+code, out, _err = run_cli(patched, "--summary", str(WORK / "dropped.md"), "--json", "--patch")
+check("--json carries the addendum when asked", '"addendum"' in out and "Missing evidence addendum" in out, out)
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
