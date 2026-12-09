@@ -32,12 +32,13 @@ checkout's own:
 }
 ```
 
-`autoApprove` is the cheap read-only five. `repo_quick_check` runs gates, `repo_verify_summary`
+`autoApprove` is the cheap read-only eight. `repo_quick_check` runs gates, `repo_verify_summary`
 writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
 `repo_session` writes `HANDOFF.md`, so those stay behind a click: a write that happens unasked is
-the one thing a session should have to mean.
+the one thing a session should have to mean. (`repo_session_lessons` is read-only for the same
+reason at one remove: its `--archive` write is a deliberate handoff step, not a tool call.)
 
-## The ten calls
+## The thirteen calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
@@ -46,10 +47,13 @@ the one thing a session should have to mean.
 | `repo_read_symbol` | the exact source lines of one symbol, not the whole file | `Docs/symbols.tsv` + a sliced read |
 | `repo_affected_tests` | which suites this diff can break | `Tools/affected_tests.py` |
 | `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
+| `repo_diff_summary` | the change as files, counts and the declarations each touched | `Tools/diff_summary.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
 | `repo_session` | resume card · compaction keep-list · the `/smol` prompt · snapshot · append a fact | `Tools/session_context.ps1` |
+| `repo_session_lessons` | which dead ends and decisions keep coming back, and how often | `Tools/session_lessons.py` |
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |
 | `repo_verify_summary` | are the five compaction probes kept by this summary | `Tools/verify_summary.py` |
+| `repo_retro_stats` | which gate fails most, and which compaction probe keeps losing evidence | `Tools/gate_stats.py` + `verify_summary.py --stats` |
 | `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
 
 A tool result is an error result when the command it wrapped failed, so a red gate cannot read as

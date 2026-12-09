@@ -73,7 +73,7 @@ tools = registry.get("tools") if isinstance(registry, dict) else None
 entries = tools if isinstance(tools, list) else []
 check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
 names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
-check("the registry is the ten documented tools", len(entries) == 10 and len(set(names)) == 10, str(names))
+check("the registry is the thirteen documented tools", len(entries) == 13 and len(set(names)) == 13, str(names))
 check("every tool carries a description a caller can choose on",
       all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
 schemas_ok = True
@@ -106,7 +106,7 @@ check("...and advertises the tools capability the registry needs",
       isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
 served = reply[1].get("result") if len(reply) > 1 else {}
 listed = served.get("tools") if isinstance(served, dict) else None
-check("tools/list answers the same ten tools", isinstance(listed, list) and len(listed) == 10, str(served))
+check("tools/list answers the same thirteen tools", isinstance(listed, list) and len(listed) == 13, str(served))
 
 reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
                   "params": {"protocolVersion": "1999-01-01"}}], WORK)
@@ -398,6 +398,83 @@ completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '
 check("...and id 0 is refused as not a positive integer", completed.returncode == 1 and "positive integer" in completed.stdout, completed.stdout)
 completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "remove", "id": 2}'])
 check("...remove drops the task and says which", completed.returncode == 0 and "removed task 2" in completed.stdout, completed.stdout)
+
+# ------------------------------------------------- a diff in one screen, not four hundred lines
+# The declaration label is the point: a body-only change to a long function has to read as the
+# function, or the next turn reads the whole file to find it.
+diff_root = WORK / "diffsum"
+(diff_root / "Core").mkdir(parents=True, exist_ok=True)
+(diff_root / "Docs").mkdir(parents=True, exist_ok=True)
+(diff_root / "Docs" / "symbols.tsv").write_text(
+    "#name\tkind\tlocation\tdetail\n"
+    "get_effective_value\tfunc\tCore/Card.gd:2-3\t() -> int\n",
+    encoding="utf-8",
+)
+(diff_root / "Core" / "Card.gd").write_text(
+    "class_name Card\nfunc get_effective_value() -> int:\n\treturn 3\n", encoding="utf-8"
+)
+for git_arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(diff_root), *git_arguments], capture_output=True, check=False)
+(diff_root / "Core" / "Card.gd").write_text(
+    "class_name Card\nfunc get_effective_value() -> int:\n\treturn 4\n", encoding="utf-8"
+)
+completed = execute(["--root", str(diff_root), "--call", "repo_diff_summary", "{}"])
+check("repo_diff_summary names the changed file and the declaration it touched",
+      "diff_summary: 1 changed file(s)" in completed.stdout and "Core/Card.gd" in completed.stdout
+      and "func get_effective_value" in completed.stdout, completed.stdout)
+check("...and a readable one-file change is a green result", completed.returncode == 0, completed.stdout)
+completed = execute(["--root", str(diff_root), "--call", "repo_diff_summary", '{"staged": true}'])
+check("...while `staged` answers for the index, which holds nothing yet",
+      "working tree is clean" in completed.stdout, completed.stdout)
+
+# --------------------------------------------------- what recurs in the handoff's lessons
+# The store outlives the note, so the report has to rank a repeated approach rather than list it
+# twice - and a seeded placeholder must not count as something the session learned.
+lessons_root = WORK / "lessons"
+lessons_root.mkdir(parents=True, exist_ok=True)
+(lessons_root / "HANDOFF.md").write_text(
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    "- trusting the editor's CRLF - the fixture wrote LF\n"
+    "- trusting the editor's CRLF - the second run saw CRLF again\n"
+    "- <approach tried> - <why it failed>\n\n"
+    "## Decisions\n- a tool, not a hook - hooks are CLI-only\n",
+    encoding="utf-8",
+)
+completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "report"}'])
+check("repo_session_lessons ranks a repeat dead end with its count",
+      "2x" in completed.stdout and "trusting the editor's CRLF" in completed.stdout
+      and "<approach tried>" not in completed.stdout, completed.stdout)
+check("...and the ranked report is a green result", completed.returncode == 0, completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "json"}'])
+check("...json mode carries the same grouping for a client to read",
+      '"dead_ends"' in completed.stdout and '"decisions"' in completed.stdout, completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "bogus"}'])
+check("...and a bad mode names the modes it accepts",
+      completed.returncode == 1 and "must be report" in completed.stdout, completed.stdout)
+
+# ------------------------------------------------------- the two numbers a retro acts on
+# One call, two readings: which gate fails and which compaction probe keeps losing evidence.
+retro_root = WORK / "retro"
+(retro_root / "reports").mkdir(parents=True, exist_ok=True)
+completed = execute(["--root", str(retro_root), "--call", "repo_retro_stats", "{}"])
+check("repo_retro_stats answers both headings even with no history yet",
+      "## Gates" in completed.stdout and "## Compaction probes" in completed.stdout, completed.stdout)
+check("...and one missing history is not an error result, because the other still answered",
+      completed.returncode == 0, completed.stdout)
+(retro_root / "reports" / "gate_history.jsonl").write_text(
+    json.dumps({"when": "2026-01-01T00:00:00", "mode": "fixture", "head": "abc",
+                "gates": [{"name": "Unit tests (gdUnit4)", "status": "FAIL", "ms": 900}]}) + "\n"
+    + json.dumps({"when": "2026-01-01T00:05:00", "mode": "fixture", "head": "abc",
+                  "gates": [{"name": "Unit tests (gdUnit4)", "status": "PASS", "ms": 800}]}) + "\n",
+    encoding="utf-8",
+)
+completed = execute(["--root", str(retro_root), "--call", "repo_retro_stats", '{"limit": 3}'])
+check("...and a real history reaches the gate ranking through the call",
+      "Unit tests (gdUnit4)" in completed.stdout and "sweep(s)" in completed.stdout, completed.stdout)
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

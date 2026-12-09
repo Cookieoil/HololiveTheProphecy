@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as ten bounded calls.
+"""A local MCP server that hands a session this repository's own tools as thirteen bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
     python Tools/repo_mcp.py --call repo_context '{"argument": "Core/Card.gd"}'
 
 Why this exists: `context_pack.py`, `find_refs.py`, `affected_tests.py`, `review_bundle.py`,
-`verify_summary.py`, `quick_check.ps1` and `session_context.ps1` answer the questions a session asks
-constantly, but reaching one costs a shell invocation, a PowerShell start-up, a quoting rule and a
+`diff_summary.py`, `session_lessons.py`, `gate_stats.py`, `verify_summary.py`, `quick_check.ps1` and
+`session_context.ps1` answer the questions a session asks constantly, but reaching one costs a
+shell invocation, a PowerShell start-up, a quoting rule and a
 full stdout - and that ritual is paid again on every turn that runs one. MCP is the transport the
 client already speaks, so one call with a schema replaces it. Every handler below is a thin wrapper
 over the script that owns the rule: nothing here re-implements a rule, so a fix to the script is a
@@ -412,6 +413,57 @@ def handle_gate_ledger(arguments: dict[str, object], root: pathlib.Path) -> tupl
     return "\n".join(lines), bool(failed)
 
 
+def handle_diff_summary(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`diff_summary.py`: the change as files, counts and the declarations each one touched.
+
+    The question a diff answers - which files, how much, which symbols moved - fits a screen, so
+    this is the call that keeps a 400-line dump out of the window before a commit or a review.
+    """
+    argv = python_tool("diff_summary", "--root", str(root))
+    if arguments.get("staged") is True:
+        argv.append("--staged")
+    if arguments.get("json") is True:
+        argv.append("--json")
+    argv += ["--limit", optional_limit(arguments, 30)]
+    return run(argv, root)
+
+
+def handle_session_lessons(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`session_lessons.py`: what recurs in the handoff's dead ends and decisions, ranked.
+
+    Read-only on purpose: `--archive` copies the live note into the store, and a write that happens
+    unasked is the one thing a session should have to mean - the handoff skill runs it deliberately.
+    """
+    mode = required_text(arguments, "mode").lower().replace("-", "_")
+    if mode not in ("report", "json"):
+        raise ToolError("`mode` must be report or json (`--archive` is a deliberate step, not a call)")
+    argv = python_tool("session_lessons", "--root", str(root), "--report", "--limit", optional_limit(arguments, 12))
+    if mode == "json":
+        argv.append("--json")
+    return run(argv, root)
+
+
+def handle_retro_stats(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`gate_stats.py` and `verify_summary.py --stats` in one block - the numbers a retro acts on.
+
+    Which gate fails most often, and which compaction probe keeps losing evidence: a probe that
+    fails more than half the runs means the `-SmolPrompt` keep-list needs fixing, not the summary.
+    Two independent readings share one call, so one having no history yet is not a red gate: the
+    result is an error only when both answers failed.
+    """
+    limit = optional_limit(arguments, 12)
+    gates, gates_failed = run(python_tool("gate_stats", "--root", str(root), "--limit", limit), root)
+    probes, probes_failed = run(python_tool("verify_summary", "--stats", "--root", str(root)), root)
+    blocks = [
+        "## Gates (which one fails, which one the inner loop waits on)",
+        gates,
+        "",
+        "## Compaction probes (which one keeps losing evidence)",
+        probes,
+    ]
+    return "\n".join(blocks), gates_failed and probes_failed
+
+
 TOOLS: dict[str, dict[str, object]] = {
     "repo_context": {
         "description": (
@@ -610,6 +662,64 @@ TOOLS: dict[str, dict[str, object]] = {
             "additionalProperties": False,
         },
         "handler": handle_gate_ledger,
+    },
+    "repo_diff_summary": {
+        "description": (
+            "The working change in one screen: the status per file (staged/unstaged/untracked/"
+            "deleted), the added/removed counts and - for a .gd file - the declarations each "
+            "touched line sits inside, named from Docs/symbols.tsv. Run it instead of dumping a "
+            "whole `git diff` into the conversation; the full diff stays one command away."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "staged": {"type": "boolean", "description": "Only the changes staged for commit."},
+                "json": {"type": "boolean", "description": "Machine-readable summary instead of the screen."},
+                "limit": {"type": "integer", "description": "Files printed before the rest is a count (default 30)."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "handler": handle_diff_summary,
+    },
+    "repo_session_lessons": {
+        "description": (
+            "What recurs in the handoff's Dead ends and Decisions, ranked by approach so a mistake "
+            "made three times is one row with a count rather than three sentences. Read it before "
+            "touching an area that has burned you before. Read-only: archiving the note into the "
+            "store is a deliberate step (`python Tools/session_lessons.py --archive`), not a call."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["report", "json"],
+                    "description": "report: the ranked table; json: the same as one object.",
+                },
+                "limit": {"type": "integer", "description": "Approaches shown per section (default 12)."},
+            },
+            "required": ["mode"],
+            "additionalProperties": False,
+        },
+        "handler": handle_session_lessons,
+    },
+    "repo_retro_stats": {
+        "description": (
+            "The two numbers a retro acts on, in one block: which gate fails most often and what "
+            "the inner loop waits on (reports/gate_history.jsonl), and which compaction probe keeps "
+            "losing evidence in this session's summaries. A probe failing more than half the runs "
+            "means the -SmolPrompt keep-list needs tuning, not the summary."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "description": "Gate rows in the gate ranking (default 12)."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "handler": handle_retro_stats,
     },
 }
 
