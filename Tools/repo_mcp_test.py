@@ -236,7 +236,7 @@ check("repo_session hands over the /smol prompt with its section skeleton",
 # --------------------------------------------- the summary check (the summary travels on stdin)
 # `verify_summary.py` reads a summary from the clipboard or a file for a human; a client already
 # holds it as a string, so the wrapper hands it in on stdin. A wrapper that skipped that would still
-# answer, so the case proves the text reached the four probes by making one of them fail.
+# answer, so the case proves the text reached the five probes by making one of them fail.
 summary = json.dumps({"summary": "## Next step\n- Core/Card.gd: finish the guard"})
 (bundle_root / "reports").mkdir(exist_ok=True)
 (bundle_root / "reports" / "last_gate_summary.txt").write_text(

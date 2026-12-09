@@ -166,6 +166,27 @@ check("the Next step body stops at the next heading, so a Dead ends path is not 
       and "Card.gd" not in (verify_summary.next_step_body(capped) or ""),
       str(verify_summary.next_step_body(capped)))
 
+# ---------------------------------------------------------------------- probe: intent
+# The section Factory ranks first: a summary that keeps every path but forgets what the session was
+# for resumes the next turn in the wrong direction. The goal is not on disk, so this probe judges
+# only that the section survived and was answered - never that the answer is "right".
+stated = "# Summary\n\n## Session intent\n\n- make the compaction summary keep its intent - KEPT\n\n## Next step\n\n- edit Tools/x.py\n"
+passed, detail, _ = verify_summary.probe_intent(stated)
+check("a summary that states the session intent passes", passed is True, detail)
+
+passed, detail, missing = verify_summary.probe_intent("# Summary\n\n## Next step\n\n- edit Tools/x.py\n")
+check("a summary with no Session intent section fails, so a dropped goal is visible", passed is False, detail)
+check("...and reports no pasteable line, because a lost heading is not a bullet", missing == [], str(missing))
+
+blank = "## Session intent\n\n- <the goal this session serves> - <what done looks like>\n\n## Next step\n\n- edit Tools/x.py\n"
+passed, detail, _ = verify_summary.probe_intent(blank)
+check("the labelled blank is not an answer, so an unfilled section still fails",
+      passed is False and "labelled blank" in detail, detail)
+
+passed, detail, _ = verify_summary.probe_intent("## Session Intent\n\n- ship it - gates green\n")
+check("the heading is matched case-insensitively and stops at the next heading",
+      passed is True, detail)
+
 # ------------------------------------------------------------------ the ledger reading
 ledger = repo("ledger", {
     "reports/last_gate_summary.txt": (
@@ -211,7 +232,8 @@ tree = git_repo("cli", {
 (tree / "Tools" / "late.py").write_text("print('late')\n", encoding="utf-8")
 
 (WORK / "good.md").write_text(
-    "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    "# Summary\n\nAdded Tools/late.py.\n\n## Session intent\n\n- ship the deferred-add fix - every gate green\n\n"
+    "## Next step\n\n- edit Tools/late.py line 1\n",
     encoding="utf-8",
 )
 code, out, err = run_cli(tree, "--summary", str(WORK / "good.md"))
@@ -314,7 +336,8 @@ check("...naming the dropped approach verbatim, so the paste is the fix", "- dea
 
 (WORK / "kept.md").write_text(
     "# Summary\n\nAdded Tools/late.py. A tool, not a hook; one read mode per call; "
-    "guessing the ledger format failed.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    "guessing the ledger format failed.\n\n## Session intent\n\n- keep the addendum fix - the re-check is KEPT\n\n"
+    "## Next step\n\n- edit Tools/late.py line 1\n",
     encoding="utf-8",
 )
 code, out, _err = run_cli(patched, "--summary", str(WORK / "kept.md"), "--patch")
@@ -430,7 +453,8 @@ check("...and the Windows row puts pure ASCII on the wire, so no codepage can to
 # goes back into it, so neither half needs a scratch file the next turn has to find.
 original_read = verify_summary.read_clipboard
 verify_summary.read_clipboard = lambda: (
-    "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n"
+    "# Summary\n\nAdded Tools/late.py.\n\n## Session intent\n\n- verify the clipboard summary - KEPT\n\n"
+    "## Next step\n\n- edit Tools/late.py line 1\n"
 )
 try:
     code, out, err = run_cli(tree, "--clipboard")
@@ -545,7 +569,8 @@ for index in range(wide_count):
 
 wide_summary = WORK / "wide_dropped.md"
 wide_summary.write_text(
-    "# Summary\n\nNothing worth naming.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    "# Summary\n\nNothing worth naming.\n\n## Session intent\n\n- patch every dropped path - the re-check is KEPT\n\n"
+    "## Next step\n\n- edit Tools/late.py line 1\n",
     encoding="utf-8",
 )
 code, out, _err = run_cli(wide, "--summary", str(wide_summary), "--patch")
@@ -578,6 +603,7 @@ check("...and still shows the first lines, so the shape of the loss is visible",
 # truncated line (which must cost one row, not the whole file).
 history_root = repo("history", {"reports/last_gate_summary.txt": "PASS\tCompile all scripts\n"})
 verdicts = [
+    {"probe": "intent", "status": "PASS", "missing": []},
     {"probe": "recall", "status": "PASS", "missing": []},
     {"probe": "artifact", "status": "FAIL", "missing": ["changed path not named: Tools/a.py"]},
     {"probe": "continuation", "status": "PASS", "missing": []},
@@ -594,6 +620,7 @@ check("the record writes the .gdignore guard, so the editor never imports the re
       (history_root / "reports" / ".gdignore").is_file(), "")
 
 kept_verdicts = [
+    {"probe": "intent", "status": "PASS", "missing": []},
     {"probe": "recall", "status": "PASS", "missing": []},
     {"probe": "artifact", "status": "PASS", "missing": []},
     {"probe": "continuation", "status": "PASS", "missing": []},
@@ -642,6 +669,7 @@ for index in range(3):
         mostly,
         "clipboard",
         [
+            {"probe": "intent", "status": "PASS", "missing": []},
             {"probe": "recall", "status": "PASS", "missing": []},
             {"probe": "artifact", "status": "FAIL" if index < 2 else "PASS", "missing": ["x"]},
             {"probe": "continuation", "status": "PASS", "missing": []},

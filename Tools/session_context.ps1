@@ -43,9 +43,12 @@
 # -SmolPrompt prints the instruction to paste into Cline's /smol when it asks what to keep: the
 # deterministic facts inlined (branch, gate counts plus only the failing lines, the working set,
 # the artifact trail, the open box, the note sections already carrying bullets) and a fixed section
-# skeleton to answer in (`## State`, `## Next step`, `## Verified`, `## Dead ends`, `## Decisions`,
-# `## Open questions`), so a summary cannot promote a FAIL, drop a file it was never asked about, or
-# narrate instead of naming the next edit. -ForCompaction is the anchor to *read*; this is the text
+# skeleton to answer in (`## Session intent`, `## State`, `## Next step`, `## Verified`, `## Dead
+# ends`, `## Decisions`, `## Open questions`), so a summary cannot promote a FAIL, drop a file it
+# was never asked about, or narrate instead of naming the next edit. `## Session intent` leads the
+# skeleton because Factory's compression research puts intent first among the things a summary must
+# preserve: a note that keeps every path but forgets what the session was for is a note the next
+# turn resumes in the wrong direction. -ForCompaction is the anchor to *read*; this is the text
 # to *send*, which is why it is a separate mode rather than one more line in that report.
 #
 # -DeadEnd "<approach> - <why it failed>", -Decision "<choice> - <why>" and -Verify
@@ -796,13 +799,16 @@ if ($SmolPrompt) {
         if ($checklist.Open.Count -gt 0) { $boxLine = $boxLine + '; next unchecked: ' + $checklist.Open[0] }
     }
 
-    # One section per fact, in the order a resumed session reads it: the state it can verify, then
-    # the one action, then the four sections a compaction paraphrases away first. Only `State` is
-    # filled here - the rest are labelled blanks the summary has to fill, and a blank the checker
-    # then probes is caught rather than read as "nothing happened".
+    # One section per fact, in the order a resumed session reads it: what the session is for, then
+    # the state it can verify, then the one action, then the four sections a compaction paraphrases
+    # away first. Only `State` is filled here - the rest are labelled blanks the summary has to fill,
+    # and a blank the checker then probes is caught rather than read as "nothing happened".
     Write-Output 'Summarise this session as a note the next turn resumes from. Answer with exactly these'
     Write-Output 'sections, in this order, and copy a command, a path or a line range verbatim - never'
     Write-Output 'paraphrase one:'
+    Write-Output ''
+    Write-Output '## Session intent'
+    Write-Output '- <the goal this session serves> - <what "done" looks like>'
     Write-Output ''
     Write-Output '## State'
     Write-Output ('- Branch / commit: ' + $place + ' (tree: ' + $tree + ')')

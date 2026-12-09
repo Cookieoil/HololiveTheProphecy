@@ -45,19 +45,20 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    is one keystroke.) That block is the keep-list as
    an instruction, with the branch, the
    verdicts and the open box already inlined, so the summary cannot restate a FAIL as done
-   or promote an unchecked `- [ ]` line. It also asks for a fixed section skeleton (`## State`,
-   `## Next step`, `## Verified`, `## Dead ends`, `## Decisions`, `## Open questions`) with a
-   labelled blank under every field the repository cannot fill, so an answer that drops one is
-   visible instead of blended into prose - and the four probes in step 5 then have something
-   specific to read. Everything else (tool output, explored files) may go.
+   or promote an unchecked `- [ ]` line. It also asks for a fixed section skeleton (`## Session
+   intent`, `## State`, `## Next step`, `## Verified`, `## Dead ends`, `## Decisions`, `## Open
+   questions`) with a labelled blank under every field the repository cannot fill, so an answer that
+   drops one is visible instead of blended into prose - and the five probes in step 5 then have
+   something specific to read. Everything else (tool output, explored files) may go.
 4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if
    a rebase happened since it was recorded.
 5. **Probe the summary before trusting it.** `/smol` can drop a file or soften a FAIL without
-   saying so, and the four probes it has to survive are **Recall** (the exact failing gate or
-   error message appears character for character), **Artifact** (every file the tree touched is
-   named, not just the `.gd` half of the work), **Continuation** (the next action is a file plus
-   an edit, not a paragraph of intent) and **Preservation** (every **Decisions** and **Dead ends**
-   bullet survives — a lost dead end is the next turn retrying it). The summary is in the
+   saying so, and the five probes it has to survive are **Intent** (the summary still says what the
+   session was for, not only what the files are), **Recall** (the exact failing gate or error message
+   appears character for character), **Artifact** (every file the tree touched is named, not just the
+   `.gd` half of the work), **Continuation** (the next action is a file plus an edit, not a paragraph
+   of intent) and **Preservation** (every **Decisions** and **Dead ends** bullet survives — a lost
+   dead end is the next turn retrying it). The summary is in the
    conversation, not on disk, so the check reads it straight back out of the clipboard:
    `python Tools/verify_summary.py --clipboard` (the `Session: Verify /smol summary from clipboard`
    editor task in `.vscode/tasks.json` - where a checkout has it - is that command with the
@@ -68,7 +69,7 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    and the re-run is one paste instead of a second `/smol` over a transcript that is already gone.
    Without a file to paste into, `--summary` and `--patch` still read the summary from disk and
    print the block by hand. With the `repo` MCP server registered
-   (`.agents/runbooks/repo-mcp.md`), `repo_verify_summary` runs the same four probes against the
+   (`.agents/runbooks/repo-mcp.md`), `repo_verify_summary` runs the same five probes against the
    summary text directly, so the clipboard round trip is only the no-MCP path. Artifact
    recall is the one summaries fail most, which is why the trail is derived from `git status`
    rather than from the note. Generated `reports/` state is never required, so recording a check

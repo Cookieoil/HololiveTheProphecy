@@ -316,7 +316,7 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
 
 
 def handle_verify_summary(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`verify_summary.py`: the four compaction probes run against a summary handed in as text.
+    """`verify_summary.py`: the five compaction probes run against a summary handed in as text.
 
     The clipboard round trip exists for a human; a client already holds the summary as a string, so
     the text goes in on stdin (`--summary -`) and the check runs without either side copying a file.

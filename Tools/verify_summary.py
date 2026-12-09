@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a compaction summary against the repository, so its four probes are evidence not vibes.
+"""Check a compaction summary against the repository, so its five probes are evidence not vibes.
 
     pwsh -File Tools/session_context.ps1 -SmolPrompt > reports/keep.txt
     # ... paste /smol's summary into reports/last_summary.md ...
@@ -9,21 +9,23 @@
     Get-Content reports/last_summary.md | python Tools/verify_summary.py --json
     python Tools/verify_summary.py --stats
 
-Why this exists: `.cline/workflows/compress.md` step 5 tells the agent to read four answers back
-out of the summary `/smol` wrote - Recall (does the exact failing gate or error survive), Artifact
-(is every file the working tree touched named, or did the summary keep only the `.gd` half),
-Continuation (is the next action a file plus an edit), and Preservation (does every **Decisions**
-and **Dead ends** bullet in `HANDOFF.md` survive). Those probes are done by eye in the turn
-*after* the transcript is gone, which is the one moment nothing is left to check against. The
-facts they compare to are already on disk - `reports/last_gate_summary.txt`, `git status` and
-`HANDOFF.md` - so the comparison is mechanical and belongs in a tool.
+Why this exists: `.cline/workflows/compress.md` step 5 tells the agent to read five answers back
+out of the summary `/smol` wrote - Intent (does it say what the session was for, or only what the
+files are), Recall (does the exact failing gate or error survive), Artifact (is every file the
+working tree touched named, or did the summary keep only the `.gd` half), Continuation (is the next
+action a file plus an edit), and Preservation (does every **Decisions** and **Dead ends** bullet in
+`HANDOFF.md` survive). Those probes are done by eye in the turn *after* the transcript is gone, which
+is the one moment nothing is left to check against. Four of them compare to facts already on disk -
+`reports/last_gate_summary.txt`, `git status` and `HANDOFF.md`; the intent probe is structural on
+purpose, because the goal lives in the transcript and only its presence can be judged, so the
+comparison is mechanical and belongs in a tool.
 The artifact probe is the one that matters most: a summary that keeps only the prose half of a
 change reads as complete, and the next session re-derives the half it lost. So a changed path
 counts as named only when its full repository path appears, or its bare file name appears and no
 other changed file shares that name (an ambiguous name is not evidence). Both matches are whole
 tokens, so a summary that mentions `MyCard.gd` has not named `Card.gd`.
 
-The preservation probe is Factory's fourth compression probe (a recorded decision and a ruled-out
+The preservation probe is Factory's fourth compression concern (a recorded decision and a ruled-out
 approach are the two facts a summary paraphrases away first, and the next turn then retries the
 dead end). It is deliberately lenient - a bullet counts as kept when any three-word window of its
 choice survives, so a summary may compress the wording but not drop the choice.
@@ -46,7 +48,7 @@ the clipboard as base64 while the POSIX programs hand over raw UTF-8 bytes. When
 answers, `--copy` says so and leaves the printed block as the by-hand fallback - the check never
 passes because a copy silently did nothing.
 
-Exit codes: 0 all four probes passed, 1 a probe failed, 2 no summary or no git answer.
+Exit codes: 0 all five probes passed, 1 a probe failed, 2 no summary or no git answer.
 
 `--stats` answers the next question the check raises: *which* probe is this checkout's summary
 losing, and how often. Every verdict run appends one line to `reports/summary_history.jsonl`
@@ -79,6 +81,10 @@ RECENT = 5
 HANDOFF = pathlib.Path("HANDOFF.md")
 HEADING = re.compile(r"^(?P<hashes>#{1,6})\s*(?P<text>.+)$")
 NEXT_STEP = re.compile(r"^next(?:\s+(?:step|action)s?)?\b", re.IGNORECASE)
+# The section that frames every other one: what the session was started to reach. Factory's
+# compression research ranks it first among what a summary must preserve, because a note that keeps
+# every path but forgets the goal is a note the next turn resumes in the wrong direction.
+INTENT = re.compile(r"^session\s+intent\b", re.IGNORECASE)
 PATH_TOKEN = re.compile(
     r"[\w.\-]+(?:/[\w.\-]+)+\.\w+"  # a repository path, `Tools/preflight.ps1`
     r"|\b[\w\-]+\.(?:gd|tscn|py|ps1|md|json|gdshader|shader|toml|ya?ml|sql|ts)\b"
@@ -95,7 +101,7 @@ PRESERVED = ("Decisions", "Dead ends")
 # A bullet counts as kept when any window this wide survives: short enough that ordinary
 # compression still matches, long enough that "we decided things" does not.
 WINDOW = 3
-PROBES = ("recall", "artifact", "continuation", "preservation")
+PROBES = ("intent", "recall", "artifact", "continuation", "preservation")
 # A committed change can touch dozens of files; the console report has to stay a verdict, so the
 # printed list is capped and the count carries the rest. The cap is display-only: the `--patch`
 # addendum is pasted back into the summary, and a truncated addendum leaves a re-check that can
@@ -383,12 +389,12 @@ def probe_preservation(root: pathlib.Path, summary: str) -> tuple[bool, str, lis
     return (False, detail, listed)
 
 
-def next_step_body(summary: str) -> str | None:
-    """The text under a `Next`/`Next step`/`Next action` heading, up to the next heading anywhere."""
+def body_under(summary: str, matcher: re.Pattern[str]) -> str | None:
+    """The text under the first heading whose title matches `matcher`, up to the next heading."""
     lines = summary.splitlines()
     for index, line in enumerate(lines):
         heading = HEADING.match(line.strip())
-        if heading is None or NEXT_STEP.search(heading.group("text").strip()) is None:
+        if heading is None or matcher.search(heading.group("text").strip()) is None:
             continue
         body: list[str] = []
         for following in lines[index + 1 :]:
@@ -397,6 +403,38 @@ def next_step_body(summary: str) -> str | None:
             body.append(following)
         return "\n".join(body).strip()
     return None
+
+
+def next_step_body(summary: str) -> str | None:
+    """The text under a `Next`/`Next step`/`Next action` heading, up to the next heading anywhere."""
+    return body_under(summary, NEXT_STEP)
+
+
+def session_intent_body(summary: str) -> str | None:
+    """The text under a `## Session intent` heading, up to the next heading anywhere."""
+    return body_under(summary, INTENT)
+
+
+def probe_intent(summary: str) -> tuple[bool, str, list[str]]:
+    """The summary states what the session was for, in a filled `## Session intent` section.
+
+    A structural probe, and honest about it: the goal lives in the transcript, not on disk, so
+    nothing here can compare it to a recorded fact. What it does catch is the failure that matters -
+    the section dropped, or answered with the labelled blank the keep-list handed out - which is a
+    summary the next turn cannot orient itself from. It reports no `missing` line on purpose: a lost
+    heading is not a bullet to paste back, so `--patch` correctly leaves the fix to the writer.
+    """
+    body = session_intent_body(summary)
+    if body is None:
+        return (
+            False,
+            "no `## Session intent` section, so the next turn cannot tell what the session was for",
+            [],
+        )
+    filled = [line for line in body.splitlines() if line.lstrip().startswith("-") and "<" not in line]
+    if not filled:
+        return (False, "the Session intent section is the labelled blank, not an answer", [])
+    return (True, "the session intent is stated", [])
 
 
 def probe_continuation(summary: str) -> tuple[bool, str, list[str]]:
@@ -510,7 +548,7 @@ def probe_status(row: dict[str, object], probe: str) -> str:
 def print_stats(rows: list[dict[str, object]]) -> None:
     """The rates, the probe to tune, and the recent streak - the answer `--stats` exists to give.
 
-    The point is not a score: it is which of the four probes is failing *this checkout's* summaries,
+    The point is not a score: it is which of the five probes is failing *this checkout's* summaries,
     so the `/smol` keep-list is tightened where it actually loses evidence instead of everywhere.
     """
     if not rows:
@@ -582,7 +620,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument(
         "--stats",
         action="store_true",
-        help="report which of the four probes this checkout's summaries keep failing, and exit",
+        help="report which of the five probes this checkout's summaries keep failing, and exit",
     )
     parser.add_argument(
         "--no-record",
@@ -614,6 +652,7 @@ def main(argv: list[str]) -> int:
 
     text = flat(summary)
     results = {
+        "intent": probe_intent(summary),
         "recall": probe_recall(read_gates(root), text),
         "artifact": probe_artifact(changed, text),
         "continuation": probe_continuation(summary),
@@ -676,8 +715,10 @@ def main(argv: list[str]) -> int:
             print("COPY: the addendum is on the clipboard - paste it into the summary, then re-run this check.")
         elif arguments.copy and addendum:
             print("COPY: no clipboard program answered - paste the block above by hand, it is complete.")
-        elif arguments.copy:
+        elif arguments.copy and passed:
             print("COPY: nothing to copy - every probe passed, so the summary is already complete.")
+        elif arguments.copy:
+            print("COPY: nothing to paste - the miss is a missing section, not a lost line; write it in and re-run.")
 
     # Recorded last, so a run that never reached a verdict leaves no row: the history is about the
     # probe rates, and a crash is not a REDO.
