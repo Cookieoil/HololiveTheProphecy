@@ -192,12 +192,20 @@ def handle_read_symbol(arguments: dict[str, object], root: pathlib.Path) -> tupl
     if wanted is not None and (not isinstance(wanted, str) or not wanted.strip()):
         raise ToolError("`path` must be a non-empty string when given")
     needle = wanted.strip().replace("\\", "/") if isinstance(wanted, str) else ""
-    if needle.startswith("./"):
-        needle = needle[2:]
+    for prefix in ("res://", "./"):
+        if needle.startswith(prefix):
+            needle = needle[len(prefix):]
     needle = needle.strip("/")
     matches = [row for row in symbol_rows(root) if row[0] == name]
     if needle:
-        matches = [row for row in matches if row[2].rpartition(":")[0].endswith(needle)]
+        # A bare filename has to match on a `/` boundary, or `Card.gd` would also select
+        # `Scenes/Cards/BattleCard.gd` and answer with the wrong declaration.
+        narrowed: list[list[str]] = []
+        for row in matches:
+            declared = row[2].rpartition(":")[0]
+            if declared == needle or declared.endswith("/" + needle):
+                narrowed.append(row)
+        matches = narrowed
     if not matches:
         where = f" under `{wanted}`" if needle else ""
         raise ToolError(f"no symbol `{name}`{where} in {SYMBOL_INDEX}")
@@ -214,7 +222,10 @@ def handle_read_symbol(arguments: dict[str, object], root: pathlib.Path) -> tupl
     kind, location = row[1], row[2]
     detail = row[3].strip() if len(row) > 3 else ""
     path_text, start, end = symbol_span(location)
-    source = root / path_text
+    resolved_root = root.resolve()
+    source = (root / path_text).resolve()
+    if not source.is_relative_to(resolved_root):
+        raise ToolError(f"{location} points outside this checkout")
     if not source.is_file():
         raise ToolError(f"{location} names {path_text}, which is not in this checkout")
     source_lines = source.read_text(encoding="utf-8", errors="replace").splitlines()

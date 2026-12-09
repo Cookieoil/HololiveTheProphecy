@@ -292,11 +292,15 @@ symbols_root = WORK / "symbols"
 (symbols_root / "Other" / "Unit.gd").write_text(
     "func _process(_delta: float) -> void:\n\tpass\n", encoding="utf-8"
 )
+(symbols_root / "Other" / "BattleCard.gd").write_text(
+    "func _process(_delta: float) -> void:\n\tpass\n", encoding="utf-8"
+)
 (symbols_root / "Docs" / "symbols.tsv").write_text(
     "#name\tkind\tlocation\tdetail\n"
     "get_effective_value\tfunc\tCore/Card.gd:4-5\t() -> int\n"
     "_process\tfunc\tCore/Card.gd:7-8\t(_delta: float) -> void\n"
-    "_process\tfunc\tOther/Unit.gd:1-2\t(_delta: float) -> void\n",
+    "_process\tfunc\tOther/Unit.gd:1-2\t(_delta: float) -> void\n"
+    "_process\tfunc\tOther/BattleCard.gd:1-1\t(_delta: float) -> void\n",
     encoding="utf-8",
 )
 completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "get_effective_value"}'])
@@ -315,6 +319,31 @@ completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol",
 check("...and `path` narrows a duplicate name to the one asked for",
       completed.returncode == 0 and "Other/Unit.gd:1-2" in completed.stdout
       and "Core/Card.gd" not in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol",
+                     '{"name": "_process", "path": "res://Other/Unit.gd"}'])
+check("a `res://` path is accepted the way Godot spells one",
+      completed.returncode == 0 and "Other/Unit.gd:1-2" in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol",
+                     '{"name": "_process", "path": "Card.gd"}'])
+check("a bare filename matches on a path boundary, not a partial one",
+      completed.returncode == 0 and "Core/Card.gd:7-8" in completed.stdout
+      and "BattleCard.gd" not in completed.stdout
+      and "declarations of" not in completed.stdout, completed.stdout)
+
+# A `Docs/symbols.tsv` that names a file outside the checkout must not be followed: the tool is
+# read-only but auto-approved, so it cannot become a way to read the rest of the disk.
+escape_root = WORK / "escape"
+(escape_root / "Docs").mkdir(parents=True, exist_ok=True)
+(escape_root / "Docs" / "symbols.tsv").write_text(
+    "#name\tkind\tlocation\tdetail\nforeign\tfunc\t../outside.gd:1-1\t() -> void\n",
+    encoding="utf-8",
+)
+(escape_root.parent / "outside.gd").write_text("func foreign() -> void:\n\tpass\n", encoding="utf-8")
+completed = execute(["--root", str(escape_root), "--call", "repo_read_symbol", '{"name": "foreign"}'])
+check("a location pointing outside the checkout is refused, not read",
+      completed.returncode == 1 and "outside this checkout" in completed.stdout, completed.stdout)
 
 completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "does_not_exist"}'])
 check("an unknown symbol is an error result, not a silent empty read",
