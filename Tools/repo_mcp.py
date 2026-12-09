@@ -1,0 +1,496 @@
+#!/usr/bin/env python3
+"""A local MCP server that hands a session this repository's own tools as six bounded calls.
+
+    python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
+    python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
+    python Tools/repo_mcp.py --call repo_context '{"argument": "Core/Card.gd"}'
+
+Why this exists: `context_pack.py`, `find_refs.py`, `affected_tests.py`, `quick_check.ps1` and
+`session_context.ps1` answer the questions a session asks constantly, but reaching one costs a
+shell invocation, a PowerShell start-up, a quoting rule and a full stdout - and that ritual is
+paid again on every turn that runs one. MCP is the transport the client already speaks, so one
+call with a schema replaces it. Every handler below is a thin wrapper over the script that owns
+the rule: nothing here re-implements a rule, so a fix to the script is a fix to the tool.
+
+The cap is the point, not an afterthought: a result longer than `MAX_RESULT_CHARS` is written
+whole to `reports/mcp/<tool>.log` and only its head travels back, so the log stays one read away
+while the conversation stays a screen long. `reports/` is gitignored, so a capped result never
+becomes a committed artifact.
+
+Standard library only - the rule the rest of `Tools/` follows - because a wrapper that needs an
+install step is a wrapper a resumed session cannot count on.
+
+Exit codes: 0 the mode succeeded, 1 the call named no tool or answered with an error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+
+TOOLS_DIR = pathlib.Path(__file__).resolve().parent
+ROOT = TOOLS_DIR.parent
+SERVER_NAME = "hololive-the-prophecy-repo"
+SERVER_VERSION = "1.0.0"
+DEFAULT_PROTOCOL = "2025-06-18"
+SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
+MAX_RESULT_CHARS = 6000
+LOG_DIR_RELATIVE = pathlib.PurePosixPath("reports/mcp")
+GATE_LEDGER = "reports/last_gate_summary.txt"
+
+# The methods a client actually sends. Anything else is answered with -32601 rather than
+# silence, because a client waiting on a reply it never gets looks exactly like a crash.
+JSONRPC_METHOD_NOT_FOUND = -32601
+JSONRPC_INVALID_PARAMS = -32602
+JSONRPC_PARSE_ERROR = -32700
+
+
+class ToolError(ValueError):
+    """An argument a handler cannot work with; reported to the caller as `isError`."""
+
+
+def bounded(name: str, text: str, root: pathlib.Path) -> str:
+    """The head of a long result, with the whole of it left on disk under `reports/mcp/`."""
+    if len(text) <= MAX_RESULT_CHARS:
+        return text
+    log = root.joinpath(*LOG_DIR_RELATIVE.parts) / f"{name}.log"
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(text, encoding="utf-8")
+        pointer = f"\n... truncated at {MAX_RESULT_CHARS} chars; full output: {log.relative_to(root).as_posix()}"
+    except OSError:
+        # A read-only checkout must not turn a useful answer into an error: the head is
+        # still the head, and where the rest went is the only thing lost.
+        pointer = f"\n... truncated at {MAX_RESULT_CHARS} chars; the full output could not be written"
+    return text[:MAX_RESULT_CHARS].rstrip() + pointer
+
+
+def python_tool(name: str, *arguments: str) -> list[str]:
+    """A sibling `Tools/<name>.py`, run by the interpreter already running this server."""
+    return [sys.executable, str(TOOLS_DIR / f"{name}.py"), *arguments]
+
+
+def shell_tool() -> str:
+    """The PowerShell to run a `.ps1` gate with, or `""` where the machine has none."""
+    for candidate in ("pwsh", "powershell"):
+        found = shutil.which(candidate)
+        if found:
+            return found
+    return ""
+
+
+def run(argv: list[str], root: pathlib.Path) -> tuple[str, bool]:
+    """One child process as `(text, is_error)`: stdout, then the stderr that explains a failure."""
+    if not argv:
+        return "the shell this tool needs is not on PATH (pwsh/powershell)", True
+    # A child Python inherits the console code page when its stdout is a pipe, which turns the
+    # `—` these tools print into a replacement character before this process ever reads it.
+    environment = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+    try:
+        done = subprocess.run(
+            argv,
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            env=environment,
+        )
+    except (OSError, subprocess.SubprocessError) as failure:
+        return f"could not run {argv[0]}: {failure}", True
+    text = done.stdout.rstrip()
+    if done.stderr.strip():
+        text = f"{text}\n{done.stderr.rstrip()}".strip()
+    if not text:
+        text = f"(no output; exit code {done.returncode})"
+    return text, done.returncode != 0
+
+
+def required_text(arguments: dict[str, object], key: str) -> str:
+    """A string argument a handler cannot work without."""
+    value = arguments.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ToolError(f"`{key}` is required and must be a non-empty string")
+    return value.strip()
+
+
+def optional_limit(arguments: dict[str, object], default: int) -> str:
+    """A `--limit` value, clamped so one argument cannot ask for the whole tree."""
+    value = arguments.get("limit", default)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ToolError("`limit` must be a number")
+    return str(min(max(int(value), 1), 200))
+
+
+def optional_paths(arguments: dict[str, object]) -> list[str]:
+    """A `paths` argument: one changed path or a list of them, in the shell's own shape."""
+    value = arguments.get("paths")
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value.strip()] if value.strip() else []
+    if isinstance(value, list) and all(isinstance(entry, str) for entry in value):
+        return [entry.strip() for entry in value if entry.strip()]
+    raise ToolError("`paths` must be a string or a list of strings")
+
+
+def handle_context(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`context_pack.py`: the declaration, its doc, its callers and its suites in one block."""
+    argument = required_text(arguments, "argument")
+    return run(python_tool("context_pack", argument, "--limit", optional_limit(arguments, 12)), root)
+
+
+def handle_refs(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`find_refs.py`: one line per reference, labelled with the declaration it sits in."""
+    symbol = required_text(arguments, "symbol")
+    return run(python_tool("find_refs", symbol, "--limit", optional_limit(arguments, 40)), root)
+
+
+def handle_affected_tests(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`affected_tests.py`: the suites a diff (or a named set of paths) can break."""
+    if arguments.get("staged") is True:
+        text, failed = run(python_tool("affected_tests", "--staged"), root)
+    else:
+        paths = optional_paths(arguments)
+        text, failed = run(python_tool("affected_tests", *(["--paths", *paths] if paths else [])), root)
+    # An empty list is a real answer - a `.md` edit or an editor tool maps to no suite - but a
+    # caller reading an empty result cannot tell it from a tool that printed nothing at all.
+    if not failed and text.startswith("(no output"):
+        return "no suite reaches this diff: nothing to run (python Tools/quick_check.ps1 is that loop)", False
+    return text, failed
+
+
+def handle_quick_check(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`quick_check.ps1`: the one-edit check, scoped to the files just edited."""
+    shell = shell_tool()
+    if not shell:
+        return "quick_check needs PowerShell (pwsh or powershell) on PATH", True
+    argv = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "quick_check.ps1")]
+    paths = optional_paths(arguments)
+    if paths:
+        argv += ["-Files", *paths]
+    if arguments.get("compile") is True:
+        argv.append("-Compile")
+    return run(argv, root)
+
+
+def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`session_context.ps1`: the boot card, the compaction keep-list, or one recorded fact."""
+    mode = required_text(arguments, "mode").lower().replace("-", "_")
+    shell = shell_tool()
+    if not shell:
+        return "session_context needs PowerShell (pwsh or powershell) on PATH", True
+    argv = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "session_context.ps1")]
+    if mode == "resume":
+        argv.append("-Resume")
+    elif mode == "for_compaction":
+        argv.append("-ForCompaction")
+    elif mode == "snapshot":
+        argv.append("-Snapshot")
+    elif mode in ("verify", "decision", "dead_end"):
+        # The three append modes exist for a fact the turn already knows, so an empty entry
+        # is a refused call rather than a silently empty bullet.
+        flag = {"verify": "-Verify", "decision": "-Decision", "dead_end": "-DeadEnd"}[mode]
+        argv += [flag, required_text(arguments, "entry")]
+    else:
+        raise ToolError("`mode` must be resume, for_compaction, snapshot, verify, decision or dead_end")
+    return run(argv, root)
+
+
+def handle_gate_ledger(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """The last sweep's ledger, read in-process: the verdicts and only the failing lines."""
+    ledger = root / GATE_LEDGER
+    if not ledger.is_file():
+        return f"no gate sweep recorded yet ({GATE_LEDGER} is written by Tools/preflight.ps1)", True
+    header: list[str] = []
+    verdicts: list[str] = []
+    failures: list[str] = []
+    for line in ledger.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith("#"):
+            header.append(line.lstrip("# ").strip())
+            continue
+        fields = line.split("\t")
+        if len(fields) < 2:
+            continue
+        verdicts.append(f"{fields[0]:4}  {fields[1]}")
+        if fields[0] != "PASS" and len(fields) > 2 and fields[2].strip():
+            failures.append(f"  {fields[1]}: {fields[2].strip()}")
+    if not verdicts:
+        return f"{GATE_LEDGER} holds no verdict lines", True
+    limit = int(optional_limit(arguments, 30))
+    lines = header[:1] + verdicts[:limit]
+    if len(verdicts) > limit:
+        lines.append(f"  ... {len(verdicts) - limit} more verdict line(s)")
+    if failures:
+        lines += ["", "failing lines:"] + failures[:limit]
+    # A SKIP is "this machine has no shellcheck", which is reported but is not a red gate:
+    # turning it into `isError` would teach a caller to ignore this tool's error flag.
+    return "\n".join(lines), any(entry.startswith("FAIL") for entry in verdicts)
+
+
+TOOLS: dict[str, dict[str, object]] = {
+    "repo_context": {
+        "description": (
+            "One bounded block for a symbol or a script: its declaration range, its doc, its "
+            "callers and the gdUnit4 suites a change reaches. Use before editing anything, so "
+            "the blast radius is read instead of guessed."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "argument": {"type": "string", "description": "A symbol (get_effective_value) or a path (Core/Card.gd)."},
+                "limit": {"type": "integer", "description": "Caller lines and members printed before the rest is a count (default 12)."},
+            },
+            "required": ["argument"],
+            "additionalProperties": False,
+        },
+        "handler": handle_context,
+    },
+    "repo_refs": {
+        "description": (
+            "Every reference to a symbol, one line each, labelled with the declaration that "
+            "encloses it. Answers \"who calls this\" without a grep that costs a whole file."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "symbol": {"type": "string", "description": "A bare identifier, e.g. apply_damage."},
+                "limit": {"type": "integer", "description": "Reference lines printed (default 40)."},
+            },
+            "required": ["symbol"],
+            "additionalProperties": False,
+        },
+        "handler": handle_refs,
+    },
+    "repo_affected_tests": {
+        "description": (
+            "The gdUnit4 suites the working-tree diff (or the listed paths) can break. `ALL` "
+            "means the full sweep is the honest answer."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "paths": {
+                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
+                    "description": "Paths to judge instead of the working-tree diff.",
+                },
+                "staged": {"type": "boolean", "description": "Judge the index instead of the working tree."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "handler": handle_affected_tests,
+    },
+    "repo_quick_check": {
+        "description": (
+            "The one-edit check: anti-slop rules and doc links for the files just edited, plus "
+            "the compile when asked. An error result means a check is red."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "paths": {
+                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
+                    "description": "The files just edited, e.g. [\"Core/Card.gd\"].",
+                },
+                "compile": {"type": "boolean", "description": "Also compile every script (needs the engine)."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "handler": handle_quick_check,
+    },
+    "repo_session": {
+        "description": (
+            "Session state: the six-line resume card, the compaction keep-list, a snapshot of the "
+            "note, or an idempotent append of one verified command, decision or dead end."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["resume", "for_compaction", "snapshot", "verify", "decision", "dead_end"],
+                    "description": "Which session_context mode to run.",
+                },
+                "entry": {"type": "string", "description": "The fact to append, for verify/decision/dead_end."},
+            },
+            "required": ["mode"],
+            "additionalProperties": False,
+        },
+        "handler": handle_session,
+    },
+    "repo_gate_ledger": {
+        "description": (
+            "The last gate sweep's verdicts and only its failing lines, read straight from "
+            "reports/last_gate_summary.txt - no process start, so it is cheap to ask twice."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "description": "Verdict lines and failing lines printed (default 30)."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "handler": handle_gate_ledger,
+    },
+}
+
+
+def tool_list() -> list[dict[str, object]]:
+    """The registry in the shape `tools/list` returns."""
+    return [
+        {"name": name, "description": entry["description"], "inputSchema": entry["inputSchema"]}
+        for name, entry in TOOLS.items()
+    ]
+
+
+def call_tool(name: str, arguments: dict[str, object], root: pathlib.Path) -> dict[str, object]:
+    """One `tools/call`: the handler's text, capped, plus `isError` when the command failed."""
+    entry = TOOLS.get(name)
+    if entry is None:
+        return {
+            "content": [{"type": "text", "text": f"unknown tool `{name}`; known: {', '.join(TOOLS)}"}],
+            "isError": True,
+        }
+    handler = entry["handler"]
+    try:
+        text, failed = handler(arguments, root)  # type: ignore[operator]
+    except ToolError as refusal:
+        return {"content": [{"type": "text", "text": str(refusal)}], "isError": True}
+    return {"content": [{"type": "text", "text": bounded(name, text, root)}], "isError": failed}
+
+
+def error_response(identifier: object, code: int, message: str) -> dict[str, object]:
+    """A JSON-RPC error envelope, so a client can tell a refusal from a hang."""
+    return {"jsonrpc": "2.0", "id": identifier, "error": {"code": code, "message": message}}
+
+
+def handle_message(message: dict[str, object], root: pathlib.Path) -> dict[str, object] | None:
+    """One request or notification, or `None` when nothing is owed back (a notification)."""
+    method = message.get("method")
+    identifier = message.get("id")
+    params = message.get("params")
+    parameters: dict[str, object] = params if isinstance(params, dict) else {}
+
+    if method == "initialize":
+        requested = parameters.get("protocolVersion")
+        version = requested if requested in SUPPORTED_PROTOCOLS else DEFAULT_PROTOCOL
+        return {
+            "jsonrpc": "2.0",
+            "id": identifier,
+            "result": {
+                "protocolVersion": version,
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+            },
+        }
+    # A notification carries no `id`, so answering one is a protocol error rather than a nicety.
+    if method == "notifications/initialized":
+        return None
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": identifier, "result": {}}
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": identifier, "result": {"tools": tool_list()}}
+    if method == "tools/call":
+        name = parameters.get("name")
+        arguments = parameters.get("arguments")
+        if not isinstance(name, str):
+            return error_response(identifier, JSONRPC_INVALID_PARAMS, "`name` is required")
+        if arguments is not None and not isinstance(arguments, dict):
+            return error_response(identifier, JSONRPC_INVALID_PARAMS, "`arguments` must be an object")
+        return {"jsonrpc": "2.0", "id": identifier, "result": call_tool(name, arguments or {}, root)}
+    # A client may probe the other capability lists; empty is the honest answer because this
+    # server registers no resources and no prompts.
+    if method in ("resources/list", "prompts/list", "resources/templates/list"):
+        return {
+            "jsonrpc": "2.0",
+            "id": identifier,
+            "result": {"resources": [], "prompts": [], "resourceTemplates": []},
+        }
+    return error_response(identifier, JSONRPC_METHOD_NOT_FOUND, f"unsupported method `{method}`")
+
+
+def serve(stream_in: object, stream_out: object, root: pathlib.Path) -> int:
+    """Newline-delimited JSON-RPC until stdin closes; nothing but responses reaches stdout."""
+    for raw in stream_in:  # type: ignore[attr-defined]
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError as failure:
+            response = error_response(None, JSONRPC_PARSE_ERROR, f"malformed JSON: {failure.msg}")
+        else:
+            if not isinstance(message, dict):
+                response = error_response(None, JSONRPC_INVALID_PARAMS, "a message must be an object")
+            else:
+                answer = handle_message(message, root)
+                # Diagnostics go to stderr: stdout is the transport, and one stray print
+                # desynchronises every message after it.
+                if answer is None:
+                    continue
+                response = answer
+        stream_out.write(json.dumps(response, ensure_ascii=False) + "\n")  # type: ignore[attr-defined]
+        stream_out.flush()  # type: ignore[attr-defined]
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        description="Serve this repository's tools to an MCP client over stdio.",
+    )
+    parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
+    parser.add_argument("--list-tools", action="store_true", help="print the tool registry and exit")
+    parser.add_argument(
+        "--call",
+        nargs=2,
+        metavar=("TOOL", "ARGUMENTS_JSON"),
+        help="run one tool against the CLI instead of serving, to debug a schema by hand",
+    )
+    arguments = parser.parse_args(argv)
+    root = pathlib.Path(arguments.root).resolve() if arguments.root else ROOT
+
+    if arguments.list_tools:
+        print(json.dumps({"server": SERVER_NAME, "version": SERVER_VERSION, "tools": tool_list()}, indent=2))
+        return 0
+    if arguments.call:
+        name, payload = arguments.call
+        try:
+            decoded = json.loads(payload)
+        except json.JSONDecodeError as failure:
+            print(f"repo_mcp.py: the arguments are not JSON ({failure.msg}).", file=sys.stderr)
+            return 1
+        if not isinstance(decoded, dict):
+            print("repo_mcp.py: the arguments must be a JSON object.", file=sys.stderr)
+            return 1
+        result = call_tool(name, decoded, root)
+        content = result.get("content")
+        text = content[0].get("text", "") if isinstance(content, list) and content else ""
+        print(text)
+        return 1 if result.get("isError") else 0
+
+    # The transport is UTF-8 whatever the console code page is: a Windows default of cp1252
+    # would corrupt every answer carrying the `—` or `%` these tools print.
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", newline="\n")  # type: ignore[union-attr]
+    print(
+        f"{SERVER_NAME} {SERVER_VERSION} serving {len(TOOLS)} tool(s) over stdio "
+        f"(started {datetime.datetime.now().isoformat(timespec='seconds')})",
+        file=sys.stderr,
+    )
+    return serve(sys.stdin, sys.stdout, root)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

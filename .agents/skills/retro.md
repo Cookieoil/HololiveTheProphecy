@@ -33,6 +33,12 @@ proposing improvements to the agent's **environment**, not to the code.
 3. **Default to building the check.** A mistake repeats until a gate catches it; prose is the
    last resort.
 
+4. **Read the recurrence record before proposing a rule.** `python Tools/session_lessons.py
+   --report` ranks this repository's archived `## Dead ends` and `## Decisions` by approach, so
+   "the same mistake keeps happening" is a count with the branch beside it instead of an
+   impression. Archive first (`--archive`) when the note about to be overwritten is the only copy;
+   a course that failed twice is the one worth a rule, and the report says so.
+
 ## Reference
 
 - **Implementation vs review.** The implementation agent carries the most context pressure

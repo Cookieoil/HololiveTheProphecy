@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Regression suite for Tools/repo_mcp.py - the stdio server a coding client launches.
+
+    python Tools/repo_mcp_test.py
+
+Why this exists: this server is the one tool in `Tools/` whose output is not read by a human
+first. A protocol mistake does not print a wrong answer - the client either hangs waiting for a
+reply it never gets, or desynchronises on a stray line, and the session that loses its tool calls
+looks exactly like a session whose model stopped working. So the framing, the notification rule,
+the error envelopes and the result cap are pinned here, each against the failure that would
+otherwise be invisible.
+
+The protocol cases drive the real process over stdin/stdout, the way the client does, rather than
+calling `handle_message` - a suite that imports the handler would pin a copy of the framing
+instead of the transport. The handler cases use `--root` against a scratch tree, so no case needs
+this repository's generated `Docs/` index or the engine.
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+SCRIPT = pathlib.Path(__file__).with_name("repo_mcp.py")
+WORK = pathlib.Path(tempfile.mkdtemp(prefix="repo-mcp-test-"))
+results: list[tuple[str, bool, str]] = []
+
+
+def check(name: str, condition: bool, detail: str = "") -> None:
+    results.append((name, bool(condition), detail))
+
+
+def execute(arguments: list[str], stdin: str = "") -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *arguments],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+
+def session(messages: list[dict[str, object]], root: pathlib.Path) -> list[dict[str, object]]:
+    """One server lifetime: every message written, stdin closed, every reply parsed back."""
+    payload = "".join(json.dumps(message) + "\n" for message in messages)
+    completed = execute(["--root", str(root)], stdin=payload)
+    replies: list[dict[str, object]] = []
+    for line in completed.stdout.splitlines():
+        if line.strip():
+            replies.append(json.loads(line))
+    check(
+        "the server wrote only JSON-RPC on stdout",
+        len(replies) == len([line for line in completed.stdout.splitlines() if line.strip()]),
+        completed.stdout,
+    )
+    return replies
+
+
+# ------------------------------------------------------------------ the advertised registry
+listing = execute(["--list-tools"])
+registry: dict[str, object] = {}
+try:
+    registry = json.loads(listing.stdout)
+except json.JSONDecodeError:
+    registry = {}
+tools = registry.get("tools") if isinstance(registry, dict) else None
+entries = tools if isinstance(tools, list) else []
+check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
+names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
+check("the registry is the six documented tools", len(entries) == 6 and len(set(names)) == 6, str(names))
+check("every tool carries a description a caller can choose on",
+      all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
+schemas_ok = True
+for entry in entries:
+    if not isinstance(entry, dict):
+        schemas_ok = False
+        continue
+    schema = entry.get("inputSchema")
+    schemas_ok = schemas_ok and isinstance(schema, dict) and schema.get("type") == "object"
+    schemas_ok = schemas_ok and isinstance(schema.get("properties"), dict) and isinstance(schema.get("required"), list)
+    # The schema is the contract the client validates against: a required key that is not a
+    # declared property is a tool the model can never call.
+    schemas_ok = schemas_ok and all(key in schema["properties"] for key in schema["required"])
+check("every inputSchema is an object whose required keys are declared", schemas_ok, str(entries))
+
+# ---------------------------------------------------------------------------- the transport
+reply = session([
+    {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+     "params": {"protocolVersion": "2025-06-18", "capabilities": {}}},
+    {"jsonrpc": "2.0", "method": "notifications/initialized"},
+    {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+], WORK)
+check("a notification is never answered, so the request after it is still the second reply",
+      len(reply) == 2 and reply[1].get("id") == 2, json.dumps(reply))
+initialized = reply[0].get("result") if reply else {}
+check("initialize echoes a protocol version the client offered",
+      isinstance(initialized, dict) and initialized.get("protocolVersion") == "2025-06-18",
+      str(reply[0] if reply else ""))
+check("...and advertises the tools capability the registry needs",
+      isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
+served = reply[1].get("result") if len(reply) > 1 else {}
+listed = served.get("tools") if isinstance(served, dict) else None
+check("tools/list answers the same six tools", isinstance(listed, list) and len(listed) == 6, str(served))
+
+reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
+                  "params": {"protocolVersion": "1999-01-01"}}], WORK)
+fallback = reply[0].get("result") if reply else {}
+check("an unknown protocol version gets ours rather than the client's",
+      isinstance(fallback, dict) and fallback.get("protocolVersion") == "2025-06-18", str(reply))
+
+# --------------------------------------------------------------------------- the error paths
+reply = session([
+    {"jsonrpc": "2.0", "id": 3, "method": "no/such/method"},
+    {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "no_such_tool"}},
+    {"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "bogus"}}},
+    {"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+     "params": {"name": "repo_context", "arguments": {}}},
+], WORK)
+check("an unsupported method is refused with -32601 instead of silence",
+      len(reply) > 0 and reply[0].get("error", {}).get("code") == -32601, json.dumps(reply[:1]))
+check("an unknown tool is a result with isError, not a dropped call",
+      len(reply) > 1 and reply[1].get("result", {}).get("isError") is True, json.dumps(reply[1:2]))
+check("a bad mode names the modes it accepts",
+      "must be resume" in json.dumps(reply[2:3]), json.dumps(reply[2:3]))
+check("a missing required argument is refused rather than run empty",
+      len(reply) > 3 and reply[3].get("result", {}).get("isError") is True
+      and "required" in json.dumps(reply[3:4]), json.dumps(reply[3:4]))
+
+completed = execute(["--root", str(WORK)], stdin="{not json\n")
+malformed = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
+check("a malformed line is answered with -32700 and a null id, so the stream stays in step",
+      len(malformed) == 1 and malformed[0].get("error", {}).get("code") == -32700
+      and malformed[0].get("id") is None, completed.stdout)
+
+completed = execute(["--call", "repo_context", "[]"])
+check("--call refuses arguments that are not an object", completed.returncode == 1, completed.stderr)
+
+# ---------------------------------------------------------------------- the result cap
+# A long answer must not spend the window it exists to protect: the head travels, the whole of
+# it lands under reports/mcp/, and the pointer says where. A ledger of many lines is the
+# cheapest way to produce one without the engine.
+capped = WORK / "capped"
+(capped / "reports").mkdir(parents=True, exist_ok=True)
+ledger = ["# Tools/preflight.ps1 - fixture", "# result<TAB>gate<TAB>first line"]
+ledger += [f"PASS\tgate {index:03} " + "x" * 40 + "\t" for index in range(400)]
+(capped / "reports" / "last_gate_summary.txt").write_text("\n".join(ledger) + "\n", encoding="utf-8")
+completed = execute(["--root", str(capped), "--call", "repo_gate_ledger", '{"limit": 200}'])
+check("a capped result says where the whole of it went",
+      "... truncated at" in completed.stdout and "reports/mcp/" in completed.stdout, completed.stdout[-300:])
+spilled = capped / "reports" / "mcp" / "repo_gate_ledger.log"
+check("...and the whole of it is on disk, gitignored with the rest of reports/",
+      spilled.is_file() and len(spilled.read_text(encoding="utf-8")) > len(completed.stdout),
+      str(spilled))
+
+# ------------------------------------------------------------------ the failing ledger line
+# The verdict list alone would hide the one line that explains a red gate, which is the whole
+# reason a session asks for the ledger instead of re-running the sweep.
+failing = WORK / "failing"
+(failing / "reports").mkdir(parents=True, exist_ok=True)
+(failing / "reports" / "last_gate_summary.txt").write_text(
+    "# fixture\nPASS\tCompile all scripts\t\nFAIL\tUnit tests (gdUnit4)\tCardTest.gd:42 expected 3\n",
+    encoding="utf-8",
+)
+completed = execute(["--root", str(failing), "--call", "repo_gate_ledger", "{}"])
+check("the ledger's failing line is printed under the verdicts",
+      "CardTest.gd:42 expected 3" in completed.stdout, completed.stdout)
+check("...and a FAIL makes the call an error result, so a caller cannot read it as green",
+      completed.returncode == 1, str(completed.returncode))
+
+# A missing ledger is an honest answer, not a crash and not a green one.
+completed = execute(["--root", str(WORK), "--call", "repo_gate_ledger", "{}"])
+check("no sweep yet is reported as such", "no gate sweep recorded" in completed.stdout, completed.stdout)
+
+# ------------------------------------------------------------------ the missing-repository path
+# Every handler shells out to a tool that wants `Docs/` or a git tree; a scratch root has
+# neither, and the answer still has to be a readable sentence rather than a traceback.
+completed = execute(["--root", str(WORK), "--call", "repo_context", '{"argument": "Core/Missing.gd"}'])
+check("a handler with nothing to read answers in words",
+      completed.returncode == 1 and "neither a symbol nor a path" in completed.stdout
+      and "Traceback" not in completed.stderr,
+      completed.stdout + completed.stderr)
+
+# An empty suite list is a real answer, and a caller must not read it as a tool that printed
+# nothing: a `.md` edit maps to no suite, and saying so is the answer.
+completed = execute(["--root", str(WORK), "--call", "repo_affected_tests", '{"paths": ["README.md"]}'])
+check("a diff no suite reaches says so instead of returning an empty result",
+      completed.returncode == 0 and "no suite reaches this diff" in completed.stdout, completed.stdout)
+
+# --------------------------------------------------------------------- summary
+failures = [entry for entry in results if not entry[1]]
+for name, ok, detail in results:
+    if not ok:
+        print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
+shutil.rmtree(WORK, ignore_errors=True)
+print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
+raise SystemExit(1 if failures else 0)

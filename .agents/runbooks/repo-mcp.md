@@ -1,0 +1,69 @@
+# Runbook — the repository MCP server
+
+`Tools/repo_mcp.py` serves this repository's own tools to a coding client over MCP (stdio), so a
+question that needed a shell command, a PowerShell start-up and a quoting rule becomes one call
+with a schema. It is a wrapper: every handler runs the script that owns the rule, so a fix to
+`Tools/context_pack.py` is a fix to the tool.
+
+## Why a hand-written server instead of an SDK
+
+Standard library only, like every other tool in `Tools/`. The MCP SDK would add an install step
+the gates do not run and a resumed session cannot count on, and the transport is small enough to
+own: newline-delimited JSON-RPC on stdin/stdout, `initialize` · `tools/list` · `tools/call` ·
+`ping`, and the three error envelopes (`-32700` malformed, `-32602` bad params, `-32601` unknown
+method). `Tools/repo_mcp_test.py` pins the framing against the failures that are otherwise
+invisible - a notification that gets answered, a stray print that desynchronises the stream.
+
+## Register it (VS Code Cline)
+
+Add the entry to Cline's MCP settings (`cline_mcp_settings.json`), replacing the paths with this
+checkout's own:
+
+```json
+{
+  "mcpServers": {
+    "repo": {
+      "command": "C:\\GodotProjects\\HololiveTheProphecy\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\GodotProjects\\HololiveTheProphecy\\Tools\\repo_mcp.py"],
+      "disabled": false,
+      "autoApprove": ["repo_context", "repo_refs", "repo_gate_ledger"]
+    }
+  }
+}
+```
+
+`autoApprove` is the cheap read-only three. `repo_quick_check` runs gates and `repo_session`
+writes `HANDOFF.md`, so both stay behind a click: a write that happens unasked is the one thing a
+session should have to mean.
+
+## The six calls
+
+| Tool | Answers | Wraps |
+| --- | --- | --- |
+| `repo_context` | what is this, and what breaks if I change it | `Tools/context_pack.py` |
+| `repo_refs` | who calls this symbol | `Tools/find_refs.py` |
+| `repo_affected_tests` | which suites this diff can break | `Tools/affected_tests.py` |
+| `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
+| `repo_session` | resume card · compaction keep-list · snapshot · append a fact | `Tools/session_context.ps1` |
+| `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
+
+A tool result is an error result when the command it wrapped failed, so a red gate cannot read as
+a green answer.
+
+## The cap is part of the contract
+
+A result longer than 6000 characters is written whole to `reports/mcp/<tool>.log` and only its
+head is returned, with the path in the pointer line. `reports/` is gitignored, so a capped
+answer never becomes a committed artifact, and the full text stays one read away. Without the
+cap, one verbose call spends the context the call exists to protect - the same reason
+`Tools/digest.ps1` exists for the shell.
+
+## Checking it by hand
+
+```powershell
+python Tools/repo_mcp.py --list-tools
+python Tools/repo_mcp.py --call repo_context '{"argument": "Core/GameUI.gd", "limit": 3}'
+```
+
+`--call` answers on stdout and exits 1 on an error result, which is how a schema is debugged
+without a client in the loop. `python Tools/repo_mcp_test.py` is the gate.

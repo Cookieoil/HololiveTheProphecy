@@ -222,6 +222,13 @@ jobs:
           # to. Its rules are pinned in both directions before its verdict is trusted.
           python3 Tools/audit_entropy_test.py
           python3 Tools/audit_entropy.py
+          # The MCP server is the only tool whose output no human reads first: a framing or
+          # notification mistake hangs the client instead of printing a wrong answer, so the
+          # protocol is driven over stdin/stdout exactly as a client does.
+          python3 Tools/repo_mcp_test.py
+          # A handoff is overwritten every session, so an archive that is not idempotent, or a
+          # recurrence count that misses a repeat, silently turns a rule-to-build into a retry.
+          python3 Tools/session_lessons_test.py
 
       # The Python tooling is a gate suite in its own right - every script whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a

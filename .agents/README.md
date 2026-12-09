@@ -27,6 +27,8 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
 | check a compaction summary against the tree before trusting it | `python Tools/verify_summary.py --summary <file>` |
 | re-orient in six lines after a compaction | `pwsh -File Tools/session_context.ps1 -Resume` |
+| ask those questions as MCP calls instead of shell commands | [`runbooks/repo-mcp.md`](runbooks/repo-mcp.md) (`python Tools/repo_mcp.py`) |
+| see which dead ends and decisions keep coming back | `python Tools/session_lessons.py --report` |
 | ask where the sweep's time and failures actually go | `python Tools/gate_stats.py` (`reports/gate_history.jsonl`) |
 | keep a plan wider than one session, with its open boxes | [`templates/feature_checklist.md`](templates/feature_checklist.md) (`PLAN.md`, read with the handoff) |
 | land a green branch as a pull request, with the proof pasted | [`../.cline/workflows/ship.md`](../.cline/workflows/ship.md) |

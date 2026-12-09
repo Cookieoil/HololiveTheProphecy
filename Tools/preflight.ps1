@@ -537,7 +537,17 @@ else {
         # The context budget makes an invisible cost visible, so its caps are asserted against the
         # anti-slop lint rather than against a literal: a drifted cap would report `ok` over a
         # steering file the gate already refuses, and a missing document must not read as free.
-        @{ Name = 'Context budget'; Script = 'Tools/context_budget_test.py' }
+        @{ Name = 'Context budget'; Script = 'Tools/context_budget_test.py' },
+        # The MCP server is the one tool whose output no human reads first: a framing or
+        # notification mistake makes the client hang instead of printing a wrong answer, and the
+        # result cap is what keeps one tool call from spending the window it exists to protect.
+        # The protocol cases drive the real process over stdin/stdout, the way a client does.
+        @{ Name = 'Repository MCP server'; Script = 'Tools/repo_mcp_test.py' },
+        # The handoff is overwritten every session, so these two properties are the whole of what
+        # stands between a lesson and oblivion: an archive that is idempotent (a duplicate row
+        # turns "this keeps happening" into noise) and a count that treats the same approach
+        # failing twice as recurrence, because a repeat is where a rule gets built.
+        @{ Name = 'Session lessons'; Script = 'Tools/session_lessons_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)

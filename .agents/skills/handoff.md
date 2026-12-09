@@ -17,6 +17,10 @@ tree and the last five commits.
 3. Do not mark anything "done" you have not seen pass. A green claim with no command behind it
    is the exact failure this artifact exists to prevent.
 4. Overwrite the file. History belongs in git, not in a note that grows a screen at a time.
+   Before the overwrite, keep the half that will not survive it: `python Tools/session_lessons.py
+   --archive` copies **Dead ends** and **Decisions** into `reports/session_lessons.jsonl`, and
+   `--report` ranks them by approach so a rule that keeps failing is a count rather than a memory
+   (`.agents/skills/retro.md`).
 
 ## Resume from the handoff (start of a session)
 
