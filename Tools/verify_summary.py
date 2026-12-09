@@ -39,8 +39,12 @@ into the conversation and not onto disk: `--clipboard` reads the summary back ou
 clipboard, and `--copy` puts the addendum there so the paste into the summary is one keystroke
 rather than a drag over a block that a stray heading can truncate. PowerShell 7 is the Windows
 path this checkout runs; `pbpaste`/`pbcopy` cover macOS and wl-clipboard/xclip cover Linux, so the
-same command works in CI. When no program answers, `--copy` says so and leaves the printed block
-as the by-hand fallback - the check never passes because a copy silently did nothing.
+same command works in CI. The transport is always bytes, never console text: `pwsh`'s stdout and
+stdin are decoded and encoded with the machine's ANSI page (`cp1252` on an English Windows), which
+turns an em-dash into `-`, CJK into `?`, and raises outright on the write, so the Windows row moves
+the clipboard as base64 while the POSIX programs hand over raw UTF-8 bytes. When no program
+answers, `--copy` says so and leaves the printed block as the by-hand fallback - the check never
+passes because a copy silently did nothing.
 
 Exit codes: 0 all four probes passed, 1 a probe failed, 2 no summary or no git answer.
 """
@@ -48,6 +52,8 @@ Exit codes: 0 all four probes passed, 1 a probe failed, 2 no summary or no git a
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import json
 import pathlib
 import re
@@ -84,17 +90,32 @@ MISSING_SHOWN = 8
 # with a heading on it. The block then says so instead of pretending one paste will fix it.
 ADDENDUM_LIMIT = 40
 # The clipboard is where `/smol`'s summary actually lives - the conversation, not a file - so the
-# round trip is copy-out then check-in. One table per platform, because the program that answers is
-# the one difference between the Windows checkout, CI, and a laptop on macOS.
+# round trip is copy-out then check-in. One row per platform, because the program that answers is
+# the one difference between the Windows checkout, CI, and a laptop on macOS; the second field is
+# how that program's bytes are carried, and `base64` is the Windows row because `pwsh` pipes text
+# through the console codepage (an em-dash came back as `-`, CJK as `?`, and the write raised).
+# `Get-Clipboard -Raw` prints nothing for an empty clipboard and the writer exits non-zero on empty
+# stdin, so neither half can report a copy that holds no text.
+WINDOWS_READ = (
+    "$t = Get-Clipboard -Raw; if ($null -eq $t) { $t = '' };"
+    " [Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)))"
+)
+WINDOWS_WRITE = (
+    "$b = [Console]::In.ReadToEnd().Trim(); if (-not $b) { exit 1 };"
+    " Set-Clipboard -Value ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b)))"
+)
 CLIPBOARD_READERS = {
-    "win": (["pwsh", "-NoProfile", "-NonInteractive", "-Command", "Get-Clipboard -Raw"],),
-    "darwin": (["pbpaste"],),
-    "posix": (["wl-paste", "--no-newline"], ["xclip", "-selection", "clipboard", "-o"]),
+    "win": ((["pwsh", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_READ], "base64"),),
+    "darwin": ((["pbpaste"], "utf-8"),),
+    "posix": (
+        (["wl-paste", "--no-newline"], "utf-8"),
+        (["xclip", "-selection", "clipboard", "-o"], "utf-8"),
+    ),
 }
 CLIPBOARD_WRITERS = {
-    "win": (["pwsh", "-NoProfile", "-NonInteractive", "-Command", "$input | Set-Clipboard"],),
-    "darwin": (["pbcopy"],),
-    "posix": (["wl-copy"], ["xclip", "-selection", "clipboard"]),
+    "win": ((["pwsh", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_WRITE], "base64"),),
+    "darwin": ((["pbcopy"], "utf-8"),),
+    "posix": ((["wl-copy"], "utf-8"), (["xclip", "-selection", "clipboard"], "utf-8")),
 }
 
 
@@ -105,24 +126,44 @@ def platform_key() -> str:
     return "darwin" if sys.platform == "darwin" else "posix"
 
 
+def decode_clipboard(payload: bytes, codec: str) -> str:
+    """A reader's stdout as text: base64-unwrapped when the row says so, then UTF-8 either way.
+
+    `errors="replace"` rather than an exception: a clipboard holding bytes that are not UTF-8 is
+    an unreadable summary, which the probes then report, and never a crash mid-check.
+    """
+    if codec == "base64":
+        try:
+            payload = base64.b64decode(payload, validate=False)
+        except (binascii.Error, ValueError):
+            return ""
+    return payload.decode("utf-8", "replace")
+
+
+def encode_clipboard(text: str, codec: str) -> bytes:
+    """The bytes a writer's stdin takes for `text` - base64 on the console-codepage platform."""
+    raw = text.encode("utf-8")
+    return base64.b64encode(raw) if codec == "base64" else raw
+
+
 def read_clipboard() -> str:
     """The clipboard text, or `""` when no program answered - which is the same as an empty one."""
-    for command in CLIPBOARD_READERS[platform_key()]:
+    for command, codec in CLIPBOARD_READERS[platform_key()]:
         try:
-            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            result = subprocess.run(command, capture_output=True, check=False)
         except OSError:
             continue
         if result.returncode == 0:
-            return result.stdout
+            return decode_clipboard(result.stdout, codec)
     return ""
 
 
 def write_clipboard(text: str) -> bool:
     """True when a program took the text; False when none is installed, so the caller can say so."""
-    for command in CLIPBOARD_WRITERS[platform_key()]:
+    for command, codec in CLIPBOARD_WRITERS[platform_key()]:
         try:
             result = subprocess.run(
-                command, input=text, capture_output=True, text=True, check=False
+                command, input=encode_clipboard(text, codec), capture_output=True, check=False
             )
         except OSError:
             continue
@@ -379,18 +420,21 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Verify a compaction summary against the gate ledger and the working tree.",
     )
-    parser.add_argument("--summary", default="-", help="the summary file, or `-` for stdin")
+    source_group = parser.add_mutually_exclusive_group()
+    # One source per run: a summary passed twice over (a file and a clipboard) would silently judge
+    # the clipboard while the reader believes the file was checked, so argparse refuses both.
+    source_group.add_argument("--summary", default="-", help="the summary file, or `-` for stdin")
+    source_group.add_argument(
+        "--clipboard",
+        action="store_true",
+        help="read the summary from the OS clipboard (where `/smol` and auto-compaction write it)",
+    )
     parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
     parser.add_argument("--json", action="store_true", help="machine-readable verdicts")
     parser.add_argument(
         "--patch",
         action="store_true",
         help="print the missing lines as one addendum block to paste into the summary",
-    )
-    parser.add_argument(
-        "--clipboard",
-        action="store_true",
-        help="read the summary from the OS clipboard (where `/smol` and auto-compaction write it)",
     )
     parser.add_argument(
         "--copy",

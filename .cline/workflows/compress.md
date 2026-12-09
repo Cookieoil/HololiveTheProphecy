@@ -60,6 +60,7 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    and `HANDOFF.md`) were on disk the whole time. On a `REDO`, add `--copy`: it puts a single
    **Missing evidence addendum** block on the clipboard, ready to paste at the top of the summary,
    and the re-run is one paste instead of a second `/smol` over a transcript that is already gone.
-   Without a file to paste from, `--summary` and `--patch` still print the block by hand. Artifact
+   Without a file to paste into, `--summary` and `--patch` still read the summary from disk and
+   print the block by hand. Artifact
    recall is the one summaries fail most, which is why the trail is derived from `git status`
    rather than from the note.

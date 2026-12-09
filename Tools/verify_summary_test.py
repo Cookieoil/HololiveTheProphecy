@@ -29,6 +29,7 @@ sweep and git write, and the CLI's three exit codes are pinned end to end.
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import importlib.util
 import io
@@ -328,15 +329,19 @@ check("--json carries the addendum when asked", '"addendum"' in out and "Missing
 # The clipboard is the one source a headless run cannot own, so the program is stubbed: the question
 # is whether the tool asks the right platform program, and whether a copy that never happened can
 # still read as a pass. Both answers are about control flow, not about this machine's clipboard.
-def stub_runner(answers: dict[str, tuple[int, str]]):
-    """A `subprocess.run` stand-in: the program's name decides the answer; a missing tool raises."""
+def stub_runner(answers: dict[str, tuple[int, bytes]]):
+    """A `subprocess.run` stand-in: the program's name decides the answer; a missing tool raises.
+
+    The answer is bytes, because the tool's transport is bytes: a stub handing back decoded text
+    would hide exactly the codepage defect the Windows row exists to avoid.
+    """
 
     def run(command, **_kwargs):
         answer = answers.get(command[0])
         if answer is None:
             raise FileNotFoundError(command[0])
-        code, text = answer
-        return subprocess.CompletedProcess(command, code, text, "")
+        code, payload = answer
+        return subprocess.CompletedProcess(command, code, payload, b"")
 
     return run
 
@@ -353,35 +358,73 @@ def swap_run(replacement, body):
 
 readers = verify_summary.CLIPBOARD_READERS[verify_summary.platform_key()]
 writers = verify_summary.CLIPBOARD_WRITERS[verify_summary.platform_key()]
+reader_program, reader_codec = readers[0][0][0], readers[0][1]
+writer_program, writer_codec = writers[0][0][0], writers[0][1]
 
-got = swap_run(stub_runner({readers[0][0]: (0, "clip text")}), verify_summary.read_clipboard)
+# The non-ASCII case is the point of a byte transport: this machine's console page is cp1252, so a
+# text-mode round trip returned `-` for an em-dash, `???` for CJK, and raised on the write. `—` is
+# not decoration - `HANDOFF.md` and these workflows are written with it.
+NON_ASCII = "em — dash, 日本語, 100% [Value]"
+
+
+def clipboard_payload(text: str, codec: str) -> bytes:
+    """What the platform program prints for `text`, in that row's own transport."""
+    return base64.b64encode(text.encode("utf-8")) if codec == "base64" else text.encode("utf-8")
+
+
+got = swap_run(
+    stub_runner({reader_program: (0, clipboard_payload("clip text", reader_codec))}),
+    verify_summary.read_clipboard,
+)
 check("read_clipboard asks this platform's own program and returns what it printed",
       got == "clip text", repr(got))
 
-got = swap_run(stub_runner({readers[0][0]: (1, "")}), verify_summary.read_clipboard)
+got = swap_run(
+    stub_runner({reader_program: (0, clipboard_payload(NON_ASCII, reader_codec))}),
+    verify_summary.read_clipboard,
+)
+check("...including the em-dash and CJK a summary written in another codepage carries",
+      got == NON_ASCII, repr(got))
+
+got = swap_run(stub_runner({reader_program: (1, b"")}), verify_summary.read_clipboard)
 check("a program that fails is an empty clipboard, never a pass over nothing", got == "", repr(got))
 
 got = swap_run(stub_runner({}), verify_summary.read_clipboard)
 check("no installed clipboard program reads as empty instead of crashing the check", got == "", repr(got))
 
+unreadable = b"not base64 at all" if reader_codec == "base64" else b"\xff\xfe broken"
+got = swap_run(stub_runner({reader_program: (0, unreadable)}), verify_summary.read_clipboard)
+check("bytes that are neither the transport nor UTF-8 read as empty, never as a crash mid-check",
+      got == "", repr(got))
+
 check("write_clipboard reports False when no program answered, so the caller can say so",
       swap_run(stub_runner({}), lambda: verify_summary.write_clipboard("x")) is False, "reported a copy")
 
 check("...and a writer that exits non-zero is not a copy either",
-      swap_run(stub_runner({writers[0][0]: (1, "")}), lambda: verify_summary.write_clipboard("x"))
+      swap_run(stub_runner({writer_program: (1, b"")}), lambda: verify_summary.write_clipboard("x"))
       is False, "reported a copy")
 
-handed: list[str] = []
+handed: list[bytes] = []
 
 
 def capture_stdin(command, **kwargs):
-    handed.append(kwargs.get("input", ""))
-    return subprocess.CompletedProcess(command, 0, "", "")
+    handed.append(kwargs.get("input", b""))
+    return subprocess.CompletedProcess(command, 0, b"", b"")
 
 
-wrote = swap_run(capture_stdin, lambda: verify_summary.write_clipboard("hello"))
+wrote = swap_run(capture_stdin, lambda: verify_summary.write_clipboard(NON_ASCII))
 check("write_clipboard hands the text to the program's stdin",
-      wrote is True and handed == ["hello"], f"{wrote} {handed}")
+      wrote is True and len(handed) == 1, f"{wrote} {handed}")
+rebuilt = (
+    base64.b64decode(handed[0]).decode("utf-8")
+    if writer_codec == "base64"
+    else handed[0].decode("utf-8")
+)
+check("...as UTF-8 the far side can rebuild, so a non-ASCII addendum survives the copy",
+      rebuilt == NON_ASCII, repr(handed))
+check("...and the Windows row puts pure ASCII on the wire, so no codepage can touch it",
+      verify_summary.encode_clipboard(NON_ASCII, "base64").isascii(),
+      repr(verify_summary.encode_clipboard(NON_ASCII, "base64")))
 
 # The `/smol` loop without a file: the summary is read back out of the clipboard, and the addendum
 # goes back into it, so neither half needs a scratch file the next turn has to find.
@@ -407,6 +450,17 @@ check("an empty clipboard is exit 2, so a copy that never happened cannot read a
       code == 2, str(code))
 check("...naming the clipboard as the source it could not read",
       "no summary text from the clipboard" in err, err)
+
+# Two sources in one call would judge whichever the tool happened to read while the reader believed
+# the other was checked, so argparse refuses the pair instead of silently picking a winner.
+try:
+    with contextlib.redirect_stderr(io.StringIO()):
+        verify_summary.main(["--clipboard", "--summary", "x.md", "--root", str(tree)])
+    ambiguous = False
+except SystemExit as exit_code:
+    ambiguous = exit_code.code == 2
+check("--clipboard and --summary are refused together, so the checked source is never ambiguous",
+      ambiguous, str(ambiguous))
 
 captured: list[str] = []
 
