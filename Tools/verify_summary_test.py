@@ -324,6 +324,138 @@ check("...so the block only appears when there is something to patch in",
 code, out, _err = run_cli(patched, "--summary", str(WORK / "dropped.md"), "--json", "--patch")
 check("--json carries the addendum when asked", '"addendum"' in out and "Missing evidence addendum" in out, out)
 
+# ------------------------------------------------------------- the clipboard round trip
+# The clipboard is the one source a headless run cannot own, so the program is stubbed: the question
+# is whether the tool asks the right platform program, and whether a copy that never happened can
+# still read as a pass. Both answers are about control flow, not about this machine's clipboard.
+def stub_runner(answers: dict[str, tuple[int, str]]):
+    """A `subprocess.run` stand-in: the program's name decides the answer; a missing tool raises."""
+
+    def run(command, **_kwargs):
+        answer = answers.get(command[0])
+        if answer is None:
+            raise FileNotFoundError(command[0])
+        code, text = answer
+        return subprocess.CompletedProcess(command, code, text, "")
+
+    return run
+
+
+def swap_run(replacement, body):
+    """Run `body` with the module's process runner replaced, restoring the real one afterwards."""
+    original = verify_summary.subprocess.run
+    verify_summary.subprocess.run = replacement
+    try:
+        return body()
+    finally:
+        verify_summary.subprocess.run = original
+
+
+readers = verify_summary.CLIPBOARD_READERS[verify_summary.platform_key()]
+writers = verify_summary.CLIPBOARD_WRITERS[verify_summary.platform_key()]
+
+got = swap_run(stub_runner({readers[0][0]: (0, "clip text")}), verify_summary.read_clipboard)
+check("read_clipboard asks this platform's own program and returns what it printed",
+      got == "clip text", repr(got))
+
+got = swap_run(stub_runner({readers[0][0]: (1, "")}), verify_summary.read_clipboard)
+check("a program that fails is an empty clipboard, never a pass over nothing", got == "", repr(got))
+
+got = swap_run(stub_runner({}), verify_summary.read_clipboard)
+check("no installed clipboard program reads as empty instead of crashing the check", got == "", repr(got))
+
+check("write_clipboard reports False when no program answered, so the caller can say so",
+      swap_run(stub_runner({}), lambda: verify_summary.write_clipboard("x")) is False, "reported a copy")
+
+check("...and a writer that exits non-zero is not a copy either",
+      swap_run(stub_runner({writers[0][0]: (1, "")}), lambda: verify_summary.write_clipboard("x"))
+      is False, "reported a copy")
+
+handed: list[str] = []
+
+
+def capture_stdin(command, **kwargs):
+    handed.append(kwargs.get("input", ""))
+    return subprocess.CompletedProcess(command, 0, "", "")
+
+
+wrote = swap_run(capture_stdin, lambda: verify_summary.write_clipboard("hello"))
+check("write_clipboard hands the text to the program's stdin",
+      wrote is True and handed == ["hello"], f"{wrote} {handed}")
+
+# The `/smol` loop without a file: the summary is read back out of the clipboard, and the addendum
+# goes back into it, so neither half needs a scratch file the next turn has to find.
+original_read = verify_summary.read_clipboard
+verify_summary.read_clipboard = lambda: (
+    "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n"
+)
+try:
+    code, out, err = run_cli(tree, "--clipboard")
+finally:
+    verify_summary.read_clipboard = original_read
+check("--clipboard verifies the summary /smol left on the clipboard, with no file to name", code == 0, out + err)
+check("...and prints the clipboard as the source, so the verdict says what was judged",
+      "verify_summary: clipboard" in out, out)
+
+original_read = verify_summary.read_clipboard
+verify_summary.read_clipboard = lambda: "   \n"
+try:
+    code, _out, err = run_cli(tree, "--clipboard")
+finally:
+    verify_summary.read_clipboard = original_read
+check("an empty clipboard is exit 2, so a copy that never happened cannot read as a pass",
+      code == 2, str(code))
+check("...naming the clipboard as the source it could not read",
+      "no summary text from the clipboard" in err, err)
+
+captured: list[str] = []
+
+
+def capture_copy(text: str) -> bool:
+    captured.append(text)
+    return True
+
+
+def with_writer(writer, body):
+    """Run `body` with `write_clipboard` replaced, restoring the real one afterwards."""
+    original = verify_summary.write_clipboard
+    verify_summary.write_clipboard = writer
+    try:
+        return body()
+    finally:
+        verify_summary.write_clipboard = original
+
+
+code, out, _err = with_writer(
+    capture_copy, lambda: run_cli(patched, "--summary", str(WORK / "dropped.md"), "--copy")
+)
+check("--copy puts the addendum on the clipboard, so the paste is one keystroke",
+      bool(captured) and "## Missing evidence addendum" in captured[0], str(captured[:1]))
+check("...and still exits 1, because the pasted summary is what has to be re-checked", code == 1, str(code))
+check("...telling the reader that the paste is the next step", "on the clipboard" in out, out)
+
+captured.clear()
+code, out, _err = with_writer(
+    capture_copy, lambda: run_cli(patched, "--summary", str(WORK / "kept.md"), "--copy")
+)
+check("a KEPT summary has nothing to copy, and says that instead of inventing a failure",
+      code == 0 and captured == [] and "nothing to copy" in out, out)
+
+code, out, _err = with_writer(
+    lambda _text: False,
+    lambda: run_cli(patched, "--summary", str(WORK / "dropped.md"), "--copy"),
+)
+check("a copy no program took says so and leaves the printed block as the by-hand fallback",
+      code == 1 and "no clipboard program answered" in out and "## Missing evidence addendum" in out,
+      out)
+
+code, out, _err = with_writer(
+    capture_copy, lambda: run_cli(patched, "--summary", str(WORK / "dropped.md"), "--json", "--copy")
+)
+check("--json --copy reports the copy, so a caller can tell a paste from a failure",
+      '"copied": true' in out, out)
+
+
 # The addendum is pasted back in and re-checked, so it has to be complete. A block cut at the
 # display cap reports the same miss forever, which teaches the reader the tool cannot be trusted -
 # exactly the habit the check exists to prevent.

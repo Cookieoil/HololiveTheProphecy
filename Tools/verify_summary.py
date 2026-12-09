@@ -5,6 +5,7 @@
     # ... paste /smol's summary into reports/last_summary.md ...
     python Tools/verify_summary.py --summary reports/last_summary.md
     python Tools/verify_summary.py --summary reports/last_summary.md --patch
+    python Tools/verify_summary.py --clipboard --copy
     Get-Content reports/last_summary.md | python Tools/verify_summary.py --json
 
 Why this exists: `.cline/workflows/compress.md` step 5 tells the agent to read four answers back
@@ -32,6 +33,14 @@ one edit rather than a second `/smol` run over a transcript that is already gone
 complete by construction - the pasted lines are the evidence the probe then looks for, so a
 truncated block would re-report the same miss forever. Past 40 missing lines it says the summary
 lost too much to patch instead, because a block that long is the transcript again.
+
+`--clipboard` / `--copy` close the same loop without a file, because `/smol` writes its summary
+into the conversation and not onto disk: `--clipboard` reads the summary back out of the OS
+clipboard, and `--copy` puts the addendum there so the paste into the summary is one keystroke
+rather than a drag over a block that a stray heading can truncate. PowerShell 7 is the Windows
+path this checkout runs; `pbpaste`/`pbcopy` cover macOS and wl-clipboard/xclip cover Linux, so the
+same command works in CI. When no program answers, `--copy` says so and leaves the printed block
+as the by-hand fallback - the check never passes because a copy silently did nothing.
 
 Exit codes: 0 all four probes passed, 1 a probe failed, 2 no summary or no git answer.
 """
@@ -74,6 +83,52 @@ MISSING_SHOWN = 8
 # Past this, the summary lost far more than a line or two, and an addendum that long is a transcript
 # with a heading on it. The block then says so instead of pretending one paste will fix it.
 ADDENDUM_LIMIT = 40
+# The clipboard is where `/smol`'s summary actually lives - the conversation, not a file - so the
+# round trip is copy-out then check-in. One table per platform, because the program that answers is
+# the one difference between the Windows checkout, CI, and a laptop on macOS.
+CLIPBOARD_READERS = {
+    "win": (["pwsh", "-NoProfile", "-NonInteractive", "-Command", "Get-Clipboard -Raw"],),
+    "darwin": (["pbpaste"],),
+    "posix": (["wl-paste", "--no-newline"], ["xclip", "-selection", "clipboard", "-o"]),
+}
+CLIPBOARD_WRITERS = {
+    "win": (["pwsh", "-NoProfile", "-NonInteractive", "-Command", "$input | Set-Clipboard"],),
+    "darwin": (["pbcopy"],),
+    "posix": (["wl-copy"], ["xclip", "-selection", "clipboard"]),
+}
+
+
+def platform_key() -> str:
+    """The clipboard row this platform reads: Windows, macOS, or the POSIX pair."""
+    if sys.platform.startswith("win"):
+        return "win"
+    return "darwin" if sys.platform == "darwin" else "posix"
+
+
+def read_clipboard() -> str:
+    """The clipboard text, or `""` when no program answered - which is the same as an empty one."""
+    for command in CLIPBOARD_READERS[platform_key()]:
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+        except OSError:
+            continue
+        if result.returncode == 0:
+            return result.stdout
+    return ""
+
+
+def write_clipboard(text: str) -> bool:
+    """True when a program took the text; False when none is installed, so the caller can say so."""
+    for command in CLIPBOARD_WRITERS[platform_key()]:
+        try:
+            result = subprocess.run(
+                command, input=text, capture_output=True, text=True, check=False
+            )
+        except OSError:
+            continue
+        if result.returncode == 0:
+            return True
+    return False
 
 
 def read_summary(source: str) -> str:
@@ -332,6 +387,16 @@ def main(argv: list[str]) -> int:
         action="store_true",
         help="print the missing lines as one addendum block to paste into the summary",
     )
+    parser.add_argument(
+        "--clipboard",
+        action="store_true",
+        help="read the summary from the OS clipboard (where `/smol` and auto-compaction write it)",
+    )
+    parser.add_argument(
+        "--copy",
+        action="store_true",
+        help="put the addendum on the clipboard, so the paste into the summary is one keystroke",
+    )
     arguments = parser.parse_args(argv)
 
     root = (
@@ -339,9 +404,10 @@ def main(argv: list[str]) -> int:
         if arguments.root
         else pathlib.Path(__file__).resolve().parent.parent
     )
-    summary = read_summary(arguments.summary)
+    summary = read_clipboard() if arguments.clipboard else read_summary(arguments.summary)
     if not summary.strip():
-        print(f"verify_summary.py: no summary text from `{arguments.summary}`.", file=sys.stderr)
+        source = "the clipboard" if arguments.clipboard else f"`{arguments.summary}`"
+        print(f"verify_summary.py: no summary text from {source}.", file=sys.stderr)
         return 2
 
     changed = read_changed(root)
@@ -366,19 +432,31 @@ def main(argv: list[str]) -> int:
         for name in PROBES
     ]
     passed = all(results[name][0] for name in PROBES)
-    addendum = build_addendum([line for name in PROBES for line in results[name][2]]) if arguments.patch else []
+    addendum = (
+        build_addendum([line for name in PROBES for line in results[name][2]])
+        if arguments.patch or arguments.copy
+        else []
+    )
+    # `None` means there was nothing to copy: a KEPT summary needs no paste, and reporting that as
+    # a failed copy would train the reader to ignore the one message that matters.
+    copied: bool | None = None
+    if arguments.copy:
+        copied = write_clipboard("\n".join(addendum) + "\n") if addendum else None
+    source = "clipboard" if arguments.clipboard else arguments.summary
 
     if arguments.json:
         payload: dict[str, object] = {
-            "summary": arguments.summary,
+            "summary": source,
             "passed": passed,
             "probes": verdicts,
         }
-        if arguments.patch:
+        if arguments.patch or arguments.copy:
             payload["addendum"] = addendum
+        if arguments.copy:
+            payload["copied"] = copied
         print(json.dumps(payload, indent=2))
     else:
-        print(f"verify_summary: {arguments.summary} ({len(summary)} chars)")
+        print(f"verify_summary: {source} ({len(summary)} chars)")
         for verdict in verdicts:
             print(f"{verdict['status']:<4} {verdict['probe']:<13} {verdict['detail']}")
             # The console stays a verdict; `--patch` is what carries the complete list.
@@ -397,6 +475,12 @@ def main(argv: list[str]) -> int:
                 # KEPT without a second `/smol` over a transcript that is already gone.
                 for line in addendum:
                     print(line)
+        if arguments.copy and addendum and copied:
+            print("COPY: the addendum is on the clipboard - paste it into the summary, then re-run this check.")
+        elif arguments.copy and addendum:
+            print("COPY: no clipboard program answered - paste the block above by hand, it is complete.")
+        elif arguments.copy:
+            print("COPY: nothing to copy - every probe passed, so the summary is already complete.")
 
     return 0 if passed else 1
 

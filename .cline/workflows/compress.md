@@ -51,12 +51,15 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    error message appears character for character), **Artifact** (every file the tree touched is
    named, not just the `.gd` half of the work), **Continuation** (the next action is a file plus
    an edit, not a paragraph of intent) and **Preservation** (every **Decisions** and **Dead ends**
-   bullet survives — a lost dead end is the next turn retrying it). Paste the summary into a file —
-   `reports/last_summary.md` is gitignored — and let the tool make that comparison instead of
-   reading it over: `python Tools/verify_summary.py --summary reports/last_summary.md`. It answers
-   `KEPT` or `REDO` and names each missing path, gate or dropped bullet, because the three facts it
-   checks against (`reports/last_gate_summary.txt`, `git status` and `HANDOFF.md`) were on disk the
-   whole time. On a `REDO`, add `--patch` to print a single **Missing evidence addendum** block:
-   paste it into the summary at the top and re-run the check, which is one edit instead of a second
-   `/smol` over a transcript that is already gone. Artifact recall is the one summaries fail most,
-   which is why the trail is derived from `git status` rather than from the note.
+   bullet survives — a lost dead end is the next turn retrying it). The summary is in the
+   conversation, not on disk, so the check reads it straight back out of the clipboard:
+   `python Tools/verify_summary.py --clipboard` (the `Session: Verify /smol summary from clipboard`
+   editor task in `.vscode/tasks.json` - where a checkout has it - is that command with the
+   snapshot first). It answers `KEPT` or `REDO` and names each missing path, gate or dropped
+   bullet, because the three facts it checks against (`reports/last_gate_summary.txt`, `git status`
+   and `HANDOFF.md`) were on disk the whole time. On a `REDO`, add `--copy`: it puts a single
+   **Missing evidence addendum** block on the clipboard, ready to paste at the top of the summary,
+   and the re-run is one paste instead of a second `/smol` over a transcript that is already gone.
+   Without a file to paste from, `--summary` and `--patch` still print the block by hand. Artifact
+   recall is the one summaries fail most, which is why the trail is derived from `git status`
+   rather than from the note.
