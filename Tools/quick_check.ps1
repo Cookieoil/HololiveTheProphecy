@@ -117,8 +117,10 @@ if ($Changed -and $Files.Count -eq 0) {
 # -Fix cannot repair is still reported by the lint below, which stays the verdict.
 if ($Fix) {
     $ruff = Get-Command ruff -ErrorAction SilentlyContinue
-    if (-not $python -or -not $ruff) {
-        Write-Host 'SKIPPED: -Fix needs python and ruff on PATH' -ForegroundColor Yellow
+    # `ruff` is its own executable, not a python entry point, so python being absent says nothing
+    # about whether the fixer can run.
+    if (-not $ruff) {
+        Write-Host 'SKIPPED: -Fix needs ruff on PATH' -ForegroundColor Yellow
     }
     else {
         & $ruff.Source 'check' '--fix' '--config' 'Tools/ruff.toml' 'Tools/'

@@ -67,7 +67,7 @@ file to certify the sweep is newer than every change.
 
 The full sweep is the commit gate; the inner loop is cheaper on purpose. `pwsh -File
 Tools/quick_check.ps1` is the one-edit check (anti-slop + architecture + doc links, about a second;
-`-Files <paths>` scopes it, `-Compile` adds gates 2, `-Index` adds gate 3, `-Fix` runs the one
+`-Files <paths>` scopes it, `-Compile` adds gate 2, `-Index` adds gate 3, `-Fix` runs the one
 deterministic fixer first). `pwsh -File Tools/preflight.ps1 -Fast -Summary` is the wider loop. A
 large diff, log or query result goes through `Tools/digest.ps1` (or `Tools/diff_summary.py` for a
 diff) so its full length never lands in the context window; both leave the whole log on disk and

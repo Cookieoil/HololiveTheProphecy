@@ -111,6 +111,20 @@ check("a binary row is zero rather than an exception", counts.get("Scenes/logo.p
 check("a row that names no path is dropped instead of becoming an entry", "" not in counts, str(counts))
 check("a count that is not a number is zero, never a crash", diff_summary._int("x") == 0, "")
 
+# A rename under `-z` is `A\tB\t\0old\0new\0`: the empty path field is what the parseable form costs,
+# and reading it as a row without a path would have reported the rename as +0 -0.
+renamed_counts = diff_summary.parse_numstat("10\t2\t\0Core/Old.gd\0Core/New.gd\0?? x\0")
+check("a rename's counts land on the path that exists now",
+      renamed_counts.get("Core/New.gd") == (10, 2), str(renamed_counts))
+check("...and not on the path git no longer has",
+      "Core/Old.gd" not in renamed_counts and "?? x" not in renamed_counts, str(renamed_counts))
+
+# A file staged and then edited again has two sides, and `dict.update` used to keep only the second -
+# the change a reader is about to commit would have read smaller than it is.
+merged = diff_summary.merge_counts({"a.py": (4, 1)}, {"a.py": (2, 3), "b.py": (1, 0)})
+check("both sides of a twice-edited file add up", merged.get("a.py") == (6, 4), str(merged))
+check("...and a file only one side knows survives untouched", merged.get("b.py") == (1, 0), str(merged))
+
 # ------------------------------------------------------------------ the symbol labels
 INDEX_TEXT = (
     "#name\tkind\tlocation\tdetail\n"
@@ -134,6 +148,8 @@ check("the same declaration is named once however many of its lines moved",
       diff_summary.symbols_for("Core/Card.gd", [12, 13, 14], index) == ["func play"], "")
 check("a line between declarations is attributed to none rather than to the nearest one",
       diff_summary.symbols_for("Core/Card.gd", [25], index) == [], "")
+check("a path the index does not hold has no labels",
+      diff_summary.symbols_for("Core/Other.gd", [1], index) == [], "")
 
 
 # ------------------------------------------------------------- the changed-line ranges
@@ -159,6 +175,38 @@ stage(TREE)
 check("...and moves to the staged side once it is added",
       diff_summary.changed_lines(TREE, "Core/Card.gd", True) == [12],
       str(diff_summary.changed_lines(TREE, "Core/Card.gd", True)))
+
+
+def numbered(count: int, overrides: dict[int, str]) -> str:
+    """`count` lines numbered from 1, with the given lines replaced - a file a case can edit twice."""
+    return "".join(f"{overrides.get(number, f'line {number}')}\n" for number in range(1, count + 1))
+
+
+# A file edited before *and* after staging is `Both`, and both sides are the change: the counts add
+# up, and the symbols come from each edit rather than only from the one that was staged first.
+both = git_repo("both-sides", {"Docs/symbols.tsv": INDEX_TEXT, "Core/Card.gd": numbered(30, {})})
+(both / "Core" / "Card.gd").write_text(numbered(30, {8: "staged edit"}), encoding="utf-8")
+stage(both)
+(both / "Core" / "Card.gd").write_text(numbered(30, {8: "staged edit", 28: "worktree edit"}),
+                                       encoding="utf-8")
+code, out, err = run_cli(both)
+check("a twice-edited file reports both sides' counts, not just the last one",
+      "+2 -2" in out, out + err)
+check("...and names the declaration each side touched", "var score" in out and "func helper" in out, out)
+code, out, _err = run_cli(both, "--staged")
+check("--staged answers with the index's counts alone", "+1 -1" in out, out)
+check("...and with the symbol that edit touched", "var score" in out and "func helper" not in out, out)
+
+# A rename is one entry under the name that exists now, carrying the lines it changed - the empty
+# path field in `--numstat -z` used to hide it behind `+0 -0`.
+renamed_tree = git_repo("rename", {"Core/Old.gd": "a\nb\nc\nd\ne\nf\n"})
+subprocess.run(["git", "-C", str(renamed_tree), "mv", "Core/Old.gd", "Core/New.gd"], check=False)
+(renamed_tree / "Core" / "New.gd").write_text("a\nb\nc\nd\ne\nf\ng\nh\n", encoding="utf-8")
+stage(renamed_tree)
+code, out, err = run_cli(renamed_tree)
+check("a rename is one entry under the new path",
+      "Core/New.gd" in out and "Core/Old.gd" not in out, out + err)
+check("...with the lines it actually changed, not +0", "+2" in out, out)
 
 # ---------------------------------------------------------------------------- the CLI
 code, out, err = run_cli(TREE)
@@ -207,6 +255,3 @@ for name, ok, detail in results:
 shutil.rmtree(WORK, ignore_errors=True)
 print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
 raise SystemExit(1 if failures else 0)
-
-check("a path the index does not hold has no labels",
-      diff_summary.symbols_for("Core/Other.gd", [1], index) == [], "")

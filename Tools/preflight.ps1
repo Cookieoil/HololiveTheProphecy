@@ -599,6 +599,12 @@ else {
     # a native command as a single joined argument, so `& git 'ls-files', '-s'` fails with
     # "not a git command" and prints nothing at all - which would read as "no findings".
     $tracked = & $git.Source 'ls-files' '-s' '--' 'Tools/'
+    # A tool written in this session is not in the index yet, and the order this repo mandates is
+    # sweep -> `git add`, so an index-only read exempts the one file the sweep exists to judge (a
+    # new `diff_summary.py` passed a full sweep while untracked and landed 644). Untracked paths are
+    # read from the filesystem instead, where no exec bit exists yet - which is why the fix has to be
+    # applied to the index, and why the hint below carries `--add`.
+    $untracked = @(& $git.Source 'ls-files' '--others' '--exclude-standard' '--' 'Tools/')
     $checked = 0
     $notExecutable = @()
     foreach ($entry in $tracked) {
@@ -612,6 +618,14 @@ else {
             $notExecutable += $field[3]
         }
     }
+    foreach ($path in $untracked) {
+        $path = ([string]$path).Trim()
+        if (-not $path.EndsWith('.py')) { continue }
+        $checked++
+        if ((Get-Content -LiteralPath $path -TotalCount 1 -ErrorAction SilentlyContinue) -like '#!*') {
+            $notExecutable += $path
+        }
+    }
     if ($checked -eq 0) {
         Write-Host 'FAILED: no tracked Tools/*.py could be read - the exec bit was never checked.' -ForegroundColor Red
         $failed += 'Python shebangs (exec bit)'
@@ -622,7 +636,7 @@ else {
     else {
         Write-Host ('FAILED: ' + $notExecutable.Count + ' tool(s) carry a shebang that git does not mark executable:') -ForegroundColor Red
         foreach ($path in $notExecutable) { Write-Host ('  ' + $path) -ForegroundColor Red }
-        Write-Host '  Fix: git update-index --chmod=+x <path>' -ForegroundColor DarkGray
+        Write-Host '  Fix: git update-index --add --chmod=+x <path>' -ForegroundColor DarkGray
         $failed += 'Python shebangs (exec bit)'
     }
 }

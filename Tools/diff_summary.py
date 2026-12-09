@@ -120,17 +120,44 @@ def parse_numstat(output: str) -> dict[str, tuple[int, int]]:
     """Added and removed line counts per path; a binary file counts as `(0, 0)` and says so.
 
     `-z` again, because a numstat row names a path too, and a quoted path would never match the
-    unquoted one the status listing gave. A rename reports its two paths in separate fields, which
-    is why a row without three columns is skipped rather than guessed at.
+    unquoted one the status listing gave. A rename is the case `-z` makes unusual: the path field is
+    empty and the two real paths follow as separate fields, so the pair is consumed together and the
+    count lands under the *new* path - the one that exists now, and the one the status listing names.
     """
+    fields = output.split("\0")
     counts: dict[str, tuple[int, int]] = {}
-    for field in output.split("\0"):
-        columns = field.split(TAB)
-        if len(columns) < 3 or not columns[2]:
+    index = 0
+    while index < len(fields):
+        columns = fields[index].split(TAB)
+        index += 1
+        if len(columns) < 3:
             continue
         added, removed, path = columns[0], columns[1], columns[2]
+        if not path:
+            # `10\t2\t\0old\0new\0` - a rename. Its two paths would otherwise each be read as the
+            # path of the row after it, handing one file another file's counts.
+            if index + 1 >= len(fields):
+                continue
+            path = fields[index + 1]
+            index += 2
         counts[path] = (0, 0) if added == "-" else (_int(added), _int(removed))
     return counts
+
+
+def merge_counts(
+    first: dict[str, tuple[int, int]], second: dict[str, tuple[int, int]]
+) -> dict[str, tuple[int, int]]:
+    """Both sides of a file that is staged *and* modified again, added rather than overwritten.
+
+    `dict.update` would keep only the second side's counts, so a file edited twice in one session
+    would describe a smaller change than the one awaiting commit - the summary understating the very
+    file a reviewer is about to read.
+    """
+    merged = dict(first)
+    for path, (added, removed) in second.items():
+        was_added, was_removed = merged.get(path, (0, 0))
+        merged[path] = (was_added + added, was_removed + removed)
+    return merged
 
 
 def _int(text: str) -> int:
@@ -225,8 +252,13 @@ def describe(root: pathlib.Path, staged_only: bool) -> dict[str, object]:
         entries = [entry for entry in entries if entry["staged"]]
     _, staged_counts = run_git(root, ["diff", "--cached", "--numstat", "-z"])
     _, worktree_counts = run_git(root, ["diff", "--numstat", "-z"])
-    counts = parse_numstat(staged_counts)
-    counts.update(parse_numstat(worktree_counts))
+    # `--staged` answers for the index, so only the index's counts are in scope; otherwise a file
+    # edited before *and* after staging carries both, which is the whole change it holds.
+    counts = (
+        parse_numstat(staged_counts)
+        if staged_only
+        else merge_counts(parse_numstat(staged_counts), parse_numstat(worktree_counts))
+    )
     index = read_index(root)
     files: list[dict[str, object]] = []
     for entry in entries:
@@ -236,14 +268,20 @@ def describe(root: pathlib.Path, staged_only: bool) -> dict[str, object]:
         # untracked file's size comes from the file itself - otherwise every new script reads `+0`.
         if entry["untracked"] and not added:
             added = count_lines(root / path)
-        lines = changed_lines(root, path, bool(entry["staged"]))
+        lines: set[int] = set()
+        if entry["staged"]:
+            lines.update(changed_lines(root, path, staged=True))
+        if entry["unstaged"] and not staged_only:
+            # A file edited again after staging has moved on two sides, and the symbols the reader
+            # needs are on both of them; reading only the staged side would name the earlier edit.
+            lines.update(changed_lines(root, path, staged=False))
         files.append(
             {
                 "path": path,
                 "status": _status_word(entry),
                 "added": added,
                 "removed": removed,
-                "symbols": symbols_for(path, lines, index) if lines else [],
+                "symbols": symbols_for(path, sorted(lines), index) if lines else [],
             }
         )
     return {
