@@ -500,6 +500,12 @@ else {
         # dropped) and a lost clue (the excerpt showing nothing while the log holds the only
         # line that explains the failure). Shells out to `pwsh`; skips honestly where absent.
         @{ Name = 'Command output digest'; Script = 'Tools/digest_test.py' },
+        # The diff summary stands in for `git diff` in the loop, so a wrong one reads as a complete
+        # description while hiding the file that matters: the rename that must not become two
+        # entries, the binary count that must not raise, the touched line that must be attributed to
+        # the declaration enclosing it, and the root that is only *inside* a repository (git answers
+        # for the parent, which is the context flood the tool exists to prevent).
+        @{ Name = 'Diff summary'; Script = 'Tools/diff_summary_test.py' },
         # The affected-suite picker decides what the inner loop does *not* run, so both
         # failure directions are pinned: a mapping too eager wastes the sweep it was meant
         # to save, and one too shy reports a green tick over an edit no test exercised.

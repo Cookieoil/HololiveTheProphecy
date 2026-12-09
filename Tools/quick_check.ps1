@@ -24,8 +24,13 @@
 # no `.gd` file to read falls through to the whole-tree run, because a scoped run over nothing
 # prints a green tick over nothing.
 #
+# -Fix runs the one deterministic fixer in the loop (ruff's `--fix`) before the checks, so a
+# mechanical finding - an unsorted import, a duplicated name - is applied instead of described back
+# to the model. It never decides the verdict: what it cannot repair is still a red lint below.
+#
 # Usage:
 #   pwsh -File Tools/quick_check.ps1
+#   pwsh -File Tools/quick_check.ps1 -Fix
 #   pwsh -File Tools/quick_check.ps1 -Compile
 #   pwsh -File Tools/quick_check.ps1 -Compile -Index
 #   pwsh -File Tools/quick_check.ps1 -Changed
@@ -38,6 +43,7 @@ param(
     [switch]$Compile,
     [switch]$Index,
     [switch]$Changed,
+    [switch]$Fix,
     [string[]]$Files = @()
 )
 
@@ -105,10 +111,31 @@ if ($Changed -and $Files.Count -eq 0) {
     }
 }
 
+# The one deterministic fixer in the loop, run before the checks so a mechanical finding never
+# costs a turn: "never send an LLM to do a linter's job" (HumanLayer) - an unsorted import or a
+# duplicated name is cheaper to apply than to describe back to the model. It is not a check: what
+# -Fix cannot repair is still reported by the lint below, which stays the verdict.
+if ($Fix) {
+    $ruff = Get-Command ruff -ErrorAction SilentlyContinue
+    if (-not $python -or -not $ruff) {
+        Write-Host 'SKIPPED: -Fix needs python and ruff on PATH' -ForegroundColor Yellow
+    }
+    else {
+        & $ruff.Source 'check' '--fix' '--config' 'Tools/ruff.toml' 'Tools/'
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host 'ok: ruff --fix applied; nothing mechanical is left' -ForegroundColor Green
+        }
+        else {
+            Write-Host 'note: ruff had findings it cannot fix; the lint check below is the verdict' -ForegroundColor DarkGray
+        }
+    }
+}
+
 if (-not $python) {
     Write-Host 'FAILED: python not found (required by the anti-slop and doc-link checks)' -ForegroundColor Red
     $failed += 'python'
 }
+
 elseif ($Files.Count -gt 0) {
     # A scoped run answers one question - did the edit I just made break the rules - and it
     # skips the doc-link check on purpose: a .gd edit cannot move a path the steering docs name.

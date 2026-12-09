@@ -572,6 +572,99 @@ check("...and still shows the first lines, so the shape of the loss is visible",
       sum(1 for line in over if line.startswith("- evidence")) == verify_summary.ADDENDUM_LIMIT,
       "\n".join(over))
 
+# ------------------------------------------------------------------ the probe history
+# A named attendance record: the rates are only as good as the rows, so the cases below are the two
+# ways a history lies - a run recorded twice (which inflates the rate it exists to measure) and a
+# truncated line (which must cost one row, not the whole file).
+history_root = repo("history", {"reports/last_gate_summary.txt": "PASS\tCompile all scripts\n"})
+verdicts = [
+    {"probe": "recall", "status": "PASS", "missing": []},
+    {"probe": "artifact", "status": "FAIL", "missing": ["changed path not named: Tools/a.py"]},
+    {"probe": "continuation", "status": "PASS", "missing": []},
+    {"probe": "preservation", "status": "PASS", "missing": []},
+]
+verify_summary.record(history_root, "clipboard", verdicts, False)
+rows = verify_summary.read_history(history_root)
+check("a run is recorded as one readable row", len(rows) == 1 and rows[0]["passed"] is False, str(rows))
+check("...carrying each probe's verdict, so a rate can be computed later",
+      verify_summary.probe_status(rows[0], "artifact") == "FAIL", str(rows))
+check("...and the count of what went missing under the probe that lost it",
+      verify_summary._missing(rows[0]) == {"artifact": 1}, str(rows))
+check("the record writes the .gdignore guard, so the editor never imports the report dir",
+      (history_root / "reports" / ".gdignore").is_file(), "")
+
+kept_verdicts = [
+    {"probe": "recall", "status": "PASS", "missing": []},
+    {"probe": "artifact", "status": "PASS", "missing": []},
+    {"probe": "continuation", "status": "PASS", "missing": []},
+    {"probe": "preservation", "status": "PASS", "missing": []},
+]
+verify_summary.record(history_root, "clipboard", kept_verdicts, True)
+check("a second run appends rather than replacing, so a streak survives",
+      len(verify_summary.read_history(history_root)) == 2, "")
+
+truncated = repo("history-truncated", {"reports/summary_history.jsonl": ""})
+history_path = truncated / "reports" / "summary_history.jsonl"
+history_path.write_text(
+    '{"passed": true, "probes": {"recall": "PASS"}}\n{"passed": fal\n', encoding="utf-8"
+)
+survived = verify_summary.read_history(truncated)
+check("a line a killed run truncated costs one row, never the whole history", len(survived) == 1, str(survived))
+check("a tree with no history reads as an empty one rather than crashing",
+      verify_summary.read_history(repo("history-none", {"notes.md": "x\n"})) == [], "")
+
+check("a row that predates a probe reads `?`, so an old row cannot fake a pass",
+      verify_summary.probe_status({"probes": {"recall": "PASS"}}, "artifact") == "?", "")
+check("a row with no probes at all reads `?` too",
+      verify_summary.probe_status({"passed": True}, "recall") == "?", "")
+
+
+# `--stats` is the answer the check raises next: which probe this checkout keeps losing, and how
+# often. It is read from the history alone - no summary is judged - so it costs no row of its own.
+code, out, _err = run_cli(history_root, "--stats")
+check("--stats needs no summary and exits 0", code == 0, out)
+check("...reporting the run count and the split",
+      "2 run(s)" in out and "1 KEPT" in out and "1 REDO" in out, out)
+check("...naming the probe that actually failed, with its rate",
+      any(line.strip().startswith("artifact") and "1/2" in line for line in out.splitlines()), out)
+check("...and showing the recent streak with what each run dropped", "artifact 1" in out, out)
+
+empty_stats = repo("history-empty", {"reports/last_gate_summary.txt": "PASS\tCompile all scripts\n"})
+code, out, _err = run_cli(empty_stats, "--stats")
+check("--stats on a checkout that never ran the check says so instead of printing zeros",
+      code == 0 and "no run recorded yet" in out, out)
+
+# The failure rate is what decides where the keep-list gets tightened, so the majority rule is
+# pinned: a probe failing more often than not is named as the one to tune.
+mostly = repo("history-majority", {"notes.md": "x\n"})
+for index in range(3):
+    verify_summary.record(
+        mostly,
+        "clipboard",
+        [
+            {"probe": "recall", "status": "PASS", "missing": []},
+            {"probe": "artifact", "status": "FAIL" if index < 2 else "PASS", "missing": ["x"]},
+            {"probe": "continuation", "status": "PASS", "missing": []},
+            {"probe": "preservation", "status": "PASS", "missing": []},
+        ],
+        index >= 2,
+    )
+code, out, _err = run_cli(mostly, "--stats")
+check("the probe failing most runs is named as the one the keep-list must fix",
+      "tune the keep-list here" in out, out)
+check("...and a probe failing in the minority is not flagged", out.count("tune the keep-list here") == 1, out)
+
+# A re-check of the same summary must not become a second data point: it would count one lost
+# artifact twice and teach the rates something that never happened.
+quiet = git_repo("history-no-record", {"reports/last_gate_summary.txt": "PASS\tCompile all scripts\n"})
+(WORK / "quiet.md").write_text("# Summary\n\nnothing.\n", encoding="utf-8")
+run_cli(quiet, "--summary", str(WORK / "quiet.md"))
+check("a plain run records, so the rates come from the checks that actually happened",
+      len(verify_summary.read_history(quiet)) == 1, str(verify_summary.read_history(quiet)))
+run_cli(quiet, "--summary", str(WORK / "quiet.md"), "--no-record")
+check("--no-record judges the summary without adding a row",
+      len(verify_summary.read_history(quiet)) == 1, str(verify_summary.read_history(quiet)))
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

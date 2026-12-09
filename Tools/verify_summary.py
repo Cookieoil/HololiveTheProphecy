@@ -7,6 +7,7 @@
     python Tools/verify_summary.py --summary reports/last_summary.md --patch
     python Tools/verify_summary.py --clipboard --copy
     Get-Content reports/last_summary.md | python Tools/verify_summary.py --json
+    python Tools/verify_summary.py --stats
 
 Why this exists: `.cline/workflows/compress.md` step 5 tells the agent to read four answers back
 out of the summary `/smol` wrote - Recall (does the exact failing gate or error survive), Artifact
@@ -16,7 +17,6 @@ and **Dead ends** bullet in `HANDOFF.md` survive). Those probes are done by eye 
 *after* the transcript is gone, which is the one moment nothing is left to check against. The
 facts they compare to are already on disk - `reports/last_gate_summary.txt`, `git status` and
 `HANDOFF.md` - so the comparison is mechanical and belongs in a tool.
-
 The artifact probe is the one that matters most: a summary that keeps only the prose half of a
 change reads as complete, and the next session re-derives the half it lost. So a changed path
 counts as named only when its full repository path appears, or its bare file name appears and no
@@ -47,6 +47,15 @@ answers, `--copy` says so and leaves the printed block as the by-hand fallback -
 passes because a copy silently did nothing.
 
 Exit codes: 0 all four probes passed, 1 a probe failed, 2 no summary or no git answer.
+
+`--stats` answers the next question the check raises: *which* probe is this checkout's summary
+losing, and how often. Every verdict run appends one line to `reports/summary_history.jsonl`
+(gitignored state, like every other `reports/` capture), and `--stats` reduces that history to a
+failure rate per probe plus the recent streak - so the `/smol` keep-list is tightened where the
+evidence actually goes missing instead of everywhere at once. A probe failing more than half the
+runs is named as the one to tune, because that is a keep-list problem and not a re-run problem.
+`--no-record` leaves a re-check of the same summary out of the history, and `--stats` never records:
+measuring the checker must not change what it measures.
 """
 
 from __future__ import annotations
@@ -59,8 +68,14 @@ import pathlib
 import re
 import subprocess
 import sys
+from datetime import datetime
 
 GATE_SUMMARY = pathlib.Path("reports") / "last_gate_summary.txt"
+# Every check appends one line here, so a probe that keeps failing is a count instead of a memory.
+# `reports/` is gitignored state: the history is about this checkout's summaries, not about the code.
+HISTORY = pathlib.Path("reports") / "summary_history.jsonl"
+# How many recent runs `--stats` shows beside the rates: enough to see a streak, not a transcript.
+RECENT = 5
 HANDOFF = pathlib.Path("HANDOFF.md")
 HEADING = re.compile(r"^(?P<hashes>#{1,6})\s*(?P<text>.+)$")
 NEXT_STEP = re.compile(r"^next(?:\s+(?:step|action)s?)?\b", re.IGNORECASE)
@@ -202,6 +217,13 @@ def read_gates(root: pathlib.Path) -> list[dict[str, str]]:
     return gates
 
 
+# `reports/` is generated state - gdUnit4 output, captures, this tool's own history - and it is
+# gitignored in a real checkout, so a summary that omits it loses nothing. Requiring it would make
+# the check fail on the row it just wrote (self-poisoning), and in a checkout whose `.gitignore`
+# predates a capture, on a file nobody is allowed to commit.
+GENERATED_PREFIX = "reports/"
+
+
 def parse_status(output: str) -> list[str]:
     """The paths a `git status --porcelain` listing names, forward-slashed, renames resolved."""
     paths: list[str] = []
@@ -224,6 +246,9 @@ def read_changed(root: pathlib.Path) -> list[str] | None:
     thousands of paths that are not this tree's work - and the probe would report them all as
     artifacts the summary must name. The toplevel is therefore checked first: only a root that
     *is* the repository gets an answer, and anything else is honestly unanswered.
+
+    Generated state (`reports/`) is dropped on the way out, so recording a run can never make the
+    next run demand that its own log be named.
     """
     toplevel = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
@@ -241,7 +266,13 @@ def read_changed(root: pathlib.Path) -> list[str] | None:
         text=True,
         check=False,
     )
-    return None if result.returncode != 0 else parse_status(result.stdout)
+    if result.returncode != 0:
+        return None
+    return [
+        path
+        for path in parse_status(result.stdout)
+        if not path.replace("\\", "/").startswith(GENERATED_PREFIX)
+    ]
 
 
 def read_handoff_sections(root: pathlib.Path) -> list[dict[str, str]]:
@@ -416,6 +447,105 @@ def build_addendum(missing: list[str]) -> list[str]:
     ]
 
 
+def record(root: pathlib.Path, source: str, verdicts: list[dict[str, object]], passed: bool) -> None:
+    """Append this run to the history, so a probe that keeps failing is a count and not a memory.
+
+    Written best-effort: a check that could not write its own log must still print its verdict, so a
+    failure here is swallowed rather than turned into a red check over a summary that was fine.
+    """
+    try:
+        path = root / HISTORY
+        path.parent.mkdir(parents=True, exist_ok=True)
+        guard = path.parent / ".gdignore"
+        if not guard.is_file():
+            # `reports/` holds captures and logs, not project resources: unguarded, the editor
+            # imports every one of them on the next scan (`Tools/ReportsDir.gd` writes the same).
+            guard.write_text(
+                "# Written by Tools/verify_summary.py - generated reports, not project resources.\n",
+                encoding="utf-8",
+            )
+        row = {
+            "when": datetime.now().isoformat(timespec="seconds"),
+            "source": source[:80],
+            "passed": passed,
+            "probes": {str(verdict["probe"]): verdict["status"] for verdict in verdicts},
+            "missing": {
+                str(verdict["probe"]): len(verdict["missing"])  # type: ignore[arg-type]
+                for verdict in verdicts
+                if verdict["missing"]
+            },
+        }
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row) + "\n")
+    except OSError:
+        return
+
+
+def read_history(root: pathlib.Path) -> list[dict[str, object]]:
+    """Every recorded run, oldest first; a line a killed process truncated costs one row, not all."""
+    path = root / HISTORY
+    if not path.is_file():
+        return []
+    rows: list[dict[str, object]] = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def probe_status(row: dict[str, object], probe: str) -> str:
+    """What one recorded row said about one probe, or `?` when the row predates that probe."""
+    probes = row.get("probes")
+    if not isinstance(probes, dict):
+        return "?"
+    return str(probes.get(probe, "?"))
+
+
+def print_stats(rows: list[dict[str, object]]) -> None:
+    """The rates, the probe to tune, and the recent streak - the answer `--stats` exists to give.
+
+    The point is not a score: it is which of the four probes is failing *this checkout's* summaries,
+    so the `/smol` keep-list is tightened where it actually loses evidence instead of everywhere.
+    """
+    if not rows:
+        print("verify_summary --stats: no run recorded yet - the history starts at the next check.")
+        return
+    total = len(rows)
+    kept = sum(1 for row in rows if row.get("passed"))
+    print(f"verify_summary --stats: {total} run(s), {kept} KEPT, {total - kept} REDO")
+    for probe in PROBES:
+        failed = sum(1 for row in rows if probe_status(row, probe) == "FAIL")
+        rate = 100 * failed / total
+        # A probe failing more often than not is the one the keep-list should name first: that is a
+        # habit problem, not a bad summary, and the fix belongs in `-SmolPrompt`, not in re-runs.
+        note = "  <- tune the keep-list here" if failed * 2 > total else ""
+        print(f"  {probe:<13} failed {failed:>3}/{total}  {rate:>5.1f}% of runs{note}")
+    print("  recent (newest last):")
+    for row in rows[-RECENT:]:
+        verdict = "KEPT" if row.get("passed") else "REDO"
+        dropped = ", ".join(
+            f"{name} {count}" for name, count in sorted(_missing(row).items())
+        )
+        print(
+            f"    {str(row.get('when', '?')):<20} {verdict:<5} "
+            f"{str(row.get('source', '?'))[:32]:<32} {dropped or '-'}"
+        )
+
+
+def _missing(row: dict[str, object]) -> dict[str, int]:
+    """The missing-line counts a row recorded, as a fresh dict of ints (JSON gives `object`)."""
+    recorded = row.get("missing")
+    if not isinstance(recorded, dict):
+        return {}
+    return {str(name): int(count) for name, count in recorded.items() if isinstance(count, int)}
+
+
 def main(argv: list[str]) -> int:
     # A CJK or em-dash bullet is ordinary summary text, and Windows encodes a redirected stdout
     # with the ANSI page: without this the check dies on its own report instead of printing it.
@@ -449,6 +579,16 @@ def main(argv: list[str]) -> int:
         action="store_true",
         help="put the addendum on the clipboard, so the paste into the summary is one keystroke",
     )
+    parser.add_argument(
+        "--stats",
+        action="store_true",
+        help="report which of the four probes this checkout's summaries keep failing, and exit",
+    )
+    parser.add_argument(
+        "--no-record",
+        action="store_true",
+        help="do not append this run to reports/summary_history.jsonl (a re-check of the same summary)",
+    )
     arguments = parser.parse_args(argv)
 
     root = (
@@ -456,6 +596,11 @@ def main(argv: list[str]) -> int:
         if arguments.root
         else pathlib.Path(__file__).resolve().parent.parent
     )
+    # `--stats` answers from the history alone, so it needs no summary and judges none: running it
+    # should not cost a row either, or measuring the checker would change what it measures.
+    if arguments.stats:
+        print_stats(read_history(root))
+        return 0
     summary = read_clipboard() if arguments.clipboard else read_summary(arguments.summary)
     if not summary.strip():
         source = "the clipboard" if arguments.clipboard else f"`{arguments.summary}`"
@@ -534,6 +679,10 @@ def main(argv: list[str]) -> int:
         elif arguments.copy:
             print("COPY: nothing to copy - every probe passed, so the summary is already complete.")
 
+    # Recorded last, so a run that never reached a verdict leaves no row: the history is about the
+    # probe rates, and a crash is not a REDO.
+    if not arguments.no_record:
+        record(root, source, verdicts, passed)
     return 0 if passed else 1
 
 

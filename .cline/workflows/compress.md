@@ -63,4 +63,12 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    Without a file to paste into, `--summary` and `--patch` still read the summary from disk and
    print the block by hand. Artifact
    recall is the one summaries fail most, which is why the trail is derived from `git status`
-   rather than from the note.
+   rather than from the note. Generated `reports/` state is never required, so recording a check
+   can never make the next one demand that its own log be named.
+6. **Ask which probe keeps failing, and fix the keep-list rather than the summary.**
+   `python Tools/verify_summary.py --stats` reduces `reports/summary_history.jsonl` (one row per
+   verdict, written by every run) to a failure rate per probe plus the recent streak. A probe
+   failing more than half the runs is a `-SmolPrompt` problem, not a re-run problem: it means the
+   keep-list does not name the thing that keeps going missing. Fix it there once instead of losing
+   the same evidence every compaction. `--no-record` keeps a re-check of one summary out of the
+   history, because a retried check is not a second proof.
