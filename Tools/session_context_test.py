@@ -355,6 +355,59 @@ check("the snapshot carries the same working set, so the two modes cannot disagr
       "Core/Both.gd: func added (lines 9-11)" in ranged_note, ranged_note[:900])
 
 
+# ---------------------------------- the artifact trail (the files a summary forgets)
+# Factory's compression benchmark ranked artifact recall as the field a summary loses most: a note
+# that names the function being edited but not the JSON beside it sends the next turn hunting for
+# the second file. The trail is read from git status, so it covers every extension - the working
+# set above parses only `.gd` - and it leaves out the paths a tool rewrites.
+trailed = repo("artifact-trail", "# Handoff\n\n## Next step\n- Data/json/skills.json: add the effect\n")
+(trailed / "Core").mkdir(parents=True)
+(trailed / "Core" / "Keep.gd").write_text("class_name Keep\nextends RefCounted\n", encoding="utf-8")
+(trailed / "Core" / "Gone.gd").write_text("class_name Gone\nextends RefCounted\n", encoding="utf-8")
+git(trailed, "add", "-A")
+git(
+    trailed,
+    "-c", "user.name=session context test",
+    "-c", "user.email=test@example.com",
+    "commit", "-q", "-m", "base",
+)
+(trailed / "Core" / "Gone.gd").unlink()
+(trailed / "Core" / "Keep.gd").write_text(
+    "class_name Keep\nextends RefCounted\n\nfunc kept() -> void:\n\tpass\n", encoding="utf-8"
+)
+(trailed / "Data" / "json").mkdir(parents=True)
+(trailed / "Data" / "json" / "skills.json").write_text('{"kept": true}\n', encoding="utf-8")
+code, out = run(trailed, arguments=("-ForCompaction",))
+check("the anchor names the data file the symbol diff cannot see",
+      "=== Artifacts touched (created / modified / deleted) ===\n"
+      "- created: Data/json/skills.json" in out, tail(out))
+check("...and the tracked file the tree modified", "- modified: Core/Keep.gd" in out, tail(out))
+check("...and the file the tree deleted", "- deleted: Core/Gone.gd" in out, tail(out))
+check("...without listing the note the run wrote itself", "- created: HANDOFF.md" not in out, tail(out))
+
+code, out = run(trailed, arguments=("-Snapshot",))
+trail_note = (trailed / "HANDOFF.md").read_text(encoding="utf-8")
+check("the snapshot carries the same trail, so the two modes cannot disagree",
+      "- Artifacts (created / modified / deleted, generated output excluded):\n"
+      "  - created: Data/json/skills.json" in trail_note, trail_note[:1400])
+
+code, out = run(trailed, arguments=("-SmolPrompt",))
+check("the smol prompt names every file the summary must not drop",
+      "- Files touched (created/modified/deleted): 1/1/1: "
+      "Data/json/skills.json, Core/Keep.gd, Core/Gone.gd" in out, tail(out))
+check("...and the sections already carrying evidence, with their counts",
+      "- Already recorded (carry these verbatim): Next step (1)" in out, tail(out))
+
+(trailed / "Docs").mkdir()
+(trailed / "Docs" / "CODEBASE_MAP.md").write_text("# map\n", encoding="utf-8")
+(trailed / "reports").mkdir()
+(trailed / "reports" / "last_gate_summary.txt").write_text(
+    "PASS\tImport project\t\n", encoding="utf-8"
+)
+code, out = run(trailed, arguments=("-SmolPrompt",))
+check("generated output and the gate ledger are not work in progress",
+      "Docs/CODEBASE_MAP.md" not in out and "reports/last_gate_summary.txt" not in out, tail(out))
+
 # A scratch repository with no sweep recorded and no handoff sections: the anchor has to
 # refuse to imply a green run rather than print an empty verdict, and it still has to fit
 # one screen - that is the whole reason it exists next to the full ledger.

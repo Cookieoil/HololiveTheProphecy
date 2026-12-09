@@ -16,9 +16,10 @@
 # - including the AI agent reading stdout - keeps every section intact; colour
 # would be noise to a machine reader, so none is emitted.
 #
-# -Snapshot writes the derived half of HANDOFF.md instead of printing it: the four
+# -Snapshot writes the derived half of HANDOFF.md instead of printing it: the five
 # facts an automatic compaction destroys (the branch, the gate verdicts, the symbols
-# the working tree changed, the open checklist boxes) land on disk before the summary
+# the working tree changed, the artifact trail of every file it created, modified or
+# deleted, and the open checklist boxes) land on disk before the summary
 # replaces the transcript, so the note is current even when nobody ran /checkpoint in
 # time. It is the deterministic stand-in for a Cline PreCompact hook, which the VS Code
 # extension does not run (`.agents/adr/0007-session-state-is-a-tool-not-a-hook.md`).
@@ -29,7 +30,8 @@
 # nothing else: the branch at its commit, whether the tree is dirty, the gate
 # verdicts as counts plus only the failing and skipped lines, the first open
 # checklist item, the symbols the working tree has changed (read from the diff, so
-# it survives a session that never wrote a note), and the five handoff sections a
+# it survives a session that never wrote a note), the artifact trail of the files
+# the diff and the untracked set name, and the five handoff sections a
 # compaction destroys first (Verified, In progress, Next step, Dead ends, Open
 # questions). It is what
 # `.cline/workflows/compress.md` hands to `/smol`, so the summary that replaces a
@@ -37,7 +39,8 @@
 #
 # -SmolPrompt prints the instruction to paste into Cline's /smol when it asks what to keep: the
 # deterministic facts inlined (branch, gate counts plus only the failing lines, the working set,
-# the open box) and the keep rules stated once, so a summary cannot promote a FAIL or an
+# the artifact trail, the open box, the note sections already carrying bullets) and the keep
+# rules stated once, so a summary cannot promote a FAIL or an
 # unchecked `- [ ]` line to done. -ForCompaction is the anchor to *read*; this is the text to
 # *send*, which is why it is a separate mode rather than one more line in that report.
 #
@@ -212,6 +215,60 @@ function Get-ChangedFiles($Git) {
     $files = @(& $Git.Source 'diff' '--name-only' 'HEAD' '--' '*.gd' 2>$null)
     $files += @(& $Git.Source 'ls-files' '--others' '--exclude-standard' '--' '*.gd' 2>$null)
     return @($files | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim() } | Select-Object -Unique)
+}
+
+# The artifact trail: every file the working tree created, modified or deleted, whatever its
+# extension. Factory's compression benchmark found artifact recall the field a summary drops most
+# and a resumed session pays for - a note that says "I was editing the resolver" without the JSON
+# it also touched sends the next turn hunting for the second file, and the working set above only
+# parses `.gd`. Generated output (`Docs/`), the gate ledger (`reports/`), Godot's cache and the
+# note itself are left out: a tool rewrites them, so listing them would bury the hand-edited files
+# the trail exists to name.
+function Get-ArtifactTrail($Git) {
+    $created = @()
+    $modified = @()
+    $deleted = @()
+    # `-uall` is load-bearing: without it git reports an untracked directory as one entry (`Data/`),
+    # which names no file and would hide every new data file in it behind a folder name.
+    $status = @(& $Git.Source 'status' '--porcelain' '-uall' 2>$null)
+    foreach ($line in $status) {
+        if (-not $line -or $line.Length -lt 4) { continue }
+        $code = $line.Substring(0, 2)
+        $path = $line.Substring(3).Trim().Trim('"')
+        # A rename prints `old -> new`: the new path is the one the next turn edits.
+        if ($path -match ' -> ') { $path = ($path -split ' -> ')[-1].Trim().Trim('"') }
+        if ($path -eq 'HANDOFF.md' -or $path -eq 'PLAN.md') { continue }
+        if ($path -match '^(Docs|reports|\.godot)/' -or $path -match '\.uid$') { continue }
+        if ($code -eq '??' -or $code.Contains('A')) { $created += $path }
+        elseif ($code.Contains('D')) { $deleted += $path }
+        else { $modified += $path }
+    }
+    return [pscustomobject]@{ Created = @($created); Modified = @($modified); Deleted = @($deleted) }
+}
+
+# One bullet per category, each list capped, so the trail stays inside a screen while still naming
+# the files a summary would otherwise drop. An empty category prints nothing at all, because a
+# `deleted: none` line is a line the reader has to skip.
+function Format-ArtifactList([string]$Kind, [string[]]$Files, [int]$Cap) {
+    $entries = @($Files)
+    if ($entries.Count -eq 0) { return '' }
+    $listed = @($entries | Select-Object -First $Cap) -join ', '
+    if ($entries.Count -gt $Cap) { $listed = $listed + ', +' + ($entries.Count - $Cap) + ' more' }
+    return ('  - ' + $Kind + ': ' + $listed)
+}
+
+# The three category bullets, in the order a reader scans them: what is new, what moved, what is
+# gone. Indented, because both the snapshot block and the anchor print it as a sub-list.
+function Format-ArtifactTrail($Trail, [int]$Cap = 4) {
+    $lines = @()
+    foreach ($line in @(
+            (Format-ArtifactList 'created' $Trail.Created $Cap),
+            (Format-ArtifactList 'modified' $Trail.Modified $Cap),
+            (Format-ArtifactList 'deleted' $Trail.Deleted $Cap)
+        )) {
+        if ($line) { $lines += $line }
+    }
+    return $lines
 }
 
 # The single "what was in progress" list both modes print: the changed declarations with the
@@ -545,7 +602,28 @@ if ($SmolPrompt) {
         Write-Output ('- In progress (the declarations the diff touches): ' + $listed + $more)
     }
     else { Write-Output '- In progress: no .gd file changed against HEAD' }
+    $trail = Get-ArtifactTrail $git
+    $trailTotal = $trail.Created.Count + $trail.Modified.Count + $trail.Deleted.Count
+    if ($trailTotal -gt 0) {
+        $names = @(@($trail.Created) + @($trail.Modified) + @($trail.Deleted) | Select-Object -First 5) -join ', '
+        $more = ''
+        if ($trailTotal -gt 5) { $more = ', +' + ($trailTotal - 5) + ' more' }
+        Write-Output ('- Files touched (created/modified/deleted): ' + $trail.Created.Count + '/' + $trail.Modified.Count + '/' + $trail.Deleted.Count + ': ' + $names + $more)
+    }
     Write-Output ('- Checklist: ' + $boxLine)
+
+    # A section that already carries a bullet is evidence the summary must copy, not summarise; the
+    # count is what stops it dropping one silently, and an unfilled `<...>` placeholder is not a
+    # bullet, so a note nobody has filled yet prints no line.
+    $recorded = @()
+    foreach ($name in @('Verified', 'Decisions', 'Next step', 'Dead ends', 'Open questions')) {
+        $filled = @(Get-HandoffSection $handoffPath $name |
+            Where-Object { $_ -match '^\s*-\s*\S' -and $_ -notmatch '<' })
+        if ($filled.Count -gt 0) { $recorded += ($name + ' (' + $filled.Count + ')') }
+    }
+    if ($recorded.Count -gt 0) {
+        Write-Output ('- Already recorded (carry these verbatim): ' + ($recorded -join ', '))
+    }
     Write-Output '- Keep these sections word for word when the note has them: Verified (the exact command'
     Write-Output '  that passed), Decisions (each choice with its one-line reason), Next step (one file'
     Write-Output '  plus one edit), Dead ends (why each failed - do not retry them), Open questions.'
@@ -593,6 +671,15 @@ if ($Snapshot) {
         if ($workingSet.Count -gt 6) { $block += ('  - ... ' + ($workingSet.Count - 6) + ' more in `git diff`') }
     }
     else { $block += '- Working set: no .gd file changed against HEAD' }
+
+    # Every other file the tree touched, which the working set cannot see: it parses `.gd` only, and
+    # a session that edited a JSON balance entry and a shader has work in progress with no symbol to
+    # name. Same helper as the anchor and the paste block, so the three cannot disagree.
+    $artifactLines = Format-ArtifactTrail (Get-ArtifactTrail $git)
+    if ($artifactLines.Count -gt 0) {
+        $block += '- Artifacts (created / modified / deleted, generated output excluded):'
+        $block += $artifactLines
+    }
 
     $checklist = Get-Checklist @($planPath, $handoffPath)
     if ($checklist.Open.Count -gt 0) {
@@ -706,6 +793,15 @@ if ($ForCompaction) {
         if ($workingSet.Count -gt 6) {
             Write-Output ('- ... ' + ($workingSet.Count - 6) + ' more in `git diff`; do not summarise past this line')
         }
+    }
+
+    # The files the symbol diff cannot name - a JSON balance edit, a shader, a scene - because a
+    # summary that keeps only the `.gd` work loses the half of the change the next turn has to
+    # finish. TrimStart drops the sub-list indent the snapshot block wants and the anchor does not.
+    $artifactLines = Format-ArtifactTrail (Get-ArtifactTrail $git)
+    if ($artifactLines.Count -gt 0) {
+        Write-Section 'Artifacts touched (created / modified / deleted)'
+        foreach ($line in $artifactLines) { Write-Output $line.TrimStart() }
     }
 
     # The six sections a compaction destroys first. They are carried verbatim: a
