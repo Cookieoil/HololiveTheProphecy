@@ -74,7 +74,7 @@ tools = registry.get("tools") if isinstance(registry, dict) else None
 entries = tools if isinstance(tools, list) else []
 check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
 names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
-check("the registry is the fourteen documented tools", len(entries) == 14 and len(set(names)) == 14, str(names))
+check("the registry is the fifteen documented tools", len(entries) == 15 and len(set(names)) == 15, str(names))
 check("every tool carries a description a caller can choose on",
       all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
 schemas_ok = True
@@ -96,11 +96,11 @@ runbook = SCRIPT.parent.parent / ".agents" / "runbooks" / "repo-mcp.md"
 runbook_text = runbook.read_text(encoding="utf-8") if runbook.is_file() else ""
 check("the runbook documents every advertised tool",
       bool(names) and all(f"`{name}`" in runbook_text for name in names), str(names))
-approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The fourteen calls")[0])
+approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The fifteen calls")[0])
 check("...and the autoApprove example it prints names advertised tools, not renamed ones",
       bool(approvals) and all(name in names for name in approvals), str(approvals))
 check("...including the read-only tools a retro and a commit reach for",
-      {"repo_diff_summary", "repo_session_lessons", "repo_retro_stats"} <= set(approvals),
+      {"repo_diff_summary", "repo_session_lessons", "repo_retro_stats", "repo_log_tail"} <= set(approvals),
       str(approvals))
 
 # ---------------------------------------------------------------------------- the transport
@@ -120,7 +120,7 @@ check("...and advertises the tools capability the registry needs",
       isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
 served = reply[1].get("result") if len(reply) > 1 else {}
 listed = served.get("tools") if isinstance(served, dict) else None
-check("tools/list answers the same fourteen tools", isinstance(listed, list) and len(listed) == 14, str(served))
+check("tools/list answers the same fifteen tools", isinstance(listed, list) and len(listed) == 15, str(served))
 
 reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
                   "params": {"protocolVersion": "1999-01-01"}}], WORK)
@@ -562,6 +562,54 @@ check("...and one missing history is not an error result, because the other stil
 completed = execute(["--root", str(retro_root), "--call", "repo_retro_stats", '{"limit": 3}'])
 check("...and a real history reaches the gate ranking through the call",
       "Unit tests (gdUnit4)" in completed.stdout and "sweep(s)" in completed.stdout, completed.stdout)
+
+# --------------------------------------------------- a failure log read back, not dumped whole
+# Every verbose step writes its whole log under reports/, so the evidence already exists on disk;
+# pulling it back into the conversation as a file is the rot the cap exists to stop. The tool has to
+# return the verdict-shaped lines and name no more, refuse a path outside the checkout the way
+# read_symbol does, and answer a bare filename against the three log dirs.
+log_root = WORK / "logtail"
+(log_root / "reports" / "test-logs").mkdir(parents=True, exist_ok=True)
+(log_root / "reports" / "test-logs" / "GDTest-changed-CardTest.log").write_text(
+    "\n".join([
+        "Godot Engine v4.7.stable",
+        "running CardTest suite",
+        "chatter " * 60,
+        "FAILED: CardTest.gd:42 expected 3 but was 4",
+        "at: _handle (res://GDTest/CardTest.gd:42)",
+        "1 suite, 1 failed",
+    ]) + "\n",
+    encoding="utf-8",
+)
+listing = execute(["--root", str(log_root), "--call", "repo_log_tail", "{}"])
+check("repo_log_tail with no log lists what reports/ holds",
+      listing.returncode == 0 and "capture log(s)" in listing.stdout
+      and "reports/test-logs/GDTest-changed-CardTest.log" in listing.stdout, listing.stdout)
+read = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                '{"log": "GDTest-changed-CardTest.log"}'])
+check("...and reading one returns the failure-shaped lines, not the whole file",
+      "FAILED: CardTest.gd:42 expected 3 but was 4" in read.stdout
+      and "at: _handle (res://GDTest/CardTest.gd:42)" in read.stdout
+      and "Godot Engine v4.7.stable" not in read.stdout
+      and "chatter" not in read.stdout, read.stdout)
+check("...as a green result, because reading a log is not a red gate",
+      read.returncode == 0, read.stdout)
+(log_root / "reports" / "cmd-logs").mkdir(parents=True, exist_ok=True)
+(log_root / "reports" / "cmd-logs" / "cmd-20880101-000000-000.log").write_text(
+    "starting\nnothing wrong here\n", encoding="utf-8")
+quiet = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                 '{"log": "cmd-20880101-000000-000.log"}'])
+check("...a log with no verdict line still shows its tail rather than an empty pass",
+      quiet.returncode == 0 and "no line matches the keep pattern" in quiet.stdout
+      and "nothing wrong here" in quiet.stdout, quiet.stdout)
+(WORK / "elsewhere.log").write_text("FATAL\n", encoding="utf-8")
+escaped = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                   json.dumps({"log": str(WORK / "elsewhere.log")})])
+check("...a log outside the checkout is refused, not read",
+      escaped.returncode == 1 and "outside this checkout" in escaped.stdout, escaped.stdout)
+missing = execute(["--root", str(log_root), "--call", "repo_log_tail", '{"log": "no-such.log"}'])
+check("...and an unknown log is an error result that says to list them",
+      missing.returncode == 1 and "no log matches" in missing.stdout, missing.stdout)
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

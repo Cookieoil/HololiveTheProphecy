@@ -22,6 +22,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | run a command from a shell | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) |
 | run one specific gate, or ask what a red one means | [`runbooks/gates.md`](runbooks/gates.md) |
 | keep one long command's output out of the context window | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) (`Tools/digest.ps1`) |
+| read a failure out of a capture log without dumping the whole file | `repo_log_tail` (the `repo` MCP server: lists `reports/` logs, or the verdict lines of one) |
 | close the loop on the file just edited, without the whole sweep | `pwsh -File Tools/quick_check.ps1 -Files <paths>` |
 | ask for one verdict covering the lint and the affected suites | `repo_verify_edits` (the `repo` MCP server, next row) |
 | review a diff before pushing | [`standards/review.md`](standards/review.md) |

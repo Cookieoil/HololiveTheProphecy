@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as fourteen bounded calls.
+"""A local MCP server that hands a session this repository's own tools as fifteen bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
@@ -12,7 +12,8 @@ shell invocation, a PowerShell start-up, a quoting rule and a
 full stdout - and that ritual is paid again on every turn that runs one. MCP is the transport the
 client already speaks, so one call with a schema replaces it. Every handler below is a thin wrapper
 over the script that owns the rule: nothing here re-implements a rule, so a fix to the script is a
-fix to the tool.
+fix to the tool. One handler instead reads what `reports/` already holds: a verbose step's whole log
+stays on disk, so `repo_log_tail` returns the verdict-shaped lines rather than the file.
 
 The cap is the point, not an afterthought: a result longer than `MAX_RESULT_CHARS` is written
 whole to `reports/mcp/<tool>.log` and only its head travels back, so the log stays one read away
@@ -32,6 +33,7 @@ import datetime
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -39,13 +41,26 @@ import sys
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.1.0"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
 LOG_DIR_RELATIVE = pathlib.PurePosixPath("reports/mcp")
 GATE_LEDGER = "reports/last_gate_summary.txt"
 SYMBOL_INDEX = "Docs/symbols.tsv"
+
+# Every verbose step the tooling runs already writes its whole log under one of these dirs, so a
+# failure's evidence exists on disk; `repo_log_tail` reads it back bounded instead of as a file.
+CAPTURE_LOG_DIRS = ("reports/cmd-logs", "reports/test-logs", "reports/mcp")
+CAPTURE_LOG_SUFFIXES = (".log", ".txt")
+MAX_LOG_LISTING = 30
+# The failure shapes `Tools/digest.ps1` keeps: a line that names a verdict rather than mood - an
+# error, a warning, a conflict, or the `at: SomeCall (res://x.gd:12)` address that makes it fixable.
+FAILURE_LINE = re.compile(
+    r"(?i)\b(errors?|failed|failure|fatal|invalid|warnings?|cannot|could not|not found|missing"
+    r"|conflict|denied|traceback|exception)\b|^\s*at:.*:\d+"
+)
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
 
 # The methods a client actually sends. Anything else is answered with -32601 rather than
 # silence, because a client waiting on a reply it never gets looks exactly like a crash.
@@ -525,6 +540,116 @@ def handle_retro_stats(arguments: dict[str, object], root: pathlib.Path) -> tupl
     return "\n".join(blocks), gates_failed and probes_failed
 
 
+def capture_logs(root: pathlib.Path) -> list[pathlib.Path]:
+    """Every capture log under `CAPTURE_LOG_DIRS`, newest first by modification time."""
+    found: list[pathlib.Path] = []
+    for directory in CAPTURE_LOG_DIRS:
+        base = root.joinpath(*directory.split("/"))
+        if not base.is_dir():
+            continue
+        for entry in base.rglob("*"):
+            if entry.is_file() and entry.suffix.lower() in CAPTURE_LOG_SUFFIXES:
+                found.append(entry)
+    return sorted(found, key=lambda path: path.stat().st_mtime, reverse=True)
+
+
+def resolve_capture_log(root: pathlib.Path, needle: str) -> pathlib.Path:
+    """A log the caller named: a path under the checkout, or a bare filename in the log dirs."""
+    cleaned = needle.replace("\\", "/")
+    for prefix in ("res://", "./"):
+        if cleaned.startswith(prefix):
+            cleaned = cleaned[len(prefix):]
+    cleaned = cleaned.strip("/")
+    resolved_root = root.resolve()
+    direct = (root / cleaned).resolve()
+    if direct.is_file():
+        if not direct.is_relative_to(resolved_root):
+            raise ToolError(f"`{needle}` is outside this checkout")
+        return direct
+    matches = [path for path in capture_logs(root) if path.name == cleaned or path.relative_to(root).as_posix().endswith("/" + cleaned)]
+    if not matches:
+        raise ToolError(f"no log matches `{needle}`; omit `log` to list the logs available")
+    if len(matches) > 1:
+        listing = "\n".join(f"  {path.relative_to(root).as_posix()}" for path in matches[:MAX_LOG_LISTING])
+        raise ToolError(f"{len(matches)} logs match `{needle}`; name one fully:\n{listing}")
+    return matches[0]
+
+
+def bounded_int(arguments: dict[str, object], key: str, default: int, ceiling: int) -> int:
+    """A numeric argument clamped to `[1, ceiling]`, so one call cannot ask for a whole dump."""
+    value = arguments.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ToolError(f"`{key}` must be a number")
+    return min(max(int(value), 1), ceiling)
+
+
+def log_listing(root: pathlib.Path) -> str:
+    """The capture logs `reports/` holds, newest first: the answer to `repo_log_tail` with no log."""
+    files = capture_logs(root)
+    if not files:
+        return (
+            "no capture logs yet: reports/cmd-logs (Tools/digest.ps1), reports/test-logs "
+            "(Tools/run_test.ps1) and reports/mcp (this server's cap) are empty. Run a gate or a "
+            "command through digest.ps1 to produce one."
+        )
+    lines = [f"log_tail: {len(files)} capture log(s), newest first (pass `log` to read one)"]
+    for path in files[:MAX_LOG_LISTING]:
+        stat = path.stat()
+        when = datetime.datetime.fromtimestamp(stat.st_mtime).isoformat(timespec="minutes")
+        lines.append(f"  {when}  {stat.st_size:>8} B  {path.relative_to(root).as_posix()}")
+    if len(files) > MAX_LOG_LISTING:
+        lines.append(f"  ... {len(files) - MAX_LOG_LISTING} older log(s)")
+    return "\n".join(lines)
+
+
+def handle_log_tail(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`reports/` capture logs: the failure-shaped lines and the tail, never the whole file.
+
+    `digest.ps1`, `run_test.ps1` and this server's own cap each write the whole of a verbose run
+    under `reports/`, so the evidence is already on disk. Reading it straight back into the
+    conversation is the context rot the cap exists to prevent: this returns the lines that carry a
+    verdict and leaves the rest one named read away. With no `log`, it lists what is there.
+    """
+    needle = arguments.get("log")
+    if needle is None or (isinstance(needle, str) and not needle.strip()):
+        return log_listing(root), False
+    if not isinstance(needle, str):
+        raise ToolError("`log` must be a string when given")
+    path = resolve_capture_log(root, needle.strip())
+    keep = arguments.get("keep")
+    if keep is not None and (not isinstance(keep, str) or not keep.strip()):
+        raise ToolError("`keep` must be a non-empty regex string when given")
+    try:
+        pattern = re.compile(keep) if isinstance(keep, str) else FAILURE_LINE
+    except re.error as refusal:
+        raise ToolError(f"`keep` is not a valid regex: {refusal}") from refusal
+    max_lines = bounded_int(arguments, "max", 40, 500)
+    tail_lines = bounded_int(arguments, "tail", 12, 200)
+    try:
+        raw = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as failure:
+        raise ToolError(f"could not read {path.relative_to(root).as_posix()}: {failure}") from failure
+    lines = [ANSI_ESCAPE.sub("", line) for line in raw.splitlines()]
+    while lines and lines[-1] == "":
+        lines.pop()
+    relative = path.relative_to(root).as_posix()
+    if not lines:
+        return f"log_tail: {relative} is empty", False
+    matched = [line for line in lines if pattern.search(line)]
+    blocks = [f"log_tail: {relative} ({len(lines)} line(s))"]
+    if matched:
+        blocks += matched[:max_lines]
+        if len(matched) > max_lines:
+            blocks.append(f"... {len(matched) - max_lines} more matching line(s) in the full log")
+    else:
+        # A log with no verdict-shaped line is still evidence, and its tail is the only clue there is.
+        shown = lines[-tail_lines:]
+        blocks.append(f"(no line matches the keep pattern; last {len(shown)} line(s))")
+        blocks += shown
+    blocks.append(f"{len(matched)} matching | {len(lines)} line(s) | {relative}")
+    return "\n".join(blocks), False
+
+
 TOOLS: dict[str, dict[str, object]] = {
     "repo_context": {
         "description": (
@@ -802,6 +927,32 @@ TOOLS: dict[str, dict[str, object]] = {
             "additionalProperties": False,
         },
         "handler": handle_retro_stats,
+    },
+    "repo_log_tail": {
+        "description": (
+            "The failure-shaped lines and the tail of a capture log under reports/ - cmd-logs "
+            "from Tools/digest.ps1, test-logs from Tools/run_test.ps1, mcp from this server's cap - "
+            "instead of a whole file dumped into the conversation. Omit `log` to list the logs "
+            "available, newest first."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "log": {
+                    "type": "string",
+                    "description": "A log path under the checkout (e.g. reports/test-logs/x.log), or a bare filename in the three log dirs. Omit to list.",
+                },
+                "keep": {
+                    "type": "string",
+                    "description": "A regex selecting the lines worth printing; defaults to the failure-shaped set digest.ps1 uses.",
+                },
+                "max": {"type": "integer", "description": "Matching lines printed before the rest is a count (default 40)."},
+                "tail": {"type": "integer", "description": "Trailing lines shown when nothing matched (default 12)."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "handler": handle_log_tail,
     },
 }
 

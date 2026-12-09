@@ -34,22 +34,25 @@ checkout's own:
         "repo_gate_ledger",
         "repo_diff_summary",
         "repo_session_lessons",
-        "repo_retro_stats"
+        "repo_retro_stats",
+        "repo_log_tail"
       ]
     }
   }
 }
 ```
 
-`autoApprove` is the cheap read-only eight. `repo_quick_check` runs gates, `repo_verify_edits`
+`autoApprove` is the cheap read-only nine. `repo_quick_check` runs gates, `repo_verify_edits`
 chains gates and can start the engine, `repo_verify_summary`
 writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
 `repo_session` writes `HANDOFF.md`, so those stay behind a click: a write that happens unasked is
 the one thing a session should have to mean. (`repo_session_lessons` is read-only for the same
 reason at one remove: its `--archive` write is a deliberate handoff step, not a tool call.)
-`repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff, so it asks.
+`repo_log_tail` only reads a capture log under `reports/` and never writes, so it is safe to
+auto-approve. `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff,
+so it asks.
 
-## The fourteen calls
+## The fifteen calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
@@ -67,6 +70,7 @@ reason at one remove: its `--archive` write is a deliberate handoff step, not a 
 | `repo_verify_summary` | are the five compaction probes kept by this summary | `Tools/verify_summary.py` |
 | `repo_retro_stats` | which gate fails most, and which compaction probe keeps losing evidence | `Tools/gate_stats.py` + `verify_summary.py --stats` |
 | `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
+| `repo_log_tail` | the failure-shaped lines of a capture log, not the whole file | `reports/` cmd-logs · test-logs · mcp |
 
 A tool result is an error result when the command it wrapped failed, so a red gate cannot read as
 a green answer.
