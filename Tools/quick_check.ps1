@@ -43,6 +43,11 @@ param(
 
 $ErrorActionPreference = 'Continue'
 
+# `pwsh -File` does no expression parsing: `-Files a.gd,b.gd` arrives as the single string
+# "a.gd,b.gd", which the lint then reports as one path that names no file. Splitting here makes
+# the documented form the working form, and it is what the MCP server forwards a path list as.
+$Files = @($Files | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
 $failed = @()
 
 function Invoke-Check {

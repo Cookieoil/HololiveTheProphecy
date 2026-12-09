@@ -33,6 +33,7 @@ import hashlib
 import json
 import pathlib
 import re
+import subprocess
 import sys
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
@@ -148,6 +149,24 @@ def archive(note: pathlib.Path, store: pathlib.Path, branch: str) -> tuple[int, 
     return added, skipped
 
 
+def detect_branch(root: pathlib.Path) -> str:
+    """The branch this checkout is on, or `--` where there is no git to ask (a scratch root)."""
+    try:
+        done = subprocess.run(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "--"
+    branch = done.stdout.strip()
+    return branch if done.returncode == 0 and branch and branch != "HEAD" else "--"
+
+
 def approach(text: str) -> str:
     """The part of a lesson that names the approach: everything before the reason it failed."""
     head = DASH.split(text, maxsplit=1)[0].strip()
@@ -162,7 +181,9 @@ def group(entries: list[dict[str, object]]) -> list[dict[str, object]]:
         if not text:
             continue
         head = approach(text)
-        bucket = counts.setdefault(head, {"approach": head, "count": 0, "reasons": [], "last": ""})
+        # The bucket is keyed on the lowercased approach, so `Using X` and `using X` are one
+        # recurring mistake; the first casing the store saw is the one displayed.
+        bucket = counts.setdefault(head.lower(), {"approach": head, "count": 0, "reasons": [], "last": ""})
         bucket["count"] = int(bucket["count"]) + 1
         reasons = bucket["reasons"]
         if isinstance(reasons, list) and text not in reasons:
@@ -206,7 +227,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--report", action="store_true", help="rank the recorded lessons by approach")
     parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
     parser.add_argument("--note", default="", help=f"the note to read (default: {NOTE})")
-    parser.add_argument("--branch", default="", help="branch to record with an archived lesson")
+    parser.add_argument("--branch", default="", help="branch to record (default: the git branch)")
     parser.add_argument("--limit", type=int, default=12, help="approaches shown per section (default 12)")
     parser.add_argument("--json", action="store_true", help="the report as one JSON object")
     arguments = parser.parse_args(argv)
@@ -224,7 +245,7 @@ def main(argv: list[str]) -> int:
         if not note.is_file():
             print(f"session_lessons.py: no {note.name} to read; there is nothing to archive yet.")
             return 0
-        added, skipped = archive(note, store, arguments.branch or "--")
+        added, skipped = archive(note, store, arguments.branch or detect_branch(root))
         print(
             f"archived {added} lesson(s) from {note.name} into {STORE_RELATIVE.as_posix()} "
             f"({skipped} already recorded)"

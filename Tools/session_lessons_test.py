@@ -112,6 +112,21 @@ check("a note that was never archived still reports", code == 0 and "1 lesson(s)
 check("...and says a repeat is a rule to build rather than a sentence",
       "no approach has failed twice" in out, out)
 
+# Two spellings of one approach are one recurring mistake: the bucket is keyed on the lowercased
+# text, because a session that writes `Using X` on Tuesday and `using X` on Thursday is retrying
+# the same thing and the count is what says so.
+casing = WORK / "casing"
+casing.mkdir(parents=True, exist_ok=True)
+(casing / "HANDOFF.md").write_text(
+    "# Handoff\n\n## Dead ends\n"
+    "- Using a pager for the diff - the stream desynchronised\n"
+    "- using a pager for the diff - it waited for a keypress\n",
+    encoding="utf-8",
+)
+code, out = run(casing, "--report")
+check("one approach written in two casings counts as one recurring mistake",
+      "! 2x" in out and "1 distinct approach(es), 1 recurring" in out, out)
+
 # ------------------------------------------------------------- a note written with CRLF line ends
 # An editor on Windows writes CRLF, and a parse that keeps the carry return on a bullet's tail
 # makes two identical lessons hash differently - the duplicate the store exists to not have.
@@ -122,6 +137,12 @@ code, out = run(crlf, "--archive")
 check("a CRLF note archives the same four lessons", "archived 4 lesson(s)" in out, out)
 code, out = run(crlf, "--archive")
 check("...and is still idempotent on a second run", "archived 0 lesson(s)" in out, out)
+crlf_rows = [json.loads(line) for line in (crlf / "reports" / "session_lessons.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+# A scratch root has no repository of its own, so with no --branch the answer is whatever the
+# enclosing repository says - or `--` where there is none at all; either way it must be an answer,
+# not a crash and not an empty string.
+check("...and with no --branch the archive records a branch rather than an empty field",
+      bool(crlf_rows) and all(str(row.get("branch", "")).strip() for row in crlf_rows), str(crlf_rows))
 
 # ------------------------------------------------------------------------------- the json shape
 code, out = run(root, "--report", "--json")

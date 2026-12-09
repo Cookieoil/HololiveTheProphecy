@@ -159,6 +159,37 @@ check("...and the whole of it is on disk, gitignored with the rest of reports/",
       spilled.is_file() and len(spilled.read_text(encoding="utf-8")) > len(completed.stdout),
       str(spilled))
 
+# --------------------------------------------------------------- a probe of the other lists
+# A client validates each capability list against its own shape, so a `resources/list` that also
+# carries `prompts` is a reply it did not ask for.
+reply = session([
+    {"jsonrpc": "2.0", "id": 20, "method": "resources/list"},
+    {"jsonrpc": "2.0", "id": 21, "method": "prompts/list"},
+    {"jsonrpc": "2.0", "id": 22, "method": "resources/templates/list"},
+], WORK)
+shapes = [set(item.get("result", {})) for item in reply if isinstance(item.get("result"), dict)]
+check("each capability list answers with its own key only",
+      shapes == [{"resources"}, {"prompts"}, {"resourceTemplates"}], str(shapes))
+
+# A cancellation is a notification the client sends whenever it stops waiting, and answering it
+# would put a reply on the wire that no request is waiting for.
+reply = session([
+    {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 1}},
+    {"jsonrpc": "2.0", "id": 30, "method": "ping"},
+], WORK)
+check("a notification other than initialized is not answered either",
+      len(reply) == 1 and reply[0].get("id") == 30, json.dumps(reply))
+
+# ---------------------------------------------------------------- the scoped quick check
+# `pwsh -File` binds a `string[]` from one comma-separated argument; passing the paths as separate
+# arguments leaves all but the first unbound, so the check silently covers one file and says the
+# rest are fine. The count in the lint's own first line is the proof it saw them all.
+shell = shutil.which("pwsh") or shutil.which("powershell")
+completed = execute(["--call", "repo_quick_check", '{"paths": ["Tools/repo_mcp.py", "Tools/session_lessons.py"]}'])
+check("every path handed to quick_check is checked, not just the first",
+      ("scoped to 2 file(s)" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+
 # ------------------------------------------------------------------ the failing ledger line
 # The verdict list alone would hide the one line that explains a red gate, which is the whole
 # reason a session asks for the ledger instead of re-running the sweep.
@@ -173,6 +204,21 @@ check("the ledger's failing line is printed under the verdicts",
       "CardTest.gd:42 expected 3" in completed.stdout, completed.stdout)
 check("...and a FAIL makes the call an error result, so a caller cannot read it as green",
       completed.returncode == 1, str(completed.returncode))
+
+# A SKIP is a tool this machine lacks, not a red gate: it is reported under its own heading, so
+# a reader who sees `failing lines:` learns to trust it.
+skipping = WORK / "skipping"
+(skipping / "reports").mkdir(parents=True, exist_ok=True)
+(skipping / "reports" / "last_gate_summary.txt").write_text(
+    "# fixture\nPASS\tCompile all scripts\t\nSKIP\tMigration parity\tmissing tool (CI runs it)\n",
+    encoding="utf-8",
+)
+completed = execute(["--root", str(skipping), "--call", "repo_gate_ledger", "{}"])
+check("a SKIP is not filed under failing lines",
+      "failing lines:" not in completed.stdout and "SKIP" in completed.stdout
+      and "Migration parity" in completed.stdout,
+      completed.stdout)
+check("...and a sweep with only a skip stays a green result", completed.returncode == 0, completed.stdout)
 
 # A missing ledger is an honest answer, not a crash and not a green one.
 completed = execute(["--root", str(WORK), "--call", "repo_gate_ledger", "{}"])

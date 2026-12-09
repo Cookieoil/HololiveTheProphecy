@@ -163,7 +163,7 @@ def handle_affected_tests(arguments: dict[str, object], root: pathlib.Path) -> t
     # An empty list is a real answer - a `.md` edit or an editor tool maps to no suite - but a
     # caller reading an empty result cannot tell it from a tool that printed nothing at all.
     if not failed and text.startswith("(no output"):
-        return "no suite reaches this diff: nothing to run (python Tools/quick_check.ps1 is that loop)", False
+        return "no suite reaches this diff: nothing to run (pwsh -File Tools/quick_check.ps1 is that loop)", False
     return text, failed
 
 
@@ -175,7 +175,11 @@ def handle_quick_check(arguments: dict[str, object], root: pathlib.Path) -> tupl
     argv = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "quick_check.ps1")]
     paths = optional_paths(arguments)
     if paths:
-        argv += ["-Files", *paths]
+        # One comma-joined argument, not one per path: `pwsh -File` binds a `string[]`
+        # parameter from a comma-separated value, while a second bare argument becomes an
+        # unbound positional and is dropped - a scoped check over one file that said nothing
+        # about the three it silently ignored.
+        argv += ["-Files", ",".join(paths)]
     if arguments.get("compile") is True:
         argv.append("-Compile")
     return run(argv, root)
@@ -211,7 +215,8 @@ def handle_gate_ledger(arguments: dict[str, object], root: pathlib.Path) -> tupl
         return f"no gate sweep recorded yet ({GATE_LEDGER} is written by Tools/preflight.ps1)", True
     header: list[str] = []
     verdicts: list[str] = []
-    failures: list[str] = []
+    failed: list[str] = []
+    skipped: list[str] = []
     for line in ledger.read_text(encoding="utf-8", errors="replace").splitlines():
         if line.startswith("#"):
             header.append(line.lstrip("# ").strip())
@@ -220,19 +225,28 @@ def handle_gate_ledger(arguments: dict[str, object], root: pathlib.Path) -> tupl
         if len(fields) < 2:
             continue
         verdicts.append(f"{fields[0]:4}  {fields[1]}")
-        if fields[0] != "PASS" and len(fields) > 2 and fields[2].strip():
-            failures.append(f"  {fields[1]}: {fields[2].strip()}")
+        detail = fields[2].strip() if len(fields) > 2 else ""
+        if not detail:
+            continue
+        # A SKIP is this machine missing a tool, not a red gate: printing both under one
+        # `failing lines:` heading teaches a reader to distrust the heading.
+        if fields[0] == "FAIL":
+            failed.append(f"  {fields[1]}: {detail}")
+        elif fields[0] != "PASS":
+            skipped.append(f"  {fields[1]}: {detail}")
     if not verdicts:
         return f"{GATE_LEDGER} holds no verdict lines", True
     limit = int(optional_limit(arguments, 30))
     lines = header[:1] + verdicts[:limit]
     if len(verdicts) > limit:
         lines.append(f"  ... {len(verdicts) - limit} more verdict line(s)")
-    if failures:
-        lines += ["", "failing lines:"] + failures[:limit]
+    if failed:
+        lines += ["", "failing lines:"] + failed[:limit]
+    if skipped:
+        lines += ["", "skipped (tool absent here; CI runs it):"] + skipped[:limit]
     # A SKIP is "this machine has no shellcheck", which is reported but is not a red gate:
     # turning it into `isError` would teach a caller to ignore this tool's error flag.
-    return "\n".join(lines), any(entry.startswith("FAIL") for entry in verdicts)
+    return "\n".join(lines), bool(failed)
 
 
 TOOLS: dict[str, dict[str, object]] = {
@@ -381,6 +395,13 @@ def handle_message(message: dict[str, object], root: pathlib.Path) -> dict[str, 
     params = message.get("params")
     parameters: dict[str, object] = params if isinstance(params, dict) else {}
 
+    # JSON-RPC 2.0: a message with no `id` is a notification and must never be answered.
+    # `notifications/initialized` and `notifications/cancelled` both arrive this way - the
+    # second whenever a client gives up on a slow call - and a reply to either desynchronises
+    # the stream, because the client is not counting on one.
+    if "id" not in message:
+        return None
+
     if method == "initialize":
         requested = parameters.get("protocolVersion")
         version = requested if requested in SUPPORTED_PROTOCOLS else DEFAULT_PROTOCOL
@@ -393,9 +414,8 @@ def handle_message(message: dict[str, object], root: pathlib.Path) -> dict[str, 
                 "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
             },
         }
-    # A notification carries no `id`, so answering one is a protocol error rather than a nicety.
-    if method == "notifications/initialized":
-        return None
+    # A notification carries no `id`, so answering one is a protocol error rather than a nicety;
+    # that rule is above every branch, not a special case for `notifications/initialized`.
     if method == "ping":
         return {"jsonrpc": "2.0", "id": identifier, "result": {}}
     if method == "tools/list":
@@ -409,13 +429,14 @@ def handle_message(message: dict[str, object], root: pathlib.Path) -> dict[str, 
             return error_response(identifier, JSONRPC_INVALID_PARAMS, "`arguments` must be an object")
         return {"jsonrpc": "2.0", "id": identifier, "result": call_tool(name, arguments or {}, root)}
     # A client may probe the other capability lists; empty is the honest answer because this
-    # server registers no resources and no prompts.
-    if method in ("resources/list", "prompts/list", "resources/templates/list"):
-        return {
-            "jsonrpc": "2.0",
-            "id": identifier,
-            "result": {"resources": [], "prompts": [], "resourceTemplates": []},
-        }
+    # server registers no resources and no prompts. Each method answers with its own key only:
+    # a `resources/list` carrying `prompts` is a shape no client validated for.
+    if method == "resources/list":
+        return {"jsonrpc": "2.0", "id": identifier, "result": {"resources": []}}
+    if method == "prompts/list":
+        return {"jsonrpc": "2.0", "id": identifier, "result": {"prompts": []}}
+    if method == "resources/templates/list":
+        return {"jsonrpc": "2.0", "id": identifier, "result": {"resourceTemplates": []}}
     return error_response(identifier, JSONRPC_METHOD_NOT_FOUND, f"unsupported method `{method}`")
 
 
