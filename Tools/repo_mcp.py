@@ -765,8 +765,10 @@ def handle_ui_snapshot(arguments: dict[str, object], root: pathlib.Path) -> tupl
     OpenGL renderer on a fixed clock and a fixed seed - two captures of the same code are
     comparable - then lists the shots so the caller opens one instead of inferring the layout
     from the control tree. `compare_to` hands the pair to `compare_snapshots.py` and returns its
-    per-screen table, which is the proof a refactor moved nothing. It starts the engine, so it is
-    the one expensive call among the cheap ones.
+    per-screen table, which is the proof a refactor moved nothing. A run writes its own manifest,
+    so the one an earlier run left behind is cleared first - a run that dies before its first shot
+    must not be answered with another run's shots. It starts the engine, so it is the one
+    expensive call among the cheap ones.
     """
     runner = root / "Tools" / "run_godot.ps1"
     if not runner.is_file():
@@ -775,7 +777,21 @@ def handle_ui_snapshot(arguments: dict[str, object], root: pathlib.Path) -> tupl
     compare_to = optional_label(arguments, "compare_to")
     if compare_to and not label:
         raise ToolError("`compare_to` needs a `label`, so the two captures are not the same directory")
+    if label and compare_to.casefold() == label.casefold():
+        raise ToolError(
+            f"`compare_to` must name an earlier capture, not `label` itself: `{label}` diffed "
+            "against itself always reads 0 changed pixels"
+        )
     target = f"{SNAPSHOT_DIR}/{label}" if label else SNAPSHOT_DIR
+    manifest = root.joinpath(*target.split("/")) / SNAPSHOT_MANIFEST
+    try:
+        manifest.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError as failure:
+        raise ToolError(
+            f"could not clear the earlier capture at {target}/{SNAPSHOT_MANIFEST}: {failure}"
+        ) from failure
     engine = [
         shell_tool(),
         "-NoProfile",
@@ -794,9 +810,10 @@ def handle_ui_snapshot(arguments: dict[str, object], root: pathlib.Path) -> tupl
     if label:
         engine += ["--", SNAPSHOT_ARG, f"res://{target}"]
     text, failed = run(engine, root)
-    manifest = root.joinpath(*target.split("/")) / SNAPSHOT_MANIFEST
     try:
-        parsed = json.loads(manifest.read_text(encoding="utf-8"))
+        # `utf-8-sig` so a manifest written by a tool that prefixes a byte-order mark still reads
+        # as a capture rather than as a run that never finished.
+        parsed = json.loads(manifest.read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError):
         parsed = None
     if not isinstance(parsed, dict):
@@ -831,7 +848,11 @@ def handle_ui_snapshot(arguments: dict[str, object], root: pathlib.Path) -> tupl
         table, differed = run(python_tool("compare_snapshots", "--before", before, "--after", target), root)
         blocks.append(f"## Pixel diff vs {before}")
         blocks.append(table)
-        return "\n".join(blocks), failed or differed
+        if failed or failures:
+            blocks.append(text[-1200:])
+        # A diff is not a verdict on the capture: two runs can agree pixel for pixel and still be
+        # blank, so a shot the manifest refused stays red even when nothing moved.
+        return "\n".join(blocks), failed or bool(failures) or differed
     if failed or failures:
         blocks.append(text[-1200:])
         return "\n".join(blocks), True
@@ -1221,7 +1242,9 @@ TOOLS: dict[str, dict[str, object]] = {
         "annotations": annotations("UI snapshots", read_only=False, idempotent=True),
         "recovery": (
             "the real renderer is needed: run it where a display exists (or under xvfb); a shot "
-            "that failed names why in the manifest's `failures`, and `compare_to` needs a `label`"
+            "that failed names why in the manifest's `failures`, `compare_to` needs a `label`, and "
+            "the two must name different captures - one directory diffed against itself is 0 "
+            "changed pixels that prove nothing"
         ),
         "handler": handle_ui_snapshot,
     },

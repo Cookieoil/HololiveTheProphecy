@@ -26,6 +26,8 @@ import subprocess
 import sys
 import tempfile
 
+import compare_snapshots
+
 SCRIPT = pathlib.Path(__file__).with_name("repo_mcp.py")
 WORK = pathlib.Path(tempfile.mkdtemp(prefix="repo-mcp-test-"))
 results: list[tuple[str, bool, str]] = []
@@ -729,6 +731,37 @@ check("...an empty log reads as empty, not as a pass with nothing to show",
 # own instead of launching something else, keep a capture inside reports/ (a `label` is one path
 # segment, not a route out), and answer red when no manifest landed - a green result over a
 # capture that never happened is the blindness the tool exists to end.
+def capture_stub(root: pathlib.Path, shots: list[str], problems: list[str]) -> None:
+    """A stand-in for the engine: writes the manifest a capture writes, into `--output-dir`.
+
+    It copies `shot.png` from the working directory, the way the real runner writes its PNG, and
+    it exits 0 even when the manifest records a problem - the real runner exits 1 there, and a
+    verdict that leaned on the exit code would miss a manifest a wrapper or a resume made quiet.
+    """
+    (root / "Tools").mkdir(parents=True, exist_ok=True)
+    manifest = json.dumps({
+        "seed": 424242,
+        "window": {"width": 2, "height": 2},
+        "shots": [{"file": name, "bytes": 68} for name in shots],
+        "failures": problems,
+    }, indent=2)
+    (root / "Tools" / "run_godot.ps1").write_text("\n".join([
+        "$target = 'reports/ui-snapshots'",
+        "for ($i = 0; $i -lt ($args.Count - 1); $i++) {",
+        "    if ($args[$i] -eq '--output-dir') { $target = $args[$i + 1] }",
+        "}",
+        "$target = $target -replace '^res://', ''",
+        "New-Item -ItemType Directory -Force -Path $target | Out-Null",
+        "Copy-Item -Path 'shot.png' -Destination (Join-Path $target '01_consent_modal.png') -Force",
+        "$manifest = @'",
+        manifest,
+        "'@",
+        "Set-Content -Path (Join-Path $target 'manifest.json') -Value $manifest -Encoding utf8",
+        "exit 0",
+        "",
+    ]), encoding="utf-8")
+
+
 capture_root = WORK / "ui-capture"
 capture_root.mkdir(parents=True, exist_ok=True)
 refused = execute(["--root", str(capture_root), "--call", "repo_ui_snapshot", "{}"])
@@ -744,6 +777,12 @@ check("...a label that steps out of reports/ is refused before anything is captu
 unpaired = execute(["--root", str(guard_root), "--call", "repo_ui_snapshot", '{"compare_to": "before"}'])
 check("...and a diff with no capture of its own is refused, not run against one directory",
       unpaired.returncode == 1 and "needs a `label`" in unpaired.stdout, unpaired.stdout)
+# Diffing a directory against itself is a guaranteed 0 changed pixels, which reads as proof that
+# nothing moved - the one answer this tool must never give for free.
+same_side = execute(["--root", str(guard_root), "--call", "repo_ui_snapshot",
+                     '{"label": "before", "compare_to": "before"}'])
+check("...and a capture diffed against itself is refused, not answered with 0 changed pixels",
+      same_side.returncode == 1 and "itself" in same_side.stdout, same_side.stdout)
 silent = execute(["--root", str(guard_root), "--call", "repo_ui_snapshot", "{}"])
 check("...a capture that wrote no manifest reads as a red result, not a green one",
       silent.returncode == 1 and "did not finish" in silent.stdout, silent.stdout)
@@ -753,37 +792,72 @@ check("...and every red result still carries the tool's own `next:` line",
 # The listing is the half that matters after a successful run: the caller opens a shot instead of
 # inferring the layout, so the manifest's own names have to travel back.
 manifest_root = WORK / "ui-manifest"
-(manifest_root / "Tools").mkdir(parents=True, exist_ok=True)
-(manifest_root / "Tools" / "run_godot.ps1").write_text("exit 0\n", encoding="utf-8")
-(manifest_root / "reports" / "ui-snapshots").mkdir(parents=True, exist_ok=True)
-(manifest_root / "reports" / "ui-snapshots" / "manifest.json").write_text(json.dumps({
-    "seed": 424242,
-    "window": {"width": 1280, "height": 720},
-    "shots": [
-        {"file": "01_consent_modal.png", "bytes": 40167, "width": 1280, "height": 720, "sha256": "a"},
-        {"file": "02_battle_turn_start.png", "bytes": 89988, "width": 1280, "height": 720, "sha256": "b"},
-    ],
-    "failures": [],
-}), encoding="utf-8")
+compare_snapshots.write_png(manifest_root / "shot.png", 2, 2, bytes([12, 34, 56, 255] * 4))
+capture_stub(manifest_root, ["01_consent_modal.png", "02_battle_turn_start.png"], [])
 listed = execute(["--root", str(manifest_root), "--call", "repo_ui_snapshot", "{}"])
 check("...a finished capture names every shot it wrote, so the caller can open one",
-      listed.returncode == 0 and "reports/ui-snapshots/02_battle_turn_start.png" in listed.stdout
-      and "read_files" in listed.stdout, listed.stdout)
+      (listed.returncode == 0 and "reports/ui-snapshots/02_battle_turn_start.png" in listed.stdout
+       and "read_files" in listed.stdout) if shell else ("PowerShell" in listed.stdout),
+      listed.stdout)
 check("...as a green result, because a written manifest is a finished capture",
-      listed.returncode == 0 and "FAILED:" not in listed.stdout, listed.stdout)
+      (listed.returncode == 0 and "FAILED:" not in listed.stdout)
+      if shell else ("PowerShell" in listed.stdout),
+      listed.stdout)
+truncated = execute(["--root", str(manifest_root), "--call", "repo_ui_snapshot", '{"limit": 1}'])
+check("...and `limit` shortens the listing without hiding the shots it left out",
+      ("... 1 more shot(s)" in truncated.stdout) if shell else ("PowerShell" in truncated.stdout),
+      truncated.stdout)
 
 # A capture that rendered but failed a sanity check wrote a manifest with `failures` in it: the
 # shots are still named (the frame is the evidence) and the call is red, so the failure cannot be
 # mistaken for a pass with a short listing.
-(manifest_root / "reports" / "ui-snapshots" / "manifest.json").write_text(json.dumps({
-    "seed": 424242,
-    "window": {"width": 1280, "height": 720},
-    "shots": [{"file": "01_consent_modal.png", "bytes": 40167, "width": 1280, "height": 720, "sha256": "a"}],
-    "failures": ["03_ultimate_callout.png: only 3 distinct sampled colours - the frame is blank"],
-}), encoding="utf-8")
+capture_stub(manifest_root, ["01_consent_modal.png"],
+             ["03_ultimate_callout.png: only 3 distinct sampled colours - the frame is blank"])
 blank = execute(["--root", str(manifest_root), "--call", "repo_ui_snapshot", "{}"])
 check("...and a blank frame is a red result that says which shot failed",
-      blank.returncode == 1 and "the frame is blank" in blank.stdout, blank.stdout)
+      (blank.returncode == 1 and "the frame is blank" in blank.stdout)
+      if shell else ("PowerShell" in blank.stdout),
+      blank.stdout)
+
+# A manifest left by an earlier run is the subtle failure: the capture dies before its first shot,
+# the old file is still readable, and the tool would report another run's shots as this one's.
+# Clearing it first is what makes a readable manifest mean "this run finished".
+stale_root = WORK / "ui-stale"
+(stale_root / "Tools").mkdir(parents=True, exist_ok=True)
+(stale_root / "Tools" / "run_godot.ps1").write_text("exit 0\n", encoding="utf-8")
+(stale_root / "reports" / "ui-snapshots").mkdir(parents=True, exist_ok=True)
+(stale_root / "reports" / "ui-snapshots" / "manifest.json").write_text(json.dumps({
+    "seed": 424242,
+    "window": {"width": 1280, "height": 720},
+    "shots": [{"file": "99_stale.png", "bytes": 1}],
+    "failures": [],
+}), encoding="utf-8")
+stale = execute(["--root", str(stale_root), "--call", "repo_ui_snapshot", "{}"])
+check("...a manifest from an earlier run is not passed off as this capture's shots",
+      stale.returncode == 1 and "did not finish" in stale.stdout and "99_stale.png" not in stale.stdout,
+      stale.stdout)
+
+# `compare_to` is the refactor proof, so both halves are pinned: the diff runs over the two labelled
+# captures, and a diff cannot launder a shot the manifest refused into a green result.
+compare_root = WORK / "ui-compare"
+compare_snapshots.write_png(compare_root / "shot.png", 2, 2, bytes([12, 34, 56, 255] * 4))
+capture_stub(compare_root, ["01_consent_modal.png"], [])
+execute(["--root", str(compare_root), "--call", "repo_ui_snapshot", '{"label": "before"}'])
+unchanged = execute(["--root", str(compare_root), "--call", "repo_ui_snapshot",
+                     '{"label": "after", "compare_to": "before"}'])
+check("...`compare_to` runs the pixel diff over both labelled captures",
+      (unchanged.returncode == 0 and "1 shot(s) compared, 0 over tolerance" in unchanged.stdout
+       and "reports/ui-snapshots/after/01_consent_modal.png" in unchanged.stdout)
+      if shell else ("PowerShell" in unchanged.stdout),
+      unchanged.stdout)
+
+capture_stub(compare_root, ["01_consent_modal.png"], ["01_consent_modal.png: the frame is blank"])
+flawed = execute(["--root", str(compare_root), "--call", "repo_ui_snapshot",
+                  '{"label": "flawed", "compare_to": "before"}'])
+check("...and a diff cannot launder a failed shot into a green result",
+      (flawed.returncode == 1 and "the frame is blank" in flawed.stdout)
+      if shell else ("PowerShell" in flawed.stdout),
+      flawed.stdout)
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
