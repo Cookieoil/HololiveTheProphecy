@@ -85,6 +85,12 @@ NEXT_STEP = re.compile(r"^next(?:\s+(?:step|action)s?)?\b", re.IGNORECASE)
 # compression research ranks it first among what a summary must preserve, because a note that keeps
 # every path but forgets the goal is a note the next turn resumes in the wrong direction.
 INTENT = re.compile(r"^session\s+intent\b", re.IGNORECASE)
+# The keep-list hands out a labelled blank, and the summary has to replace it. The test is for that
+# token shape, never for a bare `<`: a real intent may say `p95 < 16ms` or `Array<int>`, and asking
+# the character would reject the answer while accepting the blank.
+PLACEHOLDER = re.compile(r"<[^<>\n]{1,120}>")
+# A word wide enough to be an answer: "a" and a stray `-` are not, "ship" and "v2" are.
+INTENT_WORD = re.compile(r"[a-z0-9]{2,}", re.IGNORECASE)
 PATH_TOKEN = re.compile(
     r"[\w.\-]+(?:/[\w.\-]+)+\.\w+"  # a repository path, `Tools/preflight.ps1`
     r"|\b[\w\-]+\.(?:gd|tscn|py|ps1|md|json|gdshader|shader|toml|ya?ml|sql|ts)\b"
@@ -420,9 +426,10 @@ def probe_intent(summary: str) -> tuple[bool, str, list[str]]:
 
     A structural probe, and honest about it: the goal lives in the transcript, not on disk, so
     nothing here can compare it to a recorded fact. What it does catch is the failure that matters -
-    the section dropped, or answered with the labelled blank the keep-list handed out - which is a
-    summary the next turn cannot orient itself from. It reports no `missing` line on purpose: a lost
-    heading is not a bullet to paste back, so `--patch` correctly leaves the fix to the writer.
+    the section dropped or left as the labelled blank the keep-list handed out - which is a summary
+    the next turn cannot orient itself from. The answer is accepted as a bullet or as prose, and a
+    `<` in it is content, not a blank. It reports no `missing` line on purpose: a lost heading is not
+    a bullet to paste back, so `--patch` correctly leaves the fix to the writer.
     """
     body = session_intent_body(summary)
     if body is None:
@@ -431,10 +438,15 @@ def probe_intent(summary: str) -> tuple[bool, str, list[str]]:
             "no `## Session intent` section, so the next turn cannot tell what the session was for",
             [],
         )
-    filled = [line for line in body.splitlines() if line.lstrip().startswith("-") and "<" not in line]
-    if not filled:
+    # Strip the blanks first, then look for a word left over: `- <the goal>` has none, while
+    # `- keep p95 < 16ms` and `- fix Array<int> coercion` have several.
+    if INTENT_WORD.search(PLACEHOLDER.sub(" ", body)):
+        return (True, "the session intent is stated", [])
+    if PLACEHOLDER.search(body):
         return (False, "the Session intent section is the labelled blank, not an answer", [])
-    return (True, "the session intent is stated", [])
+    if not body.strip():
+        return (False, "the Session intent section is empty, so the goal was not recorded", [])
+    return (False, "the Session intent section carries no text, so the goal was not recorded", [])
 
 
 def probe_continuation(summary: str) -> tuple[bool, str, list[str]]:

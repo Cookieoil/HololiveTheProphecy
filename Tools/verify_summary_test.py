@@ -187,6 +187,29 @@ passed, detail, _ = verify_summary.probe_intent("## Session Intent\n\n- ship it 
 check("the heading is matched case-insensitively and stops at the next heading",
       passed is True, detail)
 
+# A `<` is ordinary content, so the probe must not read a real answer as the blank. Each of these is
+# a bullet an actual session writes, and each used to fail on the character alone.
+for comparison in (
+    "- keep -SmolPrompt under <32 lines - every gate green",
+    "- fix Array<int> coercion - compile clean",
+    "- hold the frame budget below p95 < 16ms - playtest passed",
+):
+    passed, detail, _ = verify_summary.probe_intent(f"## Session intent\n\n{comparison}\n")
+    check(f"`{comparison}` is an answer, not a blank", passed is True, detail)
+
+prose = "## Session intent\n\nShip the intent probe so the next turn knows the goal.\n"
+passed, detail, _ = verify_summary.probe_intent(prose)
+check("a filled prose line is an answer too, not only a bullet", passed is True, detail)
+
+# The mirror of the blank failure: a section that survives but holds nothing must not pass.
+for hollow in ("", "-", "-   "):
+    passed, detail, _ = verify_summary.probe_intent(f"## Session intent\n\n{hollow}\n\n## Next step\n\n- edit Tools/x.py\n")
+    check(f"`## Session intent` holding only {hollow!r} fails instead of reading as filled",
+          passed is False, detail)
+
+passed, detail, _ = verify_summary.probe_intent("## Session intent\n\n## Next step\n\n- edit Tools/x.py\n")
+check("an empty Session intent section fails", passed is False and "empty" in detail, detail)
+
 # ------------------------------------------------------------------ the ledger reading
 ledger = repo("ledger", {
     "reports/last_gate_summary.txt": (
@@ -474,6 +497,20 @@ check("an empty clipboard is exit 2, so a copy that never happened cannot read a
       code == 2, str(code))
 check("...naming the clipboard as the source it could not read",
       "no summary text from the clipboard" in err, err)
+
+# `--copy` with the one structural failure: intent has no pasteable line, so there is nothing to put
+# on the clipboard. The run must say that plainly instead of claiming every probe passed.
+structural = WORK / "structural.md"
+structural.write_text(
+    "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    encoding="utf-8",
+)
+code, out, err = run_cli(tree, "--summary", str(structural), "--copy")
+check("a miss with no pasteable line is exit 1, so the check cannot pass by copying nothing",
+      code == 1, out + err)
+check("...and `--copy` names the structural miss instead of claiming every probe passed",
+      "the miss is a missing section, not a lost line" in out
+      and "nothing to copy - every probe passed" not in out, out)
 
 # Two sources in one call would judge whichever the tool happened to read while the reader believed
 # the other was checked, so argparse refuses the pair instead of silently picking a winner.
