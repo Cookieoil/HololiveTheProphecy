@@ -510,6 +510,11 @@ else {
         # failure directions are pinned: a mapping too eager wastes the sweep it was meant
         # to save, and one too shy reports a green tick over an edit no test exercised.
         @{ Name = 'Affected suites'; Script = 'Tools/affected_tests_test.py' },
+        # The review bundle is what a fresh-context review reads instead of four commands, so an
+        # empty section is the failure that matters: "no open checklist" would read as "the spec is
+        # met". The diff, the suite it reaches, the Check line under a box, the fenced example that
+        # is not a task, and the missing ledger that must not imply green are each pinned.
+        @{ Name = 'Review bundle'; Script = 'Tools/review_bundle_test.py' },
         # The caller lookup labels each reference with the declaration it sits in, and a wrong
         # label is worse than none: it sends the next turn to the wrong function. The
         # tightest-enclosing rule, the word boundary and the "index absent, hits still found"

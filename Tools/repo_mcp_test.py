@@ -73,7 +73,7 @@ tools = registry.get("tools") if isinstance(registry, dict) else None
 entries = tools if isinstance(tools, list) else []
 check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
 names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
-check("the registry is the six documented tools", len(entries) == 6 and len(set(names)) == 6, str(names))
+check("the registry is the eight documented tools", len(entries) == 8 and len(set(names)) == 8, str(names))
 check("every tool carries a description a caller can choose on",
       all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
 schemas_ok = True
@@ -106,7 +106,7 @@ check("...and advertises the tools capability the registry needs",
       isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
 served = reply[1].get("result") if len(reply) > 1 else {}
 listed = served.get("tools") if isinstance(served, dict) else None
-check("tools/list answers the same six tools", isinstance(listed, list) and len(listed) == 6, str(served))
+check("tools/list answers the same eight tools", isinstance(listed, list) and len(listed) == 8, str(served))
 
 reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
                   "params": {"protocolVersion": "1999-01-01"}}], WORK)
@@ -203,6 +203,42 @@ completed = execute(["--root", str(failing), "--call", "repo_gate_ledger", "{}"]
 check("the ledger's failing line is printed under the verdicts",
       "CardTest.gd:42 expected 3" in completed.stdout, completed.stdout)
 check("...and a FAIL makes the call an error result, so a caller cannot read it as green",
+      completed.returncode == 1, str(completed.returncode))
+
+# ---------------------------------------------------- the review bundle (one call, four facts)
+# The bundle is the engine-free review: the diff, the suites it reaches, the open boxes and the red
+# gates. A wrapper that dropped a flag would still answer, so the case pins that the sections and the
+# root actually reach the script rather than that some text came back.
+bundle_root = WORK / "bundle"
+(bundle_root / "GDTest").mkdir(parents=True, exist_ok=True)
+(bundle_root / "GDTest" / "CardTest.gd").write_text("class_name CardTest\n", encoding="utf-8")
+for arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(bundle_root), *arguments], capture_output=True, check=False)
+completed = execute(["--root", str(bundle_root), "--call", "repo_review_bundle", "{}"])
+check("repo_review_bundle answers with the diff and its suites in one block",
+      "review_bundle: " in completed.stdout and "## Diff" in completed.stdout
+      and "## Suites this change reaches" in completed.stdout, completed.stdout)
+check("...reading the tree it was pointed at rather than this checkout",
+      completed.returncode == 0 and "the working tree is clean" in completed.stdout, completed.stdout)
+
+# --------------------------------------------- the summary check (the summary travels on stdin)
+# `verify_summary.py` reads a summary from the clipboard or a file for a human; a client already
+# holds it as a string, so the wrapper hands it in on stdin. A wrapper that skipped that would still
+# answer, so the case proves the text reached the four probes by making one of them fail.
+summary = json.dumps({"summary": "## Next step\n- Core/Card.gd: finish the guard"})
+(bundle_root / "reports").mkdir(exist_ok=True)
+(bundle_root / "reports" / "last_gate_summary.txt").write_text(
+    "FAIL\tUnit tests (gdUnit4)\tCardTest.gd:42 expected 3\n", encoding="utf-8"
+)
+completed = execute(["--root", str(bundle_root), "--call", "repo_verify_summary", summary])
+check("repo_verify_summary runs the probes against the text the call carried",
+      "FAIL recall" in completed.stdout and "Unit tests (gdUnit4)" in completed.stdout,
+      completed.stdout)
+check("...and a REDO is an error result, so a caller cannot read a lost summary as kept",
       completed.returncode == 1, str(completed.returncode))
 
 # A SKIP is a tool this machine lacks, not a red gate: it is reported under its own heading, so

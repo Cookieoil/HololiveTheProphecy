@@ -43,7 +43,11 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    is one keystroke.) That block is the keep-list as
    an instruction, with the branch, the
    verdicts and the open box already inlined, so the summary cannot restate a FAIL as done
-   or promote an unchecked `- [ ]` line. Everything else (tool output, explored files) may go.
+   or promote an unchecked `- [ ]` line. It also asks for a fixed section skeleton (`## State`,
+   `## Next step`, `## Verified`, `## Dead ends`, `## Decisions`, `## Open questions`) with a
+   labelled blank under every field the repository cannot fill, so an answer that drops one is
+   visible instead of blended into prose - and the four probes in step 5 then have something
+   specific to read. Everything else (tool output, explored files) may go.
 4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if
    a rebase happened since it was recorded.
 5. **Probe the summary before trusting it.** `/smol` can drop a file or soften a FAIL without
@@ -61,7 +65,9 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    **Missing evidence addendum** block on the clipboard, ready to paste at the top of the summary,
    and the re-run is one paste instead of a second `/smol` over a transcript that is already gone.
    Without a file to paste into, `--summary` and `--patch` still read the summary from disk and
-   print the block by hand. Artifact
+   print the block by hand. With the `repo` MCP server registered
+   (`.agents/runbooks/repo-mcp.md`), `repo_verify_summary` runs the same four probes against the
+   summary text directly, so the clipboard round trip is only the no-MCP path. Artifact
    recall is the one summaries fail most, which is why the trail is derived from `git status`
    rather than from the note. Generated `reports/` state is never required, so recording a check
    can never make the next one demand that its own log be named.

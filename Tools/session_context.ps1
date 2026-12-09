@@ -42,10 +42,11 @@
 #
 # -SmolPrompt prints the instruction to paste into Cline's /smol when it asks what to keep: the
 # deterministic facts inlined (branch, gate counts plus only the failing lines, the working set,
-# the artifact trail, the open box, the note sections already carrying bullets) and the keep
-# rules stated once, so a summary cannot promote a FAIL or an
-# unchecked `- [ ]` line to done. -ForCompaction is the anchor to *read*; this is the text to
-# *send*, which is why it is a separate mode rather than one more line in that report.
+# the artifact trail, the open box, the note sections already carrying bullets) and a fixed section
+# skeleton to answer in (`## State`, `## Next step`, `## Verified`, `## Dead ends`, `## Decisions`,
+# `## Open questions`), so a summary cannot promote a FAIL, drop a file it was never asked about, or
+# narrate instead of naming the next edit. -ForCompaction is the anchor to *read*; this is the text
+# to *send*, which is why it is a separate mode rather than one more line in that report.
 #
 # -DeadEnd "<approach> - <why it failed>", -Decision "<choice> - <why>" and -Verify
 # "<command> - <what it proved>" append one bullet to the matching handoff section instead of
@@ -58,7 +59,10 @@
 #
 # -Resume prints a boot card instead of the full ledger: the branch at its commit, the gate
 # verdicts with only the failing lines, the next open checklist box with the Check command that
-# closes it, the note's Next step, and how many dead ends are recorded - about six lines. It is
+# closes it, the note's Next step, and how many dead ends are recorded - about six lines, plus a
+# line only when something has already repeated (an approach archived twice in
+# `reports/session_lessons.jsonl`, or a summary probe that keeps failing in
+# `reports/summary_history.jsonl`), so the rule gets built instead of the lesson re-learned. It is
 # what a resumed (or just-compacted) session reads first, so re-orienting costs a screen rather
 # than a file sweep, and the full ledger stays one command away when the card raises a question.
 #
@@ -403,6 +407,63 @@ function Format-SnapshotDelta($Delta, [int]$Cap = 4) {
     return $lines
 }
 
+# Two files under reports/ record the friction this checkout keeps paying: `session_lessons.jsonl`
+# (the dead ends and decisions archived from past notes) and `summary_history.jsonl` (one row per
+# compaction-summary check). Reading them in the boot card turns "this keeps going wrong" into a
+# count on the first turn, so a repeat becomes a rule to build instead of a memory to keep
+# (`.agents/skills/retro.md`). Both are gitignored state: a missing or unreadable file is silence.
+function Read-JsonLines([string]$Path) {
+    $rows = @()
+    if (-not (Test-Path -LiteralPath $Path)) { return $rows }
+    foreach ($line in (Get-Content -LiteralPath $Path)) {
+        if ($line.Trim().Length -eq 0) { continue }
+        try { $rows += ($line | ConvertFrom-Json) }
+        catch { continue }
+    }
+    return $rows
+}
+
+# The one or two lines a resumed session should see: an approach that has already failed twice, and a
+# summary probe that keeps failing. Empty when nothing repeats, because a card that always prints an
+# "all clear" line is a line the reader learns to skip.
+function Get-FrictionLines([string]$Root) {
+    $lines = @()
+    $counts = @{}
+    foreach ($row in @(Read-JsonLines (Join-Path $Root 'reports/session_lessons.jsonl'))) {
+        $text = ([string]$row.text).Trim()
+        if (-not $text) { continue }
+        # The approach is the text before the reason, so the same mistake with a new excuse is one
+        # count - the rule this line asks for is about the approach, not about the wording.
+        $head = ([regex]::Split($text, '\s+[-\u2014]\s+', 2))[0].Trim().ToLowerInvariant()
+        if (-not $head) { continue }
+        if (-not $counts.ContainsKey($head)) { $counts[$head] = 0 }
+        $counts[$head] = $counts[$head] + 1
+    }
+    $repeats = @($counts.Keys | Where-Object { $counts[$_] -gt 1 } | Sort-Object)
+    if ($repeats.Count -gt 0) {
+        $named = @($repeats | Select-Object -First 2) -join '; '
+        $lines += ('repeat: ' + $repeats.Count + ' approach(es) already failed twice (' + $named + ') - build the rule, do not re-learn it: python Tools/session_lessons.py --report')
+    }
+
+    $probeFails = @{}
+    $rows = @(Read-JsonLines (Join-Path $Root 'reports/summary_history.jsonl'))
+    foreach ($row in $rows) {
+        $probes = $row.probes
+        if ($null -eq $probes) { continue }
+        foreach ($name in @('recall', 'artifact', 'continuation', 'preservation')) {
+            if ([string]$probes.$name -ne 'FAIL') { continue }
+            if (-not $probeFails.ContainsKey($name)) { $probeFails[$name] = 0 }
+            $probeFails[$name] = $probeFails[$name] + 1
+        }
+    }
+    $worst = @($probeFails.Keys | Where-Object { $probeFails[$_] -gt 1 } | Sort-Object)
+    if ($worst.Count -gt 0) {
+        $named = @($worst | ForEach-Object { $_ + ' ' + $probeFails[$_] + 'x' }) -join ', '
+        $lines += ('probes: ' + $named + ' of ' + $rows.Count + ' summary check(s) failed - tighten the keep-list: python Tools/verify_summary.py --stats')
+    }
+    return $lines
+}
+
 # The single "what was in progress" list both modes print: the changed declarations with the
 # line range the index gives them, then any file the diff touched without moving one. Shared
 # so the note and the compaction anchor can never disagree about the working set.
@@ -689,14 +750,23 @@ if ($Resume) {
     if ($deadEnds.Count -gt 0) {
         Write-Output ('avoid:  ' + $deadEnds.Count + ' dead end(s) recorded - see ## Dead ends in HANDOFF.md')
     }
+
+    # The friction that has already repeated: a dead end archived twice is a rule nobody wrote, and a
+    # summary probe that keeps failing is a keep-list problem rather than a re-run problem. Silent
+    # when nothing repeats, so the card stays six lines on a healthy checkout.
+    foreach ($line in @(Get-FrictionLines $root)) { Write-Output $line }
+
     Write-Output 'full:   pwsh -File Tools/session_context.ps1 (the whole ledger)'
     exit 0
 }
 
 # -SmolPrompt: the text to paste into Cline's /smol when it asks what to keep. -ForCompaction
 # prints the evidence to read; this prints the instruction to send, with the deterministic facts
-# already inlined so the summary cannot restate a FAIL as done or promote an unchecked box. It is
-# deliberately one screen of plain lines and no `===` headings: the block is copied verbatim.
+# already inlined so the summary cannot restate a FAIL as done or promote an unchecked box. It asks
+# for a fixed set of `##` sections rather than a free-form note, because a summary that blends prose
+# with evidence is the one that loses a command, a file or a reason it was not asked to name
+# (`Tools/verify_summary.py` then probes the four fields that matter). No `===` headings: the block
+# is copied verbatim, so a heading that is not part of the requested note would land in the summary.
 if ($SmolPrompt) {
     $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
     $place = ([string]$branch).Trim()
@@ -720,10 +790,15 @@ if ($SmolPrompt) {
         if ($checklist.Open.Count -gt 0) { $boxLine = $boxLine + '; next unchecked: ' + $checklist.Open[0] }
     }
 
-    # One trailing sentence per fact, so the pasted block reads as an instruction rather than as a
-    # second transcript. The working set is capped exactly as the anchor caps it.
-    Write-Output 'Summarise this session as a note the next turn resumes from. Keep only the following,'
-    Write-Output 'in this order, and copy a command, a path or a line range verbatim - never paraphrase one:'
+    # One section per fact, in the order a resumed session reads it: the state it can verify, then
+    # the one action, then the four sections a compaction paraphrases away first. Only `State` is
+    # filled here - the rest are labelled blanks the summary has to fill, and a blank the checker
+    # then probes is caught rather than read as "nothing happened".
+    Write-Output 'Summarise this session as a note the next turn resumes from. Answer with exactly these'
+    Write-Output 'sections, in this order, and copy a command, a path or a line range verbatim - never'
+    Write-Output 'paraphrase one:'
+    Write-Output ''
+    Write-Output '## State'
     Write-Output ('- Branch / commit: ' + $place + ' (tree: ' + $tree + ')')
     Write-Output ('- Gates: ' + $gateLine)
     $workingSet = Get-WorkingSet $git $root
@@ -764,12 +839,28 @@ if ($SmolPrompt) {
     if ($recorded.Count -gt 0) {
         Write-Output ('- Already recorded (carry these verbatim): ' + ($recorded -join ', '))
     }
-    Write-Output '- Keep these sections word for word when the note has them: Verified (the exact command'
-    Write-Output '  that passed), Decisions (each choice with its one-line reason), Next step (one file'
-    Write-Output '  plus one edit), Dead ends (why each failed - do not retry them), Open questions.'
-    Write-Output 'Drop everything else: gate logs, tool output, files opened and never touched, the narration.'
-    Write-Output 'Never mark anything done without a passing command behind it, and never promote an'
-    Write-Output 'unchecked `- [ ]` line to met.'
+
+    # The skeleton itself: a heading plus one labelled blank per fact, so the answer has a fixed
+    # shape. `Tools/verify_summary.py` probes exactly these fields on the way out.
+    Write-Output ''
+    Write-Output '## Next step'
+    Write-Output '- <file>: <the one edit that comes next>'
+    Write-Output ''
+    Write-Output '## Verified'
+    Write-Output '- <the exact command that passed> - <what it proved>'
+    Write-Output ''
+    Write-Output '## Dead ends (do not retry)'
+    Write-Output '- <approach that failed> - <why it failed>'
+    Write-Output ''
+    Write-Output '## Decisions'
+    Write-Output '- <choice you made> - <why, in one line>'
+    Write-Output ''
+    Write-Output '## Open questions'
+    Write-Output '- <what a reviewer must decide, or what you assumed>'
+    Write-Output ''
+    Write-Output 'Fill every section from this session; drop gate logs, tool output, files opened and'
+    Write-Output 'never touched, the narration. Never mark anything done without a passing command behind it.'
+    Write-Output 'Never promote an unchecked `- [ ]` line to met.'
     exit 0
 }
 

@@ -26,25 +26,27 @@ checkout's own:
       "command": "C:\\GodotProjects\\HololiveTheProphecy\\.venv\\Scripts\\python.exe",
       "args": ["C:\\GodotProjects\\HololiveTheProphecy\\Tools\\repo_mcp.py"],
       "disabled": false,
-      "autoApprove": ["repo_context", "repo_refs", "repo_gate_ledger"]
+      "autoApprove": ["repo_context", "repo_refs", "repo_review_bundle", "repo_gate_ledger"]
     }
   }
 }
 ```
 
-`autoApprove` is the cheap read-only three. `repo_quick_check` runs gates and `repo_session`
-writes `HANDOFF.md`, so both stay behind a click: a write that happens unasked is the one thing a
-session should have to mean.
+`autoApprove` is the cheap read-only four. `repo_quick_check` runs gates, `repo_verify_summary`
+writes the summary history under `reports/`, and `repo_session` writes `HANDOFF.md`, so those stay
+behind a click: a write that happens unasked is the one thing a session should have to mean.
 
-## The six calls
+## The eight calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
 | `repo_context` | what is this, and what breaks if I change it | `Tools/context_pack.py` |
 | `repo_refs` | who calls this symbol | `Tools/find_refs.py` |
 | `repo_affected_tests` | which suites this diff can break | `Tools/affected_tests.py` |
+| `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
 | `repo_session` | resume card · compaction keep-list · snapshot · append a fact | `Tools/session_context.ps1` |
+| `repo_verify_summary` | are the four compaction probes kept by this summary | `Tools/verify_summary.py` |
 | `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
 
 A tool result is an error result when the command it wrapped failed, so a red gate cannot read as

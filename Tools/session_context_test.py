@@ -472,7 +472,39 @@ check("...and the dead ends still on the do-not-retry list",
 check("...as a boot card rather than the ledger",
       "===" not in out and len([line for line in out.splitlines() if line.strip()]) <= 7,
       tail(out, 800))
+check("...and silent about friction while nothing has repeated yet",
+      "repeat:" not in out and "probes:" not in out, tail(out))
 check("...and exiting 0, because a card is a report", code == 0, str(code))
+
+# ---------------------------------- the friction a resumed session should not re-learn
+# The boot card carries the one thing a fresh turn cannot read off the diff: that an approach has
+# already failed twice, or that the summary check keeps losing the same field. Both are archived
+# under reports/, so a missing file is silence and a repeat is a count - the retro rule as a
+# first-turn nudge instead of a memory the session has to keep.
+friction = repo("friction", "# Handoff\n")
+(friction / "reports").mkdir(parents=True)
+(friction / "reports" / "session_lessons.jsonl").write_text(
+    '{"key": "a1", "section": "dead_ends", "text": "guessing the ledger format - it is tab separated"}\n'
+    '{"key": "a2", "section": "dead_ends", "text": "Guessing the ledger format - a different excuse"}\n'
+    '{"key": "a3", "section": "decisions", "text": "a tool, not a hook - the extension runs none"}\n',
+    encoding="utf-8",
+)
+(friction / "reports" / "summary_history.jsonl").write_text(
+    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
+    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"artifact": "FAIL", "recall": "PASS"}}\n',
+    encoding="utf-8",
+)
+code, out = run(friction, arguments=("-Resume",))
+check("the resume card names an approach that has already failed twice",
+      "repeat: 1 approach(es) already failed twice (guessing the ledger format)" in out, tail(out))
+check("...counting the same approach once however its reason was worded, and not a one-off",
+      "a tool, not a hook" not in out, tail(out))
+check("...and the summary probe that keeps failing, with the count beside the runs",
+      "probes: artifact 2x of 2 summary check(s) failed" in out, tail(out))
+check("...naming the command that turns each repeat into a rule",
+      "Tools/session_lessons.py --report" in out and "verify_summary.py --stats" in out, tail(out))
+check("...while a one-off failure stays off the card",
+      "recall 1x" not in out, tail(out))
 
 code, out = run(resumed, arguments=("-Resume", "-SmolPrompt"))
 check("the resume card is refused beside another read mode",
@@ -814,8 +846,20 @@ check("...and the two rules a summary breaks, stated once",
       "Never mark anything done without a passing command" in out
       and "unchecked `- [ ]` line to met" in out, tail(out))
 check("...as an instruction rather than the ledger's sectioned report", "===" not in out, tail(out))
+# The prompt asks for a fixed skeleton rather than a free-form note: a summary that answers in the
+# same sections every time is one `/smol` can drop a field from visibly, and
+# `Tools/verify_summary.py` then probes exactly those fields on the way out.
+check("...asking for the fixed section skeleton instead of a free-form note",
+      all(f"## {name}" in out for name in
+          ("State", "Next step", "Verified", "Dead ends (do not retry)", "Decisions", "Open questions")),
+      tail(out, 1200))
+check("...with a labelled blank under each section the repository cannot fill",
+      "- <file>: <the one edit that comes next>" in out
+      and "- <the exact command that passed> - <what it proved>" in out, tail(out, 1200))
+# One screen still: every extra line here is one the summary has to spend, so the ceiling grows for
+# the section a fact needs and for nothing else (the old flat prompt was 16).
 check("...one screen long, so it cannot displace the summary it asks for",
-      len([line for line in out.splitlines() if line.strip()]) <= 16, tail(out, 800))
+      len([line for line in out.splitlines() if line.strip()]) <= 32, tail(out, 1400))
 check("...and exiting 0, because a prompt is a report", code == 0, str(code))
 
 code, out = run(smol, arguments=("-SmolPrompt", "-Snapshot"))

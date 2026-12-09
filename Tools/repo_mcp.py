@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as six bounded calls.
+"""A local MCP server that hands a session this repository's own tools as eight bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
     python Tools/repo_mcp.py --call repo_context '{"argument": "Core/Card.gd"}'
 
-Why this exists: `context_pack.py`, `find_refs.py`, `affected_tests.py`, `quick_check.ps1` and
-`session_context.ps1` answer the questions a session asks constantly, but reaching one costs a
-shell invocation, a PowerShell start-up, a quoting rule and a full stdout - and that ritual is
-paid again on every turn that runs one. MCP is the transport the client already speaks, so one
-call with a schema replaces it. Every handler below is a thin wrapper over the script that owns
-the rule: nothing here re-implements a rule, so a fix to the script is a fix to the tool.
+Why this exists: `context_pack.py`, `find_refs.py`, `affected_tests.py`, `review_bundle.py`,
+`verify_summary.py`, `quick_check.ps1` and `session_context.ps1` answer the questions a session asks
+constantly, but reaching one costs a shell invocation, a PowerShell start-up, a quoting rule and a
+full stdout - and that ritual is paid again on every turn that runs one. MCP is the transport the
+client already speaks, so one call with a schema replaces it. Every handler below is a thin wrapper
+over the script that owns the rule: nothing here re-implements a rule, so a fix to the script is a
+fix to the tool.
 
 The cap is the point, not an afterthought: a result longer than `MAX_RESULT_CHARS` is written
 whole to `reports/mcp/<tool>.log` and only its head travels back, so the log stays one read away
@@ -85,7 +86,7 @@ def shell_tool() -> str:
     return ""
 
 
-def run(argv: list[str], root: pathlib.Path) -> tuple[str, bool]:
+def run(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> tuple[str, bool]:
     """One child process as `(text, is_error)`: stdout, then the stderr that explains a failure."""
     if not argv:
         return "the shell this tool needs is not on PATH (pwsh/powershell)", True
@@ -101,6 +102,7 @@ def run(argv: list[str], root: pathlib.Path) -> tuple[str, bool]:
             encoding="utf-8",
             errors="replace",
             check=False,
+            input=stdin_text,
             env=environment,
         )
     except (OSError, subprocess.SubprocessError) as failure:
@@ -167,6 +169,20 @@ def handle_affected_tests(arguments: dict[str, object], root: pathlib.Path) -> t
     return text, failed
 
 
+def handle_review_bundle(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`review_bundle.py`: the diff, its suites, the open checklist and the red gates in one block."""
+    argv = python_tool("review_bundle", "--root", str(root))
+    paths = optional_paths(arguments)
+    if paths:
+        # One comma-free list is safe here: argparse's `nargs="*"` consumes every value up to the
+        # next `--flag`, so the paths do not have to be comma-joined the way `pwsh -File` needs.
+        argv += ["--paths", *paths]
+    if arguments.get("staged") is True:
+        argv.append("--staged")
+    argv += ["--limit", optional_limit(arguments, 20)]
+    return run(argv, root)
+
+
 def handle_quick_check(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
     """`quick_check.ps1`: the one-edit check, scoped to the files just edited."""
     shell = shell_tool()
@@ -206,6 +222,19 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
     else:
         raise ToolError("`mode` must be resume, for_compaction, snapshot, verify, decision or dead_end")
     return run(argv, root)
+
+
+def handle_verify_summary(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`verify_summary.py`: the four compaction probes run against a summary handed in as text.
+
+    The clipboard round trip exists for a human; a client already holds the summary as a string, so
+    the text goes in on stdin (`--summary -`) and the check runs without either side copying a file.
+    """
+    summary = required_text(arguments, "summary")
+    argv = python_tool("verify_summary", "--summary", "-", "--root", str(root))
+    if arguments.get("patch") is True:
+        argv.append("--patch")
+    return run(argv, root, stdin_text=summary)
 
 
 def handle_gate_ledger(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -302,6 +331,28 @@ TOOLS: dict[str, dict[str, object]] = {
         },
         "handler": handle_affected_tests,
     },
+    "repo_review_bundle": {
+        "description": (
+            "One block for reviewing the uncommitted change: the per-file diff with the "
+            "declarations it falls inside, the suites it reaches, the open PLAN/HANDOFF boxes "
+            "with their Check commands, and the red gates. Engine-free, so it is cheap to run "
+            "before a commit."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "paths": {
+                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
+                    "description": "Paths to judge instead of the working-tree diff.",
+                },
+                "staged": {"type": "boolean", "description": "Review the index instead of the working tree."},
+                "limit": {"type": "integer", "description": "Files printed with their counts (default 20)."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "handler": handle_review_bundle,
+    },
     "repo_quick_check": {
         "description": (
             "The one-edit check: anti-slop rules and doc links for the files just edited, plus "
@@ -340,6 +391,26 @@ TOOLS: dict[str, dict[str, object]] = {
             "additionalProperties": False,
         },
         "handler": handle_session,
+    },
+    "repo_verify_summary": {
+        "description": (
+            "Check a compaction summary against the gate ledger, the working tree and HANDOFF.md: "
+            "the Recall, Artifact, Continuation and Preservation probes, answered KEPT or REDO. "
+            "An error result means the summary lost evidence - re-run /smol with the keep-list."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "summary": {"type": "string", "description": "The summary text /smol produced."},
+                "patch": {
+                    "type": "boolean",
+                    "description": "Print the missing lines as one addendum block to paste into the summary.",
+                },
+            },
+            "required": ["summary"],
+            "additionalProperties": False,
+        },
+        "handler": handle_verify_summary,
     },
     "repo_gate_ledger": {
         "description": (
