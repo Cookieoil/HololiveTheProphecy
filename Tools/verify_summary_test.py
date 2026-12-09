@@ -55,12 +55,12 @@ def repo(name: str, files: dict[str, str]) -> Path:
     return root
 
 
-def run_cli(root: Path, *arguments: str) -> tuple[int, str]:
-    """`main()` as a caller reaches it, with stdout captured and the root pointed at the scratch."""
-    buffer = io.StringIO()
-    with contextlib.redirect_stdout(buffer):
+def run_cli(root: Path, *arguments: str) -> tuple[int, str, str]:
+    """`main()` as a caller reaches it, with both streams captured and the root at the scratch tree."""
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
         code = verify_summary.main([*arguments, "--root", str(root)])
-    return code, buffer.getvalue()
+    return code, stdout.getvalue(), stderr.getvalue()
 
 
 def gates(*rows: tuple[str, str]) -> list[dict[str, str]]:
@@ -113,6 +113,21 @@ check("a clean tree asks the summary for no artifacts at all", passed is True, d
 passed, detail, _ = verify_summary.probe_artifact(["Tools/x.py"], "edited Tools\\x.py")
 check("a Windows-separated path in the summary still matches", passed is True, detail)
 
+passed, detail, _ = verify_summary.probe_artifact(["Core/Card.gd"], "edited MyCard.gd")
+check("a longer name is not evidence of a shorter one, so MyCard.gd never names Card.gd",
+      passed is False, detail)
+
+passed, detail, _ = verify_summary.probe_artifact(["Tools/context_pack.py"], "ran Tools/context_pack_test.py")
+check("...and a suffixed sibling does not count either", passed is False, detail)
+
+passed, detail, _ = verify_summary.probe_artifact(["Core/Card.gd"], "edited res://Core/Card.gd")
+check("a path under a scheme prefix still matches, because the slash is a boundary",
+      passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_artifact(["Tools/preflight.ps1"], "edited the file preflight.ps1.")
+check("a bare name at the end of a sentence matches, because punctuation is a boundary",
+      passed is True, detail)
+
 # ----------------------------------------------------------------- probe: continuation
 summary_ok = "# Summary\n\n## Next step\n\n- edit `Tools/verify_summary.py`: drop the unused probe.\n"
 passed, detail, _ = verify_summary.probe_continuation(summary_ok)
@@ -129,6 +144,13 @@ check("...and the fix is stated as file plus edit", "name the file and the edit"
 
 passed, detail, _ = verify_summary.probe_continuation("# Summary\n\nall finished.\n")
 check("a summary with no Next step section fails instead of passing by omission", passed is False, detail)
+
+# `/smol` and Cline's own auto-summary both title the section `Next`, so the probe has to read
+# the heading the summary actually writes rather than the one the runbook prefers.
+for heading in ("## Next", "## Next steps", "## Next action"):
+    spelled = f"# Summary\n\n{heading}\n\n- edit `Tools/verify_summary.py`: widen the heading.\n"
+    passed, detail, _ = verify_summary.probe_continuation(spelled)
+    check(f"`{heading}` is a Next section too", passed is True, detail)
 
 capped = "## Next step\n\n- edit Tools/a.py\n\n## Dead ends\n\n- Card.gd guessed\n"
 check("the Next step body stops at the next heading, so a Dead ends path is not borrowed",
@@ -184,30 +206,33 @@ tree = git_repo("cli", {
     "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
     encoding="utf-8",
 )
-code, out = run_cli(tree, "--summary", str(WORK / "good.md"))
-check("a summary that names the artifact and the file to edit exits 0", code == 0, out)
+code, out, err = run_cli(tree, "--summary", str(WORK / "good.md"))
+check("a summary that names the artifact and the file to edit exits 0", code == 0, out + err)
 check("...and says the summary may replace the transcript", "KEPT" in out, out)
+check("...saying nothing on stderr, because a passing check is not a warning", err == "", err)
 
 (WORK / "bad.md").write_text("# Summary\n\nstuff happened.\n", encoding="utf-8")
-code, out = run_cli(tree, "--summary", str(WORK / "bad.md"))
+code, out, err = run_cli(tree, "--summary", str(WORK / "bad.md"))
 check("a summary that names nothing exits 1", code == 1, out)
 check("...and says what to do instead of only that it failed", "REDO" in out, out)
 check("...naming the file it dropped", "Tools/late.py" in out, out)
 
-code, out = run_cli(tree, "--summary", str(WORK / "good.md"), "--json")
+code, out, _err = run_cli(tree, "--summary", str(WORK / "good.md"), "--json")
 check("--json carries the verdict for a caller", '"passed": true' in out, out)
 
 (WORK / "empty.md").write_text("   \n", encoding="utf-8")
-code, _out = run_cli(tree, "--summary", str(WORK / "empty.md"))
+code, _out, err = run_cli(tree, "--summary", str(WORK / "empty.md"))
 check("an empty summary is exit 2, not a pass over nothing", code == 2, str(code))
+check("...and says which source it could not read, on stderr", "no summary text" in err, err)
 
 # A root that is only *inside* some repository must not inherit that repository's changes: git
 # answers for the whole tree, so the tool has to refuse rather than report the parent's work.
 plain = repo("not-a-repo", {"notes.md": "x\n"})
 (WORK / "s.md").write_text("# Summary\n\n## Next step\n\n- edit Tools/a.py\n", encoding="utf-8")
-code, out = run_cli(plain, "--summary", str(WORK / "s.md"))
+code, out, err = run_cli(plain, "--summary", str(WORK / "s.md"))
 check("a root git does not own is exit 2 rather than a silent clean working tree", code == 2, str(code))
-check("...and says so on stderr, not as a passing summary", "could not list" not in out, out)
+check("...and says so on stderr, not as a passing summary", "could not list" in err and "KEPT" not in out, err)
+
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

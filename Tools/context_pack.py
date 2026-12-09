@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import pathlib
 import re
 import sys
@@ -164,6 +165,18 @@ def normalise(value: str) -> str:
     return cleaned
 
 
+def find_scripts(root: pathlib.Path, stem: str) -> list[str]:
+    """Every `<stem>.gd` under the root, with the unindexed directories pruned rather than read."""
+    found: list[str] = []
+    for current, dirnames, filenames in os.walk(root):
+        # Pruning in place is the difference between a stem lookup costing one walk of the tree
+        # the reader cares about and one walk of `.git` plus `.godot` plus `node_modules`.
+        dirnames[:] = sorted(part for part in dirnames if part not in SKIPPED_PARTS)
+        if f"{stem}.gd" in filenames:
+            found.append(pathlib.Path(current, f"{stem}.gd").relative_to(root).as_posix())
+    return sorted(found)
+
+
 def resolve_path(root: pathlib.Path, argument: str) -> str:
     """The repository-relative path an argument names, or `""` when it names nothing on disk."""
     cleaned = normalise(argument)
@@ -174,12 +187,9 @@ def resolve_path(root: pathlib.Path, argument: str) -> str:
     stem = cleaned[:-3] if cleaned.endswith(".gd") else cleaned
     if not IDENTIFIER.match(stem):
         return ""
-    matches = sorted(
-        path.relative_to(root).as_posix()
-        for path in root.rglob(f"{stem}.gd")
-        if not SKIPPED_PARTS & set(path.parts)
-    )
+    matches = find_scripts(root, stem)
     return matches[0] if len(matches) == 1 else ""
+
 
 
 def suites_for(root: pathlib.Path, paths: list[str]) -> list[str] | str:
@@ -199,6 +209,10 @@ def pack_symbol(root: pathlib.Path, name: str, limit: int) -> dict[str, object]:
     page = read_page(root, row["path"])
     find_refs = load_tool("find_refs")
     callers, caller_files = find_refs.collect(root, name)
+    # A name declared more than once (a shared `_init`, a method every subclass overrides) has its
+    # suites taken over every declaration: scoping them to the first one would under-report the
+    # blast radius, which is the single number this block exists to get right.
+    declaring = sorted({entry["path"] for entry in rows})
     return {
         "query": name,
         "kind": row["kind"],
@@ -210,7 +224,7 @@ def pack_symbol(root: pathlib.Path, name: str, limit: int) -> dict[str, object]:
         "also": [f"{r['path']}:{r['start']}-{r['end']}" for r in rows[1:]],
         "callers": callers,
         "caller_files": caller_files,
-        "suites": suites_for(root, [row["path"]]),
+        "suites": suites_for(root, declaring),
         "limit": limit,
     }
 

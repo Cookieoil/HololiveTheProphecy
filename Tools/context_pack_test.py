@@ -140,6 +140,21 @@ check("a stem with two owners resolves to nothing rather than the first it finds
       context_pack.resolve_path(ambiguous, "Card") == "", "guessed")
 check("a path that is not there resolves to nothing", context_pack.resolve_path(tree, "Core/Nope.gd") == "", "missed")
 
+# The walk is pruned, not filtered afterwards: a stem lookup must cost a walk of the tree the
+# reader cares about, and a vendored copy of the script must not make a one-owner stem look
+# ambiguous - both are the same decision, so both are pinned.
+pruned = repo("pruned", {
+    **FILES,
+    ".venv/lib/Card.gd": "extends RefCounted\n",
+    "node_modules/pkg/Card.gd": "extends RefCounted\n",
+})
+check("a copy under .venv or node_modules does not make a stem ambiguous",
+      context_pack.resolve_path(pruned, "Card") == "Core/Card.gd",
+      str(context_pack.find_scripts(pruned, "Card")))
+check("...and a stem that exists only inside a skipped directory is not found at all",
+      context_pack.find_scripts(repo("vendored", {".godot/Card.gd": "extends RefCounted\n"}), "Card") == [],
+      "found")
+
 # ------------------------------------------------------------------------ the symbol block
 pack = context_pack.pack_symbol(tree, "get_effective_value", 12)
 check("the symbol block carries the declaration's range",
@@ -153,6 +168,25 @@ check("...and the page it came from", pack["page"] == "Docs/map/Core/Card.md", s
 check("...and the suites a change to that file reaches", pack["suites"] == ["CardTest"], str(pack["suites"]))
 check("a symbol the index does not hold is an empty block, not an invented one",
       context_pack.pack_symbol(tree, "nope", 12) == {}, "invented")
+
+# ------------------------------------------------------------- one name, two declarations
+MULTI = {
+    "Docs/symbols.tsv": (
+        "#name\tkind\tlocation\tdetail\n"
+        "apply\tfunc\tCore/Alpha.gd:3-4\t\n"
+        "apply\tfunc\tCore/Beta.gd:3-4\t\n"
+    ),
+    "Core/Alpha.gd": "extends RefCounted\n\nfunc apply() -> void:\n\tpass\n",
+    "Core/Beta.gd": "extends RefCounted\n\nfunc apply() -> void:\n\tpass\n",
+    "GDTest/AlphaTest.gd": "class_name AlphaTest\n",
+    "GDTest/BetaTest.gd": "class_name BetaTest\n",
+}
+multi = repo("multi", MULTI)
+shared = context_pack.pack_symbol(multi, "apply", 12)
+check("a name declared twice keeps the other declaration, so the block is not half the answer",
+      shared["also"] == ["Core/Beta.gd:3-4"], str(shared.get("also")))
+check("...and its suites cover every declaration, because the blast radius is the number that matters",
+      shared["suites"] == ["AlphaTest", "BetaTest"], str(shared.get("suites")))
 
 # -------------------------------------------------------------------------- the path block
 block = context_pack.pack_path(tree, "Core/Card.gd", 12)

@@ -17,7 +17,8 @@ the comparison is mechanical and belongs in a tool.
 The artifact probe is the one that matters most: a summary that keeps only the prose half of a
 change reads as complete, and the next session re-derives the half it lost. So a changed path
 counts as named only when its full repository path appears, or its bare file name appears and no
-other changed file shares that name (an ambiguous name is not evidence).
+other changed file shares that name (an ambiguous name is not evidence). Both matches are whole
+tokens, so a summary that mentions `MyCard.gd` has not named `Card.gd`.
 
 Exit codes: 0 all three probes passed, 1 a probe failed, 2 no summary or no git answer.
 """
@@ -33,7 +34,7 @@ import sys
 
 GATE_SUMMARY = pathlib.Path("reports") / "last_gate_summary.txt"
 HEADING = re.compile(r"^(?P<hashes>#{1,6})\s*(?P<text>.+)$")
-NEXT_STEP = re.compile(r"^next\s+(?:step|action)\b", re.IGNORECASE)
+NEXT_STEP = re.compile(r"^next(?:\s+(?:step|action)s?)?\b", re.IGNORECASE)
 PATH_TOKEN = re.compile(
     r"[\w.\-]+(?:/[\w.\-]+)+\.\w+"  # a repository path, `Tools/preflight.ps1`
     r"|\b[\w\-]+\.(?:gd|tscn|py|ps1|md|json|gdshader|shader|toml|ya?ml|sql|ts)\b"
@@ -138,6 +139,14 @@ def probe_recall(gates: list[dict[str, str]], summary: str) -> tuple[bool, str, 
     return (not missing, detail, [f"FAIL gate not named: {name}" for name in missing])
 
 
+def names_token(text: str, token: str) -> bool:
+    """True when `token` appears as a whole path, so `MyCard.gd` is not evidence of `Card.gd`."""
+    # The lookarounds are the whole point: a plain `in` would let `Scenes/Card.gd` satisfy
+    # `Tools/Card.gd`, and a summary that named the wrong one would print KEPT over lost work.
+    pattern = r"(?<![\w.\-])" + re.escape(token) + r"(?![\w\-]|\.\w)"
+    return re.search(pattern, text) is not None
+
+
 def probe_artifact(changed: list[str], summary: str) -> tuple[bool, str, list[str]]:
     """Every changed path is named - by full path, or by a file name no other change shares."""
     if not changed:
@@ -147,7 +156,7 @@ def probe_artifact(changed: list[str], summary: str) -> tuple[bool, str, list[st
     missing = [
         path
         for path, name in zip(changed, names)
-        if path not in text and (names.count(name) > 1 or name not in text)
+        if not names_token(text, path) and not (names.count(name) == 1 and names_token(text, name))
     ]
     detail = f"{len(changed) - len(missing)}/{len(changed)} changed path(s) named"
     if missing:
@@ -163,7 +172,7 @@ def probe_artifact(changed: list[str], summary: str) -> tuple[bool, str, list[st
 
 
 def next_step_body(summary: str) -> str | None:
-    """The text under a `Next step` heading, up to the next heading of any level."""
+    """The text under a `Next`/`Next step`/`Next action` heading, up to the next heading anywhere."""
     lines = summary.splitlines()
     for index, line in enumerate(lines):
         heading = HEADING.match(line.strip())
