@@ -90,6 +90,35 @@ for entry in entries:
     schemas_ok = schemas_ok and all(key in schema["properties"] for key in schema["required"])
 check("every inputSchema is an object whose required keys are declared", schemas_ok, str(entries))
 
+# A client reads these hints to decide what it may auto-approve and what it must not repeat, so a
+# tool that omits them is one every call has to ask about.
+annotated = {
+    str(entry.get("name")): entry.get("annotations")
+    for entry in entries
+    if isinstance(entry, dict)
+}
+check("every tool advertises its MCP annotations",
+      all(
+          isinstance(block, dict)
+          and {"title", "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"} <= set(block)
+          for block in annotated.values()
+      ),
+      json.dumps(annotated)[:400])
+check("...marking the read-only calls as safe to approve in advance",
+      all(
+          annotated[name].get("readOnlyHint") is True  # type: ignore[union-attr]
+          for name in ("repo_context", "repo_refs", "repo_read_symbol", "repo_gate_ledger",
+                       "repo_diff_summary", "repo_log_tail")
+      ),
+      json.dumps(annotated.get("repo_context"))[:300])
+check("...and the one destructive, non-idempotent tool as exactly that",
+      annotated["repo_task_progress"].get("destructiveHint") is True  # type: ignore[union-attr]
+      and annotated["repo_task_progress"].get("idempotentHint") is False,  # type: ignore[union-attr]
+      json.dumps(annotated.get("repo_task_progress"))[:300])
+check("...with no tool claiming open-world access, because none reaches the network",
+      all(block.get("openWorldHint") is False for block in annotated.values() if isinstance(block, dict)),
+      "")
+
 # The runbook is where a client's reader learns which names to auto-approve, and it drifts
 # silently when a tool lands: a name the table never mentions is a call the reader cannot choose.
 runbook = SCRIPT.parent.parent / ".agents" / "runbooks" / "repo-mcp.md"
@@ -143,6 +172,10 @@ check("an unknown tool is a result with isError, not a dropped call",
       len(reply) > 1 and reply[1].get("result", {}).get("isError") is True, json.dumps(reply[1:2]))
 check("a bad mode names the modes it accepts",
       "must be resume" in json.dumps(reply[2:3]), json.dumps(reply[2:3]))
+# An error the caller has to interpret is a turn spent re-deriving what the tool already knew, so
+# every error result carries the tool's own recovery line.
+check("...and an error result ends with the tool's own `next:` line",
+      "next:" in json.dumps(reply[2:3]), json.dumps(reply[2:3]))
 check("a missing required argument is refused rather than run empty",
       len(reply) > 3 and reply[3].get("result", {}).get("isError") is True
       and "required" in json.dumps(reply[3:4]), json.dumps(reply[3:4]))
@@ -309,6 +342,17 @@ check("repo_session hands over the /smol prompt with its section skeleton",
       if shell else ("PowerShell" in completed.stdout),
       completed.stdout)
 
+# The goal the session serves is its own record: one line the keep-list then states, so a summary
+# full of correct paths cannot leave out what the work was for.
+completed = execute(["--root", str(bundle_root), "--call", "repo_session",
+                     '{"mode": "intent", "entry": "ship the suffix rename"}'])
+check("repo_session records the session intent beside the note",
+      completed.returncode == 0 and "intent: ship the suffix rename" in completed.stdout,
+      completed.stdout)
+completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "intent"}'])
+check("...while an intent with no text is refused instead of recorded empty",
+      completed.returncode == 1 and "`entry`" in completed.stdout, completed.stdout)
+
 # --------------------------------------------- the summary check (the summary travels on stdin)
 # `verify_summary.py` reads a summary from the clipboard or a file for a human; a client already
 # holds it as a string, so the wrapper hands it in on stdin. A wrapper that skipped that would still
@@ -385,6 +429,17 @@ check("repo_read_symbol slices the exact declaration range, with line numbers",
       and "7|" not in completed.stdout, completed.stdout)
 check("...and a single declaration is a green result", completed.returncode == 0, completed.stdout)
 
+# The other half of the artifact trail: what the session *read*. A compaction keeps the files the
+# tree changed and drops the ones the turn opened, so the server keeps the list the keep-list needs.
+trail = symbols_root / "reports" / "session_reads.txt"
+check("a read records itself in the session trail, with the range it opened",
+      trail.is_file() and "get_effective_value (Core/Card.gd:4-5)" in trail.read_text(encoding="utf-8"),
+      trail.read_text(encoding="utf-8") if trail.is_file() else "no trail written")
+execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "get_effective_value"}'])
+trail_lines = [line for line in trail.read_text(encoding="utf-8").splitlines() if line.strip()]
+check("...and opening the same declaration twice is one line, not two",
+      len([line for line in trail_lines if "get_effective_value" in line]) == 1, str(trail_lines))
+
 completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "_process"}'])
 check("an ambiguous name lists the declarations instead of guessing the first",
       "declarations of `_process`" in completed.stdout and "Core/Card.gd:7-8" in completed.stdout
@@ -424,6 +479,8 @@ check("a location pointing outside the checkout is refused, not read",
 completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "does_not_exist"}'])
 check("an unknown symbol is an error result, not a silent empty read",
       completed.returncode == 1 and "no symbol" in completed.stdout, completed.stdout)
+check("...and a refused read adds nothing to the session trail",
+      "does_not_exist" not in trail.read_text(encoding="utf-8"), trail.read_text(encoding="utf-8"))
 
 completed = execute(["--root", str(WORK), "--call", "repo_read_symbol", '{"name": "get_effective_value"}'])
 check("...and a checkout with no index says so instead of guessing",

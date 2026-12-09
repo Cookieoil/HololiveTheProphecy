@@ -20,6 +20,14 @@ whole to `reports/mcp/<tool>.log` and only its head travels back, so the log sta
 while the conversation stays a screen long. `reports/` is gitignored, so a capped result never
 becomes a committed artifact.
 
+Three things here follow Anthropic's "Writing effective tools for agents" rather than the shape a
+human-facing CLI needs, because the caller is a model: every tool advertises MCP `annotations`
+(read-only / destructive / idempotent) so a client can decide what to auto-approve or retry; every
+error result ends with a `next:` line naming the recovery, because a bare exit code is a dead end
+the model has to re-derive; and the two calls that open a symbol (`repo_context`,
+`repo_read_symbol`) append one line to `reports/session_reads.txt`, so a compaction keep-list can
+name what has already been read instead of the next turn opening it again.
+
 Standard library only - the rule the rest of `Tools/` follows - because a wrapper that needs an
 install step is a wrapper a resumed session cannot count on.
 
@@ -41,13 +49,18 @@ import sys
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "1.2.0"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
 LOG_DIR_RELATIVE = pathlib.PurePosixPath("reports/mcp")
 GATE_LEDGER = "reports/last_gate_summary.txt"
 SYMBOL_INDEX = "Docs/symbols.tsv"
+# The session's read trail: one line per declaration a call has already opened, newest last. It is
+# gitignored like every other file under `reports/`, and capped, so a long session can name what it
+# has read without the file becoming a log a summary has to carry.
+READ_TRAIL = "reports/session_reads.txt"
+READ_TRAIL_LIMIT = 20
 
 # Every verbose step the tooling runs already writes its whole log under one of these dirs, so a
 # failure's evidence exists on disk; `repo_log_tail` reads it back bounded instead of as a file.
@@ -87,6 +100,49 @@ def bounded(name: str, text: str, root: pathlib.Path) -> str:
         # still the head, and where the rest went is the only thing lost.
         pointer = f"\n... truncated at {MAX_RESULT_CHARS} chars; the full output could not be written"
     return text[:MAX_RESULT_CHARS].rstrip() + pointer
+
+
+def record_read(root: pathlib.Path, label: str) -> None:
+    """One line into `reports/session_reads.txt`: a declaration this session has already opened.
+
+    A compaction keeps the files the tree *changed* and drops the ones the turn *read*, which is
+    the artifact half of Factory's compression benchmark: the next turn re-opens a file the
+    transcript already covered. Best-effort by design - a read-only checkout, a locked file or a
+    missing `reports/` must never turn a useful answer into an error, because the trail is a hint
+    for the next summary, not a fact any gate reads. A repeated label moves to the end rather than
+    appearing twice, so the tail is the most recently opened and the file cannot grow unbounded.
+    """
+    cleaned = label.strip().replace("\n", " ")
+    if not cleaned:
+        return
+    trail = root / READ_TRAIL
+    try:
+        existing: list[str] = []
+        if trail.is_file():
+            existing = [line.strip() for line in trail.read_text(encoding="utf-8").splitlines() if line.strip()]
+        kept = [line for line in existing if line != cleaned]
+        kept.append(cleaned)
+        trail.parent.mkdir(parents=True, exist_ok=True)
+        trail.write_text("\n".join(kept[-READ_TRAIL_LIMIT:]) + "\n", encoding="utf-8")
+    except OSError:
+        return
+
+
+def annotations(title: str, *, read_only: bool, destructive: bool = False, idempotent: bool = True) -> dict[str, object]:
+    """The MCP hint block a client reads before it decides to auto-approve or retry a call.
+
+    `openWorldHint` is always false: every tool here answers from the checkout it was started in,
+    never from the network. The three other booleans are the ones a client acts on - a read-only
+    call is safe to approve in advance, a destructive one is not, and a tool that is not idempotent
+    (`repo_task_progress`, whose `add` is not a retry) must not be repeated blindly.
+    """
+    return {
+        "title": title,
+        "readOnlyHint": read_only,
+        "destructiveHint": destructive,
+        "idempotentHint": idempotent,
+        "openWorldHint": False,
+    }
 
 
 def python_tool(name: str, *arguments: str) -> list[str]:
@@ -163,7 +219,10 @@ def optional_paths(arguments: dict[str, object]) -> list[str]:
 def handle_context(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
     """`context_pack.py`: the declaration, its doc, its callers and its suites in one block."""
     argument = required_text(arguments, "argument")
-    return run(python_tool("context_pack", argument, "--limit", optional_limit(arguments, 12)), root)
+    text, failed = run(python_tool("context_pack", argument, "--limit", optional_limit(arguments, 12)), root)
+    if not failed:
+        record_read(root, f"repo_context: {argument}")
+    return text, failed
 
 
 def handle_refs(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -253,6 +312,7 @@ def handle_read_symbol(arguments: dict[str, object], root: pathlib.Path) -> tupl
     width = len(str(end))
     body = [f"{number:>{width}}| {source_lines[number - 1]}" for number in range(start, end + 1)]
     header = f"{name} ({kind}) {location}{(' ' + detail) if detail else ''}"
+    record_read(root, f"repo_read_symbol: {name} ({location})")
     return "\n".join([header, *body]), False
 
 
@@ -385,9 +445,13 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         # is a refused call rather than a silently empty bullet.
         flag = {"verify": "-Verify", "decision": "-Decision", "dead_end": "-DeadEnd"}[mode]
         argv += [flag, required_text(arguments, "entry")]
+    elif mode == "intent":
+        # The session's one-line goal, recorded once so every later keep-list states it: a
+        # compaction that keeps every path but forgets the goal resumes in the wrong direction.
+        argv += ["-Intent", required_text(arguments, "entry")]
     else:
         raise ToolError(
-            "`mode` must be resume, for_compaction, smol_prompt, snapshot, verify, decision or dead_end"
+            "`mode` must be resume, for_compaction, smol_prompt, snapshot, verify, decision, dead_end or intent"
         )
     return run(argv, root)
 
@@ -680,6 +744,11 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": ["argument"],
             "additionalProperties": False,
         },
+        "annotations": annotations("Context pack", read_only=True),
+        "recovery": (
+            "pass a bare symbol name (`rg -n '^name\t' Docs/symbols.tsv`) or a script path like "
+            "Core/GameUI.gd; a stale Docs/ is regenerated by `pwsh -File Tools/preflight.ps1 -FixIndex`"
+        ),
         "handler": handle_context,
     },
     "repo_refs": {
@@ -696,6 +765,8 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": ["symbol"],
             "additionalProperties": False,
         },
+        "annotations": annotations("Find references", read_only=True),
+        "recovery": "pass a bare identifier (apply_damage), not a qualified one (Card.apply_damage)",
         "handler": handle_refs,
     },
     "repo_read_symbol": {
@@ -714,6 +785,11 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": ["name"],
             "additionalProperties": False,
         },
+        "annotations": annotations("Read one symbol", read_only=True),
+        "recovery": (
+            "when the name is declared more than once, pass `path` from the candidate rows; "
+            "`repo_context` names the file for a symbol you cannot place"
+        ),
         "handler": handle_read_symbol,
     },
     "repo_affected_tests": {
@@ -733,6 +809,8 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": [],
             "additionalProperties": False,
         },
+        "annotations": annotations("Affected suites", read_only=True),
+        "recovery": "pass `paths` to judge a specific change instead of the working-tree diff",
         "handler": handle_affected_tests,
     },
     "repo_review_bundle": {
@@ -755,6 +833,11 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": [],
             "additionalProperties": False,
         },
+        "annotations": annotations("Review bundle", read_only=True),
+        "recovery": (
+            "the bundle reads git, so it needs a commit to diff against; pass `staged: true` to "
+            "review the index, or commit the current work first"
+        ),
         "handler": handle_review_bundle,
     },
     "repo_quick_check": {
@@ -774,6 +857,11 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": [],
             "additionalProperties": False,
         },
+        "annotations": annotations("Quick check", read_only=False),
+        "recovery": (
+            "name the files you just edited with `paths`, and add `compile: true` to catch a type "
+            "error; the whole-tree sweep is `pwsh -File Tools/preflight.ps1`"
+        ),
         "handler": handle_quick_check,
     },
     "repo_verify_edits": {
@@ -795,13 +883,18 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": [],
             "additionalProperties": False,
         },
+        "annotations": annotations("Verify the edit", read_only=False),
+        "recovery": (
+            "read the failing block above and fix that file - a red verdict is the edit, not the "
+            "tool; re-run this after the fix, and add `run_tests: true` to include the suites"
+        ),
         "handler": handle_verify_edits,
     },
     "repo_session": {
         "description": (
             "Session state: the six-line resume card, the compaction keep-list, the /smol prompt "
-            "with its section skeleton, a snapshot of the note, or an idempotent append of one "
-            "verified command, decision or dead end."
+            "with its section skeleton, a snapshot of the note, the session's one-line intent, or "
+            "an idempotent append of one verified command, decision or dead end."
         ),
         "inputSchema": {
             "type": "object",
@@ -816,14 +909,17 @@ TOOLS: dict[str, dict[str, object]] = {
                         "verify",
                         "decision",
                         "dead_end",
+                        "intent",
                     ],
                     "description": "Which session_context mode to run.",
                 },
-                "entry": {"type": "string", "description": "The fact to append, for verify/decision/dead_end."},
+                "entry": {"type": "string", "description": "The fact to record, for verify/decision/dead_end/intent."},
             },
             "required": ["mode"],
             "additionalProperties": False,
         },
+        "annotations": annotations("Session state", read_only=False),
+        "recovery": "start with mode=resume for the boot card; use smol_prompt when a compaction is close, and intent once at the start of the task",
         "handler": handle_session,
     },
     "repo_task_progress": {
@@ -847,6 +943,11 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": ["mode"],
             "additionalProperties": False,
         },
+        "annotations": annotations("Task progress", read_only=False, destructive=True, idempotent=False),
+        "recovery": (
+            "add a task with the `check` command that proves it first (mode=add), then `run` the "
+            "`id` that mode=list gave you; `remove` deletes a task and is not a retry"
+        ),
         "handler": handle_task_progress,
     },
     "repo_verify_summary": {
@@ -867,6 +968,11 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": ["summary"],
             "additionalProperties": False,
         },
+        "annotations": annotations("Verify a compaction summary", read_only=False, idempotent=False),
+        "recovery": (
+            "a REDO means the summary lost evidence: re-run /smol with the keep-list from "
+            "`repo_session` mode=smol_prompt, then check the new text with `patch: true`"
+        ),
         "handler": handle_verify_summary,
     },
     "repo_gate_ledger": {
@@ -882,6 +988,8 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": [],
             "additionalProperties": False,
         },
+        "annotations": annotations("Gate ledger", read_only=True),
+        "recovery": "run `pwsh -File Tools/preflight.ps1 -Summary` - the ledger is written by the sweep, not by a read",
         "handler": handle_gate_ledger,
     },
     "repo_diff_summary": {
@@ -901,6 +1009,8 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": [],
             "additionalProperties": False,
         },
+        "annotations": annotations("Diff summary", read_only=True),
+        "recovery": "run it inside the checkout; `staged: true` answers for the index, which is empty until `git add`",
         "handler": handle_diff_summary,
     },
     "repo_session_lessons": {
@@ -923,6 +1033,8 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": ["mode"],
             "additionalProperties": False,
         },
+        "annotations": annotations("Session lessons", read_only=True),
+        "recovery": "archive a note first (`python Tools/session_lessons.py --archive`) so the store has rows to rank",
         "handler": handle_session_lessons,
     },
     "repo_retro_stats": {
@@ -940,6 +1052,8 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": [],
             "additionalProperties": False,
         },
+        "annotations": annotations("Retro stats", read_only=True),
+        "recovery": "run a sweep (`Tools/preflight.ps1`) and check one summary (`repo_verify_summary`) to build the history",
         "handler": handle_retro_stats,
     },
     "repo_log_tail": {
@@ -966,21 +1080,33 @@ TOOLS: dict[str, dict[str, object]] = {
             "required": [],
             "additionalProperties": False,
         },
+        "annotations": annotations("Capture log tail", read_only=True),
+        "recovery": "omit `log` to list the capture logs; a path must be a file under reports/, and a bare name that matches two of them must be named in full",
         "handler": handle_log_tail,
     },
 }
 
 
 def tool_list() -> list[dict[str, object]]:
-    """The registry in the shape `tools/list` returns."""
+    """The registry in the shape `tools/list` returns, annotations included."""
     return [
-        {"name": name, "description": entry["description"], "inputSchema": entry["inputSchema"]}
+        {
+            "name": name,
+            "description": entry["description"],
+            "inputSchema": entry["inputSchema"],
+            "annotations": entry["annotations"],
+        }
         for name, entry in TOOLS.items()
     ]
 
 
 def call_tool(name: str, arguments: dict[str, object], root: pathlib.Path) -> dict[str, object]:
-    """One `tools/call`: the handler's text, capped, plus `isError` when the command failed."""
+    """One `tools/call`: the handler's text, capped, plus `isError` when the command failed.
+
+    A failed call also carries the tool's own `next:` line, because an error the caller has to
+    interpret is a turn spent re-deriving what the tool already knows
+    ("Writing effective tools for agents", Anthropic).
+    """
     entry = TOOLS.get(name)
     if entry is None:
         return {
@@ -991,7 +1117,11 @@ def call_tool(name: str, arguments: dict[str, object], root: pathlib.Path) -> di
     try:
         text, failed = handler(arguments, root)  # type: ignore[operator]
     except ToolError as refusal:
-        return {"content": [{"type": "text", "text": str(refusal)}], "isError": True}
+        text, failed = str(refusal), True
+    if failed:
+        recovery = entry.get("recovery")
+        if isinstance(recovery, str) and recovery.strip():
+            text = f"{text}\nnext: {recovery.strip()}"
     return {"content": [{"type": "text", "text": bounded(name, text, root)}], "isError": failed}
 
 
