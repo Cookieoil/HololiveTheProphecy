@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as eight bounded calls.
+"""A local MCP server that hands a session this repository's own tools as nine bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
@@ -44,6 +44,7 @@ SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
 LOG_DIR_RELATIVE = pathlib.PurePosixPath("reports/mcp")
 GATE_LEDGER = "reports/last_gate_summary.txt"
+SYMBOL_INDEX = "Docs/symbols.tsv"
 
 # The methods a client actually sends. Anything else is answered with -32601 rather than
 # silence, because a client waiting on a reply it never gets looks exactly like a crash.
@@ -153,6 +154,79 @@ def handle_refs(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, 
     """`find_refs.py`: one line per reference, labelled with the declaration it sits in."""
     symbol = required_text(arguments, "symbol")
     return run(python_tool("find_refs", symbol, "--limit", optional_limit(arguments, 40)), root)
+
+
+def symbol_rows(root: pathlib.Path) -> list[list[str]]:
+    """Every row of `Docs/symbols.tsv` as `[name, kind, location, detail]`, the header skipped."""
+    index = root / SYMBOL_INDEX
+    if not index.is_file():
+        raise ToolError(f"no symbol index at {SYMBOL_INDEX}; generate it (Tools/gen_code_index.gd)")
+    rows: list[list[str]] = []
+    for line in index.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        if len(fields) >= 3 and fields[0] and fields[2]:
+            rows.append(fields)
+    return rows
+
+
+def symbol_span(location: str) -> tuple[str, int, int]:
+    """A `path:start-end` location as `(path, start, end)`, 1-based and inclusive."""
+    path, _, span = location.rpartition(":")
+    start_text, _, end_text = span.partition("-")
+    try:
+        start = int(start_text)
+        end = int(end_text) if end_text else start
+    except ValueError as refusal:
+        raise ToolError(f"unreadable symbol range `{location}` in {SYMBOL_INDEX}") from refusal
+    if not path or start < 1 or end < start:
+        raise ToolError(f"unreadable symbol range `{location}` in {SYMBOL_INDEX}")
+    return path, start, end
+
+
+def handle_read_symbol(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """One symbol's source lines, sliced by `Docs/symbols.tsv` so a whole file is not read for it."""
+    name = required_text(arguments, "name")
+    wanted = arguments.get("path")
+    if wanted is not None and (not isinstance(wanted, str) or not wanted.strip()):
+        raise ToolError("`path` must be a non-empty string when given")
+    needle = wanted.strip().replace("\\", "/") if isinstance(wanted, str) else ""
+    if needle.startswith("./"):
+        needle = needle[2:]
+    needle = needle.strip("/")
+    matches = [row for row in symbol_rows(root) if row[0] == name]
+    if needle:
+        matches = [row for row in matches if row[2].rpartition(":")[0].endswith(needle)]
+    if not matches:
+        where = f" under `{wanted}`" if needle else ""
+        raise ToolError(f"no symbol `{name}`{where} in {SYMBOL_INDEX}")
+    if len(matches) > 1:
+        # A duplicate name is common (600+ rows share one), and returning the first would be a
+        # wrong answer that reads like a right one: the candidates are the answer until `path`
+        # says which declaration the caller meant.
+        lines = [f"{len(matches)} declarations of `{name}`; pass `path` to pick one:"]
+        lines += [f"  {row[1]:<8} {row[2]}" for row in matches[:40]]
+        if len(matches) > 40:
+            lines.append(f"  ... {len(matches) - 40} more")
+        return "\n".join(lines), False
+    row = matches[0]
+    kind, location = row[1], row[2]
+    detail = row[3].strip() if len(row) > 3 else ""
+    path_text, start, end = symbol_span(location)
+    source = root / path_text
+    if not source.is_file():
+        raise ToolError(f"{location} names {path_text}, which is not in this checkout")
+    source_lines = source.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not source_lines:
+        raise ToolError(f"{path_text} is empty")
+    end = min(len(source_lines), end)
+    if end < start:
+        raise ToolError(f"{location} is past the end of {path_text} ({len(source_lines)} lines)")
+    width = len(str(end))
+    body = [f"{number:>{width}}| {source_lines[number - 1]}" for number in range(start, end + 1)]
+    header = f"{name} ({kind}) {location}{(' ' + detail) if detail else ''}"
+    return "\n".join([header, *body]), False
 
 
 def handle_affected_tests(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -317,6 +391,24 @@ TOOLS: dict[str, dict[str, object]] = {
             "additionalProperties": False,
         },
         "handler": handle_refs,
+    },
+    "repo_read_symbol": {
+        "description": (
+            "One symbol's exact source lines, sliced by the `path:start-end` range in "
+            "Docs/symbols.tsv, so a long file is not pulled into the conversation for one "
+            "function. A name declared in several files answers with the candidate rows; pass "
+            "`path` to pick the one you meant."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "A bare symbol name, e.g. get_effective_value."},
+                "path": {"type": "string", "description": "The declaring file, when the name is ambiguous (e.g. Core/Card.gd)."},
+            },
+            "required": ["name"],
+            "additionalProperties": False,
+        },
+        "handler": handle_read_symbol,
     },
     "repo_affected_tests": {
         "description": (

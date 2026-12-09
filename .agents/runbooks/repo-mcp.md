@@ -26,22 +26,23 @@ checkout's own:
       "command": "C:\\GodotProjects\\HololiveTheProphecy\\.venv\\Scripts\\python.exe",
       "args": ["C:\\GodotProjects\\HololiveTheProphecy\\Tools\\repo_mcp.py"],
       "disabled": false,
-      "autoApprove": ["repo_context", "repo_refs", "repo_review_bundle", "repo_gate_ledger"]
+      "autoApprove": ["repo_context", "repo_refs", "repo_read_symbol", "repo_review_bundle", "repo_gate_ledger"]
     }
   }
 }
 ```
 
-`autoApprove` is the cheap read-only four. `repo_quick_check` runs gates, `repo_verify_summary`
+`autoApprove` is the cheap read-only five. `repo_quick_check` runs gates, `repo_verify_summary`
 writes the summary history under `reports/`, and `repo_session` writes `HANDOFF.md`, so those stay
 behind a click: a write that happens unasked is the one thing a session should have to mean.
 
-## The eight calls
+## The nine calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
 | `repo_context` | what is this, and what breaks if I change it | `Tools/context_pack.py` |
 | `repo_refs` | who calls this symbol | `Tools/find_refs.py` |
+| `repo_read_symbol` | the exact source lines of one symbol, not the whole file | `Docs/symbols.tsv` + a sliced read |
 | `repo_affected_tests` | which suites this diff can break | `Tools/affected_tests.py` |
 | `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |

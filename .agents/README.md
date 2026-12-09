@@ -15,6 +15,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | name a domain concept (a mechanic, a module, a test) | [`../GLOSSARY.md`](../GLOSSARY.md) |
 | wonder *why* the code is shaped this way | [`adr/`](adr/README.md) |
 | answer "what is this, and what breaks if I change it" in one call | `python Tools/context_pack.py <symbol or path>` |
+| read one symbol's body without pulling its whole file into the conversation | `repo_read_symbol` (the `repo` MCP server, by `name` and optionally `path`) |
 | touch a player-facing screen, or turn "fix the sidebar" into a node and a test | [`feature-map.md`](feature-map.md) |
 | understand what is there before writing code, then compact at that boundary | [`skills/research.md`](skills/research.md) (`/research`) |
 | change UI or a shader and need visual / interaction proof | [`runbooks/ui-proof.md`](runbooks/ui-proof.md) |

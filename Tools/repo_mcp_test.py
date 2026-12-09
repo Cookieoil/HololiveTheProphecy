@@ -73,7 +73,7 @@ tools = registry.get("tools") if isinstance(registry, dict) else None
 entries = tools if isinstance(tools, list) else []
 check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
 names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
-check("the registry is the eight documented tools", len(entries) == 8 and len(set(names)) == 8, str(names))
+check("the registry is the nine documented tools", len(entries) == 9 and len(set(names)) == 9, str(names))
 check("every tool carries a description a caller can choose on",
       all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
 schemas_ok = True
@@ -106,7 +106,7 @@ check("...and advertises the tools capability the registry needs",
       isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
 served = reply[1].get("result") if len(reply) > 1 else {}
 listed = served.get("tools") if isinstance(served, dict) else None
-check("tools/list answers the same eight tools", isinstance(listed, list) and len(listed) == 8, str(served))
+check("tools/list answers the same nine tools", isinstance(listed, list) and len(listed) == 9, str(served))
 
 reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
                   "params": {"protocolVersion": "1999-01-01"}}], WORK)
@@ -267,6 +267,62 @@ check("...and a sweep with only a skip stays a green result", completed.returnco
 # A missing ledger is an honest answer, not a crash and not a green one.
 completed = execute(["--root", str(WORK), "--call", "repo_gate_ledger", "{}"])
 check("no sweep yet is reported as such", "no gate sweep recorded" in completed.stdout, completed.stdout)
+
+# --------------------------------------------------------------- one symbol, sliced not dumped
+# The whole point of the tool is that a long file is not read for one function: the range comes
+# from Docs/symbols.tsv, so the case proves the slice (and its line numbers) rather than that some
+# text came back.
+symbols_root = WORK / "symbols"
+(symbols_root / "Docs").mkdir(parents=True, exist_ok=True)
+(symbols_root / "Core").mkdir(parents=True, exist_ok=True)
+(symbols_root / "Other").mkdir(parents=True, exist_ok=True)
+(symbols_root / "Core" / "Card.gd").write_text(
+    "\n".join([
+        "class_name Card",
+        "",
+        "## The card's value.",
+        "func get_effective_value() -> int:",
+        "\treturn 3",
+        "",
+        "func _process(_delta: float) -> void:",
+        "\tpass",
+    ]) + "\n",
+    encoding="utf-8",
+)
+(symbols_root / "Other" / "Unit.gd").write_text(
+    "func _process(_delta: float) -> void:\n\tpass\n", encoding="utf-8"
+)
+(symbols_root / "Docs" / "symbols.tsv").write_text(
+    "#name\tkind\tlocation\tdetail\n"
+    "get_effective_value\tfunc\tCore/Card.gd:4-5\t() -> int\n"
+    "_process\tfunc\tCore/Card.gd:7-8\t(_delta: float) -> void\n"
+    "_process\tfunc\tOther/Unit.gd:1-2\t(_delta: float) -> void\n",
+    encoding="utf-8",
+)
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "get_effective_value"}'])
+check("repo_read_symbol slices the exact declaration range, with line numbers",
+      "Core/Card.gd:4-5" in completed.stdout and "return 3" in completed.stdout
+      and "7|" not in completed.stdout, completed.stdout)
+check("...and a single declaration is a green result", completed.returncode == 0, completed.stdout)
+
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "_process"}'])
+check("an ambiguous name lists the declarations instead of guessing the first",
+      "declarations of `_process`" in completed.stdout and "Core/Card.gd:7-8" in completed.stdout
+      and "Other/Unit.gd:1-2" in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol",
+                     '{"name": "_process", "path": "Other/Unit.gd"}'])
+check("...and `path` narrows a duplicate name to the one asked for",
+      completed.returncode == 0 and "Other/Unit.gd:1-2" in completed.stdout
+      and "Core/Card.gd" not in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "does_not_exist"}'])
+check("an unknown symbol is an error result, not a silent empty read",
+      completed.returncode == 1 and "no symbol" in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(WORK), "--call", "repo_read_symbol", '{"name": "get_effective_value"}'])
+check("...and a checkout with no index says so instead of guessing",
+      completed.returncode == 1 and "no symbol index" in completed.stdout, completed.stdout)
 
 # ------------------------------------------------------------------ the missing-repository path
 # Every handler shells out to a tool that wants `Docs/` or a git tree; a scratch root has
