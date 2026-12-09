@@ -34,7 +34,10 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    section already carries the work in progress.
 3. **Ask for the summary with `-SmolPrompt`.** Run
    `pwsh -File Tools/session_context.ps1 -SmolPrompt` and paste what it prints when `/smol`
-   asks what to keep. That block is the keep-list as an instruction, with the branch, the
+   asks what to keep. (The `Session: Copy /smol keep-list to clipboard` editor task in
+   `.vscode/tasks.json` - where a checkout has it - snapshots and copies that block, so the paste
+   is one keystroke.) That block is the keep-list as
+   an instruction, with the branch, the
    verdicts and the open box already inlined, so the summary cannot restate a FAIL as done
    or promote an unchecked `- [ ]` line. Everything else (tool output, explored files) may go.
 4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if

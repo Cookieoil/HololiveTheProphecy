@@ -50,12 +50,19 @@
 # nothing. A section is found by its short name, so a hand-written `## Verified` and the seeded
 # `## Verified (ran and passed)` are one section.
 #
+# -Resume prints a boot card instead of the full ledger: the branch at its commit, the gate
+# verdicts with only the failing lines, the next open checklist box with the Check command that
+# closes it, the note's Next step, and how many dead ends are recorded - about six lines. It is
+# what a resumed (or just-compacted) session reads first, so re-orienting costs a screen rather
+# than a file sweep, and the full ledger stays one command away when the card raises a question.
+#
 # -Quiet drops the success line of a write mode, so Tools/preflight.ps1, Tools/quick_check.ps1
 # and Tools/run_test.ps1 can refresh the note as a side effect of a run without adding a line
 # to the output a gate is judged on.
 #
 # Usage:
 #   pwsh -File Tools/session_context.ps1
+#   pwsh -File Tools/session_context.ps1 -Resume
 #   pwsh -File Tools/session_context.ps1 -ForCompaction
 #   pwsh -File Tools/session_context.ps1 -SmolPrompt
 #   pwsh -File Tools/session_context.ps1 -Snapshot
@@ -70,6 +77,7 @@
 # Exit codes: 0 when a repository is found and the mode succeeded, 1 outside a repository or
 # when the call is refused (two modes in one call, or an entry that is empty once trimmed).
 param(
+    [switch]$Resume,
     [switch]$ForCompaction,
     [switch]$SmolPrompt,
     [switch]$Snapshot,
@@ -116,16 +124,34 @@ function Get-GateVerdicts([string]$Path) {
 # Several files are read as one checklist: HANDOFF.md is the session note, and PLAN.md (when a
 # feature has one at the repository root) is the durable plan it belongs to. Aggregating them
 # keeps a single answer to "what is still owed" instead of two lists that can disagree.
+# The `Check:` line indented under a box (`.agents/templates/feature_checklist.md`) is carried
+# with the open box as ` (Check: <command>)`, because a task without the command that closes it
+# is what a summary promotes: the next turn needs the proof, not only the wording.
 function Get-Checklist([string[]]$Paths) {
     $open = @()
     $done = 0
     foreach ($Path in $Paths) {
         if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { continue }
+        $lines = @(Get-Content -LiteralPath $Path)
         $inFence = $false
-        foreach ($line in (Get-Content -LiteralPath $Path)) {
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $line = $lines[$i]
             if ($line.Trim().StartsWith('```')) { $inFence = -not $inFence; continue }
             if ($inFence) { continue }
-            if ($line -match '^\s*-\s*\[\s*\]\s*(.+)$') { $open += $Matches[1].Trim() }
+            if ($line -match '^\s*-\s*\[\s*\]\s*(.+)$') {
+                $text = $Matches[1].Trim()
+                # The first non-blank line below the box is its annotation line: a `Check:` there
+                # is the command that closes it, and the loop stops either way so a box two lines
+                # apart cannot inherit its neighbour's command.
+                for ($j = $i + 1; $j -lt $lines.Count; $j++) {
+                    if ($lines[$j].Trim().Length -eq 0) { continue }
+                    if ($lines[$j] -match '^\s+[-*]?\s*Check:\s*(.+)$') {
+                        $text = $text + ' (Check: ' + $Matches[1].Trim() + ')'
+                    }
+                    break
+                }
+                $open += $text
+            }
             elseif ($line -match '^\s*-\s*\[[xX]\]\s*(.+)$') { $done++ }
         }
     }
@@ -379,8 +405,8 @@ $deadEndGiven = $PSBoundParameters.ContainsKey('DeadEnd')
 $decisionGiven = $PSBoundParameters.ContainsKey('Decision')
 if ($verifyGiven -or $deadEndGiven -or $decisionGiven) {
     $writers = @(@($verifyGiven, $deadEndGiven, $decisionGiven) | Where-Object { $_ }).Count
-    if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $writers -gt 1) {
-        Write-Output 'session_context.ps1: -DeadEnd, -Decision and -Verify write different sections; -Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
+    if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $Resume -or $writers -gt 1) {
+        Write-Output 'session_context.ps1: -DeadEnd, -Decision and -Verify write different sections; -Resume/-Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
         exit 1
     }
     $target = 'Dead ends'
@@ -407,10 +433,73 @@ if ($verifyGiven -or $deadEndGiven -or $decisionGiven) {
 # The read modes are exclusive for the same reason the write ones are: a call that both prints the
 # compaction anchor and refreshes the note is ambiguous about which one the caller wanted, and the
 # two outputs are read differently (one is evidence, one is an instruction to send).
-$readModes = @(@($Snapshot, $ForCompaction, $SmolPrompt) | Where-Object { $_ }).Count
+$readModes = @(@($Snapshot, $ForCompaction, $SmolPrompt, $Resume) | Where-Object { $_ }).Count
 if ($readModes -gt 1) {
-    Write-Output 'session_context.ps1: -Snapshot, -ForCompaction and -SmolPrompt are separate modes. Run one at a time.'
+    Write-Output 'session_context.ps1: -Resume, -Snapshot, -ForCompaction and -SmolPrompt are separate modes. Run one at a time.'
     exit 1
+}
+
+# -Resume: the boot card a resumed (or just-compacted) session reads first. It is the full
+# ledger's six most load-bearing lines and nothing else - the branch at its commit, the gate
+# verdicts with only the failing lines, the next open box with the Check command that closes it,
+# the note's own Next step, and the dead ends still on the do-not-retry list - so re-orienting
+# costs a screen instead of a sweep of `git status`, the note and the gate log. The full ledger
+# is one command away when the card raises a question, and that is the last line it prints.
+if ($Resume) {
+    $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
+    $place = ([string]$branch).Trim()
+    if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
+    $status = & $git.Source 'status' '--short'
+    $tree = 'clean'
+    if ($status) { $tree = (@($status).Count).ToString() + ' path(s) changed' }
+    Write-Output ('branch: ' + $place + ' (tree: ' + $tree + ')')
+
+    $verdicts = Get-GateVerdicts (Join-Path $root 'reports/last_gate_summary.txt')
+    if ($verdicts.Count -eq 0) {
+        Write-Output 'gates:  none recorded - run `pwsh -File Tools/preflight.ps1 -Summary` before trusting anything'
+    }
+    else {
+        $pass = @($verdicts | Where-Object { $_.Status -eq 'PASS' }).Count
+        $fail = @($verdicts | Where-Object { $_.Status -eq 'FAIL' }).Count
+        $skip = @($verdicts | Where-Object { $_.Status -eq 'SKIP' }).Count
+        $gateLine = 'gates:  ' + $pass + ' PASS, ' + $fail + ' FAIL, ' + $skip + ' SKIP'
+        # Only the failures are inlined: a green gate's line is evidence already recorded, and the
+        # card's whole value is that it is shorter than the file it summarises.
+        foreach ($verdict in @($verdicts | Where-Object { $_.Status -eq 'FAIL' } | Select-Object -First 2)) {
+            $gateLine = $gateLine + ' - FAIL ' + $verdict.Name + ' - ' + $verdict.Detail
+        }
+        Write-Output $gateLine
+    }
+
+    $checklist = Get-Checklist @($planPath, $handoffPath)
+    if ($checklist.Total -eq 0) {
+        Write-Output 'open:   no checklist in PLAN.md or HANDOFF.md'
+    }
+    elseif ($checklist.Open.Count -eq 0) {
+        Write-Output ('open:   ' + $checklist.Done + '/' + $checklist.Total + ' met; re-run each Check before calling it done')
+    }
+    else {
+        Write-Output ('open:   ' + $checklist.Done + '/' + $checklist.Total + ' met; next: ' + $checklist.Open[0])
+    }
+
+    # The note's own next step is the one fact the derived block cannot reconstruct: the file plus
+    # the edit. Only a filled bullet counts - the seed's `<...>` placeholder names no edit.
+    $next = ''
+    foreach ($line in (Get-HandoffSection $handoffPath 'Next step')) {
+        if ($line -notmatch '^\s*-\s*(.+)$') { continue }
+        $candidate = $Matches[1].Trim()
+        if ($candidate.Contains('<')) { continue }
+        $next = $candidate
+        break
+    }
+    if ($next) { Write-Output ('next:   ' + $next) }
+
+    $deadEnds = @(Get-HandoffSection $handoffPath 'Dead ends' | Where-Object { $_ -match '^\s*-\s*\S' -and $_ -notmatch '<' })
+    if ($deadEnds.Count -gt 0) {
+        Write-Output ('avoid:  ' + $deadEnds.Count + ' dead end(s) recorded - see ## Dead ends in HANDOFF.md')
+    }
+    Write-Output 'full:   pwsh -File Tools/session_context.ps1 (the whole ledger)'
+    exit 0
 }
 
 # -SmolPrompt: the text to paste into Cline's /smol when it asks what to keep. -ForCompaction

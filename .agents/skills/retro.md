@@ -17,6 +17,9 @@ proposing improvements to the agent's **environment**, not to the code.
    - **Automated checks** — is there a mistake an existing or new check could have caught? Read
      the repo's own check command first, so a check that exists but is unwired or silently
      broken is the finding, not a reinvention. A repo with no guardrail is itself a finding.
+     Start from the record rather than from memory: `python Tools/gate_stats.py` ranks the gates
+     in `reports/gate_history.jsonl` by failure rate and by average duration, so "the sweep is
+     slow" and "this gate keeps going red" become numbers with a name attached.
    - **Coding standards** — should a reviewer gain a rule? Classify the violation: a
      **mechanical** one (a fixed pattern, a banned API, a file-location rule) gets a
      deterministic check — a linter rule, a pre-commit hook, a gate — *full stop*. Reserve

@@ -375,6 +375,77 @@ check("...and the whole anchor stays one screen",
       len([line for line in out.splitlines() if line.strip()]) <= 20,
       tail(out, 800))
 
+# ------------------------------------------- the boot card (what a resumed session reads first)
+# -Resume is the full ledger cut to the six lines that decide the first action of a resumed turn:
+# the branch, the gate verdicts with only the failures, the open box *with the command that closes
+# it*, the note's own Next step, and the dead ends still on the list. The Check line is the part
+# that makes the card actionable - a task without its proof is what a summary promotes.
+resumed = repo(
+    "resume",
+    "# Handoff\n"
+    "\n"
+    "## Next step\n"
+    "- Tools/session_context.ps1: add the resume card\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- a hook - the extension runs none\n"
+    "\n"
+    "## Checklist\n"
+    "- [x] write the card\n"
+    "- [ ] pin it\n"
+    "      Check: `python Tools/gate_stats_test.py`\n",
+)
+(resumed / "reports").mkdir(parents=True)
+(resumed / "reports" / "last_gate_summary.txt").write_text(
+    "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD abc1234\n"
+    "PASS\tCompile all scripts\t\n"
+    "FAIL\tAnti-slop lint\tScenes/HUD/Thing.gd:12: banned pattern\n",
+    encoding="utf-8",
+)
+code, out = run(resumed, arguments=("-Resume",))
+check("the resume card states the branch at its commit and the tree",
+      re.search(r"^branch: \S+ @ [0-9a-f]{7,} \(tree: ", out, re.MULTILINE) is not None, tail(out))
+check("...the verdicts with only the failing gate named",
+      "gates:  1 PASS, 1 FAIL, 0 SKIP - FAIL Anti-slop lint - Scenes/HUD/Thing.gd:12: banned pattern"
+      in out, tail(out))
+check("...the open box with the Check command that closes it",
+      "open:   1/2 met; next: pin it (Check: `python Tools/gate_stats_test.py`)" in out, tail(out))
+check("...the note's own next step, which no derived fact can reproduce",
+      "next:   Tools/session_context.ps1: add the resume card" in out, tail(out))
+check("...and the dead ends still on the do-not-retry list",
+      "avoid:  1 dead end(s) recorded" in out, tail(out))
+check("...as a boot card rather than the ledger",
+      "===" not in out and len([line for line in out.splitlines() if line.strip()]) <= 7,
+      tail(out, 800))
+check("...and exiting 0, because a card is a report", code == 0, str(code))
+
+code, out = run(resumed, arguments=("-Resume", "-SmolPrompt"))
+check("the resume card is refused beside another read mode",
+      code == 1 and "Run one at a time" in out, tail(out))
+
+# The Check line reaches the full ledger and the compaction anchor too, so the two modes that
+# name the next task always name the proof with it.
+code, out = run(resumed)
+check("the full ledger names the open box with its Check command",
+      "Next unchecked: pin it (Check: `python Tools/gate_stats_test.py`)" in out, tail(out))
+code, out = run(resumed, arguments=("-ForCompaction",))
+check("the compaction anchor carries the Check command as well",
+      "checklist: 1/2 met, next unchecked: pin it (Check: `python Tools/gate_stats_test.py`)" in out,
+      tail(out))
+
+# A box must not inherit its neighbour's command: a criterion whose only proof belongs to another
+# criterion is a tick over the wrong thing.
+adjacent = repo(
+    "adjacent-boxes",
+    "# Handoff\n"
+    "- [ ] one\n"
+    "- [ ] two\n"
+    "      Check: `run two`\n",
+)
+code, out = run(adjacent)
+check("an open box does not inherit the Check line of the box below it",
+      "Next unchecked: one\n" in out or "Next unchecked: one\r" in out, tail(out))
+
 # ------------------------------------------------- the snapshot mode (a pre-compaction write)
 # -Snapshot is the deterministic stand-in for a PreCompact hook, which the VS Code extension
 # does not run: it writes the derived half of the note before an automatic compaction can drop

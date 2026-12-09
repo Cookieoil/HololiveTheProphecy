@@ -20,6 +20,12 @@ tree and the last five commits.
 
 ## Resume from the handoff (start of a session)
 
+0. Read the boot card first: `pwsh -File Tools/session_context.ps1 -Resume` is the whole ledger cut
+   to six lines — the branch at its commit, the gate verdicts with only the failing lines, the next
+   open box *with the Check command that closes it*, the note's **Next step**, and how many dead
+   ends are still on the list. It is the cheap orient; drop to the full ledger when it raises a
+   question. (Both shortcuts are also editor tasks - `Session: Resume card` and
+   `Session: Copy /smol keep-list to clipboard` in `.vscode/tasks.json`, where a checkout has it.)
 1. Run `pwsh -File Tools/session_context.ps1` and read the branch, the tree and the note. It
    also prints `reports/last_gate_summary.txt` — the `PASS`/`FAIL`/`SKIP` line of every gate
    in the last sweep — so the note's **Verified** lines start from a recorded verdict rather
@@ -46,8 +52,10 @@ would otherwise reconstruct from a lossy log. The `/checkpoint` workflow in
 writes the note and then runs `/smol`, so the generated summary stands on recorded facts
 rather than the transcript (it avoids the `/compact` name because Cline already binds that to
 its built-in `/smol`). `Tools/session_context.ps1` parses the checklist boxes out of the
-note and prints the open ones, so an unchecked `- [ ]` line surfaces as the next step instead
-of being summarised away. Its `-ForCompaction` switch is the same read cut to the keep-list:
+note and prints the open ones, each with the `Check:` command indented under it, so an unchecked
+`- [ ]` line surfaces as the next step instead of being summarised away - and the proof that
+closes it travels with it rather than being remembered. Its `-ForCompaction` switch is the same
+read cut to the keep-list:
 the gate ledger as counts plus only the failing lines, the first open box, the symbols the
 working tree has changed (read from the diff, so a session that wrote no note still shows its
 work in progress), and the **Verified**, **Decisions**, **In progress**, **Next step**,
