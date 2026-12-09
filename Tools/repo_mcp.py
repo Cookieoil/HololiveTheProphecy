@@ -212,6 +212,10 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         argv.append("-Resume")
     elif mode == "for_compaction":
         argv.append("-ForCompaction")
+    elif mode == "smol_prompt":
+        # The instruction `/smol` is handed, not the anchor it reads: a client that asks for the
+        # prompt should not have to reconstruct the section skeleton from the read mode.
+        argv.append("-SmolPrompt")
     elif mode == "snapshot":
         argv.append("-Snapshot")
     elif mode in ("verify", "decision", "dead_end"):
@@ -220,7 +224,9 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         flag = {"verify": "-Verify", "decision": "-Decision", "dead_end": "-DeadEnd"}[mode]
         argv += [flag, required_text(arguments, "entry")]
     else:
-        raise ToolError("`mode` must be resume, for_compaction, snapshot, verify, decision or dead_end")
+        raise ToolError(
+            "`mode` must be resume, for_compaction, smol_prompt, snapshot, verify, decision or dead_end"
+        )
     return run(argv, root)
 
 
@@ -343,7 +349,7 @@ TOOLS: dict[str, dict[str, object]] = {
             "properties": {
                 "paths": {
                     "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
-                    "description": "Paths to judge instead of the working-tree diff.",
+                    "description": "Answer the suite lookup for these paths instead of the diff (the Diff stays the tree).",
                 },
                 "staged": {"type": "boolean", "description": "Review the index instead of the working tree."},
                 "limit": {"type": "integer", "description": "Files printed with their counts (default 20)."},
@@ -374,15 +380,24 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_session": {
         "description": (
-            "Session state: the six-line resume card, the compaction keep-list, a snapshot of the "
-            "note, or an idempotent append of one verified command, decision or dead end."
+            "Session state: the six-line resume card, the compaction keep-list, the /smol prompt "
+            "with its section skeleton, a snapshot of the note, or an idempotent append of one "
+            "verified command, decision or dead end."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "mode": {
                     "type": "string",
-                    "enum": ["resume", "for_compaction", "snapshot", "verify", "decision", "dead_end"],
+                    "enum": [
+                        "resume",
+                        "for_compaction",
+                        "smol_prompt",
+                        "snapshot",
+                        "verify",
+                        "decision",
+                        "dead_end",
+                    ],
                     "description": "Which session_context mode to run.",
                 },
                 "entry": {"type": "string", "description": "The fact to append, for verify/decision/dead_end."},

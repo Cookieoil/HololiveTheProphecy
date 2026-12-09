@@ -506,6 +506,20 @@ check("...naming the command that turns each repeat into a rule",
 check("...while a one-off failure stays off the card",
       "recall 1x" not in out, tail(out))
 
+# The store holds decisions beside the dead ends, and a decision repeated is a convention being
+# followed rather than an approach that failed: counting it would print "already failed twice" about
+# a choice the session is deliberately keeping, which is how a reader learns to skip the line.
+repeated_decision = repo("friction-decisions", "# Handoff\n")
+(repeated_decision / "reports").mkdir(parents=True)
+(repeated_decision / "reports" / "session_lessons.jsonl").write_text(
+    '{"key": "d1", "section": "decisions", "text": "a tool, not a hook - the extension runs none"}\n'
+    '{"key": "d2", "section": "decisions", "text": "A tool, not a hook - kept again"}\n',
+    encoding="utf-8",
+)
+code, out = run(repeated_decision, arguments=("-Resume",))
+check("a decision recorded twice is not an approach that keeps failing",
+      "repeat:" not in out and "tool, not a hook" not in out, tail(out))
+
 code, out = run(resumed, arguments=("-Resume", "-SmolPrompt"))
 check("the resume card is refused beside another read mode",
       code == 1 and "Run one at a time" in out, tail(out))

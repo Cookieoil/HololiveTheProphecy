@@ -37,7 +37,9 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    of the handoff skill. A single session with neither can skip the file entirely; the derived
    section already carries the work in progress.
 3. **Ask for the summary with `-SmolPrompt`.** Run
-   `pwsh -File Tools/session_context.ps1 -SmolPrompt` and paste what it prints when `/smol`
+   `pwsh -File Tools/session_context.ps1 -SmolPrompt` - or `repo_session` with
+   `mode: smol_prompt` through the `repo` MCP server (`.agents/runbooks/repo-mcp.md`) - and paste
+   what it prints when `/smol`
    asks what to keep. (The `Session: Copy /smol keep-list to clipboard` editor task in
    `.vscode/tasks.json` - where a checkout has it - snapshots and copies that block, so the paste
    is one keystroke.) That block is the keep-list as

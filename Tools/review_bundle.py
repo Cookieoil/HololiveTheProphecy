@@ -180,6 +180,12 @@ def build(root: pathlib.Path, staged: bool, paths: list[str] | None, limit: int)
 
     files = list(payload["files"])  # type: ignore[arg-type]
     lines = [f"review_bundle: {place} - {len(files)} changed file(s)"]
+    if paths:
+        # `--paths` answers "which suites does this list reach", not "show me this list": the diff
+        # below is still the tree, and saying so keeps a reviewer from reading it as that answer.
+        lines.append(
+            f"judged: {len(paths)} path(s) by name - the Diff below is the working tree, not this list"
+        )
     lines += section("Diff (declarations the change falls inside)", diff_lines(diff_summary, payload, limit))
     lines += section("Suites this change reaches", suites)
     boxes = open_boxes(root)
@@ -225,7 +231,12 @@ def main(argv: list[str]) -> int:
     )
     parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
     parser.add_argument("--staged", action="store_true", help="review the index instead of the work tree")
-    parser.add_argument("--paths", nargs="*", default=None, help="judge these paths, not a diff")
+    parser.add_argument(
+        "--paths",
+        nargs="*",
+        default=None,
+        help="answer the suite lookup for these paths instead of the diff (the Diff stays the tree)",
+    )
     parser.add_argument(
         "--limit", type=int, default=DEFAULT_LIMIT, help=f"files printed (default {DEFAULT_LIMIT})"
     )

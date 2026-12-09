@@ -132,6 +132,8 @@ check("--paths answers for the paths named rather than for the tree",
       "## Suites this change reaches\nCardTest" in out, tail(out))
 check("...and still reports the tree it did not find changed",
       "nothing to review" in out, tail(out))
+check("...saying the diff below is the tree, not the list it judged",
+      "judged: 1 path(s) by name" in out, tail(out))
 
 # ------------------------------------------------------------------- the open checklist
 planned = repo(

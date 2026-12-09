@@ -60,7 +60,7 @@
 # -Resume prints a boot card instead of the full ledger: the branch at its commit, the gate
 # verdicts with only the failing lines, the next open checklist box with the Check command that
 # closes it, the note's Next step, and how many dead ends are recorded - about six lines, plus a
-# line only when something has already repeated (an approach archived twice in
+# line only when something has already repeated (a dead end archived twice in
 # `reports/session_lessons.jsonl`, or a summary probe that keeps failing in
 # `reports/summary_history.jsonl`), so the rule gets built instead of the lesson re-learned. It is
 # what a resumed (or just-compacted) session reads first, so re-orienting costs a screen rather
@@ -411,7 +411,9 @@ function Format-SnapshotDelta($Delta, [int]$Cap = 4) {
 # (the dead ends and decisions archived from past notes) and `summary_history.jsonl` (one row per
 # compaction-summary check). Reading them in the boot card turns "this keeps going wrong" into a
 # count on the first turn, so a repeat becomes a rule to build instead of a memory to keep
-# (`.agents/skills/retro.md`). Both are gitignored state: a missing or unreadable file is silence.
+# (`.agents/skills/retro.md`). Only dead ends are counted there: a decision recorded twice is a
+# convention being followed, and printing it as a repeat would teach the reader to skip the line.
+# Both are gitignored state: a missing or unreadable file is silence.
 function Read-JsonLines([string]$Path) {
     $rows = @()
     if (-not (Test-Path -LiteralPath $Path)) { return $rows }
@@ -430,6 +432,10 @@ function Get-FrictionLines([string]$Root) {
     $lines = @()
     $counts = @{}
     foreach ($row in @(Read-JsonLines (Join-Path $Root 'reports/session_lessons.jsonl'))) {
+        # The store holds decisions beside the dead ends, and a decision recorded twice is a
+        # convention being followed - only a dead end is an approach that already failed.
+        $section = ([string]$row.section).Trim().ToLowerInvariant()
+        if ($section -and $section -ne 'dead_ends') { continue }
         $text = ([string]$row.text).Trim()
         if (-not $text) { continue }
         # The approach is the text before the reason, so the same mistake with a new excuse is one

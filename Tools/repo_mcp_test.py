@@ -225,6 +225,14 @@ check("repo_review_bundle answers with the diff and its suites in one block",
 check("...reading the tree it was pointed at rather than this checkout",
       completed.returncode == 0 and "the working tree is clean" in completed.stdout, completed.stdout)
 
+# The compaction prompt is the text `/smol` is handed, not the anchor it reads: a client that asks
+# for it should get the section skeleton rather than reconstructing one from `for_compaction`.
+completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "smol_prompt"}'])
+check("repo_session hands over the /smol prompt with its section skeleton",
+      ("## State" in completed.stdout and "## Dead ends (do not retry)" in completed.stdout)
+      if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+
 # --------------------------------------------- the summary check (the summary travels on stdin)
 # `verify_summary.py` reads a summary from the clipboard or a file for a human; a client already
 # holds it as a string, so the wrapper hands it in on stdin. A wrapper that skipped that would still

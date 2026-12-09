@@ -45,7 +45,7 @@ behind a click: a write that happens unasked is the one thing a session should h
 | `repo_affected_tests` | which suites this diff can break | `Tools/affected_tests.py` |
 | `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
-| `repo_session` | resume card · compaction keep-list · snapshot · append a fact | `Tools/session_context.ps1` |
+| `repo_session` | resume card · compaction keep-list · the `/smol` prompt · snapshot · append a fact | `Tools/session_context.ps1` |
 | `repo_verify_summary` | are the four compaction probes kept by this summary | `Tools/verify_summary.py` |
 | `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
 
