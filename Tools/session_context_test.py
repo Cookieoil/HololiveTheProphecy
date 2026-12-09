@@ -929,6 +929,45 @@ code, out = run(delta, arguments=("-SmolPrompt",))
 check("a HEAD that moved since the snapshot is reported as a stale baseline, not as new work",
       "the last snapshot was against" in out and "treat every path as new" in out, tail(out))
 
+# ------------------------- the verification-gated task list (a done that is a passing command)
+# `Tools/task_progress.py` owns `reports/task_progress.json`, where a task reaches `passes: true`
+# only by running its check to exit 0. Carrying that one line into the anchor, the resume card, the
+# /smol prompt and the snapshot is what stops a summary restating an unverified task as done. The
+# line is only ever printed when the file holds a task, so a session that never used the tool reads
+# exactly as it did before - which is why every other case here stays unchanged.
+tasks = repo("task-progress", "# Handoff\n\n## Checklist\n- [ ] pin the collision test\n")
+(tasks / "reports").mkdir(parents=True)
+(tasks / "reports" / "task_progress.json").write_text(
+    '{"items": [{"id": 1, "description": "pin the collision test", '
+    '"check": "python Tools/collision_test.py", "passes": false}], "next_id": 2}\n',
+    encoding="utf-8",
+)
+code, out = run(tasks, arguments=("-ForCompaction",))
+check("the anchor carries the gated task list as one line with its proof",
+      "tasks: 0/1 met, next: pin the collision test (Check: python Tools/collision_test.py)" in out,
+      tail(out))
+check("...beside the checklist rather than replacing it", "checklist: 0/1 met" in out, tail(out))
+code, out = run(tasks, arguments=("-Resume",))
+check("the resume card names the task work with its count",
+      "work:   tasks: 0/1 met, next: pin the collision test" in out, tail(out))
+code, out = run(tasks, arguments=("-SmolPrompt",))
+check("the /smol prompt carries the task line for the summary to keep",
+      "- tasks: 0/1 met, next: pin the collision test" in out, tail(out))
+code, out = run(tasks, arguments=("-Snapshot",))
+task_note = (tasks / "HANDOFF.md").read_text(encoding="utf-8")
+check("the snapshot writes the task line into the derived block",
+      "- tasks: 0/1 met, next: pin the collision test" in task_note, task_note[:900])
+
+# A fully verified list changes the phrasing to "re-run each Check", never to a bare "done".
+(tasks / "reports" / "task_progress.json").write_text(
+    '{"items": [{"id": 1, "description": "pin the collision test", '
+    '"check": "python Tools/collision_test.py", "passes": true}], "next_id": 2}\n',
+    encoding="utf-8",
+)
+code, out = run(tasks, arguments=("-ForCompaction",))
+check("an all-met list still asks for the checks to be re-run before it is called done",
+      "tasks: 1/1 met - re-run each Check before calling it done" in out, tail(out))
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

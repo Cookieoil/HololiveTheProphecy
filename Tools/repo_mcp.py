@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as nine bounded calls.
+"""A local MCP server that hands a session this repository's own tools as ten bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
@@ -315,6 +315,42 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
     return run(argv, root)
 
 
+def required_id(arguments: dict[str, object], key: str) -> int:
+    """An integer argument a task mutation cannot work without, refused rather than coerced from text."""
+    value = arguments.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ToolError(f"`{key}` is required and must be a number")
+    return int(value)
+
+
+def handle_task_progress(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`task_progress.py`: the verification-gated task list - read it, or add/run/remove one task.
+
+    A `run` whose check fails is an error result, because the whole point of the list is that a task
+    reaches done by a passing command and a caller must not read a red check as a green one.
+    """
+    mode = required_text(arguments, "mode").lower().replace("-", "_")
+    argv = python_tool("task_progress", "--root", str(root))
+    if mode == "open":
+        argv.append("--open")
+    elif mode == "list":
+        argv.append("--list")
+    elif mode == "json":
+        argv.append("--json")
+    elif mode == "add":
+        argv += ["--add", required_text(arguments, "description")]
+        check_command = arguments.get("check")
+        if isinstance(check_command, str) and check_command.strip():
+            argv += ["--check", check_command.strip()]
+    elif mode == "run":
+        argv += ["--run", str(required_id(arguments, "id"))]
+    elif mode == "remove":
+        argv += ["--remove", str(required_id(arguments, "id"))]
+    else:
+        raise ToolError("`mode` must be open, list, json, add, run or remove")
+    return run(argv, root)
+
+
 def handle_verify_summary(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
     """`verify_summary.py`: the five compaction probes run against a summary handed in as text.
 
@@ -509,6 +545,29 @@ TOOLS: dict[str, dict[str, object]] = {
             "additionalProperties": False,
         },
         "handler": handle_session,
+    },
+    "repo_task_progress": {
+        "description": (
+            "The verification-gated task list: a task is done only when its own check command "
+            "exits 0, so a summary cannot restate an unverified task as done. Read it (open, "
+            "list, json) or add, run or remove one task. A failed check is an error result."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["open", "list", "json", "add", "run", "remove"],
+                    "description": "Which task_progress mode to run.",
+                },
+                "description": {"type": "string", "description": "The task text, for mode=add."},
+                "check": {"type": "string", "description": "The command that proves the task done, for mode=add."},
+                "id": {"type": "integer", "description": "The task id, for mode=run or mode=remove."},
+            },
+            "required": ["mode"],
+            "additionalProperties": False,
+        },
+        "handler": handle_task_progress,
     },
     "repo_verify_summary": {
         "description": (

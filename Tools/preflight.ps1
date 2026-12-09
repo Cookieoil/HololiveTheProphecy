@@ -558,7 +558,11 @@ else {
         # stands between a lesson and oblivion: an archive that is idempotent (a duplicate row
         # turns "this keeps happening" into noise) and a count that treats the same approach
         # failing twice as recurrence, because a repeat is where a rule gets built.
-        @{ Name = 'Session lessons'; Script = 'Tools/session_lessons_test.py' }
+        @{ Name = 'Session lessons'; Script = 'Tools/session_lessons_test.py' },
+        # The task list makes "done" a passing command rather than a crossed box, so its two silent
+        # failures are pinned: a task flipped done by the add alone, and a `--run` whose red check
+        # still leaves it passing - the false proof a compaction summary would otherwise carry.
+        @{ Name = 'Verification-gated tasks'; Script = 'Tools/task_progress_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)

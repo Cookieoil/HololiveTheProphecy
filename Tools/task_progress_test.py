@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Regression suite for Tools/task_progress.py - the verification-gated task list.
+
+    python Tools/task_progress_test.py
+
+Why this exists: the tool's whole reason for being is that "done" must be a passing command, not a
+box someone crossed. Two properties carry that job and both are silent when they break: a task that
+is flipped to done by the mere act of adding it (the checkbox the file exists to replace), and a
+`--run` whose failing check still leaves the task marked passing (a false proof the next summary
+would carry). Each case below pins one of those, plus the idempotency that keeps `--run` cheap to
+repeat.
+
+Every case runs the script the way a session does - a subprocess against a scratch root this suite
+writes itself - rather than importing the module, which would pin a copy instead of the tool.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("task_progress.py")
+WORK = Path(tempfile.mkdtemp(prefix="task-progress-test-"))
+PASS = f'"{sys.executable}" -c "raise SystemExit(0)"'
+FAIL = f'"{sys.executable}" -c "raise SystemExit(3)"'
+results: list[tuple[str, bool, str]] = []
+
+
+def check(name: str, condition: bool, detail: str = "") -> None:
+    results.append((name, bool(condition), detail))
+
+
+def run(root: Path, *arguments: str) -> tuple[int, str]:
+    completed = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(root), *arguments],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+    )
+    return completed.returncode, (completed.stdout + completed.stderr).strip()
+
+
+def fresh(name: str) -> Path:
+    root = WORK / name
+    if root.exists():
+        shutil.rmtree(root)
+    root.mkdir(parents=True)
+    return root
+
+
+# ------------------------------------------------------------------------- adding and listing
+root = fresh("add")
+code, out = run(root, "--add", "add the collision test", "--check", PASS)
+check("--add appends a task and says which id it took", code == 0 and "added task 1" in out, out)
+code, out = run(root, "--add", "wire the resolver")
+check("...and a second task gets the next id", code == 0 and "added task 2" in out, out)
+
+code, out = run(root, "--list")
+check("--list names both tasks and their state", "[ ] 1" in out and "[ ] 2" in out, out)
+check("...showing the check command a task carries", f"Check: {PASS}" in out, out)
+check("...and the one without a check carries none", "[ ] 2  wire the resolver" in out, out)
+
+# A task must never start done: the whole point is that a command flips it, not the add.
+code, out = run(root, "--open")
+check("a freshly added task is not done", "tasks: 0/2 met" in out, out)
+check("...and the next task is the first unchecked one, with its proof", "next: add the collision test" in out, out)
+
+# ------------------------------------------------------------------------ the gated run
+code, out = run(root, "--run", "1")
+check("--run flips a task whose check passes", code == 0 and "verified" in out, out)
+check("...and the summary moves the met count", "tasks: 1/2 met" in out, out)
+code, out = run(root, "--run", "2")
+check("--run with no check command refuses instead of guessing", code == 1 and "no check command" in out, out)
+
+# A failing check must never leave a passing task behind: that is the false proof.
+root_fail = fresh("fail")
+run(root_fail, "--add", "a task that is not ready", "--check", FAIL)
+code, out = run(root_fail, "--run", "1")
+check("--run whose check fails is an error result", code == 1 and "FAILED" in out, out)
+check("...and the task stays unchecked, because the command said so", "tasks: 0/1 met" in out, out)
+state = json.loads((root_fail / "reports" / "task_progress.json").read_text(encoding="utf-8"))
+check("...with no proof fields stamped on a task that never passed",
+      state["items"][0].get("passes") is False and "verified_command" not in state["items"][0], str(state))
+
+# A task that passed, then regresses, is un-passed: the check is the truth, not the history.
+root_regress = fresh("regress")
+run(root_regress, "--add", "flaps", "--check", PASS)
+run(root_regress, "--run", "1")
+file_path = root_regress / "reports" / "task_progress.json"
+data = json.loads(file_path.read_text(encoding="utf-8"))
+data["items"][0]["check"] = FAIL
+file_path.write_text(json.dumps(data), encoding="utf-8")
+code, out = run(root_regress, "--run", "1")
+check("a check that stops passing un-marks the task", code == 1 and "tasks: 0/1 met" in out, out)
+
+# ----------------------------------------------------------------------------- remove + json
+code, out = run(root, "--remove", "2")
+check("--remove drops a task and says so", code == 0 and "removed task 2" in out, out)
+code, out = run(root, "--remove", "99")
+check("...and an unknown id is refused rather than silently ignored", code == 1 and "no task 99" in out, out)
+
+code, out = run(root, "--json")
+parsed = json.loads(out) if out.startswith("{") else {}
+check("--json carries the whole state as one object", isinstance(parsed, dict) and "items" in parsed, out)
+check("...with a next_id that does not reuse a live id",
+      isinstance(parsed.get("next_id"), int) and parsed["next_id"] > 1, out)
+
+# --------------------------------------------------------------------- the honest empty answers
+empty = fresh("empty")
+code, out = run(empty, "--open")
+check("an empty store says nothing is recorded, not that all is well", code == 0 and "none recorded" in out, out)
+code, out = run(empty, "--list")
+check("--list on an empty store points at how to add one", "no tasks recorded" in out and "--add" in out, out)
+code, out = run(empty)
+check("no mode selected is a usage error rather than a silent no-op", code == 1, out)
+
+# --------------------------------------------------------------------- summary
+failures = [entry for entry in results if not entry[1]]
+for name, ok, detail in results:
+    if not ok:
+        print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
+shutil.rmtree(WORK, ignore_errors=True)
+print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
+raise SystemExit(1 if failures else 0)

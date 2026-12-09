@@ -73,7 +73,7 @@ tools = registry.get("tools") if isinstance(registry, dict) else None
 entries = tools if isinstance(tools, list) else []
 check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
 names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
-check("the registry is the nine documented tools", len(entries) == 9 and len(set(names)) == 9, str(names))
+check("the registry is the ten documented tools", len(entries) == 10 and len(set(names)) == 10, str(names))
 check("every tool carries a description a caller can choose on",
       all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
 schemas_ok = True
@@ -106,7 +106,7 @@ check("...and advertises the tools capability the registry needs",
       isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
 served = reply[1].get("result") if len(reply) > 1 else {}
 listed = served.get("tools") if isinstance(served, dict) else None
-check("tools/list answers the same nine tools", isinstance(listed, list) and len(listed) == 9, str(served))
+check("tools/list answers the same ten tools", isinstance(listed, list) and len(listed) == 10, str(served))
 
 reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
                   "params": {"protocolVersion": "1999-01-01"}}], WORK)
@@ -367,6 +367,27 @@ check("a handler with nothing to read answers in words",
 completed = execute(["--root", str(WORK), "--call", "repo_affected_tests", '{"paths": ["README.md"]}'])
 check("a diff no suite reaches says so instead of returning an empty result",
       completed.returncode == 0 and "no suite reaches this diff" in completed.stdout, completed.stdout)
+
+# ---------------------------------------------------- the verification-gated task list
+# A task reaches done only when its check exits 0, so the wrapper must carry a `run` straight to the
+# tool: a passing check flips the count, a failing one is an error result a caller cannot read green.
+PASS_CHECK = f'"{sys.executable}" -c "raise SystemExit(0)"'
+FAIL_CHECK = f'"{sys.executable}" -c "raise SystemExit(2)"'
+task_root = WORK / "tasks"
+task_root.mkdir(parents=True, exist_ok=True)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress",
+                     json.dumps({"mode": "add", "description": "pin the check", "check": PASS_CHECK})])
+check("repo_task_progress adds a task", completed.returncode == 0 and "added task 1" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "open"}'])
+check("...and open reports it as not yet done", "tasks: 0/1 met" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "run", "id": 1}'])
+check("...a run whose check passes marks it done", completed.returncode == 0 and "tasks: 1/1 met" in completed.stdout, completed.stdout)
+execute(["--root", str(task_root), "--call", "repo_task_progress",
+         json.dumps({"mode": "add", "description": "flaky", "check": FAIL_CHECK})])
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "run", "id": 2}'])
+check("...and a failing check is an error result, not a green one", completed.returncode == 1, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "bogus"}'])
+check("...a bad mode names the modes it accepts", "must be open" in completed.stdout, completed.stdout)
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

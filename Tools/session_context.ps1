@@ -473,6 +473,30 @@ function Get-FrictionLines([string]$Root) {
     return $lines
 }
 
+# The verification-gated task list (`Tools/task_progress.py` reads/writes `reports/task_progress.json`):
+# one line naming how many tasks are proven done and the next one with the command that closes it.
+# Empty when the file is absent or holds no task, so a session that never used the tool prints exactly
+# what it did before - the line appears only when there is something to carry. This is the "done means
+# a passing command" list from Anthropic's harness post, read straight from the file the tool owns, so
+# a summary anchored to this line cannot promote a task the run never proved.
+function Get-TaskProgress([string]$Root) {
+    $path = Join-Path $Root 'reports/task_progress.json'
+    if (-not (Test-Path -LiteralPath $path)) { return '' }
+    $state = $null
+    try { $state = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json } catch { return '' }
+    if ($null -eq $state -or $null -eq $state.items) { return '' }
+    $items = @($state.items | Where-Object { $null -ne $_.id })
+    if ($items.Count -eq 0) { return '' }
+    $done = @($items | Where-Object { $_.passes -eq $true }).Count
+    if ($done -eq $items.Count) {
+        return ('tasks: ' + $done + '/' + $items.Count + ' met - re-run each Check before calling it done')
+    }
+    $pending = @($items | Where-Object { $_.passes -ne $true })[0]
+    $line = 'tasks: ' + $done + '/' + $items.Count + ' met, next: ' + ([string]$pending.description).Trim()
+    if ($pending.check) { $line = $line + ' (Check: ' + ([string]$pending.check).Trim() + ')' }
+    return $line
+}
+
 # The single "what was in progress" list both modes print: the changed declarations with the
 # line range the index gives them, then any file the diff touched without moving one. Shared
 # so the note and the compaction anchor can never disagree about the working set.
@@ -743,6 +767,11 @@ if ($Resume) {
         Write-Output ('open:   ' + $checklist.Done + '/' + $checklist.Total + ' met; next: ' + $checklist.Open[0])
     }
 
+    # The verification-gated task list, when the session kept one: the count and the next task whose
+    # check command is what closes it, printed beside the checklist because neither is the other.
+    $taskLine = Get-TaskProgress $root
+    if ($taskLine) { Write-Output ('work:   ' + $taskLine) }
+
     # The note's own next step is the one fact the derived block cannot reconstruct: the file plus
     # the edit. Only a filled bullet counts - the seed's `<...>` placeholder names no edit.
     $next = ''
@@ -830,6 +859,10 @@ if ($SmolPrompt) {
         Write-Output ('- Files touched (created/modified/deleted): ' + $trail.Created.Count + '/' + $trail.Modified.Count + '/' + $trail.Deleted.Count + ': ' + $names + $more)
     }
     Write-Output ('- Checklist: ' + $boxLine)
+    # The gated task list, when the session kept one: a task reaches `passes` only by running its
+    # check to exit 0, so the summary carries the proof rather than a box someone crossed.
+    $taskLine = Get-TaskProgress $root
+    if ($taskLine) { Write-Output ('- ' + $taskLine) }
 
     # The one line a second compaction needs and a first one does not: what moved since the note
     # was last refreshed, so the summary is anchored to the delta instead of re-narrating settled
@@ -937,6 +970,12 @@ if ($Snapshot) {
     }
     else { $block += '- Open items: no checklist in this note yet' }
 
+    # The verification-gated task list, carried into the note so a summarised session keeps the
+    # count and the next task whose command closes it. Absent (no line) when no tasks are recorded,
+    # which is what keeps a snapshot of an unused tool byte-identical to one from before it existed.
+    $taskLine = Get-TaskProgress $root
+    if ($taskLine) { $block += ('- ' + $taskLine) }
+
     $block += '<!-- snapshot:end -->'
 
     # The shape `.agents/skills/handoff.md` prescribes, seeded only when there is no note.
@@ -1035,6 +1074,11 @@ if ($ForCompaction) {
     else {
         Write-Output ('checklist: ' + $checklist.Done + '/' + $checklist.Total + ' met, next unchecked: ' + $checklist.Open[0])
     }
+
+    # The gated task list whose `passes` only a green check can set, so a summary that keeps this
+    # line keeps the proof with it and cannot restate an unverified task as done.
+    $taskLine = Get-TaskProgress $root
+    if ($taskLine) { Write-Output $taskLine }
 
     # Work the note cannot describe because it was never written: what the tree has touched,
     # with the line range the symbol index gives each changed declaration, so the resumed
