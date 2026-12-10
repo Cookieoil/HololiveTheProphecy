@@ -97,7 +97,7 @@
 #   pwsh -File Tools/session_context.ps1 -Snapshot
 #   pwsh -File Tools/session_context.ps1 -Verify "pwsh -File Tools/preflight.ps1 - all gates green"
 #   pwsh -File Tools/session_context.ps1 -DeadEnd "guessing the ledger format - it is tab separated"
-#   pwsh -File Tools/session_context.ps1 -Decision "a tool, not a hook - the extension runs no hooks"
+#   pwsh -File Tools/session_context.ps1 -Decision "a tool, not a hook - the hook path is unproven on Windows"
 #   pwsh -File Tools/session_context.ps1 -Intent "ship the suffix rename - done when preflight is green"
 #   pwsh -File Tools/session_context.ps1 -Snapshot -Quiet
 #

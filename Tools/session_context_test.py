@@ -548,10 +548,10 @@ check("an open box does not inherit the Check line of the box below it",
       "Next unchecked: one\n" in out or "Next unchecked: one\r" in out, tail(out))
 
 # ------------------------------------------------- the snapshot mode (a pre-compaction write)
-# -Snapshot is the deterministic stand-in for a PreCompact hook, which the VS Code extension
-# does not run: it writes the derived half of the note before an automatic compaction can drop
-# it. These cases pin the two ways that write fails - a hand-written line overwritten, and a
-# snapshot that copies `- [ ]` boxes and turns one open task into two.
+# -Snapshot is the deterministic stand-in for a PreCompact hook that ADR 0007 keeps out of this
+# Windows checkout: it writes the derived half of the note before an automatic compaction can
+# drop it. These cases pin the two ways that write fails - a hand-written line overwritten, and
+# a snapshot that copies `- [ ]` boxes and turns one open task into two.
 snapshot_new = repo("snapshot-new")
 code, out = run(snapshot_new, arguments=("-Snapshot",))
 note = (snapshot_new / "HANDOFF.md").read_text(encoding="utf-8")
