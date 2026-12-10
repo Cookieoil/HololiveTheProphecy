@@ -29,6 +29,7 @@ checkout's own:
       "autoApprove": [
         "repo_context",
         "repo_refs",
+        "repo_search",
         "repo_read_symbol",
         "repo_review_bundle",
         "repo_gate_ledger",
@@ -42,7 +43,7 @@ checkout's own:
 }
 ```
 
-`autoApprove` is the cheap read-only nine. `repo_quick_check` runs gates, `repo_verify_edits`
+`autoApprove` is the cheap read-only ten. `repo_quick_check` runs gates, `repo_verify_edits`
 chains gates and can start the engine, `repo_ui_snapshot` starts the engine to render the real
 screens, `repo_verify_summary`
 writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
@@ -53,12 +54,13 @@ reason at one remove: its `--archive` write is a deliberate handoff step, not a 
 auto-approve. `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff,
 so it asks.
 
-## The sixteen calls
+## The seventeen calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
 | `repo_context` | what is this, and what breaks if I change it | `Tools/context_pack.py` |
 | `repo_refs` | who calls this symbol | `Tools/find_refs.py` |
+| `repo_search` | where does this text appear, capped at a screen | `Tools/search_bounded.py` |
 | `repo_read_symbol` | the exact source lines of one symbol, not the whole file | `Docs/symbols.tsv` + a sliced read |
 | `repo_affected_tests` | which suites this diff can break | `Tools/affected_tests.py` |
 | `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
@@ -96,6 +98,11 @@ Three things exist for the caller being a model rather than a human at a termina
   files that were *read* rather than changed - and `Tools/session_context.ps1` inlines it into
   `-SmolPrompt` and `-ForCompaction` as *do not re-read*. Gitignored with the rest of `reports/`,
   best-effort, never a gate.
+- **`reports/context_pressure.jsonl`**, one row per call with the size of the answer it returned, and
+  a `context:` line on the boot card (`repo_session` `resume` / `for_compaction`) once the session has
+  taken in enough output to make an early `/compress` cheaper than a late summary. The window cannot
+  be seen from inside a session; the sizes of the answers it asked for can. A gap of six hours
+  between rows is a new session, so yesterday's reading never inflates today's number.
 
 `repo_session` `mode: "intent"` is the other half: one recorded line in
 `reports/session_intent.txt` naming what the session is for, stated by every later resume card and

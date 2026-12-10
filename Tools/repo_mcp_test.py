@@ -18,6 +18,7 @@ this repository's generated `Docs/` index or the engine.
 
 from __future__ import annotations
 
+import datetime
 import json
 import pathlib
 import re
@@ -76,7 +77,7 @@ tools = registry.get("tools") if isinstance(registry, dict) else None
 entries = tools if isinstance(tools, list) else []
 check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
 names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
-check("the registry is the sixteen documented tools", len(entries) == 16 and len(set(names)) == 16, str(names))
+check("the registry is the seventeen documented tools", len(entries) == 17 and len(set(names)) == 17, str(names))
 check("every tool carries a description a caller can choose on",
       all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
 schemas_ok = True
@@ -127,7 +128,7 @@ runbook = SCRIPT.parent.parent / ".agents" / "runbooks" / "repo-mcp.md"
 runbook_text = runbook.read_text(encoding="utf-8") if runbook.is_file() else ""
 check("the runbook documents every advertised tool",
       bool(names) and all(f"`{name}`" in runbook_text for name in names), str(names))
-approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The sixteen calls")[0])
+approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The seventeen calls")[0])
 check("...and the autoApprove example it prints names advertised tools, not renamed ones",
       bool(approvals) and all(name in names for name in approvals), str(approvals))
 check("...including the read-only tools a retro and a commit reach for",
@@ -151,7 +152,7 @@ check("...and advertises the tools capability the registry needs",
       isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
 served = reply[1].get("result") if len(reply) > 1 else {}
 listed = served.get("tools") if isinstance(served, dict) else None
-check("tools/list answers the same sixteen tools", isinstance(listed, list) and len(listed) == 16, str(served))
+check("tools/list answers the same seventeen tools", isinstance(listed, list) and len(listed) == 17, str(served))
 
 reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
                   "params": {"protocolVersion": "1999-01-01"}}], WORK)
@@ -504,7 +505,95 @@ completed = execute(["--root", str(WORK), "--call", "repo_read_symbol", '{"name"
 check("...and a checkout with no index says so instead of guessing",
       completed.returncode == 1 and "no symbol index" in completed.stdout, completed.stdout)
 
-# ------------------------------------------------------------------ the missing-repository path
+# ------------------------------------------------------ the bounded search (the grep that is capped)
+# A bare recursive grep answers in proportion to the tree, so its output is the most expensive thing a
+# session runs. The wrapper must therefore keep the cap, the "how many were hidden" count and the
+# distinction between "no matches" (an answer) and "the pattern was refused" (a failure).
+search_root = WORK / "search"
+(search_root / "Core").mkdir(parents=True, exist_ok=True)
+(search_root / "Core" / "Card.gd").write_text(
+    "class_name Card\n\nfunc play() -> void:\n\tpass\n\nfunc play_twice() -> void:\n\tpass\n",
+    encoding="utf-8",
+)
+(search_root / "Core" / "Deck.gd").write_text("class_name Deck\n\nfunc draw() -> void:\n\tpass\n", encoding="utf-8")
+(search_root / "Docs").mkdir(parents=True, exist_ok=True)
+(search_root / "Docs" / "CODEBASE_MAP.md").write_text("func play in the generated index\n", encoding="utf-8")
+completed = execute(["--root", str(search_root), "--call", "repo_search", '{"pattern": "func play"}'])
+check("a bounded search answers path:line, not a whole-file dump",
+      completed.returncode == 0 and "Core/Card.gd:3: func play() -> void:" in completed.stdout,
+      completed.stdout)
+check("...skipping generated trees so the count describes code a caller can edit",
+      "Docs/" not in completed.stdout and "2 match(es) in 1 file(s)" in completed.stdout,
+      completed.stdout)
+check("...and a hit-count question the symbol index cannot answer is a successful call",
+      completed.returncode == 0, str(completed.returncode))
+
+completed = execute(["--root", str(search_root), "--call", "repo_search",
+                     '{"pattern": "func play", "paths": ["Core/Deck.gd"]}'])
+check("a named path narrows the search instead of being ignored",
+      completed.returncode == 0 and "no matches" in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(search_root), "--call", "repo_search", '{"pattern": "a.b("}'])
+check("an unparsable pattern is a failed call with its own next: line",
+      completed.returncode == 1 and "next:" in completed.stdout and "not a usable" in completed.stdout,
+      completed.stdout)
+completed = execute(["--root", str(search_root), "--call", "repo_search",
+                     '{"pattern": "a.b(", "fixed": true}'])
+check("...and `fixed` searches for that same text literally instead of refusing it",
+      completed.returncode == 0 and "no matches" in completed.stdout, completed.stdout)
+
+# A search whose cap hid hits must say so - a truncated list that does not count itself is
+# indistinguishable from a complete one - and the cut is what keeps a tree-sized answer out.
+many = WORK / "search-wide"
+(many / "Core").mkdir(parents=True, exist_ok=True)
+for index in range(6):
+    (many / "Core" / f"File{index}.gd").write_text("NEEDLE\n", encoding="utf-8")
+completed = execute(["--root", str(many), "--call", "repo_search", '{"pattern": "NEEDLE", "limit": 2}'])
+check("a capped search reports how many matches it hid", "6 match(es) in 6 file(s)" in completed.stdout
+      and "showing the first 2" in completed.stdout, completed.stdout)
+
+# ------------------------------------------------ the session's own context pressure
+# The window cannot be seen from inside, but the size of every answer can. The boot card says so once
+# the session has taken in enough output to make an early /compress cheaper than a late summary.
+pressure_root = WORK / "pressure"
+pressure_root.mkdir(parents=True, exist_ok=True)
+# A scratch tree that is its own repository: `%TEMP%` sits inside the developer's home directory,
+# which can itself be a git checkout, and the boot card shells out to `git status` - so the fixture
+# starts a one-commit repo rather than inheriting a parent with hundreds of thousands of paths.
+(pressure_root / "README.md").write_text("# seed\n", encoding="utf-8")
+for git_arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(pressure_root), *git_arguments], capture_output=True, check=False)
+completed = execute(["--root", str(pressure_root), "--call", "repo_search", '{"pattern": "NEEDLE"}'])
+log = pressure_root / "reports" / "context_pressure.jsonl"
+check("every tool call records how many characters it returned",
+      log.is_file() and '"repo_search"' in log.read_text(encoding="utf-8"), str(log))
+completed = execute(["--root", str(pressure_root), "--call", "repo_session", '{"mode": "resume"}'])
+check("...but a light session's boot card stays silent about it",
+      completed.returncode == 0 and "context:" not in completed.stdout, completed.stdout)
+
+# A session that has already read a lot is the case the line exists for, so the fixture is a log, not
+# a slower test: 30 rows of 5k characters, all within one session's window.
+now = int(datetime.datetime.now().timestamp())
+rows = [json.dumps({"at": now - index * 60, "tool": "repo_log_tail", "chars": 5000}) for index in range(30)]
+log.write_text("\n".join(reversed(rows)) + "\n", encoding="utf-8")
+completed = execute(["--root", str(pressure_root), "--call", "repo_session", '{"mode": "resume"}'])
+check("a session that has taken in a lot of output is told to compress before the window fills",
+      "context: 30 tool result(s), about 150k characters" in completed.stdout, completed.stdout)
+check("...in words that name the command, not a vague warning",
+      "/compress" in completed.stdout, completed.stdout)
+
+# A gap in the log is a previous session, not this one: yesterday's reading must not inflate today's
+# number, or the card would always be red and the reader would learn to skip it.
+stale = [json.dumps({"at": now - 7 * 24 * 60 * 60, "tool": "repo_log_tail", "chars": 90_000})] * 40
+(log).write_text("\n".join(stale) + "\n", encoding="utf-8")
+completed = execute(["--root", str(pressure_root), "--call", "repo_session", '{"mode": "resume"}'])
+check("...and a previous session's reading does not count toward this one",
+      "context:" not in completed.stdout, completed.stdout)
+
 # Every handler shells out to a tool that wants `Docs/` or a git tree; a scratch root has
 # neither, and the answer still has to be a readable sentence rather than a traceback.
 completed = execute(["--root", str(WORK), "--call", "repo_context", '{"argument": "Core/Missing.gd"}'])

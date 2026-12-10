@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as sixteen bounded calls.
+"""A local MCP server that hands a session this repository's own tools as seventeen bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
@@ -49,7 +49,7 @@ import sys
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.3.0"
+SERVER_VERSION = "1.4.0"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
@@ -61,6 +61,16 @@ SYMBOL_INDEX = "Docs/symbols.tsv"
 # has read without the file becoming a log a summary has to carry.
 READ_TRAIL = "reports/session_reads.txt"
 READ_TRAIL_LIMIT = 20
+# The session's own context pressure: one row per tool call with how many characters it returned.
+# Context rot is a measured effect - recall degrades as the window fills well before the model's
+# hard limit - and a session cannot see its own window. It can see this: the sizes of the answers it
+# asked for. Reading it back turns "this thread feels long" into a number on the boot card.
+PRESSURE_LOG = "reports/context_pressure.jsonl"
+# A gap this long between two calls is a new session, not a long one: the file survives compaction,
+# editor restarts and yesterday, so without a boundary the total would only ever grow.
+PRESSURE_SESSION_GAP = 6 * 60 * 60
+PRESSURE_WARN_CHARS = 40_000
+PRESSURE_WARN_CALLS = 25
 
 # Every verbose step the tooling runs already writes its whole log under one of these dirs, so a
 # failure's evidence exists on disk; `repo_log_tail` reads it back bounded instead of as a file.
@@ -140,6 +150,79 @@ def record_read(root: pathlib.Path, label: str) -> None:
         trail.write_text("\n".join(kept[-READ_TRAIL_LIMIT:]) + "\n", encoding="utf-8")
     except OSError:
         return
+
+
+def record_pressure(root: pathlib.Path, tool: str, chars: int) -> None:
+    """One row per tool call into `reports/context_pressure.jsonl`: the size of the answer it got.
+
+    Best-effort like every other `reports/` trail - a locked file or a read-only checkout must never
+    turn a working call into an error - because this is a hint for the next boot card, not a fact a
+    gate reads. The file is trimmed to a bounded tail so a year of sessions cannot grow it without
+    limit; the trimming is generous enough to keep a full day of one session.
+    """
+    row = {"at": int(datetime.datetime.now().timestamp()), "tool": tool, "chars": int(chars)}
+    log = root / PRESSURE_LOG
+    try:
+        existing: list[str] = []
+        if log.is_file():
+            existing = [line for line in log.read_text(encoding="utf-8").splitlines() if line.strip()]
+        kept = [*existing, json.dumps(row)]
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("\n".join(kept[-400:]) + "\n", encoding="utf-8")
+    except OSError:
+        return
+
+
+def pressure_line(root: pathlib.Path) -> str:
+    """The one line a boot card carries when this session has asked for a lot of output, else "".
+
+    The session boundary is a gap between two rows, not a date: a session that is resumed after a
+    compaction keeps its rows (same day, minutes apart) and is told the truth about how much it has
+    read, while tomorrow's session starts from zero. Only the contiguous tail counts, so the number
+    on the card always describes the session that is reading it.
+    """
+    log = root / PRESSURE_LOG
+    if not log.is_file():
+        return ""
+    stamps: list[int] = []
+    sizes: list[int] = []
+    try:
+        for line in log.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(row, dict):
+                continue
+            at = row.get("at")
+            chars = row.get("chars")
+            if isinstance(at, (int, float)) and isinstance(chars, (int, float)):
+                stamps.append(int(at))
+                sizes.append(int(chars))
+    except OSError:
+        return ""
+    if not stamps:
+        return ""
+    # A log whose newest row is hours old belongs to a previous session: this one has not asked for
+    # anything yet, so there is no pressure to report - and a card that is always red is a card the
+    # reader learns to skip.
+    newest = stamps[-1]
+    now = int(datetime.datetime.now().timestamp())
+    if now - newest > PRESSURE_SESSION_GAP:
+        return ""
+    start = len(stamps) - 1
+    while start > 0 and stamps[start] - stamps[start - 1] <= PRESSURE_SESSION_GAP:
+        start -= 1
+    calls = len(sizes) - start
+    total = sum(sizes[start:])
+    if total < PRESSURE_WARN_CHARS and calls < PRESSURE_WARN_CALLS:
+        return ""
+    return (
+        f"context: {calls} tool result(s), about {total // 1000}k characters this session - "
+        "run /compress before the window fills, not after"
+    )
 
 
 def annotations(title: str, *, read_only: bool, destructive: bool = False, idempotent: bool = True) -> dict[str, object]:
@@ -243,6 +326,25 @@ def handle_refs(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, 
     """`find_refs.py`: one line per reference, labelled with the declaration it sits in."""
     symbol = required_text(arguments, "symbol")
     return run(python_tool("find_refs", symbol, "--limit", optional_limit(arguments, 40)), root)
+
+
+def handle_search(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`search_bounded.py`: a regex search capped at `limit` hits, for text the index cannot name.
+
+    `repo_refs` answers "who uses this symbol"; this answers "where does this string appear" - a
+    prompt, a JSON key, a TODO - and the cap is what keeps a tree-sized grep out of the window. A
+    search that finds nothing is a successful call, because "no matches" is the answer.
+    """
+    pattern = required_text(arguments, "pattern")
+    argv = python_tool("search_bounded", pattern, "--limit", optional_limit(arguments, 60))
+    paths = optional_paths(arguments)
+    for path in paths:
+        argv += ["--path", path]
+    if arguments.get("fixed") is True:
+        argv.append("--fixed")
+    if arguments.get("ignore_case") is True:
+        argv.append("--ignore-case")
+    return run(argv, root)
 
 
 def symbol_rows(root: pathlib.Path) -> list[list[str]]:
@@ -467,7 +569,15 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         raise ToolError(
             "`mode` must be resume, for_compaction, smol_prompt, snapshot, verify, decision, dead_end or intent"
         )
-    return run(argv, root)
+    text, failed = run(argv, root)
+    # The two modes that open a session or prepare its summary also say how much output the session
+    # has already taken in: the window cannot be seen from inside, but the sizes of the answers it
+    # asked for can, and that is the difference between compressing early and summarising late.
+    if mode in ("resume", "for_compaction") and not failed:
+        hint = pressure_line(root)
+        if hint:
+            text = f"{text}\n{hint}"
+    return text, failed
 
 
 def required_id(arguments: dict[str, object], key: str) -> int:
@@ -900,6 +1010,34 @@ TOOLS: dict[str, dict[str, object]] = {
         "recovery": "pass a bare identifier (apply_damage), not a qualified one (Card.apply_damage)",
         "handler": handle_refs,
     },
+    "repo_search": {
+        "description": (
+            "A regex search capped at a default of 60 hits. The answer for text the symbol index "
+            "cannot name - a prompt string, a JSON key, a TODO - without the tree-sized output a "
+            "bare recursive grep returns. `no matches` is a successful result."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "pattern": {"type": "string", "description": "The regular expression to find."},
+                "paths": {
+                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
+                    "description": "Files or directories to search instead of the whole checkout.",
+                },
+                "limit": {"type": "integer", "description": "Hits printed (default 60, max 200)."},
+                "fixed": {"type": "boolean", "description": "Treat `pattern` as literal text."},
+                "ignore_case": {"type": "boolean", "description": "Match without regard to case."},
+            },
+            "required": ["pattern"],
+            "additionalProperties": False,
+        },
+        "annotations": annotations("Bounded search", read_only=True),
+        "recovery": (
+            "a pattern that will not compile is refused: add `fixed` to search literal text, and "
+            "narrow with `paths` or raise `limit` when the summary says hits were hidden"
+        ),
+        "handler": handle_search,
+    },
     "repo_read_symbol": {
         "description": (
             "One symbol's exact source lines, sliced by the `path:start-end` range in "
@@ -1291,6 +1429,7 @@ def call_tool(name: str, arguments: dict[str, object], root: pathlib.Path) -> di
         if isinstance(hint, str) and hint.strip():
             recovery = f"\nnext: {hint.strip()}"
     content = bounded(name, text, root, reserve=len(recovery)) + recovery
+    record_pressure(root, name, len(content))
     return {"content": [{"type": "text", "text": content}], "isError": failed}
 
 

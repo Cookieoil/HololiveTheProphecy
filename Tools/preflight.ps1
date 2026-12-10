@@ -554,6 +554,11 @@ else {
         # result cap is what keeps one tool call from spending the window it exists to protect.
         # The protocol cases drive the real process over stdin/stdout, the way a client does.
         @{ Name = 'Repository MCP server'; Script = 'Tools/repo_mcp_test.py' },
+        # The bounded search stands in for a recursive grep, and the failure a grep does not have is
+        # the one that matters here: a capped list that does not count itself reads as a complete
+        # answer. The cap, the generated-tree skip, the refused pattern and the named-file target are
+        # pinned in the direction that misleads.
+        @{ Name = 'Bounded search'; Script = 'Tools/search_bounded_test.py' },
         # The handoff is overwritten every session, so these two properties are the whole of what
         # stands between a lesson and oblivion: an archive that is idempotent (a duplicate row
         # turns "this keeps happening" into noise) and a count that treats the same approach

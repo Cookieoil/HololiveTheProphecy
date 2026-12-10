@@ -55,7 +55,10 @@ Standards/Spec axes, the Fowler smell baseline, the blast-radius tiers) are in
 ## Explore without reading everything
 Read **`Docs/CODEBASE_MAP.md`** first (a slim overview linking `Docs/SCRIPTS.md`, `SIGNALS.md`,
 `SCENES.md`, `DATA_SHAPES.md`), then a per-script page under `Docs/map/`; find a symbol
-with `rg -n '^name\t' Docs/symbols.tsv` and read only the line range it gives. Never open
+with `rg -n '^name\t' Docs/symbols.tsv` and read only the line range it gives. For text the
+index cannot name (a prompt, a JSON key, a TODO) use `python Tools/search_bounded.py <pattern>`:
+it caps the hits at a screen and counts what it hid, where a bare recursive `rg` answers a
+one-line question with a tree-sized result. Never open
 `addons/` or `Trash/` unless the task is about them.
 
 ## Shell (Windows / PowerShell 7)
