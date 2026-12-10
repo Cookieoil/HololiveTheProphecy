@@ -20,7 +20,9 @@ third-party trees (`Docs/`, `addons/`, `reports/`, `Trash/`, `.godot`, `.venv`, 
 the caller has to skip.
 
 Finding nothing is a real answer, so it exits 0 with a `no matches` line rather than an error code
-a caller would read as a failed search. Exit 2 is a pattern or a path the tool cannot use.
+a caller would read as a failed search. Exit 2 is a pattern or a path the tool cannot use - a pattern
+that will not compile, a path that does not exist, or a path that resolves outside the checkout, so a
+search can never be widened past the root it was given.
 
 Output is `path:line: text`, one hit per line, the text trimmed to one screen-safe length. The
 trailing line is the count, and whether the cap hid the rest.
@@ -91,18 +93,30 @@ def candidate_files(root: pathlib.Path, targets: list[str]) -> list[pathlib.Path
 
     A target may be a directory or a single file: naming `Tools/repo_mcp.py` must search that one
     file and not silently fall back to the tree, which would answer a narrower question with a
-    wider result set.
+    wider result set. A target must also stay inside the root, so `--path ../` can never widen a
+    question about this checkout into the rest of the disk. Each file appears once even when the
+    targets overlap (`--path Tools --path Tools/repo_mcp.py`), or its matches would be counted twice.
     """
+    anchor = root.resolve()
     roots: list[pathlib.Path] = []
     for target in targets or ["."]:
-        resolved = (root / target).resolve()
+        resolved = (anchor / target).resolve()
+        if resolved != anchor and anchor not in resolved.parents:
+            raise PermissionError(target)
         if not resolved.exists():
             raise FileNotFoundError(target)
         roots.append(resolved)
     found: list[pathlib.Path] = []
+    seen: set[pathlib.Path] = set()
+
+    def collect(candidate: pathlib.Path) -> None:
+        if candidate not in seen:
+            seen.add(candidate)
+            found.append(candidate)
+
     for base in roots:
         if base.is_file():
-            found.append(base)
+            collect(base)
             continue
         for directory, subdirectories, filenames in os.walk(base):
             subdirectories[:] = sorted(
@@ -111,7 +125,7 @@ def candidate_files(root: pathlib.Path, targets: list[str]) -> list[pathlib.Path
             for filename in sorted(filenames):
                 candidate = pathlib.Path(directory) / filename
                 if is_source(candidate):
-                    found.append(candidate)
+                    collect(candidate)
     return found
 
 
@@ -181,6 +195,7 @@ def main(argv: list[str]) -> int:
     if not root.is_dir():
         print(f"search_bounded: {arguments.root} is not a directory", file=sys.stderr)
         return 2
+    anchor = root.resolve()
     try:
         pattern = build_pattern(arguments.pattern, arguments.fixed, arguments.ignore_case)
     except ValueError as refusal:
@@ -190,7 +205,14 @@ def main(argv: list[str]) -> int:
     try:
         report = search(root, pattern, arguments.path, limit)
     except FileNotFoundError as missing:
-        print(f"search_bounded: no such path `{missing.args[0]}` under {root}", file=sys.stderr)
+        print(f"search_bounded: no such path `{missing.args[0]}` under {anchor}", file=sys.stderr)
+        return 2
+    except PermissionError as outside:
+        print(
+            f"search_bounded: `{outside.args[0]}` resolves outside {anchor} - "
+            "name a path inside the checkout",
+            file=sys.stderr,
+        )
         return 2
     print(report)
     return 0

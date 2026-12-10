@@ -336,14 +336,16 @@ def handle_search(arguments: dict[str, object], root: pathlib.Path) -> tuple[str
     search that finds nothing is a successful call, because "no matches" is the answer.
     """
     pattern = required_text(arguments, "pattern")
-    argv = python_tool("search_bounded", pattern, "--limit", optional_limit(arguments, 60))
-    paths = optional_paths(arguments)
-    for path in paths:
+    argv = python_tool("search_bounded", "--limit", optional_limit(arguments, 60))
+    for path in optional_paths(arguments):
         argv += ["--path", path]
     if arguments.get("fixed") is True:
         argv.append("--fixed")
     if arguments.get("ignore_case") is True:
         argv.append("--ignore-case")
+    # The pattern goes last, behind `--`: searching for `--strict` or `-1` is a question about a file,
+    # not an option, and a leading dash would otherwise be refused before the search ever ran.
+    argv += ["--", pattern]
     return run(argv, root)
 
 
@@ -1034,7 +1036,8 @@ TOOLS: dict[str, dict[str, object]] = {
         "annotations": annotations("Bounded search", read_only=True),
         "recovery": (
             "a pattern that will not compile is refused: add `fixed` to search literal text, and "
-            "narrow with `paths` or raise `limit` when the summary says hits were hidden"
+            "narrow with `paths` or raise `limit` when the summary says hits were hidden; a path that "
+            "resolves outside the checkout is refused"
         ),
         "handler": handle_search,
     },

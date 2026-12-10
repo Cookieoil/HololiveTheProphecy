@@ -542,6 +542,23 @@ completed = execute(["--root", str(search_root), "--call", "repo_search",
 check("...and `fixed` searches for that same text literally instead of refusing it",
       completed.returncode == 0 and "no matches" in completed.stdout, completed.stdout)
 
+# Text that reads like an option is still text: a session looking for `--strict` in the workflow files
+# must get the hit, not a usage message.
+(search_root / "Tools").mkdir(parents=True, exist_ok=True)
+(search_root / "Tools" / "notes.txt").write_text("run it with --strict\n", encoding="utf-8")
+completed = execute(["--root", str(search_root), "--call", "repo_search",
+                     '{"pattern": "--strict", "fixed": true}'])
+check("a pattern that starts with a dash is searched instead of read as an option",
+      completed.returncode == 0 and "Tools/notes.txt:1" in completed.stdout, completed.stdout)
+
+# The root is the whole question: a path that climbs out of it would answer about this checkout with
+# whatever the parent tree holds, which is the uncapped-grep failure in the directory dimension.
+completed = execute(["--root", str(search_root), "--call", "repo_search",
+                     '{"pattern": "func", "paths": ["../"]}'])
+check("a path outside the checkout is a refused call, not a wider search",
+      completed.returncode == 1 and "outside" in completed.stdout and "Deck.gd" not in completed.stdout,
+      completed.stdout)
+
 # A search whose cap hid hits must say so - a truncated list that does not count itself is
 # indistinguishable from a complete one - and the cut is what keeps a tree-sized answer out.
 many = WORK / "search-wide"

@@ -58,7 +58,7 @@ def run_cli(root: Path, *arguments: str) -> tuple[int, str, str]:
     """The tool's real `main`, with its streams captured instead of printed."""
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = search_bounded.main([*arguments, "--root", str(root)])
+        code = search_bounded.main(["--root", str(root), *arguments])
     return code, out.getvalue(), err.getvalue()
 
 
@@ -132,6 +132,27 @@ check("a named file is searched instead of the whole tree",
 code, out, _err = run_cli(root, "func play", "--path", "Core/Nowhere.gd")
 check("a path that does not exist is refused rather than answered as empty",
       code == 2 and "no such path" in _err, _err)
+
+# A target that climbs out of the root would answer a question about this checkout with the rest of
+# the disk - the same failure as an uncapped grep, in the directory dimension.
+code, out, _err = run_cli(root, "func play", "--path", "../")
+check("a path outside the root is refused instead of searching the parent tree",
+      code == 2 and out == "" and "outside" in _err, _err)
+code, out, _err = run_cli(root, "func play", "--path", "Core/../Core/Deck.gd")
+check("...while `..` that stays inside the root still resolves",
+      code == 0 and "Core/Deck.gd" in out, out)
+
+# Overlapping targets name the same file twice, and a match counted twice turns the summary line
+# from a count into a guess.
+code, out, _err = run_cli(root, "func play", "--path", "Core", "--path", "Core/Deck.gd")
+check("overlapping targets count each file once",
+      "2 match(es) in 2 file(s)" in out, out)
+
+# The pattern goes behind `--`, so text that reads like an option is still text to search for.
+dashes = tree("dashes", {"Tools/preflight.ps1": "  pwsh -File Tools/preflight.ps1 -Strict\n"})
+code, out, _err = run_cli(dashes, "--fixed", "--", "-Strict")
+check("a pattern that starts with a dash is searched, not read as an option",
+      code == 0 and "Tools/preflight.ps1:1" in out, out)
 
 long_line = "x" * 300 + " NEEDLE " + "y" * 300
 trimmed = tree("trimmed", {"Core/Long.gd": long_line + "\n"})
