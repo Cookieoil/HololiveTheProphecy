@@ -504,7 +504,7 @@ def handle_verify_edits(arguments: dict[str, object], root: pathlib.Path) -> tup
     """The one call that closes the loop after an edit: the scoped lint, the suites, and their run.
 
     This is the deterministic half of the `PostToolUse` hook a big-company harness runs on every
-    edit, rebuilt as a tool because the VS Code extension executes no hooks
+    edit, rebuilt as a tool because a hook is unproven on this Windows checkout
     (`.agents/adr/0007-session-state-is-a-tool-not-a-hook.md`): the checked paths come from the
     working-tree diff instead of a list the model retypes, so a script it edited is a script this
     saw. `quick_check.ps1 -Changed` is the anti-slop and architecture lint over exactly those

@@ -21,8 +21,8 @@
 # the working tree changed, the artifact trail of every file it created, modified or
 # deleted, and the open checklist boxes) land on disk before the summary
 # replaces the transcript, so the note is current even when nobody ran /checkpoint in
-# time. It is the deterministic stand-in for a Cline PreCompact hook, which the VS Code
-# extension does not run (`.agents/adr/0007-session-state-is-a-tool-not-a-hook.md`).
+# time. It is the deterministic stand-in for a Cline PreCompact hook, which ADR 0007 keeps
+# out of this Windows checkout (`.agents/adr/0007-session-state-is-a-tool-not-a-hook.md`).
 # Only the block between the two snapshot markers is rewritten; every hand-written
 # line is carried through untouched, because that is the half no tool can reconstruct.
 # It also records a baseline (`reports/snapshot_state.txt`: commit, tree fingerprint,
