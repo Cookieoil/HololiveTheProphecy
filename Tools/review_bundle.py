@@ -6,13 +6,15 @@
     python Tools/review_bundle.py --paths Core/Card.gd Scenes/HUD/SettingsPopup.tscn
     python Tools/review_bundle.py --limit 10
 
-Why this exists: an honest review of a change needs four facts that live in four places - what moved
-(`Tools/diff_summary.py`), which gdUnit4 suites can see it (`Tools/affected_tests.py`), what
-`PLAN.md`/`HANDOFF.md` still lists as unchecked, and which gate is red
-(`reports/last_gate_summary.txt`). Gathering them one call at a time is four round trips, and the
-one that gets skipped is the checklist - which is why a change that passes every gate can still be
-the wrong change. Printing them together is what makes the review run against the spec instead of
-against the edits: the reviewer reads a file list beside the acceptance criteria in one breath.
+Why this exists: an honest review of a change needs five facts that live in five places - what the
+session was for (`reports/session_intent.txt`), what moved (`Tools/diff_summary.py`), which gdUnit4
+suites can see it (`Tools/affected_tests.py`), what `PLAN.md`/`HANDOFF.md` still lists as unchecked,
+and which gate is red (`reports/last_gate_summary.txt`). Gathering them one call at a time is five
+round trips, and the one that gets skipped is the checklist - which is why a change that passes every
+gate can still be the wrong change. Printing them together is what makes the review run against the
+spec instead of against the edits: the reviewer reads a file list beside the acceptance criteria in
+one breath, and the goal at the top is what turns "does this look right" into "does this serve what
+the session set out to do, or is it scope nobody agreed to".
 
 The blast-radius tier and the measured fan-in (`Tools/review_diff.gd`) are deliberately not here:
 that needs the engine. This bundle is the engine-free half, cheap enough to run every turn, and the
@@ -31,6 +33,9 @@ import types
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 GATE_LEDGER = pathlib.Path("reports") / "last_gate_summary.txt"
+# The one-line goal `Tools/session_context.ps1 -Intent` records: the top of the spec this bundle
+# judges the diff against, and the field a session forgets first.
+INTENT_FILE = pathlib.Path("reports") / "session_intent.txt"
 CHECKLIST_FILES = ("PLAN.md", "HANDOFF.md")
 # The bundle is a screen, not the diff: past these caps the count carries the rest, because a change
 # wide enough to overflow one is the change a reviewer should ask about by name.
@@ -50,6 +55,23 @@ def helpers() -> tuple[types.ModuleType, types.ModuleType]:
     import diff_summary
 
     return affected_tests, diff_summary
+
+
+def session_intent(root: pathlib.Path) -> str:
+    """The one-line goal the session recorded, or "" when none was ever set.
+
+    Read from `reports/session_intent.txt` (the file `-Intent` rewrites, so a second goal replaces the
+    first) rather than from the note: it is tool-owned, and a reviewer who reads a goal instead of a
+    paraphrase cannot be talked into calling scope creep "the intent".
+    """
+    path = root / INTENT_FILE
+    if not path.is_file():
+        return ""
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        text = line.strip()
+        if text:
+            return text
+    return ""
 
 
 def open_boxes(root: pathlib.Path) -> list[str]:
@@ -179,6 +201,7 @@ def build(root: pathlib.Path, staged: bool, paths: list[str] | None, limit: int)
         place = f"{place} @ {short.strip()}"
 
     files = list(payload["files"])  # type: ignore[arg-type]
+    intent = session_intent(root)
     lines = [f"review_bundle: {place} - {len(files)} changed file(s)"]
     if paths:
         # `--paths` answers "which suites does this list reach", not "show me this list": the diff
@@ -186,6 +209,10 @@ def build(root: pathlib.Path, staged: bool, paths: list[str] | None, limit: int)
         lines.append(
             f"judged: {len(paths)} path(s) by name - the Diff below is the working tree, not this list"
         )
+    lines += section("Session intent (reports/session_intent.txt)", [intent] if intent else [
+        "none recorded - the review has no goal to judge scope against",
+        "record one: pwsh -File Tools/session_context.ps1 -Intent \"<goal> - <what done looks like>\"",
+    ])
     lines += section("Diff (declarations the change falls inside)", diff_lines(diff_summary, payload, limit))
     lines += section("Suites this change reaches", suites)
     boxes = open_boxes(root)
@@ -211,10 +238,12 @@ def build(root: pathlib.Path, staged: bool, paths: list[str] | None, limit: int)
     lines += section(
         "Review it as a spec",
         [
-            "Read the Diff against the open boxes: does every box have code behind it, and every file",
-            "a box? Name the tier before trusting a leaf skim (`godot --headless --path . --script",
-            "res://Tools/review_diff.gd`), and state the least-sure risk in the pull request. The full",
-            "diff stays one `git diff` away; this bundle is the map, not the territory.",
+            "Read the Diff against the Session intent above: does every file serve that goal, or is",
+            "some of it scope the session never agreed to? Then the open boxes: does every box have",
+            "code behind it, and every file a box? Name the tier before trusting a leaf skim (`godot",
+            "--headless --path . --script res://Tools/review_diff.gd`), and state the least-sure risk",
+            "in the pull request. The full diff stays one `git diff` away; this bundle is the map, not",
+            "the territory.",
         ],
     )
     return lines

@@ -195,6 +195,20 @@ check("a wide change reports how many files the cap hid",
 check("...and prints only the cap it was given", "Core/File00.gd" in out and "Core/File07.gd" not in out,
       tail(out))
 
+# The single-session review runs against what the session set out to do: the recorded goal leads the
+# bundle, and a checkout that never recorded one says so with the command that records it - "no
+# intent" read as a blank section is how scope creep passes a review.
+goal = repo("goal", {**BASE, "reports/session_intent.txt": "ship the suffix rename - done when preflight is green\n"})
+write(goal, "Core/Card.gd", BASE["Core/Card.gd"].replace("\tpass", "\tvar x := 1"))
+code, out = run_bundle(goal)
+check("a recorded session goal leads the bundle so the diff can be judged against it",
+      "## Session intent (reports/session_intent.txt)\n"
+      "ship the suffix rename - done when preflight is green" in out, tail(out))
+code, out = run_bundle(clean)
+check("...and a checkout with no goal says so and names the command that records one",
+      "none recorded - the review has no goal to judge scope against" in out
+      and "session_context.ps1 -Intent" in out, tail(out))
+
 # ------------------------------------------------------------------- outside a repository
 outside = WORK / "outside"
 outside.mkdir(parents=True, exist_ok=True)

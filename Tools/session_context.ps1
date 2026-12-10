@@ -75,6 +75,15 @@
 # what a resumed (or just-compacted) session reads first, so re-orienting costs a screen rather
 # than a file sweep, and the full ledger stays one command away when the card raises a question.
 #
+# -Reanchor prints the continuation card to paste immediately *after* `/smol` has replaced the
+# transcript: the recorded goal, the branch at its commit, the gate verdicts, the next open box with
+# the Check that closes it, the note's Next step, the dead ends still on the list, and the
+# do-not-re-read trail. It is deliberately not `-Resume`: that card is the six-line first screen of a
+# fresh turn, while this one is pasted into a conversation that has already read the note - and the
+# read trail exists only here, because a summary keeps the files the tree *changed* and drops the ones
+# the turn *read*. `-SmolPrompt` is what the summary is asked to keep; this is what the turn resuming
+# from it acts on, which is why the two are separate modes.
+#
 # -Quiet drops the success line of a write mode, so Tools/preflight.ps1, Tools/quick_check.ps1
 # and Tools/run_test.ps1 can refresh the note as a side effect of a run without adding a line
 # to the output a gate is judged on.
@@ -82,6 +91,7 @@
 # Usage:
 #   pwsh -File Tools/session_context.ps1
 #   pwsh -File Tools/session_context.ps1 -Resume
+#   pwsh -File Tools/session_context.ps1 -Reanchor
 #   pwsh -File Tools/session_context.ps1 -ForCompaction
 #   pwsh -File Tools/session_context.ps1 -SmolPrompt
 #   pwsh -File Tools/session_context.ps1 -Snapshot
@@ -98,6 +108,7 @@
 # when the call is refused (two modes in one call, or an entry that is empty once trimmed).
 param(
     [switch]$Resume,
+    [switch]$Reanchor,
     [switch]$ForCompaction,
     [switch]$SmolPrompt,
     [switch]$Snapshot,
@@ -728,8 +739,8 @@ $decisionGiven = $PSBoundParameters.ContainsKey('Decision')
 $intentGiven = $PSBoundParameters.ContainsKey('Intent')
 if ($verifyGiven -or $deadEndGiven -or $decisionGiven -or $intentGiven) {
     $writers = @(@($verifyGiven, $deadEndGiven, $decisionGiven, $intentGiven) | Where-Object { $_ }).Count
-    if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $Resume -or $writers -gt 1) {
-        Write-Output 'session_context.ps1: -Intent, -DeadEnd, -Decision and -Verify write different state; -Resume/-Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
+    if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $Resume -or $Reanchor -or $writers -gt 1) {
+        Write-Output 'session_context.ps1: -Intent, -DeadEnd, -Decision and -Verify write different state; -Resume/-Reanchor/-Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
         exit 1
     }
     # The goal is state, not a bullet: a second -Intent replaces the first, because two goals in one
@@ -778,9 +789,9 @@ if ($verifyGiven -or $deadEndGiven -or $decisionGiven -or $intentGiven) {
 # The read modes are exclusive for the same reason the write ones are: a call that both prints the
 # compaction anchor and refreshes the note is ambiguous about which one the caller wanted, and the
 # two outputs are read differently (one is evidence, one is an instruction to send).
-$readModes = @(@($Snapshot, $ForCompaction, $SmolPrompt, $Resume) | Where-Object { $_ }).Count
+$readModes = @(@($Snapshot, $ForCompaction, $SmolPrompt, $Resume, $Reanchor) | Where-Object { $_ }).Count
 if ($readModes -gt 1) {
-    Write-Output 'session_context.ps1: -Resume, -Snapshot, -ForCompaction and -SmolPrompt are separate modes. Run one at a time.'
+    Write-Output 'session_context.ps1: -Resume, -Reanchor, -Snapshot, -ForCompaction and -SmolPrompt are separate modes. Run one at a time.'
     exit 1
 }
 
@@ -985,6 +996,74 @@ if ($SmolPrompt) {
     Write-Output 'Fill every section from this session; drop gate logs, tool output, files opened and'
     Write-Output 'never touched, the narration. Never mark anything done without a passing command behind it.'
     Write-Output 'Never promote an unchecked `- [ ]` line to met.'
+    exit 0
+}
+
+# -Reanchor: the continuation card pasted right after `/smol` replaced the transcript. `-SmolPrompt`
+# is what the summary is *asked* to keep; this is what the turn resuming from it *acts on*, and the
+# difference is the read trail - a summary keeps the files the tree changed and drops the ones the turn
+# read, so those names only exist here. It is not `-Resume`, whose six lines are a fresh turn's first
+# screen: this card is pasted into a conversation that has already read the note, so it says what to
+# open next and what not to open again.
+if ($Reanchor) {
+    $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
+    $place = ([string]$branch).Trim()
+    if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
+    Write-Output 'anchor: the transcript above is a summary - resume from the lines below, not from it'
+
+    $intent = Read-SessionIntent $intentPath
+    if ($intent) { Write-Output ('intent: ' + $intent) }
+    Write-Output ('state:  ' + $place + ' (tree: ' + (Format-Tree $git) + ')')
+
+    $verdicts = Get-GateVerdicts ($gateSummaryPath)
+    if ($verdicts.Count -eq 0) {
+        Write-Output 'gates:  none recorded - run `pwsh -File Tools/preflight.ps1 -Summary` before trusting a green claim'
+    }
+    else {
+        $pass = @($verdicts | Where-Object { $_.Status -eq 'PASS' }).Count
+        $fail = @($verdicts | Where-Object { $_.Status -eq 'FAIL' }).Count
+        $skip = @($verdicts | Where-Object { $_.Status -eq 'SKIP' }).Count
+        $gateLine = 'gates:  ' + $pass + ' PASS, ' + $fail + ' FAIL, ' + $skip + ' SKIP'
+        foreach ($verdict in @($verdicts | Where-Object { $_.Status -eq 'FAIL' } | Select-Object -First 2)) {
+            $gateLine = $gateLine + ' - FAIL ' + $verdict.Name + ' - ' + $verdict.Detail
+        }
+        Write-Output $gateLine
+    }
+
+    $checklist = Get-Checklist @($planPath, $handoffPath)
+    if ($checklist.Total -eq 0) {
+        Write-Output 'open:   no checklist in PLAN.md or HANDOFF.md'
+    }
+    elseif ($checklist.Open.Count -eq 0) {
+        Write-Output ('open:   ' + $checklist.Done + '/' + $checklist.Total + ' met; re-run each Check before calling it done')
+    }
+    else {
+        Write-Output ('open:   ' + $checklist.Done + '/' + $checklist.Total + ' met; next: ' + $checklist.Open[0])
+    }
+
+    $taskLine = Get-TaskProgress $root
+    if ($taskLine) { Write-Output ('work:   ' + $taskLine) }
+
+    $next = ''
+    foreach ($line in (Get-HandoffSection $handoffPath 'Next step')) {
+        if ($line -notmatch '^\s*-\s*(.+)$') { continue }
+        $candidate = $Matches[1].Trim()
+        if ($candidate.Contains('<')) { continue }
+        $next = $candidate
+        break
+    }
+    if ($next) { Write-Output ('next:   ' + $next) }
+
+    $deadEnds = @(Get-HandoffSection $handoffPath 'Dead ends' | Where-Object { $_ -match '^\s*-\s*\S' -and $_ -notmatch '<' })
+    if ($deadEnds.Count -gt 0) {
+        Write-Output ('avoid:  ' + $deadEnds.Count + ' dead end(s) recorded - see ## Dead ends in HANDOFF.md')
+    }
+
+    $reads = @(Get-ReadTrail $root)
+    if ($reads.Count -gt 0) { Write-Output ('opened: do not re-read - ' + ($reads -join '; ')) }
+
+    Write-Output 'rule:   continue from `next:` above, and treat a box, a gate or a command as unmet'
+    Write-Output 'rule:   until its Check prints PASS in this transcript.'
     exit 0
 }
 

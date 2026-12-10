@@ -550,6 +550,10 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
     argv = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "session_context.ps1")]
     if mode == "resume":
         argv.append("-Resume")
+    elif mode == "reanchor":
+        # The card pasted *after* `/smol`: the goal, the one next action and the files the turn
+        # already read, which a summary keeps for changes and drops for reads.
+        argv.append("-Reanchor")
     elif mode == "for_compaction":
         argv.append("-ForCompaction")
     elif mode == "smol_prompt":
@@ -569,7 +573,7 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         argv += ["-Intent", required_text(arguments, "entry")]
     else:
         raise ToolError(
-            "`mode` must be resume, for_compaction, smol_prompt, snapshot, verify, decision, dead_end or intent"
+            "`mode` must be resume, reanchor, for_compaction, smol_prompt, snapshot, verify, decision, dead_end or intent"
         )
     text, failed = run(argv, root)
     # The two modes that open a session or prepare its summary also say how much output the session
@@ -1164,9 +1168,10 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_session": {
         "description": (
-            "Session state: the six-line resume card, the compaction keep-list, the /smol prompt "
-            "with its section skeleton, a snapshot of the note, the session's one-line intent, or "
-            "an idempotent append of one verified command, decision or dead end."
+            "Session state: the six-line resume card, the post-/smol re-anchor card, the compaction "
+            "keep-list, the /smol prompt with its section skeleton, a snapshot of the note, the "
+            "session's one-line intent, or an idempotent append of one verified command, decision or "
+            "dead end."
         ),
         "inputSchema": {
             "type": "object",
@@ -1175,6 +1180,7 @@ TOOLS: dict[str, dict[str, object]] = {
                     "type": "string",
                     "enum": [
                         "resume",
+                        "reanchor",
                         "for_compaction",
                         "smol_prompt",
                         "snapshot",
@@ -1191,7 +1197,11 @@ TOOLS: dict[str, dict[str, object]] = {
             "additionalProperties": False,
         },
         "annotations": annotations("Session state", read_only=False),
-        "recovery": "start with mode=resume for the boot card; use smol_prompt when a compaction is close, and intent once at the start of the task",
+        "recovery": (
+            "start with mode=resume for the boot card; mode=reanchor is the card to paste immediately "
+            "after /smol, and smol_prompt is what to keep when a compaction is close; intent once at "
+            "the start of the task"
+        ),
         "handler": handle_session,
     },
     "repo_task_progress": {

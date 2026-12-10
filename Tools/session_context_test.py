@@ -1026,6 +1026,44 @@ code, out = run(reads, arguments=("-Resume",))
 check("...while the boot card stays six lines and leaves the trail to the keep-list",
       "Already opened" not in out, tail(out))
 
+# -Reanchor is the card pasted *after* /smol replaced the transcript: the goal, the state, the one next
+# action and the files the turn already read - the list a summary drops, because it keeps the files the
+# tree changed and not the ones the turn opened.
+reanchor = repo(
+    "reanchor",
+    "# Handoff\n"
+    "\n"
+    "## Next step\n"
+    "- Core/Card.gd: thread the flag through play()\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- a hook - the extension runs none\n"
+    "\n"
+    "## Checklist\n"
+    "- [ ] pin it\n"
+    "      Check: `python Tools/gate_stats_test.py`\n",
+)
+(reanchor / "reports").mkdir(parents=True)
+(reanchor / "reports" / "session_intent.txt").write_text(
+    "ship the flag - done when preflight is green\n", encoding="utf-8"
+)
+(reanchor / "reports" / "session_reads.txt").write_text(
+    "repo_context: Core/GameUI.gd\n", encoding="utf-8"
+)
+code, out = run(reanchor, arguments=("-Reanchor",))
+check("the re-anchor card states the goal and the one next action",
+      "intent: ship the flag - done when preflight is green" in out
+      and "next:   Core/Card.gd: thread the flag through play()" in out, tail(out))
+check("...carries the open box with the Check that closes it",
+      "open:   0/1 met; next: pin it (Check: `python Tools/gate_stats_test.py`)" in out, tail(out))
+check("...and the do-not-re-read trail a summary drops",
+      "opened: do not re-read - repo_context: Core/GameUI.gd" in out, tail(out))
+check("...refusing to imply a pass with no sweep on disk",
+      "none recorded" in out and "SKIP" not in out, tail(out))
+code, out = run(reanchor, arguments=("-Reanchor", "-Resume"))
+check("...and refusing to share a call with another read mode",
+      code == 1 and "Run one at a time" in out, tail(out))
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

@@ -67,7 +67,13 @@ as **do not re-read**, so the next turn does not spend its window on a file the 
    drops one is visible instead of blended into prose - and the five probes in step 5 then have
    something specific to read. Everything else (tool output, explored files) may go.
 4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if
-   a rebase happened since it was recorded.
+   a rebase happened since it was recorded. The first message after `/smol` should be the re-anchor
+   card, `pwsh -File Tools/session_context.ps1 -Reanchor` (or `repo_session` mode `reanchor`, or the
+   `Session: Re-anchor after /smol` task): it states the goal, the branch, the gates, the next open box
+   and the note's own Next step, and it carries the one list a summary cannot - the files the turn
+   already *read* (`reports/session_reads.txt`), which a compaction keeps for changes and drops for
+   reads. Pasting it makes the resumed turn open the next file instead of re-opening the ones the
+   transcript covered.
 5. **Probe the summary before trusting it.** `/smol` can drop a file or soften a FAIL without
    saying so, and the five probes it has to survive are **Intent** (the summary still says what the
    session was for, not only what the files are), **Recall** (the exact failing gate or error message
