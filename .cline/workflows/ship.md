@@ -14,9 +14,10 @@ of a change that is already green. The proof standard is `.github/PULL_REQUEST_T
 1. **Green, then commit.** `pwsh -File Tools/preflight.ps1 -Summary` must end
    `PRE-FLIGHT PASSED`. One logical change per commit; confirm every staged path with
    `git status --short` and delete scratch files before `git add .`.
-2. **Review the branch, not the tree.** `pwsh -File Tools/preflight.ps1 -Review -Summary`
-   diffs the branch against `origin/main`, so the commit has to exist first. A one-way
-   door needs a human sign-off in the description.
+2. **Review the branch, not the tree.** `pwsh -File Tools/preflight.ps1 -ReviewOnly -Summary` runs the
+   diff against `origin/main` on its own, which is what a commit that already passed the sweep needs;
+   the full `-Review` adds the whole sweep back, and is for a tree that moved since. A one-way door
+   needs a human sign-off in the description.
 3. **Branch and push.** `git switch -c <type>/<short-name>` → `git push -u origin <type>/<short-name>`.
    If the work was committed on `main`, `git switch -c <branch>` carries the commits over.
 4. **Open the PR** with the template filled in:

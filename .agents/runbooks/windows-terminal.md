@@ -135,10 +135,10 @@ detached from that budget, streams it into `reports/bg/`, and lets a later, shor
 verdict:
 
 ```powershell
-pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1 -Review'   # returns in <1 s, prints the job id
-pwsh -File Tools/bg_run.ps1 -Wait 20                            # bounded poll; prints the verdict
-pwsh -File Tools/bg_run.ps1 -Status                             # is it still running?
-pwsh -File Tools/bg_run.ps1 -Tail 25                            # the tail of the log
+pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1 -Summary'  # returns in <1 s, prints the job id
+pwsh -File Tools/bg_run.ps1 -Wait 20                             # bounded poll; prints the verdict
+pwsh -File Tools/bg_run.ps1 -Status                              # is it still running?
+pwsh -File Tools/bg_run.ps1 -Tail 25                             # the tail of the log
 ```
 
 `-Wait` exits `0` when the job passed, `1` when it failed (after naming the first failing line),
@@ -146,6 +146,18 @@ and `3` while it is still running; `-List` reports `LOST` for a job whose runner
 could write an exit code. Pass `-Godot` through to the child when a sweep needs the engine path,
 since a detached process inherits the session `PATH` (see the trap below). `-Command '<inline>'`
 exists for a one-liner, and `-Cleanup` drops old job files.
+
+Three habits keep the poll loop from becoming the thing that stalls a turn:
+
+- **A `-Wait` above 20 s is clamped to 20 s and says so.** The cap exists because start-up plus the
+  job report has to fit in the *caller's* 30 s: a wait that spends all of it dies with no output,
+  which from the agent side is indistinguishable from a hung tool. Add up the waits before typing a
+  number — two 25 s polls in one turn is already beyond it.
+- **Exit `3` is the answer while a job runs, not an error.** A poll that reports `[RUNNING]` and
+  exits `3` succeeded at its job; read it as "come back later", and do not re-launch the sweep.
+- **A finished sweep does not need a second sweep to add the review.** `Tools/preflight.ps1
+  -ReviewOnly` runs the branch diff alone (sub-second) when `Tools/verify_done.ps1 -Strict` already
+  says the ledger covers this tree. Use the full `-Review` only when the tree moved since the sweep.
 
 The same budget bites a long `Check:` line, so `python Tools/task_progress.py --run <id>` records
 an overrun as exit `124` and prints the `bg_run.ps1` command that would run it detached.
