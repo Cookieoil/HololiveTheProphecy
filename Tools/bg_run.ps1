@@ -260,6 +260,10 @@ $errPath = Join-Path $jobDir ($jobId + '.err.log')
 $exitPath = Join-Path $jobDir ($jobId + '.exit')
 $commandPath = Join-Path $jobDir ($jobId + '.command.ps1')
 $runnerPath = Join-Path $jobDir ($jobId + '.runner.ps1')
+# The runner's own stdio, distinct from the job's logs: on Unix the launcher must break the caller's
+# pipe or subprocess.run blocks until the job ends, and Start-Process refuses one path for both streams.
+$runnerOutPath = Join-Path $jobDir ($jobId + '.runner.out.log')
+$runnerErrPath = Join-Path $jobDir ($jobId + '.runner.err.log')
 
 Set-Content -LiteralPath $commandPath -Encoding utf8 -Value $propagatingCommand
 
@@ -276,10 +280,15 @@ try {
     # an argument error, which would fail every job on the Linux CI runner before it ran anything.
     # The -File path is quoted on Windows and raw on Unix for the same reason as in the caller.
     $commandArg = if ($env:OS -eq 'Windows_NT') { '"' + $CommandFile + '"' } else { $CommandFile }
+    # An execution policy is a Windows concept; pwsh on Unix enforces nothing and a host that never had
+    # one should not be handed the switch.
+    $childArgs = @('-NoProfile')
+    if ($env:OS -eq 'Windows_NT') { $childArgs += @('-ExecutionPolicy', 'Bypass') }
+    $childArgs += @('-NonInteractive', '-File', $commandArg)
     $splat = @{
         FilePath = $PwshPath
         PassThru = $true
-        ArgumentList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NonInteractive', '-File', $commandArg)
+        ArgumentList = $childArgs
         RedirectStandardOutput = $LogFile
         RedirectStandardError = $ErrFile
     }
@@ -298,8 +307,11 @@ Set-Content -LiteralPath $ExitFile -Value $code -Encoding utf8
 Set-Content -LiteralPath $runnerPath -Encoding utf8 -Value $runner
 
 $pwshPath = (Get-Process -Id $PID).Path
-$arguments = @(
-    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NonInteractive', '-File', (Get-ProcessArg $runnerPath),
+# Same platform rule for the runner's own invocation: `-ExecutionPolicy` only means something on Windows.
+$arguments = @('-NoProfile')
+if ($env:OS -eq 'Windows_NT') { $arguments += @('-ExecutionPolicy', 'Bypass') }
+$arguments += @(
+    '-NonInteractive', '-File', (Get-ProcessArg $runnerPath),
     '-PwshPath', (Get-ProcessArg $pwshPath), '-Root', (Get-ProcessArg $repoRoot),
     '-CommandFile', (Get-ProcessArg $commandPath), '-ExitFile', (Get-ProcessArg $exitPath),
     '-LogFile', (Get-ProcessArg $logPath), '-ErrFile', (Get-ProcessArg $errPath)
@@ -308,15 +320,17 @@ $arguments = @(
 # UseShellExecute=false, which leaks the caller's stdout pipe into the runner so subprocess.run (and
 # every agent CLI) blocks until the job ends. Detached here, redirected one level down by the runner.
 # Unix has no such opt-out - a forked child keeps every inherited fd - so there the runner's stdio goes
-# to /dev/null, which is the same detachment by a different road.
+# to two files of its own, which is the same detachment by a different road. They must be two: passing
+# one path for both streams is refused outright ("RedirectStandardOutput" and "RedirectStandardError"
+# are same), and that refusal is what kept this launcher from starting on the Linux CI runner.
 # `-WindowStyle` is a Windows-only switch, so it is set by platform rather than assumed.
 $startArgs = @{ FilePath = $pwshPath; ArgumentList = $arguments; PassThru = $true }
 if ($env:OS -eq 'Windows_NT') {
     $startArgs.WindowStyle = 'Hidden'
 }
 else {
-    $startArgs.RedirectStandardOutput = '/dev/null'
-    $startArgs.RedirectStandardError = '/dev/null'
+    $startArgs.RedirectStandardOutput = $runnerOutPath
+    $startArgs.RedirectStandardError = $runnerErrPath
 }
 try {
     $process = Start-Process @startArgs

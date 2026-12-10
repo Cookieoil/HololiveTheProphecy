@@ -9,12 +9,19 @@ Pins:
   * `-Wait` reports RUNNING (exit 3) for an unfinished job and its real code once it lands,
   * `-Run` keeps a leading-dash argument (`-Summary`) that pwsh's -File binder would reject,
   * a job whose exit-code file never appears reads as LOST (exit 1), never as a silent pass,
-  * `-Status` on an unknown job id is refused with exit 2.
+  * `-Status` on an unknown job id is refused with exit 2,
+  * no `Start-Process` call is handed one path for both streams - the Unix detach block is the only
+    thing that branch does, it never executes on a Windows dev machine, and handing it `/dev/null`
+    twice killed the launcher on CI before it could print a job id,
+  * that block then runs for real here with `$env:OS` overridden, so a launch that only CI could test
+    fails in the local loop instead.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -45,7 +52,8 @@ if not PWSH:
     raise SystemExit(0)
 
 
-def run(*arguments: str, timeout: float = 60.0) -> tuple[int, str]:
+def run(*arguments: str, timeout: float = 60.0,
+        env: dict[str, str] | None = None) -> tuple[int, str]:
     completed = subprocess.run(
         [PWSH, "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), *arguments],
         capture_output=True,
@@ -53,6 +61,7 @@ def run(*arguments: str, timeout: float = 60.0) -> tuple[int, str]:
         encoding="utf-8",
         errors="replace",
         check=False,
+        env=env,
         timeout=timeout,
     )
     return completed.returncode, (completed.stdout + completed.stderr).replace("\r\n", "\n")
@@ -112,6 +121,22 @@ def wait_for(job_id: str, seconds: float = 20.0) -> tuple[int, str]:
     return code, text
 
 
+# Start-Process refuses one path for both streams ("RedirectStandardOutput" and "RedirectStandardError"
+# are same), and the Unix detach block once handed it /dev/null twice: the launcher died without a job
+# id. Pinned statically because that branch only runs on a Unix host, so a Windows loop never sees it.
+REDIRECT = re.compile(r"^\s*(\$?[\w.]*RedirectStandard(?:Output|Error))\s*=\s*(.+?)\s*$", re.M)
+source = SCRIPT.read_text(encoding="utf-8")
+assignments = [(m.group(1).split(".")[-1], m.group(2)) for m in REDIRECT.finditer(source)]
+paths: dict[str, list[str]] = {}
+for stream, target in assignments:
+    paths.setdefault(target, []).append(stream)
+shared = sorted(target for target, streams in paths.items() if len(set(streams)) > 1)
+check("the detach block redirects the runner's stdout and stderr",
+      {"$startArgs.RedirectStandardOutput", "$startArgs.RedirectStandardError"}.issubset(
+          {m.group(1) for m in REDIRECT.finditer(source)}), str(assignments))
+check("no Start-Process call is given one path for both streams", not shared,
+      f"shared {shared} in {assignments}")
+
 started = time.time()
 code, out = run("-Root", str(root), "-Command", "Write-Output 'hello-bg'")
 elapsed = time.time() - started
@@ -141,10 +166,19 @@ check("-Run propagates a non-zero exit from a pwsh script", code == 1 and "FAIL 
 code, out = run("-Root", str(root), "-List")
 check("-List reports the whole history and exits 1 while a FAIL is present", code == 1 and job_id in out, out)
 
-code, out = run("-Root", str(root), "-Command", "Start-Sleep -Seconds 6; Write-Output 'slow-done'")
+# A job that cannot finish until this test lets it, so "RUNNING" is a fact rather than a race with a
+# timer: a 6-second sleep lost to pwsh startup on a loaded machine and reported the finished job.
+release = WORK / "release.slow"
+(root / "Tools" / "slow.ps1").write_text(
+    "while (-not (Test-Path -LiteralPath '" + release.as_posix() + "')) { Start-Sleep -Milliseconds 200 }\n"
+    "Write-Output 'slow-done'\n",
+    encoding="utf-8",
+)
+code, out = run("-Root", str(root), "-Run", "Tools/slow.ps1")
 slow_id = launched(out)
 code, out = run("-Root", str(root), "-Status", "-Job", slow_id)
 check("an unfinished job reports RUNNING and exits 3", code == 3 and "RUNNING" in out, out)
+release.write_text("go", encoding="utf-8")
 code, out = wait_for(slow_id)
 check("...and turns PASS exit=0 once it lands", code == 0 and "PASS exit=0" in out, out)
 
@@ -154,6 +188,23 @@ code, out = wait_for(stub_id)
 stub_log = read_log(root / "reports" / "bg" / f"{stub_id}.log")
 check("-Run passes a leading-dash argument through to the script",
       code == 0 and "stub summary=True" in stub_log, out + stub_log)
+
+# The Unix detach branch is the one that reached CI untested: `/dev/null` for both streams is refused by
+# Start-Process, so the launcher died before printing a job id and a 2-minute CI step reported a slow
+# suite. Overriding `$env:OS` runs that branch on this host (it is `Start-Process` redirection either
+# way); argv quoting differs by platform, so a checkout whose path has a space cannot be simulated.
+UNIX_ENV = dict(os.environ, OS="Linux")
+if os.name == "nt" and " " not in str(WORK):
+    code, out = run("-Root", str(root), "-Command", "Write-Output 'unix-branch'", env=UNIX_ENV)
+    unix_id = launched(out)
+    check("the Unix detach branch launches with the caller's pipes unbroken", code == 0, out)
+    code, out = wait_for(unix_id)
+    unix_logs = [root / "reports" / "bg" / f"{unix_id}{suffix}" for suffix in (".runner.out.log", ".runner.err.log")]
+    check("...its job lands PASS exit=0", code == 0 and "PASS exit=0" in out, out)
+    check("...to two distinct runner stream files, never the same path twice",
+          all(path.exists() for path in unix_logs), str(unix_logs))
+else:
+    print("note: the Unix detach branch is left to CI here (non-Windows host, or a path with a space).")
 
 lost_id = "bg-19700101-000000-999999"
 bg_dir = root / "reports" / "bg"
