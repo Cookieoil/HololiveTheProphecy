@@ -16,6 +16,13 @@ invisible in review because nothing in the diff is wrong:
     nothing connects. Signal Up, Call Down says a child announces itself upward; a signal
     with no raiser or no listener is a promise the tree no longer keeps.
 
+`--grade` answers the other half of the same question as a report rather than a verdict: where the
+rot is starting, not whether it is a defect. It prints a bounded scorecard - the folders by size and
+largest file, the scripts no `GDTest/` suite names, the files carrying the most `#` lines - so a
+`/gc` pass picks its target from evidence instead of scanning the tree. Like the graduation note it
+never fails, because none of those numbers is wrong on its own; only a diff can say whether this
+week's change made one of them worse.
+
 A third shape is reported but does not fail: a flag that ships to every run, enabled,
 with no `canary`. That is not drift, it is a decision that has not been made - the kill
 switch is all that is left of it - so the audit names the list and lets the review pick
@@ -42,6 +49,16 @@ RUNTIME_DIRS = ("Core", "Managers", "Scenes", "Skills")
 
 FEATURES_PATH = "Data/json/features.json"
 EVENT_BUS_PATH = "Managers/EventBus.gd"
+# The suites a script is "reached" by for the scorecard: the grade is a pointer to where to look,
+# not a coverage measurement, so naming the file or its class in a suite is the whole test.
+TEST_DIR = "GDTest"
+# A script past this many lines is the size where one function has stopped being readable at a
+# glance, which is the shape that quietly accumulates in a UI script nobody splits.
+LARGE_SCRIPT_LINES = 400
+GRADE_TOP = 5
+# Single-`#` lines only: a `##` doc line is the generated map and is ratcheted by a different gate,
+# so counting it here would point a cleanup at the contract instead of at the prose beside it.
+COMMENT_LINE_COUNT = re.compile(r"^[ \t]*#(?!#)", re.MULTILINE)
 
 SIGNAL_DECLARATION = re.compile(r"^signal[ \t]+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE)
 
@@ -165,6 +182,57 @@ def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]:
     return findings, notes, counts
 
 
+def grade(root: pathlib.Path) -> str:
+    """The bounded scorecard `--grade` prints: folders by size, oversized and unreached scripts.
+
+    Every section is capped, because the point of a grade is a short list a session can act on:
+    an unbounded report costs the context the whole exercise exists to protect.
+    """
+    scripts: list[tuple[str, str]] = []
+    for directory in RUNTIME_DIRS:
+        base = root / directory
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*.gd")):
+            if path.is_file():
+                scripts.append((path.relative_to(root).as_posix(),
+                                path.read_text(encoding="utf-8", errors="replace")))
+    if not scripts:
+        return f"no first-party script under {'/, '.join(RUNTIME_DIRS)}/ - nothing to grade"
+
+    by_folder: dict[str, list[tuple[str, str]]] = {}
+    for name, text in scripts:
+        by_folder.setdefault(name.split("/")[0], []).append((name, text))
+    folders: list[tuple[int, str]] = []
+    for folder, items in by_folder.items():
+        total = sum(len(text.splitlines()) for _, text in items)
+        heaviest = max(items, key=lambda item: len(item[1].splitlines()))
+        folders.append((total, (f"{folder:<11} {len(items):>3} script(s) {total:>6} line(s), "
+                                f"largest {heaviest[0]} ({len(heaviest[1].splitlines())})")))
+    sections = ["## Size by folder\n" + "\n".join(row for _, row in sorted(folders, reverse=True)[:GRADE_TOP])]
+
+    sized = sorted(((len(text.splitlines()), name) for name, text in scripts), reverse=True)
+    oversize = [f"{lines:>5} line(s)  {name}" for lines, name in sized if lines >= LARGE_SCRIPT_LINES]
+    sections.append(f"## Scripts past {LARGE_SCRIPT_LINES} lines\n"
+                    + ("\n".join(oversize[:GRADE_TOP]) if oversize
+                       else f"none - every script is under {LARGE_SCRIPT_LINES} lines"))
+
+    suite_dir = root / TEST_DIR
+    suites = "\n".join(path.read_text(encoding="utf-8", errors="replace")
+                       for path in sorted(suite_dir.rglob("*.gd")) if path.is_file()) \
+        if suite_dir.is_dir() else ""
+    unreached = [name for name, _ in scripts if name.rsplit("/", 1)[-1].removesuffix(".gd") not in suites]
+    sections.append(f"## Scripts no {TEST_DIR}/ suite names\n"
+                    + ("\n".join(unreached[:GRADE_TOP]) if unreached
+                       else "none - every script is named by a suite"))
+
+    weighted = sorted(((len(COMMENT_LINE_COUNT.findall(text)), name) for name, text in scripts),
+                      reverse=True)
+    sections.append("## Comment lines (single `#`)\n"
+                    + "\n".join(f"{count:>4} line(s)  {name}" for count, name in weighted[:GRADE_TOP]))
+    return "\n\n".join(sections)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -173,8 +241,16 @@ def main() -> int:
         default=pathlib.Path(__file__).resolve().parent.parent,
         help="Repository root (defaults to the parent of Tools/).",
     )
+    parser.add_argument(
+        "--grade",
+        action="store_true",
+        help="Print the bounded health scorecard instead of judging drift (never fails).",
+    )
     args = parser.parse_args()
     root = args.root.resolve()
+    if args.grade:
+        print(grade(root))
+        return 0
     findings, notes, counts = check(root)
     if findings:
         print("\n".join(findings))

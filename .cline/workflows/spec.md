@@ -15,7 +15,10 @@ for work that fits one session.
    what must not change. One line each. A line no command can settle is not a criterion — move
    it to **Open questions**.
 2. Attach the proof to every criterion: a `GDTest/` case, a gate, a seed replay, a playtest
-   scenario. Name the exact command, not "tests pass".
+   scenario. Name the exact command, not "tests pass". For a code edit the default single-session
+   check is `repo_verify_edits` through the `repo` MCP server — the same answer as
+   `pwsh -File Tools/quick_check.ps1 -Changed` plus `pwsh -File Tools/run_test.ps1 -Changed -Digest`
+   by hand, folded into one verdict.
 3. Write both lists down *before the first edit*, in the exact shape `Tools/session_context.ps1`
    parses, so the plan, the progress counter and the compaction anchor are one list rather than
    three that can disagree. A feature that outlives one session keeps them in `PLAN.md` at the

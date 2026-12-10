@@ -1,0 +1,129 @@
+# Runbook — the repository MCP server
+
+`Tools/repo_mcp.py` serves this repository's own tools to a coding client over MCP (stdio), so a
+question that needed a shell command, a PowerShell start-up and a quoting rule becomes one call
+with a schema. It is a wrapper: every handler runs the script that owns the rule, so a fix to
+`Tools/context_pack.py` is a fix to the tool.
+
+## Why a hand-written server instead of an SDK
+
+Standard library only, like every other tool in `Tools/`. The MCP SDK would add an install step
+the gates do not run and a resumed session cannot count on, and the transport is small enough to
+own: newline-delimited JSON-RPC on stdin/stdout, `initialize` · `tools/list` · `tools/call` ·
+`ping`, and the three error envelopes (`-32700` malformed, `-32602` bad params, `-32601` unknown
+method). `Tools/repo_mcp_test.py` pins the framing against the failures that are otherwise
+invisible - a notification that gets answered, a stray print that desynchronises the stream.
+
+## Register it (VS Code Cline)
+
+Add the entry to Cline's MCP settings (`cline_mcp_settings.json`), replacing the paths with this
+checkout's own:
+
+```json
+{
+  "mcpServers": {
+    "repo": {
+      "command": "C:\\GodotProjects\\HololiveTheProphecy\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\GodotProjects\\HololiveTheProphecy\\Tools\\repo_mcp.py"],
+      "disabled": false,
+      "autoApprove": [
+        "repo_context",
+        "repo_refs",
+        "repo_search",
+        "repo_data_lookup",
+        "repo_read_symbol",
+        "repo_review_bundle",
+        "repo_gate_ledger",
+        "repo_diff_summary",
+        "repo_session_lessons",
+        "repo_retro_stats",
+        "repo_log_tail"
+      ]
+    }
+  }
+}
+```
+
+`autoApprove` is the cheap read-only eleven. `repo_quick_check` runs gates, `repo_verify_edits`
+chains gates and can start the engine, `repo_ui_snapshot` starts the engine to render the real
+screens, `repo_verify_summary`
+writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
+`repo_session` writes `HANDOFF.md`, so those stay behind a click: a write that happens unasked is
+the one thing a session should have to mean. (`repo_session_lessons` is read-only for the same
+reason at one remove: its `--archive` write is a deliberate handoff step, not a tool call.)
+`repo_log_tail` only reads a capture log under `reports/` and never writes, so it is safe to
+auto-approve. `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff,
+so it asks.
+
+## The eighteen calls
+
+| Tool | Answers | Wraps |
+| --- | --- | --- |
+| `repo_context` | what is this, and what breaks if I change it | `Tools/context_pack.py` |
+| `repo_refs` | who calls this symbol | `Tools/find_refs.py` |
+| `repo_search` | where does this text appear, capped at a screen | `Tools/search_bounded.py` |
+| `repo_data_lookup` | one entry of a `Data/json/` file, or the ids matching a field, not the file | `Tools/data_lookup.py` |
+| `repo_read_symbol` | the exact source lines of one symbol, not the whole file | `Docs/symbols.tsv` + a sliced read |
+| `repo_affected_tests` | which suites this diff can break | `Tools/affected_tests.py` |
+| `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
+| `repo_diff_summary` | the change as files, counts and the declarations each touched | `Tools/diff_summary.py` |
+| `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
+| `repo_verify_edits` | one verdict for the edit: scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
+| `repo_session` | resume card · post-`/smol` re-anchor card · compaction keep-list · the `/smol` prompt · snapshot · the session's one-line intent · append a fact | `Tools/session_context.ps1` |
+| `repo_session_lessons` | which dead ends and decisions keep coming back, and how often | `Tools/session_lessons.py` |
+| `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |
+| `repo_verify_summary` | are the five compaction probes kept by this summary | `Tools/verify_summary.py` |
+| `repo_retro_stats` | which gate fails most, and which compaction probe keeps losing evidence | `Tools/gate_stats.py` + `verify_summary.py --stats` |
+| `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
+| `repo_log_tail` | the failure-shaped lines of a capture log, not the whole file | `reports/` cmd-logs · test-logs · mcp |
+| `repo_ui_snapshot` | render the real screens and name the PNGs to open, or pixel-diff two captures | `Tools/run_godot.ps1` + `Tools/snapshot_runner.tscn` + `Tools/compare_snapshots.py` |
+
+A tool result is an error result when the command it wrapped failed, so a red gate cannot read as
+a green answer.
+
+## What each tool says about itself
+
+Three things exist for the caller being a model rather than a human at a terminal (Anthropic's
+*Writing effective tools for agents*):
+
+- **`annotations` on every tool** in `tools/list` - `readOnlyHint`, `destructiveHint`,
+  `idempotentHint`, `openWorldHint` (always false: nothing here reaches the network). A client
+  decides from those which calls it may auto-approve and which may not be retried blindly;
+  `repo_task_progress` is the one destructive, non-idempotent tool, because `remove` deletes a task
+  and `add` is not a retry.
+- **A `next:` line on every error result**, naming the recovery instead of leaving the caller to
+  re-derive it from an exit code: `repo_read_symbol` says to pass `path` when a name is declared
+  twice, `repo_gate_ledger` says to run the sweep, `repo_verify_summary` says a REDO means re-running
+  `/smol` with the keep-list.
+- **`reports/session_reads.txt`**, one line per declaration `repo_context` or `repo_read_symbol` has
+  opened, newest last and capped. It is the half of Factory's artifact trail a compaction drops - the
+  files that were *read* rather than changed - and `Tools/session_context.ps1` inlines it into
+  `-SmolPrompt` and `-ForCompaction` as *do not re-read*. Gitignored with the rest of `reports/`,
+  best-effort, never a gate.
+- **`reports/context_pressure.jsonl`**, one row per call with the size of the answer it returned, and
+  a `context:` line on the boot card (`repo_session` `resume` / `for_compaction`) once the session has
+  taken in enough output to make an early `/compress` cheaper than a late summary. The window cannot
+  be seen from inside a session; the sizes of the answers it asked for can. A gap of six hours
+  between rows is a new session, so yesterday's reading never inflates today's number.
+
+`repo_session` `mode: "intent"` is the other half: one recorded line in
+`reports/session_intent.txt` naming what the session is for, stated by every later resume card and
+keep-list so a summary cannot keep every path and forget the goal.
+
+## The cap is part of the contract
+
+A result longer than 6000 characters is written whole to `reports/mcp/<tool>.log` and only its
+head is returned, with the path in the pointer line. `reports/` is gitignored, so a capped
+answer never becomes a committed artifact, and the full text stays one read away. Without the
+cap, one verbose call spends the context the call exists to protect - the same reason
+`Tools/digest.ps1` exists for the shell.
+
+## Checking it by hand
+
+```powershell
+python Tools/repo_mcp.py --list-tools
+python Tools/repo_mcp.py --call repo_context '{"argument": "Core/GameUI.gd", "limit": 3}'
+```
+
+`--call` answers on stdout and exits 1 on an error result, which is how a schema is debugged
+without a client in the loop. `python Tools/repo_mcp_test.py` is the gate.

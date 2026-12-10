@@ -14,6 +14,7 @@ skill needs both files, and `GDTest/AgentReferenceLibraryTest.gd` fails if one i
 
 | Skill | Use when |
 | --- | --- |
+| [research](research.md) | a task needs understanding before code — where it lives, what breaks, which approach fits |
 | [grill-with-docs](grill-with-docs.md) | you are about to build something with real design branches, and want the branches resolved before code |
 | [tdd](tdd.md) | you are building a feature or fixing a bug test-first |
 | [diagnose](diagnose.md) | a bug or a performance regression is reported |

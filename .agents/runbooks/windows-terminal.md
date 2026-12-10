@@ -95,6 +95,50 @@ $g = '"C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.exe"'
 Start-Process pwsh -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','Tools/preflight.ps1','-Godot',$g
 ```
 
+## The agent's command budget is 30 seconds
+
+The Cline CLI and the Kanban board give one shell call **30 seconds**, hard-coded, and a call
+that overruns it is killed with no output and no exit code — so the sweep this repository
+requires before a commit cannot be awaited in one call. `Tools/bg_run.ps1` launches the command
+detached from that budget, streams it into `reports/bg/`, and lets a later, short call read the
+verdict:
+
+```powershell
+pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1 -Review'   # returns in <1 s, prints the job id
+pwsh -File Tools/bg_run.ps1 -Wait 20                            # bounded poll; prints the verdict
+pwsh -File Tools/bg_run.ps1 -Status                             # is it still running?
+pwsh -File Tools/bg_run.ps1 -Tail 25                            # the tail of the log
+```
+
+`-Wait` exits `0` when the job passed, `1` when it failed (after naming the first failing line),
+and `3` while it is still running; `-List` reports `LOST` for a job whose runner died before it
+could write an exit code. Pass `-Godot` through to the child when a sweep needs the engine path,
+since a detached process inherits the session `PATH` (see the trap below). `-Command '<inline>'`
+exists for a one-liner, and `-Cleanup` drops old job files.
+
+The same budget bites a long `Check:` line, so `python Tools/task_progress.py --run <id>` records
+an overrun as exit `124` and prints the `bg_run.ps1` command that would run it detached.
+
+## A Kanban worktree can leave HEAD detached
+
+The board creates a git worktree per task and can delete it when the task ends, so a commit made
+on a detached `HEAD` becomes unreachable the moment the worktree goes — the commits exist in
+`git log` while nothing points at them, and the run reports "Done". `Tools/devloop.ps1` warns
+when `HEAD` is detached; the fix is to name a branch and push it before the run stops:
+
+```powershell
+git switch -c feat/<short-name>
+git push -u origin feat/<short-name>
+```
+
+## Never print a provider config
+
+`~/.cline/data/settings/providers.json` holds API keys in plaintext (outside the repository, so
+the secret-scan gate cannot see it). Reading that file into a transcript publishes the key to
+every model call in the session, and a browser or CLI export may carry it further. Inspect the
+provider *names* only — `(Get-Content <path> -Raw | ConvertFrom-Json).providers.PSObject.Properties.Name` —
+and rotate a key in the provider's console if one ever reaches a log.
+
 ## Long-running installs and downloads
 
 Start a detached process that logs to a file, then poll the log with the read tool — do not

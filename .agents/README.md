@@ -15,18 +15,30 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | name a domain concept (a mechanic, a module, a test) | [`../GLOSSARY.md`](../GLOSSARY.md) |
 | wonder *why* the code is shaped this way | [`adr/`](adr/README.md) |
 | answer "what is this, and what breaks if I change it" in one call | `python Tools/context_pack.py <symbol or path>` |
+| read one symbol's body without pulling its whole file into the conversation | `repo_read_symbol` (the `repo` MCP server, by `name` and optionally `path`) |
 | touch a player-facing screen, or turn "fix the sidebar" into a node and a test | [`feature-map.md`](feature-map.md) |
+| understand what is there before writing code, then compact at that boundary | [`skills/research.md`](skills/research.md) (`/research`) |
 | change UI or a shader and need visual / interaction proof | [`runbooks/ui-proof.md`](runbooks/ui-proof.md) |
+| look at the rendered screens in one call, or pixel-diff two captures | `repo_ui_snapshot` (the `repo` MCP server, `runbooks/repo-mcp.md`) |
 | run a command from a shell | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) |
+| run one specific gate, or ask what a red one means | [`runbooks/gates.md`](runbooks/gates.md) |
 | keep one long command's output out of the context window | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) (`Tools/digest.ps1`) |
+| read a failure out of a capture log without dumping the whole file | `repo_log_tail` (the `repo` MCP server: lists `reports/` logs, or the verdict lines of one) |
 | close the loop on the file just edited, without the whole sweep | `pwsh -File Tools/quick_check.ps1 -Files <paths>` |
+| run the whole edit loop (check + affected suites + task recitation) with a 2-strike breaker | `pwsh -File Tools/devloop.ps1` (`runbooks/windows-terminal.md`) |
+| await a sweep or gate that outlives the shell's 30 s budget | `pwsh -File Tools/bg_run.ps1 -Run '<cmd>'` (`runbooks/windows-terminal.md`) |
+| hydrate a whole task (map rows, scripts, rules, ADRs, suites) in one call | `python Tools/hydrate.py --feature "<query>"` |
+| ask for one verdict covering the lint and the affected suites | `repo_verify_edits` (the `repo` MCP server, next row) |
 | review a diff before pushing | [`standards/review.md`](standards/review.md) |
 | write or fix a test | [`standards/testing.md`](standards/testing.md) |
 | prove a change works the way a player meets it, then keep the proof | [`skills/verify.md`](skills/verify.md) |
 | run a repeatable workflow (grill, tdd, diagnose, retro…) | [`skills/`](skills/README.md) |
 | end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
 | check a compaction summary against the tree before trusting it | `python Tools/verify_summary.py --summary <file>` |
+| ask which probe this checkout's summaries keep failing | `python Tools/verify_summary.py --stats` |
 | re-orient in six lines after a compaction | `pwsh -File Tools/session_context.ps1 -Resume` |
+| ask those questions as MCP calls instead of shell commands | [`runbooks/repo-mcp.md`](runbooks/repo-mcp.md) (`python Tools/repo_mcp.py`) |
+| see which dead ends and decisions keep coming back | `python Tools/session_lessons.py --report` |
 | ask where the sweep's time and failures actually go | `python Tools/gate_stats.py` (`reports/gate_history.jsonl`) |
 | keep a plan wider than one session, with its open boxes | [`templates/feature_checklist.md`](templates/feature_checklist.md) (`PLAN.md`, read with the handoff) |
 | land a green branch as a pull request, with the proof pasted | [`../.cline/workflows/ship.md`](../.cline/workflows/ship.md) |

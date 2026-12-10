@@ -17,6 +17,22 @@ The failure this prevents: an auto-summary keeps the narrative and drops the evi
 exact failing command, the `file:line` a half-finished edit sits at, and every dead end with
 the reason it failed. Those are the three things the next turn cannot re-derive.
 
+## Single session, no handoff
+
+Nothing here needs a second session: when the work ends with this transcript, skip `HANDOFF.md`
+and let the derived anchor carry it. Before you compress, close the loop so the summary's
+**Verified** section names a real verdict instead of a memory — `repo_verify_edits` (with
+`run_tests: true`) through the `repo` MCP server, or, by hand, `pwsh -File Tools/quick_check.ps1
+-Changed` then `pwsh -File Tools/run_test.ps1 -Changed -Digest`. `-SmolPrompt` then inlines the
+branch, the gate counts and the working set, so that one paste is the whole anchor.
+
+If the session recorded its goal (`pwsh -File Tools/session_context.ps1 -Intent "<goal> - <what
+done looks like>"`, or `repo_session` mode `intent`), `-SmolPrompt` fills `## Session intent` with
+it instead of handing out a blank: intent is the field Factory's compression benchmark finds lost
+first, and the one a note full of correct paths cannot recover. `-SmolPrompt`/`-ForCompaction` also
+list what the session has already opened (`reports/session_reads.txt`, written by the `repo` server)
+as **do not re-read**, so the next turn does not spend its window on a file the transcript covered.
+
 ## Steps
 
 1. **Snapshot, then read the anchor.** `pwsh -File Tools/session_context.ps1 -Snapshot` writes
@@ -37,26 +53,53 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
    of the handoff skill. A single session with neither can skip the file entirely; the derived
    section already carries the work in progress.
 3. **Ask for the summary with `-SmolPrompt`.** Run
-   `pwsh -File Tools/session_context.ps1 -SmolPrompt` and paste what it prints when `/smol`
+   `pwsh -File Tools/session_context.ps1 -SmolPrompt` - or `repo_session` with
+   `mode: smol_prompt` through the `repo` MCP server (`.agents/runbooks/repo-mcp.md`) - and paste
+   what it prints when `/smol`
    asks what to keep. (The `Session: Copy /smol keep-list to clipboard` editor task in
    `.vscode/tasks.json` - where a checkout has it - snapshots and copies that block, so the paste
    is one keystroke.) That block is the keep-list as
    an instruction, with the branch, the
    verdicts and the open box already inlined, so the summary cannot restate a FAIL as done
-   or promote an unchecked `- [ ]` line. Everything else (tool output, explored files) may go.
+   or promote an unchecked `- [ ]` line. It also asks for a fixed section skeleton (`## Session
+   intent`, `## State`, `## Next step`, `## Verified`, `## Dead ends`, `## Decisions`, `## Open
+   questions`) with a labelled blank under every field the repository cannot fill, so an answer that
+   drops one is visible instead of blended into prose - and the five probes in step 5 then have
+   something specific to read. Everything else (tool output, explored files) may go.
 4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if
-   a rebase happened since it was recorded.
+   a rebase happened since it was recorded. The first message after `/smol` should be the re-anchor
+   card, `pwsh -File Tools/session_context.ps1 -Reanchor` (or `repo_session` mode `reanchor`, or the
+   `Session: Re-anchor after /smol` task): it states the goal, the branch, the gates, the next open box
+   and the note's own Next step, and it carries the one list a summary cannot - the files the turn
+   already *read* (`reports/session_reads.txt`), which a compaction keeps for changes and drops for
+   reads. Pasting it makes the resumed turn open the next file instead of re-opening the ones the
+   transcript covered.
 5. **Probe the summary before trusting it.** `/smol` can drop a file or soften a FAIL without
-   saying so, and the four probes it has to survive are **Recall** (the exact failing gate or
-   error message appears character for character), **Artifact** (every file the tree touched is
-   named, not just the `.gd` half of the work), **Continuation** (the next action is a file plus
-   an edit, not a paragraph of intent) and **Preservation** (every **Decisions** and **Dead ends**
-   bullet survives — a lost dead end is the next turn retrying it). Paste the summary into a file —
-   `reports/last_summary.md` is gitignored — and let the tool make that comparison instead of
-   reading it over: `python Tools/verify_summary.py --summary reports/last_summary.md`. It answers
-   `KEPT` or `REDO` and names each missing path, gate or dropped bullet, because the three facts it
-   checks against (`reports/last_gate_summary.txt`, `git status` and `HANDOFF.md`) were on disk the
-   whole time. On a `REDO`, add `--patch` to print a single **Missing evidence addendum** block:
-   paste it into the summary at the top and re-run the check, which is one edit instead of a second
-   `/smol` over a transcript that is already gone. Artifact recall is the one summaries fail most,
-   which is why the trail is derived from `git status` rather than from the note.
+   saying so, and the five probes it has to survive are **Intent** (the summary still says what the
+   session was for, not only what the files are), **Recall** (the exact failing gate or error message
+   appears character for character), **Artifact** (every file the tree touched is named, not just the
+   `.gd` half of the work), **Continuation** (the next action is a file plus an edit, not a paragraph
+   of intent) and **Preservation** (every **Decisions** and **Dead ends** bullet survives — a lost
+   dead end is the next turn retrying it). The summary is in the
+   conversation, not on disk, so the check reads it straight back out of the clipboard:
+   `python Tools/verify_summary.py --clipboard` (the `Session: Verify /smol summary from clipboard`
+   editor task in `.vscode/tasks.json` - where a checkout has it - is that command with the
+   snapshot first). It answers `KEPT` or `REDO` and names each missing path, gate or dropped
+   bullet, because the three facts it checks against (`reports/last_gate_summary.txt`, `git status`
+   and `HANDOFF.md`) were on disk the whole time. On a `REDO`, add `--copy`: it puts a single
+   **Missing evidence addendum** block on the clipboard, ready to paste at the top of the summary,
+   and the re-run is one paste instead of a second `/smol` over a transcript that is already gone.
+   Without a file to paste into, `--summary` and `--patch` still read the summary from disk and
+   print the block by hand. With the `repo` MCP server registered
+   (`.agents/runbooks/repo-mcp.md`), `repo_verify_summary` runs the same five probes against the
+   summary text directly, so the clipboard round trip is only the no-MCP path. Artifact
+   recall is the one summaries fail most, which is why the trail is derived from `git status`
+   rather than from the note. Generated `reports/` state is never required, so recording a check
+   can never make the next one demand that its own log be named.
+6. **Ask which probe keeps failing, and fix the keep-list rather than the summary.**
+   `python Tools/verify_summary.py --stats` reduces `reports/summary_history.jsonl` (one row per
+   verdict, written by every run) to a failure rate per probe plus the recent streak. A probe
+   failing more than half the runs is a `-SmolPrompt` problem, not a re-run problem: it means the
+   keep-list does not name the thing that keeps going missing. Fix it there once instead of losing
+   the same evidence every compaction. `--no-record` keeps a re-check of one summary out of the
+   history, because a retried check is not a second proof.

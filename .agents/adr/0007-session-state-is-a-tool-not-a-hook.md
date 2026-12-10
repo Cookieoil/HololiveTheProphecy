@@ -71,8 +71,10 @@ every turn cheap.
 
 ## Alternatives considered
 
-- **Cline PreCompact/PostToolUse hooks** — the right mechanism in the CLI, unavailable in this
-  extension; a plugin here would be dead metadata.
+- **Cline PreCompact/PostToolUse hooks** — the right mechanism in the CLI, and documented for the
+  extension only after this decision was taken; the constraint that still decides is that the
+  extension wants a `.clinerules` *directory* holding a shebang script, and this Windows checkout
+  proves neither. See **Revisited — 2026-12-09** below.
 - **Cline Memory Bank (six files)** — five of its six files duplicate `AGENTS.md`,
   `GLOSSARY.md`, `Docs/CODEBASE_MAP.md` and the ADRs, and a duplicate is a cache that goes
   stale. The one thing it adds (current focus) is what this block and the handoff sections
@@ -82,3 +84,43 @@ every turn cheap.
   both name the full log, so a second binary in the loop would duplicate that with another
   install step.
 - **Subagents** — deliberately out of scope: this project is worked in one session.
+
+## Revisited — 2026-12-09
+
+Someone will read this ADR and propose a hook again, so the re-check is recorded here instead of
+being re-derived from the web. What was fetched, and what it settled:
+
+- **Cline hooks** (`docs.cline.bot`) — the constraint stated above is out of date. The VS Code
+  extension now discovers hooks in a `.clinerules/hooks/` directory, one file per event named
+  exactly the event (`PreToolUse`, `PostToolUse`, `PreCompact`), each with a shebang and the
+  executable bit; the documented example is a `PreToolUse` guard that blocks a read, edit or
+  command matching a `.clineignore` pattern. The same article marks `.clineignore` itself for
+  removal in favour of that guard.
+- **Anthropic, *Claude Code best practices* and *Effective context engineering*** — short
+  always-loaded steering, deterministic checks instead of remembered instructions, and a summary
+  anchored to recorded evidence rather than a transcript. Each practice was mapped against this
+  tree and already has an owner: the `.clinerules` byte cap, `Tools/quick_check.ps1` and the gate
+  sweep, `Tools/task_progress.py` for "done", `Tools/session_context.ps1` with the five probes in
+  `Tools/verify_summary.py`, `Tools/repo_mcp.py` for bounded retrieval, and `.clineignore` for the
+  read filter. Nothing arrived that a script here does not already own.
+- **Anthropic, *Effective harnesses for long-running agents*** — a feature list a session may not
+  promote, a clean end state, and a progress note. That is `Tools/task_progress.py`, the sweep
+  plus `Tools/verify_done.ps1 -Strict`, and `HANDOFF.md`.
+
+The decision stands, on two constraints that the documentation update did not lift:
+
+1. **A hook here would move `.clinerules`.** The extension looks for a `.clinerules` *directory*,
+   and this checkout's `.clinerules` is a file the whole steering set is written against — Windows
+   will not hold a file and a directory of one name. Turning it into a directory rewrites what
+   every sentence in `AGENTS.md` and this library means by `.clinerules`, to buy a guard that
+   `.clineignore` already applies to automatic context loading.
+2. **The mechanism is unproven on this machine.** A hook is an extensionless file with a shebang
+   and the executable bit; every shell here is PowerShell 7 on Windows, and nothing in this
+   checkout shows Cline resolving an interpreter for such a file. A guardrail that silently does
+   not run is worse than none: it reads as enforced. This ADR's rule is that a check a session
+   depends on must be a script in `Tools/` that its own test pins.
+
+If a later session *demonstrates* the extension running a hook on Windows, reopen this ADR rather
+than appending to it. The migration is then `.clinerules` file to directory, and the guard's logic
+belongs in a `Tools/` script the hook only wraps — so the same check still runs from a terminal
+and from CI, which is the property this record exists to protect.

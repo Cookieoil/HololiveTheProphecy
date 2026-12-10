@@ -472,7 +472,53 @@ check("...and the dead ends still on the do-not-retry list",
 check("...as a boot card rather than the ledger",
       "===" not in out and len([line for line in out.splitlines() if line.strip()]) <= 7,
       tail(out, 800))
+check("...and silent about friction while nothing has repeated yet",
+      "repeat:" not in out and "probes:" not in out, tail(out))
 check("...and exiting 0, because a card is a report", code == 0, str(code))
+
+# ---------------------------------- the friction a resumed session should not re-learn
+# The boot card carries the one thing a fresh turn cannot read off the diff: that an approach has
+# already failed twice, or that the summary check keeps losing the same field. Both are archived
+# under reports/, so a missing file is silence and a repeat is a count - the retro rule as a
+# first-turn nudge instead of a memory the session has to keep.
+friction = repo("friction", "# Handoff\n")
+(friction / "reports").mkdir(parents=True)
+(friction / "reports" / "session_lessons.jsonl").write_text(
+    '{"key": "a1", "section": "dead_ends", "text": "guessing the ledger format - it is tab separated"}\n'
+    '{"key": "a2", "section": "dead_ends", "text": "Guessing the ledger format - a different excuse"}\n'
+    '{"key": "a3", "section": "decisions", "text": "a tool, not a hook - the extension runs none"}\n',
+    encoding="utf-8",
+)
+(friction / "reports" / "summary_history.jsonl").write_text(
+    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
+    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"artifact": "FAIL", "recall": "PASS"}}\n',
+    encoding="utf-8",
+)
+code, out = run(friction, arguments=("-Resume",))
+check("the resume card names an approach that has already failed twice",
+      "repeat: 1 approach(es) already failed twice (guessing the ledger format)" in out, tail(out))
+check("...counting the same approach once however its reason was worded, and not a one-off",
+      "a tool, not a hook" not in out, tail(out))
+check("...and the summary probe that keeps failing, with the count beside the runs",
+      "probes: artifact 2x of 2 summary check(s) failed" in out, tail(out))
+check("...naming the command that turns each repeat into a rule",
+      "Tools/session_lessons.py --report" in out and "verify_summary.py --stats" in out, tail(out))
+check("...while a one-off failure stays off the card",
+      "recall 1x" not in out, tail(out))
+
+# The store holds decisions beside the dead ends, and a decision repeated is a convention being
+# followed rather than an approach that failed: counting it would print "already failed twice" about
+# a choice the session is deliberately keeping, which is how a reader learns to skip the line.
+repeated_decision = repo("friction-decisions", "# Handoff\n")
+(repeated_decision / "reports").mkdir(parents=True)
+(repeated_decision / "reports" / "session_lessons.jsonl").write_text(
+    '{"key": "d1", "section": "decisions", "text": "a tool, not a hook - the extension runs none"}\n'
+    '{"key": "d2", "section": "decisions", "text": "A tool, not a hook - kept again"}\n',
+    encoding="utf-8",
+)
+code, out = run(repeated_decision, arguments=("-Resume",))
+check("a decision recorded twice is not an approach that keeps failing",
+      "repeat:" not in out and "tool, not a hook" not in out, tail(out))
 
 code, out = run(resumed, arguments=("-Resume", "-SmolPrompt"))
 check("the resume card is refused beside another read mode",
@@ -502,10 +548,10 @@ check("an open box does not inherit the Check line of the box below it",
       "Next unchecked: one\n" in out or "Next unchecked: one\r" in out, tail(out))
 
 # ------------------------------------------------- the snapshot mode (a pre-compaction write)
-# -Snapshot is the deterministic stand-in for a PreCompact hook, which the VS Code extension
-# does not run: it writes the derived half of the note before an automatic compaction can drop
-# it. These cases pin the two ways that write fails - a hand-written line overwritten, and a
-# snapshot that copies `- [ ]` boxes and turns one open task into two.
+# -Snapshot is the deterministic stand-in for a PreCompact hook that ADR 0007 keeps out of this
+# Windows checkout: it writes the derived half of the note before an automatic compaction can
+# drop it. These cases pin the two ways that write fails - a hand-written line overwritten, and
+# a snapshot that copies `- [ ]` boxes and turns one open task into two.
 snapshot_new = repo("snapshot-new")
 code, out = run(snapshot_new, arguments=("-Snapshot",))
 note = (snapshot_new / "HANDOFF.md").read_text(encoding="utf-8")
@@ -814,8 +860,20 @@ check("...and the two rules a summary breaks, stated once",
       "Never mark anything done without a passing command" in out
       and "unchecked `- [ ]` line to met" in out, tail(out))
 check("...as an instruction rather than the ledger's sectioned report", "===" not in out, tail(out))
+# The prompt asks for a fixed skeleton rather than a free-form note: a summary that answers in the
+# same sections every time is one `/smol` can drop a field from visibly, and
+# `Tools/verify_summary.py` then probes exactly those fields on the way out.
+check("...asking for the fixed section skeleton instead of a free-form note",
+      all(f"## {name}" in out for name in
+          ("State", "Next step", "Verified", "Dead ends (do not retry)", "Decisions", "Open questions")),
+      tail(out, 1200))
+check("...with a labelled blank under each section the repository cannot fill",
+      "- <file>: <the one edit that comes next>" in out
+      and "- <the exact command that passed> - <what it proved>" in out, tail(out, 1200))
+# One screen still: every extra line here is one the summary has to spend, so the ceiling grows for
+# the section a fact needs and for nothing else (the old flat prompt was 16).
 check("...one screen long, so it cannot displace the summary it asks for",
-      len([line for line in out.splitlines() if line.strip()]) <= 16, tail(out, 800))
+      len([line for line in out.splitlines() if line.strip()]) <= 32, tail(out, 1400))
 check("...and exiting 0, because a prompt is a report", code == 0, str(code))
 
 code, out = run(smol, arguments=("-SmolPrompt", "-Snapshot"))
@@ -870,6 +928,155 @@ git(delta, "-c", "user.name=session context test", "-c", "user.email=test@exampl
 code, out = run(delta, arguments=("-SmolPrompt",))
 check("a HEAD that moved since the snapshot is reported as a stale baseline, not as new work",
       "the last snapshot was against" in out and "treat every path as new" in out, tail(out))
+
+# ------------------------- the verification-gated task list (a done that is a passing command)
+# `Tools/task_progress.py` owns `reports/task_progress.json`, where a task reaches `passes: true`
+# only by running its check to exit 0. Carrying that one line into the anchor, the resume card, the
+# /smol prompt and the snapshot is what stops a summary restating an unverified task as done. The
+# line is only ever printed when the file holds a task, so a session that never used the tool reads
+# exactly as it did before - which is why every other case here stays unchanged.
+tasks = repo("task-progress", "# Handoff\n\n## Checklist\n- [ ] pin the collision test\n")
+(tasks / "reports").mkdir(parents=True)
+(tasks / "reports" / "task_progress.json").write_text(
+    '{"items": [{"id": 1, "description": "pin the collision test", '
+    '"check": "python Tools/collision_test.py", "passes": false}], "next_id": 2}\n',
+    encoding="utf-8",
+)
+code, out = run(tasks, arguments=("-ForCompaction",))
+check("the anchor carries the gated task list as one line with its proof",
+      "tasks: 0/1 met, next: pin the collision test (Check: python Tools/collision_test.py)" in out,
+      tail(out))
+check("...beside the checklist rather than replacing it", "checklist: 0/1 met" in out, tail(out))
+code, out = run(tasks, arguments=("-Resume",))
+check("the resume card names the task work with its count",
+      "work:   tasks: 0/1 met, next: pin the collision test" in out, tail(out))
+code, out = run(tasks, arguments=("-SmolPrompt",))
+check("the /smol prompt carries the task line for the summary to keep",
+      "- tasks: 0/1 met, next: pin the collision test" in out, tail(out))
+code, out = run(tasks, arguments=("-Snapshot",))
+task_note = (tasks / "HANDOFF.md").read_text(encoding="utf-8")
+check("the snapshot writes the task line into the derived block",
+      "- tasks: 0/1 met, next: pin the collision test" in task_note, task_note[:900])
+
+# A fully verified list changes the phrasing to "re-run each Check", never to a bare "done".
+(tasks / "reports" / "task_progress.json").write_text(
+    '{"items": [{"id": 1, "description": "pin the collision test", '
+    '"check": "python Tools/collision_test.py", "passes": true}], "next_id": 2}\n',
+    encoding="utf-8",
+)
+code, out = run(tasks, arguments=("-ForCompaction",))
+check("an all-met list still asks for the checks to be re-run before it is called done",
+      "tasks: 1/1 met - re-run each Check before calling it done" in out, tail(out))
+
+# ------------------------------------------------- the recorded goal (the field a summary drops)
+# `-Intent` records the one line a compaction forgets first. It is state, not a bullet: a second call
+# replaces the goal instead of stacking a second one, and every read mode states it, so a summary
+# full of correct paths cannot leave out what the work was for.
+goal = repo("session-intent", "# Handoff\n\n## Next step\n- Tools/a.py: keep going\n")
+code, out = run(goal, arguments=("-Intent", "ship the suffix rename - done when preflight is green"))
+check("the intent is recorded where the other session state lives",
+      code == 0 and (goal / "reports" / "session_intent.txt").is_file(), tail(out))
+code, out = run(goal, arguments=("-Resume",))
+check("the resume card states the recorded goal", "intent: ship the suffix rename" in out, tail(out))
+code, out = run(goal, arguments=("-ForCompaction",))
+check("...and so does the compaction anchor", "intent: ship the suffix rename" in out, tail(out))
+code, out = run(goal, arguments=("-SmolPrompt",))
+check("...while the /smol prompt fills the intent section instead of handing out a blank",
+      "## Session intent\n- ship the suffix rename - done when preflight is green" in out, tail(out))
+code, out = run(goal, arguments=("-Snapshot",))
+check("...and the snapshot carries the goal into the note itself",
+      "- Intent: ship the suffix rename" in (goal / "HANDOFF.md").read_text(encoding="utf-8"), tail(out))
+code, out = run(goal, arguments=("-Intent", "a second goal"))
+intent_text = (goal / "reports" / "session_intent.txt").read_text(encoding="utf-8")
+check("a second goal replaces the first rather than stacking two",
+      code == 0 and "a second goal" in intent_text and "suffix rename" not in intent_text, intent_text)
+code, out = run(goal, arguments=("-Intent", "   "))
+check("an empty intent is refused rather than recorded blank",
+      code == 1 and "one-line goal" in out, tail(out))
+# The file is read back as `$lines[0]`, so a goal that arrives with a line break in it (a client
+# pasting a paragraph, say) has to be folded into the one line the reader will see the whole of.
+code, out = run(goal, arguments=("-Intent", "ship the rename\nand the docs that follow it"))
+folded = (goal / "reports" / "session_intent.txt").read_text(encoding="utf-8").replace("\r\n", "\n")
+check("a goal carrying a line break is folded to the one line the reader keeps",
+      code == 0 and folded.strip() == "ship the rename and the docs that follow it",
+      repr(folded))
+code, out = run(goal, arguments=("-Intent", "x", "-Snapshot"))
+check("...and the intent mode refuses to share a call with another mode",
+      code == 1 and "Run one at a time" in out, tail(out))
+
+# `Tools/repo_mcp.py` records the declarations it has opened; the keep-list names them so the next
+# turn does not spend its window re-opening a file the transcript already covered.
+reads = repo("session-reads")
+(reads / "reports").mkdir(parents=True)
+(reads / "reports" / "session_reads.txt").write_text(
+    "repo_read_symbol: get_effective_value (Core/Card.gd:4-5)\n"
+    "repo_context: Core/GameUI.gd\n",
+    encoding="utf-8",
+)
+code, out = run(reads, arguments=("-SmolPrompt",))
+check("the /smol prompt names what the session already read",
+      "- Already opened (do not re-read): repo_read_symbol: get_effective_value (Core/Card.gd:4-5); "
+      "repo_context: Core/GameUI.gd" in out, tail(out))
+code, out = run(reads, arguments=("-ForCompaction",))
+check("...and the anchor carries the same list rather than re-reading them",
+      "=== Already opened (do not re-read) ===\n"
+      "- repo_read_symbol: get_effective_value (Core/Card.gd:4-5)\n"
+      "- repo_context: Core/GameUI.gd" in out, tail(out))
+code, out = run(reads, arguments=("-Resume",))
+check("...while the boot card stays six lines and leaves the trail to the keep-list",
+      "Already opened" not in out, tail(out))
+
+# -Reanchor is the card pasted *after* /smol replaced the transcript: the goal, the state, the one next
+# action and the files the turn already read - the list a summary drops, because it keeps the files the
+# tree changed and not the ones the turn opened.
+reanchor = repo(
+    "reanchor",
+    "# Handoff\n"
+    "\n"
+    "## Next step\n"
+    "- Core/Card.gd: thread the flag through play()\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- a hook - the extension runs none\n"
+    "\n"
+    "## Checklist\n"
+    "- [ ] pin it\n"
+    "      Check: `python Tools/gate_stats_test.py`\n",
+)
+(reanchor / "reports").mkdir(parents=True)
+(reanchor / "reports" / "session_intent.txt").write_text(
+    "ship the flag - done when preflight is green\n", encoding="utf-8"
+)
+(reanchor / "reports" / "session_reads.txt").write_text(
+    "repo_context: Core/GameUI.gd\n", encoding="utf-8"
+)
+code, out = run(reanchor, arguments=("-Reanchor",))
+check("the re-anchor card states the goal and the one next action",
+      "intent: ship the flag - done when preflight is green" in out
+      and "next:   Core/Card.gd: thread the flag through play()" in out, tail(out))
+check("...carries the open box with the Check that closes it",
+      "open:   0/1 met; next: pin it (Check: `python Tools/gate_stats_test.py`)" in out, tail(out))
+check("...and the do-not-re-read trail a summary drops",
+      "opened: do not re-read - repo_context: Core/GameUI.gd" in out, tail(out))
+check("...refusing to imply a pass with no sweep on disk",
+      "none recorded" in out and "SKIP" not in out, tail(out))
+# A red gate is the one line the resumed turn must not have to ask for: the verdict counts alone
+# would let it start on the next box with a broken tree, so the card carries the first failures
+# with the detail the ledger recorded (capped at two, because the card is a screen, not the ledger).
+(reanchor / "reports" / "last_gate_summary.txt").write_text(
+    "# fixture\nPASS\tCompile all scripts\t\nFAIL\tUnit tests (gdUnit4)\tCardTest.gd:42 expected 3\n"
+    "FAIL\tAnti-slop lint\tCore/Card.gd:9 banned phrase\n",
+    encoding="utf-8",
+)
+code, out = run(reanchor, arguments=("-Reanchor",))
+check("...and a red gate is carried with its failing line, not only counted",
+      "gates:  1 PASS, 2 FAIL, 0 SKIP - FAIL Unit tests (gdUnit4) - CardTest.gd:42 expected 3" in out
+      and "FAIL Anti-slop lint - Core/Card.gd:9 banned phrase" in out, tail(out))
+check("...while the card stays a screen and does not paste the whole ledger",
+      "Compile all scripts" not in out, tail(out))
+code, out = run(reanchor, arguments=("-Reanchor", "-Resume"))
+check("...and refusing to share a call with another read mode",
+      code == 1 and "Run one at a time" in out, tail(out))
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

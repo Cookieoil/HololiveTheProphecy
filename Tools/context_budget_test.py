@@ -139,6 +139,38 @@ code, out = run(WORK / "not-a-directory")
 check("a root that is not a directory is exit 2, not a report over nothing", code == 2, out)
 check("...saying which root it refused", "is not a directory" in out, out)
 
+# ------------------------------------------------------------------ steering hygiene (--audit)
+hygiene_ok = repo("hygiene-ok", {
+    ".clinerules": "Short rules mentioning /gates and verify.\n",
+    "AGENTS.md": "Distinct engine conventions here.\n",
+    ".cline/rules/data.md": "---\npaths:\n  - \"Data/json/**\"\n---\n# Data\n",
+    "Data/json/skills.json": "{}\n",
+    ".cline/workflows/gates.md": "# Gates\n",
+    ".agents/skills/verify.md": "# Verify\n",
+})
+code, out = run(hygiene_ok, "--audit")
+check("clean steering checkout passes --audit with exit 0",
+      code == 0 and "clean - headroom" in out, out)
+
+dup_sentence = (
+    "Never duplicate a long steering sentence verbatim across both always-loaded files every turn."
+)
+hygiene_bad = repo("hygiene-bad", {
+    ".clinerules": dup_sentence + "\n" + ("a" * 7_700),
+    "AGENTS.md": dup_sentence + "\n",
+    ".cline/rules/dead.md": "---\npaths:\n  - \"MissingDir/**\"\n---\n# Dead\n",
+    ".cline/workflows/orphan_wf.md": "# Orphan\n",
+    ".agents/skills/orphan_skill.md": "# Orphan\n",
+})
+code, out = run(hygiene_bad, "--audit")
+check("--audit exits 1 when steering hygiene findings exist", code == 1 and "AUDIT:" in out, out)
+check("...catching tight headroom (>=95% of cap)", "headroom:" in out and ".clinerules" in out, out)
+check("...catching a stale rule glob that matches nothing", "stale rule glob:" in out and "MissingDir/**" in out, out)
+check("...catching an orphan workflow and orphan skill",
+      "orphan workflow:" in out and "orphan_wf.md" in out and "orphan skill:" in out and "orphan_skill.md" in out, out)
+check("...and catching verbatim duplicated lines across .clinerules and AGENTS.md",
+      "duplicated steering line" in out, out)
+
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

@@ -29,6 +29,7 @@ sweep and git write, and the CLI's three exit codes are pinned end to end.
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import importlib.util
 import io
@@ -98,6 +99,39 @@ passed, detail, _ = verify_summary.probe_recall([], "nothing ran")
 check("a sweep that recorded no gate at all still passes recall without inventing a failure",
       passed is True, detail)
 
+# Restorable compression: the log itself may leave the window, but not without a pointer back to it.
+LOGS = ["reports/gates/anti-slop.log"]
+passed, detail, missing = verify_summary.probe_recall(
+    [{"status": "FAIL", "gate": "Anti-slop lint", "detail": "Tools/x.py:4 line too long"}],
+    "Anti-slop lint failed and the log is at reports/gates/anti-slop.log",
+    logs=LOGS,
+)
+check("naming the saved log keeps a failed gate recoverable", passed is True, detail)
+
+passed, detail, missing = verify_summary.probe_recall(
+    [{"status": "FAIL", "gate": "Anti-slop lint", "detail": "Tools/x.py:4 line too long"}],
+    "Anti-slop lint failed, details dropped",
+    logs=LOGS,
+)
+check("dropping both the error line and the log path fails the probe", passed is False, detail)
+check("...and the addendum names the log to paste back",
+      "reports/gates/anti-slop.log" in " ".join(missing), detail)
+
+passed, detail, _ = verify_summary.probe_recall(
+    [{"status": "FAIL", "gate": "Anti-slop lint", "detail": "Tools/x.py:4 line too long"}],
+    "Anti-slop lint failed on Tools/x.py:4 line too long",
+    logs=LOGS,
+)
+check("keeping the failing line instead is enough: the traceback is still recoverable",
+      passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_recall(
+    gates(("FAIL", "Anti-slop lint")),
+    "Anti-slop lint failed",
+    logs=[],
+)
+check("with no log on disk the probe asks for nothing it cannot have", passed is True, detail)
+
 # --------------------------------------------------------------------- probe: artifact
 CHANGED = ["Tools/context_pack.py", "Scenes/Cards/CardUI.gd"]
 
@@ -165,6 +199,50 @@ check("the Next step body stops at the next heading, so a Dead ends path is not 
       and "Card.gd" not in (verify_summary.next_step_body(capped) or ""),
       str(verify_summary.next_step_body(capped)))
 
+# ---------------------------------------------------------------------- probe: intent
+# The section Factory ranks first: a summary that keeps every path but forgets what the session was
+# for resumes the next turn in the wrong direction. The goal is not on disk, so this probe judges
+# only that the section survived and was answered - never that the answer is "right".
+stated = "# Summary\n\n## Session intent\n\n- make the compaction summary keep its intent - KEPT\n\n## Next step\n\n- edit Tools/x.py\n"
+passed, detail, _ = verify_summary.probe_intent(stated)
+check("a summary that states the session intent passes", passed is True, detail)
+
+passed, detail, missing = verify_summary.probe_intent("# Summary\n\n## Next step\n\n- edit Tools/x.py\n")
+check("a summary with no Session intent section fails, so a dropped goal is visible", passed is False, detail)
+check("...and reports no pasteable line, because a lost heading is not a bullet", missing == [], str(missing))
+
+blank = "## Session intent\n\n- <the goal this session serves> - <what done looks like>\n\n## Next step\n\n- edit Tools/x.py\n"
+passed, detail, _ = verify_summary.probe_intent(blank)
+check("the labelled blank is not an answer, so an unfilled section still fails",
+      passed is False and "labelled blank" in detail, detail)
+
+passed, detail, _ = verify_summary.probe_intent("## Session Intent\n\n- ship it - gates green\n")
+check("the heading is matched case-insensitively and stops at the next heading",
+      passed is True, detail)
+
+# A `<` is ordinary content, so the probe must not read a real answer as the blank. Each of these is
+# a bullet an actual session writes, and each used to fail on the character alone.
+for comparison in (
+    "- keep -SmolPrompt under <32 lines - every gate green",
+    "- fix Array<int> coercion - compile clean",
+    "- hold the frame budget below p95 < 16ms - playtest passed",
+):
+    passed, detail, _ = verify_summary.probe_intent(f"## Session intent\n\n{comparison}\n")
+    check(f"`{comparison}` is an answer, not a blank", passed is True, detail)
+
+prose = "## Session intent\n\nShip the intent probe so the next turn knows the goal.\n"
+passed, detail, _ = verify_summary.probe_intent(prose)
+check("a filled prose line is an answer too, not only a bullet", passed is True, detail)
+
+# The mirror of the blank failure: a section that survives but holds nothing must not pass.
+for hollow in ("", "-", "-   "):
+    passed, detail, _ = verify_summary.probe_intent(f"## Session intent\n\n{hollow}\n\n## Next step\n\n- edit Tools/x.py\n")
+    check(f"`## Session intent` holding only {hollow!r} fails instead of reading as filled",
+          passed is False, detail)
+
+passed, detail, _ = verify_summary.probe_intent("## Session intent\n\n## Next step\n\n- edit Tools/x.py\n")
+check("an empty Session intent section fails", passed is False and "empty" in detail, detail)
+
 # ------------------------------------------------------------------ the ledger reading
 ledger = repo("ledger", {
     "reports/last_gate_summary.txt": (
@@ -210,7 +288,8 @@ tree = git_repo("cli", {
 (tree / "Tools" / "late.py").write_text("print('late')\n", encoding="utf-8")
 
 (WORK / "good.md").write_text(
-    "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    "# Summary\n\nAdded Tools/late.py.\n\n## Session intent\n\n- ship the deferred-add fix - every gate green\n\n"
+    "## Next step\n\n- edit Tools/late.py line 1\n",
     encoding="utf-8",
 )
 code, out, err = run_cli(tree, "--summary", str(WORK / "good.md"))
@@ -313,7 +392,8 @@ check("...naming the dropped approach verbatim, so the paste is the fix", "- dea
 
 (WORK / "kept.md").write_text(
     "# Summary\n\nAdded Tools/late.py. A tool, not a hook; one read mode per call; "
-    "guessing the ledger format failed.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    "guessing the ledger format failed.\n\n## Session intent\n\n- keep the addendum fix - the re-check is KEPT\n\n"
+    "## Next step\n\n- edit Tools/late.py line 1\n",
     encoding="utf-8",
 )
 code, out, _err = run_cli(patched, "--summary", str(WORK / "kept.md"), "--patch")
@@ -323,6 +403,224 @@ check("...so the block only appears when there is something to patch in",
 
 code, out, _err = run_cli(patched, "--summary", str(WORK / "dropped.md"), "--json", "--patch")
 check("--json carries the addendum when asked", '"addendum"' in out and "Missing evidence addendum" in out, out)
+
+# ------------------------------------------------------------- the clipboard round trip
+# The clipboard is the one source a headless run cannot own, so the program is stubbed: the question
+# is whether the tool asks the right platform program, and whether a copy that never happened can
+# still read as a pass. Both answers are about control flow, not about this machine's clipboard.
+def stub_runner(answers: dict[str, tuple[int, bytes]]):
+    """A `subprocess.run` stand-in: the program's name decides the answer; a missing tool raises.
+
+    The answer is bytes, because the tool's transport is bytes: a stub handing back decoded text
+    would hide exactly the codepage defect the Windows row exists to avoid.
+    """
+
+    def run(command, **_kwargs):
+        answer = answers.get(command[0])
+        if answer is None:
+            raise FileNotFoundError(command[0])
+        code, payload = answer
+        return subprocess.CompletedProcess(command, code, payload, b"")
+
+    return run
+
+
+def swap_run(replacement, body):
+    """Run `body` with the module's process runner replaced, restoring the real one afterwards."""
+    original = verify_summary.subprocess.run
+    verify_summary.subprocess.run = replacement
+    try:
+        return body()
+    finally:
+        verify_summary.subprocess.run = original
+
+
+readers = verify_summary.CLIPBOARD_READERS[verify_summary.platform_key()]
+writers = verify_summary.CLIPBOARD_WRITERS[verify_summary.platform_key()]
+reader_program, reader_codec = readers[0][0][0], readers[0][1]
+writer_program, writer_codec = writers[0][0][0], writers[0][1]
+
+# The non-ASCII case is the point of a byte transport: this machine's console page is cp1252, so a
+# text-mode round trip returned `-` for an em-dash, `???` for CJK, and raised on the write. `—` is
+# not decoration - `HANDOFF.md` and these workflows are written with it.
+NON_ASCII = "em — dash, 日本語, 100% [Value]"
+
+
+def clipboard_payload(text: str, codec: str) -> bytes:
+    """What the platform program prints for `text`, in that row's own transport."""
+    return base64.b64encode(text.encode("utf-8")) if codec == "base64" else text.encode("utf-8")
+
+
+got = swap_run(
+    stub_runner({reader_program: (0, clipboard_payload("clip text", reader_codec))}),
+    verify_summary.read_clipboard,
+)
+check("read_clipboard asks this platform's own program and returns what it printed",
+      got == "clip text", repr(got))
+
+got = swap_run(
+    stub_runner({reader_program: (0, clipboard_payload(NON_ASCII, reader_codec))}),
+    verify_summary.read_clipboard,
+)
+check("...including the em-dash and CJK a summary written in another codepage carries",
+      got == NON_ASCII, repr(got))
+
+got = swap_run(stub_runner({reader_program: (1, b"")}), verify_summary.read_clipboard)
+check("a program that fails is an empty clipboard, never a pass over nothing", got == "", repr(got))
+
+got = swap_run(stub_runner({}), verify_summary.read_clipboard)
+check("no installed clipboard program reads as empty instead of crashing the check", got == "", repr(got))
+
+unreadable = b"not base64 at all" if reader_codec == "base64" else b"\xff\xfe broken"
+got = swap_run(stub_runner({reader_program: (0, unreadable)}), verify_summary.read_clipboard)
+check("bytes that are neither the transport nor UTF-8 read as empty, never as a crash mid-check",
+      got == "", repr(got))
+
+check("write_clipboard reports False when no program answered, so the caller can say so",
+      swap_run(stub_runner({}), lambda: verify_summary.write_clipboard("x")) is False, "reported a copy")
+
+check("...and a writer that exits non-zero is not a copy either",
+      swap_run(stub_runner({writer_program: (1, b"")}), lambda: verify_summary.write_clipboard("x"))
+      is False, "reported a copy")
+
+handed: list[bytes] = []
+
+
+def capture_stdin(command, **kwargs):
+    handed.append(kwargs.get("input", b""))
+    return subprocess.CompletedProcess(command, 0, b"", b"")
+
+
+wrote = swap_run(capture_stdin, lambda: verify_summary.write_clipboard(NON_ASCII))
+check("write_clipboard hands the text to the program's stdin",
+      wrote is True and len(handed) == 1, f"{wrote} {handed}")
+rebuilt = (
+    base64.b64decode(handed[0]).decode("utf-8")
+    if writer_codec == "base64"
+    else handed[0].decode("utf-8")
+)
+check("...as UTF-8 the far side can rebuild, so a non-ASCII addendum survives the copy",
+      rebuilt == NON_ASCII, repr(handed))
+check("...and the Windows row puts pure ASCII on the wire, so no codepage can touch it",
+      verify_summary.encode_clipboard(NON_ASCII, "base64").isascii(),
+      repr(verify_summary.encode_clipboard(NON_ASCII, "base64")))
+
+# The `/smol` loop without a file: the summary is read back out of the clipboard, and the addendum
+# goes back into it, so neither half needs a scratch file the next turn has to find.
+original_read = verify_summary.read_clipboard
+verify_summary.read_clipboard = lambda: (
+    "# Summary\n\nAdded Tools/late.py.\n\n## Session intent\n\n- verify the clipboard summary - KEPT\n\n"
+    "## Next step\n\n- edit Tools/late.py line 1\n"
+)
+try:
+    code, out, err = run_cli(tree, "--clipboard")
+finally:
+    verify_summary.read_clipboard = original_read
+check("--clipboard verifies the summary /smol left on the clipboard, with no file to name", code == 0, out + err)
+check("...and prints the clipboard as the source, so the verdict says what was judged",
+      "verify_summary: clipboard" in out, out)
+
+original_read = verify_summary.read_clipboard
+verify_summary.read_clipboard = lambda: "   \n"
+try:
+    code, _out, err = run_cli(tree, "--clipboard")
+finally:
+    verify_summary.read_clipboard = original_read
+check("an empty clipboard is exit 2, so a copy that never happened cannot read as a pass",
+      code == 2, str(code))
+check("...naming the clipboard as the source it could not read",
+      "no summary text from the clipboard" in err, err)
+
+# `--copy` with the one structural failure: intent has no pasteable line, so there is nothing to put
+# on the clipboard. The run must say that plainly instead of claiming every probe passed.
+structural = WORK / "structural.md"
+structural.write_text(
+    "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    encoding="utf-8",
+)
+code, out, err = run_cli(tree, "--summary", str(structural), "--copy")
+check("a miss with no pasteable line is exit 1, so the check cannot pass by copying nothing",
+      code == 1, out + err)
+check("...and `--copy` names the structural miss instead of claiming every probe passed",
+      "the miss is a missing section, not a lost line" in out
+      and "nothing to copy - every probe passed" not in out, out)
+
+# Two sources in one call would judge whichever the tool happened to read while the reader believed
+# the other was checked, so argparse refuses the pair instead of silently picking a winner.
+try:
+    with contextlib.redirect_stderr(io.StringIO()):
+        verify_summary.main(["--clipboard", "--summary", "x.md", "--root", str(tree)])
+    ambiguous = False
+except SystemExit as exit_code:
+    ambiguous = exit_code.code == 2
+check("--clipboard and --summary are refused together, so the checked source is never ambiguous",
+      ambiguous, str(ambiguous))
+
+# A CJK or em-dash bullet is ordinary summary text, so the report must carry it rather than die on
+# the console page: the detail names the dropped bullet verbatim, and the harness's StringIO stands
+# in for the redirected stdout where a cp1252 encode would have raised mid-report.
+cjk = repo("cjk", {
+    "HANDOFF.md": "# Handoff\n\n## Dead ends\n\n- guessing the 日本語 ledger - it failed\n",
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+for arguments in (["init", "-q"], ["add", "-A"],
+                  ["-c", "user.email=test@example.com", "-c", "user.name=test",
+                   "commit", "-m", "seed", "-q"]):
+    subprocess.run(["git", "-C", str(cjk), *arguments], capture_output=True, check=False)
+(WORK / "cjk.md").write_text(
+    "# Summary\n\nNothing.\n\n## Next step\n\n- edit Tools/x.py line 1\n", encoding="utf-8"
+)
+code, out, _err = run_cli(cjk, "--summary", str(WORK / "cjk.md"))
+check("a non-ASCII bullet is reported verbatim instead of crashing the check",
+      code == 1 and "日本語" in out, out)
+
+captured: list[str] = []
+
+
+def capture_copy(text: str) -> bool:
+    captured.append(text)
+    return True
+
+
+def with_writer(writer, body):
+    """Run `body` with `write_clipboard` replaced, restoring the real one afterwards."""
+    original = verify_summary.write_clipboard
+    verify_summary.write_clipboard = writer
+    try:
+        return body()
+    finally:
+        verify_summary.write_clipboard = original
+
+
+code, out, _err = with_writer(
+    capture_copy, lambda: run_cli(patched, "--summary", str(WORK / "dropped.md"), "--copy")
+)
+check("--copy puts the addendum on the clipboard, so the paste is one keystroke",
+      bool(captured) and "## Missing evidence addendum" in captured[0], str(captured[:1]))
+check("...and still exits 1, because the pasted summary is what has to be re-checked", code == 1, str(code))
+check("...telling the reader that the paste is the next step", "on the clipboard" in out, out)
+
+captured.clear()
+code, out, _err = with_writer(
+    capture_copy, lambda: run_cli(patched, "--summary", str(WORK / "kept.md"), "--copy")
+)
+check("a KEPT summary has nothing to copy, and says that instead of inventing a failure",
+      code == 0 and captured == [] and "nothing to copy" in out, out)
+
+code, out, _err = with_writer(
+    lambda _text: False,
+    lambda: run_cli(patched, "--summary", str(WORK / "dropped.md"), "--copy"),
+)
+check("a copy no program took says so and leaves the printed block as the by-hand fallback",
+      code == 1 and "no clipboard program answered" in out and "## Missing evidence addendum" in out,
+      out)
+
+code, out, _err = with_writer(
+    capture_copy, lambda: run_cli(patched, "--summary", str(WORK / "dropped.md"), "--json", "--copy")
+)
+check("--json --copy reports the copy, so a caller can tell a paste from a failure",
+      '"copied": true' in out, out)
+
 
 # The addendum is pasted back in and re-checked, so it has to be complete. A block cut at the
 # display cap reports the same miss forever, which teaches the reader the tool cannot be trusted -
@@ -341,7 +639,8 @@ for index in range(wide_count):
 
 wide_summary = WORK / "wide_dropped.md"
 wide_summary.write_text(
-    "# Summary\n\nNothing worth naming.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
+    "# Summary\n\nNothing worth naming.\n\n## Session intent\n\n- patch every dropped path - the re-check is KEPT\n\n"
+    "## Next step\n\n- edit Tools/late.py line 1\n",
     encoding="utf-8",
 )
 code, out, _err = run_cli(wide, "--summary", str(wide_summary), "--patch")
@@ -367,6 +666,102 @@ check("past its limit the addendum stops pretending one paste will fix the summa
 check("...and still shows the first lines, so the shape of the loss is visible",
       sum(1 for line in over if line.startswith("- evidence")) == verify_summary.ADDENDUM_LIMIT,
       "\n".join(over))
+
+# ------------------------------------------------------------------ the probe history
+# A named attendance record: the rates are only as good as the rows, so the cases below are the two
+# ways a history lies - a run recorded twice (which inflates the rate it exists to measure) and a
+# truncated line (which must cost one row, not the whole file).
+history_root = repo("history", {"reports/last_gate_summary.txt": "PASS\tCompile all scripts\n"})
+verdicts = [
+    {"probe": "intent", "status": "PASS", "missing": []},
+    {"probe": "recall", "status": "PASS", "missing": []},
+    {"probe": "artifact", "status": "FAIL", "missing": ["changed path not named: Tools/a.py"]},
+    {"probe": "continuation", "status": "PASS", "missing": []},
+    {"probe": "preservation", "status": "PASS", "missing": []},
+]
+verify_summary.record(history_root, "clipboard", verdicts, False)
+rows = verify_summary.read_history(history_root)
+check("a run is recorded as one readable row", len(rows) == 1 and rows[0]["passed"] is False, str(rows))
+check("...carrying each probe's verdict, so a rate can be computed later",
+      verify_summary.probe_status(rows[0], "artifact") == "FAIL", str(rows))
+check("...and the count of what went missing under the probe that lost it",
+      verify_summary._missing(rows[0]) == {"artifact": 1}, str(rows))
+check("the record writes the .gdignore guard, so the editor never imports the report dir",
+      (history_root / "reports" / ".gdignore").is_file(), "")
+
+kept_verdicts = [
+    {"probe": "intent", "status": "PASS", "missing": []},
+    {"probe": "recall", "status": "PASS", "missing": []},
+    {"probe": "artifact", "status": "PASS", "missing": []},
+    {"probe": "continuation", "status": "PASS", "missing": []},
+    {"probe": "preservation", "status": "PASS", "missing": []},
+]
+verify_summary.record(history_root, "clipboard", kept_verdicts, True)
+check("a second run appends rather than replacing, so a streak survives",
+      len(verify_summary.read_history(history_root)) == 2, "")
+
+truncated = repo("history-truncated", {"reports/summary_history.jsonl": ""})
+history_path = truncated / "reports" / "summary_history.jsonl"
+history_path.write_text(
+    '{"passed": true, "probes": {"recall": "PASS"}}\n{"passed": fal\n', encoding="utf-8"
+)
+survived = verify_summary.read_history(truncated)
+check("a line a killed run truncated costs one row, never the whole history", len(survived) == 1, str(survived))
+check("a tree with no history reads as an empty one rather than crashing",
+      verify_summary.read_history(repo("history-none", {"notes.md": "x\n"})) == [], "")
+
+check("a row that predates a probe reads `?`, so an old row cannot fake a pass",
+      verify_summary.probe_status({"probes": {"recall": "PASS"}}, "artifact") == "?", "")
+check("a row with no probes at all reads `?` too",
+      verify_summary.probe_status({"passed": True}, "recall") == "?", "")
+
+
+# `--stats` is the answer the check raises next: which probe this checkout keeps losing, and how
+# often. It is read from the history alone - no summary is judged - so it costs no row of its own.
+code, out, _err = run_cli(history_root, "--stats")
+check("--stats needs no summary and exits 0", code == 0, out)
+check("...reporting the run count and the split",
+      "2 run(s)" in out and "1 KEPT" in out and "1 REDO" in out, out)
+check("...naming the probe that actually failed, with its rate",
+      any(line.strip().startswith("artifact") and "1/2" in line for line in out.splitlines()), out)
+check("...and showing the recent streak with what each run dropped", "artifact 1" in out, out)
+
+empty_stats = repo("history-empty", {"reports/last_gate_summary.txt": "PASS\tCompile all scripts\n"})
+code, out, _err = run_cli(empty_stats, "--stats")
+check("--stats on a checkout that never ran the check says so instead of printing zeros",
+      code == 0 and "no run recorded yet" in out, out)
+
+# The failure rate is what decides where the keep-list gets tightened, so the majority rule is
+# pinned: a probe failing more often than not is named as the one to tune.
+mostly = repo("history-majority", {"notes.md": "x\n"})
+for index in range(3):
+    verify_summary.record(
+        mostly,
+        "clipboard",
+        [
+            {"probe": "intent", "status": "PASS", "missing": []},
+            {"probe": "recall", "status": "PASS", "missing": []},
+            {"probe": "artifact", "status": "FAIL" if index < 2 else "PASS", "missing": ["x"]},
+            {"probe": "continuation", "status": "PASS", "missing": []},
+            {"probe": "preservation", "status": "PASS", "missing": []},
+        ],
+        index >= 2,
+    )
+code, out, _err = run_cli(mostly, "--stats")
+check("the probe failing most runs is named as the one the keep-list must fix",
+      "tune the keep-list here" in out, out)
+check("...and a probe failing in the minority is not flagged", out.count("tune the keep-list here") == 1, out)
+
+# A re-check of the same summary must not become a second data point: it would count one lost
+# artifact twice and teach the rates something that never happened.
+quiet = git_repo("history-no-record", {"reports/last_gate_summary.txt": "PASS\tCompile all scripts\n"})
+(WORK / "quiet.md").write_text("# Summary\n\nnothing.\n", encoding="utf-8")
+run_cli(quiet, "--summary", str(WORK / "quiet.md"))
+check("a plain run records, so the rates come from the checks that actually happened",
+      len(verify_summary.read_history(quiet)) == 1, str(verify_summary.read_history(quiet)))
+run_cli(quiet, "--summary", str(WORK / "quiet.md"), "--no-record")
+check("--no-record judges the summary without adding a row",
+      len(verify_summary.read_history(quiet)) == 1, str(verify_summary.read_history(quiet)))
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

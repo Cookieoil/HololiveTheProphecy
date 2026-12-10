@@ -1,28 +1,31 @@
 #!/usr/bin/env python3
-"""Check a compaction summary against the repository, so its four probes are evidence not vibes.
+"""Check a compaction summary against the repository, so its five probes are evidence not vibes.
 
     pwsh -File Tools/session_context.ps1 -SmolPrompt > reports/keep.txt
     # ... paste /smol's summary into reports/last_summary.md ...
     python Tools/verify_summary.py --summary reports/last_summary.md
     python Tools/verify_summary.py --summary reports/last_summary.md --patch
+    python Tools/verify_summary.py --clipboard --copy
     Get-Content reports/last_summary.md | python Tools/verify_summary.py --json
+    python Tools/verify_summary.py --stats
 
-Why this exists: `.cline/workflows/compress.md` step 5 tells the agent to read four answers back
-out of the summary `/smol` wrote - Recall (does the exact failing gate or error survive), Artifact
-(is every file the working tree touched named, or did the summary keep only the `.gd` half),
-Continuation (is the next action a file plus an edit), and Preservation (does every **Decisions**
-and **Dead ends** bullet in `HANDOFF.md` survive). Those probes are done by eye in the turn
-*after* the transcript is gone, which is the one moment nothing is left to check against. The
-facts they compare to are already on disk - `reports/last_gate_summary.txt`, `git status` and
-`HANDOFF.md` - so the comparison is mechanical and belongs in a tool.
-
+Why this exists: `.cline/workflows/compress.md` step 5 tells the agent to read five answers back
+out of the summary `/smol` wrote - Intent (does it say what the session was for, or only what the
+files are), Recall (does the exact failing gate or error survive), Artifact (is every file the
+working tree touched named, or did the summary keep only the `.gd` half), Continuation (is the next
+action a file plus an edit), and Preservation (does every **Decisions** and **Dead ends** bullet in
+`HANDOFF.md` survive). Those probes are done by eye in the turn *after* the transcript is gone, which
+is the one moment nothing is left to check against. Four of them compare to facts already on disk -
+`reports/last_gate_summary.txt`, `git status` and `HANDOFF.md`; the intent probe is structural on
+purpose, because the goal lives in the transcript and only its presence can be judged, so the
+comparison is mechanical and belongs in a tool.
 The artifact probe is the one that matters most: a summary that keeps only the prose half of a
 change reads as complete, and the next session re-derives the half it lost. So a changed path
 counts as named only when its full repository path appears, or its bare file name appears and no
 other changed file shares that name (an ambiguous name is not evidence). Both matches are whole
 tokens, so a summary that mentions `MyCard.gd` has not named `Card.gd`.
 
-The preservation probe is Factory's fourth compression probe (a recorded decision and a ruled-out
+The preservation probe is Factory's fourth compression concern (a recorded decision and a ruled-out
 approach are the two facts a summary paraphrases away first, and the next turn then retries the
 dead end). It is deliberately lenient - a bullet counts as kept when any three-word window of its
 choice survives, so a summary may compress the wording but not drop the choice.
@@ -33,22 +36,61 @@ complete by construction - the pasted lines are the evidence the probe then look
 truncated block would re-report the same miss forever. Past 40 missing lines it says the summary
 lost too much to patch instead, because a block that long is the transcript again.
 
-Exit codes: 0 all four probes passed, 1 a probe failed, 2 no summary or no git answer.
+`--clipboard` / `--copy` close the same loop without a file, because `/smol` writes its summary
+into the conversation and not onto disk: `--clipboard` reads the summary back out of the OS
+clipboard, and `--copy` puts the addendum there so the paste into the summary is one keystroke
+rather than a drag over a block that a stray heading can truncate. PowerShell 7 is the Windows
+path this checkout runs; `pbpaste`/`pbcopy` cover macOS and wl-clipboard/xclip cover Linux, so the
+same command works in CI. The transport is always bytes, never console text: `pwsh`'s stdout and
+stdin are decoded and encoded with the machine's ANSI page (`cp1252` on an English Windows), which
+turns an em-dash into `-`, CJK into `?`, and raises outright on the write, so the Windows row moves
+the clipboard as base64 while the POSIX programs hand over raw UTF-8 bytes. When no program
+answers, `--copy` says so and leaves the printed block as the by-hand fallback - the check never
+passes because a copy silently did nothing.
+
+Exit codes: 0 all five probes passed, 1 a probe failed, 2 no summary or no git answer.
+
+`--stats` answers the next question the check raises: *which* probe is this checkout's summary
+losing, and how often. Every verdict run appends one line to `reports/summary_history.jsonl`
+(gitignored state, like every other `reports/` capture), and `--stats` reduces that history to a
+failure rate per probe plus the recent streak - so the `/smol` keep-list is tightened where the
+evidence actually goes missing instead of everywhere at once. A probe failing more than half the
+runs is named as the one to tune, because that is a keep-list problem and not a re-run problem.
+`--no-record` leaves a re-check of the same summary out of the history, and `--stats` never records:
+measuring the checker must not change what it measures.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import json
 import pathlib
 import re
 import subprocess
 import sys
+from datetime import datetime
 
 GATE_SUMMARY = pathlib.Path("reports") / "last_gate_summary.txt"
+# Every check appends one line here, so a probe that keeps failing is a count instead of a memory.
+# `reports/` is gitignored state: the history is about this checkout's summaries, not about the code.
+HISTORY = pathlib.Path("reports") / "summary_history.jsonl"
+# How many recent runs `--stats` shows beside the rates: enough to see a streak, not a transcript.
+RECENT = 5
 HANDOFF = pathlib.Path("HANDOFF.md")
 HEADING = re.compile(r"^(?P<hashes>#{1,6})\s*(?P<text>.+)$")
 NEXT_STEP = re.compile(r"^next(?:\s+(?:step|action)s?)?\b", re.IGNORECASE)
+# The section that frames every other one: what the session was started to reach. Factory's
+# compression research ranks it first among what a summary must preserve, because a note that keeps
+# every path but forgets the goal is a note the next turn resumes in the wrong direction.
+INTENT = re.compile(r"^session\s+intent\b", re.IGNORECASE)
+# The keep-list hands out a labelled blank, and the summary has to replace it. The test is for that
+# token shape, never for a bare `<`: a real intent may say `p95 < 16ms` or `Array<int>`, and asking
+# the character would reject the answer while accepting the blank.
+PLACEHOLDER = re.compile(r"<[^<>\n]{1,120}>")
+# A word wide enough to be an answer: "a" and a stray `-` are not, "ship" and "v2" are.
+INTENT_WORD = re.compile(r"[a-z0-9]{2,}", re.IGNORECASE)
 PATH_TOKEN = re.compile(
     r"[\w.\-]+(?:/[\w.\-]+)+\.\w+"  # a repository path, `Tools/preflight.ps1`
     r"|\b[\w\-]+\.(?:gd|tscn|py|ps1|md|json|gdshader|shader|toml|ya?ml|sql|ts)\b"
@@ -65,7 +107,7 @@ PRESERVED = ("Decisions", "Dead ends")
 # A bullet counts as kept when any window this wide survives: short enough that ordinary
 # compression still matches, long enough that "we decided things" does not.
 WINDOW = 3
-PROBES = ("recall", "artifact", "continuation", "preservation")
+PROBES = ("intent", "recall", "artifact", "continuation", "preservation")
 # A committed change can touch dozens of files; the console report has to stay a verdict, so the
 # printed list is capped and the count carries the rest. The cap is display-only: the `--patch`
 # addendum is pasted back into the summary, and a truncated addendum leaves a re-check that can
@@ -74,6 +116,87 @@ MISSING_SHOWN = 8
 # Past this, the summary lost far more than a line or two, and an addendum that long is a transcript
 # with a heading on it. The block then says so instead of pretending one paste will fix it.
 ADDENDUM_LIMIT = 40
+# The clipboard is where `/smol`'s summary actually lives - the conversation, not a file - so the
+# round trip is copy-out then check-in. One row per platform, because the program that answers is
+# the one difference between the Windows checkout, CI, and a laptop on macOS; the second field is
+# how that program's bytes are carried, and `base64` is the Windows row because `pwsh` pipes text
+# through the console codepage (an em-dash came back as `-`, CJK as `?`, and the write raised).
+# `Get-Clipboard -Raw` prints nothing for an empty clipboard and the writer exits non-zero on empty
+# stdin, so neither half can report a copy that holds no text.
+WINDOWS_READ = (
+    "$t = Get-Clipboard -Raw; if ($null -eq $t) { $t = '' };"
+    " [Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)))"
+)
+WINDOWS_WRITE = (
+    "$b = [Console]::In.ReadToEnd().Trim(); if (-not $b) { exit 1 };"
+    " Set-Clipboard -Value ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b)))"
+)
+CLIPBOARD_READERS = {
+    "win": ((["pwsh", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_READ], "base64"),),
+    "darwin": ((["pbpaste"], "utf-8"),),
+    "posix": (
+        (["wl-paste", "--no-newline"], "utf-8"),
+        (["xclip", "-selection", "clipboard", "-o"], "utf-8"),
+    ),
+}
+CLIPBOARD_WRITERS = {
+    "win": ((["pwsh", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_WRITE], "base64"),),
+    "darwin": ((["pbcopy"], "utf-8"),),
+    "posix": ((["wl-copy"], "utf-8"), (["xclip", "-selection", "clipboard"], "utf-8")),
+}
+
+
+def platform_key() -> str:
+    """The clipboard row this platform reads: Windows, macOS, or the POSIX pair."""
+    if sys.platform.startswith("win"):
+        return "win"
+    return "darwin" if sys.platform == "darwin" else "posix"
+
+
+def decode_clipboard(payload: bytes, codec: str) -> str:
+    """A reader's stdout as text: base64-unwrapped when the row says so, then UTF-8 either way.
+
+    `errors="replace"` rather than an exception: a clipboard holding bytes that are not UTF-8 is
+    an unreadable summary, which the probes then report, and never a crash mid-check.
+    """
+    if codec == "base64":
+        try:
+            payload = base64.b64decode(payload, validate=False)
+        except (binascii.Error, ValueError):
+            return ""
+    return payload.decode("utf-8", "replace")
+
+
+def encode_clipboard(text: str, codec: str) -> bytes:
+    """The bytes a writer's stdin takes for `text` - base64 on the console-codepage platform."""
+    raw = text.encode("utf-8")
+    return base64.b64encode(raw) if codec == "base64" else raw
+
+
+def read_clipboard() -> str:
+    """The clipboard text, or `""` when no program answered - which is the same as an empty one."""
+    for command, codec in CLIPBOARD_READERS[platform_key()]:
+        try:
+            result = subprocess.run(command, capture_output=True, check=False)
+        except OSError:
+            continue
+        if result.returncode == 0:
+            return decode_clipboard(result.stdout, codec)
+    return ""
+
+
+def write_clipboard(text: str) -> bool:
+    """True when a program took the text; False when none is installed, so the caller can say so."""
+    for command, codec in CLIPBOARD_WRITERS[platform_key()]:
+        try:
+            result = subprocess.run(
+                command, input=encode_clipboard(text, codec), capture_output=True, check=False
+            )
+        except OSError:
+            continue
+        if result.returncode == 0:
+            return True
+    return False
 
 
 def read_summary(source: str) -> str:
@@ -106,6 +229,13 @@ def read_gates(root: pathlib.Path) -> list[dict[str, str]]:
     return gates
 
 
+# `reports/` is generated state - gdUnit4 output, captures, this tool's own history - and it is
+# gitignored in a real checkout, so a summary that omits it loses nothing. Requiring it would make
+# the check fail on the row it just wrote (self-poisoning), and in a checkout whose `.gitignore`
+# predates a capture, on a file nobody is allowed to commit.
+GENERATED_PREFIX = "reports/"
+
+
 def parse_status(output: str) -> list[str]:
     """The paths a `git status --porcelain` listing names, forward-slashed, renames resolved."""
     paths: list[str] = []
@@ -128,6 +258,9 @@ def read_changed(root: pathlib.Path) -> list[str] | None:
     thousands of paths that are not this tree's work - and the probe would report them all as
     artifacts the summary must name. The toplevel is therefore checked first: only a root that
     *is* the repository gets an answer, and anything else is honestly unanswered.
+
+    Generated state (`reports/`) is dropped on the way out, so recording a run can never make the
+    next run demand that its own log be named.
     """
     toplevel = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
@@ -145,7 +278,13 @@ def read_changed(root: pathlib.Path) -> list[str] | None:
         text=True,
         check=False,
     )
-    return None if result.returncode != 0 else parse_status(result.stdout)
+    if result.returncode != 0:
+        return None
+    return [
+        path
+        for path in parse_status(result.stdout)
+        if not path.replace("\\", "/").startswith(GENERATED_PREFIX)
+    ]
 
 
 def read_handoff_sections(root: pathlib.Path) -> list[dict[str, str]]:
@@ -190,17 +329,60 @@ def flat(text: str) -> str:
     return " ".join(text.split())
 
 
-def probe_recall(gates: list[dict[str, str]], summary: str) -> tuple[bool, str, list[str]]:
-    """Every failing gate is named; a skipped one is noted and never required."""
+def latest_failure_logs(root: pathlib.Path, limit: int = 3) -> list[str]:
+    """Newest saved gate/test/command logs under `reports/`, repo-relative, for restorable compaction."""
+    candidates: list[tuple[float, str]] = []
+    for folder in ("gates", "test-logs", "cmd-logs"):
+        directory = root / "reports" / folder
+        if not directory.is_dir():
+            continue
+        for entry in directory.glob("*.log"):
+            if not entry.is_file():
+                continue
+            try:
+                mtime = entry.stat().st_mtime
+            except OSError:
+                continue
+            candidates.append((mtime, entry.relative_to(root).as_posix()))
+    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return [path for _, path in candidates[:limit]]
+
+
+def probe_recall(
+    gates: list[dict[str, str]],
+    summary: str,
+    logs: list[str] | None = None,
+) -> tuple[bool, str, list[str]]:
+    """Every failing gate is named; when logs exist, a restorable log path or error line survives."""
     failing = [gate for gate in gates if gate["status"] == "FAIL"]
     skipped = [gate for gate in gates if gate["status"] == "SKIP"]
     if not failing:
         return (True, f"no FAIL gate in the last sweep ({len(skipped)} SKIP, not required)", [])
     missing = [gate["gate"] for gate in failing if gate["gate"] not in summary]
-    detail = f"{len(failing) - len(missing)}/{len(failing)} FAIL gate(s) named"
+    missing_lines = [f"FAIL gate not named: {name}" for name in missing]
+
+    # Restorable compression: a long log may leave the window only when either the failing line's
+    # detail or the saved path survives, so the next turn can recover the exact traceback. Evaluated
+    # even when a gate name was dropped, so one `--patch` paste converges in a single round.
+    available_logs = [path.replace("\\", "/") for path in (logs or []) if path]
+    normalised_summary = summary.replace("\\", "/")
+    missing_log = ""
+    if available_logs:
+        has_log_pointer = any(names_token(normalised_summary, path) for path in available_logs)
+        has_error_detail = any(
+            gate.get("detail") and gate["detail"] in summary for gate in failing
+        )
+        if not has_log_pointer and not has_error_detail:
+            missing_log = available_logs[0]
+            missing_lines.append(f"restorable failure log not named: {missing_log}")
+
     if missing:
         detail = f"{len(missing)} FAIL gate(s) dropped: " + "; ".join(missing)
-    return (not missing, detail, [f"FAIL gate not named: {name}" for name in missing])
+    elif missing_log:
+        detail = f"FAIL gate named, but neither error line nor restorable log `{missing_log}` survived"
+    else:
+        detail = f"{len(failing)}/{len(failing)} FAIL gate(s) named"
+    return (not missing_lines, detail, missing_lines)
 
 
 def names_token(text: str, token: str) -> bool:
@@ -256,12 +438,12 @@ def probe_preservation(root: pathlib.Path, summary: str) -> tuple[bool, str, lis
     return (False, detail, listed)
 
 
-def next_step_body(summary: str) -> str | None:
-    """The text under a `Next`/`Next step`/`Next action` heading, up to the next heading anywhere."""
+def body_under(summary: str, matcher: re.Pattern[str]) -> str | None:
+    """The text under the first heading whose title matches `matcher`, up to the next heading."""
     lines = summary.splitlines()
     for index, line in enumerate(lines):
         heading = HEADING.match(line.strip())
-        if heading is None or NEXT_STEP.search(heading.group("text").strip()) is None:
+        if heading is None or matcher.search(heading.group("text").strip()) is None:
             continue
         body: list[str] = []
         for following in lines[index + 1 :]:
@@ -270,6 +452,44 @@ def next_step_body(summary: str) -> str | None:
             body.append(following)
         return "\n".join(body).strip()
     return None
+
+
+def next_step_body(summary: str) -> str | None:
+    """The text under a `Next`/`Next step`/`Next action` heading, up to the next heading anywhere."""
+    return body_under(summary, NEXT_STEP)
+
+
+def session_intent_body(summary: str) -> str | None:
+    """The text under a `## Session intent` heading, up to the next heading anywhere."""
+    return body_under(summary, INTENT)
+
+
+def probe_intent(summary: str) -> tuple[bool, str, list[str]]:
+    """The summary states what the session was for, in a filled `## Session intent` section.
+
+    A structural probe, and honest about it: the goal lives in the transcript, not on disk, so
+    nothing here can compare it to a recorded fact. What it does catch is the failure that matters -
+    the section dropped or left as the labelled blank the keep-list handed out - which is a summary
+    the next turn cannot orient itself from. The answer is accepted as a bullet or as prose, and a
+    `<` in it is content, not a blank. It reports no `missing` line on purpose: a lost heading is not
+    a bullet to paste back, so `--patch` correctly leaves the fix to the writer.
+    """
+    body = session_intent_body(summary)
+    if body is None:
+        return (
+            False,
+            "no `## Session intent` section, so the next turn cannot tell what the session was for",
+            [],
+        )
+    # Strip the blanks first, then look for a word left over: `- <the goal>` has none, while
+    # `- keep p95 < 16ms` and `- fix Array<int> coercion` have several.
+    if INTENT_WORD.search(PLACEHOLDER.sub(" ", body)):
+        return (True, "the session intent is stated", [])
+    if PLACEHOLDER.search(body):
+        return (False, "the Session intent section is the labelled blank, not an answer", [])
+    if not body.strip():
+        return (False, "the Session intent section is empty, so the goal was not recorded", [])
+    return (False, "the Session intent section carries no text, so the goal was not recorded", [])
 
 
 def probe_continuation(summary: str) -> tuple[bool, str, list[str]]:
@@ -320,17 +540,147 @@ def build_addendum(missing: list[str]) -> list[str]:
     ]
 
 
+def record(root: pathlib.Path, source: str, verdicts: list[dict[str, object]], passed: bool) -> None:
+    """Append this run to the history, so a probe that keeps failing is a count and not a memory.
+
+    Written best-effort: a check that could not write its own log must still print its verdict, so a
+    failure here is swallowed rather than turned into a red check over a summary that was fine.
+    """
+    try:
+        path = root / HISTORY
+        path.parent.mkdir(parents=True, exist_ok=True)
+        guard = path.parent / ".gdignore"
+        if not guard.is_file():
+            # `reports/` holds captures and logs, not project resources: unguarded, the editor
+            # imports every one of them on the next scan (`Tools/ReportsDir.gd` writes the same).
+            guard.write_text(
+                "# Written by Tools/verify_summary.py - generated reports, not project resources.\n",
+                encoding="utf-8",
+            )
+        row = {
+            "when": datetime.now().isoformat(timespec="seconds"),
+            "source": source[:80],
+            "passed": passed,
+            "probes": {str(verdict["probe"]): verdict["status"] for verdict in verdicts},
+            "missing": {
+                str(verdict["probe"]): len(verdict["missing"])  # type: ignore[arg-type]
+                for verdict in verdicts
+                if verdict["missing"]
+            },
+        }
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row) + "\n")
+    except OSError:
+        return
+
+
+def read_history(root: pathlib.Path) -> list[dict[str, object]]:
+    """Every recorded run, oldest first; a line a killed process truncated costs one row, not all."""
+    path = root / HISTORY
+    if not path.is_file():
+        return []
+    rows: list[dict[str, object]] = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def probe_status(row: dict[str, object], probe: str) -> str:
+    """What one recorded row said about one probe, or `?` when the row predates that probe."""
+    probes = row.get("probes")
+    if not isinstance(probes, dict):
+        return "?"
+    return str(probes.get(probe, "?"))
+
+
+def print_stats(rows: list[dict[str, object]]) -> None:
+    """The rates, the probe to tune, and the recent streak - the answer `--stats` exists to give.
+
+    The point is not a score: it is which of the five probes is failing *this checkout's* summaries,
+    so the `/smol` keep-list is tightened where it actually loses evidence instead of everywhere.
+    """
+    if not rows:
+        print("verify_summary --stats: no run recorded yet - the history starts at the next check.")
+        return
+    total = len(rows)
+    kept = sum(1 for row in rows if row.get("passed"))
+    print(f"verify_summary --stats: {total} run(s), {kept} KEPT, {total - kept} REDO")
+    for probe in PROBES:
+        failed = sum(1 for row in rows if probe_status(row, probe) == "FAIL")
+        rate = 100 * failed / total
+        # A probe failing more often than not is the one the keep-list should name first: that is a
+        # habit problem, not a bad summary, and the fix belongs in `-SmolPrompt`, not in re-runs.
+        note = "  <- tune the keep-list here" if failed * 2 > total else ""
+        print(f"  {probe:<13} failed {failed:>3}/{total}  {rate:>5.1f}% of runs{note}")
+    print("  recent (newest last):")
+    for row in rows[-RECENT:]:
+        verdict = "KEPT" if row.get("passed") else "REDO"
+        dropped = ", ".join(
+            f"{name} {count}" for name, count in sorted(_missing(row).items())
+        )
+        print(
+            f"    {str(row.get('when', '?')):<20} {verdict:<5} "
+            f"{str(row.get('source', '?'))[:32]:<32} {dropped or '-'}"
+        )
+
+
+def _missing(row: dict[str, object]) -> dict[str, int]:
+    """The missing-line counts a row recorded, as a fresh dict of ints (JSON gives `object`)."""
+    recorded = row.get("missing")
+    if not isinstance(recorded, dict):
+        return {}
+    return {str(name): int(count) for name, count in recorded.items() if isinstance(count, int)}
+
+
 def main(argv: list[str]) -> int:
+    # A CJK or em-dash bullet is ordinary summary text, and Windows encodes a redirected stdout
+    # with the ANSI page: without this the check dies on its own report instead of printing it.
+    # `getattr` because the test harness swaps in a StringIO, which has nothing to reconfigure.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
     parser = argparse.ArgumentParser(
         description="Verify a compaction summary against the gate ledger and the working tree.",
     )
-    parser.add_argument("--summary", default="-", help="the summary file, or `-` for stdin")
+    source_group = parser.add_mutually_exclusive_group()
+    # One source per run: a summary passed twice over (a file and a clipboard) would silently judge
+    # the clipboard while the reader believes the file was checked, so argparse refuses both.
+    source_group.add_argument("--summary", default="-", help="the summary file, or `-` for stdin")
+    source_group.add_argument(
+        "--clipboard",
+        action="store_true",
+        help="read the summary from the OS clipboard (where `/smol` and auto-compaction write it)",
+    )
     parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
     parser.add_argument("--json", action="store_true", help="machine-readable verdicts")
     parser.add_argument(
         "--patch",
         action="store_true",
         help="print the missing lines as one addendum block to paste into the summary",
+    )
+    parser.add_argument(
+        "--copy",
+        action="store_true",
+        help="put the addendum on the clipboard, so the paste into the summary is one keystroke",
+    )
+    parser.add_argument(
+        "--stats",
+        action="store_true",
+        help="report which of the five probes this checkout's summaries keep failing, and exit",
+    )
+    parser.add_argument(
+        "--no-record",
+        action="store_true",
+        help="do not append this run to reports/summary_history.jsonl (a re-check of the same summary)",
     )
     arguments = parser.parse_args(argv)
 
@@ -339,9 +689,15 @@ def main(argv: list[str]) -> int:
         if arguments.root
         else pathlib.Path(__file__).resolve().parent.parent
     )
-    summary = read_summary(arguments.summary)
+    # `--stats` answers from the history alone, so it needs no summary and judges none: running it
+    # should not cost a row either, or measuring the checker would change what it measures.
+    if arguments.stats:
+        print_stats(read_history(root))
+        return 0
+    summary = read_clipboard() if arguments.clipboard else read_summary(arguments.summary)
     if not summary.strip():
-        print(f"verify_summary.py: no summary text from `{arguments.summary}`.", file=sys.stderr)
+        source = "the clipboard" if arguments.clipboard else f"`{arguments.summary}`"
+        print(f"verify_summary.py: no summary text from {source}.", file=sys.stderr)
         return 2
 
     changed = read_changed(root)
@@ -351,7 +707,8 @@ def main(argv: list[str]) -> int:
 
     text = flat(summary)
     results = {
-        "recall": probe_recall(read_gates(root), text),
+        "intent": probe_intent(summary),
+        "recall": probe_recall(read_gates(root), text, logs=latest_failure_logs(root)),
         "artifact": probe_artifact(changed, text),
         "continuation": probe_continuation(summary),
         "preservation": probe_preservation(root, summary),
@@ -366,19 +723,31 @@ def main(argv: list[str]) -> int:
         for name in PROBES
     ]
     passed = all(results[name][0] for name in PROBES)
-    addendum = build_addendum([line for name in PROBES for line in results[name][2]]) if arguments.patch else []
+    addendum = (
+        build_addendum([line for name in PROBES for line in results[name][2]])
+        if arguments.patch or arguments.copy
+        else []
+    )
+    # `None` means there was nothing to copy: a KEPT summary needs no paste, and reporting that as
+    # a failed copy would train the reader to ignore the one message that matters.
+    copied: bool | None = None
+    if arguments.copy:
+        copied = write_clipboard("\n".join(addendum) + "\n") if addendum else None
+    source = "clipboard" if arguments.clipboard else arguments.summary
 
     if arguments.json:
         payload: dict[str, object] = {
-            "summary": arguments.summary,
+            "summary": source,
             "passed": passed,
             "probes": verdicts,
         }
-        if arguments.patch:
+        if arguments.patch or arguments.copy:
             payload["addendum"] = addendum
+        if arguments.copy:
+            payload["copied"] = copied
         print(json.dumps(payload, indent=2))
     else:
-        print(f"verify_summary: {arguments.summary} ({len(summary)} chars)")
+        print(f"verify_summary: {source} ({len(summary)} chars)")
         for verdict in verdicts:
             print(f"{verdict['status']:<4} {verdict['probe']:<13} {verdict['detail']}")
             # The console stays a verdict; `--patch` is what carries the complete list.
@@ -397,7 +766,19 @@ def main(argv: list[str]) -> int:
                 # KEPT without a second `/smol` over a transcript that is already gone.
                 for line in addendum:
                     print(line)
+        if arguments.copy and addendum and copied:
+            print("COPY: the addendum is on the clipboard - paste it into the summary, then re-run this check.")
+        elif arguments.copy and addendum:
+            print("COPY: no clipboard program answered - paste the block above by hand, it is complete.")
+        elif arguments.copy and passed:
+            print("COPY: nothing to copy - every probe passed, so the summary is already complete.")
+        elif arguments.copy:
+            print("COPY: nothing to paste - the miss is a missing section, not a lost line; write it in and re-run.")
 
+    # Recorded last, so a run that never reached a verdict leaves no row: the history is about the
+    # probe rates, and a crash is not a REDO.
+    if not arguments.no_record:
+        record(root, source, verdicts, passed)
     return 0 if passed else 1
 
 

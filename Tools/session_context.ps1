@@ -21,8 +21,8 @@
 # the working tree changed, the artifact trail of every file it created, modified or
 # deleted, and the open checklist boxes) land on disk before the summary
 # replaces the transcript, so the note is current even when nobody ran /checkpoint in
-# time. It is the deterministic stand-in for a Cline PreCompact hook, which the VS Code
-# extension does not run (`.agents/adr/0007-session-state-is-a-tool-not-a-hook.md`).
+# time. It is the deterministic stand-in for a Cline PreCompact hook, which ADR 0007 keeps
+# out of this Windows checkout (`.agents/adr/0007-session-state-is-a-tool-not-a-hook.md`).
 # Only the block between the two snapshot markers is rewritten; every hand-written
 # line is carried through untouched, because that is the half no tool can reconstruct.
 # It also records a baseline (`reports/snapshot_state.txt`: commit, tree fingerprint,
@@ -42,10 +42,14 @@
 #
 # -SmolPrompt prints the instruction to paste into Cline's /smol when it asks what to keep: the
 # deterministic facts inlined (branch, gate counts plus only the failing lines, the working set,
-# the artifact trail, the open box, the note sections already carrying bullets) and the keep
-# rules stated once, so a summary cannot promote a FAIL or an
-# unchecked `- [ ]` line to done. -ForCompaction is the anchor to *read*; this is the text to
-# *send*, which is why it is a separate mode rather than one more line in that report.
+# the artifact trail, the open box, the note sections already carrying bullets) and a fixed section
+# skeleton to answer in (`## Session intent`, `## State`, `## Next step`, `## Verified`, `## Dead
+# ends`, `## Decisions`, `## Open questions`), so a summary cannot promote a FAIL, drop a file it
+# was never asked about, or narrate instead of naming the next edit. `## Session intent` leads the
+# skeleton because Factory's compression research puts intent first among the things a summary must
+# preserve: a note that keeps every path but forgets what the session was for is a note the next
+# turn resumes in the wrong direction. -ForCompaction is the anchor to *read*; this is the text
+# to *send*, which is why it is a separate mode rather than one more line in that report.
 #
 # -DeadEnd "<approach> - <why it failed>", -Decision "<choice> - <why>" and -Verify
 # "<command> - <what it proved>" append one bullet to the matching handoff section instead of
@@ -56,11 +60,29 @@
 # nothing. A section is found by its short name, so a hand-written `## Verified` and the seeded
 # `## Verified (ran and passed)` are one section.
 #
+# -Intent "<the one-line goal>" records what the session exists to reach, once, in
+# `reports/session_intent.txt` (gitignored, tool-owned, rewritten rather than appended so a second
+# goal replaces the first). Every later -Resume, -ForCompaction, -SmolPrompt and -Snapshot states
+# it, because the goal is the first thing a compaction drops and the one field a note full of
+# correct paths cannot recover: Factory's compression benchmark ranks intent above the rest.
+#
 # -Resume prints a boot card instead of the full ledger: the branch at its commit, the gate
 # verdicts with only the failing lines, the next open checklist box with the Check command that
-# closes it, the note's Next step, and how many dead ends are recorded - about six lines. It is
+# closes it, the note's Next step, and how many dead ends are recorded - about six lines, plus a
+# line only when something has already repeated (a dead end archived twice in
+# `reports/session_lessons.jsonl`, or a summary probe that keeps failing in
+# `reports/summary_history.jsonl`), so the rule gets built instead of the lesson re-learned. It is
 # what a resumed (or just-compacted) session reads first, so re-orienting costs a screen rather
 # than a file sweep, and the full ledger stays one command away when the card raises a question.
+#
+# -Reanchor prints the continuation card to paste immediately *after* `/smol` has replaced the
+# transcript: the recorded goal, the branch at its commit, the gate verdicts, the next open box with
+# the Check that closes it, the note's Next step, the dead ends still on the list, and the
+# do-not-re-read trail. It is deliberately not `-Resume`: that card is the six-line first screen of a
+# fresh turn, while this one is pasted into a conversation that has already read the note - and the
+# read trail exists only here, because a summary keeps the files the tree *changed* and drops the ones
+# the turn *read*. `-SmolPrompt` is what the summary is asked to keep; this is what the turn resuming
+# from it acts on, which is why the two are separate modes.
 #
 # -Quiet drops the success line of a write mode, so Tools/preflight.ps1, Tools/quick_check.ps1
 # and Tools/run_test.ps1 can refresh the note as a side effect of a run without adding a line
@@ -69,12 +91,14 @@
 # Usage:
 #   pwsh -File Tools/session_context.ps1
 #   pwsh -File Tools/session_context.ps1 -Resume
+#   pwsh -File Tools/session_context.ps1 -Reanchor
 #   pwsh -File Tools/session_context.ps1 -ForCompaction
 #   pwsh -File Tools/session_context.ps1 -SmolPrompt
 #   pwsh -File Tools/session_context.ps1 -Snapshot
 #   pwsh -File Tools/session_context.ps1 -Verify "pwsh -File Tools/preflight.ps1 - all gates green"
 #   pwsh -File Tools/session_context.ps1 -DeadEnd "guessing the ledger format - it is tab separated"
-#   pwsh -File Tools/session_context.ps1 -Decision "a tool, not a hook - the extension runs no hooks"
+#   pwsh -File Tools/session_context.ps1 -Decision "a tool, not a hook - the hook path is unproven on Windows"
+#   pwsh -File Tools/session_context.ps1 -Intent "ship the suffix rename - done when preflight is green"
 #   pwsh -File Tools/session_context.ps1 -Snapshot -Quiet
 #
 # An entry is taken literally. Backticks cannot be used to mark a command, because PowerShell
@@ -84,13 +108,15 @@
 # when the call is refused (two modes in one call, or an entry that is empty once trimmed).
 param(
     [switch]$Resume,
+    [switch]$Reanchor,
     [switch]$ForCompaction,
     [switch]$SmolPrompt,
     [switch]$Snapshot,
     [switch]$Quiet,
     [string]$DeadEnd = '',
     [string]$Decision = '',
-    [string]$Verify = ''
+    [string]$Verify = '',
+    [string]$Intent = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -403,6 +429,117 @@ function Format-SnapshotDelta($Delta, [int]$Cap = 4) {
     return $lines
 }
 
+# Two files under reports/ record the friction this checkout keeps paying: `session_lessons.jsonl`
+# (the dead ends and decisions archived from past notes) and `summary_history.jsonl` (one row per
+# compaction-summary check). Reading them in the boot card turns "this keeps going wrong" into a
+# count on the first turn, so a repeat becomes a rule to build instead of a memory to keep
+# (`.agents/skills/retro.md`). Only dead ends are counted there: a decision recorded twice is a
+# convention being followed, and printing it as a repeat would teach the reader to skip the line.
+# Both are gitignored state: a missing or unreadable file is silence.
+function Read-JsonLines([string]$Path) {
+    $rows = @()
+    if (-not (Test-Path -LiteralPath $Path)) { return $rows }
+    foreach ($line in (Get-Content -LiteralPath $Path)) {
+        if ($line.Trim().Length -eq 0) { continue }
+        try { $rows += ($line | ConvertFrom-Json) }
+        catch { continue }
+    }
+    return $rows
+}
+
+# The one or two lines a resumed session should see: an approach that has already failed twice, and a
+# summary probe that keeps failing. Empty when nothing repeats, because a card that always prints an
+# "all clear" line is a line the reader learns to skip.
+function Get-FrictionLines([string]$Root) {
+    $lines = @()
+    $counts = @{}
+    foreach ($row in @(Read-JsonLines (Join-Path $Root 'reports/session_lessons.jsonl'))) {
+        # The store holds decisions beside the dead ends, and a decision recorded twice is a
+        # convention being followed - only a dead end is an approach that already failed.
+        $section = ([string]$row.section).Trim().ToLowerInvariant()
+        if ($section -and $section -ne 'dead_ends') { continue }
+        $text = ([string]$row.text).Trim()
+        if (-not $text) { continue }
+        # The approach is the text before the reason, so the same mistake with a new excuse is one
+        # count - the rule this line asks for is about the approach, not about the wording.
+        $head = ([regex]::Split($text, '\s+[-\u2014]\s+', 2))[0].Trim().ToLowerInvariant()
+        if (-not $head) { continue }
+        if (-not $counts.ContainsKey($head)) { $counts[$head] = 0 }
+        $counts[$head] = $counts[$head] + 1
+    }
+    $repeats = @($counts.Keys | Where-Object { $counts[$_] -gt 1 } | Sort-Object)
+    if ($repeats.Count -gt 0) {
+        $named = @($repeats | Select-Object -First 2) -join '; '
+        $lines += ('repeat: ' + $repeats.Count + ' approach(es) already failed twice (' + $named + ') - build the rule, do not re-learn it: python Tools/session_lessons.py --report')
+    }
+
+    $probeFails = @{}
+    $rows = @(Read-JsonLines (Join-Path $Root 'reports/summary_history.jsonl'))
+    foreach ($row in $rows) {
+        $probes = $row.probes
+        if ($null -eq $probes) { continue }
+        foreach ($name in @('recall', 'artifact', 'continuation', 'preservation')) {
+            if ([string]$probes.$name -ne 'FAIL') { continue }
+            if (-not $probeFails.ContainsKey($name)) { $probeFails[$name] = 0 }
+            $probeFails[$name] = $probeFails[$name] + 1
+        }
+    }
+    $worst = @($probeFails.Keys | Where-Object { $probeFails[$_] -gt 1 } | Sort-Object)
+    if ($worst.Count -gt 0) {
+        $named = @($worst | ForEach-Object { $_ + ' ' + $probeFails[$_] + 'x' }) -join ', '
+        $lines += ('probes: ' + $named + ' of ' + $rows.Count + ' summary check(s) failed - tighten the keep-list: python Tools/verify_summary.py --stats')
+    }
+    return $lines
+}
+
+# The verification-gated task list (`Tools/task_progress.py` reads/writes `reports/task_progress.json`):
+# one line naming how many tasks are proven done and the next one with the command that closes it.
+# Empty when the file is absent or holds no task, so a session that never used the tool prints exactly
+# what it did before - the line appears only when there is something to carry. This is the "done means
+# a passing command" list from Anthropic's harness post, read straight from the file the tool owns, so
+# a summary anchored to this line cannot promote a task the run never proved.
+function Get-TaskProgress([string]$Root) {
+    $path = Join-Path $Root 'reports/task_progress.json'
+    if (-not (Test-Path -LiteralPath $path)) { return '' }
+    $state = $null
+    try { $state = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json } catch { return '' }
+    if ($null -eq $state -or $null -eq $state.items) { return '' }
+    $items = @($state.items | Where-Object { $null -ne $_.id })
+    if ($items.Count -eq 0) { return '' }
+    $done = @($items | Where-Object { $_.passes -eq $true }).Count
+    if ($done -eq $items.Count) {
+        return ('tasks: ' + $done + '/' + $items.Count + ' met - re-run each Check before calling it done')
+    }
+    $pending = @($items | Where-Object { $_.passes -ne $true })[0]
+    $line = 'tasks: ' + $done + '/' + $items.Count + ' met, next: ' + ([string]$pending.description).Trim()
+    if ($pending.check) { $line = $line + ' (Check: ' + ([string]$pending.check).Trim() + ')' }
+    return $line
+}
+
+# The session's one-line goal (`-Intent`), kept beside the snapshot baseline under `reports/`:
+# gitignored, tool-owned, rewritten rather than appended. Empty when the session never recorded one,
+# so every mode that carries it reads exactly as it did before - the line appears only when there is
+# a goal to state.
+function Read-SessionIntent([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return '' }
+    $lines = @(Get-Content -LiteralPath $Path -ErrorAction SilentlyContinue)
+    if ($lines.Count -eq 0) { return '' }
+    return ([string]$lines[0]).Trim()
+}
+
+# The declarations `Tools/repo_mcp.py` has already opened this session, from its own trail
+# (`reports/session_reads.txt`, one line each, newest last). A compaction keeps the files the tree
+# *changed* and drops the ones the turn *read*, so naming them is what stops the next turn spending
+# its window on a file the transcript already covered. Capped, and silent when nothing was read.
+function Get-ReadTrail([string]$Root, [int]$Cap = 8) {
+    $path = Join-Path $Root 'reports/session_reads.txt'
+    if (-not (Test-Path -LiteralPath $path)) { return @() }
+    $lines = @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue |
+        Where-Object { $_.Trim().Length -gt 0 })
+    if ($lines.Count -eq 0) { return @() }
+    return @($lines | Select-Object -Last $Cap | ForEach-Object { $_.Trim() })
+}
+
 # The single "what was in progress" list both modes print: the changed declarations with the
 # line range the index gives them, then any file the diff touched without moving one. Shared
 # so the note and the compaction anchor can never disagree about the working set.
@@ -586,6 +723,9 @@ $planPath = Join-Path $root 'PLAN.md'
 # compaction in one long session be told only what is new. Both are read by name in three modes.
 $gateSummaryPath = Join-Path $root 'reports/last_gate_summary.txt'
 $snapshotStatePath = Join-Path $root 'reports/snapshot_state.txt'
+# The goal `-Intent` records, beside the baseline and gitignored with it: read by every mode that
+# carries it, written only by the one mode that sets it.
+$intentPath = Join-Path $root 'reports/session_intent.txt'
 
 # -DeadEnd / -Decision / -Verify: one structured bullet into the note, so the facts a compaction
 # destroys first are on disk in the turn that learned them instead of at a checkpoint that may
@@ -596,11 +736,34 @@ $snapshotStatePath = Join-Path $root 'reports/snapshot_state.txt'
 $verifyGiven = $PSBoundParameters.ContainsKey('Verify')
 $deadEndGiven = $PSBoundParameters.ContainsKey('DeadEnd')
 $decisionGiven = $PSBoundParameters.ContainsKey('Decision')
-if ($verifyGiven -or $deadEndGiven -or $decisionGiven) {
-    $writers = @(@($verifyGiven, $deadEndGiven, $decisionGiven) | Where-Object { $_ }).Count
-    if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $Resume -or $writers -gt 1) {
-        Write-Output 'session_context.ps1: -DeadEnd, -Decision and -Verify write different sections; -Resume/-Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
+$intentGiven = $PSBoundParameters.ContainsKey('Intent')
+if ($verifyGiven -or $deadEndGiven -or $decisionGiven -or $intentGiven) {
+    $writers = @(@($verifyGiven, $deadEndGiven, $decisionGiven, $intentGiven) | Where-Object { $_ }).Count
+    if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $Resume -or $Reanchor -or $writers -gt 1) {
+        Write-Output 'session_context.ps1: -Intent, -DeadEnd, -Decision and -Verify write different state; -Resume/-Reanchor/-Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
         exit 1
+    }
+    # The goal is state, not a bullet: a second -Intent replaces the first, because two goals in one
+    # session is exactly the drift the line exists to prevent, and a replaced goal is not a retry.
+    if ($intentGiven) {
+        # Every line break and run of whitespace folds into one space: the file is one line by
+        # contract (`Read-SessionIntent` reads `$lines[0]`), so a multi-line goal would be written
+        # whole and read back truncated to its first line.
+        $goal = ($Intent -replace '\s+', ' ').Trim()
+        if ($goal.Length -eq 0) {
+            Write-Output 'session_context.ps1: -Intent needs the one-line goal this session serves.'
+            exit 1
+        }
+        $parent = Split-Path -Parent $intentPath
+        if ($parent -and -not (Test-Path -LiteralPath $parent)) {
+            New-Item -ItemType Directory -Path $parent -Force | Out-Null
+        }
+        Set-Content -LiteralPath $intentPath -Encoding utf8 -Value $goal
+        if (-not $Quiet) {
+            Write-Output ('intent: ' + $goal)
+            Write-Output ('  ' + $intentPath)
+        }
+        exit 0
     }
     $target = 'Dead ends'
     $entry = $DeadEnd
@@ -626,9 +789,9 @@ if ($verifyGiven -or $deadEndGiven -or $decisionGiven) {
 # The read modes are exclusive for the same reason the write ones are: a call that both prints the
 # compaction anchor and refreshes the note is ambiguous about which one the caller wanted, and the
 # two outputs are read differently (one is evidence, one is an instruction to send).
-$readModes = @(@($Snapshot, $ForCompaction, $SmolPrompt, $Resume) | Where-Object { $_ }).Count
+$readModes = @(@($Snapshot, $ForCompaction, $SmolPrompt, $Resume, $Reanchor) | Where-Object { $_ }).Count
 if ($readModes -gt 1) {
-    Write-Output 'session_context.ps1: -Resume, -Snapshot, -ForCompaction and -SmolPrompt are separate modes. Run one at a time.'
+    Write-Output 'session_context.ps1: -Resume, -Reanchor, -Snapshot, -ForCompaction and -SmolPrompt are separate modes. Run one at a time.'
     exit 1
 }
 
@@ -644,6 +807,11 @@ if ($Resume) {
     if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
     $tree = Format-Tree $git
     Write-Output ('branch: ' + $place + ' (tree: ' + $tree + ')')
+
+    # The goal first when one was recorded: a resumed session that reads six correct facts but not
+    # what it is for still works in the wrong direction.
+    $intent = Read-SessionIntent $intentPath
+    if ($intent) { Write-Output ('intent: ' + $intent) }
 
     $verdicts = Get-GateVerdicts ($gateSummaryPath)
     if ($verdicts.Count -eq 0) {
@@ -673,6 +841,11 @@ if ($Resume) {
         Write-Output ('open:   ' + $checklist.Done + '/' + $checklist.Total + ' met; next: ' + $checklist.Open[0])
     }
 
+    # The verification-gated task list, when the session kept one: the count and the next task whose
+    # check command is what closes it, printed beside the checklist because neither is the other.
+    $taskLine = Get-TaskProgress $root
+    if ($taskLine) { Write-Output ('work:   ' + $taskLine) }
+
     # The note's own next step is the one fact the derived block cannot reconstruct: the file plus
     # the edit. Only a filled bullet counts - the seed's `<...>` placeholder names no edit.
     $next = ''
@@ -689,14 +862,23 @@ if ($Resume) {
     if ($deadEnds.Count -gt 0) {
         Write-Output ('avoid:  ' + $deadEnds.Count + ' dead end(s) recorded - see ## Dead ends in HANDOFF.md')
     }
+
+    # The friction that has already repeated: a dead end archived twice is a rule nobody wrote, and a
+    # summary probe that keeps failing is a keep-list problem rather than a re-run problem. Silent
+    # when nothing repeats, so the card stays six lines on a healthy checkout.
+    foreach ($line in @(Get-FrictionLines $root)) { Write-Output $line }
+
     Write-Output 'full:   pwsh -File Tools/session_context.ps1 (the whole ledger)'
     exit 0
 }
 
 # -SmolPrompt: the text to paste into Cline's /smol when it asks what to keep. -ForCompaction
 # prints the evidence to read; this prints the instruction to send, with the deterministic facts
-# already inlined so the summary cannot restate a FAIL as done or promote an unchecked box. It is
-# deliberately one screen of plain lines and no `===` headings: the block is copied verbatim.
+# already inlined so the summary cannot restate a FAIL as done or promote an unchecked box. It asks
+# for a fixed set of `##` sections rather than a free-form note, because a summary that blends prose
+# with evidence is the one that loses a command, a file or a reason it was not asked to name
+# (`Tools/verify_summary.py` then probes the four fields that matter). No `===` headings: the block
+# is copied verbatim, so a heading that is not part of the requested note would land in the summary.
 if ($SmolPrompt) {
     $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
     $place = ([string]$branch).Trim()
@@ -720,10 +902,26 @@ if ($SmolPrompt) {
         if ($checklist.Open.Count -gt 0) { $boxLine = $boxLine + '; next unchecked: ' + $checklist.Open[0] }
     }
 
-    # One trailing sentence per fact, so the pasted block reads as an instruction rather than as a
-    # second transcript. The working set is capped exactly as the anchor caps it.
-    Write-Output 'Summarise this session as a note the next turn resumes from. Keep only the following,'
-    Write-Output 'in this order, and copy a command, a path or a line range verbatim - never paraphrase one:'
+    # One section per fact, in the order a resumed session reads it: what the session is for, then
+    # the state it can verify, then the one action, then the four sections a compaction paraphrases
+    # away first. Only `State` is filled here - the rest are labelled blanks the summary has to fill,
+    # and a blank the checker then probes is caught rather than read as "nothing happened".
+    Write-Output 'Summarise this session as a note the next turn resumes from. Answer with exactly these'
+    Write-Output 'sections, in this order, and copy a command, a path or a line range verbatim - never'
+    Write-Output 'paraphrase one:'
+    Write-Output ''
+    Write-Output '## Session intent'
+    $intent = Read-SessionIntent $intentPath
+    if ($intent) {
+        # A goal the session recorded replaces the blank: `verify_summary.py` rejects a section left
+        # as the labelled placeholder, and a recorded goal is the answer, not a blank.
+        Write-Output ('- ' + $intent)
+    }
+    else {
+        Write-Output '- <the goal this session serves> - <what "done" looks like>'
+    }
+    Write-Output ''
+    Write-Output '## State'
     Write-Output ('- Branch / commit: ' + $place + ' (tree: ' + $tree + ')')
     Write-Output ('- Gates: ' + $gateLine)
     $workingSet = Get-WorkingSet $git $root
@@ -743,6 +941,10 @@ if ($SmolPrompt) {
         Write-Output ('- Files touched (created/modified/deleted): ' + $trail.Created.Count + '/' + $trail.Modified.Count + '/' + $trail.Deleted.Count + ': ' + $names + $more)
     }
     Write-Output ('- Checklist: ' + $boxLine)
+    # The gated task list, when the session kept one: a task reaches `passes` only by running its
+    # check to exit 0, so the summary carries the proof rather than a box someone crossed.
+    $taskLine = Get-TaskProgress $root
+    if ($taskLine) { Write-Output ('- ' + $taskLine) }
 
     # The one line a second compaction needs and a first one does not: what moved since the note
     # was last refreshed, so the summary is anchored to the delta instead of re-narrating settled
@@ -764,12 +966,104 @@ if ($SmolPrompt) {
     if ($recorded.Count -gt 0) {
         Write-Output ('- Already recorded (carry these verbatim): ' + ($recorded -join ', '))
     }
-    Write-Output '- Keep these sections word for word when the note has them: Verified (the exact command'
-    Write-Output '  that passed), Decisions (each choice with its one-line reason), Next step (one file'
-    Write-Output '  plus one edit), Dead ends (why each failed - do not retry them), Open questions.'
-    Write-Output 'Drop everything else: gate logs, tool output, files opened and never touched, the narration.'
-    Write-Output 'Never mark anything done without a passing command behind it, and never promote an'
-    Write-Output 'unchecked `- [ ]` line to met.'
+
+    # What this session has already opened, from the server's own trail: a compaction keeps the files
+    # the tree changed and drops the ones the turn read, so naming them is what stops the next turn
+    # re-reading a file the transcript already covered.
+    $reads = @(Get-ReadTrail $root)
+    if ($reads.Count -gt 0) {
+        Write-Output ('- Already opened (do not re-read): ' + ($reads -join '; '))
+    }
+
+    # The skeleton itself: a heading plus one labelled blank per fact, so the answer has a fixed
+    # shape. `Tools/verify_summary.py` probes exactly these fields on the way out.
+    Write-Output ''
+    Write-Output '## Next step'
+    Write-Output '- <file>: <the one edit that comes next>'
+    Write-Output ''
+    Write-Output '## Verified'
+    Write-Output '- <the exact command that passed> - <what it proved>'
+    Write-Output ''
+    Write-Output '## Dead ends (do not retry)'
+    Write-Output '- <approach that failed> - <why it failed>'
+    Write-Output ''
+    Write-Output '## Decisions'
+    Write-Output '- <choice you made> - <why, in one line>'
+    Write-Output ''
+    Write-Output '## Open questions'
+    Write-Output '- <what a reviewer must decide, or what you assumed>'
+    Write-Output ''
+    Write-Output 'Fill every section from this session; drop gate logs, tool output, files opened and'
+    Write-Output 'never touched, the narration. Never mark anything done without a passing command behind it.'
+    Write-Output 'Never promote an unchecked `- [ ]` line to met.'
+    exit 0
+}
+
+# -Reanchor: the continuation card pasted right after `/smol` replaced the transcript. `-SmolPrompt`
+# is what the summary is *asked* to keep; this is what the turn resuming from it *acts on*, and the
+# difference is the read trail - a summary keeps the files the tree changed and drops the ones the turn
+# read, so those names only exist here. It is not `-Resume`, whose six lines are a fresh turn's first
+# screen: this card is pasted into a conversation that has already read the note, so it says what to
+# open next and what not to open again.
+if ($Reanchor) {
+    $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
+    $place = ([string]$branch).Trim()
+    if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
+    Write-Output 'anchor: the transcript above is a summary - resume from the lines below, not from it'
+
+    $intent = Read-SessionIntent $intentPath
+    if ($intent) { Write-Output ('intent: ' + $intent) }
+    Write-Output ('state:  ' + $place + ' (tree: ' + (Format-Tree $git) + ')')
+
+    $verdicts = Get-GateVerdicts ($gateSummaryPath)
+    if ($verdicts.Count -eq 0) {
+        Write-Output 'gates:  none recorded - run `pwsh -File Tools/preflight.ps1 -Summary` before trusting a green claim'
+    }
+    else {
+        $pass = @($verdicts | Where-Object { $_.Status -eq 'PASS' }).Count
+        $fail = @($verdicts | Where-Object { $_.Status -eq 'FAIL' }).Count
+        $skip = @($verdicts | Where-Object { $_.Status -eq 'SKIP' }).Count
+        $gateLine = 'gates:  ' + $pass + ' PASS, ' + $fail + ' FAIL, ' + $skip + ' SKIP'
+        foreach ($verdict in @($verdicts | Where-Object { $_.Status -eq 'FAIL' } | Select-Object -First 2)) {
+            $gateLine = $gateLine + ' - FAIL ' + $verdict.Name + ' - ' + $verdict.Detail
+        }
+        Write-Output $gateLine
+    }
+
+    $checklist = Get-Checklist @($planPath, $handoffPath)
+    if ($checklist.Total -eq 0) {
+        Write-Output 'open:   no checklist in PLAN.md or HANDOFF.md'
+    }
+    elseif ($checklist.Open.Count -eq 0) {
+        Write-Output ('open:   ' + $checklist.Done + '/' + $checklist.Total + ' met; re-run each Check before calling it done')
+    }
+    else {
+        Write-Output ('open:   ' + $checklist.Done + '/' + $checklist.Total + ' met; next: ' + $checklist.Open[0])
+    }
+
+    $taskLine = Get-TaskProgress $root
+    if ($taskLine) { Write-Output ('work:   ' + $taskLine) }
+
+    $next = ''
+    foreach ($line in (Get-HandoffSection $handoffPath 'Next step')) {
+        if ($line -notmatch '^\s*-\s*(.+)$') { continue }
+        $candidate = $Matches[1].Trim()
+        if ($candidate.Contains('<')) { continue }
+        $next = $candidate
+        break
+    }
+    if ($next) { Write-Output ('next:   ' + $next) }
+
+    $deadEnds = @(Get-HandoffSection $handoffPath 'Dead ends' | Where-Object { $_ -match '^\s*-\s*\S' -and $_ -notmatch '<' })
+    if ($deadEnds.Count -gt 0) {
+        Write-Output ('avoid:  ' + $deadEnds.Count + ' dead end(s) recorded - see ## Dead ends in HANDOFF.md')
+    }
+
+    $reads = @(Get-ReadTrail $root)
+    if ($reads.Count -gt 0) { Write-Output ('opened: do not re-read - ' + ($reads -join '; ')) }
+
+    Write-Output 'rule:   continue from `next:` above, and treat a box, a gate or a command as unmet'
+    Write-Output 'rule:   until its Check prints PASS in this transcript.'
     exit 0
 }
 
@@ -785,6 +1079,10 @@ if ($Snapshot) {
     $place = ([string]$branch).Trim()
     if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
     $block += ('- Branch / commit: ' + $place)
+    # The goal the session recorded, carried into the note so a compaction that reads the note rather
+    # than the prompt still sees what the work is for.
+    $intent = Read-SessionIntent $intentPath
+    if ($intent) { $block += ('- Intent: ' + $intent) }
 
     $block += ('- Tree: ' + (Format-Tree $git))
 
@@ -833,6 +1131,12 @@ if ($Snapshot) {
         $block += ('- Open items: none - ' + $checklist.Done + '/' + $checklist.Total + ' met, re-run each Check command')
     }
     else { $block += '- Open items: no checklist in this note yet' }
+
+    # The verification-gated task list, carried into the note so a summarised session keeps the
+    # count and the next task whose command closes it. Absent (no line) when no tasks are recorded,
+    # which is what keeps a snapshot of an unused tool byte-identical to one from before it existed.
+    $taskLine = Get-TaskProgress $root
+    if ($taskLine) { $block += ('- ' + $taskLine) }
 
     $block += '<!-- snapshot:end -->'
 
@@ -911,6 +1215,10 @@ if ($ForCompaction) {
 
     Write-Output ('branch: ' + $place)
     Write-Output ('tree:   ' + $tree)
+    # The goal, when the session recorded one: the field a compaction drops first and the one a note
+    # full of correct paths cannot reconstruct.
+    $intent = Read-SessionIntent $intentPath
+    if ($intent) { Write-Output ('intent: ' + $intent) }
     if ($verdicts.Count -eq 0) {
         Write-Output 'gates:  no sweep recorded - run `pwsh -File Tools/preflight.ps1 -Summary`'
         Write-Output '        before the summary calls anything done'
@@ -933,6 +1241,11 @@ if ($ForCompaction) {
         Write-Output ('checklist: ' + $checklist.Done + '/' + $checklist.Total + ' met, next unchecked: ' + $checklist.Open[0])
     }
 
+    # The gated task list whose `passes` only a green check can set, so a summary that keeps this
+    # line keeps the proof with it and cannot restate an unverified task as done.
+    $taskLine = Get-TaskProgress $root
+    if ($taskLine) { Write-Output $taskLine }
+
     # Work the note cannot describe because it was never written: what the tree has touched,
     # with the line range the symbol index gives each changed declaration, so the resumed
     # session reads those lines instead of re-opening whole files. Capped so the anchor still
@@ -953,6 +1266,14 @@ if ($ForCompaction) {
     if ($artifactLines.Count -gt 0) {
         Write-Section 'Artifacts touched (created / modified / deleted)'
         foreach ($line in $artifactLines) { Write-Output $line.TrimStart() }
+    }
+
+    # What this session already opened, from the server's own trail: the other half of the artifact
+    # trail, because a compaction keeps the files that changed and drops the ones that were read.
+    $reads = @(Get-ReadTrail $root)
+    if ($reads.Count -gt 0) {
+        Write-Section 'Already opened (do not re-read)'
+        foreach ($entry in $reads) { Write-Output ('- ' + $entry) }
     }
 
     # A second (or third) compaction in one long session: what moved since the note was last

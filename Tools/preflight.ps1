@@ -500,15 +500,31 @@ else {
         # dropped) and a lost clue (the excerpt showing nothing while the log holds the only
         # line that explains the failure). Shells out to `pwsh`; skips honestly where absent.
         @{ Name = 'Command output digest'; Script = 'Tools/digest_test.py' },
+        # The diff summary stands in for `git diff` in the loop, so a wrong one reads as a complete
+        # description while hiding the file that matters: the rename that must not become two
+        # entries, the binary count that must not raise, the touched line that must be attributed to
+        # the declaration enclosing it, and the root that is only *inside* a repository (git answers
+        # for the parent, which is the context flood the tool exists to prevent).
+        @{ Name = 'Diff summary'; Script = 'Tools/diff_summary_test.py' },
         # The affected-suite picker decides what the inner loop does *not* run, so both
         # failure directions are pinned: a mapping too eager wastes the sweep it was meant
         # to save, and one too shy reports a green tick over an edit no test exercised.
         @{ Name = 'Affected suites'; Script = 'Tools/affected_tests_test.py' },
+        # The review bundle is what a fresh-context review reads instead of four commands, so an
+        # empty section is the failure that matters: "no open checklist" would read as "the spec is
+        # met". The diff, the suite it reaches, the Check line under a box, the fenced example that
+        # is not a task, and the missing ledger that must not imply green are each pinned.
+        @{ Name = 'Review bundle'; Script = 'Tools/review_bundle_test.py' },
         # The caller lookup labels each reference with the declaration it sits in, and a wrong
         # label is worse than none: it sends the next turn to the wrong function. The
         # tightest-enclosing rule, the word boundary and the "index absent, hits still found"
         # case are pinned before the labels are trusted.
         @{ Name = 'Symbol reference lookup'; Script = 'Tools/find_refs_test.py' },
+        # A data question is answered here instead of by reading `Data/json/`, so a wrong entry or
+        # a cut that does not say it was cut is a wrong balance answer nobody has the file beside
+        # to catch. The narrow answer, the dotted `--where`, the honest refusal and the truncation
+        # note are each pinned in both directions.
+        @{ Name = 'Data lookup'; Script = 'Tools/data_lookup_test.py' },
         # The stop gate is the one tool whose false pass is unrecoverable: it is what
         # certifies the other gates are still about this tree, so its four failure modes -
         # a FAIL line, an edit after the sweep, a deletion after it, a subset sweep passed
@@ -537,7 +553,39 @@ else {
         # The context budget makes an invisible cost visible, so its caps are asserted against the
         # anti-slop lint rather than against a literal: a drifted cap would report `ok` over a
         # steering file the gate already refuses, and a missing document must not read as free.
-        @{ Name = 'Context budget'; Script = 'Tools/context_budget_test.py' }
+        @{ Name = 'Context budget'; Script = 'Tools/context_budget_test.py' },
+        # The MCP server is the one tool whose output no human reads first: a framing or
+        # notification mistake makes the client hang instead of printing a wrong answer, and the
+        # result cap is what keeps one tool call from spending the window it exists to protect.
+        # The protocol cases drive the real process over stdin/stdout, the way a client does.
+        @{ Name = 'Repository MCP server'; Script = 'Tools/repo_mcp_test.py' },
+        # The bounded search stands in for a recursive grep, and the failure a grep does not have is
+        # the one that matters here: a capped list that does not count itself reads as a complete
+        # answer. The cap, the generated-tree skip, the refused pattern and the named-file target are
+        # pinned in the direction that misleads.
+        @{ Name = 'Bounded search'; Script = 'Tools/search_bounded_test.py' },
+        # The handoff is overwritten every session, so these two properties are the whole of what
+        # stands between a lesson and oblivion: an archive that is idempotent (a duplicate row
+        # turns "this keeps happening" into noise) and a count that treats the same approach
+        # failing twice as recurrence, because a repeat is where a rule gets built.
+        @{ Name = 'Session lessons'; Script = 'Tools/session_lessons_test.py' },
+        # The task list makes "done" a passing command rather than a crossed box, so its two silent
+        # failures are pinned: a task flipped done by the add alone, and a `--run` whose red check
+        # still leaves it passing - the false proof a compaction summary would otherwise carry.
+        @{ Name = 'Verification-gated tasks'; Script = 'Tools/task_progress_test.py' },
+        # Pre-edit context hydration joins the feature map, the symbol index, the branch rules and the
+        # affected suites, so a wrong join hands the turn the wrong files and it believes it is ready:
+        # the empty join that must not read as "nothing to know", and the ADR that must not go unhinted
+        # for a reason nobody wrote down, are both pinned.
+        @{ Name = 'Task context hydration'; Script = 'Tools/hydrate_test.py' },
+        # The inner-loop blueprint is the loop a headless session runs instead of an editor's
+        # diagnostics, so its two silent failures are pinned: an edit that skipped the compile gate,
+        # and a breaker that never fires - the same wrong edit retried until the turn ends.
+        @{ Name = 'Devloop blueprint'; Script = 'Tools/devloop_test.py' },
+        # Detached job runner: the only way an agent with a fixed command budget awaits a sweep that
+        # outlives it. A runner that reported a failed command as green would be worse than no runner,
+        # so exit-code propagation, the verdict read back out of the log and the LOST job are pinned.
+        @{ Name = 'Background job runner'; Script = 'Tools/bg_run_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)
@@ -583,6 +631,12 @@ else {
     # a native command as a single joined argument, so `& git 'ls-files', '-s'` fails with
     # "not a git command" and prints nothing at all - which would read as "no findings".
     $tracked = & $git.Source 'ls-files' '-s' '--' 'Tools/'
+    # A tool written in this session is not in the index yet, and the order this repo mandates is
+    # sweep -> `git add`, so an index-only read exempts the one file the sweep exists to judge (a
+    # new `diff_summary.py` passed a full sweep while untracked and landed 644). Untracked paths are
+    # read from the filesystem instead, where no exec bit exists yet - which is why the fix has to be
+    # applied to the index, and why the hint below carries `--add`.
+    $untracked = @(& $git.Source 'ls-files' '--others' '--exclude-standard' '--' 'Tools/')
     $checked = 0
     $notExecutable = @()
     foreach ($entry in $tracked) {
@@ -596,6 +650,14 @@ else {
             $notExecutable += $field[3]
         }
     }
+    foreach ($path in $untracked) {
+        $path = ([string]$path).Trim()
+        if (-not $path.EndsWith('.py')) { continue }
+        $checked++
+        if ((Get-Content -LiteralPath $path -TotalCount 1 -ErrorAction SilentlyContinue) -like '#!*') {
+            $notExecutable += $path
+        }
+    }
     if ($checked -eq 0) {
         Write-Host 'FAILED: no tracked Tools/*.py could be read - the exec bit was never checked.' -ForegroundColor Red
         $failed += 'Python shebangs (exec bit)'
@@ -606,7 +668,7 @@ else {
     else {
         Write-Host ('FAILED: ' + $notExecutable.Count + ' tool(s) carry a shebang that git does not mark executable:') -ForegroundColor Red
         foreach ($path in $notExecutable) { Write-Host ('  ' + $path) -ForegroundColor Red }
-        Write-Host '  Fix: git update-index --chmod=+x <path>' -ForegroundColor DarkGray
+        Write-Host '  Fix: git update-index --add --chmod=+x <path>' -ForegroundColor DarkGray
         $failed += 'Python shebangs (exec bit)'
     }
 }

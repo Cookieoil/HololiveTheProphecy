@@ -185,8 +185,12 @@ jobs:
       # not crash - it would answer the wrong question convincingly) and the spine rig
       # patcher. Standard library only, so no install step. Same commands Tools/preflight.ps1
       # runs.
+      #
+      # The suites that drive `pwsh` (session_context, digest, verify_done, devloop, bg_run) cost more
+      # than the pure-Python ones put together - roughly 2.5 minutes for all 21 - so the budget is the
+      # measured runtime plus headroom, not a round number: a 2-minute cap killed a green run mid-suite.
       - name: Python tooling tests
-        timeout-minutes: 2
+        timeout-minutes: 5
         run: |
           python3 Tools/line_godot_slop_test.py
           # The architecture gate holds at zero findings, which is exactly why its two failure
@@ -222,6 +226,26 @@ jobs:
           # to. Its rules are pinned in both directions before its verdict is trusted.
           python3 Tools/audit_entropy_test.py
           python3 Tools/audit_entropy.py
+          # The MCP server is the only tool whose output no human reads first: a framing or
+          # notification mistake hangs the client instead of printing a wrong answer, so the
+          # protocol is driven over stdin/stdout exactly as a client does.
+          python3 Tools/repo_mcp_test.py
+          # A handoff is overwritten every session, so an archive that is not idempotent, or a
+          # recurrence count that misses a repeat, silently turns a rule-to-build into a retry.
+          python3 Tools/session_lessons_test.py
+          # The task list makes "done" a passing command rather than a crossed box, so a task flipped
+          # done by the add alone, or a red `--run` that still leaves it passing, is pinned - and so is
+          # the shell a Check line runs in, because `shell=True` is cmd.exe on Windows.
+          python3 Tools/task_progress_test.py
+          # The pre-edit hydrator hands a turn its files from four indexes at once, so the join that
+          # answers "nothing to know" when it failed, and the ADR nobody hinted, are pinned.
+          python3 Tools/hydrate_test.py
+          # The inner-loop blueprint is what a headless session runs instead of an editor's
+          # diagnostics: a skipped compile gate and a breaker that never fires are both pinned.
+          python3 Tools/devloop_test.py
+          # The detached job runner is the only way a session with a fixed command budget awaits a
+          # sweep that outlives it, and a runner that calls a failure green is worse than none.
+          python3 Tools/bg_run_test.py
 
       # The Python tooling is a gate suite in its own right - every script whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a

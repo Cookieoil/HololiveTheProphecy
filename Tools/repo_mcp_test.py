@@ -1,0 +1,1012 @@
+#!/usr/bin/env python3
+"""Regression suite for Tools/repo_mcp.py - the stdio server a coding client launches.
+
+    python Tools/repo_mcp_test.py
+
+Why this exists: this server is the one tool in `Tools/` whose output is not read by a human
+first. A protocol mistake does not print a wrong answer - the client either hangs waiting for a
+reply it never gets, or desynchronises on a stray line, and the session that loses its tool calls
+looks exactly like a session whose model stopped working. So the framing, the notification rule,
+the error envelopes and the result cap are pinned here, each against the failure that would
+otherwise be invisible.
+
+The protocol cases drive the real process over stdin/stdout, the way the client does, rather than
+calling `handle_message` - a suite that imports the handler would pin a copy of the framing
+instead of the transport. The handler cases use `--root` against a scratch tree, so no case needs
+this repository's generated `Docs/` index or the engine.
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import compare_snapshots
+
+SCRIPT = pathlib.Path(__file__).with_name("repo_mcp.py")
+WORK = pathlib.Path(tempfile.mkdtemp(prefix="repo-mcp-test-"))
+results: list[tuple[str, bool, str]] = []
+
+
+def check(name: str, condition: bool, detail: str = "") -> None:
+    results.append((name, bool(condition), detail))
+
+
+def execute(arguments: list[str], stdin: str = "") -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *arguments],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+
+def session(messages: list[dict[str, object]], root: pathlib.Path) -> list[dict[str, object]]:
+    """One server lifetime: every message written, stdin closed, every reply parsed back."""
+    payload = "".join(json.dumps(message) + "\n" for message in messages)
+    completed = execute(["--root", str(root)], stdin=payload)
+    replies: list[dict[str, object]] = []
+    for line in completed.stdout.splitlines():
+        if line.strip():
+            replies.append(json.loads(line))
+    check(
+        "the server wrote only JSON-RPC on stdout",
+        len(replies) == len([line for line in completed.stdout.splitlines() if line.strip()]),
+        completed.stdout,
+    )
+    return replies
+
+
+# ------------------------------------------------------------------ the advertised registry
+listing = execute(["--list-tools"])
+registry: dict[str, object] = {}
+try:
+    registry = json.loads(listing.stdout)
+except json.JSONDecodeError:
+    registry = {}
+tools = registry.get("tools") if isinstance(registry, dict) else None
+entries = tools if isinstance(tools, list) else []
+check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
+names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
+check("the registry is the eighteen documented tools", len(entries) == 18 and len(set(names)) == 18, str(names))
+check("every tool carries a description a caller can choose on",
+      all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
+schemas_ok = True
+for entry in entries:
+    if not isinstance(entry, dict):
+        schemas_ok = False
+        continue
+    schema = entry.get("inputSchema")
+    schemas_ok = schemas_ok and isinstance(schema, dict) and schema.get("type") == "object"
+    schemas_ok = schemas_ok and isinstance(schema.get("properties"), dict) and isinstance(schema.get("required"), list)
+    # The schema is the contract the client validates against: a required key that is not a
+    # declared property is a tool the model can never call.
+    schemas_ok = schemas_ok and all(key in schema["properties"] for key in schema["required"])
+check("every inputSchema is an object whose required keys are declared", schemas_ok, str(entries))
+
+# A client reads these hints to decide what it may auto-approve and what it must not repeat, so a
+# tool that omits them is one every call has to ask about.
+annotated = {
+    str(entry.get("name")): entry.get("annotations")
+    for entry in entries
+    if isinstance(entry, dict)
+}
+check("every tool advertises its MCP annotations",
+      all(
+          isinstance(block, dict)
+          and {"title", "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"} <= set(block)
+          for block in annotated.values()
+      ),
+      json.dumps(annotated)[:400])
+check("...marking the read-only calls as safe to approve in advance",
+      all(
+          annotated[name].get("readOnlyHint") is True  # type: ignore[union-attr]
+          for name in ("repo_context", "repo_refs", "repo_read_symbol", "repo_gate_ledger",
+                       "repo_diff_summary", "repo_log_tail")
+      ),
+      json.dumps(annotated.get("repo_context"))[:300])
+check("...and the one destructive, non-idempotent tool as exactly that",
+      annotated["repo_task_progress"].get("destructiveHint") is True  # type: ignore[union-attr]
+      and annotated["repo_task_progress"].get("idempotentHint") is False,  # type: ignore[union-attr]
+      json.dumps(annotated.get("repo_task_progress"))[:300])
+check("...with no tool claiming open-world access, because none reaches the network",
+      all(block.get("openWorldHint") is False for block in annotated.values() if isinstance(block, dict)),
+      "")
+
+# The runbook is where a client's reader learns which names to auto-approve, and it drifts
+# silently when a tool lands: a name the table never mentions is a call the reader cannot choose.
+runbook = SCRIPT.parent.parent / ".agents" / "runbooks" / "repo-mcp.md"
+runbook_text = runbook.read_text(encoding="utf-8") if runbook.is_file() else ""
+check("the runbook documents every advertised tool",
+      bool(names) and all(f"`{name}`" in runbook_text for name in names), str(names))
+approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The eighteen calls")[0])
+check("...and the autoApprove example it prints names advertised tools, not renamed ones",
+      bool(approvals) and all(name in names for name in approvals), str(approvals))
+check("...including the read-only tools a retro and a commit reach for",
+      {"repo_diff_summary", "repo_session_lessons", "repo_retro_stats", "repo_log_tail"} <= set(approvals),
+      str(approvals))
+
+# ---------------------------------------------------------------------------- the transport
+reply = session([
+    {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+     "params": {"protocolVersion": "2025-06-18", "capabilities": {}}},
+    {"jsonrpc": "2.0", "method": "notifications/initialized"},
+    {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+], WORK)
+check("a notification is never answered, so the request after it is still the second reply",
+      len(reply) == 2 and reply[1].get("id") == 2, json.dumps(reply))
+initialized = reply[0].get("result") if reply else {}
+check("initialize echoes a protocol version the client offered",
+      isinstance(initialized, dict) and initialized.get("protocolVersion") == "2025-06-18",
+      str(reply[0] if reply else ""))
+check("...and advertises the tools capability the registry needs",
+      isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
+served = reply[1].get("result") if len(reply) > 1 else {}
+listed = served.get("tools") if isinstance(served, dict) else None
+check("tools/list answers the same eighteen tools", isinstance(listed, list) and len(listed) == 18, str(served))
+
+reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
+                  "params": {"protocolVersion": "1999-01-01"}}], WORK)
+fallback = reply[0].get("result") if reply else {}
+check("an unknown protocol version gets ours rather than the client's",
+      isinstance(fallback, dict) and fallback.get("protocolVersion") == "2025-06-18", str(reply))
+
+# --------------------------------------------------------------------------- the error paths
+reply = session([
+    {"jsonrpc": "2.0", "id": 3, "method": "no/such/method"},
+    {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "no_such_tool"}},
+    {"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "bogus"}}},
+    {"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+     "params": {"name": "repo_context", "arguments": {}}},
+], WORK)
+check("an unsupported method is refused with -32601 instead of silence",
+      len(reply) > 0 and reply[0].get("error", {}).get("code") == -32601, json.dumps(reply[:1]))
+check("an unknown tool is a result with isError, not a dropped call",
+      len(reply) > 1 and reply[1].get("result", {}).get("isError") is True, json.dumps(reply[1:2]))
+check("a bad mode names the modes it accepts",
+      "must be resume" in json.dumps(reply[2:3]), json.dumps(reply[2:3]))
+# An error the caller has to interpret is a turn spent re-deriving what the tool already knew, so
+# every error result carries the tool's own recovery line.
+check("...and an error result ends with the tool's own `next:` line",
+      "next:" in json.dumps(reply[2:3]), json.dumps(reply[2:3]))
+check("a missing required argument is refused rather than run empty",
+      len(reply) > 3 and reply[3].get("result", {}).get("isError") is True
+      and "required" in json.dumps(reply[3:4]), json.dumps(reply[3:4]))
+
+completed = execute(["--root", str(WORK)], stdin="{not json\n")
+malformed = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
+check("a malformed line is answered with -32700 and a null id, so the stream stays in step",
+      len(malformed) == 1 and malformed[0].get("error", {}).get("code") == -32700
+      and malformed[0].get("id") is None, completed.stdout)
+
+completed = execute(["--call", "repo_context", "[]"])
+check("--call refuses arguments that are not an object", completed.returncode == 1, completed.stderr)
+
+# ---------------------------------------------------------------------- the result cap
+# A long answer must not spend the window it exists to protect: the head travels, the whole of
+# it lands under reports/mcp/, and the pointer says where. A ledger of many lines is the
+# cheapest way to produce one without the engine.
+capped = WORK / "capped"
+(capped / "reports").mkdir(parents=True, exist_ok=True)
+ledger = ["# Tools/preflight.ps1 - fixture", "# result<TAB>gate<TAB>first line"]
+ledger += [f"PASS\tgate {index:03} " + "x" * 40 + "\t" for index in range(400)]
+(capped / "reports" / "last_gate_summary.txt").write_text("\n".join(ledger) + "\n", encoding="utf-8")
+completed = execute(["--root", str(capped), "--call", "repo_gate_ledger", '{"limit": 200}'])
+check("a capped result says where the whole of it went",
+      "... truncated at" in completed.stdout and "reports/mcp/" in completed.stdout, completed.stdout[-300:])
+spilled = capped / "reports" / "mcp" / "repo_gate_ledger.log"
+check("...and the whole of it is on disk, gitignored with the rest of reports/",
+      spilled.is_file() and len(spilled.read_text(encoding="utf-8")) > len(completed.stdout),
+      str(spilled))
+
+# The recovery line is what makes an error actionable, and the failures that run past the cap are
+# exactly the ones a reader cannot find the fix in. So the `next:` line is reserved out of the
+# budget and appended after the truncation pointer: a red sweep that is 8800 characters long must
+# still end with what to do about it.
+red = WORK / "red-ledger"
+(red / "reports").mkdir(parents=True, exist_ok=True)
+red_rows = ["# Tools/preflight.ps1 - fixture", "# result<TAB>gate<TAB>first line"]
+red_rows += [f"FAIL\tgate {index:03}\tred line {index} of a sweep that failed" for index in range(200)]
+(red / "reports" / "last_gate_summary.txt").write_text("\n".join(red_rows) + "\n", encoding="utf-8")
+completed = execute(["--root", str(red), "--call", "repo_gate_ledger", '{"limit": 200}'])
+check("a failed result long enough to be capped still ends with its `next:` line",
+      completed.returncode == 1 and "... truncated at" in completed.stdout
+      and completed.stdout.rstrip().splitlines()[-1].startswith(
+          "next: run `pwsh -File Tools/preflight.ps1 -Summary`"),
+      completed.stdout[-400:])
+
+# --------------------------------------------------------------- a probe of the other lists
+# A client validates each capability list against its own shape, so a `resources/list` that also
+# carries `prompts` is a reply it did not ask for.
+reply = session([
+    {"jsonrpc": "2.0", "id": 20, "method": "resources/list"},
+    {"jsonrpc": "2.0", "id": 21, "method": "prompts/list"},
+    {"jsonrpc": "2.0", "id": 22, "method": "resources/templates/list"},
+], WORK)
+shapes = [set(item.get("result", {})) for item in reply if isinstance(item.get("result"), dict)]
+check("each capability list answers with its own key only",
+      shapes == [{"resources"}, {"prompts"}, {"resourceTemplates"}], str(shapes))
+
+# A cancellation is a notification the client sends whenever it stops waiting, and answering it
+# would put a reply on the wire that no request is waiting for.
+reply = session([
+    {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 1}},
+    {"jsonrpc": "2.0", "id": 30, "method": "ping"},
+], WORK)
+check("a notification other than initialized is not answered either",
+      len(reply) == 1 and reply[0].get("id") == 30, json.dumps(reply))
+
+# ---------------------------------------------------------------- the scoped quick check
+# `pwsh -File` binds a `string[]` from one comma-separated argument; passing the paths as separate
+# arguments leaves all but the first unbound, so the check silently covers one file and says the
+# rest are fine. The count in the lint's own first line is the proof it saw them all.
+shell = shutil.which("pwsh") or shutil.which("powershell")
+completed = execute(["--call", "repo_quick_check", '{"paths": ["Tools/repo_mcp.py", "Tools/session_lessons.py"]}'])
+check("every path handed to quick_check is checked, not just the first",
+      ("scoped to 2 file(s)" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+
+# --------------------------------------------------------- the one-call loop after an edit
+# `repo_verify_edits` composes the scoped quick check and the affected-suite lookup, so the turn
+# after an edit reads one verdict instead of gathering two answers. A wrapper that dropped
+# `-Changed` would still answer, so the case proves it judged the working-tree diff: the changed
+# script's `<Stem>Test` convention names the suite that must appear.
+verify_root = WORK / "verify"
+(verify_root / "Core").mkdir(parents=True, exist_ok=True)
+(verify_root / "GDTest").mkdir(parents=True, exist_ok=True)
+(verify_root / "Core" / "Card.gd").write_text("class_name Card\n", encoding="utf-8")
+(verify_root / "GDTest" / "CardTest.gd").write_text("class_name CardTest\n", encoding="utf-8")
+for git_arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(verify_root), *git_arguments], capture_output=True, check=False)
+(verify_root / "Core" / "Card.gd").write_text(
+    "class_name Card\n\nfunc get_value() -> int:\n\treturn 3\n", encoding="utf-8"
+)
+completed = execute(["--root", str(verify_root), "--call", "repo_verify_edits", "{}"])
+check("repo_verify_edits answers the quick check and the suites in one call",
+      ("verify_edits:" in completed.stdout and "## Quick check" in completed.stdout
+       and "## Suites this diff reaches" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+check("...naming the suite the changed script's convention reaches, from the diff",
+      ("CardTest" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+check("...and leaving the engine-backed test run off unless run_tests asks for it",
+      ("not run" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+completed = execute(["--root", str(verify_root), "--call", "repo_verify_edits", '{"run_tests": "yes"}'])
+check("...and a non-boolean run_tests does not trigger the engine run",
+      ("not run" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+# The verdict is the whole reason to call the tool, so it is pinned in the direction that matters:
+# the scratch root has no `Tools/`, so the scoped lint cannot run there and the answer must be a
+# red `verify_edits: FAIL` with a non-zero exit. A wrapper that swallowed `quick_check`'s code
+# would print `PASS` here - a green tick over an edit nothing checked.
+check("...and a red quick check reads as verify_edits: FAIL with a non-zero exit",
+      (completed.returncode != 0 and "verify_edits: FAIL" in completed.stdout)
+      if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+
+# The opt-in has two sides: `run_tests: true` must not start the engine when the diff reaches no
+# suite at all. A prose edit is that diff - `affected_tests.py` names nothing for it, so the tool
+# says so rather than launching a sweep that would answer for the wrong question.
+no_suite_root = WORK / "verify-nosuite"
+no_suite_root.mkdir(parents=True, exist_ok=True)
+(no_suite_root / "README.md").write_text("# seed\n", encoding="utf-8")
+for git_arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(no_suite_root), *git_arguments], capture_output=True, check=False)
+(no_suite_root / "README.md").write_text("# seed\n\nprose edit\n", encoding="utf-8")
+completed = execute(["--root", str(no_suite_root), "--call", "repo_verify_edits", '{"run_tests": true}'])
+check("...and run_tests over a diff no suite reaches says so instead of starting the engine",
+      ("skipped - no suite reaches this diff" in completed.stdout)
+      if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+
+# ------------------------------------------------------------------ the failing ledger line
+# The verdict list alone would hide the one line that explains a red gate, which is the whole
+# reason a session asks for the ledger instead of re-running the sweep.
+failing = WORK / "failing"
+(failing / "reports").mkdir(parents=True, exist_ok=True)
+(failing / "reports" / "last_gate_summary.txt").write_text(
+    "# fixture\nPASS\tCompile all scripts\t\nFAIL\tUnit tests (gdUnit4)\tCardTest.gd:42 expected 3\n",
+    encoding="utf-8",
+)
+completed = execute(["--root", str(failing), "--call", "repo_gate_ledger", "{}"])
+check("the ledger's failing line is printed under the verdicts",
+      "CardTest.gd:42 expected 3" in completed.stdout, completed.stdout)
+check("...and a FAIL makes the call an error result, so a caller cannot read it as green",
+      completed.returncode == 1, str(completed.returncode))
+
+# ---------------------------------------------------- the review bundle (one call, four facts)
+# The bundle is the engine-free review: the diff, the suites it reaches, the open boxes and the red
+# gates. A wrapper that dropped a flag would still answer, so the case pins that the sections and the
+# root actually reach the script rather than that some text came back.
+bundle_root = WORK / "bundle"
+(bundle_root / "GDTest").mkdir(parents=True, exist_ok=True)
+(bundle_root / "GDTest" / "CardTest.gd").write_text("class_name CardTest\n", encoding="utf-8")
+for arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(bundle_root), *arguments], capture_output=True, check=False)
+completed = execute(["--root", str(bundle_root), "--call", "repo_review_bundle", "{}"])
+check("repo_review_bundle answers with the diff and its suites in one block",
+      "review_bundle: " in completed.stdout and "## Diff" in completed.stdout
+      and "## Suites this change reaches" in completed.stdout, completed.stdout)
+check("...reading the tree it was pointed at rather than this checkout",
+      completed.returncode == 0 and "the working tree is clean" in completed.stdout, completed.stdout)
+
+# The compaction prompt is the text `/smol` is handed, not the anchor it reads: a client that asks
+# for it should get the section skeleton rather than reconstructing one from `for_compaction`.
+completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "smol_prompt"}'])
+check("repo_session hands over the /smol prompt with its section skeleton",
+      ("## State" in completed.stdout and "## Dead ends (do not retry)" in completed.stdout)
+      if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+
+# The goal the session serves is its own record: one line the keep-list then states, so a summary
+# full of correct paths cannot leave out what the work was for.
+completed = execute(["--root", str(bundle_root), "--call", "repo_session",
+                     '{"mode": "intent", "entry": "ship the suffix rename"}'])
+check("repo_session records the session intent beside the note",
+      completed.returncode == 0 and "intent: ship the suffix rename" in completed.stdout,
+      completed.stdout)
+completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "intent"}'])
+check("...while an intent with no text is refused instead of recorded empty",
+      completed.returncode == 1 and "`entry`" in completed.stdout, completed.stdout)
+
+# The re-anchor card is the one paste a turn makes *after* `/smol`: it reaches the same script as the
+# other read modes, and the goal it states is the one just recorded - a wrapper that dropped the mode
+# would fall through to the boot card and lose the read trail the resumed turn is told to skip.
+completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "reanchor"}'])
+check("repo_session reaches the post-/smol re-anchor card, not the boot card",
+      completed.returncode == 0 and "anchor: the transcript above is a summary" in completed.stdout
+      and "intent: ship the suffix rename" in completed.stdout, completed.stdout)
+
+# --------------------------------------------- the summary check (the summary travels on stdin)
+# `verify_summary.py` reads a summary from the clipboard or a file for a human; a client already
+# holds it as a string, so the wrapper hands it in on stdin. A wrapper that skipped that would still
+# answer, so the case proves the text reached the five probes by making one of them fail.
+summary = json.dumps({"summary": "## Next step\n- Core/Card.gd: finish the guard"})
+(bundle_root / "reports").mkdir(exist_ok=True)
+(bundle_root / "reports" / "last_gate_summary.txt").write_text(
+    "FAIL\tUnit tests (gdUnit4)\tCardTest.gd:42 expected 3\n", encoding="utf-8"
+)
+completed = execute(["--root", str(bundle_root), "--call", "repo_verify_summary", summary])
+check("repo_verify_summary runs the probes against the text the call carried",
+      "FAIL recall" in completed.stdout and "Unit tests (gdUnit4)" in completed.stdout,
+      completed.stdout)
+check("...and a REDO is an error result, so a caller cannot read a lost summary as kept",
+      completed.returncode == 1, str(completed.returncode))
+
+# A SKIP is a tool this machine lacks, not a red gate: it is reported under its own heading, so
+# a reader who sees `failing lines:` learns to trust it.
+skipping = WORK / "skipping"
+(skipping / "reports").mkdir(parents=True, exist_ok=True)
+(skipping / "reports" / "last_gate_summary.txt").write_text(
+    "# fixture\nPASS\tCompile all scripts\t\nSKIP\tMigration parity\tmissing tool (CI runs it)\n",
+    encoding="utf-8",
+)
+completed = execute(["--root", str(skipping), "--call", "repo_gate_ledger", "{}"])
+check("a SKIP is not filed under failing lines",
+      "failing lines:" not in completed.stdout and "SKIP" in completed.stdout
+      and "Migration parity" in completed.stdout,
+      completed.stdout)
+check("...and a sweep with only a skip stays a green result", completed.returncode == 0, completed.stdout)
+
+# A missing ledger is an honest answer, not a crash and not a green one.
+completed = execute(["--root", str(WORK), "--call", "repo_gate_ledger", "{}"])
+check("no sweep yet is reported as such", "no gate sweep recorded" in completed.stdout, completed.stdout)
+
+# --------------------------------------------------------------- one symbol, sliced not dumped
+# The whole point of the tool is that a long file is not read for one function: the range comes
+# from Docs/symbols.tsv, so the case proves the slice (and its line numbers) rather than that some
+# text came back.
+symbols_root = WORK / "symbols"
+(symbols_root / "Docs").mkdir(parents=True, exist_ok=True)
+(symbols_root / "Core").mkdir(parents=True, exist_ok=True)
+(symbols_root / "Other").mkdir(parents=True, exist_ok=True)
+(symbols_root / "Core" / "Card.gd").write_text(
+    "\n".join([
+        "class_name Card",
+        "",
+        "## The card's value.",
+        "func get_effective_value() -> int:",
+        "\treturn 3",
+        "",
+        "func _process(_delta: float) -> void:",
+        "\tpass",
+    ]) + "\n",
+    encoding="utf-8",
+)
+(symbols_root / "Other" / "Unit.gd").write_text(
+    "func _process(_delta: float) -> void:\n\tpass\n", encoding="utf-8"
+)
+(symbols_root / "Other" / "BattleCard.gd").write_text(
+    "func _process(_delta: float) -> void:\n\tpass\n", encoding="utf-8"
+)
+(symbols_root / "Docs" / "symbols.tsv").write_text(
+    "#name\tkind\tlocation\tdetail\n"
+    "get_effective_value\tfunc\tCore/Card.gd:4-5\t() -> int\n"
+    "_process\tfunc\tCore/Card.gd:7-8\t(_delta: float) -> void\n"
+    "_process\tfunc\tOther/Unit.gd:1-2\t(_delta: float) -> void\n"
+    "_process\tfunc\tOther/BattleCard.gd:1-1\t(_delta: float) -> void\n",
+    encoding="utf-8",
+)
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "get_effective_value"}'])
+check("repo_read_symbol slices the exact declaration range, with line numbers",
+      "Core/Card.gd:4-5" in completed.stdout and "return 3" in completed.stdout
+      and "7|" not in completed.stdout, completed.stdout)
+check("...and a single declaration is a green result", completed.returncode == 0, completed.stdout)
+
+# The other half of the artifact trail: what the session *read*. A compaction keeps the files the
+# tree changed and drops the ones the turn opened, so the server keeps the list the keep-list needs.
+trail = symbols_root / "reports" / "session_reads.txt"
+check("a read records itself in the session trail, with the range it opened",
+      trail.is_file() and "get_effective_value (Core/Card.gd:4-5)" in trail.read_text(encoding="utf-8"),
+      trail.read_text(encoding="utf-8") if trail.is_file() else "no trail written")
+execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "get_effective_value"}'])
+trail_lines = [line for line in trail.read_text(encoding="utf-8").splitlines() if line.strip()]
+check("...and opening the same declaration twice is one line, not two",
+      len([line for line in trail_lines if "get_effective_value" in line]) == 1, str(trail_lines))
+
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "_process"}'])
+check("an ambiguous name lists the declarations instead of guessing the first",
+      "declarations of `_process`" in completed.stdout and "Core/Card.gd:7-8" in completed.stdout
+      and "Other/Unit.gd:1-2" in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol",
+                     '{"name": "_process", "path": "Other/Unit.gd"}'])
+check("...and `path` narrows a duplicate name to the one asked for",
+      completed.returncode == 0 and "Other/Unit.gd:1-2" in completed.stdout
+      and "Core/Card.gd" not in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol",
+                     '{"name": "_process", "path": "res://Other/Unit.gd"}'])
+check("a `res://` path is accepted the way Godot spells one",
+      completed.returncode == 0 and "Other/Unit.gd:1-2" in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol",
+                     '{"name": "_process", "path": "Card.gd"}'])
+check("a bare filename matches on a path boundary, not a partial one",
+      completed.returncode == 0 and "Core/Card.gd:7-8" in completed.stdout
+      and "BattleCard.gd" not in completed.stdout
+      and "declarations of" not in completed.stdout, completed.stdout)
+
+# A `Docs/symbols.tsv` that names a file outside the checkout must not be followed: the tool is
+# read-only but auto-approved, so it cannot become a way to read the rest of the disk.
+escape_root = WORK / "escape"
+(escape_root / "Docs").mkdir(parents=True, exist_ok=True)
+(escape_root / "Docs" / "symbols.tsv").write_text(
+    "#name\tkind\tlocation\tdetail\nforeign\tfunc\t../outside.gd:1-1\t() -> void\n",
+    encoding="utf-8",
+)
+(escape_root.parent / "outside.gd").write_text("func foreign() -> void:\n\tpass\n", encoding="utf-8")
+completed = execute(["--root", str(escape_root), "--call", "repo_read_symbol", '{"name": "foreign"}'])
+check("a location pointing outside the checkout is refused, not read",
+      completed.returncode == 1 and "outside this checkout" in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(symbols_root), "--call", "repo_read_symbol", '{"name": "does_not_exist"}'])
+check("an unknown symbol is an error result, not a silent empty read",
+      completed.returncode == 1 and "no symbol" in completed.stdout, completed.stdout)
+check("...and a refused read adds nothing to the session trail",
+      "does_not_exist" not in trail.read_text(encoding="utf-8"), trail.read_text(encoding="utf-8"))
+
+completed = execute(["--root", str(WORK), "--call", "repo_read_symbol", '{"name": "get_effective_value"}'])
+check("...and a checkout with no index says so instead of guessing",
+      completed.returncode == 1 and "no symbol index" in completed.stdout, completed.stdout)
+
+# ------------------------------------------------------ the bounded search (the grep that is capped)
+# A bare recursive grep answers in proportion to the tree, so its output is the most expensive thing a
+# session runs. The wrapper must therefore keep the cap, the "how many were hidden" count and the
+# distinction between "no matches" (an answer) and "the pattern was refused" (a failure).
+search_root = WORK / "search"
+(search_root / "Core").mkdir(parents=True, exist_ok=True)
+(search_root / "Core" / "Card.gd").write_text(
+    "class_name Card\n\nfunc play() -> void:\n\tpass\n\nfunc play_twice() -> void:\n\tpass\n",
+    encoding="utf-8",
+)
+(search_root / "Core" / "Deck.gd").write_text("class_name Deck\n\nfunc draw() -> void:\n\tpass\n", encoding="utf-8")
+(search_root / "Docs").mkdir(parents=True, exist_ok=True)
+(search_root / "Docs" / "CODEBASE_MAP.md").write_text("func play in the generated index\n", encoding="utf-8")
+completed = execute(["--root", str(search_root), "--call", "repo_search", '{"pattern": "func play"}'])
+check("a bounded search answers path:line, not a whole-file dump",
+      completed.returncode == 0 and "Core/Card.gd:3: func play() -> void:" in completed.stdout,
+      completed.stdout)
+check("...skipping generated trees so the count describes code a caller can edit",
+      "Docs/" not in completed.stdout and "2 match(es) in 1 file(s)" in completed.stdout,
+      completed.stdout)
+check("...and a hit-count question the symbol index cannot answer is a successful call",
+      completed.returncode == 0, str(completed.returncode))
+
+completed = execute(["--root", str(search_root), "--call", "repo_search",
+                     '{"pattern": "func play", "paths": ["Core/Deck.gd"]}'])
+check("a named path narrows the search instead of being ignored",
+      completed.returncode == 0 and "no matches" in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(search_root), "--call", "repo_search", '{"pattern": "a.b("}'])
+check("an unparsable pattern is a failed call with its own next: line",
+      completed.returncode == 1 and "next:" in completed.stdout and "not a usable" in completed.stdout,
+      completed.stdout)
+completed = execute(["--root", str(search_root), "--call", "repo_search",
+                     '{"pattern": "a.b(", "fixed": true}'])
+check("...and `fixed` searches for that same text literally instead of refusing it",
+      completed.returncode == 0 and "no matches" in completed.stdout, completed.stdout)
+
+# Text that reads like an option is still text: a session looking for `--strict` in the workflow files
+# must get the hit, not a usage message.
+(search_root / "Tools").mkdir(parents=True, exist_ok=True)
+(search_root / "Tools" / "notes.txt").write_text("run it with --strict\n", encoding="utf-8")
+completed = execute(["--root", str(search_root), "--call", "repo_search",
+                     '{"pattern": "--strict", "fixed": true}'])
+check("a pattern that starts with a dash is searched instead of read as an option",
+      completed.returncode == 0 and "Tools/notes.txt:1" in completed.stdout, completed.stdout)
+
+# The root is the whole question: a path that climbs out of it would answer about this checkout with
+# whatever the parent tree holds, which is the uncapped-grep failure in the directory dimension.
+completed = execute(["--root", str(search_root), "--call", "repo_search",
+                     '{"pattern": "func", "paths": ["../"]}'])
+check("a path outside the checkout is a refused call, not a wider search",
+      completed.returncode == 1 and "outside" in completed.stdout and "Deck.gd" not in completed.stdout,
+      completed.stdout)
+
+# A search whose cap hid hits must say so - a truncated list that does not count itself is
+# indistinguishable from a complete one - and the cut is what keeps a tree-sized answer out.
+many = WORK / "search-wide"
+(many / "Core").mkdir(parents=True, exist_ok=True)
+for index in range(6):
+    (many / "Core" / f"File{index}.gd").write_text("NEEDLE\n", encoding="utf-8")
+completed = execute(["--root", str(many), "--call", "repo_search", '{"pattern": "NEEDLE", "limit": 2}'])
+check("a capped search reports how many matches it hid", "6 match(es) in 6 file(s)" in completed.stdout
+      and "showing the first 2" in completed.stdout, completed.stdout)
+
+# ------------------------------------------------ the data question without the data file
+# `Data/json/skills.json` is one object per skill and an edit touches one of them, so the call has to
+# answer with that entry rather than the file. A refusal must name what exists: an empty answer over
+# a misspelled id would read as "no such entry, data is fine".
+data_root = WORK / "data-lookup"
+(data_root / "Data" / "json").mkdir(parents=True, exist_ok=True)
+(data_root / "Data" / "json" / "skills.json").write_text(
+    '{"alpha": {"display_name": "Alpha", "effects": [{"action": "deal_damage"}]},'
+    ' "beta": {"display_name": "Beta", "effects": [{"action": "apply_status"}]}}\n',
+    encoding="utf-8",
+)
+completed = execute(["--root", str(data_root), "--call", "repo_data_lookup", '{"file": "skills.json", "entry": "alpha"}'])
+check("a data lookup answers with one entry, not the file",
+      completed.returncode == 0 and '"display_name": "Alpha"' in completed.stdout
+      and "Beta" not in completed.stdout, completed.stdout)
+completed = execute(["--root", str(data_root), "--call", "repo_data_lookup",
+                     '{"file": "skills.json", "where": "effects.action=apply_status"}'])
+check("...and a dotted field question selects the ids that match",
+      completed.returncode == 0 and "beta" in completed.stdout and "alpha" not in completed.stdout,
+      completed.stdout)
+completed = execute(["--root", str(data_root), "--call", "repo_data_lookup", '{"file": "skills.json", "entry": "nope"}'])
+check("an unknown id is an error result that names the ids that exist",
+      completed.returncode == 1 and "alpha" in completed.stdout and "next:" in completed.stdout,
+      completed.stdout)
+completed = execute(["--root", str(data_root), "--call", "repo_data_lookup",
+                     '{"file": "skills.json", "entry": "alpha", "where": "effects.action=apply_status"}'])
+check("an entry id and a field question together are an error result, not one silently winning",
+      completed.returncode == 1 and "not both" in completed.stdout, completed.stdout)
+
+# ------------------------------------------------ the session's own context pressure
+# The window cannot be seen from inside, but the size of every answer can. The boot card says so once
+# the session has taken in enough output to make an early /compress cheaper than a late summary.
+pressure_root = WORK / "pressure"
+pressure_root.mkdir(parents=True, exist_ok=True)
+# A scratch tree that is its own repository: `%TEMP%` sits inside the developer's home directory,
+# which can itself be a git checkout, and the boot card shells out to `git status` - so the fixture
+# starts a one-commit repo rather than inheriting a parent with hundreds of thousands of paths.
+(pressure_root / "README.md").write_text("# seed\n", encoding="utf-8")
+for git_arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(pressure_root), *git_arguments], capture_output=True, check=False)
+completed = execute(["--root", str(pressure_root), "--call", "repo_search", '{"pattern": "NEEDLE"}'])
+log = pressure_root / "reports" / "context_pressure.jsonl"
+check("every tool call records how many characters it returned",
+      log.is_file() and '"repo_search"' in log.read_text(encoding="utf-8"), str(log))
+completed = execute(["--root", str(pressure_root), "--call", "repo_session", '{"mode": "resume"}'])
+check("...but a light session's boot card stays silent about it",
+      completed.returncode == 0 and "context:" not in completed.stdout, completed.stdout)
+
+# A session that has already read a lot is the case the line exists for, so the fixture is a log, not
+# a slower test: 30 rows of 5k characters, all within one session's window.
+now = int(datetime.datetime.now().timestamp())
+rows = [json.dumps({"at": now - index * 60, "tool": "repo_log_tail", "chars": 5000}) for index in range(30)]
+log.write_text("\n".join(reversed(rows)) + "\n", encoding="utf-8")
+completed = execute(["--root", str(pressure_root), "--call", "repo_session", '{"mode": "resume"}'])
+check("a session that has taken in a lot of output is told to compress before the window fills",
+      "context: 30 tool result(s), about 150k characters" in completed.stdout, completed.stdout)
+check("...in words that name the command, not a vague warning",
+      "/compress" in completed.stdout, completed.stdout)
+
+# A gap in the log is a previous session, not this one: yesterday's reading must not inflate today's
+# number, or the card would always be red and the reader would learn to skip it.
+stale = [json.dumps({"at": now - 7 * 24 * 60 * 60, "tool": "repo_log_tail", "chars": 90_000})] * 40
+(log).write_text("\n".join(stale) + "\n", encoding="utf-8")
+completed = execute(["--root", str(pressure_root), "--call", "repo_session", '{"mode": "resume"}'])
+check("...and a previous session's reading does not count toward this one",
+      "context:" not in completed.stdout, completed.stdout)
+
+# Every handler shells out to a tool that wants `Docs/` or a git tree; a scratch root has
+# neither, and the answer still has to be a readable sentence rather than a traceback.
+completed = execute(["--root", str(WORK), "--call", "repo_context", '{"argument": "Core/Missing.gd"}'])
+check("a handler with nothing to read answers in words",
+      completed.returncode == 1 and "neither a symbol nor a path" in completed.stdout
+      and "Traceback" not in completed.stderr,
+      completed.stdout + completed.stderr)
+
+# An empty suite list is a real answer, and a caller must not read it as a tool that printed
+# nothing: a `.md` edit maps to no suite, and saying so is the answer.
+completed = execute(["--root", str(WORK), "--call", "repo_affected_tests", '{"paths": ["README.md"]}'])
+check("a diff no suite reaches says so instead of returning an empty result",
+      completed.returncode == 0 and "no suite reaches this diff" in completed.stdout, completed.stdout)
+
+# ---------------------------------------------------- the verification-gated task list
+# A task reaches done only when its check exits 0, so the wrapper must carry a `run` straight to the
+# tool: a passing check flips the count, a failing one is an error result a caller cannot read green.
+PASS_CHECK = f'"{sys.executable}" -c "raise SystemExit(0)"'
+FAIL_CHECK = f'"{sys.executable}" -c "raise SystemExit(2)"'
+task_root = WORK / "tasks"
+task_root.mkdir(parents=True, exist_ok=True)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress",
+                     json.dumps({"mode": "add", "description": "pin the check", "check": PASS_CHECK})])
+check("repo_task_progress adds a task", completed.returncode == 0 and "added task 1" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "open"}'])
+check("...and open reports it as not yet done", "tasks: 0/1 met" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "run", "id": 1}'])
+check("...a run whose check passes marks it done", completed.returncode == 0 and "tasks: 1/1 met" in completed.stdout, completed.stdout)
+execute(["--root", str(task_root), "--call", "repo_task_progress",
+         json.dumps({"mode": "add", "description": "flaky", "check": FAIL_CHECK})])
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "run", "id": 2}'])
+check("...and a failing check is an error result, not a green one", completed.returncode == 1, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "bogus"}'])
+check("...a bad mode names the modes it accepts", "must be open" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "list"}'])
+check("...list shows the met and open tasks", "[x] 1" in completed.stdout and "[ ] 2" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "json"}'])
+check("...json carries the whole state", '"items"' in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "run"}'])
+check("...a run with no id is refused, not silently skipped", completed.returncode == 1 and "`id`" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "run", "id": 0}'])
+check("...and id 0 is refused as not a positive integer", completed.returncode == 1 and "positive integer" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(task_root), "--call", "repo_task_progress", '{"mode": "remove", "id": 2}'])
+check("...remove drops the task and says which", completed.returncode == 0 and "removed task 2" in completed.stdout, completed.stdout)
+
+# ------------------------------------------------- a diff in one screen, not four hundred lines
+# The declaration label is the point: a body-only change to a long function has to read as the
+# function, or the next turn reads the whole file to find it.
+diff_root = WORK / "diffsum"
+(diff_root / "Core").mkdir(parents=True, exist_ok=True)
+(diff_root / "Docs").mkdir(parents=True, exist_ok=True)
+(diff_root / "Docs" / "symbols.tsv").write_text(
+    "#name\tkind\tlocation\tdetail\n"
+    "get_effective_value\tfunc\tCore/Card.gd:2-3\t() -> int\n",
+    encoding="utf-8",
+)
+(diff_root / "Core" / "Card.gd").write_text(
+    "class_name Card\nfunc get_effective_value() -> int:\n\treturn 3\n", encoding="utf-8"
+)
+for git_arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(diff_root), *git_arguments], capture_output=True, check=False)
+(diff_root / "Core" / "Card.gd").write_text(
+    "class_name Card\nfunc get_effective_value() -> int:\n\treturn 4\n", encoding="utf-8"
+)
+completed = execute(["--root", str(diff_root), "--call", "repo_diff_summary", "{}"])
+check("repo_diff_summary names the changed file and the declaration it touched",
+      "diff_summary: 1 changed file(s)" in completed.stdout and "Core/Card.gd" in completed.stdout
+      and "func get_effective_value" in completed.stdout, completed.stdout)
+check("...and a readable one-file change is a green result", completed.returncode == 0, completed.stdout)
+completed = execute(["--root", str(diff_root), "--call", "repo_diff_summary", '{"staged": true}'])
+check("...while `staged` answers for the index, which holds nothing yet",
+      "working tree is clean" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(diff_root), "--call", "repo_diff_summary", '{"json": true}'])
+parsed_diff = json.loads(completed.stdout) if completed.stdout.lstrip().startswith("{") else {}
+parsed_files = parsed_diff.get("files") if isinstance(parsed_diff, dict) else None
+first_file = parsed_files[0] if isinstance(parsed_files, list) and parsed_files else {}
+check("...and json mode carries the same entry, so a client reads it instead of scraping",
+      isinstance(first_file, dict) and first_file.get("path") == "Core/Card.gd"
+      and first_file.get("added") == 1 and "get_effective_value" in str(first_file.get("symbols")),
+      completed.stdout)
+
+# --------------------------------------------------- what recurs in the handoff's lessons
+# The store outlives the note, so the report has to rank a repeated approach rather than list it
+# twice - and a seeded placeholder must not count as something the session learned.
+lessons_root = WORK / "lessons"
+lessons_root.mkdir(parents=True, exist_ok=True)
+(lessons_root / "HANDOFF.md").write_text(
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    "- trusting the editor's CRLF - the fixture wrote LF\n"
+    "- trusting the editor's CRLF - the second run saw CRLF again\n"
+    "- <approach tried> - <why it failed>\n\n"
+    "## Decisions\n- a tool, not a hook - hooks are CLI-only\n",
+    encoding="utf-8",
+)
+completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "report"}'])
+check("repo_session_lessons ranks a repeat dead end with its count",
+      "2x" in completed.stdout and "trusting the editor's CRLF" in completed.stdout
+      and "<approach tried>" not in completed.stdout, completed.stdout)
+check("...and the ranked report is a green result", completed.returncode == 0, completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "json"}'])
+check("...json mode carries the same grouping for a client to read",
+      '"dead_ends"' in completed.stdout and '"decisions"' in completed.stdout, completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "bogus"}'])
+check("...and a bad mode names the modes it accepts",
+      completed.returncode == 1 and "must be report" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "archive"}'])
+check("...while `archive` is refused, so the store cannot grow without the session meaning it",
+      completed.returncode == 1 and "deliberate step" in completed.stdout, completed.stdout)
+
+# ------------------------------------------------------- the two numbers a retro acts on
+# One call, two readings: which gate fails and which compaction probe keeps losing evidence.
+retro_root = WORK / "retro"
+(retro_root / "reports").mkdir(parents=True, exist_ok=True)
+completed = execute(["--root", str(retro_root), "--call", "repo_retro_stats", "{}"])
+check("repo_retro_stats answers both headings even with no history yet",
+      "## Gates" in completed.stdout and "## Compaction probes" in completed.stdout, completed.stdout)
+check("...and one missing history is not an error result, because the other still answered",
+      completed.returncode == 0, completed.stdout)
+(retro_root / "reports" / "gate_history.jsonl").write_text(
+    json.dumps({"when": "2026-01-01T00:00:00", "mode": "fixture", "head": "abc",
+                "gates": [{"name": "Unit tests (gdUnit4)", "status": "FAIL", "ms": 900}]}) + "\n"
+    + json.dumps({"when": "2026-01-01T00:05:00", "mode": "fixture", "head": "abc",
+                  "gates": [{"name": "Unit tests (gdUnit4)", "status": "PASS", "ms": 800}]}) + "\n",
+    encoding="utf-8",
+)
+completed = execute(["--root", str(retro_root), "--call", "repo_retro_stats", '{"limit": 3}'])
+check("...and a real history reaches the gate ranking through the call",
+      "Unit tests (gdUnit4)" in completed.stdout and "sweep(s)" in completed.stdout, completed.stdout)
+
+# --------------------------------------------------- a failure log read back, not dumped whole
+# Every verbose step writes its whole log under reports/, so the evidence already exists on disk;
+# pulling it back into the conversation as a file is the rot the cap exists to stop. The tool has to
+# return the verdict-shaped lines and name no more, refuse a path outside the checkout the way
+# read_symbol does, and answer a bare filename against the three log dirs.
+log_root = WORK / "logtail"
+(log_root / "reports" / "test-logs").mkdir(parents=True, exist_ok=True)
+(log_root / "reports" / "test-logs" / "GDTest-changed-CardTest.log").write_text(
+    "\n".join([
+        "Godot Engine v4.7.stable",
+        "running CardTest suite",
+        "chatter " * 60,
+        "FAILED: CardTest.gd:42 expected 3 but was 4",
+        "at: _handle (res://GDTest/CardTest.gd:42)",
+        "1 suite, 1 failed",
+    ]) + "\n",
+    encoding="utf-8",
+)
+listing = execute(["--root", str(log_root), "--call", "repo_log_tail", "{}"])
+check("repo_log_tail with no log lists what reports/ holds",
+      listing.returncode == 0 and "capture log(s)" in listing.stdout
+      and "reports/test-logs/GDTest-changed-CardTest.log" in listing.stdout, listing.stdout)
+read = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                '{"log": "GDTest-changed-CardTest.log"}'])
+check("...and reading one returns the failure-shaped lines, not the whole file",
+      "FAILED: CardTest.gd:42 expected 3 but was 4" in read.stdout
+      and "at: _handle (res://GDTest/CardTest.gd:42)" in read.stdout
+      and "Godot Engine v4.7.stable" not in read.stdout
+      and "chatter" not in read.stdout, read.stdout)
+check("...as a green result, because reading a log is not a red gate",
+      read.returncode == 0, read.stdout)
+(log_root / "reports" / "cmd-logs").mkdir(parents=True, exist_ok=True)
+(log_root / "reports" / "cmd-logs" / "cmd-20880101-000000-000.log").write_text(
+    "starting\nnothing wrong here\n", encoding="utf-8")
+quiet = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                 '{"log": "cmd-20880101-000000-000.log"}'])
+check("...a log with no verdict line still shows its tail rather than an empty pass",
+      quiet.returncode == 0 and "no line matches the keep pattern" in quiet.stdout
+      and "nothing wrong here" in quiet.stdout, quiet.stdout)
+(WORK / "elsewhere.log").write_text("FATAL\n", encoding="utf-8")
+escaped = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                   json.dumps({"log": str(WORK / "elsewhere.log")})])
+check("...a log outside the checkout is refused, not read",
+      escaped.returncode == 1 and "outside this checkout" in escaped.stdout, escaped.stdout)
+missing = execute(["--root", str(log_root), "--call", "repo_log_tail", '{"log": "no-such.log"}'])
+check("...and an unknown log is an error result that says to list them",
+      missing.returncode == 1 and "no log matches" in missing.stdout, missing.stdout)
+
+# A relative `..` traversal must not walk out either: the absolute case above proves one spelling,
+# not the one a caller is likeliest to type.
+traversal = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                     '{"log": "../elsewhere.log"}'])
+check("...a relative `..` path that steps out is refused, not read",
+      traversal.returncode == 1 and "outside this checkout" in traversal.stdout, traversal.stdout)
+
+# The tool is auto-approved, so it may read only a capture log under reports/ - a file elsewhere in
+# the checkout (an untracked secret, HANDOFF.md) is a different tool's target, not this one's.
+(log_root / "notes.txt").write_text("SENSITIVE\n", encoding="utf-8")
+inside = execute(["--root", str(log_root), "--call", "repo_log_tail", '{"log": "notes.txt"}'])
+check("...a file inside the checkout but outside reports/ is refused, not read",
+      inside.returncode == 1 and "not a capture log under reports/" in inside.stdout
+      and "SENSITIVE" not in inside.stdout, inside.stdout)
+
+# A caller can narrow the verdict set (a stack frame, one suite name) and a bad regex is named.
+kept = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                json.dumps({"log": "GDTest-changed-CardTest.log", "keep": "expected 3"})])
+check("...a custom `keep` regex selects the lines it names",
+      kept.returncode == 0 and "FAILED: CardTest.gd:42 expected 3 but was 4" in kept.stdout
+      and "1 suite, 1 failed" not in kept.stdout, kept.stdout)
+bad_keep = execute(["--root", str(log_root), "--call", "repo_log_tail",
+                    json.dumps({"log": "GDTest-changed-CardTest.log", "keep": "("})])
+check("...and an invalid `keep` regex is an error result, not a crash",
+      bad_keep.returncode == 1 and "not a valid regex" in bad_keep.stdout, bad_keep.stdout)
+
+# A bare filename that lives in more than one log dir answers for the wrong file, so it must ask.
+(log_root / "reports" / "test-logs" / "shared.log").write_text("FAILED: in test-logs\n", encoding="utf-8")
+(log_root / "reports" / "cmd-logs" / "shared.log").write_text("FAILED: in cmd-logs\n", encoding="utf-8")
+ambiguous = execute(["--root", str(log_root), "--call", "repo_log_tail", '{"log": "shared.log"}'])
+check("...a bare filename in two log dirs is refused as ambiguous",
+      ambiguous.returncode == 1 and "logs match" in ambiguous.stdout, ambiguous.stdout)
+
+# An empty log is neither a failure nor a silent green: it is named as empty.
+(log_root / "reports" / "cmd-logs" / "empty.log").write_text("", encoding="utf-8")
+empty = execute(["--root", str(log_root), "--call", "repo_log_tail", '{"log": "empty.log"}'])
+check("...an empty log reads as empty, not as a pass with nothing to show",
+      empty.returncode == 0 and "is empty" in empty.stdout, empty.stdout)
+
+# ---------------------------------------------------- the real-renderer capture, one call, no shell
+# Every headless gate runs the dummy renderer, which rasterises nothing, so the pixels a player
+# sees are only provable by the real one. The tool must refuse a checkout that has no runner of its
+# own instead of launching something else, keep a capture inside reports/ (a `label` is one path
+# segment, not a route out), and answer red when no manifest landed - a green result over a
+# capture that never happened is the blindness the tool exists to end.
+def capture_stub(root: pathlib.Path, shots: list[str], problems: list[str]) -> None:
+    """A stand-in for the engine: writes the manifest a capture writes, into `--output-dir`.
+
+    It copies `shot.png` from the working directory, the way the real runner writes its PNG, and
+    it exits 0 even when the manifest records a problem - the real runner exits 1 there, and a
+    verdict that leaned on the exit code would miss a manifest a wrapper or a resume made quiet.
+    """
+    (root / "Tools").mkdir(parents=True, exist_ok=True)
+    manifest = json.dumps({
+        "seed": 424242,
+        "window": {"width": 2, "height": 2},
+        "shots": [{"file": name, "bytes": 68} for name in shots],
+        "failures": problems,
+    }, indent=2)
+    (root / "Tools" / "run_godot.ps1").write_text("\n".join([
+        "$target = 'reports/ui-snapshots'",
+        "for ($i = 0; $i -lt ($args.Count - 1); $i++) {",
+        "    if ($args[$i] -eq '--output-dir') { $target = $args[$i + 1] }",
+        "}",
+        "$target = $target -replace '^res://', ''",
+        "New-Item -ItemType Directory -Force -Path $target | Out-Null",
+        "Copy-Item -Path 'shot.png' -Destination (Join-Path $target '01_consent_modal.png') -Force",
+        "$manifest = @'",
+        manifest,
+        "'@",
+        "Set-Content -Path (Join-Path $target 'manifest.json') -Value $manifest -Encoding utf8",
+        "exit 0",
+        "",
+    ]), encoding="utf-8")
+
+
+capture_root = WORK / "ui-capture"
+capture_root.mkdir(parents=True, exist_ok=True)
+refused = execute(["--root", str(capture_root), "--call", "repo_ui_snapshot", "{}"])
+check("repo_ui_snapshot refuses a checkout without its own runner instead of launching one",
+      refused.returncode == 1 and "run_godot.ps1" in refused.stdout, refused.stdout)
+
+guard_root = WORK / "ui-guard"
+(guard_root / "Tools").mkdir(parents=True, exist_ok=True)
+(guard_root / "Tools" / "run_godot.ps1").write_text("exit 2\n", encoding="utf-8")
+escaping = execute(["--root", str(guard_root), "--call", "repo_ui_snapshot", '{"label": "../elsewhere"}'])
+check("...a label that steps out of reports/ is refused before anything is captured",
+      escaping.returncode == 1 and "one path segment" in escaping.stdout, escaping.stdout)
+unpaired = execute(["--root", str(guard_root), "--call", "repo_ui_snapshot", '{"compare_to": "before"}'])
+check("...and a diff with no capture of its own is refused, not run against one directory",
+      unpaired.returncode == 1 and "needs a `label`" in unpaired.stdout, unpaired.stdout)
+# Diffing a directory against itself is a guaranteed 0 changed pixels, which reads as proof that
+# nothing moved - the one answer this tool must never give for free.
+same_side = execute(["--root", str(guard_root), "--call", "repo_ui_snapshot",
+                     '{"label": "before", "compare_to": "before"}'])
+check("...and a capture diffed against itself is refused, not answered with 0 changed pixels",
+      same_side.returncode == 1 and "itself" in same_side.stdout, same_side.stdout)
+silent = execute(["--root", str(guard_root), "--call", "repo_ui_snapshot", "{}"])
+check("...a capture that wrote no manifest reads as a red result, not a green one",
+      silent.returncode == 1 and "did not finish" in silent.stdout, silent.stdout)
+check("...and every red result still carries the tool's own `next:` line",
+      "next:" in silent.stdout, silent.stdout)
+
+# The listing is the half that matters after a successful run: the caller opens a shot instead of
+# inferring the layout, so the manifest's own names have to travel back.
+manifest_root = WORK / "ui-manifest"
+compare_snapshots.write_png(manifest_root / "shot.png", 2, 2, bytes([12, 34, 56, 255] * 4))
+capture_stub(manifest_root, ["01_consent_modal.png", "02_battle_turn_start.png"], [])
+listed = execute(["--root", str(manifest_root), "--call", "repo_ui_snapshot", "{}"])
+check("...a finished capture names every shot it wrote, so the caller can open one",
+      (listed.returncode == 0 and "reports/ui-snapshots/02_battle_turn_start.png" in listed.stdout
+       and "read_files" in listed.stdout) if shell else ("PowerShell" in listed.stdout),
+      listed.stdout)
+check("...as a green result, because a written manifest is a finished capture",
+      (listed.returncode == 0 and "FAILED:" not in listed.stdout)
+      if shell else ("PowerShell" in listed.stdout),
+      listed.stdout)
+truncated = execute(["--root", str(manifest_root), "--call", "repo_ui_snapshot", '{"limit": 1}'])
+check("...and `limit` shortens the listing without hiding the shots it left out",
+      ("... 1 more shot(s)" in truncated.stdout) if shell else ("PowerShell" in truncated.stdout),
+      truncated.stdout)
+
+# A capture that rendered but failed a sanity check wrote a manifest with `failures` in it: the
+# shots are still named (the frame is the evidence) and the call is red, so the failure cannot be
+# mistaken for a pass with a short listing.
+capture_stub(manifest_root, ["01_consent_modal.png"],
+             ["03_ultimate_callout.png: only 3 distinct sampled colours - the frame is blank"])
+blank = execute(["--root", str(manifest_root), "--call", "repo_ui_snapshot", "{}"])
+check("...and a blank frame is a red result that says which shot failed",
+      (blank.returncode == 1 and "the frame is blank" in blank.stdout)
+      if shell else ("PowerShell" in blank.stdout),
+      blank.stdout)
+
+# A manifest left by an earlier run is the subtle failure: the capture dies before its first shot,
+# the old file is still readable, and the tool would report another run's shots as this one's.
+# Clearing it first is what makes a readable manifest mean "this run finished".
+stale_root = WORK / "ui-stale"
+(stale_root / "Tools").mkdir(parents=True, exist_ok=True)
+(stale_root / "Tools" / "run_godot.ps1").write_text("exit 0\n", encoding="utf-8")
+(stale_root / "reports" / "ui-snapshots").mkdir(parents=True, exist_ok=True)
+(stale_root / "reports" / "ui-snapshots" / "manifest.json").write_text(json.dumps({
+    "seed": 424242,
+    "window": {"width": 1280, "height": 720},
+    "shots": [{"file": "99_stale.png", "bytes": 1}],
+    "failures": [],
+}), encoding="utf-8")
+stale = execute(["--root", str(stale_root), "--call", "repo_ui_snapshot", "{}"])
+check("...a manifest from an earlier run is not passed off as this capture's shots",
+      stale.returncode == 1 and "did not finish" in stale.stdout and "99_stale.png" not in stale.stdout,
+      stale.stdout)
+
+# `compare_to` is the refactor proof, so both halves are pinned: the diff runs over the two labelled
+# captures, and a diff cannot launder a shot the manifest refused into a green result.
+compare_root = WORK / "ui-compare"
+compare_snapshots.write_png(compare_root / "shot.png", 2, 2, bytes([12, 34, 56, 255] * 4))
+capture_stub(compare_root, ["01_consent_modal.png"], [])
+execute(["--root", str(compare_root), "--call", "repo_ui_snapshot", '{"label": "before"}'])
+unchanged = execute(["--root", str(compare_root), "--call", "repo_ui_snapshot",
+                     '{"label": "after", "compare_to": "before"}'])
+check("...`compare_to` runs the pixel diff over both labelled captures",
+      (unchanged.returncode == 0 and "1 shot(s) compared, 0 over tolerance" in unchanged.stdout
+       and "reports/ui-snapshots/after/01_consent_modal.png" in unchanged.stdout)
+      if shell else ("PowerShell" in unchanged.stdout),
+      unchanged.stdout)
+
+capture_stub(compare_root, ["01_consent_modal.png"], ["01_consent_modal.png: the frame is blank"])
+flawed = execute(["--root", str(compare_root), "--call", "repo_ui_snapshot",
+                  '{"label": "flawed", "compare_to": "before"}'])
+check("...and a diff cannot launder a failed shot into a green result",
+      (flawed.returncode == 1 and "the frame is blank" in flawed.stdout)
+      if shell else ("PowerShell" in flawed.stdout),
+      flawed.stdout)
+
+# --------------------------------------------------------------------- summary
+failures = [entry for entry in results if not entry[1]]
+for name, ok, detail in results:
+    if not ok:
+        print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
+shutil.rmtree(WORK, ignore_errors=True)
+print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
+raise SystemExit(1 if failures else 0)

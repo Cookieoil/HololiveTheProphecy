@@ -15,6 +15,12 @@ beside an enemy one roll from its Ultimate, a cast ripple with the flipped toolt
 caught mid-deal, and the victory cutscene. `--fixed-fps 60` pins the frame delta, so the
 same code produces the same pixels every run (measured: 0 changed pixels across two runs).
 
+Through the `repo` MCP server (`.agents/runbooks/repo-mcp.md`) this is one call instead of a
+shell start: `repo_ui_snapshot` runs the capture and names every shot it wrote, so the frame
+comes back as a path to `read_files` rather than a layout inferred from the control tree.
+`label: "before"` captures into a branch directory and `compare_to: "before"` runs the diff
+table in the same call.
+
 ### Prove a refactor changed nothing
 
 Capture both sides and let the comparator decide instead of asserting:

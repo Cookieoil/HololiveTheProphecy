@@ -28,7 +28,10 @@ the advisory caps only under `--strict`), 2 the root is not a directory.
 from __future__ import annotations
 
 import argparse
+import fnmatch
+import os
 import pathlib
+import re
 import sys
 
 # The always-loaded docs: charged on every turn, and hard-capped by the anti-slop lint.
@@ -41,6 +44,8 @@ ON_DEMAND = (
     "Docs/CODEBASE_MAP.md",
 )
 BRANCH_RULES = pathlib.Path(".cline") / "rules"
+WORKFLOWS_DIR = pathlib.Path(".cline") / "workflows"
+SKILLS_DIR = pathlib.Path(".agents") / "skills"
 SESSION_STATE = ("HANDOFF.md", "PLAN.md")
 # Advisory ceilings. A branch rule is only loaded when its branch fires, so the cap is a nudge; a
 # note that outgrew one screen is the failure this file exists to make visible.
@@ -48,6 +53,9 @@ ON_DEMAND_CAP = 12_000
 SESSION_CAP = 6_000
 BYTES_PER_TOKEN = 4
 LABEL_WIDTH = 22
+HEADROOM_WARN_RATIO = 0.95
+FRONTMATTER_PATH = re.compile(r'^\s*-\s*["\']?([^"\']+)["\']?\s*\Z')
+DUP_MIN_CHARS = 70
 
 
 def steering_caps() -> dict[str, int]:
@@ -134,6 +142,120 @@ def print_group(title: str, entries: list[dict[str, object]]) -> None:
         )
 
 
+def _parse_rule_paths(rule_file: pathlib.Path) -> list[str]:
+    """Return `paths:` globs from a `.cline/rules/*.md` frontmatter block."""
+    lines = rule_file.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return []
+    globs: list[str] = []
+    in_paths = False
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if line.strip().startswith("paths:"):
+            in_paths = True
+            continue
+        if in_paths:
+            match = FRONTMATTER_PATH.match(line)
+            if match:
+                globs.append(match.group(1).strip())
+            elif line.strip() and not line.startswith((" ", "\t")):
+                in_paths = False
+    return globs
+
+
+SKIPPED_WALK_DIRS = frozenset({".git", ".godot", ".venv", "node_modules", "addons", "Trash", "reports"})
+
+
+def _glob_hits_repo(root: pathlib.Path, pattern: str) -> bool:
+    """True when a branch-rule glob matches at least one real path in `root`."""
+    pat = pattern.replace("\\", "/")
+    if pat.endswith("/**"):
+        prefix = pat[:-3].rstrip("/")
+        return (root / prefix).is_dir()
+    for current, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in SKIPPED_WALK_DIRS]
+        base = pathlib.Path(current)
+        for name in filenames:
+            rel = (base / name).relative_to(root).as_posix()
+            if fnmatch.fnmatch(rel, pat):
+                return True
+    return False
+
+
+def _normalised_sentences(path: pathlib.Path) -> set[str]:
+    """Long prose lines (>= DUP_MIN_CHARS) normalised for verbatim-duplication checks."""
+    if not path.is_file():
+        return set()
+    found: set[str] = set()
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        stripped = " ".join(line.strip().lstrip("-*0123456789. ").split())
+        if len(stripped) >= DUP_MIN_CHARS and not stripped.startswith(("#", "|", "```")):
+            found.add(stripped.lower())
+    return found
+
+
+def audit_steering(root: pathlib.Path, rows: list[dict[str, object]]) -> list[str]:
+    """Prompt/steering hygiene findings: tight headroom, dead rule globs, orphans, duplication."""
+    findings: list[str] = []
+
+    for entry in rows:
+        if entry["group"] != "always" or entry["bytes"] is None or entry["cap"] is None:
+            continue
+        size, cap = int(entry["bytes"]), int(entry["cap"])
+        ratio = size / cap if cap > 0 else 0.0
+        if ratio >= HEADROOM_WARN_RATIO and size <= cap:
+            findings.append(
+                f"headroom: `{entry['label']}` is at {ratio * 100:.1f}% of its cap ({size:,}/{cap:,} B) "
+                "- trim duplicated prose into `.agents/`"
+            )
+
+    rules_dir = root / BRANCH_RULES
+    if rules_dir.is_dir():
+        for rule in sorted(rules_dir.glob("*.md")):
+            globs = _parse_rule_paths(rule)
+            rel = rule.relative_to(root).as_posix()
+            if not globs:
+                findings.append(f"rule frontmatter: `{rel}` declares no `paths:` globs")
+                continue
+            for pat in globs:
+                if not _glob_hits_repo(root, pat):
+                    findings.append(f"stale rule glob: `{rel}` pattern `{pat}` matches nothing in repo")
+
+    steering_blob = ""
+    for candidate in (".clinerules", "AGENTS.md", ".agents/README.md", ".agents/skills/README.md"):
+        doc = root / candidate
+        if doc.is_file():
+            steering_blob += "\n" + doc.read_text(encoding="utf-8", errors="replace")
+
+    wf_dir = root / WORKFLOWS_DIR
+    if wf_dir.is_dir():
+        for wf in sorted(wf_dir.glob("*.md")):
+            cmd = f"/{wf.stem}"
+            if cmd not in steering_blob and wf.name not in steering_blob:
+                findings.append(
+                    f"orphan workflow: `{wf.relative_to(root).as_posix()}` is not referenced in steering docs"
+                )
+
+    skills_dir = root / SKILLS_DIR
+    if skills_dir.is_dir():
+        for skill in sorted(skills_dir.glob("*.md")):
+            if skill.name.lower() == "readme.md":
+                continue
+            if skill.stem not in steering_blob and skill.name not in steering_blob:
+                findings.append(
+                    f"orphan skill: `{skill.relative_to(root).as_posix()}` is not referenced in steering docs"
+                )
+
+    clinerules = _normalised_sentences(root / ".clinerules")
+    agents = _normalised_sentences(root / "AGENTS.md")
+    for dup in sorted(clinerules & agents):
+        findings.append(f"duplicated steering line (`.clinerules` & `AGENTS.md`): {dup[:90]}...")
+
+    return findings
+
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -146,6 +268,11 @@ def main() -> int:
         "--strict",
         action="store_true",
         help="Also fail when an on-demand or session document is over its advisory cap.",
+    )
+    parser.add_argument(
+        "--audit",
+        action="store_true",
+        help="Run prompt-hygiene checks (headroom, rule globs, orphan skills/workflows, duplication).",
     )
     arguments = parser.parse_args()
 
@@ -167,6 +294,16 @@ def main() -> int:
     print_group("read on demand - free until its branch fires:", demand)
     print_group("session state - one screen is the target:", session)
 
+    audit_findings: list[str] = []
+    if arguments.audit:
+        audit_findings = audit_steering(arguments.root, rows)
+        print("")
+        print("steering audit (--audit):")
+        if not audit_findings:
+            print("  clean - headroom, rule globs, skill/workflow refs and duplication all ok")
+        for item in audit_findings:
+            print(f"  WARN {item}")
+
     failed = overruns(rows, arguments.strict)
     scope = "including the advisory caps" if arguments.strict else "on the always-loaded docs"
     print("")
@@ -174,6 +311,9 @@ def main() -> int:
         names = ", ".join(str(entry["label"]) for entry in failed)
         print(f"OVER: {len(failed)} document(s) past a cap ({scope}): {names}")
         print("  Move the detail into `.agents/` (read on demand) and leave a one-line pointer.")
+        return 1
+    if arguments.audit and audit_findings:
+        print(f"AUDIT: {len(audit_findings)} steering hygiene finding(s) reported.")
         return 1
     print(f"OK: no document is past a cap ({scope}).")
     return 0
