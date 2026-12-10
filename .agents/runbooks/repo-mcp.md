@@ -30,6 +30,7 @@ checkout's own:
         "repo_context",
         "repo_refs",
         "repo_search",
+        "repo_data_lookup",
         "repo_read_symbol",
         "repo_review_bundle",
         "repo_gate_ledger",
@@ -43,7 +44,7 @@ checkout's own:
 }
 ```
 
-`autoApprove` is the cheap read-only ten. `repo_quick_check` runs gates, `repo_verify_edits`
+`autoApprove` is the cheap read-only eleven. `repo_quick_check` runs gates, `repo_verify_edits`
 chains gates and can start the engine, `repo_ui_snapshot` starts the engine to render the real
 screens, `repo_verify_summary`
 writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
@@ -54,13 +55,14 @@ reason at one remove: its `--archive` write is a deliberate handoff step, not a 
 auto-approve. `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff,
 so it asks.
 
-## The seventeen calls
+## The eighteen calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
 | `repo_context` | what is this, and what breaks if I change it | `Tools/context_pack.py` |
 | `repo_refs` | who calls this symbol | `Tools/find_refs.py` |
 | `repo_search` | where does this text appear, capped at a screen | `Tools/search_bounded.py` |
+| `repo_data_lookup` | one entry of a `Data/json/` file, or the ids matching a field, not the file | `Tools/data_lookup.py` |
 | `repo_read_symbol` | the exact source lines of one symbol, not the whole file | `Docs/symbols.tsv` + a sliced read |
 | `repo_affected_tests` | which suites this diff can break | `Tools/affected_tests.py` |
 | `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |

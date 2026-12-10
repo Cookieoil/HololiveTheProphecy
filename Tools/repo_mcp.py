@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as seventeen bounded calls.
+"""A local MCP server that hands a session this repository's own tools as eighteen bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
@@ -49,7 +49,7 @@ import sys
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.4.0"
+SERVER_VERSION = "1.5.0"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
@@ -346,6 +346,26 @@ def handle_search(arguments: dict[str, object], root: pathlib.Path) -> tuple[str
     # The pattern goes last, behind `--`: searching for `--strict` or `-1` is a question about a file,
     # not an option, and a leading dash would otherwise be refused before the search ever ran.
     argv += ["--", pattern]
+    return run(argv, root)
+
+
+def handle_data_lookup(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`data_lookup.py`: one entry of `Data/json/`, or the ids that match a field, not the file.
+
+    `Data/json/skills.json` is one object per skill and a balance edit touches one of them, so a
+    whole-file read buys fourteen entries nobody is changing - the just-in-time half of context
+    engineering, where the answer is the narrow question instead of the document that holds it.
+    """
+    argv = python_tool("data_lookup", "--root", str(root))
+    for key in ("file", "entry"):
+        value = arguments.get(key)
+        if isinstance(value, str) and value.strip():
+            argv.append(value.strip())
+    where = arguments.get("where")
+    if isinstance(where, str) and where.strip():
+        argv += ["--where", where.strip()]
+    if arguments.get("files") is True:
+        argv.append("--files")
     return run(argv, root)
 
 
@@ -1044,6 +1064,31 @@ TOOLS: dict[str, dict[str, object]] = {
             "resolves outside the checkout is refused"
         ),
         "handler": handle_search,
+    },
+    "repo_data_lookup": {
+        "description": (
+            "One entry of a `Data/json/` file - a skill, an ally, an enemy, an item - or the ids "
+            "that match a field. Answers a balance question without reading the thousand-line "
+            "file it lives in; `--where effects.action=apply_status` finds every skill that does "
+            "something, dotted paths included."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "file": {"type": "string", "description": "A data file name, e.g. skills.json."},
+                "entry": {"type": "string", "description": "An entry id; omit it to list every id."},
+                "where": {"type": "string", "description": "`field=value`, dotted for nested fields; lists matching ids."},
+                "files": {"type": "boolean", "description": "List the data files and their entry counts instead."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "annotations": annotations("Data lookup", read_only=True),
+        "recovery": (
+            "pass a plain file name from `repo_data_lookup` with `files: true` - a path is refused - "
+            "and an unknown id answers with the ids that exist; `where` needs `field=value`"
+        ),
+        "handler": handle_data_lookup,
     },
     "repo_read_symbol": {
         "description": (

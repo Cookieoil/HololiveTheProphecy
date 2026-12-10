@@ -195,15 +195,31 @@ $sweepLabel = 'mode: ' + $sweepMode
 if ($sweepWhen) { $sweepLabel += ', ' + $sweepWhen }
 if ($sweepHead) { $sweepLabel += ', HEAD ' + $sweepHead }
 
+# The session's one-line goal, recorded by `Tools/session_context.ps1 -Intent`. It rides with the
+# verdict because goal drift is the failure a long session cannot see: every gate can be green over
+# work that is not the work the session set out to do, and the last moment to notice is here.
+# Informational only - no recorded intent is a session that never stated one, not a failure.
+$intent = ''
+$intentPath = Join-Path $root 'reports/session_intent.txt'
+if (Test-Path -LiteralPath $intentPath) {
+    try {
+        $firstLine = @(Get-Content -LiteralPath $intentPath -ErrorAction SilentlyContinue)
+        if ($firstLine.Count -gt 0) { $intent = ([string]$firstLine[0]).Trim() }
+    }
+    catch { $intent = '' }
+}
+
 if ($problems.Count -gt 0) {
     Write-Output ('NOT VERIFIED: the last sweep (' + $sweepLabel + ') does not prove this tree.')
     foreach ($problem in $problems) { Write-Output $problem }
+    if ($intent) { Write-Output ('  intent on record: ' + $intent) }
     exit 1
 }
 
 if ($Proof) {
     Write-Output '## Proof (Tools/verify_done.ps1)'
     Write-Output ('- Sweep: ' + $sweepLabel + ' - ' + $verdicts.Count + ' gates, ' + $passed + ' PASS, ' + $skipped.Count + ' SKIP')
+    if ($intent) { Write-Output ('- Intent: ' + $intent) }
     foreach ($verdict in $skipped) {
         $line = '- SKIP: ' + $verdict.Name
         if ($verdict.Detail) { $line += ' - ' + $verdict.Detail }
@@ -214,4 +230,5 @@ if ($Proof) {
 }
 
 Write-Output ('VERIFIED: the last sweep (' + $sweepLabel + ') still covers this tree - ' + $passed + '/' + $verdicts.Count + ' gates PASS, ' + $skipped.Count + ' SKIP.')
+if ($intent) { Write-Output ('  intent on record: ' + $intent) }
 exit 0

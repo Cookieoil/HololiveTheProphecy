@@ -189,6 +189,37 @@ check("...and says the drift has to be fixed, not baselined",
       "nothing gates" in printed, printed[-300:])
 
 
+# --------------------------------------------------------------- the grade is a pointer, not a gate
+# The scorecard ranks where work could start, so the two ways it misleads are pinned: a script a
+# suite names must not be listed as unreached (it would send a cleanup at a covered file), and a
+# tree full of drift must still exit 0 (`--grade` reports, the findings above judge).
+graded = repo("graded", {
+    "Data/json/features.json": flags(),
+    "Managers/EventBus.gd": "signal turn_started(turn: int)\n",
+    "Core/Covered.gd": "func _ready() -> void:\n\tEventBus.turn_started.emit(1)\n",
+    "Core/Lonely.gd": "func _wait() -> void:\n\tpass\n",
+    "Scenes/HUD/Hud.gd": "\n".join(f"# note {index}" for index in range(12)) + "\n",
+    "GDTest/CoveredTest.gd": 'var _target := Covered.new()\n\nfunc test_covered() -> void:\n\tpass\n',
+})
+buffer = io.StringIO()
+argv = sys.argv
+try:
+    sys.argv = ["audit_entropy.py", "--root", str(graded), "--grade"]
+    with contextlib.redirect_stdout(buffer):
+        grade_code = audit_entropy.main()
+finally:
+    sys.argv = argv
+scorecard = buffer.getvalue()
+check("--grade exits 0 even over a tree the audit reports drift in", grade_code == 0, scorecard)
+check("...naming the script no suite reaches and the folder it sits in",
+      "Core/Lonely.gd" in scorecard and "Size by folder" in scorecard, scorecard)
+unreached = scorecard.split(f"## Scripts no {audit_entropy.TEST_DIR}/ suite names")[-1].split("## Comment lines")[0]
+check("...but not the one a suite names, because a wrong pointer costs the cleanup it guides",
+      "Core/Lonely.gd" in unreached and "Core/Covered.gd" not in unreached, unreached)
+check("...and the comment count is single-`#` lines, so `##` docs are not a cleanup target",
+      "Scenes/HUD/Hud.gd" in scorecard and "12 line(s)" in scorecard, scorecard)
+
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

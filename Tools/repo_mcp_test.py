@@ -77,7 +77,7 @@ tools = registry.get("tools") if isinstance(registry, dict) else None
 entries = tools if isinstance(tools, list) else []
 check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
 names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
-check("the registry is the seventeen documented tools", len(entries) == 17 and len(set(names)) == 17, str(names))
+check("the registry is the eighteen documented tools", len(entries) == 18 and len(set(names)) == 18, str(names))
 check("every tool carries a description a caller can choose on",
       all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
 schemas_ok = True
@@ -128,7 +128,7 @@ runbook = SCRIPT.parent.parent / ".agents" / "runbooks" / "repo-mcp.md"
 runbook_text = runbook.read_text(encoding="utf-8") if runbook.is_file() else ""
 check("the runbook documents every advertised tool",
       bool(names) and all(f"`{name}`" in runbook_text for name in names), str(names))
-approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The seventeen calls")[0])
+approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The eighteen calls")[0])
 check("...and the autoApprove example it prints names advertised tools, not renamed ones",
       bool(approvals) and all(name in names for name in approvals), str(approvals))
 check("...including the read-only tools a retro and a commit reach for",
@@ -152,7 +152,7 @@ check("...and advertises the tools capability the registry needs",
       isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
 served = reply[1].get("result") if len(reply) > 1 else {}
 listed = served.get("tools") if isinstance(served, dict) else None
-check("tools/list answers the same seventeen tools", isinstance(listed, list) and len(listed) == 17, str(served))
+check("tools/list answers the same eighteen tools", isinstance(listed, list) and len(listed) == 18, str(served))
 
 reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
                   "params": {"protocolVersion": "1999-01-01"}}], WORK)
@@ -576,6 +576,31 @@ for index in range(6):
 completed = execute(["--root", str(many), "--call", "repo_search", '{"pattern": "NEEDLE", "limit": 2}'])
 check("a capped search reports how many matches it hid", "6 match(es) in 6 file(s)" in completed.stdout
       and "showing the first 2" in completed.stdout, completed.stdout)
+
+# ------------------------------------------------ the data question without the data file
+# `Data/json/skills.json` is one object per skill and an edit touches one of them, so the call has to
+# answer with that entry rather than the file. A refusal must name what exists: an empty answer over
+# a misspelled id would read as "no such entry, data is fine".
+data_root = WORK / "data-lookup"
+(data_root / "Data" / "json").mkdir(parents=True, exist_ok=True)
+(data_root / "Data" / "json" / "skills.json").write_text(
+    '{"alpha": {"display_name": "Alpha", "effects": [{"action": "deal_damage"}]},'
+    ' "beta": {"display_name": "Beta", "effects": [{"action": "apply_status"}]}}\n',
+    encoding="utf-8",
+)
+completed = execute(["--root", str(data_root), "--call", "repo_data_lookup", '{"file": "skills.json", "entry": "alpha"}'])
+check("a data lookup answers with one entry, not the file",
+      completed.returncode == 0 and '"display_name": "Alpha"' in completed.stdout
+      and "Beta" not in completed.stdout, completed.stdout)
+completed = execute(["--root", str(data_root), "--call", "repo_data_lookup",
+                     '{"file": "skills.json", "where": "effects.action=apply_status"}'])
+check("...and a dotted field question selects the ids that match",
+      completed.returncode == 0 and "beta" in completed.stdout and "alpha" not in completed.stdout,
+      completed.stdout)
+completed = execute(["--root", str(data_root), "--call", "repo_data_lookup", '{"file": "skills.json", "entry": "nope"}'])
+check("an unknown id is an error result that names the ids that exist",
+      completed.returncode == 1 and "alpha" in completed.stdout and "next:" in completed.stdout,
+      completed.stdout)
 
 # ------------------------------------------------ the session's own context pressure
 # The window cannot be seen from inside, but the size of every answer can. The boot card says so once

@@ -33,6 +33,8 @@ or narrow the scope. A gate that is wrong is fixed in the gate, with a case in i
 7. **Python tooling tests** — `python Tools/line_godot_slop_test.py` plus every other
    `Tools/<module>_test.py` suite, then `python Tools/audit_entropy.py` for the drift no single-file
    gate can see (a feature flag nothing gates, an EventBus signal with no raiser or listener).
+   `--grade` is not part of the gate: it prints the scorecard `/gc` picks a target from and always
+   exits 0, because no size or comment count is a defect on its own.
 8. **Localization parity** — `python Tools/extract_localization.py --check` then
    `python Tools/validate_localization.py`
    Translations are generated. A dropped `[Value]`/`%d`/`{icon:...}` token or unbalanced BBCode is a

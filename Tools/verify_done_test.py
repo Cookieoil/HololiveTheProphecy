@@ -247,6 +247,25 @@ check("the proof block is paste-ready for the PR template",
       "## Proof (Tools/verify_done.ps1)" in out and "gates, 4 PASS, 0 SKIP" in out, out)
 check("...and exits 0, because printing proof is not a check", code == 0, str(code))
 
+# ------------------------------------------------- the session's recorded goal rides along
+# Goal drift is the failure a green sweep cannot see, so the recorded intent is printed beside the
+# verdict. The two directions matter: a recorded goal must appear, and no goal must stay silent
+# rather than print an empty label a reader would take for a missing intent statement.
+code, out = run(clean)
+check("a clean tree with no recorded intent says nothing about one",
+      "intent" not in out, out)
+(clean / "reports" / "session_intent.txt").write_text("ship the suffix rename\n", encoding="utf-8")
+code, out = run(clean)
+check("a recorded intent is printed beside the verdict",
+      code == 0 and "VERIFIED:" in out and "intent on record: ship the suffix rename" in out, out)
+code, out = run(clean, ("-Proof",))
+check("...and the proof block carries it, so the PR reviewer reads the goal too",
+      "- Intent: ship the suffix rename" in out, out)
+(broken / "reports" / "session_intent.txt").write_text("ship the suffix rename\n", encoding="utf-8")
+code, out = run(broken)
+check("...while a red sweep still fails and names the goal it is judging",
+      code == 1 and "intent on record:" in out, out)
+
 # ------------------------------------------------------- outside a repository
 outside = WORK / "outside"
 outside.mkdir()

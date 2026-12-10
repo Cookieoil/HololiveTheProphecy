@@ -520,6 +520,11 @@ else {
         # tightest-enclosing rule, the word boundary and the "index absent, hits still found"
         # case are pinned before the labels are trusted.
         @{ Name = 'Symbol reference lookup'; Script = 'Tools/find_refs_test.py' },
+        # A data question is answered here instead of by reading `Data/json/`, so a wrong entry or
+        # a cut that does not say it was cut is a wrong balance answer nobody has the file beside
+        # to catch. The narrow answer, the dotted `--where`, the honest refusal and the truncation
+        # note are each pinned in both directions.
+        @{ Name = 'Data lookup'; Script = 'Tools/data_lookup_test.py' },
         # The stop gate is the one tool whose false pass is unrecoverable: it is what
         # certifies the other gates are still about this tree, so its four failure modes -
         # a FAIL line, an edit after the sweep, a deletion after it, a subset sweep passed
