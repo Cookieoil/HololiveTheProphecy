@@ -185,13 +185,22 @@ check("no Start-Process call is given one path for both streams", not shared,
       f"shared {shared} in {assignments}")
 check("no stream is parked on /dev/null, which is where the Unix detach went wrong",
       not [target for _, target in assignments if "/dev/null" in target], str(assignments))
-# The launcher used to read the platform out of `$env:OS`, and a shell (or an agent harness) can export it
-# as `Linux`: on Windows it then took the Unix branch, where `-RedirectStandard*` forces
+# The launcher used to read the platform out of `$env:OS`, and a shell (or an agent harness) can export
+# it as `Linux`: on Windows it then took the Unix branch, where `-RedirectStandard*` forces
 # `UseShellExecute = $false` and the runner inherits the caller's stdout pipe - a 5 s job held
-# `preflight.ps1 -Summary` for 6.2 s. Comments are exempt: the ones above say why this is wrong.
-env_os_lines = [line for line in source.splitlines()
-                if "$env:OS" in line and not line.lstrip().startswith("#")]
-check("the launcher never asks $env:OS which host it is on", not env_os_lines, str(env_os_lines))
+# `preflight.ps1 -Summary` for 6.2 s. Comments are exempt (the ones above say why this is wrong), and so
+# is the assignment: writing the runtime's answer is what hands a job's own command - node, deno, a build
+# helper - the true host instead of what the shell was handed. `Tools/pwsh_lint.py` owns that rule
+# tree-wide; this pin is the launcher's own share of it.
+ENV_OS_READ = re.compile(r"(?i)\$env:OS\b(?!\s*=)")
+env_os_reads = [line for line in source.splitlines()
+                if ENV_OS_READ.search(line) and not line.lstrip().startswith("#")]
+check("the launcher never reads $env:OS to pick a branch", not env_os_reads, str(env_os_reads))
+check(
+    "...and writes the runtime's answer for the job's own command",
+    bool(re.search(r"if \(\$onWindows\) \{ \$env:OS = 'Windows_NT' \}", source)),
+    "the normalising line is gone, so a job launched under OS=Linux misleads its children",
+)
 
 started = time.time()
 code, out = run("-Root", str(root), "-Command", "Write-Output 'hello-bg'")

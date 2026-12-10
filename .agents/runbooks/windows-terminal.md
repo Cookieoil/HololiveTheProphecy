@@ -115,6 +115,15 @@ The hook that forces the Unix detach shape is `BG_RUN_FORCE_UNIX_DETACH=1`, neve
 job's output with `-Wait`/`-Status`/`-Tail` rather than `| Out-String`, because those bound the wait where a
 pipe read does not.
 
+The wrong value can also arrive from outside this repository. VS Code's extension host was found exporting
+`OS=Linux` on this Windows machine, and every terminal it starts inherits it - so the leak reaches python,
+node, deno and any helper that branches on the variable, not just `bg_run.ps1`. Three layers repair it:
+`.vscode/settings.json` sets `"OS": "Windows_NT"` under `terminal.integrated.env.windows` (local, gitignored -
+a fresh clone wants that line too, or the shell hands the leak on); `Tools/preflight.ps1` and
+`Tools/bg_run.ps1` write the runtime's answer before they launch children, covering a sweep and a detached
+job even under a shell that was already wrong; and `Tools/pwsh_lint.py` is a gate that refuses any `.ps1`
+which *reads* the variable, while allowing the assignment.
+
 
 
 ## The agent's command budget is 30 seconds

@@ -28,6 +28,15 @@ param(
 
 $ErrorActionPreference = 'Continue'
 
+# The host this sweep runs on, asked of the runtime rather than of the inherited environment. An agent
+# harness (VS Code's extension host is where this one came from) can export `OS=Linux` on a Windows
+# machine, and a child that trusts it - node, deno, a build helper, this repository's own tooling - is
+# misled for the whole sweep. `$IsWindows` is the runtime's answer; `PSEdition` covers Windows
+# PowerShell 5.1, which has no `$IsWindows`. Writing the variable is safe: nothing in this tree reads
+# it, and every child gate launched below inherits the true value instead of what the shell was handed.
+$onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or [bool]$IsWindows
+if ($onWindows) { $env:OS = 'Windows_NT' }
+
 # Steam ships godot.exe as a GUI-subsystem binary: PowerShell neither waits for it
 # nor sets $LASTEXITCODE, so every gate must be launched with -Wait -PassThru and
 # judged on the process exit code.
@@ -334,6 +343,15 @@ if ($Fast) {
         $skipped += 'Architecture lint'
     }
     Write-Host ''
+    Write-Host '=== PowerShell tooling lint ===' -ForegroundColor Cyan
+    if ($fastPython) {
+        Invoke-Gate -Name 'PowerShell lint' -FilePath $fastPython.Source -Arguments @('Tools/pwsh_lint.py')
+    }
+    else {
+        Write-Host 'SKIPPED: python not found (reported by the anti-slop gate above)' -ForegroundColor Red
+        $skipped += 'PowerShell lint'
+    }
+    Write-Host ''
     Write-Host '=== Python lint (ruff) ===' -ForegroundColor Cyan
     $fastRuff = Get-Command ruff -ErrorAction SilentlyContinue
     if (-not $fastRuff) {
@@ -461,6 +479,21 @@ else {
     Invoke-Gate -Name 'Architecture lint' -FilePath $python.Source -Arguments @('Tools/arch_lint.py')
 }
 
+# The other invariant prose states and no compiler sees: a PowerShell script must ask the runtime
+# which host it is on, never the `OS` variable it inherited. A harness can export `OS=Linux` on a
+# Windows machine, and the line that trusts it is correct on Linux, correct in CI, and wrong only on
+# the one desktop it leaked onto - so it survives review and a green sweep, and the sweep is what
+# hangs (Tools/bg_run.ps1 held a pipe-capturing caller for 6.2 s on a 5 s job).
+Write-Host ''
+Write-Host '=== PowerShell tooling lint ===' -ForegroundColor Cyan
+if (-not $python) {
+    Write-Host 'SKIPPED: python not found (reported by the anti-slop gate above)' -ForegroundColor Red
+    $skipped += 'PowerShell lint'
+}
+else {
+    Invoke-Gate -Name 'PowerShell lint' -FilePath $python.Source -Arguments @('Tools/pwsh_lint.py')
+}
+
 Write-Host ''
 Write-Host '=== Python tooling tests ===' -ForegroundColor Cyan
 if (-not $python) {
@@ -474,6 +507,11 @@ else {
         # downward reference, too lax passes the `res://Scenes/` path that made a headless
         # suite need a SceneTree.
         @{ Name = 'Architecture lint rules'; Script = 'Tools/arch_lint_test.py' },
+        # The PowerShell rule is the one this repository learned the hard way: host detection read
+        # `$env:OS`, a harness exported `OS=Linux` on a Windows machine, and the launcher took the
+        # Unix branch there. Its two directions are pinned - the write from the runtime must stay
+        # legal, and a comment, a single-quoted message or a `<# ... #>` block must not read as one.
+        @{ Name = 'PowerShell host rules'; Script = 'Tools/pwsh_lint_test.py' },
         @{ Name = 'Telemetry report maths'; Script = 'Tools/analyze_telemetry_test.py' },
         @{ Name = 'Spine rig patcher'; Script = 'Tools/rig_combat_actor_test.py' },
         # The only tool that can see a UI regression, so its decoder is pinned before it is

@@ -28,7 +28,7 @@ instead of paying for all fourteen commands on every turn.
 2. Compile every script (the only GDScript typecheck there is)
 3. Symbol index current (`Docs/` is generated — regenerate, never hand-edit)
 4. Unit tests (`res://GDTest`)
-5. Anti-slop lint + architecture lint
+5. Anti-slop lint + architecture lint + PowerShell host lint
 6. Python lint (`ruff`, defect rules only, held at zero)
 7. Python tooling tests + the drift audit (`Tools/audit_entropy.py`)
 8. Localization parity (translations are generated)

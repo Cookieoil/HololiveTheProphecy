@@ -26,7 +26,9 @@ or narrow the scope. A gate that is wrong is fixed in the gate, with a case in i
 5. **Anti-slop lint** — `python Tools/line_godot_slop.py --strict`
    Comment shapes, member `##` docs (8-line cap), the file-header ratchet, size/branch ratchets, and
    the byte caps on `AGENTS.md` and `.clinerules`. Then `python Tools/arch_lint.py` for the layer
-   direction (`Core/` points only downward), held at zero findings.
+   direction (`Core/` points only downward), held at zero findings. Then `python Tools/pwsh_lint.py`
+   for the host: no `.ps1` may read `$env:OS` to decide its platform (a harness can export `OS=Linux`
+   on a Windows machine), so `$IsWindows` is the answer and the assignment form stays legal.
 6. **Python lint** — `ruff check Tools/ --config Tools/ruff.toml`
    Defect rules only, held at zero. `Tools/ruff.toml` says why the style rules are out; fix a new
    finding at the source rather than adding it to an ignore list.
