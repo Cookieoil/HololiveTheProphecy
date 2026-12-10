@@ -138,6 +138,15 @@ jobs:
         timeout-minutes: 2
         run: python3 Tools/arch_lint.py
 
+      # The host a script runs on has to come from the runtime. An agent harness (VS Code's
+      # extension host is where this one came from) can export `OS=Linux` on a Windows machine,
+      # and the `.ps1` that trusts it is correct on this runner and wrong on the one desktop whose
+      # sweep then waits on a job it meant to detach from - a 5 s job held a caller 6.2 s. Same
+      # script Tools/preflight.ps1 runs.
+      - name: PowerShell tooling lint
+        timeout-minutes: 2
+        run: python3 Tools/pwsh_lint.py
+
       # .github/workflows/ is the pipeline that guards main, and a mistake in it is
       # invisible until GitHub refuses to run the job: a `needs.<job>.outputs` that does
       # not exist, an expression that never resolves, a `run:` line that is not valid
@@ -197,6 +206,10 @@ jobs:
           # directions are pinned: too eager reddens a legitimate downward reference, too lax
           # waves through the upward one it exists to catch.
           python3 Tools/arch_lint_test.py
+          # The PowerShell host rule is what stops a harness's `OS=Linux` from being believed by a
+          # script; its two directions (the write from the runtime stays legal, a comment or a
+          # single-quoted message is not a read) are pinned so the gate cannot rot into either.
+          python3 Tools/pwsh_lint_test.py
           python3 Tools/analyze_telemetry_test.py
           python3 Tools/rig_combat_actor_test.py
           python3 Tools/compare_snapshots_test.py

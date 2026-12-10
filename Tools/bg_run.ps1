@@ -55,6 +55,10 @@ $onWindows = Test-WindowsHost
 # redirects Start-Process is forced onto UseShellExecute=$false and inherits the caller's pipe. So forcing
 # it is a test hook, and `$env:OS` is not the switch for it.
 $unixDetach = (-not $onWindows) -or ($env:BG_RUN_FORCE_UNIX_DETACH -eq '1')
+# The job's own command inherits this process's environment, and a harness can export `OS=Linux` on a
+# Windows host: node, deno and a build helper all read it. Nothing in this tree reads it, so writing
+# the runtime's answer here only repairs what a child was handed. `Tools/pwsh_lint.py` is the gate.
+if ($onWindows) { $env:OS = 'Windows_NT' }
 
 function Initialize-JobDir {
     if (-not (Test-Path -LiteralPath $jobDir)) {
