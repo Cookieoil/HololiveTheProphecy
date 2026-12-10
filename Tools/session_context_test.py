@@ -1026,6 +1026,43 @@ code, out = run(reads, arguments=("-Resume",))
 check("...while the boot card stays six lines and leaves the trail to the keep-list",
       "Already opened" not in out, tail(out))
 
+# `-Finding` annotates that trail: a path plus what the file answered, so the next turn does not
+# re-open it to remember one sentence. It is state beside the trail rather than a bullet in the note,
+# because the note is the session's own words and the trail is the transport's record of reads.
+findings = repo("session-findings", "# Handoff\n\n## Next step\n- Core/Card.gd: keep going\n")
+code, out = run(findings, arguments=(
+    "-Finding", "Tools/repo_mcp.py - the cap spills the whole answer to reports/mcp/<tool>.log"))
+trail_file = findings / "reports" / "session_findings.txt"
+check("a finding is recorded beside the read trail, not in the note",
+      code == 0 and "the cap spills the whole answer" in trail_file.read_text(encoding="utf-8")
+      and "the cap spills the whole answer" not in (findings / "HANDOFF.md").read_text(encoding="utf-8"),
+      tail(out))
+run(findings, arguments=("-Finding", "Core/Card.gd - get_effective_value clamps the multiplier at 1"))
+code, out = run(findings, arguments=("-SmolPrompt",))
+check("...and the /smol prompt carries the takeaway with the path it annotates",
+      "Tools/repo_mcp.py - the cap spills the whole answer" in out
+      and "Core/Card.gd - get_effective_value clamps the multiplier at 1" in out, tail(out))
+# A finding and the read it explains are one file named twice; the annotated line wins, because it
+# is the half a summary can carry - the path alone sends the next turn back to the file anyway.
+(findings / "reports" / "session_reads.txt").write_text(
+    "repo_context: Core/Card.gd\nrepo_read_symbol: play (Core/Deck.gd:3-4)\n", encoding="utf-8")
+code, out = run(findings, arguments=("-Reanchor",))
+check("...a finding supersedes the bare read it explains instead of naming the file twice",
+      "opened: do not re-read - Tools/repo_mcp.py - the cap spills the whole answer to reports/mcp/<tool>.log; "
+      "Core/Card.gd - get_effective_value clamps the multiplier at 1; repo_read_symbol: play (Core/Deck.gd:3-4)" in out
+      and "repo_context: Core/Card.gd" not in out, tail(out))
+code, out = run(findings, arguments=("-Finding", "Core/Card.gd - get_effective_value clamps the multiplier at 1"))
+check("...and recording the same finding twice leaves one line, because a retry is not a second proof",
+      len([line for line in trail_file.read_text(encoding="utf-8").splitlines()
+           if "clamps the multiplier" in line]) == 1,
+      trail_file.read_text(encoding="utf-8"))
+code, out = run(findings, arguments=("-Finding", "   "))
+check("an empty finding is refused rather than recorded blank",
+      code == 1 and "<what the file answered>" in out, tail(out))
+code, out = run(findings, arguments=("-Finding", "x - y", "-SmolPrompt"))
+check("...and a finding refuses to share a call with a read mode",
+      code == 1 and "Run one at a time" in out, tail(out))
+
 # -Reanchor is the card pasted *after* /smol replaced the transcript: the goal, the state, the one next
 # action and the files the turn already read - the list a summary drops, because it keeps the files the
 # tree changed and not the ones the turn opened.

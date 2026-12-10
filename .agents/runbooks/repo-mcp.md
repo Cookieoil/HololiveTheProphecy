@@ -28,6 +28,7 @@ checkout's own:
       "disabled": false,
       "autoApprove": [
         "repo_context",
+        "repo_hydrate",
         "repo_refs",
         "repo_search",
         "repo_data_lookup",
@@ -44,7 +45,7 @@ checkout's own:
 }
 ```
 
-`autoApprove` is the cheap read-only eleven. `repo_quick_check` runs gates, `repo_verify_edits`
+`autoApprove` is the cheap read-only twelve. `repo_quick_check` runs gates, `repo_verify_edits`
 chains gates and can start the engine, `repo_ui_snapshot` starts the engine to render the real
 screens, `repo_verify_summary`
 writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
@@ -55,11 +56,12 @@ reason at one remove: its `--archive` write is a deliberate handoff step, not a 
 auto-approve. `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff,
 so it asks.
 
-## The eighteen calls
+## The nineteen calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
-| `repo_context` | what is this, and what breaks if I change it | `Tools/context_pack.py` |
+| `repo_context` | what is this, and what breaks if I change it (or the same block cut short with `concise`) | `Tools/context_pack.py` |
+| `repo_hydrate` | the whole pre-edit packet: feature-map rows, branch rules, ADRs and suites, in one call | `Tools/hydrate.py` |
 | `repo_refs` | who calls this symbol | `Tools/find_refs.py` |
 | `repo_search` | where does this text appear, capped at a screen | `Tools/search_bounded.py` |
 | `repo_data_lookup` | one entry of a `Data/json/` file, or the ids matching a field, not the file | `Tools/data_lookup.py` |
@@ -69,7 +71,7 @@ so it asks.
 | `repo_diff_summary` | the change as files, counts and the declarations each touched | `Tools/diff_summary.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
 | `repo_verify_edits` | one verdict for the edit: scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
-| `repo_session` | resume card · post-`/smol` re-anchor card · compaction keep-list · the `/smol` prompt · snapshot · the session's one-line intent · append a fact | `Tools/session_context.ps1` |
+| `repo_session` | resume card · post-`/smol` re-anchor card · compaction keep-list · the `/smol` prompt · snapshot · the session's one-line intent · append a fact or a read finding | `Tools/session_context.ps1` |
 | `repo_session_lessons` | which dead ends and decisions keep coming back, and how often | `Tools/session_lessons.py` |
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |
 | `repo_verify_summary` | are the five compaction probes kept by this summary | `Tools/verify_summary.py` |
@@ -98,13 +100,17 @@ Three things exist for the caller being a model rather than a human at a termina
 - **`reports/session_reads.txt`**, one line per declaration `repo_context` or `repo_read_symbol` has
   opened, newest last and capped. It is the half of Factory's artifact trail a compaction drops - the
   files that were *read* rather than changed - and `Tools/session_context.ps1` inlines it into
-  `-SmolPrompt` and `-ForCompaction` as *do not re-read*. Gitignored with the rest of `reports/`,
-  best-effort, never a gate.
+  `-SmolPrompt`, `-Reanchor` and `-ForCompaction` as *do not re-read*. Gitignored with the rest of
+  `reports/`, best-effort, never a gate. `repo_session` `mode: "finding"` annotates it: the line
+  records `<path> - <what the file answered>`, and a finding supersedes the bare read it explains, so
+  the resumed turn gets the conclusion instead of re-opening the file to remember one sentence.
 - **`reports/context_pressure.jsonl`**, one row per call with the size of the answer it returned, and
-  a `context:` line on the boot card (`repo_session` `resume` / `for_compaction`) once the session has
-  taken in enough output to make an early `/compress` cheaper than a late summary. The window cannot
+  a `context:` line on the boot card (`repo_session` `resume` / `reanchor` / `for_compaction`) once the
+  session has taken in enough output to make an early `/compress` cheaper than a late summary. The window cannot
   be seen from inside a session; the sizes of the answers it asked for can. A gap of six hours
-  between rows is a new session, so yesterday's reading never inflates today's number.
+  between rows is a new session, so yesterday's reading never inflates today's number. The same
+  measurement is appended to the result of the call that *crossed* the budget, once - the boot card
+  is a screen a long turn may never ask for, and an automatic compaction fires without asking.
 
 `repo_session` `mode: "intent"` is the other half: one recorded line in
 `reports/session_intent.txt` naming what the session is for, stated by every later resume card and

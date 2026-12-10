@@ -77,7 +77,7 @@ tools = registry.get("tools") if isinstance(registry, dict) else None
 entries = tools if isinstance(tools, list) else []
 check("--list-tools answers with a parseable registry", bool(entries), listing.stderr)
 names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
-check("the registry is the eighteen documented tools", len(entries) == 18 and len(set(names)) == 18, str(names))
+check("the registry advertises every tool exactly once", len(set(names)) == len(entries), str(names))
 check("every tool carries a description a caller can choose on",
       all(str(entry.get("description", "")).strip() for entry in entries if isinstance(entry, dict)))
 schemas_ok = True
@@ -110,8 +110,8 @@ check("every tool advertises its MCP annotations",
 check("...marking the read-only calls as safe to approve in advance",
       all(
           annotated[name].get("readOnlyHint") is True  # type: ignore[union-attr]
-          for name in ("repo_context", "repo_refs", "repo_read_symbol", "repo_gate_ledger",
-                       "repo_diff_summary", "repo_log_tail")
+          for name in ("repo_context", "repo_hydrate", "repo_refs", "repo_read_symbol",
+                       "repo_gate_ledger", "repo_diff_summary", "repo_log_tail")
       ),
       json.dumps(annotated.get("repo_context"))[:300])
 check("...and the one destructive, non-idempotent tool as exactly that",
@@ -128,7 +128,14 @@ runbook = SCRIPT.parent.parent / ".agents" / "runbooks" / "repo-mcp.md"
 runbook_text = runbook.read_text(encoding="utf-8") if runbook.is_file() else ""
 check("the runbook documents every advertised tool",
       bool(names) and all(f"`{name}`" in runbook_text for name in names), str(names))
-approvals = re.findall(r'"(repo_[a-z_]+)"', runbook_text.split("## The eighteen calls")[0])
+# Both directions, because the count on its own is a number someone has to remember to bump: the
+# table is the reader's list and the registry is the client's, so a tool in one and not the other is
+# either a call with no documented row or a row documenting a tool that no longer exists.
+documented = set(re.findall(r"^\|\s*`(repo_[a-z_]+)`\s*\|", runbook_text, re.MULTILINE))
+check("...and the runbook's call table holds exactly the advertised tools, both ways",
+      bool(documented) and documented == set(names),
+      f"table {sorted(documented)} vs registry {sorted(set(names))}")
+approvals = re.findall(r'"(repo_[a-z_]+)"', re.split(r"^## The\b.*\bcalls$", runbook_text, flags=re.MULTILINE)[0])
 check("...and the autoApprove example it prints names advertised tools, not renamed ones",
       bool(approvals) and all(name in names for name in approvals), str(approvals))
 check("...including the read-only tools a retro and a commit reach for",
@@ -152,7 +159,8 @@ check("...and advertises the tools capability the registry needs",
       isinstance(initialized, dict) and "tools" in str(initialized.get("capabilities", {})), str(initialized))
 served = reply[1].get("result") if len(reply) > 1 else {}
 listed = served.get("tools") if isinstance(served, dict) else None
-check("tools/list answers the same eighteen tools", isinstance(listed, list) and len(listed) == 18, str(served))
+check("tools/list answers the same tools the CLI advertises",
+      isinstance(listed, list) and len(listed) == len(entries), str(served))
 
 reply = session([{"jsonrpc": "2.0", "id": 9, "method": "initialize",
                   "params": {"protocolVersion": "1999-01-01"}}], WORK)
@@ -379,6 +387,21 @@ completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mo
 check("repo_session reaches the post-/smol re-anchor card, not the boot card",
       completed.returncode == 0 and "anchor: the transcript above is a summary" in completed.stdout
       and "intent: ship the suffix rename" in completed.stdout, completed.stdout)
+
+# A finding is what a read already answered, recorded beside the trail it annotates rather than as a
+# bullet in the note: the resumed turn gets the conclusion with the path instead of re-opening the
+# file to remember one sentence - which is the half of Factory's artifact trail a path alone loses.
+completed = execute(["--root", str(bundle_root), "--call", "repo_session",
+                     '{"mode": "finding", "entry": "Tools/repo_mcp.py - the cap spills the answer to reports/mcp/"}'])
+check("repo_session records a read finding beside the trail, not in the note",
+      completed.returncode == 0 and "finding:" in completed.stdout
+      and (bundle_root / "reports" / "session_findings.txt").is_file(), completed.stdout)
+completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "reanchor"}'])
+check("...and the re-anchor card carries it with the path it annotates",
+      "the cap spills the answer to reports/mcp/" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "finding"}'])
+check("...while a finding with no text is refused, not recorded empty",
+      completed.returncode == 1 and "`entry`" in completed.stdout, completed.stdout)
 
 # --------------------------------------------- the summary check (the summary travels on stdin)
 # `verify_summary.py` reads a summary from the clipboard or a file for a human; a client already
@@ -647,6 +670,82 @@ stale = [json.dumps({"at": now - 7 * 24 * 60 * 60, "tool": "repo_log_tail", "cha
 completed = execute(["--root", str(pressure_root), "--call", "repo_session", '{"mode": "resume"}'])
 check("...and a previous session's reading does not count toward this one",
       "context:" not in completed.stdout, completed.stdout)
+
+# The crossing is announced where it happens, because the card that carries the number is one a long
+# turn may never ask for - and only on the crossing: a footer repeated on every answer is the noise a
+# reader learns to skip, which is why the second call must stay clean. The fixture crosses on the
+# *call count* (24 rows, then one call), which is deterministic where a character total would depend
+# on how long this call's answer happened to be.
+nudge_root = WORK / "pressure-nudge"
+(nudge_root / "reports").mkdir(parents=True, exist_ok=True)
+near = int(datetime.datetime.now().timestamp())
+spent = [json.dumps({"at": near - index, "tool": "repo_log_tail", "chars": 1}) for index in range(24)]
+(nudge_root / "reports" / "context_pressure.jsonl").write_text("\n".join(reversed(spent)) + "\n", encoding="utf-8")
+crossing = execute(["--root", str(nudge_root), "--call", "repo_search", '{"pattern": "NEEDLE"}'])
+again = execute(["--root", str(nudge_root), "--call", "repo_search", '{"pattern": "NEEDLE"}'])
+check("the call that crosses the budget ends with the line that says to compress now",
+      crossing.returncode == 0 and "run /compress now" in crossing.stdout, crossing.stdout)
+check("...and the next call does not repeat it, so the footer stays a signal",
+      again.returncode == 0 and "run /compress now" not in again.stdout, again.stdout)
+
+# ------------------------------------------------------- the pre-edit packet, in one call
+# Stripe's minions hydrate a task before the first edit; the five lookups this replaces are five
+# turns of exploration, so the case pins that the wrapper reaches the script with the flags it was
+# handed rather than answering from nothing.
+hydrate_root = WORK / "hydrate"
+(hydrate_root / ".agents").mkdir(parents=True, exist_ok=True)
+(hydrate_root / "Core").mkdir(parents=True, exist_ok=True)
+(hydrate_root / ".agents" / "feature-map.md").write_text(
+    "| Area | Player does | Targets | Scripts | Proof |\n"
+    "| --- | --- | --- | --- | --- |\n"
+    "| options window | opens the settings panel | settings | `Core/Card.gd` | GDTest/OptionsTest.gd |\n",
+    encoding="utf-8",
+)
+(hydrate_root / "Core" / "Card.gd").write_text(
+    "class_name Card\n\nfunc play() -> void:\n\tpass\n", encoding="utf-8"
+)
+completed = execute(["--root", str(hydrate_root), "--call", "repo_hydrate", '{"feature": "options window"}'])
+check("repo_hydrate answers the feature-map row the wording names",
+      completed.returncode == 0 and "options window" in completed.stdout, completed.stdout)
+check("...recording itself in the read trail the keep-list carries",
+      "repo_hydrate: options window" in (hydrate_root / "reports" / "session_reads.txt").read_text(encoding="utf-8"),
+      completed.stdout)
+completed = execute(["--root", str(hydrate_root), "--call", "repo_hydrate", "{}"])
+check("...and a packet with no target is refused instead of assembled from nothing",
+      completed.returncode == 1 and "needs a target" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(hydrate_root), "--call", "repo_hydrate", '{"feature": "   "}'])
+check("...while an empty feature is a refused argument, not an empty packet",
+      completed.returncode == 1 and "`feature`" in completed.stdout, completed.stdout)
+
+# --------------------------------------------------- the exploration setting (concise, not deaf)
+# A turn deciding whether to touch a file needs the declaration and the suites it reaches, not every
+# line that mentions it: `concise` is that setting, and it has to actually cut output rather than
+# rename the budget - while still saying how much it hid, or the cut reads as the whole answer.
+concise_root = WORK / "concise"
+(concise_root / "Docs").mkdir(parents=True, exist_ok=True)
+(concise_root / "Core").mkdir(parents=True, exist_ok=True)
+(concise_root / "Docs" / "symbols.tsv").write_text(
+    "#name\tkind\tlocation\tdetail\nplay\tfunc\tCore/Card.gd:3-4\t() -> void\n", encoding="utf-8"
+)
+(concise_root / "Core" / "Card.gd").write_text(
+    "class_name Card\n\nfunc play() -> void:\n\tpass\n", encoding="utf-8"
+)
+for index in range(6):
+    (concise_root / "Core" / f"User{index}.gd").write_text(
+        f"class_name User{index}\n\nfunc go() -> void:\n\tplay()\n", encoding="utf-8"
+    )
+full = execute(["--root", str(concise_root), "--call", "repo_context", '{"argument": "play"}'])
+concise = execute(["--root", str(concise_root), "--call", "repo_context", '{"argument": "play", "concise": true}'])
+check("concise answers the same declaration with a shorter caller list",
+      concise.returncode == 0 and "play" in concise.stdout and len(concise.stdout) < len(full.stdout),
+      f"{len(concise.stdout)} chars vs {len(full.stdout)}")
+check("...and it names how many callers it hid, so the cut is not silent",
+      "more (raise --limit" in concise.stdout, concise.stdout)
+explicit = execute(["--root", str(concise_root), "--call", "repo_context",
+                    '{"argument": "play", "concise": true, "limit": 2}'])
+check("...while an explicit limit still wins over the setting",
+      explicit.returncode == 0 and len(explicit.stdout) <= len(concise.stdout)
+      and "more (raise --limit" in explicit.stdout, explicit.stdout)
 
 # Every handler shells out to a tool that wants `Docs/` or a git tree; a scratch root has
 # neither, and the answer still has to be a readable sentence rather than a traceback.
