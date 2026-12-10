@@ -14,6 +14,8 @@ Pins:
     report carries the runner's own stderr - the only place a crash before that file can be explained,
   * no job process outlives the fixture: a survivor keeps the log handles open and locks the tree,
   * `-Status` on an unknown job id is refused with exit 2,
+  * `-Wait` beside `-Run`/`-Command` is refused with exit 2 before anything launches, instead of being
+    silently dropped and reading as a wait that found the job already finished,
   * no `Start-Process` call is handed one path for both streams - the Unix detach block is the only
     thing that branch does, it never executes on a Windows dev machine, and handing it `/dev/null`
     twice killed the launcher on CI before it could print a job id,
@@ -253,13 +255,25 @@ check("...with the job's own stdout in its log", "woke" in read_log(bg_dir / f"{
 # A wait that outlives the caller's 30 s budget is the one poll shape with no output at all: the call
 # is killed before the report. The cap is therefore applied before the deadline is computed and
 # announced, which is what a caller can observe - a job that ends early reads the same either way, so
-# the announcement plus the cap's own line in the source is the honest cheap pin.
+# the announcement plus the cap's own line in the source is the honest cheap pin. The source pin is
+# whitespace-tolerant, because reformatting the file must not read as a missing cap.
 code, out = run("-Root", str(root), "-Wait", "25", "-Job", job_id)
 check("-Wait longer than the caller budget is clamped and says so",
       code == 0 and "leaves no room in a 30 s caller budget" in out, out)
 check("...with the cap applied to $Wait before the deadline is computed",
-      bool(re.search(r"\$waitCap = 20\n    if \(\$Wait -gt \$waitCap\)", source)),
+      bool(re.search(r"\$waitCap\s*=\s*20\s*\r?\n\s*if\s*\(\s*\$Wait\s*-gt\s*\$waitCap", source)),
       "the clamp is gone from Tools/bg_run.ps1")
+
+# `-Wait` beside `-Run`/`-Command` used to be dropped on the floor: the call launched and returned, which
+# reads exactly like a wait that found the job already finished. A refusal is the only shape that cannot
+# be misread, and it has to refuse before anything starts - a job left behind by a rejected call is the
+# same silent surprise in a different costume.
+jobs_before = {path.name for path in bg_dir.glob("bg-*.json")}
+code, out = run("-Root", str(root), "-Command", "Write-Output 'launch-and-wait'", "-Wait", "5")
+check("-Wait beside -Command is refused with exit 2, not silently dropped",
+      code == 2 and "cannot be combined" in out, out)
+check("...and the refused call launches nothing",
+      {path.name for path in bg_dir.glob("bg-*.json")} == jobs_before, out)
 
 code, out = run("-Root", str(root), "-Run", "Tools/stub.ps1 -Summary")
 stub_id = launched(out)
