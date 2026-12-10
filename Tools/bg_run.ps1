@@ -58,6 +58,15 @@ function Read-JobMeta([string]$JobPath) {
     catch { return $null }
 }
 
+# Windows joins `Start-Process -ArgumentList` into one command line and re-parses it, so a path with a
+# space has to carry its own quotes; Unix hands each element to argv untouched, where those quotes
+# would become literal characters in the file name and the child would be told to run "C:\...-style"
+# text that does not exist. One helper, because both call sites need the same rule.
+function Get-ProcessArg([string]$Value) {
+    if ($env:OS -eq 'Windows_NT') { return '"' + $Value + '"' }
+    return $Value
+}
+
 # A job is finished only when its runner wrote the exit-code file; a runner that died without one is
 # reported LOST rather than assumed green, because a crashed wrapper must never read as a pass.
 function Get-JobState($Meta) {
@@ -265,10 +274,12 @@ $code = 1
 try {
     # `-WindowStyle` exists on Windows only, so the switch is added by platform: passing it on Unix is
     # an argument error, which would fail every job on the Linux CI runner before it ran anything.
+    # The -File path is quoted on Windows and raw on Unix for the same reason as in the caller.
+    $commandArg = if ($env:OS -eq 'Windows_NT') { '"' + $CommandFile + '"' } else { $CommandFile }
     $splat = @{
         FilePath = $PwshPath
         PassThru = $true
-        ArgumentList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NonInteractive', '-File', ('"' + $CommandFile + '"'))
+        ArgumentList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NonInteractive', '-File', $commandArg)
         RedirectStandardOutput = $LogFile
         RedirectStandardError = $ErrFile
     }
@@ -288,17 +299,25 @@ Set-Content -LiteralPath $runnerPath -Encoding utf8 -Value $runner
 
 $pwshPath = (Get-Process -Id $PID).Path
 $arguments = @(
-    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NonInteractive', '-File', ('"' + $runnerPath + '"'),
-    '-PwshPath', ('"' + $pwshPath + '"'), '-Root', ('"' + $repoRoot + '"'),
-    '-CommandFile', ('"' + $commandPath + '"'), '-ExitFile', ('"' + $exitPath + '"'),
-    '-LogFile', ('"' + $logPath + '"'), '-ErrFile', ('"' + $errPath + '"')
+    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NonInteractive', '-File', (Get-ProcessArg $runnerPath),
+    '-PwshPath', (Get-ProcessArg $pwshPath), '-Root', (Get-ProcessArg $repoRoot),
+    '-CommandFile', (Get-ProcessArg $commandPath), '-ExitFile', (Get-ProcessArg $exitPath),
+    '-LogFile', (Get-ProcessArg $logPath), '-ErrFile', (Get-ProcessArg $errPath)
 )
-# No -RedirectStandard* on this call on purpose: redirection forces Start-Process onto
+# No -RedirectStandard* on this call on Windows on purpose: redirection forces Start-Process onto
 # UseShellExecute=false, which leaks the caller's stdout pipe into the runner so subprocess.run (and
 # every agent CLI) blocks until the job ends. Detached here, redirected one level down by the runner.
+# Unix has no such opt-out - a forked child keeps every inherited fd - so there the runner's stdio goes
+# to /dev/null, which is the same detachment by a different road.
 # `-WindowStyle` is a Windows-only switch, so it is set by platform rather than assumed.
 $startArgs = @{ FilePath = $pwshPath; ArgumentList = $arguments; PassThru = $true }
-if ($env:OS -eq 'Windows_NT') { $startArgs.WindowStyle = 'Hidden' }
+if ($env:OS -eq 'Windows_NT') {
+    $startArgs.WindowStyle = 'Hidden'
+}
+else {
+    $startArgs.RedirectStandardOutput = '/dev/null'
+    $startArgs.RedirectStandardError = '/dev/null'
+}
 try {
     $process = Start-Process @startArgs
 }

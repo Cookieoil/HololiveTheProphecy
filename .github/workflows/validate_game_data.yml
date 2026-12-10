@@ -185,8 +185,12 @@ jobs:
       # not crash - it would answer the wrong question convincingly) and the spine rig
       # patcher. Standard library only, so no install step. Same commands Tools/preflight.ps1
       # runs.
+      #
+      # The suites that drive `pwsh` (session_context, digest, verify_done, devloop, bg_run) cost more
+      # than the pure-Python ones put together - roughly 2.5 minutes for all 21 - so the budget is the
+      # measured runtime plus headroom, not a round number: a 2-minute cap killed a green run mid-suite.
       - name: Python tooling tests
-        timeout-minutes: 2
+        timeout-minutes: 5
         run: |
           python3 Tools/line_godot_slop_test.py
           # The architecture gate holds at zero findings, which is exactly why its two failure
