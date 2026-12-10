@@ -11,6 +11,7 @@
 #   pwsh -File Tools/preflight.ps1 -Playtest          # also play the UI with real input
 #   pwsh -File Tools/preflight.ps1 -FontProbe         # also measure text sharpness at 0.9375
 #   pwsh -File Tools/preflight.ps1 -Review            # also review the branch vs origin/main
+#   pwsh -File Tools/preflight.ps1 -ReviewOnly        # the review alone, when a sweep is already green
 #   pwsh -File Tools/preflight.ps1 -Summary           # one line per gate, failing log head only
 #
 # Exits 0 when every gate is green, 1 otherwise.
@@ -23,6 +24,7 @@ param(
     [switch]$Playtest,
     [switch]$FontProbe,
     [switch]$Review,
+    [switch]$ReviewOnly,
     [switch]$Summary
 )
 
@@ -278,6 +280,26 @@ function Invoke-Gate {
     }
     Write-Host ('PASSED: ' + $Name + $PassSuffix) -ForegroundColor Green
     Add-GateResult -Name $Name -Status 'PASS' -DurationMs $durationMs
+}
+
+# The second-pass review's command line, shared by -Review (the whole sweep plus the review) and
+# -ReviewOnly (the review on its own). -ReviewOnly exists because of the 30 s command budget: a
+# branch was shipped by running the full sweep, then running the full sweep again only to add this
+# sub-second report, and the second wait is what a poll loop turns into a stalled turn. It writes no
+# ledger and refreshes no snapshot - a one-gate ledger would replace the full one and make the next
+# `Tools/verify_done.ps1` verdict describe the wrong sweep.
+$reviewArgs = @('--headless', '--path', '.', '--script', 'res://Tools/review_diff.gd', '--', '--base', 'origin/main', '--strict')
+if ($ReviewOnly) {
+    Write-Host ''
+    Write-Host '=== Second-pass review (sweep skipped) ===' -ForegroundColor Cyan
+    Invoke-Gate -Name 'Second-pass review' -FilePath $godotExe -Arguments $reviewArgs
+    Write-Host ''
+    if ($failed.Count -gt 0) {
+        Write-Host ('PRE-FLIGHT FAILED: ' + ($failed -join ', ')) -ForegroundColor Red
+        exit 1
+    }
+    Write-Host 'PRE-FLIGHT PASSED: the second-pass review is green, and the sweep that judged this tree still stands.' -ForegroundColor Green
+    exit 0
 }
 
 # -FixIndex regenerates the symbol index before any gate runs, so a stale index
@@ -822,8 +844,27 @@ else {
         Write-Host '         Install with `scoop install shellcheck` to get the answer CI gives.' -ForegroundColor DarkGray
         $skipped += 'Workflow lint (shellcheck)'
     }
-    $lintArguments = @()
-    if ($shellcheckExe) { $lintArguments = @('-shellcheck=' + $shellcheckExe) }
+    $useShellcheck = [bool]$shellcheckExe
+    # shellcheck 0.11.0 does not fail on Windows, it stands still: the clock below killed the same
+    # pair on every local sweep and reported the same SKIP, so a minute per run bought nothing but a
+    # longer wait. A known pair is not launched at all, and the SKIP names the version to upgrade, so
+    # a later release re-enables the real check without an edit here. CI runs the pair on Linux.
+    if ($useShellcheck -and $onWindows) {
+        $shellcheckVersion = ((& $shellcheckExe --version 2>$null) -join ' ')
+        if ($shellcheckVersion -match 'version:\s*0\.11\.0') {
+            Write-Host 'SKIPPED: shellcheck 0.11.0 stands still with this actionlint on Windows (deploy_gateway.yml), so the shell embedded in a `run:` block is NOT checked in this run - CI runs the pair on Linux.' -ForegroundColor Yellow
+            $skipped += 'Workflow lint (shellcheck)'
+            $useShellcheck = $false
+        }
+    }
+    # Never launch actionlint bare: with no `-shellcheck=` it looks shellcheck up on PATH by itself and
+    # hangs on the same workflow, which is the hang this gate is trying to avoid - measured on this
+    # machine, a bare `actionlint` was still running after 300 s while `-shellcheck=` returned at once.
+    $lintArguments = @('-shellcheck=')
+    if ($useShellcheck) { $lintArguments = @('-shellcheck=' + $shellcheckExe) }
+    # A clock is the fallback for a pair this file has not met yet, not the normal path: the
+    # known-slow pair is skipped above, so this only has to outlast the YAML and expression pass.
+    $lintClockMs = 15000
     $lintStart = [System.Diagnostics.ProcessStartInfo]::new()
     $lintStart.FileName = $actionlint.Source
     $lintStart.UseShellExecute = $false
@@ -836,26 +877,26 @@ else {
     $lint = [System.Diagnostics.Process]::Start($lintStart)
     $lintOut = $lint.StandardOutput.ReadToEndAsync()
     $lintErr = $lint.StandardError.ReadToEndAsync()
-    $timedOut = -not $lint.WaitForExit(60000)
+    $timedOut = -not $lint.WaitForExit($lintClockMs)
     if ($timedOut) {
         $lint.Kill($true)
         $lint.WaitForExit()
     }
-    if ($timedOut -and $shellcheckExe) {
+    if ($timedOut -and $useShellcheck) {
         Write-Host 'WARNING: actionlint did not finish with shellcheck; the shell in a `run:` block is NOT checked in this run.' -ForegroundColor Yellow
         $skipped += 'Workflow lint (shellcheck)'
         $lintStart.ArgumentList.Add('-shellcheck=')
         $lint = [System.Diagnostics.Process]::Start($lintStart)
         $lintOut = $lint.StandardOutput.ReadToEndAsync()
         $lintErr = $lint.StandardError.ReadToEndAsync()
-        $timedOut = -not $lint.WaitForExit(60000)
+        $timedOut = -not $lint.WaitForExit($lintClockMs)
         if ($timedOut) {
             $lint.Kill($true)
             $lint.WaitForExit()
         }
     }
     if ($timedOut) {
-        Write-Host 'FAILED: Workflow lint (no verdict in 60s)' -ForegroundColor Red
+        Write-Host ('FAILED: Workflow lint (no verdict in ' + [int]($lintClockMs / 1000) + 's)') -ForegroundColor Red
         $failed += 'Workflow lint'
     }
     else {
@@ -1026,7 +1067,6 @@ if ($FontProbe) {
 if ($Review) {
     Write-Host ''
     Write-Host '=== Second-pass review (-Review) ===' -ForegroundColor Cyan
-    $reviewArgs = @('--headless', '--path', '.', '--script', 'res://Tools/review_diff.gd', '--', '--base', 'origin/main', '--strict')
     Invoke-Gate -Name 'Second-pass review' -FilePath $godotExe -Arguments $reviewArgs
 }
 

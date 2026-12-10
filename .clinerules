@@ -46,7 +46,8 @@ is the one-shot (`-FixIndex` regenerates `Docs/` first; `-SkipIndexCheck` leaves
 
 ## Before pushing (main is protected — land through a branch and a pull request)
 Commit first, run the second-pass review (`pwsh -File Tools/preflight.ps1 -Review`, which diffs the
-branch against the base), then open the PR. The steps — branch, `gh pr create`, `gh pr checks`,
+branch against the base; `-ReviewOnly` when a sweep has already judged the tree), then open the PR.
+The steps — branch, `gh pr create`, `gh pr checks`,
 `gh pr merge --merge --delete-branch`, resync — are `.cline/workflows/ship.md` (`/ship`), which also
 says what to promote out of **Dead ends** before merging. The standards the review applies (the
 Standards/Spec axes, the Fowler smell baseline, the blast-radius tiers) are in

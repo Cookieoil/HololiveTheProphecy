@@ -218,6 +218,16 @@ if ($List -or $Status -or $Job -or (-not $launching)) {
         Write-Output '       pwsh -File Tools/bg_run.ps1 -Command <shell text> | -Status [-Job <id>] | -Wait <s> | -List | -Cleanup'
         exit 2
     }
+    # A caller's shell call is killed at 30 s (`.agents/runbooks/windows-terminal.md`), so a wait
+    # that spends more than 20 of them leaves no room for this launcher's own start-up and the job
+    # report that follows: the call dies with no output at all, which reads as a crashed tool. The
+    # wait is clamped rather than refused - a poll typed too long is still a poll of the same job,
+    # and the next one reads it again.
+    $waitCap = 20
+    if ($Wait -gt $waitCap) {
+        Write-Output ('bg_run: -Wait ' + $Wait + 's leaves no room in a 30 s caller budget; waiting ' + $waitCap + 's. Poll again for the rest.')
+        $Wait = $waitCap
+    }
     if ($Wait -gt 0) {
         $deadline = (Get-Date).AddSeconds($Wait)
         while ((Get-Date) -lt $deadline) {

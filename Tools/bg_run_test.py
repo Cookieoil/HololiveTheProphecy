@@ -250,6 +250,17 @@ code, out = wait_for(live_id)
 check("...and turns PASS exit=0 once its exit code lands", code == 0 and "PASS exit=0" in out, out)
 check("...with the job's own stdout in its log", "woke" in read_log(bg_dir / f"{live_id}.log"), out)
 
+# A wait that outlives the caller's 30 s budget is the one poll shape with no output at all: the call
+# is killed before the report. The cap is therefore applied before the deadline is computed and
+# announced, which is what a caller can observe - a job that ends early reads the same either way, so
+# the announcement plus the cap's own line in the source is the honest cheap pin.
+code, out = run("-Root", str(root), "-Wait", "25", "-Job", job_id)
+check("-Wait longer than the caller budget is clamped and says so",
+      code == 0 and "leaves no room in a 30 s caller budget" in out, out)
+check("...with the cap applied to $Wait before the deadline is computed",
+      bool(re.search(r"\$waitCap = 20\n    if \(\$Wait -gt \$waitCap\)", source)),
+      "the clamp is gone from Tools/bg_run.ps1")
+
 code, out = run("-Root", str(root), "-Run", "Tools/stub.ps1 -Summary")
 stub_id = launched(out)
 code, out = wait_for(stub_id)

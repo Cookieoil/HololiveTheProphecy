@@ -81,6 +81,8 @@ shortcuts it took; a fresh reader has nothing to defend. Pair the report with th
 ## Before you push
 
 Commit first (the reviewer diffs the branch against the base), then
-`pwsh -File Tools/preflight.ps1 -Review` runs every gate plus this review. Fix `--strict`
+`pwsh -File Tools/preflight.ps1 -Review` runs every gate plus this review;
+`-ReviewOnly` runs this review alone for a tree a sweep already judged (the stop gate
+keeps that verdict honest). Fix `--strict`
 failures (`undocumented_api`, `core_purity`, `assertionless_test`) before opening a PR and
 read the advisory list.
