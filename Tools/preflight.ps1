@@ -684,7 +684,8 @@ Write-Host '=== Python shebangs (exec bit) ===' -ForegroundColor Cyan
 $git = Get-Command git -ErrorAction SilentlyContinue
 if (-not $git) {
     Write-Host 'SKIPPED: git not found (the exec bit is recorded in the git index)' -ForegroundColor Yellow
-    $skipped += 'Python shebangs'
+    $skipped += 'Python shebangs (exec bit)'
+    Add-GateResult -Name 'Python shebangs (exec bit)' -Status 'SKIP' -Detail 'git not found (the exec bit is recorded in the git index)'
 }
 else {
     # The arguments go in one literal at a time on purpose: a comma-separated array reaches
@@ -721,15 +722,21 @@ else {
     if ($checked -eq 0) {
         Write-Host 'FAILED: no tracked Tools/*.py could be read - the exec bit was never checked.' -ForegroundColor Red
         $failed += 'Python shebangs (exec bit)'
+        Add-GateResult -Name 'Python shebangs (exec bit)' -Status 'FAIL' -Detail 'no tracked Tools/*.py could be read'
     }
     elseif ($notExecutable.Count -eq 0) {
         Write-Host ('PASSED: Python shebangs (exec bit) - ' + $checked + ' tool(s) checked') -ForegroundColor Green
+        # Recorded, not merely printed: a gate whose verdict never reaches the ledger is a gate the
+        # stop gate and the retro cannot see, so a green run reads as one that never happened and a
+        # red one as a mystery with no detail behind it.
+        Add-GateResult -Name 'Python shebangs (exec bit)' -Status 'PASS' -Detail ($checked.ToString() + ' tool(s) checked')
     }
     else {
         Write-Host ('FAILED: ' + $notExecutable.Count + ' tool(s) carry a shebang that git does not mark executable:') -ForegroundColor Red
         foreach ($path in $notExecutable) { Write-Host ('  ' + $path) -ForegroundColor Red }
         Write-Host '  Fix: git update-index --add --chmod=+x <path>' -ForegroundColor DarkGray
         $failed += 'Python shebangs (exec bit)'
+        Add-GateResult -Name 'Python shebangs (exec bit)' -Status 'FAIL' -Detail ($notExecutable[0] + ' is 100644; git update-index --add --chmod=+x it')
     }
 }
 
