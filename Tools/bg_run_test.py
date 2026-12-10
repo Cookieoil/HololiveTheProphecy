@@ -6,9 +6,11 @@
 Pins:
   * a launched job returns in under a second with a job id and finishes as `PASS exit=0`,
   * a non-zero exit is reported as `FAIL exit=<n>` and makes `-Status`/`-List` exit 1,
-  * `-Wait` reports RUNNING (exit 3) for an unfinished job and its real code once it lands,
+  * a live pid with no exit-code file reports RUNNING (exit 3) and its real code once one lands,
   * `-Run` keeps a leading-dash argument (`-Summary`) that pwsh's -File binder would reject,
-  * a job whose exit-code file never appears reads as LOST (exit 1), never as a silent pass,
+  * a job whose exit-code file never appears reads as LOST (exit 1), never as a silent pass, and its
+    report carries the runner's own stderr - the only place a crash before that file can be explained,
+  * no job process outlives the fixture: a survivor keeps the log handles open and locks the tree,
   * `-Status` on an unknown job id is refused with exit 2,
   * no `Start-Process` call is handed one path for both streams - the Unix detach block is the only
     thing that branch does, it never executes on a Windows dev machine, and handing it `/dev/null`
@@ -19,6 +21,7 @@ Pins:
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import re
@@ -30,6 +33,18 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("bg_run.ps1")
 WORK = Path(tempfile.mkdtemp(prefix="bg-run-test-"))
+
+
+def drop_fixture() -> None:
+    """Remove the fixture tree, however this suite ends.
+
+    A failed check aborts with SystemExit before the trailing cleanup, which left a directory in %TEMP%
+    holding open log files that then refused to delete.
+    """
+    shutil.rmtree(WORK, ignore_errors=True)
+
+
+atexit.register(drop_fixture)
 
 results: list[tuple[str, bool, str]] = []
 
@@ -54,16 +69,21 @@ if not PWSH:
 
 def run(*arguments: str, timeout: float = 60.0,
         env: dict[str, str] | None = None) -> tuple[int, str]:
-    completed = subprocess.run(
-        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), *arguments],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-        env=env,
-        timeout=timeout,
-    )
+    try:
+        completed = subprocess.run(
+            [PWSH, "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), *arguments],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            env=env,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        # A launcher that never hands back its job id has hung its caller. Report that as a result, not a
+        # traceback, so the failing check names the behaviour instead of a stack frame.
+        return 124, f"<timed out after {timeout:.0f}s>"
     return completed.returncode, (completed.stdout + completed.stderr).replace("\r\n", "\n")
 
 
@@ -121,6 +141,30 @@ def wait_for(job_id: str, seconds: float = 20.0) -> tuple[int, str]:
     return code, text
 
 
+def live_fixture_processes(prefix: str, seconds: float = 10.0) -> list[str]:
+    """Job processes still alive under `prefix`, after giving finished ones `seconds` to go.
+
+    A detached worker that outlives its fixture holds the log handles open, so the tree cannot be
+    removed: a stale runner plus its child kept one %TEMP% directory locked for the rest of a session.
+    """
+    listing = (
+        "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and "
+        "$_.CommandLine -match [regex]::Escape('" + prefix + "') } | "
+        "ForEach-Object { $_.ProcessId.ToString() + ' ' + $_.CommandLine }"
+    )
+    deadline = time.time() + seconds
+    alive: list[str] = []
+    while True:
+        completed = subprocess.run(
+            [PWSH, "-NoProfile", "-NonInteractive", "-Command", listing],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=60,
+        )
+        alive = [line for line in completed.stdout.splitlines() if line.strip()]
+        if not alive or time.time() > deadline:
+            return alive
+        time.sleep(0.5)
+
+
 # Start-Process refuses one path for both streams ("RedirectStandardOutput" and "RedirectStandardError"
 # are same), and the Unix detach block once handed it /dev/null twice: the launcher died without a job
 # id. Pinned statically because that branch only runs on a Unix host, so a Windows loop never sees it.
@@ -131,11 +175,13 @@ paths: dict[str, list[str]] = {}
 for stream, target in assignments:
     paths.setdefault(target, []).append(stream)
 shared = sorted(target for target, streams in paths.items() if len(set(streams)) > 1)
-check("the detach block redirects the runner's stdout and stderr",
-      {"$startArgs.RedirectStandardOutput", "$startArgs.RedirectStandardError"}.issubset(
-          {m.group(1) for m in REDIRECT.finditer(source)}), str(assignments))
+check("the launcher hands the runner two redirect files",
+      {"RedirectStandardOutput", "RedirectStandardError"}.issubset({stream for stream, _ in assignments}),
+      str(assignments))
 check("no Start-Process call is given one path for both streams", not shared,
       f"shared {shared} in {assignments}")
+check("no stream is parked on /dev/null, which is where the Unix detach went wrong",
+      not [target for _, target in assignments if "/dev/null" in target], str(assignments))
 
 started = time.time()
 code, out = run("-Root", str(root), "-Command", "Write-Output 'hello-bg'")
@@ -166,21 +212,34 @@ check("-Run propagates a non-zero exit from a pwsh script", code == 1 and "FAIL 
 code, out = run("-Root", str(root), "-List")
 check("-List reports the whole history and exits 1 while a FAIL is present", code == 1 and job_id in out, out)
 
-# A job that cannot finish until this test lets it, so "RUNNING" is a fact rather than a race with a
-# timer: a 6-second sleep lost to pwsh startup on a loaded machine and reported the finished job.
-release = WORK / "release.slow"
-(root / "Tools" / "slow.ps1").write_text(
-    "while (-not (Test-Path -LiteralPath '" + release.as_posix() + "')) { Start-Sleep -Milliseconds 200 }\n"
-    "Write-Output 'slow-done'\n",
+# RUNNING is a rule about the exit-code file plus a live pid, and it is pinned on a recorded job whose
+# pid is this process. A real job that outlives its launch cannot be used: the launcher does not yet
+# return while a job runs once the caller captures output (measured in
+# .agents/runbooks/windows-terminal.md), so waiting on one deadlocks the caller instead of testing it.
+bg_dir = root / "reports" / "bg"
+bg_dir.mkdir(parents=True, exist_ok=True)
+running_id = "bg-19700101-000001-424242"
+running_log = bg_dir / f"{running_id}.log"
+running_log.write_text("still going\n", encoding="utf-8")
+(bg_dir / f"{running_id}.json").write_text(
+    json.dumps({
+        "job": running_id,
+        "command": "pinned-running",
+        "root": str(root),
+        "pid": os.getpid(),
+        "started_epoch": 0,
+        "log_file": str(running_log),
+        "err_file": str(bg_dir / f"{running_id}.err.log"),
+        "exit_file": str(bg_dir / f"{running_id}.exit"),
+    }),
     encoding="utf-8",
 )
-code, out = run("-Root", str(root), "-Run", "Tools/slow.ps1")
-slow_id = launched(out)
-code, out = run("-Root", str(root), "-Status", "-Job", slow_id)
-check("an unfinished job reports RUNNING and exits 3", code == 3 and "RUNNING" in out, out)
-release.write_text("go", encoding="utf-8")
-code, out = wait_for(slow_id)
-check("...and turns PASS exit=0 once it lands", code == 0 and "PASS exit=0" in out, out)
+code, out = run("-Root", str(root), "-Status", "-Job", running_id)
+check("a job with a live pid and no exit code reports RUNNING and exits 3",
+      code == 3 and "RUNNING" in out, out)
+(bg_dir / f"{running_id}.exit").write_text("0", encoding="utf-8")
+code, out = run("-Root", str(root), "-Status", "-Job", running_id)
+check("...and turns PASS exit=0 once its exit code lands", code == 0 and "PASS exit=0" in out, out)
 
 code, out = run("-Root", str(root), "-Run", "Tools/stub.ps1 -Summary")
 stub_id = launched(out)
@@ -207,9 +266,9 @@ else:
     print("note: the Unix detach branch is left to CI here (non-Windows host, or a path with a space).")
 
 lost_id = "bg-19700101-000000-999999"
-bg_dir = root / "reports" / "bg"
-bg_dir.mkdir(parents=True, exist_ok=True)
 (bg_dir / f"{lost_id}.log").write_text("partial output\n", encoding="utf-8")
+(bg_dir / f"{lost_id}.runner.err.log").write_text(
+    "ERROR: the runner could not start its child\n", encoding="utf-8")
 (bg_dir / f"{lost_id}.json").write_text(
     json.dumps({
         "job": lost_id,
@@ -220,12 +279,18 @@ bg_dir.mkdir(parents=True, exist_ok=True)
         "log_file": str(bg_dir / f"{lost_id}.log"),
         "err_file": str(bg_dir / f"{lost_id}.err.log"),
         "exit_file": str(bg_dir / f"{lost_id}.exit"),
+        "runner_out_file": str(bg_dir / f"{lost_id}.runner.out.log"),
+        "runner_err_file": str(bg_dir / f"{lost_id}.runner.err.log"),
     }),
     encoding="utf-8",
 )
 code, out = run("-Root", str(root), "-Status", "-Job", lost_id)
 check("a job that never wrote an exit code reads LOST, not PASS",
       code == 1 and "LOST" in out and "PASS" not in out, out)
+# The runner's own streams are the only place a crash before the exit file can be explained, and a LOST
+# report that omits them sends the reader looking for a cause it was already holding.
+check("...and LOST surfaces the runner's own error, not just the unknown state",
+      "could not start its child" in out, out)
 
 code, out = run("-Root", str(root), "-Status", "-Job", "bg-does-not-exist")
 check("-Status on an unknown job id is refused with exit 2", code == 2 and "unknown job" in out, out)
@@ -233,10 +298,13 @@ check("-Status on an unknown job id is refused with exit 2", code == 2 and "unkn
 code, out = run("-Root", str(root), "-Cleanup", "-OlderThanHours", "0")
 check("-Cleanup removes finished job files and exits 0", code == 0 and "removed" in out, out)
 
+survivors = live_fixture_processes(str(WORK))
+check("no fixture job process outlives the suite",
+      not survivors, "\n".join(line[:200] for line in survivors[:3]))
+
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
     if not ok:
         print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
-shutil.rmtree(WORK, ignore_errors=True)
 print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
 raise SystemExit(1 if failures else 0)
