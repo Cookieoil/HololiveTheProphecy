@@ -662,6 +662,20 @@ check("a session that has taken in a lot of output is told to compress before th
       "context: 30 tool result(s), about 150k characters" in completed.stdout, completed.stdout)
 check("...in words that name the command, not a vague warning",
       "/compress" in completed.stdout, completed.stdout)
+check("...and name what spent the window, which is the only part a reader can act on",
+      "biggest: repo_log_tail 150k" in completed.stdout, completed.stdout)
+
+# `/smol` replaces the transcript, so the reading before it describes a window nobody can look at any
+# more. `--mark-compaction` writes the boundary that `Tools/session_context.ps1 -SmolPrompt` hands out,
+# and the card restarts from zero instead of repeating a warning the reader cannot act on.
+heavy = [json.dumps({"at": now - index * 60, "tool": "repo_read_symbol", "chars": 4000}) for index in range(30)]
+log.write_text("\n".join(reversed(heavy)) + "\n", encoding="utf-8")
+completed = execute(["--root", str(pressure_root), "--mark-compaction"])
+check("marking a compaction writes the boundary row the card restarts from",
+      completed.returncode == 0 and "compaction boundary recorded" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(pressure_root), "--call", "repo_session", '{"mode": "resume"}'])
+check("...so the card stops warning about the transcript that was just replaced",
+      "context:" not in completed.stdout, completed.stdout)
 
 # A gap in the log is a previous session, not this one: yesterday's reading must not inflate today's
 # number, or the card would always be red and the reader would learn to skip it.
@@ -1100,6 +1114,80 @@ check("...and a diff cannot launder a failed shot into a green result",
       (flawed.returncode == 1 and "the frame is blank" in flawed.stdout)
       if shell else ("PowerShell" in flawed.stdout),
       flawed.stdout)
+
+# ------------------------------------------------------------- the background job runner
+# The turn that stopped here polled a 277 s sweep through a launcher whose "still running" answer is a
+# non-zero exit code: eight "failed" polls in a row, and the harness cut the turn. So the two halves
+# pinned are the two that fix it - a job still running is a green result, a finished FAIL is still red.
+bg_root = WORK / "bg"
+(bg_root / "Tools").mkdir(parents=True, exist_ok=True)
+(bg_root / "Tools" / "stub.ps1").write_text("Write-Output 'bg-stub-ran'\nexit 0\n", encoding="utf-8")
+(bg_root / "Tools" / "slow.ps1").write_text("Start-Sleep 6\nWrite-Output 'slow-finished'\nexit 0\n",
+                                            encoding="utf-8")
+(bg_root / "Tools" / "bad.ps1").write_text("Write-Output 'FAILED: stub gate'\nexit 1\n", encoding="utf-8")
+
+
+def launched_job(output: str) -> str:
+    """The job id a `mode=run` answer printed, or `""` so the check below says why."""
+    found = re.search(r"bg_run: started (\S+)", output)
+    return found.group(1) if found else ""
+
+
+def bg_call(arguments: dict[str, object]) -> subprocess.CompletedProcess[str]:
+    return execute(["--root", str(bg_root), "--call", "repo_bg_run", json.dumps(arguments)])
+
+
+sys.path.insert(0, str(SCRIPT.parent))
+
+
+def wait_budget(transport: str, arguments: dict[str, object]) -> int:
+    """The seconds the server would let one `mode=wait` hold the call open."""
+    # Imported inside the function, not at the top: every other case drives the real process, and a
+    # module-level import here would be an `E402` in a file whose imports come first.
+    import repo_mcp
+
+    return repo_mcp.bg_wait_budget(transport, arguments)
+
+
+check("a wait defaults to one call inside a 60 s client budget", wait_budget("mcp", {}) == 45)
+check("...one wait can cover a whole sweep once the client timeout allows it",
+      wait_budget("mcp", {"wait": 200}) == 200)
+check("...and no argument can hold a call past the ceiling", wait_budget("mcp", {"wait": 9999}) == 240)
+check("a --call runs inside the shell's 30 s, so its wait is capped at the launcher's 20 s",
+      wait_budget("cli", {"wait": 240}) == 20)
+check("...and a bare --call wait is that cap, not the MCP default", wait_budget("cli", {}) == 20)
+
+
+started = bg_call({"mode": "run", "command": "Tools/stub.ps1"})
+first_job = launched_job(started.stdout)
+check("repo_bg_run launches the command that outlives the shell budget",
+      started.returncode == 0 and bool(first_job), started.stdout)
+finished = bg_call({"mode": "wait", "job": first_job, "wait": 30})
+check("...and mode=wait reads the finished job as a green result",
+      finished.returncode == 0 and "PASS exit=0" in finished.stdout, finished.stdout)
+
+slow = bg_call({"mode": "run", "command": "Tools/slow.ps1"})
+slow_job = launched_job(slow.stdout)
+check("a job longer than one poll still hands back its id immediately", bool(slow_job), slow.stdout)
+running = bg_call({"mode": "wait", "job": slow_job, "wait": 2})
+check("...a job still running is a successful read, not an error result",
+      running.returncode == 0 and "RUNNING" in running.stdout, running.stdout)
+check("...saying it is still running instead of claiming a verdict",
+      "still running" in running.stdout and "next:" not in running.stdout, running.stdout)
+check("...and a --call poll names the 20 s cap that makes it a shell-safe call",
+      "capped at 20s" in running.stdout, running.stdout)
+landed = bg_call({"mode": "wait", "job": slow_job, "wait": 30})
+check("...and the same wait reads PASS once the job finishes", landed.returncode == 0
+      and "PASS exit=0" in landed.stdout, landed.stdout)
+
+failed = bg_call({"mode": "run", "command": "Tools/bad.ps1"})
+failed_job = launched_job(failed.stdout)
+bad = bg_call({"mode": "wait", "job": failed_job, "wait": 30})
+check("...while a finished FAIL stays a red result that carries its recovery line",
+      bad.returncode == 1 and "FAIL exit=1" in bad.stdout and "next:" in bad.stdout, bad.stdout)
+refused = bg_call({"mode": "bogus"})
+check("...and an unknown mode names the five it accepts",
+      refused.returncode == 1 and "must be run" in refused.stdout, refused.stdout)
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

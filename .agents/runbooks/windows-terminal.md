@@ -136,8 +136,8 @@ verdict:
 
 ```powershell
 pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1 -Summary'  # returns in <1 s, prints the job id
-pwsh -File Tools/bg_run.ps1 -Wait 20                             # bounded poll; prints the verdict
-pwsh -File Tools/bg_run.ps1 -Status                              # is it still running?
+pwsh -File Tools/bg_run.ps1 -Wait 20 -Poll                       # bounded poll; a live job exits 0
+pwsh -File Tools/bg_run.ps1 -Status -Poll                        # is it still running?
 pwsh -File Tools/bg_run.ps1 -Tail 25                             # the tail of the log
 ```
 
@@ -149,14 +149,37 @@ exists for a one-liner, and `-Cleanup` drops old job files. `-Wait` is a poll, s
 with exit `2` in the same call as `-Run`/`-Command`: a launch hands back a job id and a poll reads a
 job that already exists, and a dropped `-Wait` reads as a wait that found the job already finished.
 
-Three habits keep the poll loop from becoming the thing that stalls a turn:
+**`-Poll` is not optional for an agent.** A coding harness renders any non-zero exit code as a
+*failed tool call*, so a bare poll answering `3` reads as a broken tool even though it read a healthy
+job: a 277 s sweep is fourteen such calls, and the harness's consecutive-error breaker stopped a real
+turn eight polls in while the sweep was green throughout. `-Poll` answers that same RUNNING state with
+`0`, so every poll of a live job succeeds; a finished `FAIL`/`LOST` is still exit `1`, and the launch
+output already hands back the `-Poll` spelling. `repo_bg_run` (`mode=run|wait|status|tail|list`) is the
+same job over MCP, with two differences that matter: a running job is a normal result there, and one
+`mode=wait` covers 45 s, so the same sweep is six clean calls instead of fourteen.
 
+**A poll repeated five times in a row is what stopped the turn, not the exit code.** Polling a 282 s
+sweep through `python Tools/repo_mcp.py --call repo_bg_run '{"mode":"wait"}'` in a *shell* call was
+the second shape of the same mistake: `--call` is a debug harness that runs inside the 30 s budget, so
+its `wait` is capped at the launcher's 20 s (and it says so in the answer), and six identical
+`{"mode":"wait"}` calls in a row is what a stall guard reads as a loop. Two habits replace it: over
+MCP, raise the server's own timeout (`"timeout": 300` in `cline_mcp_settings.json`) and ask for
+`{"mode":"wait","wait":200}` — one or two calls finish a sweep — and between polls do the work the
+sweep is not doing (review the diff, read the plan), so no two consecutive calls are identical.
+
+Five habits keep the poll loop from becoming the thing that stalls a turn:
+
+- **Always add `-Poll` to a poll an agent types.** Without it, a job that has not finished is exit `3`,
+  which the harness reports as `Command exited with code 1` and counts against the turn.
+- **Never `--call` a poll from a shell.** `Tools/repo_mcp.py --call` is for debugging one schema by
+  hand; it inherits the shell's 30 s, and a poll that long is a call that dies with no output.
 - **A `-Wait` above 20 s is clamped to 20 s and says so.** The cap exists because start-up plus the
   job report has to fit in the *caller's* 30 s: a wait that spends all of it dies with no output,
   which from the agent side is indistinguishable from a hung tool. Add up the waits before typing a
   number — two 25 s polls in one turn is already beyond it.
-- **Exit `3` is the answer while a job runs, not an error.** A poll that reports `[RUNNING]` and
-  exits `3` succeeded at its job; read it as "come back later", and do not re-launch the sweep.
+- **Exit `3` is the answer while a job runs, not an error.** A poll that reports `[RUNNING]` succeeded
+  at its job; read it as "come back later", and do not re-launch the sweep. With `-Poll` that call is
+  `0` as well, so there is nothing to interpret.
 - **A finished sweep does not need a second sweep to add the review.** `Tools/preflight.ps1
   -ReviewOnly` runs the branch diff alone (sub-second) when `Tools/verify_done.ps1 -Strict` already
   says the ledger covers this tree. Use the full `-Review` only when the tree moved since the sweep.

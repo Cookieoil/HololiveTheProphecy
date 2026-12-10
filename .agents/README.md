@@ -34,6 +34,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | prove a change works the way a player meets it, then keep the proof | [`skills/verify.md`](skills/verify.md) |
 | run a repeatable workflow (grill, tdd, diagnose, retro…) | [`skills/`](skills/README.md) |
 | end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
+| start the next task from a clean note, with the old lessons archived | `pwsh -File Tools/session_context.ps1 -ResetSession` |
 | check a compaction summary against the tree before trusting it | `python Tools/verify_summary.py --summary <file>` |
 | ask which probe this checkout's summaries keep failing | `python Tools/verify_summary.py --stats` |
 | re-orient in six lines after a compaction | `pwsh -File Tools/session_context.ps1 -Resume` |

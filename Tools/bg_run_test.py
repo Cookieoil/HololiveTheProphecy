@@ -252,6 +252,28 @@ code, out = wait_for(live_id)
 check("...and turns PASS exit=0 once its exit code lands", code == 0 and "PASS exit=0" in out, out)
 check("...with the job's own stdout in its log", "woke" in read_log(bg_dir / f"{live_id}.log"), out)
 
+# An agent harness renders any non-zero exit code as a failed tool call, so the poll an agent types has
+# to answer 0 while the job runs. Polling a 277 s sweep without this exited 3 fourteen times, and the
+# harness stopped the turn eight polls in - the run itself was green throughout.
+code, out = run("-Root", str(root), "-Command", "Start-Sleep 4; Write-Output 'polled'")
+poll_id = launched(out)
+check("a launch hands back a poll command that cannot read as a failure",
+      "-Wait 20 -Poll" in out, out)
+code, out = run("-Root", str(root), "-Status", "-Job", poll_id, "-Poll")
+check("a -Poll read of a running job exits 0 where the bare read exits 3",
+      code == 0 and "RUNNING" in out, out)
+code, out = wait_for(poll_id)
+check("...and the job still reports PASS once it lands", code == 0 and "PASS exit=0" in out, out)
+code, out = run("-Root", str(root), "-Status", "-Job", fail_id, "-Poll")
+check("-Poll does not soften a finished FAIL into a success", code == 1 and "FAIL" in out, out)
+
+# `-Run` takes the script a job runs, not the shell command that would run it - the spelling the docs'
+# `-Command` examples suggest. Naming the wanted shape is what keeps the next agent from reading
+# "no such script pwsh" as a broken launcher.
+code, out = run("-Root", str(root), "-Run", "pwsh -File Tools/stub.ps1")
+check("-Run says which spelling it wanted when handed a shell command line",
+      code == 2 and "-Run takes a script path" in out, out)
+
 # A wait that outlives the caller's 30 s budget is the one poll shape with no output at all: the call
 # is killed before the report. The cap is therefore applied before the deadline is computed and
 # announced, which is what a caller can observe - a job that ends early reads the same either way, so

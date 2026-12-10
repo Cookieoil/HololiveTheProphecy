@@ -1115,6 +1115,111 @@ code, out = run(reanchor, arguments=("-Reanchor", "-Resume"))
 check("...and refusing to share a call with another read mode",
       code == 1 and "Run one at a time" in out, tail(out))
 
+# The card pasted after `/smol` is the moment the transcript really was replaced, so that is where the
+# compaction boundary is written - the row the pressure line restarts from. A wiring that silently
+# stopped running would leave the card warning about a conversation nobody can see any more.
+(reanchor / "Tools").mkdir(exist_ok=True)
+shutil.copy(Path(__file__).with_name("repo_mcp.py"), reanchor / "Tools" / "repo_mcp.py")
+code, out = run(reanchor, arguments=("-Reanchor",))
+pressure_log = reanchor / "reports" / "context_pressure.jsonl"
+check("the re-anchor card records the compaction the pressure line restarts from",
+      code == 0 and pressure_log.is_file() and '"compact"' in pressure_log.read_text(encoding="utf-8"),
+      pressure_log.read_text(encoding="utf-8") if pressure_log.is_file() else "no pressure log")
+
+# ------------------------------------- the summary is handed the evidence, not a head of it
+# Two probes of `Tools/verify_summary.py` failed on every recorded run of this checkout - artifact (a
+# summary that named only some of the changed files) and preservation (a decision the summary
+# paraphrased away) - and both were prompt bugs rather than summary bugs: the keep-list truncated the
+# artifact list at five paths and reported the note's own bullets as a count. These cases pin the fix,
+# because that failure is invisible unless the prompt itself is read.
+carry = repo(
+    "smol-carry",
+    "# Handoff\n"
+    "\n"
+    "## Verified (ran and passed)\n"
+    "- `python Tools/gate_stats_test.py` - 12/12\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- a hook - the extension runs none\n"
+    "- a timer hack - it desynced the turn\n"
+    "\n"
+    "## Decisions\n"
+    "- a tool, not a hook - the hook path is unproven here\n",
+)
+for name in ("a.py", "b.py", "c.py", "d.py", "e.py", "f.py", "g.py"):
+    (carry / name).write_text("print('x')\n", encoding="utf-8")
+code, out = run(carry, arguments=("-SmolPrompt",))
+check("the smol prompt lists every changed file, not a truncated head of them",
+      "- Files touched (created/modified/deleted): 7/0/0: "
+      "a.py, b.py, c.py, d.py, e.py, f.py, g.py" in out, tail(out, 1800))
+check("...and carries the note's dead ends instead of asking for them again",
+      "- a timer hack - it desynced the turn" in out, tail(out, 1800))
+check("...with the decisions a summary would otherwise paraphrase",
+      "- a tool, not a hook - the hook path is unproven here" in out, tail(out, 1800))
+check("...and the verified command it must copy character for character",
+      "- `python Tools/gate_stats_test.py` - 12/12" in out, tail(out, 1800))
+check("...while a section the note never filled keeps its labelled blank",
+      "- <what a reviewer must decide, or what you assumed>" in out, tail(out, 1800))
+check("...and the counts say how much evidence the note already holds",
+      "- Already recorded (carry these verbatim): Verified (1), Decisions (1), Dead ends (2)" in out,
+      tail(out, 1800))
+
+# --------------------------------------------- starting the next task from a clean note
+# `handoff` tells a session to overwrite HANDOFF.md, and that overwrite is exactly what deletes the
+# Dead ends and Decisions a retro needs. `-ResetSession` archives them first, clears the per-task
+# trails beside the note, and rewrites the note as the seed - refusing while the note still owes a box,
+# because the rewrite would delete work. PLAN.md is never in reach of it.
+reset = repo(
+    "reset-session",
+    "# Handoff\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- a hook - the extension runs none\n"
+    "\n"
+    "## Decisions\n"
+    "- a tool, not a hook - the hook path is unproven here\n"
+    "\n"
+    "## Next step\n"
+    "- Core/Card.gd: finish play()\n"
+    "\n"
+    "## Checklist\n"
+    "- [ ] pin it\n",
+)
+# The archiver the reset shells out to, copied in so the case proves the wiring instead of the
+# fallback line that says it is missing.
+(reset / "Tools").mkdir(exist_ok=True)
+shutil.copy(Path(__file__).with_name("session_lessons.py"), reset / "Tools" / "session_lessons.py")
+(reset / "reports").mkdir(exist_ok=True)
+for trail in ("session_intent.txt", "session_reads.txt", "session_findings.txt",
+              "context_pressure.jsonl", "snapshot_state.txt"):
+    (reset / "reports" / trail).write_text("stale\n", encoding="utf-8")
+code, out = run(reset, arguments=("-ResetSession",))
+check("a reset refuses while the note still owes an unchecked box",
+      code == 1 and "pin it" in out and "1 unchecked box" in out, tail(out))
+check("...and the note is untouched by the refusal",
+      "## Dead ends (do not retry)" in (reset / "HANDOFF.md").read_text(encoding="utf-8"),
+      (reset / "HANDOFF.md").read_text(encoding="utf-8")[:300])
+
+code, out = run(reset, arguments=("-ResetSession", "-SmolPrompt"))
+check("...and it cannot share a call with another mode",
+      code == 1 and "Run one at a time" in out, tail(out))
+
+code, out = run(reset, arguments=("-ResetSession", "-Force"))
+check("-Force archives the lessons before the note is rewritten",
+      code == 0 and "archived 2 lesson(s)" in out, tail(out))
+store = reset / "reports" / "session_lessons.jsonl"
+check("...into the store the retro ranks rather than out of existence",
+      store.is_file() and "a hook - the extension runs none" in store.read_text(encoding="utf-8"),
+      store.read_text(encoding="utf-8") if store.is_file() else "no store")
+note_after = (reset / "HANDOFF.md").read_text(encoding="utf-8")
+check("...and the note is the seed again, so the next task starts clean",
+      note_after.startswith("# Handoff") and "- a tool, not a hook" not in note_after
+      and "- [ ] pin it" not in note_after, note_after[:600])
+check("...with every per-task trail cleared, so no card describes the task that ended",
+      all(not (reset / "reports" / trail).exists() for trail in
+          ("session_intent.txt", "session_reads.txt", "session_findings.txt",
+           "context_pressure.jsonl", "snapshot_state.txt")), "a trail survived")
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
