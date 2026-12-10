@@ -98,6 +98,31 @@ check("criterion with no Check command fails instead of passing",
 code, _, err = run_cli(root, "--tick")
 check("--tick without --run exits 2", code == 2 and "--tick requires --run" in err, err)
 
+# Multi-criterion tick in one `--run --tick`: inserting into `## Verified` shifts line numbers
+# below it, so both boxes must still flip to `[x]` and reports/.gdignore must be created.
+multi = WORK / "multi"
+multi.mkdir(parents=True)
+(multi / "HANDOFF.md").write_text(
+    "# Handoff\n"
+    "## Verified (ran and passed)\n"
+    "- existing proof\n\n"
+    "## Acceptance criteria\n"
+    "- [ ] First passing box\n"
+    f"      Check: `{py_exe} -c \"print('one')\"`\n"
+    "- [ ] Second passing box\n"
+    f"      Check: `{py_exe} -c \"print('two')\"`\n",
+    encoding="utf-8",
+)
+code_m, out_m, err_m = run_cli(multi, "--run", "--tick")
+multi_text = (multi / "HANDOFF.md").read_text(encoding="utf-8")
+check("multi-criterion --run --tick flips both boxes even after ## Verified grows above them",
+      code_m == 0
+      and "- [x] First passing box" in multi_text
+      and "- [x] Second passing box" in multi_text,
+      out_m + err_m + "\n" + multi_text)
+check("...and writes reports/.gdignore alongside criterion logs",
+      (multi / "reports" / ".gdignore").is_file(), "")
+
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
     if not ok:

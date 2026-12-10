@@ -45,6 +45,7 @@ def make_tree() -> Path:
             "| Area (player's words) | Player does | Playtest targets | Owning scripts | Existing proof |\n"
             "| --- | --- | --- | --- | --- |\n"
             "| Card hand | drags cards | `card:0` | `Scenes/Cards/CardUI.gd` | `GDTest/CardUIPlaytestTest.gd` |\n"
+            "| Options window | switches tabs | `#SettingsButton` | `Scenes/HUD/*TabView.gd` | `GDTest/SettingsTest.gd` |\n"
         ),
         ".agents/adr/0001-pure-core-logic.md": "# ADR 1\n",
         ".agents/adr/0004-real-input-ui-verification.md": "# ADR 4\n",
@@ -52,11 +53,14 @@ def make_tree() -> Path:
         ".cline/rules/data.md": "---\npaths:\n  - \"Data/json/**\"\n---\n# Data\n",
         "Core/Card.gd": "class_name Card\nfunc calc_value() -> int:\n\treturn 1\n",
         "Scenes/Cards/CardUI.gd": "extends Control\nfunc show_card(c: Card) -> void:\n\tc.calc_value()\n",
+        "Scenes/HUD/SoundTabView.gd": "extends Control\nfunc set_volume() -> void:\n\tpass\n",
         "GDTest/CardTest.gd": "extends GdUnitTestSuite\nfunc test_card() -> void:\n\tvar c := Card.new()\n\tc.calc_value()\n",
         "GDTest/CardUIPlaytestTest.gd": "extends GdUnitTestSuite\nconst S = preload(\"res://Scenes/Cards/CardUI.gd\")\n",
+        "GDTest/SettingsTest.gd": "extends GdUnitTestSuite\nconst T = preload(\"res://Scenes/HUD/SoundTabView.gd\")\n",
         "Docs/symbols.tsv": "# name\tkind\tlocation\ncalc_value\tfunc\tCore/Card.gd:2-3\n",
         "Docs/map/Core/Card.md": "# `Core/Card.gd` — class Card\n> Pure card model.\nUsed by: Scenes/Cards/CardUI.gd\nPublic API:\n- L2-3 `calc_value() -> int` — Returns card value.\n",
         "Docs/map/Scenes/Cards/CardUI.md": "# `Scenes/Cards/CardUI.md` — extends Control\n> Renders a card.\nPublic API:\n- L2-3 `show_card(c: Card) -> void` — Displays card.\n",
+        "Docs/map/Scenes/HUD/SoundTabView.md": "# `Scenes/HUD/SoundTabView.gd` — extends Control\n> Sound settings tab.\nPublic API:\n- L2-3 `set_volume() -> void` — Sets bus volume.\n",
     }
     for rel, text in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -106,6 +110,10 @@ check("invoking with no targets exits 2", code == 2 and "provide at least one" i
 
 code, _, err = run_cli(tree, "NonExistentSymbolXYZ")
 check("unknown target exits 1 honestly", code == 1 and "no feature, script or symbol" in err, err)
+
+code, out, err = run_cli(tree, "--feature", "options window")
+check("wildcard script globs in feature-map (`*TabView.gd`) expand to matching scripts",
+      code == 0 and "Scenes/HUD/SoundTabView.gd" in out and "SettingsTest" in out, out + err)
 
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

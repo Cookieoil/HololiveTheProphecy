@@ -18,8 +18,10 @@ Exit codes: 0 packet printed, 1 nothing matched any target, 2 invalid arguments 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fnmatch
 import importlib.util
+import io
 import json
 import pathlib
 import re
@@ -53,6 +55,24 @@ def load_tool(name: str) -> ModuleType:
     return module
 
 
+def _expand_script_tokens(root: pathlib.Path, cell: str) -> list[str]:
+    """Expand backticked `.gd` paths in a feature-map cell, including globs like `*TabView.gd`."""
+    expanded: list[str] = []
+    for match in BACKTICK_PATH.finditer(cell):
+        token = match.group(1)
+        if not token.endswith(".gd"):
+            continue
+        if "*" in token:
+            for candidate in sorted(root.glob(token)):
+                if candidate.is_file():
+                    rel = candidate.relative_to(root).as_posix()
+                    if rel not in expanded:
+                        expanded.append(rel)
+        elif token not in expanded:
+            expanded.append(token)
+    return expanded
+
+
 def parse_feature_map(root: pathlib.Path) -> list[dict[str, object]]:
     """Parse markdown table rows under `.agents/feature-map.md`."""
     path = root / FEATURE_MAP
@@ -66,11 +86,7 @@ def parse_feature_map(root: pathlib.Path) -> list[dict[str, object]]:
         cells = [cell.strip() for cell in stripped.strip("|").split("|")]
         if len(cells) < 5 or cells[0].lower().startswith("area "):
             continue
-        scripts = [
-            match.group(1)
-            for match in BACKTICK_PATH.finditer(cells[3])
-            if "*" not in match.group(1) and match.group(1).endswith(".gd")
-        ]
+        scripts = _expand_script_tokens(root, cells[3])
         rows.append(
             {
                 "area": cells[0],
@@ -194,11 +210,16 @@ def hydrate(
             if path not in resolved_paths:
                 resolved_paths.append(path)
             if path.endswith(".gd"):
-                pack = context_pack.pack_path(root, path, limit)
+                # `context_pack.pack_path` calls `affected_tests.resolve` per file, which logs to
+                # stderr on unscoped runtime scripts; silence that duplicate noise here because
+                # `hydrate` resolves the union once below.
+                with contextlib.redirect_stderr(io.StringIO()):
+                    pack = context_pack.pack_path(root, path, limit)
             else:
                 pack = {"query": path, "path": path, "kind": "file"}
         elif context_pack.IDENTIFIER.match(cleaned):
-            pack = context_pack.pack_symbol(root, cleaned, limit)
+            with contextlib.redirect_stderr(io.StringIO()):
+                pack = context_pack.pack_symbol(root, cleaned, limit)
             if pack and str(pack.get("path", "")) not in resolved_paths:
                 resolved_paths.append(str(pack["path"]))
         if pack:

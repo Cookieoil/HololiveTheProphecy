@@ -191,9 +191,9 @@ def flat(text: str) -> str:
 
 
 def latest_failure_logs(root: pathlib.Path, limit: int = 3) -> list[str]:
-    """Newest saved command/test logs under `reports/`, repo-relative, for restorable compaction."""
+    """Newest saved gate/test/command logs under `reports/`, repo-relative, for restorable compaction."""
     candidates: list[tuple[float, str]] = []
-    for folder in ("test-logs", "cmd-logs"):
+    for folder in ("gates", "test-logs", "cmd-logs"):
         directory = root / "reports" / folder
         if not directory.is_dir():
             continue
@@ -224,22 +224,25 @@ def probe_recall(
 
     # Restorable compression (Manus): raw logs may be dropped from chat only if either the failing
     # line's detail or a saved log path survives, so the next turn can recover the exact traceback.
+    # Evaluated even when a FAIL gate name was dropped, so one `--patch` paste converges in one shot.
     available_logs = [path.replace("\\", "/") for path in (logs or []) if path]
     normalised_summary = summary.replace("\\", "/")
-    if available_logs and not missing:
+    missing_log = ""
+    if available_logs:
         has_log_pointer = any(names_token(normalised_summary, path) for path in available_logs)
         has_error_detail = any(
             gate.get("detail") and gate["detail"] in summary for gate in failing
         )
         if not has_log_pointer and not has_error_detail:
-            newest = available_logs[0]
-            missing_lines.append(f"restorable failure log not named: {newest}")
-            detail = f"FAIL gate named, but neither error line nor restorable log `{newest}` survived"
-            return (False, detail, missing_lines)
+            missing_log = available_logs[0]
+            missing_lines.append(f"restorable failure log not named: {missing_log}")
 
-    detail = f"{len(failing) - len(missing)}/{len(failing)} FAIL gate(s) named"
     if missing:
         detail = f"{len(missing)} FAIL gate(s) dropped: " + "; ".join(missing)
+    elif missing_log:
+        detail = f"FAIL gate named, but neither error line nor restorable log `{missing_log}` survived"
+    else:
+        detail = f"{len(failing)}/{len(failing)} FAIL gate(s) named"
     return (not missing_lines, detail, missing_lines)
 
 

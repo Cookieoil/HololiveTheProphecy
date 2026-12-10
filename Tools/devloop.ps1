@@ -54,6 +54,10 @@ function Save-BreakerState([string]$Step, [int]$Strikes) {
     try {
         $dir = Split-Path -Parent $statePath
         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        $guardPath = Join-Path $dir '.gdignore'
+        if (-not (Test-Path -LiteralPath $guardPath)) {
+            Set-Content -LiteralPath $guardPath -Encoding utf8 -Value '# Written by Tools/devloop.ps1 - generated state, not project resources.'
+        }
         $payload = [ordered]@{ step = $Step; strikes = $Strikes } | ConvertTo-Json -Compress
         Set-Content -LiteralPath $statePath -Encoding utf8 -Value $payload
     }
@@ -142,7 +146,9 @@ try {
             $changed = @(& $git.Source 'diff' '--name-only' 'HEAD' 2>$null)
             $changed += @(& $git.Source 'ls-files' '--others' '--exclude-standard' 2>$null)
             foreach ($p in $changed) {
-                if ([string]$p -match '\.(gd|tscn|gdshader|shader)$' -or [string]$p -match '^Data/json/') {
+                $norm = ([string]$p).Trim() -replace '\\', '/'
+                $ext = [System.IO.Path]::GetExtension($norm).ToLowerInvariant()
+                if ($ext -in @('.gd', '.tscn', '.gdshader', '.shader') -or $norm.StartsWith('Data/json/') -or $norm -eq 'project.godot') {
                     $hasGodotChange = $true
                     break
                 }

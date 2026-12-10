@@ -122,6 +122,24 @@ passed, detail, _ = verify_summary.probe_recall(
 )
 check("...or keeping the exact failing detail line satisfies restorable recall too", passed is True, detail)
 
+# One-paste convergence: when BOTH the FAIL gate name and the restorable log are missing,
+# both appear in `missing` at once so `--patch` converges on the first paste.
+passed, detail, missing = verify_summary.probe_recall(
+    [{"status": "FAIL", "gate": "Unit tests (gdUnit4)", "detail": "CardTest.gd:12 failed"}],
+    "everything is fine",
+    logs=["reports/gates/unit-tests-gdunit4.log"],
+)
+check("missing FAIL gate + missing gate log both surface in one pass for --patch convergence",
+      passed is False
+      and any("Unit tests (gdUnit4)" in m for m in missing)
+      and any("reports/gates/unit-tests-gdunit4.log" in m for m in missing),
+      str(missing))
+
+gate_log_repo = repo("gate-logs", {"reports/gates/unit-tests-gdunit4.log": "FAILED\n"})
+check("latest_failure_logs discovers preflight logs under reports/gates/",
+      verify_summary.latest_failure_logs(gate_log_repo) == ["reports/gates/unit-tests-gdunit4.log"],
+      str(verify_summary.latest_failure_logs(gate_log_repo)))
+
 # --------------------------------------------------------------------- probe: artifact
 CHANGED = ["Tools/context_pack.py", "Scenes/Cards/CardUI.gd"]
 

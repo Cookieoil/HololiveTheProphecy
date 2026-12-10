@@ -498,12 +498,20 @@ def main(argv: list[str]) -> int:
         if changed is None:
             print("compact_summary.py: git could not verify working tree.", file=sys.stderr)
             return 2
+        # Apply the same generated/ephemeral exclusions `read_artifact_trail` uses so regenerated
+        # `Docs/` pages, `.uid` sidecars or `HANDOFF.md` edits do not trigger false REDO verdicts.
+        judged_changed = [
+            p for p in changed
+            if p not in ("HANDOFF.md", "PLAN.md")
+            and not p.startswith(IGNORED_PREFIXES)
+            and not p.endswith(".uid")
+        ]
         flat_text = verify.flat(summary_text)
         checks = {
             "recall": verify.probe_recall(
                 verify.read_gates(root), flat_text, logs=verify.latest_failure_logs(root)
             ),
-            "artifact": verify.probe_artifact(changed, flat_text),
+            "artifact": verify.probe_artifact(judged_changed, flat_text),
             "continuation": verify.probe_continuation(summary_text),
             "preservation": verify.probe_preservation(root, summary_text),
         }

@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import os
 import pathlib
 import re
 import sys
@@ -163,18 +164,22 @@ def _parse_rule_paths(rule_file: pathlib.Path) -> list[str]:
     return globs
 
 
+SKIPPED_WALK_DIRS = frozenset({".git", ".godot", ".venv", "node_modules", "addons", "Trash", "reports"})
+
+
 def _glob_hits_repo(root: pathlib.Path, pattern: str) -> bool:
     """True when a branch-rule glob matches at least one real path in `root`."""
     pat = pattern.replace("\\", "/")
     if pat.endswith("/**"):
         prefix = pat[:-3].rstrip("/")
         return (root / prefix).is_dir()
-    for entry in root.rglob("*"):
-        if ".git" in entry.parts:
-            continue
-        rel = entry.relative_to(root).as_posix()
-        if fnmatch.fnmatch(rel, pat):
-            return True
+    for current, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in SKIPPED_WALK_DIRS]
+        base = pathlib.Path(current)
+        for name in filenames:
+            rel = (base / name).relative_to(root).as_posix()
+            if fnmatch.fnmatch(rel, pat):
+                return True
     return False
 
 

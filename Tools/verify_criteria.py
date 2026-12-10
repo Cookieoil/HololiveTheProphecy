@@ -85,13 +85,32 @@ def parse_criteria(root: pathlib.Path, filenames: tuple[str, ...] = DEFAULT_FILE
 
 
 def tick_criterion(root: pathlib.Path, item: dict[str, object]) -> bool:
-    """Flip `- [ ]` to `- [x]` at the exact recorded line index."""
+    """Flip `- [ ]` to `- [x]` for `item`, re-locating by text if earlier edits shifted lines."""
     path = root / str(item["file"])
     if not path.is_file():
         return False
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    target_text = str(item["text"])
     line_no = int(item["line"])
-    if line_no < 0 or line_no >= len(lines):
+    # Earlier `record_verified` writes into `## Verified` above the checklist shift line indices.
+    if not (
+        0 <= line_no < len(lines)
+        and (m := BOX_OPEN.match(lines[line_no])) is not None
+        and m.group("text").strip() == target_text
+    ):
+        line_no = -1
+        in_fence = False
+        for idx, line in enumerate(lines):
+            if line.strip().startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            m = BOX_OPEN.match(line)
+            if m is not None and m.group("text").strip() == target_text:
+                line_no = idx
+                break
+    if line_no < 0:
         return False
     updated, count = re.subn(r"^(\s*-\s*)\[\s*\]", r"\1[x]", lines[line_no], count=1)
     if count != 1:
@@ -149,6 +168,12 @@ def run_check_command(root: pathlib.Path, command: str) -> tuple[int, str, str]:
     combined = "\n".join(part for part in (completed.stdout, completed.stderr) if part).strip()
     log_dir = root / "reports" / "cmd-logs"
     log_dir.mkdir(parents=True, exist_ok=True)
+    guard = root / "reports" / ".gdignore"
+    if not guard.exists():
+        guard.write_text(
+            "# Written by Tools/verify_criteria.py - generated logs, not project resources.\n",
+            encoding="utf-8",
+        )
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     log_path = log_dir / f"criterion-{stamp}.log"
     log_path.write_text(f"$ {command}\n\n{combined}\n", encoding="utf-8")

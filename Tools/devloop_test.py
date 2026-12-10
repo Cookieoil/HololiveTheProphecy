@@ -93,6 +93,8 @@ check("-Edit and -Ready together exit 2", code == 2, out)
 code, out = run_devloop(repo_ok, "-Edit", "-SkipTests")
 check("passing -Edit blueprint exits 0", code == 0 and "DEVLOOP EDIT PASSED" in out, out)
 check("...printing the active criteria recitation card", "Keep recitation visible" in out, out)
+check("...and writing reports/.gdignore when creating reports state",
+      (repo_ok / "reports" / ".gdignore").is_file(), "")
 
 code, out = run_devloop(repo_ok, "-Ready")
 check("passing -Ready blueprint runs preflight + verify_done and exits 0",

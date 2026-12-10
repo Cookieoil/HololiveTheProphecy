@@ -136,6 +136,13 @@ check("--smol-prompt wraps the anchor with compaction instructions",
       code_p == 0 and "anchored iterative summarization" in out_p and "## Artifact Trail" in out_p,
       out_p)
 
+# Generated Docs/ and .uid sidecars in the working tree must not break `--verify` with a false REDO.
+(tree / "Docs" / "CODEBASE_MAP.md").write_text("# generated\n", encoding="utf-8")
+(tree / "Core" / "Card.gd.uid").write_text("uid://abc\n", encoding="utf-8")
+code_g, out_g, err_g = run_cli(tree, "--verify")
+check("generated Docs/ and .uid edits do not cause a false REDO under --verify",
+      code_g == 0 and "KEPT" in err_g and "Card.gd.uid" not in out_g, out_g + err_g)
+
 plain = WORK / "not-git"
 plain.mkdir(parents=True, exist_ok=True)
 code_e, _, err_e = run_cli(plain)
