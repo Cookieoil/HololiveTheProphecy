@@ -90,7 +90,10 @@ function Get-JobState($Meta) {
 
 function Get-JobLogPaths($Meta) {
     if ($null -eq $Meta) { return @() }
-    return @([string]$Meta.log_file, [string]$Meta.err_file) | Where-Object { $_ }
+    # The runner's own streams come last and exist on Unix only: a job whose runner died before writing
+    # its exit code shows why there, so a LOST report has to read them instead of calling it a mystery.
+    return @([string]$Meta.log_file, [string]$Meta.err_file, [string]$Meta.runner_out_file, [string]$Meta.runner_err_file) |
+        Where-Object { $_ }
 }
 
 function Get-JobFiles {
@@ -351,6 +354,8 @@ $meta = [ordered]@{
     log_file = $logPath
     err_file = $errPath
     exit_file = $exitPath
+    runner_out_file = $runnerOutPath
+    runner_err_file = $runnerErrPath
 }
 Set-Content -LiteralPath (Join-Path $jobDir ($jobId + '.json')) -Encoding utf8 -Value ($meta | ConvertTo-Json -Compress)
 

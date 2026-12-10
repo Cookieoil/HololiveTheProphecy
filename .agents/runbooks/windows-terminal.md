@@ -94,6 +94,25 @@ the child as `-Godot C:\Program` and preflight exits with
 $g = '"C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.exe"'
 Start-Process pwsh -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','Tools/preflight.ps1','-Godot',$g
 ```
+## A detached run still holds the caller's stdout pipe
+
+`Tools/bg_run.ps1` returns in about 0.4 s with a job id, and that holds only while the caller reads it
+as a console. A caller that captures stdout and reads to **EOF** waits for the *job*, because the
+runner inherits the launcher's pipe (Win32 `bInheritHandles`, which `Start-Process` does not disable;
+redirecting the runner's own stdio does not prevent it either), so
+
+```powershell
+$out = & pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1'   # returns when the sweep ends
+```
+
+blocks for the whole sweep, and `preflight.ps1 -Summary` - which captures every gate with
+`RedirectStandardOutput` plus `ReadToEndAsync` - hangs on any gate whose job outlives the gate.
+`UseShellExecute = $true` released the pipe in a two-process reproduction but not inside the launcher
+itself, so the trigger sits one level lower, in the runner's own child. Until that is fixed, keep the
+detachment pin out of `Tools/bg_run_test.py` (its RUNNING case records a job instead of launching one)
+and read output with `-Wait`/`-Status` rather than `| Out-String` or `$x = & ...`.
+
+
 
 ## The agent's command budget is 30 seconds
 
