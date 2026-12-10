@@ -25,6 +25,9 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | keep one long command's output out of the context window | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) (`Tools/digest.ps1`) |
 | read a failure out of a capture log without dumping the whole file | `repo_log_tail` (the `repo` MCP server: lists `reports/` logs, or the verdict lines of one) |
 | close the loop on the file just edited, without the whole sweep | `pwsh -File Tools/quick_check.ps1 -Files <paths>` |
+| run the whole edit loop (check + affected suites + task recitation) with a 2-strike breaker | `pwsh -File Tools/devloop.ps1` (`runbooks/windows-terminal.md`) |
+| await a sweep or gate that outlives the shell's 30 s budget | `pwsh -File Tools/bg_run.ps1 -Run '<cmd>'` (`runbooks/windows-terminal.md`) |
+| hydrate a whole task (map rows, scripts, rules, ADRs, suites) in one call | `python Tools/hydrate.py --feature "<query>"` |
 | ask for one verdict covering the lint and the affected suites | `repo_verify_edits` (the `repo` MCP server, next row) |
 | review a diff before pushing | [`standards/review.md`](standards/review.md) |
 | write or fix a test | [`standards/testing.md`](standards/testing.md) |

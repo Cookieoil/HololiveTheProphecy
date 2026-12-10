@@ -19,6 +19,13 @@ run never proved.
 The state is `reports/task_progress.json` (gitignored, tool-owned), so it never becomes a committed
 artifact and the artifact trail in `Tools/session_context.ps1` never sees it as work in progress.
 
+A `Check:` line is written in whichever shell the session was in, so `--shell` decides how it runs:
+`auto` (default) re-routes a PowerShell-shaped command to `pwsh`, because `shell=True` means
+`cmd.exe` on Windows and `Get-ChildItem; ...` is not a cmd command - it would report a red check for
+a criterion nobody managed to run. `cmd` and `pwsh` force one. A check that outlives `--timeout` is
+recorded as `124` (the shell convention) with the `Tools/bg_run.ps1` command that would run it
+detached, so a hanging criterion names its own escape hatch instead of stalling the turn.
+
 Standard library only, like the rest of `Tools/`.
 
 Exit codes: 0 the mode answered, 1 a usage error or a `--run` whose check failed.
@@ -31,6 +38,8 @@ import datetime
 import json
 import os
 import pathlib
+import re
+import shutil
 import subprocess
 import sys
 
@@ -40,6 +49,16 @@ STATE_RELATIVE = pathlib.PurePosixPath("reports/task_progress.json")
 # A check that never returns would hang the tool (and the MCP server that calls it), so a run is
 # bounded: a timeout is a failed check, which is the honest answer - done was not proven.
 DEFAULT_TIMEOUT = 120
+# The shell convention a timeout is recorded as, so a red check says "never finished" rather than
+# looking like the check itself returned 1.
+TIMEOUT_EXIT_CODE = 124
+# Constructs only PowerShell understands, so a cmd-style `"<exe>" -c "..."` keeps running in the
+# platform shell while a `Get-ChildItem; Write-Output ...` check stops failing as "not recognized".
+POWERSHELL_MARKERS = (
+    "$env:", "$LASTEXITCODE", "Get-", "Set-", "Invoke-", "Test-Path", "-ErrorAction",
+    "Write-Output", "Where-Object", "ForEach-Object", "Select-String", ";",
+)
+SHELL_MODES = ("auto", "cmd", "pwsh")
 
 
 def is_int(value: object) -> bool:
@@ -136,7 +155,38 @@ def find(root: pathlib.Path, identity: int) -> dict[str, object] | None:
     return None
 
 
-def run_check(root: pathlib.Path, identity: int, timeout: int = DEFAULT_TIMEOUT) -> tuple[dict[str, object] | None, int, str]:
+def _unquoted(command: str) -> str:
+    """The command with quoted spans removed, so a `;` inside `-c "import sys; ..."` is not a marker."""
+    return re.sub(r'"[^"]*"|\'[^\']*\'', "", command)
+
+
+def powershell_shaped(command: str) -> bool:
+    """True when the command uses a construct only PowerShell understands, never cmd.exe."""
+    bare = _unquoted(command)
+    return any(marker in bare for marker in POWERSHELL_MARKERS)
+
+
+def command_argv(command: str, shell: str = "auto") -> tuple[list[str] | str, bool]:
+    """`(argv, use_shell)` for a Check line, re-routing only a PowerShell-shaped one under `auto`.
+
+    `shell=True` is `cmd.exe` on Windows, so a `Get-ChildItem; ...` criterion would fail as "not
+    recognized" - a red check for a command that was never wrong. `cmd` and `pwsh` force one answer,
+    and a machine with no `pwsh` keeps the old behaviour rather than failing outright.
+    """
+    mode = shell if shell in SHELL_MODES else "auto"
+    if mode == "pwsh" or (mode == "auto" and powershell_shaped(command)):
+        found = shutil.which("pwsh") or shutil.which("powershell")
+        if found:
+            return [found, "-NoProfile", "-Command", command], False
+    return command, True
+
+
+def run_check(
+    root: pathlib.Path,
+    identity: int,
+    timeout: int = DEFAULT_TIMEOUT,
+    shell: str = "auto",
+) -> tuple[dict[str, object] | None, int, str]:
     """Run an item's check command; flip `passes` on exit 0 and record the proof. `(item, code, output)`.
 
     A check that overruns `timeout` is a failed check, not a hang: the task stays un-passed and the
@@ -148,11 +198,12 @@ def run_check(root: pathlib.Path, identity: int, timeout: int = DEFAULT_TIMEOUT)
     command = str(item.get("check", "")).strip()
     if not command:
         return item, 1, f"task_progress.py: task {identity} has no check command, so it cannot be verified."
+    argv, use_shell = command_argv(command, shell)
     code = 1
     output = ""
     try:
         done = subprocess.run(
-            command, cwd=str(root), shell=True, capture_output=True, text=True,
+            argv, cwd=str(root), shell=use_shell, capture_output=True, text=True,
             encoding="utf-8", errors="replace", check=False, timeout=timeout,
         )
         code = done.returncode
@@ -161,7 +212,9 @@ def run_check(root: pathlib.Path, identity: int, timeout: int = DEFAULT_TIMEOUT)
         partial = expired.stdout or ""
         if isinstance(partial, bytes):
             partial = partial.decode("utf-8", "replace")
-        output = (str(partial) + f"\ntask_progress.py: the check did not finish within {timeout}s").strip()
+        code = TIMEOUT_EXIT_CODE
+        output = (str(partial) + f"\ntask_progress.py: the check did not finish within {timeout}s"
+                  + f"\n  detached re-run: pwsh -File Tools/bg_run.ps1 -Run '{command}'").strip()
     except (OSError, subprocess.SubprocessError) as failure:
         output = f"task_progress.py: could not run the check: {failure}"
     passed = code == 0
@@ -218,6 +271,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--remove", type=int, default=None, help="drop this task id")
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT,
                         help=f"seconds a --run check may take before it counts as failed (default {DEFAULT_TIMEOUT})")
+    parser.add_argument("--shell", choices=SHELL_MODES, default="auto",
+                        help="how a Check line runs: auto re-routes a PowerShell-shaped one to pwsh "
+                             "(default), cmd and pwsh force one")
     arguments = parser.parse_args(argv)
 
     root = pathlib.Path(arguments.root).resolve() if arguments.root else TOOLS_DIR.parent
@@ -233,7 +289,7 @@ def main(argv: list[str]) -> int:
         print(f"task_progress.py: no task {arguments.remove}.")
         return 1
     if arguments.run is not None:
-        item, code, output = run_check(root, arguments.run, arguments.timeout)
+        item, code, output = run_check(root, arguments.run, arguments.timeout, arguments.shell)
         if item is None:
             print(output)
             return 1

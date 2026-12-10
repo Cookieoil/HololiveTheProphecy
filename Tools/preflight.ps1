@@ -572,7 +572,20 @@ else {
         # The task list makes "done" a passing command rather than a crossed box, so its two silent
         # failures are pinned: a task flipped done by the add alone, and a `--run` whose red check
         # still leaves it passing - the false proof a compaction summary would otherwise carry.
-        @{ Name = 'Verification-gated tasks'; Script = 'Tools/task_progress_test.py' }
+        @{ Name = 'Verification-gated tasks'; Script = 'Tools/task_progress_test.py' },
+        # Pre-edit context hydration joins the feature map, the symbol index, the branch rules and the
+        # affected suites, so a wrong join hands the turn the wrong files and it believes it is ready:
+        # the empty join that must not read as "nothing to know", and the ADR that must not go unhinted
+        # for a reason nobody wrote down, are both pinned.
+        @{ Name = 'Task context hydration'; Script = 'Tools/hydrate_test.py' },
+        # The inner-loop blueprint is the loop a headless session runs instead of an editor's
+        # diagnostics, so its two silent failures are pinned: an edit that skipped the compile gate,
+        # and a breaker that never fires - the same wrong edit retried until the turn ends.
+        @{ Name = 'Devloop blueprint'; Script = 'Tools/devloop_test.py' },
+        # Detached job runner: the only way an agent with a fixed command budget awaits a sweep that
+        # outlives it. A runner that reported a failed command as green would be worse than no runner,
+        # so exit-code propagation, the verdict read back out of the log and the LOST job are pinned.
+        @{ Name = 'Background job runner'; Script = 'Tools/bg_run_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)

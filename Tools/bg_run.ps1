@@ -1,0 +1,311 @@
+#!/usr/bin/env pwsh
+# Detached job runner for commands that outlive an agent's per-command budget.
+#
+# The Cline CLI and the Kanban board hard-code a 30-second timeout on every shell call
+# (`bashTimeoutMs ?? 30000` in @cline/core and in kanban/dist/cli.js), and no setting exposes it.
+# A gate sweep (`Tools/preflight.ps1`, 2-4 min) therefore cannot be awaited in one call: it dies at
+# 30 s and the agent pays for it by polling Start-Sleep by hand. This launches the command in its
+# own process (returning in under a second with a job id), streams stdout/stderr into
+# `reports/bg/`, and lets a later call read a bounded verdict instead of the whole log.
+#
+#   pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1 -Summary'
+#   pwsh -File Tools/bg_run.ps1 -Command 'pwsh -File Tools/preflight.ps1 -Review'
+#   pwsh -File Tools/bg_run.ps1 -Wait 20                  # newest running job, at most 20 s
+#   pwsh -File Tools/bg_run.ps1 -Status [-Job <job-id>]    # unfinished jobs, or one named job
+#   pwsh -File Tools/bg_run.ps1 -Tail 25 [-Job <job-id>]   # last lines of that job's log
+#   pwsh -File Tools/bg_run.ps1 -List                      # newest first, finished included
+#   pwsh -File Tools/bg_run.ps1 -Cleanup -OlderThanHours 24
+#
+# Exit codes: 0 every selected job exited 0, 1 a job exited non-zero, 2 invalid arguments,
+# 3 a selected job is still running (poll again with -Wait/-Status).
+param(
+    [string]$Command = '',
+    [string]$Run = '',
+    [switch]$Status,
+    [string]$Job = '',
+    [switch]$List,
+    [switch]$Cleanup,
+    [int]$Wait = 0,
+    [int]$Tail = 0,
+    [int]$OlderThanHours = 24,
+    [int]$Max = 8,
+    [string]$Godot = '',
+    [string]$Root = ''
+)
+
+$ErrorActionPreference = 'Stop'
+
+$repoRoot = if ($Root) {
+    if (-not (Test-Path -LiteralPath $Root)) { Write-Output ('bg_run: -Root ' + $Root + ' does not exist.'); exit 2 }
+    (Resolve-Path -LiteralPath $Root).Path
+} else { Split-Path -Parent $PSScriptRoot }
+$jobDir = Join-Path $repoRoot 'reports/bg'
+
+function Initialize-JobDir {
+    if (-not (Test-Path -LiteralPath $jobDir)) {
+        New-Item -ItemType Directory -Path $jobDir -Force | Out-Null
+    }
+    $guard = Join-Path $repoRoot 'reports/.gdignore'
+    if (-not (Test-Path -LiteralPath $guard)) {
+        Set-Content -LiteralPath $guard -Encoding utf8 -Value '# Written by Tools/bg_run.ps1 - generated job logs, not project resources.'
+    }
+}
+
+function Read-JobMeta([string]$JobPath) {
+    $metaPath = [System.IO.Path]::ChangeExtension($JobPath, '.json')
+    if (-not (Test-Path -LiteralPath $metaPath)) { return $null }
+    try { return (Get-Content -LiteralPath $metaPath -Raw -Encoding utf8) | ConvertFrom-Json }
+    catch { return $null }
+}
+
+# A job is finished only when its runner wrote the exit-code file; a runner that died without one is
+# reported LOST rather than assumed green, because a crashed wrapper must never read as a pass.
+function Get-JobState($Meta) {
+    if ($null -eq $Meta) { return [pscustomobject]@{ state = 'LOST'; code = $null } }
+    $exitPath = [string]$Meta.exit_file
+    if (Test-Path -LiteralPath $exitPath) {
+        $code = 0
+        if (-not [int]::TryParse((Get-Content -LiteralPath $exitPath -Raw -Encoding utf8).Trim(), [ref]$code)) {
+            return [pscustomobject]@{ state = 'LOST'; code = $null }
+        }
+        return [pscustomobject]@{ state = $(if ($code -eq 0) { 'PASS' } else { 'FAIL' }); code = $code }
+    }
+    $runnerPid = 0
+    if ([int]::TryParse([string]$Meta.pid, [ref]$runnerPid) -and $runnerPid -gt 0) {
+        if (Get-Process -Id $runnerPid -ErrorAction SilentlyContinue) {
+            return [pscustomobject]@{ state = 'RUNNING'; code = $null }
+        }
+    }
+    return [pscustomobject]@{ state = 'LOST'; code = $null }
+}
+
+function Get-JobLogPaths($Meta) {
+    if ($null -eq $Meta) { return @() }
+    return @([string]$Meta.log_file, [string]$Meta.err_file) | Where-Object { $_ }
+}
+
+function Get-JobFiles {
+    # Enumerated from the metadata, not the log: a job whose output file never appeared still has a
+    # state to report (LOST), and keying off the log hid exactly those.
+    if (-not (Test-Path -LiteralPath $jobDir)) { return @() }
+    return @(Get-ChildItem -LiteralPath $jobDir -Filter 'bg-*.json' -File | Sort-Object LastWriteTime -Descending |
+        ForEach-Object { [System.IO.Path]::ChangeExtension($_.FullName, '.log') } |
+        Select-Object -First $Max)
+}
+
+function Get-WorstCode($State) {
+    switch ($State.state) {
+        'RUNNING' { return 3 }
+        'LOST' { return 1 }
+        default { if ([int]$State.code -ne 0) { return 1 } else { return 0 } }
+    }
+}
+
+
+# Emits only display lines; callers re-read the state themselves so a report never collides with a
+# return value on the pipeline.
+function Write-JobReport([string]$JobPath) {
+    $meta = Read-JobMeta $JobPath
+    $jobState = Get-JobState $meta
+    $jobId = [System.IO.Path]::GetFileNameWithoutExtension($JobPath)
+    $elapsed = ''
+    if ($null -ne $meta -and $null -ne $meta.started_epoch) {
+        # Epoch seconds, not a formatted date: a culture-sensitive parse of an ISO stamp produced a
+        # negative elapsed time, which reads as a clock bug rather than a job of unknown age.
+        $elapsed = ' ' + [int](([datetime]::UtcNow - [datetime]'1970-01-01').TotalSeconds - [double]$meta.started_epoch) + 's'
+    }
+    $codeText = if ($null -eq $jobState.code) { '' } else { ' exit=' + $jobState.code }
+    Write-Output ('[' + $jobState.state + $codeText + '] ' + $jobId + $elapsed + '  ' + [string]$meta.command)
+    $primary = [string]$meta.log_file
+    $verdict = @()
+    if ($primary -and (Test-Path -LiteralPath $primary)) {
+        # Verdict lines only, scanned across the whole log: a gate sweep writes tens of thousands of
+        # lines, so a `-Tail` window can miss every `PASSED:`/`FAILED:` line and report only fixture
+        # noise. A passing sweep prints `PASSED:`/`SKIPPED:` per gate; its own tests write ERROR.
+        $verdict = @(Select-String -LiteralPath $primary -Pattern '^\s*(PASS|FAIL|SKIP|VERIFIED|OK\b)' |
+            ForEach-Object { $_.Line })
+    }
+    if ($verdict.Count -gt 0) {
+        foreach ($line in ($verdict | Select-Object -Last 5)) { Write-Output ('    ' + $line.Trim()) }
+    }
+    else {
+        $noise = @()
+        foreach ($logPath in (Get-JobLogPaths $meta)) {
+            if (-not (Test-Path -LiteralPath $logPath)) { continue }
+            $noise += @(Get-Content -LiteralPath $logPath -Tail 600 -Encoding utf8 |
+                Where-Object { $_ -match '(?i)\b(FAILED|ERROR|Traceback|Exception|AssertionError)\b' })
+        }
+        foreach ($line in ($noise | Select-Object -Last 5)) { Write-Output ('    ' + $line.Trim()) }
+    }
+    if ($primary -and (Test-Path -LiteralPath $primary)) {
+        Write-Output ('    log: ' + $primary.Replace($repoRoot + [System.IO.Path]::DirectorySeparatorChar, '').Replace('\', '/'))
+    }
+}
+
+if ($Cleanup) {
+    if (-not (Test-Path -LiteralPath $jobDir)) { Write-Output 'bg_run: no jobs to clean.'; exit 0 }
+    $cutoff = (Get-Date).AddHours(-1 * [math]::Abs($OlderThanHours))
+    $stale = @(Get-ChildItem -LiteralPath $jobDir -File | Where-Object { $_.LastWriteTime -lt $cutoff })
+    foreach ($entry in $stale) { Remove-Item -LiteralPath $entry.FullName -Force -ErrorAction SilentlyContinue }
+    Write-Output ('bg_run: removed ' + $stale.Count + ' job file(s) older than ' + [math]::Abs($OlderThanHours) + 'h.')
+    exit 0
+}
+
+if ($Tail -gt 0) {
+    $target = if ($Job) { Join-Path $jobDir ($Job + '.log') } else { Get-JobFiles | Select-Object -First 1 }
+    if (-not $target -or -not (Test-Path -LiteralPath $target)) { Write-Output 'bg_run: no matching job log.'; exit 2 }
+    $meta = Read-JobMeta $target
+    foreach ($logPath in (Get-JobLogPaths $meta)) {
+        if (-not (Test-Path -LiteralPath $logPath)) { continue }
+        Write-Output ('=== ' + (Split-Path -Leaf $logPath) + ' (last ' + $Tail + ') ===')
+        Get-Content -LiteralPath $logPath -Tail $Tail -Encoding utf8 | ForEach-Object { Write-Output $_ }
+    }
+    exit 0
+}
+
+$launching = -not ($Command -eq '' -and $Run -eq '')
+
+if ($List -or $Status -or $Job -or (-not $launching)) {
+    $selected = @()
+    if ($Job) {
+        if (-not (Test-Path -LiteralPath (Join-Path $jobDir ($Job + '.json')))) {
+            Write-Output ('bg_run: unknown job ' + $Job)
+            exit 2
+        }
+        $selected = @(Join-Path $jobDir ($Job + '.log'))
+    }
+    elseif ($List) {
+        $selected = @(Get-JobFiles)
+    }
+    else {
+        $selected = @(Get-JobFiles | Where-Object { (Get-JobState (Read-JobMeta $_)).state -eq 'RUNNING' })
+        if ($selected.Count -eq 0) { $selected = @(Get-JobFiles | Select-Object -First 1) }
+    }
+    if ($selected.Count -eq 0) {
+        Write-Output 'bg_run: no jobs recorded.'
+        Write-Output "usage: pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1 -Summary'"
+        Write-Output '       pwsh -File Tools/bg_run.ps1 -Command <shell text> | -Status [-Job <id>] | -Wait <s> | -List | -Cleanup'
+        exit 2
+    }
+    if ($Wait -gt 0) {
+        $deadline = (Get-Date).AddSeconds($Wait)
+        while ((Get-Date) -lt $deadline) {
+            $running = @($selected | Where-Object { (Get-JobState (Read-JobMeta $_)).state -eq 'RUNNING' })
+            if ($running.Count -eq 0) { break }
+            Start-Sleep -Milliseconds 500
+        }
+        Write-Output ('bg_run: waited up to ' + $Wait + 's.')
+    }
+    $worst = 0
+    foreach ($file in $selected) {
+        Write-JobReport $file
+        $code = Get-WorstCode (Get-JobState (Read-JobMeta $file))
+        if ($code -gt $worst) { $worst = $code }
+    }
+    exit $worst
+}
+
+# `-Run` names the script plus its arguments in one string, tokenized here: pwsh's own -File binder
+# refuses any parameter value that starts with `-`, so `-ScriptArgs '-Summary'` cannot be written by
+# the very agent this tool exists for, and a quoted single string is the only spelling that survives.
+if ($Run.Trim()) {
+    $parseErrors = $null
+    $tokens = @([System.Management.Automation.PSParser]::Tokenize($Run, [ref]$parseErrors))
+    if ($parseErrors.Count -gt 0 -or $tokens.Count -eq 0) {
+        Write-Output ('bg_run: cannot parse -Run "' + $Run + '"')
+        exit 2
+    }
+    $head = [string]$tokens[0].Content
+    $scriptPath = if (Test-Path -LiteralPath $head) { (Resolve-Path -LiteralPath $head).Path } else { Join-Path $repoRoot $head }
+    if (-not (Test-Path -LiteralPath $scriptPath)) { Write-Output ('bg_run: no such script ' + $head); exit 2 }
+    $Command = '& ' + "'" + ($scriptPath -replace "'", "''") + "'"
+    foreach ($token in ($tokens | Select-Object -Skip 1)) {
+        if ($token.Type -eq 'Comment') { continue }
+        $text = [string]$token.Content
+        if ($text -match '[\s''"]') { $Command += " '" + ($text -replace "'", "''") + "'" }
+        elseif ($text) { $Command += ' ' + $text }
+    }
+    if ($Godot) { $Command += " -Godot '" + ($Godot -replace "'", "''") + "'" }
+}
+
+Initialize-JobDir
+# A called script's `exit N` sets $LASTEXITCODE but does not become the process exit code, so
+# `& Tools/preflight.ps1` alone reports 0 even when the sweep failed. Converting it here is what makes
+# a failed gate a FAIL job instead of a green one; a command that exits at its own top level never
+# reaches these lines.
+$propagatingCommand = $Command + "`n" + @'
+if ($null -ne $LASTEXITCODE) { exit [int]$LASTEXITCODE }
+if (-not $?) { exit 1 }
+'@
+$stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
+# The launcher pid makes the id unique: two agents launching in the same second is exactly the
+# parallel case this tool exists for, and a shared log path silently lost one job's output.
+$jobId = 'bg-' + $stamp + '-' + $PID
+$suffix = 1
+while (Test-Path -LiteralPath (Join-Path $jobDir ($jobId + '.log'))) {
+    $suffix += 1
+    $jobId = 'bg-' + $stamp + '-' + $suffix
+}
+$logPath = Join-Path $jobDir ($jobId + '.log')
+$errPath = Join-Path $jobDir ($jobId + '.err.log')
+$exitPath = Join-Path $jobDir ($jobId + '.exit')
+$commandPath = Join-Path $jobDir ($jobId + '.command.ps1')
+$runnerPath = Join-Path $jobDir ($jobId + '.runner.ps1')
+
+Set-Content -LiteralPath $commandPath -Encoding utf8 -Value $propagatingCommand
+
+# The runner is generated rather than parameterised on the command text. It owns the redirection so
+# the command's output streams straight to the logs. `Start-Process -Wait -PassThru` reports ExitCode
+# 0 under redirection (which turned a failed gate sweep into a green job), so the wait is explicit:
+# `-PassThru`, then WaitForExit() on the same object, then read ExitCode from it.
+$runner = @'
+param([string]$PwshPath, [string]$Root, [string]$CommandFile, [string]$ExitFile, [string]$LogFile, [string]$ErrFile)
+Set-Location -LiteralPath $Root
+$code = 1
+try {
+    $child = Start-Process -FilePath $PwshPath -WindowStyle Hidden -PassThru `
+        -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NonInteractive', '-File', ('"' + $CommandFile + '"')) `
+        -RedirectStandardOutput $LogFile -RedirectStandardError $ErrFile
+    $child.WaitForExit()
+    $code = $child.ExitCode
+    $child.Dispose()
+}
+catch {
+    Set-Content -LiteralPath $LogFile -Value ('bg_run: ' + $_.Exception.Message) -Encoding utf8
+    $code = 1
+}
+Set-Content -LiteralPath $ExitFile -Value $code -Encoding utf8
+'@
+Set-Content -LiteralPath $runnerPath -Encoding utf8 -Value $runner
+
+$pwshPath = (Get-Process -Id $PID).Path
+$arguments = @(
+    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NonInteractive', '-File', ('"' + $runnerPath + '"'),
+    '-PwshPath', ('"' + $pwshPath + '"'), '-Root', ('"' + $repoRoot + '"'),
+    '-CommandFile', ('"' + $commandPath + '"'), '-ExitFile', ('"' + $exitPath + '"'),
+    '-LogFile', ('"' + $logPath + '"'), '-ErrFile', ('"' + $errPath + '"')
+)
+# No -RedirectStandard* on this call on purpose: redirection forces Start-Process onto
+# UseShellExecute=false, which leaks the caller's stdout pipe into the runner so subprocess.run (and
+# every agent CLI) blocks until the job ends. Detached here, redirected one level down by the runner.
+$process = Start-Process -FilePath $pwshPath -ArgumentList $arguments -WindowStyle Hidden -PassThru
+
+$meta = [ordered]@{
+    job = $jobId
+    command = $Command
+    root = $repoRoot
+    pid = $process.Id
+    started_epoch = [int](((Get-Date).ToUniversalTime() - [datetime]'1970-01-01').TotalSeconds)
+    log_file = $logPath
+    err_file = $errPath
+    exit_file = $exitPath
+}
+Set-Content -LiteralPath (Join-Path $jobDir ($jobId + '.json')) -Encoding utf8 -Value ($meta | ConvertTo-Json -Compress)
+
+Write-Output ('bg_run: started ' + $jobId + ' (pid ' + $process.Id + ')')
+Write-Output ('  command: ' + $Command)
+Write-Output ('  poll:    pwsh -File Tools/bg_run.ps1 -Wait 20')
+Write-Output ('  status:  pwsh -File Tools/bg_run.ps1 -Status -Job ' + $jobId)
+Write-Output ('  tail:    pwsh -File Tools/bg_run.ps1 -Tail 25 -Job ' + $jobId)
+exit 0
+

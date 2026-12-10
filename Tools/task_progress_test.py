@@ -122,6 +122,33 @@ run(slow, "--add", "a check that never returns", "--check", f'"{sys.executable}"
 code, out = run(slow, "--run", "1", "--timeout", "1")
 check("a check that overruns the timeout is a failed check", code == 1 and "did not finish within 1s" in out, out)
 check("...and the task stays unchecked, never a hang that looks green", "tasks: 0/1 met" in out, out)
+# 124 is the shell convention for "never finished", so a red check does not read as "returned 1",
+# and the hint names the detached runner that would outlive an agent's command budget.
+check("...recorded as exit 124, not a check that returned 1", "exit 124" in out, out)
+check("...naming Tools/bg_run.ps1 as the detached re-run", "bg_run.ps1" in out, out)
+
+# --------------------------------------------------------------------- the shell a Check line runs in
+# `shell=True` is cmd.exe on Windows, so a PowerShell-shaped criterion would report a red check for a
+# command that was never wrong. `--shell auto` re-routes exactly that shape and nothing else.
+if not (shutil.which("pwsh") or shutil.which("powershell")):
+    print("SKIPPED: no pwsh on PATH, so the PowerShell re-route cannot be observed here.")
+else:
+    shapes = fresh("shapes")
+    run(shapes, "--add", "a PowerShell-shaped check", "--check", "Write-Output 'routed-ok'")
+    code, out = run(shapes, "--run", "1")
+    check("a PowerShell-shaped Check passes under --shell auto", code == 0 and "verified" in out, out)
+    code, forced = run(shapes, "--run", "1", "--shell", "cmd")
+    check("...and --shell cmd forces the platform shell, so the same Check is red",
+          "FAILED its check" in forced, forced)
+
+    quoted = fresh("quoted")
+    # A `;` inside a quoted -c argument is not a PowerShell marker: re-routing it would change how
+    # the quoting is parsed and break a command that worked.
+    run(quoted, "--add", "a cmd-style check with a quoted semicolon", "--check",
+        f'"{sys.executable}" -c "import sys; sys.exit(0)"')
+    code, out = run(quoted, "--run", "1")
+    check("a quoted `;` stays in the platform shell and still passes",
+          code == 0 and "verified" in out, out)
 
 # A truncated or hand-broken state file must read as empty rather than crash, and the next write must
 # repair it - the save is atomic, so no half-written `.tmp` is left behind either.

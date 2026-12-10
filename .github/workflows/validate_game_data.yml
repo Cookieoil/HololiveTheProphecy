@@ -229,6 +229,19 @@ jobs:
           # A handoff is overwritten every session, so an archive that is not idempotent, or a
           # recurrence count that misses a repeat, silently turns a rule-to-build into a retry.
           python3 Tools/session_lessons_test.py
+          # The task list makes "done" a passing command rather than a crossed box, so a task flipped
+          # done by the add alone, or a red `--run` that still leaves it passing, is pinned - and so is
+          # the shell a Check line runs in, because `shell=True` is cmd.exe on Windows.
+          python3 Tools/task_progress_test.py
+          # The pre-edit hydrator hands a turn its files from four indexes at once, so the join that
+          # answers "nothing to know" when it failed, and the ADR nobody hinted, are pinned.
+          python3 Tools/hydrate_test.py
+          # The inner-loop blueprint is what a headless session runs instead of an editor's
+          # diagnostics: a skipped compile gate and a breaker that never fires are both pinned.
+          python3 Tools/devloop_test.py
+          # The detached job runner is the only way a session with a fixed command budget awaits a
+          # sweep that outlives it, and a runner that calls a failure green is worse than none.
+          python3 Tools/bg_run_test.py
 
       # The Python tooling is a gate suite in its own right - every script whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a

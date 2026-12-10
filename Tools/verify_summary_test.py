@@ -99,6 +99,39 @@ passed, detail, _ = verify_summary.probe_recall([], "nothing ran")
 check("a sweep that recorded no gate at all still passes recall without inventing a failure",
       passed is True, detail)
 
+# Restorable compression: the log itself may leave the window, but not without a pointer back to it.
+LOGS = ["reports/gates/anti-slop.log"]
+passed, detail, missing = verify_summary.probe_recall(
+    [{"status": "FAIL", "gate": "Anti-slop lint", "detail": "Tools/x.py:4 line too long"}],
+    "Anti-slop lint failed and the log is at reports/gates/anti-slop.log",
+    logs=LOGS,
+)
+check("naming the saved log keeps a failed gate recoverable", passed is True, detail)
+
+passed, detail, missing = verify_summary.probe_recall(
+    [{"status": "FAIL", "gate": "Anti-slop lint", "detail": "Tools/x.py:4 line too long"}],
+    "Anti-slop lint failed, details dropped",
+    logs=LOGS,
+)
+check("dropping both the error line and the log path fails the probe", passed is False, detail)
+check("...and the addendum names the log to paste back",
+      "reports/gates/anti-slop.log" in " ".join(missing), detail)
+
+passed, detail, _ = verify_summary.probe_recall(
+    [{"status": "FAIL", "gate": "Anti-slop lint", "detail": "Tools/x.py:4 line too long"}],
+    "Anti-slop lint failed on Tools/x.py:4 line too long",
+    logs=LOGS,
+)
+check("keeping the failing line instead is enough: the traceback is still recoverable",
+      passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_recall(
+    gates(("FAIL", "Anti-slop lint")),
+    "Anti-slop lint failed",
+    logs=[],
+)
+check("with no log on disk the probe asks for nothing it cannot have", passed is True, detail)
+
 # --------------------------------------------------------------------- probe: artifact
 CHANGED = ["Tools/context_pack.py", "Scenes/Cards/CardUI.gd"]
 

@@ -66,10 +66,15 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
 `$LASTEXITCODE` stays empty. Run one gate through `pwsh -File Tools/run_godot.ps1 <godot args>`
 (it waits, real exit code); PATH and detached-run quoting gotchas live in
 `.agents/runbooks/windows-terminal.md`.
-- Inner loop while editing: `pwsh -File Tools/quick_check.ps1` is the one-edit check (anti-slop
-  + doc links, about a second; `-Files <paths>` scopes it to the scripts just edited, `-Fix` runs
-  the mechanical fixer (ruff `--fix`) first, `-Compile` adds the engine, `-Index` the generated
-  index).
+- **30 s budget:** a CLI/Kanban shell call gets 30 s (hard-coded), so anything longer
+  (`preflight.ps1`, `devloop.ps1 -Ready`, `run_test.ps1`) goes through `pwsh -File Tools/bg_run.ps1
+  -Run '<cmd>'` then `-Wait 20`; a detached HEAD is a Kanban trap `devloop.ps1` warns about
+  (`.agents/runbooks/windows-terminal.md`).
+- Inner loop while editing: `pwsh -File Tools/devloop.ps1` is the deterministic edit blueprint
+  (`quick_check.ps1 -Changed` + affected `GDTest/` suites + task recitation, 2-strike breaker);
+  `-Ready` before committing. `quick_check.ps1` alone is the one-edit check (anti-slop + doc links;
+  `-Files <paths>` scopes it, `-Fix` runs ruff `--fix` first, `-Compile` adds the engine, `-Index`
+  the generated index).
   `pwsh -File Tools/preflight.ps1 -Fast -Summary` is the wider inner loop (compile + anti-slop
   + navigation + doc links, one line per gate); tests with `run_test.ps1 -Suite <name>` or
   `-Changed` (the suites the diff reaches, picked by `Tools/affected_tests.py`), `-Digest` to

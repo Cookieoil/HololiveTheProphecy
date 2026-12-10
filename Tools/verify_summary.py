@@ -329,17 +329,60 @@ def flat(text: str) -> str:
     return " ".join(text.split())
 
 
-def probe_recall(gates: list[dict[str, str]], summary: str) -> tuple[bool, str, list[str]]:
-    """Every failing gate is named; a skipped one is noted and never required."""
+def latest_failure_logs(root: pathlib.Path, limit: int = 3) -> list[str]:
+    """Newest saved gate/test/command logs under `reports/`, repo-relative, for restorable compaction."""
+    candidates: list[tuple[float, str]] = []
+    for folder in ("gates", "test-logs", "cmd-logs"):
+        directory = root / "reports" / folder
+        if not directory.is_dir():
+            continue
+        for entry in directory.glob("*.log"):
+            if not entry.is_file():
+                continue
+            try:
+                mtime = entry.stat().st_mtime
+            except OSError:
+                continue
+            candidates.append((mtime, entry.relative_to(root).as_posix()))
+    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return [path for _, path in candidates[:limit]]
+
+
+def probe_recall(
+    gates: list[dict[str, str]],
+    summary: str,
+    logs: list[str] | None = None,
+) -> tuple[bool, str, list[str]]:
+    """Every failing gate is named; when logs exist, a restorable log path or error line survives."""
     failing = [gate for gate in gates if gate["status"] == "FAIL"]
     skipped = [gate for gate in gates if gate["status"] == "SKIP"]
     if not failing:
         return (True, f"no FAIL gate in the last sweep ({len(skipped)} SKIP, not required)", [])
     missing = [gate["gate"] for gate in failing if gate["gate"] not in summary]
-    detail = f"{len(failing) - len(missing)}/{len(failing)} FAIL gate(s) named"
+    missing_lines = [f"FAIL gate not named: {name}" for name in missing]
+
+    # Restorable compression: a long log may leave the window only when either the failing line's
+    # detail or the saved path survives, so the next turn can recover the exact traceback. Evaluated
+    # even when a gate name was dropped, so one `--patch` paste converges in a single round.
+    available_logs = [path.replace("\\", "/") for path in (logs or []) if path]
+    normalised_summary = summary.replace("\\", "/")
+    missing_log = ""
+    if available_logs:
+        has_log_pointer = any(names_token(normalised_summary, path) for path in available_logs)
+        has_error_detail = any(
+            gate.get("detail") and gate["detail"] in summary for gate in failing
+        )
+        if not has_log_pointer and not has_error_detail:
+            missing_log = available_logs[0]
+            missing_lines.append(f"restorable failure log not named: {missing_log}")
+
     if missing:
         detail = f"{len(missing)} FAIL gate(s) dropped: " + "; ".join(missing)
-    return (not missing, detail, [f"FAIL gate not named: {name}" for name in missing])
+    elif missing_log:
+        detail = f"FAIL gate named, but neither error line nor restorable log `{missing_log}` survived"
+    else:
+        detail = f"{len(failing)}/{len(failing)} FAIL gate(s) named"
+    return (not missing_lines, detail, missing_lines)
 
 
 def names_token(text: str, token: str) -> bool:
@@ -665,7 +708,7 @@ def main(argv: list[str]) -> int:
     text = flat(summary)
     results = {
         "intent": probe_intent(summary),
-        "recall": probe_recall(read_gates(root), text),
+        "recall": probe_recall(read_gates(root), text, logs=latest_failure_logs(root)),
         "artifact": probe_artifact(changed, text),
         "continuation": probe_continuation(summary),
         "preservation": probe_preservation(root, summary),
