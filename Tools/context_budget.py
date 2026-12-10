@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import importlib.util
+import json
 import os
 import pathlib
 import re
@@ -47,6 +49,14 @@ BRANCH_RULES = pathlib.Path(".cline") / "rules"
 WORKFLOWS_DIR = pathlib.Path(".cline") / "workflows"
 SKILLS_DIR = pathlib.Path(".agents") / "skills"
 SESSION_STATE = ("HANDOFF.md", "PLAN.md")
+# The MCP server whose `tools/list` reply is charged on every request, not only when a tool is
+# called: a client advertises every schema up front, so the registry is a second always-loaded
+# document - one that no byte cap in the anti-slop lint has ever measured.
+MCP_SERVER = pathlib.Path("Tools") / "repo_mcp.py"
+# Advisory ceiling, in the same spirit as the caps below. Anthropic's *Writing effective tools for
+# agents* is the reason it exists: a tool that nobody calls still costs its schema on every turn,
+# so growth here is a tax no reviewer of the tool's own diff would notice.
+MCP_CAP = 24_000
 # Advisory ceilings. A branch rule is only loaded when its branch fires, so the cap is a nudge; a
 # note that outgrew one screen is the failure this file exists to make visible.
 ON_DEMAND_CAP = 12_000
@@ -75,6 +85,26 @@ def measure(path: pathlib.Path) -> int | None:
     return len(path.read_bytes())
 
 
+def tool_schema_bytes(root: pathlib.Path) -> int | None:
+    """The bytes the MCP server's `tools/list` reply costs, or None when this tree has no server.
+
+    Read from the server's own registry rather than from a copy of the number, because that is what
+    the client receives: `json.dumps(...)` of the same payload, compactly, since the indentation of
+    the `--list-tools` debug mode is whitespace no client is sent. The module is imported by path and
+    never executed as a server - importing it only builds the registry.
+    """
+    server = root / MCP_SERVER
+    if not server.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("context_budget_repo_mcp", server)
+    if spec is None or spec.loader is None:
+        return None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    payload = json.dumps({"tools": module.tool_list()}, ensure_ascii=False, separators=(",", ":"))
+    return len(payload.encode("utf-8"))
+
+
 def tokens(size: int) -> str:
     """The rough token count, rounded, as a column string."""
     return f"{round(size / BYTES_PER_TOKEN):,}"
@@ -96,6 +126,15 @@ def collect(root: pathlib.Path) -> list[dict[str, object]]:
             for rule in sorted(rules.glob("*.md"))
         ]
     rows += [row(name, root / name, SESSION_CAP, "session") for name in SESSION_STATE]
+    # Last, because it is the one budget a reader has never seen counted: the MCP registry is
+    # charged on every request even when no tool is called.
+    rows.append({
+        "label": MCP_SERVER.as_posix(),
+        "path": root / MCP_SERVER,
+        "bytes": tool_schema_bytes(root),
+        "cap": MCP_CAP,
+        "group": "mcp",
+    })
     return rows
 
 
@@ -287,12 +326,14 @@ def main() -> int:
     always = [entry for entry in rows if entry["group"] == "always"]
     demand = [entry for entry in rows if entry["group"] == "demand"]
     session = [entry for entry in rows if entry["group"] == "session"]
+    mcp = [entry for entry in rows if entry["group"] == "mcp"]
     print_group("always loaded - every turn pays this, capped by the anti-slop lint:", always)
     total = sum(int(entry["bytes"]) for entry in always if entry["bytes"] is not None)
     if total:
         print(f"  {'total':<{LABEL_WIDTH}}  {total:>7,} B  ~{tokens(total):>6} tok")
     print_group("read on demand - free until its branch fires:", demand)
     print_group("session state - one screen is the target:", session)
+    print_group("MCP registry - charged on every request, called or not:", mcp)
 
     audit_findings: list[str] = []
     if arguments.audit:

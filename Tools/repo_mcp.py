@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as eighteen bounded calls.
+"""A local MCP server that hands a session this repository's own tools as nineteen bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
     python Tools/repo_mcp.py --call repo_context '{"argument": "Core/Card.gd"}'
 
-Why this exists: `context_pack.py`, `find_refs.py`, `affected_tests.py`, `review_bundle.py`,
-`diff_summary.py`, `session_lessons.py`, `gate_stats.py`, `verify_summary.py`, `quick_check.ps1`,
-`run_test.ps1` and `session_context.ps1` answer the questions a session asks constantly, but reaching one costs a
+Why this exists: `context_pack.py`, `hydrate.py`, `find_refs.py`, `affected_tests.py`,
+`review_bundle.py`, `diff_summary.py`, `session_lessons.py`, `gate_stats.py`, `verify_summary.py`,
+`quick_check.ps1`, `run_test.ps1` and `session_context.ps1` answer the questions a session asks constantly, but reaching one costs a
 shell invocation, a PowerShell start-up, a quoting rule and a
 full stdout - and that ritual is paid again on every turn that runs one. MCP is the transport the
 client already speaks, so one call with a schema replaces it. Every handler below is a thin wrapper
@@ -173,17 +173,18 @@ def record_pressure(root: pathlib.Path, tool: str, chars: int) -> None:
         return
 
 
-def pressure_line(root: pathlib.Path) -> str:
-    """The one line a boot card carries when this session has asked for a lot of output, else "".
+def pressure_totals(root: pathlib.Path) -> tuple[int, int, int] | None:
+    """This session's output so far as `(calls, characters, size of the newest row)`, or None.
 
     The session boundary is a gap between two rows, not a date: a session that is resumed after a
     compaction keeps its rows (same day, minutes apart) and is told the truth about how much it has
     read, while tomorrow's session starts from zero. Only the contiguous tail counts, so the number
-    on the card always describes the session that is reading it.
+    always describes the session reading it. None rather than zeros when the log holds nothing, is
+    unreadable, or belongs to an earlier session - each is "nothing measured", not "nothing spent".
     """
     log = root / PRESSURE_LOG
     if not log.is_file():
-        return ""
+        return None
     stamps: list[int] = []
     sizes: list[int] = []
     try:
@@ -202,26 +203,59 @@ def pressure_line(root: pathlib.Path) -> str:
                 stamps.append(int(at))
                 sizes.append(int(chars))
     except OSError:
-        return ""
+        return None
     if not stamps:
-        return ""
-    # A log whose newest row is hours old belongs to a previous session: this one has not asked for
-    # anything yet, so there is no pressure to report - and a card that is always red is a card the
-    # reader learns to skip.
+        return None
     newest = stamps[-1]
     now = int(datetime.datetime.now().timestamp())
     if now - newest > PRESSURE_SESSION_GAP:
-        return ""
+        return None
     start = len(stamps) - 1
     while start > 0 and stamps[start] - stamps[start - 1] <= PRESSURE_SESSION_GAP:
         start -= 1
-    calls = len(sizes) - start
-    total = sum(sizes[start:])
-    if total < PRESSURE_WARN_CHARS and calls < PRESSURE_WARN_CALLS:
+    tail = sizes[start:]
+    return len(tail), sum(tail), tail[-1]
+
+
+def within_budget(calls: int, chars: int) -> bool:
+    """Whether a session's reading is still cheap enough to keep going without compressing."""
+    return chars < PRESSURE_WARN_CHARS and calls < PRESSURE_WARN_CALLS
+
+
+def pressure_line(root: pathlib.Path) -> str:
+    """The one line a boot card carries when this session has asked for a lot of output, else ""."""
+    measured = pressure_totals(root)
+    if measured is None:
+        return ""
+    calls, total, _ = measured
+    if within_budget(calls, total):
         return ""
     return (
         f"context: {calls} tool result(s), about {total // 1000}k characters this session - "
         "run /compress before the window fills, not after"
+    )
+
+
+def pressure_notice(root: pathlib.Path) -> str:
+    """One footer line, on the call that *crossed* the budget, and only that one.
+
+    The boot card warns on the next resume, reanchor or compaction card - which a long turn may
+    never ask for, while an automatic compaction fires without asking and writes the lossy summary.
+    So the crossing is announced where it happens. Only the crossing: the totals include the row
+    just recorded, so `total - newest` and `calls - 1` are the same session one call earlier, and a
+    budget already spent before this call means the reader has been told. That is why there is no
+    marker file to keep in step - a footer repeated on every answer is noise a reader learns to
+    skip, and a marker would be one more `reports/` file to go stale.
+    """
+    measured = pressure_totals(root)
+    if measured is None:
+        return ""
+    calls, total, newest = measured
+    if within_budget(calls, total) or not within_budget(calls - 1, total - newest):
+        return ""
+    return (
+        f"context: {calls} tool result(s), about {total // 1000}k characters this session - "
+        "run /compress now, while the transcript still carries the evidence"
     )
 
 
@@ -301,31 +335,85 @@ def optional_limit(arguments: dict[str, object], default: int) -> str:
     return str(min(max(int(value), 1), 200))
 
 
-def optional_paths(arguments: dict[str, object]) -> list[str]:
-    """A `paths` argument: one changed path or a list of them, in the shell's own shape."""
-    value = arguments.get("paths")
+def string_list(arguments: dict[str, object], key: str) -> list[str]:
+    """A `key` argument that may be one string or a list of them, as the shell's own shape."""
+    value = arguments.get(key)
     if value is None:
         return []
     if isinstance(value, str):
         return [value.strip()] if value.strip() else []
     if isinstance(value, list) and all(isinstance(entry, str) for entry in value):
         return [entry.strip() for entry in value if entry.strip()]
-    raise ToolError("`paths` must be a string or a list of strings")
+    raise ToolError(f"`{key}` must be a string or a list of strings")
+
+
+def optional_paths(arguments: dict[str, object]) -> list[str]:
+    """A `paths` argument: one changed path or a list of them, in the shell's own shape."""
+    return string_list(arguments, "paths")
 
 
 def handle_context(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`context_pack.py`: the declaration, its doc, its callers and its suites in one block."""
+    """`context_pack.py`: the declaration, its doc, its callers and its suites in one block.
+
+    `concise` is the exploration setting: the block keeps the declaration and its suite, and cuts
+    the caller and member lists to a handful, because the turn that is *deciding* whether to edit
+    the file needs to know it exists and what reaches it, not every line that mentions it. An
+    explicit `limit` still wins, so the two are one override rather than two settings. `--root` is
+    passed explicitly: the wrapped script defaults to *its own* parent directory, so without it the
+    server's `--root` would be silently ignored and every answer would describe this checkout.
+    """
     argument = required_text(arguments, "argument")
-    text, failed = run(python_tool("context_pack", argument, "--limit", optional_limit(arguments, 12)), root)
+    default = 4 if arguments.get("concise") is True else 12
+    argv = python_tool("context_pack", argument, "--root", str(root), "--limit", optional_limit(arguments, default))
+    text, failed = run(argv, root)
     if not failed:
         record_read(root, f"repo_context: {argument}")
     return text, failed
 
 
+def handle_hydrate(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`hydrate.py`: the whole pre-edit packet (feature rows, rules, ADRs, suites) in one call.
+
+    Stripe's minions hydrating a task deterministically before the first edit is the pattern: the
+    five lookups this replaces are five turns of exploration, and each one costs a call, a schema
+    and a screen of output. `feature` takes the player's own words, `targets` take symbols or
+    paths, and `changed` reads the working-tree diff - at least one, because a packet assembled
+    from nothing is not an answer.
+    """
+    feature = arguments.get("feature")
+    if feature is not None and (not isinstance(feature, str) or not feature.strip()):
+        raise ToolError("`feature` must be a non-empty string when given")
+    targets = string_list(arguments, "targets")
+    changed = arguments.get("changed") is True
+    if not targets and not changed and feature is None:
+        raise ToolError("pass `feature`, `targets` or `changed: true` - a packet needs a target")
+    argv = python_tool("hydrate", "--root", str(root))
+    # `--limit` is bounded like every other count here, and it comes before the positional targets
+    # so a target that begins with a dash is a target rather than an option.
+    argv += ["--limit", optional_limit(arguments, 8)]
+    if feature is not None:
+        argv += ["--feature", feature.strip()]
+    if changed:
+        argv.append("--changed")
+    if arguments.get("json") is True:
+        argv.append("--json")
+    argv += targets
+    text, failed = run(argv, root)
+    if not failed:
+        label = feature.strip() if isinstance(feature, str) else ", ".join(targets) or "the working-tree diff"
+        record_read(root, f"repo_hydrate: {label}")
+    return text, failed
+
+
 def handle_refs(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`find_refs.py`: one line per reference, labelled with the declaration it sits in."""
+    """`find_refs.py`: one line per reference, labelled with the declaration it sits in.
+
+    `--root` is explicit for the same reason it is in `repo_context`: the wrapped script defaults to
+    its own parent, so the server's root would otherwise be ignored.
+    """
     symbol = required_text(arguments, "symbol")
-    return run(python_tool("find_refs", symbol, "--limit", optional_limit(arguments, 40)), root)
+    argv = python_tool("find_refs", symbol, "--root", str(root), "--limit", optional_limit(arguments, 40))
+    return run(argv, root)
 
 
 def handle_search(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -582,10 +670,12 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         argv.append("-SmolPrompt")
     elif mode == "snapshot":
         argv.append("-Snapshot")
-    elif mode in ("verify", "decision", "dead_end"):
-        # The three append modes exist for a fact the turn already knows, so an empty entry
-        # is a refused call rather than a silently empty bullet.
-        flag = {"verify": "-Verify", "decision": "-Decision", "dead_end": "-DeadEnd"}[mode]
+    elif mode in ("verify", "decision", "dead_end", "finding"):
+        # The four append modes exist for a fact the turn already knows, so an empty entry
+        # is a refused call rather than a silently empty bullet. `finding` writes beside the read
+        # trail rather than into the note: it is what a read already answered, and the trail is
+        # the list a compaction drops.
+        flag = {"verify": "-Verify", "decision": "-Decision", "dead_end": "-DeadEnd", "finding": "-Finding"}[mode]
         argv += [flag, required_text(arguments, "entry")]
     elif mode == "intent":
         # The session's one-line goal, recorded once so every later keep-list states it: a
@@ -593,13 +683,14 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         argv += ["-Intent", required_text(arguments, "entry")]
     else:
         raise ToolError(
-            "`mode` must be resume, reanchor, for_compaction, smol_prompt, snapshot, verify, decision, dead_end or intent"
+            "`mode` must be resume, reanchor, for_compaction, smol_prompt, snapshot, verify, decision, dead_end, finding or intent"
         )
     text, failed = run(argv, root)
-    # The two modes that open a session or prepare its summary also say how much output the session
-    # has already taken in: the window cannot be seen from inside, but the sizes of the answers it
-    # asked for can, and that is the difference between compressing early and summarising late.
-    if mode in ("resume", "for_compaction") and not failed:
+    # The three card modes also say how much output the session has already taken in: the window
+    # cannot be seen from inside, but the sizes of the answers it asked for can, and that is the
+    # difference between compressing early and summarising late. `reanchor` is the post-`/smol` card,
+    # which is exactly where a session that has just compacted needs to know it is still spending.
+    if mode in ("resume", "reanchor", "for_compaction") and not failed:
         hint = pressure_line(root)
         if hint:
             text = f"{text}\n{hint}"
@@ -1000,13 +1091,15 @@ TOOLS: dict[str, dict[str, object]] = {
         "description": (
             "One bounded block for a symbol or a script: its declaration range, its doc, its "
             "callers and the gdUnit4 suites a change reaches. Use before editing anything, so "
-            "the blast radius is read instead of guessed."
+            "the blast radius is read instead of guessed. `concise` trims the caller and member "
+            "lists to a handful for the turn that only needs to know the file exists."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "argument": {"type": "string", "description": "A symbol (get_effective_value) or a path (Core/Card.gd)."},
-                "limit": {"type": "integer", "description": "Caller lines and members printed before the rest is a count (default 12)."},
+                "limit": {"type": "integer", "description": "Caller lines and members printed before the rest is a count (default 12, or 4 under concise)."},
+                "concise": {"type": "boolean", "description": "Exploration setting: cut the caller and member lists short. An explicit `limit` still wins."},
             },
             "required": ["argument"],
             "additionalProperties": False,
@@ -1017,6 +1110,36 @@ TOOLS: dict[str, dict[str, object]] = {
             "Core/GameUI.gd; a stale Docs/ is regenerated by `pwsh -File Tools/preflight.ps1 -FixIndex`"
         ),
         "handler": handle_context,
+    },
+    "repo_hydrate": {
+        "description": (
+            "Hydrate a whole task before the first edit, in one call: the matching "
+            "`.agents/feature-map.md` rows, the `.cline/rules/` a path triggers, the ADRs it "
+            "carries and the gdUnit4 suites it reaches. `feature` takes the player's own words, "
+            "`targets` take symbols or paths, `changed` reads the working-tree diff."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "feature": {"type": "string", "description": "Keyword query against .agents/feature-map.md, e.g. \"options window\"."},
+                "targets": {
+                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
+                    "description": "Symbols (get_effective_value) or paths (Core/Card.gd) to hydrate.",
+                },
+                "changed": {"type": "boolean", "description": "Include the paths changed in the working tree."},
+                "limit": {"type": "integer", "description": "Callers and members per target before the rest is a count (default 8)."},
+                "json": {"type": "boolean", "description": "Emit the packet as one JSON object instead of text."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "annotations": annotations("Hydrate a task", read_only=True),
+        "recovery": (
+            "pass `feature` with the player's words, `targets` with a symbol or path, or "
+            "`changed: true` - a packet needs one of them; nothing matching means the feature map "
+            "has no row for that wording, so try a noun from `.agents/feature-map.md`"
+        ),
+        "handler": handle_hydrate,
     },
     "repo_refs": {
         "description": (
@@ -1216,8 +1339,8 @@ TOOLS: dict[str, dict[str, object]] = {
         "description": (
             "Session state: the six-line resume card, the post-/smol re-anchor card, the compaction "
             "keep-list, the /smol prompt with its section skeleton, a snapshot of the note, the "
-            "session's one-line intent, or an idempotent append of one verified command, decision or "
-            "dead end."
+            "session's one-line intent, or an idempotent append of one verified command, decision, "
+            "dead end or read finding."
         ),
         "inputSchema": {
             "type": "object",
@@ -1233,11 +1356,12 @@ TOOLS: dict[str, dict[str, object]] = {
                         "verify",
                         "decision",
                         "dead_end",
+                        "finding",
                         "intent",
                     ],
                     "description": "Which session_context mode to run.",
                 },
-                "entry": {"type": "string", "description": "The fact to record, for verify/decision/dead_end/intent."},
+                "entry": {"type": "string", "description": "The fact to record, for verify/decision/dead_end/finding/intent."},
             },
             "required": ["mode"],
             "additionalProperties": False,
@@ -1246,7 +1370,7 @@ TOOLS: dict[str, dict[str, object]] = {
         "recovery": (
             "start with mode=resume for the boot card; mode=reanchor is the card to paste immediately "
             "after /smol, and smol_prompt is what to keep when a compaction is close; intent once at "
-            "the start of the task"
+            "the start of the task, finding once per read whose takeaway the next turn would pay for"
         ),
         "handler": handle_session,
     },
@@ -1489,6 +1613,13 @@ def call_tool(name: str, arguments: dict[str, object], root: pathlib.Path) -> di
             recovery = f"\nnext: {hint.strip()}"
     content = bounded(name, text, root, reserve=len(recovery)) + recovery
     record_pressure(root, name, len(content))
+    # The crossing is announced on the call that crossed it, not only on the next resume card a long
+    # turn may never ask for - except from `repo_session`, whose own card already carries the number
+    # and where a second footer stating it would read as two different measurements.
+    if name != "repo_session":
+        notice = pressure_notice(root)
+        if notice:
+            content = f"{content}\n{notice}"
     return {"content": [{"type": "text", "text": content}], "isError": failed}
 
 

@@ -139,6 +139,32 @@ code, out = run(WORK / "not-a-directory")
 check("a root that is not a directory is exit 2, not a report over nothing", code == 2, out)
 check("...saying which root it refused", "is not a directory" in out, out)
 
+# ------------------------------------------------- the MCP registry is a budget too
+# The schemas are charged on every request, called or not, so the report measures the reply the
+# client receives rather than the server file: a file's size moves with its own prose, and a tool
+# nobody calls still costs its schema on every turn.
+check("a checkout with no MCP server has no registry to measure",
+      context_budget.tool_schema_bytes(repo("no-mcp", {".clinerules": "rules\n"})) is None, "")
+measured = context_budget.tool_schema_bytes(TOOLS.parent)
+check("this checkout's registry is measured from its tool list, not from the file's size",
+      isinstance(measured, int) and 0 < measured < (TOOLS / "repo_mcp.py").stat().st_size, str(measured))
+tiny = repo("tiny-mcp", {})
+(tiny / "Tools").mkdir(parents=True, exist_ok=True)
+(tiny / "Tools" / "repo_mcp.py").write_text(
+    '"""' + ("x" * 4_000) + '"""\n\n\ndef tool_list():\n    return [{"name": "a"}]\n', encoding="utf-8"
+)
+small = context_budget.tool_schema_bytes(tiny)
+check("...so a long docstring in the server does not inflate the number",
+      isinstance(small, int) and small < 200, str(small))
+registry_rows = [entry for entry in context_budget.collect(TOOLS.parent) if entry["group"] == "mcp"]
+check("the registry is reported as its own group, with the cap the report enforces",
+      len(registry_rows) == 1 and registry_rows[0]["cap"] == context_budget.MCP_CAP, str(registry_rows))
+check("...and it is judged by the same `over` rule as every other row",
+      context_budget.status({"bytes": context_budget.MCP_CAP + 1, "cap": context_budget.MCP_CAP}) == "over", "")
+code, out = run(TOOLS.parent)
+check("...while a report of this checkout prints it beside the always-loaded total",
+      code == 0 and "MCP registry" in out, out)
+
 # ------------------------------------------------------------------ steering hygiene (--audit)
 hygiene_ok = repo("hygiene-ok", {
     ".clinerules": "Short rules mentioning /gates and verify.\n",

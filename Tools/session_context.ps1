@@ -51,14 +51,18 @@
 # turn resumes in the wrong direction. -ForCompaction is the anchor to *read*; this is the text
 # to *send*, which is why it is a separate mode rather than one more line in that report.
 #
-# -DeadEnd "<approach> - <why it failed>", -Decision "<choice> - <why>" and -Verify
-# "<command> - <what it proved>" append one bullet to the matching handoff section instead of
-# rewriting the note. They exist for the facts a compaction destroys first - the exact failing
-# command, the approach already ruled out, the reason a design went the way it did - recorded in
-# the turn that learned them rather than remembered until a checkpoint, and all three are
-# idempotent: a retried command is not a second proof, so re-running the same append adds
+# -DeadEnd "<approach> - <why it failed>", -Decision "<choice> - <why>", -Verify
+# "<command> - <what it proved>" and -Finding "<path> - <what the file answered>" append one
+# bullet each instead of rewriting the note. They exist for the facts a compaction destroys first -
+# the exact failing command, the approach already ruled out, the reason a design went the way it
+# did - recorded in the turn that learned them rather than remembered until a checkpoint, and all
+# four are idempotent: a retried command is not a second proof, so re-running the same append adds
 # nothing. A section is found by its short name, so a hand-written `## Verified` and the seeded
-# `## Verified (ran and passed)` are one section.
+# `## Verified (ran and passed)` are one section. `-Finding` is the one of the four that does not
+# touch the note: it annotates the read trail (`reports/session_findings.txt`, read beside
+# `reports/session_reads.txt`), because a summary keeps the files the tree changed and drops the
+# ones the turn read - and a path without its takeaway sends the next turn back to the file to
+# remember one sentence.
 #
 # -Intent "<the one-line goal>" records what the session exists to reach, once, in
 # `reports/session_intent.txt` (gitignored, tool-owned, rewritten rather than appended so a second
@@ -98,6 +102,7 @@
 #   pwsh -File Tools/session_context.ps1 -Verify "pwsh -File Tools/preflight.ps1 - all gates green"
 #   pwsh -File Tools/session_context.ps1 -DeadEnd "guessing the ledger format - it is tab separated"
 #   pwsh -File Tools/session_context.ps1 -Decision "a tool, not a hook - the hook path is unproven on Windows"
+#   pwsh -File Tools/session_context.ps1 -Finding "Tools/repo_mcp.py - the cap spills to reports/mcp/<tool>.log"
 #   pwsh -File Tools/session_context.ps1 -Intent "ship the suffix rename - done when preflight is green"
 #   pwsh -File Tools/session_context.ps1 -Snapshot -Quiet
 #
@@ -116,6 +121,7 @@ param(
     [string]$DeadEnd = '',
     [string]$Decision = '',
     [string]$Verify = '',
+    [string]$Finding = '',
     [string]$Intent = ''
 )
 
@@ -528,16 +534,37 @@ function Read-SessionIntent([string]$Path) {
 }
 
 # The declarations `Tools/repo_mcp.py` has already opened this session, from its own trail
-# (`reports/session_reads.txt`, one line each, newest last). A compaction keeps the files the tree
-# *changed* and drops the ones the turn *read*, so naming them is what stops the next turn spending
-# its window on a file the transcript already covered. Capped, and silent when nothing was read.
+# (`reports/session_reads.txt`, one line each, newest last), plus the takeaways `-Finding` recorded
+# against them (`reports/session_findings.txt`). A compaction keeps the files the tree *changed* and
+# drops the ones the turn *read*, so naming them is what stops the next turn spending its window on
+# a file the transcript already covered - and a bare path without what the file answered sends it
+# back anyway, which is why a finding supersedes the read it explains rather than sitting beside it.
+# Capped, and silent when nothing was read.
 function Get-ReadTrail([string]$Root, [int]$Cap = 8) {
-    $path = Join-Path $Root 'reports/session_reads.txt'
-    if (-not (Test-Path -LiteralPath $path)) { return @() }
-    $lines = @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue |
+    $findings = @(Get-TrailLines (Join-Path $Root 'reports/session_findings.txt'))
+    $reads = @(Get-TrailLines (Join-Path $Root 'reports/session_reads.txt'))
+    if ($reads.Count -eq 0) { return @($findings | Select-Object -Last $Cap) }
+    $kept = @()
+    foreach ($line in $reads) {
+        $superseded = $false
+        foreach ($finding in $findings) {
+            $target = ($finding -split ' - ')[0].Trim()
+            if ($target.Length -gt 0 -and $line.Contains($target)) { $superseded = $true; break }
+        }
+        if (-not $superseded) { $kept += $line }
+    }
+    $trail = @($findings + $kept)
+    if ($trail.Count -eq 0) { return @() }
+    return @($trail | Select-Object -Last $Cap)
+}
+
+# One `reports/` trail as trimmed, non-empty lines in file order, or nothing when it is absent: the
+# two lists `Get-ReadTrail` merges share the shape, and an absent file is not an error.
+function Get-TrailLines([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return @() }
+    $lines = @(Get-Content -LiteralPath $Path -ErrorAction SilentlyContinue |
         Where-Object { $_.Trim().Length -gt 0 })
-    if ($lines.Count -eq 0) { return @() }
-    return @($lines | Select-Object -Last $Cap | ForEach-Object { $_.Trim() })
+    return @($lines | ForEach-Object { $_.Trim() })
 }
 
 # The single "what was in progress" list both modes print: the changed declarations with the
@@ -724,23 +751,26 @@ $planPath = Join-Path $root 'PLAN.md'
 $gateSummaryPath = Join-Path $root 'reports/last_gate_summary.txt'
 $snapshotStatePath = Join-Path $root 'reports/snapshot_state.txt'
 # The goal `-Intent` records, beside the baseline and gitignored with it: read by every mode that
-# carries it, written only by the one mode that sets it.
+# carries it, written only by the one mode that sets it. The findings trail is the same shape - one
+# file the read modes merge into their do-not-re-read list, written only by `-Finding`.
 $intentPath = Join-Path $root 'reports/session_intent.txt'
+$findingsPath = Join-Path $root 'reports/session_findings.txt'
 
-# -DeadEnd / -Decision / -Verify: one structured bullet into the note, so the facts a compaction
-# destroys first are on disk in the turn that learned them instead of at a checkpoint that may
-# never arrive. The modes are mutually exclusive with each other and with the read/write modes:
-# two sections in one call would make "which mode ran" ambiguous, and a note half-written by two
-# of them is the kind of drift the note exists to prevent. "Was the switch passed" is asked of
-# $PSBoundParameters, not of the value, so `-Verify ""` refuses instead of printing the report.
+# -DeadEnd / -Decision / -Verify / -Finding: one structured line on disk for a fact the turn already
+# knows, so the things a compaction destroys first are recorded where they were learned instead of
+# at a checkpoint that may never arrive. The modes are mutually exclusive with each other and with
+# the read/write modes: two of them in one call would make "which mode ran" ambiguous, and a note
+# half-written by two is the kind of drift the note exists to prevent. "Was the switch passed" is
+# asked of $PSBoundParameters, not of the value, so `-Verify ""` refuses instead of printing the report.
 $verifyGiven = $PSBoundParameters.ContainsKey('Verify')
 $deadEndGiven = $PSBoundParameters.ContainsKey('DeadEnd')
 $decisionGiven = $PSBoundParameters.ContainsKey('Decision')
 $intentGiven = $PSBoundParameters.ContainsKey('Intent')
-if ($verifyGiven -or $deadEndGiven -or $decisionGiven -or $intentGiven) {
-    $writers = @(@($verifyGiven, $deadEndGiven, $decisionGiven, $intentGiven) | Where-Object { $_ }).Count
+$findingGiven = $PSBoundParameters.ContainsKey('Finding')
+if ($verifyGiven -or $deadEndGiven -or $decisionGiven -or $intentGiven -or $findingGiven) {
+    $writers = @(@($verifyGiven, $deadEndGiven, $decisionGiven, $intentGiven, $findingGiven) | Where-Object { $_ }).Count
     if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $Resume -or $Reanchor -or $writers -gt 1) {
-        Write-Output 'session_context.ps1: -Intent, -DeadEnd, -Decision and -Verify write different state; -Resume/-Reanchor/-Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
+        Write-Output 'session_context.ps1: -Intent, -DeadEnd, -Decision, -Verify and -Finding write different state; -Resume/-Reanchor/-Snapshot/-ForCompaction/-SmolPrompt are separate modes. Run one at a time.'
         exit 1
     }
     # The goal is state, not a bullet: a second -Intent replaces the first, because two goals in one
@@ -762,6 +792,28 @@ if ($verifyGiven -or $deadEndGiven -or $decisionGiven -or $intentGiven) {
         if (-not $Quiet) {
             Write-Output ('intent: ' + $goal)
             Write-Output ('  ' + $intentPath)
+        }
+        exit 0
+    }
+    # A finding is a line about a file rather than a bullet in the note: it annotates the read trail,
+    # which is the list a summary drops. Newest last like `reports/session_reads.txt`, folded to one
+    # line, idempotent (a repeated finding moves to the end rather than appearing twice) and capped at
+    # twelve, so a session that annotates every read still hands the next turn a screen and not a log.
+    if ($findingGiven) {
+        $note = ($Finding -replace '\s+', ' ').Trim()
+        if ($note.Length -eq 0) {
+            Write-Output 'session_context.ps1: -Finding needs "<path> - <what the file answered>".'
+            exit 1
+        }
+        $parent = Split-Path -Parent $findingsPath
+        if ($parent -and -not (Test-Path -LiteralPath $parent)) {
+            New-Item -ItemType Directory -Path $parent -Force | Out-Null
+        }
+        $lines = @(@(Get-TrailLines $findingsPath) | Where-Object { $_ -ne $note }) + @($note)
+        Set-Content -LiteralPath $findingsPath -Encoding utf8 -Value @($lines | Select-Object -Last 12)
+        if (-not $Quiet) {
+            Write-Output ('finding: ' + $note)
+            Write-Output ('  ' + $findingsPath)
         }
         exit 0
     }
