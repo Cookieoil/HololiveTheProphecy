@@ -263,9 +263,17 @@ param([string]$PwshPath, [string]$Root, [string]$CommandFile, [string]$ExitFile,
 Set-Location -LiteralPath $Root
 $code = 1
 try {
-    $child = Start-Process -FilePath $PwshPath -WindowStyle Hidden -PassThru `
-        -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NonInteractive', '-File', ('"' + $CommandFile + '"')) `
-        -RedirectStandardOutput $LogFile -RedirectStandardError $ErrFile
+    # `-WindowStyle` exists on Windows only, so the switch is added by platform: passing it on Unix is
+    # an argument error, which would fail every job on the Linux CI runner before it ran anything.
+    $splat = @{
+        FilePath = $PwshPath
+        PassThru = $true
+        ArgumentList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NonInteractive', '-File', ('"' + $CommandFile + '"'))
+        RedirectStandardOutput = $LogFile
+        RedirectStandardError = $ErrFile
+    }
+    if ($env:OS -eq 'Windows_NT') { $splat.WindowStyle = 'Hidden' }
+    $child = Start-Process @splat
     $child.WaitForExit()
     $code = $child.ExitCode
     $child.Dispose()
@@ -288,7 +296,18 @@ $arguments = @(
 # No -RedirectStandard* on this call on purpose: redirection forces Start-Process onto
 # UseShellExecute=false, which leaks the caller's stdout pipe into the runner so subprocess.run (and
 # every agent CLI) blocks until the job ends. Detached here, redirected one level down by the runner.
-$process = Start-Process -FilePath $pwshPath -ArgumentList $arguments -WindowStyle Hidden -PassThru
+# `-WindowStyle` is a Windows-only switch, so it is set by platform rather than assumed.
+$startArgs = @{ FilePath = $pwshPath; ArgumentList = $arguments; PassThru = $true }
+if ($env:OS -eq 'Windows_NT') { $startArgs.WindowStyle = 'Hidden' }
+try {
+    $process = Start-Process @startArgs
+}
+catch {
+    # A launcher that dies silently hands the caller no job id, and the next step then waits on a job
+    # that was never created - so a failure to start says why, on stderr, with its own exit code.
+    [Console]::Error.WriteLine('bg_run: could not start the runner: ' + $_.Exception.Message)
+    exit 2
+}
 
 $meta = [ordered]@{
     job = $jobId

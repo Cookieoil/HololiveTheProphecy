@@ -80,12 +80,33 @@ def job_id_from(output: str) -> str:
     return ""
 
 
-def wait_for(job_id: str, seconds: float = 40.0) -> tuple[int, str]:
+def launched(output: str) -> str:
+    """The job id, or an immediate abort naming the launcher's own output.
+
+    A missing id used to fall through to a 40 s wait for a job that was never created, so a broken
+    launcher read as a slow suite (and timed out the CI step) instead of as a broken launcher.
+    """
+    found = job_id_from(output)
+    if not found:
+        print("FAIL the launcher printed no job id:\n" + output)
+        raise SystemExit(1)
+    return found
+
+
+def read_log(path: Path) -> str:
+    """The job's log, or an empty string naming the path that was absent - never a crash."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as failure:
+        return f"<no log at {path}: {failure}>"
+
+
+def wait_for(job_id: str, seconds: float = 20.0) -> tuple[int, str]:
     deadline = time.time() + seconds
     text = ""
     code = 3
     while time.time() < deadline:
-        code, text = run("-Root", str(root), "-Status", "-Job", job_id, "-Wait", "5")
+        code, text = run("-Root", str(root), "-Status", "-Job", job_id, "-Wait", "3")
         if code != 3:
             return code, text
     return code, text
@@ -96,21 +117,22 @@ code, out = run("-Root", str(root), "-Command", "Write-Output 'hello-bg'")
 elapsed = time.time() - started
 job_id = job_id_from(out)
 check("launch returns in under 5s with a job id", code == 0 and bool(job_id) and elapsed < 5.0, out)
+job_id = launched(out)
 
 code, out = wait_for(job_id)
 check("a finished job reports PASS exit=0 and exits 0", code == 0 and "PASS exit=0" in out, out)
-log_text = (root / "reports" / "bg" / f"{job_id}.log").read_text(encoding="utf-8")
+log_text = read_log(root / "reports" / "bg" / f"{job_id}.log")
 check("...its stdout landed in reports/bg/<job>.log", "hello-bg" in log_text, log_text)
 
 code, out = run("-Root", str(root), "-Command", "Write-Output 'FAILED: gate under test'; exit 7")
-fail_id = job_id_from(out)
+fail_id = launched(out)
 code, out = wait_for(fail_id)
 check("a non-zero exit reports FAIL exit=7 and exits 1", code == 1 and "FAIL exit=7" in out, out)
 check("...and surfaces the log's verdict line rather than raw error noise",
       "FAILED: gate under test" in out, out)
 
 code, out = run("-Root", str(root), "-Run", "Tools/failing.ps1")
-script_fail_id = job_id_from(out)
+script_fail_id = launched(out)
 code, out = wait_for(script_fail_id)
 # `Start-Process -Wait -PassThru` reports ExitCode 0 under redirection, so this shape of launch is the
 # one that turned a failed gate sweep into a green job: pin the non-zero code from a real script run.
@@ -119,17 +141,17 @@ check("-Run propagates a non-zero exit from a pwsh script", code == 1 and "FAIL 
 code, out = run("-Root", str(root), "-List")
 check("-List reports the whole history and exits 1 while a FAIL is present", code == 1 and job_id in out, out)
 
-code, out = run("-Root", str(root), "-Command", "Start-Sleep -Seconds 10; Write-Output 'slow-done'")
-slow_id = job_id_from(out)
+code, out = run("-Root", str(root), "-Command", "Start-Sleep -Seconds 6; Write-Output 'slow-done'")
+slow_id = launched(out)
 code, out = run("-Root", str(root), "-Status", "-Job", slow_id)
 check("an unfinished job reports RUNNING and exits 3", code == 3 and "RUNNING" in out, out)
 code, out = wait_for(slow_id)
 check("...and turns PASS exit=0 once it lands", code == 0 and "PASS exit=0" in out, out)
 
 code, out = run("-Root", str(root), "-Run", "Tools/stub.ps1 -Summary")
-stub_id = job_id_from(out)
+stub_id = launched(out)
 code, out = wait_for(stub_id)
-stub_log = (root / "reports" / "bg" / f"{stub_id}.log").read_text(encoding="utf-8")
+stub_log = read_log(root / "reports" / "bg" / f"{stub_id}.log")
 check("-Run passes a leading-dash argument through to the script",
       code == 0 and "stub summary=True" in stub_log, out + stub_log)
 
