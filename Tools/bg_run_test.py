@@ -6,6 +6,8 @@
 Pins:
   * a launched job returns in under a second with a job id and finishes as `PASS exit=0`,
   * a non-zero exit is reported as `FAIL exit=<n>` and makes `-Status`/`-List` exit 1,
+  * a launch hands back its job id before the job ends even when the caller captures stdout to EOF and the
+    shell exports `OS=Linux` - the platform comes from the runtime, and the Windows detach keeps the pipe,
   * a live pid with no exit-code file reports RUNNING (exit 3) and its real code once one lands,
   * `-Run` keeps a leading-dash argument (`-Summary`) that pwsh's -File binder would reject,
   * a job whose exit-code file never appears reads as LOST (exit 1), never as a silent pass, and its
@@ -15,8 +17,9 @@ Pins:
   * no `Start-Process` call is handed one path for both streams - the Unix detach block is the only
     thing that branch does, it never executes on a Windows dev machine, and handing it `/dev/null`
     twice killed the launcher on CI before it could print a job id,
-  * that block then runs for real here with `$env:OS` overridden, so a launch that only CI could test
-    fails in the local loop instead.
+  * that block then runs for real here with `BG_RUN_FORCE_UNIX_DETACH=1`, so a launch that only CI
+    could test fails in the local loop instead - `$env:OS` is never the switch for it, because asking it
+    sent the launcher down the Unix branch on Windows and hung every pipe-capturing caller.
 """
 
 from __future__ import annotations
@@ -182,6 +185,13 @@ check("no Start-Process call is given one path for both streams", not shared,
       f"shared {shared} in {assignments}")
 check("no stream is parked on /dev/null, which is where the Unix detach went wrong",
       not [target for _, target in assignments if "/dev/null" in target], str(assignments))
+# The launcher used to read the platform out of `$env:OS`, and a shell (or an agent harness) can export it
+# as `Linux`: on Windows it then took the Unix branch, where `-RedirectStandard*` forces
+# `UseShellExecute = $false` and the runner inherits the caller's stdout pipe - a 5 s job held
+# `preflight.ps1 -Summary` for 6.2 s. Comments are exempt: the ones above say why this is wrong.
+env_os_lines = [line for line in source.splitlines()
+                if "$env:OS" in line and not line.lstrip().startswith("#")]
+check("the launcher never asks $env:OS which host it is on", not env_os_lines, str(env_os_lines))
 
 started = time.time()
 code, out = run("-Root", str(root), "-Command", "Write-Output 'hello-bg'")
@@ -212,34 +222,24 @@ check("-Run propagates a non-zero exit from a pwsh script", code == 1 and "FAIL 
 code, out = run("-Root", str(root), "-List")
 check("-List reports the whole history and exits 1 while a FAIL is present", code == 1 and job_id in out, out)
 
-# RUNNING is a rule about the exit-code file plus a live pid, and it is pinned on a recorded job whose
-# pid is this process. A real job that outlives its launch cannot be used: the launcher does not yet
-# return while a job runs once the caller captures output (measured in
-# .agents/runbooks/windows-terminal.md), so waiting on one deadlocks the caller instead of testing it.
+# RUNNING is a rule about the exit-code file plus a live pid, and the launch that proves it is also the
+# detachment pin: `capture_output=True` reads to EOF, which is the caller shape that hung - and with
+# `OS=Linux` exported (what an agent harness can do) the old launcher took the Unix branch on Windows and
+# blocked until the job ended. A 4 s job therefore has to hand back its id in under 3 s.
 bg_dir = root / "reports" / "bg"
-bg_dir.mkdir(parents=True, exist_ok=True)
-running_id = "bg-19700101-000001-424242"
-running_log = bg_dir / f"{running_id}.log"
-running_log.write_text("still going\n", encoding="utf-8")
-(bg_dir / f"{running_id}.json").write_text(
-    json.dumps({
-        "job": running_id,
-        "command": "pinned-running",
-        "root": str(root),
-        "pid": os.getpid(),
-        "started_epoch": 0,
-        "log_file": str(running_log),
-        "err_file": str(bg_dir / f"{running_id}.err.log"),
-        "exit_file": str(bg_dir / f"{running_id}.exit"),
-    }),
-    encoding="utf-8",
-)
-code, out = run("-Root", str(root), "-Status", "-Job", running_id)
+SLOW_ENV = dict(os.environ, OS="Linux")
+started = time.time()
+code, out = run("-Root", str(root), "-Command", "Start-Sleep 4; Write-Output 'woke'", env=SLOW_ENV)
+elapsed = time.time() - started
+live_id = launched(out)
+check("a launch returns its job id before a 4s job ends, with OS=Linux exported and stdout captured",
+      code == 0 and elapsed < 3.0, f"{elapsed:.2f}s\n{out}")
+code, out = run("-Root", str(root), "-Status", "-Job", live_id)
 check("a job with a live pid and no exit code reports RUNNING and exits 3",
       code == 3 and "RUNNING" in out, out)
-(bg_dir / f"{running_id}.exit").write_text("0", encoding="utf-8")
-code, out = run("-Root", str(root), "-Status", "-Job", running_id)
+code, out = wait_for(live_id)
 check("...and turns PASS exit=0 once its exit code lands", code == 0 and "PASS exit=0" in out, out)
+check("...with the job's own stdout in its log", "woke" in read_log(bg_dir / f"{live_id}.log"), out)
 
 code, out = run("-Root", str(root), "-Run", "Tools/stub.ps1 -Summary")
 stub_id = launched(out)
@@ -250,9 +250,10 @@ check("-Run passes a leading-dash argument through to the script",
 
 # The Unix detach branch is the one that reached CI untested: `/dev/null` for both streams is refused by
 # Start-Process, so the launcher died before printing a job id and a 2-minute CI step reported a slow
-# suite. Overriding `$env:OS` runs that branch on this host (it is `Start-Process` redirection either
-# way); argv quoting differs by platform, so a checkout whose path has a space cannot be simulated.
-UNIX_ENV = dict(os.environ, OS="Linux")
+# suite. `BG_RUN_FORCE_UNIX_DETACH=1` selects that branch on this host (it is `Start-Process` redirection
+# either way); argv quoting follows the real platform, so a checkout whose path has a space cannot be
+# simulated. `$env:OS` is deliberately not the switch - see the static pin above.
+UNIX_ENV = dict(os.environ, BG_RUN_FORCE_UNIX_DETACH="1")
 if os.name == "nt" and " " not in str(WORK):
     code, out = run("-Root", str(root), "-Command", "Write-Output 'unix-branch'", env=UNIX_ENV)
     unix_id = launched(out)

@@ -41,6 +41,21 @@ $repoRoot = if ($Root) {
 } else { Split-Path -Parent $PSScriptRoot }
 $jobDir = Join-Path $repoRoot 'reports/bg'
 
+# The host is asked of the runtime, never of `$env:OS`. A shell that exported `OS=Linux` (an agent harness
+# can) sent this launcher down the Unix branch on Windows, where `-RedirectStandard*` forces
+# `UseShellExecute = $false` and the runner inherits the caller's stdout pipe: a 5 s job held
+# `preflight.ps1 -Summary` for 6.2 s instead of handing back a job id in 0.4 s.
+function Test-WindowsHost {
+    if ($PSVersionTable.PSEdition -eq 'Desktop') { return $true }
+    return [bool]$IsWindows
+}
+
+$onWindows = Test-WindowsHost
+# The Unix detach shape (two redirect files) is not something a Windows host can take by accident: with
+# redirects Start-Process is forced onto UseShellExecute=$false and inherits the caller's pipe. So forcing
+# it is a test hook, and `$env:OS` is not the switch for it.
+$unixDetach = (-not $onWindows) -or ($env:BG_RUN_FORCE_UNIX_DETACH -eq '1')
+
 function Initialize-JobDir {
     if (-not (Test-Path -LiteralPath $jobDir)) {
         New-Item -ItemType Directory -Path $jobDir -Force | Out-Null
@@ -63,7 +78,7 @@ function Read-JobMeta([string]$JobPath) {
 # would become literal characters in the file name and the child would be told to run "C:\...-style"
 # text that does not exist. One helper, because both call sites need the same rule.
 function Get-ProcessArg([string]$Value) {
-    if ($env:OS -eq 'Windows_NT') { return '"' + $Value + '"' }
+    if ($onWindows) { return '"' + $Value + '"' }
     return $Value
 }
 
@@ -275,18 +290,20 @@ Set-Content -LiteralPath $commandPath -Encoding utf8 -Value $propagatingCommand
 # 0 under redirection (which turned a failed gate sweep into a green job), so the wait is explicit:
 # `-PassThru`, then WaitForExit() on the same object, then read ExitCode from it.
 $runner = @'
-param([string]$PwshPath, [string]$Root, [string]$CommandFile, [string]$ExitFile, [string]$LogFile, [string]$ErrFile)
+param([string]$PwshPath, [string]$Root, [string]$CommandFile, [string]$ExitFile, [string]$LogFile, [string]$ErrFile, [switch]$Windows)
 Set-Location -LiteralPath $Root
 $code = 1
 try {
     # `-WindowStyle` exists on Windows only, so the switch is added by platform: passing it on Unix is
     # an argument error, which would fail every job on the Linux CI runner before it ran anything.
-    # The -File path is quoted on Windows and raw on Unix for the same reason as in the caller.
-    $commandArg = if ($env:OS -eq 'Windows_NT') { '"' + $CommandFile + '"' } else { $CommandFile }
+    # The -File path is quoted on Windows and raw on Unix for the same reason as in the caller. The
+    # platform arrives as a parameter because this file is a separate process: it cannot call the
+    # launcher's helper, and `$env:OS` is exactly what sent the launcher down the wrong branch.
+    $commandArg = if ($Windows) { '"' + $CommandFile + '"' } else { $CommandFile }
     # An execution policy is a Windows concept; pwsh on Unix enforces nothing and a host that never had
     # one should not be handed the switch.
     $childArgs = @('-NoProfile')
-    if ($env:OS -eq 'Windows_NT') { $childArgs += @('-ExecutionPolicy', 'Bypass') }
+    if ($Windows) { $childArgs += @('-ExecutionPolicy', 'Bypass') }
     $childArgs += @('-NonInteractive', '-File', $commandArg)
     $splat = @{
         FilePath = $PwshPath
@@ -295,7 +312,7 @@ try {
         RedirectStandardOutput = $LogFile
         RedirectStandardError = $ErrFile
     }
-    if ($env:OS -eq 'Windows_NT') { $splat.WindowStyle = 'Hidden' }
+    if ($Windows) { $splat.WindowStyle = 'Hidden' }
     $child = Start-Process @splat
     $child.WaitForExit()
     $code = $child.ExitCode
@@ -310,15 +327,17 @@ Set-Content -LiteralPath $ExitFile -Value $code -Encoding utf8
 Set-Content -LiteralPath $runnerPath -Encoding utf8 -Value $runner
 
 $pwshPath = (Get-Process -Id $PID).Path
-# Same platform rule for the runner's own invocation: `-ExecutionPolicy` only means something on Windows.
+# Same platform rule for the runner's own invocation: `-ExecutionPolicy` only means something on Windows,
+# and the runner needs the answer to quote its `-File` path and set `-WindowStyle` itself.
 $arguments = @('-NoProfile')
-if ($env:OS -eq 'Windows_NT') { $arguments += @('-ExecutionPolicy', 'Bypass') }
+if ($onWindows) { $arguments += @('-ExecutionPolicy', 'Bypass') }
 $arguments += @(
     '-NonInteractive', '-File', (Get-ProcessArg $runnerPath),
     '-PwshPath', (Get-ProcessArg $pwshPath), '-Root', (Get-ProcessArg $repoRoot),
     '-CommandFile', (Get-ProcessArg $commandPath), '-ExitFile', (Get-ProcessArg $exitPath),
     '-LogFile', (Get-ProcessArg $logPath), '-ErrFile', (Get-ProcessArg $errPath)
 )
+if ($onWindows) { $arguments += '-Windows' }
 # No -RedirectStandard* on this call on Windows on purpose: redirection forces Start-Process onto
 # UseShellExecute=false, which leaks the caller's stdout pipe into the runner so subprocess.run (and
 # every agent CLI) blocks until the job ends. Detached here, redirected one level down by the runner.
@@ -328,12 +347,12 @@ $arguments += @(
 # are same), and that refusal is what kept this launcher from starting on the Linux CI runner.
 # `-WindowStyle` is a Windows-only switch, so it is set by platform rather than assumed.
 $startArgs = @{ FilePath = $pwshPath; ArgumentList = $arguments; PassThru = $true }
-if ($env:OS -eq 'Windows_NT') {
-    $startArgs.WindowStyle = 'Hidden'
-}
-else {
+if ($unixDetach) {
     $startArgs.RedirectStandardOutput = $runnerOutPath
     $startArgs.RedirectStandardError = $runnerErrPath
+}
+else {
+    $startArgs.WindowStyle = 'Hidden'
 }
 try {
     $process = Start-Process @startArgs
