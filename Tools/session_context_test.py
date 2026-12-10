@@ -1060,6 +1060,20 @@ check("...and the do-not-re-read trail a summary drops",
       "opened: do not re-read - repo_context: Core/GameUI.gd" in out, tail(out))
 check("...refusing to imply a pass with no sweep on disk",
       "none recorded" in out and "SKIP" not in out, tail(out))
+# A red gate is the one line the resumed turn must not have to ask for: the verdict counts alone
+# would let it start on the next box with a broken tree, so the card carries the first failures
+# with the detail the ledger recorded (capped at two, because the card is a screen, not the ledger).
+(reanchor / "reports" / "last_gate_summary.txt").write_text(
+    "# fixture\nPASS\tCompile all scripts\t\nFAIL\tUnit tests (gdUnit4)\tCardTest.gd:42 expected 3\n"
+    "FAIL\tAnti-slop lint\tCore/Card.gd:9 banned phrase\n",
+    encoding="utf-8",
+)
+code, out = run(reanchor, arguments=("-Reanchor",))
+check("...and a red gate is carried with its failing line, not only counted",
+      "gates:  1 PASS, 2 FAIL, 0 SKIP - FAIL Unit tests (gdUnit4) - CardTest.gd:42 expected 3" in out
+      and "FAIL Anti-slop lint - Core/Card.gd:9 banned phrase" in out, tail(out))
+check("...while the card stays a screen and does not paste the whole ledger",
+      "Compile all scripts" not in out, tail(out))
 code, out = run(reanchor, arguments=("-Reanchor", "-Resume"))
 check("...and refusing to share a call with another read mode",
       code == 1 and "Run one at a time" in out, tail(out))

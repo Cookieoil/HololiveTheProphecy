@@ -372,6 +372,14 @@ completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mo
 check("...while an intent with no text is refused instead of recorded empty",
       completed.returncode == 1 and "`entry`" in completed.stdout, completed.stdout)
 
+# The re-anchor card is the one paste a turn makes *after* `/smol`: it reaches the same script as the
+# other read modes, and the goal it states is the one just recorded - a wrapper that dropped the mode
+# would fall through to the boot card and lose the read trail the resumed turn is told to skip.
+completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "reanchor"}'])
+check("repo_session reaches the post-/smol re-anchor card, not the boot card",
+      completed.returncode == 0 and "anchor: the transcript above is a summary" in completed.stdout
+      and "intent: ship the suffix rename" in completed.stdout, completed.stdout)
+
 # --------------------------------------------- the summary check (the summary travels on stdin)
 # `verify_summary.py` reads a summary from the clipboard or a file for a human; a client already
 # holds it as a string, so the wrapper hands it in on stdin. A wrapper that skipped that would still
