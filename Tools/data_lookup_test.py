@@ -54,12 +54,12 @@ def run_cli(root: Path, *arguments: str) -> tuple[int, str]:
 
 
 SKILLS = """{
-\t"striker_1": {"display_name": "Skill 1", "base_categories": ["damage"],
-\t  "effects": [{"action": "deal_damage"}, {"action": "apply_status"}]},
-\t"healer_1": {"display_name": "Skill 4", "base_categories": ["heal"],
-\t  "effects": [{"action": "heal"}, {"action": "apply_status"}]},
-\t"buff_1": {"display_name": "Skill 7", "base_categories": ["buff"],
-\t  "effects": [{"action": "draw"}]}
+\t"striker_1": {"display_name": "Skill 1", "base_categories": ["damage"], "cost": 1.0,
+\t  "is_enemy": false, "effects": [{"action": "deal_damage"}, {"action": "apply_status"}]},
+\t"healer_1": {"display_name": "Skill 4", "base_categories": ["heal"], "cost": 2,
+\t  "is_enemy": false, "effects": [{"action": "heal"}, {"action": "apply_status"}]},
+\t"buff_1": {"display_name": "Skill 7", "base_categories": ["buff"], "cost": 1,
+\t  "is_enemy": true, "effects": [{"action": "draw"}]}
 }
 """
 
@@ -80,10 +80,30 @@ check("a dotted --where reaches inside a list of effects",
       code == 0 and "striker_1" in printed and "healer_1" in printed and "buff_1" not in printed,
       printed)
 
-code, printed = run_cli(root, "--files")
 code, printed = run_cli(root, "skills.json", "--where", "effects")
 check("a --where without a value is refused with the shape it needs",
       code == 1 and "field=value" in printed, printed)
+
+# JSON writes `1` and `1.0` as different bytes and a boolean as `false`, but a caller asks about the
+# value, not the spelling: a `--where` that only matched the exact text would answer "no entry" over
+# an entry that is the answer.
+code, printed = run_cli(root, "skills.json", "--where", "cost=1")
+check("a --where matches a whole number against the float that encodes the same value",
+      code == 0 and "striker_1" in printed and "buff_1" in printed and "healer_1" not in printed,
+      printed)
+
+code, printed = run_cli(root, "skills.json", "--where", "is_enemy=false")
+check("a --where reaches a JSON boolean with the lowercase spelling a caller types",
+      code == 0 and "striker_1" in printed and "buff_1" not in printed, printed)
+
+code, printed = run_cli(root, "skills.json", "buff_1", "--where", "effects.action=draw")
+check("an entry id and a --where together are refused instead of one silently winning",
+      code == 1 and "not both" in printed and '"display_name"' not in printed, printed)
+
+code, printed = run_cli(root, "--files")
+check("--files counts the entries in each data file",
+      code == 0 and "skills.json  (3 entry(ies))" in printed
+      and "config.json  (1 entry(ies))" in printed, printed)
 
 # ------------------------------------------------------------------- the truncation note
 big = repo("big", {
@@ -106,19 +126,6 @@ code, printed = run_cli(repo("nodata", {"README.md": "# seed\n"}), "--files")
 check("a tree with no Data/json says so instead of printing nothing",
       code == 1 and "no Data/json/" in printed, printed)
 
-# --------------------------------------------------------------------- summary
-failures = [entry for entry in results if not entry[1]]
-for name, ok, detail in results:
-    if not ok:
-        print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
-shutil.rmtree(WORK, ignore_errors=True)
-print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
-raise SystemExit(1 if failures else 0)
-
-check("--files counts the entries in each data file",
-      code == 0 and "skills.json  (3 entry(ies))" in printed and "config.json  (1 entry(ies))" in printed,
-      printed)
-
 # --------------------------------------------------------------- the honest refusals
 code, printed = run_cli(root, "skills.json", "no_such_skill")
 check("an unknown id is a refusal that names the ids that exist",
@@ -136,6 +143,11 @@ code, printed = run_cli(root, "../README.md")
 check("a path that climbs out of Data/json is refused before it is opened",
       code == 1 and "is not a data file name" in printed, printed)
 
-code, printed = run_cli(root, "skills.json", "--where", "effects")
-check("a --where without a value is refused with the shape it needs",
-      code == 1 and "field=value" in printed, printed)
+# --------------------------------------------------------------------- summary
+failures = [entry for entry in results if not entry[1]]
+for name, ok, detail in results:
+    if not ok:
+        print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
+shutil.rmtree(WORK, ignore_errors=True)
+print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
+raise SystemExit(1 if failures else 0)

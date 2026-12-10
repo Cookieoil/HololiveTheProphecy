@@ -601,6 +601,10 @@ completed = execute(["--root", str(data_root), "--call", "repo_data_lookup", '{"
 check("an unknown id is an error result that names the ids that exist",
       completed.returncode == 1 and "alpha" in completed.stdout and "next:" in completed.stdout,
       completed.stdout)
+completed = execute(["--root", str(data_root), "--call", "repo_data_lookup",
+                     '{"file": "skills.json", "entry": "alpha", "where": "effects.action=apply_status"}'])
+check("an entry id and a field question together are an error result, not one silently winning",
+      completed.returncode == 1 and "not both" in completed.stdout, completed.stdout)
 
 # ------------------------------------------------ the session's own context pressure
 # The window cannot be seen from inside, but the size of every answer can. The boot card says so once

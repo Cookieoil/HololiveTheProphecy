@@ -14,7 +14,10 @@ result is cut with a note and the file stays one read away.
 
 Nested fields are reachable with a dotted path (`--where effects.action=apply_status` matches an
 entry with any list element whose `action` is that value), which is what makes a question like
-"which skills apply Gloom" one call instead of a search across the file.
+"which skills apply Gloom" one call instead of a search across the file. The comparison is by
+value, not spelling: `--where cost=1` finds a `1.0`, and `is_enemy=true` finds a JSON `true`. An
+entry id and a `--where` are two different questions, so asking both is refused rather than resolved
+to whichever the code checks first.
 
 Exit codes: 0 the question was answered, 1 the file, entry or field does not exist.
 """
@@ -38,15 +41,44 @@ LISTING_FIELDS = 3
 LISTING_VALUE_CHARS = 32
 
 
-class LookupError(ValueError):
-    """A question this tool cannot answer; reported to the caller as the one line to fix."""
+class DataLookupError(ValueError):
+    """A question this tool cannot answer; reported to the caller as the one line to fix.
+
+    Named apart from the builtin `LookupError`: this one is always ours, so a `except` that wants
+    a bad `--where` does not also swallow an indexing mistake in the tool itself.
+    """
+
+
+# The two spellings a caller types for a JSON boolean. The data holds `True`, `--where` holds a
+# string, and comparing those raw means `is_enemy=true` answers "no entry" over data that says it is.
+BOOLEAN_TEXT = {"true": "true", "false": "false"}
+
+
+def compared_as(value: object) -> str:
+    """The text an equality test uses: `1` and `1.0` are one value, and a boolean is `true`.
+
+    JSON has one number type, so a `cost` written `1` and the same `cost` written `1.0` are the same
+    value to the data author; a caller typing either one has asked the same question.
+    """
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        if value.strip().lower() in BOOLEAN_TEXT:
+            return value.strip().lower()
+        try:
+            value = float(value)
+        except ValueError:
+            return value
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
 
 
 def data_dir(root: pathlib.Path) -> pathlib.Path:
     """`Data/json/` under the given root, or a refusal naming what is missing."""
     directory = root.joinpath(*DATA_DIR_RELATIVE.parts)
     if not directory.is_dir():
-        raise LookupError(f"no {DATA_DIR_RELATIVE.as_posix()}/ under {root} - pass --root")
+        raise DataLookupError(f"no {DATA_DIR_RELATIVE.as_posix()}/ under {root} - pass --root")
     return directory
 
 
@@ -59,14 +91,14 @@ def load(root: pathlib.Path, name: str) -> tuple[pathlib.Path, object]:
     """The named data file parsed; a name that is not a plain file in `Data/json/` is refused."""
     levels = ", ".join(path.name for path in json_files(root))
     if not name.endswith(".json") or "/" in name or "\\" in name or name == ".json":
-        raise LookupError(f"`{name}` is not a data file name; one of: {levels}")
+        raise DataLookupError(f"`{name}` is not a data file name; one of: {levels}")
     path = data_dir(root) / name
     if not path.is_file():
-        raise LookupError(f"no {DATA_DIR_RELATIVE.as_posix()}/{name}; one of: {levels}")
+        raise DataLookupError(f"no {DATA_DIR_RELATIVE.as_posix()}/{name}; one of: {levels}")
     try:
         return path, json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as problem:
-        raise LookupError(f"{DATA_DIR_RELATIVE.as_posix()}/{name} cannot be read: {problem}") from problem
+        raise DataLookupError(f"{DATA_DIR_RELATIVE.as_posix()}/{name} cannot be read: {problem}") from problem
 
 
 def entries(document: object) -> list[tuple[str, object]]:
@@ -75,7 +107,7 @@ def entries(document: object) -> list[tuple[str, object]]:
         return [(str(key), value) for key, value in document.items()]
     if isinstance(document, list):
         return [(str(index), value) for index, value in enumerate(document)]
-    raise LookupError("the data file holds neither an object of entries nor a list of them")
+    raise DataLookupError("the data file holds neither an object of entries nor a list of them")
 
 
 def leaf_values(value: object, path: str) -> list[object]:
@@ -94,11 +126,12 @@ def leaf_values(value: object, path: str) -> list[object]:
 
 
 def matches(entry: object, field_path: str, wanted: str) -> bool:
-    """Whether any value at `field_path` equals `wanted`, compared as text so `1` finds `1.0`."""
+    """Whether any value at `field_path` equals `wanted` - see `compared_as` for how equality reads."""
+    wanted_text = compared_as(wanted)
     for found in leaf_values(entry, field_path):
         if isinstance(found, (dict, list)):
             continue
-        if str(found) == wanted:
+        if compared_as(found) == wanted_text:
             return True
     return False
 
@@ -133,16 +166,20 @@ def cap(text: str, name: str) -> str:
 
 def answer(root: pathlib.Path, name: str, entry_id: str | None, where: str | None) -> str:
     """The one answer the arguments ask for, as text."""
-    path, document = load(root, name)
+    _, document = load(root, name)
     roots = entries(document)
+    if where is not None and entry_id is not None:
+        raise DataLookupError(
+            f"pass either a `{entry_id}` entry id or `--where`, not both - "
+            "an id answers one entry, a --where answers the ids that match")
     if where is not None:
         field_path, separator, wanted = where.partition("=")
         if not separator or not field_path.strip():
-            raise LookupError("`--where` needs `field=value`, e.g. --where action=apply_status")
+            raise DataLookupError("`--where` needs `field=value`, e.g. --where action=apply_status")
         found = [identifier for identifier, value in roots
                  if matches(value, field_path.strip(), wanted.strip())]
         if not found:
-            raise LookupError(f"no entry in {name} has {field_path.strip()} = {wanted.strip()}")
+            raise DataLookupError(f"no entry in {name} has {field_path.strip()} = {wanted.strip()}")
         return (f"{len(found)} entry(ies) in {name} with {field_path.strip()} = {wanted.strip()}:\n"
                 + "\n".join(found))
     if entry_id is None:
@@ -152,8 +189,8 @@ def answer(root: pathlib.Path, name: str, entry_id: str | None, where: str | Non
     for identifier, value in roots:
         if identifier == entry_id:
             return cap(json.dumps(value, indent=2, ensure_ascii=False), name)
-    raise LookupError(f"no entry `{entry_id}` in {name}; ids: "
-                      + ", ".join(identifier for identifier, _ in roots))
+    raise DataLookupError(f"no entry `{entry_id}` in {name}; ids: "
+                          + ", ".join(identifier for identifier, _ in roots))
 
 
 def file_listing(root: pathlib.Path) -> str:
@@ -163,7 +200,7 @@ def file_listing(root: pathlib.Path) -> str:
         try:
             count = len(entries(json.loads(path.read_text(encoding="utf-8"))))
             lines.append(f"{path.name}  ({count} entry(ies))")
-        except (OSError, ValueError, LookupError):
+        except (OSError, ValueError, DataLookupError):
             lines.append(f"{path.name}  (unreadable)")
     return f"{len(lines)} data file(s) in {DATA_DIR_RELATIVE.as_posix()}:\n" + "\n".join(lines)
 
@@ -188,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         print(answer(root, args.file, args.entry, args.where))
         return 0
-    except LookupError as refusal:
+    except DataLookupError as refusal:
         print(f"data_lookup: {refusal}")
         return 1
 

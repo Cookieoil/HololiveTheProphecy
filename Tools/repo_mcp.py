@@ -1086,7 +1086,8 @@ TOOLS: dict[str, dict[str, object]] = {
         "annotations": annotations("Data lookup", read_only=True),
         "recovery": (
             "pass a plain file name from `repo_data_lookup` with `files: true` - a path is refused - "
-            "and an unknown id answers with the ids that exist; `where` needs `field=value`"
+            "and an unknown id answers with the ids that exist; `where` needs `field=value`; "
+            "`entry` and `where` are two questions, so pass one of them"
         ),
         "handler": handle_data_lookup,
     },
