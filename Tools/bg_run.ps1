@@ -11,6 +11,7 @@
 #   pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1 -Summary'
 #   pwsh -File Tools/bg_run.ps1 -Command 'pwsh -File Tools/preflight.ps1 -Review'
 #   pwsh -File Tools/bg_run.ps1 -Wait 20                  # newest running job, at most 20 s
+#   pwsh -File Tools/bg_run.ps1 -Wait 20 -Poll            # an agent's poll: RUNNING exits 0
 #   pwsh -File Tools/bg_run.ps1 -Status [-Job <job-id>]    # unfinished jobs, or one named job
 #   pwsh -File Tools/bg_run.ps1 -Tail 25 [-Job <job-id>]   # last lines of that job's log
 #   pwsh -File Tools/bg_run.ps1 -List                      # newest first, finished included
@@ -18,7 +19,9 @@
 #
 # Exit codes: 0 every selected job exited 0, 1 a job exited non-zero, 2 invalid arguments
 # (`-Wait` beside `-Run`/`-Command` is one), 3 a selected job is still running (poll again with
-# -Wait/-Status).
+# -Wait/-Status). `-Poll` answers that same RUNNING state with 0: a coding agent's harness reads any
+# non-zero code as a failed tool call, and a poll that read a live job is a read that succeeded - so a
+# 277 s sweep polled without it is fourteen consecutive "failed" calls that stop the turn.
 param(
     [string]$Command = '',
     [string]$Run = '',
@@ -26,6 +29,7 @@ param(
     [string]$Job = '',
     [switch]$List,
     [switch]$Cleanup,
+    [switch]$Poll,
     [int]$Wait = 0,
     [int]$Tail = 0,
     [int]$OlderThanHours = 24,
@@ -125,9 +129,11 @@ function Get-JobFiles {
         Select-Object -First $Max)
 }
 
-function Get-WorstCode($State) {
+function Get-WorstCode($State, [switch]$Poll) {
     switch ($State.state) {
-        'RUNNING' { return 3 }
+        # 3 tells a script "come back later"; 0 tells an agent harness "that call worked". Both are
+        # true of a poll that found the job still running, which is why the caller picks.
+        'RUNNING' { if ($Poll) { return 0 } else { return 3 } }
         'LOST' { return 1 }
         default { if ([int]$State.code -ne 0) { return 1 } else { return 0 } }
     }
@@ -249,7 +255,7 @@ if ($List -or $Status -or $Job -or (-not $launching)) {
     $worst = 0
     foreach ($file in $selected) {
         Write-JobReport $file
-        $code = Get-WorstCode (Get-JobState (Read-JobMeta $file))
+        $code = Get-WorstCode (Get-JobState (Read-JobMeta $file)) -Poll:$Poll
         if ($code -gt $worst) { $worst = $code }
     }
     exit $worst
@@ -267,7 +273,16 @@ if ($Run.Trim()) {
     }
     $head = [string]$tokens[0].Content
     $scriptPath = if (Test-Path -LiteralPath $head) { (Resolve-Path -LiteralPath $head).Path } else { Join-Path $repoRoot $head }
-    if (-not (Test-Path -LiteralPath $scriptPath)) { Write-Output ('bg_run: no such script ' + $head); exit 2 }
+    if (-not (Test-Path -LiteralPath $scriptPath)) {
+        # The first token is the script a job runs, so `-Run 'pwsh -File Tools/x.ps1'` - the shape the
+        # docs' `-Command` examples suggest - names a shell this tool cannot find. Saying which
+        # spelling it wanted is cheaper than the agent re-deriving it from "no such script pwsh".
+        Write-Output ('bg_run: no such script ' + $head)
+        if ($head -match '^(pwsh|powershell|python|node)(\.exe)?$') {
+            Write-Output ("  -Run takes a script path and its arguments: -Run 'Tools/preflight.ps1 -Summary'")
+        }
+        exit 2
+    }
     $Command = '& ' + "'" + ($scriptPath -replace "'", "''") + "'"
     foreach ($token in ($tokens | Select-Object -Skip 1)) {
         if ($token.Type -eq 'Comment') { continue }
@@ -403,7 +418,7 @@ Set-Content -LiteralPath (Join-Path $jobDir ($jobId + '.json')) -Encoding utf8 -
 
 Write-Output ('bg_run: started ' + $jobId + ' (pid ' + $process.Id + ')')
 Write-Output ('  command: ' + $Command)
-Write-Output ('  poll:    pwsh -File Tools/bg_run.ps1 -Wait 20')
+Write-Output ('  poll:    pwsh -File Tools/bg_run.ps1 -Wait 20 -Poll')
 Write-Output ('  status:  pwsh -File Tools/bg_run.ps1 -Status -Job ' + $jobId)
 Write-Output ('  tail:    pwsh -File Tools/bg_run.ps1 -Tail 25 -Job ' + $jobId)
 exit 0

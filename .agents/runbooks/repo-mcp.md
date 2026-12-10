@@ -26,6 +26,7 @@ checkout's own:
       "command": "C:\\GodotProjects\\HololiveTheProphecy\\.venv\\Scripts\\python.exe",
       "args": ["C:\\GodotProjects\\HololiveTheProphecy\\Tools\\repo_mcp.py"],
       "disabled": false,
+      "timeout": 300,
       "autoApprove": [
         "repo_context",
         "repo_hydrate",
@@ -56,7 +57,7 @@ reason at one remove: its `--archive` write is a deliberate handoff step, not a 
 auto-approve. `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff,
 so it asks.
 
-## The nineteen calls
+## The twenty calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
@@ -67,11 +68,12 @@ so it asks.
 | `repo_data_lookup` | one entry of a `Data/json/` file, or the ids matching a field, not the file | `Tools/data_lookup.py` |
 | `repo_read_symbol` | the exact source lines of one symbol, not the whole file | `Docs/symbols.tsv` + a sliced read |
 | `repo_affected_tests` | which suites this diff can break | `Tools/affected_tests.py` |
+| `repo_bg_run` | launch the sweep that outlives the shell budget, or poll it: `run` · `wait` · `status` · `tail` · `list` (a job still running is a success, not an error) | `Tools/bg_run.ps1` |
 | `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
 | `repo_diff_summary` | the change as files, counts and the declarations each touched | `Tools/diff_summary.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
 | `repo_verify_edits` | one verdict for the edit: scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
-| `repo_session` | resume card · post-`/smol` re-anchor card · compaction keep-list · the `/smol` prompt · snapshot · the session's one-line intent · append a fact or a read finding | `Tools/session_context.ps1` |
+| `repo_session` | resume card · post-`/smol` re-anchor card · compaction keep-list · the `/smol` prompt · snapshot · the session's one-line intent · append a fact or a read finding (start the next task from a clean note with `Tools/session_context.ps1 -ResetSession`, which is a CLI mode and not a tool call) | `Tools/session_context.ps1` |
 | `repo_session_lessons` | which dead ends and decisions keep coming back, and how often | `Tools/session_lessons.py` |
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |
 | `repo_verify_summary` | are the five compaction probes kept by this summary | `Tools/verify_summary.py` |
@@ -81,7 +83,25 @@ so it asks.
 | `repo_ui_snapshot` | render the real screens and name the PNGs to open, or pixel-diff two captures | `Tools/run_godot.ps1` + `Tools/snapshot_runner.tscn` + `Tools/compare_snapshots.py` |
 
 A tool result is an error result when the command it wrapped failed, so a red gate cannot read as
-a green answer.
+a green answer. `repo_bg_run` is the one place a non-zero exit code is a *state*: `Tools/bg_run.ps1`
+answers `3` for a job still running, which the handler reports as a successful read, because a
+harness that treats every non-zero code as a failed call stops the turn partway through a sweep.
+
+## The three budgets a `mode=wait` answers to
+
+A poll holds a call open, and how long it may is the *transport's* question, not the tool's:
+a shell call dies at 30 s, an MCP client's default tool timeout is 60 s, and a client that raises
+that timeout can afford a call covering most of a sweep. So `wait` defaults to 45 s (inside 60),
+the ceiling is 240 s and is only reached by asking for it, and `--call` — the CLI harness, which
+runs *inside* a shell — is pinned to the launcher's own 20 s. `Tools/repo_mcp_test.py` pins all
+three (`bg_wait_budget`), because the failure that is otherwise invisible is a poll that asks for
+more time than its carrier has: it dies with no output, and from the caller's side that is a hung
+tool call, not a long one.
+
+`"timeout": 300` above is what makes the ceiling usable: with it, `{"mode":"wait","wait":200}`
+answers a 282 s sweep in one or two calls instead of six. Without it the default 45 s still works —
+it just costs more, and a *repeated identical poll* is what a stall guard reads as a loop. Between
+polls, do the work the sweep is not doing.
 
 ## What each tool says about itself
 
@@ -91,8 +111,9 @@ Three things exist for the caller being a model rather than a human at a termina
 - **`annotations` on every tool** in `tools/list` - `readOnlyHint`, `destructiveHint`,
   `idempotentHint`, `openWorldHint` (always false: nothing here reaches the network). A client
   decides from those which calls it may auto-approve and which may not be retried blindly;
-  `repo_task_progress` is the one destructive, non-idempotent tool, because `remove` deletes a task
-  and `add` is not a retry.
+  `repo_task_progress` is the one destructive tool, because `remove` deletes a task and `add` is not a
+  retry, and `repo_bg_run` is also non-idempotent for the same reason - a repeated `run` launches a
+  second job rather than reading the first.
 - **A `next:` line on every error result**, naming the recovery instead of leaving the caller to
   re-derive it from an exit code: `repo_read_symbol` says to pass `path` when a name is declared
   twice, `repo_gate_ledger` says to run the sweep, `repo_verify_summary` says a REDO means re-running
@@ -105,12 +126,16 @@ Three things exist for the caller being a model rather than a human at a termina
   records `<path> - <what the file answered>`, and a finding supersedes the bare read it explains, so
   the resumed turn gets the conclusion instead of re-opening the file to remember one sentence.
 - **`reports/context_pressure.jsonl`**, one row per call with the size of the answer it returned, and
-  a `context:` line on the boot card (`repo_session` `resume` / `reanchor` / `for_compaction`) once the
-  session has taken in enough output to make an early `/compress` cheaper than a late summary. The window cannot
+  a `context:` line naming the total *and the tools that spent it* on the boot card (`repo_session`
+  `resume` / `reanchor` / `for_compaction`) once the session has taken in enough output to make an
+  early `/compress` cheaper than a late summary. The window cannot
   be seen from inside a session; the sizes of the answers it asked for can. A gap of six hours
   between rows is a new session, so yesterday's reading never inflates today's number. The same
   measurement is appended to the result of the call that *crossed* the budget, once - the boot card
   is a screen a long turn may never ask for, and an automatic compaction fires without asking.
+  `--mark-compaction` writes a `compact` boundary row, which `Tools/session_context.ps1 -Reanchor`
+  hands out on the card pasted right after `/smol`: the reading before it belongs to a window that no
+  longer exists, so the card restarts there instead of warning about it forever.
 
 `repo_session` `mode: "intent"` is the other half: one recorded line in
 `reports/session_intent.txt` naming what the session is for, stated by every later resume card and
@@ -129,6 +154,7 @@ cap, one verbose call spends the context the call exists to protect - the same r
 ```powershell
 python Tools/repo_mcp.py --list-tools
 python Tools/repo_mcp.py --call repo_context '{"argument": "Core/GameUI.gd", "limit": 3}'
+python Tools/repo_mcp.py --mark-compaction
 ```
 
 `--call` answers on stdout and exits 1 on an error result, which is how a schema is debugged

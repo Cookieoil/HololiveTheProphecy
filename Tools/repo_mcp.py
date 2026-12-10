@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as nineteen bounded calls.
+"""A local MCP server that hands a session this repository's own tools as twenty bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
     python Tools/repo_mcp.py --call repo_context '{"argument": "Core/Card.gd"}'
+    python Tools/repo_mcp.py --mark-compaction  # a session boundary in the pressure log
 
 Why this exists: `context_pack.py`, `hydrate.py`, `find_refs.py`, `affected_tests.py`,
 `review_bundle.py`, `diff_summary.py`, `session_lessons.py`, `gate_stats.py`, `verify_summary.py`,
@@ -45,11 +46,12 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.5.0"
+SERVER_VERSION = "1.6.0"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
@@ -69,6 +71,14 @@ PRESSURE_LOG = "reports/context_pressure.jsonl"
 # A gap this long between two calls is a new session, not a long one: the file survives compaction,
 # editor restarts and yesterday, so without a boundary the total would only ever grow.
 PRESSURE_SESSION_GAP = 6 * 60 * 60
+# The second boundary, and the one a long session hits: `/smol` replaces the transcript, so the
+# reading before it describes a window that was thrown away. `--mark-compaction` writes this row, and
+# `Tools/session_context.ps1 -Reanchor` calls it on the card pasted right after `/smol` - so the
+# pressure line restarts at zero instead of warning about a conversation nobody can see any more.
+COMPACT_MARKER = "compact"
+# Rows kept in the log: generous enough for a full day of one session, bounded so a year of sessions
+# cannot grow the file without limit.
+PRESSURE_TRIM = 400
 PRESSURE_WARN_CHARS = 40_000
 PRESSURE_WARN_CALLS = 25
 
@@ -168,25 +178,25 @@ def record_pressure(root: pathlib.Path, tool: str, chars: int) -> None:
             existing = [line for line in log.read_text(encoding="utf-8").splitlines() if line.strip()]
         kept = [*existing, json.dumps(row)]
         log.parent.mkdir(parents=True, exist_ok=True)
-        log.write_text("\n".join(kept[-400:]) + "\n", encoding="utf-8")
+        log.write_text("\n".join(kept[-PRESSURE_TRIM:]) + "\n", encoding="utf-8")
     except OSError:
         return
 
 
-def pressure_totals(root: pathlib.Path) -> tuple[int, int, int] | None:
-    """This session's output so far as `(calls, characters, size of the newest row)`, or None.
+def pressure_rows(root: pathlib.Path) -> list[dict[str, object]] | None:
+    """This session's rows, oldest first, or None when nothing in the log belongs to it.
 
-    The session boundary is a gap between two rows, not a date: a session that is resumed after a
-    compaction keeps its rows (same day, minutes apart) and is told the truth about how much it has
-    read, while tomorrow's session starts from zero. Only the contiguous tail counts, so the number
-    always describes the session reading it. None rather than zeros when the log holds nothing, is
-    unreadable, or belongs to an earlier session - each is "nothing measured", not "nothing spent".
+    Two things start a session and the later one wins: a gap wider than `PRESSURE_SESSION_GAP` (a new
+    day, an editor restart) and a `compact` marker (a summary replaced the transcript). The marker is
+    what keeps the number honest right after `/smol` - the reading it would otherwise describe is the
+    window that was thrown away - so the card restarts instead of repeating a warning nobody can act
+    on. None rather than zeros when the log holds nothing, is unreadable, or belongs to an earlier
+    session: each of those is "nothing measured", not "nothing spent".
     """
     log = root / PRESSURE_LOG
     if not log.is_file():
         return None
-    stamps: list[int] = []
-    sizes: list[int] = []
+    rows: list[dict[str, object]] = []
     try:
         for line in log.read_text(encoding="utf-8").splitlines():
             if not line.strip():
@@ -195,26 +205,63 @@ def pressure_totals(root: pathlib.Path) -> tuple[int, int, int] | None:
                 row = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if not isinstance(row, dict):
-                continue
-            at = row.get("at")
-            chars = row.get("chars")
-            if isinstance(at, (int, float)) and isinstance(chars, (int, float)):
-                stamps.append(int(at))
-                sizes.append(int(chars))
+            if isinstance(row, dict):
+                rows.append(row)
     except OSError:
         return None
-    if not stamps:
+    if not rows:
         return None
-    newest = stamps[-1]
+    stamps = [int(row["at"]) if isinstance(row.get("at"), (int, float)) else -1 for row in rows]
+    newest = max(stamps)
     now = int(datetime.datetime.now().timestamp())
-    if now - newest > PRESSURE_SESSION_GAP:
+    if newest < 0 or now - newest > PRESSURE_SESSION_GAP:
         return None
     start = len(stamps) - 1
-    while start > 0 and stamps[start] - stamps[start - 1] <= PRESSURE_SESSION_GAP:
+    while start > 0 and 0 <= stamps[start] - stamps[start - 1] <= PRESSURE_SESSION_GAP:
         start -= 1
-    tail = sizes[start:]
-    return len(tail), sum(tail), tail[-1]
+    for index in range(len(rows) - 1, -1, -1):
+        if rows[index].get("tool") == COMPACT_MARKER:
+            start = max(start, index + 1)
+            break
+    session = rows[start:]
+    return session or None
+
+
+def pressure_totals(root: pathlib.Path) -> tuple[int, int, int] | None:
+    """This session's output so far as `(calls, characters, size of the newest row)`, or None.
+
+    Only the contiguous tail counts, so the number always describes the session reading it.
+    """
+    session = pressure_rows(root)
+    if session is None:
+        return None
+    sizes = [int(row["chars"]) for row in session if isinstance(row.get("chars"), (int, float))]
+    if not sizes:
+        return None
+    return len(sizes), sum(sizes), sizes[-1]
+
+
+def pressure_spenders(root: pathlib.Path, top: int = 2) -> list[tuple[str, int]]:
+    """The tools that spent this session's window, biggest first.
+
+    A total says the window is filling; it does not say what filled it, which is the only part a
+    reader can act on ("stop opening whole files to read one function"). Empty when nothing was
+    measured, so the line it decorates is unchanged on a fresh session.
+    """
+    session = pressure_rows(root)
+    if session is None:
+        return []
+    totals: dict[str, int] = {}
+    for row in session:
+        tool = row.get("tool")
+        chars = row.get("chars")
+        if not isinstance(tool, str) or not isinstance(chars, (int, float)):
+            continue
+        totals[tool] = totals.get(tool, 0) + int(chars)
+    if not totals:
+        return []
+    ranked = sorted(totals.items(), key=lambda item: (-item[1], item[0]))
+    return ranked[: max(top, 1)]
 
 
 def within_budget(calls: int, chars: int) -> bool:
@@ -230,10 +277,15 @@ def pressure_line(root: pathlib.Path) -> str:
     calls, total, _ = measured
     if within_budget(calls, total):
         return ""
-    return (
+    line = (
         f"context: {calls} tool result(s), about {total // 1000}k characters this session - "
         "run /compress before the window fills, not after"
     )
+    spenders = pressure_spenders(root)
+    if spenders:
+        named = ", ".join(f"{tool} {chars // 1000}k" for tool, chars in spenders)
+        line = f"{line} - biggest: {named}"
+    return line
 
 
 def pressure_notice(root: pathlib.Path) -> str:
@@ -290,10 +342,14 @@ def shell_tool() -> str:
     return ""
 
 
-def run(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> tuple[str, bool]:
-    """One child process as `(text, is_error)`: stdout, then the stderr that explains a failure."""
+def run_code(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> tuple[str, int]:
+    """One child process as `(text, exit code)`: stdout, then the stderr that explains a failure.
+
+    The code is returned rather than folded into a boolean because one caller's non-zero code is a
+    *state*, not a failure: `Tools/bg_run.ps1` answers 3 for a job that is still running.
+    """
     if not argv:
-        return "the shell this tool needs is not on PATH (pwsh/powershell)", True
+        return "the shell this tool needs is not on PATH (pwsh/powershell)", 1
     # A child Python inherits the console code page when its stdout is a pipe, which turns the
     # `—` these tools print into a replacement character before this process ever reads it.
     environment = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
@@ -310,13 +366,19 @@ def run(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> t
             env=environment,
         )
     except (OSError, subprocess.SubprocessError) as failure:
-        return f"could not run {argv[0]}: {failure}", True
+        return f"could not run {argv[0]}: {failure}", 1
     text = done.stdout.rstrip()
     if done.stderr.strip():
         text = f"{text}\n{done.stderr.rstrip()}".strip()
     if not text:
         text = f"(no output; exit code {done.returncode})"
-    return text, done.returncode != 0
+    return text, done.returncode
+
+
+def run(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> tuple[str, bool]:
+    """One child process as `(text, is_error)`: stdout, then the stderr that explains a failure."""
+    text, code = run_code(argv, root, stdin_text)
+    return text, code != 0
 
 
 def required_text(arguments: dict[str, object], key: str) -> str:
@@ -647,6 +709,87 @@ def handle_verify_edits(arguments: dict[str, object], root: pathlib.Path) -> tup
     verdict = "FAIL" if failed else "PASS"
     header = f"verify_edits: {verdict} (quick check + affected suites for the working-tree diff)"
     return "\n".join([header, *blocks]), failed
+
+
+# A poll of a job that is still running *succeeded*, and the code `Tools/bg_run.ps1` uses to say so (3)
+# is exactly the one an agent harness renders as a failed tool call. This handler therefore reads the
+# code instead of trusting it: 0 and 3 answer `isError: false`, and only a finished FAIL, a LOST runner
+# or a usage error is an error result.
+BG_RUNNING_CODE = 3
+# How long one `wait` holds the call open, and what each transport may ask for. Three budgets meet
+# here: a *shell* call dies at 30 s, an MCP client's default tool timeout is 60 s, and a client that
+# raises that timeout can afford a call covering a whole sweep. So the default stays inside 60 s, the
+# ceiling is only reached by asking for it, and `--call` - the CLI harness, which runs *inside* a
+# shell - is pinned to the launcher's own 20 s cap.
+BG_WAIT_DEFAULT = 45
+BG_WAIT_CEILING = 240
+BG_WAIT_CLI_CEILING = 20
+BG_POLL_SLICE = 15
+
+
+def bg_wait_budget(transport: str, arguments: dict[str, object]) -> int:
+    """Seconds one `mode=wait` may hold the call open, clamped to what its transport survives."""
+    ceiling = BG_WAIT_CLI_CEILING if transport == "cli" else BG_WAIT_CEILING
+    return bounded_int(arguments, "wait", min(BG_WAIT_DEFAULT, ceiling), ceiling)
+
+
+def bg_answer(text: str, code: int) -> tuple[str, bool]:
+    """A `bg_run.ps1` answer as `(text, failed)`, with a still-running job counting as success."""
+    if code == 0:
+        return text, False
+    if code == BG_RUNNING_CODE:
+        return f"{text}\nstill running - call mode=wait again, or mode=tail for the log so far", False
+    return text, True
+
+
+def handle_bg_run(
+    arguments: dict[str, object], root: pathlib.Path, transport: str = "mcp"
+) -> tuple[str, bool]:
+    """`bg_run.ps1`: launch the command that outlives the shell budget, or read the job back.
+
+    The turn that stopped at a 277 s sweep polled a launcher whose "still running" answer is a
+    non-zero exit code, so every poll read as a failed tool call and the harness cut the turn. Two
+    things answer it here: a running job is a success, and one call waits far past the 20 s a shell
+    slice is allowed - as long as the *client* timeout covers it, which is what `transport` decides.
+    """
+    mode = required_text(arguments, "mode").lower().replace("-", "_")
+    shell = shell_tool()
+    if not shell:
+        return "bg_run needs PowerShell (pwsh or powershell) on PATH", True
+    base = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "bg_run.ps1"), "-Root", str(root)]
+    # A job id is optional: the launcher reads the newest running job when it is left out, which is
+    # the shape a launch-then-poll turn wants.
+    job = string_list(arguments, "job")
+    if len(job) > 1:
+        raise ToolError("`job` names one job id")
+    job_arguments = ["-Job", job[0]] if job else []
+    if mode == "run":
+        return run([*base, "-Run", required_text(arguments, "command")], root)
+    if mode == "status":
+        return bg_answer(*run_code([*base, *job_arguments, "-Status"], root))
+    if mode == "list":
+        return run([*base, "-List"], root)
+    if mode == "tail":
+        lines = bounded_int(arguments, "lines", 25, 400)
+        return run([*base, *job_arguments, "-Tail", str(lines)], root)
+    if mode != "wait":
+        raise ToolError("`mode` must be run, wait, status, tail or list")
+    seconds = bg_wait_budget(transport, arguments)
+    deadline = time.monotonic() + seconds
+    while True:
+        remaining = deadline - time.monotonic()
+        slice_seconds = max(1, min(BG_POLL_SLICE, int(remaining)))
+        text, code = run_code([*base, *job_arguments, "-Wait", str(slice_seconds)], root)
+        # Anything but RUNNING is final: PASS, FAIL, LOST or a usage error.
+        if code != BG_RUNNING_CODE or time.monotonic() >= deadline:
+            if code == BG_RUNNING_CODE:
+                # The launcher reports its own last slice, which at the tail of a long wait reads as
+                # "waited up to 1s" - so the answer states the span the call actually covered, and
+                # names the cap when the CLI harness is the one polling.
+                capped = f" (a --call wait is capped at {BG_WAIT_CLI_CEILING}s; a shell call dies at 30s)"
+                suffix = capped if transport == "cli" else ""
+                text = f"polled about {seconds}s just now{suffix}\n{text}"
+            return bg_answer(text, code)
 
 
 def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -1374,6 +1517,53 @@ TOOLS: dict[str, dict[str, object]] = {
         ),
         "handler": handle_session,
     },
+    "repo_bg_run": {
+        "description": (
+            "Launch a command that outlives the shell's 30 s budget - a gate sweep, a test suite - "
+            "or read the job back: mode=run | wait | status | tail | list. A job that is still "
+            "running is a successful answer, never an error result, so a long sweep is polled "
+            "clean: one mode=wait covers 45 s by default, and a client whose timeout is raised "
+            "(`\"timeout\": 300` on this server) can ask for up to 240 s in one call. Outside MCP, "
+            "poll with `pwsh -File Tools/bg_run.ps1 -Wait 20 -Poll`, never a `--call` from a shell."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": ["run", "wait", "status", "tail", "list"],
+                    "description": (
+                        "run launches, wait polls until the job ends or the budget runs out, "
+                        "status reads the report once, tail reads its log, list shows the history."
+                    ),
+                },
+                "command": {
+                    "type": "string",
+                    "description": (
+                        "For mode=run: the script path and its arguments, e.g. "
+                        "\"Tools/preflight.ps1 -Summary\" (not a `pwsh -File` command line)."
+                    ),
+                },
+                "job": {"type": "string", "description": "A job id; the newest running job when omitted."},
+                "wait": {
+                    "type": "integer",
+                    "description": (
+                        "Seconds mode=wait may hold the call open (default 45, max 240 - only past "
+                        "50 when the client's own tool timeout covers it; a --call caps it at 20)."
+                    ),
+                },
+                "lines": {"type": "integer", "description": "Tail lines for mode=tail (default 25)."},
+            },
+            "required": ["mode"],
+            "additionalProperties": False,
+        },
+        "annotations": annotations("Background job runner", read_only=False, idempotent=False),
+        "recovery": (
+            "mode=run takes a script path and its arguments, not a `pwsh -File` command line; a FAIL "
+            "or LOST job names its reason in mode=tail, and the whole log is one `repo_log_tail` away"
+        ),
+        "handler": handle_bg_run,
+    },
     "repo_task_progress": {
         "description": (
             "The verification-gated task list: a task is done only when its own check command "
@@ -1585,12 +1775,18 @@ def tool_list() -> list[dict[str, object]]:
     ]
 
 
-def call_tool(name: str, arguments: dict[str, object], root: pathlib.Path) -> dict[str, object]:
+def call_tool(
+    name: str, arguments: dict[str, object], root: pathlib.Path, transport: str = "mcp"
+) -> dict[str, object]:
     """One `tools/call`: the handler's text, capped, plus `isError` when the command failed.
 
     A failed call also carries the tool's own `next:` line, because an error the caller has to
     interpret is a turn spent re-deriving what the tool already knows
     ("Writing effective tools for agents", Anthropic).
+
+    `transport` is `"mcp"` for the stdio client and `"cli"` for `--call`, because one handler owns a
+    budget that belongs to the transport rather than the tool: `repo_bg_run` may hold a call open for
+    as long as the *client* allows, and a `--call` runs inside the shell's 30 s instead.
     """
     entry = TOOLS.get(name)
     if entry is None:
@@ -1600,7 +1796,10 @@ def call_tool(name: str, arguments: dict[str, object], root: pathlib.Path) -> di
         }
     handler = entry["handler"]
     try:
-        text, failed = handler(arguments, root)  # type: ignore[operator]
+        if handler is handle_bg_run:
+            text, failed = handle_bg_run(arguments, root, transport)
+        else:
+            text, failed = handler(arguments, root)  # type: ignore[operator]
     except ToolError as refusal:
         text, failed = str(refusal), True
     # The recovery line is reserved out of the cap and appended after it, not before: a failed
@@ -1712,6 +1911,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
     parser.add_argument("--list-tools", action="store_true", help="print the tool registry and exit")
     parser.add_argument(
+        "--mark-compaction",
+        action="store_true",
+        help="record a session boundary in the pressure log and exit (the /smol prompt calls this)",
+    )
+    parser.add_argument(
         "--call",
         nargs=2,
         metavar=("TOOL", "ARGUMENTS_JSON"),
@@ -1723,6 +1927,12 @@ def main(argv: list[str]) -> int:
     if arguments.list_tools:
         print(json.dumps({"server": SERVER_NAME, "version": SERVER_VERSION, "tools": tool_list()}, indent=2))
         return 0
+    if arguments.mark_compaction:
+        # The boundary the boot card restarts from: the reading before this row is the transcript
+        # `/smol` just replaced, so counting it would warn about a window nobody can look at.
+        record_pressure(root, COMPACT_MARKER, 0)
+        print(f"{PRESSURE_LOG}: compaction boundary recorded - the card restarts here")
+        return 0
     if arguments.call:
         name, payload = arguments.call
         try:
@@ -1733,7 +1943,7 @@ def main(argv: list[str]) -> int:
         if not isinstance(decoded, dict):
             print("repo_mcp.py: the arguments must be a JSON object.", file=sys.stderr)
             return 1
-        result = call_tool(name, decoded, root)
+        result = call_tool(name, decoded, root, transport="cli")
         content = result.get("content")
         text = content[0].get("text", "") if isinstance(content, list) and content else ""
         print(text)
