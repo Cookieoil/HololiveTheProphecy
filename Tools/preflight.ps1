@@ -537,7 +537,16 @@ else {
         # The context budget makes an invisible cost visible, so its caps are asserted against the
         # anti-slop lint rather than against a literal: a drifted cap would report `ok` over a
         # steering file the gate already refuses, and a missing document must not read as free.
-        @{ Name = 'Context budget'; Script = 'Tools/context_budget_test.py' }
+        @{ Name = 'Context budget'; Script = 'Tools/context_budget_test.py' },
+        # Anchored iterative compaction builds and merges the structured session summary with
+        # restorable log pointers, and self-checks all four verify_summary probes.
+        @{ Name = 'Anchored compaction summary'; Script = 'Tools/compact_summary_test.py' },
+        # Deterministic acceptance-criteria runner: flips `- [ ]` to `- [x]` only on exit 0.
+        @{ Name = 'Acceptance criteria runner'; Script = 'Tools/verify_criteria_test.py' },
+        # Single-call inner-loop / pre-commit blueprint with 2-strike circuit breaker.
+        @{ Name = 'Devloop blueprint'; Script = 'Tools/devloop_test.py' },
+        # Pre-edit task context hydration across feature map, scripts, symbols, rules and suites.
+        @{ Name = 'Task context hydration'; Script = 'Tools/hydrate_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)

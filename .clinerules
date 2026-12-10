@@ -63,45 +63,29 @@ Standards/Spec axes, the Fowler smell baseline, the blast-radius tiers) are in
 `.agents/standards/review.md`; the workflow is in `.agents/skills/code-review.md`.
 
 ## Explore without reading everything
-Read **`Docs/CODEBASE_MAP.md`** first (a slim overview linking `Docs/SCRIPTS.md`, `SIGNALS.md`,
-`SCENES.md`, `DATA_SHAPES.md`), then a per-script page under `Docs/map/`; find a symbol
-with `rg -n '^name\t' Docs/symbols.tsv` and read only the line range it gives. Never open
-`addons/` or `Trash/` unless the task is about them.
+Read **`Docs/CODEBASE_MAP.md`** first (links `Docs/SCRIPTS.md`, `SIGNALS.md`, `SCENES.md`,
+`DATA_SHAPES.md`), then `Docs/map/<path>.md`; find symbols with `rg -n '^name\t' Docs/symbols.tsv`,
+or hydrate a full task in one call via `python Tools/hydrate.py --feature "<query>"` (or paths/symbols).
+Never open `addons/` or `Trash/` unless the task is about them.
 
 ## Shell (Windows / PowerShell 7)
-Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShell wait and
-`$LASTEXITCODE` stays empty. Run one gate through `pwsh -File Tools/run_godot.ps1 <godot args>`
-(it waits, real exit code); PATH and detached-run quoting gotchas live in
-`.agents/runbooks/windows-terminal.md`.
-- Inner loop while editing: `pwsh -File Tools/quick_check.ps1` is the one-edit check (anti-slop
-  + doc links, about a second; `-Files <paths>` scopes it to the scripts just edited, `-Compile`
-  adds the engine, `-Index` the generated index).
-  `pwsh -File Tools/preflight.ps1 -Fast -Summary` is the wider inner loop (compile + anti-slop
-  + navigation + doc links, one line per gate); tests with `run_test.ps1 -Suite <name>` or
-  `-Changed` (the suites the diff reaches, picked by `Tools/affected_tests.py`), `-Digest` to
-  fold a green run into one line; one gate's
-  output without the engine banner with `run_godot.ps1 -Digest`; run the full
-  `Tools/preflight.ps1` before committing. Anything else that prints a lot goes through
-  `Tools/digest.ps1`, which returns the failure-shaped lines and leaves the log on disk.
+Steam's `godot.exe` is GUI-subsystem, so run single engine gates through `pwsh -File Tools/run_godot.ps1 <args>`
+(real wait & exit code; quoting gotchas in `.agents/runbooks/windows-terminal.md`).
+- **Inner loop:** `pwsh -File Tools/devloop.ps1` runs the deterministic edit blueprint (`quick_check.ps1 -Changed`
+  + affected `GDTest/` suites via `run_test.ps1 -Changed -Digest` + active criteria recitation, with a
+  2-strike circuit breaker). Use `pwsh -File Tools/devloop.ps1 -Ready` before committing (`preflight.ps1 -Summary`
+  + `verify_done.ps1 -Strict`). Other loops: `quick_check.ps1 -Files <paths>`, `preflight.ps1 -Fast -Summary`,
+  `run_test.ps1 -Suite <name>`, `Tools/digest.ps1 -- <cmd>` (failure lines only, full log saved on disk).
 
 ## Workflows
-When a task has real design branches, a hard bug, or a test-first build, use a skill from
-`.agents/skills/` (grill-with-docs, tdd, diagnose, code-review, verify, improve-architecture,
-retro, handoff) rather than improvising; each is also a native Cline skill under `.cline/skills/`
-(frontmatter only), so a matching prompt fires it unprompted, and the repeatable ones are slash
-commands under `.cline/workflows/` (`/gates`, `/checkpoint`, `/compress`, `/verify`, `/review`,
-`/diagnose`, `/spec`, `/ship`, `/gc`). A long
-session starts and ends with `handoff`, so the next one resumes from the gitignored
-`HANDOFF.md` at the repo root instead of re-deriving; `/checkpoint` writes the same note
-mid-session, before a compaction can reconstruct it from a lossy log. Touching a player-facing
-screen starts at
-`.agents/feature-map.md`: it turns the player's words into the owning script, the playtest
-targets and the proof that already exists, and `.agents/skills/verify.md` turns that into a run.
+Use skills from `.agents/skills/` (`grill-with-docs`, `tdd`, `diagnose`, `code-review`, `verify`,
+`improve-architecture`, `retro`, `handoff`; auto-matched via `.cline/skills/`) and slash commands in
+`.cline/workflows/` (`/gates`, `/checkpoint`, `/compress`, `/verify`, `/review`, `/diagnose`, `/spec`,
+`/ship`, `/gc`). Track acceptance criteria with `python Tools/verify_criteria.py --run --tick`; start
+UI work at `.agents/feature-map.md`.
 
 ### Surviving a compaction
-An auto-summary keeps the narrative and drops the evidence, so three things must come back after
-one: the exact failing command with its error, the `file:line` a half-finished edit sits at, and
-every dead end with the reason it failed. Raw tool output and files opened but never touched may
-go. `/checkpoint` writes those lines to `HANDOFF.md`; `/compress` writes the same note and then runs
-`/smol`, so the summary stands on recorded facts instead of a lossy log. The template is
-`.agents/skills/handoff.md`.
+Auto-summaries drop the exact failing command, `file:line`, restorable log paths, and dead ends.
+`/checkpoint` refreshes `HANDOFF.md`; `/compress` builds/merges a verified anchor with
+`python Tools/compact_summary.py --write reports/session_summary.md --verify` before `/smol`.
+Template: `.agents/skills/handoff.md`.

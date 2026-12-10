@@ -221,6 +221,14 @@ jobs:
           # cannot see: a flag nothing gates, an EventBus signal nothing raises or listens
           # to. Its rules are pinned in both directions before its verdict is trusted.
           python3 Tools/audit_entropy_test.py
+          python3 Tools/gate_stats_test.py
+          python3 Tools/context_pack_test.py
+          python3 Tools/verify_summary_test.py
+          python3 Tools/context_budget_test.py
+          python3 Tools/compact_summary_test.py
+          python3 Tools/verify_criteria_test.py
+          python3 Tools/devloop_test.py
+          python3 Tools/hydrate_test.py
           python3 Tools/audit_entropy.py
 
       # The Python tooling is a gate suite in its own right - every script whose output is

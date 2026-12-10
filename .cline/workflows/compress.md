@@ -19,44 +19,16 @@ the reason it failed. Those are the three things the next turn cannot re-derive.
 
 ## Steps
 
-1. **Snapshot, then read the anchor.** `pwsh -File Tools/session_context.ps1 -Snapshot` writes
-   the derived block into `HANDOFF.md` first, so the note is current even when the compaction
-   arrives before step 2 is finished. It also records a baseline (commit, tree, gate verdicts) in
-   `reports/snapshot_state.txt`, which is what makes a second or third compaction in one long
-   session anchored instead of re-narrated: the anchor and the prompt then carry only the delta.
-   Then `pwsh -File Tools/session_context.ps1 -ForCompaction` prints what a summary must keep and
-   nothing else: the branch at its commit, the gate verdicts as counts plus only the failing lines,
-   the first open checklist item, the symbols the working tree has
-   changed (read from the diff, so it is true whether or not a note was ever written), the delta
-   since the last snapshot, and the
-   six handoff sections when one exists. It is short by design — that is what makes it usable
-   as the keep-list instead of a second transcript. The full ledger
-   (`pwsh -File Tools/session_context.ps1`) is still there when the anchor raises a question.
-2. **Write `HANDOFF.md` only for what the diff cannot show:** every **Verified** line with the
-   exact command behind it, and every **Dead end** with why it failed — the checkpoint section
-   of the handoff skill. A single session with neither can skip the file entirely; the derived
-   section already carries the work in progress.
-3. **Ask for the summary with `-SmolPrompt`.** Run
-   `pwsh -File Tools/session_context.ps1 -SmolPrompt` and paste what it prints when `/smol`
-   asks what to keep. (The `Session: Copy /smol keep-list to clipboard` editor task in
-   `.vscode/tasks.json` - where a checkout has it - snapshots and copies that block, so the paste
-   is one keystroke.) That block is the keep-list as
-   an instruction, with the branch, the
-   verdicts and the open box already inlined, so the summary cannot restate a FAIL as done
-   or promote an unchecked `- [ ]` line. Everything else (tool output, explored files) may go.
-4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if
-   a rebase happened since it was recorded.
-5. **Probe the summary before trusting it.** `/smol` can drop a file or soften a FAIL without
-   saying so, and the four probes it has to survive are **Recall** (the exact failing gate or
-   error message appears character for character), **Artifact** (every file the tree touched is
-   named, not just the `.gd` half of the work), **Continuation** (the next action is a file plus
-   an edit, not a paragraph of intent) and **Preservation** (every **Decisions** and **Dead ends**
-   bullet survives — a lost dead end is the next turn retrying it). Paste the summary into a file —
-   `reports/last_summary.md` is gitignored — and let the tool make that comparison instead of
-   reading it over: `python Tools/verify_summary.py --summary reports/last_summary.md`. It answers
-   `KEPT` or `REDO` and names each missing path, gate or dropped bullet, because the three facts it
-   checks against (`reports/last_gate_summary.txt`, `git status` and `HANDOFF.md`) were on disk the
-   whole time. On a `REDO`, add `--patch` to print a single **Missing evidence addendum** block:
-   paste it into the summary at the top and re-run the check, which is one edit instead of a second
-   `/smol` over a transcript that is already gone. Artifact recall is the one summaries fail most,
-   which is why the trail is derived from `git status` rather than from the note.
+1. **Snapshot and build/merge the anchored summary.**
+   - First run `pwsh -File Tools/session_context.ps1 -Snapshot` so `HANDOFF.md` and `reports/snapshot_state.txt` capture the latest git and gate state.
+   - Then build (or iteratively merge on a 2nd/3rd compaction) the structured anchor and self-verify all four probes in one call:
+     ```powershell
+     python Tools/compact_summary.py --write reports/session_summary.md --verify
+     # On a 2nd/3rd compaction in the same long session, merge prior decisions/dead-ends/reads:
+     python Tools/compact_summary.py --merge reports/session_summary.md --write reports/session_summary.md --verify
+     ```
+   - Pass `--read <paths>` for key read-only files you investigated so they survive under `## Files examined`. Restorable log paths under `reports/test-logs/` and `reports/cmd-logs/` are included automatically so raw command logs can be dropped without losing tracebacks.
+2. **Write `HANDOFF.md` only for what the diff cannot show:** every **Verified** line with the exact command behind it, every **Decision** with its one-line reason, and every **Dead end** with why it failed (`pwsh -File Tools/session_context.ps1 -DeadEnd "..."` appends one bullet without rewriting the file).
+3. **Send the verified keep-list to `/smol`.** Run `python Tools/compact_summary.py --smol-prompt` (or `pwsh -File Tools/session_context.ps1 -SmolPrompt` for the compact single-screen version) and paste its output when `/smol` asks what to keep. Everything else (raw gate logs, tool output, exploration chatter) may go.
+4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if a rebase happened since it was recorded.
+5. **Probe `/smol`'s output before trusting it.** Paste the generated summary into `reports/last_summary.md` and run `python Tools/verify_summary.py --summary reports/last_summary.md`. It checks **Recall** (failing gates plus their error line or restorable log path), **Artifact** (every touched file in `git status`), **Continuation** (`Next step` names a file+edit), and **Preservation** (**Decisions** and **Dead ends** survive). On a `REDO`, pass `--patch` to print a single **Missing evidence addendum** block, paste it at the top of the summary, and re-run to confirm `KEPT`.

@@ -15,17 +15,22 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | name a domain concept (a mechanic, a module, a test) | [`../GLOSSARY.md`](../GLOSSARY.md) |
 | wonder *why* the code is shaped this way | [`adr/`](adr/README.md) |
 | answer "what is this, and what breaks if I change it" in one call | `python Tools/context_pack.py <symbol or path>` |
+| hydrate a whole task (feature row, scripts/symbols, rules, ADRs, suites) in one call | `python Tools/hydrate.py --feature "<query>"` or `<targets...>` |
 | touch a player-facing screen, or turn "fix the sidebar" into a node and a test | [`feature-map.md`](feature-map.md) |
 | change UI or a shader and need visual / interaction proof | [`runbooks/ui-proof.md`](runbooks/ui-proof.md) |
 | run a command from a shell | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) |
 | keep one long command's output out of the context window | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) (`Tools/digest.ps1`) |
 | close the loop on the file just edited, without the whole sweep | `pwsh -File Tools/quick_check.ps1 -Files <paths>` |
+| run the one-call edit/ready blueprint with a 2-strike circuit breaker | `pwsh -File Tools/devloop.ps1` (`-Edit` or `-Ready`) |
+| execute `PLAN.md`/`HANDOFF.md` acceptance `Check:` commands and tick on green | `python Tools/verify_criteria.py --run --tick` (`--list` for recitation) |
 | review a diff before pushing | [`standards/review.md`](standards/review.md) |
 | write or fix a test | [`standards/testing.md`](standards/testing.md) |
 | prove a change works the way a player meets it, then keep the proof | [`skills/verify.md`](skills/verify.md) |
 | run a repeatable workflow (grill, tdd, diagnose, retro…) | [`skills/`](skills/README.md) |
 | end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
+| build or iteratively merge a verified compaction summary with restorable logs | `python Tools/compact_summary.py --write reports/session_summary.md --verify` |
 | check a compaction summary against the tree before trusting it | `python Tools/verify_summary.py --summary <file>` |
+| audit steering docs for cap headroom, dead rule globs, orphans & duplication | `python Tools/context_budget.py --audit` |
 | re-orient in six lines after a compaction | `pwsh -File Tools/session_context.ps1 -Resume` |
 | ask where the sweep's time and failures actually go | `python Tools/gate_stats.py` (`reports/gate_history.jsonl`) |
 | keep a plan wider than one session, with its open boxes | [`templates/feature_checklist.md`](templates/feature_checklist.md) (`PLAN.md`, read with the handoff) |

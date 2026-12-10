@@ -98,6 +98,30 @@ passed, detail, _ = verify_summary.probe_recall([], "nothing ran")
 check("a sweep that recorded no gate at all still passes recall without inventing a failure",
       passed is True, detail)
 
+# Restorable log pointer check: when logs exist on disk alongside a FAIL gate, either the exact
+# error line or a saved log path must survive so raw logs can be dropped safely from chat.
+passed, detail, missing = verify_summary.probe_recall(
+    [{"status": "FAIL", "gate": "Unit tests (gdUnit4)", "detail": "CardTest.gd:12 failed"}],
+    "Unit tests (gdUnit4) failed.",
+    logs=["reports/test-logs/GDTest-CardTest.gd.log"],
+)
+check("a FAIL gate with neither error detail nor saved log path fails restorable recall",
+      passed is False and any("GDTest-CardTest.gd.log" in m for m in missing), detail)
+
+passed, detail, _ = verify_summary.probe_recall(
+    [{"status": "FAIL", "gate": "Unit tests (gdUnit4)", "detail": "CardTest.gd:12 failed"}],
+    "Unit tests (gdUnit4) failed; log: reports/test-logs/GDTest-CardTest.gd.log",
+    logs=["reports/test-logs/GDTest-CardTest.gd.log"],
+)
+check("...and naming the saved log path satisfies restorable recall", passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_recall(
+    [{"status": "FAIL", "gate": "Unit tests (gdUnit4)", "detail": "CardTest.gd:12 failed"}],
+    "Unit tests (gdUnit4): CardTest.gd:12 failed",
+    logs=["reports/test-logs/GDTest-CardTest.gd.log"],
+)
+check("...or keeping the exact failing detail line satisfies restorable recall too", passed is True, detail)
+
 # --------------------------------------------------------------------- probe: artifact
 CHANGED = ["Tools/context_pack.py", "Scenes/Cards/CardUI.gd"]
 
