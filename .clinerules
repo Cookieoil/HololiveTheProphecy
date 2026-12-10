@@ -76,6 +76,10 @@ Steam's `godot.exe` is GUI-subsystem, so run single engine gates through `pwsh -
   2-strike circuit breaker). Use `pwsh -File Tools/devloop.ps1 -Ready` before committing (`preflight.ps1 -Summary`
   + `verify_done.ps1 -Strict`). Other loops: `quick_check.ps1 -Files <paths>`, `preflight.ps1 -Fast -Summary`,
   `run_test.ps1 -Suite <name>`, `Tools/digest.ps1 -- <cmd>` (failure lines only, full log saved on disk).
+- **30 s budget:** one shell call gets 30 s in the CLI/Kanban agents (hard-coded), so anything longer
+  (`preflight.ps1`, `devloop.ps1 -Ready`, `run_test.ps1`) goes through `pwsh -File Tools/bg_run.ps1
+  -Run '<cmd>'`, then `-Wait 20` / `-Status`; a detached HEAD is warned about by `devloop.ps1` (land a
+  branch and push it, `.agents/runbooks/windows-terminal.md`).
 
 ## Workflows
 Use skills from `.agents/skills/` (`grill-with-docs`, `tdd`, `diagnose`, `code-review`, `verify`,

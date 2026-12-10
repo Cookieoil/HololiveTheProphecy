@@ -79,6 +79,49 @@ git config core.hooksPath .githooks
 The full gate sweep in `Tools/preflight.ps1` and CI still owns everything the hook skips.
 
 
+## An agent's shell call has a 30-second budget
+
+The Cline CLI and the Kanban board hard-code `bashTimeoutMs ?? 30000` on every `run_commands` call
+(`@cline/core`, and `kanban/dist/cli.js`), and no setting exposes it. A gate sweep does not fit in
+that budget, so `pwsh -File Tools/preflight.ps1` dies mid-run with
+`Command timed out after 30000ms`, and hand-polling `Start-Sleep` costs more than the sweep itself.
+`Tools/bg_run.ps1` launches the command detached, returns in under a second, and streams the output
+into `reports/bg/`:
+
+```powershell
+pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1 -Summary'   # prints a job id, returns at once
+pwsh -File Tools/bg_run.ps1 -Wait 20                              # poll the newest job, bounded
+pwsh -File Tools/bg_run.ps1 -Status -Job bg-20261210-013503-9744  # one job: RUNNING/PASS/FAIL/LOST
+pwsh -File Tools/bg_run.ps1 -Tail 40 -Job bg-20261210-013503-9744  # last lines of its log
+```
+
+Exit codes are the verdict: `0` every selected job exited 0, `1` a job failed, `2` bad arguments,
+`3` still running (poll again). `LOST` means the runner never wrote an exit code — a crashed job is
+never reported as a pass. `-Command '<shell text>'` runs an arbitrary command the same way, and
+`-Cleanup -OlderThanHours 24` prunes finished jobs. `-Run` takes one string because pwsh's `-File`
+binder refuses a parameter value that starts with `-`, so `-ScriptArgs '-Summary'` cannot be written.
+
+### The CLI and the board read a different MCP file from VS Code
+
+`~/.cline/data/settings/cline_mcp_settings.json` is what `cline` and `kanban` load; the VS Code
+extension keeps its own copy under
+`%APPDATA%\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json`. A server
+configured in one is invisible in the other, which is why a headless run can look tool-poor next to an
+IDE session. `godot` is `disabled` in the CLI copy on purpose — a headless or phone run must not drive
+the Godot editor on the desktop — and `context7` stays enabled. The repo-side server ships with the
+agent-context tooling (it is not in every checkout) and its entry reads:
+
+```json
+"repo": {
+  "command": "C:\\GodotProjects\\HololiveTheProphecy\\.venv\\Scripts\\python.exe",
+  "args": ["C:\\GodotProjects\\HololiveTheProphecy\\Tools\\repo_mcp.py"],
+  "disabled": false
+}
+```
+
+Edit it through `cline mcp` or the TUI's Settings → MCP tab rather than by hand: the CLI holds a lock
+on that file and rewrites it from its own state.
+
 ## Two traps when detaching a run
 
 A detached `pwsh -File Tools/preflight.ps1` inherits the **session** PATH, so after
@@ -94,6 +137,25 @@ the child as `-Godot C:\Program` and preflight exits with
 $g = '"C:\Program Files (x86)\Steam\steamapps\common\Godot Engine\godot.exe"'
 Start-Process pwsh -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','Tools/preflight.ps1','-Godot',$g
 ```
+
+### A Kanban card runs on a detached HEAD, and the board deletes it at Done
+
+`cline --worktree` — and therefore every Kanban task — creates `~/.cline/worktrees/<id>/<repo>` on a
+**detached HEAD**, and moving the card to Done deletes that directory. A commit left there survives
+only in the board's checkpoint ref, which is exactly how one work run lost its two commits. Land the
+work before finishing:
+
+```powershell
+git checkout -b feat/<slug> ; git add . ; git commit -m "<msg>" ; git push -u origin HEAD
+```
+
+`pwsh -File Tools/devloop.ps1` prints that line whenever HEAD is detached. `kanban --skip-shutdown-cleanup`
+keeps the worktree on shutdown as a second net, but the pushed branch is the durable answer.
+
+### `git add` and `git commit` run in parallel collide on index.lock
+
+Parallel `run_commands` entries race for `.git/index.lock` (`Unable to create ... File exists`). Write
+the pair as one `;`-joined command, or run the commit in its own call.
 
 ## Long-running installs and downloads
 

@@ -20,6 +20,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | change UI or a shader and need visual / interaction proof | [`runbooks/ui-proof.md`](runbooks/ui-proof.md) |
 | run a command from a shell | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) |
 | keep one long command's output out of the context window | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) (`Tools/digest.ps1`) |
+| run a command that outlives an agent's 30 s shell budget | `pwsh -File Tools/bg_run.ps1 -Run '<cmd>'`, then `-Wait 20` / `-Status` |
 | close the loop on the file just edited, without the whole sweep | `pwsh -File Tools/quick_check.ps1 -Files <paths>` |
 | run the one-call edit/ready blueprint with a 2-strike circuit breaker | `pwsh -File Tools/devloop.ps1` (`-Edit` or `-Ready`) |
 | execute `PLAN.md`/`HANDOFF.md` acceptance `Check:` commands and tick on green | `python Tools/verify_criteria.py --run --tick` (`--list` for recitation) |

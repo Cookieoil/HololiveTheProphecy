@@ -118,6 +118,51 @@ code3, out3 = run_devloop(repo_fail, "-Edit", "-SkipTests")
 check("after reset, next failure starts at strike 1/2 again",
       code3 == 1 and "strike 1/2" in out3 and "CIRCUIT BREAKER" not in out3, out3)
 
+def make_git_repo(name: str) -> Path:
+    root = make_stub_repo(name)
+    (root / "Tools" / "quick_check.ps1").write_text(
+        "param([switch]$Changed, [switch]$Compile, [string]$Godot = 'godot')\n"
+        "Write-Output ('stub quick_check compile=' + $Compile + ' changed=' + $Changed)\n"
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    git = shutil.which("git")
+    if not git:
+        return root
+    for command in (
+        ["init", "-q"],
+        ["add", "."],
+        ["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "stub"],
+    ):
+        subprocess.run([git, "-C", str(root), *command], capture_output=True, check=False)
+    return root
+
+
+repo_git = make_git_repo("gitrepo")
+(repo_git / "Tools" / "widget.py").write_text("value = 1\n", encoding="utf-8")
+(repo_git / "Tools" / "widget_test.py").write_text(
+    "print('PYSUITE-RAN')\n", encoding="utf-8"
+)
+code, out = run_devloop(repo_git, "-Edit")
+check("a changed Tools/*.py runs its paired *_test.py suite",
+      code == 0 and "paired Python suite" in out and "PYSUITE-RAN" in out, out)
+
+(repo_git / "Scenes").mkdir(parents=True, exist_ok=True)
+(repo_git / "Scenes" / "Widget.gd").write_text("extends Node\n", encoding="utf-8")
+code, out = run_devloop(repo_git, "-Edit", "-SkipTests")
+check("a changed .gd auto-enables the headless compile check",
+      "auto: -Compile added" in out and "compile=True" in out, out)
+
+if shutil.which("git"):
+    subprocess.run(
+        [shutil.which("git") or "git", "-C", str(repo_git), "checkout", "-q", "--detach"],
+        capture_output=True,
+        check=False,
+    )
+    code, out = run_devloop(repo_git, "-Edit", "-SkipTests")
+    check("a detached HEAD prints the land-it-on-a-branch warning",
+          "DEVLOOP WARNING: HEAD is detached" in out and "git push -u origin HEAD" in out, out)
+
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
     if not ok:

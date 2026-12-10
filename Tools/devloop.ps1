@@ -104,8 +104,44 @@ $pwsh = (Get-Process -Id $PID).Path
 
 Push-Location -LiteralPath $repoRoot
 try {
+    # A detached HEAD is the failure that stranded a whole Kanban run: the commits exist, but they are
+    # unreachable as soon as the board deletes the worktree, and nothing in the loop ever said so.
+    function Write-DetachedHeadWarning {
+        $git = Get-Command git -ErrorAction SilentlyContinue
+        if (-not $git) { return }
+        $branch = @(& $git.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null)
+        if ($branch.Count -gt 0 -and ([string]$branch[0]).Trim() -eq 'HEAD') {
+            Write-Output ''
+            Write-Output 'DEVLOOP WARNING: HEAD is detached, so a commit here becomes unreachable when'
+            Write-Output '  this worktree is deleted (the Kanban board deletes it at Done). Land it on a'
+            Write-Output '  branch and push before finishing:'
+            Write-Output '    git checkout -b feat/<slug> ; git add . ; git commit -m "<msg>" ; git push -u origin HEAD'
+        }
+    }
+
+    # Which blueprint steps the working tree owes, decided once for both the compile and test steps.
+    $changedPaths = @()
+    $gitForDiff = Get-Command git -ErrorAction SilentlyContinue
+    if ($gitForDiff) {
+        $changedPaths = @(& $gitForDiff.Source 'diff' '--name-only' 'HEAD' 2>$null)
+        $changedPaths += @(& $gitForDiff.Source 'ls-files' '--others' '--exclude-standard' 2>$null)
+    }
+    $normalisedPaths = @($changedPaths | ForEach-Object { ([string]$_).Trim() -replace '\\', '/' } | Where-Object { $_ })
+    $hasGodotChange = @($normalisedPaths | Where-Object {
+            $ext = [System.IO.Path]::GetExtension($_).ToLowerInvariant()
+            $ext -in @('.gd', '.tscn', '.gdshader', '.shader') -or $_.StartsWith('Data/json/') -or $_ -eq 'project.godot'
+        }).Count -gt 0
+    $hasScriptChange = @($normalisedPaths | Where-Object { $_ -match '\.(gd|tscn)$' }).Count -gt 0
+    $pythonSuites = @($normalisedPaths | Where-Object { $_ -match '^Tools/[^/]+\.py$' } | ForEach-Object {
+            $candidate = Join-Path $repoRoot ($_ -replace '\.py$', '_test.py')
+            if (Test-Path -LiteralPath $candidate) { $_ -replace '\.py$', '_test.py' }
+        } | Select-Object -Unique)
+
     if ($Ready) {
+        Write-DetachedHeadWarning
         Write-Output '=== Blueprint: Ready (full preflight + stop gate) ==='
+        Write-Output 'note: this sweep outlives a 30 s command budget; from an agent CLI or the Kanban board'
+        Write-Output "      launch it with: pwsh -File Tools/bg_run.ps1 -Run 'Tools/devloop.ps1 -Ready'"
         $preflightArgs = @('-NoProfile', '-File', (Join-Path $toolsDir 'preflight.ps1'), '-Summary', '-Godot', $Godot)
         if ($Review) { $preflightArgs += '-Review' }
         & $pwsh @preflightArgs
@@ -132,7 +168,12 @@ try {
     # Default: -Edit inner-loop blueprint.
     Write-Output '=== Blueprint: Edit (quick_check -Changed) ==='
     $qcArgs = @('-NoProfile', '-File', (Join-Path $toolsDir 'quick_check.ps1'), '-Changed', '-Godot', $Godot)
-    if ($Compile) { $qcArgs += '-Compile' }
+    # A headless agent has no editor diagnostics, so the engine compile is the only thing that catches
+    # a GDScript typo; asking the caller to remember -Compile is how that check gets skipped.
+    if ($Compile -or $hasScriptChange) {
+        $qcArgs += '-Compile'
+        if (-not $Compile) { Write-Output 'auto: -Compile added (a .gd/.tscn changed and there is no editor here)' }
+    }
     & $pwsh @qcArgs
     if ($LASTEXITCODE -ne 0) {
         Record-StepFailure 'quick_check' 'Fix the anti-slop, arch-lint or compile violation printed above.'
@@ -140,20 +181,6 @@ try {
     }
 
     if (-not $SkipTests) {
-        $git = Get-Command git -ErrorAction SilentlyContinue
-        $hasGodotChange = $false
-        if ($git) {
-            $changed = @(& $git.Source 'diff' '--name-only' 'HEAD' 2>$null)
-            $changed += @(& $git.Source 'ls-files' '--others' '--exclude-standard' 2>$null)
-            foreach ($p in $changed) {
-                $norm = ([string]$p).Trim() -replace '\\', '/'
-                $ext = [System.IO.Path]::GetExtension($norm).ToLowerInvariant()
-                if ($ext -in @('.gd', '.tscn', '.gdshader', '.shader') -or $norm.StartsWith('Data/json/') -or $norm -eq 'project.godot') {
-                    $hasGodotChange = $true
-                    break
-                }
-            }
-        }
         if ($hasGodotChange) {
             Write-Output ''
             Write-Output '=== Blueprint: Affected suites (run_test -Changed -Digest) ==='
@@ -166,10 +193,29 @@ try {
         else {
             Write-Output 'skip: affected gdUnit4 suites (no .gd/.tscn/shader/Data/json change in working tree)'
         }
+
+        # The Python tooling is a gate suite in its own right; a Tools/*.py edit owes its paired
+        # *_test.py even when no engine file moved, which the gdUnit4 branch above would skip.
+        foreach ($suite in $pythonSuites) {
+            Write-Output ''
+            Write-Output ('=== Blueprint: paired Python suite (' + $suite + ') ===')
+            $python = Get-Command python -ErrorAction SilentlyContinue
+            if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+            if (-not $python) {
+                Write-Output ('skip: ' + $suite + ' (no python on PATH)')
+                continue
+            }
+            & $python.Source (Join-Path $repoRoot $suite)
+            if ($LASTEXITCODE -ne 0) {
+                Record-StepFailure 'python_suite' ('Fix ' + $suite + ' - it is a preflight gate, so a red one blocks the commit.')
+                exit 1
+            }
+        }
     }
 
     Save-BreakerState '' 0
     Write-Recitation
+    Write-DetachedHeadWarning
     Write-Output ''
     Write-Output 'DEVLOOP EDIT PASSED. Run `pwsh -File Tools/devloop.ps1 -Ready` before committing.'
     exit 0

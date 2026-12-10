@@ -546,7 +546,9 @@ else {
         # Single-call inner-loop / pre-commit blueprint with 2-strike circuit breaker.
         @{ Name = 'Devloop blueprint'; Script = 'Tools/devloop_test.py' },
         # Pre-edit task context hydration across feature map, scripts, symbols, rules and suites.
-        @{ Name = 'Task context hydration'; Script = 'Tools/hydrate_test.py' }
+        @{ Name = 'Task context hydration'; Script = 'Tools/hydrate_test.py' },
+        # Detached job runner: the only way an agent with a 30 s command budget can await a gate sweep.
+        @{ Name = 'Background job runner'; Script = 'Tools/bg_run_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)

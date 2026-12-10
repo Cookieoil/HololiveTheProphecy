@@ -17,23 +17,62 @@ This tool reads the exact `- [ ]` / indented `Check:` shape `Tools/session_conte
     exited 0, and appends the verified proof to `HANDOFF.md` under `## Verified`.
 
 Exit codes: 0 all checked criteria passed (or `--list` succeeded), 1 a Check failed or a criterion
-had no Check command, 2 invalid arguments or no criteria found when `--run` was requested.
+had no Check command, 2 invalid arguments or no criteria found when `--run` was requested. A Check
+that outlives `--timeout` (default 300 s) is logged as exit 124 with the `Tools/bg_run.ps1` command
+that would run it detached, so a hanging criterion names its own escape hatch instead of stalling.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime
+import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 DEFAULT_FILES = ("PLAN.md", "HANDOFF.md")
+# A Check that hangs is worse than one that fails: the agent's turn ends with no verdict and no log,
+# so the timeout is recorded as exit 124 (the shell convention) with the reason in the saved log.
+DEFAULT_TIMEOUT_SECONDS = 300
+TIMEOUT_EXIT_CODE = 124
 BOX_OPEN = re.compile(r"^(?P<indent>\s*)-\s*\[\s*\]\s*(?P<text>.+)$")
 BOX_DONE = re.compile(r"^(?P<indent>\s*)-\s*\[[xX]\]\s*(?P<text>.+)$")
 CHECK_LINE = re.compile(r"^\s+[-*]?\s*Check:\s*(?P<cmd>.+)$")
+
+
+# Constructs only PowerShell understands, so a cmd-style `"<exe>" -c "..."` keeps running in the
+# platform shell while a `Get-ChildItem; Write-Output ...` Check stops failing as "not recognized".
+POWERSHELL_MARKERS = (
+    "$env:", "$LASTEXITCODE", "Get-", "Set-", "Invoke-", "Test-Path", "-ErrorAction",
+    "Write-Output", "Where-Object", "ForEach-Object", "Select-String", ";",
+)
+SHELL_MODES = ("auto", "cmd", "pwsh")
+
+
+def _unquoted(command: str) -> str:
+    """The command with quoted spans removed, so a `;` inside `-c "import sys; ..."` is not a marker."""
+    return re.sub(r'"[^"]*"|\'[^\']*\'', "", command)
+
+
+def shell_invocation(command: str, shell_mode: str = "auto") -> tuple[str | list[str], bool]:
+    """How to run one Check command: `(argv, use_shell)`.
+
+    `subprocess.run(shell=True)` means `cmd.exe` on Windows, where a `Check:` written the way this
+    repo writes commands (`pwsh -File ...`, `;` chaining, `$env:` reads) either fails or runs a
+    different program than the author meant. `auto` sends a PowerShell-shaped command to `pwsh` and
+    leaves everything else to the platform shell; `--shell` overrides the guess.
+    """
+    if shell_mode == "cmd":
+        return (command, True)
+    pwsh = shutil.which("pwsh") if (os.name == "nt" or shell_mode == "pwsh") else None
+    markers = any(marker in _unquoted(command) for marker in POWERSHELL_MARKERS)
+    if pwsh and (shell_mode == "pwsh" or markers):
+        return ([pwsh, "-NoProfile", "-NonInteractive", "-Command", command], False)
+    return (command, True)
 
 
 def strip_backticks(command: str) -> str:
@@ -153,19 +192,39 @@ def record_verified(root: pathlib.Path, command: str, description: str) -> None:
     handoff.write_text("\n".join(rebuilt) + "\n", encoding="utf-8")
 
 
-def run_check_command(root: pathlib.Path, command: str) -> tuple[int, str, str]:
+def run_check_command(
+    root: pathlib.Path,
+    command: str,
+    timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS,
+    shell_mode: str = "auto",
+) -> tuple[int, str, str]:
     """Execute one Check command, saving full output to `reports/cmd-logs/`."""
-    completed = subprocess.run(
-        command,
-        shell=True,
-        cwd=str(root),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    combined = "\n".join(part for part in (completed.stdout, completed.stderr) if part).strip()
+    argv, use_shell = shell_invocation(command, shell_mode)
+    combined = ""
+    code = 0
+    try:
+        completed = subprocess.run(
+            argv,
+            shell=use_shell,
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=timeout_seconds if timeout_seconds > 0 else None,
+        )
+        combined = "\n".join(part for part in (completed.stdout, completed.stderr) if part).strip()
+        code = completed.returncode
+    except subprocess.TimeoutExpired as expired:
+        partial = [part if isinstance(part, str) else (part or b"").decode("utf-8", "replace")
+                   for part in (expired.stdout, expired.stderr)]
+        combined = "\n".join(part for part in partial if part).strip()
+        combined = (combined + "\n" if combined else "") + (
+            f"timed out after {timeout_seconds}s - re-run it through "
+            f"`pwsh -File Tools/bg_run.ps1 -Command \"{command}\"` instead of inline"
+        )
+        code = TIMEOUT_EXIT_CODE
     log_dir = root / "reports" / "cmd-logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     guard = root / "reports" / ".gdignore"
@@ -179,7 +238,7 @@ def run_check_command(root: pathlib.Path, command: str) -> tuple[int, str, str]:
     log_path.write_text(f"$ {command}\n\n{combined}\n", encoding="utf-8")
     rel_log = log_path.relative_to(root).as_posix()
     tail_lines = [line for line in combined.splitlines() if line.strip()][-6:]
-    return completed.returncode, "\n".join(tail_lines), rel_log
+    return code, "\n".join(tail_lines), rel_log
 
 
 def format_recitation(items: list[dict[str, object]]) -> list[str]:
@@ -220,6 +279,18 @@ def main(argv: list[str]) -> int:
         "--tick",
         action="store_true",
         help="flip `- [ ]` to `- [x]` and record proof in HANDOFF.md when a Check exits 0",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=int,
+        default=DEFAULT_TIMEOUT_SECONDS,
+        help="seconds before a Check is abandoned as exit 124 (0 disables the clock).",
+    )
+    parser.add_argument(
+        "--shell",
+        choices=SHELL_MODES,
+        default="auto",
+        help="which shell runs a Check: auto (PowerShell-shaped commands to pwsh), cmd, or pwsh.",
     )
     args = parser.parse_args(argv)
 
@@ -265,7 +336,7 @@ def main(argv: list[str]) -> int:
             failures += 1
             print(f"FAIL [{number}] {item['text']} - missing indented `Check:` command")
             continue
-        code, excerpt, log_rel = run_check_command(root, cmd)
+        code, excerpt, log_rel = run_check_command(root, cmd, args.timeout, args.shell)
         if code == 0:
             ticked = False
             if args.tick and not item["done"]:

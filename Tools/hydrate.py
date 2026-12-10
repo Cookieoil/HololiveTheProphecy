@@ -44,6 +44,15 @@ ADR_HINTS: tuple[tuple[str, str], ...] = (
     ("Server/supabase/", ".agents/adr/0006-no-partitioning-of-the-telemetry-tables.md"),
 )
 
+# ADRs that no path prefix can own - they govern the session workflow rather than a directory - are
+# declared here instead of silently missing from every packet. `hydrate_test.py` fails when a new
+# `.agents/adr/*.md` appears in neither table, so a merged branch cannot add an ADR nothing hydrates.
+ADR_UNHINTED: dict[str, str] = {
+    ".agents/adr/0007-session-state-is-a-tool-not-a-hook.md":
+        "governs how session state is recorded (.clinerules gates), not a code path",
+}
+
+
 
 def load_tool(name: str) -> ModuleType:
     """Import a sibling tool module by file path so rules stay single-sourced."""

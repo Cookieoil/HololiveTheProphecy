@@ -115,6 +115,22 @@ code, out, err = run_cli(tree, "--feature", "options window")
 check("wildcard script globs in feature-map (`*TabView.gd`) expand to matching scripts",
       code == 0 and "Scenes/HUD/SoundTabView.gd" in out and "SettingsTest" in out, out + err)
 
+# Every ADR in the real repo must be reachable: hinted by a path prefix, or exempted with a reason.
+# Otherwise a merged branch adds `0008-*.md` that no hydration packet ever surfaces, and nothing says so.
+repo_root = Path(__file__).resolve().parent.parent
+adr_dir = repo_root / ".agents" / "adr"
+if adr_dir.is_dir():
+    hinted = {adr for _, adr in hydrate_mod.ADR_HINTS} | set(hydrate_mod.ADR_UNHINTED)
+    orphans = sorted(
+        f".agents/adr/{path.name}"
+        for path in adr_dir.glob("*.md")
+        if path.name.lower() != "readme.md" and f".agents/adr/{path.name}" not in hinted
+    )
+    check("every ADR is either hinted by a path prefix or exempted in ADR_UNHINTED",
+          not orphans, ", ".join(orphans))
+else:
+    check("the ADR directory is present to check", False, str(adr_dir))
+
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
     if not ok:

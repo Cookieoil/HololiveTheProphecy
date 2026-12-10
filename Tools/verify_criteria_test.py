@@ -123,6 +123,37 @@ check("multi-criterion --run --tick flips both boxes even after ## Verified grow
 check("...and writes reports/.gdignore alongside criterion logs",
       (multi / "reports" / ".gdignore").is_file(), "")
 
+# A Check that outlives --timeout must fail as exit 124 with the detached re-run named in the log,
+# because the phone/Kanban shell budget is 30 s and a silent hang leaves no verdict at all.
+slow = WORK / "slow"
+slow.mkdir(parents=True)
+(slow / "HANDOFF.md").write_text(
+    "# Handoff\n"
+    "## Acceptance criteria\n"
+    "- [ ] Hanging check\n"
+    f"      Check: `{py_exe} -c \"import time; time.sleep(30)\"`\n",
+    encoding="utf-8",
+)
+code_t, out_t, _ = run_cli(slow, "--run", "--timeout", "1", "--tick")
+slow_text = (slow / "HANDOFF.md").read_text(encoding="utf-8")
+slow_logs = sorted((slow / "reports" / "cmd-logs").glob("criterion-*.log"))
+slow_log = slow_logs[-1].read_text(encoding="utf-8") if slow_logs else ""
+check("a Check past --timeout exits 1 and reports the timeout",
+      code_t == 1 and "timed out after 1s" in out_t, out_t)
+check("...naming Tools/bg_run.ps1 as the detached re-run", "bg_run.ps1" in slow_log, slow_log)
+check("...and never ticks the criterion it could not verify", "- [ ] Hanging check" in slow_text, slow_text)
+
+# Shell routing is a pure decision, so it is pinned without depending on which shell exists here.
+pwsh_argv, pwsh_shell = verify_criteria.shell_invocation("Write-Output 'sh-ping'", "pwsh")
+check("--shell pwsh routes a PowerShell-shaped Check through pwsh",
+      isinstance(pwsh_argv, list) and pwsh_shell is False, str(pwsh_argv))
+cmd_style = f'{py_exe} -c "import sys; print(\'keep\'); sys.exit(0)"'
+cmd_argv, cmd_shell = verify_criteria.shell_invocation(cmd_style)
+check("a cmd-style quoted argument keeps the platform shell even with a `;` inside quotes",
+      cmd_argv == cmd_style and cmd_shell is True, str(cmd_argv))
+forced_argv, forced_shell = verify_criteria.shell_invocation(cmd_style, "cmd")
+check("--shell cmd forces the platform shell", forced_argv == cmd_style and forced_shell is True, "")
+
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
     if not ok:

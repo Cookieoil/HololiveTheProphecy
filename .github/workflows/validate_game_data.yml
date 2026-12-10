@@ -229,6 +229,7 @@ jobs:
           python3 Tools/verify_criteria_test.py
           python3 Tools/devloop_test.py
           python3 Tools/hydrate_test.py
+          python3 Tools/bg_run_test.py
           python3 Tools/audit_entropy.py
 
       # The Python tooling is a gate suite in its own right - every script whose output is
