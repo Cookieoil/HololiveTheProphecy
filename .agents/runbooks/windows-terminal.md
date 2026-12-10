@@ -145,7 +145,9 @@ pwsh -File Tools/bg_run.ps1 -Tail 25                             # the tail of t
 and `3` while it is still running; `-List` reports `LOST` for a job whose runner died before it
 could write an exit code. Pass `-Godot` through to the child when a sweep needs the engine path,
 since a detached process inherits the session `PATH` (see the trap below). `-Command '<inline>'`
-exists for a one-liner, and `-Cleanup` drops old job files.
+exists for a one-liner, and `-Cleanup` drops old job files. `-Wait` is a poll, so it is refused
+with exit `2` in the same call as `-Run`/`-Command`: a launch hands back a job id and a poll reads a
+job that already exists, and a dropped `-Wait` reads as a wait that found the job already finished.
 
 Three habits keep the poll loop from becoming the thing that stalls a turn:
 

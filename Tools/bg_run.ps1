@@ -16,8 +16,9 @@
 #   pwsh -File Tools/bg_run.ps1 -List                      # newest first, finished included
 #   pwsh -File Tools/bg_run.ps1 -Cleanup -OlderThanHours 24
 #
-# Exit codes: 0 every selected job exited 0, 1 a job exited non-zero, 2 invalid arguments,
-# 3 a selected job is still running (poll again with -Wait/-Status).
+# Exit codes: 0 every selected job exited 0, 1 a job exited non-zero, 2 invalid arguments
+# (`-Wait` beside `-Run`/`-Command` is one), 3 a selected job is still running (poll again with
+# -Wait/-Status).
 param(
     [string]$Command = '',
     [string]$Run = '',
@@ -195,6 +196,14 @@ if ($Tail -gt 0) {
 }
 
 $launching = -not ($Command -eq '' -and $Run -eq '')
+
+# Launching hands back a job id in under a second, and polling reads a job that already exists: one
+# call cannot be both. A `-Wait` beside `-Run`/`-Command` used to be silently dropped, which reads as
+# a wait that found the job already finished - so the combination is refused instead of ignored.
+if ($launching -and $Wait -gt 0) {
+    Write-Output 'bg_run: -Wait polls a job that already exists, so it cannot be combined with -Run/-Command - launch in one call, then poll in the next.'
+    exit 2
+}
 
 if ($List -or $Status -or $Job -or (-not $launching)) {
     $selected = @()

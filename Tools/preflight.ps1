@@ -298,7 +298,7 @@ if ($ReviewOnly) {
         Write-Host ('PRE-FLIGHT FAILED: ' + ($failed -join ', ')) -ForegroundColor Red
         exit 1
     }
-    Write-Host 'PRE-FLIGHT PASSED: the second-pass review is green, and the sweep that judged this tree still stands.' -ForegroundColor Green
+    Write-Host 'PRE-FLIGHT PASSED: the second-pass review is green; this run wrote no ledger, so the last full sweep is still the verdict of record.' -ForegroundColor Green
     exit 0
 }
 
@@ -849,11 +849,14 @@ else {
     # pair on every local sweep and reported the same SKIP, so a minute per run bought nothing but a
     # longer wait. A known pair is not launched at all, and the SKIP names the version to upgrade, so
     # a later release re-enables the real check without an edit here. CI runs the pair on Linux.
+    # The skip records its own reason: the reconciliation at the end of the sweep labels an unrecorded
+    # skip `missing tool`, and this one is installed - it is the pair that cannot answer.
     if ($useShellcheck -and $onWindows) {
         $shellcheckVersion = ((& $shellcheckExe --version 2>$null) -join ' ')
         if ($shellcheckVersion -match 'version:\s*0\.11\.0') {
             Write-Host 'SKIPPED: shellcheck 0.11.0 stands still with this actionlint on Windows (deploy_gateway.yml), so the shell embedded in a `run:` block is NOT checked in this run - CI runs the pair on Linux.' -ForegroundColor Yellow
             $skipped += 'Workflow lint (shellcheck)'
+            Add-GateResult -Name 'Workflow lint (shellcheck)' -Status 'SKIP' -Detail 'shellcheck 0.11.0 stands still on Windows (CI runs it on Linux)'
             $useShellcheck = $false
         }
     }
@@ -874,6 +877,10 @@ else {
     $lintStart.StandardOutputEncoding = [System.Text.Encoding]::UTF8
     $lintStart.StandardErrorEncoding = [System.Text.Encoding]::UTF8
     foreach ($argument in $lintArguments) { $lintStart.ArgumentList.Add([string]$argument) }
+    # This gate runs its own process instead of going through Invoke-Gate, so it has to record its own
+    # verdict: an unrecorded pass is simply absent from the ledger, which is the one thing
+    # reports/gate_history.jsonl and Tools/verify_done.ps1 read to decide what was actually judged.
+    $lintWatch = [System.Diagnostics.Stopwatch]::StartNew()
     $lint = [System.Diagnostics.Process]::Start($lintStart)
     $lintOut = $lint.StandardOutput.ReadToEndAsync()
     $lintErr = $lint.StandardError.ReadToEndAsync()
@@ -885,6 +892,11 @@ else {
     if ($timedOut -and $useShellcheck) {
         Write-Host 'WARNING: actionlint did not finish with shellcheck; the shell in a `run:` block is NOT checked in this run.' -ForegroundColor Yellow
         $skipped += 'Workflow lint (shellcheck)'
+        Add-GateResult -Name 'Workflow lint (shellcheck)' -Status 'SKIP' -Detail 'actionlint did not finish with shellcheck inside the clock'
+        # The retry replaces the argument instead of adding a second one: this is the list the first
+        # attempt ran with, so appending left the slow pair in place and left the retry depending on a
+        # flag parser that happens to take the last of two `-shellcheck=` values.
+        $lintStart.ArgumentList.Clear()
         $lintStart.ArgumentList.Add('-shellcheck=')
         $lint = [System.Diagnostics.Process]::Start($lintStart)
         $lintOut = $lint.StandardOutput.ReadToEndAsync()
@@ -895,23 +907,33 @@ else {
             $lint.WaitForExit()
         }
     }
+    $lintWatch.Stop()
+    $lintDurationMs = [int]$lintWatch.ElapsedMilliseconds
     if ($timedOut) {
-        Write-Host ('FAILED: Workflow lint (no verdict in ' + [int]($lintClockMs / 1000) + 's)') -ForegroundColor Red
+        $lintClockText = ('no verdict in ' + [int]($lintClockMs / 1000) + 's')
+        Write-Host ('FAILED: Workflow lint (' + $lintClockText + ')') -ForegroundColor Red
         $failed += 'Workflow lint'
+        Add-GateResult -Name 'Workflow lint' -Status 'FAIL' -Detail $lintClockText -DurationMs $lintDurationMs
     }
     else {
         $lintCode = $lint.ExitCode
+        $lintFirstLine = ''
         foreach ($block in @($lintOut.Result, $lintErr.Result)) {
-            if ($lintCode -ne 0 -and $block -and $block.Trim().Length -gt 0) {
-                Write-Output $block.TrimEnd()
+            if (-not $block -or $block.Trim().Length -eq 0) { continue }
+            if ($lintCode -ne 0) { Write-Output $block.TrimEnd() }
+            foreach ($line in ([string]$block -split "`r?`n")) {
+                if ($line.Trim().Length -gt 0) { $lintFirstLine = $line.Trim(); break }
             }
+            if ($lintFirstLine) { break }
         }
         if ($lintCode -ne 0) {
             Write-Host ('FAILED (exit ' + $lintCode + '): Workflow lint') -ForegroundColor Red
             $failed += 'Workflow lint'
+            Add-GateResult -Name 'Workflow lint' -Status 'FAIL' -Detail $lintFirstLine -DurationMs $lintDurationMs
         }
         else {
             Write-Host 'PASSED: Workflow lint' -ForegroundColor Green
+            Add-GateResult -Name 'Workflow lint' -Status 'PASS' -DurationMs $lintDurationMs
         }
     }
 }

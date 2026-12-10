@@ -15,6 +15,10 @@ a full one. The ignored paths get the mirror-image cases, because a gate that fi
 Timestamps are set explicitly rather than slept for: the freshness rule has a two-second
 grace for filesystem granularity, so a test that relies on "now" would pass for the wrong
 reason on a slow machine. Where `pwsh` is genuinely absent the suite says so and exits 0.
+
+One case pins the sibling tool's side of the contract instead: `preflight.ps1 -ReviewOnly`
+must not rewrite the ledger this tool reads, because a one-gate ledger would turn a review
+into the proof of a tree.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("verify_done.ps1")
+PREFLIGHT = SCRIPT.with_name("preflight.ps1")
 
 FULL_HEADER = "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD abc1234\n# result<TAB>gate<TAB>first line of failure output\n"
 
@@ -118,6 +123,24 @@ PWSH = find_pwsh()
 if not PWSH:
     print("SKIPPED: no pwsh on PATH, so the stop gate cannot be run here.")
     raise SystemExit(0)
+
+
+def run_preflight(root: Path, arguments: tuple[str, ...]) -> tuple[int, str]:
+    """Run Tools/preflight.ps1 in a scratch repository, the way a caller would."""
+    try:
+        completed = subprocess.run(
+            [PWSH, "-NoProfile", "-NonInteractive", "-File", str(PREFLIGHT), *arguments],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=180,
+        )
+    except subprocess.TimeoutExpired:
+        return 124, "<timed out after 180s>"
+    return completed.returncode, (completed.stdout + completed.stderr).replace("\r\n", "\n")
 
 WORK = Path(tempfile.mkdtemp(prefix="verify-done-test-"))
 
@@ -265,6 +288,24 @@ check("...and the proof block carries it, so the PR reviewer reads the goal too"
 code, out = run(broken)
 check("...while a red sweep still fails and names the goal it is judging",
       code == 1 and "intent on record:" in out, out)
+
+# ------------------------------- -ReviewOnly must not touch the ledger it did not write
+# The review is the sub-second half of the sweep, added so a green branch is not swept a second time.
+# Its contract is an absence: a one-gate ledger would replace the full one, and the next run of this
+# same tool would then read a review as the proof of a tree. `-Godot` points at pwsh because the
+# review's arguments are Godot's, so the gate fails here - the interesting half, since the failing
+# path has to be as ledger-free as the passing one. The assertion is the ledger's bytes rather than
+# the stub's opinion of them.
+reviewed = repo("review-only")
+review_ledger = reviewed / "reports" / "last_gate_summary.txt"
+write_ledger(reviewed, FULL_HEADER + "".join(REQUIRED))
+before = review_ledger.read_bytes()
+code, out = run_preflight(reviewed, ("-ReviewOnly", "-Summary", "-Godot", PWSH))
+check("-ReviewOnly reports the review it ran", "Second-pass review" in out, out)
+check("...and leaves the sweep ledger byte-for-byte intact",
+      review_ledger.read_bytes() == before, out)
+check("...so no one-gate line reaches the gate history",
+      not (reviewed / "reports" / "gate_history.jsonl").exists(), out)
 
 # ------------------------------------------------------- outside a repository
 outside = WORK / "outside"
