@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -102,6 +103,18 @@ verify_props = verify_schema.get("properties", {}) if isinstance(verify_schema, 
 check("repo_verify_edits declares its autofix opt-out in the schema, not only in the handler",
       isinstance(verify_props, dict) and {"run_tests", "autofix"} <= set(verify_props),
       json.dumps(verify_props)[:300])
+
+# The server spawns quick_check, the sweep and the suites, and each of them resolves `python` from
+# PATH. A client launches the server with its own launcher's PATH, which need not contain the
+# interpreter running the server - and the cost of that gap is a red verdict reading "python not
+# found" over a tree where every tool runs. The child environment puts it first, no configuration.
+sys.path.insert(0, str(SCRIPT.parent))
+import repo_mcp  # noqa: E402  - imported after the path is set up, on purpose
+
+child_path = repo_mcp.child_environment().get("PATH", "")
+check("a child shell resolves the interpreter that runs this server, even when PATH lacks it",
+      child_path.split(os.pathsep)[0] == str(pathlib.Path(sys.executable).parent),
+      child_path[:300])
 
 # A client reads these hints to decide what it may auto-approve and what it must not repeat, so a
 # tool that omits them is one every call has to ask about.

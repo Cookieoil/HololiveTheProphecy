@@ -342,6 +342,22 @@ def shell_tool() -> str:
     return ""
 
 
+def child_environment() -> dict[str, str]:
+    """The environment every child shell gets: this server's own interpreter first on `PATH`, UTF-8 on.
+
+    A client launches this server with whatever `PATH` its own launcher had, and that need not contain
+    the interpreter running *this* process - so a gate the server spawns can answer "python not found"
+    over a tree where every tool runs, which is a false red on the one call made after every edit.
+    Prepending the running interpreter's directory is the fix that needs no configuration.
+    """
+    interpreter_dir = str(pathlib.Path(sys.executable).parent)
+    inherited = [part for part in os.environ.get("PATH", "").split(os.pathsep) if part]
+    ordered = [interpreter_dir, *[part for part in inherited if part != interpreter_dir]]
+    # A child Python inherits the console code page when its stdout is a pipe, which turns the
+    # `—` these tools print into a replacement character before this process ever reads it.
+    return dict(os.environ, PATH=os.pathsep.join(ordered), PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+
+
 def run_code(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> tuple[str, int]:
     """One child process as `(text, exit code)`: stdout, then the stderr that explains a failure.
 
@@ -350,9 +366,7 @@ def run_code(argv: list[str], root: pathlib.Path, stdin_text: str | None = None)
     """
     if not argv:
         return "the shell this tool needs is not on PATH (pwsh/powershell)", 1
-    # A child Python inherits the console code page when its stdout is a pipe, which turns the
-    # `—` these tools print into a replacement character before this process ever reads it.
-    environment = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+    environment = child_environment()
     try:
         done = subprocess.run(
             argv,
