@@ -918,6 +918,25 @@ check("...and a count of the ones left in the note, so nothing reads as silently
 check("...never the dropped ones, so the record cannot ask for evidence it never supplied",
       not any("approach 0 fails" in row for row in recorded_keep), str(recorded_keep))
 
+# The cap counts bullets, not lines, and the cut lands on a bullet boundary. A bullet that wraps
+# onto continuation lines is ordinary in a note whose bullets explain *why*; slicing by line hands
+# back the tail of a bullet whose first line was cut away, which is a fragment no summary can carry
+# and a count that contradicts the section beside it. The wrapped bullet sits at the boundary here
+# (the fourth of twelve), so a line-based cut would keep its continuation and drop its `-` line.
+wrapped_ends = "".join(
+    f"- wrapped {index} fails - reason {index}\n"
+    + ("  the reason runs on\n  and on again\n  a third line\n" if index == 4 else "")
+    for index in range(12)
+)
+wrapped = repo("smol-wrapped", "# Handoff\n\n## Dead ends (do not retry)\n" + wrapped_ends)
+code, out = run(wrapped, arguments=("-SmolPrompt",))
+check("a wrapped bullet is carried whole, so the summary is never handed half of one",
+      code == 0 and "- wrapped 4 fails - reason 4" in out and "  a third line" in out, tail(out, 2000))
+check("...and the cap counts bullets, so the count line matches the bullets beneath it",
+      "Dead ends (8); newest 8 of 12, 4 older left in HANDOFF.md" in out, tail(out, 2000))
+check("...with the older bullets left in the note rather than sliced away",
+      "- wrapped 3 fails - reason 3" not in out, tail(out, 2000))
+
 
 # A second (or third) compaction in one long session must not re-summarise work the previous
 # summary already anchored - that is where an anchored summary drifts. `-Snapshot` records a

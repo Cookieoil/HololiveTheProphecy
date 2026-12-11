@@ -409,6 +409,30 @@ check("...and still fails when a handed-over dead end is dropped", passed is Fal
 check("an absent record leaves both probes on their fallback, so a summary from an older flow checks",
       verify_summary.read_keep_file(repo("keep-absent", {"notes.md": "x\n"})) is None)
 
+# The third state, and the one the fallback used to get wrong: a record with a header and no rows is a
+# prompt that handed over nothing - a clean tree with no decisions yet. Reading that as absent sends
+# the probes back to `git status`, which counts the files `-SmolPrompt` deliberately leaves out
+# (`HANDOFF.md`, `Docs/`, `*.uid`), so the summary is failed for evidence it was never shown. That is
+# the original defect in miniature, so it is pinned here rather than trusted.
+header_only = repo("keep-header-only", {
+    "reports/smol_keep.txt": "# Tools/session_context.ps1 -SmolPrompt - the evidence this prompt "
+                             "handed out\n",
+})
+check("a record that handed over nothing is an empty record, never an absent one",
+      verify_summary.read_keep_file(header_only) == ([], []),
+      str(verify_summary.read_keep_file(header_only)))
+check("...and a blank file is honestly absent, so the fallback still covers an older flow",
+      verify_summary.read_keep_file(repo("keep-blank", {"reports/smol_keep.txt": "\n \n"})) is None)
+
+passed, detail, _ = verify_summary.probe_artifact(["Docs/map/x.md"], "any summary", [])
+check("an empty record passes artifact without naming a path nobody was handed",
+      passed is True and "handed over no paths" in detail, detail)
+passed, detail, _ = verify_summary.probe_preservation(
+    repo("keep-empty-bullets", {"HANDOFF.md": NOTE}), "any summary", []
+)
+check("...and preservation likewise, instead of asking for a bullet the prompt never carried",
+      passed is True and "handed over no decisions" in detail, detail)
+
 # ------------------------------------------------------------------- the addendum (--patch)
 (WORK / "dropped.md").write_text(
     "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
@@ -443,7 +467,45 @@ check("...so the block only appears when there is something to patch in",
 code, out, _err = run_cli(patched, "--summary", str(WORK / "dropped.md"), "--json", "--patch")
 check("--json carries the addendum when asked", '"addendum"' in out and "Missing evidence addendum" in out, out)
 
-# ------------------------------------------------------------- the clipboard round trip
+# ------------------------------------------------- the record, end to end through `main()`
+# The producer is PowerShell and the consumer is Python, and the only thing holding them together is
+# the row format - so the wire is pinned here, not only in each half's own suite. The tree is dirtied
+# in both ways at once: a path the record handed over, and a `Docs/` file it never mentioned. The
+# summary names the first and passes, which is the defect this seam exists to remove.
+wired = repo("keep-wired", {
+    "HANDOFF.md": NOTE,
+    "Tools/fresh.py": "print('seed')\n",
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+    "reports/smol_keep.txt": "path\tTools/fresh.py\n",
+})
+for arguments in (["init", "-q"], ["add", "-A"],
+                  ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"]):
+    subprocess.run(["git", "-C", str(wired), *arguments], capture_output=True, check=False)
+(wired / "Tools" / "fresh.py").write_text("print('edited')\n", encoding="utf-8")
+(wired / "Docs").mkdir(exist_ok=True)
+(wired / "Docs" / "notes.md").write_text("generated\n", encoding="utf-8")
+(WORK / "wired.md").write_text(
+    "# Summary\n\n"
+    "## Session intent\n\n- keep the record honest - the checker judges what the prompt printed\n\n"
+    "## Next step\n\n- edit Tools/fresh.py line 1\n\n"
+    "## Decisions\n\n- a record, not a re-derivation - the prompt is the only one that knows\n\n"
+    "## Dead ends\n\n- demanding every path in git status - the prompt caps its list\n",
+    encoding="utf-8",
+)
+code, out, _err = run_cli(wired, "--summary", str(WORK / "wired.md"), "--no-record")
+check("main() judges the tree on the record: a dirty `Docs/` file nobody handed over is not a miss",
+      code == 0 and "KEPT" in out, out)
+check("...and the note's own bullets are not demanded when the record handed over none",
+      "the prompt handed over no decisions" in out, out)
+
+(wired / "reports" / "smol_keep.txt").write_text(
+    "path\tTools/fresh.py\npath\tDocs/notes.md\n", encoding="utf-8"
+)
+code, out, _err = run_cli(wired, "--summary", str(WORK / "wired.md"), "--no-record")
+check("...while a path the record *did* hand over still fails, so the seam is not a way to pass",
+      code == 1 and "Docs/notes.md" in out, out)
+
+
 # The clipboard is the one source a headless run cannot own, so the program is stubbed: the question
 # is whether the tool asks the right platform program, and whether a copy that never happened can
 # still read as a pass. Both answers are about control flow, not about this machine's clipboard.

@@ -1141,12 +1141,19 @@ if ($SmolPrompt) {
         if ($body.Count -eq 0) { continue }
         # The newest bullets are the ones this task can still retry; an older one stays on disk and
         # is already ranked by `Tools/session_lessons.py`, so asking a summary that cannot hold it
-        # buys a dropped bullet and a REDO instead of any preservation.
+        # buys a dropped bullet and a REDO instead of any preservation. The cap counts bullets and
+        # the cut lands on one: a bullet may wrap onto continuation lines, so slicing by line would
+        # hand back the tail of a bullet whose first line was cut away, and the count line would
+        # report a number the reader cannot square with the section it describes.
+        $starts = @()
+        for ($index = 0; $index -lt $body.Count; $index++) {
+            if ($body[$index] -match '^\s*-\s*\S') { $starts += $index }
+        }
         $note = ''
-        if ($body.Count -gt $smolCarryCap) {
-            $older = $body.Count - $smolCarryCap
-            $body = @($body | Select-Object -Last $smolCarryCap)
-            $note = '; newest ' + $smolCarryCap + ' of ' + ($smolCarryCap + $older) + ', ' + $older + ' older left in HANDOFF.md'
+        if ($starts.Count -gt $smolCarryCap) {
+            $older = $starts.Count - $smolCarryCap
+            $body = @($body[$starts[$older]..($body.Count - 1)])
+            $note = '; newest ' + $smolCarryCap + ' of ' + $starts.Count + ', ' + $older + ' older left in HANDOFF.md'
         }
         $carry[$name] = $body
         $carriedLines += $body.Count

@@ -299,6 +299,23 @@ def read_changed(root: pathlib.Path) -> list[str] | None:
     ]
 
 
+def parse_bullet(section: str, line: str) -> dict[str, str] | None:
+    """One `- text` line as a `{"section", "key"}` entry, or None when it is not evidence.
+
+    The note and the keep record hold the same bullet in different wrappers, so the rule for what
+    counts is written once here: an unfilled template line (`- <choice> - <why>`) is a question the
+    note still owes an answer to, not evidence a summary has to carry, and the key is the part
+    before the separator.
+    """
+    bullet = BULLET.match(line)
+    if bullet is None:
+        return None
+    text = bullet.group("text").strip()
+    if "<" in text:
+        return None
+    return {"section": section, "key": text.split(" - ")[0].strip()}
+
+
 def read_handoff_sections(root: pathlib.Path) -> list[dict[str, str]]:
     """Every filled bullet under the note's **Decisions** and **Dead ends**, with its section."""
     path = root / HANDOFF
@@ -314,15 +331,9 @@ def read_handoff_sections(root: pathlib.Path) -> list[dict[str, str]]:
             continue
         if not section:
             continue
-        bullet = BULLET.match(line)
-        if bullet is None:
-            continue
-        text = bullet.group("text").strip()
-        # An unfilled template line (`- <choice you made> - <why>`) is a question the note still
-        # owes an answer to, not evidence a summary has to carry.
-        if "<" in text:
-            continue
-        entries.append({"section": section, "key": text.split(" - ")[0].strip()})
+        entry = parse_bullet(section, line)
+        if entry is not None:
+            entries.append(entry)
     return entries
 
 
@@ -331,8 +342,13 @@ def read_keep_file(root: pathlib.Path) -> tuple[list[str], list[dict[str, str]]]
 
     Rows are `path<TAB><repo path>` and `bullet<TAB><section><TAB>- <the note's own bullet line>`,
     so the section/key split stays the one `read_handoff_sections` applies - one rule, two sources.
-    A missing, unreadable or empty file is honestly "no record": the probes then fall back to the
-    note and `git status`, which is the behaviour a summary from an older flow still gets.
+
+    Three states, and the difference between the last two is the whole point: **no file** (or one
+    with nothing in it) is honestly "no record", and both probes fall back to `git status` and the
+    note, which is what a summary from an older flow still gets. A file *with* a header is a record
+    that handed over nothing - a clean tree with no decisions yet - and it must read as `([], [])`,
+    never as absent, or the fallback demands the `Docs/` and `HANDOFF.md` paths the prompt
+    deliberately left out.
     """
     path = root / KEEP
     if not path.is_file():
@@ -341,25 +357,26 @@ def read_keep_file(root: pathlib.Path) -> tuple[list[str], list[dict[str, str]]]
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return None
+    # A blank file is indistinguishable from one that was never written, so it is no record. Any
+    # content at all - even the header alone - is this prompt saying what it printed.
+    if not any(line.strip() for line in lines):
+        return None
     paths: list[str] = []
     bullets: list[dict[str, str]] = []
     for line in lines:
-        fields = line.split("\t")
+        # One split only: a bullet is free text and may itself contain a tab.
+        fields = line.split("\t", 2)
         if len(fields) >= 2 and fields[0] == "path" and fields[1].strip():
             paths.append(fields[1].strip().replace("\\", "/"))
             continue
         if len(fields) < 3 or fields[0] != "bullet":
             continue
         section = fields[1].strip()
-        bullet = BULLET.match(fields[2])
-        if section not in PRESERVED or bullet is None:
+        if section not in PRESERVED:
             continue
-        text = bullet.group("text").strip()
-        if "<" in text:
-            continue
-        bullets.append({"section": section, "key": text.split(" - ")[0].strip()})
-    if not paths and not bullets:
-        return None
+        entry = parse_bullet(section, fields[2])
+        if entry is not None:
+            bullets.append(entry)
     return (paths, bullets)
 
 
@@ -453,7 +470,15 @@ def probe_artifact(
     """
     required = changed if handed is None else handed
     if not required:
-        return (True, "the working tree is clean, nothing to keep", [])
+        # The two reasons for an empty list are different news, so they read differently: a clean
+        # tree has nothing to keep, while a record that named no path is the prompt saying the
+        # summary was shown no file - which is passed, not excused.
+        detail = (
+            "the working tree is clean, nothing to keep"
+            if handed is None
+            else "the prompt handed over no paths, nothing to keep"
+        )
+        return (True, detail, [])
     names = [pathlib.PurePosixPath(path).name for path in required]
     text = summary.replace("\\", "/")
     missing = [
@@ -484,7 +509,12 @@ def probe_preservation(
     """
     recorded = read_handoff_sections(root) if handed is None else handed
     if not recorded:
-        return (True, "HANDOFF.md records no decisions or dead ends to carry", [])
+        detail = (
+            "HANDOFF.md records no decisions or dead ends to carry"
+            if handed is None
+            else "the prompt handed over no decisions or dead ends to carry"
+        )
+        return (True, detail, [])
     text = " " + " ".join(WORD.findall(summary.lower())) + " "
     missing = [
         entry
