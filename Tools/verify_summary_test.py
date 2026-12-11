@@ -966,6 +966,39 @@ code, _out, err = run_cli(from_transcript, "--summary", "-", "--task-dir", str(t
 check("--task-dir without --latest-transcript is refused, so the source is never ambiguous",
       code == 2 and "--task-dir" in err, err)
 
+# The provenance of an absence is the repair: a caller who named a task directory must be told that
+# directory holds nothing, not the session index it was never pointed at.
+no_conversation = WORK / "task-no-conversation"
+no_conversation.mkdir(parents=True, exist_ok=True)
+(no_conversation / "settings.json").write_text("{}", encoding="utf-8")
+code, _out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(no_conversation))
+check("a named task dir with no conversation is blamed by name, not by the session index",
+      code == 2 and "task-no-conversation" in err and "session-search.db" not in err, err)
+check("...and the absence still says nothing was deleted, so the repair is the right one",
+      "nothing was deleted" in err, err)
+
+index_elsewhere = WORK / "elsewhere.db"
+if index_elsewhere.exists():
+    index_elsewhere.unlink()
+other_index = sqlite3.connect(index_elsewhere)
+other_index.execute(
+    "create table session_search (session_id text, document_id text, ordinal text, role text, "
+    "started_at text, workspace_root text, title text, content text)"
+)
+other_index.execute(
+    "insert into session_search values (?, ?, ?, ?, ?, ?, ?, ?)",
+    ("s7", "doc-0", "0", "assistant", "2026-12-10T10:00:00Z", str(WORK / "another-tree"), "", SUMMARY_ROW),
+)
+other_index.commit()
+other_index.close()
+os.environ[verify_summary.transcript_search.ENV_SESSION_DB] = str(index_elsewhere)
+try:
+    code, _out, err = run_cli(from_transcript, "--latest-transcript")
+finally:
+    os.environ.pop(verify_summary.transcript_search.ENV_SESSION_DB, None)
+check("an index that holds no session for this checkout is reported as that, not as no history",
+      code == 2 and "the session index" in err and "holds no session" in err, err)
+
 # The other store: a client build that keeps its history in SQLite writes no JSON transcript at all,
 # so a file-only reader answers "no history" over a checkout whose whole conversation is indexed.
 index_path = WORK / "session-search.db"

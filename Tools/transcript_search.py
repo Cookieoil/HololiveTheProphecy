@@ -81,8 +81,14 @@ ENV_SESSION_DB = "CLINE_SESSION_DB"
 CLIENT_DATA_DIR = (".cline", "data", "db")
 SESSION_DB_NAME = "session-search.db"
 SESSION_TABLE = "session_search"
-# One session's rows, capped: an index entry is one message, and a long task has thousands. The
-# newest session is what a resume needs, and the caller reads newest-first anyway.
+# The row an indexed session carries beside its messages: exactly one, at `ordinal` -1, whose content
+# repeats the opening prompt. Counting it as a message double-counts that prompt and labels a hit
+# `m-1 session`, so the conversation is read without it.
+SESSION_METADATA_ROLE = "session"
+# One session's messages, capped: an index entry is one message and a long task has thousands. The cap
+# has to keep the *newest* rows - a summary made moments ago, and the error that prompted this
+# recovery, are at the end of the conversation - because an oldest-first cap answers a resume with the
+# start of the session and silently drops the half it needs.
 MAX_DB_ROWS = 4000
 
 
@@ -135,9 +141,22 @@ def index_key(checkout: pathlib.Path) -> str:
 
     The column holds the editor's own spelling of the folder, so one repository lands there as both
     `c:\\GodotProjects\\X` and `C:/GodotProjects/X`. Comparing the normalised forms is what keeps a
-    session indexed under the other spelling from reading as no history.
+    session indexed under the other spelling from reading as no history. A trailing separator is
+    dropped from both sides of the comparison, because a client that writes one would otherwise read
+    as a different folder.
     """
-    return checkout.resolve().as_posix().lower()
+    return checkout.resolve().as_posix().lower().rstrip("/")
+
+
+def session_db_uri(path: pathlib.Path) -> str:
+    """`path` as a read-only SQLite URI, percent-encoded, so a `#`, `?` or `%` in it still opens.
+
+    `file:{path}?mode=ro` is not a URI when the path is pasted in unescaped: SQLite takes the query
+    from the first `?` and a `#` ends the filename, so a checkout under either character - or a
+    `CLINE_SESSION_DB` pointed at one - opened a different file and answered "no readable index".
+    `Path.as_uri` percent-encodes the path and spells a Windows drive the way SQLite expects.
+    """
+    return f"{path.resolve().as_uri()}?mode=ro"
 
 
 def history_rows(checkout: pathlib.Path | None) -> list[tuple[str, str]] | None:
@@ -153,6 +172,10 @@ def history_rows(checkout: pathlib.Path | None) -> list[tuple[str, str]] | None:
 
     Labels are `<session>/m<ordinal> <role>`: the session id is part of the provenance because the
     index is written while a session runs, so an answer here can still be the previous session's.
+
+    The session's own metadata row (`role` = `SESSION_METADATA_ROLE`) is not a message and is left
+    out, and the `MAX_DB_ROWS` cap is applied newest-first so a session past the cap keeps its end
+    rather than its opening.
     """
     if checkout is None:
         return None
@@ -160,22 +183,23 @@ def history_rows(checkout: pathlib.Path | None) -> list[tuple[str, str]] | None:
     if not path.is_file():
         return None
     try:
-        connection = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+        connection = sqlite3.connect(session_db_uri(path), uri=True)
     except sqlite3.Error:
         return None
     try:
         newest = connection.execute(
             f"select session_id from {SESSION_TABLE} "
-            "where lower(replace(workspace_root, char(92), '/')) = ? "
+            "where rtrim(lower(replace(workspace_root, char(92), '/')), '/') = ? "
             "group by session_id order by max(started_at) desc limit 1",
             (index_key(checkout),),
         ).fetchone()
         if newest is None:
             return []
         rows = connection.execute(
-            f"select ordinal, role, content from {SESSION_TABLE} where session_id = ? "
-            "order by cast(ordinal as integer) limit ?",
-            (newest[0], MAX_DB_ROWS),
+            f"select ordinal, role, content from {SESSION_TABLE} "
+            "where session_id = ? and role <> ? "
+            "order by cast(ordinal as integer) desc limit ?",
+            (newest[0], SESSION_METADATA_ROLE, MAX_DB_ROWS),
         ).fetchall()
     except sqlite3.Error:
         # A lock, a truncated file or a schema that is not this table: none of those is an index
@@ -189,7 +213,7 @@ def history_rows(checkout: pathlib.Path | None) -> list[tuple[str, str]] | None:
     session = str(newest[0])
     return [
         (f"{session}/m{str(ordinal).strip()} {str(role).strip()}", str(content or ""))
-        for ordinal, role, content in rows
+        for ordinal, role, content in reversed(rows)
     ]
 
 
@@ -334,7 +358,13 @@ def choose_transcript(
 
 
 def locate(root: pathlib.Path | None, checkout: pathlib.Path | None) -> str:
-    """One line naming the transcript a session would search, or why there is none."""
+    """One line naming the conversation a session would search, or why there is none.
+
+    Both stores are named in the same order `resolve` reads them, so `--locate`, a search and
+    `verify_summary --latest-transcript` cannot disagree about where history lives. The index is
+    consulted only for the default path: a named task directory is the caller's own claim about where
+    the session is, and the index is keyed by workspace rather than by directory.
+    """
     chosen = choose_transcript(root, checkout)
     if chosen is not None:
         path, rows = chosen
@@ -346,6 +376,13 @@ def locate(root: pathlib.Path | None, checkout: pathlib.Path | None) -> str:
     # and saying "no history" over a directory that visibly holds a task is a false statement.
     if root is not None:
         return f"no transcript: {root} holds no readable conversation file - nothing was deleted here"
+    index_path = session_db().as_posix()
+    indexed = history_rows(checkout) if checkout is not None else None
+    if indexed:
+        return f"transcript: {index_path} ({len(indexed)} message(s))"
+    # A task directory that holds a conversation for another workspace is the most actionable
+    # absence: it is visible on disk and `--task-dir` reaches it, so it is reported before the index's
+    # own (true but less useful) "this checkout is not indexed".
     tasks = task_directories(None)[:SCAN_TASKS]
     if tasks and checkout is not None:
         return (
@@ -353,14 +390,21 @@ def locate(root: pathlib.Path | None, checkout: pathlib.Path | None) -> str:
             "so none belongs to this checkout - pass --task-dir <task> to search one anyway, or "
             "--list to see them"
         )
+    if indexed == []:
+        # The index is readable and this checkout is simply not in it, which is a different fact from
+        # an index that could not be read - and the only one of the two that naming a task dir fixes.
+        return (
+            f"no transcript: the session index {index_path} holds no session for {checkout} - "
+            "nothing was deleted here, so there is nothing to recover"
+        )
     # Every directory that exists, so a client keeping its history somewhere unusual is named rather
     # than hidden behind the platform default; with none on disk, the default that this platform
     # would use is the one path worth naming.
     existing = [path for path in candidate_roots() if path.is_dir()]
     candidates = ", ".join(str(path) for path in (existing or candidate_roots()[:1]))
     return (
-        f"no transcript: this client persists no task history under {candidates} - "
-        "nothing was deleted, so there is nothing to recover"
+        f"no transcript: this client persists no task history under {candidates} and no readable "
+        f"session index at {index_path} - nothing was deleted, so there is nothing to recover"
     )
 
 

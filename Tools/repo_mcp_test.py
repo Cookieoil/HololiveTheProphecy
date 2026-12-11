@@ -640,8 +640,11 @@ check("...and a transcript source still ends with the post-/smol card, like the 
       repo_mcp.REANCHOR_HINT in completed.stdout, completed.stdout)
 
 completed = execute(["--root", str(transcript_root), "--call", "repo_verify_summary", "{}"])
+# The phrase is the check's own, not one absence's wording: this assertion has to hold on a machine
+# whose client keeps a session index (the index holds no session for a scratch tree) and on CI, where
+# that client is not installed at all and the store simply is not there.
 check("no summary and no transcript is an honest failure, not a silent pass",
-      completed.returncode == 1 and "holds no conversation" in completed.stdout,
+      completed.returncode == 1 and "no summary to read" in completed.stdout,
       completed.stdout + completed.stderr)
 
 # A SKIP is a tool this machine lacks, not a red gate: it is reported under its own heading, so

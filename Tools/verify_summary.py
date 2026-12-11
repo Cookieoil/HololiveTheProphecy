@@ -893,25 +893,14 @@ def main(argv: list[str]) -> int:
     summary = ""
     source = ""
     if arguments.latest_transcript:
-        # Two stores, because a client build may write either: JSON history beside the task, or the
-        # full-text index a newer build keeps instead. The files win when they exist - they are the
-        # model's own view - and the index is the second chance rather than a second tool.
-        chosen = transcript_search.choose_transcript(task, checkout)
-        if chosen is not None:
-            where, rows = chosen[0].as_posix(), chosen[1]
-            index_note = ""
-        else:
-            rows = transcript_search.history_rows(checkout)
-            where = transcript_search.session_db().as_posix()
-            index_note = (
-                ""
-                if checkout is not None
-                else " (a named task directory is not looked up in the session index)"
-            )
+        # One store order, shared with the post-compaction grep: JSON history beside the task first,
+        # the full-text session index a build that writes no JSON keeps instead. `resolve` owns that
+        # order - the files are the model's own view, and the index is the second chance rather than a
+        # second tool - and `locate` turns each absence into the one sentence that names its repair.
+        where, rows = transcript_search.resolve(task, checkout)
         if not rows:
             print(
-                f"verify_summary.py: no summary to read: {where} holds no conversation for this "
-                f"checkout{index_note}.",
+                f"verify_summary.py: no summary to read - {transcript_search.locate(task, checkout)}",
                 file=sys.stderr,
             )
             print(

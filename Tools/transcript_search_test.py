@@ -275,8 +275,12 @@ check("an unreadable transcript is skipped instead of read as a match",
 # checkout whose whole conversation is on disk. The three answers are pinned apart - no index, an
 # index with no session for this checkout, and the conversation - because only the middle one is
 # worth retrying.
-def index_db(name: str, rows: list[tuple[str, str, str, str, str]]) -> Path:
-    """A scratch `session-search.db`: `(session_id, workspace_root, role, content, started_at)` rows."""
+def index_db(name: str, rows: list[tuple[str, str, str, str, str, str]]) -> Path:
+    """A scratch `session-search.db`: `(session_id, ordinal, workspace_root, role, content, started)`.
+
+    Ordinals are explicit rather than a row counter, because the two shapes that matter are what the
+    client actually writes: `-1` for the session's own metadata row, then 0 upward for its messages.
+    """
     path = WORK / "db" / f"{name}.db"
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
@@ -286,10 +290,10 @@ def index_db(name: str, rows: list[tuple[str, str, str, str, str]]) -> Path:
         "create table session_search (session_id text, document_id text, ordinal text, role text, "
         "started_at text, workspace_root text, title text, content text)"
     )
-    for position, (session, workspace, role, content, started) in enumerate(rows):
+    for position, (session, ordinal, workspace, role, content, started) in enumerate(rows):
         connection.execute(
             "insert into session_search values (?, ?, ?, ?, ?, ?, ?, ?)",
-            (session, f"doc-{position}", str(position), role, started, workspace, "", content),
+            (session, f"doc-{position}", ordinal, role, started, workspace, "", content),
         )
     connection.commit()
     connection.close()
@@ -301,10 +305,13 @@ INDEXED_CHECKOUT.mkdir(parents=True, exist_ok=True)
 # The editor's own spelling, not the test's: the point is that both normalise to one checkout.
 SPELLING = str(INDEXED_CHECKOUT.resolve()).replace("/", "\\")
 db_path = index_db("with-session", [
-    ("s1", SPELLING, "user", "the older question", "2026-12-10T09:00:00Z"),
-    ("s2", SPELLING, "user", "Summarise this session as a note", "2026-12-10T10:00:00Z"),
-    ("s2", SPELLING, "assistant", "the newer answer from the index", "2026-12-10T10:00:00Z"),
-    ("s3", SPELLING.replace("\\", "/"), "assistant", "a newer session under the other spelling",
+    # The row an indexed session writes beside its messages, at ordinal -1: its content repeats the
+    # opening prompt, so counting it as a message double-counts that prompt in every search.
+    ("s1", "-1", SPELLING, transcript_search.SESSION_METADATA_ROLE, "the older question", "2026-12-10T09:00:00Z"),
+    ("s1", "0", SPELLING, "user", "the older question", "2026-12-10T09:00:00Z"),
+    ("s2", "0", SPELLING, "user", "Summarise this session as a note", "2026-12-10T10:00:00Z"),
+    ("s2", "1", SPELLING, "assistant", "the newer answer from the index", "2026-12-10T10:00:00Z"),
+    ("s3", "0", SPELLING.replace("\\", "/"), "assistant", "a newer session under the other spelling",
      "2026-12-10T11:00:00Z"),
 ])
 os.environ[transcript_search.ENV_SESSION_DB] = str(db_path)
@@ -315,12 +322,60 @@ try:
     check("...and it is the newest session, whatever spelling the editor wrote the folder in",
           rows is not None and rows[0][1] == "a newer session under the other spelling", str(rows))
     check("...labelled with the client's own ordinal and role, so a hit can say where it came from",
-          rows is not None and rows[0][0] == "s3/m3 assistant", str(rows))
+          rows is not None and rows[0][0] == "s3/m0 assistant", str(rows))
     check("...and the label carries the session id, so a verdict names the session it actually read",
           rows is not None and rows[0][0].startswith("s3/"), str(rows))
 
+    metadata = index_db("metadata-only", [
+        ("s8", "-1", SPELLING, transcript_search.SESSION_METADATA_ROLE, "the opening prompt", "2026-12-10T15:00:00Z"),
+        ("s8", "0", SPELLING, "assistant", "the one real message", "2026-12-10T15:00:00Z"),
+    ])
+    os.environ[transcript_search.ENV_SESSION_DB] = str(metadata)
+    rows = transcript_search.history_rows(INDEXED_CHECKOUT)
+    check("the session's own metadata row is not read as a message, so its prompt is counted once",
+          rows is not None and [row[0] for row in rows] == ["s8/m0 assistant"], str(rows))
+
+    os.environ[transcript_search.ENV_SESSION_DB] = str(index_db("trailing", [
+        ("s5", "0", SPELLING + "\\", "assistant", "indexed with a trailing separator",
+         "2026-12-10T13:00:00Z"),
+    ]))
+    trailing = transcript_search.history_rows(INDEXED_CHECKOUT)
+    check("a workspace_root written with a trailing separator is still this checkout",
+          trailing is not None and len(trailing) == 1, str(trailing))
+
+    # The cap is a tail cap: a session longer than it keeps the end, where the summary just written
+    # and the error being recovered both live. An oldest-first cap resumes on the opening instead.
+    os.environ[transcript_search.ENV_SESSION_DB] = str(index_db("long-session", [
+        ("s4", str(position), SPELLING, "user" if position % 2 == 0 else "assistant",
+         f"message {position}", "2026-12-10T12:00:00Z")
+        for position in range(6)
+    ]))
+    original_row_cap = transcript_search.MAX_DB_ROWS
+    transcript_search.MAX_DB_ROWS = 3
+    try:
+        capped = transcript_search.history_rows(INDEXED_CHECKOUT)
+    finally:
+        transcript_search.MAX_DB_ROWS = original_row_cap
+    check("a session past the row cap keeps its newest messages, in chronological order",
+          capped is not None
+          and [row[0] for row in capped] == ["s4/m3 assistant", "s4/m4 user", "s4/m5 assistant"],
+          str(capped))
+
+    # A `#` in the path is not decoration: pasted into a `file:` URI unescaped it ends the filename, so
+    # the reader opened a different file and answered "no readable index" over a full one.
+    hashed = WORK / "hash#dir" / "session-search.db"
+    hashed.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(index_db("plain", [
+        ("s6", "0", SPELLING, "assistant", "reachable through a hash in the path", "2026-12-10T14:00:00Z"),
+    ]), hashed)
+    os.environ[transcript_search.ENV_SESSION_DB] = str(hashed)
+    through_hash = transcript_search.history_rows(INDEXED_CHECKOUT)
+    check("an index path holding a `#` is opened, not mis-parsed into a different file",
+          through_hash is not None and through_hash[0][1] == "reachable through a hash in the path",
+          str(through_hash))
+
     os.environ[transcript_search.ENV_SESSION_DB] = str(index_db("other-workspace", [
-        ("s9", str(WORK / "somewhere-else"), "assistant", "not this checkout", "2026-12-10T11:00:00Z"),
+        ("s9", "0", str(WORK / "somewhere-else"), "assistant", "not this checkout", "2026-12-10T11:00:00Z"),
     ]))
     check("an index holding no session for this checkout answers `[]`, not another workspace's text",
           transcript_search.history_rows(INDEXED_CHECKOUT) == [], "expected []")
@@ -338,6 +393,44 @@ finally:
 
 check("a named task directory is never looked up in the index, because the caller said where to look",
       transcript_search.history_rows(None) is None, "expected None")
+
+# ---------------------------------------------------------------- the index as the command's source
+# The answers above are the library's; these are the tool's, because a caller types the command and
+# reads one line - and `--locate` naming the index is how a session learns where its history is when
+# the client writes no JSON transcript at all.
+CLI_HISTORY = WORK / "cli-empty-history"
+CLI_HISTORY.mkdir(parents=True, exist_ok=True)
+previous_task_dir = os.environ.get(transcript_search.ENV_TASK_DIR)
+os.environ[transcript_search.ENV_TASK_DIR] = str(CLI_HISTORY)
+CLI_INDEX = index_db("cli", [
+    ("c1", "0", SPELLING, "user", "the question about the unique constraint", "2026-12-10T12:00:00Z"),
+    ("c1", "1", SPELLING, "assistant", "ERROR: duplicate key violates unique constraint",
+     "2026-12-10T12:00:00Z"),
+])
+os.environ[transcript_search.ENV_SESSION_DB] = str(CLI_INDEX)
+try:
+    code, out, _err = run_cli("--locate", "--root", str(INDEXED_CHECKOUT))
+    check("--locate names the session index when the client writes no JSON transcript",
+          code == 0 and out.startswith("transcript: ") and CLI_INDEX.as_posix() in out
+          and "2 message(s)" in out, out)
+
+    code, out, _err = run_cli("unique constraint", "--root", str(INDEXED_CHECKOUT))
+    check("a search reads the client's session index when there is no JSON transcript",
+          code == 0 and "c1/m1 assistant" in out and "2 match(es)" in out, out)
+
+    os.environ[transcript_search.ENV_SESSION_DB] = str(index_db("cli-other", [
+        ("c9", "0", str(WORK / "someone-else"), "assistant", "another checkout's work",
+         "2026-12-10T12:00:00Z"),
+    ]))
+    code, out, _err = run_cli("anything", "--root", str(INDEXED_CHECKOUT))
+    check("an index with no session for this checkout says so, naming the file and the repair",
+          code == 0 and "the session index" in out and "holds no session" in out, out)
+finally:
+    os.environ.pop(transcript_search.ENV_SESSION_DB, None)
+    if previous_task_dir is None:
+        os.environ.pop(transcript_search.ENV_TASK_DIR, None)
+    else:
+        os.environ[transcript_search.ENV_TASK_DIR] = previous_task_dir
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
