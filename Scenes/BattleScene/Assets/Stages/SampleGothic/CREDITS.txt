@@ -1,0 +1,36 @@
+Sample battle stage — art attribution
+=====================================
+
+The planes in this folder are a sample backdrop for `Scenes/BattleScene/BattleStage.gd`
+(the `battle_parallax_stage` feature). They are placeholders shipped so the multi-plane
+parallax and the zoom cuts have something real to move; a final arena replaces them by
+authoring a new `Core/Stage/StageTheme.gd` resource and pointing `BattleStage` at it, with
+no code change.
+
+Pack: Gothicvania Town
+Author: Luis Zuno (@ansimuz) — https://www.patreon.com/ansimuz
+Source: https://opengameart.org/content/gothicvania-town
+License: CC0 1.0 (public domain). Credit is not required; it is given here anyway, and the
+notice below is the author's own.
+
+  Artwork created by Luis Zuno @ansimuz
+  License for Everyone. Public domain and free to use on whatever you want, personal or
+  commercial. Credit is not required but appreciated.
+
+Files taken from the pack and what each one is used for:
+
+  `sky.png`              — pack `PNG/environment/layers/background.png`. The far plane:
+                           dusk clouds and the mountain range, opaque, so it also supplies
+                           the flat floor colour below the town line.
+  `town-silhouette.png`  — pack `PNG/environment/layers/middleground.png`. The mid plane:
+                           the gothic town skyline, whose opaque lower band is placed on the
+                           line the unit row stands on.
+  `near-houses.png`      — pack `PNG/environment/props/houses.png`. The near plane: three
+                           townhouses, baseline-aligned, tiled horizontally behind the board.
+  `foreground-lamp.png`  — pack `PNG/environment/props-sliced/street-lamp.png`. Foreground
+                           framing at each edge of the screen.
+  `foreground-barrel.png`— pack `PNG/environment/props-sliced/barrel.png`. Foreground
+                           dressing inside the left lamp.
+
+Nothing else from the pack is used here. The pack also carries sprites, tilesets and PSD
+sources under the same CC0 terms.

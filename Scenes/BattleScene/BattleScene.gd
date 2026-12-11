@@ -101,6 +101,8 @@ var general_options: GeneralOptionBinding = GeneralOptionBinding.new()
 ## The pause menu the top bar's Settings icon and the Escape key raise: Resume, Settings,
 ## Give Up and Save and Quit. Built in code and mounted on its own layer (24).
 var pause_menu: PauseMenuBinding = PauseMenuBinding.new()
+## The multi-plane backdrop and its camera (Core/Stage/), one call per moment it answers.
+var stage_binding: StageBinding = StageBinding.new()
 ## The options window, built in code and mounted on its own layer (25): above the
 ## HUD and the debug palette, below the result cutscene and the consent gate.
 var settings_popup: SettingsPopup
@@ -163,6 +165,7 @@ func _ready() -> void:
 	battle_overlay.setup(game_manager, icon_catalog, tooltip_icon_catalog)
 	battle_overlay.ally_ultimate_requested.connect(_on_ally_ultimate_requested)
 	pause_menu.setup(self)
+	stage_binding.setup(self)
 
 	var db: GameDatabase = DataLoader.db()
 	var ally_ids: Array = db.config.get("allies", ["striker", "healer", "buff"])
@@ -218,6 +221,7 @@ func show_battle_result(victory: bool) -> void:
 	end_turn_button.disabled = true
 	convert_button.disabled = true
 	battle_overlay.set_player_turn_interactive(false)
+	stage_binding.settle_now()
 	if debug_menu != null and debug_menu.is_open():
 		debug_menu.close_menu()
 		_sync_debug_toggle()
@@ -236,11 +240,13 @@ func play_unit_skill(unit: Unit, skill_index: int, rank: int = 0, lead: float = 
 	if unit_ui == null:
 		push_warning("BattleScene.play_unit_skill(): no UnitUI found for %s" % unit)
 		return
+	stage_binding.focus_unit(unit_ui)
 	await unit_ui.play_skill_animation(skill_index, rank, lead)
 
 func play_unit_ultimate(unit: Unit) -> void:
 	var uui := _get_unit_ui(unit)  # existing Unit -> UnitUI lookup
 	if uui != null:
+		stage_binding.focus_ultimate(uui)
 		await uui.play_ultimate_animation()
 
 func show_message(msg: String) -> void:
@@ -262,6 +268,7 @@ func show_game_state(state: GameState) -> void:
 	_sync_unit_row(allies_container, state.allies, true)
 	_sync_overlay_units()   # refresh A1/A2/A3 & E1/E2/E3 rails
 	_refresh_debug_menu(state)
+	stage_binding.apply_flag(state)
 
 
 func show_hand_and_resources(state: GameState) -> void:
@@ -337,6 +344,7 @@ func _apply_intent_to(u_ui: UnitUI) -> void:
 func get_player_action(state: GameState) -> Dictionary:
 	end_turn_button.disabled = false
 	convert_button.disabled = false
+	stage_binding.settle_now()
 
 	battle_overlay.set_player_turn_interactive(true)
 	# Debug tools unlock here and nowhere else: this is the one moment the turn
