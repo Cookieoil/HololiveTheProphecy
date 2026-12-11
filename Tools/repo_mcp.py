@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as twenty bounded calls.
+"""A local MCP server that hands a session this repository's own tools as bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
@@ -407,12 +407,23 @@ def required_text(arguments: dict[str, object], key: str) -> str:
     return value.strip()
 
 
-def optional_limit(arguments: dict[str, object], default: int) -> str:
-    """A `--limit` value, clamped so one argument cannot ask for the whole tree."""
-    value = arguments.get("limit", default)
+def optional_limit(
+    arguments: dict[str, object],
+    default: int,
+    key: str = "limit",
+    maximum: int = 200,
+) -> str:
+    """A numeric cap argument, clamped so one call cannot ask for the whole tree.
+
+    `key` because not every tool spells its cap `limit`: `repo_eval_workflow` takes `commits`,
+    and reading the wrong key answers the default instead of failing - a `{"commits": 400}` call
+    that silently replays 15 commits reads as a working tool with a smaller answer, which is the
+    one shape a caller has no way to notice.
+    """
+    value = arguments.get(key, default)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ToolError("`limit` must be a number")
-    return str(min(max(int(value), 1), 200))
+        raise ToolError(f"`{key}` must be a number")
+    return str(min(max(int(value), 1), maximum))
 
 
 def string_list(arguments: dict[str, object], key: str) -> list[str]:
@@ -1014,20 +1025,36 @@ def handle_task_progress(arguments: dict[str, object], root: pathlib.Path) -> tu
 
 
 def handle_verify_summary(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`verify_summary.py`: the five compaction probes run against a summary handed in as text.
+    """`verify_summary.py`: the five compaction probes, against a summary handed in or on disk.
 
-    The clipboard round trip exists for a human; a client already holds the summary as a string, so
-    the text goes in on stdin (`--summary -`) and the check runs without either side copying a file.
+    Two sources, chosen by who is holding the summary. A caller that already has it as a string - a
+    subagent, a script, a client that kept its own copy - passes it on stdin (`--summary -`); a
+    single session does not, because `/smol` writes its answer into the conversation and nowhere
+    else. That is what the clipboard round trip existed for, and the check it feeds is the one most
+    often skipped: it is run closest to the window limit, which is exactly the turn with no attention
+    left for a copy-paste. So the default reads the answer back out of the client's own task
+    transcript instead, and `task_dir` names one when the newest is not the session's.
 
     A KEPT verdict ends with the next call as well as a REDO does: the summary passing means the
     session resumes, and the card that resumes it is one tool name away - so the success path names
     it instead of leaving the turn to reconstruct the re-anchor out of the workflow prose.
     """
-    summary = required_text(arguments, "summary")
-    argv = python_tool("verify_summary", "--summary", "-", "--root", str(root))
+    summary = arguments.get("summary")
+    task_dir = arguments.get("task_dir")
+    argv = python_tool("verify_summary", "--root", str(root))
+    # An empty stdin, not an inherited one: the child must never be left reading the server's own
+    # JSON-RPC pipe, which is what `input=None` would do when it did decide to read a line.
+    stdin_text = ""
+    if isinstance(summary, str) and summary.strip():
+        argv += ["--summary", "-"]
+        stdin_text = summary
+    else:
+        argv.append("--latest-transcript")
+        if isinstance(task_dir, str) and task_dir.strip():
+            argv += ["--task-dir", task_dir]
     if arguments.get("patch") is True:
         argv.append("--patch")
-    text, failed = run(argv, root, stdin_text=summary)
+    text, failed = run(argv, root, stdin_text=stdin_text)
     if not failed:
         text = f"{text}\n{REANCHOR_HINT}"
     return text, failed
@@ -1123,6 +1150,20 @@ def handle_retro_stats(arguments: dict[str, object], root: pathlib.Path) -> tupl
         probes,
     ]
     return "\n".join(blocks), gates_failed and probes_failed
+
+
+def handle_eval_workflow(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`eval_workflow.py` in one block: is the *workflow* healthy, scored against its own evidence.
+
+    Four checks - the suite picker's silent-empty direction, the compaction probes, the steering
+    budget, and gate flakiness over the recent window - so a regression in the harness is a
+    verdict instead of a hunch. Read-only, and it never judges a stale record against HEAD.
+    """
+    commits = optional_limit(arguments, 15, key="commits", maximum=500)
+    argv = python_tool("eval_workflow", "--root", str(root), "--commits", commits)
+    if arguments.get("json"):
+        argv.append("--json")
+    return run(argv, root)
 
 
 def capture_logs(root: pathlib.Path) -> list[pathlib.Path]:
@@ -1705,18 +1746,27 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_verify_summary": {
         "description": (
             "Judge a compaction summary against the gate ledger, the tree and HANDOFF.md: the five "
-            "probes answered KEPT or REDO, naming each missing path, gate or dropped bullet."
+            "probes answered KEPT or REDO, naming each missing path, gate or dropped bullet. With "
+            "no `summary`, the text is read out of the client's own task transcript, so the check "
+            "needs no clipboard copy."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "summary": {"type": "string", "description": "The summary text /smol produced."},
+                "summary": {
+                    "type": "string",
+                    "description": "The summary text /smol produced; omit to read it from the transcript.",
+                },
+                "task_dir": {
+                    "type": "string",
+                    "description": "One client task directory to read the summary from, when the newest is not this session.",
+                },
                 "patch": {
                     "type": "boolean",
                     "description": "Print the missing lines as one addendum block to paste into the summary.",
                 },
             },
-            "required": ["summary"],
+            "required": [],
             "additionalProperties": False,
         },
         "annotations": annotations("Verify a compaction summary", read_only=False, idempotent=False),
@@ -1801,6 +1851,24 @@ TOOLS: dict[str, dict[str, object]] = {
         "annotations": annotations("Retro stats", read_only=True),
         "recovery": "run a sweep (`Tools/preflight.ps1`) and check one summary (`repo_verify_summary`) to build the history",
         "handler": handle_retro_stats,
+    },
+    "repo_eval_workflow": {
+        "description": (
+            "Score the AI workflow itself: the suite picker's silent-empty direction, the compaction "
+            "probes, the steering budget, and gate flakiness over the recent window."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "commits": {"type": "integer", "description": "Commits replayed for the picker check (default 15, at most 500)."},
+                "json": {"type": "boolean", "description": "Machine-readable scorecard instead of the screen."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "annotations": annotations("Workflow eval", read_only=True),
+        "recovery": "a SKIP means no evidence yet (no sweep, no summary check) - run those first; a FAIL names the check and the number",
+        "handler": handle_eval_workflow,
     },
     "repo_log_tail": {
         "description": (

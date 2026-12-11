@@ -104,6 +104,18 @@ check("repo_verify_edits declares its autofix opt-out in the schema, not only in
       isinstance(verify_props, dict) and {"run_tests", "autofix"} <= set(verify_props),
       json.dumps(verify_props)[:300])
 
+# The summary check's two sources are equally reachable, so neither may be required: a schema that
+# still demanded `summary` would make the transcript path uncallable from a client, which is the
+# single-session case it exists for.
+summary_schema = by_name.get("repo_verify_summary", {}).get("inputSchema", {})
+summary_props = summary_schema.get("properties", {}) if isinstance(summary_schema, dict) else {}
+summary_required = summary_schema.get("required", []) if isinstance(summary_schema, dict) else []
+check("repo_verify_summary asks for no required key, so the transcript source is callable",
+      isinstance(summary_props, dict) and not summary_required, json.dumps(summary_required))
+check("...and declares the task_dir that names which transcript to read",
+      isinstance(summary_props, dict) and {"summary", "task_dir"} <= set(summary_props),
+      json.dumps(summary_props)[:300])
+
 # The server spawns quick_check, the sweep and the suites, and each of them resolves `python` from
 # PATH. A client launches the server with its own launcher's PATH, which need not contain the
 # interpreter running the server - and the cost of that gap is a red verdict reading "python not
@@ -586,6 +598,55 @@ check("a KEPT summary is a success result and ends with the post-/smol card as t
       completed.returncode == 0 and "KEPT" in completed.stdout
       and repo_mcp.REANCHOR_HINT in completed.stdout, completed.stdout)
 
+# The single-session path: `/smol` writes its answer into the conversation and nowhere else, so the
+# wrapper reads it back out of the client's own task history instead of asking for a clipboard copy.
+# Without a `summary` the call must reach the transcript, not answer "summary is required" - and a
+# root with no history at all must say so, because that is a different fact from a lost summary.
+transcript_root = WORK / "verify-transcript"
+(transcript_root / "reports").mkdir(parents=True, exist_ok=True)
+(transcript_root / "reports" / "last_gate_summary.txt").write_text(
+    "# fixture\nPASS\tCompile all scripts\t\n", encoding="utf-8"
+)
+for arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(transcript_root), *arguments], capture_output=True, check=False)
+task_dir = WORK / "client-task"
+task_dir.mkdir(parents=True, exist_ok=True)
+(task_dir / "api_conversation_history.json").write_text(
+    json.dumps([
+        {"role": "user", "content": "Summarise this session as a note the next turn resumes from.\n\n"
+                                    "## Session intent\n- <the goal>\n\n## State\n- <facts>\n\n"
+                                    "## Next step\n- <file>: <the one edit>\n"},
+        {"role": "assistant", "content": (
+            "## Session intent\n- judge /smol's answer without a clipboard copy\n\n"
+            "## State\n- Gates: 1 PASS, 0 FAIL, 0 SKIP\n\n"
+            "## Next step\n- Tools/preflight.ps1: re-run the full sweep before the commit\n"
+        )},
+    ]),
+    encoding="utf-8",
+)
+completed = execute(
+    ["--root", str(transcript_root), "--call", "repo_verify_summary", json.dumps({"task_dir": str(task_dir)})]
+)
+check("a call with no summary judges the transcript's answer, with no clipboard copy",
+      completed.returncode == 0 and "KEPT" in completed.stdout
+      and "transcript:" in completed.stdout, completed.stdout + completed.stderr)
+check("...naming the task directory as the source it judged",
+      task_dir.as_posix() in completed.stdout.replace("\\", "/"), completed.stdout)
+check("...and a transcript source still ends with the post-/smol card, like the handed-in one",
+      repo_mcp.REANCHOR_HINT in completed.stdout, completed.stdout)
+
+completed = execute(["--root", str(transcript_root), "--call", "repo_verify_summary", "{}"])
+# The phrase is the check's own, not one absence's wording: this assertion has to hold on a machine
+# whose client keeps a session index (the index holds no session for a scratch tree) and on CI, where
+# that client is not installed at all and the store simply is not there.
+check("no summary and no transcript is an honest failure, not a silent pass",
+      completed.returncode == 1 and "no summary to read" in completed.stdout,
+      completed.stdout + completed.stderr)
+
 # A SKIP is a tool this machine lacks, not a red gate: it is reported under its own heading, so
 # a reader who sees `failing lines:` learns to trust it.
 skipping = WORK / "skipping"
@@ -1060,6 +1121,46 @@ check("...and one missing history is not an error result, because the other stil
 completed = execute(["--root", str(retro_root), "--call", "repo_retro_stats", '{"limit": 3}'])
 check("...and a real history reaches the gate ranking through the call",
       "Unit tests (gdUnit4)" in completed.stdout and "sweep(s)" in completed.stdout, completed.stdout)
+
+# ------------------------------------------------- the workflow scored, not just its numbers
+# `repo_eval_workflow` is the one call that judges the harness itself, and its argument is the
+# replay depth. Reading the wrong key for it answers the *default* instead of failing, which is the
+# silent shape a caller cannot notice - so the depth is pinned by its effect on the reported count,
+# and a non-numeric depth is pinned as an error rather than a quiet fallback.
+eval_schema = by_name.get("repo_eval_workflow", {}).get("inputSchema", {})
+eval_props = eval_schema.get("properties", {}) if isinstance(eval_schema, dict) else {}
+eval_required = eval_schema.get("required", []) if isinstance(eval_schema, dict) else []
+check("repo_eval_workflow declares the depth and the json switch, and requires neither",
+      isinstance(eval_props, dict) and {"commits", "json"} <= set(eval_props) and not eval_required,
+      json.dumps(eval_props)[:300])
+
+eval_root = WORK / "eval-workflow"
+(eval_root / "GDTest").mkdir(parents=True, exist_ok=True)
+(eval_root / "AGENTS.md").write_text("# agents\n", encoding="utf-8")
+(eval_root / ".clinerules").write_text("# rules\n", encoding="utf-8")
+# A suite has to exist, or `scoping` skips before it ever reads the history - and the depth is
+# only observable in the commit count it reports.
+(eval_root / "GDTest" / "NoteTest.gd").write_text("extends GdUnitTestSuite\n", encoding="utf-8")
+# Three commits that touch no game code, so the depth the tool replayed is the only thing the
+# detail can be reporting: reading the wrong key would answer 15 for both depths.
+subprocess.run(["git", "-C", str(eval_root), "init", "-q"], capture_output=True, check=False)
+for depth in range(3):
+    (eval_root / f"note{depth}.md").write_text(f"note {depth}\n", encoding="utf-8")
+    for git_arguments in (
+        ["add", "."],
+        ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", f"note {depth}", "-q"],
+    ):
+        subprocess.run(["git", "-C", str(eval_root), *git_arguments], capture_output=True, check=False)
+completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": 3}'])
+check("a depth of 3 replays 3 commits, so the argument is read rather than defaulted",
+      "last 3 commit(s)" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": 1}'])
+check("...and a depth of 1 replays one, so the clamp is not swallowing the value",
+      "last 1 commit(s)" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": "deep"}'])
+check("a non-numeric depth is an error result, not a quiet fallback to the default",
+      completed.returncode == 1 and "`commits` must be a number" in completed.stdout,
+      completed.stdout[:300])
 
 # --------------------------------------------------- a failure log read back, not dumped whole
 # Every verbose step writes its whole log under reports/, so the evidence already exists on disk;

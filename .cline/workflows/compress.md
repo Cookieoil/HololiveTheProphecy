@@ -87,11 +87,18 @@ as **do not re-read**, so the next turn does not spend its window on a file the 
    the checker used to demand every path in `git status` and every bullet in a note that had outgrown
    a screen, evidence no summary was ever shown, which is the 100% failure `--stats` used to report.
    A section longer than the prompt carries hands over its newest eight bullets and says how many it
-   left in `HANDOFF.md`, so the older ones stay readable there for the next turn. The summary is in the
-   conversation, not on disk, so the check reads it straight back out of the clipboard:
-   `python Tools/verify_summary.py --clipboard` (the `Session: Verify /smol summary from clipboard`
-   editor task in `.vscode/tasks.json` - where a checkout has it - is that command with the
-   snapshot first). It answers `KEPT` or `REDO` and names each missing path, gate or dropped
+   left in `HANDOFF.md`, so the older ones stay readable there for the next turn. `/smol` writes its
+   answer into the conversation and nowhere else, but the client persists that conversation - as JSON
+   history beside the task, or in the SQLite session index a build that writes no JSON keeps instead
+   (`Tools/transcript_search.py` reads both, and its `--locate` now says which one it found) - so the
+   check reads the answer straight back out, `python Tools/verify_summary.py
+   --latest-transcript`, and the clipboard is only the fallback (`--clipboard`, the `Session: Verify
+   /smol summary from clipboard` editor task where a checkout has it). The row it judges is the
+   newest one that answers in the keep-list's `##` sections and carries none of the prompt's own
+   instruction lines, so the question is never graded as the answer; the verdict names the file and
+   the row as its source - including the session id, because an index lags a live session - and a
+   transcript with no answer in it is exit 2 rather than a pass. It
+   answers `KEPT` or `REDO` and names each missing path, gate or dropped
    bullet, because the three facts it checks against (`reports/last_gate_summary.txt`, `git status`
    and `HANDOFF.md`) were on disk the whole time. A `KEPT` result ends with the next call -
    `repo_session` `mode: reanchor` - so step 4's card is a name rather than a remembered step. On a `REDO`, add `--copy`: it puts a single
@@ -100,7 +107,8 @@ as **do not re-read**, so the next turn does not spend its window on a file the 
    Without a file to paste into, `--summary` and `--patch` still read the summary from disk and
    print the block by hand. With the `repo` MCP server registered
    (`.agents/runbooks/repo-mcp.md`), `repo_verify_summary` runs the same five probes against the
-   summary text directly, so the clipboard round trip is only the no-MCP path. Artifact
+   transcript by default - no clipboard, no argument - because that is the one call a session makes
+   closest to the window limit, where a copy-paste is the step that gets skipped. Artifact
    recall is the one summaries fail most, which is why the trail is derived from `git status`
    rather than from the note. Generated `reports/` state is never required, so recording a check
    can never make the next one demand that its own log be named.

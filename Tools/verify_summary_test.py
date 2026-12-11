@@ -33,7 +33,10 @@ import base64
 import contextlib
 import importlib.util
 import io
+import json
+import os
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 from pathlib import Path
@@ -863,6 +866,174 @@ check("a plain run records, so the rates come from the checks that actually happ
 run_cli(quiet, "--summary", str(WORK / "quiet.md"), "--no-record")
 check("--no-record judges the summary without adding a row",
       len(verify_summary.read_history(quiet)) == 1, str(verify_summary.read_history(quiet)))
+
+# ------------------------------------------------------------- source: the client's transcript
+# A single session cannot hand this check its input as an argument: `/smol` writes the summary into
+# the conversation and nowhere else. The client does persist that conversation, so the check reads
+# it back - and the one way that source can lie is by judging the keep-list prompt (which quotes the
+# whole skeleton) as if it were the answer. Both halves are pinned here.
+PROMPT_ROW = (
+    "Summarise this session as a note the next turn resumes from. Answer with exactly these\n"
+    "sections, in this order:\n\n"
+    "## Session intent\n- <the goal this session serves> - <what \"done\" looks like>\n\n"
+    "## State\n- Branch / commit: main @ 1234abc\n\n"
+    "## Next step\n- <file>: <the one edit that comes next>\n\n"
+    "## Verified\n- <the exact command that passed>\n\n"
+    "## Dead ends (do not retry)\n- <approach that failed>\n\n"
+    "## Decisions\n- <choice you made>\n\n"
+    "## Open questions\n- <what a reviewer must decide>\n\n"
+    "Fill every section from this session; drop gate logs, tool output."
+)
+SUMMARY_ROW = (
+    "## Session intent\n- ship the transcript source - done when the check reads /smol's answer\n\n"
+    "## State\n- Gates: 1 PASS, 0 FAIL, 0 SKIP\n\n"
+    "## Next step\n- Tools/late.py: add the guard\n\n"
+    "## Verified\n- python Tools/verify_summary_test.py - all checks passed\n\n"
+    "## Dead ends\n- none\n\n"
+    "## Decisions\n- read the summary from the transcript - the clipboard is where it gets skipped\n\n"
+    "## Open questions\n- none"
+)
+
+
+# Unique per transcript case, so no two cases read each other's history.
+TASK_NUMBER = [0]
+
+
+def transcript(*rows: dict[str, str]) -> Path:
+    """One task directory holding the given conversation rows as the client persists them.
+
+    The directory name is a counter rather than a hash of the rows: two cases must not share a
+    transcript, and a hash of a tuple of strings is salted per process, so it would name a
+    different directory on every run.
+    """
+    task = WORK / f"task-{TASK_NUMBER[0]}"
+    TASK_NUMBER[0] += 1
+    task.mkdir(parents=True, exist_ok=True)
+    (task / "api_conversation_history.json").write_text(
+        json.dumps([{**row, "ts": 0} for row in rows]), encoding="utf-8"
+    )
+    return task
+
+
+found = verify_summary.summary_in_transcript(
+    [("m1 user", PROMPT_ROW), ("m2 assistant", SUMMARY_ROW)]
+)
+check("the summary is read out of the transcript, so no clipboard round trip is needed",
+      found is not None and found[0] == "m2 assistant", str(found))
+check("...and the row returned is the answer, not the prompt that asked for it",
+      found is not None and "ship the transcript source" in found[1], str(found))
+
+found = verify_summary.summary_in_transcript([("m1 user", PROMPT_ROW)])
+check("a transcript holding only the keep-list prompt answers no summary rather than judging it",
+      found is None, str(found))
+
+found = verify_summary.summary_in_transcript([("m1 user", PROMPT_ROW), ("m2 user", SUMMARY_ROW)])
+check("a client that inserts the summary as a user message is still read, newest row first",
+      found is not None and found[0] == "m2 user", str(found))
+
+found = verify_summary.summary_in_transcript(
+    [("m1 assistant", SUMMARY_ROW), ("m2 assistant", SUMMARY_ROW.replace("ship the transcript", "ship v2 transcript"))]
+)
+check("when a session compacted twice, the newer summary is the one judged",
+      found is not None and "v2" in found[1], str(found))
+
+# A block that merely opens with one of the headings is prose, not a summary: the count is the floor.
+found = verify_summary.summary_in_transcript([("m1 assistant", "## State\n- all good\n")])
+check("one heading is not a summary, so a stray note is never judged as one", found is None, str(found))
+
+from_transcript = git_repo("transcript-source", {
+    ".gitignore": "reports/\n",
+    "Tools/seed.py": "print('seed')\n",
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+(from_transcript / "Tools" / "late.py").write_text("print('late')\n", encoding="utf-8")
+task = transcript({"role": "user", "content": PROMPT_ROW}, {"role": "assistant", "content": SUMMARY_ROW})
+code, out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(task))
+check("--latest-transcript judges /smol's answer end to end and is KEPT when it kept the evidence",
+      code == 0 and "KEPT" in out, out + err)
+check("...naming the transcript and the row as the source, so the verdict says what was judged",
+      "transcript:" in out and "m2 assistant" in out, out)
+check("...and the addendum path is not needed, because nothing went missing", "Missing evidence" not in out, out)
+
+only_prompt = transcript({"role": "user", "content": PROMPT_ROW})
+code, _out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(only_prompt))
+check("a transcript with no answer in it is exit 2, so the prompt is never published as a pass",
+      code == 2, err)
+check("...naming the file and the shape it looked for, so the fix is the next /smol",
+      "none answers in the keep-list's sections" in err, err)
+
+code, _out, err = run_cli(from_transcript, "--summary", "-", "--task-dir", str(task))
+check("--task-dir without --latest-transcript is refused, so the source is never ambiguous",
+      code == 2 and "--task-dir" in err, err)
+
+# The provenance of an absence is the repair: a caller who named a task directory must be told that
+# directory holds nothing, not the session index it was never pointed at.
+no_conversation = WORK / "task-no-conversation"
+no_conversation.mkdir(parents=True, exist_ok=True)
+(no_conversation / "settings.json").write_text("{}", encoding="utf-8")
+code, _out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(no_conversation))
+check("a named task dir with no conversation is blamed by name, not by the session index",
+      code == 2 and "task-no-conversation" in err and "session-search.db" not in err, err)
+check("...and the absence still says nothing was deleted, so the repair is the right one",
+      "nothing was deleted" in err, err)
+
+index_elsewhere = WORK / "elsewhere.db"
+if index_elsewhere.exists():
+    index_elsewhere.unlink()
+other_index = sqlite3.connect(index_elsewhere)
+other_index.execute(
+    "create table session_search (session_id text, document_id text, ordinal text, role text, "
+    "started_at text, workspace_root text, title text, content text)"
+)
+other_index.execute(
+    "insert into session_search values (?, ?, ?, ?, ?, ?, ?, ?)",
+    ("s7", "doc-0", "0", "assistant", "2026-12-10T10:00:00Z", str(WORK / "another-tree"), "", SUMMARY_ROW),
+)
+other_index.commit()
+other_index.close()
+os.environ[verify_summary.transcript_search.ENV_SESSION_DB] = str(index_elsewhere)
+try:
+    code, _out, err = run_cli(from_transcript, "--latest-transcript")
+finally:
+    os.environ.pop(verify_summary.transcript_search.ENV_SESSION_DB, None)
+check("an index that holds no session for this checkout is reported as that, not as no history",
+      code == 2 and "the session index" in err and "holds no session" in err, err)
+
+# The other store: a client build that keeps its history in SQLite writes no JSON transcript at all,
+# so a file-only reader answers "no history" over a checkout whose whole conversation is indexed.
+index_path = WORK / "session-search.db"
+if index_path.exists():
+    index_path.unlink()
+index = sqlite3.connect(index_path)
+index.execute(
+    "create table session_search (session_id text, document_id text, ordinal text, role text, "
+    "started_at text, workspace_root text, title text, content text)"
+)
+for position, (role, content) in enumerate((("user", PROMPT_ROW), ("assistant", SUMMARY_ROW))):
+    index.execute(
+        "insert into session_search values (?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            "s1",
+            f"doc-{position}",
+            str(position),
+            role,
+            "2026-12-10T10:00:00Z",
+            str(from_transcript.resolve()).replace("/", "\\"),
+            "",
+            content,
+        ),
+    )
+index.commit()
+index.close()
+os.environ[verify_summary.transcript_search.ENV_SESSION_DB] = str(index_path)
+try:
+    code, out, err = run_cli(from_transcript, "--latest-transcript")
+finally:
+    os.environ.pop(verify_summary.transcript_search.ENV_SESSION_DB, None)
+check("with no JSON transcript, the client's session index is read instead of answering no history",
+      code == 0 and "KEPT" in out and "session-search.db" in out, out + err)
+check("...and the index's answer is judged as the summary, not the prompt that asked for it",
+      "## Session intent" not in out and "transcript:" in out, out)
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
