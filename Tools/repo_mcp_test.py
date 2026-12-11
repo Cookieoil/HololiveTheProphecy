@@ -283,6 +283,33 @@ check("a failed result long enough to be capped still ends with its `next:` line
           "next: run `pwsh -File Tools/preflight.ps1 -Summary`"),
       completed.stdout[-400:])
 
+# One flat ceiling cannot be right for every answer: a search whose whole point is the hit list and a
+# pass summary of a green run are different shapes, so the tools measured spending the most carry
+# their own ceiling (`RESULT_CAPS`). Three things are pinned: every name in that table is a tool that
+# exists (a renamed tool would otherwise keep a cap nothing reads), every cap is below the flat one
+# (a "cap" above it could only ever be ignored), and the ceiling actually applied is the tool's - a
+# search that would have fitted under 6000 is still cut at its own 2500.
+TOOL_CAPS = repo_mcp.RESULT_CAPS
+check("every per-tool ceiling names a tool the registry advertises",
+      set(TOOL_CAPS) <= {str(name) for name in names},
+      str(sorted(set(TOOL_CAPS) - {str(name) for name in names})))
+check("...and every one is below the flat ceiling, so a cap can only ever cut output",
+      all(0 < cap < repo_mcp.MAX_RESULT_CHARS for cap in TOOL_CAPS.values()), str(TOOL_CAPS))
+
+wide = WORK / "wide-search"
+(wide / "Core").mkdir(parents=True, exist_ok=True)
+(wide / "Core" / "Wide.gd").write_text(
+    "".join(f"# NEEDLE {index:02} " + "y" * 30 + "\n" for index in range(60)), encoding="utf-8"
+)
+completed = execute(["--root", str(wide), "--call", "repo_search", '{"pattern": "NEEDLE"}'])
+check("a search cut at the tool's own ceiling says which ceiling that was",
+      f"... truncated at {TOOL_CAPS['repo_search']} chars" in completed.stdout, completed.stdout[-300:])
+check("...and what it did send fits that ceiling rather than the flat one",
+      0 < len(completed.stdout) <= TOOL_CAPS["repo_search"] + 300, str(len(completed.stdout)))
+check("...with the whole answer left on disk for the one read the pointer names",
+      (wide / "reports" / "mcp" / "repo_search.log").is_file(),
+      str(list((wide / "reports").rglob("*")) if (wide / "reports").is_dir() else "no reports/"))
+
 # --------------------------------------------------------------- a probe of the other lists
 # A client validates each capability list against its own shape, so a `resources/list` that also
 # carries `prompts` is a reply it did not ask for.
@@ -953,6 +980,37 @@ check("the call that crosses the budget ends with the line that says to compress
 check("...and the next call does not repeat it, so the footer stays a signal",
       again.returncode == 0 and "run /compress now" not in again.stdout, again.stdout)
 
+# The crossing also restates the goal and the next action, because those are the two facts a long
+# context loses first and the footer is the one moment the turn is told its window is filling. Both
+# come off disk rather than out of the answer - `reports/session_intent.txt` holds what `-Intent`
+# recorded and the note holds its `## Next step` - so the recital cannot disagree with the cards
+# that read the same two files. A fixture of its own, because only the call that *crosses* recites.
+goal_root = WORK / "pressure-nudge-goal"
+(goal_root / "reports").mkdir(parents=True, exist_ok=True)
+(goal_root / "reports" / "context_pressure.jsonl").write_text(
+    "\n".join(reversed(spent)) + "\n", encoding="utf-8"
+)
+(goal_root / "reports" / "session_intent.txt").write_text("pin the per-tool caps\n", encoding="utf-8")
+(goal_root / "HANDOFF.md").write_text(
+    "# Handoff\n\n## Next step\n- Tools/repo_mcp.py: pin the ceiling the search is cut at\n",
+    encoding="utf-8",
+)
+recited = execute(["--root", str(goal_root), "--call", "repo_search", '{"pattern": "NEEDLE"}'])
+check("the crossing carries the session's goal beside the pressure line",
+      recited.returncode == 0 and "goal: pin the per-tool caps" in recited.stdout, recited.stdout[-600:])
+check("...and its next action, so a long turn is pointed back at the sub-problem it was solving",
+      "next: Tools/repo_mcp.py: pin the ceiling" in recited.stdout, recited.stdout[-600:])
+
+bare_root = WORK / "pressure-nudge-bare"
+(bare_root / "reports").mkdir(parents=True, exist_ok=True)
+(bare_root / "reports" / "context_pressure.jsonl").write_text(
+    "\n".join(reversed(spent)) + "\n", encoding="utf-8"
+)
+bare = execute(["--root", str(bare_root), "--call", "repo_search", '{"pattern": "NEEDLE"}'])
+check("...while a session that recorded neither gets the pressure line alone",
+      bare.returncode == 0 and "run /compress now" in bare.stdout
+      and "goal:" not in bare.stdout and "next:" not in bare.stdout, bare.stdout[-600:])
+
 # ------------------------------------------------------- the pre-edit packet, in one call
 # Stripe's minions hydrate a task before the first edit; the five lookups this replaces are five
 # turns of exploration, so the case pins that the wrapper reaches the script with the flags it was
@@ -1124,6 +1182,24 @@ check("...and a bad mode names the modes it accepts",
 completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics", '{"mode": "archive"}'])
 check("...while `archive` is refused, so the store cannot grow without the session meaning it",
       completed.returncode == 1 and "deliberate CLI step" in completed.stdout, completed.stdout)
+# One tool's schema declares all four keys, so a client validating it can send any of them with any
+# `mode`. A call that forwarded them all would answer `{"mode": "lessons", "commits": 3}` with the
+# *default* depth - an argument the caller reads as honoured - so the key a mode does not read is
+# refused by name instead. Two directions, because a single global allowlist would pass both.
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics",
+                     '{"mode": "lessons", "commits": 3}'])
+check("a key the chosen mode does not read is refused by name, not silently ignored",
+      completed.returncode == 1 and "`mode` lessons does not read `commits`" in completed.stdout,
+      completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics",
+                     '{"mode": "retro", "json": true}'])
+check("...for the mode that has no such switch either, so the refusal follows the mode",
+      completed.returncode == 1 and "`mode` retro does not read `json`" in completed.stdout,
+      completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics",
+                     '{"mode": "lessons", "limit": 3, "json": true}'])
+check("...while the keys the mode does read are still forwarded",
+      completed.returncode == 0 and '"dead_ends"' in completed.stdout, completed.stdout)
 
 # ------------------------------------------------------- the two numbers a retro acts on
 # One call, two readings: which gate fails and which compaction probe keeps losing evidence.

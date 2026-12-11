@@ -1302,6 +1302,17 @@ def handle_eval_workflow(arguments: dict[str, object], root: pathlib.Path) -> tu
 
 
 DIAGNOSTIC_MODES = ("lessons", "retro", "workflow")
+# The keys each mode actually reads. One tool's schema declares all four, so a client validating it
+# can send any of them with any `mode` - and forwarding them all would answer
+# `{"mode": "lessons", "commits": 3}` with the *default* depth, which a caller reads as an argument
+# the call honoured. So a key the chosen mode does not read is refused by name instead. `workflow`
+# has no `limit` (its depth is `commits`) and `retro` has no `json` (its block is prose a human reads
+# beside the numbers).
+DIAGNOSTIC_ARGUMENTS: dict[str, frozenset[str]] = {
+    "lessons": frozenset({"limit", "json"}),
+    "retro": frozenset({"limit"}),
+    "workflow": frozenset({"commits", "json"}),
+}
 
 
 def handle_diagnostics(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -1320,12 +1331,18 @@ def handle_diagnostics(arguments: dict[str, object], root: pathlib.Path) -> tupl
             f"`mode` must be one of {', '.join(DIAGNOSTIC_MODES)} "
             "(archiving a note is a deliberate CLI step - `python Tools/session_lessons.py --archive` - never a call)"
         )
-    # Only the keys the chosen mode understands are forwarded: a `commits` depth handed to a lessons
-    # ranking would be an argument silently ignored, which reads as a call that honoured it.
-    forwarded: dict[str, object] = {}
-    for key in ("limit", "commits", "json"):
-        if key in arguments:
-            forwarded[key] = arguments[key]
+    # Only the keys the chosen mode reads are forwarded, and a key it does not read is refused by
+    # name: see `DIAGNOSTIC_ARGUMENTS` for why an ignored argument is worse than a rejected one.
+    understood = DIAGNOSTIC_ARGUMENTS[mode]
+    stray = sorted(key for key in arguments if key != "mode" and key not in understood)
+    if stray:
+        named = ", ".join(f"`{key}`" for key in stray)
+        takes = ", ".join(f"`{key}`" for key in sorted(understood))
+        raise ToolError(
+            f"`mode` {mode} does not read {named}; it takes {takes} - an argument a mode ignores "
+            "would read as one it honoured"
+        )
+    forwarded: dict[str, object] = {key: arguments[key] for key in sorted(understood) if key in arguments}
     if mode == "lessons":
         return handle_session_lessons({**forwarded, "mode": "json" if forwarded.get("json") is True else "report"}, root)
     if mode == "retro":
@@ -1999,7 +2016,7 @@ TOOLS: dict[str, dict[str, object]] = {
                 },
                 "limit": {
                     "type": "integer",
-                    "description": "Rows shown per ranking (default 12 for lessons and retro).",
+                    "description": "`lessons` and `retro` only: rows shown per ranking (default 12).",
                 },
                 "commits": {
                     "type": "integer",
@@ -2007,7 +2024,7 @@ TOOLS: dict[str, dict[str, object]] = {
                 },
                 "json": {
                     "type": "boolean",
-                    "description": "`lessons` and `workflow`: a machine-readable object instead of the screen.",
+                    "description": "`lessons` and `workflow` only: a machine-readable object instead of the screen.",
                 },
             },
             "required": ["mode"],
@@ -2017,7 +2034,9 @@ TOOLS: dict[str, dict[str, object]] = {
         "recovery": (
             "archive a note first (`python Tools/session_lessons.py --archive`) so `lessons` has rows, "
             "run a sweep and one `repo_verify_summary` so `retro` and `workflow` have history, and read "
-            "a SKIP as no evidence yet rather than a failure"
+            "a SKIP as no evidence yet rather than a failure; a key the chosen `mode` does not read "
+            "(a `commits` depth on `lessons`, a `json` switch on `retro`) is refused by name, because "
+            "an argument a mode ignored would read as one it honoured"
         ),
         "handler": handle_diagnostics,
     },

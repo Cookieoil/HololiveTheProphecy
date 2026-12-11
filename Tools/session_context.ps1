@@ -592,6 +592,16 @@ function Get-TrailLines([string]$Path) {
     return @($lines | ForEach-Object { $_.Trim() })
 }
 
+# The interpreter, in the order Tools/quick_check.ps1 uses: `python` is not on every PATH even where
+# `python3` or the Windows `py` launcher is, and a call that resolves to nothing reads as "the
+# archiver is missing" rather than "the interpreter was not found".
+function Get-Python {
+    $python = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+    if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
+    return $python
+}
+
 # The pre-compaction transcript, when the client keeps one on disk: `/smol` replaces the
 # conversation with a summary, and Cursor's *Dynamic context discovery* is the reason a summary is
 # survivable - keep the history as a file the next turn may grep when the summary dropped the one
@@ -600,12 +610,8 @@ function Get-TrailLines([string]$Path) {
 function Get-TranscriptHint([string]$Root) {
     $tool = Join-Path $PSScriptRoot 'transcript_search.py'
     if (-not (Test-Path -LiteralPath $tool)) { return '' }
-    # The same interpreter order Tools/quick_check.ps1 uses: `python` is not on every PATH even
-    # where `python3` or the Windows `py` launcher is, and a hint that silently disappears reads as
-    # "this client keeps no history" rather than "the interpreter was not found".
-    $python = Get-Command python -ErrorAction SilentlyContinue
-    if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
-    if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
+    # Silent on a missing interpreter too: a hint that cannot be computed is not a missing history.
+    $python = Get-Python
     if (-not $python) { return '' }
     try { $line = (@(& $python.Source $tool '--locate' '--root' $Root 2>$null) -join ' ').Trim() }
     catch { return '' }
@@ -968,11 +974,18 @@ if ($TrimHandoff) {
             continue
         }
         $cut = $chunks.Count - $Keep
+        # An archived chunk is folded back into one line, because the store holds one entry per
+        # bullet: archiving the `-` line alone would drop the reason its continuation line carries,
+        # and the lesson would rank as an approach with no explanation beside it.
         $gone = New-Object System.Collections.Generic.List[string]
         for ($index = 0; $index -lt $cut; $index++) {
-            foreach ($line in $chunks[$index]) {
-                if ($line -match '^\s*-\s*\S') { $gone.Add($line) }
+            $chunk = @($chunks[$index])
+            $joined = ([string]$chunk[0]).Trim()
+            foreach ($line in @($chunk | Select-Object -Skip 1)) {
+                $continuation = ([string]$line).Trim()
+                if ($continuation) { $joined = $joined + ' ' + $continuation }
             }
+            $gone.Add($joined)
         }
         $removed[$title] = $gone
         $moved += $cut
@@ -996,8 +1009,12 @@ if ($TrimHandoff) {
     # file a dead end under a name `--report` cannot rank.
     $scratch = Join-Path $root 'reports/handoff_trim.md'
     $archiver = Join-Path $root 'Tools/session_lessons.py'
+    $python = Get-Python
     $archiveFailed = $true
     $archived = 'not archived (Tools/session_lessons.py not found)'
+    # No interpreter loses the copy exactly as no archiver does, so it refuses with the real reason
+    # instead of reporting a missing tool over a checkout that has one.
+    if (-not $python) { $archived = 'not archived (no python interpreter on PATH)' }
     try {
         $parent = Split-Path -Parent $scratch
         if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
@@ -1008,8 +1025,8 @@ if ($TrimHandoff) {
             $scratchLines += ''
         }
         Set-Content -LiteralPath $scratch -Encoding utf8 -Value $scratchLines
-        if (Test-Path -LiteralPath $archiver) {
-            $result = @(& python $archiver '--archive' '--root' $root '--note' $scratch 2>&1)
+        if ($python -and (Test-Path -LiteralPath $archiver)) {
+            $result = @(& $python.Source $archiver '--archive' '--root' $root '--note' $scratch 2>&1)
             $archiveCode = $LASTEXITCODE
             if ($result.Count -gt 0) { $archived = ([string]$result[$result.Count - 1]).Trim() }
             if ($null -eq $archiveCode -or $archiveCode -eq 0) { $archiveFailed = $false }
@@ -1050,15 +1067,18 @@ if ($ResetSession) {
     }
 
     $archiver = Join-Path $root 'Tools/session_lessons.py'
+    $python = Get-Python
     $archived = 'not archived (Tools/session_lessons.py not found)'
     # A missing archiver loses the copy exactly as a failing one does, so "not archived" is the
-    # default and only a clean exit turns it off.
+    # default and only a clean exit turns it off. No interpreter is the same lost copy with a
+    # different reason, so it names that reason rather than the file it did find.
+    if (-not $python) { $archived = 'not archived (no python interpreter on PATH)' }
     $archiveFailed = $true
-    if (Test-Path -LiteralPath $archiver) {
+    if ($python -and (Test-Path -LiteralPath $archiver)) {
         try {
             # `--root` is passed rather than inferred: the archiver resolves the note and the store
             # from the root it is given, and this script already knows which checkout that is.
-            $result = @(& python $archiver '--archive' '--root' $root 2>&1)
+            $result = @(& $python.Source $archiver '--archive' '--root' $root 2>&1)
             $archiveCode = $LASTEXITCODE
             if ($result.Count -gt 0) { $archived = ([string]$result[$result.Count - 1]).Trim() }
             if ($null -eq $archiveCode -or $archiveCode -eq 0) {
@@ -1496,9 +1516,10 @@ if ($Reanchor) {
     # owns that trail's shape; best-effort, because re-orienting must never fail on a missing
     # interpreter.
     $marker = Join-Path $root 'Tools/repo_mcp.py'
-    if (Test-Path -LiteralPath $marker) {
+    $python = Get-Python
+    if ($python -and (Test-Path -LiteralPath $marker)) {
         try {
-            $null = & python $marker '--mark-compaction' '--root' $root 2>$null
+            $null = & $python.Source $marker '--mark-compaction' '--root' $root 2>$null
         }
         catch { }
     }

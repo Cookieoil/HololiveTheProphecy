@@ -984,6 +984,67 @@ check("...leaves ## Verified alone, because nothing archives that section",
 again_code, again_out = run(trimmed, arguments=("-TrimHandoff", "-Keep", "4"))
 check("...and a second run has nothing left to move",
       again_code == 0 and "nothing to move" in again_out, tail(again_out, 400))
+code, out = run(trimmed, arguments=("-TrimHandoff", "-Keep", "0"))
+check("TrimHandoff refuses a budget that would empty a section",
+      code == 1 and "at least one bullet per section" in out, tail(out))
+code, out = run(trimmed, arguments=("-TrimHandoff", "-SmolPrompt"))
+check("...and it cannot share a call with another mode, so one call never means two outputs",
+      code == 1 and "Run one at a time" in out, tail(out))
+nowhere = repo("trim-empty")
+code, out = run(nowhere, arguments=("-TrimHandoff",))
+check("...while a checkout with no note has nothing to trim and says so",
+      code == 1 and "to trim" in out, tail(out))
+
+# The rewrite is the destructive half, so an archive that failed stops the trim exactly as it stops
+# `-ResetSession`: the note keeps its bullets and the caller gets a refusal, not a warning above
+# deleted lessons. `-Force` is that caller saying the copy is known lost.
+wrapped_note = (
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(
+        f"- bulk {index} fails - why {index}\n"
+        + ("  the reason runs on\n  and on again\n" if index == 1 else "")
+        for index in range(10)
+    )
+)
+unarchived = repo("trim-archive-failed", wrapped_note)
+(unarchived / "Tools").mkdir()
+(unarchived / "Tools" / "session_lessons.py").write_text("import sys\nsys.exit(1)\n", encoding="utf-8")
+code, out = run(unarchived, arguments=("-TrimHandoff", "-Keep", "4"))
+kept_note = (unarchived / "HANDOFF.md").read_text(encoding="utf-8")
+check("a trim whose archive failed refuses instead of rewriting the note",
+      code == 1 and "HANDOFF.md is untouched" in out, tail(out))
+check("...naming the archiver's exit code rather than a generic failure",
+      "session_lessons.py exited 1" in out, tail(out))
+check("...with every bullet still in the note it refused to touch",
+      "- bulk 0 fails" in kept_note and "- bulk 9 fails" in kept_note, kept_note[:300])
+code, out = run(unarchived, arguments=("-TrimHandoff", "-Keep", "4", "-Force"))
+forced_note = (unarchived / "HANDOFF.md").read_text(encoding="utf-8")
+check("-Force still trims when the caller knows the copy is lost",
+      code == 0 and "- bulk 9 fails" in forced_note and "- bulk 0 fails" not in forced_note, tail(out))
+
+# A bullet that wraps is archived as one entry, because the store holds one line per lesson: copying
+# only its `-` line would file the approach without the reason a continuation line carries, and the
+# ranking a retro acts on would name a mistake with nothing about why it failed.
+folded = repo(
+    "trim-wrapped",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(
+        f"- fold {index} fails - why {index}\n"
+        + ("  the reason runs on\n  and on again\n" if index == 1 else "")
+        for index in range(10)
+    ),
+)
+(folded / "Tools").mkdir()
+shutil.copy2(SCRIPT.parent / "session_lessons.py", folded / "Tools" / "session_lessons.py")
+code, out = run(folded, arguments=("-TrimHandoff", "-Keep", "4"))
+folded_store = folded / "reports" / "session_lessons.jsonl"
+folded_rows = folded_store.read_text(encoding="utf-8").splitlines() if folded_store.is_file() else []
+folded_text = "\n".join(folded_rows)
+check("a wrapped bullet is archived whole, with the reason its continuation line carries",
+      code == 0 and "fold 1 fails - why 1 the reason runs on and on again" in folded_text,
+      folded_text[:600])
+check("...on one row, so the store still holds one line per lesson",
+      len(folded_rows) == 6, folded_text[:600])
 
 
 # A second (or third) compaction in one long session must not re-summarise work the previous
@@ -1327,7 +1388,7 @@ reset = repo(
 shutil.copy(Path(__file__).with_name("session_lessons.py"), reset / "Tools" / "session_lessons.py")
 (reset / "reports").mkdir(exist_ok=True)
 for trail in ("session_intent.txt", "session_reads.txt", "session_findings.txt",
-              "context_pressure.jsonl", "snapshot_state.txt", "smol_keep.txt"):
+              "context_pressure.jsonl", "snapshot_state.txt", "smol_keep.txt", "last_summary.md"):
     (reset / "reports" / trail).write_text("stale\n", encoding="utf-8")
 code, out = run(reset, arguments=("-ResetSession",))
 check("a reset refuses while the note still owes an unchecked box",
@@ -1355,6 +1416,12 @@ check("...with every per-task trail cleared, so no card describes the task that 
       all(not (reset / "reports" / trail).exists() for trail in
           ("session_intent.txt", "session_reads.txt", "session_findings.txt",
            "context_pressure.jsonl", "snapshot_state.txt", "smol_keep.txt")), "a trail survived")
+# The anchor a KEPT summary left describes the task that just ended. A new task whose `-SmolPrompt`
+# still told it to merge into that note would carry the finished work's sections into a fresh
+# summary - the one way the anchored merge can go wrong - so the reset clears it with the rest.
+anchor_path = reset / "reports" / "last_summary.md"
+check("...including the summary anchor, so a new task cannot inherit the old note's sections",
+      not anchor_path.exists(), str(anchor_path))
 
 # ---------------------------------------------- a reset whose archive failed keeps the note
 # The rewrite is the destructive half: it replaces the only copy of the two sections the archiver was
