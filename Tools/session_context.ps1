@@ -27,7 +27,12 @@
 # line is carried through untouched, because that is the half no tool can reconstruct.
 # It also records a baseline (`reports/snapshot_state.txt`: commit, tree fingerprint,
 # gate verdicts), which is what lets the second and third compaction in one long
-# session be told only the delta instead of re-summarising settled work.
+# session be told only the delta instead of re-summarising settled work. And it
+# enforces the note's one-screen budget: past `$handoffCap` (the same 6,000 B
+# `Tools/context_budget.py` holds HANDOFF.md to) the older Dead ends and Decisions
+# bullets are archived into `reports/session_lessons.jsonl` and dropped from the note,
+# because the checkpoint is refreshed by commands nobody aimed at it and an automatic
+# compaction fires without asking.
 #
 # -ForCompaction prints the same facts cut down to what a summary must keep and
 # nothing else: the branch at its commit, whether the tree is dirty, the gate
@@ -809,6 +814,13 @@ $snapshotStatePath = Join-Path $root 'reports/snapshot_state.txt'
 # file the read modes merge into their do-not-re-read list, written only by `-Finding`.
 $intentPath = Join-Path $root 'reports/session_intent.txt'
 $findingsPath = Join-Path $root 'reports/session_findings.txt'
+# The one-screen budget `Tools/context_budget.py` holds the note to (`SESSION_CAP`), mirrored here
+# because this script is the writer that can act on it, and a test pins the two numbers together.
+# `-Snapshot` enforces it; `-TrimHandoff` is the same trim asked for by hand.
+$handoffCap = 6000
+# The floor the snapshot trims to, below the `-Keep` default: a note already past its cap has spent
+# the next summary's window, so the guard is not housekeeping - it is the emergency that fired.
+$handoffAutoKeep = 3
 
 # -DeadEnd / -Decision / -Verify / -Finding: one structured line on disk for a fact the turn already
 # knows, so the things a compaction destroys first are recorded where they were learned instead of
@@ -901,31 +913,27 @@ if ($readModes -gt 1) {
     exit 1
 }
 
-# -TrimHandoff: keep a note that has outgrown its budget from spending the next compaction's window.
-# A note past a screen is carrying a finished task's lessons into a new one, and every `/smol` then
-# asks a summary to carry lines the next turn cannot act on - but deleting them would delete the one
-# place a decision or a dead end survives. So the older bullets are archived into
-# `reports/session_lessons.jsonl` first, through `Tools/session_lessons.py --archive --note` so the
-# lesson key and the section names are computed in exactly one place, and only a clean archive
-# rewrites the note. The newest `-Keep` bullets stay, because those are the ones this task can still
-# retry. Only the two sections that store holds are trimmed: `## Verified` and `## Open questions`
-# are this task's own evidence, and a trim that dropped them would lose what nothing archives -
-# `-ResetSession` is the mode that retires a finished task wholesale.
-if ($TrimHandoff) {
-    if (-not (Test-Path -LiteralPath $handoffPath)) {
-        Write-Output ('session_context.ps1: no ' + $handoffPath + ' to trim.')
-        exit 1
-    }
-    if ($Keep -lt 1) {
-        Write-Output 'session_context.ps1: -Keep needs at least one bullet per section.'
-        exit 1
-    }
+# The trim that both `-TrimHandoff` and the snapshot's budget guard run: a note past a screen is
+# carrying a finished task's lessons into a new one, and every `/smol` then asks a summary to carry
+# lines the next turn cannot act on - but deleting them would delete the one place a decision or a
+# dead end survives. So the older bullets are archived into `reports/session_lessons.jsonl` first,
+# through `Tools/session_lessons.py --archive --note` so the lesson key and the section names are
+# computed in exactly one place, and only a clean archive rewrites the note. Only the two sections
+# that store holds are trimmed: `## Verified` and `## Open questions` are this task's own evidence,
+# and a trim that dropped them would lose what nothing archives.
+function Invoke-HandoffTrim {
+    param(
+        [string]$Path,
+        [string]$Root,
+        [int]$Keep,
+        [switch]$Force
+    )
 
     # The two sections `Tools/session_lessons.py` archives, matched on the short name so a
     # hand-written `## Dead ends` and the seeded `## Dead ends (do not retry)` are one section.
     $trimmable = @('dead ends', 'decisions')
 
-    $lines = @(Get-Content -LiteralPath $handoffPath)
+    $lines = @(Get-Content -LiteralPath $Path)
     $blocks = New-Object System.Collections.Generic.List[object]
     $block = @{ Title = ''; Lines = (New-Object System.Collections.Generic.List[string]) }
     $blocks.Add($block)
@@ -997,18 +1005,15 @@ if ($TrimHandoff) {
     }
 
     if ($moved -eq 0) {
-        if (-not $Quiet) {
-            Write-Output ('trim: nothing to move - ## Dead ends and ## Decisions already hold at most ' + $Keep + ' bullet(s)')
-        }
-        exit 0
+        return [pscustomobject]@{ Moved = 0; Archived = ''; ArchiveFailed = $false }
     }
 
     # The archiver owns the lesson key, so the bullets leaving the note are written to a scratch note
     # under `reports/` in the shape it reads, keeping their own headings: a trim that invented its
     # own key would be a second rule for the same fact, and one that flattened the sections would
     # file a dead end under a name `--report` cannot rank.
-    $scratch = Join-Path $root 'reports/handoff_trim.md'
-    $archiver = Join-Path $root 'Tools/session_lessons.py'
+    $scratch = Join-Path $Root 'reports/handoff_trim.md'
+    $archiver = Join-Path $Root 'Tools/session_lessons.py'
     $python = Get-Python
     $archiveFailed = $true
     $archived = 'not archived (Tools/session_lessons.py not found)'
@@ -1026,7 +1031,7 @@ if ($TrimHandoff) {
         }
         Set-Content -LiteralPath $scratch -Encoding utf8 -Value $scratchLines
         if ($python -and (Test-Path -LiteralPath $archiver)) {
-            $result = @(& $python.Source $archiver '--archive' '--root' $root '--note' $scratch 2>&1)
+            $result = @(& $python.Source $archiver '--archive' '--root' $Root '--note' $scratch 2>&1)
             $archiveCode = $LASTEXITCODE
             if ($result.Count -gt 0) { $archived = ([string]$result[$result.Count - 1]).Trim() }
             if ($null -eq $archiveCode -or $archiveCode -eq 0) { $archiveFailed = $false }
@@ -1039,15 +1044,41 @@ if ($TrimHandoff) {
     # The rewrite is the destructive half, so a failed copy stops the trim exactly as it stops
     # `-ResetSession`: `-Force` is the caller saying the copy is known lost.
     if ($archiveFailed -and -not $Force) {
-        Write-Output ('session_context.ps1: ' + $archived + ' - HANDOFF.md is untouched, because the trim would delete the bullets it missed')
-        Write-Output '  Fix Tools/session_lessons.py, or pass -Force to trim anyway.'
+        return [pscustomobject]@{ Moved = $moved; Archived = $archived; ArchiveFailed = $true }
+    }
+
+    Set-Content -LiteralPath $Path -Encoding utf8 -Value $emit
+    return [pscustomobject]@{ Moved = $moved; Archived = $archived; ArchiveFailed = $false }
+}
+
+# -TrimHandoff: the trim asked for by hand, on a note the caller already knows is long. The newest
+# `-Keep` bullets stay, because those are the ones this task can still retry, and the snapshot's own
+# guard (`$handoffAutoKeep`) is the automatic version that fires when the note crosses the cap.
+if ($TrimHandoff) {
+    if (-not (Test-Path -LiteralPath $handoffPath)) {
+        Write-Output ('session_context.ps1: no ' + $handoffPath + ' to trim.')
+        exit 1
+    }
+    if ($Keep -lt 1) {
+        Write-Output 'session_context.ps1: -Keep needs at least one bullet per section.'
         exit 1
     }
 
-    Set-Content -LiteralPath $handoffPath -Encoding utf8 -Value $emit
+    $trim = Invoke-HandoffTrim -Path $handoffPath -Root $root -Keep $Keep -Force:$Force
+    if ($trim.ArchiveFailed) {
+        Write-Output ('session_context.ps1: ' + $trim.Archived + ' - HANDOFF.md is untouched, because the trim would delete the bullets it missed')
+        Write-Output '  Fix Tools/session_lessons.py, or pass -Force to trim anyway.'
+        exit 1
+    }
+    if ($trim.Moved -eq 0) {
+        if (-not $Quiet) {
+            Write-Output ('trim: nothing to move - ## Dead ends and ## Decisions already hold at most ' + $Keep + ' bullet(s)')
+        }
+        exit 0
+    }
     if (-not $Quiet) {
-        Write-Output ('trim: moved ' + $moved + ' older bullet(s) out of HANDOFF.md, keeping the newest ' + $Keep + ' per section')
-        Write-Output ('  lessons ' + $archived)
+        Write-Output ('trim: moved ' + $trim.Moved + ' older bullet(s) out of HANDOFF.md, keeping the newest ' + $Keep + ' per section')
+        Write-Output ('  lessons ' + $trim.Archived)
         Write-Output ('  ' + $handoffPath)
     }
     exit 0
@@ -1636,6 +1667,21 @@ if ($Snapshot) {
     }
     Set-Content -LiteralPath $handoffPath -Encoding utf8 -Value $content
 
+    # The note is the one document every compaction carries, so a note past the cap spends the next
+    # summary's window on a finished task's lessons - and a checkpoint is refreshed by commands nobody
+    # aimed at it, so the trim has to be the consequence of the write rather than a ritual to
+    # remember. The archive is a precondition (`Invoke-HandoffTrim` refuses on a failed copy), and this
+    # whole guard is best-effort: it runs inside every gate runner, so it can never turn a gate red.
+    $archivedNow = 0
+    try {
+        $noteBytes = (Get-Item -LiteralPath $handoffPath).Length
+        if ($noteBytes -gt $handoffCap) {
+            $budgetTrim = Invoke-HandoffTrim -Path $handoffPath -Root $root -Keep $handoffAutoKeep
+            if (-not $budgetTrim.ArchiveFailed) { $archivedNow = $budgetTrim.Moved }
+        }
+    }
+    catch { $archivedNow = 0 }
+
     # The baseline the next `-SmolPrompt`/`-ForCompaction` diff against. Best-effort on purpose:
     # this runs inside every gate runner, and a note that could not be anchored must never turn a
     # green gate red.
@@ -1651,6 +1697,9 @@ if ($Snapshot) {
 
     if (-not $Quiet) {
         Write-Output ('snapshot: HANDOFF.md refreshed - ' + $block.Count + ' derived line(s), ' + $kept.Count + ' hand-written line(s) kept')
+        if ($archivedNow -gt 0) {
+            Write-Output ('  and ' + $archivedNow + ' older bullet(s) moved to the lessons store, because the note was over its ' + $handoffCap + ' B cap')
+        }
         Write-Output ('  ' + $handoffPath)
         Write-Output 'Only the block between the snapshot markers was rewritten; fill the sections below it.'
     }

@@ -1047,7 +1047,70 @@ check("...on one row, so the store still holds one line per lesson",
       len(folded_rows) == 6, folded_text[:600])
 
 
-# A second (or third) compaction in one long session must not re-summarise work the previous
+# A note past the one-screen budget is trimmed by the snapshot that finds it, because a checkpoint is
+# refreshed by commands nobody aimed at it and an automatic compaction fires without asking. The same
+# three directions the manual mode pins are pinned here: the older bullets leave the note but reach
+# the store, `## Verified` is never touched, and an archive that failed leaves the note long rather
+# than failing a gate the note was refreshed by.
+pad = "  a reason long enough to spend a summary's window on a finished task\n" * 10
+over = repo(
+    "snapshot-trim",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- overspent {index} fails - why {index}\n{pad}" for index in range(10))
+    + "\n## Decisions\n"
+    + "".join(f"- chose {index} - because {index}\n" for index in range(10))
+    + "\n## Verified\n- a command passed - it proved something\n",
+)
+(over / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", over / "Tools" / "session_lessons.py")
+before_bytes = (over / "HANDOFF.md").stat().st_size
+code, out = run(over, arguments=("-Snapshot",))
+over_note = (over / "HANDOFF.md").read_text(encoding="utf-8")
+over_store = over / "reports" / "session_lessons.jsonl"
+over_rows = over_store.read_text(encoding="utf-8").splitlines() if over_store.is_file() else []
+after_bytes = (over / "HANDOFF.md").stat().st_size
+check("a snapshot whose note is over the cap trims it, keeping the newest bullets",
+      before_bytes > 6000 and code == 0 and "- overspent 9 fails" in over_note
+      and "- overspent 0 fails" not in over_note, tail(out, 700))
+check("...archiving the ones it moved, so the note shrinks instead of losing the lesson",
+      len(over_rows) == 14 and after_bytes < before_bytes, f"{len(over_rows)} row(s), {before_bytes} -> {after_bytes} B")
+check("...and leaving ## Verified alone, because nothing archives that section",
+      "- a command passed - it proved something" in over_note, over_note[-400:])
+check("...naming the cap it enforced rather than trimming silently",
+      ("over its 6000 B cap" in out), tail(out, 700))
+
+fits = repo("snapshot-fits", "# Handoff\n\n## Dead ends (do not retry)\n- one fail - why it failed\n")
+(fits / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", fits / "Tools" / "session_lessons.py")
+code, out = run(fits, arguments=("-Snapshot",))
+fits_store = fits / "reports" / "session_lessons.jsonl"
+check("a snapshot whose note fits the cap trims nothing and writes no lesson",
+      code == 0 and "- one fail - why it failed" in (fits / "HANDOFF.md").read_text(encoding="utf-8")
+      and not fits_store.is_file() and "lessons store" not in out, tail(out, 500))
+
+stuck = repo(
+    "snapshot-archive-failed",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- overspent {index} fails - why {index}\n{pad}" for index in range(10)),
+)
+(stuck / "Tools").mkdir(parents=True, exist_ok=True)
+(stuck / "Tools" / "session_lessons.py").write_text("import sys\nsys.exit(1)\n", encoding="utf-8")
+code, out = run(stuck, arguments=("-Snapshot",))
+stuck_note = (stuck / "HANDOFF.md").read_text(encoding="utf-8")
+check("a snapshot whose archive failed leaves the long note alone instead of failing a gate",
+      code == 0 and "- overspent 0 fails" in stuck_note and "- overspent 9 fails" in stuck_note,
+      tail(out, 600))
+
+# Two numbers, one rule: the guard is only useful if it enforces the cap the budget report already
+# judges the note by, so the pair is pinned here instead of being rediscovered when they drift.
+budget_source = SCRIPT.with_name("context_budget.py").read_text(encoding="utf-8")
+declared = re.search(r"^SESSION_CAP = ([\d_]+)", budget_source, re.MULTILINE)
+budget_cap = int(declared.group(1).replace("_", "")) if declared else -1
+check("the snapshot's handoff cap is the one Tools/context_budget.py holds the note to",
+      budget_cap > 0 and f"$handoffCap = {budget_cap}" in SCRIPT.read_text(encoding="utf-8"),
+      f"context_budget SESSION_CAP = {budget_cap}")
+
+
 # summary already anchored - that is where an anchored summary drifts. `-Snapshot` records a
 # baseline and the prompt/anchor print only what moved since. Four directions are pinned: nothing
 # moved, a path created after it, a flipped gate verdict, and a HEAD that moved (which makes every
