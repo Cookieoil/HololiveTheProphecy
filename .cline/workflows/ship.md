@@ -24,8 +24,13 @@ of a change that is already green. The proof standard is `.github/PULL_REQUEST_T
    `gh pr create --base main --head <branch> --title "<subject>" --body "<summary>"`.
    State the blast radius, the flag and its rollback, the confidence level, and the
    least-sure risk — the reviewer reads those four before the diff.
-5. **Wait for the checks.** `gh pr checks <n>` until `validate` and `Scripts and tests`
-   are green. A red gate is a root cause: fix it on the branch, never weaken the gate.
+5. **Wait for the checks — detached, never in a shell loop.** `gh pr checks <n>` exits 8 while a
+   check is pending, so a hand-typed poll is a column of failed tool calls and the same command five
+   times in a row stops the turn (this happened on `#198`, six green checks later). Launch
+   `pwsh -File Tools/bg_run.ps1 -Run 'Tools/wait_pr_checks.ps1 -Pr <n>'` (or
+   `repo_bg_run {"mode":"run","command":"Tools/wait_pr_checks.ps1 -Pr <n>"}`) and type back the
+   numbered poll it prints; `PASSED`/`FAILED` with the failing check and its link is the answer. A red
+   gate is a root cause: fix it on the branch, never weaken the gate.
 6. **Promote a dead end, or drop it.** Read `## Dead ends` in `HANDOFF.md` before merging. A trap
    that will recur becomes a deterministic check — a rule in `Tools/line_godot_slop.py` or
    `Tools/arch_lint.py`, a gate, a scenario in `Tools/playtest_scenario.txt` — and the prose
