@@ -175,7 +175,7 @@ read, so a poll of "the newest running job" cannot pick the wrong one - and `rep
 with `"poll": n` (see `.agents/runbooks/repo-mcp.md`). Type the line it hands back instead of a poll of
 your own, and the guard has nothing repeated to act on however long the sweep runs.
 
-Five habits keep the poll loop from becoming the thing that stalls a turn:
+Six habits keep the poll loop from becoming the thing that stalls a turn:
 
 - **Always add `-Poll` to a poll an agent types.** Without it, a job that has not finished is exit `3`,
   which the harness reports as `Command exited with code 1` and counts against the turn.
