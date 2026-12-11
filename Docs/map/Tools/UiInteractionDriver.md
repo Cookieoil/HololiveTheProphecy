@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/UiInteractionDriver.gd` — `class_name UiInteractionDriver` extends `RefCounted`
 
-`513` lines · [back to the map](../../CODEBASE_MAP.md)
+`528` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drives a live UI with real pointer and keyboard events and reports what actually received them. Synthetic input is the only way to catch what a method-call test…
 
@@ -37,39 +37,40 @@ Public API:
 - L173-176 `hover_control(control: Control) -> Control` — Moves the pointer onto `control` and returns what received it, so a tooltip can be checked for stealing its own hover.
 - L187-210 `interactable(control: Control) -> Dictionary` — Can a player actually reach `control` with the pointer? Returns `{ok, reason, hit}`: `ok` is false and `reason` names the blocker when a backdrop, a collapsed l…
 - L215-220 `click_control(control: Control) -> Dictionary` — Reaches `control` with a real click when nothing blocks it. Returns the same report `interactable()` would, so a failed click explains itself.
-- L225-227 `drag_between(from_position: Vector2, to_position: Vector2) -> void` — Drags the pointer from one position to another with the left button held, so Godot runs its own `_get_drag_data` / `_can_drop_data` / `_drop_data` lifecycle.
-- L232-237 `drag_control_to(source: Control, target: Control) -> Dictionary` — Drags `source` onto `target`. The returned report describes the *source*, because a drag that never starts is otherwise invisible: the caller then asserts on th…
-- L244-251 `drag_control_by(handle: Control, delta: Vector2, grab_ratio: float = 0.25) -> Dictionary` — Drags a floating panel by its own drag handle - a header bar - the way a player pushes a window clear of what they are looking at. `grab_ratio` picks the point…
-- L257-267 `drag_slider_to(slider: Range, ratio: float) -> Dictionary` — Drags a slider's grabber to `ratio` (0.0 to 1.0) along its track, the way a player scrubs a volume. The value has to come from the drag, so a slider that ignore…
-- L273-289 `click_tab(tabs: TabContainer, title: String) -> Dictionary` — Clicks a tab header on `tabs`, the way a player switches pages. `show_tab()` is the scripted seam `Tools/SnapshotRunner.gd` uses; this is the click a player act…
-- L295-302 `begin_drag(source: Control, target: Control) -> Dictionary` — Presses on `source`, drags onto `target` and leaves the button held, so a caller can look at what a mid-drag hover produced - a preview tooltip, a lit drop targ…
-- L306-307 `end_drag(position: Vector2) -> void` — Releases a drag started with `begin_drag()`, at the point the player let go.
-- L312-313 `is_dragging() -> bool` — True while Godot is mid-drag. A drag left open is how a card ends up stuck to the cursor after the player lets go.
-- L319-329 `audit_interactables(root: Node) -> Array[Dictionary]` — Every interactive control under `root`, each with whether a pointer can reach it. This is the "what can I click here" map, and it turns a silent occlusion into…
+- L226-235 `reach_options(bar_button: Control, menu_row: Control, menu_open: bool) -> Dictionary` — Reaches the options window from wherever the board is: the pause menu may already be up from the previous step, in which case its own row is the next press a pl…
+- L240-242 `drag_between(from_position: Vector2, to_position: Vector2) -> void` — Drags the pointer from one position to another with the left button held, so Godot runs its own `_get_drag_data` / `_can_drop_data` / `_drop_data` lifecycle.
+- L247-252 `drag_control_to(source: Control, target: Control) -> Dictionary` — Drags `source` onto `target`. The returned report describes the *source*, because a drag that never starts is otherwise invisible: the caller then asserts on th…
+- L259-266 `drag_control_by(handle: Control, delta: Vector2, grab_ratio: float = 0.25) -> Dictionary` — Drags a floating panel by its own drag handle - a header bar - the way a player pushes a window clear of what they are looking at. `grab_ratio` picks the point…
+- L272-282 `drag_slider_to(slider: Range, ratio: float) -> Dictionary` — Drags a slider's grabber to `ratio` (0.0 to 1.0) along its track, the way a player scrubs a volume. The value has to come from the drag, so a slider that ignore…
+- L288-304 `click_tab(tabs: TabContainer, title: String) -> Dictionary` — Clicks a tab header on `tabs`, the way a player switches pages. `show_tab()` is the scripted seam `Tools/SnapshotRunner.gd` uses; this is the click a player act…
+- L310-317 `begin_drag(source: Control, target: Control) -> Dictionary` — Presses on `source`, drags onto `target` and leaves the button held, so a caller can look at what a mid-drag hover produced - a preview tooltip, a lit drop targ…
+- L321-322 `end_drag(position: Vector2) -> void` — Releases a drag started with `begin_drag()`, at the point the player let go.
+- L327-328 `is_dragging() -> bool` — True while Godot is mid-drag. A drag left open is how a card ends up stuck to the cursor after the player lets go.
+- L334-344 `audit_interactables(root: Node) -> Array[Dictionary]` — Every interactive control under `root`, each with whether a pointer can reach it. This is the "what can I click here" map, and it turns a silent occlusion into…
 
 Private:
-- L334-337 `_hovered`
-- L340-345 `_press_and_move`
-- L348-352 `_point_across`
-- L355-359 `_range_ratio`
-- L362-366 `_tab_index`
-- L369-376 `_motion`
-- L379-388 `_button`
-- L391-396 `_touch`
-- L402-403 `_move_pointer`
-- L406-411 `_key`
-- L414-420 `_physical_key`
-- L423-429 `_joy_button`
-- L432-437 `_joy_axis`
-- L440-457 `_push`
-- L460-461 `_report`
-- L464-471 `_describe`
-- L474-477 `_path_of`
-- L480-492 `_interactive_controls`
-- L496-503 `_is_disabled`
-- L506-511 `_is_interactive`
+- L349-352 `_hovered`
+- L355-360 `_press_and_move`
+- L363-367 `_point_across`
+- L370-374 `_range_ratio`
+- L377-381 `_tab_index`
+- L384-391 `_motion`
+- L394-403 `_button`
+- L406-411 `_touch`
+- L417-418 `_move_pointer`
+- L421-426 `_key`
+- L429-435 `_physical_key`
+- L438-444 `_joy_button`
+- L447-452 `_joy_axis`
+- L455-472 `_push`
+- L475-476 `_report`
+- L479-486 `_describe`
+- L489-492 `_path_of`
+- L495-507 `_interactive_controls`
+- L511-518 `_is_disabled`
+- L521-526 `_is_interactive`
 
 Uses: CardUI, MoxieOrbUI, UnitUI
-Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UiInteractionTest.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UiInteractionTest.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/GameManager.gd` — `class_name GameManager` extends `Node`
 
-`880` lines · [back to the map](../../CODEBASE_MAP.md)
+`885` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Orchestrates the full game loop. Holds GameState + GameUI references. All player interaction flows through async callables injected into SkillContext.
 
@@ -10,9 +10,9 @@ Sections: Enums · Constants · Lifecycle Methods · Setup · Main Game Loop · 
 
 Constants:
 - L39 `ENEMY_SKILL_OVERLAP_LEAD: float = 0.6` — Fraction of an enemy's skill animation that plays before the next enemy may start its own. Below 1.0 the previous enemy's wind-down overlaps the next one's wind…
-- L575 `DEBUG_BUILD_ENGINE: int = -1` — The tester tools themselves live in Managers/DebugCommandRunner.gd, which also owns the constants naming their scopes and their result previews (`DebugCommandRu…
-- L576 `DEBUG_BUILD_FORCED_OFF: int = 0`
-- L577 `DEBUG_BUILD_FORCED_ON: int = 1`
+- L580 `DEBUG_BUILD_ENGINE: int = -1` — The tester tools themselves live in Managers/DebugCommandRunner.gd, which also owns the constants naming their scopes and their result previews (`DebugCommandRu…
+- L581 `DEBUG_BUILD_FORCED_OFF: int = 0`
+- L582 `DEBUG_BUILD_FORCED_ON: int = 1`
 
 State:
 - L6 `state: GameState`
@@ -24,13 +24,13 @@ State:
 - L15 `_debug: DebugCommandRunner = DebugCommandRunner.new()`
 - L19 `checkpoints: RunCheckpoint = null` — The run-checkpoint seam (Core/Save/RunCheckpoint.gd): where a run in progress is written so the next launch can offer to continue it. Null in a headless test an…
 - L20 `_deciding: bool = false`
-- L583 `debug_build_override: int = DEBUG_BUILD_ENGINE` — Test seam for `debug_tools_enabled()`. `DEBUG_BUILD_ENGINE` is the default and the only value game code ever leaves behind; GDTest/DebugMenuTest.gd sets it to `…
+- L588 `debug_build_override: int = DEBUG_BUILD_ENGINE` — Test seam for `debug_tools_enabled()`. `DEBUG_BUILD_ENGINE` is the default and the only value game code ever leaves behind; GDTest/DebugMenuTest.gd sets it to `…
 
 Public API:
 - L58-82 `setup_game(ally_data: Array[UnitData], wave_defs: Array, p_ui: GameUI, config: Dictionary = {}) -> void` — Kickoff: seeds the run, applies config, wires allies/enemies and the wave roster, sets up the UI and deck, then runs the loop. `ally_data` supplies the allies (…
 - L103-120 `resume_game(snapshot: Dictionary, db: GameDatabase, p_ui: GameUI, config: Dictionary = {}) -> bool` — Restores a run from a checkpoint and rejoins the turn loop where it stopped: the board, both piles, the merge table, the bag, the rolled intents and the exact p…
 - L129-132 `checkpoint_now() -> void` — Writes a checkpoint now, for a change the player made outside a turn action: the shared bag changes every ally's numbers, and the inventory window writes it thr…
-- L592-595 `static debug_tools_enabled() -> bool` — Build-type gate for every tester tool (the Debug menu, the F1 hotkey and the "debug" action). Editor runs and debug exports report `true`; a **release** export…
+- L597-600 `static debug_tools_enabled() -> bool` — Build-type gate for every tester tool (the Debug menu, the F1 hotkey and the "debug" action). Editor runs and debug exports report `true`; a **release** export…
 
 Private:
 - L48-50 `_ready`
@@ -49,32 +49,32 @@ Private:
 - L298-300 `_clear_checkpoint`
 - L306-309 `_exit_tree`
 - L310-311 `_show_instructions`
-- L330-404 `_player_action_phase`
-- L415-424 `_resolve_enemy_clear_after_action`
-- L427-495 `_handle_play`
-- L497-525 `_handle_ally_ultimate`
-- L527-531 `_refresh_enemy_intents`
-- L532-552 `_handle_merge`
-- L555-563 `_handle_convert`
-- L603-607 `_handle_debug_command`
-- L612-614 `_reroll_and_show_intents`
-- L617-620 `_respawn_wave_and_show`
-- L625-626 `_build_ally_context`
-- L629-630 `_build_enemy_context`
-- L634-636 `_resolve_skill`
-- L641-643 `_run_hook`
-- L648-658 `_roll_enemy_intents`
-- L661-713 `_resolve_enemy_turns`
-- L715-734 `_execute_enemy_ultimate`
-- L738-757 `_try_advance_wave`
-- L766-793 `_finish_battle`
-- L796-800 `_clear_all_moxie`
-- L803-804 `_has_remaining_waves`
-- L807-808 `_is_final_wave_cleared`
-- L817-835 `_end_of_turn_cleanup`
-- L840-877 `_log_status_event`
+- L330-409 `_player_action_phase`
+- L420-429 `_resolve_enemy_clear_after_action`
+- L432-500 `_handle_play`
+- L502-530 `_handle_ally_ultimate`
+- L532-536 `_refresh_enemy_intents`
+- L537-557 `_handle_merge`
+- L560-568 `_handle_convert`
+- L608-612 `_handle_debug_command`
+- L617-619 `_reroll_and_show_intents`
+- L622-625 `_respawn_wave_and_show`
+- L630-631 `_build_ally_context`
+- L634-635 `_build_enemy_context`
+- L639-641 `_resolve_skill`
+- L646-648 `_run_hook`
+- L653-663 `_roll_enemy_intents`
+- L666-718 `_resolve_enemy_turns`
+- L720-739 `_execute_enemy_ultimate`
+- L743-762 `_try_advance_wave`
+- L771-798 `_finish_battle`
+- L801-805 `_clear_all_moxie`
+- L808-809 `_has_remaining_waves`
+- L812-813 `_is_final_wave_cleared`
+- L822-840 `_end_of_turn_cleanup`
+- L845-882 `_log_status_event`
 
 Uses: Card, ColorUtils, DebugCommandRunner, DiceRoller, EnemyIntent, GameDatabase, GameState, GameUI, HookEvent, ModifierQuery, RunCheckpoint, RunRng, RunSaveSerializer, SkillContext, SkillContextFactory, SkillData, SkillEffect, TelemetryManager, TelemetrySchema, Unit, UnitData
-Used by: GDTest/BattleEndTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/DebugMenuTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/BattleScene/RunSaveBinding.gd, Scenes/HUD/BattleOverlayController.gd, Tools/BattleSimulator.gd
+Used by: GDTest/BattleEndTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/DebugMenuTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/PauseMenuBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/BattleScene/RunSaveBinding.gd, Scenes/HUD/BattleOverlayController.gd, Tools/BattleSimulator.gd
 Loads: —
 

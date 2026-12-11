@@ -37,6 +37,6 @@ Private:
 - L155-158 `_balance_moved`
 
 Uses: FeatureFlags, GameDatabase, GameManager, GameUI, ResumeRunPrompt, RunCheckpoint, RunSaveSerializer, RunSaveStore, TranslationLoader, UnitData
-Used by: GDTest/RunSaveResumePlaytestTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd
+Used by: GDTest/PauseMenuPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 

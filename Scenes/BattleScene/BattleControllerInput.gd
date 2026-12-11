@@ -141,11 +141,13 @@ func handle_button(button: JoyButton) -> bool:
 
 #region Private Methods
 func _menu_open() -> bool:
+	if _scene.pause_menu != null and _scene.pause_menu.is_open():
+		return true
 	return _scene.settings_popup != null and _scene.settings_popup.is_open()
 
 
-# While the options window is up the pad only closes it: the page's own controls are
-# the pointer's job, and a stray press must not reach the board behind it.
+# While the options window or the pause menu is up the pad only closes it: the page's own
+# controls are the pointer's job, and a stray press must not reach the board behind it.
 func _handle_menu_button(action_id: String) -> bool:
 	if action_id != ControllerSettings.ACTION_SETTINGS \
 			and action_id != ControllerSettings.ACTION_CANCEL:

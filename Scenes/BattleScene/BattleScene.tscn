@@ -242,7 +242,7 @@ script = ExtResource("8_hudtip")
 [node name="SettingsButton" type="Button" parent="HUD/TopBar/Margin/HBox/RightGroup"]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
-tooltip_text = "Settings\nAdjust sound volume and mute options."
+tooltip_text = "Menu\nPause the battle to open settings, give up or save and quit."
 focus_mode = 0
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon_button")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_icon_button")

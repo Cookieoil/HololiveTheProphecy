@@ -25,40 +25,41 @@ State:
 Public API:
 - L42-44 `before_test() -> void`
 - L47-54 `after_test() -> void`
-- L68-98 `test_player_moves_the_settings_window_and_cancels_its_edits() -> void`
-- L101-140 `test_player_previews_the_display_pages_then_cancels_both() -> void`
-- L147-194 `test_every_display_page_control_takes_a_real_click() -> void` — Every control on the display pages has to take a real click at its own coordinates, not merely be on screen: the row caption keeps the pointer instead of ignori…
-- L202-238 `test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() -> void` — The pointer is only used for the icon that opens the window. Everything after that is Tab, Left/Right and Space, which is the only route a player without a mous…
-- L241-265 `test_player_opens_moves_and_tabs_the_tester_palette() -> void`
-- L268-290 `test_player_cancels_a_card_drag_then_merges_two_cards() -> void`
-- L293-310 `test_player_plays_a_card_on_striker_and_answers_the_target_prompt() -> void`
-- L313-328 `test_player_casts_an_ally_ultimate_by_clicking_its_orb() -> void`
-- L331-365 `test_player_opens_the_hotkeys_page_and_rebinds_a_key() -> void`
-- L368-393 `test_escape_drops_a_rebind_and_backspace_unbinds_a_slot() -> void`
-- L396-430 `test_player_lights_a_quick_cast_bolt_on_the_hotkeys_page() -> void`
-- L433-451 `test_player_selects_a_card_and_plays_it_by_keyboard() -> void`
-- L454-467 `test_player_converts_and_ends_the_turn_by_keyboard() -> void`
-- L470-485 `test_player_quick_casts_a_card_onto_the_hovered_ally() -> void`
-- L493-531 `test_every_control_on_the_hotkeys_page_is_reachable_and_framed() -> void` — The page must be reachable *and* look reachable: every keycap and quick-cast chip hit-testable, the chip's glyph centred and framed on every state, sitting unde…
-- L536-559 `test_a_rebind_through_apply_ends_the_turn_on_the_new_key_only() -> void` — A rebind is only worth anything if it reaches the board: Apply, then the new key ends the turn and the old one does nothing at all.
-- L564-586 `test_a_shifted_slot_key_merges_two_cards() -> void` — The chord a physical keyboard sends for `Shift+2` is `!` on key `2`; reading only the character made the merge work in a synthetic test and do nothing for a pla…
-- L592-622 `test_turning_off_switch_on_press_makes_a_second_slot_merge() -> void` — The two option checkboxes have to change the keyboard, or they are decoration. They sit at the bottom of a page that is taller than the window, so the page is s…
-- L625-644 `test_the_indicator_option_decides_what_a_missed_quick_cast_does() -> void`
-- L647-664 `test_escape_gives_back_a_held_card_before_it_opens_settings() -> void`
-- L667-688 `test_a_ready_ultimate_previews_then_casts_on_the_second_press() -> void`
+- L68-94 `test_player_moves_the_settings_window_and_cancels_its_edits() -> void`
+- L97-135 `test_player_previews_the_display_pages_then_cancels_both() -> void`
+- L142-188 `test_every_display_page_control_takes_a_real_click() -> void` — Every control on the display pages has to take a real click at its own coordinates, not merely be on screen: the row caption keeps the pointer instead of ignori…
+- L196-232 `test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() -> void` — The pointer is only used for the icon that opens the window. Everything after that is Tab, Left/Right and Space, which is the only route a player without a mous…
+- L235-259 `test_player_opens_moves_and_tabs_the_tester_palette() -> void`
+- L262-284 `test_player_cancels_a_card_drag_then_merges_two_cards() -> void`
+- L287-304 `test_player_plays_a_card_on_striker_and_answers_the_target_prompt() -> void`
+- L307-322 `test_player_casts_an_ally_ultimate_by_clicking_its_orb() -> void`
+- L325-358 `test_player_opens_the_hotkeys_page_and_rebinds_a_key() -> void`
+- L361-385 `test_escape_drops_a_rebind_and_backspace_unbinds_a_slot() -> void`
+- L388-421 `test_player_lights_a_quick_cast_bolt_on_the_hotkeys_page() -> void`
+- L424-442 `test_player_selects_a_card_and_plays_it_by_keyboard() -> void`
+- L445-458 `test_player_converts_and_ends_the_turn_by_keyboard() -> void`
+- L461-476 `test_player_quick_casts_a_card_onto_the_hovered_ally() -> void`
+- L484-522 `test_every_control_on_the_hotkeys_page_is_reachable_and_framed() -> void` — The page must be reachable *and* look reachable: every keycap and quick-cast chip hit-testable, the chip's glyph centred and framed on every state, sitting unde…
+- L527-550 `test_a_rebind_through_apply_ends_the_turn_on_the_new_key_only() -> void` — A rebind is only worth anything if it reaches the board: Apply, then the new key ends the turn and the old one does nothing at all.
+- L555-577 `test_a_shifted_slot_key_merges_two_cards() -> void` — The chord a physical keyboard sends for `Shift+2` is `!` on key `2`; reading only the character made the merge work in a synthetic test and do nothing for a pla…
+- L583-613 `test_turning_off_switch_on_press_makes_a_second_slot_merge() -> void` — The two option checkboxes have to change the keyboard, or they are decoration. They sit at the bottom of a page that is taller than the window, so the page is s…
+- L616-635 `test_the_indicator_option_decides_what_a_missed_quick_cast_does() -> void`
+- L638-656 `test_escape_gives_back_a_held_card_before_it_opens_settings() -> void`
+- L659-680 `test_a_ready_ultimate_previews_then_casts_on_the_second_press() -> void`
 
 Private:
 - L57-65 `_remove_tree`
-- L691-710 `_open`
-- L714-718 `_dismiss_consent`
-- L721-723 `_frames`
-- L726-729 `_focused`
-- L732-738 `_press_until_tab`
-- L741-747 `_tab_until`
-- L750-755 `_wait_for_player_action`
-- L758-764 `_wait_for_turn`
-- L767-768 `_press_slot_key`
-- L771-777 `_open_hotkeys_page`
+- L683-702 `_open`
+- L706-710 `_dismiss_consent`
+- L713-719 `_open_options`
+- L722-724 `_frames`
+- L727-730 `_focused`
+- L733-739 `_press_until_tab`
+- L742-748 `_tab_until`
+- L751-756 `_wait_for_player_action`
+- L759-765 `_wait_for_turn`
+- L768-769 `_press_slot_key`
+- L772-777 `_open_hotkeys_page`
 - L780-795 `_answer_target_prompts_by_key`
 - L798-803 `_music_slider`
 - L806-809 `_tab_container`

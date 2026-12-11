@@ -101,6 +101,15 @@
 		"ui.resume_run.resume": "Resume",
 		"ui.resume_run.new_run": "New Run",
 		"ui.resume_run.detail": "Wave %d, turn %d, %d card(s) in hand.",
-		"ui.resume_run.balance_moved": "These numbers have changed since this run was saved, so it carries on against the current balance."
+		"ui.resume_run.balance_moved": "These numbers have changed since this run was saved, so it carries on against the current balance.",
+		"ui.pause.title": "PAUSED",
+		"ui.pause.resume": "Resume",
+		"ui.pause.settings": "Settings",
+		"ui.pause.give_up": "Give Up",
+		"ui.pause.save_and_quit": "Save and Quit",
+		"ui.pause.confirm.title": "Are you sure?",
+		"ui.pause.confirm.body": "Abandoning the game will result in a loss.",
+		"ui.pause.confirm.no": "No",
+		"ui.pause.confirm.yes": "Yes"
 	}
 }

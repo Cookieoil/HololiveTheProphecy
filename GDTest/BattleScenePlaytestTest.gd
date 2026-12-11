@@ -70,10 +70,7 @@ func test_player_moves_the_settings_window_and_cancels_its_edits() -> void:
 	var popup: SettingsPopup = scene.settings_popup
 	assert_bool(popup.is_open()).is_false()
 
-	var opened: Dictionary = _driver.click_control(scene.settings_button)
-	assert_bool(UiInteractionDriver.report_ok(opened)).is_true()
-	await _frames(SETTLE_FRAMES)
-	assert_bool(popup.is_open()).is_true()
+	assert_bool(await _open_options(scene)).is_true()
 
 	var position_before: Vector2 = popup.global_position
 	var size_before: Vector2 = popup.size
@@ -84,8 +81,7 @@ func test_player_moves_the_settings_window_and_cancels_its_edits() -> void:
 
 	var slider: HSlider = _music_slider(popup)
 	assert_object(slider).is_not_null()
-	assert_bool(UiInteractionDriver.report_ok(
-		_driver.click_tab(_tab_container(popup), SoundTabView.TAB_TITLE))).is_true()
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_tab(_tab_container(popup), SoundTabView.TAB_TITLE))).is_true()
 	await _frames(SETTLE_FRAMES)
 	var scrubbed: Dictionary = _driver.drag_slider_to(slider, 0.35)
 	assert_bool(UiInteractionDriver.report_ok(scrubbed)).is_true()
@@ -104,8 +100,7 @@ func test_player_previews_the_display_pages_then_cancels_both() -> void:
 	var display: DisplayOptionBinding = scene.display_options
 	assert_object(display).is_not_null()
 
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	var tabs: TabContainer = _tab_container(popup)
 	assert_object(tabs).is_not_null()
 
@@ -149,8 +144,7 @@ func test_every_display_page_control_takes_a_real_click() -> void:
 	var popup: SettingsPopup = scene.settings_popup
 	var display: DisplayOptionBinding = scene.display_options
 	assert_object(display).is_not_null()
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	var tabs: TabContainer = _tab_container(popup)
 	assert_object(tabs).is_not_null()
 
@@ -204,8 +198,7 @@ func test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() ->
 	var popup: SettingsPopup = scene.settings_popup
 	var display: DisplayOptionBinding = scene.display_options
 	assert_object(display).is_not_null()
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 	var tabs: TabContainer = _tab_container(popup)
 	assert_object(tabs).is_not_null()
 	if tabs == null or display == null:
@@ -235,6 +228,7 @@ func test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() ->
 	_driver.press_key(KEY_ESCAPE)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(popup.is_open()).is_false()
+	assert_bool(scene.pause_menu.is_open()).is_false()
 	assert_bool(_focused() == null).is_true()
 
 
@@ -331,8 +325,7 @@ func test_player_casts_an_ally_ultimate_by_clicking_its_orb() -> void:
 func test_player_opens_the_hotkeys_page_and_rebinds_a_key() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
-	await _frames(SETTLE_FRAMES)
+	assert_bool(await _open_options(scene)).is_true()
 
 	var tabs: TabContainer = _tab_container(popup)
 	assert_object(tabs).is_not_null()
@@ -368,8 +361,7 @@ func test_player_opens_the_hotkeys_page_and_rebinds_a_key() -> void:
 func test_escape_drops_a_rebind_and_backspace_unbinds_a_slot() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
-	_driver.click_control(scene.settings_button)
-	await _frames(SETTLE_FRAMES)
+	await _open_options(scene)
 	_driver.click_tab(_tab_container(popup), HotkeysTabView.TAB_TITLE)
 	await _frames(SETTLE_FRAMES)
 	var view: HotkeysTabView = popup.hotkeys_view
@@ -396,8 +388,7 @@ func test_escape_drops_a_rebind_and_backspace_unbinds_a_slot() -> void:
 func test_player_lights_a_quick_cast_bolt_on_the_hotkeys_page() -> void:
 	var scene: BattleScene = await _open()
 	var popup: SettingsPopup = scene.settings_popup
-	_driver.click_control(scene.settings_button)
-	await _frames(SETTLE_FRAMES)
+	await _open_options(scene)
 	_driver.click_tab(_tab_container(popup), HotkeysTabView.TAB_TITLE)
 	await _frames(SETTLE_FRAMES)
 
@@ -658,9 +649,10 @@ func test_escape_gives_back_a_held_card_before_it_opens_settings() -> void:
 
 	_driver.press_key(KEY_ESCAPE)
 	await _frames(SETTLE_FRAMES)
-	assert_bool(scene.settings_popup.is_open()).is_true()
+	assert_bool(scene.pause_menu.is_open()).is_true()
 	_driver.press_key(KEY_ESCAPE)
 	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.pause_menu.is_open()).is_false()
 	assert_bool(scene.settings_popup.is_open()).is_false()
 
 
@@ -718,6 +710,15 @@ func _dismiss_consent() -> void:
 	await _frames(2)
 
 
+func _open_options(scene: BattleScene) -> bool:
+	if not scene.pause_menu.is_open():
+		_driver.click_control(scene.settings_button)
+		await _frames(SETTLE_FRAMES)
+	var opened: bool = UiInteractionDriver.report_ok(_driver.click_control(scene.pause_menu.overlay.settings_button))
+	await _frames(SETTLE_FRAMES)
+	return opened
+
+
 func _frames(count: int) -> void:
 	for i: int in range(count):
 		await get_tree().process_frame
@@ -770,8 +771,7 @@ func _press_slot_key(scene: BattleScene, action_id: String) -> void:
 
 func _open_hotkeys_page(scene: BattleScene) -> HotkeysTabView:
 	var popup: SettingsPopup = scene.settings_popup
-	_driver.click_control(scene.settings_button)
-	await _frames(SETTLE_FRAMES)
+	await _open_options(scene)
 	_driver.click_tab(_tab_container(popup), HotkeysTabView.TAB_TITLE)
 	await _frames(SETTLE_FRAMES)
 	return popup.hotkeys_view

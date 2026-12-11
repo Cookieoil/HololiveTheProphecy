@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GeneralTabPlaytestTest.gd` — `class_name GeneralTabPlaytestTest` extends `GdUnitTestSuite`
 
-`491` lines · [back to the map](../../CODEBASE_MAP.md)
+`493` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the General page the way a player reaches it: the window opens on it, the language list is opened with a real click, an entry is taken from the list the d…
 
@@ -26,27 +26,28 @@ State:
 Public API:
 - L42-46 `before_test() -> void`
 - L49-56 `after_test() -> void`
-- L61-82 `test_the_window_opens_on_the_general_page() -> void` — The window opens on the page a player looking for the language would start from, and the words on it are the shipped sample copy for English.
-- L87-134 `test_the_player_picks_a_language_from_the_list() -> void` — The list a player opens holds every shipped language, fits the window it is drawn over, and the entry the pointer lands on is the language the preview redraws i…
-- L140-169 `test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void` — Apply keeps the choice - the record's file names the language and the next window reads it back - and Restore Defaults puts English back without closing the win…
-- L175-207 `test_the_speed_gauge_is_a_row_of_stops_a_player_can_click() -> void` — The gauge is five stops a player reaches with the pointer: clicking one publishes that pace, Cancel puts the shipped one back and writes nothing, Apply keeps th…
-- L212-241 `test_applying_a_stop_keeps_it_and_defaults_put_the_shipped_pace_back() -> void` — Applied, the stop outlives the window: the file names the speed, the next opening lights the same stop, and Restore Defaults puts the shipped pace back without…
-- L247-272 `test_clicking_the_stop_already_lit_does_not_mark_the_window_dirty() -> void` — A click on the stop that is already lit changes nothing, so the window must not report an edit: the stops are one ButtonGroup and the engine still fires `presse…
-- L278-301 `test_the_flag_off_hides_the_gauge_and_forces_the_shipped_pace() -> void` — Off for a run, the gauge goes with the Gameplay group and the battle plays at the pace it shipped at whatever the record holds: a kill switch that hides a contr…
-- L307-318 `test_freeing_the_battle_drops_its_listener_from_the_wave_signal() -> void` — The wave signal belongs to an autoload and the General page's binding is a plain RefCounted, so the listener has to come off with the battle: a stale one kept w…
-- L367-392 `test_the_preview_draws_with_the_chosen_scripts_own_face() -> void` — The preview takes a copy of the theme's chain with the chosen script's face first, and the chain the rest of the window draws with is left alone. `体` is a diffe…
+- L61-81 `test_the_window_opens_on_the_general_page() -> void` — The window opens on the page a player looking for the language would start from, and the words on it are the shipped sample copy for English.
+- L86-132 `test_the_player_picks_a_language_from_the_list() -> void` — The list a player opens holds every shipped language, fits the window it is drawn over, and the entry the pointer lands on is the language the preview redraws i…
+- L138-166 `test_applying_the_language_keeps_it_and_defaults_put_english_back() -> void` — Apply keeps the choice - the record's file names the language and the next window reads it back - and Restore Defaults puts English back without closing the win…
+- L172-203 `test_the_speed_gauge_is_a_row_of_stops_a_player_can_click() -> void` — The gauge is five stops a player reaches with the pointer: clicking one publishes that pace, Cancel puts the shipped one back and writes nothing, Apply keeps th…
+- L208-235 `test_applying_a_stop_keeps_it_and_defaults_put_the_shipped_pace_back() -> void` — Applied, the stop outlives the window: the file names the speed, the next opening lights the same stop, and Restore Defaults puts the shipped pace back without…
+- L241-265 `test_clicking_the_stop_already_lit_does_not_mark_the_window_dirty() -> void` — A click on the stop that is already lit changes nothing, so the window must not report an edit: the stops are one ButtonGroup and the engine still fires `presse…
+- L271-293 `test_the_flag_off_hides_the_gauge_and_forces_the_shipped_pace() -> void` — Off for a run, the gauge goes with the Gameplay group and the battle plays at the pace it shipped at whatever the record holds: a kill switch that hides a contr…
+- L299-310 `test_freeing_the_battle_drops_its_listener_from_the_wave_signal() -> void` — The wave signal belongs to an autoload and the General page's binding is a plain RefCounted, so the listener has to come off with the battle: a stale one kept w…
+- L359-384 `test_the_preview_draws_with_the_chosen_scripts_own_face() -> void` — The preview takes a copy of the theme's chain with the chosen script's face first, and the chain the rest of the window draws with is left alone. `体` is a diffe…
 
 Private:
-- L323-331 `_wave_listeners`
-- L335-340 `_click_stop`
-- L346-356 `_lit_stop`
-- L397-406 `_face_order`
-- L409-432 `_pick`
-- L435-458 `_open`
-- L461-465 `_dismiss_consent`
-- L468-473 `_wait_for_player_action`
-- L476-478 `_frames`
-- L481-489 `_remove_tree`
+- L315-323 `_wave_listeners`
+- L327-332 `_click_stop`
+- L338-348 `_lit_stop`
+- L389-398 `_face_order`
+- L401-423 `_pick`
+- L426-449 `_open`
+- L452-456 `_dismiss_consent`
+- L459-464 `_wait_for_player_action`
+- L469-475 `_open_options`
+- L478-480 `_frames`
+- L483-491 `_remove_tree`
 
 Uses: BattleScene, BattleSpeedProfile, FontFallbackPlan, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, LanguageSettings, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —

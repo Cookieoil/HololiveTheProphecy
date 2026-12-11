@@ -192,8 +192,7 @@ func _open(steam_override: int) -> BattleScene:
 # page that cannot be reached with the pointer fails here rather than in the editor.
 func _open_controller_tab(scene: BattleScene) -> ControllerTabView:
 	var popup: SettingsPopup = scene.settings_popup
-	_driver.click_control(scene.settings_button)
-	await _frames(SETTLE_FRAMES)
+	await _open_options(scene)
 	var clicked: Dictionary = _driver.click_tab(_tab_container(popup), ControllerTabView.TAB_TITLE)
 	assert_bool(UiInteractionDriver.report_ok(clicked)).is_true()
 	await _frames(SETTLE_FRAMES)
@@ -206,6 +205,17 @@ func _dismiss_consent() -> void:
 		return
 	await _driver.click_control(_scene.consent_popup.decline_button)
 	await _frames(2)
+
+
+# The player's route into the options window: the top bar's icon raises the pause menu, and
+# the menu's own Settings row raises the window over it.
+func _open_options(scene: BattleScene) -> bool:
+	if not scene.pause_menu.is_open():
+		_driver.click_control(scene.settings_button)
+		await _frames(SETTLE_FRAMES)
+	var opened: bool = UiInteractionDriver.report_ok(_driver.click_control(scene.pause_menu.overlay.settings_button))
+	await _frames(SETTLE_FRAMES)
+	return opened
 
 
 func _frames(count: int) -> void:

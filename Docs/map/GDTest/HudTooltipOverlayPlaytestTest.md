@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/HudTooltipOverlayPlaytestTest.gd` — `class_name HudTooltipOverlayPlaytestTest` extends `GdUnitTestSuite`
 
-`362` lines · [back to the map](../../CODEBASE_MAP.md)
+`365` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks where a hovered top-bar widget's tooltip is drawn, through the route a player takes: a real pointer at the widget, then the slab that hover opened. Godot…
 
@@ -40,18 +40,18 @@ Public API:
 - L153-171 `test_a_settings_slider_gets_its_slab_above_the_window() -> void` — The Settings window builds its own controls in code, and none of them can answer `_get_tooltip()` the way a top-bar `HudTooltip` does - which is exactly the rep…
 - L176-193 `test_a_single_line_payload_draws_one_line() -> void` — A payload without a line break is a description only - the shape every mute button wears - so the slab must not demand a title line to lay out.
 - L198-221 `test_a_held_button_takes_the_tooltip_away() -> void` — Scrubbing a slider must not drag along the slab that describes it: a held button is a gesture, and the tooltip comes back once the pointer is released over the…
-- L330-360 `test_a_held_card_chains_no_keyword_slab_until_one_is_asked_for() -> void` — The glossary slab is a board surface too: a card held over an ally opens the callout on the same window as the board, and nothing is listed beside it until the…
+- L333-363 `test_a_held_card_chains_no_keyword_slab_until_one_is_asked_for() -> void` — The glossary slab is a board surface too: a card held over an ally opens the callout on the same window as the board, and nothing is listed beside it until the…
 
 Private:
 - L224-225 `_overlay`
-- L229-243 `_open_settings_master_slider`
-- L248-257 `_show_sound_page`
-- L260-278 `_open`
-- L283-287 `_dismiss_consent`
-- L290-295 `_wait_for_player_action`
-- L298-306 `_texts`
-- L310-318 `_engine_popup`
-- L321-323 `_frames`
+- L229-246 `_open_settings_master_slider`
+- L251-260 `_show_sound_page`
+- L263-281 `_open`
+- L286-290 `_dismiss_consent`
+- L293-298 `_wait_for_player_action`
+- L301-309 `_texts`
+- L313-321 `_engine_popup`
+- L324-326 `_frames`
 
 Uses: AccessibilityProfile, AudioSettings, BattleScene, BattleSpeedProfile, CardUI, GameState, HudTooltipOverlay, KeywordTooltipStack, SettingsPopup, SkillPreviewFormatter, SkillTooltipPopup, SoundTabView, TelemetryConsent, UiInteractionDriver
 Used by: —
