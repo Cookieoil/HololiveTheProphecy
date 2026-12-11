@@ -376,10 +376,10 @@ func get_player_action(state: GameState) -> Dictionary:
 func ask_pick_targets(units: Array[Unit], count: int) -> Array[Unit]:
 	if units.is_empty():
 		return []
-
 	if units.size() <= count:
 		return units.duplicate()
 
+	stage_binding.settle_now()
 	show_message("Click %d target(s) to attack!" % count)
 	_highlight_target_candidates(units, true)
 

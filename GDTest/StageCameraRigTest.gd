@@ -116,6 +116,9 @@ func test_settle_now_lands_the_picture_immediately() -> void:
 	rig.settle_now()
 	assert_bool(rig.is_cutting()).is_false()
 	assert_bool(_is_identity(rig.unit_transform())).is_true()
+#endregion
+
+
 #region Zoom cuts
 ## A cut is a rise, a hold and a fall. The middle of the move must be the deepest point,
 ## the corners of the curve must be at rest, and the vignette must deepen with it so the
@@ -232,5 +235,40 @@ func test_a_still_rig_never_drifts() -> void:
 	_run(rig, 3.0)
 	assert_float(rig.camera_offset().length()).is_equal_approx(0.0, EPSILON)
 	assert_bool(_is_identity(rig.unit_transform())).is_true()
-#endregion
+
+
+## The lean is an edge zone, not a full-screen mapping: the middle of the screen is where
+## the units and the hand are, so a pointer resting there has to leave the picture exactly
+## where it was drawn. Only the band at each edge turns the camera, and it eases in.
+func test_the_pointer_lean_begins_at_the_screen_edge() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	# The band is `POINTER_EDGE_ZONE` of the width wide, so this is the line it starts at.
+	var edge_x: float = VIEWPORT.x * BattleCameraRig.POINTER_EDGE_ZONE
+	rig.set_pointer(rig.centre())
+	_run(rig, 1.0)
+	assert_float(rig.camera_offset().length()).is_equal_approx(0.0, EPSILON)
+	# Halfway out to the band is still the board's own territory: nothing moves.
+	rig.set_pointer(Vector2(rig.centre().x + edge_x, rig.centre().y))
+	_run(rig, 1.0)
+	assert_float(rig.camera_offset().length()).is_equal_approx(0.0, EPSILON)
+	# The line itself is silent too - the lean arrives, it does not snap on as it crosses.
+	rig.set_pointer(Vector2(VIEWPORT.x - edge_x, rig.centre().y))
+	_run(rig, 1.0)
+	assert_float(rig.camera_offset().x).is_equal_approx(0.0, EPSILON)
+	# Inside the band the lean grows, and it is still short of the full range.
+	rig.set_pointer(Vector2(VIEWPORT.x - edge_x * 0.75, rig.centre().y))
+	_run(rig, 2.0)
+	var leaning: float = rig.camera_offset().x
+	assert_float(leaning).is_less(0.0)
+	assert_float(absf(leaning)).is_less(BattleCameraRig.POINTER_RANGE.x - EPSILON)
+	# The very edge is the whole lean, and never more than it.
+	rig.set_pointer(Vector2(VIEWPORT.x, rig.centre().y))
+	_run(rig, 2.0)
+	assert_float(absf(rig.camera_offset().x)).is_greater(absf(leaning))
+	assert_float(absf(rig.camera_offset().x)).is_less(BattleCameraRig.POINTER_RANGE.x + EPSILON)
+	# Back over the board, the picture is released to where it rests.
+	rig.set_pointer(rig.centre())
+	_run(rig, 3.0)
+	assert_float(absf(rig.camera_offset().x)).is_less(0.5)
 #endregion

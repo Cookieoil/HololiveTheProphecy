@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/BattleStagePlaytestTest.gd` — `class_name BattleStagePlaytestTest` extends `GdUnitTestSuite`
 
-`237` lines · [back to the map](../../CODEBASE_MAP.md)
+`323` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the two things the multi-plane backdrop must never cost a player (Scenes/BattleScene/BattleStage.gd): a click, and a hit box that has slid away from where…
 
-Sections: Constants · Private Variables · Harness · The board stays clickable · A cut lands before the board is aimable · The flag
+Sections: Constants · Private Variables · Harness · The board stays clickable · The foreground frames the picture instead of covering it · A cut lands before the board is aimable · The flag · Leaving the tree
 
 Constants:
 - L16 `SCENE_PATH: String`
@@ -16,31 +16,37 @@ Constants:
 - L23 `SCRATCH_DIR: String = "user://battle_stage_playtest"`
 - L25 `CUT_RISE_FRAMES: int = 5` — Frames that land inside a skill cut's rise at 60 fps with the clock left alone.
 - L27 `CUT_DONE_FRAMES: int = 90` — Comfortably longer than the longest cut the stage can be asked for.
+- L29 `STAGE_FORE_NAME: String = "StageFore"` — The canvas layer the stage mounts its near planes on (`BattleStage._build`).
 
 State:
-- L31 `_scene: BattleScene = null`
-- L32 `_driver: UiInteractionDriver = null`
+- L33 `_scene: BattleScene = null`
+- L34 `_driver: UiInteractionDriver = null`
 
 Public API:
-- L37-40 `before_test() -> void`
-- L43-47 `after_test() -> void`
-- L132-153 `test_the_stage_never_takes_a_click_meant_for_the_board() -> void` — The whole point of drawing the planes as Node2D: a foreground silhouette over the board must not be a hit target. Every reachable control is asked directly, so…
-- L159-165 `test_the_foreground_draws_over_the_board_and_under_the_hud() -> void` — The foreground planes have to draw over the units and still under the HUD. Both are ties on canvas layer 1 and 2, so the picture is decided by tree order - the…
-- L173-193 `test_a_cut_leaves_the_board_where_the_player_last_saw_it() -> void` — A skill cut moves the layer the units live in. The contract is that it always lands: the picture is back to the identity and the same unit is still reachable at…
-- L198-208 `test_reduced_motion_leaves_the_picture_still() -> void` — Reduced motion is a promise, not a preference: the stage must answer it with a still picture and no cut at all, so a player who asked for calm never sees the bo…
-- L216-221 `test_a_rebuild_replaces_the_planes_instead_of_stacking_them() -> void` — A resize re-measures the planes and rebuilds them. It must replace them, not stack a second copy of every layer: a display change would otherwise double the tow…
-- L226-235 `test_the_flag_off_leaves_the_flat_backdrop_and_the_board_neutral() -> void` — Off for a run means the flat backdrop the scene shipped with, and a board that is not touched at all - the control path has to be byte for byte what it was.
+- L39-42 `before_test() -> void`
+- L45-50 `after_test() -> void`
+- L158-179 `test_the_stage_never_takes_a_click_meant_for_the_board() -> void` — The whole point of drawing the planes as Node2D: a foreground silhouette over the board must not be a hit target. Every reachable control is asked directly, so…
+- L185-191 `test_the_foreground_draws_over_the_board_and_under_the_hud() -> void` — The foreground planes have to draw over the units and still under the HUD. Both are ties on canvas layer 1 and 2, so the picture is decided by tree order - the…
+- L199-213 `test_no_foreground_prop_covers_a_unit() -> void` — The near plane is drawn over the units, so every pixel of it is a pixel taken from a character. A prop whose rect lands on a unit hides the portrait (and the in…
+- L219-231 `test_a_foreground_plane_is_one_prop_not_a_tiled_row() -> void` — A foreground entry is one prop, never a row of them. Left at its default copy count a plane tiles to cover the worst-case camera travel, which for a lamp-sized…
+- L242-262 `test_a_cut_leaves_the_board_where_the_player_last_saw_it() -> void` — A skill cut moves the layer the units live in. The contract is that it always lands: the picture is back to the identity and the same unit is still reachable at…
+- L267-276 `test_reduced_motion_leaves_the_picture_still() -> void` — Reduced motion is a promise, not a preference: the stage must answer it with a still picture and no cut at all, so a player who asked for calm never sees the bo…
+- L284-289 `test_a_rebuild_replaces_the_planes_instead_of_stacking_them() -> void` — A resize re-measures the planes and rebuilds them. It must replace them, not stack a second copy of every layer: a display change would otherwise double the tow…
+- L294-303 `test_the_flag_off_leaves_the_flat_backdrop_and_the_board_neutral() -> void` — Off for a run means the flat backdrop the scene shipped with, and a board that is not touched at all - the control path has to be byte for byte what it was.
+- L311-322 `test_the_stage_unsubscribes_from_the_bus_when_the_scene_leaves() -> void` — The bus is an autoload and the stage is not. A scene that leaves the tree with its hit listener still wired keeps the binding alive on the bus and calls into a…
 
 Private:
-- L50-60 `_remove_tree`
-- L63-65 `_frames`
-- L70-93 `_open`
-- L96-100 `_dismiss_consent`
-- L103-108 `_wait_for_player_action`
-- L111-115 `_first_enemy_ui`
-- L118-119 `_stage`
-- L122-123 `_overlay`
-- L126-127 `_is_identity`
+- L53-63 `_remove_tree`
+- L66-68 `_frames`
+- L73-96 `_open`
+- L99-103 `_dismiss_consent`
+- L106-111 `_wait_for_player_action`
+- L114-118 `_first_enemy_ui`
+- L121-122 `_stage`
+- L125-126 `_overlay`
+- L129-130 `_is_identity`
+- L135-141 `_sprite_rect`
+- L144-150 `_unit_controls`
 
 Uses: AccessibilityProfile, BattleScene, BattleStage, RunSaveBinding, TelemetryConsent, TelemetryConsentPopup, UiInteractionDriver
 Used by: —

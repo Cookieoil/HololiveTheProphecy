@@ -102,8 +102,7 @@ func _process(delta: float) -> void:
 	_apply_camera()
 
 
-# From the events, not the OS cursor: nothing here synthesises a pointer, and a headless
-# run has none at all, so the stage rests dead centre in a test.
+# From the events, never the OS cursor: a headless run has no pointer to lean with.
 func _input(event: InputEvent) -> void:
 	if not _active:
 		return
@@ -111,6 +110,12 @@ func _input(event: InputEvent) -> void:
 		rig.set_pointer((event as InputEventMouseMotion).position)
 	elif event is InputEventMouseButton:
 		rig.set_pointer((event as InputEventMouseButton).position)
+
+
+# A pointer that leaves the window forgets itself, so the lean eases back instead of freezing.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT and _active:
+		rig.clear_pointer()
 #endregion
 
 
@@ -204,6 +209,8 @@ func plane_count() -> int:
 ## The numbers below are tuned against a 1280x720 capture, not guessed from the source
 ## resolutions: the town's ground band is placed on the line the unit row stands on, which
 ## is what makes the board read as being in the street rather than in front of a picture.
+## The foreground props frame the bottom corners, below the row and outboard of the hand,
+## so a lamp reads as something the player looks past rather than as a fence over a unit.
 static func sample_gothic_theme() -> StageTheme:
 	var result: StageTheme = StageTheme.new()
 	var far: StageLayerDef = _make_layer(SKY_TEXTURE, 0.14, 4.0, StageLayerDef.Anchor.CENTER)
@@ -213,15 +220,14 @@ static func sample_gothic_theme() -> StageTheme:
 	var near: StageLayerDef = _make_layer(HOUSES_TEXTURE, 0.80, 1.8, StageLayerDef.Anchor.BOTTOM)
 	near.offset = Vector2(0.0, 46.0)
 	near.tint = Color(0.66, 0.62, 0.78, 1.0)
-	# A lamp at each edge and a barrel beside it, darkened and pushed past the board.
 	var lamp_left: StageLayerDef = _make_front_layer(LAMP_TEXTURE, 1.20, 3.2)
-	lamp_left.offset = Vector2(-604.0, 22.0)
+	lamp_left.offset = Vector2(-614.0, 145.6)
 	var lamp_right: StageLayerDef = _make_front_layer(LAMP_TEXTURE, 1.20, 3.2)
-	lamp_right.offset = Vector2(604.0, 22.0)
+	lamp_right.offset = Vector2(614.0, 145.6)
 	var barrel: StageLayerDef = _make_front_layer(BARREL_TEXTURE, 1.30, 3.6)
-	barrel.offset = Vector2(-352.0, 6.0)
+	barrel.offset = Vector2(-536.8, 0.0)
 	var barrel_right: StageLayerDef = _make_front_layer(BARREL_TEXTURE, 1.30, 3.6)
-	barrel_right.offset = Vector2(352.0, 6.0)
+	barrel_right.offset = Vector2(536.8, 0.0)
 	result.layers = [far, town, near, lamp_left, lamp_right, barrel, barrel_right]
 	return result
 #endregion
@@ -246,6 +252,8 @@ static func _make_front_layer(texture: Texture2D, depth: float, scale_factor: fl
 		texture, depth, scale_factor, StageLayerDef.Anchor.BOTTOM
 	)
 	layer.in_front = true
+	# One prop per entry: at 0 copies a foreground plane tiles into a fence across the board.
+	layer.copies = 1
 	# Dark enough to read as the near street, light enough that its own shading survives.
 	layer.tint = Color(0.46, 0.42, 0.58, 1.0)
 	return layer

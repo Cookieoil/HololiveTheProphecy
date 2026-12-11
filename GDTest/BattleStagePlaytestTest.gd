@@ -25,6 +25,8 @@ const SCRATCH_DIR: String = "user://battle_stage_playtest"
 const CUT_RISE_FRAMES: int = 5
 ## Comfortably longer than the longest cut the stage can be asked for.
 const CUT_DONE_FRAMES: int = 90
+## The canvas layer the stage mounts its near planes on (`BattleStage._build`).
+const STAGE_FORE_NAME: String = "StageFore"
 #endregion
 
 #region Private Variables
@@ -44,6 +46,7 @@ func after_test() -> void:
 	Engine.time_scale = 1.0
 	_scene = null
 	_driver = null
+	AccessibilityProfile.reset()
 	_remove_tree(SCRATCH_DIR)
 
 
@@ -125,6 +128,29 @@ func _overlay() -> CanvasLayer:
 
 func _is_identity(transform: Transform2D) -> bool:
 	return transform.origin.length() <= 0.001 and absf(transform.get_scale().x - 1.0) <= 0.001
+
+
+# A sprite's rect in viewport pixels, read through the transform the camera gave it: centred,
+# so its own origin is the middle of the art rather than a corner.
+func _sprite_rect(sprite: Sprite2D) -> Rect2:
+	if sprite.texture == null:
+		return Rect2()
+	var transform: Transform2D = sprite.get_global_transform()
+	var size: Vector2 = Vector2(sprite.texture.get_width(), sprite.texture.get_height())
+	var scaled: Vector2 = size * transform.get_scale().abs()
+	return Rect2(transform.origin - scaled * 0.5, scaled)
+
+
+func _unit_controls() -> Array[Control]:
+	var result: Array[Control] = []
+	for container: HBoxContainer in [_scene.enemies_container, _scene.allies_container]:
+		for child: Node in container.get_children():
+			if child is Control:
+				result.append(child as Control)
+	return result
+#endregion
+
+
 #region The board stays clickable
 ## The whole point of drawing the planes as Node2D: a foreground silhouette over the board
 ## must not be a hit target. Every reachable control is asked directly, so a plane that ever
@@ -166,17 +192,60 @@ func test_the_foreground_draws_over_the_board_and_under_the_hud() -> void:
 #endregion
 
 
+#region The foreground frames the picture instead of covering it
+## The near plane is drawn over the units, so every pixel of it is a pixel taken from a
+## character. A prop whose rect lands on a unit hides the portrait (and the intent badge)
+## the player is reading, so the whole foreground is checked against every unit at rest.
+func test_no_foreground_prop_covers_a_unit() -> void:
+	await _open(true)
+	var units: Array[Control] = _unit_controls()
+	assert_int(units.size()).is_greater(0)
+	var fore: CanvasLayer = _stage().get_node_or_null(STAGE_FORE_NAME) as CanvasLayer
+	assert_object(fore).is_not_null()
+	var sprites: Array[Node] = fore.find_children("*", "Sprite2D", true, false)
+	assert_int(sprites.size()).is_greater(0)
+	for node: Node in sprites:
+		var sprite: Sprite2D = node as Sprite2D
+		var rect: Rect2 = _sprite_rect(sprite)
+		for unit: Control in units:
+			assert_bool(rect.intersects(unit.get_global_rect())).override_failure_message(
+				"%s covers the unit at %s" % [rect, unit.get_global_rect()]
+			).is_false()
+
+
+## A foreground entry is one prop, never a row of them. Left at its default copy count a
+## plane tiles to cover the worst-case camera travel, which for a lamp-sized texture is a
+## fence drawn straight across the board - exactly what this pins shut.
+func test_a_foreground_plane_is_one_prop_not_a_tiled_row() -> void:
+	await _open(true)
+	var fore: CanvasLayer = _stage().get_node_or_null(STAGE_FORE_NAME) as CanvasLayer
+	assert_object(fore).is_not_null()
+	var groups: int = 0
+	for node: Node in fore.get_children():
+		if not node is Node2D:
+			continue
+		var group: Node2D = node as Node2D
+		var sprites: Array[Node] = group.find_children("*", "Sprite2D", true, false)
+		assert_int(sprites.size()).is_equal(1)
+		groups += 1
+	assert_int(groups).is_greater(0)
+#endregion
+
+
+
+
+
 #region A cut lands before the board is aimable
 ## A skill cut moves the layer the units live in. The contract is that it always lands: the
 ## picture is back to the identity and the same unit is still reachable at the same place,
 ## which is the frame a player actually clicks on.
 func test_a_cut_leaves_the_board_where_the_player_last_saw_it() -> void:
-	var scene: BattleScene = await _open(true)
+	await _open(true)
 	# The cut curve is measured on the real clock, not the harness's fast-forward.
 	Engine.time_scale = 1.0
 	var target: Control = _first_enemy_ui()
 	assert_object(target).is_not_null()
-	var before: Rect2 = target.get_global_rect()
+	var before_rect: Rect2 = target.get_global_rect()
 
 	_stage().focus_unit(target)
 	assert_bool(_stage().rig.is_cutting()).is_true()
@@ -190,13 +259,13 @@ func test_a_cut_leaves_the_board_where_the_player_last_saw_it() -> void:
 	assert_bool(_is_identity(_overlay().transform)).is_true()
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(target))).is_true()
 	assert_float(target.get_global_rect().get_center().x).is_equal_approx(
-		before.get_center().x, 0.5)
+		before_rect.get_center().x, 0.5)
 
 
 ## Reduced motion is a promise, not a preference: the stage must answer it with a still
 ## picture and no cut at all, so a player who asked for calm never sees the board move.
 func test_reduced_motion_leaves_the_picture_still() -> void:
-	var scene: BattleScene = await _open(true)
+	await _open(true)
 	AccessibilityProfile.reduced_motion = true
 	var target: Control = _first_enemy_ui()
 	assert_object(target).is_not_null()
@@ -205,7 +274,6 @@ func test_reduced_motion_leaves_the_picture_still() -> void:
 	await _frames(CUT_RISE_FRAMES)
 	assert_bool(_stage().rig.is_cutting()).is_false()
 	assert_bool(_is_identity(_overlay().transform)).is_true()
-	AccessibilityProfile.reset()
 #endregion
 
 
@@ -214,7 +282,7 @@ func test_reduced_motion_leaves_the_picture_still() -> void:
 ## second copy of every layer: a display change would otherwise double the town's opacity
 ## and the copy count would keep growing with every letterbox toggle.
 func test_a_rebuild_replaces_the_planes_instead_of_stacking_them() -> void:
-	var scene: BattleScene = await _open(true)
+	await _open(true)
 	var expected: int = _stage().theme.layers.size()
 	assert_int(_stage().plane_count()).is_equal(expected)
 	_stage().rebuild()
@@ -224,7 +292,7 @@ func test_a_rebuild_replaces_the_planes_instead_of_stacking_them() -> void:
 ## Off for a run means the flat backdrop the scene shipped with, and a board that is not
 ## touched at all - the control path has to be byte for byte what it was.
 func test_the_flag_off_leaves_the_flat_backdrop_and_the_board_neutral() -> void:
-	var scene: BattleScene = await _open(false)
+	await _open(false)
 	assert_bool(_stage().is_active()).is_false()
 	var target: Control = _first_enemy_ui()
 	assert_object(target).is_not_null()
@@ -234,4 +302,22 @@ func test_the_flag_off_leaves_the_flat_backdrop_and_the_board_neutral() -> void:
 	assert_bool(_stage().rig.is_cutting()).is_false()
 	assert_bool(_is_identity(_overlay().transform)).is_true()
 #endregion
+
+
+#region Leaving the tree
+## The bus is an autoload and the stage is not. A scene that leaves the tree with its hit
+## listener still wired keeps the binding alive on the bus and calls into a freed picture on
+## the next damage event, so the connection has to be dropped as the stage exits.
+func test_the_stage_unsubscribes_from_the_bus_when_the_scene_leaves() -> void:
+	var scene: BattleScene = await _open(true)
+	var stage: BattleStage = _stage()
+	assert_object(stage).is_not_null()
+	var wired: int = EventBus.damage_dealt.get_connections().size()
+	assert_int(wired).is_greater(0)
+	remove_child(scene)
+	await _frames(2)
+	assert_int(EventBus.damage_dealt.get_connections().size()).is_less(wired)
+	# The stage itself is only out of the tree, not destroyed: the drop is the disconnect,
+	# not a freed node the bus quietly windows out.
+	assert_bool(is_instance_valid(stage)).is_true()
 #endregion

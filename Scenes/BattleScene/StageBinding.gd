@@ -42,6 +42,7 @@ func setup(root: Node) -> void:
 	root.add_child(stage)
 	stage.setup(root, overlay)
 	EventBus.damage_dealt.connect(_on_damage_dealt)
+	stage.tree_exiting.connect(_on_stage_exiting)
 #endregion
 
 #region Public Methods
@@ -84,4 +85,12 @@ func settle_now() -> void:
 func _on_damage_dealt(_source: Unit, _target: Unit, amount: int, _hp_lost: int) -> void:
 	if stage != null:
 		stage.impact(clampf(float(amount) / IMPACT_FULL_DAMAGE, IMPACT_MIN, 1.0))
+
+
+# The bus is an autoload and the stage is not, so a scene that goes away has to let go of
+# it: a connection that outlives the picture keeps this binding alive and reaches a freed
+# node on the next hit.
+func _on_stage_exiting() -> void:
+	if EventBus.damage_dealt.is_connected(_on_damage_dealt):
+		EventBus.damage_dealt.disconnect(_on_damage_dealt)
 #endregion
