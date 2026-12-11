@@ -46,13 +46,20 @@ it with the rest of the per-task trails so a new task cannot inherit the old not
 
 ## A note past its budget
 
-`pwsh -File Tools/session_context.ps1 -TrimHandoff` keeps the newest 8 bullets of `## Dead ends`
-and `## Decisions` and archives the older ones into `reports/session_lessons.jsonl` - through
-`Tools/session_lessons.py --archive --note`, so the lesson key is still computed in one place -
-before rewriting the note. It never touches `## Verified` or `## Open questions`: nothing archives
-those, so a trim that dropped them would lose this task's own evidence (`-ResetSession` is the mode
-that retires a finished task wholesale). A failed archive stops the trim, the same way it stops a
-reset.
+`-Snapshot` enforces the budget itself: a `HANDOFF.md` past 6,000 B - the `SESSION_CAP` in
+`Tools/context_budget.py`, pinned to the script's own `$handoffCap` by a case in
+`Tools/session_context_test.py` - is trimmed to the newest 3 bullets per section as part of the
+write, because a checkpoint is refreshed by commands nobody aimed at it and an automatic compaction
+fires without asking. It is best-effort there: a trim that could not archive leaves the long note
+alone rather than failing the gate that refreshed it.
+
+By hand, `pwsh -File Tools/session_context.ps1 -TrimHandoff` keeps the newest 8 bullets of
+`## Dead ends` and `## Decisions` and archives the older ones into `reports/session_lessons.jsonl` -
+through `Tools/session_lessons.py --archive --note`, so the lesson key is still computed in one
+place - before rewriting the note. It never touches `## Verified` or `## Open questions`: nothing
+archives those, so a trim that dropped them would lose this task's own evidence (`-ResetSession` is
+the mode that retires a finished task wholesale). A failed archive stops the trim, the same way it
+stops a reset.
 
 ## Steps
 

@@ -144,9 +144,9 @@ So there are three independent reasons the hook route stays closed, and only the
 this project cannot fix from inside the repository: the feature is SDK/CLI/Kanban-only, its
 distribution is an npm-shaped plugin rather than a file in a rules directory, and the installed
 editor has no plugin store on this machine (the client's `Documents/Cline` folder holds one MCP
-settings file and nothing else). The second consequence is that a hook would not be a `Tools/` script
-breaks the invariant this ADR exists to protect: a check a session depends on must run from a
-terminal and from CI, not only inside a client.
+settings file and nothing else). The second consequence - that a hook would not be a `Tools/`
+script - breaks the invariant this ADR exists to protect: a check a session depends on must run
+from a terminal and from CI, not only inside a client.
 
 The deterministic half is therefore already the answer, and it is a tool:
 `repo_verify_edits` is the `PostToolUse` lint rebuilt as a `tools/call` (autofix, scoped lint, the
