@@ -1,0 +1,514 @@
+class_name InventoryWindowPlaytestTest
+extends GdUnitTestSuite
+## Locks the bag window's own furniture through real input: the eight-by-eight grid it now draws, the
+## chip a stashed item is lifted as and the travel home when it is let go over the tray, the slot a
+## dragged piece is previewed in, the solid piece that follows the pointer, the two pictures that
+## bracket the item panel's words, and the header a recipe card states itself with on a hover.
+##
+## Nothing here calls `_hold()`, `_stash_held()` or `_tooltip_content()` directly. Every step is a real
+## `InputEvent` at the coordinate a player aims at, read back through `Tools/UiInteractionDriver.gd`,
+## because what these tests answer is whether the surface the player sees is the one they can reach.
+
+#region Constants
+const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+## A fixed seed, so the dealt hand is the same on every run.
+const SEED: int = 424243
+const MAX_WAIT_FRAMES: int = 900
+const SETTLE_FRAMES: int = 24
+## The intro, the deal and every reaction are animation-driven, and a headless run has no vsync.
+const TIME_SCALE: float = 8.0
+## Throwaway settings files, so a gate run never overwrites a real answer.
+const CONSENT_PATH: String = "user://_bag_window_consent.json"
+const AUDIO_PATH: String = "user://_bag_window_audio.json"
+const HOTKEY_PATH: String = "user://_bag_window_hotkeys.json"
+const CONTROLLER_PATH: String = "user://_bag_window_controller.json"
+const LANGUAGE_PATH: String = "user://_bag_window_language.json"
+const DISPLAY_DIR: String = "user://_bag_window_display"
+## The board's own tooltip node, so a hover can be read back as the slab a player sees.
+const OVERLAY_PATH: String = "HudTooltipLayer/HudTooltipOverlay"
+#endregion
+
+#region Private Variables
+var _scene: BattleScene
+var _driver: UiInteractionDriver
+#endregion
+
+#region Lifecycle Methods
+func before_test() -> void:
+	Engine.time_scale = TIME_SCALE
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DISPLAY_DIR))
+
+
+func after_test() -> void:
+	Engine.time_scale = 1.0
+	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
+	for path: String in [CONSENT_PATH, AUDIO_PATH, HOTKEY_PATH, CONTROLLER_PATH, LANGUAGE_PATH]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_remove_tree(DISPLAY_DIR)
+#endregion
+
+#region Private Methods
+func _remove_tree(path: String) -> void:
+	var global: String = ProjectSettings.globalize_path(path)
+	if not DirAccess.dir_exists_absolute(global):
+		return
+	for entry_name: String in DirAccess.get_files_at(global):
+		DirAccess.remove_absolute(global.path_join(entry_name))
+	for entry_name: String in DirAccess.get_directories_at(global):
+		_remove_tree(path.path_join(entry_name))
+	DirAccess.remove_absolute(global)
+
+
+func _open() -> BattleScene:
+	TelemetryConsent.reset_launch_flag()
+	var packed: PackedScene = load(SCENE_PATH) as PackedScene
+	assert_object(packed).is_not_null()
+	if packed == null:
+		return null
+	var scene: BattleScene = packed.instantiate() as BattleScene
+	scene.fixed_seed_override = SEED
+	scene.consent_path_override = CONSENT_PATH
+	scene.audio_settings_path_override = AUDIO_PATH
+	scene.hotkey_settings_path_override = HOTKEY_PATH
+	scene.controller_settings_path_override = CONTROLLER_PATH
+	scene.language_settings_path_override = LANGUAGE_PATH
+	scene.display_settings_dir_override = DISPLAY_DIR
+	scene.flag_overrides = {InventoryBinding.FLAG_NAME: true}
+	add_child(scene)
+	auto_free(scene)
+	_scene = scene
+	_driver = UiInteractionDriver.for_scene(scene)
+	await _dismiss_consent()
+	await _wait_for_player_action()
+	await _frames(SETTLE_FRAMES)
+	return scene
+
+
+func _dismiss_consent() -> void:
+	if _scene.consent_popup == null or not _scene.consent_popup.is_open():
+		return
+	await _driver.click_control(_scene.consent_popup.decline_button)
+	await _frames(2)
+
+
+func _frames(count: int) -> void:
+	for i: int in range(count):
+		await get_tree().process_frame
+
+
+func _wait_for_player_action() -> void:
+	for i: int in range(MAX_WAIT_FRAMES):
+		var state: GameState = _scene.game_manager.state
+		if state != null and state.hand.size() > 0 and state.actions_left > 0:
+			return
+		await get_tree().process_frame
+
+
+# A real click on `control`, with the driver's own verdict on whether the pointer reached it.
+func _click(control: Control) -> void:
+	assert_object(control).is_not_null()
+	if control == null:
+		return
+	var report: Dictionary = await _driver.click_control(control)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		UiInteractionDriver.report_reason(report)
+	).is_true()
+	await _frames(2)
+
+
+func _bag_button(scene: Node) -> Button:
+	return scene.get_node_or_null(
+		"HUD/TopBar/Margin/HBox/RightGroup/%s" % InventoryBinding.BUTTON_NAME
+	) as Button
+
+
+# The example kit ships in config.json, so a test that aims a click at a named cell starts from an
+# empty grid: the items it grants would otherwise be sitting where the click lands.
+func _clear_bag(scene: BattleScene) -> GameState:
+	var state: GameState = scene.game_manager.state
+	state.inventory.clear()
+	state.sync_inventory_modifiers()
+	return state
+
+
+# The bag open, with the driver ready to press it. The run is what the caller has already set up,
+# so a test can put the items it needs in the bag before the window reads it.
+func _show_bag(scene: BattleScene) -> InventoryPopup:
+	var popup: InventoryPopup = scene.battle_overlay.inventory_panel.popup
+	await _click(_bag_button(scene))
+	await _frames(4)
+	assert_bool(popup.is_open()).is_true()
+	return popup
+
+
+# Every word the bonus fold draws, so a test can assert what a player reads there rather than what a
+# node happens to be called.
+func _bonus_words(popup: InventoryPopup) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for node: Node in popup.bonus_view.find_children("*", "Label", true, false):
+		var words: Label = node as Label
+		if words != null and words.is_visible_in_tree():
+			parts.append(words.text)
+	return " ".join(parts)
+#endregion
+
+
+#region Tests
+## The shipped bag is the bigger grid: eight by eight is sixty-four cells, and the far corner is on
+## screen and reachable, because a zone nobody can click is not a zone.
+func test_the_shipped_bag_is_an_eight_by_eight_grid() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	assert_int(state.inventory.width).is_equal(8)
+	assert_int(state.inventory.height).is_equal(8)
+	assert_int(state.inventory.width).is_equal(GridInventory.DEFAULT_WIDTH)
+	assert_int(state.inventory.height).is_equal(GridInventory.DEFAULT_HEIGHT)
+	var popup: InventoryPopup = await _show_bag(scene)
+	var corner: Control = popup.canvas.cell_control(Vector2i(7, 7))
+	assert_object(corner).is_not_null()
+	assert_object(popup.canvas.cell_control(Vector2i(8, 8))).is_null()
+	if corner == null:
+		return
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(corner))).is_true()
+
+
+## A stashed item is lifted as the chip it sits in, and only turns into the grid footprint once it
+## leaves the tray. The slot it came from is left blank while it is in hand - a ghost of the chip the
+## pointer is already carrying only doubles it - and the slot keeps its size, so the chips beside it
+## never slide under a pointer that is still dragging.
+func test_a_stash_item_is_lifted_as_a_chip_and_turns_into_the_piece_outside_the_tray() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var stashed: PlacedItem = state.inventory.stash_item(state.item_definition("banner"))
+	assert_object(stashed).is_not_null()
+	if stashed == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var chip: Control = popup.stash_control(stashed.instance_id)
+	assert_object(chip).is_not_null()
+	if chip == null:
+		return
+	var report: Dictionary = _driver.begin_drag(chip, popup.stash_view)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		UiInteractionDriver.report_reason(report)
+	).is_true()
+	await _frames(2)
+	assert_int(popup.held_instance_id()).is_equal(stashed.instance_id)
+	assert_bool(popup.held_preview.is_chip_mode()).is_true()
+	var origin: Control = popup.stash_control(stashed.instance_id)
+	assert_object(origin).is_not_null()
+	if origin == null:
+		return
+	# The slot is still there - the tray does not reflow under a drag - and it draws nothing.
+	assert_float(origin.modulate.a).is_equal(0.0)
+	assert_int(origin.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	assert_bool(origin.size.x > 0.0).is_true()
+
+	_driver.move_to(popup.canvas.get_global_rect().get_center())
+	await _frames(2)
+	assert_bool(popup.held_preview.is_chip_mode()).is_false()
+	# The banner is three cells tall, so what follows the pointer over the grid is the item's own
+	# footprint rather than the chip it was lifted from.
+	assert_bool(
+		popup.held_preview.content_size().y > InventoryGridCanvas.CELL_SIZE * 2.0
+	).is_true()
+
+	_driver.move_to(popup.stash_view.get_global_rect().get_center())
+	await _frames(2)
+	assert_bool(popup.held_preview.is_chip_mode()).is_true()
+
+
+## A stashed item let go over the tray it came from has not moved: the piece travels back to its own
+## chip instead of staying in the hand, and the bag is untouched either way. The slot it is flying to
+## stays empty until it gets there, and it is then filled by the very chip the lift blanked - no row
+## rebuild, so no chip jumps under the piece that is landing.
+func test_a_stash_item_let_go_over_the_tray_travels_back_to_its_chip() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var stashed: PlacedItem = state.inventory.stash_item(state.item_definition("salve"))
+	assert_object(stashed).is_not_null()
+	if stashed == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var chip: Control = popup.stash_control(stashed.instance_id)
+	assert_object(chip).is_not_null()
+	if chip == null:
+		return
+	_driver.begin_drag(chip, popup.stash_view)
+	await _frames(2)
+	_driver.end_drag(popup.stash_view.get_global_rect().get_center())
+	# Still travelling home on the frame it was let go, gone once the travel is over.
+	assert_bool(popup.held_preview.has_item()).is_true()
+	assert_int(popup.held_instance_id()).is_equal(0)
+	var flying: Control = popup.stash_control(stashed.instance_id)
+	assert_object(flying).is_not_null()
+	if flying != null:
+		assert_float(flying.modulate.a).is_equal(0.0)
+	await _frames(40)
+	assert_bool(popup.held_preview.has_item()).is_false()
+	assert_int(state.inventory.stash.size()).is_equal(1)
+	assert_int(state.inventory.placed.size()).is_equal(0)
+	var landed: Control = popup.stash_view.chip(stashed.instance_id)
+	assert_object(landed).is_not_null()
+	if landed == null:
+		return
+	assert_float(landed.modulate.a).is_equal(1.0)
+	assert_object(landed).is_same(flying)
+
+
+## Hovering a recipe card states it in the header the item panel draws - the name, then the bare icons
+## of the parts it eats - rather than a written-out "built from" line in a second vocabulary.
+func test_a_recipe_card_states_itself_in_the_item_header() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	state.grant_item("whetstone")
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.craft_fold.header)
+	await _frames(2)
+	var bench: InventoryBenchView = popup.bench_view()
+	# The card the list puts first is the one a player reaches without scrolling the list.
+	var first_id: String = str(bench.recipe_ids()[0])
+	var card: Control = bench.get_node_or_null("Craft_%s" % first_id) as Control
+	assert_object(card).is_not_null()
+	var overlay: HudTooltipOverlay = scene.get_node_or_null(OVERLAY_PATH) as HudTooltipOverlay
+	assert_object(overlay).is_not_null()
+	if card == null or overlay == null:
+		return
+	var reachable: Dictionary = _driver.interactable(card)
+	assert_bool(UiInteractionDriver.report_ok(reachable)).override_failure_message(
+		UiInteractionDriver.report_reason(reachable)
+	).is_true()
+	_driver.hover_control(card)
+	await _frames(2)
+	assert_bool(overlay.is_open()).is_true()
+	var slab: PanelContainer = overlay.slab()
+	assert_object(slab).is_not_null()
+	if slab == null:
+		return
+	var header: Control = slab.find_child("BenchTooltipHeader", true, false) as Control
+	assert_object(header).is_not_null()
+	if header == null:
+		return
+	var titled: PackedStringArray = PackedStringArray()
+	for node: Node in header.find_children("*", "Label", true, false):
+		var label: Label = node as Label
+		if label != null:
+			titled.append(label.text)
+	assert_array(titled).contains([state.item_definition(first_id).display_name])
+	# One bare icon per part the recipe eats, the same row the item panel wears beside its name.
+	assert_int(
+		header.find_children("*", "TextureRect", true, false).size()
+	).is_equal(state.item_definition(first_id).recipe.size())
+
+
+## A piece dragged over an empty tray is previewed in the slot it will take - the first place in the
+## tray - and the line that says the tray is empty steps out of that slot to make room for it, instead
+## of holding the slot and pushing the preview to the end of the line. The outline that marks the tray
+## only changes colour, so the tray never flinches under the pointer that is about to drop on it.
+func test_a_dragged_piece_is_previewed_in_the_slot_it_will_take() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var shard: PlacedItem = state.grant_item("whetstone")
+	assert_object(shard).is_not_null()
+	if shard == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var source: Control = popup.canvas.item_control(shard.instance_id)
+	var row: Control = popup.stash_view.find_child("Stash", true, false) as Control
+	var empty: Control = popup.stash_view.find_child("StashEmpty", true, false) as Control
+	assert_object(source).is_not_null()
+	assert_object(row).is_not_null()
+	assert_object(empty).is_not_null()
+	if source == null or row == null or empty == null:
+		return
+	var resting: Vector2 = row.get_global_rect().position
+	assert_bool(empty.visible).is_true()
+
+	_driver.begin_drag(source, popup.stash_view)
+	await _frames(2)
+	var landing: Control = popup.stash_view.drop_preview()
+	assert_object(landing).is_not_null()
+	if landing == null:
+		return
+	assert_bool(empty.visible).is_false()
+	assert_bool(landing.get_global_rect().position.is_equal_approx(row.get_global_rect().position)).is_true()
+	assert_bool(row.get_global_rect().position.is_equal_approx(resting)).is_true()
+	var box: StyleBoxFlat = popup.stash_view.get_theme_stylebox("panel") as StyleBoxFlat
+	assert_object(box).is_not_null()
+	if box != null:
+		assert_bool(box.border_color.is_equal_approx(Color.WHITE)).is_true()
+
+
+## The piece in the hand is the item itself, drawn solid: at full opacity the slot borders underneath
+## cannot show through it. What the landing ghost used to say in colour the piece now says itself, so
+## the ghost turning red is replaced by the piece turning red.
+func test_the_piece_in_hand_is_solid_and_refuses_where_the_bag_is_full() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var buckler: PlacedItem = state.grant_item("buckler")
+	assert_object(buckler).is_not_null()
+	if buckler == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var source: Control = popup.canvas.item_control(buckler.instance_id)
+	assert_object(source).is_not_null()
+	if source == null:
+		return
+	await _click(source)
+	_driver.hover_control(popup.canvas.cell_control(Vector2i(2, 2)))
+	await _frames(2)
+	var silhouette: Control = popup.held_preview.find_child("Silhouette", true, false) as Control
+	assert_object(silhouette).is_not_null()
+	if silhouette == null:
+		return
+	assert_bool(popup.held_preview.placement_valid()).is_true()
+	assert_float(silhouette.modulate.a).is_equal(1.0)
+	for node: Node in popup.held_preview.find_children("*", "Panel", true, false):
+		var tile: Panel = node as Panel
+		assert_float(tile.modulate.a).is_equal(1.0)
+
+	# The buckler is two cells square, so the last row of the bag has nowhere to put it.
+	_driver.hover_control(popup.canvas.cell_control(Vector2i(0, 7)))
+	await _frames(2)
+	assert_bool(popup.held_preview.placement_valid()).is_false()
+	assert_bool(silhouette.modulate.r > silhouette.modulate.g).is_true()
+
+
+## The item panel brackets its words with two pictures of the item: the item's own art at the top of
+## the left edge, bare, and its footprint at the top of the right edge - one size for a one-cell
+## component as for a four-cell idol. The panel is already a frame, so neither picture wears one.
+func test_the_item_panel_brackets_its_words_with_two_pictures() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var shard: PlacedItem = state.grant_item("whetstone")
+	var idol: PlacedItem = state.grant_item("hollow_idol")
+	assert_object(shard).is_not_null()
+	assert_object(idol).is_not_null()
+	if shard == null or idol == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var shape: Control = popup.inspector.find_child("InspectorShape", true, false) as Control
+	var art: Control = popup.inspector.find_child("InspectorArt", true, false) as Control
+	assert_object(shape).is_not_null()
+	assert_object(art).is_not_null()
+	if shape == null or art == null:
+		return
+	var sizes: Array[Vector2] = []
+	for instance: PlacedItem in [shard, idol]:
+		_driver.hover_control(popup.canvas.item_control(instance.instance_id))
+		await _frames(2)
+		var name_rect: Rect2 = popup.inspector.name_label.get_global_rect()
+		sizes.append(shape.size)
+		assert_bool(art.get_global_rect().position.x < name_rect.position.x).is_true()
+		assert_bool(art.get_global_rect().position.y <= name_rect.position.y + 2.0).is_true()
+		assert_bool(shape.get_global_rect().position.x > name_rect.position.x).is_true()
+		assert_bool(shape.get_global_rect().position.y <= name_rect.position.y + 2.0).is_true()
+		assert_bool(shape.get_global_rect().position.x >= art.get_global_rect().end.x).is_true()
+		assert_object((art as TextureRect).texture).is_not_null()
+	assert_bool(sizes[0].is_equal_approx(sizes[1])).is_true()
+
+
+## The bonus fold states what the bag is worth as the numbers themselves, not as a sentence: every
+## stat is a bare icon with its own name and signed value beside it - `[icon] Damage taken -1` - and
+## nothing in it says "Placed items", because the fold is already the list of what those items do.
+func test_the_squad_bonus_lists_each_number_behind_its_icon() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var clasp: PlacedItem = state.grant_item("warding_clasp")
+	var idol: PlacedItem = state.grant_item("hollow_idol")
+	assert_object(clasp).is_not_null()
+	assert_object(idol).is_not_null()
+	var popup: InventoryPopup = await _show_bag(scene)
+	assert_bool(popup.bonus_fold.is_open()).is_true()
+	var row: Control = popup.bonus_view.get_node_or_null("BonusAllies") as Control
+	assert_object(row).is_not_null()
+	if row == null:
+		return
+	var tile: Control = row.get_node_or_null("NamedStat_damage_taken_flat") as Control
+	assert_object(tile).is_not_null()
+	if tile == null:
+		return
+	var icon: TextureRect = tile.get_child(0) as TextureRect
+	var words: Label = tile.get_child(1) as Label
+	assert_object(icon).is_not_null()
+	assert_object(words).is_not_null()
+	if icon == null or words == null:
+		return
+	assert_object(icon.texture).is_not_null()
+	assert_bool(icon.get_global_rect().position.x < words.get_global_rect().position.x).is_true()
+	assert_str(words.text).is_equal(InventoryItemVisuals.stat_text("damage_taken_flat", -1))
+	assert_bool(_bonus_words(popup).contains("Placed items")).is_false()
+
+	# An item scoped to the enemies is not a squad bonus, so it is drawn under its own caption rather
+	# than folded into the row the allies read.
+	var caption: Label = popup.bonus_view.get_node_or_null("BonusEnemiesCaption") as Label
+	assert_object(caption).is_not_null()
+	assert_object(popup.bonus_view.get_node_or_null("BonusEnemies")).is_not_null()
+	if caption != null:
+		assert_str(caption.text).is_equal(InventoryItemVisuals.copy(
+			InventoryBonusView.KEY_ENEMIES, InventoryBonusView.SOURCE_ENEMIES
+		))
+
+
+## The stone a loaded run starts with sits in the stash rather than in the bag: the chip is lifted off
+## the tray by a plain click, carried to a free group of cells and dropped there, where it grants its
+## numbers like any other piece. It is the whole path from "I own a stone" to "it is in the bag", on
+## the real controls a player reaches.
+func test_the_stashed_starting_stone_can_be_carried_into_the_bag() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	assert_int(state.inventory.stash.size()).is_equal(1)
+	var stone: PlacedItem = state.inventory.stash[0]
+	assert_object(stone).is_not_null()
+	if stone == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var target: Vector2i = Vector2i(5, 5)
+
+	# A press on the chip is the pickup; the click leaves the stone in the hand, on the tray's own chip.
+	await _click(popup.stash_control(stone.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	# The chip's own hover moved the panel onto the stone, so the pointer goes back to the cells it is
+	# to land on - the move a player makes after lifting a piece out of the tray.
+	await _click(popup.canvas.cell_control(target))
+	await _frames(4)
+	var placed: PlacedItem = state.inventory.find(stone.instance_id)
+	assert_object(placed).is_not_null()
+	if placed == null:
+		return
+	assert_bool(placed.is_placed()).is_true()
+	assert_int(placed.origin.x).is_equal(target.x)
+	assert_int(placed.origin.y).is_equal(target.y)
+	assert_int(state.inventory.stash.size()).is_equal(0)
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+## The carried piece travels to the spot it is heading for instead of being written there. The frame
+## the pointer lands on a far cell it is still where it was - the glide has begun, not finished - and
+## the frames after that put it on the cell. Postponing the position per frame like that is what makes
+## a drag read as an item being carried rather than as the window stuttering under the hand.
+func test_the_carried_piece_glides_to_the_cell_it_is_heading_for() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var buckler: PlacedItem = state.grant_item("buckler")
+	assert_object(buckler).is_not_null()
+	if buckler == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.canvas.item_control(buckler.instance_id))
+	assert_bool(popup.held_preview.has_item()).is_true()
+	var lifted: Vector2 = popup.held_preview.content_position()
+	var cell: Control = popup.canvas.cell_control(Vector2i(6, 6))
+	assert_object(cell).is_not_null()
+	if cell == null:
+		return
+	var landing: Vector2 = cell.get_global_rect().position
+	assert_float(lifted.distance_to(landing)).is_greater(1.0)
+
+	_driver.hover_control(cell)
+	# The frame the pointer arrives on: the piece has not jumped to the cell, it has started moving.
+	assert_bool(popup.held_preview.content_position().is_equal_approx(lifted)).is_true()
+	await _frames(2)
+	assert_bool(popup.held_preview.content_position().is_equal_approx(landing)).is_true()
+#endregion

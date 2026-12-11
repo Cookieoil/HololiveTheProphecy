@@ -17,26 +17,30 @@ signal item_hovered(item_id: String)
 #endregion
 
 #region Constants
-const NAME_FONT_SIZE: int = 12
-const SMALL_FONT_SIZE: int = 10
-const ROW_SEPARATION: int = 8
-const CARD_GAP: int = 6
+const NAME_FONT_SIZE: int = 13
+const BODY_FONT_SIZE: int = 11
+const ROW_SEPARATION: int = 12
+const CARD_GAP: int = 8
 const BORDER_WIDTH: int = 2
 const CORNER_RADIUS: int = 0
-const RECIPE_CELL: float = 6.0
+## The width the item's stand-in art holds, vertically centred, so every card's text starts at the
+## same place no matter what art a row eventually carries. The art is drawn bare: a box around a
+## picture was a frame nothing needed, and it read as a click target it never was.
+const ART_FRAME: Vector2 = Vector2(52.0, 52.0)
+const ART_SIZE: Vector2 = Vector2(44.0, 44.0)
+## The Craft button, as the square icon button the top bar's actions wear.
+const CRAFT_BUTTON_SIZE: Vector2 = Vector2(36.0, 36.0)
 const CARD_BG: Color = Color(0.105, 0.135, 0.185, 1.0)
 const CARD_BG_READY: Color = Color(0.125, 0.205, 0.215, 1.0)
 const CARD_BORDER_READY: Color = Color(0.34, 0.62, 0.80, 0.9)
 const CARD_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)
 
 const KEY_TITLE: String = "ui.inventory.craft.title"
-const SOURCE_TITLE: String = "CRAFTING (%d ready)"
+const SOURCE_TITLE: String = "CRAFTING"
 const KEY_ACTION: String = "ui.inventory.craft.action"
 const SOURCE_ACTION: String = "Craft"
 const KEY_EMPTY: String = "ui.inventory.craft.empty"
 const SOURCE_EMPTY: String = "No recipes yet - the inventory has no finished item to build."
-const KEY_BUILT_FROM: String = "ui.inventory.inspect.built_from"
-const SOURCE_BUILT_FROM: String = "Built from %s"
 #endregion
 
 #region Public Variables
@@ -57,9 +61,9 @@ func setup(run: GameState) -> void:
 	refresh()
 
 
-## The band title, with how many recipes the bag already pays for.
+## The band title, so the fold that holds the bench can carry it.
 func title_text() -> String:
-	return InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE) % _ready_count()
+	return InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE)
 
 
 ## The recipes as drawn, top to bottom, so a test can read the order back.
@@ -86,7 +90,7 @@ func refresh() -> void:
 	var rows: Array[Dictionary] = _rows()
 	if rows.is_empty():
 		add_child(InventoryItemVisuals.wrapped_label(
-			InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), SMALL_FONT_SIZE,
+			InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), BODY_FONT_SIZE,
 			InventoryItemVisuals.MUTED_COLOR, "BenchEmpty"
 		))
 		return
@@ -95,16 +99,6 @@ func refresh() -> void:
 #endregion
 
 #region Private Methods
-func _ready_count() -> int:
-	if state == null:
-		return 0
-	var ready: int = 0
-	for entry: Dictionary in _rows():
-		if _missing_of(entry).is_empty():
-			ready += 1
-	return ready
-
-
 func _rows() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	if state == null:
@@ -150,73 +144,92 @@ func _card(entry: Dictionary) -> Control:
 	var definition: ItemDefinition = _definition_of(entry)
 	if definition == null:
 		return null
-	var missing: PackedStringArray = _missing_of(entry)
-	var ready: bool = missing.is_empty()
+	var ready: bool = _missing_of(entry).is_empty()
 	var card: PanelContainer = PanelContainer.new()
 	card.name = "Craft_%s" % definition.item_id
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.add_theme_stylebox_override("panel", _card_box(ready))
+	# The card says what it is and what it eats in the header a player already reads on the item
+	# panel: the name, then the parts as their own icons. A written-out "Built from ..." line was a
+	# second vocabulary for the same fact.
+	card.tooltip_text = definition.display_name
+	card.set_meta(HudTooltipOverlay.TOOLTIP_BUILDER_META, _tooltip_content.bind(definition))
 	card.mouse_entered.connect(_on_card_hovered.bind(definition.item_id))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "Row"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", ROW_SEPARATION)
 	card.add_child(row)
-	row.add_child(InventoryItemVisuals.shape_icon(state.item_definitions(), definition.item_id, RECIPE_CELL))
-	row.add_child(_card_text(definition, missing))
+	row.add_child(_art_frame(definition))
+	row.add_child(_card_text(definition))
 	row.add_child(_craft_button(definition, ready))
 	return card
 
 
-func _card_text(definition: ItemDefinition, missing: PackedStringArray) -> Control:
+# The art is a picture at a fixed width and nothing else: no frame, no fill, no border. It is
+# centred on the row so the name beside it starts at the same x on every card.
+func _art_frame(definition: ItemDefinition) -> Control:
+	var frame: PanelContainer = PanelContainer.new()
+	frame.name = "Art"
+	frame.custom_minimum_size = ART_FRAME
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var art: TextureRect = TextureRect.new()
+	art.name = "ArtImage"
+	art.texture = InventoryItemVisuals.tier_art(definition)
+	art.custom_minimum_size = ART_SIZE
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(art)
+	return frame
+
+
+# The overview header the slab draws on a hover: the item's name and the bare icons of the parts it
+# is built from, in the same order and the same shape as the item panel's own header row.
+func _tooltip_content(definition: ItemDefinition) -> Control:
+	var header: HBoxContainer = HBoxContainer.new()
+	header.name = "BenchTooltipHeader"
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_theme_constant_override("separation", ROW_SEPARATION)
+	header.add_child(InventoryItemVisuals.label(
+		definition.display_name, HudTooltip.TITLE_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR
+	))
+	var definitions: Dictionary = state.item_definitions() if state != null else {}
+	header.add_child(InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe))
+	return header
+
+
+func _card_text(definition: ItemDefinition) -> Control:
 	var text: VBoxContainer = VBoxContainer.new()
 	text.name = "Text"
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 2)
-	var title: HBoxContainer = HBoxContainer.new()
-	title.name = "Title"
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_theme_constant_override("separation", 6)
-	title.add_child(InventoryItemVisuals.label(
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text.add_theme_constant_override("separation", 4)
+	var item_name: Label = InventoryItemVisuals.label(
 		definition.display_name, NAME_FONT_SIZE, DebugMenuPopup.READOUT_COLOR
-	))
-	title.add_child(InventoryItemVisuals.recipe_icon_row(state.item_definitions(), definition.recipe))
-	text.add_child(title)
+	)
+	item_name.name = "Name"
+	text.add_child(item_name)
 	var stats: Control = InventoryItemVisuals.stat_icon_row(definition.modifiers)
 	stats.name = "Stats"
 	text.add_child(stats)
-	text.add_child(_ingredient_row(definition, missing))
 	return text
-
-
-# Owned against needed, one pill per ingredient, coloured by whether the bag already pays for it: a
-# recipe that cannot be built has to say which part is short, not merely look disabled.
-func _ingredient_row(definition: ItemDefinition, missing: PackedStringArray) -> Control:
-	var flow: HFlowContainer = HFlowContainer.new()
-	flow.name = "Ingredients"
-	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flow.add_theme_constant_override("h_separation", ROW_SEPARATION)
-	var needed: Dictionary = InventoryItemVisuals.required_counts(definition.recipe)
-	var keys: Array = needed.keys()
-	keys.sort()
-	for raw_key: Variant in keys:
-		var ingredient: String = str(raw_key)
-		var wanted: int = ModifierKeys.count(needed[raw_key])
-		var owned: int = state.inventory.owned_count(ingredient)
-		flow.add_child(InventoryItemVisuals.label(
-			"%s %d/%d" % [InventoryItemVisuals.item_name(state.item_definitions(), ingredient),
-				mini(owned, wanted), wanted],
-			SMALL_FONT_SIZE,
-			InventoryItemVisuals.SHORT_COLOR if missing.has(ingredient) else InventoryItemVisuals.OK_COLOR
-		))
-	return flow
 
 
 func _craft_button(definition: ItemDefinition, ready: bool) -> Button:
 	var button: Button = Button.new()
 	button.name = "CraftButton_%s" % definition.item_id
-	button.text = InventoryItemVisuals.copy(KEY_ACTION, SOURCE_ACTION)
+	# An icon button with no label, the square shape the top bar's actions wear: the card is already
+	# narrow, and what the button does is its tooltip.
+	button.icon = InventoryItemVisuals.tier_art(definition)
+	button.expand_icon = true
+	button.custom_minimum_size = CRAFT_BUTTON_SIZE
+	button.tooltip_text = InventoryItemVisuals.copy(KEY_ACTION, SOURCE_ACTION)
 	button.disabled = not ready
 	button.focus_mode = Control.FOCUS_NONE
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -243,6 +256,8 @@ func _card_box(ready: bool) -> StyleBoxFlat:
 	return box
 
 
+# Empties the list. Detached before it is freed, because a hover can land while a card is still
+# drawing itself.
 func _clear_children() -> void:
 	for child: Node in get_children():
 		remove_child(child)

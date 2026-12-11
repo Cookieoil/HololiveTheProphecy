@@ -568,6 +568,9 @@ func get_merge_error(a: Card, b: Card) -> String:
 ## `flag_overrides`), so the state owns its own configuration and GameManager stays
 ## a turn machine. Call after set_run_seed(): the flag rollout is keyed on the seed,
 ## which makes an experiment reproducible instead of needing a player identifier.
+##
+## The bag comes from two lists: `starting_items` is placed on the grid, and `starting_stash`
+## opens in the tray instead - a spare piece a player has to make room for.
 func apply_config(config: Dictionary) -> void:
 	if config.is_empty():
 		return
@@ -601,6 +604,10 @@ func apply_config(config: Dictionary) -> void:
 	_item_definitions = _dict_from(config, "item_definitions")
 	for raw_id: Variant in _array_from(config, "starting_items"):
 		grant_item(str(raw_id))
+	for raw_id: Variant in _array_from(config, "starting_stash"):
+		var stashed: ItemDefinition = item_definition(str(raw_id))
+		if stashed != null:
+			inventory.stash_item(stashed)
 	sync_inventory_modifiers()
 
 
@@ -653,32 +660,6 @@ func stash_inventory_item(instance_id: int) -> bool:
 		return false
 	sync_inventory_modifiers()
 	return true
-
-
-## Sockets a stone the bag owns into one of an item's slots and re-syncs the loadout, so the proc
-## the item resolves changes on the very next hit. False when the stone is not a stone, the host has
-## no such slot, or either instance is missing.
-func socket_inventory_stone(host_id: int, slot: int, stone_id: int) -> bool:
-	var stone: PlacedItem = inventory.find(stone_id)
-	var definition: ItemDefinition = null
-	if stone != null:
-		definition = item_definition(stone.item_id)
-	if definition == null or not definition.is_stone():
-		return false
-	if not inventory.socket_stone(host_id, slot, stone_id):
-		return false
-	sync_inventory_modifiers()
-	return true
-
-
-## Takes the stone out of `slot` and parks it in the stash, where it grants its own numbers again.
-## Null when the slot was already empty.
-func unsocket_inventory_stone(host_id: int, slot: int) -> PlacedItem:
-	var stone: PlacedItem = inventory.unsocket_stone(host_id, slot)
-	if stone == null:
-		return null
-	sync_inventory_modifiers()
-	return stone
 
 
 ## Crafts one recipe out of the bag and returns the instance it built, or null when the components
@@ -817,3 +798,59 @@ func debug_set_flag(args: Dictionary) -> String:
 	if not set_flag_override(flag_name, enabled):
 		return "Unknown flag '%s'." % flag_name
 	return "Flag %s -> %s" % [flag_name, "on" if enabled else "off"]
+
+
+#region Run Snapshot
+## The named generators this run has already opened. Exposed so a run checkpoint can pin where
+## each purpose stands in its own sequence; the returned dictionary *is* the run's table, so a
+## caller reads it and never keeps it.
+func rng_streams() -> Dictionary:
+	return _rng_streams
+
+
+## Where the run's single generator stands: its seed and its state, as the two integers a
+## checkpoint has to carry. The generator itself stays here, so a snapshot never has to hold a
+## random-number generator.
+func single_rng_position() -> Array[int]:
+	return [rng.seed, rng.state]
+
+
+## Puts the single generator back where a checkpoint left it. Seed first, because assigning a seed
+## is what resets the state the engine derives from it.
+func restore_single_rng(seed_value: int, state_value: int) -> void:
+	rng.seed = seed_value
+	rng.state = state_value
+
+
+## Puts one named generator back into the run's table, replacing whatever the stream had. A
+## restored run therefore keeps every purpose's place instead of restarting each stream at its
+## seed - which is the difference between continuing a run and replaying it.
+func store_rng_stream(stream: String, generator: RandomNumberGenerator) -> void:
+	if stream.is_empty() or generator == null:
+		return
+	_rng_streams[stream] = generator
+
+
+## Which base cards each live merged card unpacks into. Exposed for the same reason as
+## rng_streams(): a hand saved mid-merge has to come back a merged card, not two loose ones.
+func merge_table() -> Dictionary:
+	return _merged_sources
+
+
+## Rebuilds the merge table from a restored one, keeping only entries that are still cards.
+func restore_merge_table(table: Dictionary) -> void:
+	_merged_sources.clear()
+	for key: Variant in table.keys():
+		if not (key is Card):
+			continue
+		var merged: Card = key
+		var sources: Array[Card] = []
+		var raw: Variant = table[key]
+		if raw is Array:
+			var entries: Array = raw
+			for entry: Variant in entries:
+				if entry is Card:
+					var source: Card = entry
+					sources.append(source)
+		_merged_sources[merged] = sources
+#endregion

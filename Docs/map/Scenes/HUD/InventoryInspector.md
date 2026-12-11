@@ -1,67 +1,53 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryInspector.gd` — `class_name InventoryInspector` extends `PanelContainer`
 
-`291` lines · [back to the map](../../../CODEBASE_MAP.md)
+`224` lines · [back to the map](../../../CODEBASE_MAP.md)
 
-> The panel that explains one item: its name, the bare icons of the parts it is built from, the bare icons of the numbers it moves, the proc it resolves with its…
+> The panel that explains one item: the item's own art and its footprint, its name, and the bare icons of the parts it is built from and of the numbers it moves.…
 
-Sections: Signals · Constants · Public Variables · Private Variables · Lifecycle Methods · Public Methods · Private Methods · Public Methods · (+2 more)
-
-Signals:
-- L15 `socket_pressed(slot: int)` — The player pressed stone slot `slot`. Nothing has moved yet.
+Sections: Constants · Public Variables · Private Variables · Lifecycle Methods · Public Methods · Private Methods · Public Methods · Private Methods
 
 Constants:
-- L19 `HEIGHT: float = 176.0`
-- L20 `PADDING: int = 14`
-- L21 `CELL: float = 11.0`
-- L23 `SOCKET_SIZE: Vector2 = Vector2(30.0, 30.0)` — One stone socket's square. Big enough to take a click, small enough that two fit under a name.
-- L24 `NAME_FONT_SIZE: int = 12`
-- L25 `ROW_FONT_SIZE: int = 11`
-- L26 `SMALL_FONT_SIZE: int = 10`
-- L28 `KEY_EMPTY: String = "ui.inventory.inspect.empty"`
-- L29 `SOURCE_EMPTY: String`
-- L30 `KEY_SOCKET_PRIMARY: String = "ui.inventory.stone.primary"`
-- L31 `SOURCE_SOCKET_PRIMARY: String = "Primary stone slot"`
-- L32 `KEY_SOCKET_SECONDARY: String = "ui.inventory.stone.secondary"`
-- L33 `SOURCE_SOCKET_SECONDARY: String = "Secondary stone slot"`
+- L18 `HEIGHT: float = 146.0` — The well the panel sits in, and the floor its height is allowed to fall to. The floor is the tallest thing the panel ever draws - a picture, a two-line descript…
+- L19 `PADDING: int = 10`
+- L21 `COLUMN_GAP: int = 12` — The gap between the item's footprint and the words beside it.
+- L25 `SHAPE_CELL: float = 14.0` — The footprint is one size for every item: a one-cell component is drawn at the same cell size as a three-cell one, in a box every shape shares, so the words nev…
+- L26 `SHAPE_BOX: Vector2i = Vector2i(3, 3)`
+- L29 `SHAPE_WIDTH: float = 44.0` — The column the footprint sits in, at the panel's right edge: one width for every item, so the words start at the same x whichever item is described.
+- L32 `ART_SIZE: Vector2 = Vector2(64.0, 64.0)` — The item's own art, on the left and bare: the panel is already the frame, so a box around the picture would only spend width the words need.
+- L33 `NAME_FONT_SIZE: int = 13`
+- L34 `ROW_FONT_SIZE: int = 12`
+- L36 `KEY_EMPTY: String = "ui.inventory.inspect.empty"`
+- L37 `SOURCE_EMPTY: String`
 
 State:
-- L38 `state: GameState` — The run whose bag is being read. Set by `setup`.
-- L40 `name_label: Label` — The name the panel draws, so tooling can read back what an inspection produced.
-- L44 `_icon: ItemShapeIcon`
-- L45 `_recipe_icons: HBoxContainer`
-- L46 `_description: Label`
-- L47 `_stats_row: Control`
-- L48 `_proc_label: Label`
-- L49 `_sockets: HBoxContainer`
-- L50 `_recipe_line: Label`
-- L51 `_empty: Label`
-- L52 `_item_id: String = ""`
-- L53 `_instance_id: int = 0`
+- L42 `state: GameState` — The run whose bag is being read. Set by `setup`.
+- L44 `name_label: Label` — The name the panel draws, so tooling can read back what an inspection produced.
+- L48 `_shape: VBoxContainer`
+- L49 `_icon: ItemShapeIcon`
+- L50 `_art: TextureRect`
+- L51 `_recipe_icons: HBoxContainer`
+- L52 `_description: Label`
+- L53 `_stats_row: Control`
+- L54 `_empty: Label`
+- L55 `_item_id: String = ""`
+- L56 `_instance_id: int = 0`
 
 Public API:
-- L71-73 `setup(run: GameState) -> void` — Binds the panel to `run` and redraws whatever it was describing.
-- L77-82 `inspect(item_id: String, instance_id: int = 0) -> void` — Describes `item_id`, and reads the stones socketed into `instance_id` when one is named.
-- L86-87 `inspected_item_id() -> String` — The item currently described, or an empty id while the prompt is showing.
-- L91-92 `inspected_instance_id() -> int` — The instance whose stones the panel is reading, or 0 while it describes a definition alone.
-- L96-99 `socket_button(slot: int) -> Button` — The stone socket of `slot`, so tooling can press the real one.
-- L103-104 `socket_count() -> int` — How many stone sockets the described item offers, or 0 while nothing is described.
-- L169-211 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
-- L288-289 `proc_text() -> String` — The proc sentence on screen, as a player reads it.
+- L74-76 `setup(run: GameState) -> void` — Binds the panel to `run` and redraws whatever it was describing.
+- L80-85 `inspect(item_id: String, instance_id: int = 0) -> void` — Describes `item_id`, reading the instance `instance_id` when one is named.
+- L89-90 `inspected_item_id() -> String` — The item currently described, or an empty id while the prompt is showing.
+- L94-95 `inspected_instance_id() -> int` — The instance the panel is reading, or 0 while it describes a definition alone.
+- L171-199 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
 
 Private:
-- L57-62 `_init`
-- L65-66 `_ready`
-- L109-161 `_build`
-- L219-223 `_stones_of`
-- L228-231 `_refresh_sockets`
-- L234-251 `_socket_button`
-- L254-257 `_stone_at`
-- L262-269 `_swap`
-- L272-277 `_clear`
-- L282-283 `_on_socket_pressed`
+- L60-65 `_init`
+- L68-69 `_ready`
+- L99-163 `_build`
+- L207-214 `_swap`
+- L217-222 `_clear`
 
-Uses: GameState, InventoryChrome, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition, ItemShapeIcon, PlacedItem
+Uses: GameState, InventoryChrome, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition, ItemShapeIcon
 Used by: Scenes/HUD/InventoryPopup.gd
 Loads: —
 

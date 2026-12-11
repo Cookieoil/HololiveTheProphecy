@@ -18,7 +18,8 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
 
 ## Project Map
 - `res://Core/` — game loops and base classes (`GameUI.gd` is the abstract UI contract BattleScene
-  implements). Pure logic only (RefCounted/Resource) so it tests headlessly.
+  implements). Pure logic only (RefCounted/Resource) so it tests headlessly; `Core/Save/` is the run
+  checkpoint, a value snapshot of `GameState` (ADR-0009).
 - `res://Managers/` — global managers (`EventBus`, `GameManager`) + `ColorUtils.gd` (static BBCode
   helpers, a `class_name` not an autoload).
 - `res://Scenes/` — all UI, flat, one level deep: `BattleScene/` (+`Assets/`), `BattleUnit/`,

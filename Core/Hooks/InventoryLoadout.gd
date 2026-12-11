@@ -18,8 +18,7 @@ const FLAG: String = "grid_inventory"
 #region Public Methods
 ## One modifier per placed item, in the order the items were placed. An id with no definition
 ## contributes nothing: the loader and the data gate report the typo, and a battle never breaks
-## on one. The stones socketed in an item travel with it, so the modifier resolves the proc the
-## socketed stones actually describe.
+## on one.
 ## @param inventory   the run's bag, read and never written
 ## @param definitions item id -> ItemDefinition
 static func build(inventory: GridInventory, definitions: Dictionary) -> Array[CombatModifier]:
@@ -30,7 +29,7 @@ static func build(inventory: GridInventory, definitions: Dictionary) -> Array[Co
 		var definition: ItemDefinition = ItemDefinition.find(definitions, instance.item_id)
 		if definition == null or not definition.has_modifiers():
 			continue
-		built.append(ItemModifier.new(definition, instance.socketed, definitions))
+		built.append(ItemModifier.new(definition))
 	return built
 
 

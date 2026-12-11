@@ -9,6 +9,6 @@ Public API:
 - L14-15 `static roll(sides: int, rng: RandomNumberGenerator) -> int` — Roll a single die with the given number of sides.
 
 Uses: —
-Used by: GDTest/DeterminismTest.gd, GDTest/RunRngTest.gd, GDTest/TelemetryTest.gd, Managers/GameManager.gd
+Used by: GDTest/DeterminismTest.gd, GDTest/RunRngTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/TelemetryTest.gd, Managers/GameManager.gd
 Loads: —
 

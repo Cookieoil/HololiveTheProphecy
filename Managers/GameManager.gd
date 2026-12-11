@@ -13,6 +13,11 @@ var instructions_shown: bool = false
 ## unconditionally.
 var telemetry: TelemetryManager = TelemetryManager.new()
 var _debug: DebugCommandRunner = DebugCommandRunner.new()
+## The run-checkpoint seam (Core/Save/RunCheckpoint.gd): where a run in progress is written so
+## the next launch can offer to continue it. Null in a headless test and in any scene that never
+## attached one, so the turn loop writes nothing to disk unless a player is offered a resume.
+var checkpoints: RunCheckpoint = null
+var _deciding: bool = false
 
 #region Enums
 ## What a round step decided about what happens next. The loop reads one of these per step
@@ -86,6 +91,45 @@ func _spawn_wave(wave_index: int) -> void:
 		state.initialize_enemies(enemy_data)
 		EventBus.wave_started.emit(wave_index)
 		_run_hook(HookEvent.on_wave_start(state, wave_index))
+
+
+## Restores a run from a checkpoint and rejoins the turn loop where it stopped: the board, both
+## piles, the merge table, the bag, the rolled intents and the exact position of every seeded
+## stream come back as they were, so the run *continues* rather than replays. Intents were rolled
+## before the snapshot, so the loop rejoins the player phase without rolling them again.
+## @param snapshot - what `Core/Save/RunSaveStore.gd` read back; `db` is this build's data, `p_ui`
+## the scene that draws the resumed board, `config` what setup_game() was given
+## @return false when the snapshot cannot be trusted, leaving this manager untouched
+func resume_game(
+	snapshot: Dictionary,
+	db: GameDatabase,
+	p_ui: GameUI,
+	config: Dictionary = {}
+) -> bool:
+	var restored: RunSaveSerializer.RestoredRun = RunSaveSerializer.deserialize(snapshot, db, config)
+	if not restored.ok or restored.state == null:
+		return false
+	state = restored.state
+	ui = p_ui
+	current_intents = restored.intents
+	instructions_shown = true
+	game_running = true
+	telemetry.start_run(state)
+	telemetry.was_debug_tainted = restored.debug_tainted
+	await _run_game_loop(true)
+	return true
+
+
+## Writes a checkpoint now, for a change the player made outside a turn action: the shared bag
+## changes every ally's numbers, and the inventory window writes it through `GameState` directly,
+## so a quit right after packing it has to keep the bag the player packed.
+##
+## Refused unless the board is parked on the player's answer (`_deciding`): the bag can be opened
+## during an enemy turn too, and a snapshot taken there would freeze a half-resolved round.
+func checkpoint_now() -> void:
+	if not _deciding:
+		return
+	_checkpoint()
 #endregion
 
 
@@ -93,11 +137,16 @@ func _spawn_wave(wave_index: int) -> void:
 # The round driver: one line per step, in the order the game depends on. Every boundary
 # in here is pinned by GDTest/TurnLoopTest.gd - read that suite before reordering a step
 # or moving a reset, because the three outcome checks below look alike and are not.
-func _run_game_loop() -> void:
-	_show_intro_once()
+func _run_game_loop(resuming_mid_turn: bool = false) -> void:
+	if resuming_mid_turn:
+		ui.show_enemy_intents(current_intents)
+	else:
+		_show_intro_once()
 
 	while game_running:
-		_begin_turn()                              # Steps 1-3: intents, resets, draw
+		if not resuming_mid_turn:
+			_begin_turn()                          # Steps 1-3: intents, resets, draw
+		resuming_mid_turn = false
 
 		await _player_action_phase()               # Step 4 (async; owns its own exits)
 		if not game_running:
@@ -241,6 +290,16 @@ func _close_turn_record() -> void:
 	telemetry.record_turn_ended(state)
 
 
+func _checkpoint() -> void:
+	if checkpoints != null:
+		checkpoints.capture(state, current_intents, telemetry.was_debug_tainted)
+
+
+func _clear_checkpoint() -> void:
+	if checkpoints != null:
+		checkpoints.clear()
+
+
 # A scene reload ("Play Again") or a quit mid-battle never reaches _finish_battle,
 # so close the open run as abandoned rather than losing the whole run - which
 # enemy and wave players quit on is itself a balance signal.
@@ -271,12 +330,15 @@ func _show_instructions() -> void:
 func _player_action_phase() -> void:
 	ui.show_game_state(state)
 	ui.show_hand_and_resources(state)
+	_checkpoint()
 		
 	while true:
 		# Snapshot everything the player can see *before* they choose, so the
 		# recorded decision carries the alternatives it was chosen over.
 		telemetry.begin_decision(state, current_intents)
+		_deciding = true
 		var action: Dictionary = await ui.get_player_action(state)
+		_deciding = false
 		telemetry.note_action_received()
 		var action_type: String = str(action.get("type", ""))
 		var end_phase: bool = false
@@ -338,6 +400,7 @@ func _player_action_phase() -> void:
 		telemetry.end_decision(action, state)
 		if end_phase:
 			break
+		_checkpoint()
 		ui.show_hand_and_resources(state)
 
 
@@ -702,6 +765,7 @@ func _try_advance_wave() -> bool:
 # coming, then hands the result to the UI for the Victory / Defeat cutscene.
 func _finish_battle(victory: bool, reason: String = "") -> void:
 	game_running = false
+	_clear_checkpoint()
 
 	# Close the telemetry run first, while the board still holds the final state
 	# (intents were just cleared, Moxie is about to be wiped). `reason` names how

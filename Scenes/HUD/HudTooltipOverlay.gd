@@ -44,6 +44,10 @@ const THEME_TYPE: String = "TooltipPanel"
 const THEME_ITEM: String = "panel"
 ## Space between the widget and the slab, in canvas pixels.
 const ANCHOR_GAP: float = 6.0
+## Metadata key a control carries to hand the slab a richer payload than its `tooltip_text` string -
+## the recipe card's name-plus-icons header. The value is a `Callable` returning the content, which
+## the slab draws in place of the text; a control without it is drawn from its text, as before.
+const TOOLTIP_BUILDER_META: StringName = &"tooltip_builder"
 ## The slab is kept this far inside the window's edge, so a tooltip on a corner widget is never
 ## half off the screen.
 const SCREEN_MARGIN: float = 8.0
@@ -106,26 +110,45 @@ func _process(_delta: float) -> void:
 
 #region Public Methods
 ## Opens the slab for `anchor`'s `tooltip_text`, below the widget and clamped inside the window.
-## An anchor that is gone, hidden or carries no payload closes the slab instead.
+## An anchor that is gone, hidden or carries no payload closes the slab instead. A control carrying
+## a builder (`TOOLTIP_BUILDER_META`) is drawn from it instead of from the text.
 ## @param anchor - the widget the pointer is on
 func show_for(anchor: Control) -> void:
 	if anchor == null or not is_instance_valid(anchor) or not anchor.is_visible_in_tree():
 		hide_tooltip()
 		return
 	var payload: String = anchor.tooltip_text.strip_edges()
-	if payload.is_empty():
+	var builder: Callable = builder_of(anchor)
+	if payload.is_empty() and not builder.is_valid():
 		hide_tooltip()
 		return
 	# The pointer rests on a widget for many frames; rebuilding the same slab each one would
 	# throw away the node the player is looking at.
 	if is_open() and anchor == _anchor and payload == _payload:
 		return
+	var content: Control = _build_custom(builder)
+	if content == null and not payload.is_empty():
+		content = HudTooltip.build_tooltip_content(payload)
+	if content == null:
+		hide_tooltip()
+		return
 	_clear_content()
-	_slab.add_child(HudTooltip.build_tooltip_content(payload))
+	_slab.add_child(content)
 	_anchor = anchor
 	_payload = payload
 	_slab.visible = true
 	_place_near(anchor.get_global_rect())
+
+
+## The custom content builder a control carries, or an invalid `Callable` when it has none.
+static func builder_of(anchor: Control) -> Callable:
+	if anchor == null or not is_instance_valid(anchor) or not anchor.has_meta(TOOLTIP_BUILDER_META):
+		return Callable()
+	var raw: Variant = anchor.get_meta(TOOLTIP_BUILDER_META)
+	if raw is Callable:
+		var builder: Callable = raw
+		return builder
+	return Callable()
 
 
 ## Closes the slab. Its content is left in place and replaced on the next request, so a hover
@@ -172,6 +195,17 @@ func _clear_content() -> void:
 	for child: Node in _slab.get_children():
 		_slab.remove_child(child)
 		child.queue_free()
+
+
+func _build_custom(builder: Callable) -> Control:
+	if not builder.is_valid():
+		return null
+	var made: Variant = builder.call()
+	if not made is Control:
+		return null
+	var content: Control = made
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return content
 
 
 # The control under the pointer, or the nearest ancestor that carries a tooltip - the walk the

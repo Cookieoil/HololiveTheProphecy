@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/BattleHotkeyController.gd` — `class_name BattleHotkeyController` extends `RefCounted`
 
-`336` lines · [back to the map](../../../CODEBASE_MAP.md)
+`340` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns a key press into a battle decision, and keeps the keyboard's own card selection. Every decision goes out through the signals BattleScene already exposes:…
 
@@ -40,15 +40,15 @@ Private:
 - L254-259 `_answer_card_prompt`
 - L262-270 `_answer_target_prompt`
 - L273-278 `_prompt_active`
-- L281-288 `_input_available`
-- L291-295 `_hand_card`
-- L298-302 `_ally_at`
-- L305-315 `_hovered_ally`
-- L318-323 `_ally_key_hint`
-- L326-328 `_text_field_focused`
-- L331-334 `_state`
+- L281-292 `_input_available`
+- L295-299 `_hand_card`
+- L302-306 `_ally_at`
+- L309-319 `_hovered_ally`
+- L322-327 `_ally_key_hint`
+- L330-332 `_text_field_focused`
+- L335-338 `_state`
 
-Uses: BattleScene, Card, GameState, HotkeySettings, InventoryBinding, Unit, UnitUI
+Uses: BattleScene, Card, GameState, HotkeySettings, InventoryBinding, RunSaveBinding, Unit, UnitUI
 Used by: Scenes/BattleScene/BattleScene.gd
 Loads: —
 

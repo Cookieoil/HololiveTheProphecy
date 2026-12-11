@@ -42,6 +42,9 @@ const CONTROLLER_FILE_NAME: String = "_snapshot_controller.json"
 ## Throwaway language choice: a capture must never overwrite the real `user://` answer.
 const LANGUAGE_FILE_NAME: String = "_snapshot_language.json"
 const DISPLAY_DIR_NAME: String = "display"
+## Throwaway run checkpoint, for the same reason as the answer files above: a capture must neither
+## resume nor overwrite the developer's real run.
+const SAVE_FILE_NAME: String = "_snapshot_run_save.json"
 ## A fixed seed makes the dealt hand, the rolls and the enemy intents identical on
 ## every machine, so two captures of the same code are comparable.
 const SEED: int = 424242
@@ -435,6 +438,7 @@ func _open_scene() -> BattleScene:
 	}
 	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
 	scene.steam_input_override = 0
+	RunSaveStore.set_storage_override(RunSaveStore.clear_path(_fresh_scratch_path(SAVE_FILE_NAME)))
 	add_child(scene)
 	return scene
 

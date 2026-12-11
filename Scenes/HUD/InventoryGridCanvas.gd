@@ -29,6 +29,8 @@ signal rotate_requested()
 #endregion
 
 #region Constants
+## The bag is the window's subject, so its squares are the largest thing on screen: an 8x8 grid at
+## this size fills the bag column, which is what leaves the panels beside it somewhere to live.
 const CELL_SIZE: float = 56.0
 const CELL_GAP: float = 3.0
 ## A cell is its own tile one step above the well behind the grid, so an empty bag reads as a grid
@@ -36,24 +38,20 @@ const CELL_GAP: float = 3.0
 const CELL_BG: Color = Color(0.095, 0.115, 0.150, 1.0)
 const CELL_BORDER: Color = Color(0.25, 0.31, 0.40, 1.0)
 const CELL_BORDER_WIDTH: int = 1
-const CELL_CORNER_RADIUS: int = 3
+## Slots and the pieces that fill them are square: a rounded corner on a cell that has to butt up
+## against its neighbour reads as a gap the packing rules do not have.
+const CELL_CORNER_RADIUS: int = 0
 const COMPONENT_BG: Color = Color(0.14, 0.20, 0.27, 1.0)
 const FINISHED_BG: Color = Color(0.26, 0.18, 0.33, 1.0)
 const ITEM_BORDER: Color = Color(0.45, 0.78, 0.95, 0.75)
-const ITEM_TEXT: Color = Color(0.86, 0.92, 0.98)
 const PREVIEW_OK: Color = Color(0.30, 0.80, 0.45, 0.55)
 const PREVIEW_BAD: Color = Color(0.88, 0.28, 0.28, 0.55)
-const LABEL_FONT_SIZE: int = 9
 const TILE_BORDER_WIDTH: int = 2
-const TILE_CORNER_RADIUS: int = 3
+const TILE_CORNER_RADIUS: int = 0
 ## What an item in hand is drawn at: faint enough to read the grid through it, solid enough that
 ## the player still sees what they picked up and which way it will land.
 const HELD_ALPHA: float = 0.22
 const TILE_PREFIX: String = "Tile_"
-## The pip an item wears per filled stone slot: small enough to sit in the silhouette's corner
-## without hiding the name, big enough to count at a glance.
-const PIP_SIZE: float = 6.0
-const PIP_MARGIN: float = 3.0
 #endregion
 
 #region Public Variables
@@ -66,6 +64,8 @@ var preview_item_id: String = ""
 var preview_rotation: int = 0
 ## The instance the preview is allowed to overlap - the one being moved - or -1 for a new item.
 var preview_ignore_id: int = -1
+# The bag's answer on whether the last preview could land, so the piece in the hand reads it back.
+var _preview_valid: bool = true
 #endregion
 
 #region Private Variables
@@ -98,9 +98,10 @@ func setup(p_inventory: GridInventory, p_definitions: Dictionary) -> void:
 
 
 ## The silhouette of `definition`, turned `rotation`, as a free-standing control: one tile per
-## occupied cell with the seams inside the shape filled in, and the name centred over it. The grid
-## uses it for a placed item, the window for the piece a player is carrying, so both draw one shape
-## from one piece of code.
+## occupied cell with the seams inside the shape filled in. The grid uses it for a placed item, the
+## window for the piece a player is carrying, so both draw one shape from one piece of code - and
+## neither writes the item's name on it, because a piece is read by its shape: the words live in the
+## inspector and on a hover, where they cannot spill over the neighbouring cells.
 ## @param cell_size  how big one cell of the silhouette is
 ## @param alpha      the whole piece's opacity, 1.0 for a solid one
 func build_silhouette(
@@ -127,10 +128,6 @@ func build_silhouette(
 		tile.modulate = Color(1.0, 1.0, 1.0, alpha)
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		silhouette.add_child(tile)
-	var label: Label = _item_label(definition, definition.item_id)
-	label.add_theme_font_size_override("font_size", maxi(7, roundi(cell_size * 0.28)))
-	label.modulate = Color(1.0, 1.0, 1.0, alpha)
-	silhouette.add_child(label)
 	return silhouette
 
 
@@ -160,9 +157,16 @@ func set_preview(item_id: String, rotation: int, cell: Vector2i) -> void:
 ## Drops the preview - the player put the item down or let it go.
 func clear_preview() -> void:
 	preview_item_id = ""
+	_preview_valid = true
 	_hover_cell = Vector2i(-1, -1)
 	if _preview != null:
 		_clear(_preview)
+
+
+## Whether the item in hand could land where the last preview put it. True while nothing is
+## previewed, so a piece held over the panels is never painted as a refusal.
+func preview_fits() -> bool:
+	return _preview_valid
 
 
 ## The cell control at `cell`, so a test can drive it with a real pointer event.
@@ -236,14 +240,6 @@ func _item_node(instance: PlacedItem) -> Control:
 	wrapper.size = _footprint_size(offsets)
 	for offset: Vector2i in offsets:
 		wrapper.add_child(_item_tile(instance, definition, offset, offsets, held))
-	if definition != null:
-		var label: Label = _item_label(definition, instance.item_id)
-		label.modulate = Color(1.0, 1.0, 1.0, HELD_ALPHA) if held else Color.WHITE
-		wrapper.add_child(label)
-	if not held:
-		var pips: Control = _socket_pips(instance)
-		if pips != null:
-			wrapper.add_child(pips)
 	return wrapper
 
 
@@ -273,66 +269,9 @@ func _item_tile(
 	return tile
 
 
-func _item_label(definition: ItemDefinition, item_id: String) -> Label:
-	var label: Label = Label.new()
-	label.name = "Name"
-	label.text = definition.display_name if definition != null else item_id
-	label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE)
-	label.add_theme_color_override("font_color", ITEM_TEXT)
-	label.clip_text = true
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.offset_left = 1.0
-	label.offset_right = -1.0
-	label.offset_top = 1.0
-	label.offset_bottom = -1.0
-	return label
-
-
-# What an item holds, at a glance: one small pip per filled stone slot, in the stone's own fill,
-# parked in the corner of the silhouette it changes. Null when nothing is socketed, so an unsocketed
-# item stays a bare shape.
-func _socket_pips(instance: PlacedItem) -> Control:
-	var filled: Array[PlacedItem] = []
-	for stone: PlacedItem in instance.socketed:
-		if stone != null:
-			filled.append(stone)
-	if filled.is_empty():
-		return null
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "SocketPips"
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 2)
-	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	for stone: PlacedItem in filled:
-		var pip: Panel = Panel.new()
-		pip.custom_minimum_size = Vector2(PIP_SIZE, PIP_SIZE)
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pip.add_theme_stylebox_override("panel", _pip_box(stone.item_id))
-		row.add_child(pip)
-	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	row.offset_right = -PIP_MARGIN
-	row.offset_bottom = -PIP_MARGIN
-	return row
-
-
-func _pip_box(item_id: String) -> StyleBoxFlat:
-	var definition: ItemDefinition = ItemDefinition.find(definitions, item_id)
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = FINISHED_BG
-	if definition != null and definition.tier != ItemDefinition.TIER_FINISHED:
-		box.bg_color = COMPONENT_BG
-	box.border_color = ITEM_BORDER
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(1)
-	return box
-
-
 func _refresh_preview() -> void:
 	_clear(_preview)
+	_preview_valid = true
 	if inventory == null or preview_item_id.is_empty():
 		return
 	if not inventory.is_inside(_hover_cell):
@@ -341,7 +280,8 @@ func _refresh_preview() -> void:
 	if definition == null:
 		return
 	var offsets: Array[Vector2i] = definition.shape.rotated(preview_rotation).cells
-	var valid: bool = inventory.can_place_offsets(offsets, _hover_cell, preview_ignore_id)
+	_preview_valid = inventory.can_place_offsets(offsets, _hover_cell, preview_ignore_id)
+	var valid: bool = _preview_valid
 	for offset: Vector2i in offsets:
 		var ghost: Panel = Panel.new()
 		ghost.name = "Ghost_%d_%d" % [offset.x, offset.y]
@@ -402,7 +342,7 @@ func _preview_box(valid: bool) -> StyleBoxFlat:
 	box.bg_color = PREVIEW_OK if valid else PREVIEW_BAD
 	box.border_color = box.bg_color.lightened(0.35)
 	box.set_border_width_all(1)
-	box.set_corner_radius_all(3)
+	box.set_corner_radius_all(TILE_CORNER_RADIUS)
 	return box
 
 

@@ -182,7 +182,9 @@ func _ready() -> void:
 	# Ask for telemetry consent before the run starts, so a first-session "Agree"
 	# captures turn 1 and a "Decline" never buffers a single decision.
 	await _run_consent_gate()
-	await game_manager.setup_game(ally_data, db.waves, self, config)
+	# A stored run is offered before the first wave spawns, so an interrupted one continues.
+	if await RunSaveBinding.new().begin_run(self, game_manager, db, ally_data, config):
+		general_options.refresh_staged_flags()
 
 
 #region GameUI Overrides
@@ -673,10 +675,11 @@ func _on_settings_hotkey_switch_on_press_toggled(enabled: bool) -> void:
 # or the HUD.
 #
 # The overlay only ever exists in a debug build: `_debug_tools_allowed()` combines the
-# inspector toggle with the build type, so a release export cannot mount the panel or
-# emit a "debug" action even if `debug_menu_enabled` was left on.
+# inspector toggle with the build type and with "no launch modal owns the screen", so a release
+# export cannot mount the panel or emit a "debug" action even if `debug_menu_enabled` was left on.
 func _debug_tools_allowed() -> bool:
-	return debug_menu_enabled and GameManager.debug_tools_enabled()
+	return debug_menu_enabled and GameManager.debug_tools_enabled() \
+		and not RunSaveBinding.offer_is_open(self)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -847,8 +850,6 @@ func _setup_consent_gate() -> void:
 
 	consent_popup = TelemetryConsentPopup.new()
 	consent_popup.name = "ConsentPopup"
-	# Snapshot runs redirect this to a throwaway file, so a capture never writes
-	# over the developer's real user:// answer.
 	if not consent_path_override.is_empty():
 		consent_popup.consent = TelemetryConsent.load_from(consent_path_override)
 	consent_layer.add_child(consent_popup)

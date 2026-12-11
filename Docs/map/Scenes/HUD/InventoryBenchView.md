@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryBenchView.gd` — `class_name InventoryBenchView` extends `VBoxContainer`
 
-`260` lines · [back to the map](../../../CODEBASE_MAP.md)
+`275` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The crafting bench: one card per recipe, the ones the bag already pays for first. Split out of the bag window because the list is where most of the rule lives -…
 
@@ -12,53 +12,53 @@ Signals:
 - L16 `item_hovered(item_id: String)` — The pointer entered a recipe card, so the window can describe that item.
 
 Constants:
-- L20 `NAME_FONT_SIZE: int = 12`
-- L21 `SMALL_FONT_SIZE: int = 10`
-- L22 `ROW_SEPARATION: int = 8`
-- L23 `CARD_GAP: int = 6`
+- L20 `NAME_FONT_SIZE: int = 13`
+- L21 `BODY_FONT_SIZE: int = 11`
+- L22 `ROW_SEPARATION: int = 12`
+- L23 `CARD_GAP: int = 8`
 - L24 `BORDER_WIDTH: int = 2`
 - L25 `CORNER_RADIUS: int = 0`
-- L26 `RECIPE_CELL: float = 6.0`
-- L27 `CARD_BG: Color = Color(0.105, 0.135, 0.185, 1.0)`
-- L28 `CARD_BG_READY: Color = Color(0.125, 0.205, 0.215, 1.0)`
-- L29 `CARD_BORDER_READY: Color = Color(0.34, 0.62, 0.80, 0.9)`
-- L30 `CARD_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)`
-- L32 `KEY_TITLE: String = "ui.inventory.craft.title"`
-- L33 `SOURCE_TITLE: String = "CRAFTING (%d ready)"`
-- L34 `KEY_ACTION: String = "ui.inventory.craft.action"`
-- L35 `SOURCE_ACTION: String = "Craft"`
-- L36 `KEY_EMPTY: String = "ui.inventory.craft.empty"`
-- L37 `SOURCE_EMPTY: String`
-- L38 `KEY_BUILT_FROM: String = "ui.inventory.inspect.built_from"`
-- L39 `SOURCE_BUILT_FROM: String = "Built from %s"`
+- L29 `ART_FRAME: Vector2 = Vector2(52.0, 52.0)` — The width the item's stand-in art holds, vertically centred, so every card's text starts at the same place no matter what art a row eventually carries. The art…
+- L30 `ART_SIZE: Vector2 = Vector2(44.0, 44.0)`
+- L32 `CRAFT_BUTTON_SIZE: Vector2 = Vector2(36.0, 36.0)` — The Craft button, as the square icon button the top bar's actions wear.
+- L33 `CARD_BG: Color = Color(0.105, 0.135, 0.185, 1.0)`
+- L34 `CARD_BG_READY: Color = Color(0.125, 0.205, 0.215, 1.0)`
+- L35 `CARD_BORDER_READY: Color = Color(0.34, 0.62, 0.80, 0.9)`
+- L36 `CARD_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)`
+- L38 `KEY_TITLE: String = "ui.inventory.craft.title"`
+- L39 `SOURCE_TITLE: String = "CRAFTING"`
+- L40 `KEY_ACTION: String = "ui.inventory.craft.action"`
+- L41 `SOURCE_ACTION: String = "Craft"`
+- L42 `KEY_EMPTY: String = "ui.inventory.craft.empty"`
+- L43 `SOURCE_EMPTY: String`
 
 State:
-- L44 `state: GameState` — The run whose bag is being read. Set by `setup`.
+- L48 `state: GameState` — The run whose bag is being read. Set by `setup`.
 
 Public API:
-- L55-57 `setup(run: GameState) -> void` — Binds the bench to `run` and draws its cards.
-- L61-62 `title_text() -> String` — The band title, with how many recipes the bag already pays for.
-- L66-70 `recipe_ids() -> PackedStringArray` — The recipes as drawn, top to bottom, so a test can read the order back.
-- L74-78 `craft_button(recipe_id: String) -> Button` — The Craft button of one recipe, so tooling can press the real one instead of calling the handler.
-- L82-94 `refresh() -> void` — Redraws every card from the run's bag.
+- L59-61 `setup(run: GameState) -> void` — Binds the bench to `run` and draws its cards.
+- L65-66 `title_text() -> String` — The band title, so the fold that holds the bench can carry it.
+- L70-74 `recipe_ids() -> PackedStringArray` — The recipes as drawn, top to bottom, so a test can read the order back.
+- L78-82 `craft_button(recipe_id: String) -> Button` — The Craft button of one recipe, so tooling can press the real one instead of calling the handler.
+- L86-98 `refresh() -> void` — Redraws every card from the run's bag.
 
 Private:
-- L48-50 `_init`
-- L98-105 `_ready_count`
-- L108-120 `_rows`
-- L125-130 `_sorts_before`
-- L133-138 `_missing_of`
-- L141-146 `_definition_of`
-- L149-168 `_card`
-- L171-190 `_card_text`
-- L195-213 `_ingredient_row`
-- L216-225 `_craft_button`
-- L230-243 `_card_box`
-- L246-249 `_clear_children`
-- L253-254 `_on_craft_pressed`
-- L257-258 `_on_card_hovered`
+- L52-54 `_init`
+- L102-114 `_rows`
+- L119-124 `_sorts_before`
+- L127-132 `_missing_of`
+- L135-140 `_definition_of`
+- L143-166 `_card`
+- L171-188 `_art_frame`
+- L193-203 `_tooltip_content`
+- L206-221 `_card_text`
+- L224-238 `_craft_button`
+- L243-256 `_card_box`
+- L261-264 `_clear_children`
+- L268-269 `_on_craft_pressed`
+- L272-273 `_on_card_hovered`
 
-Uses: DebugMenuPopup, GameState, InventoryItemVisuals, ItemDefinition, ModifierKeys
-Used by: Scenes/HUD/InventoryPopup.gd
+Uses: DebugMenuPopup, GameState, HudTooltip, HudTooltipOverlay, InventoryItemVisuals, ItemDefinition
+Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd
 Loads: —
 

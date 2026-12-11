@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/ItemShapeIcon.gd` — `class_name ItemShapeIcon` extends `Control`
 
-`60` lines · [back to the map](../../../CODEBASE_MAP.md)
+`85` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > A polyomino silhouette at a fixed cell size: the footprint an item takes, shrunk. The grid canvas gives every cell its own control because every cell takes a cl…
 
-Sections: Constants · Public Variables · Public Methods · Private Methods
+Sections: Constants · Public Variables · Lifecycle Methods · Public Methods · Private Methods
 
 Constants:
 - L11 `DEFAULT_CELL_SIZE: float = 8.0`
@@ -20,13 +20,16 @@ State:
 - L22 `cell_gap: float = DEFAULT_CELL_GAP`
 - L23 `fill_color: Color = DEFAULT_FILL`
 - L24 `border_color: Color = DEFAULT_BORDER`
+- L28 `box_cells: Vector2i = Vector2i.ZERO` — The box the silhouette is drawn inside, in cells. Zero draws it at its own footprint; a set box reserves the same square for every shape, so a one-cell item is…
 
 Public API:
-- L29-35 `setup(p_cells: Array[Vector2i], p_cell_size: float, p_fill: Color, p_border: Color) -> void` — Draws `p_cells` at `p_cell_size`, in the item's own fill and border tones.
-- L39-49 `footprint() -> Vector2` — The size the silhouette needs, so a caller can reserve the room before drawing it.
+- L41-54 `setup(p_cells: Array[Vector2i], p_cell_size: float, p_fill: Color, p_border: Color, p_box_cells: Vector2i = Vector2i.ZERO) -> void` — Draws `p_cells` at `p_cell_size`, in the item's own fill and border tones. `p_box_cells` reserves a fixed box for the drawing, which is what keeps one shape's s…
+- L58-65 `footprint() -> Vector2` — The size the silhouette needs, so a caller can reserve the room before drawing it.
+- L69-74 `cell_extent() -> Vector2i` — How many cells wide and tall the shape itself is, ignoring the box it is drawn in.
 
 Private:
-- L53-58 `_draw`
+- L34-35 `_init`
+- L78-83 `_draw`
 
 Uses: —
 Used by: Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd
