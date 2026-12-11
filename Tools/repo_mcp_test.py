@@ -509,6 +509,34 @@ if shell:
     check("...because the keep-list command never runs at all, so no prompt is printed to paste",
           len(ran_through) == 1, str(ran_through))
 
+# The other half of the guard, and the smaller failure: the anchor landed and the keep-list did not.
+# The anchor is still reported - it is on disk, and naming it is what makes the retry one call - but
+# the prompt header and the `/smol` invitation stay out for the same reason as above: with no
+# keep-list to paste, a caller reading this must not compact yet.
+prompt_failure: list[list[str]] = []
+
+
+def stub_prompt_failure(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> tuple[str, bool]:
+    prompt_failure.append(list(argv))
+    if argv[-1] == "-SmolPrompt":
+        return "smol_prompt: HANDOFF.md holds no section to hand over", True
+    return "snapshot: HANDOFF.md written (derived block)", False
+
+
+if shell:
+    restore_run = repo_mcp.run
+    repo_mcp.run = stub_prompt_failure
+    try:
+        text, failed = repo_mcp.compress_prep(prep_root)
+    finally:
+        repo_mcp.run = restore_run
+    check("a keep-list that fails still reports the anchor that landed, so the retry is one call",
+          failed and "## The anchor landed" in text and "HANDOFF.md written" in text, text)
+    check("...and withholds the prompt header and the `/smol` invitation, because there is nothing to paste",
+          "## The keep-list" not in text and "/smol" not in text, text)
+    check("...naming mode=smol_prompt rather than a re-run of both halves",
+          "mode=smol_prompt" in text and len(prompt_failure) == 2, f"{text}\n---\n{prompt_failure}")
+
 # A summary that passed is a session that resumes, and the card that resumes it is one call away - so
 # the success path names it instead of leaving the turn to re-read the workflow prose. The REDO
 # direction is pinned by the check above; this pins the constant that carries the name.

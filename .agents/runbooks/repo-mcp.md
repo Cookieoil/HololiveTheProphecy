@@ -133,7 +133,10 @@ Three things exist for the caller being a model rather than a human at a termina
   decides between; the snapshot runs first and unquiet, because the anchor landing in `HANDOFF.md`
   before the prompt is printed is the safety property, not an ordering convenience. A snapshot that
   fails ends the call and withholds the keep-list: a prompt to compact over a note that never landed
-  spends the one thing `/smol` cannot give back.
+  spends the one thing `/smol` cannot give back. A failing keep-list is the smaller failure and is
+  answered as its own - the anchor is reported because it is already on disk, the prompt header and
+  the `/smol` invitation stay out, and the recovery is `mode=smol_prompt` rather than a second
+  snapshot.
 - **`reports/session_reads.txt`**, one line per declaration `repo_context` or `repo_read_symbol` has
   opened, newest last and capped. It is the half of Factory's artifact trail a compaction drops - the
   files that were *read* rather than changed - and `Tools/session_context.ps1` inlines it into

@@ -247,14 +247,15 @@ def read_zone(path: str, used_by: int) -> tuple[str, str]:
     return TIER_LEAF, f"fan-in {used_by} - skim once the gates are green and its suites pass"
 
 
-def strictest_zone(root: pathlib.Path, primary: str, others: list[str]) -> tuple[str, str]:
+def strictest_zone(root: pathlib.Path, primary: str, primary_fan_in: int, others: list[str]) -> tuple[str, str]:
     """`(tier, why)` for a name declared more than once: trunk if *any* declaration is trunk.
 
     The suites already escalate over every declaration, because the blast radius is the number this
     block exists to get right; the tier has to escalate with them, or a symbol whose second
-    declaration sits in `Core/` would read as safe to skim.
+    declaration sits in `Core/` would read as safe to skim. `primary_fan_in` is the page the caller
+    already read, so the declaration `path` and `fan_in` report costs no second read.
     """
-    tier, why = read_zone(primary, map_fan_in(read_page(root, primary)))
+    tier, why = read_zone(primary, primary_fan_in)
     if tier == TIER_TRUNK:
         return tier, why
     for path in others:
@@ -276,9 +277,12 @@ def pack_symbol(root: pathlib.Path, name: str, limit: int) -> dict[str, object]:
     # A name declared more than once (a shared `_init`, a method every subclass overrides) has its
     # suites taken over every declaration: scoping them to the first one would under-report the
     # blast radius, which is the single number this block exists to get right. The tier escalates with
-    # them (`strictest_zone`), for the same reason.
+    # them (`strictest_zone`), for the same reason; `fan_in` stays the page `path` names, and
+    # `zone_why` says when another declaration is what promoted it to trunk.
     declaring = sorted({entry["path"] for entry in rows})
-    tier, why = strictest_zone(root, row["path"], [path for path in declaring if path != row["path"]])
+    tier, why = strictest_zone(
+        root, row["path"], map_fan_in(page), [path for path in declaring if path != row["path"]],
+    )
     return {
         "query": name,
         "kind": row["kind"],

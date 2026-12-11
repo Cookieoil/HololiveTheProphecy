@@ -313,6 +313,8 @@ check("...naming the declaration that decided it, so the reader knows which file
       "Core/Alpha.gd" in str(escalated.get("zone_why")), str(escalated.get("zone_why")))
 check("...and still reporting the page its range belongs to, so `zone` does not move the answer",
       escalated["path"] == "Scenes/Cards/Leaf.gd", str(escalated.get("path")))
+check("...with `fan_in` left as that page's own count, so the number and the path describe one file",
+      escalated["fan_in"] == 0, str(escalated.get("fan_in")))
 
 # The rules are owned by Tools/DiffReviewParser.gd and mirrored here, which is a duplicate that is
 # only safe while it is checked: a tier that means one thing before the edit and another in the

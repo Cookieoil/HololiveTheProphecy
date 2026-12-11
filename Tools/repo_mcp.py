@@ -875,13 +875,12 @@ def compress_prep_commands(shell: str) -> list[list[str]]:
 def compress_prep(root: pathlib.Path) -> tuple[str, bool]:
     """`-Snapshot` and `-SmolPrompt` in one call: the anchor written, then the keep-list to paste.
 
-    The compress workflow is a snapshot, a keep-list, a `/smol` run and a summary check - and the
-    first two are one question ("compress now"), so two calls spend a schema and a round trip on
-    nothing a reader decides between. The snapshot runs first, because the derived block landing in
-    `HANDOFF.md` before the prompt exists is what makes an auto-compaction arriving mid-turn find a
-    note describing the tree it interrupted - and that is why a failed snapshot ends the call: a
-    keep-list printed over an anchor that never landed is a prompt to compact with nothing on disk
-    describing what it interrupted, so the failure is the whole answer and `/smol` is not named.
+    The two are one question ("compress now"), so they cost one schema and one round trip. The
+    snapshot runs first, because the derived block landing in `HANDOFF.md` before the prompt exists
+    is what makes an auto-compaction arriving mid-turn find a note describing the tree it
+    interrupted. Either failure ends the call, and neither names `/smol`: a keep-list over an anchor
+    that never landed invites a compaction with nothing on disk, and a failed prompt is answered as
+    `mode=smol_prompt` alone, because the anchor is already current.
     """
     shell = shell_tool()
     if not shell:
@@ -896,6 +895,14 @@ def compress_prep(root: pathlib.Path) -> tuple[str, bool]:
             "the note describes nothing"
         ), True
     prompt, prompt_failed = run(prompt_command, root)
+    if prompt_failed:
+        return (
+            "## The anchor landed, so the note is current - the keep-list did not\n"
+            f"{snapshot}\n\n"
+            f"{prompt}\n\n"
+            "next: fix the keep-list above, then `repo_session` mode=smol_prompt - the anchor is "
+            "already on disk, so only the prompt is missing"
+        ), True
     blocks = [
         "## The anchor, written before the summary replaces the transcript",
         snapshot,
@@ -905,7 +912,7 @@ def compress_prep(root: pathlib.Path) -> tuple[str, bool]:
         "",
         "next: /smol with that keep-list, then repo_verify_summary on its answer",
     ]
-    return "\n".join(blocks), snapshot_failed or prompt_failed
+    return "\n".join(blocks), False
 
 
 def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
