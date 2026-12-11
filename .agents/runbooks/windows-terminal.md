@@ -197,6 +197,24 @@ Six habits keep the poll loop from becoming the thing that stalls a turn:
 The same budget bites a long `Check:` line, so `python Tools/task_progress.py --run <id>` records
 an overrun as exit `124` and prints the `bg_run.ps1` command that would run it detached.
 
+## Waiting on CI is the same budget, one exit code worse
+
+`gh pr checks <n>` exits 8 while any check is still pending, so a hand-typed poll loop pays the
+budget twice: every poll is a non-zero exit (a failed tool call), and the identical command typed
+five times in a row is what stopped a real turn on a pull request that went green six minutes later.
+`Tools/wait_pr_checks.ps1` is the payload for a detached wait - it polls `gh pr checks --json`,
+prints `PASSED:`/`FAILED:` (the shape `Tools/bg_run.ps1` already scans its log for), names the
+failing check with its link, and refuses to call "no checks reported yet" green:
+
+```powershell
+pwsh -File Tools/bg_run.ps1 -Run 'Tools/wait_pr_checks.ps1 -Pr 198'   # then type back its numbered poll
+pwsh -File Tools/wait_pr_checks.ps1 -Pr 198 -Once    # 0 green, 1 red, 2 cannot tell, 3 still pending
+```
+
+`gh pr checks <n> --watch` through the same launcher
+(`-Command 'gh pr checks 198 --watch --interval 20'`) works too, but it has no timeout, so a stuck
+runner holds the job open forever, and its table carries no line the job report can show.
+
 ## A Kanban worktree can leave HEAD detached
 
 The board creates a git worktree per task and can delete it when the task ends, so a commit made

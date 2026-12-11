@@ -734,6 +734,11 @@ else {
         # 7 s sleep finishes before a 3 s poll - which is correct alone and flaky under the parallel
         # batch's load. Measured: it flaked exactly once that way before the marker existed.
         @{ Name = 'Background job runner'; Script = 'Tools/bg_run_test.py'; Sequential = $true },
+        # The same budget on the other side of a commit: `gh pr checks` exits 8 while a check is
+        # pending, so a hand-typed poll is a run of failed tool calls and the same command five
+        # times in a row is what stopped a turn on a pull request that went green. Its two silent
+        # failures are pinned - an empty check list or an answer that is not JSON reading as green.
+        @{ Name = 'CI wait wrapper'; Script = 'Tools/wait_pr_checks_test.py' },
         # The pre-compaction transcript is what a summary paraphrases and `/smol` deletes, so the
         # search that recovers one fact from it is pinned in the two directions that mislead: a task
         # belonging to another checkout must not be claimed, and a client that persists no history
