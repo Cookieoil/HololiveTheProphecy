@@ -124,3 +124,37 @@ If a later session *demonstrates* the extension running a hook on Windows, reope
 than appending to it. The migration is then `.clinerules` file to directory, and the guard's logic
 belongs in a `Tools/` script the hook only wraps — so the same check still runs from a terminal
 and from CI, which is the property this record exists to protect.
+
+## Revisited — 2026-12-11 (the platform answers it, so the Windows spike is unnecessary)
+
+The 2026-12-09 revision left one question open: whether Cline resolves a shebang file on this
+Windows checkout. It is no longer the deciding question, because the capability is not offered to
+this client at all. Reading `docs.cline.bot` again:
+
+- **Configuration → Hooks** is a stub whose entire text is *"See details under SDK Plugins page."*
+- **Configuration → Plugins**, which the stub points at, opens with *"This feature currently only
+  applies to Cline SDK, CLI, and Kanban. This feature is not applicable on VSCode and JetBrains
+  Extension for now."* The same page describes the mechanism: plugins are installed with
+  `cline plugin install` into a plugin store (global `~/Documents/Cline/...`, per-project
+  `.cline/plugins`), declared in a `package.json`'s `cline` field with a `capabilities` array of
+  `tools` and `hooks`, and written in TypeScript/JavaScript — not the shebang script the earlier
+  note expected.
+
+So there are three independent reasons the hook route stays closed, and only the first is the one
+this project cannot fix from inside the repository: the feature is SDK/CLI/Kanban-only, its
+distribution is an npm-shaped plugin rather than a file in a rules directory, and the installed
+editor has no plugin store on this machine (the client's `Documents/Cline` folder holds one MCP
+settings file and nothing else). The second consequence - that a hook would not be a `Tools/`
+script - breaks the invariant this ADR exists to protect: a check a session depends on must run
+from a terminal and from CI, not only inside a client.
+
+The deterministic half is therefore already the answer, and it is a tool:
+`repo_verify_edits` is the `PostToolUse` lint rebuilt as a `tools/call` (autofix, scoped lint, the
+affected suites, one verdict), and `-Snapshot` now enforces the note's one-screen budget itself
+(`$handoffCap`, pinned equal to `Tools/context_budget.py`'s `SESSION_CAP` by a case in
+`Tools/session_context_test.py`) instead of waiting for someone to remember `-TrimHandoff`. Both are
+consequences of a command a session already runs, which is the property a hook was wanted for.
+
+Reopen this ADR only if a client that does run hooks becomes the target — the migration is then
+`.clinerules` file to directory plus a plugin entry point in TypeScript, and the guard's logic stays
+in `Tools/` where the terminal and CI can reach it.

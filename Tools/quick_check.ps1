@@ -205,6 +205,28 @@ elseif ($Files.Count -gt 0) {
     # The layer-direction rules have no --files scope and no baseline: the whole tree is
     # cheap to read, and a new upward reference anywhere is worth catching on this edit.
     Invoke-Check -Name 'Architecture lint' -FilePath $python.Source -Arguments @('Tools/arch_lint.py')
+    # The typecheck that needs no engine start: Godot's own language server already indexes the
+    # project, so a static-type error on the edit is a fraction of a second away instead of a Godot
+    # boot. It reads the same scope the lint just did, so the two verdicts describe one file set.
+    # Exit 2 means no server answered - an editor that is not open, a CI runner with no LSP - and
+    # that is a note, not a failure: a check that could not run must not read as one that failed.
+    # `-Compile` stays the engine-backed check this cannot replace, because only the engine
+    # typechecks the whole tree.
+    $lspFiles = @($Files | Where-Object { $_ -like '*.gd' })
+    if ($lspFiles.Count -gt 0) {
+        & $python.Source 'Tools/godot_lsp_check.py' @lspFiles
+        $lspCode = $LASTEXITCODE
+        if ($lspCode -eq 0) {
+            Write-Host ('ok: LSP typecheck (' + $lspFiles.Count + ' file(s))') -ForegroundColor Green
+        }
+        elseif ($lspCode -eq 2) {
+            Write-Host 'note: LSP typecheck skipped - no language server answered (-Compile is the engine check)' -ForegroundColor DarkGray
+        }
+        else {
+            Write-Host 'FAILED: LSP typecheck' -ForegroundColor Red
+            $script:failed += 'LSP typecheck'
+        }
+    }
 }
 else {
     Invoke-Check -Name 'Anti-slop lint' -FilePath $python.Source -Arguments @('Tools/line_godot_slop.py', '--strict')

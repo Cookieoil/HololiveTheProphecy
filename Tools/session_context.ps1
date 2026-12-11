@@ -27,7 +27,12 @@
 # line is carried through untouched, because that is the half no tool can reconstruct.
 # It also records a baseline (`reports/snapshot_state.txt`: commit, tree fingerprint,
 # gate verdicts), which is what lets the second and third compaction in one long
-# session be told only the delta instead of re-summarising settled work.
+# session be told only the delta instead of re-summarising settled work. And it
+# enforces the note's one-screen budget: past `$handoffCap` (the same 6,000 B
+# `Tools/context_budget.py` holds HANDOFF.md to) the older Dead ends and Decisions
+# bullets are archived into `reports/session_lessons.jsonl` and dropped from the note,
+# because the checkpoint is refreshed by commands nobody aimed at it and an automatic
+# compaction fires without asking.
 #
 # -ForCompaction prints the same facts cut down to what a summary must keep and
 # nothing else: the branch at its commit, whether the tree is dirty, the gate
@@ -124,6 +129,8 @@
 #   pwsh -File Tools/session_context.ps1 -Snapshot -Quiet
 #   pwsh -File Tools/session_context.ps1 -ResetSession
 #   pwsh -File Tools/session_context.ps1 -ResetSession -Force
+#   pwsh -File Tools/session_context.ps1 -TrimHandoff
+#   pwsh -File Tools/session_context.ps1 -TrimHandoff -Keep 4
 #
 # An entry is taken literally. Backticks cannot be used to mark a command, because PowerShell
 # consumes them as escapes before the value reaches the script; write the command plainly.
@@ -137,8 +144,10 @@ param(
     [switch]$SmolPrompt,
     [switch]$Snapshot,
     [switch]$ResetSession,
+    [switch]$TrimHandoff,
     [switch]$Force,
     [switch]$Quiet,
+    [int]$Keep = 8,
     [string]$DeadEnd = '',
     [string]$Decision = '',
     [string]$Verify = '',
@@ -588,6 +597,16 @@ function Get-TrailLines([string]$Path) {
     return @($lines | ForEach-Object { $_.Trim() })
 }
 
+# The interpreter, in the order Tools/quick_check.ps1 uses: `python` is not on every PATH even where
+# `python3` or the Windows `py` launcher is, and a call that resolves to nothing reads as "the
+# archiver is missing" rather than "the interpreter was not found".
+function Get-Python {
+    $python = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+    if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
+    return $python
+}
+
 # The pre-compaction transcript, when the client keeps one on disk: `/smol` replaces the
 # conversation with a summary, and Cursor's *Dynamic context discovery* is the reason a summary is
 # survivable - keep the history as a file the next turn may grep when the summary dropped the one
@@ -596,12 +615,8 @@ function Get-TrailLines([string]$Path) {
 function Get-TranscriptHint([string]$Root) {
     $tool = Join-Path $PSScriptRoot 'transcript_search.py'
     if (-not (Test-Path -LiteralPath $tool)) { return '' }
-    # The same interpreter order Tools/quick_check.ps1 uses: `python` is not on every PATH even
-    # where `python3` or the Windows `py` launcher is, and a hint that silently disappears reads as
-    # "this client keeps no history" rather than "the interpreter was not found".
-    $python = Get-Command python -ErrorAction SilentlyContinue
-    if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
-    if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
+    # Silent on a missing interpreter too: a hint that cannot be computed is not a missing history.
+    $python = Get-Python
     if (-not $python) { return '' }
     try { $line = (@(& $python.Source $tool '--locate' '--root' $Root 2>$null) -join ' ').Trim() }
     catch { return '' }
@@ -799,6 +814,13 @@ $snapshotStatePath = Join-Path $root 'reports/snapshot_state.txt'
 # file the read modes merge into their do-not-re-read list, written only by `-Finding`.
 $intentPath = Join-Path $root 'reports/session_intent.txt'
 $findingsPath = Join-Path $root 'reports/session_findings.txt'
+# The one-screen budget `Tools/context_budget.py` holds the note to (`SESSION_CAP`), mirrored here
+# because this script is the writer that can act on it, and a test pins the two numbers together.
+# `-Snapshot` enforces it; `-TrimHandoff` is the same trim asked for by hand.
+$handoffCap = 6000
+# The floor the snapshot trims to, below the `-Keep` default: a note already past its cap has spent
+# the next summary's window, so the guard is not housekeeping - it is the emergency that fired.
+$handoffAutoKeep = 3
 
 # -DeadEnd / -Decision / -Verify / -Finding: one structured line on disk for a fact the turn already
 # knows, so the things a compaction destroys first are recorded where they were learned instead of
@@ -813,8 +835,8 @@ $intentGiven = $PSBoundParameters.ContainsKey('Intent')
 $findingGiven = $PSBoundParameters.ContainsKey('Finding')
 if ($verifyGiven -or $deadEndGiven -or $decisionGiven -or $intentGiven -or $findingGiven) {
     $writers = @(@($verifyGiven, $deadEndGiven, $decisionGiven, $intentGiven, $findingGiven) | Where-Object { $_ }).Count
-    if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $Resume -or $Reanchor -or $ResetSession -or $writers -gt 1) {
-        Write-Output 'session_context.ps1: -Intent, -DeadEnd, -Decision, -Verify and -Finding write different state; -Resume/-Reanchor/-Snapshot/-ForCompaction/-SmolPrompt/-ResetSession are separate modes. Run one at a time.'
+    if ($Snapshot -or $ForCompaction -or $SmolPrompt -or $Resume -or $Reanchor -or $ResetSession -or $TrimHandoff -or $writers -gt 1) {
+        Write-Output 'session_context.ps1: -Intent, -DeadEnd, -Decision, -Verify and -Finding write different state; -Resume/-Reanchor/-Snapshot/-ForCompaction/-SmolPrompt/-ResetSession/-TrimHandoff are separate modes. Run one at a time.'
         exit 1
     }
     # The goal is state, not a bullet: a second -Intent replaces the first, because two goals in one
@@ -885,10 +907,181 @@ if ($verifyGiven -or $deadEndGiven -or $decisionGiven -or $intentGiven -or $find
 # The read modes are exclusive for the same reason the write ones are: a call that both prints the
 # compaction anchor and refreshes the note is ambiguous about which one the caller wanted, and the
 # two outputs are read differently (one is evidence, one is an instruction to send).
-$readModes = @(@($Snapshot, $ForCompaction, $SmolPrompt, $Resume, $Reanchor, $ResetSession) | Where-Object { $_ }).Count
+$readModes = @(@($Snapshot, $ForCompaction, $SmolPrompt, $Resume, $Reanchor, $ResetSession, $TrimHandoff) | Where-Object { $_ }).Count
 if ($readModes -gt 1) {
-    Write-Output 'session_context.ps1: -Resume, -Reanchor, -Snapshot, -ForCompaction, -SmolPrompt and -ResetSession are separate modes. Run one at a time.'
+    Write-Output 'session_context.ps1: -Resume, -Reanchor, -Snapshot, -ForCompaction, -SmolPrompt, -ResetSession and -TrimHandoff are separate modes. Run one at a time.'
     exit 1
+}
+
+# The trim that both `-TrimHandoff` and the snapshot's budget guard run: a note past a screen is
+# carrying a finished task's lessons into a new one, and every `/smol` then asks a summary to carry
+# lines the next turn cannot act on - but deleting them would delete the one place a decision or a
+# dead end survives. So the older bullets are archived into `reports/session_lessons.jsonl` first,
+# through `Tools/session_lessons.py --archive --note` so the lesson key and the section names are
+# computed in exactly one place, and only a clean archive rewrites the note. Only the two sections
+# that store holds are trimmed: `## Verified` and `## Open questions` are this task's own evidence,
+# and a trim that dropped them would lose what nothing archives.
+function Invoke-HandoffTrim {
+    param(
+        [string]$Path,
+        [string]$Root,
+        [int]$Keep,
+        [switch]$Force
+    )
+
+    # The two sections `Tools/session_lessons.py` archives, matched on the short name so a
+    # hand-written `## Dead ends` and the seeded `## Dead ends (do not retry)` are one section.
+    $trimmable = @('dead ends', 'decisions')
+
+    $lines = @(Get-Content -LiteralPath $Path)
+    $blocks = New-Object System.Collections.Generic.List[object]
+    $block = @{ Title = ''; Lines = (New-Object System.Collections.Generic.List[string]) }
+    $blocks.Add($block)
+    $inSnapshot = $false
+    foreach ($line in $lines) {
+        if ($line -like '*<!-- snapshot:start*') { $inSnapshot = $true }
+        if ($inSnapshot) {
+            $block.Lines.Add($line)
+            if ($line -like '*snapshot:end*') { $inSnapshot = $false }
+            continue
+        }
+        if ($line -match '^##\s+(.+?)\s*$') {
+            $block = @{ Title = [string]$Matches[1]; Lines = (New-Object System.Collections.Generic.List[string]) }
+            $block.Lines.Add($line)
+            $blocks.Add($block)
+            continue
+        }
+        $block.Lines.Add($line)
+    }
+
+    $emit = New-Object System.Collections.Generic.List[string]
+    $removed = @{}
+    $moved = 0
+    foreach ($section in $blocks) {
+        $title = [string]$section.Title
+        $key = $title.ToLower()
+        $trim = $false
+        foreach ($name in $trimmable) {
+            if ($key -eq $name -or $key.StartsWith($name + ' ')) { $trim = $true }
+        }
+        if (-not $trim) {
+            foreach ($line in $section.Lines) { $emit.Add($line) }
+            continue
+        }
+        # A bullet may wrap, so lines are grouped into chunks that start at a bullet: slicing by
+        # line would keep the tail of a bullet whose first line was archived.
+        $head = @()
+        $chunks = @()
+        foreach ($line in @($section.Lines | Select-Object -Skip 1)) {
+            if ($line -match '^\s*-\s*\S') { $chunks += , @($line) }
+            elseif ($chunks.Count -gt 0) { $chunks[$chunks.Count - 1] = @($chunks[$chunks.Count - 1]) + @($line) }
+            else { $head += $line }
+        }
+        if ($chunks.Count -le $Keep) {
+            foreach ($line in $section.Lines) { $emit.Add($line) }
+            continue
+        }
+        $cut = $chunks.Count - $Keep
+        # An archived chunk is folded back into one line, because the store holds one entry per
+        # bullet: archiving the `-` line alone would drop the reason its continuation line carries,
+        # and the lesson would rank as an approach with no explanation beside it.
+        $gone = New-Object System.Collections.Generic.List[string]
+        for ($index = 0; $index -lt $cut; $index++) {
+            $chunk = @($chunks[$index])
+            $joined = ([string]$chunk[0]).Trim()
+            foreach ($line in @($chunk | Select-Object -Skip 1)) {
+                $continuation = ([string]$line).Trim()
+                if ($continuation) { $joined = $joined + ' ' + $continuation }
+            }
+            $gone.Add($joined)
+        }
+        $removed[$title] = $gone
+        $moved += $cut
+        $emit.Add([string]$section.Lines[0])
+        foreach ($line in $head) { $emit.Add($line) }
+        for ($index = $cut; $index -lt $chunks.Count; $index++) {
+            foreach ($line in $chunks[$index]) { $emit.Add($line) }
+        }
+    }
+
+    if ($moved -eq 0) {
+        return [pscustomobject]@{ Moved = 0; Archived = ''; ArchiveFailed = $false }
+    }
+
+    # The archiver owns the lesson key, so the bullets leaving the note are written to a scratch note
+    # under `reports/` in the shape it reads, keeping their own headings: a trim that invented its
+    # own key would be a second rule for the same fact, and one that flattened the sections would
+    # file a dead end under a name `--report` cannot rank.
+    $scratch = Join-Path $Root 'reports/handoff_trim.md'
+    $archiver = Join-Path $Root 'Tools/session_lessons.py'
+    $python = Get-Python
+    $archiveFailed = $true
+    $archived = 'not archived (Tools/session_lessons.py not found)'
+    # No interpreter loses the copy exactly as no archiver does, so it refuses with the real reason
+    # instead of reporting a missing tool over a checkout that has one.
+    if (-not $python) { $archived = 'not archived (no python interpreter on PATH)' }
+    try {
+        $parent = Split-Path -Parent $scratch
+        if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+        $scratchLines = @()
+        foreach ($title in @($removed.Keys)) {
+            $scratchLines += ('## ' + $title)
+            $scratchLines += @($removed[$title])
+            $scratchLines += ''
+        }
+        Set-Content -LiteralPath $scratch -Encoding utf8 -Value $scratchLines
+        if ($python -and (Test-Path -LiteralPath $archiver)) {
+            $result = @(& $python.Source $archiver '--archive' '--root' $Root '--note' $scratch 2>&1)
+            $archiveCode = $LASTEXITCODE
+            if ($result.Count -gt 0) { $archived = ([string]$result[$result.Count - 1]).Trim() }
+            if ($null -eq $archiveCode -or $archiveCode -eq 0) { $archiveFailed = $false }
+            else { $archived = 'not archived (session_lessons.py exited ' + $archiveCode + ')' }
+        }
+    }
+    catch { $archived = 'not archived (' + $_.Exception.Message + ')' }
+    finally { Remove-Item -LiteralPath $scratch -Force -ErrorAction SilentlyContinue }
+
+    # The rewrite is the destructive half, so a failed copy stops the trim exactly as it stops
+    # `-ResetSession`: `-Force` is the caller saying the copy is known lost.
+    if ($archiveFailed -and -not $Force) {
+        return [pscustomobject]@{ Moved = $moved; Archived = $archived; ArchiveFailed = $true }
+    }
+
+    Set-Content -LiteralPath $Path -Encoding utf8 -Value $emit
+    return [pscustomobject]@{ Moved = $moved; Archived = $archived; ArchiveFailed = $false }
+}
+
+# -TrimHandoff: the trim asked for by hand, on a note the caller already knows is long. The newest
+# `-Keep` bullets stay, because those are the ones this task can still retry, and the snapshot's own
+# guard (`$handoffAutoKeep`) is the automatic version that fires when the note crosses the cap.
+if ($TrimHandoff) {
+    if (-not (Test-Path -LiteralPath $handoffPath)) {
+        Write-Output ('session_context.ps1: no ' + $handoffPath + ' to trim.')
+        exit 1
+    }
+    if ($Keep -lt 1) {
+        Write-Output 'session_context.ps1: -Keep needs at least one bullet per section.'
+        exit 1
+    }
+
+    $trim = Invoke-HandoffTrim -Path $handoffPath -Root $root -Keep $Keep -Force:$Force
+    if ($trim.ArchiveFailed) {
+        Write-Output ('session_context.ps1: ' + $trim.Archived + ' - HANDOFF.md is untouched, because the trim would delete the bullets it missed')
+        Write-Output '  Fix Tools/session_lessons.py, or pass -Force to trim anyway.'
+        exit 1
+    }
+    if ($trim.Moved -eq 0) {
+        if (-not $Quiet) {
+            Write-Output ('trim: nothing to move - ## Dead ends and ## Decisions already hold at most ' + $Keep + ' bullet(s)')
+        }
+        exit 0
+    }
+    if (-not $Quiet) {
+        Write-Output ('trim: moved ' + $trim.Moved + ' older bullet(s) out of HANDOFF.md, keeping the newest ' + $Keep + ' per section')
+        Write-Output ('  lessons ' + $trim.Archived)
+        Write-Output ('  ' + $handoffPath)
+    }
+    exit 0
 }
 
 # -ResetSession: end one task and start the next from a clean note. The handoff skill says to
@@ -905,15 +1098,18 @@ if ($ResetSession) {
     }
 
     $archiver = Join-Path $root 'Tools/session_lessons.py'
+    $python = Get-Python
     $archived = 'not archived (Tools/session_lessons.py not found)'
     # A missing archiver loses the copy exactly as a failing one does, so "not archived" is the
-    # default and only a clean exit turns it off.
+    # default and only a clean exit turns it off. No interpreter is the same lost copy with a
+    # different reason, so it names that reason rather than the file it did find.
+    if (-not $python) { $archived = 'not archived (no python interpreter on PATH)' }
     $archiveFailed = $true
-    if (Test-Path -LiteralPath $archiver) {
+    if ($python -and (Test-Path -LiteralPath $archiver)) {
         try {
             # `--root` is passed rather than inferred: the archiver resolves the note and the store
             # from the root it is given, and this script already knows which checkout that is.
-            $result = @(& python $archiver '--archive' '--root' $root 2>&1)
+            $result = @(& $python.Source $archiver '--archive' '--root' $root 2>&1)
             $archiveCode = $LASTEXITCODE
             if ($result.Count -gt 0) { $archived = ([string]$result[$result.Count - 1]).Trim() }
             if ($null -eq $archiveCode -or $archiveCode -eq 0) {
@@ -948,6 +1144,10 @@ if ($ResetSession) {
         (Join-Path $root 'reports/session_reads.txt'),
         (Join-Path $root 'reports/context_pressure.jsonl'),
         (Join-Path $root 'reports/smol_keep.txt'),
+        # The anchor a KEPT summary left. It describes the task that just ended, and a new task
+        # whose `-SmolPrompt` told it to merge into that summary would carry the finished work's
+        # sections into a fresh note - the one way the anchored merge could go wrong.
+        (Join-Path $root 'reports/last_summary.md'),
         $snapshotStatePath
     )
     $cleared = 0
@@ -1096,6 +1296,17 @@ if ($SmolPrompt) {
     Write-Output 'sections, in this order, and copy a command, a path or a line range verbatim - never'
     Write-Output 'paraphrase one:'
     Write-Output ''
+    # A previous KEPT summary is the anchor this one merges into rather than re-derives: told to
+    # re-summarise the transcript from scratch, a second compaction paraphrases away exactly what
+    # the first one preserved (Factory's anchored iterative summarization). Only said when one
+    # exists, so a session's first compaction reads exactly as it did before.
+    $anchorPath = Join-Path $root 'reports/last_summary.md'
+    if (Test-Path -LiteralPath $anchorPath) {
+        Write-Output ('A previous summary is anchored at ' + $anchorPath + ' - merge into it rather')
+        Write-Output 'than re-deriving the note: keep the sections it already answers and add only what'
+        Write-Output 'this session changed. Never drop a section it holds because the transcript has moved.'
+        Write-Output ''
+    }
     Write-Output '## Session intent'
     $intent = Read-SessionIntent $intentPath
     if ($intent) {
@@ -1336,9 +1547,10 @@ if ($Reanchor) {
     # owns that trail's shape; best-effort, because re-orienting must never fail on a missing
     # interpreter.
     $marker = Join-Path $root 'Tools/repo_mcp.py'
-    if (Test-Path -LiteralPath $marker) {
+    $python = Get-Python
+    if ($python -and (Test-Path -LiteralPath $marker)) {
         try {
-            $null = & python $marker '--mark-compaction' '--root' $root 2>$null
+            $null = & $python.Source $marker '--mark-compaction' '--root' $root 2>$null
         }
         catch { }
     }
@@ -1455,6 +1667,21 @@ if ($Snapshot) {
     }
     Set-Content -LiteralPath $handoffPath -Encoding utf8 -Value $content
 
+    # The note is the one document every compaction carries, so a note past the cap spends the next
+    # summary's window on a finished task's lessons - and a checkpoint is refreshed by commands nobody
+    # aimed at it, so the trim has to be the consequence of the write rather than a ritual to
+    # remember. The archive is a precondition (`Invoke-HandoffTrim` refuses on a failed copy), and this
+    # whole guard is best-effort: it runs inside every gate runner, so it can never turn a gate red.
+    $archivedNow = 0
+    try {
+        $noteBytes = (Get-Item -LiteralPath $handoffPath).Length
+        if ($noteBytes -gt $handoffCap) {
+            $budgetTrim = Invoke-HandoffTrim -Path $handoffPath -Root $root -Keep $handoffAutoKeep
+            if (-not $budgetTrim.ArchiveFailed) { $archivedNow = $budgetTrim.Moved }
+        }
+    }
+    catch { $archivedNow = 0 }
+
     # The baseline the next `-SmolPrompt`/`-ForCompaction` diff against. Best-effort on purpose:
     # this runs inside every gate runner, and a note that could not be anchored must never turn a
     # green gate red.
@@ -1470,6 +1697,9 @@ if ($Snapshot) {
 
     if (-not $Quiet) {
         Write-Output ('snapshot: HANDOFF.md refreshed - ' + $block.Count + ' derived line(s), ' + $kept.Count + ' hand-written line(s) kept')
+        if ($archivedNow -gt 0) {
+            Write-Output ('  and ' + $archivedNow + ' older bullet(s) moved to the lessons store, because the note was over its ' + $handoffCap + ' B cap')
+        }
         Write-Output ('  ' + $handoffPath)
         Write-Output 'Only the block between the snapshot markers was rewritten; fill the sections below it.'
     }

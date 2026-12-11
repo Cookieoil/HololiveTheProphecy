@@ -189,7 +189,7 @@ approvals = re.findall(r'"(repo_[a-z_]+)"', re.split(r"^## The\b.*\bcalls$", run
 check("...and the autoApprove example it prints names advertised tools, not renamed ones",
       bool(approvals) and all(name in names for name in approvals), str(approvals))
 check("...including the read-only tools a retro and a commit reach for",
-      {"repo_diff_summary", "repo_session_lessons", "repo_retro_stats", "repo_log_tail"} <= set(approvals),
+      {"repo_diff_summary", "repo_diagnostics", "repo_log_tail"} <= set(approvals),
       str(approvals))
 
 # ---------------------------------------------------------------------------- the transport
@@ -282,6 +282,33 @@ check("a failed result long enough to be capped still ends with its `next:` line
       and completed.stdout.rstrip().splitlines()[-1].startswith(
           "next: run `pwsh -File Tools/preflight.ps1 -Summary`"),
       completed.stdout[-400:])
+
+# One flat ceiling cannot be right for every answer: a search whose whole point is the hit list and a
+# pass summary of a green run are different shapes, so the tools measured spending the most carry
+# their own ceiling (`RESULT_CAPS`). Three things are pinned: every name in that table is a tool that
+# exists (a renamed tool would otherwise keep a cap nothing reads), every cap is below the flat one
+# (a "cap" above it could only ever be ignored), and the ceiling actually applied is the tool's - a
+# search that would have fitted under 6000 is still cut at its own 2500.
+TOOL_CAPS = repo_mcp.RESULT_CAPS
+check("every per-tool ceiling names a tool the registry advertises",
+      set(TOOL_CAPS) <= {str(name) for name in names},
+      str(sorted(set(TOOL_CAPS) - {str(name) for name in names})))
+check("...and every one is below the flat ceiling, so a cap can only ever cut output",
+      all(0 < cap < repo_mcp.MAX_RESULT_CHARS for cap in TOOL_CAPS.values()), str(TOOL_CAPS))
+
+wide = WORK / "wide-search"
+(wide / "Core").mkdir(parents=True, exist_ok=True)
+(wide / "Core" / "Wide.gd").write_text(
+    "".join(f"# NEEDLE {index:02} " + "y" * 30 + "\n" for index in range(60)), encoding="utf-8"
+)
+completed = execute(["--root", str(wide), "--call", "repo_search", '{"pattern": "NEEDLE"}'])
+check("a search cut at the tool's own ceiling says which ceiling that was",
+      f"... truncated at {TOOL_CAPS['repo_search']} chars" in completed.stdout, completed.stdout[-300:])
+check("...and what it did send fits that ceiling rather than the flat one",
+      0 < len(completed.stdout) <= TOOL_CAPS["repo_search"] + 300, str(len(completed.stdout)))
+check("...with the whole answer left on disk for the one read the pointer names",
+      (wide / "reports" / "mcp" / "repo_search.log").is_file(),
+      str(list((wide / "reports").rglob("*")) if (wide / "reports").is_dir() else "no reports/"))
 
 # --------------------------------------------------------------- a probe of the other lists
 # A client validates each capability list against its own shape, so a `resources/list` that also
@@ -953,6 +980,37 @@ check("the call that crosses the budget ends with the line that says to compress
 check("...and the next call does not repeat it, so the footer stays a signal",
       again.returncode == 0 and "run /compress now" not in again.stdout, again.stdout)
 
+# The crossing also restates the goal and the next action, because those are the two facts a long
+# context loses first and the footer is the one moment the turn is told its window is filling. Both
+# come off disk rather than out of the answer - `reports/session_intent.txt` holds what `-Intent`
+# recorded and the note holds its `## Next step` - so the recital cannot disagree with the cards
+# that read the same two files. A fixture of its own, because only the call that *crosses* recites.
+goal_root = WORK / "pressure-nudge-goal"
+(goal_root / "reports").mkdir(parents=True, exist_ok=True)
+(goal_root / "reports" / "context_pressure.jsonl").write_text(
+    "\n".join(reversed(spent)) + "\n", encoding="utf-8"
+)
+(goal_root / "reports" / "session_intent.txt").write_text("pin the per-tool caps\n", encoding="utf-8")
+(goal_root / "HANDOFF.md").write_text(
+    "# Handoff\n\n## Next step\n- Tools/repo_mcp.py: pin the ceiling the search is cut at\n",
+    encoding="utf-8",
+)
+recited = execute(["--root", str(goal_root), "--call", "repo_search", '{"pattern": "NEEDLE"}'])
+check("the crossing carries the session's goal beside the pressure line",
+      recited.returncode == 0 and "goal: pin the per-tool caps" in recited.stdout, recited.stdout[-600:])
+check("...and its next action, so a long turn is pointed back at the sub-problem it was solving",
+      "next: Tools/repo_mcp.py: pin the ceiling" in recited.stdout, recited.stdout[-600:])
+
+bare_root = WORK / "pressure-nudge-bare"
+(bare_root / "reports").mkdir(parents=True, exist_ok=True)
+(bare_root / "reports" / "context_pressure.jsonl").write_text(
+    "\n".join(reversed(spent)) + "\n", encoding="utf-8"
+)
+bare = execute(["--root", str(bare_root), "--call", "repo_search", '{"pattern": "NEEDLE"}'])
+check("...while a session that recorded neither gets the pressure line alone",
+      bare.returncode == 0 and "run /compress now" in bare.stdout
+      and "goal:" not in bare.stdout and "next:" not in bare.stdout, bare.stdout[-600:])
+
 # ------------------------------------------------------- the pre-edit packet, in one call
 # Stripe's minions hydrate a task before the first edit; the five lookups this replaces are five
 # turns of exploration, so the case pins that the wrapper reaches the script with the flags it was
@@ -1110,27 +1168,45 @@ lessons_root.mkdir(parents=True, exist_ok=True)
     "## Decisions\n- a tool, not a hook - hooks are CLI-only\n",
     encoding="utf-8",
 )
-completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "report"}'])
-check("repo_session_lessons ranks a repeat dead end with its count",
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics", '{"mode": "lessons"}'])
+check("repo_diagnostics lessons ranks a repeat dead end with its count",
       "2x" in completed.stdout and "trusting the editor's CRLF" in completed.stdout
       and "<approach tried>" not in completed.stdout, completed.stdout)
 check("...and the ranked report is a green result", completed.returncode == 0, completed.stdout)
-completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "json"}'])
-check("...json mode carries the same grouping for a client to read",
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics", '{"mode": "lessons", "json": true}'])
+check("...the json switch carries the same grouping for a client to read",
       '"dead_ends"' in completed.stdout and '"decisions"' in completed.stdout, completed.stdout)
-completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "bogus"}'])
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics", '{"mode": "bogus"}'])
 check("...and a bad mode names the modes it accepts",
-      completed.returncode == 1 and "must be report" in completed.stdout, completed.stdout)
-completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "archive"}'])
+      completed.returncode == 1 and "must be one of lessons" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics", '{"mode": "archive"}'])
 check("...while `archive` is refused, so the store cannot grow without the session meaning it",
-      completed.returncode == 1 and "deliberate step" in completed.stdout, completed.stdout)
+      completed.returncode == 1 and "deliberate CLI step" in completed.stdout, completed.stdout)
+# One tool's schema declares all four keys, so a client validating it can send any of them with any
+# `mode`. A call that forwarded them all would answer `{"mode": "lessons", "commits": 3}` with the
+# *default* depth - an argument the caller reads as honoured - so the key a mode does not read is
+# refused by name instead. Two directions, because a single global allowlist would pass both.
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics",
+                     '{"mode": "lessons", "commits": 3}'])
+check("a key the chosen mode does not read is refused by name, not silently ignored",
+      completed.returncode == 1 and "`mode` lessons does not read `commits`" in completed.stdout,
+      completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics",
+                     '{"mode": "retro", "json": true}'])
+check("...for the mode that has no such switch either, so the refusal follows the mode",
+      completed.returncode == 1 and "`mode` retro does not read `json`" in completed.stdout,
+      completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics",
+                     '{"mode": "lessons", "limit": 3, "json": true}'])
+check("...while the keys the mode does read are still forwarded",
+      completed.returncode == 0 and '"dead_ends"' in completed.stdout, completed.stdout)
 
 # ------------------------------------------------------- the two numbers a retro acts on
 # One call, two readings: which gate fails and which compaction probe keeps losing evidence.
 retro_root = WORK / "retro"
 (retro_root / "reports").mkdir(parents=True, exist_ok=True)
-completed = execute(["--root", str(retro_root), "--call", "repo_retro_stats", "{}"])
-check("repo_retro_stats answers both headings even with no history yet",
+completed = execute(["--root", str(retro_root), "--call", "repo_diagnostics", '{"mode": "retro"}'])
+check("repo_diagnostics retro answers both headings even with no history yet",
       "## Gates" in completed.stdout and "## Compaction probes" in completed.stdout, completed.stdout)
 check("...and one missing history is not an error result, because the other still answered",
       completed.returncode == 0, completed.stdout)
@@ -1141,20 +1217,21 @@ check("...and one missing history is not an error result, because the other stil
                   "gates": [{"name": "Unit tests (gdUnit4)", "status": "PASS", "ms": 800}]}) + "\n",
     encoding="utf-8",
 )
-completed = execute(["--root", str(retro_root), "--call", "repo_retro_stats", '{"limit": 3}'])
+completed = execute(["--root", str(retro_root), "--call", "repo_diagnostics", '{"mode": "retro", "limit": 3}'])
 check("...and a real history reaches the gate ranking through the call",
       "Unit tests (gdUnit4)" in completed.stdout and "sweep(s)" in completed.stdout, completed.stdout)
 
 # ------------------------------------------------- the workflow scored, not just its numbers
-# `repo_eval_workflow` is the one call that judges the harness itself, and its argument is the
+# `repo_diagnostics` in `workflow` mode is the one call that judges the harness itself, and its argument is the
 # replay depth. Reading the wrong key for it answers the *default* instead of failing, which is the
 # silent shape a caller cannot notice - so the depth is pinned by its effect on the reported count,
 # and a non-numeric depth is pinned as an error rather than a quiet fallback.
-eval_schema = by_name.get("repo_eval_workflow", {}).get("inputSchema", {})
+eval_schema = by_name.get("repo_diagnostics", {}).get("inputSchema", {})
 eval_props = eval_schema.get("properties", {}) if isinstance(eval_schema, dict) else {}
 eval_required = eval_schema.get("required", []) if isinstance(eval_schema, dict) else []
-check("repo_eval_workflow declares the depth and the json switch, and requires neither",
-      isinstance(eval_props, dict) and {"commits", "json"} <= set(eval_props) and not eval_required,
+check("repo_diagnostics declares the mode, the depth and the json switch, and requires only mode",
+      isinstance(eval_props, dict) and {"mode", "commits", "json", "limit"} <= set(eval_props)
+      and eval_required == ["mode"],
       json.dumps(eval_props)[:300])
 
 eval_root = WORK / "eval-workflow"
@@ -1174,13 +1251,13 @@ for depth in range(3):
         ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", f"note {depth}", "-q"],
     ):
         subprocess.run(["git", "-C", str(eval_root), *git_arguments], capture_output=True, check=False)
-completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": 3}'])
+completed = execute(["--root", str(eval_root), "--call", "repo_diagnostics", '{"mode": "workflow", "commits": 3}'])
 check("a depth of 3 replays 3 commits, so the argument is read rather than defaulted",
       "last 3 commit(s)" in completed.stdout, completed.stdout)
-completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": 1}'])
+completed = execute(["--root", str(eval_root), "--call", "repo_diagnostics", '{"mode": "workflow", "commits": 1}'])
 check("...and a depth of 1 replays one, so the clamp is not swallowing the value",
       "last 1 commit(s)" in completed.stdout, completed.stdout)
-completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": "deep"}'])
+completed = execute(["--root", str(eval_root), "--call", "repo_diagnostics", '{"mode": "workflow", "commits": "deep"}'])
 check("a non-numeric depth is an error result, not a quiet fallback to the default",
       completed.returncode == 1 and "`commits` must be a number" in completed.stdout,
       completed.stdout[:300])

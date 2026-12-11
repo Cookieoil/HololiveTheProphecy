@@ -51,10 +51,24 @@ import time
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.7.0"
+SERVER_VERSION = "1.8.0"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
+# One flat ceiling cannot be right for every answer: a search whose whole point is the hit list and
+# a pass summary of a green run are different shapes, and one cap for both either truncates a
+# verdict or lets a list spend the window. These are the ceilings for the tools measured spending
+# the most (a session's own `reports/context_pressure.jsonl`), and every other tool keeps the flat
+# `MAX_RESULT_CHARS`. The whole answer still lands in `reports/mcp/<tool>.log`, so lowering a cap
+# costs one read, never the output.
+RESULT_CAPS: dict[str, int] = {
+    "repo_search": 2500,
+    "repo_quick_check": 2500,
+    "repo_bg_run": 3000,
+    "repo_diagnostics": 3000,
+    "repo_gate_ledger": 4000,
+    "repo_verify_edits": 4000,
+}
 LOG_DIR_RELATIVE = pathlib.PurePosixPath("reports/mcp")
 GATE_LEDGER = "reports/last_gate_summary.txt"
 SYMBOL_INDEX = "Docs/symbols.tsv"
@@ -117,13 +131,14 @@ class ToolError(ValueError):
     """An argument a handler cannot work with; reported to the caller as `isError`."""
 
 
-def bounded(name: str, text: str, root: pathlib.Path, reserve: int = 0) -> str:
+def bounded(name: str, text: str, root: pathlib.Path, reserve: int = 0, cap: int = 0) -> str:
     """The head of a long result, with the whole of it left on disk under `reports/mcp/`.
 
     `reserve` is room the caller needs *after* the head - the `next:` recovery line of a failed
     call - so the cap cannot cut off the one sentence that says what to do about the failure.
+    `cap` is the tool's own ceiling from `RESULT_CAPS`, and zero means the flat `MAX_RESULT_CHARS`.
     """
-    budget = max(MAX_RESULT_CHARS - max(reserve, 0), 1)
+    budget = max((cap or MAX_RESULT_CHARS) - max(reserve, 0), 1)
     if len(text) <= budget:
         return text
     log = root.joinpath(*LOG_DIR_RELATIVE.parts) / f"{name}.log"
@@ -292,6 +307,54 @@ def pressure_line(root: pathlib.Path) -> str:
     return line
 
 
+def next_step_bullet(note: str) -> str:
+    """The first bullet under the note's `## Next step` heading, or `""` when it has none.
+
+    Matched on the heading title rather than the whole line, because the note writes
+    `## Next step` and a hand-written section may carry a trailing qualifier.
+    """
+    inside = False
+    for line in note.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            inside = stripped.lstrip("#").strip().lower().startswith("next step")
+            continue
+        if inside and stripped.startswith("- "):
+            return stripped[2:].strip()
+    return ""
+
+
+def session_recitation(root: pathlib.Path) -> str:
+    """The session's goal and its next action, restated beside a pressure line.
+
+    Manus's own lesson from running one long agent: context drifts, and re-stating the task inside
+    the recency window is what stops a turn solving the wrong sub-problem while the goal sits
+    thousands of tokens back. Both halves already exist on disk - `reports/session_intent.txt` holds
+    the goal `-Intent` recorded, and `HANDOFF.md` holds the note's next step - so this invents
+    nothing and cannot disagree with the cards that read the same two facts. Empty when neither
+    exists, which is what keeps the answer of a session that recorded no goal byte-identical.
+    """
+    parts: list[str] = []
+    intent = root / "reports/session_intent.txt"
+    try:
+        if intent.is_file():
+            text = intent.read_text(encoding="utf-8", errors="replace")
+            goal = next((line.strip() for line in text.splitlines() if line.strip()), "")
+            if goal:
+                parts.append(f"goal: {goal[:160]}")
+    except OSError:
+        pass
+    note = root / "HANDOFF.md"
+    try:
+        if note.is_file():
+            step = next_step_bullet(note.read_text(encoding="utf-8", errors="replace"))
+            if step:
+                parts.append(f"next: {step[:160]}")
+    except OSError:
+        pass
+    return " | ".join(parts)
+
+
 def pressure_notice(root: pathlib.Path) -> str:
     """One footer line, on the call that *crossed* the budget, and only that one.
 
@@ -309,10 +372,15 @@ def pressure_notice(root: pathlib.Path) -> str:
     calls, total, newest = measured
     if within_budget(calls, total) or not within_budget(calls - 1, total - newest):
         return ""
-    return (
+    line = (
         f"context: {calls} tool result(s), about {total // 1000}k characters this session - "
         "run /compress now, while the transcript still carries the evidence"
     )
+    # The recitation rides the same footer: the crossing is the one moment the turn is told its
+    # window is filling, and the goal plus the next action are the two facts a long context loses
+    # first. Absent when the session recorded neither, so a fresh session's answer is unchanged.
+    recital = session_recitation(root)
+    return f"{line}\n{recital}" if recital else line
 
 
 def annotations(title: str, *, read_only: bool, destructive: bool = False, idempotent: bool = True) -> dict[str, object]:
@@ -479,7 +547,7 @@ def optional_limit(
 ) -> str:
     """A numeric cap argument, clamped so one call cannot ask for the whole tree.
 
-    `key` because not every tool spells its cap `limit`: `repo_eval_workflow` takes `commits`,
+    `key` because not every tool spells its cap `limit`: `repo_diagnostics` takes `commits`,
     and reading the wrong key answers the default instead of failing - a `{"commits": 400}` call
     that silently replays 15 commits reads as a working tool with a smaller answer, which is the
     one shape a caller has no way to notice.
@@ -1233,6 +1301,55 @@ def handle_eval_workflow(arguments: dict[str, object], root: pathlib.Path) -> tu
     return run(argv, root)
 
 
+DIAGNOSTIC_MODES = ("lessons", "retro", "workflow")
+# The keys each mode actually reads. One tool's schema declares all four, so a client validating it
+# can send any of them with any `mode` - and forwarding them all would answer
+# `{"mode": "lessons", "commits": 3}` with the *default* depth, which a caller reads as an argument
+# the call honoured. So a key the chosen mode does not read is refused by name instead. `workflow`
+# has no `limit` (its depth is `commits`) and `retro` has no `json` (its block is prose a human reads
+# beside the numbers).
+DIAGNOSTIC_ARGUMENTS: dict[str, frozenset[str]] = {
+    "lessons": frozenset({"limit", "json"}),
+    "retro": frozenset({"limit"}),
+    "workflow": frozenset({"commits", "json"}),
+}
+
+
+def handle_diagnostics(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """One call for the three questions a session asks about itself, chosen by `mode`.
+
+    What recurs in the handoff, what fails often enough to fix, and whether the workflow itself
+    regressed are one subject - this harness judging its own evidence - yet three tools would each
+    pay their schema on every request for a question asked once a session, and two of them take no
+    argument beyond a limit. So they are one tool with a `mode`, the shape `repo_session` already
+    uses. Each mode delegates to the handler that owns its rule, so a fix to `Tools/gate_stats.py`
+    is still a fix to the answer, and `--archive` stays a deliberate CLI step rather than a call.
+    """
+    mode = required_text(arguments, "mode").lower().replace("-", "_")
+    if mode not in DIAGNOSTIC_MODES:
+        raise ToolError(
+            f"`mode` must be one of {', '.join(DIAGNOSTIC_MODES)} "
+            "(archiving a note is a deliberate CLI step - `python Tools/session_lessons.py --archive` - never a call)"
+        )
+    # Only the keys the chosen mode reads are forwarded, and a key it does not read is refused by
+    # name: see `DIAGNOSTIC_ARGUMENTS` for why an ignored argument is worse than a rejected one.
+    understood = DIAGNOSTIC_ARGUMENTS[mode]
+    stray = sorted(key for key in arguments if key != "mode" and key not in understood)
+    if stray:
+        named = ", ".join(f"`{key}`" for key in stray)
+        takes = ", ".join(f"`{key}`" for key in sorted(understood))
+        raise ToolError(
+            f"`mode` {mode} does not read {named}; it takes {takes} - an argument a mode ignores "
+            "would read as one it honoured"
+        )
+    forwarded: dict[str, object] = {key: arguments[key] for key in sorted(understood) if key in arguments}
+    if mode == "lessons":
+        return handle_session_lessons({**forwarded, "mode": "json" if forwarded.get("json") is True else "report"}, root)
+    if mode == "retro":
+        return handle_retro_stats(forwarded, root)
+    return handle_eval_workflow(forwarded, root)
+
+
 def capture_logs(root: pathlib.Path) -> list[pathlib.Path]:
     """Every capture log under `CAPTURE_LOG_DIRS`, newest first by modification time."""
     resolved_root = root.resolve()
@@ -1880,62 +1997,48 @@ TOOLS: dict[str, dict[str, object]] = {
         "recovery": "run it inside the checkout; `staged: true` answers for the index, which is empty until `git add`",
         "handler": handle_diff_summary,
     },
-    "repo_session_lessons": {
+    "repo_diagnostics": {
         "description": (
-            "The Dead ends and Decisions that keep recurring, ranked by approach so a mistake made "
-            "three times is one row with a count. Read-only; archiving is a deliberate CLI step."
+            "The harness judging its own evidence, in one call: `lessons` ranks the Dead ends and "
+            "Decisions that keep recurring, `retro` names the gate that fails most and the compaction "
+            "probe that keeps losing evidence, `workflow` scores the harness itself."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "mode": {
                     "type": "string",
-                    "enum": ["report", "json"],
-                    "description": "report: the ranked table; json: the same as one object.",
+                    "enum": ["lessons", "retro", "workflow"],
+                    "description": (
+                        "lessons: the ranked recurrence table; retro: gate failures plus compaction probes; "
+                        "workflow: the suite picker, probes, budget and gate flakiness over the recent window."
+                    ),
                 },
-                "limit": {"type": "integer", "description": "Approaches shown per section (default 12)."},
+                "limit": {
+                    "type": "integer",
+                    "description": "`lessons` and `retro` only: rows shown per ranking (default 12).",
+                },
+                "commits": {
+                    "type": "integer",
+                    "description": "`workflow` only: commits replayed for the picker check (default 15, at most 500).",
+                },
+                "json": {
+                    "type": "boolean",
+                    "description": "`lessons` and `workflow` only: a machine-readable object instead of the screen.",
+                },
             },
             "required": ["mode"],
             "additionalProperties": False,
         },
-        "annotations": annotations("Session lessons", read_only=True),
-        "recovery": "archive a note first (`python Tools/session_lessons.py --archive`) so the store has rows to rank",
-        "handler": handle_session_lessons,
-    },
-    "repo_retro_stats": {
-        "description": (
-            "Which gate fails most often and what the inner loop waits on, and which compaction probe "
-            "keeps losing evidence. A probe failing over half the runs means the keep-list needs tuning."
+        "annotations": annotations("Diagnostics", read_only=True),
+        "recovery": (
+            "archive a note first (`python Tools/session_lessons.py --archive`) so `lessons` has rows, "
+            "run a sweep and one `repo_verify_summary` so `retro` and `workflow` have history, and read "
+            "a SKIP as no evidence yet rather than a failure; a key the chosen `mode` does not read "
+            "(a `commits` depth on `lessons`, a `json` switch on `retro`) is refused by name, because "
+            "an argument a mode ignored would read as one it honoured"
         ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "limit": {"type": "integer", "description": "Gate rows in the gate ranking (default 12)."},
-            },
-            "required": [],
-            "additionalProperties": False,
-        },
-        "annotations": annotations("Retro stats", read_only=True),
-        "recovery": "run a sweep (`Tools/preflight.ps1`) and check one summary (`repo_verify_summary`) to build the history",
-        "handler": handle_retro_stats,
-    },
-    "repo_eval_workflow": {
-        "description": (
-            "Score the AI workflow itself: the suite picker's silent-empty direction, the compaction "
-            "probes, the steering budget, and gate flakiness over the recent window."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "commits": {"type": "integer", "description": "Commits replayed for the picker check (default 15, at most 500)."},
-                "json": {"type": "boolean", "description": "Machine-readable scorecard instead of the screen."},
-            },
-            "required": [],
-            "additionalProperties": False,
-        },
-        "annotations": annotations("Workflow eval", read_only=True),
-        "recovery": "a SKIP means no evidence yet (no sweep, no summary check) - run those first; a FAIL names the check and the number",
-        "handler": handle_eval_workflow,
+        "handler": handle_diagnostics,
     },
     "repo_log_tail": {
         "description": (
@@ -2044,7 +2147,7 @@ def call_tool(
         hint = entry.get("recovery")
         if isinstance(hint, str) and hint.strip():
             recovery = f"\nnext: {hint.strip()}"
-    content = bounded(name, text, root, reserve=len(recovery)) + recovery
+    content = bounded(name, text, root, reserve=len(recovery), cap=RESULT_CAPS.get(name, 0)) + recovery
     record_pressure(root, name, len(content))
     # The crossing is announced on the call that crossed it, not only on the next resume card a long
     # turn may never ask for - except from `repo_session`, whose own card already carries the number

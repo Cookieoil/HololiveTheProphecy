@@ -946,7 +946,171 @@ check("...with the older bullets left in the note rather than sliced away",
       "- wrapped 3 fails - reason 3" not in out, tail(out, 2000))
 
 
-# A second (or third) compaction in one long session must not re-summarise work the previous
+# The anchor a KEPT summary leaves behind. `Tools/verify_summary.py` writes one and this prompt
+# reads it: a second compaction merges into that note instead of re-deriving it from a transcript
+# that has already moved, which is where the first summary's decisions and dead ends go missing.
+# Absent on a first compaction, so a session's opening prompt is exactly what it was.
+anchored = repo("smol-anchor", "# Handoff\n\n## Dead ends (do not retry)\n- first fail - why it failed\n")
+code, out = run(anchored, arguments=("-SmolPrompt",))
+check("a first compaction asks for a fresh note, naming no anchor to merge into",
+      code == 0 and "merge into it" not in out, tail(out, 400))
+(anchored / "reports").mkdir(parents=True, exist_ok=True)
+(anchored / "reports" / "last_summary.md").write_text("## State\n- prior\n", encoding="utf-8")
+code, out = run(anchored, arguments=("-SmolPrompt",))
+check("...and once a KEPT summary is anchored, the prompt says to merge into it",
+      code == 0 and "merge into it" in out and "last_summary.md" in out, tail(out, 700))
+
+# A note past its budget: the older bullets leave the note but not the record. `-TrimHandoff`
+# archives them through `Tools/session_lessons.py --archive --note`, so the lesson key stays in the
+# one place that computes it, and it never touches `## Verified` - nothing archives that section, so
+# trimming it would delete the task's own evidence rather than move it.
+trimmed = repo(
+    "trim-handoff",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- end {index} fails - why {index}\n" for index in range(10))
+    + "\n## Decisions\n- only choice - why\n\n## Verified\n- a command passed - it proved something\n",
+)
+(trimmed / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", trimmed / "Tools" / "session_lessons.py")
+code, out = run(trimmed, arguments=("-TrimHandoff", "-Keep", "4"))
+note = (trimmed / "HANDOFF.md").read_text(encoding="utf-8")
+store = trimmed / "reports" / "session_lessons.jsonl"
+archived_rows = store.read_text(encoding="utf-8").splitlines() if store.is_file() else []
+check("TrimHandoff keeps the newest bullets in the note and archives the rest",
+      code == 0 and "- end 9 fails" in note and "- end 0 fails" not in note
+      and len(archived_rows) == 6, tail(out, 700))
+check("...leaves ## Verified alone, because nothing archives that section",
+      "- a command passed - it proved something" in note, note[-300:])
+again_code, again_out = run(trimmed, arguments=("-TrimHandoff", "-Keep", "4"))
+check("...and a second run has nothing left to move",
+      again_code == 0 and "nothing to move" in again_out, tail(again_out, 400))
+code, out = run(trimmed, arguments=("-TrimHandoff", "-Keep", "0"))
+check("TrimHandoff refuses a budget that would empty a section",
+      code == 1 and "at least one bullet per section" in out, tail(out))
+code, out = run(trimmed, arguments=("-TrimHandoff", "-SmolPrompt"))
+check("...and it cannot share a call with another mode, so one call never means two outputs",
+      code == 1 and "Run one at a time" in out, tail(out))
+nowhere = repo("trim-empty")
+code, out = run(nowhere, arguments=("-TrimHandoff",))
+check("...while a checkout with no note has nothing to trim and says so",
+      code == 1 and "to trim" in out, tail(out))
+
+# The rewrite is the destructive half, so an archive that failed stops the trim exactly as it stops
+# `-ResetSession`: the note keeps its bullets and the caller gets a refusal, not a warning above
+# deleted lessons. `-Force` is that caller saying the copy is known lost.
+wrapped_note = (
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(
+        f"- bulk {index} fails - why {index}\n"
+        + ("  the reason runs on\n  and on again\n" if index == 1 else "")
+        for index in range(10)
+    )
+)
+unarchived = repo("trim-archive-failed", wrapped_note)
+(unarchived / "Tools").mkdir()
+(unarchived / "Tools" / "session_lessons.py").write_text("import sys\nsys.exit(1)\n", encoding="utf-8")
+code, out = run(unarchived, arguments=("-TrimHandoff", "-Keep", "4"))
+kept_note = (unarchived / "HANDOFF.md").read_text(encoding="utf-8")
+check("a trim whose archive failed refuses instead of rewriting the note",
+      code == 1 and "HANDOFF.md is untouched" in out, tail(out))
+check("...naming the archiver's exit code rather than a generic failure",
+      "session_lessons.py exited 1" in out, tail(out))
+check("...with every bullet still in the note it refused to touch",
+      "- bulk 0 fails" in kept_note and "- bulk 9 fails" in kept_note, kept_note[:300])
+code, out = run(unarchived, arguments=("-TrimHandoff", "-Keep", "4", "-Force"))
+forced_note = (unarchived / "HANDOFF.md").read_text(encoding="utf-8")
+check("-Force still trims when the caller knows the copy is lost",
+      code == 0 and "- bulk 9 fails" in forced_note and "- bulk 0 fails" not in forced_note, tail(out))
+
+# A bullet that wraps is archived as one entry, because the store holds one line per lesson: copying
+# only its `-` line would file the approach without the reason a continuation line carries, and the
+# ranking a retro acts on would name a mistake with nothing about why it failed.
+folded = repo(
+    "trim-wrapped",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(
+        f"- fold {index} fails - why {index}\n"
+        + ("  the reason runs on\n  and on again\n" if index == 1 else "")
+        for index in range(10)
+    ),
+)
+(folded / "Tools").mkdir()
+shutil.copy2(SCRIPT.parent / "session_lessons.py", folded / "Tools" / "session_lessons.py")
+code, out = run(folded, arguments=("-TrimHandoff", "-Keep", "4"))
+folded_store = folded / "reports" / "session_lessons.jsonl"
+folded_rows = folded_store.read_text(encoding="utf-8").splitlines() if folded_store.is_file() else []
+folded_text = "\n".join(folded_rows)
+check("a wrapped bullet is archived whole, with the reason its continuation line carries",
+      code == 0 and "fold 1 fails - why 1 the reason runs on and on again" in folded_text,
+      folded_text[:600])
+check("...on one row, so the store still holds one line per lesson",
+      len(folded_rows) == 6, folded_text[:600])
+
+
+# A note past the one-screen budget is trimmed by the snapshot that finds it, because a checkpoint is
+# refreshed by commands nobody aimed at it and an automatic compaction fires without asking. The same
+# three directions the manual mode pins are pinned here: the older bullets leave the note but reach
+# the store, `## Verified` is never touched, and an archive that failed leaves the note long rather
+# than failing a gate the note was refreshed by.
+pad = "  a reason long enough to spend a summary's window on a finished task\n" * 10
+over = repo(
+    "snapshot-trim",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- overspent {index} fails - why {index}\n{pad}" for index in range(10))
+    + "\n## Decisions\n"
+    + "".join(f"- chose {index} - because {index}\n" for index in range(10))
+    + "\n## Verified\n- a command passed - it proved something\n",
+)
+(over / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", over / "Tools" / "session_lessons.py")
+before_bytes = (over / "HANDOFF.md").stat().st_size
+code, out = run(over, arguments=("-Snapshot",))
+over_note = (over / "HANDOFF.md").read_text(encoding="utf-8")
+over_store = over / "reports" / "session_lessons.jsonl"
+over_rows = over_store.read_text(encoding="utf-8").splitlines() if over_store.is_file() else []
+after_bytes = (over / "HANDOFF.md").stat().st_size
+check("a snapshot whose note is over the cap trims it, keeping the newest bullets",
+      before_bytes > 6000 and code == 0 and "- overspent 9 fails" in over_note
+      and "- overspent 0 fails" not in over_note, tail(out, 700))
+check("...archiving the ones it moved, so the note shrinks instead of losing the lesson",
+      len(over_rows) == 14 and after_bytes < before_bytes, f"{len(over_rows)} row(s), {before_bytes} -> {after_bytes} B")
+check("...and leaving ## Verified alone, because nothing archives that section",
+      "- a command passed - it proved something" in over_note, over_note[-400:])
+check("...naming the cap it enforced rather than trimming silently",
+      ("over its 6000 B cap" in out), tail(out, 700))
+
+fits = repo("snapshot-fits", "# Handoff\n\n## Dead ends (do not retry)\n- one fail - why it failed\n")
+(fits / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", fits / "Tools" / "session_lessons.py")
+code, out = run(fits, arguments=("-Snapshot",))
+fits_store = fits / "reports" / "session_lessons.jsonl"
+check("a snapshot whose note fits the cap trims nothing and writes no lesson",
+      code == 0 and "- one fail - why it failed" in (fits / "HANDOFF.md").read_text(encoding="utf-8")
+      and not fits_store.is_file() and "lessons store" not in out, tail(out, 500))
+
+stuck = repo(
+    "snapshot-archive-failed",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- overspent {index} fails - why {index}\n{pad}" for index in range(10)),
+)
+(stuck / "Tools").mkdir(parents=True, exist_ok=True)
+(stuck / "Tools" / "session_lessons.py").write_text("import sys\nsys.exit(1)\n", encoding="utf-8")
+code, out = run(stuck, arguments=("-Snapshot",))
+stuck_note = (stuck / "HANDOFF.md").read_text(encoding="utf-8")
+check("a snapshot whose archive failed leaves the long note alone instead of failing a gate",
+      code == 0 and "- overspent 0 fails" in stuck_note and "- overspent 9 fails" in stuck_note,
+      tail(out, 600))
+
+# Two numbers, one rule: the guard is only useful if it enforces the cap the budget report already
+# judges the note by, so the pair is pinned here instead of being rediscovered when they drift.
+budget_source = SCRIPT.with_name("context_budget.py").read_text(encoding="utf-8")
+declared = re.search(r"^SESSION_CAP = ([\d_]+)", budget_source, re.MULTILINE)
+budget_cap = int(declared.group(1).replace("_", "")) if declared else -1
+check("the snapshot's handoff cap is the one Tools/context_budget.py holds the note to",
+      budget_cap > 0 and f"$handoffCap = {budget_cap}" in SCRIPT.read_text(encoding="utf-8"),
+      f"context_budget SESSION_CAP = {budget_cap}")
+
+
 # summary already anchored - that is where an anchored summary drifts. `-Snapshot` records a
 # baseline and the prompt/anchor print only what moved since. Four directions are pinned: nothing
 # moved, a path created after it, a flipped gate verdict, and a HEAD that moved (which makes every
@@ -1287,7 +1451,7 @@ reset = repo(
 shutil.copy(Path(__file__).with_name("session_lessons.py"), reset / "Tools" / "session_lessons.py")
 (reset / "reports").mkdir(exist_ok=True)
 for trail in ("session_intent.txt", "session_reads.txt", "session_findings.txt",
-              "context_pressure.jsonl", "snapshot_state.txt", "smol_keep.txt"):
+              "context_pressure.jsonl", "snapshot_state.txt", "smol_keep.txt", "last_summary.md"):
     (reset / "reports" / trail).write_text("stale\n", encoding="utf-8")
 code, out = run(reset, arguments=("-ResetSession",))
 check("a reset refuses while the note still owes an unchecked box",
@@ -1315,6 +1479,12 @@ check("...with every per-task trail cleared, so no card describes the task that 
       all(not (reset / "reports" / trail).exists() for trail in
           ("session_intent.txt", "session_reads.txt", "session_findings.txt",
            "context_pressure.jsonl", "snapshot_state.txt", "smol_keep.txt")), "a trail survived")
+# The anchor a KEPT summary left describes the task that just ended. A new task whose `-SmolPrompt`
+# still told it to merge into that note would carry the finished work's sections into a fresh
+# summary - the one way the anchored merge can go wrong - so the reset clears it with the rest.
+anchor_path = reset / "reports" / "last_summary.md"
+check("...including the summary anchor, so a new task cannot inherit the old note's sections",
+      not anchor_path.exists(), str(anchor_path))
 
 # ---------------------------------------------- a reset whose archive failed keeps the note
 # The rewrite is the destructive half: it replaces the only copy of the two sections the archiver was

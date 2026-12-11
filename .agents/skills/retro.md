@@ -38,7 +38,7 @@ proposing improvements to the agent's **environment**, not to the code.
    "the same mistake keeps happening" is a count with the branch beside it instead of an
    impression. Archive first (`--archive`) when the note about to be overwritten is the only copy;
    a course that failed twice is the one worth a rule, and the report says so. With the `repo` MCP
-   server registered, `repo_session_lessons` is that ranking in one call; `repo_retro_stats` adds
+   server registered, `repo_diagnostics` `mode: lessons` is that ranking in one call; `mode: retro` adds
    the gate failure rates and the compaction-probe rates beside it, so the rule to write, the gate
    to fix and the keep-list line to tighten are read together (`.agents/runbooks/repo-mcp.md`).
 
