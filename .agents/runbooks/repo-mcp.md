@@ -76,7 +76,7 @@ so it asks.
 | `repo_session` | resume card · post-`/smol` re-anchor card · compaction keep-list · the `/smol` prompt · `compress_prep`, the snapshot and that prompt in one call · snapshot · the session's one-line intent · append a fact or a read finding (start the next task from a clean note with `Tools/session_context.ps1 -ResetSession`, which is a CLI mode and not a tool call) | `Tools/session_context.ps1` |
 | `repo_session_lessons` | which dead ends and decisions keep coming back, and how often | `Tools/session_lessons.py` |
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |
-| `repo_verify_summary` | are the five compaction probes kept by this summary | `Tools/verify_summary.py` |
+| `repo_verify_summary` | are the five compaction probes kept by this summary - read out of the client's own transcript by default, so no clipboard copy | `Tools/verify_summary.py` + `Tools/transcript_search.py` |
 | `repo_retro_stats` | which gate fails most, and which compaction probe keeps losing evidence | `Tools/gate_stats.py` + `verify_summary.py --stats` |
 | `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
 | `repo_log_tail` | the failure-shaped lines of a capture log, not the whole file | `reports/` cmd-logs · test-logs · mcp |

@@ -1014,20 +1014,36 @@ def handle_task_progress(arguments: dict[str, object], root: pathlib.Path) -> tu
 
 
 def handle_verify_summary(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`verify_summary.py`: the five compaction probes run against a summary handed in as text.
+    """`verify_summary.py`: the five compaction probes, against a summary handed in or on disk.
 
-    The clipboard round trip exists for a human; a client already holds the summary as a string, so
-    the text goes in on stdin (`--summary -`) and the check runs without either side copying a file.
+    Two sources, chosen by who is holding the summary. A caller that already has it as a string - a
+    subagent, a script, a client that kept its own copy - passes it on stdin (`--summary -`); a
+    single session does not, because `/smol` writes its answer into the conversation and nowhere
+    else. That is what the clipboard round trip existed for, and the check it feeds is the one most
+    often skipped: it is run closest to the window limit, which is exactly the turn with no attention
+    left for a copy-paste. So the default reads the answer back out of the client's own task
+    transcript instead, and `task_dir` names one when the newest is not the session's.
 
     A KEPT verdict ends with the next call as well as a REDO does: the summary passing means the
     session resumes, and the card that resumes it is one tool name away - so the success path names
     it instead of leaving the turn to reconstruct the re-anchor out of the workflow prose.
     """
-    summary = required_text(arguments, "summary")
-    argv = python_tool("verify_summary", "--summary", "-", "--root", str(root))
+    summary = arguments.get("summary")
+    task_dir = arguments.get("task_dir")
+    argv = python_tool("verify_summary", "--root", str(root))
+    # An empty stdin, not an inherited one: the child must never be left reading the server's own
+    # JSON-RPC pipe, which is what `input=None` would do when it did decide to read a line.
+    stdin_text = ""
+    if isinstance(summary, str) and summary.strip():
+        argv += ["--summary", "-"]
+        stdin_text = summary
+    else:
+        argv.append("--latest-transcript")
+        if isinstance(task_dir, str) and task_dir.strip():
+            argv += ["--task-dir", task_dir]
     if arguments.get("patch") is True:
         argv.append("--patch")
-    text, failed = run(argv, root, stdin_text=summary)
+    text, failed = run(argv, root, stdin_text=stdin_text)
     if not failed:
         text = f"{text}\n{REANCHOR_HINT}"
     return text, failed
@@ -1705,18 +1721,27 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_verify_summary": {
         "description": (
             "Judge a compaction summary against the gate ledger, the tree and HANDOFF.md: the five "
-            "probes answered KEPT or REDO, naming each missing path, gate or dropped bullet."
+            "probes answered KEPT or REDO, naming each missing path, gate or dropped bullet. With "
+            "no `summary`, the text is read out of the client's own task transcript, so the check "
+            "needs no clipboard copy."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "summary": {"type": "string", "description": "The summary text /smol produced."},
+                "summary": {
+                    "type": "string",
+                    "description": "The summary text /smol produced; omit to read it from the transcript.",
+                },
+                "task_dir": {
+                    "type": "string",
+                    "description": "One client task directory to read the summary from, when the newest is not this session.",
+                },
                 "patch": {
                     "type": "boolean",
                     "description": "Print the missing lines as one addendum block to paste into the summary.",
                 },
             },
-            "required": ["summary"],
+            "required": [],
             "additionalProperties": False,
         },
         "annotations": annotations("Verify a compaction summary", read_only=False, idempotent=False),

@@ -35,7 +35,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | run a repeatable workflow (grill, tdd, diagnose, retro…) | [`skills/`](skills/README.md) |
 | end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
 | start the next task from a clean note, with the old lessons archived | `pwsh -File Tools/session_context.ps1 -ResetSession` |
-| check a compaction summary against the tree before trusting it | `python Tools/verify_summary.py --summary <file>` |
+| check a compaction summary against the tree before trusting it | `python Tools/verify_summary.py --latest-transcript` (no clipboard) or `--summary <file>` |
 | compress before the window fills, with the anchor written first | `repo_session` `mode: compress_prep` (`../.cline/workflows/compress.md`) |
 | decide how hard to look at a file *before* editing it | `repo_context` — its `zone:` line states the tier `Tools/review_diff.gd` only states afterwards |
 | recover a fact a compaction's summary dropped | `python Tools/transcript_search.py "<pattern>"` (`skills/handoff.md`) |

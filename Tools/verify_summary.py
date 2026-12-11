@@ -6,6 +6,7 @@
     python Tools/verify_summary.py --summary reports/last_summary.md
     python Tools/verify_summary.py --summary reports/last_summary.md --patch
     python Tools/verify_summary.py --clipboard --copy
+    python Tools/verify_summary.py --latest-transcript --patch
     Get-Content reports/last_summary.md | python Tools/verify_summary.py --json
     python Tools/verify_summary.py --stats
 
@@ -55,6 +56,18 @@ the clipboard as base64 while the POSIX programs hand over raw UTF-8 bytes. When
 answers, `--copy` says so and leaves the printed block as the by-hand fallback - the check never
 passes because a copy silently did nothing.
 
+`--latest-transcript` removes the clipboard half of that loop. A single session is the one caller
+that cannot hand this check its input as an argument: `/smol` writes its summary into the
+conversation and nowhere else, so the text exists only as something a person copies. But the client
+persists the conversation it wrote that summary into - `Tools/transcript_search.py` already locates
+that file for a post-compaction grep - so the summary is read straight back out of it. The row
+judged is the newest one that answers in the keep-list's `##` skeleton and carries none of the
+prompt's own instruction lines, which is what separates the answer from the question it was asked:
+the keep-list quotes the same seven headings back at the summarizer, so a heading alone proves
+nothing. Two absences are reported differently because only one is repairable - a client that
+persists no history lost nothing, while a transcript whose newest reply does not answer in that
+shape is repaired by asking `/smol` again.
+
 Exit codes: 0 all five probes passed, 1 a probe failed, 2 no summary or no git answer.
 
 `--stats` answers the next question the check raises: *which* probe is this checkout's summary
@@ -78,6 +91,8 @@ import re
 import subprocess
 import sys
 from datetime import datetime
+
+import transcript_search
 
 GATE_SUMMARY = pathlib.Path("reports") / "last_gate_summary.txt"
 # Every check appends one line here, so a probe that keeps failing is a count instead of a memory.
@@ -120,6 +135,25 @@ PRESERVED = ("Decisions", "Dead ends")
 # compression still matches, long enough that "we decided things" does not.
 WINDOW = 3
 PROBES = ("intent", "recall", "artifact", "continuation", "preservation")
+# The `##` sections `-SmolPrompt` asks a summary to answer in, in the order it asks for them. A
+# block that uses enough of this skeleton is the answer; the prompt asking for it uses all seven.
+SKELETON = (
+    "Session intent",
+    "State",
+    "Next step",
+    "Verified",
+    "Dead ends",
+    "Decisions",
+    "Open questions",
+)
+# How much of the skeleton a block has to use before it reads as a summary rather than a note that
+# happens to open with one of those headings. Three is the floor: `/smol` answers all seven.
+SKELETON_MINIMUM = 3
+# The instruction lines only the keep-list carries. They are what lets the check tell the prompt
+# apart from the reply inside one transcript, where both quote the same headings.
+PROMPT_MARKERS = ("Summarise this session as a note", "Fill every section from this session")
+# The label a client puts on a model reply, as `Tools/transcript_search.py` renders a row.
+ASSISTANT = "assistant"
 # A committed change can touch dozens of files; the console report has to stay a verdict, so the
 # printed list is capped and the count carries the rest. The cap is display-only: the `--patch`
 # addendum is pasted back into the summary, and a truncated addendum leaves a re-check that can
@@ -217,6 +251,50 @@ def read_summary(source: str) -> str:
         return sys.stdin.read()
     path = pathlib.Path(source)
     return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+
+
+def skeleton_count(text: str) -> int:
+    """How many of the keep-list's `##` sections a block of text answers in.
+
+    Matched on the heading title rather than the exact line, so `## Dead ends (do not retry)` - the
+    title the prompt prints - and a summary's own `## Dead ends` are one section.
+    """
+    titles = [
+        match.group("text").strip()
+        for match in (HEADING.match(line.strip()) for line in text.splitlines())
+        if match is not None
+    ]
+    return sum(1 for title in titles if any(title.startswith(name) for name in SKELETON))
+
+
+def is_summary(label: str, text: str, assistant_only: bool) -> bool:
+    """Whether one transcript row is the summary `/smol` wrote, rather than the prompt or a turn.
+
+    The prompt is excluded by its own instruction lines in both passes: it quotes the whole skeleton
+    back at the summarizer, so a heading count alone would judge the question as the answer.
+    """
+    if assistant_only and ASSISTANT not in label.lower():
+        return False
+    if any(marker in text for marker in PROMPT_MARKERS):
+        return False
+    return skeleton_count(text) >= SKELETON_MINIMUM
+
+
+def summary_in_transcript(rows: list[tuple[str, str]]) -> tuple[str, str] | None:
+    """The newest row that answers in the keep-list's skeleton, as `(label, text)`; else None.
+
+    Newest first, because the summary that replaced a transcript is the last one written. Two
+    passes over the role: the first looks only at rows whose label names the assistant, which is the
+    shape every client writes a model reply in; the second accepts any row, because a compaction
+    summary is also inserted into the conversation as a message of its own and a client is free to
+    label that whatever it likes. A transcript holding the keep-list but no answer is therefore an
+    honest None instead of a check run against the question.
+    """
+    for assistant_only in (True, False):
+        for label, text in reversed(rows):
+            if is_summary(label, text, assistant_only):
+                return (label, text)
+    return None
 
 
 def read_gates(root: pathlib.Path) -> list[dict[str, str]]:
@@ -755,6 +833,16 @@ def main(argv: list[str]) -> int:
         action="store_true",
         help="read the summary from the OS clipboard (where `/smol` and auto-compaction write it)",
     )
+    source_group.add_argument(
+        "--latest-transcript",
+        action="store_true",
+        help="read the summary out of the client's own task transcript - no clipboard round trip",
+    )
+    parser.add_argument(
+        "--task-dir",
+        default="",
+        help="one task directory to read --latest-transcript from (default: this checkout's newest)",
+    )
     parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
     parser.add_argument("--json", action="store_true", help="machine-readable verdicts")
     parser.add_argument(
@@ -789,10 +877,52 @@ def main(argv: list[str]) -> int:
     if arguments.stats:
         print_stats(read_history(root))
         return 0
-    summary = read_clipboard() if arguments.clipboard else read_summary(arguments.summary)
+    task = pathlib.Path(arguments.task_dir) if arguments.task_dir.strip() else None
+    if task is not None and not arguments.latest_transcript:
+        print(
+            "verify_summary.py: `--task-dir` only means something with `--latest-transcript`.",
+            file=sys.stderr,
+        )
+        return 2
+    # A named task is the caller's own claim about where the session lives, so it is read without
+    # the checkout test: a fixture, an archived task or a client that stores history elsewhere all
+    # name one, and the default path keeps the test because there the wrong task is a real risk.
+    checkout = None if task is not None else root
+    summary = ""
+    source = ""
+    if arguments.latest_transcript:
+        chosen = transcript_search.choose_transcript(task, checkout)
+        if chosen is None:
+            print(
+                f"verify_summary.py: {transcript_search.locate(task, checkout)}",
+                file=sys.stderr,
+            )
+            return 2
+        path, rows = chosen
+        found = summary_in_transcript(rows)
+        if found is None:
+            print(
+                f"verify_summary.py: {path.as_posix()} holds {len(rows)} message(s) and none "
+                f"answers in the keep-list's sections ({', '.join(SKELETON)}).",
+                file=sys.stderr,
+            )
+            print(
+                "next: re-run /smol - it did not answer in that shape - or paste the summary text "
+                "with --clipboard.",
+                file=sys.stderr,
+            )
+            return 2
+        label, summary = found
+        # The provenance is part of the verdict: a KEPT over a row that was not the summary is the
+        # one failure this source can produce, so it names the file and the row it judged.
+        source = f"transcript:{path.as_posix()} ({label})"
+    elif arguments.clipboard:
+        summary, source = read_clipboard(), "clipboard"
+    else:
+        summary, source = read_summary(arguments.summary), arguments.summary
     if not summary.strip():
-        source = "the clipboard" if arguments.clipboard else f"`{arguments.summary}`"
-        print(f"verify_summary.py: no summary text from {source}.", file=sys.stderr)
+        where = "the clipboard" if arguments.clipboard else f"`{arguments.summary}`"
+        print(f"verify_summary.py: no summary text from {where}.", file=sys.stderr)
         return 2
 
     changed = read_changed(root)
@@ -831,7 +961,6 @@ def main(argv: list[str]) -> int:
     copied: bool | None = None
     if arguments.copy:
         copied = write_clipboard("\n".join(addendum) + "\n") if addendum else None
-    source = "clipboard" if arguments.clipboard else arguments.summary
 
     if arguments.json:
         payload: dict[str, object] = {
