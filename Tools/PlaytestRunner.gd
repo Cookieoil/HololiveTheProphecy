@@ -8,9 +8,7 @@ extends Node
 ## releases it, hovering a stat opens a tooltip slab, the pause menu's Settings path opens the
 ## options window and a slider is dragged with a real pointer, F1 opens the tester palette, a
 ## card dragged into empty space is handed back, and one dragged onto its partner merges.
-## `--dump-ui` prints every interactive control with whether a pointer can reach it;
-## `--scenario <file>` runs an action script (Tools/PlaytestActions.gd), so a new gesture needs
-## no test.
+## `--dump-ui` audits every control's reachability; `--scenario <file>` runs an action script.
 ##
 ## Every step goes through Tools/UiInteractionDriver.gd: real events at real coordinates, read
 ## back with the engine's own hit test - the layer the headless gates and the pixel snapshots

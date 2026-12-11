@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | `turn_started` | turn_number: int | Managers/GameManager.gd | Managers/AudioManager.gd, Scenes/HUD/BattleOverlayController.gd |
 | `wave_started` | wave_index: int | Managers/GameManager.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/BattleOverlayController.gd |
-| `game_over` | victory: bool | Managers/GameManager.gd | Managers/AudioManager.gd, Scenes/BattleScene/BattleScene.gd, Scenes/HUD/BattleOverlayController.gd |
+| `game_over` | victory: bool | Managers/GameManager.gd | Managers/AudioManager.gd, Scenes/BattleScene/ConsentGateBinding.gd, Scenes/HUD/BattleOverlayController.gd |
 | `card_played` | card: Card, ally: Unit | Managers/GameManager.gd | Managers/AudioManager.gd, Scenes/Cards/HandBar.gd |
 | `card_drawn` | card: Card | Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd, Scenes/Cards/HandBar.gd |
 | `card_discarded` | card: Card | Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd, Scenes/Cards/HandBar.gd |

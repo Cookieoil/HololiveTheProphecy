@@ -1,106 +1,106 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestRunner.gd` extends `Node`
 
-`900` lines · [back to the map](../../CODEBASE_MAP.md)
+`899` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Opens the real battle scene and plays it with real mouse and keyboard input, reporting every step. godot --audio-driver Dummy --position -4000,-4000 --fixed-fps…
 
 Sections: Constants · Private Variables · Lifecycle Methods · Private Methods
 
 Constants:
-- L22 `SCENE_PATH: String`
-- L24 `TOOLTIP_LAYER_PATH: String = "HudTooltipLayer"` — The layer `HudTooltipOverlay` hangs off, so a step can check it paints above the Settings window.
-- L25 `OUTPUT_DIR: String = "res://reports/ui-playtest"`
-- L26 `MANIFEST_NAME: String = "manifest.json"`
-- L29 `CONSENT_FILE_NAME: String = "_playtest_consent.json"` — Throwaway consent/audio/bind/language files and the run checkpoint: playing the game must never overwrite a real `user://` answer, mix, set of keybinds, languag…
-- L30 `AUDIO_FILE_NAME: String = "_playtest_audio.json"`
-- L31 `HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"`
-- L32 `CONTROLLER_FILE_NAME: String = "_playtest_controller.json"`
-- L33 `LANGUAGE_FILE_NAME: String = "_playtest_language.json"`
-- L34 `DISPLAY_DIR_NAME: String = "display"`
-- L37 `SEED: int = 424242` — A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs - a step that fails then fails for the same reason twice.
-- L38 `SETTLE_FRAMES: int = 24`
-- L39 `MAX_WAIT_FRAMES: int = 600`
-- L42 `SLIDER_RATIO: float = 0.35` — Where on the Music slider the pointer is dragged to: far enough to move the value, not so far that it pins at either end.
-- L45 `CARD_LIFT: Vector2 = Vector2(640.0, 300.0)` — The point a card is dragged to and released on: board space, where nothing accepts a drop, which is exactly the cancel path.
-- L46 `ARG_OUTPUT_DIR: String = "--output-dir"`
-- L47 `ARG_SCENARIO: String = "--scenario"`
-- L48 `ARG_DUMP: String = "--dump-ui"`
-- L50 `ARG_SCREENSHOT: String = "--screenshot"` — Captures the exercised board to `<name>` in the output directory when the run finishes.
+- L21 `SCENE_PATH: String`
+- L23 `TOOLTIP_LAYER_PATH: String = "HudTooltipLayer"` — The layer `HudTooltipOverlay` hangs off, so a step can check it paints above the Settings window.
+- L24 `OUTPUT_DIR: String = "res://reports/ui-playtest"`
+- L25 `MANIFEST_NAME: String = "manifest.json"`
+- L28 `CONSENT_FILE_NAME: String = "_playtest_consent.json"` — Throwaway consent/audio/bind/language files and the run checkpoint: playing the game must never overwrite a real `user://` answer, mix, set of keybinds, languag…
+- L29 `AUDIO_FILE_NAME: String = "_playtest_audio.json"`
+- L30 `HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"`
+- L31 `CONTROLLER_FILE_NAME: String = "_playtest_controller.json"`
+- L32 `LANGUAGE_FILE_NAME: String = "_playtest_language.json"`
+- L33 `DISPLAY_DIR_NAME: String = "display"`
+- L36 `SEED: int = 424242` — A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs - a step that fails then fails for the same reason twice.
+- L37 `SETTLE_FRAMES: int = 24`
+- L38 `MAX_WAIT_FRAMES: int = 600`
+- L41 `SLIDER_RATIO: float = 0.35` — Where on the Music slider the pointer is dragged to: far enough to move the value, not so far that it pins at either end.
+- L44 `CARD_LIFT: Vector2 = Vector2(640.0, 300.0)` — The point a card is dragged to and released on: board space, where nothing accepts a drop, which is exactly the cancel path.
+- L45 `ARG_OUTPUT_DIR: String = "--output-dir"`
+- L46 `ARG_SCENARIO: String = "--scenario"`
+- L47 `ARG_DUMP: String = "--dump-ui"`
+- L49 `ARG_SCREENSHOT: String = "--screenshot"` — Captures the exercised board to `<name>` in the output directory when the run finishes.
 
 State:
-- L54 `_output_abs: String = ""`
-- L55 `_failures: PackedStringArray = PackedStringArray()`
-- L56 `_steps: Array[Dictionary] = []`
-- L57 `_scene: BattleScene`
-- L58 `_driver: UiInteractionDriver`
-- L59 `_shots: PackedStringArray = PackedStringArray()`
+- L53 `_output_abs: String = ""`
+- L54 `_failures: PackedStringArray = PackedStringArray()`
+- L55 `_steps: Array[Dictionary] = []`
+- L56 `_scene: BattleScene`
+- L57 `_driver: UiInteractionDriver`
+- L58 `_shots: PackedStringArray = PackedStringArray()`
 
 Private:
-- L63-82 `_ready`
-- L86-109 `_open_scene`
-- L112-114 `_frames`
-- L119-123 `_fresh_scratch_path`
-- L126-132 `_wait_for_consent`
-- L135-141 `_wait_for_player_action`
-- L144-157 `_run_smoke`
-- L160-165 `_record`
-- L168-170 `_fail`
-- L173-177 `_check`
-- L180-187 `_step_consent_gate`
-- L190-208 `_step_hover_stat`
-- L211-219 `_tooltip_overlay`
-- L223-238 `_step_settings_tooltip`
-- L241-242 `_tooltip_says`
-- L245-252 `_tooltip_title`
-- L255-263 `_tooltip_popup`
-- L266-296 `_step_settings_window`
-- L299-366 `_step_display_pages`
-- L369-378 `_step_hotkey`
-- L381-412 `_step_hotkeys_page`
-- L415-427 `_step_cancelled_card_drag`
-- L430-446 `_step_card_merge`
-- L449-453 `_card_ui`
-- L456-464 `_card_ui_for`
-- L467-475 `_mergeable_pair`
-- L478-489 `_run_dump`
-- L492-495 `_dump_rows`
-- L498-503 `_blocked_count`
-- L506-521 `_run_scenario`
-- L524-528 `_answer_consent`
-- L531-559 `_run_step`
-- L562-571 `_do_target`
-- L574-588 `_do_assert`
-- L591-604 `_do_drag`
-- L607-615 `_do_drag_by`
-- L618-627 `_do_scrub`
-- L630-642 `_do_tab`
-- L645-653 `_do_key`
-- L656-660 `_keycode`
-- L663-664 `_record_report`
-- L667-672 `_resolve`
-- L678-697 `_resolve_widget`
-- L700-703 `_keycap_for`
-- L706-709 `_quick_cast_for`
-- L712-717 `_popup_of`
-- L720-739 `_field_of`
-- L742-752 `_orb_for_text`
-- L755-760 `_orb_for`
-- L763-768 `_settings_widget`
-- L771-777 `_tabs_of`
-- L780-784 `_point_of`
-- L789-795 `_grab_point`
-- L798-803 `_vector_of`
-- L806-809 `_reachable`
-- L812-815 `_container_child`
-- L821-825 `_path_of`
-- L828-839 `_shot`
-- L842-843 `_scenario_path`
-- L847-850 `_script_path`
-- L853-858 `_arg_value`
-- L861-874 `_write_manifest`
-- L877-882 `_failed_step_count`
-- L885-895 `_finish`
+- L62-81 `_ready`
+- L85-108 `_open_scene`
+- L111-113 `_frames`
+- L118-122 `_fresh_scratch_path`
+- L125-131 `_wait_for_consent`
+- L134-140 `_wait_for_player_action`
+- L143-156 `_run_smoke`
+- L159-164 `_record`
+- L167-169 `_fail`
+- L172-176 `_check`
+- L179-186 `_step_consent_gate`
+- L189-207 `_step_hover_stat`
+- L210-218 `_tooltip_overlay`
+- L222-237 `_step_settings_tooltip`
+- L240-241 `_tooltip_says`
+- L244-251 `_tooltip_title`
+- L254-262 `_tooltip_popup`
+- L265-295 `_step_settings_window`
+- L298-365 `_step_display_pages`
+- L368-377 `_step_hotkey`
+- L380-411 `_step_hotkeys_page`
+- L414-426 `_step_cancelled_card_drag`
+- L429-445 `_step_card_merge`
+- L448-452 `_card_ui`
+- L455-463 `_card_ui_for`
+- L466-474 `_mergeable_pair`
+- L477-488 `_run_dump`
+- L491-494 `_dump_rows`
+- L497-502 `_blocked_count`
+- L505-520 `_run_scenario`
+- L523-527 `_answer_consent`
+- L530-558 `_run_step`
+- L561-570 `_do_target`
+- L573-587 `_do_assert`
+- L590-603 `_do_drag`
+- L606-614 `_do_drag_by`
+- L617-626 `_do_scrub`
+- L629-641 `_do_tab`
+- L644-652 `_do_key`
+- L655-659 `_keycode`
+- L662-663 `_record_report`
+- L666-671 `_resolve`
+- L677-696 `_resolve_widget`
+- L699-702 `_keycap_for`
+- L705-708 `_quick_cast_for`
+- L711-716 `_popup_of`
+- L719-738 `_field_of`
+- L741-751 `_orb_for_text`
+- L754-759 `_orb_for`
+- L762-767 `_settings_widget`
+- L770-776 `_tabs_of`
+- L779-783 `_point_of`
+- L788-794 `_grab_point`
+- L797-802 `_vector_of`
+- L805-808 `_reachable`
+- L811-814 `_container_child`
+- L820-824 `_path_of`
+- L827-838 `_shot`
+- L841-842 `_scenario_path`
+- L846-849 `_script_path`
+- L852-857 `_arg_value`
+- L860-873 `_write_manifest`
+- L876-881 `_failed_step_count`
+- L884-894 `_finish`
 
 Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, DisplayRevertDialog, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, HudTooltipOverlay, InventoryBinding, MoxieOrbUI, PileViewerBinding, PlaytestActions, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit
 Used by: —

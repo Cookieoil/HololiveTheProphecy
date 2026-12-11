@@ -110,6 +110,6 @@ Private:
 - L665-671 `_on_request_completed`
 
 Uses: DataLoader, FeatureFlags, JsonlFileSink, TelemetryConsent
-Used by: GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd
+Used by: GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/ConsentGateBinding.gd
 Loads: —
 

@@ -9,17 +9,13 @@ extends Control
 ## answer means, and `Managers/GameManager.gd` is the thing that ends the run.
 ##
 ## Two views share one overlay: the action stack, and the "Are you sure?" card the Give Up row
-## raises. Everything a modal has to do lives here - a full-screen shade that stops the pointer
-## reaching the board behind it, focus on the first row, and a `back()` step for Escape - so a
-## caller never has to know which of the two is showing.
+## raises. Everything a modal does lives here - a shade that stops the pointer reaching the board
+## behind it, focus on the first row, and a `back()` step for Escape.
 ##
-## The chrome is the HUD's, not its own: the panel is the same flat square box the options
-## window, the pile viewer and the display-change confirmation draw (`DebugMenuPopup`'s
-## background and accent border, `CORNER_RADIUS` 0), and every row is a
-## `SettingsRowChrome.style_control()` control, so its hover and its focus ring are the ones a
-## player already met on the options pages. Give Up and the card's Yes are set apart by the
-## palette's own warning tone on their text rather than by a second button language - one
-## destructive row is not a reason for round red pills no other surface in the game wears.
+## The chrome is the HUD's: the same flat square box the options window and the pile viewer
+## draw, with every row a `SettingsRowChrome.style_control()` control, so its hover and focus
+## ring are the ones a player already met. Give Up and the card's Yes are set apart by the
+## palette's own warning tone on their text, not by a second button language.
 
 #region Signals
 ## Resume was pressed: the battle behind the menu carries on.
