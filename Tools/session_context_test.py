@@ -1220,6 +1220,48 @@ check("...with every per-task trail cleared, so no card describes the task that 
           ("session_intent.txt", "session_reads.txt", "session_findings.txt",
            "context_pressure.jsonl", "snapshot_state.txt")), "a trail survived")
 
+# ---------------------------------------------- a reset whose archive failed keeps the note
+# The rewrite is the destructive half: it replaces the only copy of the two sections the archiver was
+# meant to copy. So a copy that failed is a refusal, not a warning line above a deleted lesson - and
+# `-Force` is the caller saying it knows that copy is lost.
+lost = repo(
+    "reset-archive-failed",
+    "# Handoff\n"
+    "\n"
+    "## Dead ends (do not retry)\n"
+    "- a hook - the extension runs none\n"
+    "\n"
+    "## Decisions\n"
+    "- a tool, not a hook - the hook path is unproven here\n",
+)
+(lost / "Tools").mkdir(exist_ok=True)
+# The stub records the arguments it was handed, so the `--root` this mode passes is pinned by the
+# process that read it rather than by the default the archiver would have inferred anyway.
+(lost / "Tools" / "session_lessons.py").write_text(
+    "import pathlib\n"
+    "import sys\n"
+    "pathlib.Path(__file__).with_name('seen.txt').write_text(' '.join(sys.argv[1:]), encoding='utf-8')\n"
+    "sys.exit(1)\n",
+    encoding="utf-8",
+)
+code, out = run(lost, arguments=("-ResetSession",))
+check("a reset whose archive failed refuses instead of rewriting the note",
+      code == 1 and "HANDOFF.md is untouched" in out, tail(out))
+check("...naming the archiver's exit code rather than a generic failure",
+      "session_lessons.py exited 1" in out, tail(out))
+check("...with the lessons still in the note it refused to touch",
+      "a hook - the extension runs none" in (lost / "HANDOFF.md").read_text(encoding="utf-8"),
+      (lost / "HANDOFF.md").read_text(encoding="utf-8")[:300])
+seen = lost / "Tools" / "seen.txt"
+check("...and the archive was handed this checkout by name, not left to infer it",
+      seen.is_file() and "--root" in seen.read_text(encoding="utf-8")
+      and "reset-archive-failed" in seen.read_text(encoding="utf-8"),
+      seen.read_text(encoding="utf-8") if seen.is_file() else "the archiver recorded nothing")
+code, out = run(lost, arguments=("-ResetSession", "-Force"))
+note_forced = (lost / "HANDOFF.md").read_text(encoding="utf-8")
+check("-Force still resets when the caller knows the copy is lost",
+      code == 0 and note_forced.startswith("# Handoff") and "- a hook" not in note_forced, tail(out))
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

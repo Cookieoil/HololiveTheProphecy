@@ -28,10 +28,11 @@ tree and the last five commits.
 for the turn that is starting something new rather than resuming: it archives the note's **Dead ends**
 and **Decisions** first (so the rewrite cannot delete them), clears the per-task trails under
 `reports/` (intent, read and findings trails, the context-pressure log, the snapshot baseline) and
-rewrites `HANDOFF.md` as the seeded skeleton. It refuses while the note still owes a `- [ ]` box,
-because that rewrite would delete work; pass `-Force` once those boxes are stale, and keep a plan
-wider than one session in `PLAN.md`, which the reset never touches. Record the new goal with
-`-Intent` and the note is a working note again instead of a transcript of the last one.
+rewrites `HANDOFF.md` as the seeded skeleton. It refuses while the note still owes a `- [ ]` box or
+while the archive itself failed — either way that rewrite would delete work, so `-Force` is the
+caller saying it accepts the loss, and a plan wider than one session in `PLAN.md`, which the reset
+never touches. Record the new goal with `-Intent` and the note is a working note again instead of a
+transcript of the last one.
 
 ## Resume from the handoff (start of a session)
 

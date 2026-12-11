@@ -93,9 +93,10 @@
 # mode archives them into `reports/session_lessons.jsonl` first (the store `Tools/session_lessons.py`
 # ranks), clears the per-task trails under `reports/` (intent, read trail, findings, context pressure
 # and the snapshot baseline) and rewrites the note as the seeded skeleton. It refuses while the note
-# still owes an unchecked `- [ ]` box, because the rewrite would delete work; `-Force` is for the
-# session that has decided those boxes are stale, and a durable plan belongs in PLAN.md, which this
-# mode never touches. A fresh goal is then one `-Intent` away.
+# still owes an unchecked `- [ ]` box or the archive itself failed, because that rewrite would delete
+# the work or the record; `-Force` is for the session that has decided the boxes are stale, and a
+# durable plan belongs in PLAN.md, which this mode never touches. A fresh goal is then one `-Intent`
+# away.
 #
 # -Quiet drops the success line of a write mode, so Tools/preflight.ps1, Tools/quick_check.ps1
 # and Tools/run_test.ps1 can refresh the note as a side effect of a run without adding a line
@@ -875,14 +876,35 @@ if ($ResetSession) {
 
     $archiver = Join-Path $root 'Tools/session_lessons.py'
     $archived = 'not archived (Tools/session_lessons.py not found)'
+    # A missing archiver loses the copy exactly as a failing one does, so "not archived" is the
+    # default and only a clean exit turns it off.
+    $archiveFailed = $true
     if (Test-Path -LiteralPath $archiver) {
         try {
-            $result = @(& python $archiver '--archive' 2>&1)
+            # `--root` is passed rather than inferred: the archiver resolves the note and the store
+            # from the root it is given, and this script already knows which checkout that is.
+            $result = @(& python $archiver '--archive' '--root' $root 2>&1)
+            $archiveCode = $LASTEXITCODE
             if ($result.Count -gt 0) { $archived = ([string]$result[$result.Count - 1]).Trim() }
+            if ($null -eq $archiveCode -or $archiveCode -eq 0) {
+                $archiveFailed = $false
+            }
+            else {
+                $archived = 'not archived (session_lessons.py exited ' + $archiveCode + ')'
+            }
         }
         catch {
             $archived = 'not archived (' + $_.Exception.Message + ')'
         }
+    }
+
+    # The rewrite below is the destructive half of this mode: it replaces the only copy of the two
+    # sections the archive was supposed to copy, so a failed copy stops the reset instead of deleting
+    # the evidence. `-Force` is the caller saying the copy is known lost.
+    if ($archiveFailed -and -not $Force) {
+        Write-Output ('session_context.ps1: ' + $archived + ' - HANDOFF.md is untouched, because the rewrite would delete the lessons it missed')
+        Write-Output '  Fix Tools/session_lessons.py, or pass -Force to reset anyway.'
+        exit 1
     }
 
     # The trails describe the task that just ended, so they go with it. The pressure log is in the
