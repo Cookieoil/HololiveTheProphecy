@@ -17,6 +17,7 @@ this suite fails if the two ever disagree instead of quietly remembering an old 
 from __future__ import annotations
 
 import importlib.util
+import json
 import shutil
 import subprocess
 import sys
@@ -196,6 +197,54 @@ check("...catching an orphan workflow and orphan skill",
       "orphan workflow:" in out and "orphan_wf.md" in out and "orphan skill:" in out and "orphan_skill.md" in out, out)
 check("...and catching verbatim duplicated lines across .clinerules and AGENTS.md",
       "duplicated steering line" in out, out)
+
+
+# --------------------------------------------------------------- the registry against real use
+# A tool nobody calls still costs its schema on every request, so the audit that decides what earns
+# its place has to read what the server actually recorded - not what a reader remembers using.
+check("a tree with no MCP server advertises no tools to audit",
+      context_budget.tool_names(repo("audit-no-mcp", {".clinerules": "rules\n"})) == [], "")
+check("this checkout's registry names its tools from the server, not from a list kept here",
+      "repo_context" in context_budget.tool_names(TOOLS.parent),
+      str(context_budget.tool_names(TOOLS.parent)[:5]))
+
+check("an absent pressure log is 'nothing measured', not 'nothing called'",
+      context_budget.tool_usage(repo("audit-no-log", {".clinerules": "rules\n"})) is None, "")
+
+logged = repo("audit-log", {".clinerules": "rules\n"})
+(logged / "reports").mkdir(parents=True, exist_ok=True)
+rows_written = [
+    {"at": 1, "tool": "repo_context", "chars": 1_000},
+    {"at": 2, "tool": "repo_context", "chars": 500},
+    {"at": 3, "tool": "compact", "chars": 0},
+    {"at": 4, "tool": "repo_search", "chars": 200},
+]
+(logged / "reports" / "context_pressure.jsonl").write_text(
+    "\n".join(json.dumps(row) for row in rows_written) + "\nnot json\n", encoding="utf-8"
+)
+usage = context_budget.tool_usage(logged)
+check("a tool's calls and characters are summed from the server's own rows",
+      usage is not None and usage.get("repo_context") == (2, 1_500), str(usage))
+check("...a compaction marker is a session boundary, not a tool nobody called",
+      usage is not None and context_budget.COMPACT_MARKER not in usage, str(usage))
+check("...and a malformed line is skipped rather than counted as a tool",
+      usage is not None and set(usage) == {"repo_context", "repo_search"}, str(usage))
+
+code, out = run(logged, "--tools")
+check("--tools is informational: a checkout with no server still exits 0",
+      code == 0 and "no MCP server" in out, out)
+(logged / "Tools").mkdir(parents=True, exist_ok=True)
+(logged / "Tools" / "repo_mcp.py").write_text(
+    'def tool_list():\n    return [{"name": "repo_context"}, {"name": "repo_never"}]', encoding="utf-8"
+)
+code, out = run(logged, "--tools")
+check("--tools counts the called tools and names the ones that only cost their schema",
+      code == 0 and "called 1 of 2" in out and "repo_never" in out and "never called in this log:" in out,
+      out)
+check("...exits 0 even with an unused tool, because retirement is a cadence and not a gate",
+      code == 0, out)
+check("--tools never changes the overrun verdict a report already made",
+      run(fat, "--tools")[0] == run(fat)[0], run(fat, "--tools")[1])
 
 
 # --------------------------------------------------------------------- summary

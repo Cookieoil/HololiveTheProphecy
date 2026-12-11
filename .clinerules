@@ -60,7 +60,8 @@ with `rg -n '^name\t' Docs/symbols.tsv` and read only the line range it gives. F
 index cannot name (a prompt, a JSON key, a TODO) use `python Tools/search_bounded.py <pattern>`:
 it caps the hits at a screen and counts what it hid, where a bare recursive `rg` answers a
 one-line question with a tree-sized result. Never open
-`addons/` or `Trash/` unless the task is about them.
+`addons/` or `Trash/` unless the task is about them. A fact only the pre-compaction transcript
+held is `python Tools/transcript_search.py "<pattern>"`, not a re-exploration.
 
 ## Shell (Windows / PowerShell 7)
 Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShell wait and
@@ -76,8 +77,8 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
 - Inner loop while editing: `pwsh -File Tools/devloop.ps1` is the deterministic edit blueprint
   (`quick_check.ps1 -Changed` + affected `GDTest/` suites + task recitation, 2-strike breaker);
   `-Ready` before committing. `quick_check.ps1` alone is the one-edit check (anti-slop + doc links;
-  `-Files <paths>` scopes it, `-Fix` runs ruff `--fix` first, `-Compile` adds the engine, `-Index`
-  the generated index).
+  `-Files <paths>` scopes it, `-AutoFix` applies ruff `--fix` and the `Tools/` exec bit first,
+  `-Compile` adds the engine (scoped to `-Files`), `-Index` the generated index).
   `pwsh -File Tools/preflight.ps1 -Fast -Summary` is the wider inner loop (compile + anti-slop
   + navigation + doc links, one line per gate); tests with `run_test.ps1 -Suite <name>` or
   `-Changed` (the suites the diff reaches, picked by `Tools/affected_tests.py`), `-Digest` to
@@ -89,26 +90,12 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
   each change landed in) when a `git diff` would be a screenful.
 
 ## Workflows
-When a task has real design branches, a hard bug, or a test-first build, use a skill from
-`.agents/skills/` (research, grill-with-docs, tdd, diagnose, code-review, verify,
-improve-architecture, retro, handoff) rather than improvising; each is also a native Cline skill
-under `.cline/skills/` (frontmatter only), so a matching prompt fires it unprompted, and the
-repeatable ones are slash commands under `.cline/workflows/` (`/research`, `/gates`, `/checkpoint`,
-`/compress`, `/verify`, `/review`, `/diagnose`, `/spec`, `/ship`, `/gc`). A task big enough to need
-understanding before code starts with `/research`: it writes a `path:line`-anchored `PLAN.md` brief
-and compacts at the phase boundary, so implementation runs in a short window instead of one the
-searches already filled. A long
-session starts and ends with `handoff`, so the next one resumes from the gitignored
-`HANDOFF.md` at the repo root instead of re-deriving; `/checkpoint` writes the same note
-mid-session, before a compaction can reconstruct it from a lossy log. Touching a player-facing
-screen starts at
-`.agents/feature-map.md`: it turns the player's words into the owning script, the playtest
-targets and the proof that already exists, and `.agents/skills/verify.md` turns that into a run.
-
-### Surviving a compaction
-An auto-summary keeps the narrative and drops the evidence, so three things must come back after
-one: the exact failing command with its error, the `file:line` a half-finished edit sits at, and
-every dead end with the reason it failed. Raw tool output and files opened but never touched may
-go. `/checkpoint` writes those lines to `HANDOFF.md`; `/compress` writes the same note and then runs
-`/smol`, so the summary stands on recorded facts instead of a lossy log. The template is
-`.agents/skills/handoff.md`.
+A task with real design branches, a hard bug, or a test-first build uses a skill from
+`.agents/skills/` (`research`, `grill-with-docs`, `tdd`, `diagnose`, `code-review`, `verify`,
+`improve-architecture`, `retro`, `handoff`) rather than improvising, and the repeatable ones are
+slash commands under `.cline/workflows/` — `.agents/README.md` says which branch fires which. A task
+that needs understanding before code starts with `/research`: it writes a `path:line`-anchored
+`PLAN.md` and compacts at that boundary, so implementation runs in a short window. A long session
+checkpoints (`/checkpoint`, `/compress`) into the gitignored `HANDOFF.md`, because a compaction keeps
+the narrative and drops the evidence. Touching a player-facing screen starts at
+`.agents/feature-map.md`.

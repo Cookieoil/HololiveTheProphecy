@@ -19,6 +19,13 @@ is the one moment nothing is left to check against. Four of them compare to fact
 `reports/last_gate_summary.txt`, `git status` and `HANDOFF.md`; the intent probe is structural on
 purpose, because the goal lives in the transcript and only its presence can be judged, so the
 comparison is mechanical and belongs in a tool.
+Two of those probes compare against what the prompt *handed over* rather than against everything
+that exists: `-SmolPrompt` writes the paths and bullets it printed to `reports/smol_keep.txt`, and
+`artifact`/`preservation` read that record first. Demanding every changed path and every bullet in a
+note that outgrew a screen is a REDO over evidence no summarizer ever saw - the failure `--stats`
+reported as 100% on both probes. The record is written by the one tool that knows the answer, so
+the checker and the keep-list cannot drift; when it is absent (a summary from an older flow, or a
+hand-written one) both probes fall back to `git status` and the note.
 The artifact probe is the one that matters most: a summary that keeps only the prose half of a
 change reads as complete, and the next session re-derives the half it lost. So a changed path
 counts as named only when its full repository path appears, or its bare file name appears and no
@@ -79,6 +86,11 @@ HISTORY = pathlib.Path("reports") / "summary_history.jsonl"
 # How many recent runs `--stats` shows beside the rates: enough to see a streak, not a transcript.
 RECENT = 5
 HANDOFF = pathlib.Path("HANDOFF.md")
+# The record `Tools/session_context.ps1 -SmolPrompt` leaves of what it handed the summarizer: one
+# `path` or `bullet` row per line, tab separated. The two probes below read it so they demand the
+# evidence the summary was *given*; re-deriving that demand from the note and `git status` asks for
+# lines no summarizer ever saw, which is a REDO the reader cannot repair by pasting anything.
+KEEP = pathlib.Path("reports") / "smol_keep.txt"
 HEADING = re.compile(r"^(?P<hashes>#{1,6})\s*(?P<text>.+)$")
 NEXT_STEP = re.compile(r"^next(?:\s+(?:step|action)s?)?\b", re.IGNORECASE)
 # The section that frames every other one: what the session was started to reach. Factory's
@@ -287,6 +299,23 @@ def read_changed(root: pathlib.Path) -> list[str] | None:
     ]
 
 
+def parse_bullet(section: str, line: str) -> dict[str, str] | None:
+    """One `- text` line as a `{"section", "key"}` entry, or None when it is not evidence.
+
+    The note and the keep record hold the same bullet in different wrappers, so the rule for what
+    counts is written once here: an unfilled template line (`- <choice> - <why>`) is a question the
+    note still owes an answer to, not evidence a summary has to carry, and the key is the part
+    before the separator.
+    """
+    bullet = BULLET.match(line)
+    if bullet is None:
+        return None
+    text = bullet.group("text").strip()
+    if "<" in text:
+        return None
+    return {"section": section, "key": text.split(" - ")[0].strip()}
+
+
 def read_handoff_sections(root: pathlib.Path) -> list[dict[str, str]]:
     """Every filled bullet under the note's **Decisions** and **Dead ends**, with its section."""
     path = root / HANDOFF
@@ -302,16 +331,53 @@ def read_handoff_sections(root: pathlib.Path) -> list[dict[str, str]]:
             continue
         if not section:
             continue
-        bullet = BULLET.match(line)
-        if bullet is None:
-            continue
-        text = bullet.group("text").strip()
-        # An unfilled template line (`- <choice you made> - <why>`) is a question the note still
-        # owes an answer to, not evidence a summary has to carry.
-        if "<" in text:
-            continue
-        entries.append({"section": section, "key": text.split(" - ")[0].strip()})
+        entry = parse_bullet(section, line)
+        if entry is not None:
+            entries.append(entry)
     return entries
+
+
+def read_keep_file(root: pathlib.Path) -> tuple[list[str], list[dict[str, str]]] | None:
+    """The paths and bullets `-SmolPrompt` handed out, or None when no record exists.
+
+    Rows are `path<TAB><repo path>` and `bullet<TAB><section><TAB>- <the note's own bullet line>`,
+    so the section/key split stays the one `read_handoff_sections` applies - one rule, two sources.
+
+    Three states, and the difference between the last two is the whole point: **no file** (or one
+    with nothing in it) is honestly "no record", and both probes fall back to `git status` and the
+    note, which is what a summary from an older flow still gets. A file *with* a header is a record
+    that handed over nothing - a clean tree with no decisions yet - and it must read as `([], [])`,
+    never as absent, or the fallback demands the `Docs/` and `HANDOFF.md` paths the prompt
+    deliberately left out.
+    """
+    path = root / KEEP
+    if not path.is_file():
+        return None
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    # A blank file is indistinguishable from one that was never written, so it is no record. Any
+    # content at all - even the header alone - is this prompt saying what it printed.
+    if not any(line.strip() for line in lines):
+        return None
+    paths: list[str] = []
+    bullets: list[dict[str, str]] = []
+    for line in lines:
+        # One split only: a bullet is free text and may itself contain a tab.
+        fields = line.split("\t", 2)
+        if len(fields) >= 2 and fields[0] == "path" and fields[1].strip():
+            paths.append(fields[1].strip().replace("\\", "/"))
+            continue
+        if len(fields) < 3 or fields[0] != "bullet":
+            continue
+        section = fields[1].strip()
+        if section not in PRESERVED:
+            continue
+        entry = parse_bullet(section, fields[2])
+        if entry is not None:
+            bullets.append(entry)
+    return (paths, bullets)
 
 
 def windows(text: str) -> list[str]:
@@ -393,18 +459,34 @@ def names_token(text: str, token: str) -> bool:
     return re.search(pattern, text) is not None
 
 
-def probe_artifact(changed: list[str], summary: str) -> tuple[bool, str, list[str]]:
-    """Every changed path is named - by full path, or by a file name no other change shares."""
-    if not changed:
-        return (True, "the working tree is clean, nothing to keep", [])
-    names = [pathlib.PurePosixPath(path).name for path in changed]
+def probe_artifact(
+    changed: list[str], summary: str, handed: list[str] | None = None
+) -> tuple[bool, str, list[str]]:
+    """Every changed path is named - by full path, or by a file name no other change shares.
+
+    `handed` is the record `-SmolPrompt` left of the paths it actually printed. A change wider than
+    one summary can hold is truncated there, and demanding the rest turns a correct summary into a
+    permanent REDO over files it was never shown, so the prompt's own list wins when it exists.
+    """
+    required = changed if handed is None else handed
+    if not required:
+        # The two reasons for an empty list are different news, so they read differently: a clean
+        # tree has nothing to keep, while a record that named no path is the prompt saying the
+        # summary was shown no file - which is passed, not excused.
+        detail = (
+            "the working tree is clean, nothing to keep"
+            if handed is None
+            else "the prompt handed over no paths, nothing to keep"
+        )
+        return (True, detail, [])
+    names = [pathlib.PurePosixPath(path).name for path in required]
     text = summary.replace("\\", "/")
     missing = [
         path
-        for path, name in zip(changed, names)
+        for path, name in zip(required, names)
         if not names_token(text, path) and not (names.count(name) == 1 and names_token(text, name))
     ]
-    detail = f"{len(changed) - len(missing)}/{len(changed)} changed path(s) named"
+    detail = f"{len(required) - len(missing)}/{len(required)} changed path(s) named"
     if missing:
         # A wide change must not bury the verdict under a list: the count carries the size and
         # the first few carry the shape, which is what the redo needs to start from.
@@ -415,11 +497,24 @@ def probe_artifact(changed: list[str], summary: str) -> tuple[bool, str, list[st
     return (not missing, detail, listed)
 
 
-def probe_preservation(root: pathlib.Path, summary: str) -> tuple[bool, str, list[str]]:
-    """Every recorded decision and dead end survives - by any three-word window of its choice."""
-    recorded = read_handoff_sections(root)
+def probe_preservation(
+    root: pathlib.Path, summary: str, handed: list[dict[str, str]] | None = None
+) -> tuple[bool, str, list[str]]:
+    """Every recorded decision and dead end survives - by any three-word window of its choice.
+
+    `handed` is the record `-SmolPrompt` left of the bullets it printed, and it wins when it exists:
+    a note that outgrew a screen carries a finished task's lessons, the prompt hands over the newest
+    ones, and the older ones stay on disk for the next turn to read. Probing the whole note instead
+    demands that a summary reproduce lines it was never asked to keep, which no re-run can repair.
+    """
+    recorded = read_handoff_sections(root) if handed is None else handed
     if not recorded:
-        return (True, "HANDOFF.md records no decisions or dead ends to carry", [])
+        detail = (
+            "HANDOFF.md records no decisions or dead ends to carry"
+            if handed is None
+            else "the prompt handed over no decisions or dead ends to carry"
+        )
+        return (True, detail, [])
     text = " " + " ".join(WORD.findall(summary.lower())) + " "
     missing = [
         entry
@@ -706,12 +801,15 @@ def main(argv: list[str]) -> int:
         return 2
 
     text = flat(summary)
+    # One record, two probes: the prompt's own list of what it handed the summarizer. Absent means
+    # an older flow or a hand-written summary, and both probes then fall back to the tree and the note.
+    handed_paths, handed_bullets = read_keep_file(root) or (None, None)
     results = {
         "intent": probe_intent(summary),
         "recall": probe_recall(read_gates(root), text, logs=latest_failure_logs(root)),
-        "artifact": probe_artifact(changed, text),
+        "artifact": probe_artifact(changed, text, handed_paths),
         "continuation": probe_continuation(summary),
-        "preservation": probe_preservation(root, summary),
+        "preservation": probe_preservation(root, summary, handed_bullets),
     }
     verdicts = [
         {

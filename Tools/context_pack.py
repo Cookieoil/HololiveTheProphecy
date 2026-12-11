@@ -18,6 +18,12 @@ The budget is the point. `--limit` caps caller lines and public members (default
 remainder is a count rather than a dump, so a hot symbol costs a screen and not a file. `--json`
 is the same answer for a caller that wants to index it.
 
+The `zone:` line is the third thing a reader needs before opening a file, and the one the review
+only states afterwards: `trunk` means read it line by line (a shared seam, or a fan-in the map
+measures), `leaf` means skim it once the gates are green. The same rules decide both, so
+`Tools/DiffReviewParser.gd` owns them and this file mirrors them with a test that fails if the two
+drift.
+
 Exit codes: 0 a block was printed, 1 the argument names nothing in the tree, 2 the argument is
 not a symbol name.
 """
@@ -43,6 +49,22 @@ PAGE_SUMMARY = re.compile(r"^> (?P<text>.+)$")
 PAGE_BULLET = re.compile(r"^- L(?P<start>\d+)(?:-(?P<end>\d+))? `(?P<name>[^`]+)`(?P<rest>.*)$")
 MAX_DOC = 200
 SKIPPED_PARTS = frozenset({".git", ".godot", ".venv", "node_modules"})
+# The review tier, mirrored from `Tools/DiffReviewParser.gd` so one change reads the same before the
+# edit as it does in the second pass. It is a deliberate duplicate, and `context_pack_test.py` parses
+# the GDScript constants back out, so a rule that moves in one file and not the other is a red test
+# rather than a tier that quietly disagrees with the review.
+TRUNK_PREFIXES = ("Core/", "Managers/", ".github/workflows/")
+TRUNK_FILES = (
+    "project.godot",
+    "Data/json/config.json",
+    "Managers/EventBus.gd",
+    "Skills/EffectBlock.gd",
+    "Scenes/BattleScene/BattleScene.gd",
+    "Scenes/BattleScene/BattleScene.tscn",
+)
+TRUNK_FAN_IN = 5
+TIER_TRUNK = "trunk"
+TIER_LEAF = "leaf"
 
 
 def load_tool(name: str) -> ModuleType:
@@ -200,6 +222,49 @@ def suites_for(root: pathlib.Path, paths: list[str]) -> list[str] | str:
     return "ALL" if run_all else sorted(wanted)
 
 
+def map_fan_in(page: dict[str, object]) -> int:
+    """How many files the generated map says depend on this script - the measured blast radius."""
+    used_by = page.get("used_by")
+    return len(used_by) if isinstance(used_by, list) else 0
+
+
+def read_zone(path: str, used_by: int) -> tuple[str, str]:
+    """`(tier, why)` for one path: how hard the reader has to look, decided *before* the edit.
+
+    The second-pass review states the same tier from the same map, but that is after the diff is
+    written - and a reader deciding whether to open a file is exactly who pays for not knowing it is
+    trunk. The rules run in the order the review runs them: a single-instance seam, then a trunk
+    folder, then the fan-in the map measures. The last one is the check a folder guess cannot make -
+    a leaf-looking scene with thirteen dependents is trunk by the codebase's own dependency graph.
+    """
+    if path in TRUNK_FILES:
+        return TIER_TRUNK, "a single-instance seam wherever it sits - read it line by line"
+    for prefix in TRUNK_PREFIXES:
+        if path.startswith(prefix):
+            return TIER_TRUNK, f"under {prefix} - read it line by line against its `Used by`"
+    if used_by >= TRUNK_FAN_IN:
+        return TIER_TRUNK, f"fan-in {used_by} in the map - read it line by line"
+    return TIER_LEAF, f"fan-in {used_by} - skim once the gates are green and its suites pass"
+
+
+def strictest_zone(root: pathlib.Path, primary: str, primary_fan_in: int, others: list[str]) -> tuple[str, str]:
+    """`(tier, why)` for a name declared more than once: trunk if *any* declaration is trunk.
+
+    The suites already escalate over every declaration, because the blast radius is the number this
+    block exists to get right; the tier has to escalate with them, or a symbol whose second
+    declaration sits in `Core/` would read as safe to skim. `primary_fan_in` is the page the caller
+    already read, so the declaration `path` and `fan_in` report costs no second read.
+    """
+    tier, why = read_zone(primary, primary_fan_in)
+    if tier == TIER_TRUNK:
+        return tier, why
+    for path in others:
+        other_tier, other_why = read_zone(path, map_fan_in(read_page(root, path)))
+        if other_tier == TIER_TRUNK:
+            return other_tier, f"also declared in {path} - {other_why}"
+    return tier, why
+
+
 def pack_symbol(root: pathlib.Path, name: str, limit: int) -> dict[str, object]:
     """The block for one symbol: its declaration, its docstring, its callers and its suites."""
     rows = read_index(root).get(name, [])
@@ -211,8 +276,13 @@ def pack_symbol(root: pathlib.Path, name: str, limit: int) -> dict[str, object]:
     callers, caller_files = find_refs.collect(root, name)
     # A name declared more than once (a shared `_init`, a method every subclass overrides) has its
     # suites taken over every declaration: scoping them to the first one would under-report the
-    # blast radius, which is the single number this block exists to get right.
+    # blast radius, which is the single number this block exists to get right. The tier escalates with
+    # them (`strictest_zone`), for the same reason; `fan_in` stays the page `path` names, and
+    # `zone_why` says when another declaration is what promoted it to trunk.
     declaring = sorted({entry["path"] for entry in rows})
+    tier, why = strictest_zone(
+        root, row["path"], map_fan_in(page), [path for path in declaring if path != row["path"]],
+    )
     return {
         "query": name,
         "kind": row["kind"],
@@ -221,6 +291,9 @@ def pack_symbol(root: pathlib.Path, name: str, limit: int) -> dict[str, object]:
         "shape": str(page.get("shape", "")),
         "page": str(page.get("page", "")),
         "doc": clip(symbol_doc(page, name)),
+        "zone": tier,
+        "zone_why": why,
+        "fan_in": map_fan_in(page),
         "also": [f"{r['path']}:{r['start']}-{r['end']}" for r in rows[1:]],
         "callers": callers,
         "caller_files": caller_files,
@@ -234,12 +307,16 @@ def pack_path(root: pathlib.Path, relative: str, limit: int) -> dict[str, object
     page = read_page(root, relative)
     api = page.get("api")
     members = api if isinstance(api, list) else []
+    tier, why = read_zone(relative, map_fan_in(page))
     return {
         "query": relative,
         "path": relative,
         "shape": str(page.get("shape", "")),
         "page": str(page.get("page", "")),
         "summary": clip(str(page.get("summary", ""))),
+        "zone": tier,
+        "zone_why": why,
+        "fan_in": map_fan_in(page),
         "api": [
             {
                 "name": str(entry["name"]),
@@ -272,6 +349,7 @@ def render_symbol(pack: dict[str, object]) -> list[str]:
         f"{pack['query']}  {pack['kind']}  {pack['path']}:{pack['range']}",
         f"  page:  {pack['page'] or '-'}  {('(' + str(pack['shape']) + ')') if pack['shape'] else ''}".rstrip(),
         f"  doc:   {pack['doc'] or '-'}",
+        f"  zone:  {pack.get('zone', TIER_LEAF)}  {pack.get('zone_why', '')}".rstrip(),
     ]
     also = pack.get("also")
     if isinstance(also, list) and also:
@@ -298,6 +376,7 @@ def render_path(pack: dict[str, object]) -> list[str]:
         f"{pack['path']}  {pack['shape']}".rstrip(),
         f"  page:    {pack['page'] or '-'}",
         f"  summary: {pack['summary'] or '-'}",
+        f"  zone:    {pack.get('zone', TIER_LEAF)}  {pack.get('zone_why', '')}".rstrip(),
     ]
     api = pack.get("api")
     entries = api if isinstance(api, list) else []

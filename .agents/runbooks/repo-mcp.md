@@ -72,8 +72,8 @@ so it asks.
 | `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
 | `repo_diff_summary` | the change as files, counts and the declarations each touched | `Tools/diff_summary.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
-| `repo_verify_edits` | one verdict for the edit: scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
-| `repo_session` | resume card · post-`/smol` re-anchor card · compaction keep-list · the `/smol` prompt · snapshot · the session's one-line intent · append a fact or a read finding (start the next task from a clean note with `Tools/session_context.ps1 -ResetSession`, which is a CLI mode and not a tool call) | `Tools/session_context.ps1` |
+| `repo_verify_edits` | one verdict for the edit: autofix first, then scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed -AutoFix` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
+| `repo_session` | resume card · post-`/smol` re-anchor card · compaction keep-list · the `/smol` prompt · `compress_prep`, the snapshot and that prompt in one call · snapshot · the session's one-line intent · append a fact or a read finding (start the next task from a clean note with `Tools/session_context.ps1 -ResetSession`, which is a CLI mode and not a tool call) | `Tools/session_context.ps1` |
 | `repo_session_lessons` | which dead ends and decisions keep coming back, and how often | `Tools/session_lessons.py` |
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |
 | `repo_verify_summary` | are the five compaction probes kept by this summary | `Tools/verify_summary.py` |
@@ -125,7 +125,18 @@ Three things exist for the caller being a model rather than a human at a termina
 - **A `next:` line on every error result**, naming the recovery instead of leaving the caller to
   re-derive it from an exit code: `repo_read_symbol` says to pass `path` when a name is declared
   twice, `repo_gate_ledger` says to run the sweep, `repo_verify_summary` says a REDO means re-running
-  `/smol` with the keep-list.
+  `/smol` with the keep-list. The success path carries one too where the next step is fixed:
+  a KEPT summary ends with `next: repo_session {"mode":"reanchor"}`, because a summary that passed is
+  a session that resumes and the card that resumes it is one call away.
+- **`repo_session` `mode: "compress_prep"`**, the snapshot and the `-SmolPrompt` keep-list in one
+  call. They are one question - "compress now" - so two calls spend a round trip on nothing a reader
+  decides between; the snapshot runs first and unquiet, because the anchor landing in `HANDOFF.md`
+  before the prompt is printed is the safety property, not an ordering convenience. A snapshot that
+  fails ends the call and withholds the keep-list: a prompt to compact over a note that never landed
+  spends the one thing `/smol` cannot give back. A failing keep-list is the smaller failure and is
+  answered as its own - the anchor is reported because it is already on disk, the prompt header and
+  the `/smol` invitation stay out, and the recovery is `mode=smol_prompt` rather than a second
+  snapshot.
 - **`reports/session_reads.txt`**, one line per declaration `repo_context` or `repo_read_symbol` has
   opened, newest last and capped. It is the half of Factory's artifact trail a compaction drops - the
   files that were *read* rather than changed - and `Tools/session_context.ps1` inlines it into
@@ -148,6 +159,13 @@ Three things exist for the caller being a model rather than a human at a termina
 `repo_session` `mode: "intent"` is the other half: one recorded line in
 `reports/session_intent.txt` naming what the session is for, stated by every later resume card and
 keep-list so a summary cannot keep every path and forget the goal.
+
+`reports/smol_keep.txt` is the third: `-SmolPrompt` writes the paths and the decision/dead-end
+bullets it handed over, and `Tools/verify_summary.py`'s artifact and preservation probes read that
+record instead of re-deriving a demand from `git status` and the note. A summary can only be judged
+on evidence it was shown, so the one tool that knows what it printed is the one that records it -
+otherwise a wide change or a note past one screen fails the check forever, which is what `--stats`
+reported on both probes before the record existed.
 
 ## The cap is part of the contract
 

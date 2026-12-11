@@ -17,6 +17,7 @@ exits 0: a skip on a machine that cannot run the script is honest, and silence i
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -89,8 +90,15 @@ def repo(name: str, handoff: str = "") -> Path:
     return root
 
 
-def run(root: Path, ceiling: str = "", arguments: tuple[str, ...] = ()) -> tuple[int, str]:
+def run(
+    root: Path,
+    ceiling: str = "",
+    arguments: tuple[str, ...] = (),
+    extra_env: dict[str, str] | None = None,
+) -> tuple[int, str]:
     environment = dict(os.environ)
+    if extra_env:
+        environment.update(extra_env)
     if ceiling:
         # Left to itself git walks up out of the scratch directory and can find a
         # repository above it - a dotfiles repo in the user's home, say - which would turn
@@ -887,7 +895,57 @@ check("a read mode beside a write mode is refused rather than doing one of them"
 check("...before the note is touched, so a refused call leaves no half-written section",
       (smol / "HANDOFF.md").read_text(encoding="utf-8") == note_before, note_before)
 
-# ---------------------------------- the delta since the last snapshot (anchored iteration)
+# ------------------------- the keep record `Tools/verify_summary.py` probes against
+# The prompt says what the summary must name, and that checker probes the *record* of it rather than
+# re-deriving a demand from the note. Without this seam it asked for every changed path and every
+# bullet in a note that had outgrown a screen - evidence no summarizer was ever shown - which is the
+# 100% failure `verify_summary.py --stats` reported on the artifact and preservation probes. Two
+# things are pinned: the file names the paths and bullets the prompt printed, and a section longer
+# than the prompt can carry hands over its newest bullets with a count of the ones it left behind.
+dead_ends = "".join(f"- approach {index} fails - reason {index}\n" for index in range(12))
+kept = repo("smol-keep", "# Handoff\n\n## Dead ends (do not retry)\n" + dead_ends)
+(kept / "reports").mkdir(parents=True)
+(kept / "Tools").mkdir()
+for name in ("a.py", "b.py"):
+    (kept / "Tools" / name).write_text("print(1)\n", encoding="utf-8")
+
+code, out = run(kept, arguments=("-SmolPrompt",))
+keep_file = kept / "reports" / "smol_keep.txt"
+check("the smol prompt records the evidence it handed over, for the checker to probe",
+      code == 0 and keep_file.is_file(), tail(out))
+recorded_keep = keep_file.read_text(encoding="utf-8").splitlines() if keep_file.is_file() else []
+check("...one row per changed path it printed",
+      "path\tTools/a.py" in recorded_keep and "path\tTools/b.py" in recorded_keep, str(recorded_keep))
+check("...and one row per decision/dead-end bullet it printed",
+      any(row.startswith("bullet\tDead ends\t- approach 11 fails - reason 11") for row in recorded_keep),
+      str(recorded_keep))
+check("...the newest bullets only, because those are the ones this task can still retry",
+      "- approach 11 fails - reason 11" in out and "- approach 0 fails - reason 0" not in out, tail(out, 1600))
+check("...and a count of the ones left in the note, so nothing reads as silently dropped",
+      "Dead ends (8); newest 8 of 12, 4 older left in HANDOFF.md" in out, tail(out, 1600))
+check("...never the dropped ones, so the record cannot ask for evidence it never supplied",
+      not any("approach 0 fails" in row for row in recorded_keep), str(recorded_keep))
+
+# The cap counts bullets, not lines, and the cut lands on a bullet boundary. A bullet that wraps
+# onto continuation lines is ordinary in a note whose bullets explain *why*; slicing by line hands
+# back the tail of a bullet whose first line was cut away, which is a fragment no summary can carry
+# and a count that contradicts the section beside it. The wrapped bullet sits at the boundary here
+# (the fourth of twelve), so a line-based cut would keep its continuation and drop its `-` line.
+wrapped_ends = "".join(
+    f"- wrapped {index} fails - reason {index}\n"
+    + ("  the reason runs on\n  and on again\n  a third line\n" if index == 4 else "")
+    for index in range(12)
+)
+wrapped = repo("smol-wrapped", "# Handoff\n\n## Dead ends (do not retry)\n" + wrapped_ends)
+code, out = run(wrapped, arguments=("-SmolPrompt",))
+check("a wrapped bullet is carried whole, so the summary is never handed half of one",
+      code == 0 and "- wrapped 4 fails - reason 4" in out and "  a third line" in out, tail(out, 2000))
+check("...and the cap counts bullets, so the count line matches the bullets beneath it",
+      "Dead ends (8); newest 8 of 12, 4 older left in HANDOFF.md" in out, tail(out, 2000))
+check("...with the older bullets left in the note rather than sliced away",
+      "- wrapped 3 fails - reason 3" not in out, tail(out, 2000))
+
+
 # A second (or third) compaction in one long session must not re-summarise work the previous
 # summary already anchored - that is where an anchored summary drifts. `-Snapshot` records a
 # baseline and the prompt/anchor print only what moved since. Four directions are pinned: nothing
@@ -1126,6 +1184,44 @@ check("the re-anchor card records the compaction the pressure line restarts from
       code == 0 and pressure_log.is_file() and '"compact"' in pressure_log.read_text(encoding="utf-8"),
       pressure_log.read_text(encoding="utf-8") if pressure_log.is_file() else "no pressure log")
 
+# ------------------------------- the pre-compaction transcript (where a fact the summary dropped lives)
+# `/smol` replaces the transcript with a summary, so a fact the keep-list never named survives only if
+# the card says where the history is. Two failures would make the line worse than silence: naming a
+# path that does not exist, and staying silent where the client *does* persist one. `CLINE_TASK_DIR` is
+# the tool's own override - a history directory holding one directory per task, which is what a client
+# writes - so the case needs no editor and no real task behind it.
+PYTHON = shutil.which("python") or shutil.which("python3") or shutil.which("py")
+transcript_hint = repo("transcript-hint", "# Handoff\n\n## Checklist\n- [ ] one\n")
+client_history = WORK / "client-history"
+task_dir = client_history / "task-abc123"
+task_dir.mkdir(parents=True)
+# The checkout is named the way the reader resolves it (`Path.resolve`), because that is the string the
+# checkout gate compares against - a fixture written with an unresolved temp path would pass a rule the
+# real client cannot satisfy, or fail one it can.
+(task_dir / "api_conversation_history.json").write_text(
+    json.dumps([{"role": "user", "content": f"work in {transcript_hint.resolve().as_posix()}"}]),
+    encoding="utf-8",
+)
+if PYTHON:
+    code, out = run(transcript_hint, arguments=("-SmolPrompt",),
+                    extra_env={"CLINE_TASK_DIR": str(client_history)})
+    check("the /smol prompt names the transcript a dropped fact can be grepped out of",
+          "Pre-compaction transcript" in out and "api_conversation_history.json" in out, tail(out))
+    code, out = run(transcript_hint, arguments=("-Reanchor",),
+                    extra_env={"CLINE_TASK_DIR": str(client_history)})
+    check("...and the re-anchor card says how to recover it instead of re-exploring",
+          code == 0 and "transcript_search.py" in out and "api_conversation_history.json" in out,
+          tail(out))
+    empty_history = WORK / "client-history-empty"
+    (empty_history / "task-empty").mkdir(parents=True)
+    (empty_history / "task-empty" / "settings.json").write_text("{}", encoding="utf-8")
+    code, out = run(transcript_hint, arguments=("-SmolPrompt",),
+                    extra_env={"CLINE_TASK_DIR": str(empty_history)})
+    check("...and a client that persists no history gets no line, not a path to nothing",
+          code == 0 and "Pre-compaction transcript" not in out, tail(out))
+else:
+    print("NOTE: no python on PATH, so the pre-compaction transcript cases were not run.")
+
 # ------------------------------------- the summary is handed the evidence, not a head of it
 # Two probes of `Tools/verify_summary.py` failed on every recorded run of this checkout - artifact (a
 # summary that named only some of the changed files) and preservation (a decision the summary
@@ -1191,7 +1287,7 @@ reset = repo(
 shutil.copy(Path(__file__).with_name("session_lessons.py"), reset / "Tools" / "session_lessons.py")
 (reset / "reports").mkdir(exist_ok=True)
 for trail in ("session_intent.txt", "session_reads.txt", "session_findings.txt",
-              "context_pressure.jsonl", "snapshot_state.txt"):
+              "context_pressure.jsonl", "snapshot_state.txt", "smol_keep.txt"):
     (reset / "reports" / trail).write_text("stale\n", encoding="utf-8")
 code, out = run(reset, arguments=("-ResetSession",))
 check("a reset refuses while the note still owes an unchecked box",
@@ -1218,7 +1314,7 @@ check("...and the note is the seed again, so the next task starts clean",
 check("...with every per-task trail cleared, so no card describes the task that ended",
       all(not (reset / "reports" / trail).exists() for trail in
           ("session_intent.txt", "session_reads.txt", "session_findings.txt",
-           "context_pressure.jsonl", "snapshot_state.txt")), "a trail survived")
+           "context_pressure.jsonl", "snapshot_state.txt", "smol_keep.txt")), "a trail survived")
 
 # ---------------------------------------------- a reset whose archive failed keeps the note
 # The rewrite is the destructive half: it replaces the only copy of the two sections the archiver was

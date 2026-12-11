@@ -51,13 +51,17 @@ import time
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.6.2"
+SERVER_VERSION = "1.7.0"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
 LOG_DIR_RELATIVE = pathlib.PurePosixPath("reports/mcp")
 GATE_LEDGER = "reports/last_gate_summary.txt"
 SYMBOL_INDEX = "Docs/symbols.tsv"
+# The success-path counterpart of the `next:` recovery line: a KEPT summary has finished one job and
+# started another, and the card that starts it is one call away rather than a step re-read from the
+# workflow prose. Named here so the one place that prints it and the test that pins it agree.
+REANCHOR_HINT = 'next: repo_session {"mode":"reanchor"} - paste that card as the first message after /smol'
 # The session's read trail: one line per declaration a call has already opened, newest last. It is
 # gitignored like every other file under `reports/`, and capped, so a long session can name what it
 # has read without the file becoming a log a summary has to carry.
@@ -342,6 +346,22 @@ def shell_tool() -> str:
     return ""
 
 
+def child_environment() -> dict[str, str]:
+    """The environment every child shell gets: this server's own interpreter first on `PATH`, UTF-8 on.
+
+    A client launches this server with whatever `PATH` its own launcher had, and that need not contain
+    the interpreter running *this* process - so a gate the server spawns can answer "python not found"
+    over a tree where every tool runs, which is a false red on the one call made after every edit.
+    Prepending the running interpreter's directory is the fix that needs no configuration.
+    """
+    interpreter_dir = str(pathlib.Path(sys.executable).parent)
+    inherited = [part for part in os.environ.get("PATH", "").split(os.pathsep) if part]
+    ordered = [interpreter_dir, *[part for part in inherited if part != interpreter_dir]]
+    # A child Python inherits the console code page when its stdout is a pipe, which turns the
+    # `—` these tools print into a replacement character before this process ever reads it.
+    return dict(os.environ, PATH=os.pathsep.join(ordered), PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+
+
 def run_code(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> tuple[str, int]:
     """One child process as `(text, exit code)`: stdout, then the stderr that explains a failure.
 
@@ -350,9 +370,7 @@ def run_code(argv: list[str], root: pathlib.Path, stdin_text: str | None = None)
     """
     if not argv:
         return "the shell this tool needs is not on PATH (pwsh/powershell)", 1
-    # A child Python inherits the console code page when its stdout is a pipe, which turns the
-    # `—` these tools print into a replacement character before this process ever reads it.
-    environment = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+    environment = child_environment()
     try:
         done = subprocess.run(
             argv,
@@ -664,6 +682,11 @@ def handle_verify_edits(arguments: dict[str, object], root: pathlib.Path) -> tup
 
     `run_tests` is off by default: the lint and the suite lookup need no engine, so the common
     turn stays cheap, and the engine-backed run is the deliberate opt-in that spends a few seconds.
+
+    `autofix` is on by default, which is the one place this server writes to the tree: Stripe's
+    minions shift feedback left precisely so that a mechanical finding is *applied* rather than
+    described back to a model, and a repair costs no turn. What it cannot repair stays red below -
+    the fixer never decides the verdict.
     """
     shell = shell_tool()
     if not shell:
@@ -673,6 +696,8 @@ def handle_verify_edits(arguments: dict[str, object], root: pathlib.Path) -> tup
     blocks: list[str] = []
 
     quick_argv = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "quick_check.ps1"), "-Changed"]
+    if arguments.get("autofix") is not False:
+        quick_argv.append("-AutoFix")
     quick_text, quick_failed = run(quick_argv, root)
     failed = failed or quick_failed
     blocks += ["## Quick check (the files the diff touches)", quick_text or "(no output)"]
@@ -832,12 +857,76 @@ def handle_bg_run(
     return bg_answer(text, code, bg_next_hint(transport, arguments))
 
 
+def compress_prep_commands(shell: str) -> list[list[str]]:
+    """The two commands `compress_prep` runs, in order: the snapshot first, then the keep-list.
+
+    Split out from the handler so the ordering can be pinned without starting a shell - the order
+    *is* the safety property (the anchor has to exist before the prompt that replaces the transcript
+    is printed), and an ordering bug here is invisible in the output, because both blocks print.
+    """
+    base = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "session_context.ps1")]
+    return [
+        # Not `-Quiet`: the snapshot's own line is what says the anchor was written at all.
+        [*base, "-Snapshot"],
+        [*base, "-SmolPrompt"],
+    ]
+
+
+def compress_prep(root: pathlib.Path) -> tuple[str, bool]:
+    """`-Snapshot` and `-SmolPrompt` in one call: the anchor written, then the keep-list to paste.
+
+    The two are one question ("compress now"), so they cost one schema and one round trip. The
+    snapshot runs first, because the derived block landing in `HANDOFF.md` before the prompt exists
+    is what makes an auto-compaction arriving mid-turn find a note describing the tree it
+    interrupted. Either failure ends the call, and neither names `/smol`: a keep-list over an anchor
+    that never landed invites a compaction with nothing on disk, and a failed prompt is answered as
+    `mode=smol_prompt` alone, because the anchor is already current.
+    """
+    shell = shell_tool()
+    if not shell:
+        return "compress_prep needs PowerShell (pwsh or powershell) on PATH", True
+    snapshot_command, prompt_command = compress_prep_commands(shell)
+    snapshot, snapshot_failed = run(snapshot_command, root)
+    if snapshot_failed:
+        return (
+            "## The anchor did not land, so the keep-list is withheld\n"
+            f"{snapshot}\n\n"
+            "next: fix the snapshot above, then re-run compress_prep - a compaction is not safe while "
+            "the note describes nothing"
+        ), True
+    prompt, prompt_failed = run(prompt_command, root)
+    if prompt_failed:
+        return (
+            "## The anchor landed, so the note is current - the keep-list did not\n"
+            f"{snapshot}\n\n"
+            f"{prompt}\n\n"
+            "next: fix the keep-list above, then `repo_session` mode=smol_prompt - the anchor is "
+            "already on disk, so only the prompt is missing"
+        ), True
+    blocks = [
+        "## The anchor, written before the summary replaces the transcript",
+        snapshot,
+        "",
+        "## The keep-list, to paste when /smol asks what to keep",
+        prompt,
+        "",
+        "next: /smol with that keep-list, then repo_verify_summary on its answer",
+    ]
+    return "\n".join(blocks), False
+
+
 def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`session_context.ps1`: the boot card, the compaction keep-list, or one recorded fact."""
+    """`session_context.ps1`: the boot card, the compaction keep-list, or one recorded fact.
+
+    `compress_prep` is the one mode that runs the script twice, because compression starts with two
+    facts nobody decides between - see `compress_prep` above.
+    """
     mode = required_text(arguments, "mode").lower().replace("-", "_")
     shell = shell_tool()
     if not shell:
         return "session_context needs PowerShell (pwsh or powershell) on PATH", True
+    if mode == "compress_prep":
+        return compress_prep(root)
     argv = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "session_context.ps1")]
     if mode == "resume":
         argv.append("-Resume")
@@ -866,7 +955,8 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         argv += ["-Intent", required_text(arguments, "entry")]
     else:
         raise ToolError(
-            "`mode` must be resume, reanchor, for_compaction, smol_prompt, snapshot, verify, decision, dead_end, finding or intent"
+            "`mode` must be resume, reanchor, for_compaction, smol_prompt, snapshot, compress_prep, "
+            "verify, decision, dead_end, finding or intent"
         )
     text, failed = run(argv, root)
     # The three card modes also say how much output the session has already taken in: the window
@@ -928,12 +1018,19 @@ def handle_verify_summary(arguments: dict[str, object], root: pathlib.Path) -> t
 
     The clipboard round trip exists for a human; a client already holds the summary as a string, so
     the text goes in on stdin (`--summary -`) and the check runs without either side copying a file.
+
+    A KEPT verdict ends with the next call as well as a REDO does: the summary passing means the
+    session resumes, and the card that resumes it is one tool name away - so the success path names
+    it instead of leaving the turn to reconstruct the re-anchor out of the workflow prose.
     """
     summary = required_text(arguments, "summary")
     argv = python_tool("verify_summary", "--summary", "-", "--root", str(root))
     if arguments.get("patch") is True:
         argv.append("--patch")
-    return run(argv, root, stdin_text=summary)
+    text, failed = run(argv, root, stdin_text=summary)
+    if not failed:
+        text = f"{text}\n{REANCHOR_HINT}"
+    return text, failed
 
 
 def handle_gate_ledger(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -1272,17 +1369,16 @@ def handle_ui_snapshot(arguments: dict[str, object], root: pathlib.Path) -> tupl
 TOOLS: dict[str, dict[str, object]] = {
     "repo_context": {
         "description": (
-            "One bounded block for a symbol or a script: its declaration range, its doc, its "
-            "callers and the gdUnit4 suites a change reaches. Use before editing anything, so "
-            "the blast radius is read instead of guessed. `concise` trims the caller and member "
-            "lists to a handful for the turn that only needs to know the file exists."
+            "One block for a symbol or a script: declaration range, doc, callers and the gdUnit4 "
+            "suites a change reaches. `concise` trims the lists for the turn that only needs to "
+            "know the file exists."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "argument": {"type": "string", "description": "A symbol (get_effective_value) or a path (Core/Card.gd)."},
-                "limit": {"type": "integer", "description": "Caller lines and members printed before the rest is a count (default 12, or 4 under concise)."},
-                "concise": {"type": "boolean", "description": "Exploration setting: cut the caller and member lists short. An explicit `limit` still wins."},
+                "limit": {"type": "integer", "description": "Callers and members printed before the rest is a count (default 12, or 4 under concise)."},
+                "concise": {"type": "boolean", "description": "Cut the caller and member lists short; an explicit `limit` still wins."},
             },
             "required": ["argument"],
             "additionalProperties": False,
@@ -1296,10 +1392,9 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_hydrate": {
         "description": (
-            "Hydrate a whole task before the first edit, in one call: the matching "
-            "`.agents/feature-map.md` rows, the `.cline/rules/` a path triggers, the ADRs it "
-            "carries and the gdUnit4 suites it reaches. `feature` takes the player's own words, "
-            "`targets` take symbols or paths, `changed` reads the working-tree diff."
+            "The whole pre-edit packet in one call: feature-map rows, the `.cline/rules/` a path "
+            "triggers, the ADRs it carries and the suites it reaches. Pass `feature`, `targets` or "
+            "`changed`."
         ),
         "inputSchema": {
             "type": "object",
@@ -1307,11 +1402,11 @@ TOOLS: dict[str, dict[str, object]] = {
                 "feature": {"type": "string", "description": "Keyword query against .agents/feature-map.md, e.g. \"options window\"."},
                 "targets": {
                     "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
-                    "description": "Symbols (get_effective_value) or paths (Core/Card.gd) to hydrate.",
+                    "description": "Symbols (get_effective_value) or paths (Core/Card.gd).",
                 },
                 "changed": {"type": "boolean", "description": "Include the paths changed in the working tree."},
-                "limit": {"type": "integer", "description": "Callers and members per target before the rest is a count (default 8)."},
-                "json": {"type": "boolean", "description": "Emit the packet as one JSON object instead of text."},
+                "limit": {"type": "integer", "description": "Callers and members per target (default 8)."},
+                "json": {"type": "boolean", "description": "Emit the packet as one JSON object."},
             },
             "required": [],
             "additionalProperties": False,
@@ -1326,8 +1421,7 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_refs": {
         "description": (
-            "Every reference to a symbol, one line each, labelled with the declaration that "
-            "encloses it. Answers \"who calls this\" without a grep that costs a whole file."
+            "Who calls a symbol: one line per reference, labelled with the declaration enclosing it."
         ),
         "inputSchema": {
             "type": "object",
@@ -1343,11 +1437,7 @@ TOOLS: dict[str, dict[str, object]] = {
         "handler": handle_refs,
     },
     "repo_search": {
-        "description": (
-            "A regex search capped at a default of 60 hits. The answer for text the symbol index "
-            "cannot name - a prompt string, a JSON key, a TODO - without the tree-sized output a "
-            "bare recursive grep returns. `no matches` is a successful result."
-        ),
+        "description": "Regex search capped at 60 hits, for text the symbol index cannot name. `no matches` is a success.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1373,10 +1463,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_data_lookup": {
         "description": (
-            "One entry of a `Data/json/` file - a skill, an ally, an enemy, an item - or the ids "
-            "that match a field. Answers a balance question without reading the thousand-line "
-            "file it lives in; `--where effects.action=apply_status` finds every skill that does "
-            "something, dotted paths included."
+            "One `Data/json/` entry - a skill, ally, enemy, item - or the ids matching a field "
+            "(`where effects.action=apply_status`), instead of the file that holds them."
         ),
         "inputSchema": {
             "type": "object",
@@ -1399,10 +1487,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_read_symbol": {
         "description": (
-            "One symbol's exact source lines, sliced by the `path:start-end` range in "
-            "Docs/symbols.tsv, so a long file is not pulled into the conversation for one "
-            "function. A name declared in several files answers with the candidate rows; pass "
-            "`path` to pick the one you meant."
+            "One symbol's source lines from its `Docs/symbols.tsv` range, so a long file is not "
+            "read for one function. An ambiguous name answers with the candidates; pass `path`."
         ),
         "inputSchema": {
             "type": "object",
@@ -1422,8 +1508,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_affected_tests": {
         "description": (
-            "The gdUnit4 suites the working-tree diff (or the listed paths) can break. `ALL` "
-            "means the full sweep is the honest answer."
+            "The gdUnit4 suites the working-tree diff (or `paths`) can break. `ALL` means the full "
+            "sweep is the honest answer."
         ),
         "inputSchema": {
             "type": "object",
@@ -1443,10 +1529,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_review_bundle": {
         "description": (
-            "One block for reviewing the uncommitted change: the per-file diff with the "
-            "declarations it falls inside, the suites it reaches, the open PLAN/HANDOFF boxes "
-            "with their Check commands, and the red gates. Engine-free, so it is cheap to run "
-            "before a commit."
+            "Review the uncommitted change in one block: per-file diff with the declarations it "
+            "falls inside, the suites it reaches, the open checklist and the red gates. No engine."
         ),
         "inputSchema": {
             "type": "object",
@@ -1470,8 +1554,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_quick_check": {
         "description": (
-            "The one-edit check: anti-slop rules and doc links for the files just edited, plus "
-            "the compile when asked. An error result means a check is red."
+            "The one-edit check: anti-slop, architecture lint and doc links for the files just "
+            "edited, plus `compile`. An error result means a check is red."
         ),
         "inputSchema": {
             "type": "object",
@@ -1494,11 +1578,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_verify_edits": {
         "description": (
-            "One call that closes the loop after an edit, the way a PostToolUse hook would: the "
-            "scoped anti-slop + architecture lint for the files the working-tree diff touches, "
-            "the gdUnit4 suites that diff reaches, and - with `run_tests` - those suites run with "
-            "a green run folded into one digest line. An error result means a check is red, so the "
-            "edit is not finished; that verdict is the whole reason to call it instead of guessing."
+            "One verdict after an edit: autofix first, then the scoped lint and the suites for the "
+            "working-tree diff; `run_tests` runs them. An error result means the edit is not done."
         ),
         "inputSchema": {
             "type": "object",
@@ -1506,6 +1587,10 @@ TOOLS: dict[str, dict[str, object]] = {
                 "run_tests": {
                     "type": "boolean",
                     "description": "Also run the affected suites through the engine (a few seconds). Default off.",
+                },
+                "autofix": {
+                    "type": "boolean",
+                    "description": "Apply the deterministic fixes first (ruff --fix, the Tools/ exec bit). Default on.",
                 },
             },
             "required": [],
@@ -1520,10 +1605,9 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_session": {
         "description": (
-            "Session state: the six-line resume card, the post-/smol re-anchor card, the compaction "
-            "keep-list, the /smol prompt with its section skeleton, a snapshot of the note, the "
-            "session's one-line intent, or an idempotent append of one verified command, decision, "
-            "dead end or read finding."
+            "Session state: resume and re-anchor cards, the compaction keep-list, the `/smol` "
+            "prompt, `compress_prep` (the snapshot and that prompt in one call), a snapshot, the "
+            "session intent, or one appended verified fact, decision, dead end or finding."
         ),
         "inputSchema": {
             "type": "object",
@@ -1535,6 +1619,7 @@ TOOLS: dict[str, dict[str, object]] = {
                         "reanchor",
                         "for_compaction",
                         "smol_prompt",
+                        "compress_prep",
                         "snapshot",
                         "verify",
                         "decision",
@@ -1551,22 +1636,17 @@ TOOLS: dict[str, dict[str, object]] = {
         },
         "annotations": annotations("Session state", read_only=False),
         "recovery": (
-            "start with mode=resume for the boot card; mode=reanchor is the card to paste immediately "
-            "after /smol, and smol_prompt is what to keep when a compaction is close; intent once at "
-            "the start of the task, finding once per read whose takeaway the next turn would pay for"
+            "start with mode=resume for the boot card; when the window is filling, mode=compress_prep "
+            "is the snapshot and the keep-list in one call; mode=reanchor is the card to paste "
+            "immediately after /smol, and smol_prompt is that keep-list alone; intent once at the "
+            "start of the task, finding once per read whose takeaway the next turn would pay for"
         ),
         "handler": handle_session,
     },
     "repo_bg_run": {
         "description": (
-            "Launch a command that outlives the shell's 30 s budget - a gate sweep, a test suite - "
-            "or read the job back: mode=run | wait | status | tail | list. A job that is still "
-            "running is a successful answer, never an error result, so a long sweep is polled "
-            "clean: one mode=wait covers 45 s by default, and a client whose timeout is raised "
-            "(`\"timeout\": 300` on this server) can ask for up to 240 s in one call. A running "
-            "answer names the exact next poll, counter included, because a call repeated five times "
-            "in a row is what a stall guard stops the turn on. Outside MCP, poll with the numbered "
-            "line `pwsh -File Tools/bg_run.ps1 -Run ...` prints, never a `--call` from a shell."
+            "Launch a command that outlives the shell's 30 s - a sweep, a suite - or read it back: "
+            "run/wait/status/tail/list. A job still running is a success; the answer names the next poll."
         ),
         "inputSchema": {
             "type": "object",
@@ -1574,35 +1654,16 @@ TOOLS: dict[str, dict[str, object]] = {
                 "mode": {
                     "type": "string",
                     "enum": ["run", "wait", "status", "tail", "list"],
-                    "description": (
-                        "run launches, wait polls until the job ends or the budget runs out, "
-                        "status reads the report once, tail reads its log, list shows the history."
-                    ),
+                    "description": "run launches, wait polls, status reads once, tail reads the log, list shows history.",
                 },
                 "command": {
                     "type": "string",
-                    "description": (
-                        "For mode=run: the script path and its arguments, e.g. "
-                        "\"Tools/preflight.ps1 -Summary\" (not a `pwsh -File` command line)."
-                    ),
+                    "description": "For mode=run: a script path and its arguments, e.g. \"Tools/preflight.ps1 -Summary\".",
                 },
                 "job": {"type": "string", "description": "A job id; the newest running job when omitted."},
-                "wait": {
-                    "type": "integer",
-                    "description": (
-                        "Seconds mode=wait may hold the call open (default 45, max 240 - only past "
-                        "50 when the client's own tool timeout covers it; a --call caps it at 20)."
-                    ),
-                },
+                "wait": {"type": "integer", "description": "Seconds mode=wait may hold the call open (default 45, max 240; a --call caps at 20)."},
                 "lines": {"type": "integer", "description": "Tail lines for mode=tail (default 25)."},
-                "poll": {
-                    "type": "integer",
-                    "description": (
-                        "Which poll of this job this call is, copied from the previous answer's `next:` "
-                        "line (default 1). It changes nothing about the read; it exists so the next "
-                        "call is spelled differently from the last one."
-                    ),
-                },
+                "poll": {"type": "integer", "description": "The poll number copied from the previous `next:` line, so this call is spelled differently from the last."},
             },
             "required": ["mode"],
             "additionalProperties": False,
@@ -1616,9 +1677,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_task_progress": {
         "description": (
-            "The verification-gated task list: a task is done only when its own check command "
-            "exits 0, so a summary cannot restate an unverified task as done. Read it (open, "
-            "list, json) or add, run or remove one task. A failed check is an error result."
+            "Verification-gated tasks: a task is done only when its own `check` exits 0, so a summary "
+            "cannot restate an unverified task as done. Read, add, run or remove one."
         ),
         "inputSchema": {
             "type": "object",
@@ -1644,9 +1704,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_verify_summary": {
         "description": (
-            "Check a compaction summary against the gate ledger, the working tree and HANDOFF.md: "
-            "the Recall, Artifact, Continuation and Preservation probes, answered KEPT or REDO. "
-            "An error result means the summary lost evidence - re-run /smol with the keep-list."
+            "Judge a compaction summary against the gate ledger, the tree and HANDOFF.md: the five "
+            "probes answered KEPT or REDO, naming each missing path, gate or dropped bullet."
         ),
         "inputSchema": {
             "type": "object",
@@ -1663,14 +1722,15 @@ TOOLS: dict[str, dict[str, object]] = {
         "annotations": annotations("Verify a compaction summary", read_only=False, idempotent=False),
         "recovery": (
             "a REDO means the summary lost evidence: re-run /smol with the keep-list from "
-            "`repo_session` mode=smol_prompt, then check the new text with `patch: true`"
+            "`repo_session` mode=compress_prep (the anchor is rewritten first), then check the new "
+            "text with `patch: true`"
         ),
         "handler": handle_verify_summary,
     },
     "repo_gate_ledger": {
         "description": (
-            "The last gate sweep's verdicts and only its failing lines, read straight from "
-            "reports/last_gate_summary.txt - no process start, so it is cheap to ask twice."
+            "The last sweep's verdicts and only its failing lines, straight from "
+            "`reports/last_gate_summary.txt` - no process start, so it is cheap to ask twice."
         ),
         "inputSchema": {
             "type": "object",
@@ -1686,10 +1746,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_diff_summary": {
         "description": (
-            "The working change in one screen: the status per file (staged/unstaged/untracked/"
-            "deleted), the added/removed counts and - for a .gd file - the declarations each "
-            "touched line sits inside, named from Docs/symbols.tsv. Run it instead of dumping a "
-            "whole `git diff` into the conversation; the full diff stays one command away."
+            "The working change as files, counts and the declarations each touched line sits inside - "
+            "instead of a whole `git diff` in the conversation."
         ),
         "inputSchema": {
             "type": "object",
@@ -1707,10 +1765,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_session_lessons": {
         "description": (
-            "What recurs in the handoff's Dead ends and Decisions, ranked by approach so a mistake "
-            "made three times is one row with a count rather than three sentences. Read it before "
-            "touching an area that has burned you before. Read-only: archiving the note into the "
-            "store is a deliberate step (`python Tools/session_lessons.py --archive`), not a call."
+            "The Dead ends and Decisions that keep recurring, ranked by approach so a mistake made "
+            "three times is one row with a count. Read-only; archiving is a deliberate CLI step."
         ),
         "inputSchema": {
             "type": "object",
@@ -1731,10 +1787,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_retro_stats": {
         "description": (
-            "The two numbers a retro acts on, in one block: which gate fails most often and what "
-            "the inner loop waits on (reports/gate_history.jsonl), and which compaction probe keeps "
-            "losing evidence in this session's summaries. A probe failing more than half the runs "
-            "means the -SmolPrompt keep-list needs tuning, not the summary."
+            "Which gate fails most often and what the inner loop waits on, and which compaction probe "
+            "keeps losing evidence. A probe failing over half the runs means the keep-list needs tuning."
         ),
         "inputSchema": {
             "type": "object",
@@ -1750,10 +1804,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_log_tail": {
         "description": (
-            "The failure-shaped lines and the tail of a capture log under reports/ - cmd-logs "
-            "from Tools/digest.ps1, test-logs from Tools/run_test.ps1, mcp from this server's cap - "
-            "instead of a whole file dumped into the conversation. Omit `log` to list the logs "
-            "available, newest first."
+            "The failure-shaped lines and tail of a `reports/` capture log - cmd-logs, test-logs, mcp - "
+            "instead of the whole file dumped into the conversation. Omit `log` to list the logs."
         ),
         "inputSchema": {
             "type": "object",
@@ -1778,11 +1830,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_ui_snapshot": {
         "description": (
-            "Render the canonical screens with the real OpenGL renderer and name the PNGs to "
-            "look at - the one proof a headless gate cannot give, because the dummy renderer "
-            "rasterises nothing. Fixed seed and clock, so two captures compare: pass `label` for "
-            "a branch directory and `compare_to` for the per-screen pixel table "
-            "(compare_snapshots.py). Starts the engine, so it is a deliberate call."
+            "Render the canonical screens with the real renderer and name the PNGs, or pixel-diff two "
+            "captures (`label`, `compare_to`). The one proof a headless gate cannot give; starts the engine."
         ),
         "inputSchema": {
             "type": "object",

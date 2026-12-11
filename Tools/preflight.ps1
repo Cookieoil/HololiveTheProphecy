@@ -645,7 +645,12 @@ else {
         # Detached job runner: the only way an agent with a fixed command budget awaits a sweep that
         # outlives it. A runner that reported a failed command as green would be worse than no runner,
         # so exit-code propagation, the verdict read back out of the log and the LOST job are pinned.
-        @{ Name = 'Background job runner'; Script = 'Tools/bg_run_test.py' }
+        @{ Name = 'Background job runner'; Script = 'Tools/bg_run_test.py' },
+        # The pre-compaction transcript is what a summary paraphrases and `/smol` deletes, so the
+        # search that recovers one fact from it is pinned in the two directions that mislead: a task
+        # belonging to another checkout must not be claimed, and a client that persists no history
+        # must say so rather than answer "no matches" - one of those facts is repairable.
+        @{ Name = 'Transcript search'; Script = 'Tools/transcript_search_test.py' }
     )
     foreach ($suite in $pythonSuites) {
         Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)

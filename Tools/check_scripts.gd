@@ -5,6 +5,11 @@ extends SceneTree
 ##
 ## Usage:
 ##   godot --headless --path . --script res://Tools/check_scripts.gd
+##   godot --headless --path . --script res://Tools/check_scripts.gd -- res://Core/Card.gd
+##
+## Paths after `--` narrow the check to those scripts, which is the inner loop an
+## edit runs (`Tools/quick_check.ps1 -Compile -Files <paths>`). The tree-wide run
+## stays the gate: a scoped pass cannot see a file that a changed base class breaks.
 ##
 ## Exit code 0 = every script compiled, 1 = at least one script failed to load.
 
@@ -22,8 +27,9 @@ const ENV_GITHUB_ACTIONS: String = "GITHUB_ACTIONS"
 
 #region Lifecycle Methods
 func _initialize() -> void:
-	var scripts: PackedStringArray = PackedStringArray()
-	_collect_scripts(ROOT_DIR, scripts)
+	var scripts: PackedStringArray = _requested_scripts()
+	if scripts.is_empty():
+		_collect_scripts(ROOT_DIR, scripts)
 	var failures: PackedStringArray = PackedStringArray()
 	for path: String in scripts:
 		var resource: Resource = load(path)
@@ -49,6 +55,21 @@ func _initialize() -> void:
 #endregion
 
 #region Private Methods
+# The scripts named after `--`, as `res://` paths; empty when none were named, which is
+# what keeps the no-argument run the tree-wide gate unchanged.
+func _requested_scripts() -> PackedStringArray:
+	var requested: PackedStringArray = PackedStringArray()
+	for argument: String in OS.get_cmdline_user_args():
+		var path: String = argument.replace("\\", "/").strip_edges()
+		if path.is_empty():
+			continue
+		if path.begins_with(ROOT_DIR):
+			requested.append(path)
+			continue
+		requested.append(ROOT_DIR + path.trim_prefix("./"))
+	return requested
+
+
 func _collect_scripts(dir_path: String, result: PackedStringArray) -> void:
 	var dir: DirAccess = DirAccess.open(dir_path)
 	if dir == null:

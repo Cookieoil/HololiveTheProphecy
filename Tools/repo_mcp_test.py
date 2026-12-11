@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -92,6 +93,28 @@ for entry in entries:
     # declared property is a tool the model can never call.
     schemas_ok = schemas_ok and all(key in schema["properties"] for key in schema["required"])
 check("every inputSchema is an object whose required keys are declared", schemas_ok, str(entries))
+
+# `repo_verify_edits` is the one tool in the registry that writes to the working tree, so its opt-out
+# belongs in the schema the client validates against: a key the schema does not declare is one a
+# model cannot send, and a turn that must not touch the tree would have no way to say so.
+by_name = {str(entry.get("name")): entry for entry in entries if isinstance(entry, dict)}
+verify_schema = by_name.get("repo_verify_edits", {}).get("inputSchema", {})
+verify_props = verify_schema.get("properties", {}) if isinstance(verify_schema, dict) else {}
+check("repo_verify_edits declares its autofix opt-out in the schema, not only in the handler",
+      isinstance(verify_props, dict) and {"run_tests", "autofix"} <= set(verify_props),
+      json.dumps(verify_props)[:300])
+
+# The server spawns quick_check, the sweep and the suites, and each of them resolves `python` from
+# PATH. A client launches the server with its own launcher's PATH, which need not contain the
+# interpreter running the server - and the cost of that gap is a red verdict reading "python not
+# found" over a tree where every tool runs. The child environment puts it first, no configuration.
+sys.path.insert(0, str(SCRIPT.parent))
+import repo_mcp  # noqa: E402  - imported after the path is set up, on purpose
+
+child_path = repo_mcp.child_environment().get("PATH", "")
+check("a child shell resolves the interpreter that runs this server, even when PATH lacks it",
+      child_path.split(os.pathsep)[0] == str(pathlib.Path(sys.executable).parent),
+      child_path[:300])
 
 # A client reads these hints to decide what it may auto-approve and what it must not repeat, so a
 # tool that omits them is one every call has to ask about.
@@ -294,6 +317,17 @@ check("...naming the suite the changed script's convention reaches, from the dif
 check("...and leaving the engine-backed test run off unless run_tests asks for it",
       ("not run" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
       completed.stdout)
+# The fixer is the one write this server makes, so both directions are pinned: the default applies it
+# (a mechanical finding costs no turn) and `autofix: false` is the escape hatch for a turn that must
+# leave the tree exactly as it found it. The scratch root has no `Tools/`, so the fixer's own line is
+# the observable: "found no shebang to mark executable" - present by default, absent when opted out.
+check("...and applying the deterministic fixer first, by default",
+      ("-AutoFix" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+completed = execute(["--root", str(verify_root), "--call", "repo_verify_edits", '{"autofix": false}'])
+check("...while autofix: false is the opt-out for a turn that must not write to the tree",
+      ("-AutoFix" not in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
 completed = execute(["--root", str(verify_root), "--call", "repo_verify_edits", '{"run_tests": "yes"}'])
 check("...and a non-boolean run_tests does not trigger the engine run",
       ("not run" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
@@ -403,6 +437,113 @@ completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mo
 check("...while a finding with no text is refused, not recorded empty",
       completed.returncode == 1 and "`entry`" in completed.stdout, completed.stdout)
 
+# ------------------------------------------- the compaction prep (one call, two facts, in order)
+# The snapshot and the keep-list are one question - "compress now" - so the turn that asks it should
+# not spend two calls and two round trips on the half it does not decide between. The order is the
+# safety property, not a convenience: the anchor has to exist before the prompt that replaces the
+# transcript is printed, so a compaction arriving mid-turn finds a note describing the tree it
+# interrupted. Both halves print, so an ordering bug is invisible in the output - hence a pin on the
+# commands themselves as well as on the reply.
+prep_commands = repo_mcp.compress_prep_commands("pwsh")
+check("compress_prep snapshots before it hands over the keep-list",
+      len(prep_commands) == 2 and prep_commands[0][-1] == "-Snapshot" and prep_commands[1][-1] == "-SmolPrompt",
+      str(prep_commands))
+check("...and the snapshot is not `-Quiet`, because its own line is what says the anchor was written",
+      "-Quiet" not in prep_commands[0], str(prep_commands[0]))
+
+session_modes = by_name.get("repo_session", {}).get("inputSchema", {}).get("properties", {}).get("mode", {})
+mode_enum = session_modes.get("enum", []) if isinstance(session_modes, dict) else []
+check("compress_prep is declared in the schema, so a model can send the one-call mode",
+      "compress_prep" in mode_enum, str(mode_enum))
+bad_mode = session([{"jsonrpc": "2.0", "id": 40, "method": "tools/call",
+                     "params": {"name": "repo_session", "arguments": {"mode": "bogus"}}}], WORK)
+check("...and the refusal for a bad mode names it too, so the two lists cannot disagree",
+      "compress_prep" in json.dumps(bad_mode), json.dumps(bad_mode))
+
+prep_root = WORK / "compress-prep"
+prep_root.mkdir(parents=True, exist_ok=True)
+(prep_root / "README.md").write_text("# seed\n", encoding="utf-8")
+for arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(prep_root), *arguments], capture_output=True, check=False)
+completed = execute(["--root", str(prep_root), "--call", "repo_session", '{"mode": "compress_prep"}'])
+check("repo_session compress_prep answers the anchor and the keep-list in one call",
+      ("## The anchor" in completed.stdout and "## The keep-list" in completed.stdout)
+      if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+check("...writing the anchor into the note before it prints the prompt to paste",
+      (completed.returncode == 0 and (prep_root / "HANDOFF.md").is_file())
+      if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+check("...and naming the next call, so the summary check is not a remembered step",
+      ("next: /smol with that keep-list, then repo_verify_summary" in completed.stdout)
+      if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+
+# The order is a precondition, not a preference: the keep-list is only worth printing over a note
+# that already landed, because `/smol` replaces the transcript and the note is all the next turn
+# gets. The real script writes happily here, so the shell is stubbed to fail the snapshot - the case
+# is about what this handler does with a failure, and the stub records which commands ran at all.
+ran_through: list[list[str]] = []
+
+
+def stub_run(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> tuple[str, bool]:
+    ran_through.append(list(argv))
+    if argv[-1] == "-Snapshot":
+        return "snapshot: could not write HANDOFF.md", True
+    return "## The keep-list\n(printed over a failed anchor)", False
+
+
+if shell:
+    unstubbed_run = repo_mcp.run
+    repo_mcp.run = stub_run
+    try:
+        text, failed = repo_mcp.compress_prep(prep_root)
+    finally:
+        repo_mcp.run = unstubbed_run
+    check("a snapshot that fails ends compress_prep instead of printing the keep-list",
+          failed and "## The keep-list" not in text and "/smol" not in text, text)
+    check("...because the keep-list command never runs at all, so no prompt is printed to paste",
+          len(ran_through) == 1, str(ran_through))
+
+# The other half of the guard, and the smaller failure: the anchor landed and the keep-list did not.
+# The anchor is still reported - it is on disk, and naming it is what makes the retry one call - but
+# the prompt header and the `/smol` invitation stay out for the same reason as above: with no
+# keep-list to paste, a caller reading this must not compact yet.
+prompt_failure: list[list[str]] = []
+
+
+def stub_prompt_failure(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> tuple[str, bool]:
+    prompt_failure.append(list(argv))
+    if argv[-1] == "-SmolPrompt":
+        return "smol_prompt: HANDOFF.md holds no section to hand over", True
+    return "snapshot: HANDOFF.md written (derived block)", False
+
+
+if shell:
+    restore_run = repo_mcp.run
+    repo_mcp.run = stub_prompt_failure
+    try:
+        text, failed = repo_mcp.compress_prep(prep_root)
+    finally:
+        repo_mcp.run = restore_run
+    check("a keep-list that fails still reports the anchor that landed, so the retry is one call",
+          failed and "## The anchor landed" in text and "HANDOFF.md written" in text, text)
+    check("...and withholds the prompt header and the `/smol` invitation, because there is nothing to paste",
+          "## The keep-list" not in text and "/smol" not in text, text)
+    check("...naming mode=smol_prompt rather than a re-run of both halves",
+          "mode=smol_prompt" in text and len(prompt_failure) == 2, f"{text}\n---\n{prompt_failure}")
+
+# A summary that passed is a session that resumes, and the card that resumes it is one call away - so
+# the success path names it instead of leaving the turn to re-read the workflow prose. The REDO
+# direction is pinned by the check above; this pins the constant that carries the name.
+check("a KEPT summary's next step is the re-anchor card, named by the tool",
+      repo_mcp.REANCHOR_HINT.startswith("next: repo_session")
+      and '"mode":"reanchor"' in repo_mcp.REANCHOR_HINT, repo_mcp.REANCHOR_HINT)
+
 # --------------------------------------------- the summary check (the summary travels on stdin)
 # `verify_summary.py` reads a summary from the clipboard or a file for a human; a client already
 # holds it as a string, so the wrapper hands it in on stdin. A wrapper that skipped that would still
@@ -418,6 +559,32 @@ check("repo_verify_summary runs the probes against the text the call carried",
       completed.stdout)
 check("...and a REDO is an error result, so a caller cannot read a lost summary as kept",
       completed.returncode == 1, str(completed.returncode))
+check("...a REDO names the re-check, not the post-/smol card, because there is nothing to resume yet",
+      repo_mcp.REANCHOR_HINT not in completed.stdout, completed.stdout)
+
+# The success path is the half that had no end-to-end case: the constant above is pinned, but a
+# handler that stopped appending it would keep the suite green while a KEPT summary stopped naming
+# the card that resumes the session. A clean scratch repository is the fixture, because the artifact
+# probe answers "nothing to keep" there and the other four need no gate failure to pass.
+kept_root = WORK / "verify-kept"
+(kept_root / "reports").mkdir(parents=True, exist_ok=True)
+(kept_root / "reports" / "last_gate_summary.txt").write_text(
+    "# fixture\nPASS\tCompile all scripts\t\nPASS\tUnit tests (gdUnit4)\t\n", encoding="utf-8"
+)
+for arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(kept_root), *arguments], capture_output=True, check=False)
+kept_summary = json.dumps({"summary": (
+    "## Session intent\n- keep the sweep green while the rename lands\n\n"
+    "## Next step\n- Tools/preflight.ps1: re-run the full sweep before the commit\n"
+)})
+completed = execute(["--root", str(kept_root), "--call", "repo_verify_summary", kept_summary])
+check("a KEPT summary is a success result and ends with the post-/smol card as the next call",
+      completed.returncode == 0 and "KEPT" in completed.stdout
+      and repo_mcp.REANCHOR_HINT in completed.stdout, completed.stdout)
 
 # A SKIP is a tool this machine lacks, not a red gate: it is reported under its own heading, so
 # a reader who sees `failing lines:` learns to trust it.
