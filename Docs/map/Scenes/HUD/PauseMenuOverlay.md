@@ -90,6 +90,6 @@ Private:
 - L346-347 `_sync_to_viewport`
 
 Uses: DebugMenuPopup, SettingsRowChrome, TranslationLoader
-Used by: GDTest/PauseMenuPlaytestTest.gd, Scenes/BattleScene/PauseMenuBinding.gd
+Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/PauseMenuPlaytestTest.gd, Scenes/BattleScene/PauseMenuBinding.gd
 Loads: —
 

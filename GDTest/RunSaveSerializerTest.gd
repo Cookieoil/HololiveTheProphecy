@@ -196,6 +196,39 @@ func _rng_signature(state: GameState) -> String:
 			var generator: RandomNumberGenerator = raw
 			parts.append("%s:%d" % [str(key), generator.state])
 	return "|".join(parts)
+
+
+func _instance_of(state: GameState, item_id: String) -> PlacedItem:
+	for instance: PlacedItem in state.inventory.all_instances():
+		if instance.item_id == item_id:
+			return instance
+	return null
+
+
+# What each socketed item resolves with, read the way the pipeline reads it. A banked growth that
+# failed to travel shows up here as a different item, where comparing the bag's book-keeping alone
+# would only prove a dictionary key survived.
+func _socket_numbers(state: GameState) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for instance: PlacedItem in state.inventory.all_instances():
+		if instance.socket_count() <= 0 or not instance.has_stone_in(0):
+			continue
+		var definition: ItemDefinition = state.item_definition(instance.item_id)
+		if definition == null:
+			continue
+		var stones: Array[ItemDefinition] = state.inventory.socketed_definitions(
+			instance, state.item_definitions()
+		)
+		var numbers: Dictionary = StoneEffect.effective_modifiers(
+			definition, stones, instance.socket_gain
+		)
+		var keys: Array = numbers.keys()
+		keys.sort()
+		for raw_key: Variant in keys:
+			parts.append("%s.%s=%d" % [
+				instance.item_id, str(raw_key), ModifierKeys.count(numbers[raw_key]),
+			])
+	return ",".join(parts)
 #endregion
 
 
@@ -324,6 +357,32 @@ func test_the_turn_cleanup_after_a_restore_unpacks_what_was_played() -> void:
 
 	assert_int(restored.state.played_this_turn.size()).is_equal(0)
 	assert_int(restored.state.discard.size()).is_greater(before_discard)
+
+
+func test_a_socketed_stone_and_its_banked_growth_survive_the_trip() -> void:
+	var state: GameState = _mid_turn_run()
+	var host: PlacedItem = state.grant_item("warblade")
+	var stone: PlacedItem = state.grant_item("luck_stone")
+	assert_object(host).is_not_null()
+	assert_object(stone).is_not_null()
+	assert_bool(InventorySockets.socket(state, host.instance_id, stone.instance_id, 0)).is_true()
+	# A capped proc that has already grown the item. The growth is part of the run, so the number
+	# the resumed item resolves with has to carry it - and through `StoneEffect`, not just the
+	# dictionary the instance keeps it in.
+	host.socket_gain[StoneEffect.BANK_STAT + "damage_dealt_flat"] = 3
+	var numbers: String = _socket_numbers(state)
+	assert_bool(numbers.is_empty()).is_false()
+
+	var restored: RunSaveSerializer.RestoredRun = _round_trip(state, _intents_for(state))
+
+	assert_bool(restored.ok).is_true()
+	var copy: PlacedItem = _instance_of(restored.state, "warblade")
+	assert_object(copy).is_not_null()
+	assert_int(copy.slot_at(0)).is_equal(stone.instance_id)
+	var held: PlacedItem = restored.state.inventory.find(copy.slot_at(0))
+	assert_object(held).is_not_null()
+	assert_str(held.item_id).is_equal("luck_stone")
+	assert_str(_socket_numbers(restored.state)).is_equal(numbers)
 #endregion
 
 

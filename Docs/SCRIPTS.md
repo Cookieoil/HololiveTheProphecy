@@ -28,7 +28,7 @@
 | [`Core/Hooks/HookEvent.gd`](map/Core/Hooks/HookEvent.md) | `HookEvent` | 138 | Something that just happened, on its way to every modifier t… |
 | [`Core/Hooks/HookPipeline.gd`](map/Core/Hooks/HookPipeline.md) | `HookPipeline` | 97 | The one place a combat number is modified and a combat event… |
 | [`Core/Hooks/InventoryLoadout.gd`](map/Core/Hooks/InventoryLoadout.md) | `InventoryLoadout` | 59 | Turns the items sitting in a run's bag into the modifiers th… |
-| [`Core/Hooks/ItemModifier.gd`](map/Core/Hooks/ItemModifier.md) | `ItemModifier` | 116 | One item sitting in the squad's bag, presented as a pipeline… |
+| [`Core/Hooks/ItemModifier.gd`](map/Core/Hooks/ItemModifier.md) | `ItemModifier` | 117 | One item sitting in the squad's bag, presented as a pipeline… |
 | [`Core/Hooks/ModifierKeys.gd`](map/Core/Hooks/ModifierKeys.md) | `ModifierKeys` | 96 | The keys a *definition* uses to change a combat number, and… |
 | [`Core/Hooks/ModifierQuery.gd`](map/Core/Hooks/ModifierQuery.md) | `ModifierQuery` | 121 | One combat number on its way through the modifier pipeline.… |
 | [`Core/Hooks/StatusModifierAdapter.gd`](map/Core/Hooks/StatusModifierAdapter.md) | `StatusModifierAdapter` | 118 | One unit's active statuses, presented as pipeline modifiers.… |
@@ -42,7 +42,7 @@
 | [`Core/Inventory/ItemDefinition.gd`](map/Core/Inventory/ItemDefinition.md) | `ItemDefinition` | 259 | One entry of `res://Data/json/items.json`: what an item is c… |
 | [`Core/Inventory/ItemShape.gd`](map/Core/Inventory/ItemShape.md) | `ItemShape` | 121 | The cells of the inventory grid an item occupies, as offsets… |
 | [`Core/Inventory/PlacedItem.gd`](map/Core/Inventory/PlacedItem.md) | `PlacedItem` | 108 | One item instance the bag owns: which definition it is, wher… |
-| [`Core/Inventory/StoneEffect.gd`](map/Core/Inventory/StoneEffect.md) | `StoneEffect` | 421 | The vocabulary a completed item and a stone share, and the c… |
+| [`Core/Inventory/StoneEffect.gd`](map/Core/Inventory/StoneEffect.md) | `StoneEffect` | 428 | The vocabulary a completed item and a stone share, and the c… |
 | [`Core/Inventory/StoneRunner.gd`](map/Core/Inventory/StoneRunner.md) | `StoneRunner` | 212 | Runs a compiled item effect when something happens on the bo… |
 | [`Core/Inventory/StoneText.gd`](map/Core/Inventory/StoneText.md) | `StoneText` | 313 | Turns a compiled item effect into the sentence the inventory… |
 | [`Core/Localization/FontFallbackPlan.gd`](map/Core/Localization/FontFallbackPlan.md) | `FontFallbackPlan` | 257 | The scripts the interface has to draw, and the font layers t… |
@@ -70,7 +70,7 @@
 | [`Managers/SkillContextFactory.gd`](map/Managers/SkillContextFactory.md) | `SkillContextFactory` | 125 | Builds the SkillContext a skill resolves against, with the a… |
 | [`Managers/TelemetryManager.gd`](map/Managers/TelemetryManager.md) | `TelemetryManager` | 850 | Records every decision a player makes, for game design and b… |
 | [`Managers/TelemetryUploader.gd`](map/Managers/TelemetryUploader.md) | `TelemetryUploader` | 674 | Drains the telemetry outbox to the metric server, in the bac… |
-| [`Scenes/BattleScene/BattleControllerInput.gd`](map/Scenes/BattleScene/BattleControllerInput.md) | `BattleControllerInput` | 536 | Turns a gamepad press into a battle decision, and keeps the… |
+| [`Scenes/BattleScene/BattleControllerInput.gd`](map/Scenes/BattleScene/BattleControllerInput.md) | `BattleControllerInput` | 541 | Turns a gamepad press into a battle decision, and keeps the… |
 | [`Scenes/BattleScene/BattleHotkeyController.gd`](map/Scenes/BattleScene/BattleHotkeyController.md) | `BattleHotkeyController` | 340 | Turns a key press into a battle decision, and keeps the keyb… |
 | [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 892 | extends GameUI, 2 signal(s), 18 export(s), 66 function(s) |
 | [`Scenes/BattleScene/ConsentGateBinding.gd`](map/Scenes/BattleScene/ConsentGateBinding.md) | `ConsentGateBinding` | 88 | The launch-time telemetry disclosure, and the outbox uploade… |
@@ -182,7 +182,7 @@
 | [`GDTest/AllyKitHitTestTest.gd`](map/GDTest/AllyKitHitTestTest.md) | `AllyKitHitTestTest` | 55 | Locks down which board click opens an ally's kit: the unit u… |
 | [`GDTest/AllyKitTest.gd`](map/GDTest/AllyKitTest.md) | `AllyKitTest` | 285 | Tests for the MOBA-style pure-skill rework of all ally kits.… |
 | [`GDTest/AudioSystemTest.gd`](map/GDTest/AudioSystemTest.md) | `AudioSystemTest` | 770 | Locks the audio system end to end: - the settings model: def… |
-| [`GDTest/BattleControllerPlaytestTest.gd`](map/GDTest/BattleControllerPlaytestTest.md) | `BattleControllerPlaytestTest` | 258 | Locks the player's own pad route through the battle scene: m… |
+| [`GDTest/BattleControllerPlaytestTest.gd`](map/GDTest/BattleControllerPlaytestTest.md) | `BattleControllerPlaytestTest` | 285 | Locks the player's own pad route through the battle scene: m… |
 | [`GDTest/BattleEndTest.gd`](map/GDTest/BattleEndTest.md) | `BattleEndTest` | 687 | Locks the end of a battle: - a unit that dies never keeps Mo… |
 | [`GDTest/BattleOverlayControllerTest.gd`](map/GDTest/BattleOverlayControllerTest.md) | `BattleOverlayControllerTest` | 143 | Locks how the overlay finds the scene it belongs to. `Battle… |
 | [`GDTest/BattleScenePlaytestTest.gd`](map/GDTest/BattleScenePlaytestTest.md) | `BattleScenePlaytestTest` | 897 | Locks the player's own route through the battle scene: mount… |
@@ -243,7 +243,7 @@
 | [`GDTest/RunRngTest.gd`](map/GDTest/RunRngTest.md) | `RunRngTest` | 225 | Locks the named-stream split (Core/RunRng.gd): a purpose's s… |
 | [`GDTest/RunSaveCheckpointTest.gd`](map/GDTest/RunSaveCheckpointTest.md) | `RunSaveCheckpointTest` | 214 | Locks the seam between one run and the file it is kept in (`… |
 | [`GDTest/RunSaveResumePlaytestTest.gd`](map/GDTest/RunSaveResumePlaytestTest.md) | `RunSaveResumePlaytestTest` | 301 | Locks the player's own route back into a stored run: the off… |
-| [`GDTest/RunSaveSerializerTest.gd`](map/GDTest/RunSaveSerializerTest.md) | `RunSaveSerializerTest` | 510 | Locks the run snapshot (Core/Save/RunSaveSerializer.gd) agai… |
+| [`GDTest/RunSaveSerializerTest.gd`](map/GDTest/RunSaveSerializerTest.md) | `RunSaveSerializerTest` | 569 | Locks the run snapshot (Core/Save/RunSaveSerializer.gd) agai… |
 | [`GDTest/RunSaveStoreTest.gd`](map/GDTest/RunSaveStoreTest.md) | `RunSaveStoreTest` | 154 | Locks the crash-safe half of the run checkpoint (Core/Save/R… |
 | [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 149 | Locks the chrome the options window wears above and around i… |
 | [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 201 | Holds the options window inside the screen the player is act… |

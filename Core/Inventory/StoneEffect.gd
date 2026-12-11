@@ -213,7 +213,14 @@ static func entry_from(host: ItemDefinition, block: Dictionary, entry_id: String
 static func effective_modifiers(
 	host: ItemDefinition, stones: Array[ItemDefinition], bank: Dictionary = {}
 ) -> Dictionary:
-	var numbers: Dictionary = compile(host, stones).passive
+	return banked_into(compile(host, stones).passive, bank)
+
+
+## `passive` with every permanent number a capped proc has banked added on top. Split out so a
+## caller that already holds a compiled row - `Core/Hooks/ItemModifier.gd` folds it once - resolves
+## the same numbers the raw pair would.
+static func banked_into(passive: Dictionary, bank: Dictionary) -> Dictionary:
+	var numbers: Dictionary = passive.duplicate()
 	for raw_key: Variant in bank:
 		var key: String = str(raw_key)
 		if not key.begins_with(BANK_STAT):

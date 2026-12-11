@@ -11,7 +11,7 @@ extends RefCounted
 ##
 ## Save and Quit deliberately writes through `GameManager.checkpoint_now()`, which refuses
 ## unless the board is parked on the player's answer: a snapshot taken mid enemy turn would
-## freeze a half-resolved round (ADR-0007). A quit during the enemy turn therefore keeps the
+## freeze a half-resolved round (ADR-0009). A quit during the enemy turn therefore keeps the
 ## checkpoint taken at the player's last decision, which is the run they were actually in.
 
 #region Constants

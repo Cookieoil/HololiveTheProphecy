@@ -27,6 +27,6 @@ Public API:
 - L93-94 `static count(value: Variant, fallback: int = 0) -> int` — Coerces a declared amount into a whole number, using the same rules as `number`. A dictionary lookup hands back a `Variant`, and `int(variant)` is a compile err…
 
 Uses: ModifierQuery
-Used by: Core/Hooks/ItemModifier.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Inventory/CompiledItemEffect.gd, Core/Inventory/GridInventory.gd, Core/Inventory/ItemDefinition.gd, Core/Inventory/StoneEffect.gd, Core/Inventory/StoneRunner.gd, Core/Inventory/StoneText.gd, GDTest/GridInventoryTest.gd, GDTest/ItemRulesTest.gd, GDTest/ItemSocketTest.gd, Scenes/HUD/InventoryItemVisuals.gd, Tools/ItemRules.gd
+Used by: Core/Hooks/ItemModifier.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Inventory/CompiledItemEffect.gd, Core/Inventory/GridInventory.gd, Core/Inventory/ItemDefinition.gd, Core/Inventory/StoneEffect.gd, Core/Inventory/StoneRunner.gd, Core/Inventory/StoneText.gd, GDTest/GridInventoryTest.gd, GDTest/ItemRulesTest.gd, GDTest/ItemSocketTest.gd, GDTest/RunSaveSerializerTest.gd, Scenes/HUD/InventoryItemVisuals.gd, Tools/ItemRules.gd
 Loads: —
 

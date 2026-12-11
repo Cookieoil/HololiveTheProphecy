@@ -558,7 +558,7 @@ func request_give_up() -> void:
 ##
 ## The checkpoint is only refreshed while the board is parked on the player's answer, so
 ## quitting during an enemy turn keeps the snapshot taken at the player's last decision
-## instead of freezing a half-resolved round (ADR-0007) - the run the player was in.
+## instead of freezing a half-resolved round (ADR-0009) - the run the player was in.
 func save_and_quit() -> void:
 	pause_menu.close()
 	if game_manager != null:

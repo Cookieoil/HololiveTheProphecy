@@ -22,8 +22,8 @@ var display_name: String = ""
 var _definition: ItemDefinition = null
 # The instance it was built from, which owns the socket row and the progress a capped effect banked.
 var _instance: PlacedItem = null
-# The stone definitions in socket order, null for an empty slot.
-var _stones: Array[ItemDefinition] = []
+# The socket row folded once; a bag or socket change builds a new modifier rather than editing this.
+var _compiled: CompiledItemEffect = null
 #endregion
 
 #region Lifecycle Methods
@@ -34,7 +34,7 @@ func _init(
 ) -> void:
 	_definition = p_definition
 	_instance = p_instance
-	_stones = p_stones
+	_compiled = StoneEffect.compile(p_definition, p_stones)
 	source_kind = CombatModifier.SourceKind.ITEM
 	if _definition != null:
 		source_id = _definition.item_id
@@ -70,16 +70,17 @@ func applies_to(unit: Unit) -> bool:
 ## decides whether a trigger is about this event. The item never names a trigger itself, so a stone
 ## that lands on a new beat of the turn needs no change here.
 func on_hook(event: HookEvent) -> void:
-	if event == null or _definition == null:
+	if event == null or _compiled == null or _definition == null:
 		return
-	var compiled: CompiledItemEffect = StoneEffect.compile(_definition, _stones)
-	StoneRunner.run(event, compiled, _definition, _bank())
+	StoneRunner.run(event, _compiled, _definition, _bank())
 #endregion
 
 #region Private Methods
 # The numbers this item actually resolves with: the socket row's, not the definition's.
 func _numbers() -> Dictionary:
-	return StoneEffect.effective_modifiers(_definition, _stones, _bank())
+	if _compiled == null:
+		return {}
+	return StoneEffect.banked_into(_compiled.passive, _bank())
 
 
 # The instance's own book-keeping, or a throwaway one when the modifier was built without an
