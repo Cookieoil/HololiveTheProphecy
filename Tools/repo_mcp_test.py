@@ -189,7 +189,7 @@ approvals = re.findall(r'"(repo_[a-z_]+)"', re.split(r"^## The\b.*\bcalls$", run
 check("...and the autoApprove example it prints names advertised tools, not renamed ones",
       bool(approvals) and all(name in names for name in approvals), str(approvals))
 check("...including the read-only tools a retro and a commit reach for",
-      {"repo_diff_summary", "repo_session_lessons", "repo_retro_stats", "repo_log_tail"} <= set(approvals),
+      {"repo_diff_summary", "repo_diagnostics", "repo_log_tail"} <= set(approvals),
       str(approvals))
 
 # ---------------------------------------------------------------------------- the transport
@@ -1110,27 +1110,27 @@ lessons_root.mkdir(parents=True, exist_ok=True)
     "## Decisions\n- a tool, not a hook - hooks are CLI-only\n",
     encoding="utf-8",
 )
-completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "report"}'])
-check("repo_session_lessons ranks a repeat dead end with its count",
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics", '{"mode": "lessons"}'])
+check("repo_diagnostics lessons ranks a repeat dead end with its count",
       "2x" in completed.stdout and "trusting the editor's CRLF" in completed.stdout
       and "<approach tried>" not in completed.stdout, completed.stdout)
 check("...and the ranked report is a green result", completed.returncode == 0, completed.stdout)
-completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "json"}'])
-check("...json mode carries the same grouping for a client to read",
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics", '{"mode": "lessons", "json": true}'])
+check("...the json switch carries the same grouping for a client to read",
       '"dead_ends"' in completed.stdout and '"decisions"' in completed.stdout, completed.stdout)
-completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "bogus"}'])
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics", '{"mode": "bogus"}'])
 check("...and a bad mode names the modes it accepts",
-      completed.returncode == 1 and "must be report" in completed.stdout, completed.stdout)
-completed = execute(["--root", str(lessons_root), "--call", "repo_session_lessons", '{"mode": "archive"}'])
+      completed.returncode == 1 and "must be one of lessons" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(lessons_root), "--call", "repo_diagnostics", '{"mode": "archive"}'])
 check("...while `archive` is refused, so the store cannot grow without the session meaning it",
-      completed.returncode == 1 and "deliberate step" in completed.stdout, completed.stdout)
+      completed.returncode == 1 and "deliberate CLI step" in completed.stdout, completed.stdout)
 
 # ------------------------------------------------------- the two numbers a retro acts on
 # One call, two readings: which gate fails and which compaction probe keeps losing evidence.
 retro_root = WORK / "retro"
 (retro_root / "reports").mkdir(parents=True, exist_ok=True)
-completed = execute(["--root", str(retro_root), "--call", "repo_retro_stats", "{}"])
-check("repo_retro_stats answers both headings even with no history yet",
+completed = execute(["--root", str(retro_root), "--call", "repo_diagnostics", '{"mode": "retro"}'])
+check("repo_diagnostics retro answers both headings even with no history yet",
       "## Gates" in completed.stdout and "## Compaction probes" in completed.stdout, completed.stdout)
 check("...and one missing history is not an error result, because the other still answered",
       completed.returncode == 0, completed.stdout)
@@ -1141,20 +1141,21 @@ check("...and one missing history is not an error result, because the other stil
                   "gates": [{"name": "Unit tests (gdUnit4)", "status": "PASS", "ms": 800}]}) + "\n",
     encoding="utf-8",
 )
-completed = execute(["--root", str(retro_root), "--call", "repo_retro_stats", '{"limit": 3}'])
+completed = execute(["--root", str(retro_root), "--call", "repo_diagnostics", '{"mode": "retro", "limit": 3}'])
 check("...and a real history reaches the gate ranking through the call",
       "Unit tests (gdUnit4)" in completed.stdout and "sweep(s)" in completed.stdout, completed.stdout)
 
 # ------------------------------------------------- the workflow scored, not just its numbers
-# `repo_eval_workflow` is the one call that judges the harness itself, and its argument is the
+# `repo_diagnostics` in `workflow` mode is the one call that judges the harness itself, and its argument is the
 # replay depth. Reading the wrong key for it answers the *default* instead of failing, which is the
 # silent shape a caller cannot notice - so the depth is pinned by its effect on the reported count,
 # and a non-numeric depth is pinned as an error rather than a quiet fallback.
-eval_schema = by_name.get("repo_eval_workflow", {}).get("inputSchema", {})
+eval_schema = by_name.get("repo_diagnostics", {}).get("inputSchema", {})
 eval_props = eval_schema.get("properties", {}) if isinstance(eval_schema, dict) else {}
 eval_required = eval_schema.get("required", []) if isinstance(eval_schema, dict) else []
-check("repo_eval_workflow declares the depth and the json switch, and requires neither",
-      isinstance(eval_props, dict) and {"commits", "json"} <= set(eval_props) and not eval_required,
+check("repo_diagnostics declares the mode, the depth and the json switch, and requires only mode",
+      isinstance(eval_props, dict) and {"mode", "commits", "json", "limit"} <= set(eval_props)
+      and eval_required == ["mode"],
       json.dumps(eval_props)[:300])
 
 eval_root = WORK / "eval-workflow"
@@ -1174,13 +1175,13 @@ for depth in range(3):
         ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", f"note {depth}", "-q"],
     ):
         subprocess.run(["git", "-C", str(eval_root), *git_arguments], capture_output=True, check=False)
-completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": 3}'])
+completed = execute(["--root", str(eval_root), "--call", "repo_diagnostics", '{"mode": "workflow", "commits": 3}'])
 check("a depth of 3 replays 3 commits, so the argument is read rather than defaulted",
       "last 3 commit(s)" in completed.stdout, completed.stdout)
-completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": 1}'])
+completed = execute(["--root", str(eval_root), "--call", "repo_diagnostics", '{"mode": "workflow", "commits": 1}'])
 check("...and a depth of 1 replays one, so the clamp is not swallowing the value",
       "last 1 commit(s)" in completed.stdout, completed.stdout)
-completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": "deep"}'])
+completed = execute(["--root", str(eval_root), "--call", "repo_diagnostics", '{"mode": "workflow", "commits": "deep"}'])
 check("a non-numeric depth is an error result, not a quiet fallback to the default",
       completed.returncode == 1 and "`commits` must be a number" in completed.stdout,
       completed.stdout[:300])

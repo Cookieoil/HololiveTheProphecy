@@ -111,6 +111,12 @@ HANDOFF = pathlib.Path("HANDOFF.md")
 # evidence the summary was *given*; re-deriving that demand from the note and `git status` asks for
 # lines no summarizer ever saw, which is a REDO the reader cannot repair by pasting anything.
 KEEP = pathlib.Path("reports") / "smol_keep.txt"
+# The anchor the *next* compaction merges into instead of re-deriving the note from the transcript:
+# a KEPT summary is the best starting point a session has, and a second `/smol` that re-reads the
+# whole history is where the last summary's decisions and dead ends go missing (Factory's anchored
+# iterative summarization). Written by a KEPT run, read by `session_context.ps1 -SmolPrompt`, and
+# a REDO never touches it - a summary that lost evidence is exactly the wrong base to build on.
+LAST_SUMMARY = pathlib.Path("reports") / "last_summary.md"
 HEADING = re.compile(r"^(?P<hashes>#{1,6})\s*(?P<text>.+)$")
 NEXT_STEP = re.compile(r"^next(?:\s+(?:step|action)s?)?\b", re.IGNORECASE)
 # The section that frames every other one: what the session was started to reach. Factory's
@@ -752,6 +758,22 @@ def record(root: pathlib.Path, source: str, verdicts: list[dict[str, object]], p
         return
 
 
+def save_anchor(root: pathlib.Path, summary: str) -> bool:
+    """Write a KEPT summary to `reports/last_summary.md`, the base the next compaction merges into.
+
+    Best-effort like `record`: an anchor that could not be written must never turn a green check
+    red, and the file is generated state that no gate reads. Only a KEPT run calls this, because a
+    summary that failed a probe is the one document the next merge must not start from.
+    """
+    try:
+        path = root / LAST_SUMMARY
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(summary if summary.endswith("\n") else summary + "\n", encoding="utf-8")
+        return True
+    except OSError:
+        return False
+
+
 def read_history(root: pathlib.Path) -> list[dict[str, object]]:
     """Every recorded run, oldest first; a line a killed process truncated costs one row, not all."""
     path = root / HISTORY
@@ -1070,6 +1092,12 @@ def main(argv: list[str]) -> int:
             print("COPY: nothing to copy - every probe passed, so the summary is already complete.")
         elif arguments.copy:
             print("COPY: nothing to paste - the miss is a missing section, not a lost line; write it in and re-run.")
+
+    # A KEPT summary becomes the anchor the next `/compress` merges into, so a second compaction
+    # carries the first one's sections forward instead of re-deriving them from a transcript that is
+    # already gone. Written before the record so one run leaves both, and never on a REDO.
+    if passed:
+        save_anchor(root, summary)
 
     # Recorded last, so a run that never reached a verdict leaves no row: the history is about the
     # probe rates, and a crash is not a REDO.

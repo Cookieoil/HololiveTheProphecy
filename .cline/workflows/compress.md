@@ -33,6 +33,27 @@ first, and the one a note full of correct paths cannot recover. `-SmolPrompt`/`-
 list what the session has already opened (`reports/session_reads.txt`, written by the `repo` server)
 as **do not re-read**, so the next turn does not spend its window on a file the transcript covered.
 
+## A second compaction merges, it does not re-derive
+
+`repo_verify_summary` writes every KEPT summary to `reports/last_summary.md`, and when that file
+exists `-SmolPrompt` says so and asks for a **merge**: keep the sections the previous summary
+already answers and add only what this session changed. That is Factory's anchored iterative
+summarization, and the failure it prevents is the second `/smol` of a session paraphrasing away the
+decisions and dead ends the first one had already preserved - a fresh summary over a moving
+transcript keeps the newest half and silently drops the rest. A REDO never writes the anchor, so a
+summary that lost evidence is never the base the next merge builds on, and `-ResetSession` clears
+it with the rest of the per-task trails so a new task cannot inherit the old note's sections.
+
+## A note past its budget
+
+`pwsh -File Tools/session_context.ps1 -TrimHandoff` keeps the newest 8 bullets of `## Dead ends`
+and `## Decisions` and archives the older ones into `reports/session_lessons.jsonl` - through
+`Tools/session_lessons.py --archive --note`, so the lesson key is still computed in one place -
+before rewriting the note. It never touches `## Verified` or `## Open questions`: nothing archives
+those, so a trim that dropped them would lose this task's own evidence (`-ResetSession` is the mode
+that retires a finished task wholesale). A failed archive stops the trim, the same way it stops a
+reset.
+
 ## Steps
 
 1. **Snapshot, then read the anchor.** `pwsh -File Tools/session_context.ps1 -Snapshot` writes

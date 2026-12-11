@@ -996,6 +996,21 @@ check("...naming the transcript and the row as the source, so the verdict says w
       "transcript:" in out and "m2 assistant" in out, out)
 check("...and the addendum path is not needed, because nothing went missing", "Missing evidence" not in out, out)
 
+# A KEPT run leaves the anchor a second compaction merges into, so the next `/smol` of a session
+# carries this summary's sections forward instead of re-deriving them from a transcript that has
+# already gone. A REDO must leave none: a summary that lost evidence is the wrong base to build on.
+anchor = from_transcript / "reports" / "last_summary.md"
+check("a KEPT summary is written to the anchor the next compaction merges into",
+      anchor.is_file() and "ship the transcript source" in anchor.read_text(encoding="utf-8"),
+      str(anchor))
+
+anchor_redo = git_repo("anchor-redo", {".gitignore": "reports/\n", "Tools/seed.py": "print('seed')\n"})
+lost = anchor_redo / "lost.md"
+lost.write_text("## State\n- nothing worth keeping\n", encoding="utf-8")
+code, out, err = run_cli(anchor_redo, "--summary", str(lost))
+check("...and a REDO leaves the anchor untouched, so the next merge never builds on it",
+      code == 1 and not (anchor_redo / "reports" / "last_summary.md").is_file(), out + err)
+
 only_prompt = transcript({"role": "user", "content": PROMPT_ROW})
 code, _out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(only_prompt))
 check("a transcript with no answer in it is exit 2, so the prompt is never published as a pass",

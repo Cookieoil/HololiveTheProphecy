@@ -35,6 +35,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | prove a change works the way a player meets it, then keep the proof | [`skills/verify.md`](skills/verify.md) |
 | run a repeatable workflow (grill, tdd, diagnose, retro…) | [`skills/`](skills/README.md) |
 | end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
+| keep a note that outgrew its budget, without losing its lessons | `pwsh -File Tools/session_context.ps1 -TrimHandoff` (archives the older bullets first) |
 | start the next task from a clean note, with the old lessons archived | `pwsh -File Tools/session_context.ps1 -ResetSession` |
 | check a compaction summary against the tree before trusting it | `python Tools/verify_summary.py --latest-transcript` (no clipboard) or `--summary <file>` |
 | compress before the window fills, with the anchor written first | `repo_session` `mode: compress_prep` (`../.cline/workflows/compress.md`) |
@@ -46,7 +47,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | re-orient in six lines after a compaction | `pwsh -File Tools/session_context.ps1 -Resume` |
 | ask those questions as MCP calls instead of shell commands | [`runbooks/repo-mcp.md`](runbooks/repo-mcp.md) (`python Tools/repo_mcp.py`) |
 | see which dead ends and decisions keep coming back | `python Tools/session_lessons.py --report` |
-| ask whether the *workflow itself* regressed - the picker, the keep-list, the budget, a flaky gate | `python Tools/eval_workflow.py` (`--strict` to fail, `repo_eval_workflow` over MCP) |
+| ask whether the *workflow itself* regressed - the picker, the keep-list, the budget, a flaky gate | `python Tools/eval_workflow.py` (`--strict` to fail, `repo_diagnostics` `mode: workflow` over MCP) |
 | ask where the sweep's time and failures actually go | `python Tools/gate_stats.py` (`reports/gate_history.jsonl`) |
 | keep a plan wider than one session, with its open boxes | [`templates/feature_checklist.md`](templates/feature_checklist.md) (`PLAN.md`, read with the handoff) |
 | land a green branch as a pull request, with the proof pasted | [`../.cline/workflows/ship.md`](../.cline/workflows/ship.md) |

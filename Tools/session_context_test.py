@@ -946,6 +946,46 @@ check("...with the older bullets left in the note rather than sliced away",
       "- wrapped 3 fails - reason 3" not in out, tail(out, 2000))
 
 
+# The anchor a KEPT summary leaves behind. `Tools/verify_summary.py` writes one and this prompt
+# reads it: a second compaction merges into that note instead of re-deriving it from a transcript
+# that has already moved, which is where the first summary's decisions and dead ends go missing.
+# Absent on a first compaction, so a session's opening prompt is exactly what it was.
+anchored = repo("smol-anchor", "# Handoff\n\n## Dead ends (do not retry)\n- first fail - why it failed\n")
+code, out = run(anchored, arguments=("-SmolPrompt",))
+check("a first compaction asks for a fresh note, naming no anchor to merge into",
+      code == 0 and "merge into it" not in out, tail(out, 400))
+(anchored / "reports").mkdir(parents=True, exist_ok=True)
+(anchored / "reports" / "last_summary.md").write_text("## State\n- prior\n", encoding="utf-8")
+code, out = run(anchored, arguments=("-SmolPrompt",))
+check("...and once a KEPT summary is anchored, the prompt says to merge into it",
+      code == 0 and "merge into it" in out and "last_summary.md" in out, tail(out, 700))
+
+# A note past its budget: the older bullets leave the note but not the record. `-TrimHandoff`
+# archives them through `Tools/session_lessons.py --archive --note`, so the lesson key stays in the
+# one place that computes it, and it never touches `## Verified` - nothing archives that section, so
+# trimming it would delete the task's own evidence rather than move it.
+trimmed = repo(
+    "trim-handoff",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- end {index} fails - why {index}\n" for index in range(10))
+    + "\n## Decisions\n- only choice - why\n\n## Verified\n- a command passed - it proved something\n",
+)
+(trimmed / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", trimmed / "Tools" / "session_lessons.py")
+code, out = run(trimmed, arguments=("-TrimHandoff", "-Keep", "4"))
+note = (trimmed / "HANDOFF.md").read_text(encoding="utf-8")
+store = trimmed / "reports" / "session_lessons.jsonl"
+archived_rows = store.read_text(encoding="utf-8").splitlines() if store.is_file() else []
+check("TrimHandoff keeps the newest bullets in the note and archives the rest",
+      code == 0 and "- end 9 fails" in note and "- end 0 fails" not in note
+      and len(archived_rows) == 6, tail(out, 700))
+check("...leaves ## Verified alone, because nothing archives that section",
+      "- a command passed - it proved something" in note, note[-300:])
+again_code, again_out = run(trimmed, arguments=("-TrimHandoff", "-Keep", "4"))
+check("...and a second run has nothing left to move",
+      again_code == 0 and "nothing to move" in again_out, tail(again_out, 400))
+
+
 # A second (or third) compaction in one long session must not re-summarise work the previous
 # summary already anchored - that is where an anchored summary drifts. `-Snapshot` records a
 # baseline and the prompt/anchor print only what moved since. Four directions are pinned: nothing
