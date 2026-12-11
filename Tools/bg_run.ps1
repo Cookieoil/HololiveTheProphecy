@@ -169,11 +169,12 @@ function New-PollCommand([string]$JobId, [int]$Seq) {
     return 'pwsh -File Tools/bg_run.ps1' + $rootArg + ' -Job ' + $JobId + ' -Wait 20 -Poll -PollSeq ' + $Seq
 }
 
-# Emits only display lines; callers re-read the state themselves so a report never collides with a
-# return value on the pipeline.
-function Write-JobReport([string]$JobPath, [switch]$Suggest, [int]$Seq = 0) {
-    $meta = Read-JobMeta $JobPath
-    $jobState = Get-JobState $meta
+# Emits only display lines, from the snapshot the caller also takes the exit code from: a second read
+# let one poll print `RUNNING` with a next-poll line and still exit 0, so a caller that trusts the code
+# got a job back as finished while it was still writing its log.
+function Write-JobReport([string]$JobPath, $Meta, $JobState, [switch]$Suggest, [int]$Seq = 0) {
+    $meta = $Meta
+    $jobState = $JobState
     $jobId = [System.IO.Path]::GetFileNameWithoutExtension($JobPath)
     $elapsed = ''
     if ($null -ne $meta -and $null -ne $meta.started_epoch) {
@@ -291,8 +292,13 @@ if ($List -or $Status -or $Job -or (-not $launching)) {
     # running jobs would otherwise bury the report in eight instructions.
     $suggest = -not $List
     foreach ($file in $selected) {
-        Write-JobReport $file -Suggest:$suggest -Seq $PollSeq
-        $code = Get-WorstCode (Get-JobState (Read-JobMeta $file)) -Poll:$Poll
+        # One snapshot, taken before the report is written and reused for the exit code: `Write-JobReport`
+        # used to read the state again, so a poll that landed as a runner wrote its exit file reported
+        # `RUNNING` and exited 0 in the same answer.
+        $meta = Read-JobMeta $file
+        $state = Get-JobState $meta
+        Write-JobReport $file $meta $state -Suggest:$suggest -Seq $PollSeq
+        $code = Get-WorstCode $state -Poll:$Poll
         if ($code -gt $worst) { $worst = $code }
     }
     exit $worst

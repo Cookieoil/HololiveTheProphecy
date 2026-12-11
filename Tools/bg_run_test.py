@@ -139,11 +139,20 @@ def read_log(path: Path) -> str:
 
 
 def wait_for(job_id: str, seconds: float = 20.0) -> tuple[int, str]:
+    """Poll until the job stops reporting RUNNING, refusing any answer that contradicts itself.
+
+    The report and the exit code came from two separate reads of the job state, so a poll landing as
+    the runner wrote its exit file printed `RUNNING` with a next-poll line *and* exited 0 - the shape
+    a caller reads as finished. Every poll this suite makes is checked here, because the window is a
+    few milliseconds wide and a single sample on each side of it would never catch the bug again.
+    """
     deadline = time.time() + seconds
     text = ""
     code = 3
     while time.time() < deadline:
         code, text = run("-Root", str(root), "-Status", "-Job", job_id, "-Wait", "3")
+        check("...a poll's report agrees with its own exit code",
+              (code == 3) == ("[RUNNING]" in text), text)
         if code != 3:
             return code, text
     return code, text
