@@ -71,6 +71,9 @@ persists no history lost nothing, while a transcript whose newest reply does not
 shape is repaired by asking `/smol` again.
 
 Exit codes: 0 all five probes passed, 1 a probe failed, 2 no summary or no git answer.
+`--json` answers with one document on every one of those paths, including 2 - where it carries
+`passed: false` plus an `error`/`next` pair - because a caller parsing stdout must never read an
+honest refusal as a tool that printed nothing.
 
 `--stats` answers the next question the check raises: *which* probe is this checkout's summary
 losing, and how often. Every verdict run appends one line to `reports/summary_history.jsonl`
@@ -775,25 +778,52 @@ def probe_status(row: dict[str, object], probe: str) -> str:
     return str(probes.get(probe, "?"))
 
 
-def print_stats(rows: list[dict[str, object]]) -> None:
+def print_stats(rows: list[dict[str, object]], as_json: bool = False) -> None:
     """The rates, the probe to tune, and the recent streak - the answer `--stats` exists to give.
 
     The point is not a score: it is which of the five probes is failing *this checkout's* summaries,
     so the `/smol` keep-list is tightened where it actually loses evidence instead of everywhere.
+    `as_json` is the same answer for a caller that parses it, because `--json` must mean the same
+    thing in every mode: a `--stats --json` that printed prose would be a request silently ignored.
     """
+    total = len(rows)
+    kept = sum(1 for row in rows if row.get("passed"))
+    failures = {probe: sum(1 for row in rows if probe_status(row, probe) == "FAIL") for probe in PROBES}
+    if as_json:
+        print(json.dumps({
+            "runs": total,
+            "kept": kept,
+            "probes": [
+                {
+                    "probe": probe,
+                    "failed": failures[probe],
+                    "rate": round(100 * failures[probe] / total, 1) if total else 0.0,
+                    # A probe failing more often than not is a keep-list problem, not a bad summary.
+                    "tune_keep_list": total > 0 and failures[probe] * 2 > total,
+                }
+                for probe in PROBES
+            ],
+            "recent": [
+                {
+                    "when": str(row.get("when", "?")),
+                    "passed": bool(row.get("passed")),
+                    "source": str(row.get("source", "?")),
+                    "missing": _missing(row),
+                }
+                for row in rows[-RECENT:]
+            ],
+        }, indent=2))
+        return
     if not rows:
         print("verify_summary --stats: no run recorded yet - the history starts at the next check.")
         return
-    total = len(rows)
-    kept = sum(1 for row in rows if row.get("passed"))
     print(f"verify_summary --stats: {total} run(s), {kept} KEPT, {total - kept} REDO")
     for probe in PROBES:
-        failed = sum(1 for row in rows if probe_status(row, probe) == "FAIL")
-        rate = 100 * failed / total
+        rate = 100 * failures[probe] / total
         # A probe failing more often than not is the one the keep-list should name first: that is a
         # habit problem, not a bad summary, and the fix belongs in `-SmolPrompt`, not in re-runs.
-        note = "  <- tune the keep-list here" if failed * 2 > total else ""
-        print(f"  {probe:<13} failed {failed:>3}/{total}  {rate:>5.1f}% of runs{note}")
+        note = "  <- tune the keep-list here" if failures[probe] * 2 > total else ""
+        print(f"  {probe:<13} failed {failures[probe]:>3}/{total}  {rate:>5.1f}% of runs{note}")
     print("  recent (newest last):")
     for row in rows[-RECENT:]:
         verdict = "KEPT" if row.get("passed") else "REDO"
@@ -812,6 +842,29 @@ def _missing(row: dict[str, object]) -> dict[str, int]:
     if not isinstance(recorded, dict):
         return {}
     return {str(name): int(count) for name, count in recorded.items() if isinstance(count, int)}
+
+
+def refuse(arguments: argparse.Namespace, source: str, message: str, hint: str = "") -> int:
+    """A run that never reached a verdict, in the shape its caller asked for, exiting 2.
+
+    `--json` promises a machine-readable verdict, so every early return has to keep that promise:
+    a caller parsing stdout otherwise reads an honest refusal as a tool that printed nothing, the
+    one answer an agent cannot act on. Prose stays on stderr for a human, and 2 is what tells both
+    readers "no verdict" apart from KEPT and REDO.
+    """
+    if arguments.json:
+        print(json.dumps({
+            "summary": source,
+            "passed": False,
+            "probes": [],
+            "error": message,
+            "next": hint or "the run answered no verdict, so nothing here is a judgement",
+        }, indent=2))
+    else:
+        print(message, file=sys.stderr)
+        if hint:
+            print(f"next: {hint}", file=sys.stderr)
+    return 2
 
 
 def main(argv: list[str]) -> int:
@@ -877,15 +930,16 @@ def main(argv: list[str]) -> int:
     # `--stats` answers from the history alone, so it needs no summary and judges none: running it
     # should not cost a row either, or measuring the checker would change what it measures.
     if arguments.stats:
-        print_stats(read_history(root))
+        print_stats(read_history(root), as_json=arguments.json)
         return 0
     task = pathlib.Path(arguments.task_dir) if arguments.task_dir.strip() else None
     if task is not None and not arguments.latest_transcript:
-        print(
+        return refuse(
+            arguments,
+            "arguments",
             "verify_summary.py: `--task-dir` only means something with `--latest-transcript`.",
-            file=sys.stderr,
+            "add `--latest-transcript` so the directory names a transcript to read, or drop `--task-dir`",
         )
-        return 2
     # A named task is the caller's own claim about where the session lives, so it is read without
     # the checkout test: a fixture, an archived task or a client that stores history elsewhere all
     # name one, and the default path keeps the test because there the wrong task is a real risk.
@@ -899,29 +953,22 @@ def main(argv: list[str]) -> int:
         # second tool - and `locate` turns each absence into the one sentence that names its repair.
         where, rows = transcript_search.resolve(task, checkout)
         if not rows:
-            print(
+            return refuse(
+                arguments,
+                "transcript",
                 f"verify_summary.py: no summary to read - {transcript_search.locate(task, checkout)}",
-                file=sys.stderr,
+                "nothing was deleted, so nothing is recoverable here - paste the summary text with "
+                "--clipboard, or point --task-dir at the task that holds it",
             )
-            print(
-                "next: nothing was deleted, so nothing is recoverable here - paste the summary text "
-                "with --clipboard, or point --task-dir at the task that holds it.",
-                file=sys.stderr,
-            )
-            return 2
         found = summary_in_transcript(rows)
         if found is None:
-            print(
+            return refuse(
+                arguments,
+                "transcript",
                 f"verify_summary.py: {where} holds {len(rows)} message(s) and none "
                 f"answers in the keep-list's sections ({', '.join(SKELETON)}).",
-                file=sys.stderr,
+                "re-run /smol - it did not answer in that shape - or paste the summary text with --clipboard",
             )
-            print(
-                "next: re-run /smol - it did not answer in that shape - or paste the summary text "
-                "with --clipboard.",
-                file=sys.stderr,
-            )
-            return 2
         label, summary = found
         # The provenance is part of the verdict: a KEPT over a row that was not the summary is the
         # one failure this source can produce, so it names the file and the row it judged.
@@ -931,14 +978,26 @@ def main(argv: list[str]) -> int:
     else:
         summary, source = read_summary(arguments.summary), arguments.summary
     if not summary.strip():
-        where = "the clipboard" if arguments.clipboard else f"`{arguments.summary}`"
-        print(f"verify_summary.py: no summary text from {where}.", file=sys.stderr)
-        return 2
+        # The machine label and the prose are one value here only by accident: `where` carries the
+        # backticks a reader needs, and a caller matching `summary` against what it passed in would
+        # otherwise get a string it never typed.
+        label = "clipboard" if arguments.clipboard else arguments.summary
+        where = "the clipboard" if arguments.clipboard else f"`{label}`"
+        return refuse(
+            arguments,
+            label,
+            f"verify_summary.py: no summary text from {where}.",
+            "pass `--summary <file>`, pipe the text on stdin, or read it back with --latest-transcript",
+        )
 
     changed = read_changed(root)
     if changed is None:
-        print("verify_summary.py: git could not list the working tree.", file=sys.stderr)
-        return 2
+        return refuse(
+            arguments,
+            "git",
+            "verify_summary.py: git could not list the working tree.",
+            "run it inside the checkout - the artifact probe needs `git status` to know what changed",
+        )
 
     text = flat(summary)
     # One record, two probes: the prompt's own list of what it handed the summarizer. Absent means

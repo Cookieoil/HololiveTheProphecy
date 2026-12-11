@@ -128,6 +128,21 @@ check("a child shell resolves the interpreter that runs this server, even when P
       child_path.split(os.pathsep)[0] == str(pathlib.Path(sys.executable).parent),
       child_path[:300])
 
+# The same gap hides the other tools: a launcher started before `godot`, `node` or `deno` was
+# installed hands every child a PATH without them, so `repo_bg_run` reads its own sweep as a missing
+# tool over a host where the tool runs. The host's persisted PATH is what a new terminal would get.
+child_parts = [part.lower() for part in child_path.split(os.pathsep) if part]
+persisted = repo_mcp.windows_path_entries()
+check("a tool the launcher's own PATH never heard of still reaches the child shell",
+      all(entry.lower() in child_parts for entry in persisted),
+      str([entry for entry in persisted if entry.lower() not in child_parts])[:300])
+check("...read from the host's registry on Windows, and empty where there is no such registry",
+      bool(persisted) if sys.platform == "win32" else persisted == [], str(persisted[:3]))
+repeated = repo_mcp.ordered_path(["C:/tools", "c:/tools", "", "C:/other"])
+check("a PATH is collapsed to its first spelling of each directory",
+      repeated == (["C:/tools", "C:/other"] if sys.platform == "win32"
+                   else ["C:/tools", "c:/tools", "C:/other"]), str(repeated))
+
 # A client reads these hints to decide what it may auto-approve and what it must not repeat, so a
 # tool that omits them is one every call has to ask about.
 annotated = {
@@ -425,6 +440,14 @@ check("repo_session records the session intent beside the note",
 completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "intent"}'])
 check("...while an intent with no text is refused instead of recorded empty",
       completed.returncode == 1 and "`entry`" in completed.stdout, completed.stdout)
+
+# An entry is prose the caller wrote, and prose can open with a flag. `pwsh -File` re-parses a
+# separate argument that starts with `-` as a parameter name, so `-Decision "-Resume is the boot
+# card"` was refused as a missing argument for `-Decision` and the bullet was never recorded.
+completed = execute(["--root", str(bundle_root), "--call", "repo_session",
+                     '{"mode": "decision", "entry": "-Resume is the boot card"}'])
+check("an entry that opens with a flag is recorded, not read as another parameter",
+      completed.returncode == 0 and "-Resume is the boot card" in completed.stdout, completed.stdout)
 
 # The re-anchor card is the one paste a turn makes *after* `/smol`: it reaches the same script as the
 # other read modes, and the goal it states is the one just recorded - a wrapper that dropped the mode
