@@ -13,10 +13,10 @@
 | `card_drawn` | card: Card | Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd, Scenes/Cards/HandBar.gd |
 | `card_discarded` | card: Card | Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd, Scenes/Cards/HandBar.gd |
 | `card_value_changed` | card: Card, old_value: int, new_value: int | GDTest/CardUITest.gd, Managers/DebugCommandRunner.gd, Skills/EffectBlock.gd | GDTest/DebugMenuTest.gd, Managers/TelemetryManager.gd, Scenes/Cards/CardUI.gd |
-| `damage_dealt` | source: Unit, target: Unit, amount: int, hp_lost: int | Core/Hooks/ItemModifier.gd, Managers/DebugCommandRunner.gd, Managers/GameManager.gd, Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd |
+| `damage_dealt` | source: Unit, target: Unit, amount: int, hp_lost: int | Managers/DebugCommandRunner.gd, Managers/GameManager.gd, Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd |
 | `shield_gained` | target: Unit, amount: int | Managers/DebugCommandRunner.gd, Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd |
 | `shield_reduced` | target: Unit, amount: int | Managers/DebugCommandRunner.gd, Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd |
 | `unit_healed` | target: Unit, amount: int | Managers/DebugCommandRunner.gd, Managers/GameManager.gd, Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd |
-| `unit_died` | target: Unit | Core/Hooks/ItemModifier.gd, Managers/DebugCommandRunner.gd, Managers/GameManager.gd, Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd |
+| `unit_died` | target: Unit | Managers/DebugCommandRunner.gd, Managers/GameManager.gd, Skills/EffectBlock.gd | Managers/AudioManager.gd, Managers/TelemetryManager.gd |
 | `ultimate_cast` | caster: Unit, skill_name: String | Managers/GameManager.gd | Managers/AudioManager.gd, Scenes/HUD/BattleOverlayController.gd |
 

@@ -2,38 +2,18 @@ class_name RunSaveSerializer
 extends RefCounted
 ## Turns one run into a plain dictionary and a plain dictionary back into a run.
 ##
-## ADR-0001 is what makes this a serializer rather than a scene dump: `GameState`, `Unit`,
-## `Card`, `EnemyIntent` and `GridInventory` are `RefCounted` data with no nodes, so the whole
-## of a run is values - the board, the two piles and the played pile, the merge table, the
-## shared bag, the rolled intents, the turn counters and the exact position of every seeded
-## generator. Nothing here reaches for the tree, the filesystem or a renderer, so a snapshot
-## round-trips inside a headless test.
-##
-## Two rules the format keeps, because both were silent-corruption traps:
-##
-## - **64-bit values travel as decimal strings.** JSON numbers parse as IEEE-754 doubles, so a
-##   `RandomNumberGenerator.state` above 2^53 would come back with its low bits rounded and the
-##   resumed run would draw different rolls while still reporting the same seed.
-## - **The merge table travels inside the cards.** A merged card *is* the tree of the base cards
-##   it will unpack into, so each card carries its own `sources` and a hand saved mid-merge comes
-##   back mid-merge. A tester-spawned card carries an empty `sources` list, which is exactly what
-##   keeps it ephemeral after a resume.
-##
-## The flag assignment is deliberately *not* stored: it is derived from the run seed by
-## `GameState.apply_config()`, so re-deriving it on restore reproduces the same assignment, and
-## a balance change that re-rolls a cohort cannot be masked by a stale snapshot.
+## ADR-0001 is why this is a value serializer: `GameState`, `Unit`, `Card` and `GridInventory` are
+## `RefCounted` data with no nodes, so nothing here reaches for the tree or the filesystem and a
+## snapshot round-trips headlessly. Two rules the format keeps: every 64-bit value
+## (`RandomNumberGenerator.state`) travels as a decimal string, because a JSON number rounds its
+## low bits and the resumed run would draw different rolls; and the merge table travels inside the
+## cards, so a hand saved mid-merge comes back mid-merge.
+## The flag assignment is not stored - `GameState.apply_config()` re-derives it from the run seed,
+## so a balance change cannot be masked by a stale snapshot.
 ##
 ## The shape:
-##
-##     {schema_version, saved_at_unix, balance_hash, checkpoint, debug_tainted,
-##      run: {run_seed, turn_number, current_wave, actions_left, merges_left, next_skill_bonus,
-##            dice_size_modifier, max_hand_size, actions_per_turn, merges_per_turn,
-##            wave_transition_mode, dice_progression, decklist},
-##      rng: {single: {seed, state}, streams: {name: {seed, state}}},
-##      units: {allies: [unit], enemies: [unit]},
-##      card_sets: {deck: [card], hand: [card], discard: [card], played: [card]},
-##      intents: [{enemy_index, raw_dice_value}],
-##      inventory: {width, height, next_instance_id, placed: [item], stash: [item]}}
+##     {schema_version, saved_at_unix, balance_hash, checkpoint, debug_tainted, run, rng, units,
+##      card_sets, intents, inventory}
 
 
 ## A snapshot read back from disk: the run it describes, or why it was refused.

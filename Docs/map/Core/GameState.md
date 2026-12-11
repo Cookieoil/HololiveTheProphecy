@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/GameState.gd` — `class_name GameState` extends `RefCounted`
 
-`820` lines · [back to the map](../../CODEBASE_MAP.md)
+`857` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pure game state. No nodes, no signals, no rendering. All mutation happens through methods that return result The presentation layer can react to.
 
-Sections: Initialisation · Card Operations · Merge Operations · Hand Queries · Combat Hooks · Helpers
+Sections: Initialisation · Card Operations · Merge Operations · Hand Queries · Combat Hooks · Helpers · Run Snapshot
 - L38-41 `enum WaveTransition` = FULL_TURN, IMMEDIATE_SKIP
 
 Constants:
@@ -81,35 +81,39 @@ Public API:
 - L516-520 `all_enemies_dead() -> bool`
 - L522-527 `all_allies_dead() -> bool`
 - L528-562 `get_merge_error(a: Card, b: Card) -> String`
-- L571-604 `apply_config(config: Dictionary) -> void` — Applies a config.json-shaped dictionary to this run. The caller passes the flag definitions and any tester overrides in the same dictionary (`flag_definitions`,…
-- L610-614 `sync_inventory_modifiers() -> void` — Rebuilds the run-level item modifiers from the bag's grid. Call it after anything moves an item: the pipeline reads `modifiers` on every evaluation and caches n…
-- L619-627 `grant_item(item_id: String) -> PlacedItem` — Gives the run one item, placing it in the first free spot and stashing it when the bag is full. Returns the instance, or null when the id names no item the run…
-- L631-632 `item_definitions() -> Dictionary` — The item definitions this run was loaded with, keyed by item id.
-- L636-637 `item_definition(item_id: String) -> ItemDefinition` — One item definition by id, or null when the run has no such item.
-- L642-646 `move_inventory_item(instance_id: int, cell: Vector2i, rotation: int) -> bool` — Moves one instance to `cell`, turned `rotation`, and re-syncs the bag's modifiers. False when the footprint does not fit there, so a refused drop can never lose…
-- L651-655 `stash_inventory_item(instance_id: int) -> bool` — Hands a placed instance back to the stash, where it grants nothing. False when there was no such placed instance.
-- L661-671 `socket_inventory_stone(host_id: int, slot: int, stone_id: int) -> bool` — Sockets a stone the bag owns into one of an item's slots and re-syncs the loadout, so the proc the item resolves changes on the very next hit. False when the st…
-- L676-681 `unsocket_inventory_stone(host_id: int, slot: int) -> PlacedItem` — Takes the stone out of `slot` and parks it in the stash, where it grants its own numbers again. Null when the slot was already empty.
-- L687-692 `craft_inventory_item(recipe_id: String) -> PlacedItem` — Crafts one recipe out of the bag and returns the instance it built, or null when the components are not all there. The finished item lands where its first compo…
-- L697-702 `static seed_from_config(config: Dictionary) -> int` — The run seed: an explicit `seed` in the config (so a specific battle can be replayed), otherwise a fresh random value.
-- L779-780 `refresh_flags() -> void` — Re-resolves `flags` from the stored registry and overrides. `apply_config` calls it, and so does the tester tool that flips a flag, so both paths agree by const…
-- L785-790 `set_flag_override(flag_name: String, enabled: bool) -> bool` — Forces one staged flag on or off for this run. Returns false for a name the run does not know, so a stale panel cannot invent a flag.
-- L795-806 `flag_report() -> Dictionary` — The flags this run knows about, with their current value and what they are trying to find out, for the tester panel.
-- L814-819 `debug_set_flag(args: Dictionary) -> String` — Applies a tester tool's `set_flag` request and returns the line to log. The run is already flagged as debug-tainted by the debug action that carried this, so an…
+- L574-611 `apply_config(config: Dictionary) -> void` — Applies a config.json-shaped dictionary to this run. The caller passes the flag definitions and any tester overrides in the same dictionary (`flag_definitions`,…
+- L617-621 `sync_inventory_modifiers() -> void` — Rebuilds the run-level item modifiers from the bag's grid. Call it after anything moves an item: the pipeline reads `modifiers` on every evaluation and caches n…
+- L626-634 `grant_item(item_id: String) -> PlacedItem` — Gives the run one item, placing it in the first free spot and stashing it when the bag is full. Returns the instance, or null when the id names no item the run…
+- L638-639 `item_definitions() -> Dictionary` — The item definitions this run was loaded with, keyed by item id.
+- L643-644 `item_definition(item_id: String) -> ItemDefinition` — One item definition by id, or null when the run has no such item.
+- L649-653 `move_inventory_item(instance_id: int, cell: Vector2i, rotation: int) -> bool` — Moves one instance to `cell`, turned `rotation`, and re-syncs the bag's modifiers. False when the footprint does not fit there, so a refused drop can never lose…
+- L658-662 `stash_inventory_item(instance_id: int) -> bool` — Hands a placed instance back to the stash, where it grants nothing. False when there was no such placed instance.
+- L668-673 `craft_inventory_item(recipe_id: String) -> PlacedItem` — Crafts one recipe out of the bag and returns the instance it built, or null when the components are not all there. The finished item lands where its first compo…
+- L678-683 `static seed_from_config(config: Dictionary) -> int` — The run seed: an explicit `seed` in the config (so a specific battle can be replayed), otherwise a fresh random value.
+- L760-761 `refresh_flags() -> void` — Re-resolves `flags` from the stored registry and overrides. `apply_config` calls it, and so does the tester tool that flips a flag, so both paths agree by const…
+- L766-771 `set_flag_override(flag_name: String, enabled: bool) -> bool` — Forces one staged flag on or off for this run. Returns false for a name the run does not know, so a stale panel cannot invent a flag.
+- L776-787 `flag_report() -> Dictionary` — The flags this run knows about, with their current value and what they are trying to find out, for the tester panel.
+- L795-800 `debug_set_flag(args: Dictionary) -> String` — Applies a tester tool's `set_flag` request and returns the line to log. The run is already flagged as debug-tainted by the debug action that carried this, so an…
+- L807-808 `rng_streams() -> Dictionary` — The named generators this run has already opened. Exposed so a run checkpoint can pin where each purpose stands in its own sequence; the returned dictionary *is…
+- L814-815 `single_rng_position() -> Array[int]` — Where the run's single generator stands: its seed and its state, as the two integers a checkpoint has to carry. The generator itself stays here, so a snapshot n…
+- L820-822 `restore_single_rng(seed_value: int, state_value: int) -> void` — Puts the single generator back where a checkpoint left it. Seed first, because assigning a seed is what resets the state the engine derives from it.
+- L828-831 `store_rng_stream(stream: String, generator: RandomNumberGenerator) -> void` — Puts one named generator back into the run's table, replacing whatever the stream had. A restored run therefore keeps every purpose's place instead of restartin…
+- L836-837 `merge_table() -> Dictionary` — Which base cards each live merged card unpacks into. Exposed for the same reason as rng_streams(): a hand saved mid-merge has to come back a merged card, not tw…
+- L841-855 `restore_merge_table(table: Dictionary) -> void` — Rebuilds the merge table from a restored one, keeping only entries that are still cards.
 
 Private:
 - L213-221 `_extract_base_cards`
 - L223-232 `_reset_and_discard`
 - L386-394 `_merge_slot`
 - L473-489 `_to_int`
-- L707-708 `_config_int`
-- L711-727 `_coerce_int`
-- L730-747 `_config_decklist`
-- L750-758 `_config_int_list`
-- L761-766 `_dict_from`
-- L769-774 `_array_from`
+- L688-689 `_config_int`
+- L692-708 `_coerce_int`
+- L711-728 `_config_decklist`
+- L731-739 `_config_int_list`
+- L742-747 `_dict_from`
+- L750-755 `_array_from`
 
 Uses: Card, CombatModifier, FeatureFlags, GridInventory, HookEvent, HookPipeline, InventoryLoadout, ItemDefinition, ModifierQuery, PlacedItem, RunRng, Unit, UnitData
-Used by: Core/DataLoader.gd, Core/EnemyIntent.gd, Core/GameUI.gd, Core/Hooks/HookEvent.gd, Core/Hooks/HookPipeline.gd, Core/Hooks/ItemModifier.gd, Core/Hooks/ModifierQuery.gd, Core/Telemetry/TelemetryDecision.gd, Core/Telemetry/TelemetrySchema.gd, GDTest/AccessibilityPlaytestTest.gd, GDTest/AllyKitTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/DataLoaderTest.gd, GDTest/DebugCommandRunnerTest.gd, GDTest/DebugMenuTest.gd, GDTest/DeterminismTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/FeatureFlagsTest.gd, GDTest/GameStateMergeTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/GridInventoryTest.gd, GDTest/HookPipelineTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemStoneSocketTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunRngTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryDecisionTest.gd, GDTest/TelemetryTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/TurnLoopTest.gd, Managers/DebugCommandRunner.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/Cards/CardUI.gd, Scenes/Cards/HandBar.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd, Skills/EffectBlock.gd, Skills/SkillContext.gd, Skills/SkillPreviewFormatter.gd, Tools/BattleSimulator.gd, Tools/GameDataValidator.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: Core/DataLoader.gd, Core/EnemyIntent.gd, Core/GameUI.gd, Core/Hooks/HookEvent.gd, Core/Hooks/HookPipeline.gd, Core/Hooks/ModifierQuery.gd, Core/Save/RunCheckpoint.gd, Core/Save/RunSaveSerializer.gd, Core/Telemetry/TelemetryDecision.gd, Core/Telemetry/TelemetrySchema.gd, GDTest/AccessibilityPlaytestTest.gd, GDTest/AllyKitTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/DataLoaderTest.gd, GDTest/DebugCommandRunnerTest.gd, GDTest/DebugMenuTest.gd, GDTest/DeterminismTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/FeatureFlagsTest.gd, GDTest/GameStateMergeTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/GridInventoryTest.gd, GDTest/HookPipelineTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunRngTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryDecisionTest.gd, GDTest/TelemetryTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/TurnLoopTest.gd, Managers/DebugCommandRunner.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/Cards/CardUI.gd, Scenes/Cards/HandBar.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd, Skills/EffectBlock.gd, Skills/SkillContext.gd, Skills/SkillPreviewFormatter.gd, Tools/BattleSimulator.gd, Tools/GameDataValidator.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

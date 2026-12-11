@@ -93,18 +93,12 @@ func _spawn_wave(wave_index: int) -> void:
 		_run_hook(HookEvent.on_wave_start(state, wave_index))
 
 
-## Restores a run from a checkpoint and rejoins the turn loop where it stopped.
-##
-## The board, both piles, the merge table, the shared bag, the rolled intents and the exact
-## position of every seeded stream come back as they were, so the resumed run *continues* rather
-## than replays: the same cards are in hand and the next shuffle lands where it would have.
-## Intents were rolled before the snapshot was taken, so the loop rejoins the player phase
-## without rolling them again.
-##
-## @param snapshot - the dictionary Core/Save/RunSaveStore.gd read back
-## @param db - the data this build loaded, so a restored board reads today's numbers
-## @param p_ui - the scene that will draw the resumed board
-## @param config - the dictionary setup_game() was given; empty reads the database's config
+## Restores a run from a checkpoint and rejoins the turn loop where it stopped: the board, both
+## piles, the merge table, the bag, the rolled intents and the exact position of every seeded
+## stream come back as they were, so the run *continues* rather than replays. Intents were rolled
+## before the snapshot, so the loop rejoins the player phase without rolling them again.
+## @param snapshot - what `Core/Save/RunSaveStore.gd` read back; `db` is this build's data, `p_ui`
+## the scene that draws the resumed board, `config` what setup_game() was given
 ## @return false when the snapshot cannot be trusted, leaving this manager untouched
 func resume_game(
 	snapshot: Dictionary,

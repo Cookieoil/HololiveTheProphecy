@@ -4,33 +4,20 @@ extends Control
 ## yet, the inspector that explains whichever item the pointer is on, and the crafting bench.
 ##
 ## The layout follows the decision. The bag is the window's subject, so it takes the left half at
-## the largest cell size that fits, with nothing but its own rotate control under it. Everything
-## else is a column on the right: the inspector (what the item under the pointer is worth), the
-## stash (what is being wasted until it fits), the bench (what the parts on hand already pay for)
-## and the squad bonus those placed items add.
+## the largest cell size that fits; everything else is a column on the right - the inspector, the
+## stash, and the bench and squad bonus, which are `Scenes/HUD/FoldSection.gd` folds. The stash is
+## never folded: it is a drop target, and a target that must be opened first is one a dragged
+## piece cannot find.
 ##
-## The bench and the bonus are `Scenes/HUD/FoldSection.gd` folds, closed until asked for: neither is
-## what a player came here for most of the time, and an always-open recipe list is what left the
-## window two-thirds empty. The stash is never folded - it is a drop target, and a target that has to
-## be opened first is a target a dragged piece cannot find.
+## A piece in hand is answered from the pointer, never from the control under it. The release that
+## lands it is read in `_input()`: Godot delivers a release to whichever control took the press,
+## so a piece lifted off the grid would otherwise be handed back to the cell it came from and the
+## tray would never hear about the drop. A press becomes a drag only once the pointer has
+## travelled.
 ##
-## A piece in hand is answered from the pointer, never from the control under it. Over a cell it is
-## drawn on the very cell the drop would land on, so the piece and the green/red ghost are one
-## rectangle; anywhere else it hangs on the pointer, its first cell centred on the cursor. A stashed
-## item is lifted as the chip it sits in and turns into the grid piece the moment it leaves the
-## tray; let go over the tray, it travels back to that chip instead of staying in the hand. The
-## release that lands it is read in `_input()`: Godot delivers a release to whichever control took
-## the press, so a piece lifted off the grid would otherwise be handed straight back to the cell it
-## came from and the tray would never hear about the drop. A press becomes a drag only once the
-## pointer has travelled, or the click that lifts a chip would put it back down on the tray it came
-## from.
-##
-## Built in code like the pile viewer and the options window, so no `.tscn` is hand-edited for it.
-## It calls down into `GameState` for every change (`move_inventory_item`, `stash_inventory_item`,
-## `craft_inventory_item`) and emits `inventory_changed` so its owner can re-read the battle; it
-## never touches the board itself. The bench is `Scenes/HUD/InventoryBenchView.gd`, the tray is
-## `Scenes/HUD/InventoryStashView.gd`, and the small item factories the three of them draw with are
-## `Scenes/HUD/InventoryItemVisuals.gd`.
+## Built in code, like the pile viewer, so no `.tscn` is hand-edited. It calls down into
+## `GameState` for every change (`move_inventory_item`, `stash_inventory_item`,
+## `craft_inventory_item`) and emits `inventory_changed` so its owner can re-read the battle.
 
 #region Signals
 ## The window closed itself (its close button, a click on the backdrop or Escape).

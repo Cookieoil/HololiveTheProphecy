@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/RunSaveBinding.gd` — `class_name RunSaveBinding` extends `RefCounted`
 
-`161` lines · [back to the map](../../../CODEBASE_MAP.md)
+`160` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Offers a stored run at launch, and keeps the run checkpoint up to date while it is played. Split out of `Scenes/BattleScene/BattleScene.gd` for the same reason…
 
@@ -25,16 +25,16 @@ State:
 - L48 `_config: Dictionary = {}`
 
 Public API:
-- L61-89 `begin_run(root: Node, manager: GameManager, db: GameDatabase, ally_data: Array[UnitData], config: Dictionary) -> bool` — The launch seam: resume the stored run when there is one and the player wants it, otherwise start a fresh one. Awaited by the scene, so the battle always begins…
-- L94-97 `static offer_is_open(root: Node) -> bool` — True while the launch-time offer is on screen. Static and resolved off the scene root, so every input route can hold the board still while the player has not an…
+- L60-88 `begin_run(root: Node, manager: GameManager, db: GameDatabase, ally_data: Array[UnitData], config: Dictionary) -> bool` — The launch seam: resume the stored run when there is one and the player wants it, otherwise start a fresh one. Awaited by the scene, so the battle always begins…
+- L93-96 `static offer_is_open(root: Node) -> bool` — True while the launch-time offer is on screen. Static and resolved off the scene root, so every input route can hold the board still while the player has not an…
 
 Private:
-- L101-109 `_enabled`
-- L112-118 `_definitions`
-- L121-122 `_overrides`
-- L125-130 `_config_value`
-- L133-153 `_offer`
-- L156-159 `_balance_moved`
+- L100-108 `_enabled`
+- L111-117 `_definitions`
+- L120-121 `_overrides`
+- L124-129 `_config_value`
+- L132-152 `_offer`
+- L155-158 `_balance_moved`
 
 Uses: FeatureFlags, GameDatabase, GameManager, GameUI, ResumeRunPrompt, RunCheckpoint, RunSaveSerializer, RunSaveStore, TranslationLoader, UnitData
 Used by: GDTest/RunSaveResumePlaytestTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd

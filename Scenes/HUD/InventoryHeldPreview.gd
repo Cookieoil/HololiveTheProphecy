@@ -1,34 +1,21 @@
 class_name InventoryHeldPreview
 extends Control
-## The piece a player is carrying, drawn under the pointer instead of only as the faint footprint the
-## grid leaves behind. The footprint says *where* the item would land; this says *what* is in hand, so
-## a player who picked up a component to socket it can still read it while the pointer travels to the
-## item it is meant for.
+## The piece a player is carrying, drawn under the pointer instead of only as the faint footprint
+## the grid leaves behind: the footprint says *where* it would land, this says *what* is in hand,
+## so a component picked up to socket it stays readable while the pointer travels.
 ##
-## The silhouette is the same one the grid draws - one tile per occupied cell, the borders between
-## two of a shape's own cells dropped - rebuilt on every rotation so a turn is visible the frame it
-## happens. Its cells are the grid's own size, at no extra scale, so the piece in hand is exactly
-## the piece that lands: what the player sees under the pointer is what fills the cells they drop it
-## on, and a turn can never make it a different-looking item.
+## The silhouette is the grid's own - one tile per occupied cell, its cells the grid's own size -
+## so the piece in hand is exactly the piece that lands and a turn is visible the frame it
+## happens. Position is the whole gesture: over the grid it snaps onto the cell the drop would
+## land on, and anywhere else it hangs on the pointer centred on its first cell.
 ##
-## Where the piece sits is the whole gesture. Over the grid it is snapped onto the cell the drop
-## would land on, so the piece and the green/red ghost are the same rectangle and a release puts it
-## exactly there. Anywhere else it hangs on the pointer, centred on its own first cell: the offset
-## a piece used to carry - down and to the right of the cursor - read as the item being dragged
-## somewhere other than where the player was pointing.
+## Moves are tweened because the pointer arrives in jumps and a teleport read as stutter; a
+## pick-up, a rotation and a let-go are the exceptions, being the piece arriving or changing
+## rather than travelling.
 ##
-## Every one of those places is reached with a tween rather than written straight in. The pointer
-## arrives in jumps - a cell at a time over the grid, a few pixels at a time anywhere else - and a
-## piece teleported to each one read as the window stuttering under the hand. A pick-up, a rotation
-## and a let-go are the exceptions: those are the piece *arriving* or *changing*, not travelling.
-##
-## Display-only: `MOUSE_FILTER_IGNORE` all the way down, so the pointer keeps reaching the cells and
-## socket controls under it. The owner drives it from `_input()`, which is the one place both real
-## pointer events and a playtest's synthetic ones arrive.
-##
-## A stashed item is lifted as the chip it sits in and only becomes the polyomino once it leaves the
-## tray: what a player picks out of a slot is what they carry, and a piece let go back over the tray
-## travels home to that slot instead of staying in the hand.
+## Display-only: `MOUSE_FILTER_IGNORE` all the way down, so the pointer keeps reaching the cells
+## and socket controls under it. The owner drives it from `_input()`, the one place real and
+## synthetic pointer events both arrive.
 
 #region Constants
 ## How big one cell of the carried piece is drawn: a grid cell, exactly, so the carried piece is the

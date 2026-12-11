@@ -36,6 +36,7 @@ FRONTMATTER_PATH = re.compile(r'^\s*-\s*["\']?([^"\']+)["\']?\s*$')
 
 ADR_HINTS: tuple[tuple[str, str], ...] = (
     ("Core/", ".agents/adr/0001-pure-core-logic.md"),
+    ("Core/Save/", ".agents/adr/0009-run-save-is-a-value-snapshot.md"),
     ("Data/json/", ".agents/adr/0002-json-is-the-source-of-truth.md"),
     ("Core/Localization/", ".agents/adr/0003-runtime-po-loading.md"),
     ("Scenes/", ".agents/adr/0004-real-input-ui-verification.md"),

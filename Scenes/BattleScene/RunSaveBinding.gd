@@ -51,7 +51,6 @@ var _config: Dictionary = {}
 #region Public Methods
 ## The launch seam: resume the stored run when there is one and the player wants it, otherwise
 ## start a fresh one. Awaited by the scene, so the battle always begins after the player answered.
-##
 ## @param root      the scene the offer is mounted on, which is also the GameUI to play through
 ## @param manager   the turn machine that will own the run
 ## @param db        the data this build loaded

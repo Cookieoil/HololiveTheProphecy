@@ -569,9 +569,8 @@ func get_merge_error(a: Card, b: Card) -> String:
 ## a turn machine. Call after set_run_seed(): the flag rollout is keyed on the seed,
 ## which makes an experiment reproducible instead of needing a player identifier.
 ##
-## The bag it hands the run comes from two lists: `starting_items` is placed on the grid, and
-## `starting_stash` opens in the tray instead - the item a player has to make room for, so a run can
-## start with a spare piece without spending a cell on it.
+## The bag comes from two lists: `starting_items` is placed on the grid, and `starting_stash`
+## opens in the tray instead - a spare piece a player has to make room for.
 func apply_config(config: Dictionary) -> void:
 	if config.is_empty():
 		return
