@@ -1059,7 +1059,10 @@ def compress_prep(root: pathlib.Path) -> tuple[str, bool]:
         "## The keep-list, to paste when /smol asks what to keep",
         prompt,
         "",
-        "next: /smol with that keep-list, then repo_verify_summary on its answer",
+        (
+            "next: /smol with that keep-list, then repo_session mode=after_compact to judge the "
+            "answer and print the card that resumes"
+        ),
     ]
     return "\n".join(blocks), False
 
@@ -1105,12 +1108,42 @@ def after_compact(root: pathlib.Path) -> tuple[str, bool]:
         "## The card, to paste as the first message after /smol",
         card,
     ]
+    if not card_failed:
+        # The card is `-Reanchor`'s, so it carries this session's reading for the same reason that
+        # mode does: `call_tool` withholds the crossing footer from `repo_session` because the card
+        # states the number itself, and right after `/smol` is where a session that never marked the
+        # compaction needs to see it is still spending.
+        reading = pressure_line(root)
+        if reading:
+            blocks.append(reading)
     if card_failed:
-        blocks.append("")
-        blocks.append(
-            "next: the probe above stands; the card did not - fix it with `repo_session` "
-            "mode=reanchor, and the anchor it reads is already on disk"
-        )
+        blocks += [
+            "",
+            (
+                "next: the probe above stands; the card did not - fix it with `repo_session` "
+                "mode=reanchor, and the anchor it reads is already on disk"
+            ),
+        ]
+    elif "## Missing evidence addendum" in probe:
+        # The addendum is already printed above, and `/smol` writes only into the conversation, so
+        # one paste is the repair - re-summarising a transcript that is gone is not.
+        blocks += [
+            "",
+            (
+                "next: paste the `## Missing evidence addendum` block above into the summary - that "
+                "paste is the repair, and a second /smol over a transcript that is gone is not"
+            ),
+        ]
+    elif probe_failed:
+        # A structural miss - the `## Session intent` section dropped, a Next step naming no file -
+        # has no line a paste could restore, so the honest repair is the keep-list that produced it.
+        blocks += [
+            "",
+            (
+                "next: re-run /smol with the keep-list from `repo_session` mode=compress_prep - the "
+                "probe above names no line a paste could restore"
+            ),
+        ]
     return "\n".join(blocks), probe_failed or card_failed
 
 
@@ -2057,7 +2090,7 @@ TOOLS: dict[str, dict[str, object]] = {
                 "limit": {"type": "integer", "description": "Hits printed (default 20, max 200)."},
                 "fixed": {"type": "boolean", "description": "Treat `pattern` as literal text."},
                 "ignore_case": {"type": "boolean", "description": "Match without regard to case."},
-                "list": {"type": "boolean", "description": "List the task dirs that hold a transcript."},
+                "list": {"type": "boolean", "description": "List task dirs and the session index."},
             },
             "required": [],
             "additionalProperties": False,
@@ -2252,7 +2285,10 @@ def call_tool(
     # sweep's output routinely runs past 6000 characters, and appending first would let the
     # truncation slice off the one line that names the fix.
     recovery = ""
-    if failed:
+    # A handler that printed its own `next:` line has named the repair more precisely than the
+    # registry can - `compress_prep` and `after_compact` each do - and a second line would read as a
+    # second, different repair.
+    if failed and "\nnext: " not in f"\n{text}":
         hint = entry.get("recovery")
         if isinstance(hint, str) and hint.strip():
             recovery = f"\nnext: {hint.strip()}"

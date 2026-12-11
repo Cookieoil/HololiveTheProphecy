@@ -128,7 +128,10 @@ Three things exist for the caller being a model rather than a human at a termina
 - **A `next:` line on every error result**, naming the recovery instead of leaving the caller to
   re-derive it from an exit code: `repo_read_symbol` says to pass `path` when a name is declared
   twice, `repo_gate_ledger` says to run the sweep, `repo_verify_summary` says a REDO means re-running
-  `/smol` with the keep-list. The success path carries one too where the next step is fixed:
+  `/smol` with the keep-list. A handler that printed its own - `compress_prep` and `after_compact`
+  both do, because the repair differs by failure - keeps it and the registry's generic line is
+  withheld, so one error never reads as two different repairs. The success path carries one too
+  where the next step is fixed:
   a KEPT summary ends with `next: repo_session {"mode":"reanchor"}`, because a summary that passed is
   a session that resumes and the card that resumes it is one call away.
 - **`repo_session` `mode: "compress_prep"`**, the snapshot and the `-SmolPrompt` keep-list in one
@@ -145,7 +148,9 @@ Three things exist for the caller being a model rather than a human at a termina
   which is the turn with no attention left for two rituals - so the one that can say "this summary
   lost evidence" runs first, and the card is printed either way, because a session that has just
   compacted has to continue even when its summary is thin. A REDO is an error result whose recovery
-  is the addendum already in the answer, not a second `/smol` over a transcript that is gone.
+  is the addendum already in the answer, not a second `/smol` over a transcript that is gone - and
+  where the miss has no line to paste (a dropped `## Session intent`, a Next step naming no file) it
+  names the keep-list instead, because an addendum that is not there is not a repair.
 - **`repo_transcript_search`**, the recovery the summary itself cannot offer: a bounded regex over
   the client's own task history (JSON file or session index, whichever the build keeps), so a fact
   `/smol` dropped costs one search instead of a re-exploration of the tree. It is read-only and

@@ -541,7 +541,7 @@ check("...writing the anchor into the note before it prints the prompt to paste"
       if shell else ("PowerShell" in completed.stdout),
       completed.stdout)
 check("...and naming the next call, so the summary check is not a remembered step",
-      ("next: /smol with that keep-list, then repo_verify_summary" in completed.stdout)
+      ("next: /smol with that keep-list, then repo_session mode=after_compact" in completed.stdout)
       if shell else ("PowerShell" in completed.stdout),
       completed.stdout)
 
@@ -1682,6 +1682,65 @@ try:
     else:
         check("after_compact says it needs PowerShell instead of answering half a call",
               "PowerShell" in completed.stdout, completed.stdout + completed.stderr)
+    # The edges a hurried turn meets first, and each has a different repair: a pattern that is not a
+    # regex, one that is literal text, one that only matches in another case, and a call with no
+    # pattern at all. A tool that answered all four with "no matches" would send the turn away from
+    # the transcript with a green flag on it.
+    completed = execute(["--root", str(search_root), "--call", "repo_transcript_search",
+                         json.dumps({"pattern": "["})])
+    check("a pattern that is not a regex is a refused call naming the `fixed` escape hatch",
+          completed.returncode == 1 and "`fixed`" in completed.stdout, completed.stdout)
+    completed = execute(["--root", str(search_root), "--call", "repo_transcript_search",
+                         json.dumps({"pattern": "duplicate key", "ignore_case": True})])
+    check("...ignore_case finds a line the transcript spells in another case",
+          completed.returncode == 0 and "duplicate key" in completed.stdout, completed.stdout)
+    completed = execute(["--root", str(search_root), "--call", "repo_transcript_search",
+                         json.dumps({"pattern": "unique constraint", "fixed": True})])
+    check("...and `fixed` searches the text literally instead of compiling it",
+          completed.returncode == 0 and "unique constraint" in completed.stdout, completed.stdout)
+    completed = execute(["--root", str(search_root), "--call", "repo_transcript_search", "{}"])
+    check("...while a call with neither a pattern nor `list` is refused, not answered empty",
+          completed.returncode == 1 and "`pattern`" in completed.stdout, completed.stdout)
+
+    # A summary that lost a path is the case `after_compact` exists to catch, and the repair has to
+    # arrive in the same answer: `/smol` writes only into the conversation, so a REDO answered with
+    # "re-run /smol" asks for a second summary over a transcript that is already gone.
+    redo_root = WORK / "search-redo"
+    (redo_root / "reports").mkdir(parents=True, exist_ok=True)
+    (redo_root / "reports" / "last_gate_summary.txt").write_text(
+        "# fixture\nPASS\tCompile all scripts\t\n", encoding="utf-8"
+    )
+    (redo_root / "reports" / "smol_keep.txt").write_text(
+        "path\tTools/transcript_search.py\n", encoding="utf-8"
+    )
+    for git_arguments in (
+        ["init", "-q"],
+        ["add", "-A"],
+        ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+    ):
+        subprocess.run(["git", "-C", str(redo_root), *git_arguments], capture_output=True, check=False)
+    redo_task = history_dir / "task-2"
+    redo_task.mkdir(parents=True, exist_ok=True)
+    (redo_task / "api_conversation_history.json").write_text(
+        json.dumps([
+            {"role": "user", "content": f"continue in {redo_root.as_posix()}"},
+            {"role": "assistant", "content": (
+                "## Session intent\n- judge a summary right after /smol\n\n"
+                "## State\n- Gates: 1 PASS\n\n"
+                "## Next step\n- Tools/repo_mcp.py: name the repair\n"
+            )},
+        ]),
+        encoding="utf-8",
+    )
+    completed = execute(["--root", str(redo_root), "--call", "repo_session", '{"mode": "after_compact"}'])
+    check("a summary that lost a path is a red after_compact result, not a green card",
+          completed.returncode == 1 and "REDO" in completed.stdout, completed.stdout)
+    check("...whose answer still carries both the addendum that repairs it and the card that resumes",
+          "## Missing evidence addendum" in completed.stdout and "## The card" in completed.stdout,
+          completed.stdout)
+    check("...and one recovery line naming the paste, not the generic resume advice",
+          "next: paste the `## Missing evidence addendum`" in completed.stdout
+          and "start with mode=resume" not in completed.stdout, completed.stdout)
 finally:
     for name, saved in (("CLINE_TASK_DIR", saved_task_dir), ("CLINE_SESSION_DB", saved_session_db)):
         if saved is None:
