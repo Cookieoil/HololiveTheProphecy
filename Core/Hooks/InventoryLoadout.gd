@@ -27,9 +27,12 @@ static func build(inventory: GridInventory, definitions: Dictionary) -> Array[Co
 		return built
 	for instance: PlacedItem in inventory.placed:
 		var definition: ItemDefinition = ItemDefinition.find(definitions, instance.item_id)
-		if definition == null or not definition.has_modifiers():
+		if definition == null:
 			continue
-		built.append(ItemModifier.new(definition))
+		var stones: Array[ItemDefinition] = inventory.socketed_definitions(instance, definitions)
+		if not definition.has_modifiers() and not _has_stone(stones):
+			continue
+		built.append(ItemModifier.new(definition, instance, stones))
 	return built
 
 
@@ -42,4 +45,14 @@ static func without_items(modifiers: Array[CombatModifier]) -> Array[CombatModif
 			continue
 		kept.append(modifier)
 	return kept
+#endregion
+
+#region Private Methods
+# True when any slot holds a stone definition. An item whose own numbers are empty but whose
+# socket runs a mechanic still has to reach the pipeline.
+static func _has_stone(stones: Array[ItemDefinition]) -> bool:
+	for stone: ItemDefinition in stones:
+		if stone != null:
+			return true
+	return false
 #endregion

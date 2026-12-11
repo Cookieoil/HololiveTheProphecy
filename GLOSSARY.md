@@ -99,12 +99,19 @@ reveal what is coming) and the **Discard** most recent first.
 
 **Item** — one entry of `Data/json/items.json`: a footprint of grid **Cells**, a name, and a
 set of modifiers in the shared vocabulary (`Core/Hooks/ModifierKeys.gd`) that change every
-ally's numbers. An item is either a **Component** or **Finished**.
+ally's numbers. An item is either a **Component**, **Finished** or a **Stone**.
 *Avoid*: relic, trinket, gear.
 
-**Component** — an **Item** bought or granted whole. It declares no **Recipe**, so it can only
-be placed or eaten by one.
+**Component** — a *fragment*: an **Item** bought or granted whole that carries numbers and nothing
+else. It declares no **Recipe** and offers no **Socket**, because a purchase is not a build decision
+yet - the same split Teamfight Tactics draws between a component and a completed item.
 *Avoid*: part, base item.
+
+**Finished** — a *completed item*: an **Item** built out of **Components** that carries their
+numbers **and** a mechanic of its own (`item_effect`), plus the **Socket** row a **Stone** rewrites
+that mechanic through. The mechanic is what a player buys the item for; the numbers are what the
+recipe carried over.
+*Avoid*: upgrade, tier-2 item.
 
 **Recipe** — the list of **Component** ids a **Finished** **Item** consumes. A finished item is
 larger than the parts it eats, which is what makes crafting and packing one decision.
@@ -122,9 +129,56 @@ covers, and it may be turned a quarter at a time (**Rotation**).
 grants its modifiers to every ally, or *stashed*, where it grants nothing until it fits.
 *Avoid*: equipped, active, benched.
 
-**Stone** — a one-cell **Item** (`"tier": "stone"`) that sits in the **Grid Inventory** for its own
-numbers like any other piece: `gloom_stone`, `regen_stone`, `damage_stone`, `luck_stone`.
+**Stone** — a one-cell **Item** (`"tier": "stone"`) with two lives: **Placed** in the **Grid
+Inventory** it grants its own numbers like any other fragment, and **socketed** into a **Finished**
+item it rewrites that item's mechanic instead. The four shipped stones are `damage_stone`,
+`regen_stone`, `gloom_stone` and `luck_stone`.
 *Avoid*: gem, rune, disk.
+
+**Mechanic** — what a **Finished** item does beyond its numbers (`"item_effect"`): a **Trigger**, a
+chance and a payoff, authored in the same vocabulary a **Stone** speaks. A mechanic is what makes a
+completed item worth building - `warblade` pays the squad Moxie after a card is played, `bulwark`
+shields the squad when an ally is hit, `choir` heals at round start, `hollow_idol` hexes the enemy side.
+*Avoid*: passive, ability, special.
+
+**Operator** — what a stone authors under `stone_effect`: a `primary` block (a **Twist**) and a
+`secondary` block (a **Support**). An operator names *what* it does to the host's **Mechanic**, never
+*which* item and never *when*: the verbs are `empower` (grow what the item already does - its numbers,
+and in the **Primary** slot the numbers of its effect too), `twist`
+(replace what it pays out), `ride` (pay one more thing on the item's own trigger) and `echo` (a chance
+to fire twice, and a higher ceiling). The beat is always the item's, so no block names a `trigger`:
+the two roles take different verbs on purpose - a **Primary** block writes the payoff, a **Support**
+block only ever adds - which is why one stone produces a different mechanic on every item it is
+put in.
+*Avoid*: kind, mode, gem type.
+
+**Twist** — what a stone in the **Primary** slot does: it rewrites the host item's **Mechanic** and
+keeps the beat that mechanic fires on. It either makes it bigger (`empower`), widens it (`echo`), or
+replaces what it pays out (`twist`). `regen_stone` on `warblade` still reads *after you play a card*
+and pays Regeneration instead of Moxie; `gloom_stone` puts the Gloom on whatever beat the item already
+owned. The trigger, the chance and the echo stay the item's, which is why a twist reads as that item
+with a different payoff rather than as a second item in the same slot.
+*Avoid*: override, swap, second mechanic.
+
+**Socket** — one of the slots a **Finished** **Item** offers for a **Stone** (`"stone_slots"`).
+Slot 0 is the **Primary** slot, where the stone **Twists** the item; every later slot is a
+**Support** slot, where the stone only adds to whatever the row already built - so an item with an
+empty primary slot still keeps its own mechanic when a stone goes into slot 1. A **Component**
+offers none.
+*Avoid*: gem slot, hole, rune socket.
+
+**Primary** / **Support** (a socket) — the twisting slot and the additive ones. A stone authors
+both roles (`stone_effect.primary`, `stone_effect.secondary`), so one stone is worth a full twist in
+slot 0 and a smaller rider, boost or echo in a later slot.
+*Avoid*: main slot, bonus slot, secondary slot.
+
+**Compiled effect** — what one item and its socket row actually do, as data
+(`Core/Inventory/CompiledItemEffect.gd`): the always-on numbers plus the item's **Mechanic** as the
+stones rewrote it, in socket order. `StoneEffect.compile()` builds it, `StoneRunner.run()` executes
+it and `StoneText` writes the sentence the panel draws, so the three can never disagree about what a
+socketed item does.
+*Avoid*: resolved item, final item.
+
 
 **Inventory Window** — the overlay (`Scenes/HUD/InventoryPopup.gd`) that shows the grid, the
 stash and the crafting bench; opened from the **Inventory** button on the top bar or the inventory

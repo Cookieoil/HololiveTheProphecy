@@ -97,6 +97,39 @@ Rules:
 
 ---
 
+## Items and stones (the inventory)
+
+The bag holds two kinds of thing, and their copy says which: a **fragment** (`component`, `stone` -
+numbers only, no socket) and a **completed item** (`finished` - its fragments' numbers *plus* a
+mechanic of its own and the sockets a stone rewrites it through). A completed item's line therefore
+has two halves: what it adds, then what it does.
+
+The copy follows the same rules as a skill's, with one addition: **the scope is implicit**. An item or
+a socketed stone speaks to the whole squad, so a line never says "each ally" or "every round" - it
+says what happens and lets the panel's own header carry the scope. Only a side that is *not* the
+squad's is named, and then it opens the line: `Enemies: -2 Damage.`
+
+| Concept | Canonical wording | Avoid |
+| --- | --- | --- |
+| A stat the squad gains | `+4 Damage`, `-1 Damage taken, +2 Shield`, `+3 Healing` | deal 4 more damage, stronger shields |
+| A stat the enemy side loses | `Enemies: -2 Damage.` | reduces enemy damage by 2 |
+| A completed item's mechanic | `When an ally takes damage, give all allies 2 Shield.` | passive: shields, special ability |
+| A round-start payout | `Heal all allies for 3 at round start.`, `Apply 3 Gloom to all enemies at round start.` | every round, at the beginning of each turn |
+| A proc that grows | `After you play a card, permanently gain +1 Damage (up to +8).` | stacks up to, gains damage each turn |
+| A second roll | `(50% chance to trigger twice)` | double proc, retrigger |
+| Any other beat | `After you play a card, ...`, `After you merge a card, ...`, `After an enemy dies, ...` | whenever, on play |
+| A stone's two roles | `Primary: ...` / `Support: ...` | main slot, bonus slot |
+| A stone riding the mechanic | `Primary: also heal all allies for 3 when this item triggers.` | adds a heal effect, new proc |
+
+Rules:
+- Write the **trigger** as a sentence, never as a bracket in front of a verb: `When an ally takes
+  damage, permanently gain +2 Damage`, not `[On damage taken] +2 Damage`.
+- A number the item will keep growing always states its ceiling in the same sentence:
+  `(up to +12)`. A chance below 100% always states the percent: `(15% chance)`.
+- The percentages are literal numbers, never words: `15%`, not "fifteen percent".
+
+---
+
 ## Templates
 
 **Ally base skill**

@@ -15,6 +15,8 @@ const TAG_ICON_NAME: String = "TagIcon"
 ## The gap between a stat's icon and its number, and between two stats.
 const STAT_GAP: int = 3
 const STAT_ROW_GAP: int = 10
+## The size the phrase `+ 4 [icon] damage` is drawn at, in every view that lists a number.
+const STAT_FONT_SIZE: int = 11
 const RECIPE_GAP: int = 3
 ## The chip a stashed item wears: its own shape beside its plain name, in a box filled with the
 ## item's tier tone. The tray draws one per stashed item and the carried piece wears the same chip
@@ -109,7 +111,9 @@ static func chip_panel(definitions: Dictionary, item_id: String) -> PanelContain
 	chip.custom_minimum_size = Vector2(0.0, CHIP_HEIGHT)
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_theme_stylebox_override("panel", InventoryChrome.chip_box(
-		fill_for(definitions, item_id), InventoryGridCanvas.ITEM_BORDER, 0, CHIP_PAD_H, CHIP_PAD_V
+		fill_for(definitions, item_id),
+		InventoryGridCanvas.border_of(ItemDefinition.find(definitions, item_id)),
+		0, CHIP_PAD_H, CHIP_PAD_V
 	))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "Chip"
@@ -126,12 +130,11 @@ static func chip_panel(definitions: Dictionary, item_id: String) -> PanelContain
 	return chip
 
 
-## The fill an item wears: the finished tone for a built item, the component tone otherwise.
+## The fill an item wears: the finished tone for a built item, the warm stone tone for a socketable
+## one, the component tone otherwise. Delegated to `InventoryGridCanvas`, which draws the grid with
+## the same answer, so a chip and the piece it becomes are never two different colours.
 static func fill_for(definitions: Dictionary, item_id: String) -> Color:
-	var definition: ItemDefinition = ItemDefinition.find(definitions, item_id)
-	if definition != null and definition.tier == ItemDefinition.TIER_FINISHED:
-		return InventoryGridCanvas.FINISHED_BG
-	return InventoryGridCanvas.COMPONENT_BG
+	return InventoryGridCanvas.fill_of(ItemDefinition.find(definitions, item_id))
 
 
 ## A bare icon with its name on a hover instead of in a pill beside it. The tag's own art is
@@ -169,30 +172,18 @@ static func recipe_icon_row(definitions: Dictionary, item_ids: PackedStringArray
 	return row
 
 
-## The numbers an item changes as bare icons with their values beside them - what a card's stat row
-## says without a word of prose. Empty when the item changes nothing.
-static func stat_icon_row(totals: Dictionary) -> Control:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "StatIcons"
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", STAT_ROW_GAP)
-	for key: String in _sorted_keys(totals):
-		row.add_child(_stat_tile(key, totals[key]))
-	return row
-
-
-## The numbers the squad gets, each as a bare icon and then the stat's own name and signed value -
-## `[icon] Damage +2` - because a fold that answers "what is this bag worth" should read as a list of
-## numbers, not as a sentence a player has to parse them out of. Wrapped, so a long roster of stats
-## never widens the panel it sits in.
-static func stat_named_row(totals: Dictionary) -> Control:
+## The numbers an item changes, one tile per stat, in the phrase every inventory view reads them in:
+## `+ 4 [icon] damage`. The signed amount leads because it is the thing a player counts, and the name
+## is lowercase because it is the unit the number is counted in rather than a title. Wrapped, so a
+## long roster of stats never widens the panel it sits in.
+static func stat_row(totals: Dictionary) -> Control:
 	var row: HFlowContainer = HFlowContainer.new()
-	row.name = "NamedStats"
+	row.name = "StatRow"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("h_separation", STAT_ROW_GAP)
 	row.add_theme_constant_override("v_separation", STAT_GAP + 3)
 	for key: String in _sorted_keys(totals):
-		row.add_child(_stat_named_tile(key, totals[key]))
+		row.add_child(_stat_tile(key, totals[key]))
 	return row
 
 
@@ -204,19 +195,53 @@ static func tier_art(definition: ItemDefinition) -> Texture2D:
 	return TAG_ART_COMPONENT
 
 
+## The tint that stand-in art is drawn with. The picture itself is the same stand-in for every tier
+## until the art pass, so a stone wears the gold of its cells instead: a piece whose home is another
+## item's slot must not be drawn as the component it no longer behaves like.
+static func tier_art_tint(definition: ItemDefinition) -> Color:
+	if definition != null and definition.tier == ItemDefinition.TIER_STONE:
+		return InventoryGridCanvas.STONE_BORDER
+	return Color.WHITE
+
+
 ## The name a player reads for `item_id`, or the id itself when the run does not carry it.
 static func item_name(definitions: Dictionary, item_id: String) -> String:
 	var definition: ItemDefinition = ItemDefinition.find(definitions, item_id)
 	return definition.display_name if definition != null else item_id
 
 
-## One modifier as the player reads it. Every number the inventory ships is additive, so it reads as
-## a signed amount: `Damage +3`, or `Damage taken -1` for a value that makes the squad take less.
+## One stat as the phrase a tile draws, for a tooltip or a test: `+ 4 damage`.
 static func stat_text(key: String, raw_amount: Variant) -> String:
+	return "%s %s" % [stat_amount(key, raw_amount), stat_name(key)]
+
+
+## The signed amount a stat moves by - `+ 4`, `- 1` - or the ratio a multiplier applies. Every number
+## the inventory ships is additive, so a flat amount is a count of the thing and only a multiplier is
+## still a scale the status pipeline speaks.
+static func stat_amount(key: String, raw_amount: Variant) -> String:
 	var amount: float = ModifierKeys.number(raw_amount)
 	if key.ends_with(ModifierKeys.KEY_MULTIPLIER):
-		return "%s ×%.2f" % [_stat_name(key), amount]
-	return "%s %+d" % [_stat_name(key), roundi(amount)]
+		return "×%.2f" % amount
+	var value: int = roundi(amount)
+	return "%s %d" % ["-" if value < 0 else "+", absi(value)]
+
+
+## What a stat is called in the readout: lowercase, because the phrase reads as a unit (`+ 4 damage`),
+## and a key nothing names falls back to the key itself so a hand edit still reads as something.
+static func stat_name(key: String) -> String:
+	var labels: Array = STAT_LABELS.get(key, [])
+	if labels.size() == 2:
+		return copy(str(labels[0]), str(labels[1])).to_lower()
+	return key.to_lower()
+
+
+## The stand-in art one stat's bare icon wears. An unknown key falls back to the component stand-in,
+## so a hand edit that names a new modifier still draws something.
+static func stat_art(key: String) -> Texture2D:
+	for prefix: String in STAT_ART:
+		if key.begins_with(prefix):
+			return STAT_ART[prefix]
+	return TAG_ART_COMPONENT
 
 
 #region Private Methods
@@ -231,49 +256,17 @@ static func _sorted_keys(totals: Dictionary) -> PackedStringArray:
 	return ordered
 
 
-# One stat as a bare icon and its number, with the stat's own name in the icon's tooltip. A flat
-# amount reads as the signed number it is; a multiplier stays a scale for the status pipeline, which
-# still speaks that vocabulary even though no shipped item does.
+# One stat as the three pieces the phrase is drawn from: the signed amount, the stat's own bare icon
+# (which carries its name on a hover) and the name itself.
 static func _stat_tile(key: String, raw_amount: Variant) -> Control:
 	var tile: HBoxContainer = HBoxContainer.new()
 	tile.name = "Stat_%s" % key
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_theme_constant_override("separation", STAT_GAP)
-	tile.add_child(tag_icon(stat_art(key), _stat_name(key)))
-	var amount: float = ModifierKeys.number(raw_amount)
-	var value: String = "×%.2f" % amount if key.ends_with(ModifierKeys.KEY_MULTIPLIER) else "%+d" % roundi(amount)
-	tile.add_child(label(value, 10, READOUT_COLOR))
+	tile.add_child(label(stat_amount(key, raw_amount), STAT_FONT_SIZE, READOUT_COLOR))
+	tile.add_child(tag_icon(stat_art(key), stat_name(key)))
+	tile.add_child(label(stat_name(key), STAT_FONT_SIZE, READOUT_COLOR))
 	return tile
-
-
-# One stat written out beside its icon - `[icon] Damage +2` - for the fold that lists the squad's
-# whole bonus rather than a card's glance at it.
-static func _stat_named_tile(key: String, raw_amount: Variant) -> Control:
-	var tile: HBoxContainer = HBoxContainer.new()
-	tile.name = "NamedStat_%s" % key
-	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_theme_constant_override("separation", STAT_GAP)
-	tile.add_child(tag_icon(stat_art(key), _stat_name(key)))
-	tile.add_child(label(stat_text(key, raw_amount), 11, READOUT_COLOR))
-	return tile
-
-
-# What a stat is called in the player's language. An unmapped key falls back to the key itself, so a
-# hand edit that names a new modifier still reads as something.
-static func _stat_name(key: String) -> String:
-	var labels: Array = STAT_LABELS.get(key, [])
-	if labels.size() == 2:
-		return copy(str(labels[0]), str(labels[1]))
-	return key
-
-
-## The stand-in art one stat's bare icon wears. An unknown key falls back to the component stand-in,
-## so a hand edit that names a new modifier still draws something.
-static func stat_art(key: String) -> Texture2D:
-	for prefix: String in STAT_ART:
-		if key.begins_with(prefix):
-			return STAT_ART[prefix]
-	return TAG_ART_COMPONENT
 #endregion
 
 #endregion

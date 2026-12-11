@@ -33,6 +33,6 @@ Public API:
 - L101-102 `on_hook(_event: HookEvent) -> void` — The reactive half. Write log lines with `event.note()`; the caller prints them.
 
 Uses: HookEvent, ModifierQuery, Unit
-Used by: Core/GameState.gd, Core/Hooks/HookPipeline.gd, Core/Hooks/InventoryLoadout.gd, Core/Hooks/ItemModifier.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Hooks/UnitValueModifier.gd, GDTest/HookPipelineTest.gd
+Used by: Core/GameState.gd, Core/Hooks/HookPipeline.gd, Core/Hooks/InventoryLoadout.gd, Core/Hooks/ItemModifier.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Hooks/UnitValueModifier.gd, GDTest/HookPipelineTest.gd, GDTest/ItemSocketTest.gd
 Loads: —
 

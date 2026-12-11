@@ -548,12 +548,12 @@ static func _serialize_inventory(inventory: GridInventory) -> Dictionary:
 		"width": inventory.width,
 		"height": inventory.height,
 		"next_instance_id": inventory.next_instance_id(),
-		"placed": _serialize_instances(inventory.placed),
-		"stash": _serialize_instances(inventory.stash),
+		"placed": _serialize_instances(inventory, inventory.placed),
+		"stash": _serialize_instances(inventory, inventory.stash),
 	}
 
 
-static func _serialize_instances(instances: Array[PlacedItem]) -> Array:
+static func _serialize_instances(inventory: GridInventory, instances: Array[PlacedItem]) -> Array:
 	var serialized: Array = []
 	for instance: PlacedItem in instances:
 		if instance == null:
@@ -563,8 +563,21 @@ static func _serialize_instances(instances: Array[PlacedItem]) -> Array:
 			"item_id": instance.item_id,
 			"origin": [instance.origin.x, instance.origin.y],
 			"rotation": instance.rotation,
+			"sockets": _serialize_sockets(inventory, instance),
+			"socket_gain": instance.socket_gain.duplicate(),
 		})
 	return serialized
+
+
+static func _serialize_sockets(inventory: GridInventory, instance: PlacedItem) -> Array:
+	var row: Array = []
+	for slot: int in instance.socket_count():
+		var stone: PlacedItem = inventory.find(instance.slot_at(slot)) if inventory != null else null
+		if stone == null:
+			row.append({})
+			continue
+		row.append({"instance_id": stone.instance_id, "item_id": stone.item_id})
+	return row
 
 
 # Rebuilds the bag cell for cell. An instance whose `item_id` this build no longer ships is dropped
@@ -606,7 +619,28 @@ static func _restore_instances(
 		var origin: Array = _array_of(entry.get("origin", []))
 		if is_placed and origin.size() >= 2:
 			instance.origin = Vector2i(_int_of(origin[0], -1), _int_of(origin[1], -1))
+		instance.socket_gain = _dict_of(entry.get("socket_gain", {}))
+		instance.resize_slots(definition.stone_slots)
 		inventory.restore_instance(instance, is_placed)
+		_restore_sockets(inventory, instance, _array_of(entry.get("sockets", [])), definitions)
+
+
+static func _restore_sockets(
+	inventory: GridInventory, host: PlacedItem, entries: Array, definitions: Dictionary
+) -> void:
+	for slot: int in entries.size():
+		var raw: Variant = entries[slot]
+		if not (raw is Dictionary):
+			continue
+		var entry: Dictionary = raw
+		var item_id: String = _string_of(entry.get("item_id", ""))
+		var definition: ItemDefinition = ItemDefinition.find(definitions, item_id)
+		if definition == null or not definition.is_stone():
+			continue
+		var stone: PlacedItem = PlacedItem.new(
+			_int_of(entry.get("instance_id", 0), 0), item_id, definition.shape.cells
+		)
+		inventory.restore_socketed(host, slot, stone)
 
 
 static func _is_balance_mismatch(data: Dictionary, db: GameDatabase) -> bool:

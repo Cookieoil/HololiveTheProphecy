@@ -58,7 +58,7 @@ func refresh() -> void:
 		))
 		return
 	if not allies.is_empty():
-		var allied: Control = InventoryItemVisuals.stat_named_row(allies)
+		var allied: Control = InventoryItemVisuals.stat_row(allies)
 		allied.name = "BonusAllies"
 		add_child(allied)
 	if not enemies.is_empty():
@@ -67,7 +67,7 @@ func refresh() -> void:
 		)
 		caption.name = "BonusEnemiesCaption"
 		add_child(caption)
-		var hostile: Control = InventoryItemVisuals.stat_named_row(enemies)
+		var hostile: Control = InventoryItemVisuals.stat_row(enemies)
 		hostile.name = "BonusEnemies"
 		add_child(hostile)
 #endregion

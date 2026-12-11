@@ -24,6 +24,6 @@ Private:
 - L94-95 `_sorts_before`
 
 Uses: CombatModifier, GameState, HookEvent, ModifierQuery, StatusModifierAdapter, Unit, UnitValueModifier
-Used by: Core/GameState.gd, GDTest/GridInventoryTest.gd, GDTest/HookPipelineParityTest.gd, GDTest/HookPipelineTest.gd
+Used by: Core/GameState.gd, GDTest/GridInventoryTest.gd, GDTest/HookPipelineParityTest.gd, GDTest/HookPipelineTest.gd, GDTest/ItemSocketTest.gd
 Loads: —
 

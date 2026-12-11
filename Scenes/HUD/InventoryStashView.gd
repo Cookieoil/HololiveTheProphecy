@@ -120,6 +120,19 @@ func chip(instance_id: int) -> Control:
 	return _row.get_node_or_null("StashItem_%d" % instance_id) as Control
 
 
+## The instance id of the chip whose rect contains `point`, or 0. Read by the window when a carried
+## stone is let go over the tray, so a drop on a finished item's chip fills that item's socket
+## rather than parking the stone beside it.
+func instance_at(point: Vector2) -> int:
+	if state == null:
+		return 0
+	for instance: PlacedItem in state.inventory.stash:
+		var slot: Control = chip(instance.instance_id)
+		if slot != null and slot.is_visible_in_tree() and slot.get_global_rect().has_point(point):
+			return instance.instance_id
+	return 0
+
+
 ## Shows or hides the chip that is about to appear. `item_id` names the piece being carried; an
 ## empty id - or `active` false - takes the preview away again. A piece already in the tray is
 ## carried as its own blank slot (see `set_lifted`), so nothing is previewed for it: it is where the
