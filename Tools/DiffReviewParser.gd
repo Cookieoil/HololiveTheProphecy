@@ -128,6 +128,13 @@ const FEATURE_GATE_MARKERS: Array[String] = [
 ## fan-in - and counting them would let writing more unit tests promote an isolated leaf
 ## widget to trunk.
 const NON_SHIPPED_PREFIXES: Array[String] = [TEST_DIR, TOOLS_DIR]
+## Vendored third-party code (`addons/`). It ships, so it is not "non-shipped", but its
+## shape belongs to the upstream project: the compile, lint, index and architecture gates
+## all skip that tree, so the review must not hand its style back as *our* finding. What
+## still reaches the report is that the tree changed at all - the thing a reviewer signs
+## off is the upstream tag, not a line-by-line read of somebody else's source.
+const VENDORED_PREFIX: String = "addons/"
+const AREA_VENDORED: String = "vendored"
 #endregion
 
 #region Public Methods
@@ -320,6 +327,8 @@ static func _radius(changed: PackedStringArray, trunk: PackedStringArray) -> Str
 static func _is_leaf_game_code(path_value: String) -> bool:
 	if path_value.begins_with(TEST_DIR) or path_value.begins_with(TOOLS_DIR) or path_value.begins_with(DOCS_DIR):
 		return false
+	if path_value.begins_with(VENDORED_PREFIX):
+		return false
 	if path_value.begins_with(DATA_DIR) and path_value.ends_with(JSON_SUFFIX):
 		return true
 	return path_value.ends_with(SCRIPT_SUFFIX) or path_value.ends_with(SCENE_SUFFIX)
@@ -330,7 +339,7 @@ static func _feature_gated(files: Array[Dictionary]) -> bool:
 		var path_value: String = CodeIndexParser.dict_string(file, "path")
 		if path_value == FEATURES_PATH:
 			return true
-		if path_value.begins_with(TEST_DIR) or not path_value.ends_with(SCRIPT_SUFFIX):
+		if path_value.begins_with(TEST_DIR) or path_value.begins_with(VENDORED_PREFIX) or not path_value.ends_with(SCRIPT_SUFFIX):
 			continue
 		for text: String in _added_texts(file):
 			if _mentions_gate(text):
@@ -564,6 +573,8 @@ static func _append_entry(file: Dictionary, kind: String, text: String, line: in
 static func _line_findings(file: Dictionary) -> Array[Dictionary]:
 	var findings: Array[Dictionary] = []
 	var path_value: String = CodeIndexParser.dict_string(file, "path")
+	if path_value.begins_with(VENDORED_PREFIX):
+		return findings
 	var entries: Array = CodeIndexParser.dict_array(file, "entries")
 	for index: int in range(entries.size()):
 		var entry: Dictionary = _dict(entries[index])
@@ -784,13 +795,14 @@ static func _change_findings(changed: PackedStringArray, files: Array[Dictionary
 	return findings
 
 
-# Changed lines a human actually has to read. The generated `Docs/` tree is excluded:
-# it is regenerated from the sources, so counting it would make every small code change
-# look oversize and train the reader to ignore the rule.
+# Changed lines a human actually has to read. `Docs/` is regenerated and `addons/` belongs
+# to an upstream project, so counting either would make every small change look oversize
+# and train the reader to ignore the rule.
 static func _reviewable_lines(files: Array[Dictionary]) -> int:
 	var total: int = 0
 	for file: Dictionary in files:
-		if CodeIndexParser.dict_string(file, "path").begins_with(DOCS_DIR):
+		var path_value: String = CodeIndexParser.dict_string(file, "path")
+		if path_value.begins_with(DOCS_DIR) or path_value.begins_with(VENDORED_PREFIX):
 			continue
 		total += CodeIndexParser.dict_int(file, "added") + CodeIndexParser.dict_int(file, "removed")
 	return total
@@ -799,7 +811,7 @@ static func _reviewable_lines(files: Array[Dictionary]) -> int:
 static func _needs_test(path_value: String, changed: PackedStringArray) -> bool:
 	if not path_value.ends_with(SCRIPT_SUFFIX):
 		return false
-	if path_value.begins_with(TEST_DIR) or path_value.begins_with(TOOLS_DIR):
+	if path_value.begins_with(TEST_DIR) or path_value.begins_with(TOOLS_DIR) or path_value.begins_with(VENDORED_PREFIX):
 		return false
 	var stem: String = path_value.get_file().get_basename()
 	return not changed.has(TEST_DIR + stem + "Test.gd")
@@ -825,6 +837,7 @@ static func _stats(files: Array[Dictionary], changed: PackedStringArray) -> Dict
 		"tools": 0,
 		"data": 0,
 		"docs": 0,
+		AREA_VENDORED: 0,
 		"other": 0,
 	}
 	for path_value: String in changed:
@@ -834,6 +847,8 @@ static func _stats(files: Array[Dictionary], changed: PackedStringArray) -> Dict
 
 
 static func _area(path_value: String) -> String:
+	if path_value.begins_with(VENDORED_PREFIX):
+		return AREA_VENDORED
 	if path_value.begins_with(TEST_DIR):
 		return "tests"
 	if path_value.begins_with(TOOLS_DIR):

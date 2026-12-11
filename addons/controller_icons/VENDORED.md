@@ -5,7 +5,11 @@ Upstream: `rsubtil/controller_icons`, tag `v3.1.8` (MIT). Release asset
 Only `addons/controller_icons` is tracked; the release zip's `demo/` is not.
 
 This folder is third-party code: the compile sweep, the anti-slop lint, the
-architecture lint and the `Docs/` symbol index all skip `addons/`.
+architecture lint, the `Docs/` symbol index and `Tools/review_diff.gd`
+(`Tools/DiffReviewParser.gd`, `VENDORED_PREFIX`) all skip `addons/`.
+`GDTest/VendoredPluginsSmokeTest.gd` is the proof that the install works: it loads the
+settings resource below, checks both global class names still point at their own file, and
+resolves a joypad path to a real imported texture.
 
 ## Local patch: the settings class is `ControllerIconSettings`
 

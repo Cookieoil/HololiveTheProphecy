@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/DiffReviewParser.gd` — `class_name DiffReviewParser` extends `RefCounted`
 
-`879` lines · [back to the map](../../CODEBASE_MAP.md)
+`894` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pure review layer behind Tools/review_diff.gd. Every function takes a unified diff as text and returns plain Dictionaries: no file system access, no git, no pri…
 
@@ -43,65 +43,67 @@ Constants:
 - L116 `RADIUS_LOW: String = "low"`
 - L122 `FEATURE_GATE_MARKERS: Array[String] = [` — Markers that show a change is behind a staged flag, which is what makes a leaf change safe to skim: the control path is untouched and the kill switch is one JSO…
 - L130 `NON_SHIPPED_PREFIXES: Array[String] = [TEST_DIR, TOOLS_DIR]` — Paths that never ship in the game: a test suite or an offline tool. Nothing there can reach a player, so those files are neither trunk nor part of a script's *r…
+- L136 `VENDORED_PREFIX: String = "addons/"` — Vendored third-party code (`addons/`). It ships, so it is not "non-shipped", but its shape belongs to the upstream project: the compile, lint, index and archite…
+- L137 `AREA_VENDORED: String = "vendored"`
 
 Public API:
-- L138-166 `static parse_diff(diff_text: String) -> Array[Dictionary]` — Parses a unified diff into one record per file: `{path, entries, added, removed, is_new, is_deleted}` where `entries` is an ordered list of `{kind, text, line}`…
-- L170-183 `static hunk_start_line(header: String) -> int` — The new-file line number the hunk starts at: `@@ -3,7 +9,4 @@` -> 9.
-- L190-222 `static review(diff_text: String, options: Dictionary = {}) -> Dictionary` — Reviews a diff and returns `{files, changed_paths, blocking, advisory, stats, blast_radius, trunk_paths, feature_gated}`. `options` accepts `strict: bool`, `kno…
-- L226-228 `static has_findings(result: Dictionary) -> bool` — True when the report has anything a reviewer should look at.
-- L232-233 `static blocking_count(result: Dictionary) -> int` — How many findings would fail the run.
-- L238-239 `static exit_code(result: Dictionary) -> int` — 1 when the report would fail, 0 otherwise. Advisory findings never fail; only what `--strict` promoted (or a rule that is inherently blocking) does.
-- L248-254 `static review_tier(path_value: String, trunk_files: PackedStringArray = PackedStringArray()) -> String` — The review tier of one changed path. `trunk` code is where a wrong line reaches every player (shared state, the core loops, the gates themselves); `leaf` code i…
-- L260-264 `static is_non_shipped(path_value: String) -> bool` — True when a path never ships in the game (a test suite or an offline tool). Such a change cannot reach a player, so it is neither trunk nor part of another scri…
-- L273-286 `static fan_in_from_map(page_text: String) -> int` — The *runtime* fan-in the generated map records for a script: how many of the entries on the `Used by:` line of `Docs/map/<path>.md` actually ship. Test suites a…
-- L295-296 `static reversibility(files: Array[Dictionary]) -> Dictionary` — Classifies a change as a one-way door (it takes effect outside the repo, so a revert does not undo it) or a two-way door (a revert or a flag flip restores the o…
+- L145-173 `static parse_diff(diff_text: String) -> Array[Dictionary]` — Parses a unified diff into one record per file: `{path, entries, added, removed, is_new, is_deleted}` where `entries` is an ordered list of `{kind, text, line}`…
+- L177-190 `static hunk_start_line(header: String) -> int` — The new-file line number the hunk starts at: `@@ -3,7 +9,4 @@` -> 9.
+- L197-229 `static review(diff_text: String, options: Dictionary = {}) -> Dictionary` — Reviews a diff and returns `{files, changed_paths, blocking, advisory, stats, blast_radius, trunk_paths, feature_gated}`. `options` accepts `strict: bool`, `kno…
+- L233-235 `static has_findings(result: Dictionary) -> bool` — True when the report has anything a reviewer should look at.
+- L239-240 `static blocking_count(result: Dictionary) -> int` — How many findings would fail the run.
+- L245-246 `static exit_code(result: Dictionary) -> int` — 1 when the report would fail, 0 otherwise. Advisory findings never fail; only what `--strict` promoted (or a rule that is inherently blocking) does.
+- L255-261 `static review_tier(path_value: String, trunk_files: PackedStringArray = PackedStringArray()) -> String` — The review tier of one changed path. `trunk` code is where a wrong line reaches every player (shared state, the core loops, the gates themselves); `leaf` code i…
+- L267-271 `static is_non_shipped(path_value: String) -> bool` — True when a path never ships in the game (a test suite or an offline tool). Such a change cannot reach a player, so it is neither trunk nor part of another scri…
+- L280-293 `static fan_in_from_map(page_text: String) -> int` — The *runtime* fan-in the generated map records for a script: how many of the entries on the `Used by:` line of `Docs/map/<path>.md` actually ship. Test suites a…
+- L302-303 `static reversibility(files: Array[Dictionary]) -> Dictionary` — Classifies a change as a one-way door (it takes effect outside the repo, so a revert does not undo it) or a two-way door (a revert or a flag flip restores the o…
 
 Private:
-- L302-308 `_trunk_paths`
-- L311-317 `_radius`
-- L320-325 `_is_leaf_game_code`
-- L328-338 `_feature_gated`
-- L341-349 `_mentions_gate`
-- L352-358 `_added_texts`
-- L361-368 `_one_way_findings`
-- L375-382 `_assertionless_findings`
-- L385-398 `_file_assertionless`
-- L408-424 `_body_asserts`
-- L427-432 `_continues_body`
-- L435-442 `_has_assertion`
-- L450-456 `_rollout_findings`
-- L459-476 `_unstaged_flags`
-- L479-480 `_enables_flag`
-- L484-495 `_flag_declaration`
-- L501-514 `_rollout_value`
-- L517-521 `_dict`
-- L524-532 `_start_file`
-- L535-545 `_diff_path`
-- L548-552 `_is_diff_header`
-- L555-561 `_append_entry`
-- L564-584 `_line_findings`
-- L587-594 `_previous_surviving_line`
-- L597-601 `_next_line`
-- L607-613 `_comment_text`
-- L617-628 `_comment_finding`
-- L633-642 `_private_doc_finding`
-- L645-657 `_ui_bypass_finding`
-- L660-681 `_banned_finding`
-- L687-693 `_code_part`
-- L696-710 `_quoted_at`
-- L718-730 `_todo_finding`
-- L733-741 `_api_finding`
-- L747-758 `_declared_function_name`
-- L761-763 `_is_public_function`
-- L766-771 `_risk_finding`
-- L774-784 `_change_findings`
-- L790-796 `_reviewable_lines`
-- L799-805 `_needs_test`
-- L808-814 `_line_totals`
-- L817-833 `_stats`
-- L836-847 `_area`
-- L852-863 `_promote_strict`
-- L866-875 `_finding`
+- L309-315 `_trunk_paths`
+- L318-324 `_radius`
+- L327-334 `_is_leaf_game_code`
+- L337-347 `_feature_gated`
+- L350-358 `_mentions_gate`
+- L361-367 `_added_texts`
+- L370-377 `_one_way_findings`
+- L384-391 `_assertionless_findings`
+- L394-407 `_file_assertionless`
+- L417-433 `_body_asserts`
+- L436-441 `_continues_body`
+- L444-451 `_has_assertion`
+- L459-465 `_rollout_findings`
+- L468-485 `_unstaged_flags`
+- L488-489 `_enables_flag`
+- L493-504 `_flag_declaration`
+- L510-523 `_rollout_value`
+- L526-530 `_dict`
+- L533-541 `_start_file`
+- L544-554 `_diff_path`
+- L557-561 `_is_diff_header`
+- L564-570 `_append_entry`
+- L573-595 `_line_findings`
+- L598-605 `_previous_surviving_line`
+- L608-612 `_next_line`
+- L618-624 `_comment_text`
+- L628-639 `_comment_finding`
+- L644-653 `_private_doc_finding`
+- L656-668 `_ui_bypass_finding`
+- L671-692 `_banned_finding`
+- L698-704 `_code_part`
+- L707-721 `_quoted_at`
+- L729-741 `_todo_finding`
+- L744-752 `_api_finding`
+- L758-769 `_declared_function_name`
+- L772-774 `_is_public_function`
+- L777-782 `_risk_finding`
+- L785-795 `_change_findings`
+- L801-808 `_reviewable_lines`
+- L811-817 `_needs_test`
+- L820-826 `_line_totals`
+- L829-846 `_stats`
+- L849-862 `_area`
+- L867-878 `_promote_strict`
+- L881-890 `_finding`
 
 Uses: CodeIndexParser, OneWayDoorClassifier
 Used by: GDTest/DiffReviewCommentTest.gd, GDTest/DiffReviewTest.gd, GDTest/OneWayDoorReviewTest.gd, Tools/DiffReviewFormatter.gd, Tools/review_diff.gd

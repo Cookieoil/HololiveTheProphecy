@@ -52,7 +52,7 @@ static func format_markdown(result: Dictionary) -> String:
 	out.append("")
 	out.append("| area | files |")
 	out.append("| --- | --- |")
-	for area: String in ["game", "tests", "tools", "data", "docs", "other"]:
+	for area: String in ["game", "tests", "tools", "data", "docs", DiffReviewParser.AREA_VENDORED, "other"]:
 		out.append("| %s | %d |" % [area, CodeIndexParser.dict_int(stats, area)])
 	out.append("")
 	out.append_array(_markdown_section("Blocking", CodeIndexParser.dict_array(result, "blocking")))

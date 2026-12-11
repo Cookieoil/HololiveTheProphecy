@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DiffReviewTest.gd` — `class_name DiffReviewTest` extends `GdUnitTestSuite`
 
-`848` lines · [back to the map](../../CODEBASE_MAP.md)
+`897` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Fixture tests for the review layer behind Tools/review_diff.gd: the rules in Tools/DiffReviewParser.gd and the rendering in Tools/DiffReviewFormatter.gd. Each f…
 
@@ -48,6 +48,9 @@ Public API:
 - L789-827 `test_a_staged_rollout_is_judged_on_its_own_entry() -> void` — Each flag is judged on its own entry, so a declared canary beside an undeclared one neither explains for it nor hides behind it - and a reason already sitting o…
 - L830-836 `test_a_feature_gated_change_is_reported_and_an_undeclared_rollout_is_flagged() -> void`
 - L839-847 `test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() -> void`
+- L877-881 `test_vendored_code_is_not_reviewed_as_project_code() -> void` — Third-party code is judged by its upstream tag: the compile, lint, index and architecture gates all skip `addons/`, so the review must not fail a pre-push run o…
+- L885-888 `test_a_project_edit_beside_a_vendored_tree_is_still_reviewed() -> void` — Skipping the vendor tree must not swallow the project's own line beside it.
+- L892-896 `test_vendored_files_have_their_own_area_and_no_oversize() -> void` — A vendored file is not game code, and a 500-line import is not a diff to split.
 
 Private:
 - L8-16 `_rules`
@@ -65,6 +68,7 @@ Private:
 - L467-477 `_test_fixture`
 - L492-502 `_bulk_fixture`
 - L681-685 `_finding_of`
+- L852-871 `_vendored_fixture`
 
 Uses: CodeIndexParser, DiffReviewFormatter, DiffReviewParser
 Used by: —
