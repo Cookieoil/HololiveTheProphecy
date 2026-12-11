@@ -54,9 +54,12 @@ SESSION_STATE = ("HANDOFF.md", "PLAN.md")
 # document - one that no byte cap in the anti-slop lint has ever measured.
 MCP_SERVER = pathlib.Path("Tools") / "repo_mcp.py"
 # Advisory ceiling, in the same spirit as the caps below. Anthropic's *Writing effective tools for
-# agents* is the reason it exists: a tool that nobody calls still costs its schema on every turn,
-# so growth here is a tax no reviewer of the tool's own diff would notice.
-MCP_CAP = 24_000
+# agents* and Cursor's *Dynamic context discovery* are the reason it exists: a tool that nobody
+# calls still costs its schema on every turn, so growth here is a tax no reviewer of the tool's own
+# diff would notice. Set just above this checkout's measured registry rather than at a round number,
+# because a ceiling nobody can approach is a rubber stamp: the twenty descriptions were trimmed to
+# one line each to buy it, and the next paragraph has to earn its bytes against this number.
+MCP_CAP = 16_000
 # Advisory ceilings. A branch rule is only loaded when its branch fires, so the cap is a nudge; a
 # note that outgrew one screen is the failure this file exists to make visible.
 ON_DEMAND_CAP = 12_000

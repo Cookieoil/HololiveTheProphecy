@@ -100,6 +100,25 @@ about.
 3. Keep the screen. A checkpoint that grows into a transcript is a second conversation to
    read at the start of the next one.
 
+### When the summary lost the one fact you need
+
+A compaction is lossy by construction, and the keep-list only protects what it was handed. When the
+resumed turn needs a detail the summary never carried — the exact stack trace, the parameter that
+was wrong, the reason a design was rejected — the transcript may still be a file:
+
+```powershell
+python Tools/transcript_search.py "<the line you remember>"   # bounded hits, one per line
+python Tools/transcript_search.py --locate                    # where the history is, or why it is not
+```
+
+That is Cursor's *Dynamic context discovery* applied to a compaction: degrade the summary, keep the
+evidence greppable. It searches the coding client's own task history, and it claims a task only when
+the transcript names **this** checkout's absolute path, so a scratch tree or a second clone is never
+answered with another workspace's conversation. A client that persists no history says
+`no transcript` rather than `no matches` — the first is a fact about the client, the second about the
+search. Reach for it *before* re-exploring the tree, because re-deriving is the cost a summary was
+supposed to save.
+
 ## Template
 
 ```markdown

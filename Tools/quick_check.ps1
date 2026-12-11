@@ -28,14 +28,24 @@
 # mechanical finding - an unsorted import, a duplicated name - is applied instead of described back
 # to the model. It never decides the verdict: what it cannot repair is still a red lint below.
 #
+# -AutoFix is -Fix plus the other mechanical repair a gate would otherwise fail on: the exec bit a
+# `Tools/*.py` with a `#!` line needs in the git index. Both are "never send an LLM to do a linter's
+# job": a repair costs no turn, a description costs one. It is not a check either - the lint below
+# is still the verdict - and it stages nothing but the mode, so the diff stays whatever it was.
+#
 # Usage:
 #   pwsh -File Tools/quick_check.ps1
 #   pwsh -File Tools/quick_check.ps1 -Fix
+#   pwsh -File Tools/quick_check.ps1 -AutoFix
 #   pwsh -File Tools/quick_check.ps1 -Compile
 #   pwsh -File Tools/quick_check.ps1 -Compile -Index
 #   pwsh -File Tools/quick_check.ps1 -Changed
 #   pwsh -File Tools/quick_check.ps1 -Files Core/Card.gd,Scenes/HUD/Bar.gd
 #   pwsh -File Tools/quick_check.ps1 -Godot 'C:\path\to\godot.exe'
+#
+# A `-Compile` with a known file set (an explicit `-Files`, or the diff under `-Changed`) checks only
+# those scripts: the engine still starts, but the typecheck is scoped to the edit instead of the
+# tree, which is the loop that catches a typo now. The tree-wide compile stays gate 2.
 #
 # Exits 0 when every check selected is green, 1 otherwise.
 param(
@@ -44,6 +54,7 @@ param(
     [switch]$Index,
     [switch]$Changed,
     [switch]$Fix,
+    [switch]$AutoFix,
     [string[]]$Files = @()
 )
 
@@ -115,7 +126,7 @@ if ($Changed -and $Files.Count -eq 0) {
 # costs a turn: "never send an LLM to do a linter's job" (HumanLayer) - an unsorted import or a
 # duplicated name is cheaper to apply than to describe back to the model. It is not a check: what
 # -Fix cannot repair is still reported by the lint below, which stays the verdict.
-if ($Fix) {
+if ($Fix -or $AutoFix) {
     $ruff = Get-Command ruff -ErrorAction SilentlyContinue
     # `ruff` is its own executable, not a python entry point, so python being absent says nothing
     # about whether the fixer can run.
@@ -129,6 +140,52 @@ if ($Fix) {
         }
         else {
             Write-Host 'note: ruff had findings it cannot fix; the lint check below is the verdict' -ForegroundColor DarkGray
+        }
+    }
+}
+
+# The other mechanical repair in the loop, and the one the sweep's `Python shebangs (exec bit)` gate
+# fails on most often: a `Tools/*.py` with a `#!` line that git still stores as 100644 is a permission
+# error on every Unix checkout, and nothing about it needs a model to decide. `git update-index
+# --add --chmod=+x` is the same fix the gate's own hint names, applied instead of printed.
+if ($AutoFix) {
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    if (-not $git) {
+        Write-Host 'SKIPPED: -AutoFix cannot repair the exec bit without git' -ForegroundColor Yellow
+    }
+    else {
+        $repaired = @()
+        foreach ($entry in @(& $git.Source 'ls-files' '-s' '--' 'Tools/')) {
+            # `<mode> <sha> <stage>\t<path>`, and the path keeps its own spaces in field 4.
+            $field = $entry -split '\s+', 4
+            if ($field.Count -lt 4) { continue }
+            if (-not $field[3].EndsWith('.py')) { continue }
+            if ($field[0] -eq '100755') { continue }
+            if ((Get-Content -LiteralPath $field[3] -TotalCount 1 -ErrorAction SilentlyContinue) -like '#!*') {
+                $repaired += $field[3]
+            }
+        }
+        # An untracked tool is not in the index yet, and the order this repo mandates is sweep ->
+        # `git add`, so `--add` records the mode for it without waiting for that step.
+        foreach ($path in @(& $git.Source 'ls-files' '--others' '--exclude-standard' '--' 'Tools/')) {
+            $path = ([string]$path).Trim()
+            if (-not $path.EndsWith('.py')) { continue }
+            if ((Get-Content -LiteralPath $path -TotalCount 1 -ErrorAction SilentlyContinue) -like '#!*') {
+                $repaired += $path
+            }
+        }
+        foreach ($path in @($repaired | Select-Object -Unique)) {
+            & $git.Source 'update-index' '--add' '--chmod=+x' '--' $path 2>$null
+            $applied = ($LASTEXITCODE -eq 0)
+            if ($applied) {
+                Write-Host ('ok: -AutoFix marked ' + $path + ' executable in the index') -ForegroundColor Green
+            }
+            else {
+                Write-Host ('note: could not mark ' + $path + ' executable; run git update-index --add --chmod=+x ' + $path) -ForegroundColor DarkGray
+            }
+        }
+        if ($repaired.Count -eq 0) {
+            Write-Host 'ok: -AutoFix found no shebang to mark executable' -ForegroundColor Green
         }
     }
 }
@@ -158,8 +215,17 @@ else {
 # `godot` call returns before the engine exits, which would read as a pass.
 $pwsh = (Get-Process -Id $PID).Path
 if ($Compile) {
-    Invoke-Check -Name 'Compile all scripts' -FilePath $pwsh `
-        -Arguments @('-File', 'Tools/run_godot.ps1', '-Godot', $Godot, '--headless', '--path', '.', '--script', 'res://Tools/check_scripts.gd')
+    $compileArgs = @('-File', 'Tools/run_godot.ps1', '-Godot', $Godot, '--headless', '--path', '.', '--script', 'res://Tools/check_scripts.gd')
+    $scope = 'all scripts'
+    if ($Files.Count -gt 0) {
+        # The engine still starts, but the typecheck is scoped to the edit - which is the whole win,
+        # because the boot is most of the cost and the edited file is the one that just changed. A
+        # base-class edit still needs the tree-wide compile (gate 2), so this is the inner loop only.
+        $compileArgs += '--'
+        foreach ($file in $Files) { $compileArgs += ('res://' + ($file -replace '\\', '/')) }
+        $scope = ($Files.Count.ToString() + ' edited script(s)')
+    }
+    Invoke-Check -Name ('Compile ' + $scope) -FilePath $pwsh -Arguments $compileArgs
 }
 if ($Index) {
     Invoke-Check -Name 'Navigation index' -FilePath $pwsh `

@@ -36,6 +36,8 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
 | start the next task from a clean note, with the old lessons archived | `pwsh -File Tools/session_context.ps1 -ResetSession` |
 | check a compaction summary against the tree before trusting it | `python Tools/verify_summary.py --summary <file>` |
+| recover a fact a compaction's summary dropped | `python Tools/transcript_search.py "<pattern>"` (`skills/handoff.md`) |
+| apply a mechanical fix instead of reading it back | `pwsh -File Tools/quick_check.ps1 -AutoFix` |
 | ask which probe this checkout's summaries keep failing | `python Tools/verify_summary.py --stats` |
 | re-orient in six lines after a compaction | `pwsh -File Tools/session_context.ps1 -Resume` |
 | ask those questions as MCP calls instead of shell commands | [`runbooks/repo-mcp.md`](runbooks/repo-mcp.md) (`python Tools/repo_mcp.py`) |
@@ -45,6 +47,25 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | land a green branch as a pull request, with the proof pasted | [`../.cline/workflows/ship.md`](../.cline/workflows/ship.md) |
 | sweep the drift no single-file gate can see (dead flags, orphan signals) | [`../.cline/workflows/gc.md`](../.cline/workflows/gc.md) |
 | invoke a ritual as one word instead of re-writing the prompt | [`../.cline/workflows/`](../.cline/workflows) |
+
+## Workflows (slash commands)
+
+The repeatable rituals live in [`../.cline/workflows/`](../.cline/workflows) as slash commands, and
+each has a native skill beside it in `skills/`. This table is the branch that fires one; `.clinerules`
+only names the folder, because the list is paid for on every turn and this is not.
+
+| Command | Fires when |
+| --- | --- |
+| `/research` | understanding comes before code — writes a `path:line`-anchored `PLAN.md` and compacts at that boundary |
+| `/gates` | one gate is red and the command behind it is not obvious (`runbooks/gates.md`) |
+| `/checkpoint` | mid-session, before a pivot or an automatic compaction (`skills/handoff.md`) |
+| `/compress` | the window is filling: snapshot, then `/smol` with the anchored keep-list |
+| `/verify` | prove a change the way a player meets it (`skills/verify.md`) |
+| `/review` | the second-pass review before a PR (`standards/review.md`, `skills/code-review.md`) |
+| `/diagnose` | a hard bug, from symptom to cause (`skills/diagnose.md`) |
+| `/spec` | settle a design before code (`skills/grill-with-docs.md`) |
+| `/ship` | land a green branch as a pull request |
+| `/gc` | sweep the drift no single-file gate can see: dead flags, orphan signals |
 
 ## Layout
 

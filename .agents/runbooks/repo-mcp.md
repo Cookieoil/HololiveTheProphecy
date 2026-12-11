@@ -72,7 +72,7 @@ so it asks.
 | `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
 | `repo_diff_summary` | the change as files, counts and the declarations each touched | `Tools/diff_summary.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
-| `repo_verify_edits` | one verdict for the edit: scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
+| `repo_verify_edits` | one verdict for the edit: autofix first, then scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed -AutoFix` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
 | `repo_session` | resume card · post-`/smol` re-anchor card · compaction keep-list · the `/smol` prompt · snapshot · the session's one-line intent · append a fact or a read finding (start the next task from a clean note with `Tools/session_context.ps1 -ResetSession`, which is a CLI mode and not a tool call) | `Tools/session_context.ps1` |
 | `repo_session_lessons` | which dead ends and decisions keep coming back, and how often | `Tools/session_lessons.py` |
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |

@@ -588,6 +588,22 @@ function Get-TrailLines([string]$Path) {
     return @($lines | ForEach-Object { $_.Trim() })
 }
 
+# The pre-compaction transcript, when the client keeps one on disk: `/smol` replaces the
+# conversation with a summary, and Cursor's *Dynamic context discovery* is the reason a summary is
+# survivable - keep the history as a file the next turn may grep when the summary dropped the one
+# fact it needs. Silent when no history exists, so a resumed card says nothing it cannot prove, and
+# `-Quiet` gates never pay for the interpreter start this costs.
+function Get-TranscriptHint([string]$Root) {
+    $tool = Join-Path $PSScriptRoot 'transcript_search.py'
+    if (-not (Test-Path -LiteralPath $tool)) { return '' }
+    try { $line = (@(& python $tool '--locate' '--root' $Root 2>$null) -join ' ').Trim() }
+    catch { return '' }
+    # Only a located transcript earns a line: the tool's own `no transcript:` answer is the absence
+    # of evidence, and a card that printed it would read as one more thing the turn must handle.
+    if (-not $line.StartsWith('transcript: ')) { return '' }
+    return $line.Substring('transcript: '.Length)
+}
+
 # The single "what was in progress" list both modes print: the changed declarations with the
 # line range the index gives them, then any file the diff touched without moving one. Shared
 # so the note and the compaction anchor can never disagree about the working set.
@@ -1183,6 +1199,13 @@ if ($SmolPrompt) {
         Write-Output ('- Already opened (do not re-read): ' + ($reads -join '; '))
     }
 
+    # The evidence a summary paraphrases away is still recoverable when the client kept the history:
+    # naming it is what turns "the summary lost it" into one grep instead of a re-exploration.
+    $transcript = Get-TranscriptHint $root
+    if ($transcript) {
+        Write-Output ('- Pre-compaction transcript (grep it, never re-read it whole): ' + $transcript)
+    }
+
     # The skeleton itself: a heading plus the note's own lines when it has them, the labelled blank
     # when it does not. A blank the checker then probes is caught instead of read as "nothing
     # happened", and a carried section is the evidence the summary would otherwise rewrite.
@@ -1289,6 +1312,13 @@ if ($Reanchor) {
 
     $reads = @(Get-ReadTrail $root)
     if ($reads.Count -gt 0) { Write-Output ('opened: do not re-read - ' + ($reads -join '; ')) }
+
+    # The one line a summary cannot carry and a grep can recover: where the pre-compaction
+    # transcript lives, so a fact the summary dropped costs one search instead of a re-exploration.
+    $transcript = Get-TranscriptHint $root
+    if ($transcript) {
+        Write-Output ('history: the transcript this summary replaced - `python Tools/transcript_search.py <pattern>` over ' + $transcript)
+    }
 
     Write-Output 'rule:   continue from `next:` above, and treat a box, a gate or a command as unmet'
     Write-Output 'rule:   until its Check prints PASS in this transcript.'

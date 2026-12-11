@@ -734,7 +734,7 @@ ENTRY_PATHS	const	GDTest/AgentReferenceLibraryTest.gd:43-43	: Array[String] = [
 ENV_DECK	const	Core/Input/SteamInputDetector.gd:32-32	: String = "SteamDeck"
 ENV_GITHUB_ACTIONS	const	Tools/ValidationReporter.gd:14-14	: String = "GITHUB_ACTIONS"
 ENV_GITHUB_ACTIONS	const	Tools/check_navigation.gd:63-63	: String = "GITHUB_ACTIONS"
-ENV_GITHUB_ACTIONS	const	Tools/check_scripts.gd:20-20	: String = "GITHUB_ACTIONS"
+ENV_GITHUB_ACTIONS	const	Tools/check_scripts.gd:25-25	: String = "GITHUB_ACTIONS"
 ENV_GITHUB_ACTIONS	const	Tools/gen_code_index.gd:58-58	: String = "GITHUB_ACTIONS"
 ENV_GITHUB_ACTIONS	const	Tools/validate_gameData.gd:53-53	: String = "GITHUB_ACTIONS"
 ENV_PROBED	const	Core/Input/SteamInputDetector.gd:35-35	: Array[String]
@@ -747,7 +747,7 @@ EVENT_BUS_PATH	const	GDTest/EventBusContractTest.gd:13-13	: String = "res://Mana
 EVENT_BUS_PATH	const	Tools/check_navigation.gd:34-34	: String = "res://Managers/EventBus.gd"
 EVENT_BUS_PATH	const	Tools/gen_code_index.gd:53-53	: String = "res://Managers/EventBus.gd"
 EXCLUDED_DIRS	const	Tools/check_navigation.gd:36-36	: PackedStringArray = [
-EXCLUDED_DIRS	const	Tools/check_scripts.gd:13-13	: PackedStringArray = [
+EXCLUDED_DIRS	const	Tools/check_scripts.gd:18-18	: PackedStringArray = [
 EXCLUDED_DIRS	const	Tools/gen_code_index.gd:64-64	: PackedStringArray = [
 EXTERNAL_SURFACE_NON_SHIPPED	const	Tools/OneWayDoorClassifier.gd:30-30	: Array[String] = [".test.ts", "_test.ts", "README.md"]
 EXTERNAL_SURFACE_PREFIXES	const	Tools/OneWayDoorClassifier.gd:27-27	: Array[String]
@@ -1514,7 +1514,7 @@ RING_SHADER	const	Scenes/HUD/MoxieOrbUI.gd:19-19	: Shader = preload(
 ROLLOUT_FULL	const	Tools/DiffReviewParser.gd:92-92	: int = 100
 ROLLOUT_KEY	const	Tools/DiffReviewParser.gd:84-84	: String = "rollout_percent"
 ROOT_DIR	const	Tools/check_navigation.gd:32-32	: String = "res://"
-ROOT_DIR	const	Tools/check_scripts.gd:19-19	: String = "res://"
+ROOT_DIR	const	Tools/check_scripts.gd:24-24	: String = "res://"
 ROOT_DIR	const	Tools/gen_code_index.gd:37-37	: String = "res://"
 ROOT_DOCS	const	GDTest/AgentReferenceLibraryTest.gd:59-59	: Array[String] = ["GLOSSARY.md", "AGENTS.md"]
 ROOT_INDEXES	const	GDTest/AgentReferenceLibraryTest.gd:61-61	: Array[String] = ["res://.agents/README.md"]
@@ -2787,7 +2787,7 @@ _collect_scenes	func	Tools/gen_code_index.gd:469-473	() -> Array[Dictionary]
 _collect_scripts	func	GDTest/DeterminismTest.gd:165-176	(dir_path: String, found: PackedStringArray) -> void
 _collect_scripts	func	GDTest/EventBusContractTest.gd:30-42	(dir_path: String, texts: Dictionary) -> void
 _collect_scripts	func	GDTest/RunRngTest.gd:55-67	(dir_path: String, texts: Dictionary) -> void
-_collect_scripts	func	Tools/check_scripts.gd:52-67	(dir_path: String, result: PackedStringArray) -> void
+_collect_scripts	func	Tools/check_scripts.gd:73-88	(dir_path: String, result: PackedStringArray) -> void
 _color_unit	func	Skills/EffectBlock.gd:112-113	(unit: Unit) -> String
 _column	var	Scenes/HUD/BattleResultOverlay.gd:104-104	: VBoxContainer
 _column	var	Scenes/HUD/CanvasDropdown.gd:70-70	: VBoxContainer
@@ -3426,7 +3426,7 @@ _init	func	Skills/SkillContext.gd:30-39	(p_caster: Unit, p_card: Card, p_state: 
 _init	func	Skills/SkillData.gd:31-34	() -> void
 _init_succeeded	func	Core/Input/SteamInputDetector.gd:209-213	static (answered: Variant) -> bool
 _initialize	func	Tools/check_navigation.gd:78-92	() -> void
-_initialize	func	Tools/check_scripts.gd:24-48	() -> void
+_initialize	func	Tools/check_scripts.gd:29-54	() -> void
 _initialize	func	Tools/check_spine_runtime.gd:40-68	() -> void
 _initialize	func	Tools/export_xlsx_to_json.gd:16-33	() -> void
 _initialize	func	Tools/gen_code_index.gd:87-112	() -> void
@@ -3481,7 +3481,7 @@ _is_diff_header	func	Tools/DiffReviewParser.gd:548-552	static (raw: String) -> b
 _is_disabled	func	Tools/UiInteractionDriver.gd:496-503	(control: Control) -> bool
 _is_drag_hovering	var	Scenes/BattleUnit/UnitUI.gd:91-91	: bool = false
 _is_drawing	var	Scenes/Cards/CardAnimator.gd:89-89	: bool = false
-_is_excluded	func	Tools/check_scripts.gd:70-74	(dir_path: String) -> bool
+_is_excluded	func	Tools/check_scripts.gd:91-95	(dir_path: String) -> bool
 _is_excluded	func	Tools/gen_code_index.gd:177-185	(dir_path: String) -> bool
 _is_external_surface	func	Tools/OneWayDoorClassifier.gd:77-84	static (path_value: String) -> bool
 _is_final_wave_cleared	func	Managers/GameManager.gd:743-744	() -> bool
@@ -4432,7 +4432,7 @@ _render_steam	func	Scenes/HUD/ControllerTabView.gd:327-336	() -> void
 _render_symbols	func	Tools/gen_code_index.gd:327-355	() -> String
 _replay	func	Tools/simulate_runs.gd:68-75	(seed_value: int) -> void
 _repo_path	func	Tools/ValidationReporter.gd:129-132	static (res_path: String) -> String
-_repo_path	func	Tools/check_scripts.gd:77-80	(res_path: String) -> String
+_repo_path	func	Tools/check_scripts.gd:98-101	(res_path: String) -> String
 _report	func	GDTest/GameDataValidatorTest.gd:97-100	(bundle: Dictionary) -> Dictionary
 _report	func	GDTest/TriageParserTest.gd:20-41	() -> Dictionary
 _report	func	Tools/FontProbe.gd:431-447	() -> void
@@ -4443,6 +4443,7 @@ _report	func	Tools/validate_gameData.gd:114-141	() -> void
 _report_repro	func	Tools/TriageParser.gd:412-432	static (report: Dictionary) -> String
 _report_staleness	func	Tools/gen_code_index.gd:227-248	(artifacts: Dictionary) -> int
 _report_unknown_keys	func	Core/FeatureFlags.gd:170-177	static (flag_name: String, entry: Dictionary, errors: PackedStringArray) -> void
+_requested_scripts	func	Tools/check_scripts.gd:60-70	() -> PackedStringArray
 _require_effect_keys	func	Tools/GameDataValidator.gd:342-345	(effect: Dictionary, context: String) -> void
 _require_text	func	Tools/ItemRules.gd:70-77	static (entry: Dictionary, key: String, context: String, errors: Array[String]) -> void
 _reroll_and_show_intents	func	Managers/GameManager.gd:549-551	() -> void

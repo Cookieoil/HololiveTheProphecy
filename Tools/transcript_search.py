@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""Search the coding client's own task transcript, so a compaction does not delete the evidence.
+
+    python Tools/transcript_search.py --locate
+    python Tools/transcript_search.py "unique constraint" --root .
+    python Tools/transcript_search.py "at: _ready" --fixed --task-dir <task>
+    python Tools/transcript_search.py --list --root .
+
+Why this exists: `/smol` replaces the transcript with a summary, and `Tools/verify_summary.py` can
+only judge what the keep-list *handed over* - a fact the keep-list never named is gone, and the
+next turn re-derives it by re-exploring the tree. Cursor's *Dynamic context discovery* answers this
+by keeping the history as a file the agent may grep: degrade the summary, keep the evidence
+recoverable. This is that file's reader, for a client that persists tasks under
+`globalStorage/saoudrizwan.claude-dev/tasks/<id>/`.
+
+The checkout gate matters more than the search: a transcript belongs to one workspace, so the tool
+claims one only when its text names *this* checkout's absolute path. Without that rule a scratch
+tree - a test fixture, a second clone - would be answered with another task's conversation, which
+reads as evidence and is not. A client that persists no history (or has task history turned off)
+answers `no transcript` instead of an empty result, because "there is nothing to search" and "the
+search found nothing" are different facts and only one is repairable.
+
+Output is `m<index> <role>: <line>`, one hit per line, each flattened to one screen-safe length,
+then a summary that counts every match and says how many the cap hid - the same shape
+`Tools/search_bounded.py` uses, for the same reason: a capped list that does not count itself reads
+as a complete one.
+
+Exit codes: 0 the search ran (`no transcript` and `no matches` are answers), 2 an argument the tool
+cannot use - a pattern that will not compile, a task dir that is not a directory.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import re
+import sys
+
+# Every path this tool will look in, in the order it prefers them. `CLINE_TASK_DIR` is the escape
+# hatch: a client that moved its storage, a CLI/Kanban run, or a test fixture names its own dir.
+ENV_TASK_DIR = "CLINE_TASK_DIR"
+# The client whose task storage this reads. One directory per editor flavour, because the editor
+# install owns the path - the same extension writes elsewhere in Insiders and VSCodium, and a CI
+# runner has none of them.
+CLIENT_STORAGE = "saoudrizwan.claude-dev"
+EDITOR_STORAGE_NAMES = ("Code", "Code - Insiders", "VSCodium", "Cursor")
+# The files a client writes the conversation into, best first. `api_conversation_history.json` is
+# the model's own view (roles and tool blocks); `ui_messages.json` is the rendered chat, kept as a
+# fallback because it survives a task whose API history was pruned.
+TRANSCRIPT_FILES = ("api_conversation_history.json", "ui_messages.json", "conversation_history.json")
+TRANSCRIPT_SUFFIX = ".json"
+# Never a transcript: the extension's per-task settings, and metadata a client may write beside the
+# history. Reading one would answer a search with a file that holds no conversation.
+NOT_TRANSCRIPT = frozenset({"settings.json", "task_metadata.json", "task_history.json"})
+# A transcript is the largest thing this tool reads, and a task that ran for a day can be tens of
+# megabytes. Past this the file is refused by name rather than truncated into a confident answer.
+MAX_TRANSCRIPT_BYTES = 8_000_000
+DEFAULT_LIMIT = 40
+MAX_HIT_CHARS = 200
+# How many task dirs are examined when the caller names none: a session is one of the last few, and
+# scanning a year of history to find it is time spent for an answer that is not there.
+SCAN_TASKS = 12
+
+
+def candidate_roots() -> list[pathlib.Path]:
+    """Every directory a client may keep its task history in, this platform's first."""
+    roots: list[pathlib.Path] = []
+    override = os.environ.get(ENV_TASK_DIR, "").strip()
+    if override:
+        roots.append(pathlib.Path(override))
+    home = pathlib.Path.home()
+    for editor in EDITOR_STORAGE_NAMES:
+        # Windows, macOS and Linux place the editor's user data somewhere else, and a wrong join is
+        # silent - an absent directory simply contributes nothing to the search.
+        roots.append(home / "AppData" / "Roaming" / editor / "User" / "globalStorage" / CLIENT_STORAGE / "tasks")
+        roots.append(home / "Library" / "Application Support" / editor / "User" / "globalStorage" / CLIENT_STORAGE / "tasks")
+        roots.append(home / ".config" / editor / "User" / "globalStorage" / CLIENT_STORAGE / "tasks")
+    return roots
+
+
+def transcript_in(directory: pathlib.Path) -> list[pathlib.Path]:
+    """The conversation files a task directory holds, best first by name, newest first by date."""
+    if not directory.is_dir():
+        return []
+    named: list[pathlib.Path] = []
+    for name in TRANSCRIPT_FILES:
+        candidate = directory / name
+        if candidate.is_file():
+            named.append(candidate)
+    if named:
+        return named
+    # A client that renamed its history file still leaves one JSON that is not the settings, so the
+    # fallback is the newest such file rather than a hardcoded name a version bump would break.
+    extras = [
+        entry for entry in directory.glob(f"*{TRANSCRIPT_SUFFIX}")
+        if entry.is_file() and entry.name not in NOT_TRANSCRIPT
+    ]
+    return sorted(extras, key=lambda path: path.stat().st_mtime, reverse=True)
+
+
+def task_directories(root: pathlib.Path | None) -> list[pathlib.Path]:
+    """The task directories worth looking at, newest first: the explicit dir first, then history."""
+    if root is not None:
+        return [root]
+    found: list[pathlib.Path] = []
+    for base in candidate_roots():
+        if not base.is_dir():
+            continue
+        try:
+            children = [entry for entry in base.iterdir() if entry.is_dir() and transcript_in(entry)]
+        except OSError:
+            continue
+        found.extend(sorted(children, key=lambda path: path.stat().st_mtime, reverse=True))
+    return found
+
+
+def message_text(value: object) -> str:
+    """Every readable string inside one message's content, joined - the text a search can read.
+
+    Three shapes arrive here: a plain string, a list of content blocks (`{"type": "text", "text"}`,
+    `{"type": "tool_use", "input": {...}}`) and a dict of fields. Walking them generically rather
+    than shape by shape is what keeps the tool working when a client adds a block type: an unknown
+    block still carries its strings, and a block that carries none contributes nothing, not a guess.
+    """
+    parts: list[str] = []
+    if isinstance(value, str):
+        parts.append(value)
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+        parts.append(str(value))
+    elif isinstance(value, list):
+        parts.extend(message_text(entry) for entry in value)
+    elif isinstance(value, dict):
+        for key in ("text", "content", "input", "query", "command", "say", "name"):
+            if key in value:
+                parts.append(message_text(value[key]))
+    return "\n".join(part for part in parts if part)
+
+
+def messages(payload: object) -> list[tuple[str, str]]:
+    """A transcript payload as `(role, text)` rows, in transcript order.
+
+    Both known shapes are lists of dicts: the API history keys a row by `role`, the rendered chat
+    keys it by the message `type`. A payload that is one object (a wrapper around the list) is
+    unwrapped by taking the first list it holds, so a client's envelope change is not an empty
+    answer.
+    """
+    rows = payload
+    if isinstance(payload, dict):
+        rows = next((value for value in payload.values() if isinstance(value, list)), [])
+    if not isinstance(rows, list):
+        return []
+    found: list[tuple[str, str]] = []
+    for index, row in enumerate(rows, start=1):
+        if isinstance(row, str):
+            found.append((f"m{index}", row))
+            continue
+        if not isinstance(row, dict):
+            continue
+        role = row.get("role") or row.get("type") or row.get("say") or "message"
+        found.append((f"m{index} {str(role).strip()}", message_text(row)))
+    return found
+
+
+def checkout_tokens(root: pathlib.Path) -> list[str]:
+    """The spellings a transcript uses for this checkout: its absolute path, in the slash styles."""
+    resolved = root.resolve()
+    return [
+        resolved.as_posix(),
+        str(resolved).replace("/", "\\"),
+        resolved.as_posix().replace(" ", "%20"),
+    ]
+
+
+def names_checkout(text: str, tokens: list[str]) -> bool:
+    """Whether a transcript's text names this checkout, case-insensitively.
+
+    The absolute path rather than the folder name: two clones of one repository share the name, and
+    a scratch fixture in a temp directory must never be answered with a real task's conversation.
+    """
+    lowered = text.lower()
+    return any(token and token.lower() in lowered for token in tokens)
+
+
+def read_transcript(path: pathlib.Path) -> list[tuple[str, str]]:
+    """The rows of one transcript file; an unreadable or oversized file is a refusal, not a blank."""
+    try:
+        size = path.stat().st_size
+    except OSError as failure:
+        raise ValueError(f"could not read {path}: {failure}") from failure
+    if size > MAX_TRANSCRIPT_BYTES:
+        raise ValueError(
+            f"{path} is {size // 1_000_000} MB, past the {MAX_TRANSCRIPT_BYTES // 1_000_000} MB cap"
+        )
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, json.JSONDecodeError) as failure:
+        raise ValueError(f"{path} is not readable JSON: {failure}") from failure
+    return messages(payload)
+
+
+def choose_transcript(
+    root: pathlib.Path | None, checkout: pathlib.Path | None
+) -> tuple[pathlib.Path, list[tuple[str, str]]] | None:
+    """The first transcript that parses and, when a checkout is named, belongs to it."""
+    tokens = checkout_tokens(checkout) if checkout is not None else []
+    for task in task_directories(root)[:SCAN_TASKS]:
+        for path in transcript_in(task):
+            try:
+                rows = read_transcript(path)
+            except ValueError:
+                continue
+            if not tokens or names_checkout("\n".join(text for _role, text in rows), tokens):
+                return path, rows
+    return None
+
+
+def locate(root: pathlib.Path | None, checkout: pathlib.Path | None) -> str:
+    """One line naming the transcript a session would search, or why there is none."""
+    chosen = choose_transcript(root, checkout)
+    if chosen is None:
+        # Two different absences, and only one of them is repairable: a named task dir with no
+        # conversation is a wrong path, while a client that persists none at all means the evidence
+        # was never on disk. Saying "no matches" for either would deny the difference.
+        if root is not None:
+            described = f"{root} holds no readable conversation file"
+        else:
+            candidates = ", ".join(str(candidate) for candidate in candidate_roots()[:1])
+            described = f"this client persists no task history under {candidates}"
+        return f"no transcript: {described} - nothing was deleted, so there is nothing to recover"
+    path, rows = chosen
+    return f"transcript: {path.as_posix()} ({len(rows)} message(s))"
+
+
+def search(rows: list[tuple[str, str]], pattern: re.Pattern[str], limit: int) -> str:
+    """The bounded report: every hit up to `limit`, then the count and what the cap left out."""
+    hits: list[str] = []
+    total = 0
+    for label, text in rows:
+        for line in text.splitlines():
+            if not pattern.search(line):
+                continue
+            total += 1
+            if len(hits) < limit:
+                snippet = " ".join(line.split())
+                if len(snippet) > MAX_HIT_CHARS:
+                    snippet = snippet[:MAX_HIT_CHARS] + "..."
+                hits.append(f"{label}: {snippet}")
+    if total == 0:
+        return "no matches"
+    summary = f"{total} match(es) in {len(rows)} message(s)"
+    if total > len(hits):
+        summary += f"; showing the first {len(hits)} - narrow the pattern or raise --limit"
+    return "\n".join([*hits, "", summary])
+
+
+def build_pattern(text: str, fixed: bool, ignore_case: bool) -> re.Pattern[str]:
+    """The caller's text as a compiled pattern, or a `ValueError` naming why it cannot be one."""
+    source = re.escape(text) if fixed else text
+    flags = re.IGNORECASE if ignore_case else 0
+    try:
+        return re.compile(source, flags)
+    except re.error as refusal:
+        raise ValueError(f"`{text}` is not a usable regular expression: {refusal}") from refusal
+
+
+def list_tasks(root: pathlib.Path | None) -> str:
+    """What history exists, newest first - the answer when a search would otherwise be a guess."""
+    tasks = task_directories(root)[:SCAN_TASKS]
+    if not tasks:
+        return "no transcript: no task directory holds a conversation file, so nothing is recoverable"
+    lines = [f"transcript_search: {len(tasks)} task dir(s), newest first"]
+    for task in tasks:
+        files = transcript_in(task)
+        size = sum(path.stat().st_size for path in files) if files else 0
+        lines.append(f"  {task.name}  {size:>9,} B  {files[0].name if files else '(no transcript)'}")
+    return "\n".join(lines)
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        description="Search the coding client's task transcript, bounded.",
+    )
+    parser.add_argument("pattern", nargs="?", default="", help="The regex (or literal, with --fixed) to find.")
+    parser.add_argument(
+        "--root",
+        default=".",
+        help="The checkout a transcript must name before it is searched (default: cwd).",
+    )
+    parser.add_argument("--task-dir", default="", help="One task directory, instead of the newest history.")
+    parser.add_argument("--locate", action="store_true", help="Print the transcript path and exit.")
+    parser.add_argument("--list", action="store_true", help="List the task dirs that hold a transcript.")
+    parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="Hits printed (default 40).")
+    parser.add_argument("--fixed", action="store_true", help="Treat the pattern as literal text.")
+    parser.add_argument("--ignore-case", action="store_true", help="Match without regard to case.")
+    arguments = parser.parse_args(argv)
+
+    task = pathlib.Path(arguments.task_dir) if arguments.task_dir.strip() else None
+    if task is not None and not task.is_dir():
+        print(f"transcript_search: `{arguments.task_dir}` is not a directory", file=sys.stderr)
+        return 2
+    # A named task dir is the caller's own claim about where the session lives, so it is searched
+    # without the checkout test: a fixture, an archived task, or a client that stores history
+    # elsewhere all name one explicitly, and refusing them would make the tool useless where it is
+    # most needed. The default path keeps the test, because there the wrong task is a real risk.
+    checkout = None if task is not None else pathlib.Path(arguments.root)
+
+    if arguments.list:
+        print(list_tasks(task))
+        return 0
+    if arguments.locate:
+        print(locate(task, checkout))
+        return 0
+    if not arguments.pattern.strip():
+        print("transcript_search: a pattern is required (or use --list / --locate)", file=sys.stderr)
+        return 2
+    try:
+        pattern = build_pattern(arguments.pattern, arguments.fixed, arguments.ignore_case)
+    except ValueError as refusal:
+        print(f"transcript_search: {refusal}", file=sys.stderr)
+        return 2
+
+    chosen = choose_transcript(task, checkout)
+    if chosen is None:
+        print(locate(task, checkout))
+        print("next: pass --task-dir <task> to search one task, or --list to see what exists")
+        return 0
+    path, rows = chosen
+    limit = max(1, min(arguments.limit, 500))
+    print(f"transcript_search: {path.as_posix()} ({len(rows)} message(s))")
+    print(search(rows, pattern, limit))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
