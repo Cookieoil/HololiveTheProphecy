@@ -15,7 +15,9 @@ is pinned there:
     is exit 2 and never exit 0;
   * the severity - `project.godot` raises warnings to errors, so severity 2 must fail the run
     exactly as it fails `check_scripts.gd`, while a hint changes nothing;
-  * the absence - no server on the port is exit 2 naming the engine fallback, not a green tick.
+  * the absence - no server on the port is exit 2 naming the engine fallback, not a green tick;
+  * the budget - a `--timeout` that cannot be waited on is refused, never reported as an absent
+    server, and a diagnostics body that is not a list is unanswered rather than an all-clear.
 
 A fake server on an ephemeral loopback port stands in for the editor, so the suite runs headless
 and needs neither Godot nor an open project.
@@ -26,6 +28,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import json
 import pathlib
 import shutil
 import socket
@@ -85,12 +88,14 @@ class FakeServer(threading.Thread):
     client that assumed the first message was its own reply would stall here too.
     """
 
-    def __init__(self, publish, *, answer_uri=None, silent=False):
+    def __init__(self, publish, *, answer_uri=None, silent=False, refuse_initialize=False):
         super().__init__(daemon=True)
         self.publish = publish
         self.answer_uri = answer_uri
         self.silent = silent
+        self.refuse_initialize = refuse_initialize
         self.answered_request: list[object] = []
+        self.seen_methods: list[str] = []
         self.listener = socket.socket()
         self.listener.bind(("127.0.0.1", 0))
         self.listener.listen(1)
@@ -108,7 +113,20 @@ class FakeServer(threading.Thread):
                 while True:
                     message, pending = lsp.read_message(conn, pending)
                     method = message.get("method")
+                    if isinstance(method, str):
+                        self.seen_methods.append(method)
                     if method == "initialize":
+                        if self.refuse_initialize:
+                            conn.sendall(
+                                lsp.frame(
+                                    {
+                                        "jsonrpc": "2.0",
+                                        "id": message["id"],
+                                        "error": {"code": -32603, "message": "not today"},
+                                    }
+                                )
+                            )
+                            continue
                         conn.sendall(
                             lsp.frame(
                                 {"jsonrpc": "2.0", "id": 900, "method": "client/registerCapability"}
@@ -187,6 +205,11 @@ def refused_port() -> int:
     return port
 
 
+def judge_cli(root: pathlib.Path, port: int, *paths: str, timeout: str = "6") -> list[str]:
+    """The argument tail every case after the handshake needs: the root, the port and a budget."""
+    return [*paths, "--root", str(root), "--port", str(port), "--timeout", timeout]
+
+
 def git(root: pathlib.Path, *arguments: str) -> None:
     subprocess.run(
         ["git", "-C", str(root), *arguments],
@@ -239,9 +262,7 @@ def case_uri_match() -> None:
     check("the fixture really is encoded", "%" in encoded, encoded)
     check("to_path round-trips an encoded URI", lsp.to_path(encoded) == (root / "Broken.gd").resolve())
     with FakeServer(lambda _uri: [diagnostic(1, "boom", 4, 18)], answer_uri=encoded) as server:
-        code, out, err = run_cli(
-            ["Broken.gd", "--root", str(root), "--port", str(server.port), "--timeout", "6"]
-        )
+        code, out, err = run_cli(judge_cli(root, server.port, "Broken.gd"))
     check("a percent-encoded answer still matches its file", code == 1, f"{code} {out!r} {err!r}")
     check("the failure is reported at its own address", "Broken.gd:5:19: error: boom" in out, out)
     check(
@@ -255,9 +276,7 @@ def case_silence() -> None:
     """A file the server never published for is unanswered, never clean."""
     root = scratch("silent", {"Quiet.gd": "extends Node\n"})
     with FakeServer(lambda _uri: [], silent=True) as server:
-        code, out, err = run_cli(
-            ["Quiet.gd", "--root", str(root), "--port", str(server.port), "--timeout", "2"]
-        )
+        code, out, err = run_cli(judge_cli(root, server.port, "Quiet.gd", timeout="2"))
     check("a silent server is exit 2", code == 2, f"{code} {out!r} {err!r}")
     check("the unanswered file is named", "no diagnostics published for" in err, err)
     check("nothing was reported as clean", "clean" not in out, out)
@@ -268,9 +287,7 @@ def case_severity() -> None:
     root = scratch("severity", {"Mixed.gd": "extends Node\n"})
     published = [diagnostic(2, "declared but never used"), diagnostic(4, "could be const")]
     with FakeServer(lambda _uri: published) as server:
-        code, out, _err = run_cli(
-            ["Mixed.gd", "--root", str(root), "--port", str(server.port), "--timeout", "6"]
-        )
+        code, out, _err = run_cli(judge_cli(root, server.port, "Mixed.gd"))
     check("severity 2 fails the run", code == 1, f"{code} {out!r}")
     check("the warning is printed", "warning: declared but never used" in out, out)
     check("a hint does not reach the report", "could be const" not in out, out)
@@ -280,16 +297,103 @@ def case_severity() -> None:
 def case_absence() -> None:
     """No server on the port is a refusal that names the way out."""
     root = scratch("absent", {"Alone.gd": "extends Node\n", "Notes.md": "x\n"})
-    code, _out, err = run_cli(
-        ["Alone.gd", "--root", str(root), "--port", str(refused_port()), "--timeout", "2"]
-    )
+    code, _out, err = run_cli(judge_cli(root, refused_port(), "Alone.gd", timeout="2"))
     check("a closed port is exit 2", code == 2, f"{code} {err!r}")
     check("the engine fallback is named", "quick_check.ps1 -Compile" in err, err)
-    code, out, err = run_cli(["Notes.md", "--root", str(root), "--port", str(refused_port())])
+    code, out, err = run_cli(judge_cli(root, refused_port(), "Notes.md", timeout="2"))
     check(
         "a file the server cannot index is refused, not passed",
         code == 2 and "not a .gd file" in err and "clean" not in out,
         f"{code} {out!r} {err!r}",
+    )
+
+
+def case_bad_timeout() -> None:
+    """A budget that cannot be waited on is refused, not blamed on the server."""
+    root = scratch("timeout", {"Alone.gd": "extends Node\n"})
+    for bad in ("0", "-1"):
+        code, out, err = run_cli(judge_cli(root, refused_port(), "Alone.gd", timeout=bad))
+        check(
+            f"--timeout {bad} is unjudgeable, never a diagnostic verdict",
+            code == 2 and "positive number of seconds" in err,
+            f"{code} {out!r} {err!r}",
+        )
+        check(
+            f"--timeout {bad} does not blame the server",
+            "no language server" not in err and "Traceback" not in err,
+            err,
+        )
+
+
+def case_malformed_payload() -> None:
+    """A diagnostics payload that is not a list is unanswered, never an all-clear."""
+    root = scratch("malformed", {"Odd.gd": "extends Node\n"})
+    with FakeServer(lambda _uri: None) as server:
+        code, out, err = run_cli(judge_cli(root, server.port, "Odd.gd", timeout="1"))
+    check("an unreadable payload is exit 2", code == 2, f"{code} {out!r} {err!r}")
+    check("the file is named as unanswered", "no diagnostics published for" in err, err)
+    check("nothing was reported as clean", "clean" not in out, out)
+
+
+def case_duplicates() -> None:
+    """The same file named twice is one question, and the summary counts it once."""
+    root = scratch("duplicate", {"Twice.gd": "extends Node\n"})
+    with FakeServer(lambda _uri: []) as server:
+        code, out, err = run_cli(judge_cli(root, server.port, "Twice.gd", "Twice.gd"))
+    check("a repeated path still runs clean", code == 0, f"{code} {out!r} {err!r}")
+    check("the file is counted once", "1 file(s), clean" in out, out)
+
+
+def case_did_close() -> None:
+    """A document opened against the editor's server is closed again before the socket drops."""
+    root = scratch("didclose", {"Borrow.gd": "extends Node\n"})
+    with FakeServer(lambda _uri: []) as server:
+        code, out, err = run_cli(judge_cli(root, server.port, "Borrow.gd"))
+    check("the run is clean", code == 0, f"{code} {out!r} {err!r}")
+    check(
+        "the document was opened",
+        "textDocument/didOpen" in server.seen_methods,
+        str(server.seen_methods),
+    )
+    check(
+        "the document was closed again",
+        "textDocument/didClose" in server.seen_methods,
+        str(server.seen_methods),
+    )
+
+
+def case_initialize_refused() -> None:
+    """A server that refuses the handshake is unjudgeable, and is told about no documents."""
+    root = scratch("refused", {"Never.gd": "extends Node\n"})
+    with FakeServer(lambda _uri: [], refuse_initialize=True) as server:
+        code, out, err = run_cli(judge_cli(root, server.port, "Never.gd"))
+    check("a refused handshake is exit 2", code == 2, f"{code} {out!r} {err!r}")
+    check("the refusal is named", "initialize refused" in err, err)
+    check(
+        "no document was opened",
+        "textDocument/didOpen" not in server.seen_methods,
+        str(server.seen_methods),
+    )
+    check(
+        "no document was closed either",
+        "textDocument/didClose" not in server.seen_methods,
+        str(server.seen_methods),
+    )
+
+
+def case_json() -> None:
+    """`--json` answers the same verdict in a shape a caller can read."""
+    root = scratch("json", {"Shown.gd": "extends Node\n"})
+    with FakeServer(lambda _uri: [diagnostic(1, "boom", 2, 0)]) as server:
+        code, out, _err = run_cli([*judge_cli(root, server.port, "Shown.gd"), "--json"])
+    payload = json.loads(out)
+    check("the failing verdict survives the JSON", code == 1, f"{code} {out!r}")
+    check("one failure is counted", payload.get("failures") == 1, out)
+    check("no file is unanswered", payload.get("unanswered") == [], out)
+    check(
+        "the diagnostics are carried through",
+        payload["files"][0]["diagnostics"][0]["message"] == "boom",
+        out,
     )
 
 
@@ -310,6 +414,26 @@ def case_changed_files() -> None:
     )
     check("a non-.gd edit is not judged", "Notes.md" not in names, str(names))
 
+    # A deleted file is in `git diff` and on no disk, so asking a server about it would be a
+    # question about a file that is not there.
+    (root / "Dying.gd").write_text("extends Node\n", encoding="utf-8")
+    git(root, "add", "Dying.gd")
+    commit(root, "add a file about to be deleted")
+    (root / "Dying.gd").unlink()
+    names = sorted(path.name for path in lsp.changed_gd_files(root))
+    check("a deleted .gd is not asked about", "Dying.gd" not in names, str(names))
+    check(
+        "the remaining edits are still found",
+        names == ["Tracked.gd", "Untracked.gd"],
+        str(names),
+    )
+
+    # A checkout with no commit yet has no HEAD to diff against, and is still a working tree.
+    unborn = scratch("unborn", {"Fresh.gd": "extends Node\n"})
+    git(unborn, "init")
+    names = sorted(path.name for path in lsp.changed_gd_files(unborn))
+    check("an unborn HEAD is not an error", names == ["Fresh.gd"], str(names))
+
 
 def case_report() -> None:
     """The address is 1-based, like every other one in this repository."""
@@ -321,16 +445,25 @@ def case_report() -> None:
 
 
 def main() -> int:
-    case_transport()
-    case_uri_match()
-    case_silence()
-    case_severity()
-    case_absence()
-    case_changed_files()
-    case_report()
-    code = finish()
-    shutil.rmtree(WORK, ignore_errors=True)
-    return code
+    try:
+        case_transport()
+        case_uri_match()
+        case_silence()
+        case_severity()
+        case_absence()
+        case_bad_timeout()
+        case_malformed_payload()
+        case_duplicates()
+        case_did_close()
+        case_initialize_refused()
+        case_json()
+        case_changed_files()
+        case_report()
+        return finish()
+    finally:
+        # The scratch tree is removed even when a case raises: a suite that only cleans up on the
+        # path where nothing went wrong leaves its litter behind exactly when someone is looking.
+        shutil.rmtree(WORK, ignore_errors=True)
 
 
 if __name__ == "__main__":

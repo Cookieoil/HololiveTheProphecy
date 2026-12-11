@@ -57,6 +57,9 @@ READ_CHUNK = 65536
 # session with a `gdscript/capabilities` notification hundreds of kilobytes long, so a client that
 # assumed the first message was its own reply would deadlock on its first call.
 MAX_SERVER_MESSAGES = 400
+# A socket timeout of zero means "do not block", not "do not wait", so the last slice of a budget is
+# always a real wait - otherwise the tool reports a server that is slow as a server that is absent.
+MIN_READ_TIMEOUT = 0.05
 EXIT_CLEAN = 0
 EXIT_DIAGNOSTIC = 1
 EXIT_UNJUDGEABLE = 2
@@ -72,7 +75,21 @@ def frame(message: dict[str, object]) -> bytes:
     return b"Content-Length: " + str(len(body)).encode("ascii") + HEADER_TERMINATOR + body
 
 
-def read_message(sock: socket.socket, pending: bytes) -> tuple[dict[str, object], bytes]:
+def read_chunk(sock: socket.socket, deadline: float | None) -> bytes:
+    """One `recv`, with the socket's own timeout trimmed to what is left of `deadline`.
+
+    Without this the socket keeps the full timeout it was given once, so a server that trickled a
+    byte per interval could hold a call open for `timeout` times the number of messages rather than
+    for `timeout`. A caller that passed no deadline keeps the socket's configured timeout.
+    """
+    if deadline is not None:
+        sock.settimeout(max(MIN_READ_TIMEOUT, deadline - time.monotonic()))
+    return sock.recv(READ_CHUNK)
+
+
+def read_message(
+    sock: socket.socket, pending: bytes, deadline: float | None = None
+) -> tuple[dict[str, object], bytes]:
     """The next complete message plus whatever followed it.
 
     `pending` is carried in and out because one `recv` can return the tail of a message and the
@@ -81,7 +98,7 @@ def read_message(sock: socket.socket, pending: bytes) -> tuple[dict[str, object]
     """
     buffer = pending
     while HEADER_TERMINATOR not in buffer:
-        chunk = sock.recv(READ_CHUNK)
+        chunk = read_chunk(sock, deadline)
         if not chunk:
             raise LspUnavailable("the language server closed the connection")
         buffer += chunk
@@ -96,7 +113,7 @@ def read_message(sock: socket.socket, pending: bytes) -> tuple[dict[str, object]
     if length <= 0:
         raise LspUnavailable(f"message with no Content-Length header: {head!r}")
     while len(rest) < length:
-        chunk = sock.recv(READ_CHUNK)
+        chunk = read_chunk(sock, deadline)
         if not chunk:
             raise LspUnavailable("the language server closed mid-message")
         rest += chunk
@@ -146,7 +163,7 @@ def await_id(
     seen = 0
     while time.monotonic() < deadline and seen < MAX_SERVER_MESSAGES:
         seen += 1
-        message, pending = read_message(sock, pending)
+        message, pending = read_message(sock, pending, deadline)
         if "method" in message and "id" in message:
             sock.sendall(frame({"jsonrpc": "2.0", "id": message["id"], "result": None}))
             continue
@@ -156,7 +173,11 @@ def await_id(
 
 
 def open_files(
-    sock: socket.socket, pending: bytes, files: list[pathlib.Path], timeout: float
+    sock: socket.socket,
+    pending: bytes,
+    files: list[pathlib.Path],
+    timeout: float,
+    opened: list[pathlib.Path],
 ) -> tuple[dict[pathlib.Path, list[dict[str, object]]], list[pathlib.Path]]:
     """Open each file and collect the diagnostics the server publishes for it.
 
@@ -168,6 +189,10 @@ def open_files(
     answer "clean" for every file it silently failed to find. The paths that never answered come
     back beside the results, because a caller that treated one as clean would print the false PASS
     this tool exists to prevent.
+
+    `opened` collects the documents actually sent, in order, so the caller closes exactly what it
+    borrowed: a `didClose` for a file this client never opened is a message about someone else's
+    document.
     """
     targets: dict[pathlib.Path, str] = {path.resolve(): path.resolve().as_uri() for path in files}
     results: dict[pathlib.Path, list[dict[str, object]]] = {path: [] for path in targets}
@@ -186,13 +211,14 @@ def open_files(
             },
         }
         sock.sendall(frame(message))
+        opened.append(path)
     deadline = time.monotonic() + timeout
     answered: set[pathlib.Path] = set()
     seen = 0
     while time.monotonic() < deadline and len(answered) < len(targets) and seen < MAX_SERVER_MESSAGES:
         seen += 1
         try:
-            message, pending = read_message(sock, pending)
+            message, pending = read_message(sock, pending, deadline)
         except (LspUnavailable, OSError):
             break
         if "method" in message and "id" in message:
@@ -210,13 +236,37 @@ def open_files(
         if path not in targets:
             continue
         published = params.get("diagnostics")
-        results[path] = (
-            [entry for entry in published if isinstance(entry, dict)]
-            if isinstance(published, list)
-            else []
-        )
+        # A payload this client cannot read is not an all-clear. Leaving the file unanswered keeps
+        # the summary and the exit code telling the same story: the server sent something, and it
+        # was not a verdict this tool can stand behind.
+        if not isinstance(published, list):
+            continue
+        results[path] = [entry for entry in published if isinstance(entry, dict)]
         answered.add(path)
     return results, [path for path in targets if path not in answered]
+
+
+def close_documents(sock: socket.socket, opened: list[pathlib.Path]) -> None:
+    """Tell the server every document this call opened is done with.
+
+    The server belongs to the editor, not to this tool, so dropping the socket without a
+    `didClose` leaves the document open in its workspace and the next run opens it again. Sent
+    best-effort, and without a `shutdown`/`exit` handshake: the editor goes on using that server
+    after this process exits, so the only thing owed to it is the documents this call borrowed.
+    """
+    for path in opened:
+        try:
+            sock.sendall(
+                frame(
+                    {
+                        "jsonrpc": "2.0",
+                        "method": "textDocument/didClose",
+                        "params": {"textDocument": {"uri": path.resolve().as_uri()}},
+                    }
+                )
+            )
+        except OSError:
+            return
 
 
 def severity_of(diagnostic: dict[str, object]) -> int:
@@ -232,8 +282,8 @@ def severity_of(diagnostic: dict[str, object]) -> int:
         return 1
 
 
-def position(diagnostic: dict[str, object], edge: str) -> tuple[int, int]:
-    """A 1-based (line, column) for the start or end of a diagnostic's range.
+def position(diagnostic: dict[str, object]) -> tuple[int, int]:
+    """A 1-based (line, column) for the start of a diagnostic's range.
 
     The LSP counts both from zero; every other address in this repository (`Docs/symbols.tsv`, a
     `res://x.gd:12` in a compiler message) counts from one, so the conversion happens here.
@@ -241,7 +291,7 @@ def position(diagnostic: dict[str, object], edge: str) -> tuple[int, int]:
     span = diagnostic.get("range")
     if not isinstance(span, dict):
         return (1, 1)
-    point = span.get(edge)
+    point = span.get("start")
     if not isinstance(point, dict):
         return (1, 1)
     try:
@@ -298,7 +348,7 @@ def report(results: dict[pathlib.Path, list[dict[str, object]]], root: pathlib.P
             if severity not in FAILING_SEVERITIES:
                 continue
             failures += 1
-            line, column = position(diagnostic, "start")
+            line, column = position(diagnostic)
             message = " ".join(str(diagnostic.get("message", "")).split())
             lines.append(
                 f"{label}:{line}:{column}: {SEVERITY_NAMES.get(severity, 'diagnostic')}: {message}"
@@ -331,6 +381,7 @@ def judge(
 ) -> tuple[dict[pathlib.Path, list[dict[str, object]]], list[pathlib.Path]]:
     """The whole exchange with one server: initialize, open every file, collect every answer."""
     sock = connect(host, port, timeout)
+    opened: list[pathlib.Path] = []
     try:
         sock.settimeout(timeout)
         request = {
@@ -344,13 +395,23 @@ def judge(
         if "error" in reply:
             raise LspUnavailable(f"initialize refused: {reply['error']}")
         sock.sendall(frame({"jsonrpc": "2.0", "method": "initialized", "params": {}}))
-        return open_files(sock, pending, files, timeout)
+        return open_files(sock, pending, files, timeout, opened)
     finally:
+        close_documents(sock, opened)
         sock.close()
 
 
 def main(argv: list[str] | None = None) -> int:
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
+    # A timeout of zero is a non-blocking socket, not a patient one, and a negative one is a crash
+    # inside the standard library - either would report "no server" about a server that is running.
+    if arguments.timeout <= 0:
+        print(
+            f"godot_lsp_check: --timeout must be a positive number of seconds, got "
+            f"{arguments.timeout:g}",
+            file=sys.stderr,
+        )
+        return EXIT_UNJUDGEABLE
     root = (arguments.root or pathlib.Path(__file__).resolve().parent.parent).resolve()
     if not root.is_dir():
         print(f"godot_lsp_check: not a directory: {root}", file=sys.stderr)
@@ -360,6 +421,9 @@ def main(argv: list[str] | None = None) -> int:
         if arguments.paths
         else changed_gd_files(root)
     )
+    # Naming one file twice asks one question, so it is counted once: a summary reading "2 file(s)"
+    # for a single file makes a reader distrust every other number in it.
+    files = list(dict.fromkeys(files))
     missing = [path for path in files if not path.is_file()]
     if missing:
         for path in missing:
@@ -367,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_UNJUDGEABLE
     # The server indexes GDScript; opening anything else asks it a question it does not answer, and
     # a silent "clean" for a `.py` or a `.json` would be a verdict on a file no gate compiles.
-    foreign = [path for path in files if path.suffix != GDSCRIPT_SUFFIX]
+    foreign = [path for path in files if path.suffix.lower() != GDSCRIPT_SUFFIX]
     if foreign:
         for path in foreign:
             print(f"godot_lsp_check: not a {GDSCRIPT_SUFFIX} file: {path}", file=sys.stderr)

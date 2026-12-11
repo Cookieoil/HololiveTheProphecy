@@ -82,6 +82,6 @@ editor open it asks the editor's language server (default `127.0.0.1:6005`) for 
 the `.gd` files the working tree changed, in about a quarter of a second, and applies this
 repository's policy rather than the LSP's - `project.godot` raises warnings to errors, so a
 severity-2 diagnostic fails it exactly as it fails `check_scripts.gd`. It is the same verdict, not
-a weaker one. Exit 2 means the question could not be asked (no editor, no such file, a server that
-never answered) and is never a pass: "nothing is wrong" and "I could not look" must not print the
-same thing. Gate 2 and the tree-wide compile are still what certify a commit.
+a weaker one. Exit 2 means the question could not be asked (no editor, no such file, a bad argument,
+a server that never answered) and is never a pass: "nothing is wrong" and "I could not look" must not
+print the same thing. Gate 2 and the tree-wide compile are still what certify a commit.
