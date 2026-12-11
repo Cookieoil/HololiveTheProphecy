@@ -437,6 +437,59 @@ completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mo
 check("...while a finding with no text is refused, not recorded empty",
       completed.returncode == 1 and "`entry`" in completed.stdout, completed.stdout)
 
+# ------------------------------------------- the compaction prep (one call, two facts, in order)
+# The snapshot and the keep-list are one question - "compress now" - so the turn that asks it should
+# not spend two calls and two round trips on the half it does not decide between. The order is the
+# safety property, not a convenience: the anchor has to exist before the prompt that replaces the
+# transcript is printed, so a compaction arriving mid-turn finds a note describing the tree it
+# interrupted. Both halves print, so an ordering bug is invisible in the output - hence a pin on the
+# commands themselves as well as on the reply.
+prep_commands = repo_mcp.compress_prep_commands("pwsh")
+check("compress_prep snapshots before it hands over the keep-list",
+      len(prep_commands) == 2 and prep_commands[0][-1] == "-Snapshot" and prep_commands[1][-1] == "-SmolPrompt",
+      str(prep_commands))
+check("...and the snapshot is not `-Quiet`, because its own line is what says the anchor was written",
+      "-Quiet" not in prep_commands[0], str(prep_commands[0]))
+
+session_modes = by_name.get("repo_session", {}).get("inputSchema", {}).get("properties", {}).get("mode", {})
+mode_enum = session_modes.get("enum", []) if isinstance(session_modes, dict) else []
+check("compress_prep is declared in the schema, so a model can send the one-call mode",
+      "compress_prep" in mode_enum, str(mode_enum))
+bad_mode = session([{"jsonrpc": "2.0", "id": 40, "method": "tools/call",
+                     "params": {"name": "repo_session", "arguments": {"mode": "bogus"}}}], WORK)
+check("...and the refusal for a bad mode names it too, so the two lists cannot disagree",
+      "compress_prep" in json.dumps(bad_mode), json.dumps(bad_mode))
+
+prep_root = WORK / "compress-prep"
+prep_root.mkdir(parents=True, exist_ok=True)
+(prep_root / "README.md").write_text("# seed\n", encoding="utf-8")
+for arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(prep_root), *arguments], capture_output=True, check=False)
+completed = execute(["--root", str(prep_root), "--call", "repo_session", '{"mode": "compress_prep"}'])
+check("repo_session compress_prep answers the anchor and the keep-list in one call",
+      ("## The anchor" in completed.stdout and "## The keep-list" in completed.stdout)
+      if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+check("...writing the anchor into the note before it prints the prompt to paste",
+      (completed.returncode == 0 and (prep_root / "HANDOFF.md").is_file())
+      if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+check("...and naming the next call, so the summary check is not a remembered step",
+      ("next: /smol with that keep-list, then repo_verify_summary" in completed.stdout)
+      if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+
+# A summary that passed is a session that resumes, and the card that resumes it is one call away - so
+# the success path names it instead of leaving the turn to re-read the workflow prose. The REDO
+# direction is pinned by the check above; this pins the constant that carries the name.
+check("a KEPT summary's next step is the re-anchor card, named by the tool",
+      repo_mcp.REANCHOR_HINT.startswith("next: repo_session")
+      and '"mode":"reanchor"' in repo_mcp.REANCHOR_HINT, repo_mcp.REANCHOR_HINT)
+
 # --------------------------------------------- the summary check (the summary travels on stdin)
 # `verify_summary.py` reads a summary from the clipboard or a file for a human; a client already
 # holds it as a string, so the wrapper hands it in on stdin. A wrapper that skipped that would still

@@ -36,9 +36,12 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
 | start the next task from a clean note, with the old lessons archived | `pwsh -File Tools/session_context.ps1 -ResetSession` |
 | check a compaction summary against the tree before trusting it | `python Tools/verify_summary.py --summary <file>` |
+| compress before the window fills, with the anchor written first | `repo_session` `mode: compress_prep` (`../.cline/workflows/compress.md`) |
+| decide how hard to look at a file *before* editing it | `repo_context` — its `zone:` line states the tier `Tools/review_diff.gd` only states afterwards |
 | recover a fact a compaction's summary dropped | `python Tools/transcript_search.py "<pattern>"` (`skills/handoff.md`) |
 | apply a mechanical fix instead of reading it back | `pwsh -File Tools/quick_check.ps1 -AutoFix` |
 | ask which probe this checkout's summaries keep failing | `python Tools/verify_summary.py --stats` |
+| ask which MCP tools this checkout actually calls, and which only cost their schema | `python Tools/context_budget.py --tools` |
 | re-orient in six lines after a compaction | `pwsh -File Tools/session_context.ps1 -Resume` |
 | ask those questions as MCP calls instead of shell commands | [`runbooks/repo-mcp.md`](runbooks/repo-mcp.md) (`python Tools/repo_mcp.py`) |
 | see which dead ends and decisions keep coming back | `python Tools/session_lessons.py --report` |

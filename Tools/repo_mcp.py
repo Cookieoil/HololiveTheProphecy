@@ -58,6 +58,10 @@ MAX_RESULT_CHARS = 6000
 LOG_DIR_RELATIVE = pathlib.PurePosixPath("reports/mcp")
 GATE_LEDGER = "reports/last_gate_summary.txt"
 SYMBOL_INDEX = "Docs/symbols.tsv"
+# The success-path counterpart of the `next:` recovery line: a KEPT summary has finished one job and
+# started another, and the card that starts it is one call away rather than a step re-read from the
+# workflow prose. Named here so the one place that prints it and the test that pins it agree.
+REANCHOR_HINT = 'next: repo_session {"mode":"reanchor"} - paste that card as the first message after /smol'
 # The session's read trail: one line per declaration a call has already opened, newest last. It is
 # gitignored like every other file under `reports/`, and capped, so a long session can name what it
 # has read without the file becoming a log a summary has to carry.
@@ -853,12 +857,60 @@ def handle_bg_run(
     return bg_answer(text, code, bg_next_hint(transport, arguments))
 
 
+def compress_prep_commands(shell: str) -> list[list[str]]:
+    """The two commands `compress_prep` runs, in order: the snapshot first, then the keep-list.
+
+    Split out from the handler so the ordering can be pinned without starting a shell - the order
+    *is* the safety property (the anchor has to exist before the prompt that replaces the transcript
+    is printed), and an ordering bug here is invisible in the output, because both blocks print.
+    """
+    base = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "session_context.ps1")]
+    return [
+        # Not `-Quiet`: the snapshot's own line is what says the anchor was written at all.
+        [*base, "-Snapshot"],
+        [*base, "-SmolPrompt"],
+    ]
+
+
+def compress_prep(root: pathlib.Path) -> tuple[str, bool]:
+    """`-Snapshot` and `-SmolPrompt` in one call: the anchor written, then the keep-list to paste.
+
+    The compress workflow is a snapshot, a keep-list, a `/smol` run and a summary check - and the
+    first two are one question ("compress now"), so two calls spend a schema and a round trip on
+    nothing a reader decides between. The snapshot runs first, because the derived block landing in
+    `HANDOFF.md` before the prompt exists is what makes an auto-compaction arriving mid-turn find a
+    note describing the tree it interrupted.
+    """
+    shell = shell_tool()
+    if not shell:
+        return "compress_prep needs PowerShell (pwsh or powershell) on PATH", True
+    snapshot_command, prompt_command = compress_prep_commands(shell)
+    snapshot, snapshot_failed = run(snapshot_command, root)
+    prompt, prompt_failed = run(prompt_command, root)
+    blocks = [
+        "## The anchor, written before the summary replaces the transcript",
+        snapshot,
+        "",
+        "## The keep-list, to paste when /smol asks what to keep",
+        prompt,
+        "",
+        "next: /smol with that keep-list, then repo_verify_summary on its answer",
+    ]
+    return "\n".join(blocks), snapshot_failed or prompt_failed
+
+
 def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`session_context.ps1`: the boot card, the compaction keep-list, or one recorded fact."""
+    """`session_context.ps1`: the boot card, the compaction keep-list, or one recorded fact.
+
+    `compress_prep` is the one mode that runs the script twice, because compression starts with two
+    facts nobody decides between - see `compress_prep` above.
+    """
     mode = required_text(arguments, "mode").lower().replace("-", "_")
     shell = shell_tool()
     if not shell:
         return "session_context needs PowerShell (pwsh or powershell) on PATH", True
+    if mode == "compress_prep":
+        return compress_prep(root)
     argv = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "session_context.ps1")]
     if mode == "resume":
         argv.append("-Resume")
@@ -887,7 +939,8 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         argv += ["-Intent", required_text(arguments, "entry")]
     else:
         raise ToolError(
-            "`mode` must be resume, reanchor, for_compaction, smol_prompt, snapshot, verify, decision, dead_end, finding or intent"
+            "`mode` must be resume, reanchor, for_compaction, smol_prompt, snapshot, compress_prep, "
+            "verify, decision, dead_end, finding or intent"
         )
     text, failed = run(argv, root)
     # The three card modes also say how much output the session has already taken in: the window
@@ -949,12 +1002,19 @@ def handle_verify_summary(arguments: dict[str, object], root: pathlib.Path) -> t
 
     The clipboard round trip exists for a human; a client already holds the summary as a string, so
     the text goes in on stdin (`--summary -`) and the check runs without either side copying a file.
+
+    A KEPT verdict ends with the next call as well as a REDO does: the summary passing means the
+    session resumes, and the card that resumes it is one tool name away - so the success path names
+    it instead of leaving the turn to reconstruct the re-anchor out of the workflow prose.
     """
     summary = required_text(arguments, "summary")
     argv = python_tool("verify_summary", "--summary", "-", "--root", str(root))
     if arguments.get("patch") is True:
         argv.append("--patch")
-    return run(argv, root, stdin_text=summary)
+    text, failed = run(argv, root, stdin_text=summary)
+    if not failed:
+        text = f"{text}\n{REANCHOR_HINT}"
+    return text, failed
 
 
 def handle_gate_ledger(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -1530,8 +1590,8 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_session": {
         "description": (
             "Session state: resume and re-anchor cards, the compaction keep-list, the `/smol` "
-            "prompt, a snapshot, the session intent, or one appended verified fact, decision, dead "
-            "end or finding."
+            "prompt, `compress_prep` (the snapshot and that prompt in one call), a snapshot, the "
+            "session intent, or one appended verified fact, decision, dead end or finding."
         ),
         "inputSchema": {
             "type": "object",
@@ -1543,6 +1603,7 @@ TOOLS: dict[str, dict[str, object]] = {
                         "reanchor",
                         "for_compaction",
                         "smol_prompt",
+                        "compress_prep",
                         "snapshot",
                         "verify",
                         "decision",
@@ -1559,9 +1620,10 @@ TOOLS: dict[str, dict[str, object]] = {
         },
         "annotations": annotations("Session state", read_only=False),
         "recovery": (
-            "start with mode=resume for the boot card; mode=reanchor is the card to paste immediately "
-            "after /smol, and smol_prompt is what to keep when a compaction is close; intent once at "
-            "the start of the task, finding once per read whose takeaway the next turn would pay for"
+            "start with mode=resume for the boot card; when the window is filling, mode=compress_prep "
+            "is the snapshot and the keep-list in one call; mode=reanchor is the card to paste "
+            "immediately after /smol, and smol_prompt is that keep-list alone; intent once at the "
+            "start of the task, finding once per read whose takeaway the next turn would pay for"
         ),
         "handler": handle_session,
     },

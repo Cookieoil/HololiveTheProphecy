@@ -22,6 +22,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -243,6 +244,66 @@ check("an argument that is neither a symbol nor a path is refused before any wal
 check("an absent page degrades to a block rather than a crash",
       context_pack.pack_path(tree, "Tools/tool.gd", 12).get("page") == "",
       str(context_pack.pack_path(tree, "Tools/tool.gd", 12)))
+
+# ------------------------------------------------------------------------------- the zone
+# The tier is the one thing a reader needs *before* the edit and the second-pass review only states
+# afterwards, so it is pinned on its own: the folder rule, the single-instance seam, the measured
+# fan-in that promotes a leaf, and the mirror of the GDScript that owns the rules.
+zone_tree = repo("zone", {
+    "Scenes/Cards/Widget.gd": "extends RefCounted\n",
+    "Docs/map/Scenes/Cards/Widget.md": "# `Scenes/Cards/Widget.gd`\n\n> A leaf widget.\n\nUsed by: Scenes/HUD/Bar.gd\n",
+    "Scenes/Cards/Hot.gd": "extends RefCounted\n",
+    "Docs/map/Scenes/Cards/Hot.md": (
+        "# `Scenes/Cards/Hot.gd`\n\n> A widget everything reaches.\n\n"
+        "Used by: a.gd, b.gd, c.gd, d.gd, e.gd\n"
+    ),
+    "Skills/EffectBlock.gd": "extends RefCounted\n",
+    "Docs/map/Skills/EffectBlock.md": "# `Skills/EffectBlock.gd`\n\n> The shared interpreter.\n\nUsed by: —\n",
+})
+wide_page = context_pack.read_page(zone_tree, "Scenes/Cards/Hot.gd")
+check("the fan-in is counted off the map's `Used by` line, not guessed from the folder",
+      context_pack.map_fan_in(wide_page) == 5, str(context_pack.map_fan_in(wide_page)))
+
+check("a file with one dependent outside a trunk folder is a leaf",
+      context_pack.read_zone("Scenes/Cards/Widget.gd", 1)[0] == context_pack.TIER_LEAF, "")
+check("...and a file the map says five depend on is trunk, wherever it sits",
+      context_pack.read_zone("Scenes/Cards/Hot.gd", 5)[0] == context_pack.TIER_TRUNK, "")
+check("...because the measured fan-in is the codebase's own graph, not a folder guess",
+      "fan-in 5" in context_pack.read_zone("Scenes/Cards/Hot.gd", 5)[1],
+      context_pack.read_zone("Scenes/Cards/Hot.gd", 5)[1])
+check("a Core/ or Managers/ file is trunk without being measured",
+      context_pack.read_zone("Managers/GameManager.gd", 0)[0] == context_pack.TIER_TRUNK, "")
+check("...and a single-instance seam is trunk even where its folder is not",
+      context_pack.read_zone("Skills/EffectBlock.gd", 0)[0] == context_pack.TIER_TRUNK, "")
+check("the zone is carried by both blocks, so the answer does not depend on how it was asked",
+      "zone" in context_pack.pack_path(tree, "Core/Card.gd", 12)
+      and "zone" in context_pack.pack_symbol(tree, "get_effective_value", 12), "")
+check("...and printed above the callers, where the depth decision is made",
+      any(line.startswith("  zone:") for line in context_pack.render_symbol(pack)),
+      "\n".join(context_pack.render_symbol(pack)))
+check("...for a path block too", any(line.startswith("  zone:") for line in context_pack.render_path(block)),
+      "\n".join(context_pack.render_path(block)))
+check("the CLI prints the zone for a symbol and a path",
+      "zone:" in run_cli(tree, "get_effective_value")[1] and "zone:" in run_cli(tree, "Core/Card.gd")[1], "")
+
+# The rules are owned by Tools/DiffReviewParser.gd and mirrored here, which is a duplicate that is
+# only safe while it is checked: a tier that means one thing before the edit and another in the
+# review is worse than no tier at all.
+PARSER_SOURCE = (MODULE.parent / "DiffReviewParser.gd").read_text(encoding="utf-8")
+prefixes_block = re.search(r"const TRUNK_PREFIXES:[^=]*=\s*\[(.*?)\]", PARSER_SOURCE, re.S)
+files_block = re.search(r"const TRUNK_FILES:[^=]*=\s*\[(.*?)\]", PARSER_SOURCE, re.S)
+fan_in_value = re.search(r"const TRUNK_FAN_IN:\s*int\s*=\s*(\d+)", PARSER_SOURCE)
+parser_prefixes = re.findall(r'"([^"]+)"', prefixes_block.group(1)) if prefixes_block else []
+parser_files = re.findall(r'"([^"]+)"', files_block.group(1)) if files_block else []
+check("the trunk prefixes are the ones Tools/DiffReviewParser.gd enforces",
+      parser_prefixes == list(context_pack.TRUNK_PREFIXES),
+      f"parser {parser_prefixes} vs pack {list(context_pack.TRUNK_PREFIXES)}")
+check("...and so are the single-instance seams",
+      parser_files == list(context_pack.TRUNK_FILES),
+      f"parser {parser_files} vs pack {list(context_pack.TRUNK_FILES)}")
+check("...and the fan-in that promotes a leaf to trunk",
+      fan_in_value is not None and int(fan_in_value.group(1)) == context_pack.TRUNK_FAN_IN,
+      f"parser {fan_in_value.group(1) if fan_in_value else '?'} vs pack {context_pack.TRUNK_FAN_IN}")
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

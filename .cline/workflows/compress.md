@@ -37,7 +37,8 @@ as **do not re-read**, so the next turn does not spend its window on a file the 
 
 1. **Snapshot, then read the anchor.** `pwsh -File Tools/session_context.ps1 -Snapshot` writes
    the derived block into `HANDOFF.md` first, so the note is current even when the compaction
-   arrives before step 2 is finished. It also records a baseline (commit, tree, gate verdicts) in
+   arrives before step 2 is finished. (Going straight on to step 3? `repo_session` with
+   `mode: compress_prep` writes this snapshot *and* prints the keep-list in one call.) It also records a baseline (commit, tree, gate verdicts) in
    `reports/snapshot_state.txt`, which is what makes a second or third compaction in one long
    session anchored instead of re-narrated: the anchor and the prompt then carry only the delta.
    Then `pwsh -File Tools/session_context.ps1 -ForCompaction` prints what a summary must keep and
@@ -52,10 +53,10 @@ as **do not re-read**, so the next turn does not spend its window on a file the 
    exact command behind it, and every **Dead end** with why it failed — the checkpoint section
    of the handoff skill. A single session with neither can skip the file entirely; the derived
    section already carries the work in progress.
-3. **Ask for the summary with `-SmolPrompt`.** Run
-   `pwsh -File Tools/session_context.ps1 -SmolPrompt` - or `repo_session` with
-   `mode: smol_prompt` through the `repo` MCP server (`.agents/runbooks/repo-mcp.md`) - and paste
-   what it prints when `/smol`
+3. **Ask for the summary with the keep-list.** `repo_session` with `mode: compress_prep` - or
+   `pwsh -File Tools/session_context.ps1 -Snapshot` then
+   `pwsh -File Tools/session_context.ps1 -SmolPrompt` by hand - writes the anchor and prints the block
+   to paste when `/smol`
    asks what to keep. (The `Session: Copy /smol keep-list to clipboard` editor task in
    `.vscode/tasks.json` - where a checkout has it - snapshots and copies that block, so the paste
    is one keystroke.) That block is the keep-list as
@@ -92,7 +93,8 @@ as **do not re-read**, so the next turn does not spend its window on a file the 
    editor task in `.vscode/tasks.json` - where a checkout has it - is that command with the
    snapshot first). It answers `KEPT` or `REDO` and names each missing path, gate or dropped
    bullet, because the three facts it checks against (`reports/last_gate_summary.txt`, `git status`
-   and `HANDOFF.md`) were on disk the whole time. On a `REDO`, add `--copy`: it puts a single
+   and `HANDOFF.md`) were on disk the whole time. A `KEPT` result ends with the next call -
+   `repo_session` `mode: reanchor` - so step 4's card is a name rather than a remembered step. On a `REDO`, add `--copy`: it puts a single
    **Missing evidence addendum** block on the clipboard, ready to paste at the top of the summary,
    and the re-run is one paste instead of a second `/smol` over a transcript that is already gone.
    Without a file to paste into, `--summary` and `--patch` still read the summary from disk and

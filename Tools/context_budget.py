@@ -3,6 +3,8 @@
 
     python Tools/context_budget.py
     python Tools/context_budget.py --strict
+    python Tools/context_budget.py --audit
+    python Tools/context_budget.py --tools
     python Tools/context_budget.py --root <checkout>
 
 Why this exists: the context window is a budget every turn pays into, and the documents loaded on
@@ -16,6 +18,11 @@ caps `Tools/line_godot_slop.py` enforces, read from that module so the two canno
 the on-demand library costs when it is *not* loaded (free until its branch fires), and how long the
 session note has grown - a `HANDOFF.md` that became a transcript is a second conversation the next
 session reads before it can work.
+
+`--tools` answers the fourth: the MCP registry is charged on every request whether or not a tool is
+called, so a tool nobody reaches is a permanent tax nothing else measures. The count comes from
+`reports/context_pressure.jsonl`, which `Tools/repo_mcp.py` writes once per call - so retirement is
+a decision backed by what real sessions did, not by what a reader remembers using.
 
 Approximate tokens are bytes / 4, which is close enough for English prose and deliberately not a
 tokenizer: the number exists to compare files against each other and against the cap, not to
@@ -60,6 +67,15 @@ MCP_SERVER = pathlib.Path("Tools") / "repo_mcp.py"
 # because a ceiling nobody can approach is a rubber stamp: the twenty descriptions were trimmed to
 # one line each to buy it, and the next paragraph has to earn its bytes against this number.
 MCP_CAP = 16_000
+# The server's own measurement of what it has spent this session: one row per call with the size of
+# the answer. `Tools/repo_mcp.py` writes it, and reading it back is what turns "which of these twenty
+# tools earns its schema" from an opinion into a count.
+PRESSURE_LOG = pathlib.Path("reports") / "context_pressure.jsonl"
+# The row `repo_mcp.py --mark-compaction` writes: a session boundary, not a tool call.
+COMPACT_MARKER = "compact"
+# Names printed in the never-called list before the rest becomes a count, so the audit stays a screen
+# however large the registry grows.
+UNUSED_SHOWN = 14
 # Advisory ceilings. A branch rule is only loaded when its branch fires, so the cap is a nudge; a
 # note that outgrew one screen is the failure this file exists to make visible.
 ON_DEMAND_CAP = 12_000
@@ -88,14 +104,8 @@ def measure(path: pathlib.Path) -> int | None:
     return len(path.read_bytes())
 
 
-def tool_schema_bytes(root: pathlib.Path) -> int | None:
-    """The bytes the MCP server's `tools/list` reply costs, or None when this tree has no server.
-
-    Read from the server's own registry rather than from a copy of the number, because that is what
-    the client receives: `json.dumps(...)` of the same payload, compactly, since the indentation of
-    the `--list-tools` debug mode is whitespace no client is sent. The module is imported by path and
-    never executed as a server - importing it only builds the registry.
-    """
+def load_mcp_server(root: pathlib.Path) -> object | None:
+    """The MCP server imported by path, never started: importing it only builds the registry."""
     server = root / MCP_SERVER
     if not server.is_file():
         return None
@@ -104,8 +114,102 @@ def tool_schema_bytes(root: pathlib.Path) -> int | None:
         return None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def tool_schema_bytes(root: pathlib.Path) -> int | None:
+    """The bytes the MCP server's `tools/list` reply costs, or None when this tree has no server.
+
+    Read from the server's own registry rather than from a copy of the number, because that is what
+    the client receives: `json.dumps(...)` of the same payload, compactly, since the indentation of
+    the `--list-tools` debug mode is whitespace no client is sent. The module is imported by path and
+    never executed as a server - importing it only builds the registry.
+    """
+    module = load_mcp_server(root)
+    if module is None:
+        return None
     payload = json.dumps({"tools": module.tool_list()}, ensure_ascii=False, separators=(",", ":"))
     return len(payload.encode("utf-8"))
+
+
+def tool_names(root: pathlib.Path) -> list[str]:
+    """Every tool the server advertises, or `[]` when this tree has no server."""
+    module = load_mcp_server(root)
+    if module is None:
+        return []
+    registry = module.tool_list()
+    return [str(entry.get("name")) for entry in registry if isinstance(entry, dict)]
+
+
+def tool_usage(root: pathlib.Path) -> dict[str, tuple[int, int]] | None:
+    """`tool -> (calls, characters)` from the server's own pressure log, or None when it is absent.
+
+    None and an empty dict are different answers: no log means nothing was ever measured, while a log
+    with no call rows means a session that only compacted. A `compact` row is a session boundary, not
+    a call, so counting it would invent a tool nobody called.
+    """
+    log = root / PRESSURE_LOG
+    if not log.is_file():
+        return None
+    usage: dict[str, tuple[int, int]] = {}
+    try:
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(row, dict):
+            continue
+        tool = row.get("tool")
+        chars = row.get("chars")
+        if not isinstance(tool, str) or tool == COMPACT_MARKER:
+            continue
+        calls, total = usage.get(tool, (0, 0))
+        usage[tool] = (calls + 1, total + (int(chars) if isinstance(chars, (int, float)) else 0))
+    return usage
+
+
+def print_tool_audit(root: pathlib.Path) -> None:
+    """Which advertised tools this checkout actually calls, and which only cost their schema.
+
+    Addy Osmani's *Audit your Agent files* is the rule: installing a tool and keeping it forever are
+    separate decisions, and the registry is charged on every request whether or not a tool is called.
+    The count comes from the server's own pressure log, so a tool retired here is one a whole day of
+    real sessions never reached - not one a reader happened not to remember using.
+    """
+    names = tool_names(root)
+    usage = tool_usage(root)
+    print("")
+    print("MCP tool audit (--tools):")
+    if not names:
+        print("  no MCP server in this tree, so there is no registry to audit")
+        return
+    if usage is None:
+        print(f"  {PRESSURE_LOG.as_posix()} is absent - no tool call has been measured here yet")
+        print("  (run a session through the server, then read this back)")
+        return
+    if not usage:
+        print(f"  {PRESSURE_LOG.as_posix()} holds no call rows yet")
+    else:
+        ranked = sorted(usage.items(), key=lambda item: (-item[1][1], item[0]))
+        advertises = [name for name in names if name in usage]
+        print(f"  called {len(advertises)} of {len(names)} advertised tool(s):")
+        for tool, (calls, chars) in ranked:
+            print(f"    {tool:<22} {calls:>4} call(s)  {tokens(chars):>7} tok  ({chars:,} chars)")
+    unused = [name for name in names if name not in usage]
+    if unused:
+        shown = ", ".join(unused[:UNUSED_SHOWN])
+        more = f" ... +{len(unused) - UNUSED_SHOWN} more" if len(unused) > UNUSED_SHOWN else ""
+        print(f"  never called in this log: {shown}{more}")
+        print("  each still costs its schema on every request: retire one from the registry and its")
+        print("  runbook row only when a real task never reaches it, not because one week did not")
+    else:
+        print("  every advertised tool has been called, so the registry is earning its bytes")
 
 
 def tokens(size: int) -> str:
@@ -316,6 +420,11 @@ def main() -> int:
         action="store_true",
         help="Run prompt-hygiene checks (headroom, rule globs, orphan skills/workflows, duplication).",
     )
+    parser.add_argument(
+        "--tools",
+        action="store_true",
+        help="Audit the MCP registry against real use: which tools this checkout calls, and which only cost their schema.",
+    )
     arguments = parser.parse_args()
 
     if not arguments.root.is_dir():
@@ -347,6 +456,12 @@ def main() -> int:
             print("  clean - headroom, rule globs, skill/workflow refs and duplication all ok")
         for item in audit_findings:
             print(f"  WARN {item}")
+
+    # `--tools` is informational and never moves the exit code: it reads what the server already
+    # measured and says which tools earned their schema, which is a cadence a reader runs - not a
+    # gate a sweep can fail on a checkout where nobody called a tool yet.
+    if arguments.tools:
+        print_tool_audit(arguments.root)
 
     failed = overruns(rows, arguments.strict)
     scope = "including the advisory caps" if arguments.strict else "on the always-loaded docs"
