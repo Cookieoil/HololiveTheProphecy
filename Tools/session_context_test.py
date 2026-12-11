@@ -887,7 +887,38 @@ check("a read mode beside a write mode is refused rather than doing one of them"
 check("...before the note is touched, so a refused call leaves no half-written section",
       (smol / "HANDOFF.md").read_text(encoding="utf-8") == note_before, note_before)
 
-# ---------------------------------- the delta since the last snapshot (anchored iteration)
+# ------------------------- the keep record `Tools/verify_summary.py` probes against
+# The prompt says what the summary must name, and that checker probes the *record* of it rather than
+# re-deriving a demand from the note. Without this seam it asked for every changed path and every
+# bullet in a note that had outgrown a screen - evidence no summarizer was ever shown - which is the
+# 100% failure `verify_summary.py --stats` reported on the artifact and preservation probes. Two
+# things are pinned: the file names the paths and bullets the prompt printed, and a section longer
+# than the prompt can carry hands over its newest bullets with a count of the ones it left behind.
+dead_ends = "".join(f"- approach {index} fails - reason {index}\n" for index in range(12))
+kept = repo("smol-keep", "# Handoff\n\n## Dead ends (do not retry)\n" + dead_ends)
+(kept / "reports").mkdir(parents=True)
+(kept / "Tools").mkdir()
+for name in ("a.py", "b.py"):
+    (kept / "Tools" / name).write_text("print(1)\n", encoding="utf-8")
+
+code, out = run(kept, arguments=("-SmolPrompt",))
+keep_file = kept / "reports" / "smol_keep.txt"
+check("the smol prompt records the evidence it handed over, for the checker to probe",
+      code == 0 and keep_file.is_file(), tail(out))
+recorded_keep = keep_file.read_text(encoding="utf-8").splitlines() if keep_file.is_file() else []
+check("...one row per changed path it printed",
+      "path\tTools/a.py" in recorded_keep and "path\tTools/b.py" in recorded_keep, str(recorded_keep))
+check("...and one row per decision/dead-end bullet it printed",
+      any(row.startswith("bullet\tDead ends\t- approach 11 fails - reason 11") for row in recorded_keep),
+      str(recorded_keep))
+check("...the newest bullets only, because those are the ones this task can still retry",
+      "- approach 11 fails - reason 11" in out and "- approach 0 fails - reason 0" not in out, tail(out, 1600))
+check("...and a count of the ones left in the note, so nothing reads as silently dropped",
+      "Dead ends (8); newest 8 of 12, 4 older left in HANDOFF.md" in out, tail(out, 1600))
+check("...never the dropped ones, so the record cannot ask for evidence it never supplied",
+      not any("approach 0 fails" in row for row in recorded_keep), str(recorded_keep))
+
+
 # A second (or third) compaction in one long session must not re-summarise work the previous
 # summary already anchored - that is where an anchored summary drifts. `-Snapshot` records a
 # baseline and the prompt/anchor print only what moved since. Four directions are pinned: nothing
@@ -1191,7 +1222,7 @@ reset = repo(
 shutil.copy(Path(__file__).with_name("session_lessons.py"), reset / "Tools" / "session_lessons.py")
 (reset / "reports").mkdir(exist_ok=True)
 for trail in ("session_intent.txt", "session_reads.txt", "session_findings.txt",
-              "context_pressure.jsonl", "snapshot_state.txt"):
+              "context_pressure.jsonl", "snapshot_state.txt", "smol_keep.txt"):
     (reset / "reports" / trail).write_text("stale\n", encoding="utf-8")
 code, out = run(reset, arguments=("-ResetSession",))
 check("a reset refuses while the note still owes an unchecked box",
@@ -1218,7 +1249,7 @@ check("...and the note is the seed again, so the next task starts clean",
 check("...with every per-task trail cleared, so no card describes the task that ended",
       all(not (reset / "reports" / trail).exists() for trail in
           ("session_intent.txt", "session_reads.txt", "session_findings.txt",
-           "context_pressure.jsonl", "snapshot_state.txt")), "a trail survived")
+           "context_pressure.jsonl", "snapshot_state.txt", "smol_keep.txt")), "a trail survived")
 
 # ---------------------------------------------- a reset whose archive failed keeps the note
 # The rewrite is the destructive half: it replaces the only copy of the two sections the archiver was

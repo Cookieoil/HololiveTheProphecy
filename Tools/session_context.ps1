@@ -51,6 +51,13 @@
 # turn resumes in the wrong direction. -ForCompaction is the anchor to *read*; this is the text
 # to *send*, which is why it is a separate mode rather than one more line in that report.
 #
+# It also writes `reports/smol_keep.txt`: the paths and the decision/dead-end bullets it handed
+# over, one tab-separated row each. `Tools/verify_summary.py` probes that record instead of asking
+# for every file in `git status` and every bullet in the note - a summary cannot keep evidence it
+# was never shown, and a note that outgrew a screen is the normal state after a long task. Each
+# section is capped at the newest bullets for the same reason: the ones this task can still retry
+# are the recent ones, and the rest stay in HANDOFF.md for the next turn to read.
+#
 # -DeadEnd "<approach> - <why it failed>", -Decision "<choice> - <why>", -Verify
 # "<command> - <what it proved>" and -Finding "<path> - <what the file answered>" append one
 # bullet each instead of rewriting the note. They exist for the facts a compaction destroys first -
@@ -909,12 +916,15 @@ if ($ResetSession) {
 
     # The trails describe the task that just ended, so they go with it. The pressure log is in the
     # list because the boot card would otherwise keep warning about a transcript `/smol` already
-    # replaced, which is a red line the reader learns to skip.
+    # replaced, which is a red line the reader learns to skip. The keep record goes for the same
+    # reason: it names the previous task's files and bullets, and a checker reading it after a reset
+    # would judge the new summary against work that is finished.
     $trails = @(
         $intentPath,
         $findingsPath,
         (Join-Path $root 'reports/session_reads.txt'),
         (Join-Path $root 'reports/context_pressure.jsonl'),
+        (Join-Path $root 'reports/smol_keep.txt'),
         $snapshotStatePath
     )
     $cleared = 0
@@ -1023,6 +1033,16 @@ if ($SmolPrompt) {
     # applies before it says the summary lost too much to patch, so a prompt that stops earlier asks
     # for a summary the checker can only fail.
     $promptTrailCap = 40
+    # How many bullets of one section this prompt asks for. A note past a screen carries a finished
+    # task's lessons, and a summary told to keep forty of them keeps a fraction: the newest are the
+    # ones the next turn could actually retry, so those are handed out and the rest stay in
+    # HANDOFF.md - nothing is deleted, it is only not asked of this summary.
+    $smolCarryCap = 8
+    # The evidence this prompt hands out, in the shape `Tools/verify_summary.py` reads back. That
+    # checker probes what the summary was *given*; deriving its demand from the note instead makes
+    # it ask for lines no summarizer ever saw, which is a failure the reader cannot repair.
+    $keepPath = Join-Path $root 'reports/smol_keep.txt'
+    $keepLines = @()
     $short = & $git.Source 'rev-parse' '--short' 'HEAD' 2>$null
     $place = ([string]$branch).Trim()
     if ($short) { $place = $place + ' @ ' + ([string]$short).Trim() }
@@ -1084,7 +1104,9 @@ if ($SmolPrompt) {
         # `--stats` reports most often here. The cap matches that checker's addendum limit, past which
         # it says the summary lost too much to patch and one paste cannot converge.
         $all = @(@($trail.Created) + @($trail.Modified) + @($trail.Deleted))
-        $listed = @($all | Select-Object -First $promptTrailCap) -join ', '
+        $handed = @($all | Select-Object -First $promptTrailCap)
+        foreach ($path in $handed) { $keepLines += ('path' + "`t" + $path) }
+        $listed = $handed -join ', '
         if ($all.Count -gt $promptTrailCap) {
             $listed = $listed + ', +' + ($all.Count - $promptTrailCap) + ' more in `git status`'
         }
@@ -1117,10 +1139,24 @@ if ($SmolPrompt) {
         $body = @(Get-HandoffSection $handoffPath $name |
             Where-Object { $_.Trim().Length -gt 0 -and $_.Trim() -notmatch '^-\s*<' })
         if ($body.Count -eq 0) { continue }
+        # The newest bullets are the ones this task can still retry; an older one stays on disk and
+        # is already ranked by `Tools/session_lessons.py`, so asking a summary that cannot hold it
+        # buys a dropped bullet and a REDO instead of any preservation.
+        $note = ''
+        if ($body.Count -gt $smolCarryCap) {
+            $older = $body.Count - $smolCarryCap
+            $body = @($body | Select-Object -Last $smolCarryCap)
+            $note = '; newest ' + $smolCarryCap + ' of ' + ($smolCarryCap + $older) + ', ' + $older + ' older left in HANDOFF.md'
+        }
         $carry[$name] = $body
         $carriedLines += $body.Count
         $count = @($body | Where-Object { $_ -match '^\s*-\s*\S' }).Count
-        if ($count -gt 0) { $recorded += ($name + ' (' + $count + ')') }
+        if ($count -gt 0) { $recorded += ($name + ' (' + $count + ')' + $note) }
+        if ($name -eq 'Decisions' -or $name -eq 'Dead ends') {
+            foreach ($line in $body) {
+                if ($line -match '^\s*-\s*\S') { $keepLines += ('bullet' + "`t" + $name + "`t" + $line.Trim()) }
+            }
+        }
     }
     if ($recorded.Count -gt 0) {
         Write-Output ('- Already recorded (carry these verbatim): ' + ($recorded -join ', '))
@@ -1169,6 +1205,18 @@ if ($SmolPrompt) {
     Write-Output 'Fill every section from this session; drop gate logs, tool output, files opened and'
     Write-Output 'never touched, the narration. Never mark anything done without a passing command behind it.'
     Write-Output 'Never promote an unchecked `- [ ]` line to met.'
+    # Written last, so the record describes the block that was actually printed. Best-effort: a
+    # read-only checkout must not fail the prompt, and an absent record only sends the checker back
+    # to its own fallback (the note and `git status`).
+    try {
+        $keepParent = Split-Path -Parent $keepPath
+        if (-not (Test-Path -LiteralPath $keepParent)) { New-Item -ItemType Directory -Path $keepParent -Force | Out-Null }
+        Set-Content -LiteralPath $keepPath -Encoding utf8 -Value @(
+            '# Tools/session_context.ps1 -SmolPrompt - the evidence this prompt handed out',
+            $keepLines
+        )
+    }
+    catch { }
     exit 0
 }
 

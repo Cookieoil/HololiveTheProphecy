@@ -77,10 +77,16 @@ as **do not re-read**, so the next turn does not spend its window on a file the 
 5. **Probe the summary before trusting it.** `/smol` can drop a file or soften a FAIL without
    saying so, and the five probes it has to survive are **Intent** (the summary still says what the
    session was for, not only what the files are), **Recall** (the exact failing gate or error message
-   appears character for character), **Artifact** (every file the tree touched is named, not just the
-   `.gd` half of the work), **Continuation** (the next action is a file plus an edit, not a paragraph
-   of intent) and **Preservation** (every **Decisions** and **Dead ends** bullet survives — a lost
-   dead end is the next turn retrying it). The summary is in the
+   appears character for character), **Artifact** (every file the *prompt handed over* is named, not
+   just the `.gd` half of the work), **Continuation** (the next action is a file plus an edit, not a paragraph
+   of intent) and **Preservation** (every **Decisions** and **Dead ends** bullet *handed over* survives - a lost
+   dead end is the next turn retrying it). Artifact and Preservation are judged against
+   `reports/smol_keep.txt`, which `-SmolPrompt` writes beside the text it prints: the paths and the
+   bullets the summarizer was actually given. That record is why a REDO is now always repairable -
+   the checker used to demand every path in `git status` and every bullet in a note that had outgrown
+   a screen, evidence no summary was ever shown, which is the 100% failure `--stats` used to report.
+   A section longer than the prompt carries hands over its newest eight bullets and says how many it
+   left in `HANDOFF.md`, so the older ones stay readable there for the next turn. The summary is in the
    conversation, not on disk, so the check reads it straight back out of the clipboard:
    `python Tools/verify_summary.py --clipboard` (the `Session: Verify /smol summary from clipboard`
    editor task in `.vscode/tasks.json` - where a checkout has it - is that command with the

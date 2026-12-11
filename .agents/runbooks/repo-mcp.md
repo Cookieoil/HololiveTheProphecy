@@ -149,6 +149,13 @@ Three things exist for the caller being a model rather than a human at a termina
 `reports/session_intent.txt` naming what the session is for, stated by every later resume card and
 keep-list so a summary cannot keep every path and forget the goal.
 
+`reports/smol_keep.txt` is the third: `-SmolPrompt` writes the paths and the decision/dead-end
+bullets it handed over, and `Tools/verify_summary.py`'s artifact and preservation probes read that
+record instead of re-deriving a demand from `git status` and the note. A summary can only be judged
+on evidence it was shown, so the one tool that knows what it printed is the one that records it -
+otherwise a wide change or a note past one screen fails the check forever, which is what `--stats`
+reported on both probes before the record existed.
+
 ## The cap is part of the contract
 
 A result longer than 6000 characters is written whole to `reports/mcp/<tool>.log` and only its

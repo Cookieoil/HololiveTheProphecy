@@ -370,6 +370,45 @@ check("a tree with no note has nothing to preserve, and says so rather than inve
 check("an addendum for nothing missing is empty, so a KEPT summary gets no noise",
       verify_summary.build_addendum([]) == [], str(verify_summary.build_addendum([])))
 
+# ------------------------- the keep record: probing what the prompt handed the summarizer
+# `-SmolPrompt` writes the paths and bullets it printed, and these two probes read that record first.
+# The case that matters is the one that used to be unpassable: a change wider than one summary can
+# hold, and a note that outgrew a screen. There the old probes demanded evidence no summarizer was
+# ever shown, so re-running `/smol` could not converge - the 100% failure `--stats` reported.
+KEEP_ROWS = (
+    "path\tTools/context_pack.py\n"
+    "path\tScenes/Cards/CardUI.gd\n"
+    "bullet\tDecisions\t- a tool, not a hook - Cline hooks are SDK/CLI-only\n"
+    "bullet\tDead ends\t- guessing the ledger format - it is tab separated\n"
+)
+handed_root = repo("keep-record", {"reports/smol_keep.txt": KEEP_ROWS})
+kept_paths, kept_bullets = verify_summary.read_keep_file(handed_root) or ([], [])
+check("the keep record reads back as the paths and bullets the prompt printed",
+      kept_paths == ["Tools/context_pack.py", "Scenes/Cards/CardUI.gd"] and len(kept_bullets) == 2,
+      str((kept_paths, kept_bullets)))
+check("...as the sections the preservation probe compares against",
+      [entry["section"] for entry in kept_bullets] == ["Decisions", "Dead ends"], str(kept_bullets))
+
+wide = [f"Tools/generated_{index}.py" for index in range(60)] + kept_paths
+passed, detail, _ = verify_summary.probe_artifact(
+    wide, "edited Tools/context_pack.py and CardUI.gd", kept_paths
+)
+check("a summary is judged against the paths the prompt handed over, not everything git saw",
+      passed is True, detail)
+passed, detail, _ = verify_summary.probe_artifact(wide, "edited Tools/context_pack.py", kept_paths)
+check("...and still fails when a handed-over path went missing", passed is False, detail)
+
+passed, detail, _ = verify_summary.probe_preservation(
+    handed_root, "Decided a tool, not a hook. Do not retry guessing the ledger format.", kept_bullets
+)
+check("a summary is judged against the bullets it was handed, not every bullet still in the note",
+      passed is True, detail)
+passed, detail, _ = verify_summary.probe_preservation(handed_root, "Decided a tool, not a hook.", kept_bullets)
+check("...and still fails when a handed-over dead end is dropped", passed is False, detail)
+
+check("an absent record leaves both probes on their fallback, so a summary from an older flow checks",
+      verify_summary.read_keep_file(repo("keep-absent", {"notes.md": "x\n"})) is None)
+
 # ------------------------------------------------------------------- the addendum (--patch)
 (WORK / "dropped.md").write_text(
     "# Summary\n\nAdded Tools/late.py.\n\n## Next step\n\n- edit Tools/late.py line 1\n",
