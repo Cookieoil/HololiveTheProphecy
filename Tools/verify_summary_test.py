@@ -314,6 +314,16 @@ code, _out, err = run_cli(tree, "--summary", str(WORK / "empty.md"))
 check("an empty summary is exit 2, not a pass over nothing", code == 2, str(code))
 check("...and says which source it could not read, on stderr", "no summary text" in err, err)
 
+# `--json` is a contract, not a hint: a path that returns before a verdict still owes the caller
+# one document, because an empty stdout with exit 2 is indistinguishable from a tool that printed
+# nothing - the one shape a scripting caller cannot recover from.
+code, out, err = run_cli(tree, "--summary", str(WORK / "empty.md"), "--json")
+document = json.loads(out) if out.strip() else {}
+check("--json on a refused run still prints one JSON document", code == 2 and bool(document), out or err)
+check("...carrying the error and the repair instead of an empty result",
+      document.get("passed") is False and "error" in document and "next" in document, out)
+check("...and leaving stderr to the human path, so the refusal is not said twice", err == "", err)
+
 # A root that is only *inside* some repository must not inherit that repository's changes: git
 # answers for the whole tree, so the tool has to refuse rather than report the parent's work.
 plain = repo("not-a-repo", {"notes.md": "x\n"})
@@ -321,6 +331,11 @@ plain = repo("not-a-repo", {"notes.md": "x\n"})
 code, out, err = run_cli(plain, "--summary", str(WORK / "s.md"))
 check("a root git does not own is exit 2 rather than a silent clean working tree", code == 2, str(code))
 check("...and says so on stderr, not as a passing summary", "could not list" in err and "KEPT" not in out, err)
+
+code, out, _err = run_cli(plain, "--summary", str(WORK / "s.md"), "--json")
+document = json.loads(out) if out.strip() else {}
+check("a refused git answer is a JSON document too, not an empty stdout",
+      code == 2 and document.get("passed") is False and document.get("error", "").endswith("working tree."), out)
 
 
 # -------------------------------------------------------------- probe: preservation
@@ -830,10 +845,27 @@ check("...naming the probe that actually failed, with its rate",
       any(line.strip().startswith("artifact") and "1/2" in line for line in out.splitlines()), out)
 check("...and showing the recent streak with what each run dropped", "artifact 1" in out, out)
 
+# `--json` has to mean the same thing in every mode: a `--stats --json` that printed the human
+# table would be a flag silently ignored, and the caller parsing it gets nothing usable.
+code, out, _err = run_cli(history_root, "--stats", "--json")
+document = json.loads(out) if out.strip() else {}
+probes = {entry.get("probe"): entry for entry in document.get("probes", []) if isinstance(entry, dict)}
+check("--stats --json answers in JSON instead of ignoring the flag",
+      code == 0 and document.get("runs") == 2 and document.get("kept") == 1, out)
+check("...with the same per-probe numbers the human table shows",
+      probes.get("artifact", {}).get("failed") == 1, out)
+check("...and the majority rule carried across, so a tuner reads the same advice either way",
+      probes.get("artifact", {}).get("tune_keep_list") is False, out)
+
 empty_stats = repo("history-empty", {"reports/last_gate_summary.txt": "PASS\tCompile all scripts\n"})
 code, out, _err = run_cli(empty_stats, "--stats")
 check("--stats on a checkout that never ran the check says so instead of printing zeros",
       code == 0 and "no run recorded yet" in out, out)
+
+code, out, _err = run_cli(empty_stats, "--stats", "--json")
+document = json.loads(out) if out.strip() else {}
+check("--stats --json with no history is an empty document, not a prose paragraph",
+      code == 0 and document.get("runs") == 0 and len(document.get("probes", [])) == 5, out)
 
 # The failure rate is what decides where the keep-list gets tightened, so the majority rule is
 # pinned: a probe failing more often than not is named as the one to tune.
