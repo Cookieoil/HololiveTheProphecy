@@ -61,7 +61,9 @@ index cannot name (a prompt, a JSON key, a TODO) use `python Tools/search_bounde
 it caps the hits at a screen and counts what it hid, where a bare recursive `rg` answers a
 one-line question with a tree-sized result. Never open
 `addons/` or `Trash/` unless the task is about them. A fact only the pre-compaction transcript
-held is `python Tools/transcript_search.py "<pattern>"`, not a re-exploration.
+held is `python Tools/transcript_search.py "<pattern>"` (`repo_transcript_search` over MCP), not
+a re-exploration. After `/smol`, `repo_session` `mode: after_compact` probes the summary and
+prints the resume card in one call.
 
 ## Shell (Windows / PowerShell 7)
 Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShell wait and

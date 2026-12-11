@@ -98,7 +98,9 @@ stops a reset.
 4. **Continue from Next step**, not the top of the task, and re-run one **Verified** command if
    a rebase happened since it was recorded. The first message after `/smol` should be the re-anchor
    card, `pwsh -File Tools/session_context.ps1 -Reanchor` (or `repo_session` mode `reanchor`, or the
-   `Session: Re-anchor after /smol` task): it states the goal, the branch, the gates, the next open box
+   `Session: Re-anchor after /smol` task) - or, with the `repo` MCP server registered, the single
+   `repo_session` mode `after_compact`, which probes the summary and prints this card together -
+   so the two steps of a tired turn cannot silently become none. It states the goal, the branch, the gates, the next open box
    and the note's own Next step, and it carries the one list a summary cannot - the files the turn
    already *read* (`reports/session_reads.txt`), which a compaction keeps for changes and drops for
    reads. Pasting it makes the resumed turn open the next file instead of re-opening the ones the

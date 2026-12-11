@@ -38,14 +38,15 @@ checkout's own:
         "repo_gate_ledger",
         "repo_diff_summary",
         "repo_diagnostics",
-        "repo_log_tail"
+        "repo_log_tail",
+        "repo_transcript_search"
       ]
     }
   }
 }
 ```
 
-`autoApprove` is the cheap read-only eleven. `repo_quick_check` runs gates, `repo_verify_edits`
+`autoApprove` is the cheap read-only twelve. `repo_quick_check` runs gates, `repo_verify_edits`
 chains gates and can start the engine, `repo_ui_snapshot` starts the engine to render the real
 screens, `repo_verify_summary`
 writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
@@ -54,7 +55,9 @@ the one thing a session should have to mean. (`repo_diagnostics` is read-only fo
 reason at one remove: the `--archive` write its `lessons` mode ranks is a deliberate handoff
 step, not a tool call.)
 `repo_log_tail` only reads a capture log under `reports/` and never writes, so it is safe to
-auto-approve. `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff,
+auto-approve; `repo_transcript_search` is the same bargain over the client's own task history, and
+the one call a turn makes right after `/smol` - a read that costs a click is a recovery that gets
+skipped. `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff,
 so it asks.
 
 ## The calls
@@ -73,9 +76,10 @@ so it asks.
 | `repo_diff_summary` | the change as files, counts and the declarations each touched | `Tools/diff_summary.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
 | `repo_verify_edits` | one verdict for the edit: autofix first, then scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed -AutoFix` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
-| `repo_session` | resume card · post-`/smol` re-anchor card · compaction keep-list · the `/smol` prompt · `compress_prep`, the snapshot and that prompt in one call · snapshot · the session's one-line intent · append a fact or a read finding (start the next task from a clean note with `Tools/session_context.ps1 -ResetSession`, which is a CLI mode and not a tool call) | `Tools/session_context.ps1` |
+| `repo_session` | resume card · post-`/smol` re-anchor card · `after_compact`, the five probes and that card in one call · compaction keep-list · the `/smol` prompt · `compress_prep`, the snapshot and that prompt in one call · snapshot · the session's one-line intent · append a fact or a read finding (start the next task from a clean note with `Tools/session_context.ps1 -ResetSession`, which is a CLI mode and not a tool call) | `Tools/session_context.ps1` + `verify_summary.py` |
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |
 | `repo_verify_summary` | are the five compaction probes kept by this summary - read out of the client's own transcript (JSON history or its session index) by default, so no clipboard copy | `Tools/verify_summary.py` + `Tools/transcript_search.py` |
+| `repo_transcript_search` | what the conversation `/smol` replaced actually said: a bounded regex over the client's own task history, so a fact the summary dropped costs one search instead of a re-exploration (`list` answers "is there a transcript at all") | `Tools/transcript_search.py` |
 | `repo_diagnostics` | the harness judging its own evidence, by `mode`: `lessons` ranks the dead ends and decisions that keep coming back · `retro` names the gate that fails most and the compaction probe that keeps losing evidence · `workflow` scores the harness itself (the suite picker's silent-empty direction, the probes, the steering budget, gate flakiness) | `Tools/session_lessons.py` · `Tools/gate_stats.py` + `verify_summary.py --stats` · `Tools/eval_workflow.py` |
 | `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
 | `repo_log_tail` | the failure-shaped lines of a capture log, not the whole file | `reports/` cmd-logs · test-logs · mcp |
@@ -124,7 +128,10 @@ Three things exist for the caller being a model rather than a human at a termina
 - **A `next:` line on every error result**, naming the recovery instead of leaving the caller to
   re-derive it from an exit code: `repo_read_symbol` says to pass `path` when a name is declared
   twice, `repo_gate_ledger` says to run the sweep, `repo_verify_summary` says a REDO means re-running
-  `/smol` with the keep-list. The success path carries one too where the next step is fixed:
+  `/smol` with the keep-list. A handler that printed its own - `compress_prep` and `after_compact`
+  both do, because the repair differs by failure - keeps it and the registry's generic line is
+  withheld, so one error never reads as two different repairs. The success path carries one too
+  where the next step is fixed:
   a KEPT summary ends with `next: repo_session {"mode":"reanchor"}`, because a summary that passed is
   a session that resumes and the card that resumes it is one call away.
 - **`repo_session` `mode: "compress_prep"`**, the snapshot and the `-SmolPrompt` keep-list in one
@@ -136,6 +143,21 @@ Three things exist for the caller being a model rather than a human at a termina
   answered as its own - the anchor is reported because it is already on disk, the prompt header and
   the `/smol` invitation stay out, and the recovery is `mode=smol_prompt` rather than a second
   snapshot.
+- **`repo_session` `mode: "after_compact"`**, the same idea on the other side of the compaction: the
+  five probes and the re-anchor card in one call. `/smol` is reached closest to the window limit,
+  which is the turn with no attention left for two rituals - so the one that can say "this summary
+  lost evidence" runs first, and the card is printed either way, because a session that has just
+  compacted has to continue even when its summary is thin. A REDO is an error result whose recovery
+  is the addendum already in the answer, not a second `/smol` over a transcript that is gone - and
+  where the miss has no line to paste (a dropped `## Session intent`, a Next step naming no file) it
+  names the keep-list instead, because an addendum that is not there is not a repair.
+- **`repo_transcript_search`**, the recovery the summary itself cannot offer: a bounded regex over
+  the client's own task history (JSON file or session index, whichever the build keeps), so a fact
+  `/smol` dropped costs one search instead of a re-exploration of the tree. It is read-only and
+  auto-approved for that reason - it is the call a turn makes immediately after a compaction, and a
+  recovery that costs a click is a recovery that gets skipped. `list` answers "is there anything to
+  search", because a search that finds nothing and a transcript that is not there read the same and
+  only one of them is repairable.
 - **`reports/session_reads.txt`**, one line per declaration `repo_context` or `repo_read_symbol` has
   opened, newest last and capped. It is the half of Factory's artifact trail a compaction drops - the
   files that were *read* rather than changed - and `Tools/session_context.ps1` inlines it into
