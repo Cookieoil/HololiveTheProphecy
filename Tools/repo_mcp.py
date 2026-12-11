@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A local MCP server that hands a session this repository's own tools as twenty bounded calls.
+"""A local MCP server that hands a session this repository's own tools as bounded calls.
 
     python Tools/repo_mcp.py                    # serve MCP over stdio (how the client launches it)
     python Tools/repo_mcp.py --list-tools       # the registry as JSON, for a config or a test
@@ -1141,6 +1141,20 @@ def handle_retro_stats(arguments: dict[str, object], root: pathlib.Path) -> tupl
     return "\n".join(blocks), gates_failed and probes_failed
 
 
+def handle_eval_workflow(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`eval_workflow.py` in one block: is the *workflow* healthy, scored against its own evidence.
+
+    Four checks - the suite picker's silent-empty direction, the compaction probes, the steering
+    budget, and gate flakiness over the recent window - so a regression in the harness is a
+    verdict instead of a hunch. Read-only, and it never judges a stale record against HEAD.
+    """
+    commits = optional_limit(arguments, 15)
+    argv = python_tool("eval_workflow", "--root", str(root), "--commits", commits)
+    if arguments.get("json"):
+        argv.append("--json")
+    return run(argv, root)
+
+
 def capture_logs(root: pathlib.Path) -> list[pathlib.Path]:
     """Every capture log under `CAPTURE_LOG_DIRS`, newest first by modification time."""
     resolved_root = root.resolve()
@@ -1826,6 +1840,24 @@ TOOLS: dict[str, dict[str, object]] = {
         "annotations": annotations("Retro stats", read_only=True),
         "recovery": "run a sweep (`Tools/preflight.ps1`) and check one summary (`repo_verify_summary`) to build the history",
         "handler": handle_retro_stats,
+    },
+    "repo_eval_workflow": {
+        "description": (
+            "Score the AI workflow itself: the suite picker's silent-empty direction, the compaction "
+            "probes, the steering budget, and gate flakiness over the recent window."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "commits": {"type": "integer", "description": "Commits replayed for the picker check (default 15)."},
+                "json": {"type": "boolean", "description": "Machine-readable scorecard instead of the screen."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "annotations": annotations("Workflow eval", read_only=True),
+        "recovery": "a SKIP means no evidence yet (no sweep, no summary check) - run those first; a FAIL names the check and the number",
+        "handler": handle_eval_workflow,
     },
     "repo_log_tail": {
         "description": (

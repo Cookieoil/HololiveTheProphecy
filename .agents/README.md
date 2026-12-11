@@ -45,6 +45,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | re-orient in six lines after a compaction | `pwsh -File Tools/session_context.ps1 -Resume` |
 | ask those questions as MCP calls instead of shell commands | [`runbooks/repo-mcp.md`](runbooks/repo-mcp.md) (`python Tools/repo_mcp.py`) |
 | see which dead ends and decisions keep coming back | `python Tools/session_lessons.py --report` |
+| ask whether the *workflow itself* regressed - the picker, the keep-list, the budget, a flaky gate | `python Tools/eval_workflow.py` (`--strict` to fail, `repo_eval_workflow` over MCP) |
 | ask where the sweep's time and failures actually go | `python Tools/gate_stats.py` (`reports/gate_history.jsonl`) |
 | keep a plan wider than one session, with its open boxes | [`templates/feature_checklist.md`](templates/feature_checklist.md) (`PLAN.md`, read with the handoff) |
 | land a green branch as a pull request, with the proof pasted | [`../.cline/workflows/ship.md`](../.cline/workflows/ship.md) |

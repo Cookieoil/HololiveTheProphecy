@@ -13,6 +13,7 @@
 #   pwsh -File Tools/preflight.ps1 -Review            # also review the branch vs origin/main
 #   pwsh -File Tools/preflight.ps1 -ReviewOnly        # the review alone, when a sweep is already green
 #   pwsh -File Tools/preflight.ps1 -Summary           # one line per gate, failing log head only
+#   pwsh -File Tools/preflight.ps1 -SequentialPython  # run the Python suites one at a time
 #
 # Exits 0 when every gate is green, 1 otherwise.
 param(
@@ -25,7 +26,8 @@ param(
     [switch]$FontProbe,
     [switch]$Review,
     [switch]$ReviewOnly,
-    [switch]$Summary
+    [switch]$Summary,
+    [switch]$SequentialPython
 )
 
 $ErrorActionPreference = 'Continue'
@@ -280,6 +282,79 @@ function Invoke-Gate {
     }
     Write-Host ('PASSED: ' + $Name + $PassSuffix) -ForegroundColor Green
     Add-GateResult -Name $Name -Status 'PASS' -DurationMs $durationMs
+}
+
+# The Python tooling suites are independent processes that touch nothing in common - each writes
+# its own temp tree - so they run concurrently instead of one after another. Measured on this
+# checkout: 8 suites in 63 s where the same 8 took 134 s serially, and the ones that shell out to
+# `pwsh` (session_context, devloop, digest, repo_mcp) were re-run three times under full contention
+# with no flake. The one exception is a suite that *asserts wall-clock timing* - a launched job
+# "returns in under a second", a 7 s sleep finishes before a 3 s poll - which is correct alone and
+# flaky under load, so it is marked `Sequential = $true` in the table and runs after the batch,
+# alone. A flaky gate is worse than a slow one, which is the whole reason the marker exists instead
+# of a blanket throttle. Each run is still judged on its own exit code and still writes its own
+# failure excerpt, so a red suite reads exactly as it did in the serial loop.
+# `-SequentialPython` restores the old behaviour for every suite.
+$script:PARALLEL_THROTTLE = 8
+function Invoke-GateParallel {
+    param(
+        [string]$PythonPath,
+        [object[]]$Suites
+    )
+    $batch = @($Suites | Where-Object { -not $_.Sequential })
+    $solo = @($Suites | Where-Object { $_.Sequential })
+    if ($batch.Count -gt 0) {
+        $root = (Get-Location).Path
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        $results = $batch | ForEach-Object -Parallel {
+            $suite = $_
+            $psi = [System.Diagnostics.ProcessStartInfo]::new()
+            $psi.FileName = $using:PythonPath
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+            $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+            $psi.WorkingDirectory = $using:root
+            $psi.ArgumentList.Add([string]$suite.Script)
+            $child = [System.Diagnostics.Process]::Start($psi)
+            $stdout = $child.StandardOutput.ReadToEndAsync()
+            $stderr = $child.StandardError.ReadToEndAsync()
+            $child.WaitForExit()
+            [pscustomobject]@{
+                Name = [string]$suite.Name
+                ExitCode = $child.ExitCode
+                Output = @($stdout.Result, $stderr.Result)
+            }
+        } -ThrottleLimit $script:PARALLEL_THROTTLE
+        $clock.Stop()
+        $perGate = [int]($clock.ElapsedMilliseconds / [Math]::Max(1, @($results).Count))
+        foreach ($result in @($results)) {
+            if ($result.ExitCode -ne 0) {
+                Write-FailureExcerpt -Name $result.Name -Blocks $result.Output
+                Write-Host ('FAILED (exit ' + $result.ExitCode + '): ' + $result.Name) -ForegroundColor Red
+                $script:failed += $result.Name
+                $firstLine = ''
+                foreach ($block in $result.Output) {
+                    foreach ($line in ([string]$block -split "`r?`n")) {
+                        if ($line.Trim().Length -gt 0) { $firstLine = $line.Trim(); break }
+                    }
+                    if ($firstLine.Length -gt 0) { break }
+                }
+                Add-GateResult -Name $result.Name -Status 'FAIL' -Detail $firstLine -DurationMs $perGate
+            }
+            else {
+                Write-Host ('PASSED: ' + $result.Name) -ForegroundColor Green
+                Add-GateResult -Name $result.Name -Status 'PASS' -DurationMs $perGate
+            }
+        }
+    }
+    # The timing-sensitive suites run one at a time with nothing else competing, so their clock
+    # assertions measure the machine rather than this sweep's own load.
+    foreach ($suite in $solo) {
+        Invoke-Gate -Name $suite.Name -FilePath $PythonPath -Arguments @([string]$suite.Script)
+    }
 }
 
 # The second-pass review's command line, shared by -Review (the whole sweep plus the review) and
@@ -645,15 +720,28 @@ else {
         # Detached job runner: the only way an agent with a fixed command budget awaits a sweep that
         # outlives it. A runner that reported a failed command as green would be worse than no runner,
         # so exit-code propagation, the verdict read back out of the log and the LOST job are pinned.
-        @{ Name = 'Background job runner'; Script = 'Tools/bg_run_test.py' },
+        # `Sequential` because it asserts wall-clock timing - a launch returns in under a second, a
+        # 7 s sleep finishes before a 3 s poll - which is correct alone and flaky under the parallel
+        # batch's load. Measured: it flaked exactly once that way before the marker existed.
+        @{ Name = 'Background job runner'; Script = 'Tools/bg_run_test.py'; Sequential = $true },
         # The pre-compaction transcript is what a summary paraphrases and `/smol` deletes, so the
         # search that recovers one fact from it is pinned in the two directions that mislead: a task
         # belonging to another checkout must not be claimed, and a client that persists no history
         # must say so rather than answer "no matches" - one of those facts is repairable.
-        @{ Name = 'Transcript search'; Script = 'Tools/transcript_search_test.py' }
+        @{ Name = 'Transcript search'; Script = 'Tools/transcript_search_test.py' },
+        # The workflow eval decides whether the *workflow* regressed, so its two dangerous
+        # directions are pinned: a runtime change the picker answers with nothing must read as a
+        # failure, and a record older than HEAD must be reported without judging this commit -
+        # the same rule verify_done.ps1 applies to a sweep that ran before the last edit.
+        @{ Name = 'Workflow eval'; Script = 'Tools/eval_workflow_test.py' }
     )
-    foreach ($suite in $pythonSuites) {
-        Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)
+    if ($SequentialPython) {
+        foreach ($suite in $pythonSuites) {
+            Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)
+        }
+    }
+    else {
+        Invoke-GateParallel -PythonPath $python.Source -Suites $pythonSuites
     }
     # The audit itself, once its rules are pinned above: a repository whose flags or
     # signals have drifted fails here instead of on the next reader who trusts them.

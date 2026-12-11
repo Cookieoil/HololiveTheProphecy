@@ -57,7 +57,7 @@ reason at one remove: its `--archive` write is a deliberate handoff step, not a 
 auto-approve. `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff,
 so it asks.
 
-## The twenty calls
+## The calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
@@ -78,6 +78,7 @@ so it asks.
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |
 | `repo_verify_summary` | are the five compaction probes kept by this summary - read out of the client's own transcript (JSON history or its session index) by default, so no clipboard copy | `Tools/verify_summary.py` + `Tools/transcript_search.py` |
 | `repo_retro_stats` | which gate fails most, and which compaction probe keeps losing evidence | `Tools/gate_stats.py` + `verify_summary.py --stats` |
+| `repo_eval_workflow` | is the *workflow* healthy: the suite picker's silent-empty direction, the compaction probes, the steering budget, and gate flakiness over the recent window | `Tools/eval_workflow.py` |
 | `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
 | `repo_log_tail` | the failure-shaped lines of a capture log, not the whole file | `reports/` cmd-logs · test-logs · mcp |
 | `repo_ui_snapshot` | render the real screens and name the PNGs to open, or pixel-diff two captures | `Tools/run_godot.ps1` + `Tools/snapshot_runner.tscn` + `Tools/compare_snapshots.py` |
