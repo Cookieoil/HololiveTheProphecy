@@ -1122,6 +1122,46 @@ completed = execute(["--root", str(retro_root), "--call", "repo_retro_stats", '{
 check("...and a real history reaches the gate ranking through the call",
       "Unit tests (gdUnit4)" in completed.stdout and "sweep(s)" in completed.stdout, completed.stdout)
 
+# ------------------------------------------------- the workflow scored, not just its numbers
+# `repo_eval_workflow` is the one call that judges the harness itself, and its argument is the
+# replay depth. Reading the wrong key for it answers the *default* instead of failing, which is the
+# silent shape a caller cannot notice - so the depth is pinned by its effect on the reported count,
+# and a non-numeric depth is pinned as an error rather than a quiet fallback.
+eval_schema = by_name.get("repo_eval_workflow", {}).get("inputSchema", {})
+eval_props = eval_schema.get("properties", {}) if isinstance(eval_schema, dict) else {}
+eval_required = eval_schema.get("required", []) if isinstance(eval_schema, dict) else []
+check("repo_eval_workflow declares the depth and the json switch, and requires neither",
+      isinstance(eval_props, dict) and {"commits", "json"} <= set(eval_props) and not eval_required,
+      json.dumps(eval_props)[:300])
+
+eval_root = WORK / "eval-workflow"
+(eval_root / "GDTest").mkdir(parents=True, exist_ok=True)
+(eval_root / "AGENTS.md").write_text("# agents\n", encoding="utf-8")
+(eval_root / ".clinerules").write_text("# rules\n", encoding="utf-8")
+# A suite has to exist, or `scoping` skips before it ever reads the history - and the depth is
+# only observable in the commit count it reports.
+(eval_root / "GDTest" / "NoteTest.gd").write_text("extends GdUnitTestSuite\n", encoding="utf-8")
+# Three commits that touch no game code, so the depth the tool replayed is the only thing the
+# detail can be reporting: reading the wrong key would answer 15 for both depths.
+subprocess.run(["git", "-C", str(eval_root), "init", "-q"], capture_output=True, check=False)
+for depth in range(3):
+    (eval_root / f"note{depth}.md").write_text(f"note {depth}\n", encoding="utf-8")
+    for git_arguments in (
+        ["add", "."],
+        ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", f"note {depth}", "-q"],
+    ):
+        subprocess.run(["git", "-C", str(eval_root), *git_arguments], capture_output=True, check=False)
+completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": 3}'])
+check("a depth of 3 replays 3 commits, so the argument is read rather than defaulted",
+      "last 3 commit(s)" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": 1}'])
+check("...and a depth of 1 replays one, so the clamp is not swallowing the value",
+      "last 1 commit(s)" in completed.stdout, completed.stdout)
+completed = execute(["--root", str(eval_root), "--call", "repo_eval_workflow", '{"commits": "deep"}'])
+check("a non-numeric depth is an error result, not a quiet fallback to the default",
+      completed.returncode == 1 and "`commits` must be a number" in completed.stdout,
+      completed.stdout[:300])
+
 # --------------------------------------------------- a failure log read back, not dumped whole
 # Every verbose step writes its whole log under reports/, so the evidence already exists on disk;
 # pulling it back into the conversation as a file is the rot the cap exists to stop. The tool has to

@@ -17,10 +17,10 @@ that starts flaking - stays invisible until it has already cost turns.
 
 Four checks, each scored against evidence that already exists on disk:
 
-  * `scoping`    replay the last N commits: every `GDTest/` suite a commit changed must be
-                 selected by `Tools/affected_tests.py` for that same commit's file list.
-                 This is the only way to catch the picker's dangerous direction - a scoped
-                 run that silently omits the suite the change broke.
+  * `scoping`    replay the last N commits: a commit that changed game code under `Core/`,
+                 `Managers/`, `Scenes/`, `Shaders/` or `Skills/` must not get a scoped answer
+                 that covers nothing. This is the only way to catch the picker's dangerous
+                 direction - a scoped run that silently omits everything the change broke.
   * `compaction` per-probe pass rate from `reports/summary_history.jsonl`, so a keep-list
                  that keeps losing the same evidence is a number rather than a hunch.
   * `budget`     the always-loaded steering docs against the caps the anti-slop lint owns.
@@ -67,12 +67,10 @@ PROBE_MIN_RUNS = 3
 WINDOW_SWEEPS = 20
 WINDOW_RUNS = 10
 TEST_DIR = "GDTest"
-SUITE_SUFFIX = ".gd"
 # The game's own code, mirrored from `Tools/affected_tests.py`: a change here is one a scoped
 # suite run has to have looked at, which is what makes silent emptiness a failure worth naming.
 RUNTIME_PREFIXES = ("Core/", "Managers/", "Scenes/", "Shaders/", "Skills/")
 PASS = "PASS"
-WARN = "WARN"
 FAIL = "FAIL"
 SKIP = "SKIP"
 
@@ -122,15 +120,6 @@ def recent_commits(root: pathlib.Path, limit: int) -> list[tuple[str, list[str]]
             continue
         commits.append((sha, [path.replace("\\", "/") for path in paths]))
     return commits
-
-
-def changed_suites(paths: list[str]) -> set[str]:
-    """The suites a commit changed, by the convention the picker itself relies on."""
-    return {
-        pathlib.PurePosixPath(path).stem
-        for path in paths
-        if path.startswith(TEST_DIR + "/") and path.endswith(SUITE_SUFFIX)
-    }
 
 
 def runtime_paths(paths: list[str]) -> list[str]:
@@ -314,7 +303,7 @@ def score_gates(root: pathlib.Path) -> dict[str, object]:
 
 def render(checks: list[dict[str, object]]) -> list[str]:
     """One line per check, the failing ones first so the fix is what a reader sees."""
-    order = {FAIL: 0, WARN: 1, SKIP: 2, PASS: 3}
+    order = {FAIL: 0, SKIP: 1, PASS: 2}
     lines = ["eval_workflow: the AI workflow scored against this repository's own evidence"]
     for check in sorted(checks, key=lambda entry: order.get(str(entry["status"]), 9)):
         lines.append(f"  {str(check['status']):<5} {str(check['check']):<11} {check['detail']}")

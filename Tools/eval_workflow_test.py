@@ -7,10 +7,10 @@ Why this exists: this tool is the one that decides whether the *workflow* regres
 wrong verdict either hides a broken picker or reddens a healthy tree. Every case below pins a
 direction that goes wrong silently:
 
-  * a commit that changed a suite the picker omits is a FAIL, because a scoped run that
-    skips the suite the change broke is the failure the picker exists to prevent;
-  * a suite deleted since the commit is *not* a miss, because no picker can select a file
-    that no longer exists and grading it would be a permanent false alarm;
+  * a commit whose game code the picker answers with nothing is a FAIL, because a scoped run
+    that skips everything the change broke is the failure the picker exists to prevent;
+  * a runtime script no suite names is *not* that failure, because the picker escalates it to
+    ALL - grading the safe direction as a miss would teach a caller to distrust the report;
   * a stale summary record is reported but not scored against HEAD, the same rule
     `Tools/verify_done.ps1` applies to a sweep that ran before the last edit;
   * all-time history is never replayed - a failure a later commit fixed must not keep the
@@ -144,6 +144,29 @@ silent_check = by_name(payload).get("scoping", {})
 check("an unnamed runtime script escalates to ALL rather than passing silently",
       silent_check.get("status") == "PASS" and int(silent_check.get("escalated", 0)) >= 1,
       str(silent_check))
+
+# The failure the check exists for: game code the picker answers with *nothing* and does not
+# escalate. A scene is the shape that reaches it - `unscoped_reason` only escalates an unnamed
+# `.gd`, so a `.tscn` no suite references and no script backs is a scoped run of zero suites,
+# which certifies a change nobody looked at.
+repo_void = make_repo("void")
+(repo_void / "Scenes").mkdir(parents=True)
+(repo_void / "Scenes" / "Orphan.tscn").write_text(
+    '[gd_scene format=3]\n\n[node name="Orphan" type="Node2D"]\n', encoding="utf-8"
+)
+git(repo_void, "add", ".")
+git(repo_void, "commit", "-q", "-m", "a scene no suite names")
+code, payload = run_json(repo_void, "--commits", "5")
+void_check = by_name(payload).get("scoping", {})
+check("game code the picker answers with nothing FAILS",
+      void_check.get("status") == "FAIL", str(void_check))
+check("...counting it as a silent miss rather than an escalation",
+      int(void_check.get("silent", 0)) >= 1, str(void_check))
+check("...and naming the commit and the path that was dropped",
+      any("Orphan.tscn" in str(miss) for miss in void_check.get("misses", [])),
+      str(void_check.get("misses")))
+code, _ = run(repo_void, "--strict")
+check("...so --strict exits 1 on that direction", code == 1, f"exit={code}")
 
 
 # --- compaction: a live failing record fails, a stale one only skips ------------------------

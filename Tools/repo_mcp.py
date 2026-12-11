@@ -407,12 +407,23 @@ def required_text(arguments: dict[str, object], key: str) -> str:
     return value.strip()
 
 
-def optional_limit(arguments: dict[str, object], default: int) -> str:
-    """A `--limit` value, clamped so one argument cannot ask for the whole tree."""
-    value = arguments.get("limit", default)
+def optional_limit(
+    arguments: dict[str, object],
+    default: int,
+    key: str = "limit",
+    maximum: int = 200,
+) -> str:
+    """A numeric cap argument, clamped so one call cannot ask for the whole tree.
+
+    `key` because not every tool spells its cap `limit`: `repo_eval_workflow` takes `commits`,
+    and reading the wrong key answers the default instead of failing - a `{"commits": 400}` call
+    that silently replays 15 commits reads as a working tool with a smaller answer, which is the
+    one shape a caller has no way to notice.
+    """
+    value = arguments.get(key, default)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ToolError("`limit` must be a number")
-    return str(min(max(int(value), 1), 200))
+        raise ToolError(f"`{key}` must be a number")
+    return str(min(max(int(value), 1), maximum))
 
 
 def string_list(arguments: dict[str, object], key: str) -> list[str]:
@@ -1148,7 +1159,7 @@ def handle_eval_workflow(arguments: dict[str, object], root: pathlib.Path) -> tu
     budget, and gate flakiness over the recent window - so a regression in the harness is a
     verdict instead of a hunch. Read-only, and it never judges a stale record against HEAD.
     """
-    commits = optional_limit(arguments, 15)
+    commits = optional_limit(arguments, 15, key="commits", maximum=500)
     argv = python_tool("eval_workflow", "--root", str(root), "--commits", commits)
     if arguments.get("json"):
         argv.append("--json")
@@ -1849,7 +1860,7 @@ TOOLS: dict[str, dict[str, object]] = {
         "inputSchema": {
             "type": "object",
             "properties": {
-                "commits": {"type": "integer", "description": "Commits replayed for the picker check (default 15)."},
+                "commits": {"type": "integer", "description": "Commits replayed for the picker check (default 15, at most 500)."},
                 "json": {"type": "boolean", "description": "Machine-readable scorecard instead of the screen."},
             },
             "required": [],

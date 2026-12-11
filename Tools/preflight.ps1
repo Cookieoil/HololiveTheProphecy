@@ -305,7 +305,6 @@ function Invoke-GateParallel {
     $solo = @($Suites | Where-Object { $_.Sequential })
     if ($batch.Count -gt 0) {
         $root = (Get-Location).Path
-        $clock = [System.Diagnostics.Stopwatch]::StartNew()
         $results = $batch | ForEach-Object -Parallel {
             $suite = $_
             $psi = [System.Diagnostics.ProcessStartInfo]::new()
@@ -318,18 +317,22 @@ function Invoke-GateParallel {
             $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
             $psi.WorkingDirectory = $using:root
             $psi.ArgumentList.Add([string]$suite.Script)
+            # Timed per suite, not per batch: `reports/gate_history.jsonl` is what a retro reads
+            # to find the gate the inner loop waits on, and one averaged figure for eight suites
+            # would report a 0.3 s check as taking as long as the 40 s one beside it.
+            $clock = [System.Diagnostics.Stopwatch]::StartNew()
             $child = [System.Diagnostics.Process]::Start($psi)
             $stdout = $child.StandardOutput.ReadToEndAsync()
             $stderr = $child.StandardError.ReadToEndAsync()
             $child.WaitForExit()
+            $clock.Stop()
             [pscustomobject]@{
                 Name = [string]$suite.Name
                 ExitCode = $child.ExitCode
                 Output = @($stdout.Result, $stderr.Result)
+                DurationMs = [int]$clock.ElapsedMilliseconds
             }
         } -ThrottleLimit $script:PARALLEL_THROTTLE
-        $clock.Stop()
-        $perGate = [int]($clock.ElapsedMilliseconds / [Math]::Max(1, @($results).Count))
         foreach ($result in @($results)) {
             if ($result.ExitCode -ne 0) {
                 Write-FailureExcerpt -Name $result.Name -Blocks $result.Output
@@ -342,11 +345,11 @@ function Invoke-GateParallel {
                     }
                     if ($firstLine.Length -gt 0) { break }
                 }
-                Add-GateResult -Name $result.Name -Status 'FAIL' -Detail $firstLine -DurationMs $perGate
+                Add-GateResult -Name $result.Name -Status 'FAIL' -Detail $firstLine -DurationMs $result.DurationMs
             }
             else {
                 Write-Host ('PASSED: ' + $result.Name) -ForegroundColor Green
-                Add-GateResult -Name $result.Name -Status 'PASS' -DurationMs $perGate
+                Add-GateResult -Name $result.Name -Status 'PASS' -DurationMs $result.DurationMs
             }
         }
     }
