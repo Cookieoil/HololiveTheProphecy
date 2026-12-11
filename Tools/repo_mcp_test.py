@@ -641,7 +641,7 @@ check("...and a transcript source still ends with the post-/smol card, like the 
 
 completed = execute(["--root", str(transcript_root), "--call", "repo_verify_summary", "{}"])
 check("no summary and no transcript is an honest failure, not a silent pass",
-      completed.returncode == 1 and "no transcript" in completed.stdout,
+      completed.returncode == 1 and "holds no conversation" in completed.stdout,
       completed.stdout + completed.stderr)
 
 # A SKIP is a tool this machine lacks, not a red gate: it is reported under its own heading, so

@@ -10,15 +10,18 @@ Why this exists: `/smol` replaces the transcript with a summary, and `Tools/veri
 only judge what the keep-list *handed over* - a fact the keep-list never named is gone, and the
 next turn re-derives it by re-exploring the tree. Cursor's *Dynamic context discovery* answers this
 by keeping the history as a file the agent may grep: degrade the summary, keep the evidence
-recoverable. This is that file's reader, for a client that persists tasks under
-`globalStorage/saoudrizwan.claude-dev/tasks/<id>/`.
+recoverable. This is that record's reader, for the two shapes a client keeps it in: JSON history
+under `globalStorage/saoudrizwan.claude-dev/tasks/<id>/`, and the SQLite full-text session index
+(`~/.cline/data/db/session-search.db`) a build that writes no JSON uses instead.
 
 The checkout gate matters more than the search: a transcript belongs to one workspace, so the tool
-claims one only when its text names *this* checkout's absolute path. Without that rule a scratch
-tree - a test fixture, a second clone - would be answered with another task's conversation, which
-reads as evidence and is not. A client that persists no history (or has task history turned off)
-answers `no transcript` instead of an empty result, because "there is nothing to search" and "the
-search found nothing" are different facts and only one is repairable.
+claims one only when its text names *this* checkout's absolute path - and the index is claimed the
+same way, on its `workspace_root` column normalised so the editor's own spelling of the folder
+(`c:\\X` and `C:/X`) is one checkout. Without that rule a scratch tree - a test fixture, a second
+clone - would be answered with another task's conversation, which reads as evidence and is not. A
+client that persists neither store (or has history turned off) answers `no transcript` instead of an
+empty result, because "there is nothing to search" and "the search found nothing" are different
+facts and only one is repairable.
 
 Output is `m<index> <role>: <line>`, one hit per line, each flattened to one screen-safe length,
 then a summary that counts every match and says how many the cap hid - the same shape
@@ -36,6 +39,7 @@ import json
 import os
 import pathlib
 import re
+import sqlite3
 import sys
 
 # Every path this tool will look in, in the order it prefers them. `CLINE_TASK_DIR` is the escape
@@ -68,6 +72,18 @@ MAX_HIT_CHARS = 200
 # How many task dirs are examined when the caller names none: a session is one of the last few, and
 # scanning a year of history to find it is time spent for an answer that is not there.
 SCAN_TASKS = 12
+# The other store, and the one this client build actually fills: a SQLite full-text index of every
+# message it has seen, keyed by `workspace_root`. No `api_conversation_history.json` is written at
+# all on an install that keeps its history here, so a search that only reads files answers "no
+# history" over a checkout whose whole conversation is on disk. Read-only, because the client holds
+# the database open while a session runs.
+ENV_SESSION_DB = "CLINE_SESSION_DB"
+CLIENT_DATA_DIR = (".cline", "data", "db")
+SESSION_DB_NAME = "session-search.db"
+SESSION_TABLE = "session_search"
+# One session's rows, capped: an index entry is one message, and a long task has thousands. The
+# newest session is what a resume needs, and the caller reads newest-first anyway.
+MAX_DB_ROWS = 4000
 
 
 def editor_storage_roots(home: pathlib.Path, editor: str) -> list[pathlib.Path]:
@@ -99,6 +115,82 @@ def candidate_roots() -> list[pathlib.Path]:
     for editor in EDITOR_STORAGE_NAMES:
         roots.extend(editor_storage_roots(home, editor))
     return roots
+
+
+def session_db() -> pathlib.Path:
+    """The client's full-text session index, or the path its install would use on this platform.
+
+    `CLINE_SESSION_DB` is the escape hatch a test fixture, or a client that moved its store, names -
+    the same way `CLINE_TASK_DIR` is for the JSON history. The path comes back whether or not it
+    exists, so a caller reporting "no history" can name the file it looked for.
+    """
+    override = os.environ.get(ENV_SESSION_DB, "").strip()
+    if override:
+        return pathlib.Path(override)
+    return pathlib.Path.home().joinpath(*CLIENT_DATA_DIR, SESSION_DB_NAME)
+
+
+def index_key(checkout: pathlib.Path) -> str:
+    """How this checkout appears in the index's `workspace_root` column: lower case, forward slashes.
+
+    The column holds the editor's own spelling of the folder, so one repository lands there as both
+    `c:\\GodotProjects\\X` and `C:/GodotProjects/X`. Comparing the normalised forms is what keeps a
+    session indexed under the other spelling from reading as no history.
+    """
+    return checkout.resolve().as_posix().lower()
+
+
+def history_rows(checkout: pathlib.Path | None) -> list[tuple[str, str]] | None:
+    """The newest conversation this client indexed for `checkout`, as `(label, text)` rows.
+
+    Three answers, and the difference is the point: `None` is an install that keeps no readable
+    index, `[]` is an index with no session for this checkout, and a list is the conversation. Only
+    the middle one is worth retrying after the client writes its index - which is also how a summary
+    made moments ago reads, because the client indexes a session as it goes rather than on demand.
+
+    Read-only, and tolerant of a locked or corrupt file: it reads as an index that could not be
+    read (`None`), never as an empty one - a busy file is not evidence that nothing happened.
+
+    Labels are `<session>/m<ordinal> <role>`: the session id is part of the provenance because the
+    index is written while a session runs, so an answer here can still be the previous session's.
+    """
+    if checkout is None:
+        return None
+    path = session_db()
+    if not path.is_file():
+        return None
+    try:
+        connection = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    except sqlite3.Error:
+        return None
+    try:
+        newest = connection.execute(
+            f"select session_id from {SESSION_TABLE} "
+            "where lower(replace(workspace_root, char(92), '/')) = ? "
+            "group by session_id order by max(started_at) desc limit 1",
+            (index_key(checkout),),
+        ).fetchone()
+        if newest is None:
+            return []
+        rows = connection.execute(
+            f"select ordinal, role, content from {SESSION_TABLE} where session_id = ? "
+            "order by cast(ordinal as integer) limit ?",
+            (newest[0], MAX_DB_ROWS),
+        ).fetchall()
+    except sqlite3.Error:
+        # A lock, a truncated file or a schema that is not this table: none of those is an index
+        # that holds nothing, so it answers "unreadable" rather than "empty".
+        return None
+    finally:
+        connection.close()
+    # The session id rides in the label: the index is written as a session runs, so it can still hold
+    # yesterday's conversation when today's summary is asked about - and a verdict that names the
+    # session it read makes that visible instead of silently grading the wrong answer.
+    session = str(newest[0])
+    return [
+        (f"{session}/m{str(ordinal).strip()} {str(role).strip()}", str(content or ""))
+        for ordinal, role, content in rows
+    ]
 
 
 def transcript_in(directory: pathlib.Path) -> list[pathlib.Path]:
@@ -272,6 +364,24 @@ def locate(root: pathlib.Path | None, checkout: pathlib.Path | None) -> str:
     )
 
 
+def resolve(
+    task: pathlib.Path | None, checkout: pathlib.Path | None
+) -> tuple[str, list[tuple[str, str]]]:
+    """The conversation to search as `(where, rows)`, files first; `where` is "" when there is none.
+
+    Two stores, in one order: the JSON history is the model's own view of the conversation, and the
+    session index is what a build that writes no JSON keeps instead. `rows` empty means neither one
+    holds this checkout, which is the only case where `locate` has an honest absence to report - so
+    it is decided here rather than twice.
+    """
+    chosen = choose_transcript(task, checkout)
+    if chosen is not None:
+        return (chosen[0].as_posix(), chosen[1])
+    if checkout is None:
+        return ("", [])
+    return (session_db().as_posix(), history_rows(checkout) or [])
+
+
 def search(rows: list[tuple[str, str]], pattern: re.Pattern[str], limit: int) -> str:
     """The bounded report: every hit up to `limit`, then the count and what the cap left out."""
     hits: list[str] = []
@@ -348,8 +458,12 @@ def main(argv: list[str]) -> int:
     if arguments.list:
         print(list_tasks(task))
         return 0
+    where, rows = resolve(task, checkout)
     if arguments.locate:
-        print(locate(task, checkout))
+        if rows:
+            print(f"transcript: {where} ({len(rows)} message(s))")
+        else:
+            print(locate(task, checkout))
         return 0
     if not arguments.pattern.strip():
         print("transcript_search: a pattern is required (or use --list / --locate)", file=sys.stderr)
@@ -360,14 +474,12 @@ def main(argv: list[str]) -> int:
         print(f"transcript_search: {refusal}", file=sys.stderr)
         return 2
 
-    chosen = choose_transcript(task, checkout)
-    if chosen is None:
+    if not rows:
         print(locate(task, checkout))
         print("next: pass --task-dir <task> to search one task, or --list to see what exists")
         return 0
-    path, rows = chosen
     limit = max(1, min(arguments.limit, 500))
-    print(f"transcript_search: {path.as_posix()} ({len(rows)} message(s))")
+    print(f"transcript_search: {where} ({len(rows)} message(s))")
     print(search(rows, pattern, limit))
     return 0
 

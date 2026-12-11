@@ -19,6 +19,7 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import tempfile
 from pathlib import Path
 
@@ -267,6 +268,76 @@ corrupt = task_dir("corrupt-task", {"api_conversation_history.json": "{not json"
 code, out, _err = run_cli("was not readable", "--task-dir", str(corrupt))
 check("an unreadable transcript is skipped instead of read as a match",
       code == 0 and "no transcript" in out, out)
+
+# --------------------------------------------- the store a build that writes no JSON uses
+# The index is the reason a search is not blind here: this client keeps every message in SQLite and
+# writes no `api_conversation_history.json` at all, so a file-only reader answers "no history" over a
+# checkout whose whole conversation is on disk. The three answers are pinned apart - no index, an
+# index with no session for this checkout, and the conversation - because only the middle one is
+# worth retrying.
+def index_db(name: str, rows: list[tuple[str, str, str, str, str]]) -> Path:
+    """A scratch `session-search.db`: `(session_id, workspace_root, role, content, started_at)` rows."""
+    path = WORK / "db" / f"{name}.db"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        path.unlink()
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "create table session_search (session_id text, document_id text, ordinal text, role text, "
+        "started_at text, workspace_root text, title text, content text)"
+    )
+    for position, (session, workspace, role, content, started) in enumerate(rows):
+        connection.execute(
+            "insert into session_search values (?, ?, ?, ?, ?, ?, ?, ?)",
+            (session, f"doc-{position}", str(position), role, started, workspace, "", content),
+        )
+    connection.commit()
+    connection.close()
+    return path
+
+
+INDEXED_CHECKOUT = WORK / "indexed-checkout"
+INDEXED_CHECKOUT.mkdir(parents=True, exist_ok=True)
+# The editor's own spelling, not the test's: the point is that both normalise to one checkout.
+SPELLING = str(INDEXED_CHECKOUT.resolve()).replace("/", "\\")
+db_path = index_db("with-session", [
+    ("s1", SPELLING, "user", "the older question", "2026-12-10T09:00:00Z"),
+    ("s2", SPELLING, "user", "Summarise this session as a note", "2026-12-10T10:00:00Z"),
+    ("s2", SPELLING, "assistant", "the newer answer from the index", "2026-12-10T10:00:00Z"),
+    ("s3", SPELLING.replace("\\", "/"), "assistant", "a newer session under the other spelling",
+     "2026-12-10T11:00:00Z"),
+])
+os.environ[transcript_search.ENV_SESSION_DB] = str(db_path)
+try:
+    rows = transcript_search.history_rows(INDEXED_CHECKOUT)
+    check("the session index is read for this checkout, so a build that writes no JSON is not blind",
+          rows is not None and len(rows) == 1, str(rows))
+    check("...and it is the newest session, whatever spelling the editor wrote the folder in",
+          rows is not None and rows[0][1] == "a newer session under the other spelling", str(rows))
+    check("...labelled with the client's own ordinal and role, so a hit can say where it came from",
+          rows is not None and rows[0][0] == "s3/m3 assistant", str(rows))
+    check("...and the label carries the session id, so a verdict names the session it actually read",
+          rows is not None and rows[0][0].startswith("s3/"), str(rows))
+
+    os.environ[transcript_search.ENV_SESSION_DB] = str(index_db("other-workspace", [
+        ("s9", str(WORK / "somewhere-else"), "assistant", "not this checkout", "2026-12-10T11:00:00Z"),
+    ]))
+    check("an index holding no session for this checkout answers `[]`, not another workspace's text",
+          transcript_search.history_rows(INDEXED_CHECKOUT) == [], "expected []")
+
+    os.environ[transcript_search.ENV_SESSION_DB] = str(WORK / "db" / "absent.db")
+    check("an index that does not exist answers None, so a caller can tell it from an empty one",
+          transcript_search.history_rows(INDEXED_CHECKOUT) is None, "expected None")
+
+    os.environ[transcript_search.ENV_SESSION_DB] = str(index_db("not-a-db", []))
+    Path(os.environ[transcript_search.ENV_SESSION_DB]).write_text("this is not sqlite\n", encoding="utf-8")
+    check("a database that is not one is None rather than a crash mid-check",
+          transcript_search.history_rows(INDEXED_CHECKOUT) is None, "expected None")
+finally:
+    os.environ.pop(transcript_search.ENV_SESSION_DB, None)
+
+check("a named task directory is never looked up in the index, because the caller said where to look",
+      transcript_search.history_rows(None) is None, "expected None")
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

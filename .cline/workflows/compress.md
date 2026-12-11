@@ -88,13 +88,16 @@ as **do not re-read**, so the next turn does not spend its window on a file the 
    a screen, evidence no summary was ever shown, which is the 100% failure `--stats` used to report.
    A section longer than the prompt carries hands over its newest eight bullets and says how many it
    left in `HANDOFF.md`, so the older ones stay readable there for the next turn. `/smol` writes its
-   answer into the conversation and nowhere else, but the client persists that conversation - so the
-   check reads it straight back out of the transcript, `python Tools/verify_summary.py
+   answer into the conversation and nowhere else, but the client persists that conversation - as JSON
+   history beside the task, or in the SQLite session index a build that writes no JSON keeps instead
+   (`Tools/transcript_search.py` reads both, and its `--locate` now says which one it found) - so the
+   check reads the answer straight back out, `python Tools/verify_summary.py
    --latest-transcript`, and the clipboard is only the fallback (`--clipboard`, the `Session: Verify
    /smol summary from clipboard` editor task where a checkout has it). The row it judges is the
    newest one that answers in the keep-list's `##` sections and carries none of the prompt's own
    instruction lines, so the question is never graded as the answer; the verdict names the file and
-   the row as its source, and a transcript with no answer in it is exit 2 rather than a pass. It
+   the row as its source - including the session id, because an index lags a live session - and a
+   transcript with no answer in it is exit 2 rather than a pass. It
    answers `KEPT` or `REDO` and names each missing path, gate or dropped
    bullet, because the three facts it checks against (`reports/last_gate_summary.txt`, `git status`
    and `HANDOFF.md`) were on disk the whole time. A `KEPT` result ends with the next call -

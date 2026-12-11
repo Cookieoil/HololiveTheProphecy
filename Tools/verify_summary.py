@@ -59,8 +59,10 @@ passes because a copy silently did nothing.
 `--latest-transcript` removes the clipboard half of that loop. A single session is the one caller
 that cannot hand this check its input as an argument: `/smol` writes its summary into the
 conversation and nowhere else, so the text exists only as something a person copies. But the client
-persists the conversation it wrote that summary into - `Tools/transcript_search.py` already locates
-that file for a post-compaction grep - so the summary is read straight back out of it. The row
+persists the conversation it wrote that summary into, so the summary is read straight back out of
+it - the JSON history beside the task when the build writes one, and otherwise the full-text session
+index the build keeps instead (`Tools/transcript_search.py` owns that lookup, so this tool and the
+post-compaction grep cannot disagree about where history lives). The row
 judged is the newest one that answers in the keep-list's `##` skeleton and carries none of the
 prompt's own instruction lines, which is what separates the answer from the question it was asked:
 the keep-list quotes the same seven headings back at the summarizer, so a heading alone proves
@@ -891,18 +893,37 @@ def main(argv: list[str]) -> int:
     summary = ""
     source = ""
     if arguments.latest_transcript:
+        # Two stores, because a client build may write either: JSON history beside the task, or the
+        # full-text index a newer build keeps instead. The files win when they exist - they are the
+        # model's own view - and the index is the second chance rather than a second tool.
         chosen = transcript_search.choose_transcript(task, checkout)
-        if chosen is None:
+        if chosen is not None:
+            where, rows = chosen[0].as_posix(), chosen[1]
+            index_note = ""
+        else:
+            rows = transcript_search.history_rows(checkout)
+            where = transcript_search.session_db().as_posix()
+            index_note = (
+                ""
+                if checkout is not None
+                else " (a named task directory is not looked up in the session index)"
+            )
+        if not rows:
             print(
-                f"verify_summary.py: {transcript_search.locate(task, checkout)}",
+                f"verify_summary.py: no summary to read: {where} holds no conversation for this "
+                f"checkout{index_note}.",
+                file=sys.stderr,
+            )
+            print(
+                "next: nothing was deleted, so nothing is recoverable here - paste the summary text "
+                "with --clipboard, or point --task-dir at the task that holds it.",
                 file=sys.stderr,
             )
             return 2
-        path, rows = chosen
         found = summary_in_transcript(rows)
         if found is None:
             print(
-                f"verify_summary.py: {path.as_posix()} holds {len(rows)} message(s) and none "
+                f"verify_summary.py: {where} holds {len(rows)} message(s) and none "
                 f"answers in the keep-list's sections ({', '.join(SKELETON)}).",
                 file=sys.stderr,
             )
@@ -915,7 +936,7 @@ def main(argv: list[str]) -> int:
         label, summary = found
         # The provenance is part of the verdict: a KEPT over a row that was not the summary is the
         # one failure this source can produce, so it names the file and the row it judged.
-        source = f"transcript:{path.as_posix()} ({label})"
+        source = f"transcript:{where} ({label})"
     elif arguments.clipboard:
         summary, source = read_clipboard(), "clipboard"
     else:

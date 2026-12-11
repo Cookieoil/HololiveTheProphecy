@@ -34,7 +34,9 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 from pathlib import Path
@@ -963,6 +965,42 @@ check("...naming the file and the shape it looked for, so the fix is the next /s
 code, _out, err = run_cli(from_transcript, "--summary", "-", "--task-dir", str(task))
 check("--task-dir without --latest-transcript is refused, so the source is never ambiguous",
       code == 2 and "--task-dir" in err, err)
+
+# The other store: a client build that keeps its history in SQLite writes no JSON transcript at all,
+# so a file-only reader answers "no history" over a checkout whose whole conversation is indexed.
+index_path = WORK / "session-search.db"
+if index_path.exists():
+    index_path.unlink()
+index = sqlite3.connect(index_path)
+index.execute(
+    "create table session_search (session_id text, document_id text, ordinal text, role text, "
+    "started_at text, workspace_root text, title text, content text)"
+)
+for position, (role, content) in enumerate((("user", PROMPT_ROW), ("assistant", SUMMARY_ROW))):
+    index.execute(
+        "insert into session_search values (?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            "s1",
+            f"doc-{position}",
+            str(position),
+            role,
+            "2026-12-10T10:00:00Z",
+            str(from_transcript.resolve()).replace("/", "\\"),
+            "",
+            content,
+        ),
+    )
+index.commit()
+index.close()
+os.environ[verify_summary.transcript_search.ENV_SESSION_DB] = str(index_path)
+try:
+    code, out, err = run_cli(from_transcript, "--latest-transcript")
+finally:
+    os.environ.pop(verify_summary.transcript_search.ENV_SESSION_DB, None)
+check("with no JSON transcript, the client's session index is read instead of answering no history",
+      code == 0 and "KEPT" in out and "session-search.db" in out, out + err)
+check("...and the index's answer is judged as the summary, not the prompt that asked for it",
+      "## Session intent" not in out and "transcript:" in out, out)
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
