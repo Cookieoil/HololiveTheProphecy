@@ -1597,6 +1597,98 @@ refused = bg_call({"mode": "bogus"})
 check("...and an unknown mode names the five it accepts",
       refused.returncode == 1 and "must be run" in refused.stdout, refused.stdout)
 
+# ------------------------------------------------- the transcript a /smol replaced
+# `/smol` keeps the narrative and drops the evidence; the transcript is where the evidence still is.
+# Reaching it through a shell call costs a 30 s-timeout invocation and a quoting rule at exactly the
+# turn with no attention left, so it is a tool, and the two rituals that follow a compaction - judge
+# the summary, then paste the card that resumes - are one call rather than two a tired turn forgets.
+# The history lives *outside* the fixture checkout, the way a client's task store does: an untracked
+# file inside it would be a changed path, and the artifact probe would then demand the summary name
+# the fixture's own transcript - a REDO about evidence the summary was never shown.
+search_entry = by_name.get("repo_transcript_search", {})
+search_schema = search_entry.get("inputSchema", {})
+search_props = search_schema.get("properties", {}) if isinstance(search_schema, dict) else {}
+search_notes = search_entry.get("annotations", {})
+check("repo_transcript_search is advertised as read-only, so a client may auto-approve it",
+      isinstance(search_props, dict) and "pattern" in search_props
+      and isinstance(search_notes, dict) and search_notes.get("readOnlyHint") is True,
+      json.dumps(search_entry)[:300])
+check("...and it requires no key, so listing the task dirs is a callable mode too",
+      isinstance(search_schema, dict) and not search_schema.get("required", []),
+      json.dumps(search_schema)[:300])
+check("...while after_compact is in the mode enum and in the refusal's own list",
+      "after_compact" in mode_enum and "after_compact" in json.dumps(bad_mode),
+      json.dumps(bad_mode)[:300])
+probe_command, card_command = repo_mcp.after_compact_commands("pwsh", pathlib.Path("."))
+check("after_compact probes the summary before it prints the card that resumes",
+      "verify_summary.py" in probe_command[1] and probe_command[-1] == "--patch"
+      and card_command[-1] == "-Reanchor", str([probe_command, card_command]))
+
+search_root = WORK / "search-bundle"
+(search_root / "reports").mkdir(parents=True, exist_ok=True)
+(search_root / "reports" / "last_gate_summary.txt").write_text(
+    "# fixture\nPASS\tCompile all scripts\t\n", encoding="utf-8"
+)
+for arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(search_root), *arguments], capture_output=True, check=False)
+history_dir = WORK / "search-history"
+task = history_dir / "task-1"
+task.mkdir(parents=True, exist_ok=True)
+(task / "api_conversation_history.json").write_text(
+    json.dumps([
+        {"role": "user", "content": f"work in {search_root.as_posix()}"},
+        {"role": "assistant", "content": "the insert failed: duplicate key violates unique constraint"},
+        {"role": "user", "content": "Summarise this session.\n\n## Session intent\n- <the goal>\n\n"
+                                    "## Next step\n- <file>: <the one edit>\n"},
+        {"role": "assistant", "content": (
+            "## Session intent\n- recover what /smol dropped\n\n"
+            "## State\n- Gates: 1 PASS\n\n"
+            "## Next step\n- Tools/repo_mcp.py: name the new mode\n"
+        )},
+    ]),
+    encoding="utf-8",
+)
+# Both escape hatches are pinned to the fixture: the client's real history would otherwise answer for
+# whatever checkout this machine last worked in, which is the leak the checkout test exists to stop.
+saved_task_dir = os.environ.get("CLINE_TASK_DIR")
+saved_session_db = os.environ.get("CLINE_SESSION_DB")
+os.environ["CLINE_TASK_DIR"] = str(history_dir)
+os.environ["CLINE_SESSION_DB"] = str(WORK / "absent-session-index.db")
+try:
+    completed = execute(["--root", str(search_root), "--call", "repo_transcript_search",
+                         json.dumps({"pattern": "unique constraint"})])
+    check("repo_transcript_search finds a line the summary dropped, in one call",
+          completed.returncode == 0 and "unique constraint" in completed.stdout, completed.stdout)
+    check("...and counts what it found instead of returning the whole transcript",
+          "match(es) in" in completed.stdout, completed.stdout)
+    completed = execute(["--root", str(search_root), "--call", "repo_transcript_search",
+                         json.dumps({"list": True})])
+    check("...and listing names the task dirs, so an empty search is not the only answer",
+          completed.returncode == 0 and "task-1" in completed.stdout, completed.stdout)
+    completed = execute(["--root", str(search_root), "--call", "repo_session",
+                         '{"mode": "after_compact"}'])
+    if shell:
+        check("after_compact judges the summary and hands over the card in the same call",
+              completed.returncode == 0 and "## The five probes" in completed.stdout
+              and "## The card" in completed.stdout and "anchor:" in completed.stdout,
+              completed.stdout + completed.stderr)
+        check("...reading the verdict out of the client's own transcript, no clipboard in the loop",
+              "KEPT" in completed.stdout and "transcript:" in completed.stdout,
+              completed.stdout + completed.stderr)
+    else:
+        check("after_compact says it needs PowerShell instead of answering half a call",
+              "PowerShell" in completed.stdout, completed.stdout + completed.stderr)
+finally:
+    for name, saved in (("CLINE_TASK_DIR", saved_task_dir), ("CLINE_SESSION_DB", saved_session_db)):
+        if saved is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = saved
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

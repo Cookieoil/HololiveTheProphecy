@@ -458,16 +458,29 @@ def build_pattern(text: str, fixed: bool, ignore_case: bool) -> re.Pattern[str]:
         raise ValueError(f"`{text}` is not a usable regular expression: {refusal}") from refusal
 
 
-def list_tasks(root: pathlib.Path | None) -> str:
-    """What history exists, newest first - the answer when a search would otherwise be a guess."""
-    tasks = task_directories(root)[:SCAN_TASKS]
-    if not tasks:
+def list_tasks(task: pathlib.Path | None, checkout: pathlib.Path | None) -> str:
+    """What history exists, newest first - the answer when a search would otherwise be a guess.
+
+    Two stores answer, so a build that keeps only the session index must not read as "nothing is
+    recoverable": the index is named beside the task dirs, and it is the whole answer when the client
+    writes no `api_conversation_history.json` at all. The absence below is therefore reserved for a
+    machine where neither store holds anything - the one case where a retry buys nothing.
+    """
+    tasks = task_directories(task)[:SCAN_TASKS]
+    lines: list[str] = []
+    if tasks:
+        lines.append(f"transcript_search: {len(tasks)} task dir(s), newest first")
+        for entry in tasks:
+            files = transcript_in(entry)
+            size = sum(path.stat().st_size for path in files) if files else 0
+            lines.append(f"  {entry.name}  {size:>9,} B  {files[0].name if files else '(no transcript)'}")
+    indexed = history_rows(checkout) if checkout is not None else None
+    if indexed:
+        if not lines:
+            lines.append("transcript_search: the session index, and no task directory file")
+        lines.append(f"  index: {session_db().as_posix()}  {len(indexed):>9,} message(s)")
+    if not lines:
         return "no transcript: no task directory holds a conversation file, so nothing is recoverable"
-    lines = [f"transcript_search: {len(tasks)} task dir(s), newest first"]
-    for task in tasks:
-        files = transcript_in(task)
-        size = sum(path.stat().st_size for path in files) if files else 0
-        lines.append(f"  {task.name}  {size:>9,} B  {files[0].name if files else '(no transcript)'}")
     return "\n".join(lines)
 
 
@@ -500,7 +513,7 @@ def main(argv: list[str]) -> int:
     checkout = None if task is not None else pathlib.Path(arguments.root)
 
     if arguments.list:
-        print(list_tasks(task))
+        print(list_tasks(task, checkout))
         return 0
     where, rows = resolve(task, checkout)
     if arguments.locate:

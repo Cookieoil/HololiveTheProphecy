@@ -8,9 +8,10 @@
 
 Why this exists: `context_pack.py`, `hydrate.py`, `find_refs.py`, `affected_tests.py`,
 `review_bundle.py`, `diff_summary.py`, `session_lessons.py`, `gate_stats.py`, `verify_summary.py`,
-`quick_check.ps1`, `run_test.ps1` and `session_context.ps1` answer the questions a session asks constantly, but reaching one costs a
-shell invocation, a PowerShell start-up, a quoting rule and a
-full stdout - and that ritual is paid again on every turn that runs one. MCP is the transport the
+`transcript_search.py`, `quick_check.ps1`, `run_test.ps1` and `session_context.ps1` answer the
+questions a session asks constantly, but reaching one costs a shell invocation, a PowerShell
+start-up, a quoting rule and a full stdout - and that ritual is paid again on every turn that runs
+one. MCP is the transport the
 client already speaks, so one call with a schema replaces it. Every handler below is a thin wrapper
 over the script that owns the rule: nothing here re-implements a rule, so a fix to the script is a
 fix to the tool. One handler instead reads what `reports/` already holds: a verbose step's whole log
@@ -63,12 +64,17 @@ MAX_RESULT_CHARS = 6000
 # costs one read, never the output.
 RESULT_CAPS: dict[str, int] = {
     "repo_search": 2500,
+    "repo_transcript_search": 3000,
     "repo_quick_check": 2500,
     "repo_bg_run": 3000,
     "repo_diagnostics": 3000,
     "repo_gate_ledger": 4000,
     "repo_verify_edits": 4000,
 }
+# Hits a transcript search prints before the rest becomes a count. The transcript is a wall of
+# prose, so the default is half `transcript_search.py`'s own 40: a post-compaction recovery wants
+# the one message that answers the question, not every place the word appears.
+TRANSCRIPT_HITS = 20
 LOG_DIR_RELATIVE = pathlib.PurePosixPath("reports/mcp")
 GATE_LEDGER = "reports/last_gate_summary.txt"
 SYMBOL_INDEX = "Docs/symbols.tsv"
@@ -1058,11 +1064,85 @@ def compress_prep(root: pathlib.Path) -> tuple[str, bool]:
     return "\n".join(blocks), False
 
 
+def after_compact_commands(shell: str, root: pathlib.Path) -> list[list[str]]:
+    """The two commands `after_compact` runs, in order: the five probes, then the card that resumes.
+
+    Split out so the ordering can be pinned without starting a shell. The probe runs first because
+    it is the only step that can tell the turn the summary lost evidence, and the card is printed
+    either way - a session that has just compacted has to continue even when the check says its
+    summary is thin.
+    """
+    return [
+        python_tool("verify_summary", "--root", str(root), "--latest-transcript", "--patch"),
+        [shell, "-NoProfile", "-File", str(TOOLS_DIR / "session_context.ps1"), "-Reanchor"],
+    ]
+
+
+def after_compact(root: pathlib.Path) -> tuple[str, bool]:
+    """`verify_summary.py` and the post-`/smol` re-anchor card in one call: judge, then resume.
+
+    `/smol` is the step reached closest to the window limit, which is exactly the turn with no
+    attention left for the two rituals that follow it - probe the summary, then paste the card. So
+    they are one question ("what now"), asked once. The order is the safe one: a REDO has to reach
+    the caller *with* the addendum that repairs it, which means the probe cannot be the thing a
+    forgotten second call drops.
+
+    A failed probe still prints the card, and returns an error result so the caller cannot read a
+    REDO as a green run. The recovery line names the repair rather than a re-run: the addendum is
+    already in the answer, and `/smol` writes nowhere but the conversation, so pasting it is the
+    cheaper fix than asking for a second summary over a transcript that is already gone.
+    """
+    shell = shell_tool()
+    if not shell:
+        return "after_compact needs PowerShell (pwsh or powershell) on PATH", True
+    probe_command, card_command = after_compact_commands(shell, root)
+    probe, probe_failed = run(probe_command, root)
+    card, card_failed = run(card_command, root)
+    blocks = [
+        "## The five probes, against the summary that just replaced the transcript",
+        probe,
+        "",
+        "## The card, to paste as the first message after /smol",
+        card,
+    ]
+    if card_failed:
+        blocks.append("")
+        blocks.append(
+            "next: the probe above stands; the card did not - fix it with `repo_session` "
+            "mode=reanchor, and the anchor it reads is already on disk"
+        )
+    return "\n".join(blocks), probe_failed or card_failed
+
+
+def handle_transcript_search(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`transcript_search.py`: the conversation the summary replaced, searched instead of re-derived.
+
+    Cursor's *Dynamic context discovery* answers the lossy summary with an index the agent may
+    grep: degrade the summary, keep the evidence recoverable. `Tools/transcript_search.py` is that
+    reader, and it is the one script a post-`/smol` turn reaches for in a hurry - which is why it
+    belongs here rather than behind a shell call with a quoting rule.
+
+    `list` is the mode that answers "is there anything to search at all", because a search over a
+    transcript this checkout does not own reads as "no matches" and that is a different fact. A
+    `no transcript` answer is a success: nothing was deleted, so there is nothing to recover.
+    """
+    if arguments.get("list") is True:
+        return run(python_tool("transcript_search", "--root", str(root), "--list"), root)
+    argv = python_tool("transcript_search", "--root", str(root), required_text(arguments, "pattern"))
+    if arguments.get("fixed") is True:
+        argv.append("--fixed")
+    if arguments.get("ignore_case") is True:
+        argv.append("--ignore-case")
+    argv += ["--limit", optional_limit(arguments, TRANSCRIPT_HITS)]
+    return run(argv, root)
+
+
 def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
     """`session_context.ps1`: the boot card, the compaction keep-list, or one recorded fact.
 
-    `compress_prep` is the one mode that runs the script twice, because compression starts with two
-    facts nobody decides between - see `compress_prep` above.
+    `compress_prep` and `after_compact` are the two modes that run more than the script, because
+    each answers a single question asked at a single moment - "compress now" before `/smol`, and
+    "what now" after it.
     """
     mode = required_text(arguments, "mode").lower().replace("-", "_")
     shell = shell_tool()
@@ -1070,6 +1150,8 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         return "session_context needs PowerShell (pwsh or powershell) on PATH", True
     if mode == "compress_prep":
         return compress_prep(root)
+    if mode == "after_compact":
+        return after_compact(root)
     argv = [shell, "-NoProfile", "-File", str(TOOLS_DIR / "session_context.ps1")]
     if mode == "resume":
         argv.append("-Resume")
@@ -1101,8 +1183,8 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         argv.append(f"-Intent:{required_text(arguments, 'entry')}")
     else:
         raise ToolError(
-            "`mode` must be resume, reanchor, for_compaction, smol_prompt, snapshot, compress_prep, "
-            "verify, decision, dead_end, finding or intent"
+            "`mode` must be resume, reanchor, after_compact, for_compaction, smol_prompt, snapshot, "
+            "compress_prep, verify, decision, dead_end, finding or intent"
         )
     text, failed = run(argv, root)
     # The three card modes also say how much output the session has already taken in: the window
@@ -1831,7 +1913,8 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_session": {
         "description": (
             "Session state: resume and re-anchor cards, the compaction keep-list, the `/smol` "
-            "prompt, `compress_prep` (the snapshot and that prompt in one call), a snapshot, the "
+            "prompt, `compress_prep` (the snapshot and that prompt in one call), `after_compact` "
+            "(the five probes and the card that resumes, in one call after /smol), a snapshot, the "
             "session intent, or one appended verified fact, decision, dead end or finding."
         ),
         "inputSchema": {
@@ -1842,6 +1925,7 @@ TOOLS: dict[str, dict[str, object]] = {
                     "enum": [
                         "resume",
                         "reanchor",
+                        "after_compact",
                         "for_compaction",
                         "smol_prompt",
                         "compress_prep",
@@ -1861,17 +1945,17 @@ TOOLS: dict[str, dict[str, object]] = {
         },
         "annotations": annotations("Session state", read_only=False),
         "recovery": (
-            "start with mode=resume for the boot card; when the window is filling, mode=compress_prep "
-            "is the snapshot and the keep-list in one call; mode=reanchor is the card to paste "
-            "immediately after /smol, and smol_prompt is that keep-list alone; intent once at the "
-            "start of the task, finding once per read whose takeaway the next turn would pay for"
+            "start with mode=resume; when the window fills, mode=compress_prep is the snapshot and "
+            "the keep-list in one call, and mode=after_compact is the probe and the card once /smol "
+            "has run; reanchor and smol_prompt are those halves alone; intent once per task, "
+            "finding once per read"
         ),
         "handler": handle_session,
     },
     "repo_bg_run": {
         "description": (
-            "Launch a command that outlives the shell's 30 s - a sweep, a suite - or read it back: "
-            "run/wait/status/tail/list. A job still running is a success; the answer names the next poll."
+            "Launch a command that outlives the shell's 30 s, or read it back: run/wait/status/tail/"
+            "list. A job still running is a success; the answer names the next poll."
         ),
         "inputSchema": {
             "type": "object",
@@ -1886,9 +1970,9 @@ TOOLS: dict[str, dict[str, object]] = {
                     "description": "For mode=run: a script path and its arguments, e.g. \"Tools/preflight.ps1 -Summary\".",
                 },
                 "job": {"type": "string", "description": "A job id; the newest running job when omitted."},
-                "wait": {"type": "integer", "description": "Seconds mode=wait may hold the call open (default 45, max 240; a --call caps at 20)."},
+                "wait": {"type": "integer", "description": "Seconds a wait may hold the call open (default 45, max 240)."},
                 "lines": {"type": "integer", "description": "Tail lines for mode=tail (default 25)."},
-                "poll": {"type": "integer", "description": "The poll number copied from the previous `next:` line, so this call is spelled differently from the last."},
+                "poll": {"type": "integer", "description": "The poll number from the previous `next:` line, so this call differs from the last."},
             },
             "required": ["mode"],
             "additionalProperties": False,
@@ -1930,9 +2014,8 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_verify_summary": {
         "description": (
             "Judge a compaction summary against the gate ledger, the tree and HANDOFF.md: the five "
-            "probes answered KEPT or REDO, naming each missing path, gate or dropped bullet. With "
-            "no `summary`, the text is read out of the client's own task transcript, so the check "
-            "needs no clipboard copy."
+            "probes answered KEPT or REDO, naming each missing path, gate or dropped bullet. Without "
+            "`summary` it reads the client's transcript, so no clipboard is needed."
         ),
         "inputSchema": {
             "type": "object",
@@ -1943,7 +2026,7 @@ TOOLS: dict[str, dict[str, object]] = {
                 },
                 "task_dir": {
                     "type": "string",
-                    "description": "One client task directory to read the summary from, when the newest is not this session.",
+                    "description": "One task directory, when the newest is not this session.",
                 },
                 "patch": {
                     "type": "boolean",
@@ -1960,6 +2043,32 @@ TOOLS: dict[str, dict[str, object]] = {
             "text with `patch: true`"
         ),
         "handler": handle_verify_summary,
+    },
+    "repo_transcript_search": {
+        "description": (
+            "The conversation `/smol` replaced, searched instead of re-derived: a bounded regex over "
+            "the client's own task history, so a fact the summary dropped costs one search. "
+            "`no matches` and `no transcript` are answers, not errors."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "pattern": {"type": "string", "description": "The regex, or literal text with `fixed`."},
+                "limit": {"type": "integer", "description": "Hits printed (default 20, max 200)."},
+                "fixed": {"type": "boolean", "description": "Treat `pattern` as literal text."},
+                "ignore_case": {"type": "boolean", "description": "Match without regard to case."},
+                "list": {"type": "boolean", "description": "List the task dirs that hold a transcript."},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "annotations": annotations("Search the replaced transcript", read_only=True),
+        "recovery": (
+            "a pattern that will not compile is refused: add `fixed` for literal text; a transcript "
+            "belongs to one checkout, so when none names this one, `list: true` names the task dirs "
+            "and `python Tools/transcript_search.py <pattern> --task-dir <dir>` searches one anyway"
+        ),
+        "handler": handle_transcript_search,
     },
     "repo_gate_ledger": {
         "description": (
@@ -1980,8 +2089,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_diff_summary": {
         "description": (
-            "The working change as files, counts and the declarations each touched line sits inside - "
-            "instead of a whole `git diff` in the conversation."
+            "The working change as files, counts and the declarations each touched line sits inside, "
+            "not a whole `git diff` in the conversation."
         ),
         "inputSchema": {
             "type": "object",
@@ -2010,8 +2119,8 @@ TOOLS: dict[str, dict[str, object]] = {
                     "type": "string",
                     "enum": ["lessons", "retro", "workflow"],
                     "description": (
-                        "lessons: the ranked recurrence table; retro: gate failures plus compaction probes; "
-                        "workflow: the suite picker, probes, budget and gate flakiness over the recent window."
+                        "lessons: the ranked recurrence table; retro: gate failures plus compaction "
+                        "probes; workflow: the suite picker, probes, budget and gate flakiness."
                     ),
                 },
                 "limit": {
@@ -2050,11 +2159,11 @@ TOOLS: dict[str, dict[str, object]] = {
             "properties": {
                 "log": {
                     "type": "string",
-                    "description": "A capture log path under reports/ (e.g. reports/test-logs/x.log), or a bare filename in the three log dirs. Omit to list.",
+                    "description": "A log path under reports/ (reports/test-logs/x.log), or a bare name in the three log dirs; omit to list.",
                 },
                 "keep": {
                     "type": "string",
-                    "description": "A regex selecting the lines worth printing; defaults to the failure-shaped set digest.ps1 uses.",
+                    "description": "A regex selecting the lines to print; defaults to the failure-shaped set.",
                 },
                 "max": {"type": "integer", "description": "Matching lines printed before the rest is a count (default 40)."},
                 "tail": {"type": "integer", "description": "Trailing lines shown when nothing matched (default 12)."},
@@ -2068,8 +2177,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_ui_snapshot": {
         "description": (
-            "Render the canonical screens with the real renderer and name the PNGs, or pixel-diff two "
-            "captures (`label`, `compare_to`). The one proof a headless gate cannot give; starts the engine."
+            "Render the canonical screens and name the PNGs, or pixel-diff two captures (`label`, "
+            "`compare_to`). The one proof a headless gate cannot give; starts the engine."
         ),
         "inputSchema": {
             "type": "object",

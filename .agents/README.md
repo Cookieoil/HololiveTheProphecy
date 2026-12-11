@@ -38,9 +38,10 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | keep a note that outgrew its budget, without losing its lessons | `pwsh -File Tools/session_context.ps1 -TrimHandoff` (archives the older bullets first) |
 | start the next task from a clean note, with the old lessons archived | `pwsh -File Tools/session_context.ps1 -ResetSession` |
 | check a compaction summary against the tree before trusting it | `python Tools/verify_summary.py --latest-transcript` (no clipboard) or `--summary <file>` |
+| do both halves of the post-`/smol` ritual in one call: probe the summary, then the card | `repo_session` `mode: after_compact` (the `repo` MCP server) |
 | compress before the window fills, with the anchor written first | `repo_session` `mode: compress_prep` (`../.cline/workflows/compress.md`) |
 | decide how hard to look at a file *before* editing it | `repo_context` — its `zone:` line states the tier `Tools/review_diff.gd` only states afterwards |
-| recover a fact a compaction's summary dropped | `python Tools/transcript_search.py "<pattern>"` (`skills/handoff.md`) |
+| recover a fact a compaction's summary dropped | `repo_transcript_search` (the `repo` MCP server) or `python Tools/transcript_search.py "<pattern>"` (`skills/handoff.md`) |
 | apply a mechanical fix instead of reading it back | `pwsh -File Tools/quick_check.ps1 -AutoFix` |
 | ask which probe this checkout's summaries keep failing | `python Tools/verify_summary.py --stats` |
 | ask which MCP tools this checkout actually calls, and which only cost their schema | `python Tools/context_budget.py --tools` |

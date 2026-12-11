@@ -418,6 +418,14 @@ try:
     check("a search reads the client's session index when there is no JSON transcript",
           code == 0 and "c1/m1 assistant" in out and "2 match(es)" in out, out)
 
+    # `--list` answers "is there anything to search at all", so it must not report an empty machine
+    # over an index holding a whole conversation: "nothing is recoverable" beside two searchable
+    # messages sends a post-compaction turn away from the one command that would have found them.
+    code, out, _err = run_cli("--list", "--root", str(INDEXED_CHECKOUT))
+    check("--list names the session index instead of reporting nothing recoverable",
+          code == 0 and "the session index" in out and "2 message(s)" in out
+          and "nothing is recoverable" not in out, out)
+
     os.environ[transcript_search.ENV_SESSION_DB] = str(index_db("cli-other", [
         ("c9", "0", str(WORK / "someone-else"), "assistant", "another checkout's work",
          "2026-12-10T12:00:00Z"),
