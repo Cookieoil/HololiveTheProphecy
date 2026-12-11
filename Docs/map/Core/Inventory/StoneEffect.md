@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Inventory/StoneEffect.gd` — `class_name StoneEffect` extends `RefCounted`
 
-`421` lines · [back to the map](../../../CODEBASE_MAP.md)
+`428` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The vocabulary a completed item and a stone share, and the compiler that folds the two into one `CompiledItemEffect`. A completed item authors an `item_effect`…
 
@@ -70,25 +70,26 @@ Public API:
 - L171-184 `static compile(host: ItemDefinition, stones: Array[ItemDefinition]) -> CompiledItemEffect` — Folds a completed item and its socket row into one effect. The item's own mechanic goes in first; the primary slot then rewrites it, and every support slot adds…
 - L189-192 `static item_effect_of(host: ItemDefinition) -> Dictionary` — The compiled entry a completed item's own `item_effect` describes, or an empty dictionary for an item that has no mechanic of its own - which is every fragment.
 - L198-207 `static entry_from(host: ItemDefinition, block: Dictionary, entry_id: String) -> Dictionary` — One authored block turned into a compiled trigger entry. Shared by the item's own mechanic and by every operator that opens an entry of its own, so a block mean…
-- L213-223 `static effective_modifiers(host: ItemDefinition, stones: Array[ItemDefinition], bank: Dictionary = {}) -> Dictionary` — The numbers an item actually resolves with once its sockets are read: its own as the row grew them, plus every permanent number a capped proc has banked so far.…
-- L228-234 `static banked_modifiers(bank: Dictionary) -> Dictionary` — Every permanent number a socket row has banked, as a plain modifier map. Used by the panel so the stats it lists match the ones the battle resolves with.
-- L240-251 `static payload_from(host: ItemDefinition, block: Dictionary) -> Dictionary` — The payload an authored block names. A payload is either an action with an amount, or a permanent growth that names the number it grows and the ceiling it stops…
-- L256-262 `static subject_of(host: ItemDefinition, named: String) -> String` — The stat a growth block grows, resolved against the host. An item that declares no numbers has nothing to be about, so the answer falls back to the first key of…
-- L267-271 `static side_of(block: Dictionary, action: String) -> String` — Which side a payload lands on: what the block says, else the side the payload's own nature implies - a status is a thing you do to the enemy, a heal is a thing…
-- L276-281 `static same_payload(first: Dictionary, second: Dictionary) -> bool` — True when two payloads pay the same thing to the same side, which is what makes them add up rather than stack up as two clauses.
+- L213-216 `static effective_modifiers(host: ItemDefinition, stones: Array[ItemDefinition], bank: Dictionary = {}) -> Dictionary` — The numbers an item actually resolves with once its sockets are read: its own as the row grew them, plus every permanent number a capped proc has banked so far.…
+- L222-230 `static banked_into(passive: Dictionary, bank: Dictionary) -> Dictionary` — `passive` with every permanent number a capped proc has banked added on top. Split out so a caller that already holds a compiled row - `Core/Hooks/ItemModifier.…
+- L235-241 `static banked_modifiers(bank: Dictionary) -> Dictionary` — Every permanent number a socket row has banked, as a plain modifier map. Used by the panel so the stats it lists match the ones the battle resolves with.
+- L247-258 `static payload_from(host: ItemDefinition, block: Dictionary) -> Dictionary` — The payload an authored block names. A payload is either an action with an amount, or a permanent growth that names the number it grows and the ceiling it stops…
+- L263-269 `static subject_of(host: ItemDefinition, named: String) -> String` — The stat a growth block grows, resolved against the host. An item that declares no numbers has nothing to be about, so the answer falls back to the first key of…
+- L274-278 `static side_of(block: Dictionary, action: String) -> String` — Which side a payload lands on: what the block says, else the side the payload's own nature implies - a status is a thing you do to the enemy, a heal is a thing…
+- L283-288 `static same_payload(first: Dictionary, second: Dictionary) -> bool` — True when two payloads pay the same thing to the same side, which is what makes them add up rather than stack up as two clauses.
 
 Private:
-- L285-301 `_apply`
-- L306-316 `_growth`
-- L325-334 `_empower`
-- L340-352 `_twist`
-- L355-369 `_ride`
-- L374-384 `_attach`
-- L387-393 `_echo`
-- L396-407 `_scale_effect`
-- L410-419 `_raise_caps`
+- L292-308 `_apply`
+- L313-323 `_growth`
+- L332-341 `_empower`
+- L347-359 `_twist`
+- L362-376 `_ride`
+- L381-391 `_attach`
+- L394-400 `_echo`
+- L403-414 `_scale_effect`
+- L417-426 `_raise_caps`
 
 Uses: CompiledItemEffect, ItemDefinition, ModifierKeys
-Used by: Core/Hooks/ItemModifier.gd, Core/Inventory/CompiledItemEffect.gd, Core/Inventory/GridInventory.gd, Core/Inventory/StoneRunner.gd, Core/Inventory/StoneText.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemRulesTest.gd, GDTest/ItemSocketTest.gd, GDTest/StoneTextTest.gd, Scenes/HUD/InventoryInspector.gd, Tools/ItemRules.gd
+Used by: Core/Hooks/ItemModifier.gd, Core/Inventory/CompiledItemEffect.gd, Core/Inventory/GridInventory.gd, Core/Inventory/StoneRunner.gd, Core/Inventory/StoneText.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemRulesTest.gd, GDTest/ItemSocketTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/StoneTextTest.gd, Scenes/HUD/InventoryInspector.gd, Tools/ItemRules.gd
 Loads: —
 

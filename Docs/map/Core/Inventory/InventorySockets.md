@@ -20,6 +20,6 @@ Private:
 - L86-92 `_definition_of`
 
 Uses: GameState, ItemDefinition, PlacedItem
-Used by: Scenes/HUD/InventoryPopup.gd
+Used by: GDTest/RunSaveSerializerTest.gd, Scenes/HUD/InventoryPopup.gd
 Loads: —
 

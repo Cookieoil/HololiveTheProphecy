@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/BattleControllerPlaytestTest.gd` — `class_name BattleControllerPlaytestTest` extends `GdUnitTestSuite`
 
-`258` lines · [back to the map](../../CODEBASE_MAP.md)
+`285` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own pad route through the battle scene: mount the shipped scene, then play it with real controller events. Every step is an `InputEventJoypad…
 
@@ -30,19 +30,20 @@ Public API:
 - L106-120 `test_steam_input_locks_every_chip_and_says_so() -> void`
 - L123-144 `test_player_selects_a_card_cancels_it_and_runs_a_turn_from_the_pad() -> void`
 - L147-164 `test_the_ally_outline_goes_out_when_the_pad_cursor_returns_to_the_hand() -> void`
+- L167-190 `test_the_pad_cancel_steps_back_from_the_give_up_card() -> void`
 
 Private:
-- L167-188 `_open`
-- L193-200 `_open_controller_tab`
-- L203-207 `_dismiss_consent`
-- L212-218 `_open_options`
-- L221-223 `_frames`
-- L226-231 `_wait_for_player_action`
-- L234-240 `_wait_for_turn`
-- L243-246 `_tab_container`
-- L249-257 `_remove_tree`
+- L194-215 `_open`
+- L220-227 `_open_controller_tab`
+- L230-234 `_dismiss_consent`
+- L239-245 `_open_options`
+- L248-250 `_frames`
+- L253-258 `_wait_for_player_action`
+- L261-267 `_wait_for_turn`
+- L270-273 `_tab_container`
+- L276-284 `_remove_tree`
 
-Uses: AccessibilityProfile, BattleControllerInput, BattleScene, BattleSpeedProfile, Card, ControllerSettings, ControllerTabView, GameState, SettingsPopup, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, BattleControllerInput, BattleScene, BattleSpeedProfile, Card, ControllerSettings, ControllerTabView, GameState, PauseMenuOverlay, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

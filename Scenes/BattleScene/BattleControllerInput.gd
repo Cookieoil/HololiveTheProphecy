@@ -152,6 +152,11 @@ func _handle_menu_button(action_id: String) -> bool:
 	if action_id != ControllerSettings.ACTION_SETTINGS \
 			and action_id != ControllerSettings.ACTION_CANCEL:
 		return false
+	# Cancel steps back like Escape, so "Are you sure?" returns to the stack rather than closing it.
+	if action_id == ControllerSettings.ACTION_CANCEL \
+			and _scene.pause_menu != null and _scene.pause_menu.is_open():
+		_scene.pause_menu.back()
+		return true
 	_scene.toggle_settings()
 	return true
 

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/BattleControllerInput.gd` — `class_name BattleControllerInput` extends `RefCounted`
 
-`536` lines · [back to the map](../../../CODEBASE_MAP.md)
+`541` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns a gamepad press into a battle decision, and keeps the pad's own board cursor. The mirror image of Scenes/BattleScene/BattleHotkeyController.gd: every deci…
 
@@ -35,43 +35,43 @@ Public API:
 
 Private:
 - L143-146 `_menu_open`
-- L151-156 `_handle_menu_button`
-- L159-166 `_settings_button`
-- L169-181 `_handle_motion`
-- L184-202 `_dispatch`
-- L205-217 `_confirm`
-- L220-231 `_select_card`
-- L234-237 `_cancel`
-- L240-251 `_play_on_focused_ally`
-- L254-267 `_merge`
-- L270-284 `_ultimate`
-- L287-306 `_navigate`
-- L309-315 `_answer_prompt`
-- L321-329 `_answer_card_prompt`
-- L332-345 `_answer_target_prompt`
-- L348-352 `_nav_delta`
-- L355-361 `_step_hand`
-- L366-376 `_step_ally`
-- L381-385 `_highlight_hand`
-- L388-390 `_lit_card`
-- L393-400 `_lit_ally`
-- L403-409 `_clear_glow`
-- L412-420 `_unit_ui`
-- L423-429 `_show_ultimate_callout`
-- L432-435 `_hide_ultimate_callout`
-- L438-440 `_submit`
-- L443-454 `_input_available`
-- L457-462 `_prompt_active`
-- L465-467 `_text_field_focused`
-- L470-473 `_pick_candidates`
-- L476-480 `_hand`
-- L483-487 `_allies`
-- L490-494 `_hand_at`
-- L497-501 `_ally_at`
-- L504-508 `_clamp_hand`
-- L511-520 `_clamp_ally`
-- L523-526 `_wrap`
-- L529-534 `_state`
+- L151-161 `_handle_menu_button`
+- L164-171 `_settings_button`
+- L174-186 `_handle_motion`
+- L189-207 `_dispatch`
+- L210-222 `_confirm`
+- L225-236 `_select_card`
+- L239-242 `_cancel`
+- L245-256 `_play_on_focused_ally`
+- L259-272 `_merge`
+- L275-289 `_ultimate`
+- L292-311 `_navigate`
+- L314-320 `_answer_prompt`
+- L326-334 `_answer_card_prompt`
+- L337-350 `_answer_target_prompt`
+- L353-357 `_nav_delta`
+- L360-366 `_step_hand`
+- L371-381 `_step_ally`
+- L386-390 `_highlight_hand`
+- L393-395 `_lit_card`
+- L398-405 `_lit_ally`
+- L408-414 `_clear_glow`
+- L417-425 `_unit_ui`
+- L428-434 `_show_ultimate_callout`
+- L437-440 `_hide_ultimate_callout`
+- L443-445 `_submit`
+- L448-459 `_input_available`
+- L462-467 `_prompt_active`
+- L470-472 `_text_field_focused`
+- L475-478 `_pick_candidates`
+- L481-485 `_hand`
+- L488-492 `_allies`
+- L495-499 `_hand_at`
+- L502-506 `_ally_at`
+- L509-513 `_clamp_hand`
+- L516-525 `_clamp_ally`
+- L528-531 `_wrap`
+- L534-539 `_state`
 
 Uses: BattleScene, Card, ControllerSettings, GameState, RunSaveBinding, Unit, UnitUI
 Used by: GDTest/BattleControllerPlaytestTest.gd, Scenes/BattleScene/ControllerOptionBinding.gd

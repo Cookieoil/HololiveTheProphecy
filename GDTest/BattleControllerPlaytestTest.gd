@@ -164,6 +164,33 @@ func test_the_ally_outline_goes_out_when_the_pad_cursor_returns_to_the_hand() ->
 	assert_object(pad.selected_card()).is_same(picked)
 
 
+func test_the_pad_cancel_steps_back_from_the_give_up_card() -> void:
+	var scene: BattleScene = await _open(0)
+	var overlay: PauseMenuOverlay = scene.pause_menu.overlay
+	_driver.press_joy_button(JOY_BUTTON_START)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(overlay.is_open()).is_true()
+
+	assert_bool(UiInteractionDriver.report_ok(
+		_driver.click_control(overlay.give_up_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(overlay.is_confirm_shown()).is_true()
+
+	# B steps the warning back to the stack, the way Escape does: a pad-only player must not lose
+	# the run to a Cancel that was meant to back out of a question they had not answered.
+	_driver.press_joy_button(JOY_BUTTON_B)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(overlay.is_confirm_shown()).is_false()
+	assert_bool(overlay.is_open()).is_true()
+	assert_bool(scene.game_manager.game_running).is_true()
+
+	_driver.press_joy_button(JOY_BUTTON_B)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(overlay.is_open()).is_false()
+	assert_bool(scene.game_manager.game_running).is_true()
+
+
+
 func _open(steam_override: int) -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene
