@@ -483,6 +483,32 @@ check("...and naming the next call, so the summary check is not a remembered ste
       if shell else ("PowerShell" in completed.stdout),
       completed.stdout)
 
+# The order is a precondition, not a preference: the keep-list is only worth printing over a note
+# that already landed, because `/smol` replaces the transcript and the note is all the next turn
+# gets. The real script writes happily here, so the shell is stubbed to fail the snapshot - the case
+# is about what this handler does with a failure, and the stub records which commands ran at all.
+ran_through: list[list[str]] = []
+
+
+def stub_run(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> tuple[str, bool]:
+    ran_through.append(list(argv))
+    if argv[-1] == "-Snapshot":
+        return "snapshot: could not write HANDOFF.md", True
+    return "## The keep-list\n(printed over a failed anchor)", False
+
+
+if shell:
+    unstubbed_run = repo_mcp.run
+    repo_mcp.run = stub_run
+    try:
+        text, failed = repo_mcp.compress_prep(prep_root)
+    finally:
+        repo_mcp.run = unstubbed_run
+    check("a snapshot that fails ends compress_prep instead of printing the keep-list",
+          failed and "## The keep-list" not in text and "/smol" not in text, text)
+    check("...because the keep-list command never runs at all, so no prompt is printed to paste",
+          len(ran_through) == 1, str(ran_through))
+
 # A summary that passed is a session that resumes, and the card that resumes it is one call away - so
 # the success path names it instead of leaving the turn to re-read the workflow prose. The REDO
 # direction is pinned by the check above; this pins the constant that carries the name.
@@ -505,6 +531,32 @@ check("repo_verify_summary runs the probes against the text the call carried",
       completed.stdout)
 check("...and a REDO is an error result, so a caller cannot read a lost summary as kept",
       completed.returncode == 1, str(completed.returncode))
+check("...a REDO names the re-check, not the post-/smol card, because there is nothing to resume yet",
+      repo_mcp.REANCHOR_HINT not in completed.stdout, completed.stdout)
+
+# The success path is the half that had no end-to-end case: the constant above is pinned, but a
+# handler that stopped appending it would keep the suite green while a KEPT summary stopped naming
+# the card that resumes the session. A clean scratch repository is the fixture, because the artifact
+# probe answers "nothing to keep" there and the other four need no gate failure to pass.
+kept_root = WORK / "verify-kept"
+(kept_root / "reports").mkdir(parents=True, exist_ok=True)
+(kept_root / "reports" / "last_gate_summary.txt").write_text(
+    "# fixture\nPASS\tCompile all scripts\t\nPASS\tUnit tests (gdUnit4)\t\n", encoding="utf-8"
+)
+for arguments in (
+    ["init", "-q"],
+    ["add", "-A"],
+    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
+):
+    subprocess.run(["git", "-C", str(kept_root), *arguments], capture_output=True, check=False)
+kept_summary = json.dumps({"summary": (
+    "## Session intent\n- keep the sweep green while the rename lands\n\n"
+    "## Next step\n- Tools/preflight.ps1: re-run the full sweep before the commit\n"
+)})
+completed = execute(["--root", str(kept_root), "--call", "repo_verify_summary", kept_summary])
+check("a KEPT summary is a success result and ends with the post-/smol card as the next call",
+      completed.returncode == 0 and "KEPT" in completed.stdout
+      and repo_mcp.REANCHOR_HINT in completed.stdout, completed.stdout)
 
 # A SKIP is a tool this machine lacks, not a red gate: it is reported under its own heading, so
 # a reader who sees `failing lines:` learns to trust it.

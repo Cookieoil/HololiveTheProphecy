@@ -233,8 +233,9 @@ def read_zone(path: str, used_by: int) -> tuple[str, str]:
 
     The second-pass review states the same tier from the same map, but that is after the diff is
     written - and a reader deciding whether to open a file is exactly who pays for not knowing it is
-    trunk. The measured fan-in wins over the folder rule, because that is the codebase's own
-    dependency graph rather than a guess about where the risk lives.
+    trunk. The rules run in the order the review runs them: a single-instance seam, then a trunk
+    folder, then the fan-in the map measures. The last one is the check a folder guess cannot make -
+    a leaf-looking scene with thirteen dependents is trunk by the codebase's own dependency graph.
     """
     if path in TRUNK_FILES:
         return TIER_TRUNK, "a single-instance seam wherever it sits - read it line by line"
@@ -244,6 +245,23 @@ def read_zone(path: str, used_by: int) -> tuple[str, str]:
     if used_by >= TRUNK_FAN_IN:
         return TIER_TRUNK, f"fan-in {used_by} in the map - read it line by line"
     return TIER_LEAF, f"fan-in {used_by} - skim once the gates are green and its suites pass"
+
+
+def strictest_zone(root: pathlib.Path, primary: str, others: list[str]) -> tuple[str, str]:
+    """`(tier, why)` for a name declared more than once: trunk if *any* declaration is trunk.
+
+    The suites already escalate over every declaration, because the blast radius is the number this
+    block exists to get right; the tier has to escalate with them, or a symbol whose second
+    declaration sits in `Core/` would read as safe to skim.
+    """
+    tier, why = read_zone(primary, map_fan_in(read_page(root, primary)))
+    if tier == TIER_TRUNK:
+        return tier, why
+    for path in others:
+        other_tier, other_why = read_zone(path, map_fan_in(read_page(root, path)))
+        if other_tier == TIER_TRUNK:
+            return other_tier, f"also declared in {path} - {other_why}"
+    return tier, why
 
 
 def pack_symbol(root: pathlib.Path, name: str, limit: int) -> dict[str, object]:
@@ -257,9 +275,10 @@ def pack_symbol(root: pathlib.Path, name: str, limit: int) -> dict[str, object]:
     callers, caller_files = find_refs.collect(root, name)
     # A name declared more than once (a shared `_init`, a method every subclass overrides) has its
     # suites taken over every declaration: scoping them to the first one would under-report the
-    # blast radius, which is the single number this block exists to get right.
+    # blast radius, which is the single number this block exists to get right. The tier escalates with
+    # them (`strictest_zone`), for the same reason.
     declaring = sorted({entry["path"] for entry in rows})
-    tier, why = read_zone(row["path"], map_fan_in(page))
+    tier, why = strictest_zone(root, row["path"], [path for path in declaring if path != row["path"]])
     return {
         "query": name,
         "kind": row["kind"],

@@ -879,13 +879,22 @@ def compress_prep(root: pathlib.Path) -> tuple[str, bool]:
     first two are one question ("compress now"), so two calls spend a schema and a round trip on
     nothing a reader decides between. The snapshot runs first, because the derived block landing in
     `HANDOFF.md` before the prompt exists is what makes an auto-compaction arriving mid-turn find a
-    note describing the tree it interrupted.
+    note describing the tree it interrupted - and that is why a failed snapshot ends the call: a
+    keep-list printed over an anchor that never landed is a prompt to compact with nothing on disk
+    describing what it interrupted, so the failure is the whole answer and `/smol` is not named.
     """
     shell = shell_tool()
     if not shell:
         return "compress_prep needs PowerShell (pwsh or powershell) on PATH", True
     snapshot_command, prompt_command = compress_prep_commands(shell)
     snapshot, snapshot_failed = run(snapshot_command, root)
+    if snapshot_failed:
+        return (
+            "## The anchor did not land, so the keep-list is withheld\n"
+            f"{snapshot}\n\n"
+            "next: fix the snapshot above, then re-run compress_prep - a compaction is not safe while "
+            "the note describes nothing"
+        ), True
     prompt, prompt_failed = run(prompt_command, root)
     blocks = [
         "## The anchor, written before the summary replaces the transcript",
@@ -1706,7 +1715,8 @@ TOOLS: dict[str, dict[str, object]] = {
         "annotations": annotations("Verify a compaction summary", read_only=False, idempotent=False),
         "recovery": (
             "a REDO means the summary lost evidence: re-run /smol with the keep-list from "
-            "`repo_session` mode=smol_prompt, then check the new text with `patch: true`"
+            "`repo_session` mode=compress_prep (the anchor is rewritten first), then check the new "
+            "text with `patch: true`"
         ),
         "handler": handle_verify_summary,
     },

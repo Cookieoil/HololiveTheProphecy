@@ -286,6 +286,34 @@ check("...for a path block too", any(line.startswith("  zone:") for line in cont
 check("the CLI prints the zone for a symbol and a path",
       "zone:" in run_cli(tree, "get_effective_value")[1] and "zone:" in run_cli(tree, "Core/Card.gd")[1], "")
 
+# The tier runs in the order `Tools/DiffReviewParser.gd` runs it, which the docstring states: a
+# trunk folder names the reason even when the map has measured a wide fan-in too, so the printed
+# `zone:` line says the same thing the second-pass review will say about the same file.
+check("a trunk-folder file keeps its folder reason, whichever fan-in the map measured",
+      "Core/" in context_pack.read_zone("Core/Card.gd", 53)[1],
+      context_pack.read_zone("Core/Card.gd", 53)[1])
+
+# A name declared in more than one file is the case a single-declaration tier gets wrong: the index
+# lists the alphabetically first declaration, which here is the leaf, and the trunk one would only be
+# discovered by reading `also:`. The suites already escalate over every declaration; the tier has to
+# agree with them or the block says "skim" about a `Core/` declaration.
+mixed = repo("mixed-zone", {
+    "Core/Alpha.gd": "extends RefCounted\n\nfunc shared() -> void:\n\tpass\n",
+    "Scenes/Cards/Leaf.gd": "extends RefCounted\n\nfunc shared() -> void:\n\tpass\n",
+    "Docs/symbols.tsv": (
+        "#name\tkind\tlocation\tdetail\n"
+        "shared\tfunc\tScenes/Cards/Leaf.gd:3-4\t() -> void\n"
+        "shared\tfunc\tCore/Alpha.gd:3-4\t() -> void\n"
+    ),
+})
+escalated = context_pack.pack_symbol(mixed, "shared", 12)
+check("a symbol whose second declaration is trunk reads as trunk, not as the leaf the index lists first",
+      escalated["zone"] == context_pack.TIER_TRUNK, str(escalated.get("zone")))
+check("...naming the declaration that decided it, so the reader knows which file to read",
+      "Core/Alpha.gd" in str(escalated.get("zone_why")), str(escalated.get("zone_why")))
+check("...and still reporting the page its range belongs to, so `zone` does not move the answer",
+      escalated["path"] == "Scenes/Cards/Leaf.gd", str(escalated.get("path")))
+
 # The rules are owned by Tools/DiffReviewParser.gd and mirrored here, which is a duplicate that is
 # only safe while it is checked: a tier that means one thing before the edit and another in the
 # review is worse than no tier at all.

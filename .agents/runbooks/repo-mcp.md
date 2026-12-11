@@ -131,7 +131,9 @@ Three things exist for the caller being a model rather than a human at a termina
 - **`repo_session` `mode: "compress_prep"`**, the snapshot and the `-SmolPrompt` keep-list in one
   call. They are one question - "compress now" - so two calls spend a round trip on nothing a reader
   decides between; the snapshot runs first and unquiet, because the anchor landing in `HANDOFF.md`
-  before the prompt is printed is the safety property, not an ordering convenience.
+  before the prompt is printed is the safety property, not an ordering convenience. A snapshot that
+  fails ends the call and withholds the keep-list: a prompt to compact over a note that never landed
+  spends the one thing `/smol` cannot give back.
 - **`reports/session_reads.txt`**, one line per declaration `repo_context` or `repo_read_symbol` has
   opened, newest last and capped. It is the half of Factory's artifact trail a compaction drops - the
   files that were *read* rather than changed - and `Tools/session_context.ps1` inlines it into
