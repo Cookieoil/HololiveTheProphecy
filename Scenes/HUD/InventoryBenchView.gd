@@ -215,7 +215,7 @@ func _card_text(definition: ItemDefinition) -> Control:
 	)
 	item_name.name = "Name"
 	text.add_child(item_name)
-	var stats: Control = InventoryItemVisuals.stat_icon_row(definition.modifiers)
+	var stats: Control = InventoryItemVisuals.stat_row(definition.modifiers)
 	stats.name = "Stats"
 	text.add_child(stats)
 	return text

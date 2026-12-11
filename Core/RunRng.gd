@@ -23,9 +23,11 @@ const STREAM_ENEMY_INTENT: String = "enemy_intent"
 const STREAM_ENEMY_TARGET: String = "enemy_target"
 ## Tester tools, so spawning a debug card never moves a gameplay roll.
 const STREAM_DEBUG: String = "debug"
+## A socketed stone's on-hit proc roll, so a stone firing never moves the die an enemy rolls.
+const STREAM_ITEM_PROC: String = "item_proc"
 ## Every stream the game defines, so the audit in GDTest/RunRngTest.gd can walk them.
 const ALL_STREAMS: Array[String] = [
-	STREAM_DECK, STREAM_ENEMY_INTENT, STREAM_ENEMY_TARGET, STREAM_DEBUG,
+	STREAM_DECK, STREAM_ENEMY_INTENT, STREAM_ENEMY_TARGET, STREAM_DEBUG, STREAM_ITEM_PROC,
 ]
 ## FNV-1a, 32-bit: the same constants Core/FeatureFlags.gd buckets with, and for the same
 ## reason. The engine's String hash is not promised stable across versions, and a stream
