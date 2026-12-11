@@ -28,6 +28,8 @@ buses/default_bus_layout="res://Data/Audio/default_bus_layout.tres"
 [autoload]
 
 EventBus="*uid://ddut3jex7xgkl"
+ControllerIcons="*res://addons/controller_icons/ControllerIcons.gd"
+DialogueManager="*res://addons/dialogue_manager/dialogue_manager.gd"
 
 [debug]
 
@@ -53,7 +55,7 @@ window/stretch/mode="canvas_items"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/gdUnit4/plugin.cfg", "res://addons/godotsize/plugin.cfg", "res://addons/kanban_tasks/plugin.cfg", "res://addons/xlsx_importPlugin/plugin.cfg")
+enabled=PackedStringArray("res://addons/controller_icons/plugin.cfg", "res://addons/dialogue_manager/plugin.cfg", "res://addons/gdUnit4/plugin.cfg", "res://addons/godotsize/plugin.cfg", "res://addons/kanban_tasks/plugin.cfg", "res://addons/xlsx_importPlugin/plugin.cfg")
 
 [file_customization]
 
