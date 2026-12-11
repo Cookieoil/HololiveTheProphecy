@@ -1158,6 +1158,44 @@ check("a --call runs inside the shell's 30 s, so its wait is capped at the launc
 check("...and a bare --call wait is that cap, not the MCP default", wait_budget("cli", {}) == 20)
 
 
+def poll_suffix(transport: str, seconds: int) -> str:
+    """The note a poll appends when its transport's cap, not the job, ended it."""
+    import repo_mcp
+
+    return repo_mcp.bg_poll_suffix(transport, seconds)
+
+
+# The suffix is a *reason*, so it is only true when the cap is what shortened the wait: a poll that
+# came back after the two seconds it asked for named the 20 s ceiling anyway, which reads as the tool
+# having failed to wait rather than as the job still running.
+check("a --call wait shorter than the cap is reported without claiming a cap",
+      poll_suffix("cli", 2) == "")
+check("...one that reached the cap says so, because that is why it came back early",
+      "capped at 20s" in poll_suffix("cli", 20))
+check("...and an MCP wait names no shell cap it does not live under", poll_suffix("mcp", 200) == "")
+
+
+def next_hint(transport: str, arguments: dict[str, object]) -> str:
+    """The poll a running answer tells the caller to make next."""
+    import repo_mcp
+
+    return repo_mcp.bg_next_hint(transport, arguments)
+
+
+# The recovery is a *command*, not a sentiment: it carries the job, the budget the caller just proved it
+# can hold and a counter, so following it cannot reproduce the call that printed it. A hint that repeated
+# the call was the second shape of the stall: five identical waits in a row is what the guard reads.
+hint = next_hint("mcp", {"job": "bg-x"})
+check("a running answer names the next poll as a call the caller can make",
+      '"mode":"wait"' in hint and '"job":"bg-x"' in hint and '"wait":45' in hint, hint)
+check("...carrying a counter, so the next call is spelled differently from this one",
+      '"poll":2' in hint, hint)
+check("...counted from the poll the caller admitted to", '"poll":6' in next_hint("mcp", {"job": "bg-x", "poll": 5}),
+      next_hint("mcp", {"job": "bg-x", "poll": 5}))
+check("...inside the transport's own cap, so the hint is a call that survives its carrier",
+      '"wait":20' in next_hint("cli", {"wait": 240}), next_hint("cli", {"wait": 240}))
+
+
 started = bg_call({"mode": "run", "command": "Tools/stub.ps1"})
 first_job = launched_job(started.stdout)
 check("repo_bg_run launches the command that outlives the shell budget",
@@ -1172,10 +1210,12 @@ check("a job longer than one poll still hands back its id immediately", bool(slo
 running = bg_call({"mode": "wait", "job": slow_job, "wait": 2})
 check("...a job still running is a successful read, not an error result",
       running.returncode == 0 and "RUNNING" in running.stdout, running.stdout)
-check("...saying it is still running instead of claiming a verdict",
-      "still running" in running.stdout and "next:" not in running.stdout, running.stdout)
-check("...and a --call poll names the 20 s cap that makes it a shell-safe call",
-      "capped at 20s" in running.stdout, running.stdout)
+check("...saying it is still running, and naming the numbered call that reads it again",
+      "still running" in running.stdout and '"poll":2' in running.stdout, running.stdout)
+check("...and a wait that came back after the 2 s it asked for claims no cap it never hit",
+      "polled about 2s" in running.stdout and "capped at" not in running.stdout, running.stdout)
+check("...with a slice the launcher accepts without clamping, so no poll pays a warning",
+      "leaves no room in a 30 s caller budget" not in running.stdout, running.stdout)
 landed = bg_call({"mode": "wait", "job": slow_job, "wait": 30})
 check("...and the same wait reads PASS once the job finishes", landed.returncode == 0
       and "PASS exit=0" in landed.stdout, landed.stdout)

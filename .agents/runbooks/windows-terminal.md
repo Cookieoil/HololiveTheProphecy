@@ -135,8 +135,8 @@ detached from that budget, streams it into `reports/bg/`, and lets a later, shor
 verdict:
 
 ```powershell
-pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1 -Summary'  # returns in <1 s, prints the job id
-pwsh -File Tools/bg_run.ps1 -Wait 20 -Poll                       # bounded poll; a live job exits 0
+pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1 -Summary'  # returns in <1 s, prints its numbered poll
+pwsh -File Tools/bg_run.ps1 -Job <id> -Wait 20 -Poll -PollSeq 1  # the line it printed; a live job exits 0
 pwsh -File Tools/bg_run.ps1 -Status -Poll                        # is it still running?
 pwsh -File Tools/bg_run.ps1 -Tail 25                             # the tail of the log
 ```
@@ -161,16 +161,26 @@ same job over MCP, with two differences that matter: a running job is a normal r
 **A poll repeated five times in a row is what stopped the turn, not the exit code.** Polling a 282 s
 sweep through `python Tools/repo_mcp.py --call repo_bg_run '{"mode":"wait"}'` in a *shell* call was
 the second shape of the same mistake: `--call` is a debug harness that runs inside the 30 s budget, so
-its `wait` is capped at the launcher's 20 s (and it says so in the answer), and six identical
-`{"mode":"wait"}` calls in a row is what a stall guard reads as a loop. Two habits replace it: over
-MCP, raise the server's own timeout (`"timeout": 300` in `cline_mcp_settings.json`) and ask for
-`{"mode":"wait","wait":200}` — one or two calls finish a sweep — and between polls do the work the
-sweep is not doing (review the diff, read the plan), so no two consecutive calls are identical.
+its `wait` is capped at the launcher's 20 s (and the answer names that cap whenever the cap is what
+ended the wait), and six identical `{"mode":"wait"}` calls in a row is what a stall guard reads as a
+loop. Over MCP, raise the server's own timeout (`"timeout": 300` in `cline_mcp_settings.json`), ask for
+`{"mode":"wait","wait":200}` and between polls do the work the sweep is not doing (review the diff,
+read the plan).
 
-Five habits keep the poll loop from becoming the thing that stalls a turn:
+**Every poll line is numbered, so following it is never the call that printed it.** A 292 s sweep left
+nothing else to do between polls, and `pwsh -File Tools/bg_run.ps1 -Wait 20 -Poll` typed a fifth time in
+a row ended the turn on a sweep that was green throughout. Both launchers now answer a running job with
+a `next:` line that *is* the next call - `-PollSeq 2` where the last poll said `1`, plus the `-Job` it
+read, so a poll of "the newest running job" cannot pick the wrong one - and `repo_bg_run` does the same
+with `"poll": n` (see `.agents/runbooks/repo-mcp.md`). Type the line it hands back instead of a poll of
+your own, and the guard has nothing repeated to act on however long the sweep runs.
+
+Six habits keep the poll loop from becoming the thing that stalls a turn:
 
 - **Always add `-Poll` to a poll an agent types.** Without it, a job that has not finished is exit `3`,
   which the harness reports as `Command exited with code 1` and counts against the turn.
+- **Type the `next:` line back, never a poll of your own.** It carries the job it read and the next
+  `-PollSeq`, which is what keeps a fifth consecutive poll from being the same call as the first four.
 - **Never `--call` a poll from a shell.** `Tools/repo_mcp.py --call` is for debugging one schema by
   hand; it inherits the shell's 30 s, and a poll that long is a call that dies with no output.
 - **A `-Wait` above 20 s is clamped to 20 s and says so.** The cap exists because start-up plus the
