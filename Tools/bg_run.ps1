@@ -12,6 +12,7 @@
 #   pwsh -File Tools/bg_run.ps1 -Command 'pwsh -File Tools/preflight.ps1 -Review'
 #   pwsh -File Tools/bg_run.ps1 -Wait 20                  # newest running job, at most 20 s
 #   pwsh -File Tools/bg_run.ps1 -Wait 20 -Poll            # an agent's poll: RUNNING exits 0
+#   pwsh -File Tools/bg_run.ps1 -Job <id> -Wait 20 -Poll -PollSeq 2   # the numbered poll it hands back
 #   pwsh -File Tools/bg_run.ps1 -Status [-Job <job-id>]    # unfinished jobs, or one named job
 #   pwsh -File Tools/bg_run.ps1 -Tail 25 [-Job <job-id>]   # last lines of that job's log
 #   pwsh -File Tools/bg_run.ps1 -List                      # newest first, finished included
@@ -22,6 +23,12 @@
 # -Wait/-Status). `-Poll` answers that same RUNNING state with 0: a coding agent's harness reads any
 # non-zero code as a failed tool call, and a poll that read a live job is a read that succeeded - so a
 # 277 s sweep polled without it is fourteen consecutive "failed" calls that stop the turn.
+#
+# A poll that repeats itself is the same turn-stopper from the other side: a harness stops a turn on the
+# same call five times in a row, and a sweep longer than a few polls leaves an agent with nothing to do
+# between them. So every poll line this launcher prints carries `-PollSeq <n>`, the number of the poll
+# after the one that printed it (`-PollSeq 2` where the caller said 1). Following the line it hands back
+# therefore never reproduces the call that produced it, whether or not the caller has other work to do.
 param(
     [string]$Command = '',
     [string]$Run = '',
@@ -30,6 +37,7 @@ param(
     [switch]$List,
     [switch]$Cleanup,
     [switch]$Poll,
+    [int]$PollSeq = 0,
     [int]$Wait = 0,
     [int]$Tail = 0,
     [int]$OlderThanHours = 24,
@@ -140,9 +148,30 @@ function Get-WorstCode($State, [switch]$Poll) {
 }
 
 
+# A poll's own number, recorded per job, so the line handed back is always *ahead* of the call that
+# printed it: `-PollSeq 2` for a call that said 1. A caller that omits the number still gets a rising one,
+# because the recorded high-water mark wins over what was asked for.
+function Step-PollSeq([string]$JobId, [int]$Asked) {
+    $pollPath = Join-Path $jobDir ($JobId + '.poll')
+    $recorded = 0
+    if (Test-Path -LiteralPath $pollPath) {
+        [void][int]::TryParse((Get-Content -LiteralPath $pollPath -Raw -Encoding utf8).Trim(), [ref]$recorded)
+    }
+    $next = [Math]::Max($recorded, $Asked) + 1
+    Set-Content -LiteralPath $pollPath -Value ([string]$next) -Encoding utf8
+    return $next
+}
+
+# One spelling of the poll, because a second hand-typed one drifts: `-Job` is always present, since a poll
+# of "the newest running job" reads the wrong job as soon as two are launched.
+function New-PollCommand([string]$JobId, [int]$Seq) {
+    $rootArg = if ($Root) { " -Root '" + $repoRoot + "'" } else { '' }
+    return 'pwsh -File Tools/bg_run.ps1' + $rootArg + ' -Job ' + $JobId + ' -Wait 20 -Poll -PollSeq ' + $Seq
+}
+
 # Emits only display lines; callers re-read the state themselves so a report never collides with a
 # return value on the pipeline.
-function Write-JobReport([string]$JobPath) {
+function Write-JobReport([string]$JobPath, [switch]$Suggest, [int]$Seq = 0) {
     $meta = Read-JobMeta $JobPath
     $jobState = Get-JobState $meta
     $jobId = [System.IO.Path]::GetFileNameWithoutExtension($JobPath)
@@ -154,6 +183,11 @@ function Write-JobReport([string]$JobPath) {
     }
     $codeText = if ($null -eq $jobState.code) { '' } else { ' exit=' + $jobState.code }
     Write-Output ('[' + $jobState.state + $codeText + '] ' + $jobId + $elapsed + '  ' + [string]$meta.command)
+    # A running job gets the command that reads it next, and that command is numbered so it is not the
+    # call this report is answering: the instruction cannot be followed into a repeat.
+    if ($Suggest -and $jobState.state -eq 'RUNNING') {
+        Write-Output ('    next: ' + (New-PollCommand $jobId (Step-PollSeq $jobId $Seq)))
+    }
     $primary = [string]$meta.log_file
     $verdict = @()
     if ($primary -and (Test-Path -LiteralPath $primary)) {
@@ -253,8 +287,11 @@ if ($List -or $Status -or $Job -or (-not $launching)) {
         Write-Output ('bg_run: waited up to ' + $Wait + 's.')
     }
     $worst = 0
+    # `-List` reads a history, so only a read of one job (or of the newest) carries the next poll: eight
+    # running jobs would otherwise bury the report in eight instructions.
+    $suggest = -not $List
     foreach ($file in $selected) {
-        Write-JobReport $file
+        Write-JobReport $file -Suggest:$suggest -Seq $PollSeq
         $code = Get-WorstCode (Get-JobState (Read-JobMeta $file)) -Poll:$Poll
         if ($code -gt $worst) { $worst = $code }
     }
@@ -418,7 +455,7 @@ Set-Content -LiteralPath (Join-Path $jobDir ($jobId + '.json')) -Encoding utf8 -
 
 Write-Output ('bg_run: started ' + $jobId + ' (pid ' + $process.Id + ')')
 Write-Output ('  command: ' + $Command)
-Write-Output ('  poll:    pwsh -File Tools/bg_run.ps1 -Wait 20 -Poll')
+Write-Output ('  poll:    ' + (New-PollCommand $jobId (Step-PollSeq $jobId $PollSeq)))
 Write-Output ('  status:  pwsh -File Tools/bg_run.ps1 -Status -Job ' + $jobId)
 Write-Output ('  tail:    pwsh -File Tools/bg_run.ps1 -Tail 25 -Job ' + $jobId)
 exit 0

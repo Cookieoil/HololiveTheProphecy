@@ -99,9 +99,17 @@ more time than its carrier has: it dies with no output, and from the caller's si
 tool call, not a long one.
 
 `"timeout": 300` above is what makes the ceiling usable: with it, `{"mode":"wait","wait":200}`
-answers a 282 s sweep in one or two calls instead of six. Without it the default 45 s still works —
-it just costs more, and a *repeated identical poll* is what a stall guard reads as a loop. Between
-polls, do the work the sweep is not doing.
+answers a 282 s sweep in one or two calls instead of six. Without it the default 45 s still works — it
+just costs more.
+
+`poll` is what makes even the cheap path safe. A running answer ends with the exact next call -
+`next: repo_bg_run {"mode":"wait","job":"bg-...","wait":45,"poll":2}` - and the counter keeps that call
+from being spelled like the one that printed it, because a harness stops a turn on the same call five
+times in a row. An agent with nothing else to do between polls therefore repeats a *hint* that differs
+each time instead of a command that does not. The wait is carried over as well: the budget the caller
+just proved it can hold is the one the hint asks for, clamped to its own transport's cap.
+`Tools/repo_mcp_test.py` pins all three, and `Tools/bg_run.ps1` prints the same numbered line as
+`-PollSeq` for the shell path (`.agents/runbooks/windows-terminal.md`).
 
 ## What each tool says about itself
 

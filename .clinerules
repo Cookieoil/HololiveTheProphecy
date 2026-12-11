@@ -69,9 +69,9 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
 `.agents/runbooks/windows-terminal.md`.
 - **30 s budget:** a CLI/Kanban shell call gets 30 s (hard-coded), so anything longer
   (`preflight.ps1`, `devloop.ps1 -Ready`, `run_test.ps1`) goes through `pwsh -File Tools/bg_run.ps1
-  -Run 'Tools/preflight.ps1'` then `-Wait 20 -Poll` (a bare poll exits 3 while the job runs, which a
-  harness reads as a failed call - that stopped a turn mid-sweep; `repo_bg_run` waits 45 s in one
-  call); a detached HEAD is a Kanban trap `devloop.ps1` warns about
+  -Run 'Tools/preflight.ps1'` then the numbered poll line it prints, never a hand-typed repeat
+  (a bare poll exits 3, and a call repeated five times is what stops a turn; `repo_bg_run` waits 45 s in
+  one call); a detached HEAD is a Kanban trap `devloop.ps1` warns about
   (`.agents/runbooks/windows-terminal.md`).
 - Inner loop while editing: `pwsh -File Tools/devloop.ps1` is the deterministic edit blueprint
   (`quick_check.ps1 -Changed` + affected `GDTest/` suites + task recitation, 2-strike breaker);

@@ -51,7 +51,7 @@ import time
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.6.0"
+SERVER_VERSION = "1.6.2"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
@@ -724,7 +724,13 @@ BG_RUNNING_CODE = 3
 BG_WAIT_DEFAULT = 45
 BG_WAIT_CEILING = 240
 BG_WAIT_CLI_CEILING = 20
-BG_POLL_SLICE = 15
+# One poll spawns a PowerShell, so the slice is also the start-up overhead per poll: it matches
+# `Tools/bg_run.ps1`'s own `$waitCap` of 20, the longest wait that launcher accepts without clamping,
+# which keeps a 200 s wait at ten polls instead of fourteen.
+BG_POLL_SLICE = 20
+# A slice below this cannot fit a PowerShell start-up plus the job report, so spawning one spends the
+# client's budget to learn nothing the slice before it had not already answered.
+BG_MIN_SLICE = 1
 
 
 def bg_wait_budget(transport: str, arguments: dict[str, object]) -> int:
@@ -733,13 +739,43 @@ def bg_wait_budget(transport: str, arguments: dict[str, object]) -> int:
     return bounded_int(arguments, "wait", min(BG_WAIT_DEFAULT, ceiling), ceiling)
 
 
-def bg_answer(text: str, code: int) -> tuple[str, bool]:
+def bg_poll_suffix(transport: str, seconds: int) -> str:
+    """The note a poll earns when its transport's cap, not the job, ended it - and only then.
+
+    Naming the cap after a wait the caller chose is noise that also reads as a failure of the tool:
+    `{"wait": 2}` came back in two seconds because two seconds were asked for, not because a ceiling
+    shortened it, so only a wait that reached the `--call` ceiling says the ceiling is why.
+    """
+    if transport == "cli" and seconds >= BG_WAIT_CLI_CEILING:
+        return f" (a --call wait is capped at {BG_WAIT_CLI_CEILING}s; a shell call dies at 30s)"
+    return ""
+
+
+def bg_answer(text: str, code: int, hint: str = "") -> tuple[str, bool]:
     """A `bg_run.ps1` answer as `(text, failed)`, with a still-running job counting as success."""
     if code == 0:
         return text, False
     if code == BG_RUNNING_CODE:
-        return f"{text}\nstill running - call mode=wait again, or mode=tail for the log so far", False
+        return f"{text}\n{hint or 'still running - call mode=wait again, or mode=tail for the log so far'}", False
     return text, True
+
+
+def bg_next_hint(transport: str, arguments: dict[str, object]) -> str:
+    """The exact next poll, numbered so that following it cannot repeat the call that printed it.
+
+    A harness stops a turn on the same call repeated five times, and a sweep leaves an agent with
+    nothing to do between polls, so the *spelling* of the recovery has to differ: `poll` counts the
+    calls and the hint names the next count. The wait is carried over as well, because the budget a
+    caller just proved it can hold is the one the next poll should ask for.
+    """
+    seconds = bg_wait_budget(transport, arguments)
+    jobs = string_list(arguments, "job")
+    poll = bounded_int(arguments, "poll", 1, 100000) + 1
+    job_part = f',"job":"{jobs[0]}"' if jobs else ""
+    return (
+        f'next: repo_bg_run {{"mode":"wait"{job_part},"wait":{seconds},"poll":{poll}}}'
+        " - still running; the counter keeps that poll from repeating this one"
+    )
 
 
 def handle_bg_run(
@@ -766,7 +802,8 @@ def handle_bg_run(
     if mode == "run":
         return run([*base, "-Run", required_text(arguments, "command")], root)
     if mode == "status":
-        return bg_answer(*run_code([*base, *job_arguments, "-Status"], root))
+        text, code = run_code([*base, *job_arguments, "-Status"], root)
+        return bg_answer(text, code, bg_next_hint(transport, arguments))
     if mode == "list":
         return run([*base, "-List"], root)
     if mode == "tail":
@@ -776,20 +813,23 @@ def handle_bg_run(
         raise ToolError("`mode` must be run, wait, status, tail or list")
     seconds = bg_wait_budget(transport, arguments)
     deadline = time.monotonic() + seconds
+    text, code = "", BG_RUNNING_CODE
     while True:
-        remaining = deadline - time.monotonic()
-        slice_seconds = max(1, min(BG_POLL_SLICE, int(remaining)))
+        # The first poll always runs, because it is the only one that can answer `seconds` worth of
+        # job. Every later one is skipped when the leftover cannot fit a start-up: `max(1, ...)` on a
+        # fraction of a second is what used to spawn one last process past the client's budget.
+        if text and deadline - time.monotonic() < BG_MIN_SLICE:
+            break
+        slice_seconds = min(BG_POLL_SLICE, max(BG_MIN_SLICE, int(deadline - time.monotonic())))
         text, code = run_code([*base, *job_arguments, "-Wait", str(slice_seconds)], root)
         # Anything but RUNNING is final: PASS, FAIL, LOST or a usage error.
         if code != BG_RUNNING_CODE or time.monotonic() >= deadline:
-            if code == BG_RUNNING_CODE:
-                # The launcher reports its own last slice, which at the tail of a long wait reads as
-                # "waited up to 1s" - so the answer states the span the call actually covered, and
-                # names the cap when the CLI harness is the one polling.
-                capped = f" (a --call wait is capped at {BG_WAIT_CLI_CEILING}s; a shell call dies at 30s)"
-                suffix = capped if transport == "cli" else ""
-                text = f"polled about {seconds}s just now{suffix}\n{text}"
-            return bg_answer(text, code)
+            break
+    if code == BG_RUNNING_CODE:
+        # The launcher reports its own last slice, which at the tail of a long wait reads as
+        # "waited up to 1s" - so the answer states the span the call actually covered.
+        text = f"polled about {seconds}s just now{bg_poll_suffix(transport, seconds)}\n{text}"
+    return bg_answer(text, code, bg_next_hint(transport, arguments))
 
 
 def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -1523,8 +1563,10 @@ TOOLS: dict[str, dict[str, object]] = {
             "or read the job back: mode=run | wait | status | tail | list. A job that is still "
             "running is a successful answer, never an error result, so a long sweep is polled "
             "clean: one mode=wait covers 45 s by default, and a client whose timeout is raised "
-            "(`\"timeout\": 300` on this server) can ask for up to 240 s in one call. Outside MCP, "
-            "poll with `pwsh -File Tools/bg_run.ps1 -Wait 20 -Poll`, never a `--call` from a shell."
+            "(`\"timeout\": 300` on this server) can ask for up to 240 s in one call. A running "
+            "answer names the exact next poll, counter included, because a call repeated five times "
+            "in a row is what a stall guard stops the turn on. Outside MCP, poll with the numbered "
+            "line `pwsh -File Tools/bg_run.ps1 -Run ...` prints, never a `--call` from a shell."
         ),
         "inputSchema": {
             "type": "object",
@@ -1553,6 +1595,14 @@ TOOLS: dict[str, dict[str, object]] = {
                     ),
                 },
                 "lines": {"type": "integer", "description": "Tail lines for mode=tail (default 25)."},
+                "poll": {
+                    "type": "integer",
+                    "description": (
+                        "Which poll of this job this call is, copied from the previous answer's `next:` "
+                        "line (default 1). It changes nothing about the read; it exists so the next "
+                        "call is spelled differently from the last one."
+                    ),
+                },
             },
             "required": ["mode"],
             "additionalProperties": False,

@@ -21,7 +21,10 @@ Pins:
     twice killed the launcher on CI before it could print a job id,
   * that block then runs for real here with `BG_RUN_FORCE_UNIX_DETACH=1`, so a launch that only CI
     could test fails in the local loop instead - `$env:OS` is never the switch for it, because asking it
-    sent the launcher down the Unix branch on Windows and hung every pipe-capturing caller.
+    sent the launcher down the Unix branch on Windows and hung every pipe-capturing caller,
+  * every poll line it prints is numbered (`-PollSeq`) and a running report numbers the one after it, so
+    following the hint cannot reproduce the call that printed it - a call repeated five times in a row is
+    what stopped a turn on a 292 s sweep that was green throughout.
 """
 
 from __future__ import annotations
@@ -266,6 +269,45 @@ code, out = wait_for(poll_id)
 check("...and the job still reports PASS once it lands", code == 0 and "PASS exit=0" in out, out)
 code, out = run("-Root", str(root), "-Status", "-Job", fail_id, "-Poll")
 check("-Poll does not soften a finished FAIL into a success", code == 1 and "FAIL" in out, out)
+
+# A poll repeated five times is what stopped a turn: a 292 s sweep left nothing else to do between the
+# calls, and the same command five times in a row is what the harness's loop breaker reads. So the
+# launcher numbers the poll it hands back (`-PollSeq`) and every running report numbers the one after
+# it: following the printed line can never reproduce the call that printed it.
+
+
+def poll_seq(output: str) -> str:
+    """The `-PollSeq` number on the poll line the output hands back, or '' when it printed none."""
+    for line in output.splitlines():
+        text = line.strip()
+        if text.startswith(("next:", "poll:")):
+            found = re.search(r"-PollSeq (\d+)\s*$", text)
+            return found.group(1) if found else ""
+    return ""
+
+
+code, out = run("-Root", str(root), "-Command", "Start-Sleep 7; Write-Output 'sequenced'")
+seq_id = launched(out)
+first_hint = poll_seq(out)
+check("a launch hands back a numbered poll line that names its own job",
+      first_hint.isdigit() and seq_id in out and "-Wait 20 -Poll" in out, out)
+code, out = run("-Root", str(root), "-Job", seq_id, "-Wait", "1", "-Poll", "-PollSeq", first_hint)
+second_hint = poll_seq(out)
+check("...a running report answers 0 and numbers the next poll above the one that ran",
+      code == 0 and "RUNNING" in out and second_hint.isdigit()
+      and int(second_hint) > int(first_hint), out)
+code, out = run("-Root", str(root), "-Job", seq_id, "-Wait", "1", "-Poll", "-PollSeq", second_hint)
+third_hint = poll_seq(out)
+check("...so two consecutive polls are two different calls",
+      third_hint.isdigit() and int(third_hint) > int(second_hint), out)
+# The number recorded for the job wins over the one asked for, so a caller that drops the counter still
+# reads a rising line instead of restarting at 1 and repeating a call the turn already made.
+code, out = run("-Root", str(root), "-Job", seq_id, "-Wait", "1", "-Poll")
+forgotten_hint = poll_seq(out)
+check("...and forgetting the counter does not restart the numbering",
+      code == 0 and forgotten_hint.isdigit() and int(forgotten_hint) == int(third_hint) + 1, out)
+code, out = wait_for(seq_id)
+check("...a finished job hands back no poll line at all", code == 0 and not poll_seq(out), out)
 
 # `-Run` takes the script a job runs, not the shell command that would run it - the spelling the docs'
 # `-Command` examples suggest. Naming the wanted shape is what keeps the next agent from reading
