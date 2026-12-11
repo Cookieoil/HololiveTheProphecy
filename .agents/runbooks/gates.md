@@ -76,3 +76,12 @@ deterministic fixer first). `pwsh -File Tools/preflight.ps1 -Fast -Summary` is t
 large diff, log or query result goes through `Tools/digest.ps1` (or `Tools/diff_summary.py` for a
 diff) so its full length never lands in the context window; both leave the whole log on disk and
 name it.
+
+`python Tools/godot_lsp_check.py` is the per-edit half of gate 2 without the engine: with the Godot
+editor open it asks the editor's language server (default `127.0.0.1:6005`) for the diagnostics of
+the `.gd` files the working tree changed, in about a quarter of a second, and applies this
+repository's policy rather than the LSP's - `project.godot` raises warnings to errors, so a
+severity-2 diagnostic fails it exactly as it fails `check_scripts.gd`. It is the same verdict, not
+a weaker one. Exit 2 means the question could not be asked (no editor, no such file, a server that
+never answered) and is never a pass: "nothing is wrong" and "I could not look" must not print the
+same thing. Gate 2 and the tree-wide compile are still what certify a commit.

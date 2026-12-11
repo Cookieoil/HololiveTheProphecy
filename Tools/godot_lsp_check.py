@@ -1,0 +1,421 @@
+#!/usr/bin/env python3
+"""Typecheck the files just edited against the running Godot editor's LSP, in ~0.25 s.
+
+    python Tools/godot_lsp_check.py                       # the .gd files the working tree changed
+    python Tools/godot_lsp_check.py Core/Card.gd          # named files
+    python Tools/godot_lsp_check.py --json                # machine-readable
+    python Tools/godot_lsp_check.py --port 6005 --timeout 15
+
+Why this exists next to `Tools/check_scripts.gd`: that gate starts a whole headless engine to
+typecheck the tree, which is the right cost once per commit and the wrong cost once per edit - it
+is the slowest step of the inner loop at roughly five seconds for the tree, and about half a second
+even when scoped to one file. Godot's editor already runs a language server on `127.0.0.1:6005`,
+and an LSP answers `textDocument/publishDiagnostics` for one file from its index, in milliseconds.
+So this is the same verdict the compile gate reaches, asked the way an editor asks it.
+
+The policy is this repository's, not the LSP's: `project.godot` raises the engine's warnings to
+errors, so `severity` 2 is a failing verdict here exactly as it is in `check_scripts.gd`. A
+diagnostic the LSP calls information or a hint changes no verdict.
+
+The dangerous failure is a false PASS, so every way of not being able to judge is exit 2 - no
+server on the port, a file that does not exist, a server that never answers. "Nothing is wrong"
+and "I could not look" must never print the same thing, the rule `Tools/preflight.ps1` states for
+a skipped migration gate.
+
+What it cannot see: the editor holds its own unsaved buffers, and an agent edits files on disk. A
+file open in the editor with unsaved changes is judged on its saved text here, so a clean answer
+describes the disk rather than the screen.
+
+Exit codes: 0 no failing diagnostic, 1 a warning or error, 2 the question could not be answered.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import socket
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+DEFAULT_HOST = "127.0.0.1"
+# Godot's editor language server. `editor_settings` can move it, so the port is an argument.
+DEFAULT_PORT = 6005
+DEFAULT_TIMEOUT = 12.0
+GDSCRIPT_SUFFIX = ".gd"
+LANGUAGE_ID = "gdscript"
+# LSP DiagnosticSeverity. The engine's warnings are errors in `project.godot`, so 2 fails too.
+SEVERITY_NAMES = {1: "error", 2: "warning", 3: "info", 4: "hint"}
+FAILING_SEVERITIES = frozenset({1, 2})
+# The JSON-RPC wire format LSP speaks: a length header, a blank line, then the body.
+HEADER_TERMINATOR = b"\r\n\r\n"
+READ_CHUNK = 65536
+# How many server-initiated messages to swallow while waiting for each answer. Godot opens the
+# session with a `gdscript/capabilities` notification hundreds of kilobytes long, so a client that
+# assumed the first message was its own reply would deadlock on its first call.
+MAX_SERVER_MESSAGES = 400
+EXIT_CLEAN = 0
+EXIT_DIAGNOSTIC = 1
+EXIT_UNJUDGEABLE = 2
+
+
+class LspUnavailable(RuntimeError):
+    """The question could not be asked: no server, or one that never answered."""
+
+
+def frame(message: dict[str, object]) -> bytes:
+    """One JSON-RPC message in the LSP transport encoding."""
+    body = json.dumps(message).encode("utf-8")
+    return b"Content-Length: " + str(len(body)).encode("ascii") + HEADER_TERMINATOR + body
+
+
+def read_message(sock: socket.socket, pending: bytes) -> tuple[dict[str, object], bytes]:
+    """The next complete message plus whatever followed it.
+
+    `pending` is carried in and out because one `recv` can return the tail of a message and the
+    head of the next: a parser that discarded the remainder would drop the answer it was waiting
+    for whenever the server batched two notifications together.
+    """
+    buffer = pending
+    while HEADER_TERMINATOR not in buffer:
+        chunk = sock.recv(READ_CHUNK)
+        if not chunk:
+            raise LspUnavailable("the language server closed the connection")
+        buffer += chunk
+    head, rest = buffer.split(HEADER_TERMINATOR, 1)
+    length = 0
+    for line in head.split(b"\r\n"):
+        if line.lower().startswith(b"content-length:"):
+            try:
+                length = int(line.split(b":", 1)[1])
+            except ValueError as error:
+                raise LspUnavailable(f"unreadable Content-Length header: {head!r}") from error
+    if length <= 0:
+        raise LspUnavailable(f"message with no Content-Length header: {head!r}")
+    while len(rest) < length:
+        chunk = sock.recv(READ_CHUNK)
+        if not chunk:
+            raise LspUnavailable("the language server closed mid-message")
+        rest += chunk
+    try:
+        message = json.loads(rest[:length])
+    except json.JSONDecodeError as error:
+        raise LspUnavailable(f"unreadable message body: {error}") from error
+    if not isinstance(message, dict):
+        raise LspUnavailable(f"message body is not an object: {message!r}")
+    return message, rest[length:]
+
+
+def to_path(uri: str) -> pathlib.Path:
+    """The filesystem path behind a `file://` URI.
+
+    A checkout path with a space arrives percent-encoded and `Path` will not open it, and the
+    drive letter sits behind a leading slash on Windows, so both are undone the way the standard
+    library does it rather than by a hand-rolled slice that only fits one platform.
+    """
+    split = urllib.parse.urlsplit(uri)
+    raw = urllib.request.url2pathname(urllib.parse.unquote(split.path))
+    if split.netloc:
+        return pathlib.Path(f"//{split.netloc}{raw}")
+    return pathlib.Path(raw)
+
+
+def connect(host: str, port: int, timeout: float) -> socket.socket:
+    """A socket to the editor's language server, or a refusal that names the way out."""
+    try:
+        return socket.create_connection((host, port), timeout=timeout)
+    except OSError as error:
+        raise LspUnavailable(
+            f"no language server on {host}:{port} ({error}) - open the Godot editor, or use "
+            "`pwsh -File Tools/quick_check.ps1 -Compile`, which starts its own engine"
+        ) from error
+
+
+def await_id(
+    sock: socket.socket, pending: bytes, wanted: int, timeout: float
+) -> tuple[dict[str, object], bytes]:
+    """Read until the response carrying `wanted` arrives, answering any server request first.
+
+    A server-initiated request carries both `id` and `method` and is answered with a null result:
+    leaving it unanswered stalls Godot before it opens a file, which reads as a hung tool.
+    """
+    deadline = time.monotonic() + timeout
+    seen = 0
+    while time.monotonic() < deadline and seen < MAX_SERVER_MESSAGES:
+        seen += 1
+        message, pending = read_message(sock, pending)
+        if "method" in message and "id" in message:
+            sock.sendall(frame({"jsonrpc": "2.0", "id": message["id"], "result": None}))
+            continue
+        if message.get("id") == wanted:
+            return message, pending
+    raise LspUnavailable(f"no answer to request {wanted} within {timeout:g}s")
+
+
+def open_files(
+    sock: socket.socket, pending: bytes, files: list[pathlib.Path], timeout: float
+) -> tuple[dict[pathlib.Path, list[dict[str, object]]], list[pathlib.Path]]:
+    """Open each file and collect the diagnostics the server publishes for it.
+
+    Every file is opened before the first read, because Godot publishes per file and a client that
+    read one at a time would pay the timeout once per file instead of once for the batch.
+
+    Results are keyed by the resolved path, never by the URI: Godot publishes
+    `file:///C%3A/...` while `Path.as_uri()` writes `file:///C:/...`, so matching on the URI would
+    answer "clean" for every file it silently failed to find. The paths that never answered come
+    back beside the results, because a caller that treated one as clean would print the false PASS
+    this tool exists to prevent.
+    """
+    targets: dict[pathlib.Path, str] = {path.resolve(): path.resolve().as_uri() for path in files}
+    results: dict[pathlib.Path, list[dict[str, object]]] = {path: [] for path in targets}
+    for path, uri in targets.items():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        message = {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+                "textDocument": {
+                    "uri": uri,
+                    "languageId": LANGUAGE_ID,
+                    "version": 1,
+                    "text": text,
+                }
+            },
+        }
+        sock.sendall(frame(message))
+    deadline = time.monotonic() + timeout
+    answered: set[pathlib.Path] = set()
+    seen = 0
+    while time.monotonic() < deadline and len(answered) < len(targets) and seen < MAX_SERVER_MESSAGES:
+        seen += 1
+        try:
+            message, pending = read_message(sock, pending)
+        except (LspUnavailable, OSError):
+            break
+        if "method" in message and "id" in message:
+            sock.sendall(frame({"jsonrpc": "2.0", "id": message["id"], "result": None}))
+            continue
+        if message.get("method") != "textDocument/publishDiagnostics":
+            continue
+        params = message.get("params")
+        if not isinstance(params, dict):
+            continue
+        try:
+            path = to_path(str(params.get("uri", ""))).resolve()
+        except (OSError, ValueError):
+            continue
+        if path not in targets:
+            continue
+        published = params.get("diagnostics")
+        results[path] = (
+            [entry for entry in published if isinstance(entry, dict)]
+            if isinstance(published, list)
+            else []
+        )
+        answered.add(path)
+    return results, [path for path in targets if path not in answered]
+
+
+def severity_of(diagnostic: dict[str, object]) -> int:
+    """The numeric LSP severity, defaulting to error when a server omits one.
+
+    Defaulting to the failing side is deliberate: a diagnostic nobody labelled is still something
+    the server thought worth sending, so treating it as a hint would be the false PASS this tool
+    exists to avoid.
+    """
+    try:
+        return int(diagnostic.get("severity", 1))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 1
+
+
+def position(diagnostic: dict[str, object], edge: str) -> tuple[int, int]:
+    """A 1-based (line, column) for the start or end of a diagnostic's range.
+
+    The LSP counts both from zero; every other address in this repository (`Docs/symbols.tsv`, a
+    `res://x.gd:12` in a compiler message) counts from one, so the conversion happens here.
+    """
+    span = diagnostic.get("range")
+    if not isinstance(span, dict):
+        return (1, 1)
+    point = span.get(edge)
+    if not isinstance(point, dict):
+        return (1, 1)
+    try:
+        return (int(point.get("line", 0)) + 1, int(point.get("character", 0)) + 1)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return (1, 1)
+
+
+def changed_gd_files(root: pathlib.Path) -> list[pathlib.Path]:
+    """The `.gd` files the working tree changed, tracked and untracked alike.
+
+    The inner loop is "what did this edit touch", and git is the only list that answers it without
+    a guess. A tree with no history answers empty rather than failing, because naming the files is
+    then the caller's job and an error code would read as a broken tool.
+    """
+    listings: list[str] = []
+    for arguments in (
+        ["diff", "--name-only", "HEAD"],
+        ["ls-files", "--others", "--exclude-standard"],
+    ):
+        done = subprocess.run(
+            ["git", "-C", str(root), *arguments],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if done.returncode == 0:
+            listings.extend(done.stdout.splitlines())
+    found: list[pathlib.Path] = []
+    for line in listings:
+        relative = line.strip().replace("\\", "/")
+        if not relative.endswith(GDSCRIPT_SUFFIX):
+            continue
+        candidate = (root / relative).resolve()
+        if candidate.is_file() and candidate not in found:
+            found.append(candidate)
+    return found
+
+
+def report(results: dict[pathlib.Path, list[dict[str, object]]], root: pathlib.Path) -> tuple[list[str], int]:
+    """One `path:line:column: severity: message` line per failing diagnostic, plus their count."""
+    lines: list[str] = []
+    failures = 0
+    base = root.resolve()
+    for path in sorted(results):
+        try:
+            label = str(path.relative_to(base)).replace("\\", "/")
+        except ValueError:
+            label = str(path).replace("\\", "/")
+        for diagnostic in results[path]:
+            severity = severity_of(diagnostic)
+            if severity not in FAILING_SEVERITIES:
+                continue
+            failures += 1
+            line, column = position(diagnostic, "start")
+            message = " ".join(str(diagnostic.get("message", "")).split())
+            lines.append(
+                f"{label}:{line}:{column}: {SEVERITY_NAMES.get(severity, 'diagnostic')}: {message}"
+            )
+    return lines, failures
+
+
+def parse_arguments(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Typecheck edited .gd files through Godot's LSP.")
+    parser.add_argument("paths", nargs="*", help="Files to judge; omit for the working-tree .gd files.")
+    parser.add_argument(
+        "--root",
+        type=pathlib.Path,
+        default=None,
+        help="The checkout (default: this file's parent).",
+    )
+    parser.add_argument("--host", default=DEFAULT_HOST, help=f"The LSP host (default {DEFAULT_HOST}).")
+    parser.add_argument(
+        "--port", type=int, default=DEFAULT_PORT, help=f"The LSP port (default {DEFAULT_PORT})."
+    )
+    parser.add_argument(
+        "--timeout", type=float, default=DEFAULT_TIMEOUT, help="Seconds to wait (default 12)."
+    )
+    parser.add_argument("--json", action="store_true", help="Emit the diagnostics as JSON.")
+    return parser.parse_args(argv)
+
+
+def judge(
+    root: pathlib.Path, files: list[pathlib.Path], host: str, port: int, timeout: float
+) -> tuple[dict[pathlib.Path, list[dict[str, object]]], list[pathlib.Path]]:
+    """The whole exchange with one server: initialize, open every file, collect every answer."""
+    sock = connect(host, port, timeout)
+    try:
+        sock.settimeout(timeout)
+        request = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {"processId": None, "rootUri": root.as_uri(), "capabilities": {}},
+        }
+        sock.sendall(frame(request))
+        reply, pending = await_id(sock, b"", 1, timeout)
+        if "error" in reply:
+            raise LspUnavailable(f"initialize refused: {reply['error']}")
+        sock.sendall(frame({"jsonrpc": "2.0", "method": "initialized", "params": {}}))
+        return open_files(sock, pending, files, timeout)
+    finally:
+        sock.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
+    root = (arguments.root or pathlib.Path(__file__).resolve().parent.parent).resolve()
+    if not root.is_dir():
+        print(f"godot_lsp_check: not a directory: {root}", file=sys.stderr)
+        return EXIT_UNJUDGEABLE
+    files = (
+        [(root / relative).resolve() for relative in arguments.paths]
+        if arguments.paths
+        else changed_gd_files(root)
+    )
+    missing = [path for path in files if not path.is_file()]
+    if missing:
+        for path in missing:
+            print(f"godot_lsp_check: no such file: {path}", file=sys.stderr)
+        return EXIT_UNJUDGEABLE
+    # The server indexes GDScript; opening anything else asks it a question it does not answer, and
+    # a silent "clean" for a `.py` or a `.json` would be a verdict on a file no gate compiles.
+    foreign = [path for path in files if path.suffix != GDSCRIPT_SUFFIX]
+    if foreign:
+        for path in foreign:
+            print(f"godot_lsp_check: not a {GDSCRIPT_SUFFIX} file: {path}", file=sys.stderr)
+        return EXIT_UNJUDGEABLE
+    if not files:
+        print("godot_lsp_check: no .gd file to judge (name the files, or edit one)", file=sys.stderr)
+        return EXIT_UNJUDGEABLE
+
+    try:
+        results, unanswered = judge(root, files, arguments.host, arguments.port, arguments.timeout)
+    except LspUnavailable as error:
+        print(f"godot_lsp_check: cannot judge: {error}", file=sys.stderr)
+        return EXIT_UNJUDGEABLE
+    except OSError as error:
+        print(f"godot_lsp_check: cannot judge: {error}", file=sys.stderr)
+        return EXIT_UNJUDGEABLE
+
+    lines, failures = report(results, root)
+    if arguments.json:
+        payload = {
+            "files": [
+                {"path": str(path), "diagnostics": diagnostics}
+                for path, diagnostics in sorted(results.items())
+            ],
+            "failures": failures,
+            "unanswered": [str(path) for path in unanswered],
+        }
+        print(json.dumps(payload, indent=2))
+    else:
+        for line in lines:
+            print(line)
+        # A file the server never answered for is a question that went unanswered, never a clean
+        # file: the summary has to say the same thing the exit code does, or the two disagree about
+        # whether the edit was looked at.
+        for path in unanswered:
+            print(f"godot_lsp_check: no diagnostics published for {path}", file=sys.stderr)
+        if unanswered:
+            print(
+                f"godot_lsp_check: {len(files)} file(s), {len(unanswered)} unanswered, "
+                f"{failures} failing diagnostic(s)"
+            )
+        else:
+            verb = f"{failures} failing diagnostic(s)" if failures else "clean"
+            print(f"godot_lsp_check: {len(files)} file(s), {verb}")
+    if unanswered:
+        return EXIT_UNJUDGEABLE
+    return EXIT_DIAGNOSTIC if failures else EXIT_CLEAN
+
+
+if __name__ == "__main__":
+    sys.exit(main())

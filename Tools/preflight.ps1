@@ -720,6 +720,13 @@ else {
         # diagnostics, so its two silent failures are pinned: an edit that skipped the compile gate,
         # and a breaker that never fires - the same wrong edit retried until the turn ends.
         @{ Name = 'Devloop blueprint'; Script = 'Tools/devloop_test.py' },
+        # The LSP typecheck is what a session runs instead of the engine between edits, so the way it
+        # can mislead is by answering "clean" for a file it never actually looked at: Godot publishes
+        # `file:///C%3A/...` where the client sends `file:///C:/...`, and a URI compared as a string
+        # matches nothing while reporting success. The match, the unanswered file, the warning-is-an
+        # -error policy and the closed port are each pinned in that direction, over a fake server on
+        # an ephemeral loopback port so the suite needs no engine and no open project.
+        @{ Name = 'LSP typecheck'; Script = 'Tools/godot_lsp_check_test.py' },
         # Detached job runner: the only way an agent with a fixed command budget awaits a sweep that
         # outlives it. A runner that reported a failed command as green would be worse than no runner,
         # so exit-code propagation, the verdict read back out of the log and the LOST job are pinned.
