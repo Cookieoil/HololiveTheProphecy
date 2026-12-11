@@ -323,6 +323,8 @@ check("--json on a refused run still prints one JSON document", code == 2 and bo
 check("...carrying the error and the repair instead of an empty result",
       document.get("passed") is False and "error" in document and "next" in document, out)
 check("...and leaving stderr to the human path, so the refusal is not said twice", err == "", err)
+check("...naming the source the caller passed rather than the prose's backticked spelling",
+      document.get("summary") == str(WORK / "empty.md"), out)
 
 # A root that is only *inside* some repository must not inherit that repository's changes: git
 # answers for the whole tree, so the tool has to refuse rather than report the parent's work.
@@ -888,6 +890,13 @@ check("the probe failing most runs is named as the one the keep-list must fix",
       "tune the keep-list here" in out, out)
 check("...and a probe failing in the minority is not flagged", out.count("tune the keep-list here") == 1, out)
 
+code, out, _err = run_cli(mostly, "--stats", "--json")
+document = json.loads(out) if out.strip() else {}
+probes = {entry.get("probe"): entry for entry in document.get("probes", []) if isinstance(entry, dict)}
+check("...and the JSON carries the same flag, so a caller tunes the same probe as the reader",
+      probes.get("artifact", {}).get("tune_keep_list") is True, out)
+check("...leaving the minority probe unflagged there too", probes.get("intent", {}).get("tune_keep_list") is False, out)
+
 # A re-check of the same summary must not become a second data point: it would count one lost
 # artifact twice and teach the rates something that never happened.
 quiet = git_repo("history-no-record", {"reports/last_gate_summary.txt": "PASS\tCompile all scripts\n"})
@@ -994,9 +1003,21 @@ check("a transcript with no answer in it is exit 2, so the prompt is never publi
 check("...naming the file and the shape it looked for, so the fix is the next /smol",
       "none answers in the keep-list's sections" in err, err)
 
-code, _out, err = run_cli(from_transcript, "--summary", "-", "--task-dir", str(task))
+code, out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(only_prompt), "--json")
+document = json.loads(out) if out.strip() else {}
+check("...and the transcript refusal is a JSON document too, not an empty stdout",
+      code == 2 and document.get("summary") == "transcript"
+      and "none answers in the keep-list's sections" in document.get("error", ""), out or err)
+
+code, out, err = run_cli(from_transcript, "--summary", "-", "--task-dir", str(task))
 check("--task-dir without --latest-transcript is refused, so the source is never ambiguous",
       code == 2 and "--task-dir" in err, err)
+
+code, out, err = run_cli(from_transcript, "--summary", "-", "--task-dir", str(task), "--json")
+document = json.loads(out) if out.strip() else {}
+check("...and that refusal answers in JSON, blaming the arguments rather than a clipboard",
+      code == 2 and document.get("summary") == "arguments" and "--task-dir" in document.get("error", ""),
+      out or err)
 
 # The provenance of an absence is the repair: a caller who named a task directory must be told that
 # directory holds nothing, not the session index it was never pointed at.
@@ -1008,6 +1029,12 @@ check("a named task dir with no conversation is blamed by name, not by the sessi
       code == 2 and "task-no-conversation" in err and "session-search.db" not in err, err)
 check("...and the absence still says nothing was deleted, so the repair is the right one",
       "nothing was deleted" in err, err)
+
+code, out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(no_conversation), "--json")
+document = json.loads(out) if out.strip() else {}
+check("...and that absence answers in JSON, blaming the directory it was pointed at",
+      code == 2 and document.get("summary") == "transcript"
+      and "task-no-conversation" in document.get("error", ""), out or err)
 
 index_elsewhere = WORK / "elsewhere.db"
 if index_elsewhere.exists():

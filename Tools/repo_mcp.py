@@ -346,6 +346,65 @@ def shell_tool() -> str:
     return ""
 
 
+def ordered_path(parts: list[str]) -> list[str]:
+    """`parts` without the blanks or the repeats, first occurrence winning.
+
+    A `PATH` is resolved left to right, so a directory listed twice buys nothing and a stale
+    spelling in front of a fresh one buys the opposite of what a launcher meant. Windows compares
+    paths without regard to case, so `C:/Tools` and `c:/tools` are one directory there and the
+    first spelling is the one kept.
+    """
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for part in parts:
+        if not part:
+            continue
+        key = part.lower() if sys.platform == "win32" else part
+        if key in seen:
+            continue
+        seen.add(key)
+        ordered.append(part)
+    return ordered
+
+
+def windows_path_entries() -> list[str]:
+    """The `PATH` a Windows host persists in its registry: the directories a launcher may omit.
+
+    A GUI client starts this server with whatever environment its own launcher had, so a `godot`,
+    `node` or `deno` installed after that launcher started is on the machine and invisible to every
+    child shell - the sweep then reports the tool as absent over a host where it runs. The two
+    registry keys are what a new terminal would be handed, so reading them costs one call and needs
+    no configuration to lose. Empty off Windows, where there is no such registry to read.
+    """
+    if sys.platform != "win32":
+        return []
+    import winreg  # local, because the module exists only on the Windows build
+
+    entries: list[str] = []
+    for hive, key, access in (
+        (
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+            winreg.KEY_READ | winreg.KEY_WOW64_64KEY,
+        ),
+        (winreg.HKEY_CURRENT_USER, "Environment", winreg.KEY_READ),
+    ):
+        try:
+            with winreg.OpenKey(hive, key, 0, access) as handle:
+                value, _kind = winreg.QueryValueEx(handle, "Path")
+        except OSError:
+            continue
+        if not isinstance(value, str):
+            continue
+        for part in value.split(";"):
+            # `%USERPROFILE%`-style references are expanded here: a child shell resolves them too,
+            # but a caller reading this list back would otherwise compare two spellings of one path.
+            expanded = os.path.expandvars(part.strip())
+            if expanded:
+                entries.append(expanded)
+    return entries
+
+
 def child_environment() -> dict[str, str]:
     """The environment every child shell gets: this server's own interpreter first on `PATH`, UTF-8 on.
 
@@ -353,10 +412,15 @@ def child_environment() -> dict[str, str]:
     the interpreter running *this* process - so a gate the server spawns can answer "python not found"
     over a tree where every tool runs, which is a false red on the one call made after every edit.
     Prepending the running interpreter's directory is the fix that needs no configuration.
+
+    The same gap hides the *other* tools: a launcher started before `godot`, `node` or `deno` was
+    installed hands every child a `PATH` without them, so `repo_bg_run` reads its own sweep as a
+    missing tool. The host's persisted entries go after the inherited ones, because an explicit
+    `PATH` is the caller's decision and the registry is only what it forgot.
     """
     interpreter_dir = str(pathlib.Path(sys.executable).parent)
     inherited = [part for part in os.environ.get("PATH", "").split(os.pathsep) if part]
-    ordered = [interpreter_dir, *[part for part in inherited if part != interpreter_dir]]
+    ordered = ordered_path([interpreter_dir, *inherited, *windows_path_entries()])
     # A child Python inherits the console code page when its stdout is a pipe, which turns the
     # `—` these tools print into a replacement character before this process ever reads it.
     return dict(os.environ, PATH=os.pathsep.join(ordered), PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
@@ -959,11 +1023,14 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         # trail rather than into the note: it is what a read already answered, and the trail is
         # the list a compaction drops.
         flag = {"verify": "-Verify", "decision": "-Decision", "dead_end": "-DeadEnd", "finding": "-Finding"}[mode]
-        argv += [flag, required_text(arguments, "entry")]
+        # Bound as `-Flag:value`, not `-Flag value`: `pwsh -File` re-parses a separate argument as a
+        # parameter when it opens with `-`, so an entry reading `-Resume is the boot card` was refused
+        # as a missing argument for the flag itself. The colon form is one token and cannot be one.
+        argv.append(f"{flag}:{required_text(arguments, 'entry')}")
     elif mode == "intent":
         # The session's one-line goal, recorded once so every later keep-list states it: a
         # compaction that keeps every path but forgets the goal resumes in the wrong direction.
-        argv += ["-Intent", required_text(arguments, "entry")]
+        argv.append(f"-Intent:{required_text(arguments, 'entry')}")
     else:
         raise ToolError(
             "`mode` must be resume, reanchor, for_compaction, smol_prompt, snapshot, compress_prep, "

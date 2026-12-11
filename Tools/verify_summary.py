@@ -978,10 +978,14 @@ def main(argv: list[str]) -> int:
     else:
         summary, source = read_summary(arguments.summary), arguments.summary
     if not summary.strip():
-        where = "the clipboard" if arguments.clipboard else f"`{arguments.summary}`"
+        # The machine label and the prose are one value here only by accident: `where` carries the
+        # backticks a reader needs, and a caller matching `summary` against what it passed in would
+        # otherwise get a string it never typed.
+        label = "clipboard" if arguments.clipboard else arguments.summary
+        where = "the clipboard" if arguments.clipboard else f"`{label}`"
         return refuse(
             arguments,
-            where,
+            label,
             f"verify_summary.py: no summary text from {where}.",
             "pass `--summary <file>`, pipe the text on stdin, or read it back with --latest-transcript",
         )
