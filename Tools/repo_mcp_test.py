@@ -93,6 +93,16 @@ for entry in entries:
     schemas_ok = schemas_ok and all(key in schema["properties"] for key in schema["required"])
 check("every inputSchema is an object whose required keys are declared", schemas_ok, str(entries))
 
+# `repo_verify_edits` is the one tool in the registry that writes to the working tree, so its opt-out
+# belongs in the schema the client validates against: a key the schema does not declare is one a
+# model cannot send, and a turn that must not touch the tree would have no way to say so.
+by_name = {str(entry.get("name")): entry for entry in entries if isinstance(entry, dict)}
+verify_schema = by_name.get("repo_verify_edits", {}).get("inputSchema", {})
+verify_props = verify_schema.get("properties", {}) if isinstance(verify_schema, dict) else {}
+check("repo_verify_edits declares its autofix opt-out in the schema, not only in the handler",
+      isinstance(verify_props, dict) and {"run_tests", "autofix"} <= set(verify_props),
+      json.dumps(verify_props)[:300])
+
 # A client reads these hints to decide what it may auto-approve and what it must not repeat, so a
 # tool that omits them is one every call has to ask about.
 annotated = {
@@ -293,6 +303,17 @@ check("...naming the suite the changed script's convention reaches, from the dif
       completed.stdout)
 check("...and leaving the engine-backed test run off unless run_tests asks for it",
       ("not run" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+# The fixer is the one write this server makes, so both directions are pinned: the default applies it
+# (a mechanical finding costs no turn) and `autofix: false` is the escape hatch for a turn that must
+# leave the tree exactly as it found it. The scratch root has no `Tools/`, so the fixer's own line is
+# the observable: "found no shebang to mark executable" - present by default, absent when opted out.
+check("...and applying the deterministic fixer first, by default",
+      ("-AutoFix" in completed.stdout) if shell else ("PowerShell" in completed.stdout),
+      completed.stdout)
+completed = execute(["--root", str(verify_root), "--call", "repo_verify_edits", '{"autofix": false}'])
+check("...while autofix: false is the opt-out for a turn that must not write to the tree",
+      ("-AutoFix" not in completed.stdout) if shell else ("PowerShell" in completed.stdout),
       completed.stdout)
 completed = execute(["--root", str(verify_root), "--call", "repo_verify_edits", '{"run_tests": "yes"}'])
 check("...and a non-boolean run_tests does not trigger the engine run",

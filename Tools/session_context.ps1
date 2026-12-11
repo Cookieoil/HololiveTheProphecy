@@ -596,7 +596,14 @@ function Get-TrailLines([string]$Path) {
 function Get-TranscriptHint([string]$Root) {
     $tool = Join-Path $PSScriptRoot 'transcript_search.py'
     if (-not (Test-Path -LiteralPath $tool)) { return '' }
-    try { $line = (@(& python $tool '--locate' '--root' $Root 2>$null) -join ' ').Trim() }
+    # The same interpreter order Tools/quick_check.ps1 uses: `python` is not on every PATH even
+    # where `python3` or the Windows `py` launcher is, and a hint that silently disappears reads as
+    # "this client keeps no history" rather than "the interpreter was not found".
+    $python = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
+    if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
+    if (-not $python) { return '' }
+    try { $line = (@(& $python.Source $tool '--locate' '--root' $Root 2>$null) -join ' ').Trim() }
     catch { return '' }
     # Only a located transcript earns a line: the tool's own `no transcript:` answer is the absence
     # of evidence, and a card that printed it would read as one more thing the turn must handle.

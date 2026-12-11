@@ -57,11 +57,36 @@ NOT_TRANSCRIPT = frozenset({"settings.json", "task_metadata.json", "task_history
 # A transcript is the largest thing this tool reads, and a task that ran for a day can be tens of
 # megabytes. Past this the file is refused by name rather than truncated into a confident answer.
 MAX_TRANSCRIPT_BYTES = 8_000_000
+# Keys whose value is bookkeeping or a binary blob rather than conversation: a hit on an id, a
+# timestamp or a base64 image names nothing a reader can act on, and walking one costs the whole blob.
+NOT_CONTENT_KEYS = frozenset({
+    "id", "type", "role", "ts", "timestamp", "uuid", "signature", "tool_use_id",
+    "conversationHistoryIndex", "partial", "images", "image", "base64",
+})
 DEFAULT_LIMIT = 40
 MAX_HIT_CHARS = 200
 # How many task dirs are examined when the caller names none: a session is one of the last few, and
 # scanning a year of history to find it is time spent for an answer that is not there.
 SCAN_TASKS = 12
+
+
+def editor_storage_roots(home: pathlib.Path, editor: str) -> list[pathlib.Path]:
+    """One editor's task-history directory on every OS, this platform's own first.
+
+    The order matters because `--locate` names the first candidate when none exists, and a macOS or
+    Linux session told to look under `AppData` is being sent to a path that cannot hold anything. All
+    three stay in the list: an absent directory simply contributes nothing, so the wrong-platform
+    guesses cost nothing while a client that stores history elsewhere is still found.
+    """
+    windows = home / "AppData" / "Roaming" / editor
+    macos = home / "Library" / "Application Support" / editor
+    linux = home / ".config" / editor
+    platform_order = {
+        "win32": (windows, macos, linux),
+        "darwin": (macos, windows, linux),
+    }
+    bases = platform_order.get(sys.platform, (linux, macos, windows))
+    return [base / "User" / "globalStorage" / CLIENT_STORAGE / "tasks" for base in bases]
 
 
 def candidate_roots() -> list[pathlib.Path]:
@@ -72,11 +97,7 @@ def candidate_roots() -> list[pathlib.Path]:
         roots.append(pathlib.Path(override))
     home = pathlib.Path.home()
     for editor in EDITOR_STORAGE_NAMES:
-        # Windows, macOS and Linux place the editor's user data somewhere else, and a wrong join is
-        # silent - an absent directory simply contributes nothing to the search.
-        roots.append(home / "AppData" / "Roaming" / editor / "User" / "globalStorage" / CLIENT_STORAGE / "tasks")
-        roots.append(home / "Library" / "Application Support" / editor / "User" / "globalStorage" / CLIENT_STORAGE / "tasks")
-        roots.append(home / ".config" / editor / "User" / "globalStorage" / CLIENT_STORAGE / "tasks")
+        roots.extend(editor_storage_roots(home, editor))
     return roots
 
 
@@ -120,9 +141,12 @@ def message_text(value: object) -> str:
     """Every readable string inside one message's content, joined - the text a search can read.
 
     Three shapes arrive here: a plain string, a list of content blocks (`{"type": "text", "text"}`,
-    `{"type": "tool_use", "input": {...}}`) and a dict of fields. Walking them generically rather
-    than shape by shape is what keeps the tool working when a client adds a block type: an unknown
-    block still carries its strings, and a block that carries none contributes nothing, not a guess.
+    `{"type": "tool_use", "input": {"commands": [...]}}`) and a dict of fields. Walking the keys
+    generically rather than from a fixed list is what keeps the tool working when a client adds a
+    block type or a tool adds a parameter: an unknown key still carries its strings, so the command,
+    the path or the pattern a tool was called with stays searchable. A fixed key list silently
+    dropped exactly those - the tools' own arguments - which is the evidence a compaction costs most
+    often. Bookkeeping and binary fields are skipped by name (`NOT_CONTENT_KEYS`).
     """
     parts: list[str] = []
     if isinstance(value, str):
@@ -132,9 +156,10 @@ def message_text(value: object) -> str:
     elif isinstance(value, list):
         parts.extend(message_text(entry) for entry in value)
     elif isinstance(value, dict):
-        for key in ("text", "content", "input", "query", "command", "say", "name"):
-            if key in value:
-                parts.append(message_text(value[key]))
+        for key, nested in value.items():
+            if str(key) in NOT_CONTENT_KEYS:
+                continue
+            parts.append(message_text(nested))
     return "\n".join(part for part in parts if part)
 
 
@@ -219,18 +244,32 @@ def choose_transcript(
 def locate(root: pathlib.Path | None, checkout: pathlib.Path | None) -> str:
     """One line naming the transcript a session would search, or why there is none."""
     chosen = choose_transcript(root, checkout)
-    if chosen is None:
-        # Two different absences, and only one of them is repairable: a named task dir with no
-        # conversation is a wrong path, while a client that persists none at all means the evidence
-        # was never on disk. Saying "no matches" for either would deny the difference.
-        if root is not None:
-            described = f"{root} holds no readable conversation file"
-        else:
-            candidates = ", ".join(str(candidate) for candidate in candidate_roots()[:1])
-            described = f"this client persists no task history under {candidates}"
-        return f"no transcript: {described} - nothing was deleted, so there is nothing to recover"
-    path, rows = chosen
-    return f"transcript: {path.as_posix()} ({len(rows)} message(s))"
+    if chosen is not None:
+        path, rows = chosen
+        return f"transcript: {path.as_posix()} ({len(rows)} message(s))"
+    # Three different absences, and only some of them are repairable. A named task dir with no
+    # conversation is a wrong path; a task that exists but belongs to another workspace means the
+    # evidence for *this* checkout was never on disk; and a client that persists nothing at all means
+    # there is nothing to recover anywhere. Saying "no matches" for any of them denies the difference,
+    # and saying "no history" over a directory that visibly holds a task is a false statement.
+    if root is not None:
+        return f"no transcript: {root} holds no readable conversation file - nothing was deleted here"
+    tasks = task_directories(None)[:SCAN_TASKS]
+    if tasks and checkout is not None:
+        return (
+            f"no transcript: {len(tasks)} task dir(s) hold a conversation and none names {checkout}, "
+            "so none belongs to this checkout - pass --task-dir <task> to search one anyway, or "
+            "--list to see them"
+        )
+    # Every directory that exists, so a client keeping its history somewhere unusual is named rather
+    # than hidden behind the platform default; with none on disk, the default that this platform
+    # would use is the one path worth naming.
+    existing = [path for path in candidate_roots() if path.is_dir()]
+    candidates = ", ".join(str(path) for path in (existing or candidate_roots()[:1]))
+    return (
+        f"no transcript: this client persists no task history under {candidates} - "
+        "nothing was deleted, so there is nothing to recover"
+    )
 
 
 def search(rows: list[tuple[str, str]], pattern: re.Pattern[str], limit: int) -> str:

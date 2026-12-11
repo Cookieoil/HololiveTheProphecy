@@ -31,7 +31,9 @@
 # -AutoFix is -Fix plus the other mechanical repair a gate would otherwise fail on: the exec bit a
 # `Tools/*.py` with a `#!` line needs in the git index. Both are "never send an LLM to do a linter's
 # job": a repair costs no turn, a description costs one. It is not a check either - the lint below
-# is still the verdict - and it stages nothing but the mode, so the diff stays whatever it was.
+# is still the verdict. It writes to the index only: the mode of a tracked tool, and - for a tool the
+# sweep judges before `git add` reaches it - that path's first entry, which is the `--add` the gate's
+# own hint names. The content in the working tree stays whatever the edit left it.
 #
 # Usage:
 #   pwsh -File Tools/quick_check.ps1
@@ -216,16 +218,30 @@ else {
 $pwsh = (Get-Process -Id $PID).Path
 if ($Compile) {
     $compileArgs = @('-File', 'Tools/run_godot.ps1', '-Godot', $Godot, '--headless', '--path', '.', '--script', 'res://Tools/check_scripts.gd')
-    $scope = 'all scripts'
-    if ($Files.Count -gt 0) {
-        # The engine still starts, but the typecheck is scoped to the edit - which is the whole win,
-        # because the boot is most of the cost and the edited file is the one that just changed. A
-        # base-class edit still needs the tree-wide compile (gate 2), so this is the inner loop only.
+    # The engine still starts, but the typecheck is scoped to the edit - which is the whole win,
+    # because the boot is most of the cost and the edited file is the one that just changed. A
+    # base-class edit still needs the tree-wide compile (gate 2), so this is the inner loop only.
+    # Only a script can be typechecked: `-Changed` yields `.gd`, but a caller may hand this the path
+    # of a `.py` or a `.json` too, and loading one is a red verdict about a file no gate compiles.
+    $compilable = @($Files | Where-Object { $_ -like '*.gd' })
+    if ($compilable.Count -gt 0) {
         $compileArgs += '--'
-        foreach ($file in $Files) { $compileArgs += ('res://' + ($file -replace '\\', '/')) }
-        $scope = ($Files.Count.ToString() + ' edited script(s)')
+        # Both spellings a caller types (`Core/Card.gd`, `res://Core/Card.gd`) become the one `res://`
+        # form the checker reads: prefixing blindly turns an engine path into `res://res://...`, which
+        # fails to load and reads as a broken edit instead of a check.
+        foreach ($file in $compilable) {
+            $enginePath = ($file -replace '\\', '/').Trim()
+            if (-not $enginePath.StartsWith('res://')) { $enginePath = 'res://' + $enginePath.TrimStart('/') }
+            $compileArgs += $enginePath
+        }
+        Invoke-Check -Name ('Compile ' + $compilable.Count + ' edited script(s)') -FilePath $pwsh -Arguments $compileArgs
     }
-    Invoke-Check -Name ('Compile ' + $scope) -FilePath $pwsh -Arguments $compileArgs
+    elseif ($Files.Count -gt 0) {
+        Write-Host 'note: -Compile found no .gd file in the edit, so there is nothing to typecheck' -ForegroundColor DarkGray
+    }
+    else {
+        Invoke-Check -Name 'Compile all scripts' -FilePath $pwsh -Arguments $compileArgs
+    }
 }
 if ($Index) {
     Invoke-Check -Name 'Navigation index' -FilePath $pwsh `

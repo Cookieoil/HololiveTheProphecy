@@ -123,6 +123,30 @@ code, out, _err = run_cli("canary reason", "--task-dir", str(rendered))
 check("the rendered-chat shape is read too, keyed by message type",
       code == 0 and "m2 ask: the sweep FAILED" in out, out)
 
+# A tool call's arguments are the evidence a compaction costs most often: the command that failed, the
+# path it failed on, the pattern that found nothing. The reader walks a block's keys generically for
+# exactly that reason - a fixed key list (`text`/`content`/`input` only) answered "no matches" over a
+# transcript that held the answer, because the value sat one key deeper under `commands` or `files`.
+tool_payload = task_dir("tool-task", {
+    "api_conversation_history.json": [
+        {"role": "assistant", "content": [
+            {"type": "tool_use", "name": "run_commands",
+             "input": {"commands": ["python Tools/preflight.ps1 -Summary"], "timeout": 180}},
+            {"type": "tool_use", "name": "read_files",
+             "input": {"files": [{"path": "Core/Card.gd", "start_line": 40}], "limit": 12}},
+        ]},
+    ],
+})
+code, out, _err = run_cli("preflight.ps1 -Summary", "--fixed", "--task-dir", str(tool_payload))
+check("a tool_use argument is searchable, not just the tool's name",
+      code == 0 and "python Tools/preflight.ps1 -Summary" in out, out)
+code, out, _err = run_cli("Core/Card.gd", "--fixed", "--task-dir", str(tool_payload))
+check("...including a path one level down in a list of dicts",
+      code == 0 and "Core/Card.gd" in out, out)
+code, out, _err = run_cli("tool_use", "--fixed", "--task-dir", str(tool_payload))
+check("...while the block's own bookkeeping keys stay out of the search",
+      "no matches" in out, out)
+
 code, out, _err = run_cli("--locate", "--task-dir", str(api_history))
 check("--locate names the transcript and how much of it there is",
       out.startswith("transcript: ") and "2 message(s)" in out, out)
@@ -176,6 +200,12 @@ try:
     code, out, _err = run_cli("--locate", "--root", str(CHECKOUT))
     check("--locate resolves through the same checkout gate",
           "mine" in out and "other" not in out, out)
+
+    # The absence that reads worst is the one with a task on disk: "no history" over a directory that
+    # visibly holds another workspace's conversation is false, and it hides the repair (`--task-dir`).
+    code, out, _err = run_cli("anything", "--root", str(WORK / "some-other-checkout"))
+    check("a history that holds no task for this checkout says so, instead of 'no history at all'",
+          "no transcript" in out and "none names" in out and "--task-dir" in out, out)
 finally:
     if previous is None:
         os.environ.pop(transcript_search.ENV_TASK_DIR, None)
@@ -195,6 +225,13 @@ check("...and the summary still counts every match", "5 match(es) in 1 message(s
 check("...saying how many were hidden and how to see them",
       "showing the first 2" in out and "raise --limit" in out, out)
 
+code, out, _err = run_cli("needle", "--ignore-case", "--task-dir", str(wide))
+check("--ignore-case finds the text a case-sensitive search would miss",
+      code == 0 and "5 match(es)" in out, out)
+code, out, _err = run_cli("needle", "--task-dir", str(wide))
+check("...and without it the same pattern is a miss, not a silent case fold",
+      code == 0 and "no matches" in out, out)
+
 # A line longer than a screen is trimmed, or one message spends the window the search exists to save.
 long_line = task_dir("long-task", {
     "api_conversation_history.json": [{"role": "assistant", "content": "x" * 400 + " NEEDLE " + "y" * 400}],
@@ -202,6 +239,21 @@ long_line = task_dir("long-task", {
 code, out, _err = run_cli("NEEDLE", "--task-dir", str(long_line))
 check("a very long line is trimmed instead of pulling a wall of text into the answer",
       "..." in out and "x" * 400 not in out, out[:200])
+
+# The size cap is a refusal, not a truncation: a 40 MB transcript read down to a confident answer is
+# the one failure a bounded tool may not have. The constant is patched so the case costs no disk and
+# the assertion stays about the refusal rather than about how fast this machine writes eight megabytes.
+oversize = task_dir("oversize-task", {
+    "api_conversation_history.json": [{"role": "user", "content": "NEEDLE buried in a huge file"}],
+})
+original_cap = transcript_search.MAX_TRANSCRIPT_BYTES
+transcript_search.MAX_TRANSCRIPT_BYTES = 8
+try:
+    code, out, _err = run_cli("NEEDLE", "--task-dir", str(oversize))
+finally:
+    transcript_search.MAX_TRANSCRIPT_BYTES = original_cap
+check("a transcript past the size cap is refused, not truncated into a confident answer",
+      code == 0 and "no transcript" in out and "NEEDLE buried" not in out, out)
 
 code, out, err = run_cli("NEEDLE", "--task-dir", str(WORK / "not-a-task-dir"))
 check("a task dir that does not exist is refused rather than answered as empty",

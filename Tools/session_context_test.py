@@ -17,6 +17,7 @@ exits 0: a skip on a machine that cannot run the script is honest, and silence i
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -89,8 +90,15 @@ def repo(name: str, handoff: str = "") -> Path:
     return root
 
 
-def run(root: Path, ceiling: str = "", arguments: tuple[str, ...] = ()) -> tuple[int, str]:
+def run(
+    root: Path,
+    ceiling: str = "",
+    arguments: tuple[str, ...] = (),
+    extra_env: dict[str, str] | None = None,
+) -> tuple[int, str]:
     environment = dict(os.environ)
+    if extra_env:
+        environment.update(extra_env)
     if ceiling:
         # Left to itself git walks up out of the scratch directory and can find a
         # repository above it - a dotfiles repo in the user's home, say - which would turn
@@ -1175,6 +1183,44 @@ pressure_log = reanchor / "reports" / "context_pressure.jsonl"
 check("the re-anchor card records the compaction the pressure line restarts from",
       code == 0 and pressure_log.is_file() and '"compact"' in pressure_log.read_text(encoding="utf-8"),
       pressure_log.read_text(encoding="utf-8") if pressure_log.is_file() else "no pressure log")
+
+# ------------------------------- the pre-compaction transcript (where a fact the summary dropped lives)
+# `/smol` replaces the transcript with a summary, so a fact the keep-list never named survives only if
+# the card says where the history is. Two failures would make the line worse than silence: naming a
+# path that does not exist, and staying silent where the client *does* persist one. `CLINE_TASK_DIR` is
+# the tool's own override - a history directory holding one directory per task, which is what a client
+# writes - so the case needs no editor and no real task behind it.
+PYTHON = shutil.which("python") or shutil.which("python3") or shutil.which("py")
+transcript_hint = repo("transcript-hint", "# Handoff\n\n## Checklist\n- [ ] one\n")
+client_history = WORK / "client-history"
+task_dir = client_history / "task-abc123"
+task_dir.mkdir(parents=True)
+# The checkout is named the way the reader resolves it (`Path.resolve`), because that is the string the
+# checkout gate compares against - a fixture written with an unresolved temp path would pass a rule the
+# real client cannot satisfy, or fail one it can.
+(task_dir / "api_conversation_history.json").write_text(
+    json.dumps([{"role": "user", "content": f"work in {transcript_hint.resolve().as_posix()}"}]),
+    encoding="utf-8",
+)
+if PYTHON:
+    code, out = run(transcript_hint, arguments=("-SmolPrompt",),
+                    extra_env={"CLINE_TASK_DIR": str(client_history)})
+    check("the /smol prompt names the transcript a dropped fact can be grepped out of",
+          "Pre-compaction transcript" in out and "api_conversation_history.json" in out, tail(out))
+    code, out = run(transcript_hint, arguments=("-Reanchor",),
+                    extra_env={"CLINE_TASK_DIR": str(client_history)})
+    check("...and the re-anchor card says how to recover it instead of re-exploring",
+          code == 0 and "transcript_search.py" in out and "api_conversation_history.json" in out,
+          tail(out))
+    empty_history = WORK / "client-history-empty"
+    (empty_history / "task-empty").mkdir(parents=True)
+    (empty_history / "task-empty" / "settings.json").write_text("{}", encoding="utf-8")
+    code, out = run(transcript_hint, arguments=("-SmolPrompt",),
+                    extra_env={"CLINE_TASK_DIR": str(empty_history)})
+    check("...and a client that persists no history gets no line, not a path to nothing",
+          code == 0 and "Pre-compaction transcript" not in out, tail(out))
+else:
+    print("NOTE: no python on PATH, so the pre-compaction transcript cases were not run.")
 
 # ------------------------------------- the summary is handed the evidence, not a head of it
 # Two probes of `Tools/verify_summary.py` failed on every recorded run of this checkout - artifact (a
