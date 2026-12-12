@@ -63,8 +63,10 @@ static func is_known(preset: StringName) -> bool:
 
 ## The beats of one preset, in play order. The last beat is always the ease home, so a shot
 ## never needs a separate release to finish and can never leave the picture zoomed in.
-## Travel is given the larger share of every beat on purpose: a move that has to accelerate
-## and settle needs the room, and a short one is the lurch this table exists to avoid.
+## Travel is given the larger share of every move on purpose: a beat that has to accelerate
+## and settle needs the room, and a short one is the lurch this table exists to avoid. The
+## hold that follows it is sized to be read, because a pose the eye catches on the way out is
+## a beat that never said what it showed.
 ## `NONE` is the one preset with no beats, which is what "do not move" means here.
 static func cues(preset: StringName) -> Array[CameraCue]:
 	match preset:
@@ -119,30 +121,30 @@ static func _follow_beats(preset: StringName) -> Array[CameraCue]:
 	match preset:
 		FOLLOW_STRIKE_AOE:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.04, 0.14, 0.20, 0.18, 0.0,
+				_beat(CameraCue.Zone.CASTER, 1.10, 0.14, 0.14, 0.12, 0.0,
 					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.FOE_ROW, 1.06, 0.20, 0.22, 0.16, 0.0),
-				_home(0.24),
+				_beat(CameraCue.Zone.FOE_ROW, 1.14, 0.18, 0.20, 0.20, 0.0),
+				_home(0.34),
 			]
 		FOLLOW_SUPPORT_ALLY:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.04, 0.12, 0.18, 0.16, 0.0,
+				_beat(CameraCue.Zone.CASTER, 1.10, 0.12, 0.12, 0.12, 0.0,
 					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.SELF_ROW, 1.05, 0.16, 0.20, 0.16, 0.0),
-				_home(0.30),
+				_beat(CameraCue.Zone.SELF_ROW, 1.14, 0.14, 0.18, 0.18, 0.0),
+				_home(0.40),
 			]
 		FOLLOW_SUPPORT_SELF:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.05, 0.14, 0.22, 0.26, 0.0,
+				_beat(CameraCue.Zone.CASTER, 1.12, 0.16, 0.18, 0.20, 0.0,
 					CameraCue.Ease.ARRIVE),
-				_home(0.52),
+				_home(0.62),
 			]
 		_:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.05, 0.16, 0.22, 0.18, 0.0,
+				_beat(CameraCue.Zone.CASTER, 1.12, 0.16, 0.16, 0.12, 0.0,
 					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.TARGET, 1.08, 0.22, 0.22, 0.14, 0.0),
-				_home(0.24),
+				_beat(CameraCue.Zone.TARGET, 1.16, 0.20, 0.24, 0.20, 0.0),
+				_home(0.28),
 			]
 	return beats
 
@@ -154,30 +156,30 @@ static func _cut_beats(preset: StringName) -> Array[CameraCue]:
 	match preset:
 		STRIKE_AOE:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.08, 0.28, 0.26, 0.10, 0.72,
+				_beat(CameraCue.Zone.CASTER, 1.18, 0.26, 0.24, 0.10, 0.72,
 					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.FOE_ROW, 1.05, 0.38, 0.28, 0.12, 0.78),
-				_home(0.24),
+				_beat(CameraCue.Zone.FOE_ROW, 1.20, 0.28, 0.32, 0.14, 0.80),
+				_home(0.20),
 			]
 		SUPPORT_ALLY:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.07, 0.22, 0.24, 0.12, 0.72,
+				_beat(CameraCue.Zone.CASTER, 1.18, 0.26, 0.22, 0.14, 0.72,
 					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.SELF_ROW, 1.08, 0.20, 0.22, 0.12, 0.76),
+				_beat(CameraCue.Zone.SELF_ROW, 1.16, 0.26, 0.20, 0.14, 0.78),
 				_home(0.30),
 			]
 		SUPPORT_SELF:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.06, 0.18, 0.26, 0.14, 0.74,
+				_beat(CameraCue.Zone.CASTER, 1.20, 0.28, 0.18, 0.16, 0.74,
 					CameraCue.Ease.ARRIVE),
-				_home(0.60),
+				_home(0.66),
 			]
 		_:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.10, 0.35, 0.28, 0.13, 0.72,
+				_beat(CameraCue.Zone.CASTER, 1.20, 0.28, 0.22, 0.12, 0.72,
 					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.TARGET, 1.13, 0.45, 0.26, 0.10, 0.78),
-				_home(0.23),
+				_beat(CameraCue.Zone.TARGET, 1.26, 0.30, 0.30, 0.15, 0.84),
+				_home(0.21),
 			]
 	return beats
 
@@ -189,23 +191,23 @@ static func _ult_beats(preset: StringName) -> Array[CameraCue]:
 	match preset:
 		ULT_STRIKE_AOE:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.16, 0.65, 0.28, 0.10, 0.90,
+				_beat(CameraCue.Zone.CASTER, 1.30, 0.90, 0.24, 0.12, 0.90,
 					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.FOE_ROW, 1.14, 1.00, 0.26, 0.12, 1.0),
+				_beat(CameraCue.Zone.FOE_ROW, 1.26, 1.0, 0.26, 0.14, 1.0),
 				_home(0.24),
 			]
 		ULT_SUPPORT:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.16, 0.60, 0.28, 0.11, 0.88,
+				_beat(CameraCue.Zone.CASTER, 1.30, 0.88, 0.22, 0.12, 0.88,
 					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.SELF_ROW, 1.08, 0.45, 0.24, 0.10, 0.96),
-				_home(0.27),
+				_beat(CameraCue.Zone.SELF_ROW, 1.20, 0.96, 0.22, 0.12, 0.96),
+				_home(0.32),
 			]
 		_:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.18, 0.70, 0.30, 0.12, 0.90,
+				_beat(CameraCue.Zone.CASTER, 1.30, 0.90, 0.24, 0.12, 0.90,
 					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.TARGET, 1.22, 1.00, 0.26, 0.10, 1.0),
+				_beat(CameraCue.Zone.TARGET, 1.36, 1.0, 0.28, 0.14, 1.0),
 				_home(0.22),
 			]
 	return beats

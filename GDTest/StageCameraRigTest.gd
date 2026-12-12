@@ -209,6 +209,22 @@ func test_a_cut_brings_the_point_it_was_asked_for_to_the_middle() -> void:
 	assert_float(rig.cut_focus().x).is_equal_approx(focus.x, EPSILON)
 
 
+## A cut aiming at a corner unit at an Ultimate's zoom would ask for more travel than the stage
+## sizes its planes for, and the art would run out at the edge of the frame. The rig holds the
+## pose inside that budget: the unit lands near the middle rather than dead on it, which is the
+## price of a picture that never slides past its own backdrop.
+func test_a_deep_cut_on_a_corner_unit_stays_inside_the_plane_budget() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	var corner: Vector2 = Vector2(24.0, 96.0)
+	rig.cut_to(corner, 1.36, 0.2, 0.4, 0.2)
+	_run(rig, 0.3)
+	assert_float(rig.focus_amount()).is_equal_approx(1.0, EPSILON)
+	assert_float(rig.camera_offset().length()).is_less_equal(BattleCameraRig.MAX_TRAVEL + EPSILON)
+	var landed: Vector2 = rig.unit_transform() * corner
+	assert_float(landed.x).is_less(rig.centre().x)
+
+
 ## A cut is a dolly, not a flat scale-up: the foreground must gain more of the zoom than
 ## the sky, or every plane magnifies together and the depth the planes bought is thrown
 ## away at the exact moment the player is meant to notice it.

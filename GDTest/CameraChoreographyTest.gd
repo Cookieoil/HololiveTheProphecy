@@ -103,6 +103,26 @@ func test_every_move_gives_the_return_home_a_watched_runway() -> void:
 		).is_greater_equal(MIN_HOME_SHARE)
 
 
+## The beat that shows what a hit landed on has to be held long enough for the eye to land on
+## it too. Below the rig's own drift threshold the picture has already started leaving, which
+## is the shot reading as a pan past the target rather than as a cut onto it. The lengths are
+## the rig-less fallback beats the shipped units are measured against.
+func test_a_cinematic_cut_holds_the_target_long_enough_to_read_it() -> void:
+	var presets: Array[StringName] = [
+		CameraChoreography.STRIKE_SINGLE, CameraChoreography.ULT_STRIKE,
+	]
+	var lengths: Array[float] = [
+		BattleStage.SIGNATURE_FALLBACK_ANIM_SECONDS,
+		BattleStage.ULTIMATE_FALLBACK_ANIM_SECONDS,
+	]
+	for index: int in presets.size():
+		var cues: Array[CameraCue] = CameraChoreography.cues(presets[index])
+		var held: float = cues[1].hold_share * lengths[index]
+		assert_float(held).override_failure_message(
+			"%s holds its target for %fs of %fs" % [presets[index], held, lengths[index]]
+		).is_greater_equal(BattleCameraRig.HOLD_DRIFT_SECONDS)
+
+
 ## A strike is two beats: the caster, then what it landed on. One beat would leave the player
 ## watching a camera that never showed them the hit - and the gentle tier has to show it too,
 ## or a merged card is a lean toward nothing.

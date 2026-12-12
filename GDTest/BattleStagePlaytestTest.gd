@@ -33,6 +33,10 @@ const STAGE_FORE_NAME: String = "StageFore"
 ## teleport shows up in however far the camera is travelling, which is why it is the measure
 ## here: a legitimate pan across the board covers hundreds of pixels in a frame and no zoom.
 const MAX_TURN_ZOOM_STEP: float = 0.06
+## How far a cue's aim may sit from the portrait of the unit it names, in pixels. The measure is
+## the portrait's own middle, so anything larger is a shot framed on the card's chrome - the
+## intent badge and status strip sit above it - or on the wrong unit entirely.
+const AIM_SLACK: float = 8.0
 #endregion
 
 #region Private Variables
@@ -325,6 +329,37 @@ func test_the_cinema_frame_closes_during_a_cut_and_is_gone_after() -> void:
 	assert_bool(frame.visible).is_false()
 	assert_bool(copy.visible).is_false()
 	assert_float(_stage().rig.letterbox_amount()).is_equal_approx(0.0, 0.001)
+
+
+## A shot that starts while another is still flying has to aim at the unit it was handed. The
+## aim is read back in the board's authored space, which is the space a unit's rect already
+## lives in - so a mistranslation shows up as an aim most of a board-width off the unit. The
+## measure is the portrait, not the card: a shot framed on the panel's own middle sits above
+## the character it is meant to be about.
+func test_a_shot_started_mid_cut_still_aims_at_the_unit_it_names() -> void:
+	await _open(true)
+	Engine.time_scale = 1.0
+	var first: Control = _first_enemy_ui()
+	var second: Control = _first_ally_ui()
+	assert_object(first).is_not_null()
+	assert_object(second).is_not_null()
+	_stage().focus_unit(first)
+	await _wait_for_frame(0.3)
+	assert_bool(_is_identity(_overlay().transform)).is_false()
+
+	var targets: Array[Control] = [first]
+	_stage().play_skill_cue(second, targets, CameraChoreography.STRIKE_SINGLE, 1.2)
+	var aim: Vector2 = _stage().rig.cut_focus()
+	var sprite: Control = (first as UnitUI).sprite
+	assert_object(sprite).is_not_null()
+	var portrait: Vector2 = sprite.get_global_rect().get_center()
+	assert_float(aim.distance_to(portrait)).override_failure_message(
+		"aimed at %s while the portrait is at %s (board at %s)" % [
+			str(aim), str(portrait), str(_overlay().transform)
+		]
+	).is_less(AIM_SLACK)
+	await _settle()
+	assert_bool(_is_identity(_overlay().transform)).is_true()
 
 
 ## The regression no camera-only test could see: an ally's own skill closed no frame at all. A

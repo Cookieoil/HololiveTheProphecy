@@ -124,7 +124,6 @@ func _process(delta: float) -> void:
 	rig.advance(delta)
 	_drift += 0.0 if calm else delta * MIST_SCROLL
 	_apply_camera()
-	# Fired after the transform landed: a still board is the frame a player may aim at.
 	if _was_moving and not rig.is_moving():
 		shot_finished.emit()
 	_was_moving = rig.is_moving()
@@ -431,8 +430,7 @@ func _build() -> void:
 	_vignette = _make_atmosphere(1)
 	_fore_layer.add_child(_vignette)
 
-	# The cinema frame: over the units and under the HUD, with the copy it frosts by staying
-	# hidden unless a bar is drawn, so a resting board pays nothing for it.
+	# The cinema frame: over the units and under the HUD, with the copy it frosts on demand.
 	_letterbox_copy = BackBufferCopy.new()
 	_letterbox_copy.name = "LetterboxCopy"
 	_letterbox_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
@@ -455,8 +453,7 @@ func _set_layers_visible(shown: bool) -> void:
 			layer.visible = shown
 
 
-# Rebuilt rather than resized, because the copy count is part of the answer: a wider frame
-# can need one more tile of town.
+# Rebuilt rather than resized, because the copy count is part of the answer.
 func _rebuild_planes() -> void:
 	var stale: Array[Dictionary] = _planes.duplicate()
 	_planes.clear()
@@ -600,10 +597,17 @@ func _zone_point(zone: CameraCue.Zone, caster: Control, targets: Array[Control])
 func _focus_of(control: Control) -> Vector2:
 	if control == null or not is_instance_valid(control):
 		return rig.centre()
-	var measured: Vector2 = control.get_global_rect().get_center()
-	if _overlay != null and is_instance_valid(_overlay):
-		return _overlay.transform.affine_inverse() * measured
-	return measured
+	# A rect is already in the row's authored space - `get_global_rect()` never applies the
+	# canvas layer's transform - which is the space `rig.unit_transform()` acts on.
+	return _body_center(control)
+
+
+# The portrait, not the card: the panel's own middle sits above the badge, strip and stagger.
+func _body_center(control: Control) -> Vector2:
+	var ui: UnitUI = control as UnitUI
+	if ui != null and is_instance_valid(ui.sprite):
+		return ui.sprite.get_global_rect().get_center()
+	return control.get_global_rect().get_center()
 
 
 func _is_ally(control: Control) -> bool:

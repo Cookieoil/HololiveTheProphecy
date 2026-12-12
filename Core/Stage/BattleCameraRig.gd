@@ -361,6 +361,8 @@ func _advance_shot(step: float) -> void:
 	var before_letterbox: float = _pose_letterbox
 	_step_shot(step)
 	_track_velocity(step, before_offset, before_zoom, before_vignette, before_letterbox)
+	# The planes are sized against MAX_TRAVEL, so a pose past it would slide art off the frame.
+	_pose_offset = _pose_offset.limit_length(MAX_TRAVEL)
 
 
 # One pass per beat, so a frame long enough to span two beats still lands on an exact pose.
@@ -554,8 +556,7 @@ func _advance_lean(step: float) -> void:
 	if turn_lean_range == Vector2.ZERO:
 		_turn_smooth = target
 		return
-	# Exponential rather than linear in `step`, so a 30 Hz and a 144 Hz machine settle on
-	# the same beat.
+	# Exponential in `step`, so a 30 Hz and a 144 Hz machine settle on the same beat.
 	var blend: float = clampf(1.0 - exp(-TURN_LEAN_FOLLOW * step), 0.0, 1.0)
 	_turn_smooth = _turn_smooth.lerp(target, blend)
 
