@@ -103,6 +103,12 @@ CORE_EXTENDS_EXCEPTIONS = {
     "Core/GameUI.gd": "abstract UI contract that BattleScene implements",
 }
 
+## Shipped gameplay must never write to the console: a `print()` there is a debug line left
+## behind, and the engine log is not a player-facing surface. `Tools/` (CLI output) and
+## `GDTest/` (test reporting) are the two places a `print()` is the intended interface.
+SHIPPED_PARTS = frozenset({"Core", "Managers", "Scenes", "Skills"})
+STDOUT_CALL = re.compile(r"\b(?:print|printt|printraw|print_rich|print_debug)\s*\(")
+
 BASELINE_RELATIVE = "Tools/slop_baseline.json"
 DEFAULT_MAX_FILE_LINES = 900
 DEFAULT_MAX_FUNCTION_LINES = 80
@@ -901,6 +907,23 @@ def _check_banned_lines(rel: str, path: pathlib.Path, lines: list[str], errors: 
             errors.append(f"{rel}:{line_no}: ERROR: {message}")
 
 
+def _check_shipped_prints(rel: str, lines: list[str], errors: list[str]) -> None:
+    """Fails a `print()` in shipped code; Tools/ and GDTest/ may print as their interface."""
+    if rel.split("/", 1)[0] not in SHIPPED_PARTS:
+        return
+    for line_no, line in enumerate(lines, start=1):
+        if line.strip().startswith("#"):
+            continue
+        for match in STDOUT_CALL.finditer(line):
+            if not _inside_string(line, match.start()):
+                errors.append(
+                    f"{rel}:{line_no}: ERROR: `print()` in shipped code is a debug line left "
+                    "behind. Remove it, or surface the information through a signal or the "
+                    "HUD instead of the console."
+                )
+                break
+
+
 def _check_region_balance(rel: str, lines: list[str], errors: list[str]) -> None:
     """Every `#region` needs exactly one `#endregion`.
 
@@ -1268,6 +1291,7 @@ def lint(root: pathlib.Path, strict: bool, only=None) -> int:
         lines = path.read_text(encoding="utf-8").splitlines()
 
         _check_banned_lines(rel, path, lines, errors)
+        _check_shipped_prints(rel, lines, errors)
         _check_core_purity(rel, path, lines, errors)
         _check_region_balance(rel, lines, errors)
 

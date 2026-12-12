@@ -1,48 +1,20 @@
 class_name SettingsPopup
 extends PanelContainer
-## The options window, opened from the top bar's Settings icon.
+## The options window, opened from the top bar's Settings icon. Built in code and drawn
+## in the debug palette's chrome, so the two surfaces read as one HUD.
 ##
-## Built in code and drawn in the debug palette's chrome - the same background,
-## border, corner and padding constants - so the two surfaces read as one HUD
-## instead of two unrelated windows.
+## View-only: it renders the records it is handed and asks for a change with a typed
+## signal, so BattleScene can preview a slider drag and Cancel can put the previous value
+## back. Six pages (General, Sound, Graphics, Accessibility, Hotkeys, Controller) live in
+## `Scenes/HUD/*TabView.gd`; the tab strip is a TabContainer, so a Game page is one builder
+## call away.
 ##
-## View-only, like every other panel here: it renders the mixer values it is
-## handed and *asks* for a change with a typed signal. BattleScene owns the
-## AudioSettings and the AudioManager, so a slider drag previews the mix live
-## while Cancel can still put the previous one back.
-##
-## Six pages so far. General opens the window: it renders the language record and the words
-## each script draws (Scenes/HUD/GeneralTabView.gd); Sound renders the mixer; Graphics
-## renders the display record (Scenes/HUD/GraphicsTabView.gd); Accessibility renders the
-## colour-blind and comfort record (Scenes/HUD/AccessibilityTabView.gd); Hotkeys renders
-## the keyboard bindings (Scenes/HUD/HotkeysTabView.gd) and asks for a rebind the same
-## way, so Cancel puts every new key back too; Controller renders the gamepad bindings
-## (Scenes/HUD/ControllerTabView.gd), the pad's on/off switch and whatever Steam
-## Input is doing to the pad. The tab strip is a TabContainer, so a Game page is one
-## builder call away.
-##
-## Reachable without a mouse: every control is a real Tab stop wearing the same focus ring,
-## opening the window puts the keyboard on the tab strip so Left and Right change page from
-## the first press, and closing it hands the keyboard back to the board. A player who only
-## ever touches a pad can still turn on Reduced Motion.
-##
-## That navigation lives in `_input` rather than in the strip's own key handling, so one
-## press is exactly one page for an arrow key and a d-pad alike and a slider inside a page
-## keeps its own arrows. The `tab_focus` box is set on the TabContainer, because it
-## re-applies its theme items to the internal TabBar and would paint over a box placed
-## there, and a hidden page is skipped rather than becoming a stop that shows nothing.
-##
-## The ring waits for the first key or pad press. Godot focuses nothing when a Control
-## becomes visible, so `open_with()` puts the keyboard on the strip itself - but a window
-## opened with a mouse should not be greeted by an outline around a tab the pointer already
-## points at, so the ring is attached the moment the strip is navigated from a key or a pad
-## and never before.
-##
-## The window also fits the screen it is on. The UI scale the Accessibility page offers tops
-## out at 150%, which on a 720p screen leaves an 853x480 logical viewport: 40 px shorter
-## than this panel ships as, so the header and the footer - and with them Apply and Cancel -
-## used to hang off the bottom edge. The panel shrinks to the screen less a margin and every
-## page scrolls, because a player who needs the larger type still has to be able to save it.
+## Reachable without a mouse: every control is a Tab stop with the same focus ring,
+## opening puts the keyboard on the strip (Left/Right change page from the first press) and
+## closing hands it back. That navigation lives in `_input` so one press is one page for an
+## arrow key and a d-pad alike, and the ring waits for the first key or pad press so a
+## mouse-opened window carries no outline. The panel fits the screen less a margin and every
+## page scrolls, so Apply and Cancel stay reachable even at the 150% UI scale.
 
 #region Signals
 ## A slider moved. `linear` is the normalised volume, 0.0 to 1.0.

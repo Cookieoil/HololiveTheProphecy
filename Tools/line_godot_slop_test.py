@@ -497,6 +497,20 @@ scene({"addons/ThirdParty.gd": TIMER_SCRIPT})
 code, output = run_lint()
 check("addons/ is never linted", code == 0, output)
 
+PRINT_SCRIPT = "extends RefCounted\n\n\nfunc f() -> void:\n\tprint(\"debug\")\n"
+
+scene({"Managers/Thing.gd": PRINT_SCRIPT})
+code, output = run_lint()
+check("a print() in shipped code fails the gate", code == 1 and "print()" in output, output)
+
+scene({"Tools/Thing.gd": PRINT_SCRIPT})
+code, output = run_lint()
+check("a print() in Tools/ is the CLI interface, not slop", code == 0, output)
+
+scene({"GDTest/ThingTest.gd": PRINT_SCRIPT})
+code, output = run_lint()
+check("a print() in GDTest/ is test reporting, not slop", code == 0, output)
+
 
 # ------------------------------------------------------ end to end: core purity
 scene({"Core/Thing.gd": "extends Node\n"})

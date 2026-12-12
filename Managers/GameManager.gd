@@ -7,7 +7,6 @@ var state: GameState
 var ui: GameUI
 var current_intents: Array[EnemyIntent] = []
 var game_running: bool = false
-var instructions_shown: bool = false
 ## Passive gameplay recorder (see Managers/TelemetryManager.gd). It is a no-op
 ## until the player has agreed to telemetry, so every hook below is safe to call
 ## unconditionally.
@@ -112,7 +111,6 @@ func resume_game(
 	state = restored.state
 	ui = p_ui
 	current_intents = restored.intents
-	instructions_shown = true
 	game_running = true
 	telemetry.start_run(state)
 	telemetry.was_debug_tainted = restored.debug_tainted
@@ -140,8 +138,6 @@ func checkpoint_now() -> void:
 func _run_game_loop(resuming_mid_turn: bool = false) -> void:
 	if resuming_mid_turn:
 		ui.show_enemy_intents(current_intents)
-	else:
-		_show_intro_once()
 
 	while game_running:
 		if not resuming_mid_turn:
@@ -171,27 +167,15 @@ func _run_game_loop(resuming_mid_turn: bool = false) -> void:
 		state.turn_number += 1
 
 
-# The how-to-play block is a first-run courtesy: turn 0 shows it once, and the flag is
-# kept on the manager so re-entering the loop cannot repeat it.
-func _show_intro_once() -> void:
-	if state.turn_number == 0 and not instructions_shown:
-		_show_instructions()
-		instructions_shown = true
-
-
 func _begin_turn() -> void:
 	EventBus.turn_started.emit(state.turn_number)
-	ui.show_message(_turn_header())
 
 	_roll_enemy_intents()
 	ui.show_enemy_intents(current_intents)
 
 	_reset_turn_state()
 
-	var drawn: Array[Card] = state.draw_cards_to_limit()
-	if not drawn.is_empty():
-		var count_str: String = ColorUtils.colorize(str(drawn.size()), ColorUtils.COLOR_CARD)
-		ui.show_message("Drew %s card(s)." % count_str)
+	state.draw_cards_to_limit()
 
 	telemetry.record_turn_started(state, current_intents, state.get_dice_size(state.turn_number))
 
@@ -199,15 +183,6 @@ func _begin_turn() -> void:
 	state.merges_left = state.merges_per_turn
 	state.next_skill_bonus = 0
 	_run_hook(HookEvent.on_turn_start(state, state.turn_number))
-
-
-func _turn_header() -> String:
-	var header: String = ColorUtils.colorize(
-		"╔══ TURN %d ══╗" % (state.turn_number + 1), ColorUtils.COLOR_HEADER
-	)
-	if state.turn_number == 0:
-		return "\n" + header
-	return "\n\n" + header
 
 
 # Both sides release the once-per-turn Ultimate lock and the allies lose their shields. Enemy
@@ -302,23 +277,7 @@ func _clear_checkpoint() -> void:
 func _exit_tree() -> void:
 	if game_running and state != null:
 		telemetry.abandon_run(state)
-		
-func _show_instructions() -> void:
-	var msg: String = """
-[color=#FFFFFF]═══════════ HOW TO PLAY ═══════════[/color]
 
-[color=#00FF00]Allies[/color] have two skills: [color=#FFFF00]odd[/color] card → Skill 1, [color=#FFFF00]even[/color] card → Skill 2.
-
-[color=#FFFF00]play <card#> <ally#>[/color]			- Play a card on an ally to trigger its odd/even skill.
-[color=#FFFF00]merge <card#> <card#>[/color]	- Merge any two cards in hand. Merged card can only merged with same-value card.
-[color=#FFFF00]convert[/color]									- Convert 1 action into 1 merge.
-[color=#FFFF00]end[/color]											- End your turn to start the enemy turn.
-[color=#FFFF00]stats[/color]										- Show full units' stats (ally/enemy HP, shield).
-[color=#FFFF00]hand[/color]										- Show your cards in hand.
-
-[color=#00BFFF]Goal:[/color] Defeat all enemies with at least one ally alive.
-"""
-	ui.show_message(msg)
 #endregion
 
 
@@ -386,7 +345,6 @@ func _player_action_phase() -> void:
 					end_phase = true
 
 			"end_turn":
-				ui.show_message("Ending player turn.")
 				end_phase = true
 			"give_up":
 				ui.show_message("You gave up the run.")
@@ -647,8 +605,6 @@ func _run_hook(event: HookEvent) -> void:
 func _roll_enemy_intents() -> void:
 	current_intents.clear()
 	var dice_sides: int = state.get_dice_size(state.turn_number) # 0-based
-	var dice_str: String = ColorUtils.colorize("d" + str(dice_sides), ColorUtils.COLOR_CARD)
-	ui.show_message("(Rolling %s)" % dice_str)
 	for enemy: Unit in state.enemies:
 		if enemy.is_dead:
 			continue

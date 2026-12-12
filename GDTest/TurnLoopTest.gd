@@ -363,9 +363,10 @@ func _reason(sink: MemorySink) -> String:
 
 
 #region The intro gate
-## The how-to-play block is a first-run courtesy, not a per-turn banner: it is shown on
-## the first turn only, however many turns the run lasts.
-func test_the_intro_is_shown_once_across_turns() -> void:
+## The command-line HOW TO PLAY block is gone: the scene's buttons, hotkeys and
+## tooltips teach the game now, so the loop must never splash a CLI command list
+## or an ASCII turn banner over the battle log.
+func test_the_loop_shows_no_cli_help_or_turn_banner() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: TurnUI = TurnUI.new()
 	var nuke: SkillData = _damage_skill(99, "Nuke")
@@ -378,12 +379,10 @@ func test_the_intro_is_shown_once_across_turns() -> void:
 
 	await manager._run_game_loop()
 
-	assert_int(_messages_with(ui, "HOW TO PLAY")).is_equal(1)
-	assert_bool(manager.instructions_shown).is_true()
-	# Two rounds really ran, so "once" above is not just a one-turn battle.
+	assert_int(_messages_with(ui, "HOW TO PLAY")).is_equal(0)
+	assert_int(_messages_with(ui, "TURN ")).is_equal(0)
+	# Two rounds really ran, so the absence above is not just a one-turn battle.
 	assert_int(_events_of(sink, "turn_started").size()).is_equal(2)
-	assert_int(_messages_with(ui, "TURN 1")).is_equal(1)
-	assert_int(_messages_with(ui, "TURN 2")).is_equal(1)
 #endregion
 
 

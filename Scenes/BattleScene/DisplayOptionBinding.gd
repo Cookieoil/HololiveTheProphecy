@@ -1,63 +1,20 @@
 class_name DisplayOptionBinding
 extends RefCounted
-## Owns the display and accessibility halves of the options window: the
-## GraphicsSettings and AccessibilitySettings records, the colour-blind overlay and
-## the engine calls that make a record real.
+## Owns the display and accessibility halves of the options window: the GraphicsSettings
+## and AccessibilitySettings records, the colour-blind overlay and the engine calls that
+## make a record real. The pages are view-only, so every edit arrives as a typed signal
+## and this binding is the only writer; Cancel and Restore Defaults land in one place.
 ##
-## The two pages are view-only (Scenes/HUD/GraphicsTabView.gd and
-## Scenes/HUD/AccessibilityTabView.gd), so every edit arrives as a typed signal and
-## this binding is the only writer. It connects its own popup signals in setup(),
-## which is why BattleScene gains one field and one call instead of a handler per
-## option, and why Cancel and Restore Defaults land in one place for both records.
+## A change that can leave the player unable to see or reach the window is confirmed first
+## (`DisplayRevertDialog.gd`) and reverts after fifteen seconds unanswered. A record from
+## another machine is clamped against the attached displays (`Core/Graphics/DisplayModePlan.gd`),
+## and the canvas contract plus atlas density are re-written whenever the window lands
+## somewhere new (`DisplayScaleKeeper.gd`, `Core/Graphics/FontOversampling.gd`). Tooltips
+## are drawn on the board (`HudTooltipOverlay.gd`) because an embedded popup cannot carry
+## the density.
 ##
-## A change that can leave the player unable to see or reach the window - fullscreen,
-## the monitor, the resolution, the aspect ratio - is confirmed before it is kept
-## (Scenes/HUD/DisplayRevertDialog.gd): the new mode is applied so it can be judged, and
-## fifteen seconds without an answer puts the previous one back. The safety net lives here
-## rather than in the page because it is a rule about the record, and the record is the only
-## thing that survives the picture going black.
-##
-## A record written on another machine can name a monitor this one does not have, or a window
-## bigger than the screen it would open on, so the monitor, the size and the position are all
-## clamped against the displays actually attached (Core/Graphics/DisplayModePlan.gd) before
-## any call is made. The shipped record names the monitor the OS calls primary rather than a
-## number, because a desktop enumerates its panels in no useful order: the panel at index 0 is
-## often the vertical one the game then shrinks its 1280x720 window onto, and every glyph in a
-## fractionally scaled window is resampled.
-##
-## The canvas contract is the other half of that translation, and it is not a stored preference
-## alone: how the design frame letterboxes (Keep for a fixed ratio, Expand for "Unconstrained")
-## and how much the accessibility scale multiplies it are written to the window, and re-written
-## whenever the window lands somewhere new (Scenes/BattleScene/DisplayScaleKeeper.gd). Glyph
-## rasterisation follows the window's own measured scale, so re-applying the pair after a
-## monitor hop is what makes the text rasterise for the surface it is on instead of keeping the
-## atlas the previous monitor produced. The two halves are written separately because the aspect
-## belongs to the display record and the UI scale to the accessibility record.
-##
-## The third half is the atlas density. A canvas drawn below 1:1 - which is every resolution a
-## 1200 px wide panel accepts, because the design frame is 1280 wide - makes the engine
-## rasterise a 12 px caption at 11.25 px, and text that small has no room for a stem. So the
-## density is not left to the engine's automatic value: every write of the canvas contract is
-## followed by one that asks for `FontOversampling.for_scale()`, which supersamples the atlas
-## instead of undersampling it (Core/Graphics/FontOversampling.gd carries the measurements).
-##
-## The window's density stops at the window, and a tooltip is not drawn on the window. Godot puts
-## a hover tooltip in an embedded `PopupPanel`, a Window with a render target of its own that is
-## then composited onto the board at the canvas scale; no density can be written to it, because an
-## explicit `oversampling_override` caps an embedded window's render target at one atlas pixel per
-## canvas pixel (measured: 253x69 at both 0.9375 and 1.5, against 238x65 and 380x104 for the
-## engine's own value). So the top bar's tooltips are drawn on the board instead, by
-## `Scenes/HUD/HudTooltipOverlay.gd`, where this density already applies.
-##
-## Window and VSync calls are skipped on a headless DisplayServer, and the window calls are
-## also skipped when both records came from a scratch folder: the tooling runners pin a
-## 1280x720 window, park it off-screen and hold a fixed frame delta, so a record they own must
-## never move the window out from under the capture that is running.
-##
-## The same skip covers the editor's embedded game window, which refuses every window call -
-## `Embedded window can't be resized.` on repeat. Nothing is written there, no confirmation is
-## raised for a picture that cannot have changed, and the Graphics page states the lock instead
-## of rendering four controls that appear to do nothing.
+## Window and VSync calls are skipped on a headless DisplayServer, on a scratch-folder
+## record, and in the editor's embedded game window (which refuses every resize).
 
 #region Constants
 const GRAPHICS_FILE_NAME: String = "graphics_settings.json"
