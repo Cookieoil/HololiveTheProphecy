@@ -310,6 +310,44 @@ func test_the_cinema_frame_closes_during_a_cut_and_is_gone_after() -> void:
 	assert_float(_stage().rig.letterbox_amount()).is_equal_approx(0.0, 0.001)
 
 
+## The regression no camera-only test could see: an ally's own skill closed no frame at all. A
+## unit with no Spine rig returned from its cast on the frame it began, so the scene released
+## the stage on that same frame and the shot - bars, zoom and all - was cancelled before one
+## was drawn. Driven through BattleScene.play_unit_skill(), the method the turn loop calls, and
+## the release the loop performs straight after it; sampled as it plays, because a peak read
+## once the call returns is a frame already opening again.
+func test_an_ally_skill_without_a_rig_still_closes_the_frame() -> void:
+	var scene: BattleScene = await _open(true)
+	Engine.time_scale = 1.0
+	var ally: UnitUI = _first_ally_ui() as UnitUI
+	assert_object(ally).is_not_null()
+	var raw: Variant = DataLoader.db().skills.get("striker_1")
+	assert_bool(raw is SkillData).is_true()
+	var skill: SkillData = raw
+	var frame: Control = _stage().get_node_or_null(STAGE_FORE_NAME + "/Letterbox") as Control
+	var top_bar: Control = scene.get_node_or_null("HUD/TopBar") as Control
+	assert_object(frame).is_not_null()
+	assert_object(top_bar).is_not_null()
+
+	var deepest: Array[float] = [0.0]
+	var faintest: Array[float] = [1.0]
+	var sample: Callable = func() -> void:
+		deepest[0] = maxf(deepest[0], _stage().rig.letterbox_amount())
+		faintest[0] = minf(faintest[0], top_bar.modulate.a)
+	get_tree().process_frame.connect(sample)
+	await scene.play_unit_skill(ally.unit, 1, 0, 1.0, skill, [], false)
+	await scene.stage_binding.release_and_wait()
+	get_tree().process_frame.disconnect(sample)
+
+	assert_float(deepest[0]).is_greater_equal(0.5)
+	assert_float(faintest[0]).is_equal_approx(0.0, 0.001)
+
+	await _frames(CUT_DONE_FRAMES)
+	assert_float(_stage().rig.letterbox_amount()).is_equal_approx(0.0, 0.001)
+	assert_bool(frame.visible).is_false()
+	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
+
+
 #region The chrome steps back for the frame
 ## The reason the cinema frame read as a cut nobody could see on most skills: the top bar and
 ## the card hand draw over the bars at full alpha. The chrome stepping off is what turns a cut

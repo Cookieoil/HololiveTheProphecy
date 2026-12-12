@@ -93,7 +93,7 @@
 | [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 295 | Opens the Deck / Discard pile viewer from the two top-bar st… |
 | [`Scenes/BattleScene/RunSaveBinding.gd`](map/Scenes/BattleScene/RunSaveBinding.md) | `RunSaveBinding` | 160 | Offers a stored run at launch, and keeps the run checkpoint… |
 | [`Scenes/BattleScene/StageBinding.gd`](map/Scenes/BattleScene/StageBinding.md) | `StageBinding` | 245 | Owns the multi-plane battle backdrop for one battle: creates… |
-| [`Scenes/BattleUnit/SpinePortrait.gd`](map/Scenes/BattleUnit/SpinePortrait.md) | `SpinePortrait` | 672 | A unit's Spine portrait, plus the queue that plays its actio… |
+| [`Scenes/BattleUnit/SpinePortrait.gd`](map/Scenes/BattleUnit/SpinePortrait.md) | `SpinePortrait` | 775 | A unit's Spine portrait, plus the queue that plays its actio… |
 | [`Scenes/BattleUnit/StatusIconCatalog.gd`](map/Scenes/BattleUnit/StatusIconCatalog.md) | `StatusIconCatalog` | 345 | Catalog for character buff/debuff status icons (separate fro… |
 | [`Scenes/BattleUnit/UnitHealthBar.gd`](map/Scenes/BattleUnit/UnitHealthBar.md) | `UnitHealthBar` | 554 | Owns the HP / shield bar of one `UnitUI`: the display lag be… |
 | [`Scenes/BattleUnit/UnitStatusStrip.gd`](map/Scenes/BattleUnit/UnitStatusStrip.md) | `UnitStatusStrip` | 199 | Owns the status badge strip of one `UnitUI`: which statuses… |
@@ -181,7 +181,7 @@
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 385 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 173 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## Tests at a glance (97)
+## Tests at a glance (98)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -196,7 +196,7 @@
 | [`GDTest/BattleEndTest.gd`](map/GDTest/BattleEndTest.md) | `BattleEndTest` | 697 | Locks the end of a battle: - a unit that dies never keeps Mo… |
 | [`GDTest/BattleOverlayControllerTest.gd`](map/GDTest/BattleOverlayControllerTest.md) | `BattleOverlayControllerTest` | 143 | Locks how the overlay finds the scene it belongs to. `Battle… |
 | [`GDTest/BattleScenePlaytestTest.gd`](map/GDTest/BattleScenePlaytestTest.md) | `BattleScenePlaytestTest` | 897 | Locks the player's own route through the battle scene: mount… |
-| [`GDTest/BattleStagePlaytestTest.gd`](map/GDTest/BattleStagePlaytestTest.md) | `BattleStagePlaytestTest` | 521 | Locks the two things the multi-plane backdrop must never cos… |
+| [`GDTest/BattleStagePlaytestTest.gd`](map/GDTest/BattleStagePlaytestTest.md) | `BattleStagePlaytestTest` | 559 | Locks the two things the multi-plane backdrop must never cos… |
 | [`GDTest/CameraChoreographyTest.gd`](map/GDTest/CameraChoreographyTest.md) | `CameraChoreographyTest` | 225 | Locks the camera grammar (Core/Stage/CameraChoreography.gd):… |
 | [`GDTest/CanvasDropdownPlaytestTest.gd`](map/GDTest/CanvasDropdownPlaytestTest.md) | `CanvasDropdownPlaytestTest` | 216 | Locks the drop-down that is drawn on the board instead of in… |
 | [`GDTest/CardDrawAnimationTest.gd`](map/GDTest/CardDrawAnimationTest.md) | `CardDrawAnimationTest` | 409 | Locks in the fake-3D card draw: - every CardUI owns its own… |
@@ -204,7 +204,7 @@
 | [`GDTest/CardMergeAnimationTest.gd`](map/GDTest/CardMergeAnimationTest.md) | `CardMergeAnimationTest` | 691 | Locks in the merge: the card the player was carrying is pick… |
 | [`GDTest/CardTest.gd`](map/GDTest/CardTest.md) | `CardTest` | 25 | This is the GDUnit test for Card class |
 | [`GDTest/CardUITest.gd`](map/GDTest/CardUITest.md) | `CardUITest` | 117 | Tests for CardUI's runtime card feedback: the delayed value-… |
-| [`GDTest/CinematicChromeTest.gd`](map/GDTest/CinematicChromeTest.md) | `CinematicChromeTest` | 103 | Locks the chrome that steps back while the cinema frame is c… |
+| [`GDTest/CinematicChromeTest.gd`](map/GDTest/CinematicChromeTest.md) | `CinematicChromeTest` | 104 | Locks the chrome that steps back while the cinema frame is c… |
 | [`GDTest/CodeIndexTest.gd`](map/GDTest/CodeIndexTest.md) | `CodeIndexTest` | 393 | Fixture tests for Tools/CodeIndexParser.gd, the pure parsing… |
 | [`GDTest/ColorUtilsTest.gd`](map/GDTest/ColorUtilsTest.md) | `ColorUtilsTest` | 23 | Locks the colour helper down as a `class_name` static utilit… |
 | [`GDTest/ColorblindOverlayTest.gd`](map/GDTest/ColorblindOverlayTest.md) | `ColorblindOverlayTest` | 71 | Locks the full-screen correction layer's off/on contract: th… |
@@ -262,6 +262,7 @@
 | [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 149 | Locks the chrome the options window wears above and around i… |
 | [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 201 | Holds the options window inside the screen the player is act… |
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 351 | Locks Managers/SkillContextFactory.gd directly: the callable… |
+| [`GDTest/SpinePortraitFallbackTest.gd`](map/GDTest/SpinePortraitFallbackTest.md) | `SpinePortraitFallbackTest` | 182 | Locks the beat a unit with no playable clip still gets (Scen… |
 | [`GDTest/StageCameraRigTest.gd`](map/GDTest/StageCameraRigTest.md) | `StageCameraRigTest` | 544 | Locks the arithmetic behind the multi-plane battle backdrop… |
 | [`GDTest/StatusCatalogTest.gd`](map/GDTest/StatusCatalogTest.md) | `StatusCatalogTest` | 225 | Tests for the buff/debuff status system: Unit.statuses + Sta… |
 | [`GDTest/SteamInputDetectorTest.gd`](map/GDTest/SteamInputDetectorTest.md) | `SteamInputDetectorTest` | 140 | Locks the Steam Input rules (Core/Input/SteamInputDetector.g… |

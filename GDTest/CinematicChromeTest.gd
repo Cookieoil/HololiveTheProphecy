@@ -46,15 +46,16 @@ func test_a_part_closed_frame_only_ghosts_the_chrome() -> void:
 	assert_float(chrome.alpha()).is_equal_approx(1.0, EPSILON)
 	chrome.apply(CinematicChrome.FADE_END)
 	assert_float(chrome.alpha()).is_equal_approx(0.0, EPSILON)
-	chrome.apply(0.4)
+	var halfway: float = (CinematicChrome.FADE_START + CinematicChrome.FADE_END) * 0.5
+	chrome.apply(halfway)
 	assert_float(chrome.alpha()).is_greater(0.0)
 	assert_float(chrome.alpha()).is_less(1.0)
 
 
-## Every move the choreography can ask for has to close far enough that the chrome is a ghost
-## or gone by its deepest beat: a skill the HUD sits on top of reads as a cut that happened
-## inside the HUD rather than one the HUD got out of the way of.
-func test_every_move_closes_far_enough_to_step_the_chrome_back() -> void:
+## Every move the choreography can ask for has to take the chrome off the picture entirely by
+## its deepest beat: a skill the HUD sits on top of reads as a cut that happened inside the
+## HUD rather than one the HUD got out of the way of.
+func test_every_move_fades_the_chrome_out_entirely() -> void:
 	for preset_text: String in CameraChoreography.KNOWN_PRESETS:
 		var deepest: float = 0.0
 		for cue: CameraCue in CameraChoreography.cues(StringName(preset_text)):
@@ -66,7 +67,7 @@ func test_every_move_closes_far_enough_to_step_the_chrome_back() -> void:
 			"%s closes only %f of the frame, leaving the chrome at %f" % [
 				preset_text, deepest, chrome.alpha()
 			]
-		).is_less(0.35)
+		).is_equal_approx(0.0, EPSILON)
 #endregion
 
 

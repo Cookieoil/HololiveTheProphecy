@@ -90,6 +90,6 @@ Private:
 - L609-616 `_row_point`
 
 Uses: AccessibilityProfile, BattleCameraRig, BattleSpeedProfile, CameraChoreography, CameraCue, CameraKeyframe, CinematicChrome, StageLayerDef, StageTheme, Unit, UnitUI
-Used by: GDTest/BattleStagePlaytestTest.gd, Scenes/BattleScene/StageBinding.gd
+Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/SpinePortraitFallbackTest.gd, Scenes/BattleScene/StageBinding.gd
 Loads: res://Shaders/StageAtmosphere.gdshader, res://Scenes/BattleScene/Assets/Stages/SampleGothic/sky.png, res://Scenes/BattleScene/Assets/Stages/SampleGothic/town-silhouette.png, res://Scenes/BattleScene/Assets/Stages/SampleGothic/near-houses.png, res://Scenes/BattleScene/Assets/Stages/SampleGothic/foreground-lamp.png, res://Scenes/BattleScene/Assets/Stages/SampleGothic/foreground-barrel.png
 

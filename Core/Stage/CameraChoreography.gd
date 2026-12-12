@@ -74,9 +74,9 @@ static func cues(preset: StringName) -> Array[CameraCue]:
 			]
 		SUPPORT_SELF:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.06, 0.18, 0.18, 0.20, 0.48,
+				_beat(CameraCue.Zone.CASTER, 1.06, 0.18, 0.24, 0.28, 0.55,
 					CameraCue.Ease.ARRIVE),
-				_home(0.62),
+				_home(0.48),
 			]
 		ULT_STRIKE:
 			beats = [

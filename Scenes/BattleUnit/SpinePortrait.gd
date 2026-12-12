@@ -24,6 +24,17 @@ const PORTRAIT_SHADER: Shader = preload("res://Scenes/BattleUnit/SpinePortrait.g
 const BASE_TRACK: int = 0
 const ACTION_COMPLETION_GRACE: float = 0.25
 const FALLBACK_ACTION_DURATION: float = 2.0
+## Seconds a beat lasts when the skeleton cannot play the clip, either because the unit has no
+## rig yet or because the rig does not carry that animation. The stage sizes its camera move
+## against these two values (Scenes/BattleScene/BattleStage.gd), so the shot and the action a
+## caller waits for still end on the same frame instead of the shot being cut off on its first.
+const FALLBACK_SKILL_SECONDS: float = 0.6
+const FALLBACK_ULTIMATE_SECONDS: float = 1.08
+## How far a fallback beat throws the placeholder art: a wind-up squash, a strike, then rest.
+## Skipped for reduced motion, and the whole envelope rides the beat's own clock, so Battle
+## Speed shortens it with the action it belongs to.
+const FALLBACK_PUNCH_SCALE: float = 0.06
+const FALLBACK_PUNCH_LIFT: float = 7.0
 
 @export var skeleton_data: Resource
 @export_group("Animations")
@@ -84,6 +95,13 @@ var _action_lead: float = 0.0
 # "no lead requested".
 var _action_lead_armed: bool = false
 
+var _fallback_running: bool = false
+var _fallback_name: StringName = &""
+var _fallback_left: float = 0.0
+var _fallback_length: float = 0.0
+var _fallback_lead: float = 0.0
+var _fallback_lead_armed: bool = false
+
 var _hit_cancel_token: int = 0
 
 var _pending_hit_delay: float = -1.0
@@ -108,6 +126,7 @@ func _process(delta: float) -> void:
 	var scaled_delta: float = delta * BattleSpeedProfile.speed_scale()
 	_tick_pending_delays(scaled_delta)
 	_sync_animation_speed()
+	_advance_fallback_action(scaled_delta)
 
 	if not _action_running:
 		return
@@ -228,8 +247,10 @@ func play_skill(skill_index: int, rank: int = 0) -> void:
 ##               while this one plays out its wind-down (chained enemy turns).
 func play_skill_and_wait(skill_index: int, rank: int = 0, lead: float = 1.0) -> void:
 	var anim := _get_skill_anim(skill_index, rank)
-	var lead_seconds: float = lead_wait_seconds(_get_animation_duration(anim), lead)
-	if not request_action(anim, ActionBeat.ATTACK, lead_seconds):
+	var duration: float = skill_animation_duration(skill_index, rank)
+	var lead_seconds: float = lead_wait_seconds(duration, lead)
+	if not request_action(anim, ActionBeat.ATTACK, lead_seconds) \
+		and not _request_fallback_action(anim, duration, lead_seconds):
 		return
 	if lead_seconds < 0.0:
 		while (await action_finished) != anim:
@@ -247,6 +268,75 @@ static func lead_wait_seconds(duration: float, lead_fraction: float) -> float:
 		return -1.0
 	return maxf(0.0, duration) * clampf(lead_fraction, 0.0, 1.0)
 
+func _request_fallback_action(anim: StringName, duration: float, lead_seconds: float) -> bool:
+	if _dead or _fallback_running or anim.is_empty():
+		return false
+	_fallback_running = true
+	_fallback_name = anim
+	_fallback_length = maxf(duration, 0.0)
+	_fallback_left = _fallback_length
+	_fallback_lead = lead_seconds
+	_fallback_lead_armed = lead_seconds >= 0.0
+	action_started.emit(anim)
+	return true
+
+
+func _advance_fallback_action(delta: float) -> void:
+	if not _fallback_running:
+		return
+	if _fallback_lead_armed:
+		_fallback_lead -= delta
+		if _fallback_lead <= 0.0:
+			_fallback_lead_armed = false
+			action_lead_reached.emit(_fallback_name)
+	_fallback_left -= delta
+	if _fallback_left <= 0.0:
+		_finish_fallback_action()
+		return
+	_punch_fallback(1.0 - _fallback_left / maxf(_fallback_length, 0.001))
+
+
+func _finish_fallback_action() -> void:
+	if not _fallback_running:
+		return
+	var finished := _fallback_name
+	var stranded: bool = _fallback_lead_armed
+	_reset_fallback()
+	if stranded:
+		action_lead_reached.emit(finished)
+	action_finished.emit(finished)
+
+
+func _punch_fallback(progress: float) -> void:
+	if _fallback == null or not is_instance_valid(_fallback) or AccessibilityProfile.reduced_motion:
+		return
+	var punch: float = 0.0
+	if progress < 0.3:
+		punch = -0.45 * (progress / 0.3)
+	elif progress < 0.55:
+		punch = lerpf(-0.45, 1.0, (progress - 0.3) / 0.25)
+	else:
+		punch = lerpf(1.0, 0.0, (progress - 0.55) / 0.45)
+	_fallback.pivot_offset = Vector2(_fallback.size.x * 0.5, _fallback.size.y)
+	_fallback.scale = Vector2(
+		1.0 + FALLBACK_PUNCH_SCALE * punch, 1.0 - FALLBACK_PUNCH_SCALE * punch
+	)
+	_fallback.position = Vector2(0.0, -FALLBACK_PUNCH_LIFT * maxf(punch, 0.0))
+
+
+func _reset_fallback() -> void:
+	_fallback_running = false
+	_fallback_name = &""
+	_fallback_left = 0.0
+	_fallback_length = 0.0
+	_fallback_lead = 0.0
+	_fallback_lead_armed = false
+	if _fallback != null and is_instance_valid(_fallback):
+		_fallback.scale = Vector2.ONE
+		_fallback.position = Vector2.ZERO
+
+
+
 func _get_ultimate_anim() -> StringName:
 	for candidate: StringName in [anim_unique_1, anim_unique, anim_skill1_2, anim_skill1]:
 		if has_animation(candidate):
@@ -255,23 +345,33 @@ func _get_ultimate_anim() -> StringName:
 
 func play_ultimate_and_wait() -> void:
 	var anim := _get_ultimate_anim()
-	if anim.is_empty() or not request_action(anim, ActionBeat.ATTACK):
+	var duration: float = ultimate_animation_duration()
+	if anim.is_empty():
+		anim = anim_unique
+	if not request_action(anim, ActionBeat.ATTACK) \
+		and not _request_fallback_action(anim, duration, -1.0):
 		return
 	while (await action_finished) != anim:
 		pass
 
 
 ## Seconds the animation a skill cast would play lasts. The stage measures its camera move
-## against this, so the shot is a share of the action instead of a length of its own.
+## against this, so the shot is a share of the action instead of a length of its own. A
+## skeleton that does not carry the clip answers with the fallback beat's length - the same
+## number the caller waits - so the shot and the wait can never disagree.
 func skill_animation_duration(skill_index: int, rank: int = 0) -> float:
-	return _get_animation_duration(_get_skill_anim(skill_index, rank))
+	var anim: StringName = _get_skill_anim(skill_index, rank)
+	if not has_animation(anim):
+		return FALLBACK_SKILL_SECONDS
+	return _get_animation_duration(anim)
 
 
-## Seconds the Ultimate animation lasts, or 0 when this skeleton has none.
+## Seconds the Ultimate animation lasts, or the fallback beat's length when this skeleton has
+## none.
 func ultimate_animation_duration() -> float:
 	var anim: StringName = _get_ultimate_anim()
 	if anim.is_empty():
-		return 0.0
+		return FALLBACK_ULTIMATE_SECONDS
 	return _get_animation_duration(anim)
 		
 func _schedule_action_pump() -> void:
@@ -346,6 +446,9 @@ func _clear_action_queue() -> void:
 	var cancelled: Array[StringName] = []
 	if _action_running:
 		cancelled.append(_active_action)
+	if _fallback_running:
+		cancelled.append(_fallback_name)
+	_reset_fallback()
 	for a: Dictionary in _action_queue:
 		var q_anim: StringName = a["anim"]
 		cancelled.append(q_anim)
