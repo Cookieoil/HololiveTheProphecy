@@ -118,6 +118,13 @@ func _first_enemy_ui() -> Control:
 	return null
 
 
+func _first_ally_ui() -> Control:
+	for child: Node in _scene.allies_container.get_children():
+		if child is Control:
+			return child as Control
+	return null
+
+
 func _stage() -> BattleStage:
 	return _scene.stage_binding.stage
 
@@ -232,9 +239,6 @@ func test_a_foreground_plane_is_one_prop_not_a_tiled_row() -> void:
 #endregion
 
 
-
-
-
 #region A cut lands before the board is aimable
 ## A skill cut moves the layer the units live in. The contract is that it always lands: the
 ## picture is back to the identity and the same unit is still reachable at the same place,
@@ -274,6 +278,11 @@ func test_reduced_motion_leaves_the_picture_still() -> void:
 	await _frames(CUT_RISE_FRAMES)
 	assert_bool(_stage().rig.is_cutting()).is_false()
 	assert_bool(_is_identity(_overlay().transform)).is_true()
+	# The turn lean is the camera move a reduced-motion player would feel every enemy phase,
+	# so it has to be dead here rather than merely short.
+	_stage().lean_toward_enemies(true)
+	await _frames(CUT_RISE_FRAMES)
+	assert_float(_stage().rig.camera_offset().length()).is_equal_approx(0.0, 0.001)
 #endregion
 
 
@@ -290,13 +299,24 @@ func test_an_enemy_action_leans_the_planes_and_leaves_the_board_still() -> void:
 	scene.stage_binding.focus_unit(enemy)
 	await _frames(CUT_DONE_FRAMES)
 	# The planes leaned toward the enemy row, and the board a player clicks is untouched.
-	assert_float(_stage().rig.camera_offset().y).is_greater(1.0)
+	assert_float(_stage().rig.camera_offset().y).is_greater(BattleCameraRig.TURN_LEAN.y * 0.5)
 	assert_bool(_is_identity(_overlay().transform)).is_true()
 	assert_float(enemy.get_global_rect().get_center().x).is_equal_approx(
 		before_rect.get_center().x, 0.5)
 	assert_float(enemy.get_global_rect().get_center().y).is_equal_approx(
 		before_rect.get_center().y, 0.5)
-	# The player's own phase releases it.
+	# An ally acting is the player's own phase: the shock of it is the release, driven through
+	# the same call the scene makes, so a stale lean cannot survive into the player's turn.
+	var ally: Control = _first_ally_ui()
+	assert_object(ally).is_not_null()
+	scene.stage_binding.focus_unit(ally)
+	await _frames(CUT_DONE_FRAMES)
+	assert_float(absf(_stage().rig.camera_offset().y)).is_less(
+		BattleCameraRig.TURN_LEAN.y * 0.5)
+	# And the board becoming aimable settles it whether or not a unit moved.
+	_stage().lean_toward_enemies(true)
+	await _frames(CUT_DONE_FRAMES)
+	assert_float(_stage().rig.camera_offset().y).is_greater(BattleCameraRig.TURN_LEAN.y * 0.5)
 	_stage().settle_now()
 	await _frames(CUT_DONE_FRAMES)
 	assert_float(absf(_stage().rig.camera_offset().y)).is_less(

@@ -83,7 +83,7 @@ func settle_now() -> void:
 		stage.settle_now()
 #endregion
 
-#region Signal Handlers
+#region Private Methods
 # The lean follows whose unit is acting. An enemy phase holds the planes toward the enemy
 # row; the player's own action releases them, and `settle_now()` does the same whenever the
 # board becomes aimable. Read from the UnitUI the scene already hands over, so the scene
@@ -92,8 +92,9 @@ func _lean_for(unit_ui: Control) -> void:
 	var ui: UnitUI = unit_ui as UnitUI
 	if stage != null and ui != null and ui.unit != null:
 		stage.lean_toward_enemies(not ui.unit.is_ally)
+#endregion
 
-
+#region Signal Handlers
 # A landed hit punches the picture, scaled by the damage so a graze breathes and a big hit
 # snaps. The stage clamps and accumulates the rest.
 func _on_damage_dealt(_source: Unit, _target: Unit, amount: int, _hp_lost: int) -> void:

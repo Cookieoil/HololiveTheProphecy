@@ -67,6 +67,7 @@ var _viewport: Vector2 = Vector2(1280.0, 720.0)
 var _drift: float = 0.0
 var _built: bool = false
 var _active: bool = false
+var _root_viewport: Viewport
 #endregion
 #region Lifecycle Methods
 ## Builds the stage under `root` and hands it the unit row's canvas. Called once, from
@@ -83,15 +84,23 @@ func setup(root: Node, overlay: CanvasLayer, p_theme: StageTheme = null) -> void
 	_build()
 	var viewport: Viewport = root.get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(rebuild):
+		_root_viewport = viewport
 		viewport.size_changed.connect(rebuild)
 	set_process(true)
+
+
+# The viewport outlives this stage, so the connection it made goes when the stage does.
+func _exit_tree() -> void:
+	if _root_viewport != null and is_instance_valid(_root_viewport) \
+		and _root_viewport.size_changed.is_connected(rebuild):
+		_root_viewport.size_changed.disconnect(rebuild)
+	_root_viewport = null
 
 
 func _process(delta: float) -> void:
 	if not _built or not _active:
 		return
-	# The window may not have been its final size when the stage was built, and `size_changed`
-	# is not promised before the first frame: re-measuring here makes the layout correct.
+	# `size_changed` is not promised before the first frame: re-measuring makes it correct.
 	if _current_viewport() != _viewport:
 		rebuild()
 	var calm: bool = AccessibilityProfile.reduced_motion
@@ -111,8 +120,8 @@ func is_active() -> bool:
 
 
 ## Turns the stage on or off for a run. Idempotent, so the scene can call it on every state
-## change without rebuilding anything. Turning it off puts the unit row back to neutral
-## first, so a board is never left zoomed by a stage that stopped drawing.
+## change without rebuilding anything. Turning it off resets the rig first, so a board is
+## never left zoomed or leaned by a stage that stopped drawing.
 ## @param active - whether this run's flag allows the stage
 func set_active(active: bool) -> void:
 	if _active == active:
@@ -122,7 +131,7 @@ func set_active(active: bool) -> void:
 		rebuild()
 	_set_layers_visible(active)
 	if not active:
-		rig.settle_now()
+		rig.reset()
 		_apply_camera()
 
 
@@ -175,6 +184,8 @@ func settle_now() -> void:
 ## player's own. Planes only: the board never moves, so this cannot cost a click.
 ## @param active - whether an enemy is the side acting right now
 func lean_toward_enemies(active: bool) -> void:
+	if not _active:
+		return
 	rig.lean_toward_enemies(active)
 
 

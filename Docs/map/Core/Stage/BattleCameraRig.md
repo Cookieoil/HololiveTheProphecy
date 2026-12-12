@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Stage/BattleCameraRig.gd` — `class_name BattleCameraRig` extends `RefCounted`
 
-`255` lines · [back to the map](../../../CODEBASE_MAP.md)
+`267` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The camera behind the multi-plane battle stage: one neutral resting state, one cinematic zoom cut, and the per-depth transforms each plane asks for. The whole i…
 
@@ -28,7 +28,7 @@ State:
 - L54 `turn_lean_range: Vector2 = TURN_LEAN` — The lean the enemy phase produces. Zero disables it for a player who asked for calm.
 - L58 `_viewport: Vector2 = Vector2(1280.0, 720.0)`
 - L59 `_elapsed: float = 0.0`
-- L60 `_turn_target: Vector2 = Vector2.ZERO`
+- L60 `_lean_active: bool = false`
 - L61 `_turn_smooth: Vector2 = Vector2.ZERO`
 - L62 `_shake_trauma: float = 0.0`
 - L63 `_cut_running: bool = false`
@@ -63,8 +63,9 @@ Private:
 - L200-209 `_advance_cut`
 - L214-222 `_cut_strength`
 - L226-228 `_ease`
-- L232-239 `_drift_offset`
-- L245-254 `_picture_offset`
+- L235-240 `_advance_lean`
+- L244-251 `_drift_offset`
+- L257-266 `_picture_offset`
 
 Uses: StageLayerDef
 Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/StageCameraRigTest.gd, Scenes/BattleScene/BattleStage.gd

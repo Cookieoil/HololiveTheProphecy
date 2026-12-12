@@ -34,6 +34,24 @@ func _layer(depth: float) -> StageLayerDef:
 	return layer
 
 
+func _placed(
+	texture: Texture2D, anchor: StageLayerDef.Anchor, scale_factor: float
+) -> StageLayerDef:
+	var layer: StageLayerDef = StageLayerDef.new()
+	layer.texture = texture
+	layer.anchor = anchor
+	layer.scale_factor = scale_factor
+	return layer
+
+
+# A stand-in of a known size: the placement maths only ever asks the texture for its size,
+# so this needs no image on disk and no import.
+func _texture(width: int, height: int) -> Texture2D:
+	var texture: PlaceholderTexture2D = PlaceholderTexture2D.new()
+	texture.size = Vector2(width, height)
+	return texture
+
+
 # Advances in whole frames, so no case depends on one big step landing on a boundary.
 func _run(rig: BattleCameraRig, seconds: float) -> void:
 	var frames: int = maxi(1, roundi(seconds / FRAME))
@@ -225,6 +243,21 @@ func test_the_enemy_phase_leans_the_planes_and_releases_them() -> void:
 	assert_float(absf(rig.camera_offset().y)).is_less(0.5)
 
 
+## Reduced motion is asked for mid-lean too: the stage answers by zeroing the range, so the
+## lean has to be gone on that frame rather than gliding home through the next second. A calm
+## picture that takes a second to become calm is the tiring thing the player asked to avoid.
+func test_asking_for_calm_while_leaned_stops_the_picture_at_once() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	rig.lean_toward_enemies(true)
+	_run(rig, 2.0)
+	assert_float(rig.camera_offset().y).is_greater(BattleCameraRig.TURN_LEAN.y * 0.5)
+	rig.turn_lean_range = Vector2.ZERO
+	rig.advance(FRAME)
+	assert_float(rig.camera_offset().length()).is_equal_approx(0.0, EPSILON)
+	assert_bool(_is_identity(rig.unit_transform())).is_true()
+
+
 ## Reduced motion is answered by the stage zeroing these two fields, so the rig has to rest
 ## dead still once they are zero - not merely sway more slowly.
 func test_a_still_rig_never_drifts() -> void:
@@ -235,4 +268,79 @@ func test_a_still_rig_never_drifts() -> void:
 	_run(rig, 3.0)
 	assert_float(rig.camera_offset().length()).is_equal_approx(0.0, EPSILON)
 	assert_bool(_is_identity(rig.unit_transform())).is_true()
+#endregion
+
+
+#region Plane placement
+## Anchoring is what keeps a bottom-anchored row of buildings on the ground line however tall
+## its source art is, so each edge has to pin exactly where Core/Stage/StageLayerDef.gd says.
+func test_a_plane_pins_the_edge_its_anchor_names() -> void:
+	var layer: StageLayerDef = _placed(_texture(100, 50), StageLayerDef.Anchor.TOP, 2.0)
+	assert_float(layer.plane_size().x).is_equal_approx(200.0, EPSILON)
+	assert_float(layer.plane_size().y).is_equal_approx(100.0, EPSILON)
+	assert_float(layer.anchored_position(VIEWPORT).y).is_equal_approx(50.0, EPSILON)
+	assert_float(layer.anchored_position(VIEWPORT).x).is_equal_approx(VIEWPORT.x * 0.5, EPSILON)
+	layer.anchor = StageLayerDef.Anchor.CENTER
+	assert_float(layer.anchored_position(VIEWPORT).y).is_equal_approx(
+		VIEWPORT.y * 0.5, EPSILON)
+	layer.anchor = StageLayerDef.Anchor.BOTTOM
+	assert_float(layer.anchored_position(VIEWPORT).y).is_equal_approx(
+		VIEWPORT.y - 50.0, EPSILON)
+
+
+## The offset lands after the anchor, which is how the sample theme puts the town's ground
+## band on the line the unit row stands on instead of on the bottom edge of the screen.
+func test_a_plane_offsets_from_where_its_anchor_put_it() -> void:
+	var layer: StageLayerDef = _placed(_texture(100, 50), StageLayerDef.Anchor.BOTTOM, 1.0)
+	layer.offset = Vector2(-12.0, -168.0)
+	var placed: Vector2 = layer.anchored_position(VIEWPORT)
+	assert_float(placed.x).is_equal_approx(VIEWPORT.x * 0.5 - 12.0, EPSILON)
+	assert_float(placed.y).is_equal_approx(VIEWPORT.y - 25.0 - 168.0, EPSILON)
+
+
+## A plane must never run out of art at the edge of a cut, so the copy count follows the
+## travel its own depth takes: the sky needs the fewest, the unit row's line more, the
+## foreground the most, and a designer who pins a count is obeyed rather than overruled.
+func test_the_copy_count_follows_the_travel_each_depth_takes() -> void:
+	var layer: StageLayerDef = _placed(_texture(200, 100), StageLayerDef.Anchor.BOTTOM, 1.0)
+	layer.depth = 0.0
+	var sky: int = layer.needed_copies(VIEWPORT, BattleCameraRig.MAX_TRAVEL)
+	layer.depth = 1.0
+	var row: int = layer.needed_copies(VIEWPORT, BattleCameraRig.MAX_TRAVEL)
+	layer.depth = 1.5
+	var front: int = layer.needed_copies(VIEWPORT, BattleCameraRig.MAX_TRAVEL)
+	assert_int(sky).is_equal(7)
+	assert_int(row).is_equal(12)
+	assert_int(front).is_greater(row)
+	layer.copies = 3
+	assert_int(layer.needed_copies(VIEWPORT, BattleCameraRig.MAX_TRAVEL)).is_equal(3)
+
+
+## A plane with no art has no size to tile, so it asks for the floor of one copy instead of
+## dividing by zero; the stage skips it either way.
+func test_a_plane_without_art_asks_for_one_copy() -> void:
+	var layer: StageLayerDef = StageLayerDef.new()
+	assert_float(layer.plane_size().length()).is_equal_approx(0.0, EPSILON)
+	assert_int(layer.needed_copies(VIEWPORT, BattleCameraRig.MAX_TRAVEL)).is_equal(1)
+#endregion
+
+
+#region Theme
+## A theme is the authored order, split into two views the stage mounts on two canvases, so
+## the split must keep that order and never let a front plane slip into the back list.
+func test_a_theme_separates_the_planes_by_where_they_draw() -> void:
+	var theme: StageTheme = StageTheme.new()
+	var far: StageLayerDef = _layer(0.14)
+	var town: StageLayerDef = _layer(0.42)
+	var prop: StageLayerDef = _layer(1.2)
+	prop.in_front = true
+	var layers: Array[StageLayerDef] = []
+	for layer: StageLayerDef in [far, prop, town, null]:
+		layers.append(layer)
+	theme.layers = layers
+	assert_int(theme.back_layers().size()).is_equal(2)
+	assert_int(theme.front_layers().size()).is_equal(1)
+	assert_float(theme.back_layers()[0].depth).is_equal_approx(0.14, EPSILON)
+	assert_float(theme.back_layers()[1].depth).is_equal_approx(0.42, EPSILON)
+	assert_float(theme.front_layers()[0].depth).is_equal_approx(1.2, EPSILON)
 #endregion

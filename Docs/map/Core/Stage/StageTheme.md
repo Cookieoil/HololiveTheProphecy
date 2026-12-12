@@ -21,6 +21,6 @@ Public API:
 - L41-46 `front_layers() -> Array[StageLayerDef]` — The planes drawn over the unit row, in list order.
 
 Uses: StageLayerDef
-Used by: Scenes/BattleScene/BattleStage.gd
+Used by: GDTest/StageCameraRigTest.gd, Scenes/BattleScene/BattleStage.gd
 Loads: —
 

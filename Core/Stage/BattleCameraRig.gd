@@ -57,7 +57,7 @@ var turn_lean_range: Vector2 = TURN_LEAN
 #region Private Variables
 var _viewport: Vector2 = Vector2(1280.0, 720.0)
 var _elapsed: float = 0.0
-var _turn_target: Vector2 = Vector2.ZERO
+var _lean_active: bool = false
 var _turn_smooth: Vector2 = Vector2.ZERO
 var _shake_trauma: float = 0.0
 var _cut_running: bool = false
@@ -96,7 +96,7 @@ func advance(delta: float) -> void:
 	_elapsed += step
 	_shake_trauma = maxf(0.0, _shake_trauma - step * TRAUMA_DECAY)
 	_advance_cut(step)
-	_turn_smooth = _turn_smooth.lerp(_turn_target, clampf(step * TURN_LEAN_FOLLOW, 0.0, 1.0))
+	_advance_lean(step)
 
 
 ## Starts a zoom cut that brings `focus` to the middle of the screen, holds it, and eases
@@ -128,7 +128,7 @@ func settle_now() -> void:
 	_cut_elapsed = 0.0
 	_cut_amount = 0.0
 	_shake_trauma = 0.0
-	_turn_target = Vector2.ZERO
+	_lean_active = false
 
 
 ## Puts the resting state (and the clock) back, for a fresh run on the same rig.
@@ -142,7 +142,7 @@ func reset() -> void:
 ## player's own phase begins. The board itself never moves: only the planes take this.
 ## @param active - whether an enemy is the side acting right now
 func lean_toward_enemies(active: bool) -> void:
-	_turn_target = turn_lean_range if active else Vector2.ZERO
+	_lean_active = active
 
 
 ## Whether a cut is still rising, holding or falling back.
@@ -226,6 +226,18 @@ func _cut_strength(elapsed: float) -> float:
 func _ease(t: float) -> float:
 	var clamped: float = clampf(t, 0.0, 1.0)
 	return clamped * clamped * (3.0 - 2.0 * clamped)
+
+
+# Read every frame rather than latched when the call arrives, so a player who turns reduced
+# motion on mid-lean stops at once instead of gliding home after asking for calm. A zero
+# range is the stage saying the lean is off, and a lean that is off has nothing to ease out
+# of: snapping is what keeps a calm picture calm.
+func _advance_lean(step: float) -> void:
+	var target: Vector2 = turn_lean_range if _lean_active else Vector2.ZERO
+	if turn_lean_range == Vector2.ZERO:
+		_turn_smooth = target
+		return
+	_turn_smooth = _turn_smooth.lerp(target, clampf(step * TURN_LEAN_FOLLOW, 0.0, 1.0))
 
 
 # The breathing background and the turn lean. Planes only: see the class note.

@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/StageBinding.gd` — `class_name StageBinding` extends `RefCounted`
 
-`110` lines · [back to the map](../../../CODEBASE_MAP.md)
+`111` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the multi-plane battle backdrop for one battle: creates the stage, switches it on for the run's flag, and hands the camera the two moments worth a cut and…
 
-Sections: Constants · Public Variables · Lifecycle Methods · Public Methods · Signal Handlers
+Sections: Constants · Public Variables · Lifecycle Methods · Public Methods · Private Methods · Signal Handlers
 
 Constants:
 - L18 `IMPACT_FULL_DAMAGE: float = 12.0` — How much damage counts as a full-strength hit. Anything at or above this shakes the picture as hard as it goes; a graze still reads, because nothing lands at ze…
@@ -26,8 +26,8 @@ Public API:
 
 Private:
 - L91-94 `_lean_for`
-- L99-101 `_on_damage_dealt`
-- L107-109 `_on_stage_exiting`
+- L100-102 `_on_damage_dealt`
+- L108-110 `_on_stage_exiting`
 
 Uses: BattleStage, FeatureFlags, GameState, Unit, UnitUI
 Used by: Scenes/BattleScene/BattleScene.gd
