@@ -8,7 +8,7 @@
 Constants:
 - L7 `CARD_UI_SCENE_PATH: String = "res://Scenes/Cards/CardUI.tscn"`
 - L10 `CRIMSON_MID: Color` — Mid colours of the OutlineGlow presets a hand card picks between.
-- L11 `RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00) # RUNETERRA_BLUE`
+- L11 `RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00)`
 
 Public API:
 - L42-55 `test_value_label_refreshes_after_runtime_value_change() -> void`

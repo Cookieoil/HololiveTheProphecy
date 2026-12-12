@@ -1,8 +1,6 @@
-// res://Shaders/FakeCard3D.gdshader
 shader_type canvas_item;
 render_mode unshaded;
 
-// ---------------------------------------------------------------------------
 // Fake-3D card warp (Legends of Runeterra style flip, no real 3D involved).
 //
 // The quad never moves or resizes: every pixel is ray-cast from a virtual
@@ -25,7 +23,6 @@ render_mode unshaded;
 // plane, so flipping past 90 degrees never seams, pops or z-fights. The middle
 // of that back is the `back_logo` image, of any size, shape or format, which
 // the shader fits and blends itself.
-// ---------------------------------------------------------------------------
 
 // Field of view measured across the card width. Lower = stronger perspective.
 uniform float fov : hint_range(10.0, 170.0) = 20.0;

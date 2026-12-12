@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/CardUI.gd` — `class_name CardUI` extends `PanelContainer`
 
-`757` lines · [back to the map](../../../CODEBASE_MAP.md)
+`753` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Visual representation of one Card in hand. Drag source (play / merge) and drop target (merge only). The card is rendered into an offscreen SubViewport and that…
 
@@ -79,14 +79,14 @@ Public API:
 - L216-231 `mark_consumed() -> void` — Permanently locks this card against further interaction. Called by HandBar immediately before the removal tween starts, so nothing (drag start, drop target, hov…
 - L234-235 `is_consumed() -> bool`
 - L269-270 `frame_style() -> StyleBoxFlat` — The frame this card is drawn with. The same one for every card: a merge is something a card has been through, not something that makes it a new object.
-- L360-375 `slide_to(target: Vector2, duration: float) -> void` — Glides this card's layout slot to `target` (row-local), so the hand closes up or opens smoothly when another card leaves or arrives instead of snapping.
-- L391-392 `is_drawing() -> bool`
-- L395-396 `play_draw_animation(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0) -> void`
-- L429-430 `is_merging() -> bool`
-- L433-434 `centre() -> Vector2`
-- L437-438 `make_merge_plate() -> ForgePlate`
-- L441-448 `play_merge_animation(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void`
-- L481-484 `setup(p_card: Card, p_hand_bar: HandBar = null) -> void` — Binds this widget to its model and repaints the face from it.
+- L356-371 `slide_to(target: Vector2, duration: float) -> void` — Glides this card's layout slot to `target` (row-local), so the hand closes up or opens smoothly when another card leaves or arrives instead of snapping.
+- L387-388 `is_drawing() -> bool`
+- L391-392 `play_draw_animation(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0) -> void`
+- L425-426 `is_merging() -> bool`
+- L429-430 `centre() -> Vector2`
+- L433-434 `make_merge_plate() -> ForgePlate`
+- L437-444 `play_merge_animation(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void`
+- L477-480 `setup(p_card: Card, p_hand_bar: HandBar = null) -> void` — Binds this widget to its model and repaints the face from it.
 
 Private:
 - L112-153 `_ready`
@@ -96,38 +96,38 @@ Private:
 - L248-258 `_exit_tree`
 - L261-264 `_style_card_panel`
 - L273-288 `_style_merge_glow`
-- L301-319 `_build_fake_3d_rig`
-- L324-333 `_on_card_mouse_entered`
-- L336-341 `_on_card_mouse_exited`
-- L346-347 `_animate_hover`
-- L352-353 `_reset_hover_immediate`
-- L378-381 `_stop_slide`
-- L384-386 `_on_viewport_resized`
-- L399-400 `_finish_draw_immediate`
-- L403-405 `_stop_pose_tweens`
-- L408-411 `_stop_hover_for_animation`
-- L414-416 `_restore_hover_if_wanted`
-- L419-420 `_apply_draw_pose`
-- L423-424 `_settle`
-- L451-452 `_finish_merge_immediate`
-- L455-456 `_mount_merge_plate`
-- L459-460 `_pose_converge`
-- L463-464 `_fold_visibility`
-- L467-468 `_pose_reveal`
-- L471-472 `_clear_merge_plates`
-- L487-488 `_refresh`
-- L495-528 `_get_drag_data`
-- L531-544 `_make_drag_preview`
-- L550-569 `_make_visual_copy`
-- L574-596 `_notification`
-- L599-605 `_restore_if_unconsumed`
-- L608-618 `_cancel_return_animation`
-- L621-663 `_animate_return_to_hand`
-- L666-677 `_on_return_finished`
-- L682-701 `_can_drop_data`
-- L704-725 `_drop_data`
-- L732-735 `_resolve_hand_bar`
-- L744-755 `_on_card_value_changed`
+- L297-315 `_build_fake_3d_rig`
+- L320-329 `_on_card_mouse_entered`
+- L332-337 `_on_card_mouse_exited`
+- L342-343 `_animate_hover`
+- L348-349 `_reset_hover_immediate`
+- L374-377 `_stop_slide`
+- L380-382 `_on_viewport_resized`
+- L395-396 `_finish_draw_immediate`
+- L399-401 `_stop_pose_tweens`
+- L404-407 `_stop_hover_for_animation`
+- L410-412 `_restore_hover_if_wanted`
+- L415-416 `_apply_draw_pose`
+- L419-420 `_settle`
+- L447-448 `_finish_merge_immediate`
+- L451-452 `_mount_merge_plate`
+- L455-456 `_pose_converge`
+- L459-460 `_fold_visibility`
+- L463-464 `_pose_reveal`
+- L467-468 `_clear_merge_plates`
+- L483-484 `_refresh`
+- L491-524 `_get_drag_data`
+- L527-540 `_make_drag_preview`
+- L546-565 `_make_visual_copy`
+- L570-592 `_notification`
+- L595-601 `_restore_if_unconsumed`
+- L604-614 `_cancel_return_animation`
+- L617-659 `_animate_return_to_hand`
+- L662-673 `_on_return_finished`
+- L678-697 `_can_drop_data`
+- L700-721 `_drop_data`
+- L728-731 `_resolve_hand_bar`
+- L740-751 `_on_card_value_changed`
 
 Uses: AccessibilityProfile, Card, CardAnimator, CardDrag, CardFace, CardIconCatalog, CardSurfaceRig, ForgePlate, GameState, HandBar, OutlineGlow
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/CardUITest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/Cards/HandBar.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd

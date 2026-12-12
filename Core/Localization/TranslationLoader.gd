@@ -109,12 +109,10 @@ static func _as_bool(raw: Variant) -> bool:
 	return false
 
 
-# One entry per `msgctxt`/`msgid`/`msgstr` group. A comment line closes whatever is being
-# assembled, so a `#, fuzzy` written above an entry belongs to that entry and not to the
-# one before it - the mistake that would ship a stale translation as if it were current.
-# Only a `#,` line may *set* the flag, though: `#|` carries the previous msgid a re-merge
-# leaves behind and every tool writes it directly under `#, fuzzy`, so clearing the flag on
-# any other comment would drop the one signal that says the text is unconfirmed.
+# One entry per `msgctxt`/`msgid`/`msgstr` group. A comment line closes the one being
+# assembled, so a `#, fuzzy` above an entry belongs to that entry, not the one before.
+# Only a `#,` line may *set* the flag (`#|` carries the previous msgid under it), so clearing
+# it on any other comment would drop the one signal that says the text is unconfirmed.
 static func _parse(text: String) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	var current: Dictionary = {}

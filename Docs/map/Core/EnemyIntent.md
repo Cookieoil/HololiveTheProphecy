@@ -3,7 +3,7 @@
 
 `60` lines · [back to the map](../../CODEBASE_MAP.md)
 
-> Pre-rolled intent for one enemy this turn. Created at step 1 of the turn loop, resolved at step 7. The roll is resolved through the modifier pipeline, so a stat…
+> Pre-rolled intent for one enemy this turn. Created when the turn's intents are rolled (`_begin_turn`), resolved during the enemy phase. The roll is resolved thr…
 
 State:
 - L11 `enemy: Unit`

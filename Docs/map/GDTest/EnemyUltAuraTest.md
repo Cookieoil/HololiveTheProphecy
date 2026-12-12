@@ -8,7 +8,7 @@
 Constants:
 - L9 `UNIT_UI_SCENE_PATH: String = "res://Scenes/BattleUnit/UnitUI.tscn"`
 - L12 `CRIMSON_MID: Color` — Mid colours of the OutlineGlow presets (see OutlineGlow.apply_preset).
-- L13 `RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00) # RUNETERRA_BLUE`
+- L13 `RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00)`
 
 Public API:
 - L51-61 `test_orb_preview_is_spent_when_the_roll_lands_short() -> void`

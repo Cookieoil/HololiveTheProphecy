@@ -545,9 +545,9 @@ func _draw_cast_ripple(center: Vector2, is_ally: bool) -> void:
 		true
 	)
 
-# 2. The fallback centre: a dark seat and the unit's monogram, drawn only when there is
-# no portrait texture to fill the orb with. A unit whose art never loaded still reads as
-# a socket rather than a hole.
+# The fallback centre: a dark seat and the unit's monogram, drawn only when there is no
+# portrait texture to fill the orb with. A unit whose art never loaded still reads as a
+# socket rather than a hole.
 func _draw_monogram_fallback(center: Vector2, alpha_mul: float) -> void:
 	if _has_portrait:
 		return

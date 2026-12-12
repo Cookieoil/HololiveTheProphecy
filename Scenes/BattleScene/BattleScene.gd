@@ -492,7 +492,6 @@ func _get_unit_ui(target_unit: Unit) -> UnitUI:
 func _sync_unit_row(container: HBoxContainer, units: Array[Unit], is_ally: bool) -> void:
 	var total: int = units.size()
 
-	# Reuse existing UnitUI nodes if they already match the current units
 	if container.get_child_count() == total:
 		var same_units: bool = true
 		for idx: int in total:
@@ -716,14 +715,10 @@ func _on_settings_hotkey_switch_on_press_toggled(enabled: bool) -> void:
 
 
 #region Debug Menu
-# Tester overlay (Debug button + F1). Everything it asks for is routed through the
-# normal action queue, so a debug tool is handled by exactly the same turn-loop code
-# as a real action and can never desynchronise the wave machine, the enemy intents
-# or the HUD.
-#
-# The overlay only ever exists in a debug build: `_debug_tools_allowed()` combines the
-# inspector toggle with the build type and with "no launch modal owns the screen", so a release
-# export cannot mount the panel or emit a "debug" action even if `debug_menu_enabled` was left on.
+# Tester overlay (Debug button + F1): every tool routes through the normal action queue, so it
+# runs the same turn-loop code as a real action and cannot desynchronise the wave machine, the
+# enemy intents or the HUD. It only exists in a debug build - `_debug_tools_allowed()` combines
+# the inspector toggle, build type and "no launch modal owns the screen", so a release refuses it.
 func _debug_tools_allowed() -> bool:
 	return debug_menu_enabled and GameManager.debug_tools_enabled() \
 		and not RunSaveBinding.offer_is_open(self)
@@ -861,11 +856,9 @@ func _debug_target_entry(code: String, unit: Unit, slot: int, is_ally: bool) -> 
 
 
 #region Battle Result
-# Builds the end-of-battle cutscene in code and mounts it on its own CanvasLayer.
-# Layer 30 sits above the HUD (2), the Moxie rails (3), the tooltip layer (10) and
-# the debug palette (20), so the result banner owns the screen and no leftover
-# glow or tooltip can draw over it. Built in code for the same reason as the
-# debug menu: the .tscn carries no extra nodes to keep in sync.
+# Builds the end-of-battle cutscene in code on its own CanvasLayer. Layer 30 sits above the
+# HUD, the Moxie rails, the tooltip layer and the debug palette, so the result owns the screen;
+# built in code for the same reason as the debug menu - the .tscn keeps no extra nodes in sync.
 func _setup_result_overlay() -> void:
 	result_layer = CanvasLayer.new()
 	result_layer.name = "ResultLayer"

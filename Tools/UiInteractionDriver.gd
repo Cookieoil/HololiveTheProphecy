@@ -455,15 +455,10 @@ func _joy_axis(axis: JoyAxis, value: float, device: int) -> InputEventJoypadMoti
 func _push(event: InputEvent) -> void:
 	if viewport == null:
 		return
-	# `in_local_coords = true`: the position is already in this viewport's canvas space,
-	# which is what `Control.get_global_rect()` reports. Without it the event is treated as
-	# window coordinates and converted by the content scale, which a headless run sets to
-	# 64/1280 - every click then lands somewhere else entirely.
-	#
-	# The OS cursor is deliberately not warped here: the viewport tracks the pointer from
-	# the event itself, and a warp injects a second, synthetic motion whose `relative` is
-	# the whole jump rather than our step, which a handler accumulating `relative` would
-	# double-count.
+	# `in_local_coords = true`: the position is already in this viewport's canvas space (what
+	# `Control.get_global_rect()` reports); without it the event is read as window coords and
+	# scaled by the content scale (64/1280 headless), landing every click elsewhere. The OS
+	# cursor is not warped - a warp injects a motion a `relative` handler would double-count.
 	viewport.push_input(event, true)
 	_trace.append({
 		"event": event.as_text(),

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestRecorder.gd` — `class_name PlaytestRecorder` extends `RefCounted`
 
-`318` lines · [back to the map](../../CODEBASE_MAP.md)
+`315` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Samples one `record` step: a trace row per frame per watched target, plus a downscaled PNG every stride frames, written together under `<output>/records/<name>`…
 
@@ -32,16 +32,16 @@ Private:
 - L132-133 `_failure`
 - L136-144 `_trace_row`
 - L147-175 `_node_trace`
-- L185-201 `_child_bounds`
-- L204-218 `_animation_trace`
-- L223-251 `_spine_trace`
-- L254-260 `_node_with_method`
-- L263-268 `_playing_animation`
-- L271-281 `_number_of`
-- L284-291 `_bool_of`
-- L294-301 `_save_frame`
-- L304-307 `_window`
-- L310-316 `_write_json`
+- L182-198 `_child_bounds`
+- L201-215 `_animation_trace`
+- L220-248 `_spine_trace`
+- L251-257 `_node_with_method`
+- L260-265 `_playing_animation`
+- L268-278 `_number_of`
+- L281-288 `_bool_of`
+- L291-298 `_save_frame`
+- L301-304 `_window`
+- L307-313 `_write_json`
 
 Uses: PlaytestActions
 Used by: GDTest/PlaytestRecorderTest.gd, Tools/PlaytestRunner.gd

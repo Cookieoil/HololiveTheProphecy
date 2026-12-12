@@ -438,19 +438,18 @@ func test_turn_ended_records_strategy_and_enemy_damage() -> void:
 
 	await manager.setup_game(allies, _waves(), ui, _config())
 
-	# Every turn that started is closed, including the lethal final one that never
-	# reaches Step 8 of the loop.
+	# Every turn that started is closed, including the lethal final one that ends the
+	# run before the loop reaches its own turn close.
 	assert_int(_events_of(sink, "turn_ended").size()).is_equal(_events_of(sink, "turn_started").size())
 
-	# Turn 1 was a merge turn.
 	var merge_turn: Dictionary = _turn_ended(sink, 1)
 	assert_bool(merge_turn.is_empty()).is_false()
 	var merge_outcome: Dictionary = merge_turn.get("outcome", {})
 	var merges_made: int = merge_outcome.get("merges_made", 0)
 	assert_int(merges_made).is_equal(1)
 
-	# The enemy attack in Step 7 is attributed to the enemy and its skill, and to
-	# the ally it hit - the row the situational matchup table is built from.
+	# The enemy attack during the enemy phase is attributed to the enemy and its skill,
+	# and to the ally it hit - the row the situational matchup table is built from.
 	var enemy_rows: Array = merge_outcome.get("enemy_damage_events", [])
 	assert_int(enemy_rows.size()).is_greater(0)
 	var row: Dictionary = enemy_rows[0]
@@ -462,7 +461,6 @@ func test_turn_ended_records_strategy_and_enemy_damage() -> void:
 	assert_bool(target_is_ally).is_true()
 	assert_int(hp_lost).is_greater(0)
 
-	# Turn 2 was a convert turn.
 	var convert_outcome: Dictionary = _turn_ended(sink, 2).get("outcome", {})
 	var converts_made: int = convert_outcome.get("converts_made", 0)
 	assert_int(converts_made).is_equal(1)

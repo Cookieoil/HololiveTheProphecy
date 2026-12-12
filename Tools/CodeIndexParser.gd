@@ -76,11 +76,10 @@ class ScriptScan:
 	var variables: Array[Dictionary] = []
 	var functions: Array[Dictionary] = []
 
-# One line of a script, dispatched to the handler for the kind of declaration it is.
-# The ladder is deliberately short: everything that needs more than a comparison lives
-# in `_parse_preamble_line` / `_parse_member_line` / `_parse_function_line`, so the
-# nesting that made this loop hard to follow is spread across functions that can be
-# read one at a time.
+# One line of a script, dispatched to the handler for its declaration kind. The ladder stays
+# short: anything needing more than a comparison lives in `_parse_preamble_line` /
+# `_parse_member_line` / `_parse_function_line`, so the old deep nesting is spread across
+# small readable functions.
 static func _parse_script_line(scan: ScriptScan) -> void:
 	var raw: String = scan.lines[scan.index]
 	var line: String = raw.strip_edges(false, true)
@@ -133,11 +132,10 @@ static func _parse_preamble_line(scan: ScriptScan, line: String, line_number: in
 	return false
 
 
-# An annotation is either inline (`@export var speed: float`) or on a line of its own, in
-# which case it owns the declaration below it - which is what `pending_export` /
-# `pending_onready` carry across lines. Any other `@annotation` drops the pending one, so
-# a `@tool` between an `@export` and its `var` cannot smuggle a plain variable into the
-# exports table.
+# An annotation is inline (`@export var speed: float`) or on its own line, where it owns the
+# declaration below it (carried by `pending_export` / `pending_onready`). Any other
+# `@annotation` drops the pending one, so a `@tool` between an `@export` and its `var` cannot
+# smuggle a plain variable into the exports table.
 static func _parse_annotation_line(scan: ScriptScan, line: String, line_number: int) -> void:
 	if line.begins_with("@export") and line.contains("var "):
 		scan.exports.append(_annotated_declaration(line, line_number, scan.pending_doc))

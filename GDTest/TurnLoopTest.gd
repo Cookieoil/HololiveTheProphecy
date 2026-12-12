@@ -431,15 +431,15 @@ func test_an_ally_shield_survives_the_enemy_turn_and_clears_at_the_next_turn_sta
 	# is what leaves the ally on full HP...
 	assert_int(_shield_of(_while_acting(ui, boss), "ally_shields")).is_equal(4)
 	assert_int(ally.current_hp).is_equal(20)
-	# ...and it is gone before the player acted on turn 1. Step 1 (the preview) runs
-	# before Step 2 (the clear), so the two observation points differ on purpose.
+	# ...and it is gone before the player acted on turn 1: the preview is taken at turn start,
+	# the clear when the enemy acts, so the two observation points differ on purpose.
 	assert_int(_shield_of(_first_at(ui, "intents", 1), "ally_shields")).is_equal(4)
 	assert_int(_shield_of(_first_at(ui, "ask", 1), "ally_shields")).is_equal(0)
 	assert_int(ally.shield).is_equal(0)
 
 
-## An enemy's shield covers the player phase and is cleared right before the enemy turn
-## (Step 6), so what the player saw while choosing is what the shield actually soaked.
+## An enemy's shield covers the player phase and is cleared by `_reset_enemy_shields()` right
+## before the enemy turn, so what the player saw while choosing is what the shield actually soaked.
 func test_an_enemy_shield_survives_the_player_phase_and_clears_before_the_enemy_acts() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: TurnUI = TurnUI.new()
@@ -455,7 +455,7 @@ func test_an_enemy_shield_survives_the_player_phase_and_clears_before_the_enemy_
 
 	# The player phase still saw the shield...
 	assert_int(_shield_of(_first_at(ui, "ask", 0), "enemy_shields")).is_equal(5)
-	# ...and it was gone by the time the boss acted (Step 6 resets, Step 7 acts).
+	# ...and it was gone by the time the boss acted: the enemy-shield reset clears it first.
 	assert_int(_shield_of(_while_acting(ui, boss), "enemy_shields")).is_equal(0)
 
 
@@ -508,12 +508,12 @@ func test_a_full_turn_advance_skips_the_enemy_turn_and_the_round_tick() -> void:
 	# Wave 0 never acted (its turn was skipped) and wave 1 died before it could.
 	assert_int(_animations_for(ui, first_boss)).is_equal(0)
 	assert_int(_animations_for(ui, ally)).is_equal(2)
-	# Step 8 never ran, so the Gloom is still sitting on the ally, unfired.
+	# The round tick never ran, so the Gloom still sits on the ally, unfired.
 	assert_bool(_ticked(ui)).is_false()
 	assert_int(ally.current_hp).is_equal(20)
 	assert_bool(ally.has_status(Unit.STATUS_GLOOM)).is_true()
-	# Turn 0's record was closed *before* the wave advanced (Step 5), so it still names
-	# the wave the turn was played in rather than the one that replaced it.
+	# Turn 0's record was closed *before* the wave advanced, so it still names the wave the
+	# turn was played in rather than the one that replaced it.
 	var closed: Dictionary = _turn_ended(sink, 0)
 	var closed_wave: int = closed.get("wave_index", -1)
 	assert_int(closed_wave).is_equal(0)
@@ -548,7 +548,7 @@ func test_a_full_turn_advance_lets_the_new_wave_act_on_the_next_turn() -> void:
 #region Wave transitions: IMMEDIATE_SKIP
 ## An IMMEDIATE_SKIP clear spawns the next wave inside the player phase and empties the
 ## intent row, so the new enemies stand still for the rest of the turn - but the round
-## itself finishes normally: the player keeps acting and Step 8 still ticks statuses.
+## itself finishes normally: the player keeps acting and `_tick_round()` still ticks statuses.
 func test_an_immediate_skip_advance_spawns_the_next_wave_inside_the_player_phase() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: TurnUI = TurnUI.new()
@@ -572,7 +572,7 @@ func test_an_immediate_skip_advance_spawns_the_next_wave_inside_the_player_phase
 	assert_int(_asks_on(ui, 0)).is_equal(2)
 	assert_bool(ui.intent_counts.has(0)).is_true()
 	# The wave that skipped its turn never acts, and it dies on the next turn - but the
-	# round did not skip anything: the Gloom ticked 3 HP off the ally at Step 8.
+	# round did not skip anything: the Gloom ticked 3 HP off the ally at the round tick.
 	assert_int(_animations_for(ui, second_boss)).is_equal(0)
 	assert_bool(_ticked(ui)).is_true()
 	assert_int(ally.current_hp).is_equal(17)
@@ -652,8 +652,8 @@ func test_a_round_end_tick_that_kills_the_last_enemy_wins_the_battle() -> void:
 
 
 ## A tick that clears a wave with a successor advances the run instead of ending it. That
-## record is closed before the advance is attempted (Step 8 closes, then checks), so turn
-## 0 names the wave it was played in - same ordering as the Step 5 advance.
+## record is closed before the advance is attempted (`_tick_round()` closes, then checks), so
+## turn 0 names the wave it was played in - the same ordering as the player-phase advance.
 func test_a_round_end_tick_on_a_non_final_wave_advances_the_run() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: TurnUI = TurnUI.new()
@@ -703,8 +703,8 @@ func test_a_mutual_round_end_wipe_resolves_as_a_defeat() -> void:
 
 #region Endings: a wave cleared during the enemy turn
 ## A wave can be cleared by the enemy turn too - the last enemy dies to its own skill.
-## That path advances the wave and then *falls through* to Step 8, so the round still
-## ticks (unlike the Step 5 advance, which skips it).
+## That path advances the wave and then *falls through* to the round tick, so the round still
+## ticks (unlike the player-phase advance, which returns before it).
 func test_a_wave_cleared_during_the_enemy_turn_still_ticks_the_round() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: TurnUI = TurnUI.new()
@@ -724,7 +724,7 @@ func test_a_wave_cleared_during_the_enemy_turn_still_ticks_the_round() -> void:
 	assert_int(manager.state.current_wave).is_equal(1)
 	assert_bool(first_boss.is_dead).is_true()
 	assert_int(_animations_for(ui, first_boss)).is_equal(1)
-	# The ally's Gloom ticked at Step 8 of turn 0: the enemy-turn clear fell through
+	# The ally's Gloom ticked at the round tick of turn 0: the enemy-turn clear fell through
 	# instead of short-circuiting the round.
 	assert_bool(_ticked(ui)).is_true()
 	assert_int(ally.current_hp).is_equal(18)

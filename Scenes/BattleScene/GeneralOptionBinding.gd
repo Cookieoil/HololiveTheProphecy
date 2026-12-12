@@ -77,11 +77,10 @@ func setup(scene: BattleScene, popup: SettingsPopup, path_override: String) -> v
 	popup.accepted.connect(_on_accepted)
 	popup.cancelled.connect(_on_cancelled)
 	popup.restore_defaults_requested.connect(_on_restore_defaults)
-	# The run's flag set only exists once GameManager has started the battle, which is after
-	# this window was built: each wave start re-resolves the staged halves and the pacing,
-	# and the first one lands before setup_game() returns. The bus outlives this battle, so
-	# the listener is dropped when the scene leaves the tree: a stale one would keep writing
-	# the pace a previous battle stored into the profile every later wave.
+	# The run's flag set only exists once GameManager starts the battle (after this window is
+	# built), and each wave start re-resolves the staged halves; the first lands before
+	# setup_game() returns. The bus outlives this battle, so the listener is dropped on exit -
+	# a stale one would keep writing a previous battle's pace into the profile.
 	if not EventBus.wave_started.is_connected(_on_wave_started):
 		EventBus.wave_started.connect(_on_wave_started)
 	_scene.tree_exited.connect(_on_scene_exited)

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/DataLoader.gd` — `class_name DataLoader` extends `RefCounted`
 
-`573` lines · [back to the map](../../CODEBASE_MAP.md)
+`570` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Runtime loader for the game data JSON files in res://Data/json/. Those JSON files are the single source of truth; the workbook (res://Data/xlsx/game_data.xlsx)…
 
@@ -38,30 +38,30 @@ Public API:
 - L145-151 `static quit_code(code: int) -> void` — Quits the running game with the given exit code (no-op inside the editor).
 
 Private:
-- L156-171 `_read_json_object`
-- L177-182 `_compute_balance_hash`
-- L187-195 `_read_text`
-- L200-202 `_get_int`
-- L205-221 `_to_int`
-- L224-242 `_get_bool`
-- L245-252 `_get_string`
-- L255-265 `_get_string_array`
-- L268-273 `_get_array`
-- L274-298 `_build_skills`
-- L301-315 `_add_effects`
-- L320-342 `_sorted_effects`
-- L345-382 `_build_effect_block`
-- L387-391 `_resolve_enum`
-- L392-410 `_build_units`
-- L413-421 `_resolve_skill`
-- L424-457 `_build_waves`
-- L461-472 `_clone_unit`
-- L473-485 `_build_items`
-- L491-502 `_build_flags`
-- L508-526 `_build_config`
-- L529-545 `_build_decklist`
-- L548-554 `_build_dice_progression`
-- L559-571 `_build_config_allies`
+- L155-170 `_read_json_object`
+- L176-181 `_compute_balance_hash`
+- L186-194 `_read_text`
+- L199-201 `_get_int`
+- L204-220 `_to_int`
+- L223-241 `_get_bool`
+- L244-251 `_get_string`
+- L254-264 `_get_string_array`
+- L267-272 `_get_array`
+- L273-297 `_build_skills`
+- L300-314 `_add_effects`
+- L319-341 `_sorted_effects`
+- L344-381 `_build_effect_block`
+- L386-390 `_resolve_enum`
+- L391-409 `_build_units`
+- L412-420 `_resolve_skill`
+- L423-456 `_build_waves`
+- L459-470 `_clone_unit`
+- L471-483 `_build_items`
+- L489-500 `_build_flags`
+- L506-523 `_build_config`
+- L526-542 `_build_decklist`
+- L545-551 `_build_dice_progression`
+- L556-568 `_build_config_allies`
 
 Uses: EffectBlock, FeatureFlags, GameDatabase, GameState, ItemDefinition, SkillData, UnitData
 Used by: GDTest/AllyKitTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/CameraChoreographyTest.gd, GDTest/DataLoaderTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/ItemRulesTest.gd, GDTest/ItemSocketTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/StoneTextTest.gd, GDTest/TelemetryFoundationTest.gd, Managers/TelemetryManager.gd, Managers/TelemetryUploader.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd, Tools/GameDataValidator.gd, Tools/validate_gameData.gd

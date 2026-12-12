@@ -75,11 +75,11 @@ var can_cast_ultimate: bool:
 			and data.ultimate != null \
 			and moxie >= max_moxie \
 			and not ult_used_this_turn
-var is_dead: bool: #true if hp <= 0, false otherwise
+var is_dead: bool:
 	get:
 		return current_hp <= 0
 		
-var missing_hp: int: #return the unit missing HP from max HP
+var missing_hp: int:
 	get:
 		return max_hp - current_hp
 		

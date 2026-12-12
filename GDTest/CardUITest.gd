@@ -8,7 +8,7 @@ const CARD_UI_SCENE_PATH: String = "res://Scenes/Cards/CardUI.tscn"
 
 ## Mid colours of the OutlineGlow presets a hand card picks between.
 const CRIMSON_MID: Color = Color(0.98, 0.26, 0.24)        # THREAT_CRIMSON
-const RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00) # RUNETERRA_BLUE
+const RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00)
 
 
 func _make_card_ui(card: Card) -> CardUI:

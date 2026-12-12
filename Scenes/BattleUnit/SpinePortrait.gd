@@ -469,7 +469,6 @@ func has_animation(anim_name: StringName) -> bool:
 		var raw_data: Variant = skeleton.call("get_data")
 		if raw_data is Object:
 			var data: Object = raw_data
-			# find_animation returns null if not found
 			return data.call("find_animation", anim_name) != null
 	return false
 
@@ -512,8 +511,8 @@ func _play_base_animation(
 	if loop or hold_on_end:
 		return
 
-	# delay = 0 means "when the previous entry finishes", not "immediately".
-	# No timers, completion signals, or per-frame animation checks are needed.
+	# A zero delay means "when the previous entry finishes", not "immediately", so no
+	# timers, completion signals or per-frame animation checks are needed.
 	if has_animation(anim_idle):
 		_animation_state.call(
 			"add_animation",

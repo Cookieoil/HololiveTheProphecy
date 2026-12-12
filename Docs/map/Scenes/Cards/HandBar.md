@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/HandBar.gd` — `class_name HandBar` extends `PanelContainer`
 
-`436` lines · [back to the map](../../../CODEBASE_MAP.md)
+`435` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Bottom-edge hand of cards. View-only: it animates, GameManager validates.
 
@@ -45,30 +45,30 @@ Public API:
 - L95-98 `pick_candidates() -> Array[Card]` — The cards the current hand-pick prompt is offering, empty when no prompt is open. The keyboard controller reads this to answer a prompt with a slot press.
 - L106-129 `flash_auto_selected(cards: Array[Card], hostile: bool = false) -> void` — Briefly highlights cards the game picked on its own (auto_top_n / auto_highest) so the player can see which cards were affected even though no prompt was shown.…
 - L160-182 `set_hand(cards: Array[Card]) -> void` — Rebuilds the row from the model, reusing every CardUI that is still valid. A deal that is still in flight, a hover, or a pick highlight therefore all survive th…
-- L188-195 `add_card(card: Card) -> void` — Appends one newly drawn card to the right end of the row, matching the model (which also appends), and deals it in from the deck. Safe to call twice for the sam…
-- L202-205 `note_merge_release(card: Card, global_centre: Vector2) -> void` — Records where a card was let go of, so the merge it triggers can start that card from that exact point on screen instead of from the slot it was dragged out of.…
-- L213-270 `play_merge(card_a: Card, card_b: Card, merged_card: Card, new_hand: Array[Card]) -> void` — Merges two cards where the player left them: the dragged card drifts into the one it was dropped on, they fold to a single edge, and the merged card opens back…
-- L275-278 `remove_card(card: Card) -> void` — A card left the hand: it drops out of the row at once and the cards around it glide into the gap it left.
-- L389-395 `can_merge(card_a: Card, card_b: Card) -> bool`
+- L188-194 `add_card(card: Card) -> void` — Appends one newly drawn card to the right end of the row, matching the model (which also appends), and deals it in from the deck. Safe to call twice for the sam…
+- L201-204 `note_merge_release(card: Card, global_centre: Vector2) -> void` — Records where a card was let go of, so the merge it triggers can start that card from that exact point on screen instead of from the slot it was dragged out of.…
+- L212-269 `play_merge(card_a: Card, card_b: Card, merged_card: Card, new_hand: Array[Card]) -> void` — Merges two cards where the player left them: the dragged card drifts into the one it was dropped on, they fold to a single edge, and the merged card opens back…
+- L274-277 `remove_card(card: Card) -> void` — A card left the hand: it drops out of the row at once and the cards around it glide into the gap it left.
+- L388-394 `can_merge(card_a: Card, card_b: Card) -> bool`
 
 Private:
 - L62-70 `_ready`
 - L136-141 `_apply_pick_candidates`
 - L144-150 `_apply_keyboard_selection`
-- L283-293 `_consume_card`
-- L297-301 `_snapshot_slots`
-- L307-312 `_glide_to_new_slots`
-- L315-328 `_apply_glide`
-- L331-352 `_spawn_card`
-- L357-363 `_next_deal_slot`
-- L366-368 `_reset_deal_slots`
-- L374-377 `_deck_offset`
-- L380-386 `_live_card_uis`
-- L401-404 `_get_game_state`
-- L407-412 `_find_card_ui`
-- L420-421 `_on_event_card_played`
-- L426-427 `_on_event_card_drawn`
-- L432-433 `_on_event_card_discarded`
+- L282-292 `_consume_card`
+- L296-300 `_snapshot_slots`
+- L306-311 `_glide_to_new_slots`
+- L314-327 `_apply_glide`
+- L330-351 `_spawn_card`
+- L356-362 `_next_deal_slot`
+- L365-367 `_reset_deal_slots`
+- L373-376 `_deck_offset`
+- L379-385 `_live_card_uis`
+- L400-403 `_get_game_state`
+- L406-411 `_find_card_ui`
+- L419-420 `_on_event_card_played`
+- L425-426 `_on_event_card_drawn`
+- L431-432 `_on_event_card_discarded`
 
 Uses: AccessibilityProfile, BattleSpeedProfile, Card, CardUI, ForgePlate, GameState, Unit
 Used by: GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/Cards/CardDrag.gd, Scenes/Cards/CardUI.gd

@@ -228,12 +228,10 @@ func _apply_preview(locale: String) -> void:
 	_apply_face(locale)
 
 
-# The three preview controls take a copy of the theme's chain with this script's own face first.
-# `体`, `言` and `直` are one codepoint each whose glyph differs per CJK script, so the chain the
-# rest of the interface draws with mixes the Japanese and Chinese faces inside one sentence - and
-# on Windows the two Regular cuts are different weights, which is what made half of it look
-# blurred. The copy is local to this page on purpose: the game has no other CJK copy, and
-# reassigning the fallbacks of the shared project chain stalls the engine at runtime.
+# The three preview controls copy the theme's chain with this script's face first: `体`, `言`
+# and `直` are one codepoint each whose glyph differs per CJK script, so the shared chain
+# mixes Japanese and Chinese faces inside one sentence (and muddles their weights on Windows).
+# The copy is local on purpose - reassigning the shared chain's fallbacks stalls the engine.
 func _apply_face(locale: String) -> void:
 	var project_theme: Theme = ThemeDB.get_project_theme()
 	if project_theme == null:

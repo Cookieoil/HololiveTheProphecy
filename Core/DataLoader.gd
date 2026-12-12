@@ -152,7 +152,6 @@ static func quit_code(code: int) -> void:
 #endregion
 
 #region Private Methods
-# Reads a JSON file whose root must be an object.
 static func _read_json_object(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		_errors.append("[DataLoader] missing data file: " + path)
@@ -457,7 +456,6 @@ static func _build_waves(waves_json: Dictionary, units: Dictionary) -> Array:
 	return waves
 
 
-# Copies a UnitData template so wave overrides never mutate the base unit.
 static func _clone_unit(original: UnitData) -> UnitData:
 	var clone: UnitData = UnitData.new()
 	clone.unit_id = original.unit_id
@@ -519,7 +517,6 @@ static func _build_config(config_json: Dictionary, units: Dictionary, items: Dic
 		"wave_transition_mode": _get_string(config_json, "wave_transition_mode", "full_turn"),
 		"item_definitions": items,
 	}
-	# Keep unknown keys so new settings work without touching the loader.
 	for key: String in config_json:
 		if not config.has(key):
 			config[key] = config_json[key]

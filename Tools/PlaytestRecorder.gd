@@ -175,13 +175,10 @@ func _node_trace(item: CanvasItem) -> Dictionary:
 	return entry
 
 
-# What the watched node's children actually draw. A card's hover lift, deal flight and merge pop
-# all happen on the visual root under its clickable slot, so the slot's own rect stays still and
-# only this union moves - without it an animating card reads as frozen. A child inside a
-# SubViewport (a card's supersampled face) is measured in that surface's space, not the board's,
-# so it is skipped: its rect would otherwise swallow the union. That leaves a change the shader
-# makes inside the face - a merge glow, a flip - out of the trace on purpose, because the
-# FakeCard3D warp has no board-space rect to report; the captured PNGs are its evidence.
+# What the watched node's children actually draw: a card's hover lift, deal flight and merge
+# pop happen on the visual root under its clickable slot, so only this union moves - without
+# it an animating card reads as frozen. A child inside a SubViewport is measured in that
+# surface's space and skipped, so shader-only changes are out of the trace on purpose.
 func _child_bounds(item: CanvasItem) -> Rect2:
 	var union: Rect2 = Rect2()
 	var host_viewport: Viewport = item.get_viewport()

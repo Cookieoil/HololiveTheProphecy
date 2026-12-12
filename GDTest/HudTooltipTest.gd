@@ -89,11 +89,10 @@ func _tooltip_slab() -> StyleBoxFlat:
 	return theme.get_stylebox(THEME_ITEM, THEME_TYPE) as StyleBoxFlat
 
 
-# `SkillTooltipPopup` builds its whole panel in `_init()`, so its node tree is the thing a
-# refactor of that builder has to preserve: `show_callout` writes into these nodes by
-# reference, and a missing slot would silently drop a line of the skill description.
-# These live in this suite because it is the tooltip suite: what a hover says, and what a
-# callout says, are the same question asked about two different panels.
+# `SkillTooltipPopup` builds its whole panel in `_init()`, so its node tree is what any
+# refactor must preserve: `show_callout` writes into these nodes by reference and a missing
+# slot silently drops a line. It lives in this suite because a hover and a callout are the
+# same question about two different panels.
 func _make_callout() -> SkillTooltipPopup:
 	var popup: SkillTooltipPopup = SkillTooltipPopup.new()
 	add_child(popup)
@@ -202,11 +201,10 @@ func test_slab_reuses_the_debug_menu_background() -> void:
 		return
 
 	assert_bool(box.bg_color.is_equal_approx(DebugMenuPopup.PANEL_BG)).is_true()
-	# The outline has to *look* like the debug menu's, and the engine draws a
-	# semi-transparent border far fainter inside the tooltip's popup window than a plain
-	# panel draws it (measured: a fifth of the intensity). So the theme carries the
-	# colour the debug menu's border renders as - its own border over its own background
-	# - and carries it opaque, which the popup renders exactly.
+	# The outline has to *look* like the debug menu's: the engine draws a semi-transparent
+	# border far fainter inside the tooltip's popup window than a plain panel does (measured:
+	# a fifth), so the theme carries the debug menu's rendered border colour, opaque, which the
+	# popup renders exactly.
 	var border: Color = DebugMenuPopup.PANEL_BORDER
 	var backdrop: Color = DebugMenuPopup.PANEL_BG
 	var outline := Color(

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/review_diff.gd` extends `SceneTree`
 
-`157` lines · [back to the map](../../CODEBASE_MAP.md)
+`156` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Second-pass reviewer for a branch: summarises the diff and flags the things a reviewer (human or the next agent) should look at, so the first look is a short re…
 
@@ -28,8 +28,8 @@ Private:
 - L99-100 `_is_markdown`
 - L103-108 `_arg_value`
 - L112-124 `_known_large_files`
-- L132-143 `_measure_trunk_files`
-- L146-155 `_write`
+- L131-142 `_measure_trunk_files`
+- L145-154 `_write`
 
 Uses: CodeIndexParser, DiffReviewFormatter, DiffReviewParser
 Used by: —

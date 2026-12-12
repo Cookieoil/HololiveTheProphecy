@@ -290,14 +290,10 @@ func _style_merge_glow() -> void:
 
 #region Fake-3D rig
 
-# Builds the rig the card is drawn through, so the scene stays a plain, editor-friendly flat
-# layout and the hand layout / hit box can never be disturbed by the 3D warp.
-#
-# Bounds
-# +- VisualRoot (100x145, pivot bottom-centre)  <- scale / lift / bank
-# +- CardQuad   (140x185 quad, FakeCard3D material)
-# +- CardSurface (SubViewport at the canvas density)
-# +- HoverVisual (100x145 card face)       <- the real card content
+# Builds the rig the card is drawn through (VisualRoot -> CardQuad -> CardSurface -> HoverVisual),
+# so the scene stays a flat, editor-friendly layout and the hand layout / hit box are never
+# disturbed by the 3D warp. VisualRoot (100x145, pivot bottom-centre) carries scale / lift / bank;
+# CardQuad (140x185, FakeCard3D) and the SubViewport sit below it, with HoverVisual as the face.
 func _build_fake_3d_rig() -> void:
 	_visual_root = Control.new()
 	_visual_root.name = "VisualRoot"
@@ -517,7 +513,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 
 	_drag_in_progress = true
 
-	# Create the preview before dimming the source card.
+	# Built before the source dims, so the preview copies an undimmed card face.
 	set_drag_preview(_make_drag_preview())
 
 	# Keep the original card in CardsRow so the hand layout never changes.

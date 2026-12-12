@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/SnapshotRunner.gd` extends `Node`
 
-`623` lines · [back to the map](../../CODEBASE_MAP.md)
+`622` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Renders the canonical battle screens to PNGs for the "align visually" loop. Every normal gate is headless, and Godot's headless display driver is the dummy rend…
 
@@ -60,26 +60,26 @@ Private:
 - L378-381 `_drive_shield_gain`
 - L384-391 `_drive_heal_and_badges`
 - L396-400 `_drive_damage_chip`
-- L408-413 `_drive_death_shatter`
-- L416-443 `_open_scene`
-- L446-450 `_fresh_scratch_path`
-- L453-455 `_wait_frames`
-- L458-459 `_settle`
-- L462-467 `_wait_for_consent`
-- L470-475 `_wait_for_board`
-- L478-481 `_board_is_ready`
-- L484-489 `_show_ultimate_callout`
-- L492-501 `_unit_uis`
-- L505-511 `_orbs`
-- L514-518 `_orb_for`
-- L521-524 `_fill_moxie`
-- L529-536 `_callout_data`
-- L540-570 `_shot`
-- L573-582 `_distinct_colors`
-- L585-591 `_file_size`
-- L594-606 `_write_manifest`
-- L609-611 `_fail`
-- L614-621 `_finish`
+- L407-412 `_drive_death_shatter`
+- L415-442 `_open_scene`
+- L445-449 `_fresh_scratch_path`
+- L452-454 `_wait_frames`
+- L457-458 `_settle`
+- L461-466 `_wait_for_consent`
+- L469-474 `_wait_for_board`
+- L477-480 `_board_is_ready`
+- L483-488 `_show_ultimate_callout`
+- L491-500 `_unit_uis`
+- L504-510 `_orbs`
+- L513-517 `_orb_for`
+- L520-523 `_fill_moxie`
+- L528-535 `_callout_data`
+- L539-569 `_shot`
+- L572-581 `_distinct_colors`
+- L584-590 `_file_size`
+- L593-605 `_write_manifest`
+- L608-610 `_fail`
+- L613-620 `_finish`
 
 Uses: AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, ControllerTabView, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, LanguageSettings, MoxieOrbUI, PileViewerBinding, PileViewerPopup, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit, UnitUI
 Used by: —

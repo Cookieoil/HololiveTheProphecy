@@ -21,7 +21,6 @@ static func build_ally_context(
 ) -> SkillContext:
 	var ctx: SkillContext = SkillContext.new(ally, card, state)
 
-	# Apply turn-wide bonus from Buff Skill 2 merged
 	if state.next_skill_bonus > 0:
 		ctx.card_value += state.next_skill_bonus
 		var bonus_str: String = ColorUtils.colorize("+" + str(state.next_skill_bonus), ColorUtils.COLOR_CARD)
@@ -87,7 +86,6 @@ static func build_enemy_context(
 	ctx.card_value = intent.effective_value
 	ctx.is_merged = intent.condition_met
 
-	# Enemy targeting is random — inject auto-target callables
 	ctx.pick_n_target = func(count: int, _filter: Callable) -> Array[Unit]:
 		var target: Array[Unit] = state.get_living_allies()
 		# Seeded, so the same run seed always targets the same ally.
@@ -110,8 +108,6 @@ static func build_enemy_context(
 			await ui.flash_auto_selected_cards(auto_cards, true)
 		return auto_cards
 
-	# Flash_cards: reveal cards the game picked automatically (no prompt shown).
-	# Enemy-caused changes flash red (hostile) so the player sees the hit.
 	ctx.flash_cards = func(cards: Array[Card]) -> void:
 		if cards.is_empty():
 			return

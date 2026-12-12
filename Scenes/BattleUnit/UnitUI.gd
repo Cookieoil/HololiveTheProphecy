@@ -213,7 +213,7 @@ func _bind_unit(p_unit: Unit) -> void:
 		unit.statuses_changed.connect(_on_unit_statuses_changed)
 	if unit != null and not unit.moxie_changed.is_connected(_on_unit_moxie_changed):
 		unit.moxie_changed.connect(_on_unit_moxie_changed)
-	# A freshly bound unit has no pending intent warning yet, and no statuses drawn.
+	# A freshly bound unit carries no warning and no badges from the one it replaced.
 	_ult_warning_active = false
 	_status_strip.reset()
 

@@ -324,11 +324,10 @@ static func _growth(host: ItemDefinition, block: Dictionary, action: String) -> 
 #endregion
 
 #region Operators
-# The two roles write the same verb at different depths, and that depth is what makes them different
-# slots rather than one slot twice: the primary block states a multiplier and grows the item *and*
-# what its mechanic pays, while a support block states a percentage and grows only the always-on
-# numbers. Two multipliers alone would not have separated them - `ceil` rounds 1.5x and 1.25x of one
-# or two to the same integer, so a stone sized that way reads identically from either slot.
+# The two roles write the same verb at different depths: the primary states a multiplier and
+# grows the item *and* what its mechanic pays, a support states a percentage and grows only
+# the always-on numbers. Two multipliers alone would not separate them - `ceil` rounds 1.5x
+# and 1.25x of one or two to the same integer.
 static func _empower(compiled: CompiledItemEffect, block: Dictionary, primary: bool) -> void:
 	var factor: float = ModifierKeys.number(block.get(KEY_SCALE, 1.5), 1.5) if primary \
 		else 1.0 + float(ModifierKeys.count(block.get(KEY_PERCENT, 0))) / 100.0

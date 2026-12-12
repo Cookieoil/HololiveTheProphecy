@@ -1,7 +1,7 @@
 class_name EnemyIntent
 extends RefCounted
 ## Pre-rolled intent for one enemy this turn.
-## Created at step 1 of the turn loop, resolved at step 7.
+## Created when the turn's intents are rolled (`_begin_turn`), resolved during the enemy phase.
 ##
 ## The roll is resolved through the modifier pipeline, so a status or an item that changes a
 ## die changes both what the enemy will do and what its tooltip promises. An intent built

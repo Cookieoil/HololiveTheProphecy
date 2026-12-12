@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/GeneralTabView.gd` — `class_name GeneralTabView` extends `VBoxContainer`
 
-`314` lines · [back to the map](../../../CODEBASE_MAP.md)
+`312` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The General page of the options window: the interface language and the sample words it draws, plus the Gameplay group that holds the Battle Speed gauge. View-on…
 
@@ -59,13 +59,13 @@ Private:
 - L196-212 `_build_preview_block`
 - L215-218 `_build_note`
 - L221-228 `_apply_preview`
-- L237-252 `_apply_face`
-- L255-261 `_make_label`
-- L267-278 `_make_body`
-- L281-291 `_preview_box`
-- L294-299 `_sample_text`
-- L304-307 `_on_language_selected`
-- L310-313 `_on_speed_selected`
+- L235-250 `_apply_face`
+- L253-259 `_make_label`
+- L265-276 `_make_body`
+- L279-289 `_preview_box`
+- L292-297 `_sample_text`
+- L302-305 `_on_language_selected`
+- L308-311 `_on_speed_selected`
 
 Uses: CanvasDropdown, FontFallbackPlan, GameplaySettings, HudOptionsChrome, LanguageSettings, SettingsRowChrome
 Used by: GDTest/GeneralTabPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd

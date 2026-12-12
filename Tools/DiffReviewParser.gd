@@ -43,9 +43,10 @@ const STRICT_RULES: Array[String] = [
 ]
 ## Comment shapes that always rot, mirrored from Tools/line_godot_slop.py (the gate)
 ## but reported on the exact added line: a divider banner, a file-path header, a doc
-## tag git already owns, a hack rationalisation, commented-out code, a numbered step
-## or change-log narration. The gate also reads the line below for a restatement.
-const JUNK_COMMENT_PATTERN: String = "^#+\\s*(?:[=\\-*_]{3,}|[─━═]{2,})|^#+\\s*(?:res://)?[A-Za-z0-9_/.\\-]*\\.gd\\s*$|^##\\s*@(?:author|version)\\b|\\b(?:workaround|band-?aid|kludge)\\b|\\btemp(?:orary)?\\s+(?:fix|hack|workaround|patch|band-?aid)\\b|\\b(?:add|insert|put)\\s+this\\s+(?:to|into|in|before|after|at)\\b|\\breplace\\s+this\\s+with\\b|^#+\\s*(?:var|const|static var)\\s+[A-Za-z_]\\w*\\s*[:=]|^#+\\s*(?:static\\s+)?func\\s+[A-Za-z_]\\w*\\s*\\(|^#+\\s*EventBus\\.\\w+|^#+\\s*(?:print|push_error|push_warning)\\s*\\(|^#+\\s*await\\s+\\w|^#(?!#)\\s*(?i:step|phase|part|stage)\\s*\\d+\\b|^#(?!#)\\s*\\d+[.)]\\s+\\S|^#(?!#)\\s*(?i:added|fixed|changed|updated|removed|deleted|introduced|renamed)\\s+(?:the|a|an|this|these|that|for|to|so|since|because|by|in|on|when|now|from)\\b|^#(?!#)\\s*(?i:previously)\\b|^#(?!#)\\s*(?i:new|old)\\s*:\\s|^#(?!#)\\s*(?i:note)\\s*:\\s*(?i:added|fixed|changed|updated|removed)\\b|^#(?!#)\\s*(?:if|elif|else|for|while|match)\\b[^,;]*:\\s*$|^#(?!#)\\s*[a-z_]\\w*(?:\\.[a-z_]\\w*)*\\([^)]*\\)\\s*;?\\s*$|^#(?!#)\\s*[a-z_]\\w*(?:\\.[a-z_]\\w*)*\\s*(?:\\+=|-=|\\*=|/=|=)\\s*[^=\\s]"
+## tag git already owns, a hack rationalisation, commented-out code, a numbered step,
+## a change-log line or a pasted specimen of the output below. The gate also reads the
+## line below for a restatement.
+const JUNK_COMMENT_PATTERN: String = "^#+\\s*(?:[=\\-*_]{3,}|[─━═]{2,})|^#+\\s*(?:res://)?[A-Za-z0-9_/.\\-]*\\.gd\\s*$|^##\\s*@(?:author|version)\\b|\\b(?:workaround|band-?aid|kludge)\\b|\\btemp(?:orary)?\\s+(?:fix|hack|workaround|patch|band-?aid)\\b|\\b(?:add|insert|put)\\s+this\\s+(?:to|into|in|before|after|at)\\b|\\breplace\\s+this\\s+with\\b|^#+\\s*(?:var|const|static var)\\s+[A-Za-z_]\\w*\\s*[:=]|^#+\\s*(?:static\\s+)?func\\s+[A-Za-z_]\\w*\\s*\\(|^#+\\s*EventBus\\.\\w+|^#+\\s*(?:print|push_error|push_warning)\\s*\\(|^#+\\s*await\\s+\\w|^#(?!#)\\s*(?i:step|phase|part|stage)\\s*\\d+\\b|^#(?!#)\\s*\\d+[.)]\\s+\\S|^#(?!#)\\s*(?i:added|fixed|changed|updated|removed|deleted|introduced|renamed)\\s+(?:the|a|an|this|these|that|for|to|so|since|because|by|in|on|when|now|from)\\b|^#(?!#)\\s*(?i:previously)\\b|^#(?!#)\\s*(?i:new|old)\\s*:\\s|^#(?!#)\\s*(?i:note)\\s*:\\s*(?i:added|fixed|changed|updated|removed)\\b|^#(?!#)\\s*(?:if|elif|else|for|while|match)\\b[^,;]*:\\s*$|^#(?!#)\\s*[a-z_]\\w*(?:\\.[a-z_]\\w*)*\\([^)]*\\)\\s*;?\\s*$|^#(?!#)\\s*[a-z_]\\w*(?:\\.[a-z_]\\w*)*\\s*(?:\\+=|-=|\\*=|/=|=)\\s*[^=\\s]|^#(?!#)\\s*(?i:steps?|phases?|parts?|stages?)\\s*\\d+(?:\\s*[-–—]\\s*\\d+)?\\b|^#(?!#)\\s*\\(\\s*\\d+\\s*\\)\\s+\\S|^#(?!#)\\s*\\[\\s*\\d+\\s*\\]\\s+\\S|^#(?!#)\\s*(?i:fix|update|change|add|remove|refactor)\\s*[-:]\\s+\\S|^#(?!#)[A-Za-z ]{1,24}:\\s*\"|^#(?!#).*(?i:\\bsteps?\\s*\\d+\\b)"
 ## A `##` block that documents one of these is published nowhere: the generator drops
 ## a private function's doc (Tools/gen_code_index.gd, `_append_functions`), so the text
 ## can only rot unseen while still counting toward the file's size.
@@ -407,13 +408,10 @@ static func _file_assertionless(path_value: String, entries: Array) -> Array[Dic
 	return findings
 
 
-# True when the added block that starts at `index` mentions a real assertion.
-#
-# A blank line, a wrapped signature and a line the diff kept all stay inside the body; only a
-# non-indented line after the signature starts the next member. A *removed* line is skipped
-# rather than read, so deleting the only assertion still reads as an assertionless test. The
-# `assert` has to sit outside a comment and outside a quoted literal, or a test could pass on
-# its own doc line.
+# True when the added block starting at `index` mentions a real assertion. A blank line, a
+# wrapped signature and a kept line stay inside the body; only a non-indented line after the
+# signature starts the next member, and a *removed* line is skipped, so deleting the only
+# assertion still reads as assertionless - the `assert` must sit outside a comment or literal.
 static func _body_asserts(entries: Array, index: int) -> bool:
 	var in_signature: bool = true
 	var cursor: int = index
@@ -451,11 +449,10 @@ static func _has_assertion(text: String) -> bool:
 	return false
 
 
-# A flag staged on a share of runs is where a feature quietly disappears for most of the
-# players who wanted it, so the entry has to say why in a `canary` line. Each flag is
-# judged on its own entry, read forward from its own `"enabled"` line, so a second flag
-# cannot answer for the first; a declaration on an unchanged (context) line still counts.
-# Advisory on purpose: the data gate is what refuses a bare share outright.
+# A flag staged on a share of runs is where a feature quietly disappears for most players, so
+# the entry has to say why in a `canary` line. Each flag is judged on its own entry, read
+# forward from its own `"enabled"` line, so a second flag cannot answer for the first; a
+# declaration on a context line still counts. Advisory - the data gate refuses a bare share.
 static func _rollout_findings(files: Array[Dictionary]) -> Array[Dictionary]:
 	var findings: Array[Dictionary] = []
 	for file: Dictionary in files:
@@ -721,11 +718,10 @@ static func _quoted_at(text: String, index: int) -> bool:
 	return not quote.is_empty()
 
 
-# Only shipped source is checked: a generated Docs/ page mirrors the source (and the
-# constant that names the marker), and a quoted marker is data, not a leftover. The
-# marker must also look like one - the word TODO or FIXME immediately followed by a
-# colon or an opening parenthesis - so prose that merely mentions the word, and the
-# MARKER_TODO constant, stay quiet.
+# Only shipped source is checked: a generated Docs/ page mirrors the source (and the constant
+# naming the marker), and a quoted marker is data, not a leftover. The marker must look like
+# one - TODO or FIXME immediately followed by a colon or `(` - so prose that merely mentions
+# the word, and the MARKER_TODO constant, stay quiet.
 static func _todo_finding(path_value: String, line: int, text: String) -> Dictionary:
 	if not path_value.ends_with(SCRIPT_SUFFIX):
 		return {}

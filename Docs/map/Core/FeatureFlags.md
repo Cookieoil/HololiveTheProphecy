@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/FeatureFlags.gd` — `class_name FeatureFlags` extends `RefCounted`
 
-`328` lines · [back to the map](../../CODEBASE_MAP.md)
+`325` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Registry and deterministic evaluator for staged feature flags. A flag lives in `res://Data/json/features.json` and is switched on for a *share* of runs, not for…
 
@@ -41,10 +41,10 @@ Private:
 - L211-227 `_read_canary`
 - L234-252 `_check_rollout_reason`
 - L255-259 `_is_valid_name`
-- L269-296 `_read_rollout`
-- L299-304 `_fnv1a`
-- L307-318 `_to_int`
-- L321-325 `_to_bool`
+- L266-293 `_read_rollout`
+- L296-301 `_fnv1a`
+- L304-315 `_to_int`
+- L318-322 `_to_bool`
 
 Uses: —
 Used by: Core/DataLoader.gd, Core/GameState.gd, GDTest/DeterminismTest.gd, GDTest/FeatureFlagsTest.gd, GDTest/GameplaySettingsTest.gd, GDTest/RunRngTest.gd, Managers/TelemetryUploader.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/PauseMenuBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/BattleScene/RunSaveBinding.gd, Scenes/BattleScene/StageBinding.gd, Skills/SkillPreviewFormatter.gd

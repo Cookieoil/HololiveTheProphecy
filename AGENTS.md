@@ -55,21 +55,25 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
   emit typed signals up, inject references down via `@export`/`@onready`.
 - **No timer hacks.** No `await get_tree().process_frame` / `create_timer()` to mask init races; fix
   readiness order with `@onready`/`call_deferred`.
-- **Comments earn their place** (`Tools/line_godot_slop.py` enforces the shapes). `##` on the file
-  header and public API *is* the generated map; `#region` is structure; a `#` line only for a
-  non-obvious *why*. Banned outright: file-path headers, divider banners, `@author`/`@version`,
-  hack rationalisations (`workaround`, `temp fix`, "add this to..."), commented-out code, and `##` on
-  a private declaration (the generator drops it). Held at zero per file (ratcheted, may only shrink):
-  numbered play-by-play (`# Step 1:`), change-log narration (`# Added ...`, `# Previously ...`), a
-  `#` label that only repeats the identifiers on the line below it, and a `#` block longer than 4
-  lines. `line_godot_slop.py --diff` refuses any of those on a line a change *adds*, whatever slack
-  the file's ratchet has left - `quick_check.ps1 -Changed`, `repo_verify_edits` and the pre-commit
-  hook run it, so the comment is deleted on the turn that wrote it. Only `#` lines ratchet (default
-  12/file) via `Tools/slop_baseline.json`.
-- **Member `##` docs are hard-capped at 8 lines** (`DEFAULT_MAX_SYMBOL_DOC_LINES`): a step-by-step
-  narration of the body beside the body is the essay that rots fastest — trim it, never baseline it.
-  **File-header `##` docs ratchet** (`doc_header` in the baseline, default 16): the class contract may
-  only shrink. An over-long member doc fails the gate.
+- **Comments are the one artifact no compiler checks - write zero `#` lines by default.** A `#`
+  line earns its place only by stating a non-obvious *why* (an external constraint, an ordering
+  invariant, an engine quirk) the code cannot express. Everything else is disposable and rots the
+  instant the code moves: a label that restates the line below it (`# update health`, `# updates
+  health`), numbered play-by-play (`# Step 1:`, `# Steps 1-3:`, `# 2. ...`, `# First, ...`),
+  change-log narration (`# Added ...`, `# Fix: ...`), a code-shaped fragment (`# delay = 0 ...`,
+  `# return null`), commented-out code, a status glyph (`# ✅`), and a banner (`# === ... ===`).
+  `##` on the file header and public API *is* the generated map;
+  `#region` is structure. Banned outright: file-path headers, divider banners, `@author`/`@version`,
+  hack rationalisations (`workaround`, `temp fix`, "add this to..."), commented-out code, and `##`
+  on a private declaration (the generator drops it). `Tools/line_godot_slop.py` ratchets `#` lines
+  to zero per file (default 12); `--diff` refuses any shape above on a line a change *adds* -
+  including a trailing comment that restates its own line and a plural step range - and judges
+  untracked new files before `git add`. `quick_check.ps1 -Changed`, `repo_verify_edits` and the
+  pre-commit hook run it, so the comment dies on the turn it was written.
+- **A `#` block longer than 4 lines and a member `##` doc longer than 8 are refused**
+  (`DEFAULT_MAX_COMMENT_BLOCK_LINES`, `DEFAULT_MAX_SYMBOL_DOC_LINES`): the in-body essay and the
+  step-by-step narration of a body are what rot fastest - trim them, never baseline them.
+  **File-header `##` docs ratchet** (`doc_header`, default 16): the class contract may only shrink.
 - **Scene safety.** Prefer editing `.gd` over hand-editing complex `.tscn`; never invent `uid://`,
   let the editor assign them.
 - **JSON numbers parse as `float`** — coerce with typed helpers (`_to_int`/`_get_int`, `int(float(x))`),

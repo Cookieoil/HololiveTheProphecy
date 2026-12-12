@@ -185,11 +185,10 @@ func _ready() -> void:
 	add_child(_retry_timer)
 	_jitter_rng = RandomNumberGenerator.new()
 	_jitter_rng.seed = int(Time.get_unix_time_from_system() * 1000.0) ^ Time.get_ticks_usec()
-	# No drain here on purpose: BattleScene drives it once the disclosure has been
-	# answered this launch, so a queued run is never uploaded before the player has
-	# had the chance to see (or change) their answer. Sweeping the spool is safe
-	# here and only here: this node is mounted before the launch's first battle, so
-	# no run is mid-write yet (a retry-time sweep could catch one).
+	# No drain here on purpose: BattleScene drives it once the disclosure has been answered
+	# this launch, so a queued run is never uploaded before the player could change their
+	# answer. Sweeping the spool is safe only here: this node mounts before the launch's first
+	# battle, so no run is mid-write yet (a retry-time sweep could catch one).
 	_promote_orphans()
 #endregion
 
@@ -549,14 +548,9 @@ func _is_success(result: int, code: int) -> bool:
 
 
 # A retry can help: the connection dropped, the server timed out or throttled, or it is
-# temporarily broken.
-#
-# 401/403 belong here rather than with the quarantined codes: they mean *our* credential
-# (or the server's JWT setting) is wrong, not that the batch is bad. A redeploy or a
-# rotated key fixes them, and quarantining real player runs over a deployment mistake
-# would throw the data away for good, so the file stays queued instead.
-#
-# Any other 4xx is the batch itself, and sending the same bytes again cannot help.
+# temporarily broken. 401/403 belong here too - they mean *our* credential is wrong, which a
+# redeploy or rotated key fixes, so the file stays queued rather than losing real runs. Any
+# other 4xx is the batch itself, and resending the same bytes cannot help.
 func _is_transient(result: int, code: int) -> bool:
 	if result != HTTPRequest.RESULT_SUCCESS:
 		return true

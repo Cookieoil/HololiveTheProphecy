@@ -400,11 +400,10 @@ func _drive_damage_chip(ui: UnitUI) -> void:
 	ui.unit.take_damage(maxi(1, int(float(ui.unit.current_hp) / 4.0)))
 
 
-# Kills the model without going through `take_damage()`, so the battle scene never reacts
-# (no wave transition, no victory check): the bar only needs `is_dead`. The portrait's own
-# death delay is pinned to zero first, so the bar schedules the death visual itself and
-# starts the shatter on the very next frame - the same path, and the same frame, whatever
-# the bar is implemented with.
+# Kills the model without `take_damage()`, so the battle scene never reacts (no wave
+# transition, no victory check): the bar only needs `is_dead`. The portrait's death delay is
+# pinned to zero first, so the bar schedules the death visual and starts the shatter on the
+# next frame - the same path and frame whatever the bar is implemented with.
 func _drive_death_shatter(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return

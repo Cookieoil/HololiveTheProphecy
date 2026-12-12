@@ -243,6 +243,11 @@ check("a region is never a violation", not region_errors, str(region_errors))
 # ------------------------------------------- narration, restatement and block rules
 check("a numbered step is narrated junk",
       len(slop._junk_run_findings(["func f() -> void:", "\t# Step 2: reset the board", "\tpass"])) == 1)
+check("a plural step range is narrated junk",
+      len(slop._junk_run_findings(["# Steps 1-3: intents, resets, draw", "func f() -> void:",
+                                   "\tpass"])) == 1)
+check("a phase range is narrated junk",
+      len(slop._junk_run_findings(["# Phases 1-2: warm-up", "func f() -> void:", "\tpass"])) == 1)
 check("a numbered list in a `##` contract is not narration",
       not slop._junk_run_findings(["## 1. the card is in hand", "func f() -> void:", "\tpass"]))
 check("a change-log line is narrated junk",
@@ -261,6 +266,99 @@ check("a why that mentions a name is not a restatement",
 check("a wrapped comment's last line is not read as a restatement",
       not slop._junk_run_findings(
           ["# the chain in", "# a function", "_drawer_of(chain)"]))
+
+TRAILING_RESTATE = (
+    "--- a/x.gd\n+++ b/x.gd\n@@ -1,0 +1,1 @@\n"
+    "+var is_dead: bool = current_hp <= 0 # is_dead\n"
+)
+check("a trailing comment that restates its added line is refused",
+      any("trailing comment restates" in m for m in slop._check_added(TRAILING_RESTATE)))
+TRAILING_WHY = (
+    "--- a/x.gd\n+++ b/x.gd\n@@ -1,0 +1,1 @@\n"
+    "+var cap: int = -1 # a negative value disables the cap\n"
+)
+check("a trailing why is not refused as a restatement",
+      not any("trailing comment restates" in m for m in slop._check_added(TRAILING_WHY)))
+check("an untracked file's lines are judged as added",
+      isinstance(slop._untracked_lines(REPO_ROOT), list))
+
+CONDENSE_DIFF = (
+    "--- a/x.gd\n+++ b/x.gd\n@@ -1,8 +1,6 @@\n"
+    + "".join(f"-# prose {i}\n" for i in range(8))
+    + "".join(f"+# prose {i}\n" for i in range(6))
+)
+check("a condensing change is not read as prose instead of code",
+      not any("commentary lines against" in m for m in slop._check_added(CONDENSE_DIFF)))
+GROW_DIFF = (
+    "--- a/x.gd\n+++ b/x.gd\n@@ -1,2 +1,9 @@\n"
+    + "".join(f"+# prose {i}\n" for i in range(8))
+    + " \n"
+)
+check("a prose-growing change is still refused",
+      any("commentary lines against" in m for m in slop._check_added(GROW_DIFF)))
+
+check("an inflected label is the same restatement",
+      len(slop._junk_run_findings(["# updates health", "update_health(unit)"])) == 1)
+check("a plural label is the same restatement",
+      len(slop._junk_run_findings(["# draw cards", "draw_card(1)"])) == 1)
+check("a gerund label is the same restatement",
+      len(slop._junk_run_findings(["# resetting turn state", "reset_turn_state()"])) == 1)
+check("an adverb lead-in folds into the restatement",
+      len(slop._junk_run_findings(["# Now update the UI", "update_ui()"])) == 1)
+check("a why that folds onto a name is still not a restatement",
+      not slop._junk_run_findings(["# clamping stops a revive overshoot", "update_health(unit)"]))
+check("an ordinal step is narrated junk",
+      len(slop._junk_run_findings(["# First, check the target", "var x: int = 1"])) == 1)
+check("a parenthesized step is narrated junk",
+      len(slop._junk_run_findings(["# (1) Check HP", "var x: int = 1"])) == 1)
+check("a bracketed step is narrated junk",
+      len(slop._junk_run_findings(["# [1] Apply buffs", "var x: int = 1"])) == 1)
+check("a changelog colon is narrated junk",
+      len(slop._junk_run_findings(["# Fix: handle a null target", "var x: int = 1"])) == 1)
+check("a changelog dash is narrated junk",
+      len(slop._junk_run_findings(["# FIX - clamp damage", "var x: int = 1"])) == 1)
+check("a dead return is code-shaped junk",
+      len(slop._junk_run_findings(["# return null", "var x: int = 1"])) == 1)
+check("a lone pass is code-shaped junk",
+      len(slop._junk_run_findings(["# pass", "var x: int = 1"])) == 1)
+check("`return the value` is prose, not a dead return",
+      not slop._junk_run_findings(["# return the value", "var x: int = 1"]))
+check("a trailing restatement is junk in the whole-tree run too",
+      len(slop._junk_run_findings(["card.discard() # discard card"])) == 1)
+check("a trailing why is not a restatement",
+      not slop._junk_run_findings(["var cap: int = -1 # a negative value disables the cap"]))
+check("a status glyph is junk",
+      bool(slop._junk_comments("x.gd", 1, "# \u2705 done")))
+check("a specimen of the output below is junk",
+      bool(slop._junk_comments("x.gd", 1, '# Base message: "Goblin deals 5 damage"')))
+check("a label naming the constant below is not a specimen",
+      not slop._junk_comments("x.gd", 1, "# THREAT_CRIMSON"))
+check("a numbered step of a method-named loop is junk",
+      bool(slop._junk_comments("x.gd", 1, "# a lethal turn never reaches Step 8")))
+check("a leading numbered step is caught once as narration",
+      len(slop._junk_run_findings(["# Step 2: reset the shields", "var x: int = 1"])) == 1)
+check("prose about a step size is not a step reference",
+      not slop._junk_comments("x.gd", 1, "# The step size is the die's sides."))
+
+PY_BANNER = (
+    "--- a/Tools/x.py\n+++ b/Tools/x.py\n@@ -1,0 +1,1 @@\n"
+    "+# --- helpers ---\n"
+)
+check("a banner on an added Python line is refused",
+      any("divider-banner" in m for m in slop._check_added(PY_BANNER)))
+PS1_EXCUSE = (
+    "--- a/Tools/x.ps1\n+++ b/Tools/x.ps1\n@@ -1,0 +1,1 @@\n"
+    "+# temp fix: the loader races on startup\n"
+)
+check("an excuse on an added PowerShell line is refused",
+      any("rationalises a hack" in m for m in slop._check_added(PS1_EXCUSE)))
+
+write("blind/x.gd", "func f() -> void:\n\t# update health\n\tupdate_health(unit)\n")
+BLIND_DIFF = "--- a/blind/x.gd\n+++ b/blind/x.gd\n@@ -1,0 +2,1 @@\n+\t# update health\n"
+check("a comment added above an untouched line is still judged when root is given",
+      any("restates the line below it" in m for m in slop._check_added(BLIND_DIFF, None, WORK)))
+check("without root that same comment is the blind spot the root closes",
+      not slop._check_added(BLIND_DIFF))
 
 check("five `#` lines in a row are one run", slop._long_comment_runs(
     ["# one", "# two", "# three", "# four", "# five"]) == [(1, 5)])

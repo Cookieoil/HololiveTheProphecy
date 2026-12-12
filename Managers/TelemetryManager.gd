@@ -285,9 +285,9 @@ func record_turn_started(state: GameState, intents: Array[EnemyIntent], dice_sid
 
 ## Records the end of a turn, including everything that happened in it.
 ##
-## Idempotent per turn: GameManager closes the turn on every way out of the loop
-## (including a lethal final turn that never reaches Step 8), and only one
-## turn_ended may be written per turn number.
+## Idempotent per turn: GameManager closes the turn on every way out of the loop,
+## including a lethal final turn, and only one turn_ended may be written per turn
+## number.
 func record_turn_ended(state: GameState) -> void:
 	if not enabled:
 		return
@@ -542,7 +542,7 @@ func _new_outcome() -> Dictionary:
 		"card_value_changes": [],
 		"damage_events": [],
 		# Enemy -> ally damage rows, tagged with the enemy and the skill that caused
-		# them. Only the turn buffer ever fills this (enemies act in Step 7).
+		# them. Only the turn buffer ever fills this.
 		"enemy_damage_events": [],
 		# What the player actually did this turn, so turn_ended can answer "what
 		# strategy was used" without replaying every decision.

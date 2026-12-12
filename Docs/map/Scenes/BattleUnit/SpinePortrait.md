@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/SpinePortrait.gd` — `class_name SpinePortrait` extends `Control`
 
-`769` lines · [back to the map](../../../CODEBASE_MAP.md)
+`768` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > A unit's Spine portrait, plus the queue that plays its actions in beat order. Timing has two owners. `Engine.time_scale` belongs to the harness (a headless test…
 
@@ -94,12 +94,12 @@ Public API:
 - L342-346 `skill_animation_duration(skill_index: int, rank: int = 0) -> float` — Seconds the animation a skill cast would play lasts. The stage measures its camera move against this, so the shot is a share of the action instead of a length o…
 - L353-360 `static fallback_skill_seconds(rank: int) -> float` — Seconds a rig-less skill beat lasts at `rank`, which is also the length the stage sizes the camera move to. Static so a caller can ask without a portrait in han…
 - L365-370 `ultimate_animation_duration() -> float` — Seconds the Ultimate animation lasts, or the fallback beat's length when this skeleton has none.
-- L464-474 `has_animation(anim_name: StringName) -> bool` — Check if the current skeleton actually has the animation
-- L478-487 `play_animation(anim_name: StringName, loop: bool = false) -> void` — Plays a one-shot by default, then automatically returns to idle. Pass loop = true for persistent states such as sleep, freeze, or giddy.
-- L540-558 `set_dead(value: bool) -> void`
-- L743-748 `is_skill_animation(anim_name: StringName) -> bool` — True for animations where the character leaves its idle spot.
-- L750-753 `get_intro_duration() -> float` — How long the spawn animation lasts. UnitUI fades its HUD in after this.
-- L756-757 `get_canvas_group() -> CanvasGroup`
+- L464-473 `has_animation(anim_name: StringName) -> bool` — Check if the current skeleton actually has the animation
+- L477-486 `play_animation(anim_name: StringName, loop: bool = false) -> void` — Plays a one-shot by default, then automatically returns to idle. Pass loop = true for persistent states such as sleep, freeze, or giddy.
+- L539-557 `set_dead(value: bool) -> void`
+- L742-747 `is_skill_animation(anim_name: StringName) -> bool` — True for animations where the character leaves its idle spot.
+- L749-752 `get_intro_duration() -> float` — How long the spawn animation lasts. UnitUI fades its HUD in after this.
+- L755-756 `get_canvas_group() -> CanvasGroup`
 
 Private:
 - L118-122 `_ready`
@@ -116,19 +116,19 @@ Private:
 - L379-411 `_pump_action_queue`
 - L414-436 `_on_spine_animation_completed`
 - L439-462 `_clear_action_queue`
-- L490-524 `_play_base_animation`
-- L526-537 `_play_death_animation`
-- L560-561 `_schedule_delayed_death`
-- L564-582 `_tick_pending_delays`
-- L585-594 `_sync_animation_speed`
-- L597-643 `_create_spine_sprite`
-- L646-661 `_create_material`
-- L664-676 `_fit_sprite`
-- L679-693 `_show_fallback`
-- L694-714 `_get_animation_duration`
-- L717-730 `_finish_active_action`
-- L735-740 `_emit_action_lead`
-- L760-767 `_ensure_canvas_group`
+- L489-523 `_play_base_animation`
+- L525-536 `_play_death_animation`
+- L559-560 `_schedule_delayed_death`
+- L563-581 `_tick_pending_delays`
+- L584-593 `_sync_animation_speed`
+- L596-642 `_create_spine_sprite`
+- L645-660 `_create_material`
+- L663-675 `_fit_sprite`
+- L678-692 `_show_fallback`
+- L693-713 `_get_animation_duration`
+- L716-729 `_finish_active_action`
+- L734-739 `_emit_action_lead`
+- L759-766 `_ensure_canvas_group`
 
 Uses: BattleSpeedProfile
 Used by: GDTest/EnemyTurnOverlapTest.gd, GDTest/SpinePortraitFallbackTest.gd, Scenes/BattleScene/StageBinding.gd, Scenes/BattleUnit/UnitUI.gd

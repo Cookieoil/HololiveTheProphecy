@@ -124,11 +124,10 @@ func _known_large_files() -> PackedStringArray:
 	return result
 
 
-# Trunk by *measurement*: a changed script that the generated map says `TRUNK_FAN_IN`
-# or more others ship against is shared state, so it gets the line-by-line treatment even
-# when its folder looks leaf-like. Test suites and offline tools are skipped - they never
-# reach a player - and the map is a gate-checked artifact, so its fan-in cannot drift
-# from the sources; a missing page simply means "not measured".
+# Trunk by *measurement*: a changed script the generated map says `TRUNK_FAN_IN` or more
+# others ship against is shared state, so it gets the line-by-line treatment even when its
+# folder looks leaf-like. Test suites and offline tools are skipped - they never reach a
+# player - and a missing page simply means "not measured".
 func _measure_trunk_files(files: Array[Dictionary]) -> PackedStringArray:
 	var trunk: PackedStringArray = PackedStringArray()
 	for file: Dictionary in files:

@@ -191,7 +191,6 @@ func add_card(card: Card) -> void:
 	var before: Dictionary[CardUI, Vector2] = _snapshot_slots()
 	_spawn_card(card, true)
 	_glide_to_new_slots(before)
-	# Keep any in-progress pick highlight correct for the rebuilt row.
 	_apply_pick_candidates()
 
 

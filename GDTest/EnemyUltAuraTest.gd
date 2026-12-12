@@ -10,7 +10,7 @@ const UNIT_UI_SCENE_PATH: String = "res://Scenes/BattleUnit/UnitUI.tscn"
 
 ## Mid colours of the OutlineGlow presets (see OutlineGlow.apply_preset).
 const CRIMSON_MID: Color = Color(0.98, 0.26, 0.24)        # THREAT_CRIMSON
-const RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00) # RUNETERRA_BLUE
+const RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00)
 
 
 # An enemy with an Ultimate, so `Unit.can_cast_ultimate` can ever become true.

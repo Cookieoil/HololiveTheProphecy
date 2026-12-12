@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Inventory/StoneEffect.gd` — `class_name StoneEffect` extends `RefCounted`
 
-`428` lines · [back to the map](../../../CODEBASE_MAP.md)
+`427` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The vocabulary a completed item and a stone share, and the compiler that folds the two into one `CompiledItemEffect`. A completed item authors an `item_effect`…
 
@@ -81,13 +81,13 @@ Public API:
 Private:
 - L292-308 `_apply`
 - L313-323 `_growth`
-- L332-341 `_empower`
-- L347-359 `_twist`
-- L362-376 `_ride`
-- L381-391 `_attach`
-- L394-400 `_echo`
-- L403-414 `_scale_effect`
-- L417-426 `_raise_caps`
+- L331-340 `_empower`
+- L346-358 `_twist`
+- L361-375 `_ride`
+- L380-390 `_attach`
+- L393-399 `_echo`
+- L402-413 `_scale_effect`
+- L416-425 `_raise_caps`
 
 Uses: CompiledItemEffect, ItemDefinition, ModifierKeys
 Used by: Core/Hooks/ItemModifier.gd, Core/Inventory/CompiledItemEffect.gd, Core/Inventory/GridInventory.gd, Core/Inventory/StoneRunner.gd, Core/Inventory/StoneText.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemRulesTest.gd, GDTest/ItemSocketTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/StoneTextTest.gd, Scenes/HUD/InventoryInspector.gd, Tools/ItemRules.gd
