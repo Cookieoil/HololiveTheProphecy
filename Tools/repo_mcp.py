@@ -1019,6 +1019,8 @@ BG_RUNNING_CODE = 3
 BG_WAIT_DEFAULT = 45
 BG_WAIT_CEILING = 240
 BG_WAIT_CLI_CEILING = 20
+# SYNC: the ceiling Tools/bg_run.ps1 prints a verdict past (RT-08); an unbounded hint is the loop.
+BG_POLL_CEILING = 5
 # One poll spawns a PowerShell, so the slice is also the start-up overhead per poll: it matches
 # `Tools/bg_run.ps1`'s own `$waitCap` of 20, the longest wait that launcher accepts without clamping,
 # which keeps a 200 s wait at ten polls instead of fourteen.
@@ -1062,11 +1064,21 @@ def bg_next_hint(transport: str, arguments: dict[str, object]) -> str:
     nothing to do between polls, so the *spelling* of the recovery has to differ: `poll` counts the
     calls and the hint names the next count. The wait is carried over as well, because the budget a
     caller just proved it can hold is the one the next poll should ask for.
+
+    Past `BG_POLL_CEILING` polls the hint stops being a poll at all. `Tools/bg_run.ps1` learned this
+    for the shell path and this is the same ceiling: a job that has not finished after six reads is a
+    decision, and a numbered poll it keeps handing back turns the guard's own instruction into the
+    loop it was written to stop.
     """
     seconds = bg_wait_budget(transport, arguments)
     jobs = string_list(arguments, "job")
     poll = bounded_int(arguments, "poll", 1, 100000) + 1
     job_part = f',"job":"{jobs[0]}"' if jobs else ""
+    if poll > BG_POLL_CEILING + 1:
+        return (
+            f"verdict: polled {poll - 1} time(s) - stop polling and decide: read the log with "
+            f'{{"mode":"tail"{job_part},"lines":25}}, then either give it more time or stop the job'
+        )
     return (
         f'next: repo_bg_run {{"mode":"wait"{job_part},"wait":{seconds},"poll":{poll}}}'
         " - still running; the counter keeps that poll from repeating this one"
@@ -1095,9 +1107,16 @@ def handle_bg_run(
         raise ToolError("`job` names one job id")
     job_arguments = ["-Job", job[0]] if job else []
     if mode == "run":
-        return run([*base, "-Run", required_text(arguments, "command")], root)
+        # WHY: a run call with no command was retried 4x, so the refusal carries the JSON to send.
+        command = arguments.get("command")
+        if not isinstance(command, str) or not command.strip():
+            raise ToolError(
+                '`command` is required for mode=run, e.g. {"mode":"run","command":"Tools/preflight.ps1 -Summary"} '
+                "- a script path and its arguments, not a `pwsh -File` command line"
+            )
+        return run([*base, "-Run", command.strip()], root)
     if mode == "status":
-        text, code = run_code([*base, *job_arguments, "-Status"], root)
+        text, code = run_code([*base, *job_arguments, "-Status", "-Quiet"], root)
         return bg_answer(text, code, bg_next_hint(transport, arguments))
     if mode == "list":
         return run([*base, "-List"], root)
@@ -1116,7 +1135,8 @@ def handle_bg_run(
         if text and deadline - time.monotonic() < BG_MIN_SLICE:
             break
         slice_seconds = min(BG_POLL_SLICE, max(BG_MIN_SLICE, int(deadline - time.monotonic())))
-        text, code = run_code([*base, *job_arguments, "-Wait", str(slice_seconds)], root)
+        # WHY: -Quiet; a shell poll hint in an MCP answer names a call the caller cannot type.
+        text, code = run_code([*base, *job_arguments, "-Wait", str(slice_seconds), "-Quiet"], root)
         # Anything but RUNNING is final: PASS, FAIL, LOST or a usage error.
         if code != BG_RUNNING_CODE or time.monotonic() >= deadline:
             break
@@ -2299,10 +2319,13 @@ TOOLS: dict[str, dict[str, object]] = {
                 },
                 "command": {
                     "type": "string",
-                    "description": "For mode=run: a script path and its arguments, e.g. \"Tools/preflight.ps1 -Summary\".",
+                    "description": "Required for mode=run: a script path and its arguments, e.g. \"Tools/preflight.ps1 -Summary\".",
                 },
                 "job": {"type": "string", "description": "A job id; the newest running job when omitted."},
-                "wait": {"type": "integer", "description": "Seconds a wait may hold the call open (default 45, max 240)."},
+                "wait": {
+                    "type": "integer",
+                    "description": "Seconds a wait may hold the call open (default 45, max 240; 180 covers a whole sweep when the client timeout is 300).",
+                },
                 "lines": {"type": "integer", "description": "Tail lines for mode=tail (default 25)."},
                 "poll": {"type": "integer", "description": "The poll number from the previous `next:` line, so this call differs from the last."},
             },
@@ -2311,8 +2334,8 @@ TOOLS: dict[str, dict[str, object]] = {
         },
         "annotations": annotations("Background job runner", read_only=False, idempotent=False),
         "recovery": (
-            "mode=run takes a script path and its arguments, not a `pwsh -File` command line; a FAIL "
-            "or LOST job names its reason in mode=tail, and the whole log is one `repo_log_tail` away"
+            "mode=run needs `command`, e.g. {\"mode\":\"run\",\"command\":\"Tools/preflight.ps1 -Summary\"}; "
+            "a FAIL or LOST job names its reason in mode=tail, and the whole log is one `repo_log_tail` away"
         ),
         "handler": handle_bg_run,
     },

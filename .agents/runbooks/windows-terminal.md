@@ -168,6 +168,25 @@ from a bare shell and one launched through the MCP server see the same toolchain
 
 
 
+## A `git` command blocks on a pager nobody set
+
+`git log`, `git diff` and `git show` hand their output to `core.pager`, and with no pager configured on
+this host `less` starts and waits for a keypress that never comes. The call does not fail: it sits until
+the harness's own timeout (300 s in this client) and comes back as `proceeded while leaving it running`.
+Measured across forty sessions, 52 calls hung that way, nearly all of them an ordinary
+`git log -n 15 --oneline` or `git diff --stat`.
+
+The fix is one setting, and it belongs to the checkout rather than to each call:
+
+```powershell
+git config --local core.pager cat          # this repository; `--global` if you want it everywhere
+git --no-pager log -n 15 --oneline         # one command, no setting
+$env:GIT_PAGER = 'cat'                     # one shell session
+```
+
+`Tools/digest.ps1` already runs git with `--no-pager`. `python Tools/session_health.py` counts the hung
+results, so a session that keeps doing this says so on its own card (RT-23).
+
 ## The agent's command budget is 30 seconds
 
 The Cline CLI and the Kanban board give one shell call **30 seconds**, hard-coded, and a call
@@ -217,7 +236,13 @@ a row ended the turn on a sweep that was green throughout. Both launchers now an
 a `next:` line that *is* the next call - `-PollSeq 2` where the last poll said `1`, plus the `-Job` it
 read, so a poll of "the newest running job" cannot pick the wrong one - and `repo_bg_run` does the same
 with `"poll": n` (see `.agents/runbooks/repo-mcp.md`). Type the line it hands back instead of a poll of
-your own, and the guard has nothing repeated to act on however long the sweep runs.
+your own, and the guard has nothing repeated to act on however long the sweep runs. Past the fifth poll
+both stop handing a poll back and print a `verdict:` naming `-Tail`/`mode=tail`, because a job still
+running after five reads is a decision.
+
+A bare `-Status`/`-List` on a live job is the third shape of the same stop: it exits `3` for a job that
+is fine, and a report carrying `RUNNING` without `-Poll` now says so on its own line. Two identical
+`-Status` calls in a row is already a loop the client is counting.
 
 Six habits keep the poll loop from becoming the thing that stalls a turn:
 

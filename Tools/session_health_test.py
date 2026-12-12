@@ -303,8 +303,18 @@ else:
 
 
 def reads(count: int) -> list:
-    """`count` calls that each open the same one file, which is all the repeat count needs."""
-    return [read_call(opened) for _ in range(count)]
+    """`count` calls that each open the same one file, which is all the repeat count needs.
+
+    Each names a different line range, the way a real re-read does: the signature the client compares
+    includes the arguments, so eight byte-identical calls are the identical-call line's subject
+    (`IDENTICAL_CALL_LIMIT`), not the repeat count's.
+    """
+    return [
+        {"role": "assistant", "content": [{"type": "tool_use", "name": "read_files", "input": {
+            "files": [{"path": opened, "start_line": index * 40 + 1, "end_line": index * 40 + 40}]
+        }}]}
+        for index in range(count)
+    ]
 
 
 eight = session_health.measure(reads(session_health.REPEAT_LIMIT))
@@ -367,6 +377,68 @@ try:
 finally:
     session_health.transcript_search.MAX_TRANSCRIPT_BYTES = cap
     restore()
+
+# WHY: identity is the tool plus its arguments, and the client stops the turn at five of them.
+def identical_call(arguments: dict) -> dict:
+    """One `run_commands` call with the arguments given, in the shape the client stores it in."""
+    return {"role": "assistant",
+            "content": [{"type": "tool_use", "name": "run_commands", "input": arguments}]}
+
+
+same = [identical_call({"commands": ["Start-Sleep -Seconds 25; gh pr checks 198"]})
+        for _ in range(session_health.IDENTICAL_CALL_LIMIT)]
+counted_calls = session_health.measure([message for call in same for message in (call, result(40))])
+check("identical calls are counted as the run they are",
+      counted_calls.identical_streak == session_health.IDENTICAL_CALL_LIMIT
+      and counted_calls.identical_tool == "run_commands",
+      str((counted_calls.identical_streak, counted_calls.identical_tool)))
+check("...and one short of the limit is ordinary work, not a loop", not session_health.verdicts(
+    session_health.measure([message for call in same[: session_health.IDENTICAL_CALL_LIMIT - 1]
+                            for message in (call, result(40))])), "")
+check("...while the limit itself fires, naming the tool it repeated",
+      any("identical `run_commands` calls" in line
+          for line in session_health.verdicts(counted_calls)),
+      str(session_health.verdicts(counted_calls)))
+varied = session_health.measure([
+    identical_call({"commands": [f"pwsh -File Tools/bg_run.ps1 -Job bg-{index} -Status"]})
+    for index in range(6)
+])
+check("...and six polls of six different jobs are six distinct calls, not one loop",
+      varied.identical_streak == 1, str(varied.identical_streak))
+
+# WHY: a slow success is neither an error nor a repeat, and that is the shape it hides in.
+HANG_TEXT = (
+    "The command was still starting or running after 300 seconds, so Cline automatically proceeded "
+    "while leaving it running in the terminal."
+)
+hung = session_health.measure([
+    {"role": "assistant", "content": [{"type": "tool_use", "id": "call-hang", "name": "run_commands",
+                                       "input": {"commands": ["git log -n 15 --oneline"]}}]},
+    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "call-hang",
+                                  "content": HANG_TEXT}]},
+])
+check("a call that outlived the harness timeout is counted",
+      hung.hangs == 1, str(hung.hangs))
+check("...and the line names the runner and the pager",
+      any("outlived the harness" in line and "core.pager" in line
+          for line in session_health.verdicts(hung)),
+      str(session_health.verdicts(hung)))
+# WHY: the editor echoes what it wrote, so a quoted note cannot read as the timeout it describes.
+quoted = session_health.measure([
+    {"role": "assistant", "content": [{"type": "tool_use", "id": "call-edit", "name": "editor",
+                                       "input": {"path": "DOC.md", "new_text": HANG_TEXT}}]},
+    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "call-edit",
+                                  "content": f"Edited DOC.md\n{HANG_TEXT}"}]},
+])
+check("...while an editor result quoting that note is not a timeout", quoted.hangs == 0, str(quoted.hangs))
+# WHY: the harness prefixes its note, so a command that merely printed the sentence stays uncounted.
+printed = session_health.measure([
+    {"role": "assistant", "content": [{"type": "tool_use", "id": "call-print", "name": "run_commands",
+                                       "input": {"commands": ["python audit.py"]}}]},
+    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "call-print",
+                                  "content": "[{'query': 'x', 'result': '" + ("x" * 300) + HANG_TEXT + "'}]"}]},
+])
+check("...nor is a shell result that prints it past the head", printed.hangs == 0, str(printed.hangs))
 
 failed = [name for name, passed, _detail in results if not passed]
 for name, passed, detail in results:

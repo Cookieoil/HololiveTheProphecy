@@ -37,6 +37,7 @@ param(
     [switch]$List,
     [switch]$Cleanup,
     [switch]$Poll,
+    [switch]$Quiet,
     [int]$PollSeq = 0,
     [int]$Wait = 0,
     [int]$Tail = 0,
@@ -185,7 +186,7 @@ function New-PollCommand([string]$JobId, [int]$Seq) {
 # Emits only display lines, from the snapshot the caller also takes the exit code from: a second read
 # let one poll print `RUNNING` with a next-poll line and still exit 0, so a caller that trusts the code
 # got a job back as finished while it was still writing its log.
-function Write-JobReport([string]$JobPath, $Meta, $JobState, [switch]$Suggest, [int]$Seq = 0) {
+function Write-JobReport([string]$JobPath, $Meta, $JobState, [switch]$Suggest, [int]$Seq = 0, [switch]$Poll) {
     $meta = $Meta
     $jobState = $JobState
     $jobId = [System.IO.Path]::GetFileNameWithoutExtension($JobPath)
@@ -209,6 +210,13 @@ function Write-JobReport([string]$JobPath, $Meta, $JobState, [switch]$Suggest, [
         }
         else {
             Write-Output ('    next: ' + (New-PollCommand $jobId (Step-PollSeq $jobId $Seq)))
+        }
+        # A bare read of a live job exits 3, which a harness renders as a failed call and counts
+        # against the turn; the poll line above is the spelling that answers 0. Named here because
+        # the exit code is invisible in a detached-job answer, and three `-Status` calls in a row is
+        # what a stall guard stops the turn on.
+        if (-not $Poll) {
+            Write-Output '    hint: this read exits 3 while the job runs - type the poll above with -Poll, which answers a live job with 0'
         }
     }
     $primary = [string]$meta.log_file
@@ -311,15 +319,17 @@ if ($List -or $Status -or $Job -or (-not $launching)) {
     }
     $worst = 0
     # `-List` reads a history, so only a read of one job (or of the newest) carries the next poll: eight
-    # running jobs would otherwise bury the report in eight instructions.
-    $suggest = -not $List
+    # running jobs would otherwise bury the report in eight instructions. `-Quiet` is the machine reader
+    # - `repo_bg_run` supplies its own numbered hint and reads the exit code itself, so a shell poll line
+    # inside its answer names a spelling the caller cannot use.
+    $suggest = (-not $List) -and (-not $Quiet)
     foreach ($file in $selected) {
         # One snapshot, taken before the report is written and reused for the exit code: `Write-JobReport`
         # used to read the state again, so a poll that landed as a runner wrote its exit file reported
         # `RUNNING` and exited 0 in the same answer.
         $meta = Read-JobMeta $file
         $state = Get-JobState $meta
-        Write-JobReport $file $meta $state -Suggest:$suggest -Seq $PollSeq
+        Write-JobReport $file $meta $state -Suggest:$suggest -Seq $PollSeq -Poll:$Poll
         $code = Get-WorstCode $state -Poll:$Poll
         if ($code -gt $worst) { $worst = $code }
     }

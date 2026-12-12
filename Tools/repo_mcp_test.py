@@ -1595,6 +1595,12 @@ check("...counted from the poll the caller admitted to", '"poll":6' in next_hint
       next_hint("mcp", {"job": "bg-x", "poll": 5}))
 check("...inside the transport's own cap, so the hint is a call that survives its carrier",
       '"wait":20' in next_hint("cli", {"wait": 240}), next_hint("cli", {"wait": 240}))
+# SYNC: the ceiling Tools/bg_run.ps1 prints (RT-08); past it the hint names mode=tail.
+ceiling_hint = next_hint("mcp", {"job": "bg-x", "poll": 6})
+check("...and past five polls the answer is a verdict, not a sixth poll",
+      ceiling_hint.startswith("verdict:") and '"mode":"tail"' in ceiling_hint and "bg-x" in ceiling_hint,
+      ceiling_hint)
+check("...counting the polls the caller admitted to", "polled 6 time" in ceiling_hint, ceiling_hint)
 
 
 started = bg_call({"mode": "run", "command": "Tools/stub.ps1"})
@@ -1613,6 +1619,9 @@ check("...a job still running is a successful read, not an error result",
       running.returncode == 0 and "RUNNING" in running.stdout, running.stdout)
 check("...saying it is still running, and naming the numbered call that reads it again",
       "still running" in running.stdout and '"poll":2' in running.stdout, running.stdout)
+# WHY: a shell poll line inside an MCP answer names something the caller cannot type.
+check("...and carrying no shell poll line the MCP caller cannot type",
+      "-PollSeq" not in running.stdout and "with -Poll" not in running.stdout, running.stdout)
 check("...and a wait that came back after the 2 s it asked for claims no cap it never hit",
       "polled about 2s" in running.stdout and "capped at" not in running.stdout, running.stdout)
 check("...with a slice the launcher accepts without clamping, so no poll pays a warning",
@@ -1629,6 +1638,12 @@ check("...while a finished FAIL stays a red result that carries its recovery lin
 refused = bg_call({"mode": "bogus"})
 check("...and an unknown mode names the five it accepts",
       refused.returncode == 1 and "must be run" in refused.stdout, refused.stdout)
+# WHY: the refusal is the only instruction a model has left, so it carries the JSON to send.
+missing_command = bg_call({"mode": "run"})
+check("...and mode=run without `command` hands back the shape to send, not a field name",
+      missing_command.returncode == 1
+      and '"command":"Tools/preflight.ps1 -Summary"' in missing_command.stdout,
+      missing_command.stdout)
 
 # ------------------------------------------------- the transcript a /smol replaced
 # `/smol` keeps the narrative and drops the evidence; the transcript is where the evidence still is.

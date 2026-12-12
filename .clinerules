@@ -86,7 +86,8 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
   -Run 'Tools/preflight.ps1'` then the numbered poll line it prints, never a hand-typed repeat
   (a bare poll exits 3, and a call repeated five times is what stops a turn; `repo_bg_run` waits 45 s in
   one call); a detached HEAD is a Kanban trap `devloop.ps1` warns about
-  (`.agents/runbooks/windows-terminal.md`).
+  (`.agents/runbooks/windows-terminal.md`). Never hand-roll a `Start-Sleep`/`-Status` poll; a
+  hanging `git` call is an unset pager.
 - Inner loop while editing: `pwsh -File Tools/devloop.ps1` is the deterministic edit blueprint
   (`quick_check.ps1 -Changed` + affected `GDTest/` suites + task recitation, 2-strike breaker);
   `-Ready` before committing. `quick_check.ps1` alone is the one-edit check (anti-slop + doc links;
@@ -97,10 +98,9 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
   `-Changed` (the suites the diff reaches, picked by `Tools/affected_tests.py`), `-Digest` to
   fold a green run into one line; one gate's
   output without the engine banner with `run_godot.ps1 -Digest`; run the full
-  `Tools/preflight.ps1` before committing. Anything else that prints a lot goes through
-  `Tools/digest.ps1`, which returns the failure-shaped lines and leaves the log on disk;
-  `python Tools/diff_summary.py` is the same idea for a diff (files, counts, and the declarations
-  each change landed in) when a `git diff` would be a screenful.
+  `Tools/preflight.ps1` before committing. Anything that prints a lot goes through `Tools/digest.ps1`:
+  the failure-shaped lines first, the log left on disk;
+  `python Tools/diff_summary.py` is the same for a `git diff` that would be a screenful.
 
 ## Workflows
 A task with real design branches, a hard bug, or a test-first build uses a skill from

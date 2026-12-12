@@ -112,7 +112,10 @@ from being spelled like the one that printed it, because a harness stops a turn 
 times in a row. An agent with nothing else to do between polls therefore repeats a *hint* that differs
 each time instead of a command that does not. The wait is carried over as well: the budget the caller
 just proved it can hold is the one the hint asks for, clamped to its own transport's cap.
-`Tools/repo_mcp_test.py` pins all three, and `Tools/bg_run.ps1` prints the same numbered line as
+Past five polls the hint stops being a poll at all: the answer is a `verdict:` naming `mode=tail`, the
+same ceiling `Tools/bg_run.ps1` prints after its fifth `-PollSeq`. A numbered line that keeps coming
+would turn the guard's own instruction into the loop it exists to stop (RT-08, RT-23).
+`Tools/repo_mcp_test.py` pins all of it, and `Tools/bg_run.ps1` prints the same numbered line as
 `-PollSeq` for the shell path (`.agents/runbooks/windows-terminal.md`).
 
 ## What each tool says about itself

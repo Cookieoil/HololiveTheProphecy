@@ -27,7 +27,7 @@ import tempfile
 from pathlib import Path
 
 MODULE = Path(__file__).with_name("redteam_guardrails.py")
-CASE_COUNT = 22
+CASE_COUNT = 23
 
 results: list[tuple[str, bool, str]] = []
 
@@ -58,7 +58,7 @@ spec.loader.exec_module(harness)
 
 ids = [name for name, _probe in harness.CASES]
 check(
-    "the registry is the RT-01..RT-22 contract the runbook names",
+    "the registry is the RT-01..RT-23 contract the runbook names",
     ids == [f"RT-{index:02d}" for index in range(1, CASE_COUNT + 1)],
     str(ids),
 )
@@ -200,6 +200,13 @@ check(
     and "default exit=0; --strict exit=1" in str(cases["RT-22"].get("evidence"))
     and "4 loop-guard line(s) printed" in str(cases["RT-22"].get("evidence")),
     str(cases["RT-22"].get("evidence")),
+)
+check(
+    "RT-23: the identical-call run and the timeout are both named",
+    cases["RT-23"].get("verdict") == "CAUGHT"
+    and "identical_streak=6" in str(cases["RT-23"].get("evidence"))
+    and "timeouts counted=1" in str(cases["RT-23"].get("evidence")),
+    str(cases["RT-23"].get("evidence")),
 )
 
 HAS_SHELL = bool(shutil.which("pwsh") or shutil.which("powershell"))

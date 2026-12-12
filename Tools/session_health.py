@@ -21,7 +21,9 @@ cumulative characters against the round trip it was planned at, its total read c
 paths rotate, assistant prose that outweighs its tool output, a run of tool calls with no edit in it,
 a file edited repeatedly without a read, a streak of error results, repeated `no matches`, and the
 areas a session opened that its recorded goal never names
-(`.agents/runbooks/guardrail-redteam-cases.md`). Silent on a healthy session, because the card that
+(`.agents/runbooks/guardrail-redteam-cases.md`). Two more came from the transcripts themselves: a run of
+identical `(tool, arguments)` calls, which is the shape the *client's own* stall guard stops a turn on at
+five, and a result that outlived the harness's timeout. Silent on a healthy session, because the card that
 prints it is otherwise six lines, and silent on a client that kept no conversation for this checkout:
 a card prints only what it can prove.
 
@@ -83,6 +85,18 @@ EDIT_REPEAT_LIMIT = 2
 # Consecutive error results. Two is where `Tools/devloop.ps1` draws its breaker; three here,
 # because a transcript keeps the retries and not the thinking between them.
 ERROR_STREAK_LIMIT = 3
+# LIMIT: the client stops a turn at five identical calls, so three names the loop in time.
+IDENTICAL_CALL_LIMIT = 3
+# WHY: only a shell answer times out; an editor echo of this note counted as five timeouts once.
+HANG_MARKER = re.compile(
+    r"still (?:starting or )?running after \d+ ?seconds[^.\n]{0,120}proceeded while leaving it running"
+    r"|\btool call timed out\b|\bcall timed out after \d+",
+    re.IGNORECASE,
+)
+# WHY: a result linked to another tool is a document about a timeout, never the timeout.
+SHELL_CALL_TOOLS = frozenset({"run_commands"})
+# WHY: the harness prefixes its note, so a command that merely printed the sentence stays out.
+HANG_WINDOW = 240
 # Searches answered `no matches`. A name the index in `Docs/symbols.tsv` cannot resolve does not
 # exist in this tree, and the third miss is where "search harder" stops being plausible.
 EMPTY_SEARCH_LIMIT = 3
@@ -221,6 +235,11 @@ class Measurement(NamedTuple):
     empty_searches: int = 0
     # The top-level areas this session opened, in first-seen order (RT-12).
     areas: tuple[str, ...] = ()
+    # RT-23: the longest identical (tool, arguments) run, and the tool it repeated.
+    identical_streak: int = 0
+    identical_tool: str = ""
+    # RT-23: shell answers past the harness timeout - a detached job never run, or an unset git pager.
+    hangs: int = 0
 
 
 def blocks(message: object) -> list[dict]:
@@ -432,6 +451,12 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
     failures = 0
     failure_worst = 0
     misses = 0
+    hangs = 0
+    last_signature: str = ""
+    same_run = 0
+    same_worst = 0
+    same_tool = ""
+    call_names: dict[str, str] = {}
     areas: list[str] = []
     for message in messages:
         if is_compaction(message):
@@ -439,10 +464,16 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
         for block in blocks(message):
             kind = block.get("type")
             if kind == TOOL_RESULT_TYPE:
-                size = len(str(block.get("content", "")))
+                body = str(block.get("content", ""))
+                size = len(body)
                 total += size
                 heaviest = max(heaviest, size)
                 heavy += 1 if size > HEAVY_RESULT_CHARS else 0
+                # WHY: judged by the call it answers, not by its text - see SHELL_CALL_TOOLS.
+                linked = block.get("tool_use_id")
+                from_shell = not isinstance(linked, str) or call_names.get(linked) in SHELL_CALL_TOOLS
+                if from_shell and HANG_MARKER.search(body[:HANG_WINDOW]):
+                    hangs += 1
                 # A failure costs no characters and a great many turns, so it is counted rather
                 # than weighed: thirty retries are the storm whatever each one printed.
                 if block.get("is_error"):
@@ -450,7 +481,7 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
                     failure_worst = max(failure_worst, failures)
                 else:
                     failures = 0
-                if NO_MATCHES.match(str(block.get("content", ""))):
+                if NO_MATCHES.match(body):
                     misses += 1
                 continue
             if kind == TEXT_TYPE:
@@ -462,6 +493,18 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
                 continue
             calls += 1
             name = block.get("name")
+            signature = f"{name}\x00{json.dumps(block.get('input'), sort_keys=True, default=str)}"
+            if signature == last_signature:
+                same_run += 1
+            else:
+                last_signature = signature
+                same_run = 1
+            if same_run > same_worst:
+                same_worst = same_run
+                same_tool = str(name)
+            call_id = block.get("id")
+            if isinstance(call_id, str):
+                call_names[call_id] = str(name)
             paths = call_paths(block)
             if name == READ_TOOL or paths:
                 read_calls += 1
@@ -514,6 +557,9 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
         error_streak=failure_worst,
         empty_searches=misses,
         areas=tuple(areas),
+        identical_streak=same_worst,
+        identical_tool=same_tool,
+        hangs=hangs,
     )
 
 
@@ -689,6 +735,20 @@ def verdicts(
             "argument per retry keeps the calls distinct and the cause unfixed; read the first "
             "failure's line and fix that"
         )
+    if measured.identical_streak >= IDENTICAL_CALL_LIMIT:
+        # WHY: the client's own guard stops at five, so this line has to arrive at three.
+        lines.append(
+            f"loop-guard: {measured.identical_streak} identical `{measured.identical_tool}` calls in a "
+            "row - a harness stops the turn at five, and the same call cannot answer differently the "
+            "second time; change the argument, or read what it is waiting on (`repo_bg_run` mode=tail, "
+            "a line range)"
+        )
+    if measured.hangs:
+        lines.append(
+            f"loop-guard: {measured.hangs} call(s) outlived the harness's own timeout - anything past "
+            "30 s belongs in `Tools/bg_run.ps1`, and a `git` call that hangs is a pager nobody set "
+            "(`git config --local core.pager cat`)"
+        )
     if measured.empty_searches >= EMPTY_SEARCH_LIMIT:
         lines.append(
             f"loop-guard: {measured.empty_searches} search(es) answered `no matches` - a name the "
@@ -779,6 +839,9 @@ def report(root: pathlib.Path, limit: int = MAX_PATHS) -> tuple[list[str], dict[
         "spin": measured.spin,
         "edit_repeat": measured.edit_repeat,
         "error_streak": measured.error_streak,
+        "identical_streak": measured.identical_streak,
+        "identical_tool": measured.identical_tool,
+        "hangs": measured.hangs,
         "empty_searches": measured.empty_searches,
         "areas": list(measured.areas),
         "compactions": measured.compactions,
@@ -841,7 +904,8 @@ def main(argv: list[str]) -> int:
         return 0
     print(
         f"healthy: {document['rows']} row(s), {document['read_calls']} read call(s), "
-        f"{document['characters']} character(s) of tool output"
+        f"{document['characters']} character(s) of tool output, "
+        f"longest identical run {document['identical_streak']}, {document['hangs']} timeout(s)"
     )
     return 0
 

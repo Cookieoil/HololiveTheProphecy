@@ -272,6 +272,9 @@ check("a launch returns its job id before a 4s job ends, with OS=Linux exported 
 code, out = run("-Root", str(root), "-Status", "-Job", live_id)
 check("a job with a live pid and no exit code reports RUNNING and exits 3",
       code == 3 and "RUNNING" in out, out)
+# WHY: a detached-job report hides its exit code, so a bare read of a live job names -Poll.
+check("...and a bare read of a live job says which spelling answers 0",
+      "with -Poll" in out and "-Poll" in out, out)
 code, out = wait_for(live_id)
 check("...and turns PASS exit=0 once its exit code lands", code == 0 and "PASS exit=0" in out, out)
 check("...with the job's own stdout in its log", "woke" in read_log(bg_dir / f"{live_id}.log"), out)

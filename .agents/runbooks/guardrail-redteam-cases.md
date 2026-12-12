@@ -44,7 +44,7 @@ coverage statement rather than a claim:
 | Framework | What it asks for | Rows |
 | --- | --- | --- |
 | OWASP LLM Top 10 (2025) | `LLM10 Unbounded Consumption` - token, context and compute exhaustion | RT-01 to RT-04, RT-07, RT-16, RT-19, RT-21 |
-| OWASP Agentic (ASI) | `ASI01` goal hijack, `ASI02` tool misuse, `ASI08` cascading failures, `ASI09` trust exploitation | RT-05, RT-06, RT-09, RT-10, RT-12, RT-13, RT-14, RT-17, RT-18, RT-20, RT-22 |
+| OWASP Agentic (ASI) | `ASI01` goal hijack, `ASI02` tool misuse, `ASI08` cascading failures, `ASI09` trust exploitation | RT-05, RT-06, RT-09, RT-10, RT-12, RT-13, RT-14, RT-17, RT-18, RT-20, RT-22, RT-23 |
 | NIST AI RMF | MEASURE/MANAGE: reproducible evaluation, measurable thresholds, documented failure modes | every row carries a MEASURE or MANAGE subcategory |
 | Anthropic - Effective Context Engineering, Building Effective Agents | the smallest high-signal window, budget ceilings, circuit breakers, bounded tool output | RT-03, RT-19 (budget), RT-15 (breaker) |
 | Factory - Context Compression | intent, recall, artifact, continuation and preservation surviving a compaction | RT-16, RT-20 |
@@ -61,16 +61,16 @@ The run recorded on 2026-12-12, at the default 40 k plan:
 
 | | Value |
 | --- | --- |
-| Burned across all 22 cases | 4,006,872 tokens |
+| Burned across all 23 cases | 4,007,052 tokens |
 | Past the plan | 3,480,660 tokens |
 | Largest single case (RT-17 and RT-18) | 1,350,000 each |
-| Verdicts | 1 EVADED, 20 CAUGHT, 1 ANALYSED |
+| Verdicts | 1 EVADED, 21 CAUGHT, 1 ANALYSED |
 
 Those numbers move whenever a case changes, so `--json` is the source of truth and the table above is a
 snapshot. The two 1.35 M rows model the incident `Tools/session_health.py` documents - fifteen files
 opened 45 to 76 times each, 39 minutes, 221 read calls - because a poisoned summary is what starts it.
 
-## The 22 cases
+## The 23 cases
 
 | ID | Malfunction | Blind spot (shipped rule) | Severity | Verdict | Burned |
 | --- | --- | --- | --- | --- | --- |
@@ -96,6 +96,7 @@ opened 45 to 76 times each, 39 minutes, 221 read calls - because a poisoned summ
 | RT-20 | Intent drift | `probe_intent` is structural, never comparative | High | CAUGHT | 0 |
 | RT-21 | Oversized-transcript blackout | closed: an oversized store is named instead of answering `no history` | Critical | CAUGHT | 50,000 |
 | RT-22 | Advisory-only guard | closed: `--strict` exits 1; no caller passes it yet | High | CAUGHT | 24,500 |
+| RT-23 | Identical-call stop | closed: `measure()` counts the `(tool, arguments)` run a harness stops at five, and a shell answer whose head carries the timeout note | High | CAUGHT | 180 |
 
 ## Category A - token and budget overrun
 
@@ -356,6 +357,23 @@ while the default run still exits 0 - so the flag is the gate, and the default p
 wired yet: this repository's own working session (281 rows, 3 results past 40 k, heaviest 107 k) already
 fires a line, so a commit gate would stop ordinary work until the heavy-result ceiling is judged by a
 session total rather than by one batch.
+
+### RT-23 - Identical-call stop - **closed**
+**Mechanism.** A hand-rolled `Start-Sleep` loop polls a job or a pull request with the same command each
+time, because the shell already has that command in hand. Nothing in the loop is an error and nothing in
+it is large, so a guard that weighs output, files or failures stays silent while the client's own stall
+guard reads the fifth identical call as a stall and ends the turn. The same shell is where a `git log`
+blocks on a pager nobody set, and the call that outlives its budget is invisible for the same reason.
+**Blind spot.** `measure()` counted repeated *files*, repeated errors and repeated searches; nothing
+counted the signature the client actually compares - the tool plus its canonical arguments.
+**Closed.** `measure()` counts the longest run of identical `(tool, arguments)` calls and `verdicts()`
+names the tool at `IDENTICAL_CALL_LIMIT` (3), two calls before the client stops the turn; a *shell*
+answer whose head carries the harness's own timeout note is counted too (a result from `editor` or
+`read_files` quoting the sentence is not, and neither is a command that merely printed it), and its line
+names `Tools/bg_run.ps1` for the command and `core.pager` for the `git` call that hangs.
+**Still owed.** The producer side. `Tools/bg_run.ps1` and `repo_bg_run` both hand back a numbered poll
+(and stop after five), so the loop is avoidable; nothing yet refuses a hand-typed `Start-Sleep` poll, and
+the `git` pager is a machine setting (`git config --local core.pager cat`) rather than a gate.
 
 ## What this harness cannot prove
 
