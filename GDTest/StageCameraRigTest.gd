@@ -424,6 +424,47 @@ func test_a_cut_never_starts_or_ends_at_full_speed() -> void:
 	assert_float(absf(rig.zoom() - arriving)).is_less(MAX_LAUNCH_STEP)
 
 
+## The other half of the retarget problem: the new move used to start from a standstill on the
+## frame it was asked for, so a chain of cuts read as a series of stops. The speed the picture
+## already had is carried into the new move, and in the direction it was already travelling -
+## which is what makes a hand-off a glide instead of a corner.
+func test_a_retarget_carries_the_speed_the_picture_already_had() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	rig.cut_to(Vector2(1080.0, 250.0), 1.24, 1.2, 0.4, 0.2)
+	_run(rig, 0.3)
+	var pose_before: Vector2 = rig.camera_offset()
+	rig.advance(FRAME)
+	var travelling: Vector2 = rig.camera_offset() - pose_before
+	assert_float(travelling.length()).is_greater(1.0)
+
+	rig.cut_to(Vector2(300.0, 420.0), 1.27, 0.6, 0.3, 0.2)
+	var landed: Vector2 = rig.camera_offset()
+	rig.advance(FRAME)
+	var step_after: Vector2 = rig.camera_offset() - landed
+	assert_float(step_after.length()).is_greater(1.0)
+	assert_float(step_after.normalized().dot(travelling.normalized())).is_greater(0.9)
+
+
+## A hold is a beat the player reads, so a long one may not freeze dead: the camera keeps
+## drifting gently toward where the shot goes next, and the final beat - which has nowhere to
+## go - is the one that comes to rest.
+func test_a_long_hold_keeps_drifting_instead_of_freezing() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	rig.cut_to(Vector2(1080.0, 250.0), 1.24, 0.2, 0.6, 0.2)
+	_run(rig, 0.22)
+	var early: float = rig.camera_offset().x
+	_run(rig, 0.3)
+	var later: float = rig.camera_offset().x
+	assert_float(absf(later - early)).is_greater(1.0)
+	# Toward where the shot goes next, which is home: the drift is an anticipation, not a move.
+	assert_float(absf(later)).is_less(absf(early))
+	_run(rig, 0.6)
+	assert_bool(rig.is_cutting()).is_false()
+	assert_bool(_is_identity(rig.unit_transform())).is_true()
+
+
 ## The cinema frame is part of the shot, not a separate overlay: it closes as the camera
 ## arrives and is open again by the time the picture is home, or a board a player aims at
 ## wears a black frame nobody asked for.
@@ -463,12 +504,12 @@ func test_retargeting_a_cut_mid_flight_keeps_the_picture_where_it_is() -> void:
 	rig.cut_to(Vector2(1080.0, 250.0), 1.08, 0.2, 0.3, 0.2)
 	_run(rig, 0.35)
 	assert_bool(rig.is_cutting()).is_true()
-	var before: Transform2D = rig.unit_transform()
+	var held: Transform2D = rig.unit_transform()
 	var zoom_before: float = rig.zoom()
 
 	rig.cut_to(Vector2(300.0, 420.0), 1.24, 0.18, 0.14, 0.28)
 	# The call itself may not move the picture: that frame is the bug this pins shut.
-	assert_float((rig.unit_transform().origin - before.origin).length()).is_less(EPSILON)
+	assert_float((rig.unit_transform().origin - held.origin).length()).is_less(EPSILON)
 	assert_float(rig.zoom()).is_equal_approx(zoom_before, EPSILON)
 	assert_float(rig.cut_focus().x).is_equal_approx(300.0, EPSILON)
 	assert_float(_max_zoom_step(rig, 0.8)).is_less(MAX_ZOOM_STEP)

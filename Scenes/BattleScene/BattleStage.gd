@@ -46,9 +46,9 @@ const ALLY_ROW_NAME: String = "AlliesRow"
 ## numbers - the widget owns them, this copy exists only for a caller with no portrait - and
 ## GDTest/SpinePortraitFallbackTest.gd pins the two tables together.
 const FALLBACK_ANIM_SECONDS: float = 0.5
-const MERGED_FALLBACK_ANIM_SECONDS: float = 0.95
-const SIGNATURE_FALLBACK_ANIM_SECONDS: float = 1.4
-const ULTIMATE_FALLBACK_ANIM_SECONDS: float = 1.85
+const MERGED_FALLBACK_ANIM_SECONDS: float = 1.35
+const SIGNATURE_FALLBACK_ANIM_SECONDS: float = 1.95
+const ULTIMATE_FALLBACK_ANIM_SECONDS: float = 2.55
 ## The mist's own speed, in shader-seconds per real second. Frozen for reduced motion.
 const MIST_SCROLL: float = 1.0
 #endregion

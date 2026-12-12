@@ -14,6 +14,10 @@ const EPSILON: float = 0.00001
 ## chrome steps off (Scenes/BattleScene/CinematicChrome.gd's FADE_END), with margin, or the bar
 ## is drawn under a top bar the player is still seeing.
 const MIN_FRAME_CLOSE: float = 0.65
+## The shortest share of an animation the ease home may take. The return is the move a player
+## catches most, and a short one is the snap that made a cut read as the board being flung back
+## rather than as a camera coming off its mark.
+const MIN_HOME_SHARE: float = 0.20
 #endregion
 
 #region Helpers
@@ -84,6 +88,19 @@ func test_every_preset_but_none_is_a_whole_shot_that_ends_at_rest() -> void:
 		assert_float(last.vignette).is_equal_approx(0.0, EPSILON)
 		assert_float(last.letterbox).is_equal_approx(0.0, EPSILON)
 		assert_float(last.hold_share).is_equal_approx(0.0, EPSILON)
+
+
+## The return is the move a player catches most often, and a short one is the snap this table
+## exists to avoid: every shot has to give its ease home a real share of the animation it frames.
+func test_every_move_gives_the_return_home_a_watched_runway() -> void:
+	for preset_text: String in CameraChoreography.KNOWN_PRESETS:
+		if preset_text == String(CameraChoreography.NONE):
+			continue
+		var cues: Array[CameraCue] = CameraChoreography.cues(StringName(preset_text))
+		var last: CameraCue = cues[cues.size() - 1]
+		assert_float(last.travel_share).override_failure_message(
+			"%s returns home in %f of the animation" % [preset_text, last.travel_share]
+		).is_greater_equal(MIN_HOME_SHARE)
 
 
 ## A strike is two beats: the caster, then what it landed on. One beat would leave the player

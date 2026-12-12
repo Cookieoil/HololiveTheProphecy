@@ -75,6 +75,14 @@ func test_a_higher_rank_gets_a_longer_beat() -> void:
 		SpinePortrait.FALLBACK_SIGNATURE_SECONDS)
 
 
+## The beat is the fight's pacing, and a beat too short to watch is what the camera's own dolly
+## turns into a snap: a merge has to be worth a beat, and the top tier worth waiting for.
+func test_every_beat_is_long_enough_to_watch() -> void:
+	assert_float(SpinePortrait.FALLBACK_MERGED_SECONDS).is_greater_equal(1.2)
+	assert_float(SpinePortrait.FALLBACK_SIGNATURE_SECONDS).is_greater_equal(1.8)
+	assert_float(SpinePortrait.FALLBACK_ULTIMATE_SECONDS).is_greater_equal(2.4)
+
+
 ## The stage keeps its own copy of those numbers for a caller with no portrait at all, so the
 ## two tables are pinned here: a shot sized to one of them and an action lasting the other
 ## would cut the move off mid-beat.

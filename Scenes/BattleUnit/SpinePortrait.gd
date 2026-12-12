@@ -30,10 +30,12 @@ const FALLBACK_ACTION_DURATION: float = 2.0
 ## keeps the same four), so the shot and the action a caller waits for end on the same frame
 ## instead of the shot being cut off on its first. They are also the fight's pacing: a plain
 ## card is a jab, a merged one a beat, a double merge and an Ultimate something worth watching.
+## Generous on purpose - a beat shorter than the dolly it is spent on turns a camera move into
+## a snap, and the wait costs nothing a reduced-motion or a raised Battle Speed does not shrink.
 const FALLBACK_SKILL_SECONDS: float = 0.5
-const FALLBACK_MERGED_SECONDS: float = 0.95
-const FALLBACK_SIGNATURE_SECONDS: float = 1.4
-const FALLBACK_ULTIMATE_SECONDS: float = 1.85
+const FALLBACK_MERGED_SECONDS: float = 1.35
+const FALLBACK_SIGNATURE_SECONDS: float = 1.95
+const FALLBACK_ULTIMATE_SECONDS: float = 2.55
 
 @export var skeleton_data: Resource
 @export_group("Animations")

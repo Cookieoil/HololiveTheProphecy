@@ -60,10 +60,25 @@ const MAX_IMPACT_PIXELS: float = SHAKE_PIXELS * 1.4143 + IMPACT_KICK_PIXELS
 const SHAKE_ROTATION: float = 0.012
 const SHAKE_ZOOM: float = 0.009
 ## How front-weighted an ARRIVE beat is. Above 1.0 the move covers most of its distance
-## early and then eases for the rest of the beat, which is the shape a camera cut has; the
-## smootherstep it is composed with still leaves at rest, so the cut never starts with a
-## lurch. Kept close to 1 so a beat of a second or more reads as a dolly rather than a snap.
-const ARRIVE_LEAD: float = 1.22
+## early and then eases for the rest, which is the shape a camera cut has; the smootherstep
+## it is composed with still leaves at rest, so the cut never starts with a lurch. Kept barely
+## above 1: a beat of a second or more should dolly at an even speed, where a heavier front load
+## would sprint off the mark and then crawl into the pose - the lurch this curve exists to avoid.
+const ARRIVE_LEAD: float = 1.08
+## The bump a retarget's carried momentum rides is `CARRY_REACH * t * (1 - t)^3`: it peaks at
+## CARRY_PEAK a quarter of the way into the new beat, so the picture leaves at about four fifths
+## of the speed it already had and is eased into the new pose rather than snapped onto it.
+const CARRY_REACH: float = 0.8
+const CARRY_PEAK: float = 0.10547
+## The most a retarget may overshoot the pose it was aimed at, as a share of the distance that
+## move had to cover. The carried speed is capped against it, so a flurried input cannot turn a
+## hand-off into a bounce.
+const CARRY_OVERSHOOT: float = 0.12
+## The shortest hold that keeps drifting. A hold is a beat the player reads, and a long one that
+## froze would read as the camera having stopped rather than as the picture settling.
+const HOLD_DRIFT_SECONDS: float = 0.28
+## How far into the next pose a long hold drifts: an anticipation pan, not a move of its own.
+const HOLD_DRIFT_SHARE: float = 0.12
 #endregion
 
 #region Public Variables
@@ -104,6 +119,14 @@ var _shot_from_zoom: float = 1.0
 var _shot_from_vignette: float = 0.0
 var _shot_from_letterbox: float = 0.0
 var _shot_aim: Vector2 = Vector2.ZERO
+var _velocity_offset: Vector2 = Vector2.ZERO
+var _velocity_zoom: float = 0.0
+var _velocity_vignette: float = 0.0
+var _velocity_letterbox: float = 0.0
+var _carry_offset: Vector2 = Vector2.ZERO
+var _carry_zoom: float = 0.0
+var _carry_vignette: float = 0.0
+var _carry_letterbox: float = 0.0
 #endregion
 
 
@@ -141,7 +164,8 @@ func advance(delta: float) -> void:
 
 ## Starts a shot: a short list of poses, played in order from wherever the picture is now.
 ## A running shot is not stopped first, it is *read*: the current pose becomes the pose the
-## new shot leaves from, so a retarget never teleports through neutral to get going.
+## new shot leaves from, and the speed it was travelling at is carried in with it (CARRY_REACH),
+## so a retarget never teleports through neutral or brakes to a stop to get going.
 ## @param keys - the poses, in order; an empty list lands the picture at rest
 ## @param aim - the point the shot is aimed at, reported by `cut_focus()`
 func play_shot(keys: Array[CameraKeyframe], aim: Vector2) -> void:
@@ -153,6 +177,7 @@ func play_shot(keys: Array[CameraKeyframe], aim: Vector2) -> void:
 	_shot_index = 0
 	_shot_clock = 0.0
 	_shake_drain = TRAUMA_DECAY
+	_clamp_carry()
 	_capture_pose()
 	if _shot_keys.is_empty():
 		_rest_pose()
@@ -329,8 +354,17 @@ func cut_focus() -> Vector2:
 
 
 #region Private Methods
-# One pass per beat, so a frame long enough to span two beats still lands on an exact pose.
 func _advance_shot(step: float) -> void:
+	var before_offset: Vector2 = _pose_offset
+	var before_zoom: float = _pose_zoom
+	var before_vignette: float = _pose_vignette
+	var before_letterbox: float = _pose_letterbox
+	_step_shot(step)
+	_track_velocity(step, before_offset, before_zoom, before_vignette, before_letterbox)
+
+
+# One pass per beat, so a frame long enough to span two beats still lands on an exact pose.
+func _step_shot(step: float) -> void:
 	if _shot_keys.is_empty():
 		_rest_pose()
 		return
@@ -352,6 +386,7 @@ func _advance_shot(step: float) -> void:
 		else:
 			remaining -= left
 			_land_on(key)
+			_drift_through_hold(key, key.duration())
 			_step_key()
 	if _shot_keys.is_empty():
 		_rest_pose()
@@ -364,6 +399,8 @@ func _blend_into(key: CameraKeyframe, elapsed: float) -> void:
 	_pose_zoom = lerpf(_shot_from_zoom, key.zoom, eased)
 	_pose_vignette = lerpf(_shot_from_vignette, key.vignette, eased)
 	_pose_letterbox = lerpf(_shot_from_letterbox, key.letterbox, eased)
+	_carry_into(key, t)
+	_drift_through_hold(key, elapsed)
 
 
 func _land_on(key: CameraKeyframe) -> void:
@@ -376,6 +413,7 @@ func _land_on(key: CameraKeyframe) -> void:
 func _step_key() -> void:
 	_shot_index += 1
 	_shot_clock = 0.0
+	_drop_carry()
 	if _shot_index >= _shot_keys.size():
 		_clear_shot()
 		return
@@ -400,6 +438,89 @@ func _clear_shot() -> void:
 	_shot_keys.clear()
 	_shot_index = 0
 	_shot_clock = 0.0
+	_drop_carry()
+
+
+func _drop_carry() -> void:
+	_carry_offset = Vector2.ZERO
+	_carry_zoom = 0.0
+	_carry_vignette = 0.0
+	_carry_letterbox = 0.0
+
+
+func _carry_into(key: CameraKeyframe, t: float) -> void:
+	if _shot_index != 0 or key.travel <= 0.0:
+		return
+	var bump: float = CARRY_REACH * t * pow(1.0 - t, 3.0)
+	if bump <= 0.0:
+		return
+	_pose_offset += _carry_offset * bump
+	_pose_zoom = maxf(0.01, _pose_zoom + _carry_zoom * bump)
+	_pose_vignette = clampf(_pose_vignette + _carry_vignette * bump, 0.0, 1.0)
+	_pose_letterbox = clampf(_pose_letterbox + _carry_letterbox * bump, 0.0, 1.0)
+
+
+func _drift_through_hold(key: CameraKeyframe, elapsed: float) -> void:
+	if key.hold < HOLD_DRIFT_SECONDS or _shot_index + 1 >= _shot_keys.size():
+		return
+	var into: float = elapsed - key.travel
+	if into <= 0.0:
+		return
+	var progress: float = clampf(into / key.hold, 0.0, 1.0)
+	var weight: float = progress * progress * HOLD_DRIFT_SHARE
+	var next: CameraKeyframe = _shot_keys[_shot_index + 1]
+	_pose_offset += (next.offset - key.offset) * weight
+	_pose_zoom += (next.zoom - key.zoom) * weight
+
+
+func _track_velocity(
+	step: float,
+	before_offset: Vector2,
+	before_zoom: float,
+	before_vignette: float,
+	before_letterbox: float
+) -> void:
+	if step <= 0.0:
+		_velocity_offset = Vector2.ZERO
+		_velocity_zoom = 0.0
+		_velocity_vignette = 0.0
+		_velocity_letterbox = 0.0
+		return
+	_velocity_offset = (_pose_offset - before_offset) / step
+	_velocity_zoom = (_pose_zoom - before_zoom) / step
+	_velocity_vignette = (_pose_vignette - before_vignette) / step
+	_velocity_letterbox = (_pose_letterbox - before_letterbox) / step
+
+
+func _clamp_carry() -> void:
+	_drop_carry()
+	if _shot_keys.is_empty():
+		return
+	var first: CameraKeyframe = _shot_keys[0]
+	var travel: float = first.travel
+	_carry_offset = _bounded_carry_vector(
+		_velocity_offset, first.offset - _pose_offset, travel
+	)
+	_carry_zoom = _bounded_carry(_velocity_zoom, first.zoom - _pose_zoom, travel)
+	_carry_vignette = _bounded_carry(
+		_velocity_vignette, first.vignette - _pose_vignette, travel
+	)
+	_carry_letterbox = _bounded_carry(
+		_velocity_letterbox, first.letterbox - _pose_letterbox, travel
+	)
+
+
+static func _bounded_carry(velocity: float, gap: float, travel: float) -> float:
+	if travel <= 0.0 or is_zero_approx(gap):
+		return 0.0
+	var ceiling: float = CARRY_OVERSHOOT * absf(gap) / (CARRY_PEAK * CARRY_REACH)
+	return clampf(velocity, -ceiling, ceiling)
+
+
+static func _bounded_carry_vector(velocity: Vector2, gap: Vector2, travel: float) -> Vector2:
+	if travel <= 0.0 or gap.is_zero_approx():
+		return Vector2.ZERO
+	return velocity.limit_length(CARRY_OVERSHOOT * gap.length() / (CARRY_PEAK * CARRY_REACH))
 
 
 # Where the picture sits when `focus` is brought to the middle of the screen at `scale`.

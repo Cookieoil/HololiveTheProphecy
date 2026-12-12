@@ -23,9 +23,9 @@ Constants:
 - L42 `ENEMY_ROW_NAME: String = "EnemiesRow"` — The row names inside the unit overlay, so a cue can frame a whole side without the scene having to hand a container down.
 - L43 `ALLY_ROW_NAME: String = "AlliesRow"`
 - L48 `FALLBACK_ANIM_SECONDS: float = 0.5` — Seconds a cue is stretched over when the caster has no Spine portrait to measure, one per incantation rank plus the Ultimate. They mirror Scenes/BattleUnit/Spin…
-- L49 `MERGED_FALLBACK_ANIM_SECONDS: float = 0.95`
-- L50 `SIGNATURE_FALLBACK_ANIM_SECONDS: float = 1.4`
-- L51 `ULTIMATE_FALLBACK_ANIM_SECONDS: float = 1.85`
+- L49 `MERGED_FALLBACK_ANIM_SECONDS: float = 1.35`
+- L50 `SIGNATURE_FALLBACK_ANIM_SECONDS: float = 1.95`
+- L51 `ULTIMATE_FALLBACK_ANIM_SECONDS: float = 2.55`
 - L53 `MIST_SCROLL: float = 1.0` — The mist's own speed, in shader-seconds per real second. Frozen for reduced motion.
 
 State:

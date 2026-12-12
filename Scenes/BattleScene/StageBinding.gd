@@ -30,7 +30,7 @@ const STAGE_NAME: String = "BattleStage"
 ## Seconds the camera is given to come home before the board is handed back to the player.
 ## Long enough that the return is watched rather than merely survived - a deep cut needs more
 ## runway to settle than a shallow one - and still shorter than a player's own beat.
-const RELEASE_SECONDS: float = 0.45
+const RELEASE_SECONDS: float = 0.65
 #endregion
 
 #region Public Variables
