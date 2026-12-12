@@ -44,6 +44,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | recover a fact a compaction's summary dropped | `repo_transcript_search` (the `repo` MCP server) or `python Tools/transcript_search.py "<pattern>"` (`skills/handoff.md`) |
 | apply a mechanical fix instead of reading it back | `pwsh -File Tools/quick_check.ps1 -AutoFix` |
 | ask which probe this checkout's summaries keep failing | `python Tools/verify_summary.py --stats` |
+| ask which guardrail blind spots are still open, and what each one costs | `python Tools/redteam_guardrails.py` ([`runbooks/guardrail-redteam-cases.md`](runbooks/guardrail-redteam-cases.md)) |
 | ask which MCP tools this checkout actually calls, and which only cost their schema | `python Tools/context_budget.py --tools` |
 | re-orient in six lines after a compaction | `pwsh -File Tools/session_context.ps1 -Resume` |
 | ask those questions as MCP calls instead of shell commands | [`runbooks/repo-mcp.md`](runbooks/repo-mcp.md) (`python Tools/repo_mcp.py`) |

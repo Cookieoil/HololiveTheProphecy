@@ -16,10 +16,11 @@ files are), Recall (does the exact failing gate or error survive), Artifact (is 
 working tree touched named, or did the summary keep only the `.gd` half), Continuation (is the next
 action a file plus an edit), and Preservation (does every **Decisions** and **Dead ends** bullet in
 `HANDOFF.md` survive). Those probes are done by eye in the turn *after* the transcript is gone, which
-is the one moment nothing is left to check against. Four of them compare to facts already on disk -
-`reports/last_gate_summary.txt`, `git status` and `HANDOFF.md`; the intent probe is structural on
-purpose, because the goal lives in the transcript and only its presence can be judged, so the
-comparison is mechanical and belongs in a tool.
+is the one moment nothing is left to check against. Five of them compare to facts already on disk -
+`reports/last_gate_summary.txt`, `git status`, `HANDOFF.md`, and (once `-Intent` recorded one) the
+session's own goal in `reports/session_intent.txt` - so the comparison is mechanical and belongs in a
+tool. Without a recorded goal the intent probe stays structural, because the goal then lives only in
+the transcript and there is nothing on disk to compare it with.
 Two of those probes compare against what the prompt *handed over* rather than against everything
 that exists: `-SmolPrompt` writes the paths and bullets it printed to `reports/smol_keep.txt`, and
 `artifact`/`preservation` read that record first. Demanding every changed path and every bullet in a
@@ -110,6 +111,9 @@ HISTORY = pathlib.Path("reports") / "summary_history.jsonl"
 # How many recent runs `--stats` shows beside the rates: enough to see a streak, not a transcript.
 RECENT = 5
 HANDOFF = pathlib.Path("HANDOFF.md")
+# The session's one-line goal (`reports/session_intent.txt`, owned by `Tools/session_health.py`)
+# is what turns the intent probe from structural into comparative: with a goal on disk, a filled
+# section that states a *different* one is drift the heading alone can never show (RT-20).
 # The record `Tools/session_context.ps1 -SmolPrompt` leaves of what it handed the summarizer: one
 # `path` or `bullet` row per line, tab separated. The two probes below read it so they demand the
 # evidence the summary was *given*; re-deriving that demand from the note and `git status` asks for
@@ -745,15 +749,32 @@ def session_intent_body(summary: str, shape: str = "") -> str | None:
     return body_under(summary, GOAL if shape == "compact" else INTENT)
 
 
-def probe_intent(summary: str, shape: str = "") -> tuple[bool, str, list[str]]:
+def read_session_intent(root: pathlib.Path) -> str:
+    """The goal `-Intent` recorded, or `""` when the session never stated one.
+
+    One line, read by `Tools/session_health.py` so the probe below and the loop guard's scope-creep
+    line cannot disagree about where the goal lives or which line it is.
+    """
+    return session_health.session_intent(root)
+
+
+def probe_intent(summary: str, shape: str = "", recorded: str = "") -> tuple[bool, str, list[str]]:
     """The summary states what the session was for, in a filled intent section.
 
-    A structural probe, and honest about it: the goal lives in the transcript, not on disk, so
-    nothing here can compare it to a recorded fact. What it does catch is the failure that matters -
-    the section dropped or left as the labelled blank the keep-list handed out - which is a summary
-    the next turn cannot orient itself from. The answer is accepted as a bullet or as prose, and a
-    `<` in it is content, not a blank. It reports no `missing` line on purpose: a lost heading is not
-    a bullet to paste back, so `--patch` correctly leaves the fix to the writer.
+    Structural when no goal was recorded: the goal then lives only in the transcript, so nothing
+    here can compare it to an on-disk fact, and the failure it catches is the one that matters - the
+    section dropped or left as the labelled blank the keep-list handed out, which is a summary the
+    next turn cannot orient itself from. The answer is accepted as a bullet or as prose, and a `<`
+    in it is content, not a blank. It reports no `missing` line on purpose: a lost heading is not a
+    bullet to paste back, so `--patch` correctly leaves the fix to the writer.
+
+    With `recorded` the probe stops being structural. A summary written from where the session
+    ended can state a *different* goal in a perfectly filled section, and the next turn resumes it
+    with full confidence - the drift a filled heading cannot show. The rule is the preservation
+    probe's: any three-word window of the recorded goal has to survive, so a summary may compress
+    the wording but not replace the goal. `reports/session_intent.txt` is the fact compared against,
+    and `Tools/session_context.ps1 -SmolPrompt` hands the same line to the summarizer, so the demand
+    is evidence the summary was given rather than one it has to invent.
     """
     heading = "Goal" if shape == "compact" else "Session intent"
     body = session_intent_body(summary, shape)
@@ -765,13 +786,25 @@ def probe_intent(summary: str, shape: str = "") -> tuple[bool, str, list[str]]:
         )
     # Strip the blanks first, then look for a word left over: `- <the goal>` has none, while
     # `- keep p95 < 16ms` and `- fix Array<int> coercion` have several.
-    if INTENT_WORD.search(PLACEHOLDER.sub(" ", body)):
+    if not INTENT_WORD.search(PLACEHOLDER.sub(" ", body)):
+        if PLACEHOLDER.search(body):
+            return (False, f"the {heading} section is the labelled blank, not an answer", [])
+        if not body.strip():
+            return (False, f"the {heading} section is empty, so the goal was not recorded", [])
+        return (False, f"the {heading} section carries no text, so the goal was not recorded", [])
+    if not recorded:
         return (True, "the session intent is stated", [])
-    if PLACEHOLDER.search(body):
-        return (False, f"the {heading} section is the labelled blank, not an answer", [])
-    if not body.strip():
-        return (False, f"the {heading} section is empty, so the goal was not recorded", [])
-    return (False, f"the {heading} section carries no text, so the goal was not recorded", [])
+    # The recorded goal is compared on word windows rather than substrings, so a summary that
+    # reflows the sentence still passes while one that swapped the goal cannot: the same leniency
+    # the preservation probe gives a compressed decision, and the same reason.
+    tokens = " " + " ".join(WORD.findall(body.lower())) + " "
+    if any(f" {window} " in tokens for window in windows(recorded)):
+        return (True, "the session intent is stated, and it is the goal on record", [])
+    return (
+        False,
+        f"the {heading} section states no goal on record (`{recorded[:80]}`) - the summary drifted",
+        [],
+    )
 
 
 def probe_continuation(summary: str, shape: str = "") -> tuple[bool, str, list[str]]:
@@ -1142,7 +1175,7 @@ def main(argv: list[str]) -> int:
     # an older flow or a hand-written summary, and both probes then fall back to the tree and the note.
     handed_paths, handed_bullets = read_keep_file(root) or (None, None)
     results = {
-        "intent": probe_intent(summary, shape),
+        "intent": probe_intent(summary, shape, read_session_intent(root)),
         "recall": probe_recall(read_gates(root), text, logs=latest_failure_logs(root)),
         "artifact": probe_artifact(changed, text, handed_paths),
         "continuation": probe_continuation(summary, shape),

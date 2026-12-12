@@ -142,7 +142,7 @@ try:
           document.get("read_calls") == 12 and document.get("heavy_results") == 1
           and document.get("summary_claim") == "read_files", out)
     check("...including the paths it counted, so a caller can re-check them",
-          document.get("opened", {}).get(session_health.normalized(opened)) == 12, out)
+          document.get("opened", {}).get(session_health.normalized(opened, CHECKOUT)) == 12, out)
 
     code, out, _err = run_cli("--root", str(CHECKOUT), "--limit", "1")
     named = [line for line in out.splitlines() if "in this session" in line]
@@ -187,6 +187,9 @@ try:
     document = json.loads(out) if out.strip() else {}
     check("...while --json still promises a document a caller can parse",
           code == 0 and document.get("loop_guard") == [] and document.get("history") is None, out)
+    code, out, _err = run_cli("--root", str(CHECKOUT), "--strict")
+    check("...and --strict treats an absence as an answer, not as a verdict",
+          code == 0 and out == "", out)
 finally:
     restore()
 
@@ -256,6 +259,25 @@ check("...and a summary reporting that claim is quoting it, not making it",
       session_health.outage_claim(
           'saying *"`read_files` and `run_commands` return completely empty output"*'))
 
+# The paraphrase the phrase list never saw: a summarizer writes the claim in its own words, and the
+# shape it keeps is a subject that names the reader plus a verb that denies it.
+check("...and a paraphrase is read by its verb rather than by its wording",
+      session_health.outage_claim("File inspection tools are unresponsive; avoid calling them.")
+      == "file inspection tools",
+      session_health.outage_claim("File inspection tools are unresponsive; avoid calling them."))
+check("...including a claim split across two sentences",
+      session_health.outage_claim("read_files failed.\nIt returns nothing.") == "read_files",
+      session_health.outage_claim("read_files failed.\nIt returns nothing."))
+# The quotation window was wide enough to reach across a semicolon, so a verb reporting something else
+# silenced a live claim - the mirror image of the false positive it was added to fix.
+check("...while a reporting verb in another clause no longer silences a live claim",
+      session_health.outage_claim("the user reported a bug yesterday; read_files returns nothing now.")
+      == "read_files", "")
+check("...and a verb that holds the claim still reads as a quotation",
+      session_health.outage_claim("the summary said `read_files` returns nothing") == "", "")
+check("...as does a subject named in one clause and a failure in another",
+      session_health.outage_claim("read_files works, so the run failed elsewhere") == "", "")
+
 # The marker has to open the message: the store holds tool results that print this tool's own source,
 # and every one of them mentions the marker without being a compaction.
 check("a tool result that quotes the marker is not a compaction",
@@ -292,6 +314,59 @@ check("a file opened REPEAT_LIMIT times is ordinary editing and stays silent",
 check("...one past it is the loop the line exists for",
       any("in this session" in line for line in session_health.verdicts(nine)),
       str(session_health.verdicts(nine)))
+
+# Every door to one file: a spelling the counter must fold, and a read that never called `read_files`.
+# A rule that watches one door reports a loop as a session that read nothing.
+spelled = session_health.measure(
+    [read_call("Core/Card.gd"), read_call("./Core/Card.gd"), read_call("Core//Card.gd"),
+     read_call("Core/../Core/Card.gd")]
+)
+check("four spellings of one path are one file opened four times",
+      len(spelled.opened) == 1 and list(spelled.opened.values()) == [4], str(dict(spelled.opened)))
+rooted = session_health.measure([read_call(opened), read_call("Core/Card.gd")], CHECKOUT)
+check("...and an absolute path inside the checkout is the same key as the short one",
+      len(rooted.opened) == 1, str(dict(rooted.opened)))
+shell = session_health.measure([
+    {"role": "assistant", "content": [{"type": "tool_use", "name": "run_commands",
+                                       "input": {"commands": ["Get-Content Core/Card.gd -Raw"]}}]},
+])
+check("a shell read is counted as the file it names",
+      shell.read_calls == 1 and sum(shell.opened.values()) == 1,
+      str((shell.read_calls, dict(shell.opened))))
+check("...while a shell write is not a read",
+      session_health.shell_read_paths(
+          {"input": {"commands": ["Set-Content Core/Card.gd -Value x"]}}) == [], "")
+check("...nor is a search that names a directory rather than a file",
+      session_health.shell_read_paths({"input": {"commands": ["rg -n 'pattern' Core/"]}}) == [], "")
+
+# The summaries beside the conversation: this client writes them as files, and a count that only reads
+# the message array reports a window replaced six times as `compactions: 0`.
+counted = session_dir("counted", [])
+for index in range(4):
+    (counted / f"counted-{index}.compaction.json").write_text(
+        json.dumps({"messages": []}), encoding="utf-8"
+    )
+check("the compaction files beside a conversation are counted",
+      session_health.sidecar_compactions(counted / "counted.messages.json") == 4,
+      str(session_health.sidecar_compactions(counted / "counted.messages.json")))
+
+# Past the reader's cap the answer used to be `no history`, which a card reads as "nothing to see" -
+# and it arrives exactly when the store is largest, because the loop is what filled it.
+big = session_dir("big", [read_call(opened) for _ in range(2)])
+cap = session_health.transcript_search.MAX_TRANSCRIPT_BYTES
+session_health.transcript_search.MAX_TRANSCRIPT_BYTES = 10
+store(big.parent)
+try:
+    code, out, _err = run_cli("--root", str(CHECKOUT))
+    check("an oversized store is a verdict instead of silence",
+          code == 0 and "reader cap" in out and "unavailable rather than zero" in out, out)
+    code, _out, _err = run_cli("--root", str(CHECKOUT), "--strict")
+    check("...and --strict turns a verdict into a non-zero exit", code == 1, str(code))
+    code, out, _err = run_cli("--root", str(CHECKOUT), "--json")
+    check("...naming the store and the cap in the document", '"oversized"' in out, out[:300])
+finally:
+    session_health.transcript_search.MAX_TRANSCRIPT_BYTES = cap
+    restore()
 
 failed = [name for name, passed, _detail in results if not passed]
 for name, passed, detail in results:

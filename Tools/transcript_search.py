@@ -396,6 +396,27 @@ def choose_transcript(
     return None
 
 
+def oversized_transcript(root: pathlib.Path | None) -> tuple[pathlib.Path, int] | None:
+    """The first transcript refused for size alone, as `(path, bytes)`; `None` when none was.
+
+    `choose_transcript` swallows the refusal on purpose - a store with one unreadable task still
+    answers from the next one - but the caller that *reports on* a session cannot afford the same
+    silence: past the cap the answer is `no history`, the reading a card treats as "nothing to see",
+    when the truth is a store so large that the loop which filled it is the reason it was refused.
+    The checkout test cannot run here because it needs the text, so the path and size are reported and
+    the caller says which half of the question it could not answer.
+    """
+    for task in task_directories(root)[:SCAN_TASKS]:
+        for path in transcript_in(task):
+            try:
+                size = path.stat().st_size
+            except OSError:
+                continue
+            if size > MAX_TRANSCRIPT_BYTES:
+                return path, size
+    return None
+
+
 def locate(root: pathlib.Path | None, checkout: pathlib.Path | None) -> str:
     """One line naming the conversation a session would search, or why there is none.
 

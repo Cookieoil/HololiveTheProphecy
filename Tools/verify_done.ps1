@@ -9,6 +9,8 @@
 # turns the instruction into a check any agent, hook or human can run for a boolean:
 # the sweep must exist, it must have no FAIL line, and nothing it judged may have
 # moved since it ran. `git status` cannot tell you that and neither can memory.
+# A recorded verification-gated task whose Check has not passed is the same claim one
+# level down, so it is refused here too (RT-13 in the guardrail red team).
 #
 # It reads `reports/last_gate_summary.txt` - the tab-separated ledger Tools/preflight.ps1
 # writes and Tools/session_context.ps1 reads back - so the three tools can never
@@ -133,7 +135,31 @@ if ($Strict) {
     }
 }
 
-# 3. Freshness: a verdict is about the bytes it read. Anything that changed after the
+# 3. A task the session recorded as verification-gated is done only when its own Check exits 0
+# (`Tools/task_progress.py` owns the file). A summary that claims completion over a pending task is
+# the false-completion failure RT-13 names, and the last moment to notice is the stop gate - so the
+# comparison is made here instead of being left to a reader's memory. No file is a session that kept
+# no task list, which proves nothing either way and is not failed.
+$progressPath = Join-Path $root 'reports/task_progress.json'
+if (Test-Path -LiteralPath $progressPath) {
+    try {
+        $state = Get-Content -LiteralPath $progressPath -Raw | ConvertFrom-Json
+        $items = @()
+        if ($null -ne $state -and $null -ne $state.items) {
+            $items = @($state.items | Where-Object { $null -ne $_.id })
+        }
+        foreach ($item in @($items | Where-Object { $_.passes -ne $true })) {
+            $line = '  task not met: ' + ([string]$item.description).Trim()
+            if ($item.check) { $line += ' (Check: ' + ([string]$item.check).Trim() + ')' }
+            $problems += $line
+        }
+    }
+    catch {
+        $problems += '  reports/task_progress.json is unreadable, so the tasks it records are unproven'
+    }
+}
+
+# 4. Freshness: a verdict is about the bytes it read. Anything that changed after the
 # ledger was written - staged or not, added or deleted - makes it a verdict about a
 # previous tree.
 $changedPaths = @()

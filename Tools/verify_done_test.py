@@ -221,6 +221,42 @@ check("generated Docs/ and a session HANDOFF.md cannot fail the gate", code == 0
 check("...because a gate that fires on its own output gets switched off",
       "changed after the sweep" not in out, out)
 
+# ------------------------------ a pending verification-gated task is not a verified tree
+# `Tools/task_progress.py` marks a task done only when its own Check exits 0, so a summary claiming
+# completion over a pending task is the false-completion failure RT-13 names. The stop gate is the
+# last moment to notice, and the file lives under `reports/`, so it cannot fail freshness as well.
+progress = repo("task-progress")
+progress_mtime = write_ledger(progress, FULL_HEADER + "".join(REQUIRED))
+task_file = progress / "reports" / "task_progress.json"
+task_file.write_text(
+    '{"items": ['
+    '{"id": 1, "description": "wire the intent probe",'
+    ' "check": "python Tools/verify_summary_test.py", "passes": false},'
+    '{"id": 2, "description": "pin RT-20",'
+    ' "check": "python Tools/redteam_guardrails_test.py", "passes": true}'
+    ']}',
+    encoding="utf-8",
+)
+dated(task_file, progress_mtime - 60)
+code, out = run(progress)
+check("a pending verification-gated task refuses the completion claim", code == 1, str(code))
+check("...naming the task and the Check that closes it",
+      "task not met: wire the intent probe (Check: python Tools/verify_summary_test.py)" in out, out)
+check("...while a task already proven does not appear", "pin RT-20" not in out, out)
+# The mirror: once every check has passed the same file is no obstacle, so the gate cannot be
+# turned off by leaving an old all-green list behind.
+task_file.write_text(
+    '{"items": ['
+    '{"id": 1, "description": "wire the intent probe",'
+    ' "check": "python Tools/verify_summary_test.py", "passes": true}'
+    ']}',
+    encoding="utf-8",
+)
+dated(task_file, progress_mtime - 60)
+code, out = run(progress)
+check("...and a task list whose checks all passed still verifies",
+      code == 0 and "VERIFIED:" in out, out)
+
 # ------------------------------------------------ a subset sweep is not a proof
 subset = repo("subset")
 write_ledger(subset, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: fast (subset) - HEAD abc1234\n"

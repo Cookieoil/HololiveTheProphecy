@@ -185,9 +185,18 @@ function Write-JobReport([string]$JobPath, $Meta, $JobState, [switch]$Suggest, [
     $codeText = if ($null -eq $jobState.code) { '' } else { ' exit=' + $jobState.code }
     Write-Output ('[' + $jobState.state + $codeText + '] ' + $jobId + $elapsed + '  ' + [string]$meta.command)
     # A running job gets the command that reads it next, and that command is numbered so it is not the
-    # call this report is answering: the instruction cannot be followed into a repeat.
+    # call this report is answering: the instruction cannot be followed into a repeat. Past five polls
+    # the launcher stops handing one back and says what to do instead - `-PollSeq` exists to keep every
+    # poll distinct, which also meant nothing stopped poll 60, and a job that never finishes became a
+    # rhythm instead of a decision (RT-08 in `.agents/runbooks/guardrail-redteam-cases.md`). The number
+    # counted is the one the caller passed, so a poll that omitted it is never treated as a ceiling.
     if ($Suggest -and $jobState.state -eq 'RUNNING') {
-        Write-Output ('    next: ' + (New-PollCommand $jobId (Step-PollSeq $jobId $Seq)))
+        if ($PollSeq -gt 5) {
+            Write-Output ('    verdict: polled ' + $PollSeq + ' time(s), still RUNNING after ' + $elapsed.Trim() + ' - stop polling and decide: read the log with `-Tail 25`, then either give it more time or stop the job (mode=tail names the pid)')
+        }
+        else {
+            Write-Output ('    next: ' + (New-PollCommand $jobId (Step-PollSeq $jobId $Seq)))
+        }
     }
     $primary = [string]$meta.log_file
     $verdict = @()

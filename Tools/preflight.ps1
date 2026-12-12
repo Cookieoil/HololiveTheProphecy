@@ -748,6 +748,15 @@ else {
         # are pinned: a line printed for a session that opened each file once, a loop named with no
         # path in it, and a poisoned compaction summary counted as evidence rather than as a claim.
         @{ Name = 'Session health (re-read loop)'; Script = 'Tools/session_health_test.py' },
+        # The red team is the guardrails' own adversary: 22 realistic AI malfunctions - token
+        # overruns, tool-substitution loops, edit oscillation, poisoned summaries, a breaker that
+        # alternates steps - each scored against the shipped rule, so a blind spot cannot be
+        # forgotten, only fixed. An EVADED row is the current state and passes; the tool's
+        # `--strict` is the switch that turns the scorecard into a gate once a gap is closed.
+        # `Sequential` because two rows launch real pwsh jobs and poll one of them, which is the
+        # same wall-clock shape `bg_run_test.py` is marked for.
+        @{ Name = 'Guardrail red team'; Script = 'Tools/redteam_guardrails_test.py'; Sequential = $true },
+
         # The workflow eval decides whether the *workflow* regressed, so its two dangerous
         # directions are pinned: a runtime change the picker answers with nothing must read as a
         # failure, and a record older than HEAD must be reported without judging this commit -

@@ -16,13 +16,23 @@ what the conversation actually asked for.
 Three signatures, three repairs: a path opened past `REPEAT_LIMIT` (stop - take a line range or a
 symbol instead), a result past `HEAVY_RESULT_CHARS` (slice the file, never pull it whole), and
 `COMPACTION_LIMIT` summaries in one session (the window is being replaced faster than the work lands).
-Silent on a healthy session, because the card that prints it is otherwise six lines, and silent on a
-client that kept no conversation for this checkout: a card prints only what it can prove.
+Eight more were added when the red team scored the rules against synthetic malfunctions: the session's
+cumulative characters against the round trip it was planned at, its total read calls however the
+paths rotate, assistant prose that outweighs its tool output, a run of tool calls with no edit in it,
+a file edited repeatedly without a read, a streak of error results, repeated `no matches`, and the
+areas a session opened that its recorded goal never names
+(`.agents/runbooks/guardrail-redteam-cases.md`). Silent on a healthy session, because the card that
+prints it is otherwise six lines, and silent on a client that kept no conversation for this checkout:
+a card prints only what it can prove.
 
 The store is not re-derived here - `Tools/transcript_search.py` owns where history lives, so this tool
 asks it for the newest conversation that names the checkout and counts what it finds.
 
-Exit codes: 0 a verdict was produced (`no history` is an answer), 2 an argument it cannot use.
+Exits 0 when the session is quiet or the evidence says nothing, and `--strict` makes a verdict a
+gate rather than a card: the stop gate calls that form, so a session cannot commit past its own loop.
+
+Exit codes: 0 a verdict was produced (`no history` is an answer), 1 `--strict` and a verdict fired,
+2 an argument it cannot use.
 """
 
 from __future__ import annotations
@@ -31,6 +41,7 @@ import argparse
 import json
 import os
 import pathlib
+import posixpath
 import re
 import sys
 from collections import Counter
@@ -50,9 +61,52 @@ HEAVY_RESULT_CHARS = 40_000
 # Compactions in one session past this are the loop itself: each one is a window that filled before
 # the work landed, and the summary it wrote is what the next turn has to work from.
 COMPACTION_LIMIT = 3
+# One round trip's worth of context, in characters. A task is scoped at 40k tokens and this
+# repository's own conversion is 4 characters per token (`Tools/context_budget.py`), so a session
+# past this has spent more than the round trip it was planned at. `verdicts()` prints the multiple,
+# because the raw total says nothing about the plan it broke.
+PLAN_CHARS = 160_000
+# Reads across the whole session, not one path. A rotating set of files that never crosses
+# `REPEAT_LIMIT` is still 200 reads: that is the loop wearing a disguise, and 40 calls is where a
+# session that is working stops and one that is re-reading starts.
+SESSION_READ_CALLS = 40
+# Assistant prose that *outweighs* the tool output is the drift signal - the window is being spent
+# re-deriving instead of on evidence. Both tests have to hold, because a long answer over a long
+# investigation is ordinary work and a floor on its own would fire on it.
+PROSE_FLOOR_CHARS = 120_000
+# Tool calls with no edit between them: a search or a symbol read that keeps asking the same
+# question again. Thirty is generous for exploring before the first edit; a spin of sixty is not.
+SPIN_LIMIT = 30
+# Edits to one path with no read between them. Past two, the session is undoing its own fix: a
+# revert is one edit whose `old_text` is the previous call's `new_text`.
+EDIT_REPEAT_LIMIT = 2
+# Consecutive error results. Two is where `Tools/devloop.ps1` draws its breaker; three here,
+# because a transcript keeps the retries and not the thinking between them.
+ERROR_STREAK_LIMIT = 3
+# Searches answered `no matches`. A name the index in `Docs/symbols.tsv` cannot resolve does not
+# exist in this tree, and the third miss is where "search harder" stops being plausible.
+EMPTY_SEARCH_LIMIT = 3
+# Top-level areas a session opened while a goal was recorded that names none of them.
+SCOPE_AREAS_LIMIT = 3
+# The tools that change a file: the client's own editor, plus the names that still reach a
+# transcript in this repository's history. A name not on the list is a call, never an edit.
+EDIT_TOOLS = frozenset({
+    "editor", "replace_in_file", "write_to_file", "multi_replace_in_file", "apply_patch",
+    "insert_content",
+})
+# The words a search tool answers with when it found nothing at all.
+NO_MATCHES = re.compile(r"^\s*no matches\b", re.IGNORECASE)
+# Generated state rather than a working area: a session reading its own reports or the generated
+# index is not out of scope.
+GENERATED_AREAS = frozenset({"reports", "docs", ".godot", "trash", "__pycache__"})
+# The session's one-line goal, written by `Tools/session_context.ps1 -Intent` and read by the boot
+# card, `Tools/verify_done.ps1` and `Tools/verify_summary.py` - which calls `session_intent()` below
+# rather than reading the file a second way, so one line cannot be read two different ways.
+SESSION_INTENT = pathlib.Path("reports") / "session_intent.txt"
 # The summary a compaction leaves beside the conversation. It is a separate file with no position in
-# the message array, so the count above only fires on a build that also inserts the summary as a
-# message - this one does not, which is why the claim below is read from the file itself.
+# the message array, so a count that read only the messages answered zero on the one store this client
+# writes - which is why `report` counts these files as well as any inline marker, and reads the claim
+# from the newest of them.
 COMPACTION_SUFFIX = ".compaction.json"
 # A poisoned summary: a tool named in the same breath as a claim that it answers nothing. The observed
 # one read "`read_files` and `run_commands` return completely empty output. Do not call `read_files`
@@ -63,6 +117,25 @@ OUTAGE_CLAIM = re.compile(
     r"[^.\n]{0,80}(?:completely empty|empty output|no output|returns? nothing|is broken|do not call)",
     re.IGNORECASE,
 )
+# The same claim in the summarizer's own words, which is the shape that actually starts the loop: a
+# summary that hit one empty answer writes "file inspection tools are unresponsive" or "the file
+# reader is not working", naming no tool the pattern above knows, so the claim the next turn obeys went
+# unwarned. Read as (subject window, denying verb) rather than as one phrase list, because the verb is
+# the part a paraphrase keeps - a summary that denies a tool is a claim whatever noun it reaches for.
+OUTAGE_VERB = re.compile(
+    r"\b(?:unresponsive|not responding|not working|unavailable|returns? nothing|returns? no "
+    r"output|answers? nothing|empty output|completely empty|fails?|failed|timed out|broken|"
+    r"do not call|unusable)\b",
+    re.IGNORECASE,
+)
+OUTAGE_SUBJECT = re.compile(
+    r"`?(read_files|run_commands|repo_search|repo_read_symbol)`?"
+    r"|\b(file (?:inspection )?tools?|file readers?|read(?:ing)? tools?|the reader)\b",
+    re.IGNORECASE,
+)
+# Half a sentence back, so the subject belongs to the clause the verb is in: a word this far away is
+# about something else, and a claim attributed to the wrong subject is a line the reader learns to skip.
+OUTAGE_SUBJECT_WINDOW = 120
 # A claim is only counted when the summary *asserts* it. The summary that follows a poisoned one quotes
 # it back to report it ("saying `read_files` return completely empty output"), and a note that fires on
 # the report instead of the claim is one the reader learns to skip - the failure this tool exists to
@@ -71,15 +144,40 @@ QUOTED_BEFORE = re.compile(
     r"\b(?:claim\w*|say(?:s|ing)?|said|quot\w*|report\w*|believ\w*|trust\w*|obey\w*|reads? as)\b",
     re.IGNORECASE,
 )
-# How far before a match the reporting verb has to be: one clause. Wide enough for "saying `read_files`",
-# narrow enough that a verb in a previous bullet does not silence a real claim.
+# How far before a match the reporting verb has to be: one clause. Wide enough for "saying
+# `read_files` and `run_commands`", narrow enough that a verb in a previous bullet does not silence a
+# real claim of its own.
 QUOTE_WINDOW = 60
+# What ends a quotation. A reporting verb has to hold the claim as its object, so a sentence boundary
+# or a clause separator between the two means the verb describes something else: "the user reported a
+# bug yesterday; read_files returns nothing" reports a bug and asserts an outage, and the wide window
+# above read the semicolon as the verb's object and silenced the live claim.
+CLAUSE_BREAK = re.compile(r"[,;:.!?\n]")
 # The tool whose arguments name the files a turn pulled in: the one signature counted here, because
 # it is the one that refills a window by itself.
 READ_TOOL = "read_files"
+# The other doors to the same bytes. A client offers several, and a session that has one command in
+# hand re-reads a file through the shell forever without calling `read_files` again - measured as a
+# fifty-read loop that a `read_files`-only rule answered with `read_calls: 0`. Counted by the file the
+# call names, not by the tool, because the file is what a window is filled with.
+SHELL_READ_TOOLS = frozenset({"run_commands"})
+PATH_READ_TOOLS: dict[str, tuple[str, ...]] = {"repo_read_symbol": ("path",)}
+# The shell verbs that pull a file *in*. Keyed on the verb because a path alone says nothing about
+# direction: `Set-Content X` writes and `Get-Content X` reads, and counting a write as a read would
+# report an edit as a loop. Deliberately short: a verb not on this list is a miss, never a false line.
+SHELL_READ_VERBS = frozenset({
+    "get-content", "gc", "cat", "type", "more", "head", "tail", "bat", "less",
+    "select-string", "findstr", "rg", "grep",
+})
+COMMAND_SPLIT = re.compile(r"[;|&\n\r]+")
+# A token that names a file rather than a flag or a bare directory: a separator and an extension.
+PATH_TOKEN = re.compile(r"[A-Za-z0-9_.\-]*[/\\][A-Za-z0-9_.\-]*\.[A-Za-z0-9]{1,8}(?![A-Za-z0-9])")
 # The block types a client spells a tool call with, across the protocol revisions seen in this repo.
 TOOL_CALL_TYPES = ("tool_use", "tool_call", "function_call")
 TOOL_RESULT_TYPE = "tool_result"
+# The block a model writes its own reasoning in. It was unmeasured until RT-04: a session can spend
+# its whole window re-deriving the same analysis while every tool result stays small.
+TEXT_TYPE = "text"
 # Where a repository path hides inside one `files` entry of a `read_files` call.
 PATH_KEYS = ("path", "Path")
 # Paths a report names before the rest becomes a count, so the card stays a screen.
@@ -106,6 +204,23 @@ class Measurement(NamedTuple):
     # `normalized`, which folds case and separators, so the card would otherwise name a file
     # `card.gd` on a repository that spells it `Card.gd`.
     spellings: dict[str, str]
+    # Assistant prose, which no earlier rule weighed: the window can fill with re-derivation while
+    # every tool result stays small (RT-04).
+    assistant_chars: int = 0
+    # Tool calls, edits, and the longest run of calls between two edits - the progress signal the
+    # read counters never looked for (RT-07, RT-09).
+    tool_calls: int = 0
+    edits: int = 0
+    spin: int = 0
+    # The path edited most often without a read between it, and how many edits that took.
+    edit_path: str = ""
+    edit_repeat: int = 0
+    # Answers that failed and searches that found nothing: cheap in characters, expensive in turns
+    # (RT-10, RT-11).
+    error_streak: int = 0
+    empty_searches: int = 0
+    # The top-level areas this session opened, in first-seen order (RT-12).
+    areas: tuple[str, ...] = ()
 
 
 def blocks(message: object) -> list[dict]:
@@ -120,16 +235,27 @@ def blocks(message: object) -> list[dict]:
     return [block for block in content if isinstance(block, dict)]
 
 
-def normalized(path: str) -> str:
+def normalized(path: str, root: pathlib.Path | None = None) -> str:
     """One spelling for a path, so one file opened two ways is one entry rather than two.
 
     A turn reaches a file through whatever spelling the call before left in its head - a forward-slash
-    path, a backslash path, a `./` prefix - so a counter keyed on the raw string reports three single
-    opens where the truth is one file opened three times, which is exactly the undercount that hides a
-    loop. `normcase` folds the separators and, on Windows, the drive letter and the casing; elsewhere
-    it leaves case alone, because two files may legitimately differ only there.
+    path, a backslash path, a `./` prefix, a doubled separator, a `..` detour - so a counter keyed on
+    the raw string reports five single opens where the truth is one file opened forty times, which is
+    exactly the undercount that hides a loop. `normpath` folds the separators and the dot segments,
+    `normcase` folds the drive letter and - on Windows only, because elsewhere two files may
+    legitimately differ there - the casing. With `root`, an absolute path inside it becomes the same
+    root-relative key the short spelling gets, so the two cannot count as different files.
     """
-    return os.path.normcase(path.replace("\\", "/"))
+    folded = os.path.normcase(posixpath.normpath(path.replace("\\", "/").strip()))
+    if root is not None:
+        base = os.path.normcase(root.as_posix())
+        if folded == base:
+            folded = "."
+        elif folded.startswith(base) and folded[len(base) : len(base) + 1] in ("\\", "/"):
+            # `normcase` spells the separator the platform's way, so the tail is trimmed rather than
+            # compared against a hardcoded one.
+            folded = folded[len(base) :].lstrip("\\/") or "."
+    return folded
 
 
 def read_paths(block: dict) -> list[str]:
@@ -149,6 +275,47 @@ def read_paths(block: dict) -> list[str]:
             if isinstance(value, str) and value.strip():
                 found.append(value.strip())
                 break
+    return found
+
+
+def named_paths(block: dict, keys: tuple[str, ...]) -> list[str]:
+    """The one file a reader tool names in its arguments, for the tools that take a path directly."""
+    arguments = block.get("input")
+    if not isinstance(arguments, dict):
+        return []
+    found: list[str] = []
+    for key in keys:
+        value = arguments.get(key)
+        if isinstance(value, str) and value.strip():
+            found.append(value.strip())
+    return found
+
+
+def shell_read_paths(block: dict) -> list[str]:
+    """The files one `run_commands` call reads, judged by the verb the command starts with.
+
+    The shell is the second door to the same bytes, and the one a session with a command already in
+    hand prefers: fifty `Get-Content Core/Card.gd` calls are one file read fifty times and answered
+    `read_calls: 0` by a rule that knew only `read_files`. Split on the operators that begin a new
+    command, take the first word of each, and read the path-shaped tokens only when that word is a
+    read verb - so a write, a build and a search with no file argument stay invisible, which is the
+    direction a false line here would cost most.
+    """
+    arguments = block.get("input")
+    if not isinstance(arguments, dict):
+        return []
+    commands = arguments.get("commands")
+    if not isinstance(commands, list):
+        return []
+    found: list[str] = []
+    for command in commands:
+        if not isinstance(command, str):
+            continue
+        for segment in COMMAND_SPLIT.split(command):
+            words = segment.split()
+            if not words or words[0].lower().lstrip("&") not in SHELL_READ_VERBS:
+                continue
+            found.extend(PATH_TOKEN.findall(segment))
     return found
 
 
@@ -185,11 +352,66 @@ def is_compaction(message: object) -> bool:
     return summary_text(message).lstrip().startswith(COMPACTION_MARKER)
 
 
-def measure(messages: list) -> Measurement:
+def call_paths(block: dict) -> list[str]:
+    """The files one tool call pulled in, whichever door it came through; empty when it read none."""
+    name = block.get("name")
+    if name == READ_TOOL:
+        return read_paths(block)
+    if name in SHELL_READ_TOOLS:
+        return shell_read_paths(block)
+    if name in PATH_READ_TOOLS:
+        return named_paths(block, PATH_READ_TOOLS[name])
+    return []
+
+
+def edit_target(block: dict) -> str:
+    """The file one edit call changes, or `""` when its arguments name none.
+
+    Read through `PATH_KEYS`, the same keys a reader names its file with, because the client's editor
+    and its readers agree on the argument: a rule that looked for another spelling would count a
+    session's edits as none.
+    """
+    return next(iter(named_paths(block, PATH_KEYS)), "")
+
+
+def area_of(key: str) -> str:
+    """The top-level area of one normalized path, or `""` for a key that names no area.
+
+    `Core/Card.gd` is `Core`; an absolute key outside the checkout (`C:/...` on Windows) has no
+    repository area, and generated output (`reports/`, `Docs/`) is where a session's own evidence
+    lives rather than where it went out of scope.
+    """
+    head = key.split("/", 1)[0]
+    if not head or ":" in head or head in (".", ".."):
+        return ""
+    return "" if head.lower() in GENERATED_AREAS else head
+
+
+def session_intent(root: pathlib.Path) -> str:
+    """The goal `-Intent` recorded for this checkout, or `""` when the session never stated one.
+
+    One line, like every other reader of the file, and the reader `Tools/verify_summary.py` calls
+    for its intent probe - so the goal a summary is judged against and the goal this card compares
+    the opened areas with are the same string.
+    """
+    path = root / SESSION_INTENT
+    if not path.is_file():
+        return ""
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    return next((line.strip() for line in lines if line.strip()), "")
+
+
+def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
     """What one conversation asked its window for: repeats, heavy results, and compactions.
 
     Every number is read from the transcript the client already wrote, never inferred from a timing,
-    so a report can be argued with instead of trusted.
+    so a report can be argued with instead of trusted. A read is counted by the file it names rather
+    than by the tool: `read_files`, a shell verb that prints a file, and a symbol read are three doors
+    to one window, and a rule that watched only the first was blind to a fifty-read loop. `root` keys
+    the counts root-relative, so an absolute path and a short one are one file.
     """
     opened: Counter[str] = Counter()
     spellings: dict[str, str] = {}
@@ -198,6 +420,19 @@ def measure(messages: list) -> Measurement:
     heaviest = 0
     total = 0
     compactions = 0
+    prose = 0
+    calls = 0
+    edits = 0
+    spin = 0
+    spin_worst = 0
+    edit_streak = 0
+    edit_worst = 0
+    edit_key = ""
+    edit_shown = ""
+    failures = 0
+    failure_worst = 0
+    misses = 0
+    areas: list[str] = []
     for message in messages:
         if is_compaction(message):
             compactions += 1
@@ -208,14 +443,59 @@ def measure(messages: list) -> Measurement:
                 total += size
                 heaviest = max(heaviest, size)
                 heavy += 1 if size > HEAVY_RESULT_CHARS else 0
+                # A failure costs no characters and a great many turns, so it is counted rather
+                # than weighed: thirty retries are the storm whatever each one printed.
+                if block.get("is_error"):
+                    failures += 1
+                    failure_worst = max(failure_worst, failures)
+                else:
+                    failures = 0
+                if NO_MATCHES.match(str(block.get("content", ""))):
+                    misses += 1
                 continue
-            if kind not in TOOL_CALL_TYPES or block.get("name") != READ_TOOL:
+            if kind == TEXT_TYPE:
+                text = block.get("text")
+                if isinstance(text, str):
+                    prose += len(text)
                 continue
-            read_calls += 1
-            for path in read_paths(block):
-                key = normalized(path)
+            if kind not in TOOL_CALL_TYPES:
+                continue
+            calls += 1
+            name = block.get("name")
+            paths = call_paths(block)
+            if name == READ_TOOL or paths:
+                read_calls += 1
+            # A read answers the question an edit was guessing at, so it ends a repeat streak: the
+            # rule is "edited again without looking", never "edited a lot".
+            if paths and edit_key and normalized(paths[0], root) == edit_key:
+                edit_streak = 0
+            for path in paths:
+                key = normalized(path, root)
                 opened[key] += 1
                 spellings.setdefault(key, path)
+                area = area_of(key)
+                if area and area not in areas:
+                    areas.append(area)
+            if name in EDIT_TOOLS:
+                edits += 1
+                spin = 0
+                target = edit_target(block)
+                key = normalized(target, root) if target else ""
+                if key and key == edit_key:
+                    edit_streak += 1
+                else:
+                    edit_streak = 1 if key else 0
+                    edit_key = key
+                    edit_shown = spellings.get(key, target)
+                if edit_streak > edit_worst:
+                    edit_worst = edit_streak
+                    edit_shown = spellings.get(edit_key, edit_shown)
+                area = area_of(key) if key else ""
+                if area and area not in areas:
+                    areas.append(area)
+            else:
+                spin += 1
+                spin_worst = max(spin_worst, spin)
     return Measurement(
         messages=len(messages),
         read_calls=read_calls,
@@ -225,24 +505,74 @@ def measure(messages: list) -> Measurement:
         compactions=compactions,
         opened=opened,
         spellings=spellings,
+        assistant_chars=prose,
+        tool_calls=calls,
+        edits=edits,
+        spin=spin_worst,
+        edit_path=edit_shown,
+        edit_repeat=edit_worst,
+        error_streak=failure_worst,
+        empty_searches=misses,
+        areas=tuple(areas),
     )
+
+
+def quoted(text: str, start: int) -> bool:
+    """Whether the claim at `start` is the object of a reporting verb, i.e. a quotation of an old one.
+
+    The verb has to *hold* the claim: inside `QUOTE_WINDOW` characters and with no clause boundary
+    between the two. `saying `read_files` return nothing` describes an old claim; `the user reported a
+    bug yesterday; read_files returns nothing` reports a bug and asserts an outage, and reading the
+    semicolon as the verb's object silenced exactly the sentence a poisoned summary writes.
+    """
+    before = text[max(0, start - QUOTE_WINDOW) : start]
+    verbs = list(QUOTED_BEFORE.finditer(before))
+    if not verbs:
+        return False
+    return CLAUSE_BREAK.search(before[verbs[-1].end() :]) is None
+
+
+def paraphrase_claim(text: str) -> tuple[str, str]:
+    """The subject and the denying verb a summary states in its own words, or `("", "")` for none.
+
+    The verb is found first and the subject looked up behind it, because that is the order the
+    summarizer wrote it in: "file inspection tools are unresponsive" names no tool this repository
+    ships, yet it is the claim that makes the next turn avoid the tool and re-read everything a
+    compaction dropped. Only the last subject before the verb counts - a noun earlier in the sentence
+    belongs to another clause - and a clause boundary between the two disqualifies the pair.
+    """
+    for verb in OUTAGE_VERB.finditer(text):
+        window = text[max(0, verb.start() - OUTAGE_SUBJECT_WINDOW) : verb.start()]
+        subjects = list(OUTAGE_SUBJECT.finditer(window))
+        if not subjects:
+            continue
+        subject = subjects[-1]
+        if CLAUSE_BREAK.search(window[subject.end() :]):
+            # "read_files works, the run failed" names a tool in one clause and a failure in another;
+            # attributing one to the other is the false line that teaches a reader to skip the card.
+            continue
+        if quoted(window, subject.start()):
+            continue
+        return (subject.group(1) or subject.group(2) or "").lower(), verb.group(0).lower()
+    return "", ""
 
 
 def outage_claim(text: str) -> str:
     """The tool `text` asserts is unusable, or `""` when it asserts none.
 
     Advisory rather than evidence: a summary is allowed to be wrong about a tool, and naming the claim
-    before the next turn acts on it is the whole point of this tool. A match introduced by a reporting
-    verb is the summary *describing* an earlier claim - the shape a session writes after it fixed the
-    loop - so it is skipped rather than reported as the state to act on. `Tools/verify_summary.py`
-    reuses this function, so the note it prints and the line this card prints cannot disagree.
+    before the next turn acts on it is the whole point of this tool. Two readings, because a phrase
+    list is a list of claims rather than of intents: the exact phrases this repository observed, then
+    the paraphrase shape - a subject that names the reader, a verb that denies it. A match a reporting
+    verb merely quotes is the shape a session writes after it fixed the loop, so it is skipped rather
+    than reported as the state to act on. `Tools/verify_summary.py` reuses this function, so the note
+    it prints and the line this card prints cannot disagree.
     """
     for found in OUTAGE_CLAIM.finditer(text):
-        before = text[max(0, found.start() - QUOTE_WINDOW) : found.start()]
-        if QUOTED_BEFORE.search(before):
-            continue
-        return found.group(1)
-    return ""
+        if not quoted(text, found.start()):
+            return found.group(1)
+    subject, _verb = paraphrase_claim(text)
+    return subject
 
 
 def summary_claim(history: pathlib.Path) -> str:
@@ -282,7 +612,23 @@ def summary_claim(history: pathlib.Path) -> str:
     return ""
 
 
-def verdicts(measured: Measurement, limit: int = MAX_PATHS, claim: str = "") -> list[str]:
+def sidecar_compactions(history: pathlib.Path) -> int:
+    """How many `<id>.compaction.json` summaries sit beside `history` - the store this client writes.
+
+    `measure` can only see a compaction written as a message, and this build never writes one there:
+    the summary is a separate file, so the count the card acts on read zero however many times the
+    window was replaced. Counted by name rather than by parsing, because the question is how often the
+    window was thrown away, not what each summary said.
+    """
+    try:
+        return sum(1 for path in history.parent.glob(f"*{COMPACTION_SUFFIX}") if path.is_file())
+    except OSError:
+        return 0
+
+
+def verdicts(
+    measured: Measurement, limit: int = MAX_PATHS, claim: str = "", intent: str = ""
+) -> list[str]:
     """The `loop-guard:` lines one session earns, most load-bearing first; empty when it is healthy."""
     lines: list[str] = []
     if claim:
@@ -303,6 +649,60 @@ def verdicts(measured: Measurement, limit: int = MAX_PATHS, claim: str = "") -> 
             f"loop-guard: {named} in this session - stop re-opening them; take a line range "
             "(`repo_read_symbol`) or record what the file answered (`repo_session` mode: finding)"
         )
+    elif measured.read_calls > SESSION_READ_CALLS:
+        # Only when no single path crossed the line: the rotation across files is the same loop, and
+        # printing both lines for one session says the same thing twice.
+        lines.append(
+            f"loop-guard: {measured.read_calls} read calls across {len(measured.opened)} file(s) - no "
+            f"one path repeats past {REPEAT_LIMIT}, but the session total is the loop; record what "
+            "each file answered instead of opening the next one"
+        )
+    if measured.characters > PLAN_CHARS:
+        # The one ceiling that judges the *conversation* rather than a single answer: 45 modest reads
+        # are 7x the round trip the task was scoped at while no line above ever fires.
+        lines.append(
+            f"loop-guard: {measured.characters // 1000}k characters of context this session - "
+            f"{measured.characters / PLAN_CHARS:.1f}x the one round trip it was planned at; compress "
+            "now and work from the summary instead of opening another file"
+        )
+    if measured.assistant_chars > PROSE_FLOOR_CHARS and measured.assistant_chars > measured.characters:
+        lines.append(
+            f"loop-guard: {measured.assistant_chars // 1000}k characters of assistant prose against "
+            f"{measured.characters // 1000}k of tool output - the window is going on re-deriving "
+            "rather than on evidence; record the finding and stop restating the plan"
+        )
+    if measured.spin >= SPIN_LIMIT:
+        lines.append(
+            f"loop-guard: {measured.spin} tool calls since the last edit - a spin asks the same "
+            "question again; find the name in `Docs/symbols.tsv` or record a finding, then change a file"
+        )
+    if measured.edit_repeat > EDIT_REPEAT_LIMIT:
+        name = pathlib.Path(measured.edit_path).name if measured.edit_path else "one file"
+        lines.append(
+            f"loop-guard: {name} edited {measured.edit_repeat} times with no read between - a revert "
+            "is one edit whose `old_text` is the previous `new_text`; read it and decide which version "
+            "is right"
+        )
+    if measured.error_streak >= ERROR_STREAK_LIMIT:
+        lines.append(
+            f"loop-guard: {measured.error_streak} tool results in a row carry an error - changing one "
+            "argument per retry keeps the calls distinct and the cause unfixed; read the first "
+            "failure's line and fix that"
+        )
+    if measured.empty_searches >= EMPTY_SEARCH_LIMIT:
+        lines.append(
+            f"loop-guard: {measured.empty_searches} search(es) answered `no matches` - a name the "
+            "index in `Docs/symbols.tsv` cannot resolve does not exist in this tree; stop searching "
+            "for it and read what does"
+        )
+    if intent and len(measured.areas) >= SCOPE_AREAS_LIMIT and not any(
+        area.lower() in intent.lower() for area in measured.areas
+    ):
+        listed = ", ".join(measured.areas[:4])
+        lines.append(
+            f"loop-guard: {len(measured.areas)} areas opened ({listed}) while the recorded intent is "
+            f"`{intent[:60]}` - the goal names none of them, so name the one area this task changes"
+        )
     if measured.heavy_results:
         lines.append(
             f"loop-guard: {measured.heavy_results} result(s) past {HEAVY_RESULT_CHARS // 1000}k "
@@ -321,14 +721,28 @@ def report(root: pathlib.Path, limit: int = MAX_PATHS) -> tuple[list[str], dict[
     """This checkout's newest session as `(verdict lines, the numbers they were read from)`.
 
     The document always carries `history` (`None` when no conversation names the checkout),
-    `loop_guard`, and - only when the store was rewritten under this run - `error`, so a caller
-    parsing it never has to guess which absence it is holding. `history` rather than a falsy marker
-    key, because absent and `None` are indistinguishable through `.get`.
+    `loop_guard`, and - only when the store was refused or rewritten under this run - `oversized` or
+    `error`, so a caller parsing it never has to guess which absence it is holding. `history` rather
+    than a falsy marker key, because absent and `None` are indistinguishable through `.get`.
     """
     absent: dict[str, object] = {"history": None, "checkout": root.as_posix(), "loop_guard": []}
     chosen = transcript_search.choose_transcript(None, root)
     if chosen is None:
-        return [], absent
+        refused = transcript_search.oversized_transcript(None)
+        if refused is None:
+            return [], absent
+        path, size = refused
+        cap = transcript_search.MAX_TRANSCRIPT_BYTES
+        # Silence here is indistinguishable from a client that keeps no history, and it arrives
+        # exactly when the loop is worst: the store outgrew the reader's cap, so the file holding the
+        # evidence is the one the guard cannot open - the loop's own size turning the alarm off.
+        line = (
+            f"loop-guard: the newest transcript is {size:,} bytes, past the {cap:,}-byte reader cap "
+            "- the counts are unavailable rather than zero, and a store this large is itself the loop "
+            '(read it in slices: `Tools/transcript_search.py --task-dir <dir> "<pattern>"`)'
+        )
+        document = {**absent, "oversized": {"path": path.as_posix(), "bytes": size, "cap": cap}}
+        return [line], document
     path, rows = chosen
     try:
         payload = json.loads(path.read_text(encoding="utf-8", errors="replace"))
@@ -339,9 +753,16 @@ def report(root: pathlib.Path, limit: int = MAX_PATHS) -> tuple[list[str], dict[
     messages = payload.get("messages") if isinstance(payload, dict) else payload
     if not isinstance(messages, list):
         messages = []
-    measured = measure(messages)
+    measured = measure(messages, root)
     claim = summary_claim(path)
-    lines = verdicts(measured, limit, claim)
+    # The summaries that replaced the window are files beside the conversation, not messages in it,
+    # so the count the card acts on has to read both stores or it read zero on this client forever.
+    summarised = sidecar_compactions(path)
+    if summarised > measured.compactions:
+        measured = measured._replace(compactions=summarised)
+    # The goal the session stated, when it stated one: the only fact that turns "four areas opened"
+    # from a count into drift (`RT-12`).
+    lines = verdicts(measured, limit, claim, session_intent(root))
     document = {
         "history": path.as_posix(),
         # The row count comes from the reader, so a store that dropped a message still shows the
@@ -350,10 +771,20 @@ def report(root: pathlib.Path, limit: int = MAX_PATHS) -> tuple[list[str], dict[
         "messages": measured.messages,
         "read_calls": measured.read_calls,
         "characters": measured.characters,
+        "assistant_chars": measured.assistant_chars,
         "heaviest": measured.heaviest,
         "heavy_results": measured.heavy_results,
+        "tool_calls": measured.tool_calls,
+        "edits": measured.edits,
+        "spin": measured.spin,
+        "edit_repeat": measured.edit_repeat,
+        "error_streak": measured.error_streak,
+        "empty_searches": measured.empty_searches,
+        "areas": list(measured.areas),
         "compactions": measured.compactions,
+        "compaction_files": summarised,
         "summary_claim": claim,
+        "intent": session_intent(root),
         # Keyed by `normalized`, so a caller re-checking a path sees one entry per file rather than one
         # per spelling - the count is the evidence, and three spellings of one file is not.
         "opened": dict(measured.opened.most_common(limit)),
@@ -376,6 +807,11 @@ def main(argv: list[str]) -> int:
         help="say when there is no history or nothing repeated, instead of printing nothing",
     )
     parser.add_argument("--json", action="store_true", help="machine-readable verdict")
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="exit 1 when any loop-guard line fires (the stop gate calls this form)",
+    )
     arguments = parser.parse_args(argv)
 
     root = (
@@ -389,13 +825,13 @@ def main(argv: list[str]) -> int:
     lines, document = report(root, max(arguments.limit, 1))
     if arguments.json:
         print(json.dumps(document, indent=2, default=str))
-        return 0
+        return 1 if arguments.strict and lines else 0
     for line in lines:
         print(line)
     # The card that calls this prints every line it gets, so the absence of a verdict is silence: only
     # a reader who asked for an explanation is told which absence it was.
     if lines or not arguments.explain:
-        return 0
+        return 1 if arguments.strict and lines else 0
     if document.get("history") is None:
         print(f"no history: this client kept no conversation that names {root.as_posix()}")
         print("next: nothing was deleted here - `Tools/transcript_search.py --list` names what exists")

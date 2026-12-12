@@ -1764,6 +1764,46 @@ finally:
         else:
             os.environ[name] = saved
 
+# --------------------------------------------- the task total across a compaction (RT-19)
+# The window reading restarts at a compaction, which is right for a transcript that was replaced.
+# The task keeps spending, so the same two ceilings are held against every row since the session
+# began; without that, a marker turned 90k already spent into a green card reading 200 characters.
+pressure_root = WORK / "task-pressure"
+(pressure_root / "reports").mkdir(parents=True, exist_ok=True)
+now = int(datetime.datetime.now().timestamp())
+pressure_rows: list[dict[str, object]] = []
+for index in range(30):
+    pressure_rows.append({"at": now - 900 + index, "tool": "read_files", "chars": 3_000})
+pressure_rows.append({"at": now - 120, "tool": repo_mcp.COMPACT_MARKER, "chars": 0})
+pressure_rows.append({"at": now - 60, "tool": "read_files", "chars": 100})
+pressure_rows.append({"at": now - 30, "tool": "repo_search", "chars": 100})
+(pressure_root / "reports" / "context_pressure.jsonl").write_text(
+    "".join(json.dumps(row) + "\n" for row in pressure_rows), encoding="utf-8"
+)
+window = repo_mcp.pressure_totals(pressure_root)
+task = repo_mcp.task_pressure_totals(pressure_root)
+task_line = repo_mcp.pressure_line(pressure_root)
+check("the window reading restarts at a compaction, as it must for a replaced transcript",
+      window == (2, 200, 100), str(window))
+check("...while the task total keeps the 90k already spent, marker rows excluded",
+      task == (32, 90_200), str(task))
+check("...so the card names the spend the reset would otherwise have hidden",
+      "task:" in task_line and "about 90k characters" in task_line, task_line)
+# With no compaction the window *is* the task, so the card warns once in the window's own voice -
+# a second line saying the same amount is one a reader learns to skip.
+plain_root = WORK / "task-pressure-plain"
+(plain_root / "reports").mkdir(parents=True, exist_ok=True)
+(plain_root / "reports" / "context_pressure.jsonl").write_text(
+    "".join(
+        json.dumps({"at": now - 300 + index, "tool": "read_files", "chars": 3_000}) + "\n"
+        for index in range(30)
+    ),
+    encoding="utf-8",
+)
+plain = repo_mcp.pressure_line(plain_root)
+check("a session with no compaction warns once, and not in a duplicate task voice",
+      plain.startswith("context:") and "task:" not in plain, plain)
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

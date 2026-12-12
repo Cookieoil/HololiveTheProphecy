@@ -39,18 +39,26 @@ $statePath = Join-Path $repoRoot 'reports/devloop_state.json'
 
 function Read-BreakerState {
     if (-not (Test-Path -LiteralPath $statePath)) {
-        return [pscustomobject]@{ step = ''; strikes = 0 }
+        return [pscustomobject]@{ step = ''; strikes = 0; steps = @{} }
     }
     try {
         $obj = (Get-Content -LiteralPath $statePath -Raw -Encoding utf8) | ConvertFrom-Json
-        return [pscustomobject]@{ step = [string]$obj.step; strikes = [int]$obj.strikes }
+        $map = @{}
+        # `steps` is the per-step strike map; a state file written before it existed has none, and
+        # then the top-level pair is the only record there is.
+        if ($null -ne $obj.PSObject.Properties['steps'] -and $null -ne $obj.steps) {
+            foreach ($property in $obj.steps.PSObject.Properties) {
+                $map[[string]$property.Name] = [int]$property.Value
+            }
+        }
+        return [pscustomobject]@{ step = [string]$obj.step; strikes = [int]$obj.strikes; steps = $map }
     }
     catch {
-        return [pscustomobject]@{ step = ''; strikes = 0 }
+        return [pscustomobject]@{ step = ''; strikes = 0; steps = @{} }
     }
 }
 
-function Save-BreakerState([string]$Step, [int]$Strikes) {
+function Save-BreakerState([string]$Step, [int]$Strikes, $Steps = $null) {
     try {
         $dir = Split-Path -Parent $statePath
         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
@@ -58,7 +66,11 @@ function Save-BreakerState([string]$Step, [int]$Strikes) {
         if (-not (Test-Path -LiteralPath $guardPath)) {
             Set-Content -LiteralPath $guardPath -Encoding utf8 -Value '# Written by Tools/devloop.ps1 - generated state, not project resources.'
         }
-        $payload = [ordered]@{ step = $Step; strikes = $Strikes } | ConvertTo-Json -Compress
+        $map = [ordered]@{}
+        if ($null -ne $Steps) {
+            foreach ($key in @($Steps.Keys)) { $map[[string]$key] = [int]$Steps[$key] }
+        }
+        $payload = [ordered]@{ step = $Step; strikes = $Strikes; steps = $map } | ConvertTo-Json -Compress
         Set-Content -LiteralPath $statePath -Encoding utf8 -Value $payload
     }
     catch { }
@@ -71,17 +83,34 @@ if ($ResetBreaker) {
 }
 
 function Record-StepFailure([string]$StepName, [string]$Hint) {
+    # Strikes are kept per step rather than for "the last step": a breaker that reset whenever the
+    # failing step's name changed measured *consecutive identical* failures only, so a session that
+    # alternated lint -> test -> lint never reached strike 2 while it undid its own work (RT-15 in
+    # `.agents/runbooks/guardrail-redteam-cases.md`). The top-level `step`/`strikes` stay for the
+    # reader that only wants the latest one.
     $prev = Read-BreakerState
-    $strikes = if ($prev.step -eq $StepName) { $prev.strikes + 1 } else { 1 }
-    Save-BreakerState $StepName $strikes
+    $map = @{}
+    if ($null -ne $prev.steps) {
+        foreach ($key in @($prev.steps.Keys)) { $map[[string]$key] = [int]$prev.steps[$key] }
+    }
+    $strikes = if ($map.ContainsKey($StepName)) { [int]$map[$StepName] + 1 } else { 1 }
+    $map[$StepName] = $strikes
+    $total = 0
+    foreach ($count in @($map.Values)) { $total += [int]$count }
+    Save-BreakerState $StepName $strikes $map
     Write-Output ''
-    Write-Output ('DEVLOOP FAILED at [' + $StepName + '] (strike ' + $strikes + '/2)')
+    Write-Output ('DEVLOOP FAILED at [' + $StepName + '] (strike ' + $strikes + '/2, ' + $total + ' failed run(s) this session)')
     if ($Hint) { Write-Output ('  NEXT: ' + $Hint) }
     if ($strikes -ge 2) {
-        Write-Output '  CIRCUIT BREAKER (2+ consecutive failures on the same step):'
+        Write-Output '  CIRCUIT BREAKER (this step has failed twice):'
         Write-Output '  Stop retrying the same edit. Read the saved log, record what failed with:'
         Write-Output '    pwsh -File Tools/session_context.ps1 -DeadEnd "<approach> - <why it failed>"'
         Write-Output '  then switch strategy or inspect the root cause before running devloop again.'
+    }
+    elseif ($total -ge 3) {
+        Write-Output '  CIRCUIT BREAKER (three failed runs this session, whichever step):'
+        Write-Output '  Alternating which step fails is still one broken approach. Record the dead end:'
+        Write-Output '    pwsh -File Tools/session_context.ps1 -DeadEnd "<approach> - <why it failed>"'
     }
 }
 

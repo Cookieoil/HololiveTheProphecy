@@ -255,6 +255,36 @@ for hollow in ("", "-", "-   "):
 passed, detail, _ = verify_summary.probe_intent("## Session intent\n\n## Next step\n\n- edit Tools/x.py\n")
 check("an empty Session intent section fails", passed is False and "empty" in detail, detail)
 
+# RT-20: with a goal on record the probe stops being structural. A perfectly filled section that
+# states a *different* goal is the drift a heading alone cannot show, and the next turn resumes it.
+drifted = "## Session intent\n\n- rewrite the audio router\n"
+passed, detail, _ = verify_summary.probe_intent(drifted, "", "fix the HUD label")
+check("a filled intent that contradicts the recorded goal fails",
+      passed is False and "on record" in detail, detail)
+
+# The same leniency the preservation probe gives a compressed bullet: wording may change, the
+# choice may not - and the client's own `## Goal` label is the same section under another name.
+for reworded, reworded_shape in (
+    ("## Session intent\n\n- fix the HUD label, then re-run the sweep\n", ""),
+    ("## Goal\n\n- fix the HUD label - gates green\n", "compact"),
+):
+    passed, detail, _ = verify_summary.probe_intent(reworded, reworded_shape, "fix the HUD label")
+    check(f"`{reworded.splitlines()[0]}` carrying the recorded goal passes", passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_intent(drifted, "", "")
+check("no recorded goal leaves the probe structural, never a guess", passed is True, detail)
+
+# The reader the probe is fed from: `-Intent` writes one line, and an absent file is no goal rather
+# than an error - which is what keeps the comparative half off for a session that never set one.
+intent_root = repo("intent", {"reports/session_intent.txt": "\n\nship the suffix rename\n"})
+check("the recorded goal is read from its first non-empty line",
+      verify_summary.read_session_intent(intent_root) == "ship the suffix rename",
+      verify_summary.read_session_intent(intent_root))
+intent_absent = repo("no-intent", {"README.md": "no goal here\n"})
+check("...and a checkout with no recorded goal reads as none, not as an error",
+      verify_summary.read_session_intent(intent_absent) == "",
+      verify_summary.read_session_intent(intent_absent))
+
 # ------------------------------------------------------------------ the ledger reading
 ledger = repo("ledger", {
     "reports/last_gate_summary.txt": (

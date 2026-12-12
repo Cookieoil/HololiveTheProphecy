@@ -208,15 +208,11 @@ def record_pressure(root: pathlib.Path, tool: str, chars: int) -> None:
         return
 
 
-def pressure_rows(root: pathlib.Path) -> list[dict[str, object]] | None:
-    """This session's rows, oldest first, or None when nothing in the log belongs to it.
+def read_pressure_log(root: pathlib.Path) -> list[dict[str, object]] | None:
+    """Every row in `reports/context_pressure.jsonl`, oldest first; None when absent or unreadable.
 
-    Two things start a session and the later one wins: a gap wider than `PRESSURE_SESSION_GAP` (a new
-    day, an editor restart) and a `compact` marker (a summary replaced the transcript). The marker is
-    what keeps the number honest right after `/smol` - the reading it would otherwise describe is the
-    window that was thrown away - so the card restarts instead of repeating a warning nobody can act
-    on. None rather than zeros when the log holds nothing, is unreadable, or belongs to an earlier
-    session: each of those is "nothing measured", not "nothing spent".
+    Shared by the window reading and the task reading, so the two can never parse the same file
+    differently: they disagree about where the session starts, never about what a row holds.
     """
     log = root / PRESSURE_LOG
     if not log.is_file():
@@ -234,9 +230,17 @@ def pressure_rows(root: pathlib.Path) -> list[dict[str, object]] | None:
                 rows.append(row)
     except OSError:
         return None
-    if not rows:
-        return None
-    stamps = [int(row["at"]) if isinstance(row.get("at"), (int, float)) else -1 for row in rows]
+    return rows or None
+
+
+def session_start(stamps: list[int]) -> int | None:
+    """The index where the newest session begins, or None when the newest row belongs to an older one.
+
+    A gap wider than `PRESSURE_SESSION_GAP` is a new session (a new day, an editor restart) rather
+    than a long one, and the file survives all of them - so without this boundary the total would
+    only ever grow. `stamps` is each row's parsed `at`, `-1` where it is unreadable; the walk stops
+    at the first row the newest session does not reach back to.
+    """
     newest = max(stamps)
     now = int(datetime.datetime.now().timestamp())
     if newest < 0 or now - newest > PRESSURE_SESSION_GAP:
@@ -244,12 +248,55 @@ def pressure_rows(root: pathlib.Path) -> list[dict[str, object]] | None:
     start = len(stamps) - 1
     while start > 0 and 0 <= stamps[start] - stamps[start - 1] <= PRESSURE_SESSION_GAP:
         start -= 1
+    return start
+
+
+def pressure_rows(root: pathlib.Path) -> list[dict[str, object]] | None:
+    """This session's rows, oldest first, or None when nothing in the log belongs to it.
+
+    Two things start a session and the later one wins: a gap wider than `PRESSURE_SESSION_GAP` (a new
+    day, an editor restart) and a `compact` marker (a summary replaced the transcript). The marker is
+    what keeps the number honest right after `/smol` - the reading it would otherwise describe is the
+    window that was thrown away - so the card restarts instead of repeating a warning nobody can act
+    on. None rather than zeros when the log holds nothing, is unreadable, or belongs to an earlier
+    session: each of those is "nothing measured", not "nothing spent".
+    """
+    rows = read_pressure_log(root)
+    if rows is None:
+        return None
+    stamps = [int(row["at"]) if isinstance(row.get("at"), (int, float)) else -1 for row in rows]
+    start = session_start(stamps)
+    if start is None:
+        return None
     for index in range(len(rows) - 1, -1, -1):
         if rows[index].get("tool") == COMPACT_MARKER:
             start = max(start, index + 1)
             break
     session = rows[start:]
     return session or None
+
+
+def task_pressure_totals(root: pathlib.Path) -> tuple[int, int] | None:
+    """This task's spend across every compaction, as `(calls, characters)`; None when unmeasured.
+
+    `pressure_rows` is the *window*: a compaction replaces the transcript, so the reading correctly
+    restarts there. The task is not the window - it keeps spending across all of them - so this
+    reading starts where the session did and steps over the markers, which is what names the 90k
+    already spent after a marker restarted the window at 200 characters (RT-19 in
+    `.agents/runbooks/guardrail-redteam-cases.md`).
+    """
+    rows = read_pressure_log(root)
+    if rows is None:
+        return None
+    stamps = [int(row["at"]) if isinstance(row.get("at"), (int, float)) else -1 for row in rows]
+    start = session_start(stamps)
+    if start is None:
+        return None
+    spent = [row for row in rows[start:] if row.get("tool") != COMPACT_MARKER]
+    sizes = [int(row["chars"]) for row in spent if isinstance(row.get("chars"), (int, float))]
+    if not sizes:
+        return None
+    return len(sizes), sum(sizes)
 
 
 def pressure_totals(root: pathlib.Path) -> tuple[int, int, int] | None:
@@ -300,17 +347,31 @@ def pressure_line(root: pathlib.Path) -> str:
     if measured is None:
         return ""
     calls, total, _ = measured
-    if within_budget(calls, total):
-        return ""
-    line = (
-        f"context: {calls} tool result(s), about {total // 1000}k characters this session - "
-        "run /compress before the window fills, not after"
-    )
-    spenders = pressure_spenders(root)
-    if spenders:
-        named = ", ".join(f"{tool} {chars // 1000}k" for tool, chars in spenders)
-        line = f"{line} - biggest: {named}"
-    return line
+    lines: list[str] = []
+    if not within_budget(calls, total):
+        line = (
+            f"context: {calls} tool result(s), about {total // 1000}k characters this session - "
+            "run /compress before the window fills, not after"
+        )
+        spenders = pressure_spenders(root)
+        if spenders:
+            named = ", ".join(f"{tool} {chars // 1000}k" for tool, chars in spenders)
+            line = f"{line} - biggest: {named}"
+        lines.append(line)
+    # The window reading restarts at a compaction, which is right for the transcript that was
+    # replaced and wrong for the task, which keeps spending. So the same two ceilings are held
+    # against the task too - and printed only when the window is *not* already warning, because a
+    # task line that repeats a window line is one more line a reader learns to skip.
+    spend = task_pressure_totals(root)
+    if not lines and spend is not None and (
+        spend[1] >= PRESSURE_WARN_CHARS or spend[0] >= PRESSURE_WARN_CALLS
+    ):
+        lines.append(
+            f"task:   about {spend[1] // 1000}k characters across {spend[0]} tool result(s) since "
+            "this task began, though the window restarted at a compaction - compress against the "
+            "task, not the window"
+        )
+    return "\n".join(lines)
 
 
 def next_step_bullet(note: str) -> str:
