@@ -71,10 +71,20 @@ class TurnUI extends GameUI:
 		var action: Dictionary = queued.pop_front()
 		return action
 
-	func play_unit_skill(unit: Unit, _skill_index: int, _rank: int = 0, _lead: float = 1.0) -> void:
+	func play_unit_skill(
+		unit: Unit,
+		_skill_index: int,
+		_rank: int = 0,
+		_lead: float = 1.0,
+		_skill: SkillData = null,
+		_targets: Array[Unit] = [],
+		_is_merged: bool = false
+	) -> void:
 		_record("skill", unit)
 
-	func play_unit_ultimate(unit: Unit) -> void:
+	func play_unit_ultimate(
+		unit: Unit, _targets: Array[Unit] = [], _skill: SkillData = null
+	) -> void:
 		_record("ultimate", unit)
 
 	func ask_pick_targets(_units: Array[Unit], _count: int) -> Array[Unit]:

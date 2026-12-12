@@ -19,11 +19,21 @@ class RecordingUI extends GameUI:
 	func show_enemy_intents(_intents: Array[EnemyIntent]) -> void:
 		pass
 
-	func play_unit_skill(_unit: Unit, _skill_index: int, _rank: int = 0, lead: float = 1.0) -> void:
+	func play_unit_skill(
+		_unit: Unit,
+		_skill_index: int,
+		_rank: int = 0,
+		lead: float = 1.0,
+		_skill: SkillData = null,
+		_targets: Array[Unit] = [],
+		_is_merged: bool = false
+	) -> void:
 		skill_leads.append(lead)
 		play_order.append("skill")
 
-	func play_unit_ultimate(_unit: Unit) -> void:
+	func play_unit_ultimate(
+		_unit: Unit, _targets: Array[Unit] = [], _skill: SkillData = null
+	) -> void:
 		ultimate_plays += 1
 		play_order.append("ultimate")
 

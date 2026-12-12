@@ -51,10 +51,20 @@ class ScriptedUI extends GameUI:
 	func show_hand_and_resources(_state: GameState) -> void:
 		pass
 
-	func play_unit_skill(_unit: Unit, _skill_index: int, _rank: int = 0, _lead: float = 1.0) -> void:
+	func play_unit_skill(
+		_unit: Unit,
+		_skill_index: int,
+		_rank: int = 0,
+		_lead: float = 1.0,
+		_skill: SkillData = null,
+		_targets: Array[Unit] = [],
+		_is_merged: bool = false
+	) -> void:
 		pass
 
-	func play_unit_ultimate(_unit: Unit) -> void:
+	func play_unit_ultimate(
+		_unit: Unit, _targets: Array[Unit] = [], _skill: SkillData = null
+	) -> void:
 		pass
 
 	func show_battle_result(_victory: bool) -> void:

@@ -23,6 +23,11 @@ enum MergedMode {
 ## Leave at 0 for ally skills (uses card merge state instead).
 @export var condition_threshold: int = 0
 
+## A camera move from Core/Stage/CameraChoreography.gd, for a skill that deserves its own
+## shot. Empty - the shipped default - lets the choreography infer one from the skill's own
+## effects, which is what nearly every skill wants.
+@export var camera_preset: String = ""
+
 var base_categories: PackedStringArray = []
 var merged_categories: PackedStringArray = []
 

@@ -56,6 +56,7 @@ const SKILL_DEFAULTS: Dictionary = {
 	"merged_description": "",
 	"merged_mode": "and_merged_first",
 	"condition_threshold": 0,
+	"camera_preset": "",
 }
 
 const EFFECT_DEFAULTS: Dictionary = {

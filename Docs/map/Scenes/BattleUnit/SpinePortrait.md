@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/SpinePortrait.gd` — `class_name SpinePortrait` extends `Control`
 
-`658` lines · [back to the map](../../../CODEBASE_MAP.md)
+`672` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > A unit's Spine portrait, plus the queue that plays its actions in beat order. Timing has two owners. `Engine.time_scale` belongs to the harness (a headless test…
 
@@ -80,13 +80,15 @@ Public API:
 - L220-221 `play_skill(skill_index: int, rank: int = 0) -> void`
 - L229-239 `play_skill_and_wait(skill_index: int, rank: int = 0, lead: float = 1.0) -> void` — Plays a skill action and waits for the caller's turn to continue. waits for the whole animation plus its blend back to idle, which is what the player's own turn…
 - L245-248 `static lead_wait_seconds(duration: float, lead_fraction: float) -> float` — Seconds the caller waits before the next actor may start, for an action lasting `duration` with an overlap request of `lead_fraction`. -1.0 means "wait for the…
-- L256-262 `play_ultimate_and_wait() -> void`
-- L353-363 `has_animation(anim_name: StringName) -> bool` — Check if the current skeleton actually has the animation
-- L367-376 `play_animation(anim_name: StringName, loop: bool = false) -> void` — Plays a one-shot by default, then automatically returns to idle. Pass loop = true for persistent states such as sleep, freeze, or giddy.
-- L429-447 `set_dead(value: bool) -> void`
-- L632-637 `is_skill_animation(anim_name: StringName) -> bool` — True for animations where the character leaves its idle spot.
-- L639-642 `get_intro_duration() -> float` — How long the spawn animation lasts. UnitUI fades its HUD in after this.
-- L645-646 `get_canvas_group() -> CanvasGroup`
+- L256-261 `play_ultimate_and_wait() -> void`
+- L266-267 `skill_animation_duration(skill_index: int, rank: int = 0) -> float` — Seconds the animation a skill cast would play lasts. The stage measures its camera move against this, so the shot is a share of the action instead of a length o…
+- L271-276 `ultimate_animation_duration() -> float` — Seconds the Ultimate animation lasts, or 0 when this skeleton has none.
+- L367-377 `has_animation(anim_name: StringName) -> bool` — Check if the current skeleton actually has the animation
+- L381-390 `play_animation(anim_name: StringName, loop: bool = false) -> void` — Plays a one-shot by default, then automatically returns to idle. Pass loop = true for persistent states such as sleep, freeze, or giddy.
+- L443-461 `set_dead(value: bool) -> void`
+- L646-651 `is_skill_animation(anim_name: StringName) -> bool` — True for animations where the character leaves its idle spot.
+- L653-656 `get_intro_duration() -> float` — How long the spawn animation lasts. UnitUI fades its HUD in after this.
+- L659-660 `get_canvas_group() -> CanvasGroup`
 
 Private:
 - L99-103 `_ready`
@@ -95,25 +97,25 @@ Private:
 - L205-207 `_schedule_delayed_hit`
 - L208-219 `_get_skill_anim`
 - L250-254 `_get_ultimate_anim`
-- L263-268 `_schedule_action_pump`
-- L271-303 `_pump_action_queue`
-- L306-328 `_on_spine_animation_completed`
-- L331-351 `_clear_action_queue`
-- L379-413 `_play_base_animation`
-- L415-426 `_play_death_animation`
-- L449-450 `_schedule_delayed_death`
-- L453-471 `_tick_pending_delays`
-- L474-483 `_sync_animation_speed`
-- L486-532 `_create_spine_sprite`
-- L535-550 `_create_material`
-- L553-565 `_fit_sprite`
-- L568-582 `_show_fallback`
-- L583-603 `_get_animation_duration`
-- L606-619 `_finish_active_action`
-- L624-629 `_emit_action_lead`
-- L649-656 `_ensure_canvas_group`
+- L277-282 `_schedule_action_pump`
+- L285-317 `_pump_action_queue`
+- L320-342 `_on_spine_animation_completed`
+- L345-365 `_clear_action_queue`
+- L393-427 `_play_base_animation`
+- L429-440 `_play_death_animation`
+- L463-464 `_schedule_delayed_death`
+- L467-485 `_tick_pending_delays`
+- L488-497 `_sync_animation_speed`
+- L500-546 `_create_spine_sprite`
+- L549-564 `_create_material`
+- L567-579 `_fit_sprite`
+- L582-596 `_show_fallback`
+- L597-617 `_get_animation_duration`
+- L620-633 `_finish_active_action`
+- L638-643 `_emit_action_lead`
+- L663-670 `_ensure_canvas_group`
 
 Uses: BattleSpeedProfile
-Used by: GDTest/EnemyTurnOverlapTest.gd, Scenes/BattleUnit/UnitUI.gd
+Used by: GDTest/EnemyTurnOverlapTest.gd, Scenes/BattleScene/StageBinding.gd, Scenes/BattleUnit/UnitUI.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleUnit/SpinePortrait.gdshader
 

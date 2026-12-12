@@ -20,6 +20,9 @@ const IMPACT_MIN: float = 0.2
 ## The canvas layer holding the unit rows, resolved from the scene root by `setup`.
 const OVERLAY_PATH: String = "EntityOverlay"
 const STAGE_NAME: String = "BattleStage"
+## Seconds the camera is given to come home before the board is handed back to the player.
+## Short enough that nobody waits for it, long enough that the picture never teleports.
+const RELEASE_SECONDS: float = 0.18
 #endregion
 
 #region Public Variables
@@ -77,13 +80,101 @@ func focus_ultimate(unit_ui: Control) -> void:
 	_lean_for(unit_ui)
 
 
-## Lands the camera, so a board that is about to be aimable is drawn where it was authored.
+## Plays the camera move a skill earns: the shot the choreography names for it, framed on the
+## caster and on what the skill landed on, and sized to the animation the caster will play.
+## @param caster - the unit acting
+## @param units - what the skill landed on, in the order it resolved them
+## @param skill - the skill being cast, null when the caller has only a unit
+## @param is_merged - which of the skill's effects are in play
+## @param skill_index - 1 for the odd skill, 2 for the even one
+## @param rank - 0 plain, 1 merged, 2 double merged
+func play_skill_cue(
+	caster: Control, units: Array[Unit], skill: SkillData, is_merged: bool,
+	skill_index: int, rank: int
+) -> void:
+	if stage == null:
+		return
+	var portrait: SpinePortrait = _portrait(caster)
+	var seconds: float = 0.0 if portrait == null \
+		else portrait.skill_animation_duration(skill_index, rank)
+	stage.play_skill_cue(
+		caster, _controls(units),
+		CameraChoreography.resolve_preset(skill, false, is_merged), seconds
+	)
+	_lean_for(caster)
+
+
+## The deeper, dimmed shot an Ultimate earns, sized to the animation it plays.
+## @param caster - the caster on screen
+## @param units - what the Ultimate landed on
+## @param skill - the Ultimate being cast
+func play_skill_ultimate(caster: Control, units: Array[Unit], skill: SkillData) -> void:
+	if stage == null:
+		return
+	var portrait: SpinePortrait = _portrait(caster)
+	var seconds: float = 0.0 if portrait == null else portrait.ultimate_animation_duration()
+	stage.play_skill_cue(
+		caster, _controls(units),
+		CameraChoreography.resolve_preset(skill, true, false), seconds
+	)
+	_lean_for(caster)
+
+
+## Eases the picture home instead of teleporting it. The board is handed to the player only
+## after this, so the first frame they may aim at is also the frame nothing is sliding.
+## @param duration - seconds the ease home may take
+func release_to_neutral(duration: float = RELEASE_SECONDS) -> void:
+	if stage != null:
+		stage.release_to_neutral(duration)
+
+
+## Eases the picture home and returns when it is drawn exactly where it was authored, which is
+## the frame a player may aim at it. Returns at once when nothing was moving.
+## @param duration - seconds the ease home may take
+func release_and_wait(duration: float = RELEASE_SECONDS) -> void:
+	if stage == null:
+		return
+	release_to_neutral(duration)
+	if stage.shot_time_left() <= 0.0:
+		return
+	await stage.shot_finished
+
+
+## Whether the picture is still moving.
+func is_cutting() -> bool:
+	return stage != null and stage.is_cutting()
+
+
+## Lands the camera on this frame. A teleport: for a reset or a cutscene, never for a board
+## that is about to be aimable - that asks `release_to_neutral()`.
 func settle_now() -> void:
 	if stage != null:
 		stage.settle_now()
 #endregion
 
 #region Private Methods
+# The card on screen behind each unit, skipping any the board no longer draws: what the camera
+# frames has to be a rect, not a model.
+func _controls(units: Array[Unit]) -> Array[Control]:
+	var controls: Array[Control] = []
+	if stage == null:
+		return controls
+	for unit: Unit in units:
+		var control: Control = stage.unit_control(unit)
+		if control != null:
+			controls.append(control)
+	return controls
+
+
+# The Spine portrait behind a unit card, which is the only thing that knows how long an action
+# lasts - so the shot can be stretched over the animation instead of over a guess.
+func _portrait(control: Control) -> SpinePortrait:
+	var ui: UnitUI = control as UnitUI
+	if ui == null:
+		return null
+	return ui.sprite as SpinePortrait
+
+
 # The lean follows whose unit is acting. An enemy phase holds the planes toward the enemy
 # row; the player's own action releases them, and `settle_now()` does the same whenever the
 # board becomes aimable. Read from the UnitUI the scene already hands over, so the scene

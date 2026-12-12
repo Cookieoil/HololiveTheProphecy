@@ -290,6 +290,7 @@ static func _build_skills(skills_json: Dictionary) -> Dictionary:
 			"skills.json '%s' merged_mode" % skill_id
 		)
 		skill.condition_threshold = _get_int(entry, "condition_threshold", 0)
+		skill.camera_preset = _get_string(entry, "camera_preset", "")
 		skill.base_categories = _get_string_array(entry, "base_categories")
 		skill.merged_categories = _get_string_array(entry, "merged_categories")
 		_add_effects(skill, entry, skill_id)

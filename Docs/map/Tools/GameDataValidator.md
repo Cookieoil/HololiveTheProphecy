@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/GameDataValidator.gd` — `class_name GameDataValidator` extends `RefCounted`
 
-`885` lines · [back to the map](../../CODEBASE_MAP.md)
+`900` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pure schema and semantic rules for the game data in res://Data/json/. Split out of Tools/validate_gameData.gd, which had grown the rules, the file I/O, the CLI…
 
@@ -78,31 +78,32 @@ Private:
 - L329-339 `_array_field`
 - L342-345 `_require_effect_keys`
 - L349-365 `_validate_skills`
-- L368-411 `_validate_skill`
-- L414-430 `_validate_categories`
-- L433-478 `_validate_effects`
-- L481-506 `_validate_effect`
-- L509-519 `_check_effect_enums`
-- L522-533 `_check_effect_id`
-- L537-562 `_check_effect_numbers`
-- L565-576 `_check_effect_targeting`
-- L579-587 `_check_effect_status`
-- L590-599 `_check_effect_value_warnings`
-- L602-610 `_record_effect_flow`
-- L615-636 `_validate_units`
-- L639-656 `_validate_unit_entry`
-- L661-681 `_validate_unit_skills`
-- L684-687 `_validate_unit_collisions`
-- L690-701 `_validate_skill_usage`
-- L704-732 `_validate_waves`
-- L735-759 `_validate_wave_enemy`
-- L762-785 `_validate_config`
-- L788-820 `_validate_decklist`
-- L823-842 `_validate_dice_progression`
-- L845-873 `_validate_config_allies`
-- L878-883 `_validate_items`
+- L368-415 `_validate_skill`
+- L418-426 `_validate_camera_preset`
+- L429-445 `_validate_categories`
+- L448-493 `_validate_effects`
+- L496-521 `_validate_effect`
+- L524-534 `_check_effect_enums`
+- L537-548 `_check_effect_id`
+- L552-577 `_check_effect_numbers`
+- L580-591 `_check_effect_targeting`
+- L594-602 `_check_effect_status`
+- L605-614 `_check_effect_value_warnings`
+- L617-625 `_record_effect_flow`
+- L630-651 `_validate_units`
+- L654-671 `_validate_unit_entry`
+- L676-696 `_validate_unit_skills`
+- L699-702 `_validate_unit_collisions`
+- L705-716 `_validate_skill_usage`
+- L719-747 `_validate_waves`
+- L750-774 `_validate_wave_enemy`
+- L777-800 `_validate_config`
+- L803-835 `_validate_decklist`
+- L838-857 `_validate_dice_progression`
+- L860-888 `_validate_config_allies`
+- L893-898 `_validate_items`
 
-Uses: DataBuilder, DataLoader, GameState, ItemRules, Unit
+Uses: CameraChoreography, DataBuilder, DataLoader, GameState, ItemRules, Unit
 Used by: GDTest/GameDataValidatorTest.gd, Tools/ItemRules.gd, Tools/validate_gameData.gd
 Loads: —
 

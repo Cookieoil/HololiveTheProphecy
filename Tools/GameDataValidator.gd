@@ -381,6 +381,10 @@ func _validate_skill(skill_id: String, entry: Dictionary, effect_id_owners: Dict
 		fail("%s: 'condition_threshold' must be >= 0 (found %d)" % [context, threshold])
 	_skill_meta[skill_id] = {"threshold": threshold}
 
+	# A camera move is named, never described: an unknown name would make the stage fall back
+	# silently, which is exactly the kind of typo a player sees and nobody can locate.
+	_validate_camera_preset(entry, context)
+
 	_validate_categories(_array_field(entry, "base_categories", context, false), "%s base_categories" % context)
 	var merged_categories: Array = _array_field(entry, "merged_categories", context, false)
 	_validate_categories(merged_categories, "%s merged_categories" % context)
@@ -409,6 +413,17 @@ func _validate_skill(skill_id: String, entry: Dictionary, effect_id_owners: Dict
 			warn("%s: merged effects exist but 'merged_description' is empty" % context)
 		if base_count == 0 and merged_mode != "or":
 			warn("%s: merged effects exist but there are no base effects" % context)
+
+
+func _validate_camera_preset(entry: Dictionary, context: String) -> void:
+	var preset: String = _string_field(entry, "camera_preset", context, false)
+	if preset.is_empty():
+		return
+	if CameraChoreography.is_known(StringName(preset)):
+		return
+	fail("%s: unknown camera_preset '%s' (Core/Stage/CameraChoreography.gd knows: %s)" % [
+		context, preset, ", ".join(CameraChoreography.KNOWN_PRESETS)
+	])
 
 
 func _validate_categories(categories: Array, context: String) -> void:

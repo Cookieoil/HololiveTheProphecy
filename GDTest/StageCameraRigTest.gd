@@ -19,6 +19,11 @@ const FRAME: float = 1.0 / 60.0
 ## asserting the resting state rather than a coincidence of timing.
 const SETTLED: float = 10.0
 const EPSILON: float = 0.0001
+## The largest magnification change one frame may carry. Zoom is the channel a teleport shows
+## up in whatever the picture is doing: a snap home ends the shot's own curve, which is a jump
+## to 1.0, and the fastest honest move still arrives over a whole beat. Pixels are no good as
+## the measure - a legitimate pan across the board covers hundreds per frame.
+const MAX_ZOOM_STEP: float = 0.06
 #endregion
 
 #region Helpers
@@ -63,6 +68,27 @@ func _is_identity(transform: Transform2D) -> bool:
 	return transform.origin.length() <= EPSILON \
 		and absf(transform.get_scale().x - 1.0) <= EPSILON \
 		and absf(transform.get_scale().y - 1.0) <= EPSILON
+
+
+# The biggest magnification change any single frame of the next `seconds` carries. A curve that
+# reaches the right zoom by jumping to it fails here, however correct its endpoints are.
+func _max_zoom_step(rig: BattleCameraRig, seconds: float) -> float:
+	var previous: float = rig.zoom()
+	var worst: float = 0.0
+	var frames: int = maxi(1, roundi(seconds / FRAME))
+	for _index: int in frames:
+		rig.advance(FRAME)
+		var current: float = rig.zoom()
+		worst = maxf(worst, absf(current - previous))
+		previous = current
+	return worst
+
+
+func _run_at(rig: BattleCameraRig, fps: float, seconds: float) -> void:
+	var frames: int = maxi(1, roundi(seconds * fps))
+	var step: float = 1.0 / maxf(fps, 1.0)
+	for _index: int in frames:
+		rig.advance(step)
 #endregion
 
 
@@ -343,4 +369,104 @@ func test_a_theme_separates_the_planes_by_where_they_draw() -> void:
 	assert_float(theme.back_layers()[0].depth).is_equal_approx(0.14, EPSILON)
 	assert_float(theme.back_layers()[1].depth).is_equal_approx(0.42, EPSILON)
 	assert_float(theme.front_layers()[0].depth).is_equal_approx(1.2, EPSILON)
+#endregion
+
+
+#region Continuity
+## The property the old rig could not promise and the suite never asked for: a cut is a camera
+## move, not a teleport. Endpoint assertions passed either way - a curve that jumped to the
+## right zoom and then held it looked perfect to every test the rig had.
+func test_a_cut_never_jumps_from_one_frame_to_the_next() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	rig.cut_to(Vector2(1080.0, 250.0), 1.24, 0.2, 0.2, 0.3)
+	assert_float(_max_zoom_step(rig, 1.2)).is_less(MAX_ZOOM_STEP)
+
+
+## Retargeting is where the picture used to teleport: starting a cut reset its own amount to
+## zero, so a second cut began by snapping home and then rising again. Reading the pose back
+## instead means the new move leaves from exactly where the old one already was.
+func test_retargeting_a_cut_mid_flight_keeps_the_picture_where_it_is() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	rig.cut_to(Vector2(1080.0, 250.0), 1.08, 0.2, 0.3, 0.2)
+	_run(rig, 0.35)
+	assert_bool(rig.is_cutting()).is_true()
+	var before: Transform2D = rig.unit_transform()
+	var zoom_before: float = rig.zoom()
+
+	rig.cut_to(Vector2(300.0, 420.0), 1.24, 0.18, 0.14, 0.28)
+	# The call itself may not move the picture: that frame is the bug this pins shut.
+	assert_float((rig.unit_transform().origin - before.origin).length()).is_less(EPSILON)
+	assert_float(rig.zoom()).is_equal_approx(zoom_before, EPSILON)
+	assert_float(rig.cut_focus().x).is_equal_approx(300.0, EPSILON)
+	assert_float(_max_zoom_step(rig, 0.8)).is_less(MAX_ZOOM_STEP)
+
+
+## An enemy phase chains its cuts with an overlap, so the second and third cuts start while the
+## one before is still easing home. None may be dropped - that is a cut the player never sees -
+## and none may be replayed from neutral, which is a snap in the middle of the board.
+func test_a_chained_turn_glides_from_foe_to_foe_without_a_snap() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	rig.cut_to(Vector2(300.0, 360.0), 1.08, 0.18, 0.14, 0.28)
+	_run(rig, 0.2)
+	rig.cut_to(Vector2(1000.0, 360.0), 1.08, 0.18, 0.14, 0.28)
+	assert_float(rig.cut_focus().x).is_equal_approx(1000.0, EPSILON)
+	assert_float(_max_zoom_step(rig, 0.2)).is_less(MAX_ZOOM_STEP)
+
+	rig.cut_to(Vector2(340.0, 400.0), 1.08, 0.18, 0.14, 0.28)
+	assert_float(rig.cut_focus().x).is_equal_approx(340.0, EPSILON)
+	assert_float(_max_zoom_step(rig, 0.4)).is_less(MAX_ZOOM_STEP)
+	_run(rig, 1.2)
+	assert_bool(rig.is_cutting()).is_false()
+
+
+## The release is the move a player is most likely to catch, because it is the one that happens
+## the moment their turn starts. It has to be an ease, and it has to land: the board is aimable
+## on the frame it is over, so a picture still drifting would slide a hit box under the pointer.
+func test_release_to_neutral_eases_home_and_lands_exactly() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	rig.cut_to(Vector2(1080.0, 250.0), 1.24, 0.2, 0.3, 0.2)
+	_run(rig, 0.35)
+	assert_bool(_is_identity(rig.unit_transform())).is_false()
+
+	rig.release_to_neutral(0.2)
+	# The call itself must not land it: landing it here is exactly the snap this exists to stop.
+	assert_bool(_is_identity(rig.unit_transform())).is_false()
+	assert_float(_max_zoom_step(rig, 0.3)).is_less(MAX_ZOOM_STEP)
+	assert_bool(rig.is_cutting()).is_false()
+	assert_bool(_is_identity(rig.unit_transform())).is_true()
+
+
+## A hit landed a moment before the player's turn would otherwise leave the board shaking under
+## the pointer. The release drains the shake on its own clock, so the picture and the shake
+## arrive at rest together instead of one outliving the other.
+func test_the_shake_is_gone_by_the_frame_the_release_lands() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	rig.cut_to(Vector2(1080.0, 250.0), 1.24, 0.2, 0.3, 0.2)
+	rig.impact(1.0)
+	_run(rig, 0.3)
+	assert_float(rig.camera_offset().length()).is_greater(0.5)
+	rig.release_to_neutral(0.18)
+	_run(rig, 0.3)
+	assert_bool(rig.is_cutting()).is_false()
+	assert_bool(_is_identity(rig.unit_transform())).is_true()
+
+
+## The lean is the one move that runs for whole seconds, so it is the one a frame rate would
+## visibly change. Closing the distance exponentially means a 30 Hz and a 120 Hz machine are
+## showing the same picture halfway through it.
+func test_the_lean_settles_at_the_same_rate_however_the_clock_is_split() -> void:
+	var coarse: BattleCameraRig = _make_rig()
+	var fine: BattleCameraRig = _make_rig()
+	for rig: BattleCameraRig in [coarse, fine]:
+		rig.sway_pixels = 0.0
+		rig.lean_toward_enemies(true)
+	_run_at(coarse, 30.0, 0.5)
+	_run_at(fine, 120.0, 0.5)
+	assert_float(coarse.camera_offset().y).is_equal_approx(fine.camera_offset().y, 0.1)
+	assert_float(coarse.camera_offset().y).is_greater(BattleCameraRig.TURN_LEAN.y * 0.5)
 #endregion

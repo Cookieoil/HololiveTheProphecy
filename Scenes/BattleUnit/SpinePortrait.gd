@@ -259,6 +259,20 @@ func play_ultimate_and_wait() -> void:
 		return
 	while (await action_finished) != anim:
 		pass
+
+
+## Seconds the animation a skill cast would play lasts. The stage measures its camera move
+## against this, so the shot is a share of the action instead of a length of its own.
+func skill_animation_duration(skill_index: int, rank: int = 0) -> float:
+	return _get_animation_duration(_get_skill_anim(skill_index, rank))
+
+
+## Seconds the Ultimate animation lasts, or 0 when this skeleton has none.
+func ultimate_animation_duration() -> float:
+	var anim: StringName = _get_ultimate_anim()
+	if anim.is_empty():
+		return 0.0
+	return _get_animation_duration(anim)
 		
 func _schedule_action_pump() -> void:
 	if _action_pump_scheduled:

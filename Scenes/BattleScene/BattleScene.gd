@@ -221,7 +221,7 @@ func show_battle_result(victory: bool) -> void:
 	end_turn_button.disabled = true
 	convert_button.disabled = true
 	battle_overlay.set_player_turn_interactive(false)
-	stage_binding.settle_now()
+	stage_binding.release_to_neutral()
 	if debug_menu != null and debug_menu.is_open():
 		debug_menu.close_menu()
 		_sync_debug_toggle()
@@ -232,22 +232,23 @@ func show_battle_result(victory: bool) -> void:
 	await battle_overlay.retreat_for_result()
 	await result_overlay.play_cutscene(victory)
 
-## `lead` is the fraction of the skill animation to wait for: 1.0 for the
-## player's own actions, lower for chained enemy turns that overlap their
-## animations (see GameManager.ENEMY_SKILL_OVERLAP_LEAD).
-func play_unit_skill(unit: Unit, skill_index: int, rank: int = 0, lead: float = 1.0) -> void:
+## `lead` is the fraction of the skill animation to wait for: 1.0 for the player's own
+## actions, lower for chained enemy turns; `skill` and `targets` pick the camera move.
+func play_unit_skill(unit: Unit, skill_index: int, rank: int = 0, lead: float = 1.0, skill: SkillData = null, targets: Array[Unit] = [], is_merged: bool = false) -> void:
 	var unit_ui := _get_unit_ui(unit)
 	if unit_ui == null:
 		push_warning("BattleScene.play_unit_skill(): no UnitUI found for %s" % unit)
 		return
-	stage_binding.focus_unit(unit_ui)
+	stage_binding.play_skill_cue(unit_ui, targets, skill, is_merged, skill_index, rank)
 	await unit_ui.play_skill_animation(skill_index, rank, lead)
 
-func play_unit_ultimate(unit: Unit) -> void:
+
+func play_unit_ultimate(unit: Unit, targets: Array[Unit] = [], skill: SkillData = null) -> void:
 	var uui := _get_unit_ui(unit)  # existing Unit -> UnitUI lookup
-	if uui != null:
-		stage_binding.focus_ultimate(uui)
-		await uui.play_ultimate_animation()
+	if uui == null:
+		return
+	stage_binding.play_skill_ultimate(uui, targets, skill)
+	await uui.play_ultimate_animation()
 
 func show_message(msg: String) -> void:
 	# The message log is authored in BBCode (ColorUtils.colorize and the help text),
@@ -342,9 +343,9 @@ func _apply_intent_to(u_ui: UnitUI) -> void:
 
 
 func get_player_action(state: GameState) -> Dictionary:
+	await stage_binding.release_and_wait()
 	end_turn_button.disabled = false
 	convert_button.disabled = false
-	stage_binding.settle_now()
 
 	battle_overlay.set_player_turn_interactive(true)
 	# Debug tools unlock here and nowhere else: this is the one moment the turn
@@ -379,7 +380,7 @@ func ask_pick_targets(units: Array[Unit], count: int) -> Array[Unit]:
 	if units.size() <= count:
 		return units.duplicate()
 
-	stage_binding.settle_now()
+	await stage_binding.release_and_wait()
 	show_message("Click %d target(s) to attack!" % count)
 	_highlight_target_candidates(units, true)
 

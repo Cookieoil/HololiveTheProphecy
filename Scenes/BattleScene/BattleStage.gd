@@ -17,6 +17,12 @@ extends Node
 ## `battle_parallax_stage`; off for a run leaves the flat backdrop the scene shipped with and
 ## rollback is one JSON edit.
 
+#region Signals
+## Emitted on the frame the picture comes to rest after a shot, so a caller can hand the
+## board back knowing nothing is sliding under the pointer.
+signal shot_finished
+#endregion
+
 #region Constants
 ## Staged feature flag that bounds the stage (Core/FeatureFlags.gd).
 const FLAG_NAME: String = "battle_parallax_stage"
@@ -31,17 +37,15 @@ const TOWN_TEXTURE: Texture2D = preload("res://Scenes/BattleScene/Assets/Stages/
 const HOUSES_TEXTURE: Texture2D = preload("res://Scenes/BattleScene/Assets/Stages/SampleGothic/near-houses.png")
 const LAMP_TEXTURE: Texture2D = preload("res://Scenes/BattleScene/Assets/Stages/SampleGothic/foreground-lamp.png")
 const BARREL_TEXTURE: Texture2D = preload("res://Scenes/BattleScene/Assets/Stages/SampleGothic/foreground-barrel.png")
-## A player's own action: a short lean toward the unit that acted, held just long enough
-## to read as a camera move and not as a glitch.
-const SKILL_CUT_ZOOM: float = 1.08
-const SKILL_CUT_RISE: float = 0.18
-const SKILL_CUT_HOLD: float = 0.14
-const SKILL_CUT_FALL: float = 0.28
-## An Ultimate: the signature beat. Deeper, slower to arrive, and dimmed at the corners.
-const ULTIMATE_CUT_ZOOM: float = 1.24
-const ULTIMATE_CUT_RISE: float = 0.24
-const ULTIMATE_CUT_HOLD: float = 0.40
-const ULTIMATE_CUT_FALL: float = 0.44
+## The row names inside the unit overlay, so a cue can frame a whole side without the scene
+## having to hand a container down.
+const ENEMY_ROW_NAME: String = "EnemiesRow"
+const ALLY_ROW_NAME: String = "AlliesRow"
+## Seconds a cue is stretched over when the caster has no Spine portrait to measure, so a shot
+## still has a length. Both match the cuts the stage shipped with, so the fallback path keeps
+## the pacing the game was tuned at rather than inventing one.
+const FALLBACK_ANIM_SECONDS: float = 0.6
+const ULTIMATE_FALLBACK_ANIM_SECONDS: float = 1.08
 ## The mist's own speed, in shader-seconds per real second. Frozen for reduced motion.
 const MIST_SCROLL: float = 1.0
 #endregion
@@ -68,6 +72,7 @@ var _drift: float = 0.0
 var _built: bool = false
 var _active: bool = false
 var _root_viewport: Viewport
+var _was_cutting: bool = false
 #endregion
 #region Lifecycle Methods
 ## Builds the stage under `root` and hands it the unit row's canvas. Called once, from
@@ -109,6 +114,11 @@ func _process(delta: float) -> void:
 	rig.advance(delta)
 	_drift += 0.0 if calm else delta * MIST_SCROLL
 	_apply_camera()
+	# A board that was moving and is now still is exactly the frame a player may aim at it,
+	# so this fires after the transform landed rather than before it.
+	if _was_cutting and not rig.is_cutting():
+		shot_finished.emit()
+	_was_cutting = rig.is_cutting()
 #endregion
 
 
@@ -133,6 +143,9 @@ func set_active(active: bool) -> void:
 	if not active:
 		rig.reset()
 		_apply_camera()
+		# A stage that stops drawing cannot finish a shot, so a waiter is released here.
+		_was_cutting = false
+		shot_finished.emit()
 
 
 ## Re-measures the viewport and rebuilds every plane. Connected to the viewport's own
@@ -147,21 +160,54 @@ func rebuild() -> void:
 	_apply_camera()
 
 
-## Leans the camera toward a unit that is about to act. Skipped while a cut is already in
-## flight, so a chained enemy turn cannot restart the same move twice.
+## Plays the camera move a skill earns. The preset's zones are resolved against the board
+## and its shares against `anim_duration`, so the shot ends inside the animation it frames.
+## A shot already in flight is not dropped: it is the pose the new one leaves from, which is
+## what carries a chained enemy turn across the board instead of snapping home between foes.
+## @param caster - the unit acting
+## @param targets - what the skill landed on, in the order it resolved them
+## @param preset - a name from Core/Stage/CameraChoreography.gd
+## @param anim_duration - seconds the caster's action lasts, 0 when there is nothing to measure
+func play_skill_cue(
+	caster: Control, targets: Array[Control], preset: StringName, anim_duration: float
+) -> void:
+	if not _active or caster == null or not is_instance_valid(caster):
+		return
+	if AccessibilityProfile.reduced_motion:
+		return
+	var seconds: float = maxf(anim_duration, 0.0)
+	if seconds <= 0.0:
+		seconds = FALLBACK_ANIM_SECONDS
+	var keys: Array[CameraKeyframe] = []
+	var aim: Vector2 = rig.centre()
+	for cue: CameraCue in CameraChoreography.cues(preset):
+		var point: Vector2 = _zone_point(cue.zone, caster, targets)
+		keys.append(CameraKeyframe.make(
+			(rig.centre() - point) * cue.zoom,
+			cue.zoom,
+			cue.vignette,
+			AccessibilityProfile.motion_duration(seconds * cue.travel_share),
+			AccessibilityProfile.motion_duration(seconds * cue.hold_share),
+			cue.ease
+		))
+		if cue.zone != CameraCue.Zone.BOARD:
+			aim = point
+	rig.play_shot(keys, aim)
+
+
+## A cut toward one unit, for a caller that has no skill to describe it with. Prefer
+## `play_skill_cue()`: it frames what the skill landed on and sizes the move to the action.
 ## @param unit_ui - the unit on screen to bring to the middle
 func focus_unit(unit_ui: Control) -> void:
-	_start_cut(unit_ui, SKILL_CUT_ZOOM, SKILL_CUT_RISE, SKILL_CUT_HOLD, SKILL_CUT_FALL, false)
+	var none: Array[Control] = []
+	play_skill_cue(unit_ui, none, CameraChoreography.STRIKE_SINGLE, FALLBACK_ANIM_SECONDS)
 
 
-## The deeper, slower cut an Ultimate earns. It takes over from a skill cut still falling
-## back, because the Ultimate is the beat the player is meant to watch.
+## The deeper, dimmed cut an Ultimate earns, for a caller that has only the caster.
 ## @param unit_ui - the caster on screen
 func focus_ultimate(unit_ui: Control) -> void:
-	_start_cut(
-		unit_ui, ULTIMATE_CUT_ZOOM, ULTIMATE_CUT_RISE, ULTIMATE_CUT_HOLD, ULTIMATE_CUT_FALL,
-		true
-	)
+	var none: Array[Control] = []
+	play_skill_cue(unit_ui, none, CameraChoreography.ULT_STRIKE, ULTIMATE_FALLBACK_ANIM_SECONDS)
 
 
 ## Shakes the picture for a landed hit. `strength` is 0..1; trauma accumulates, so a flurry
@@ -173,11 +219,35 @@ func impact(strength: float) -> void:
 	rig.impact(strength)
 
 
-## Drops every camera move at once. Called the moment the board becomes aimable, so a
-## player is never aiming at a unit that is still sliding.
+## Drops every camera move at once, without a transition. A teleport, so it is for a reset
+## or a cutscene taking the screen - a board about to become aimable calls
+## `release_to_neutral()` instead, so the player never watches the picture snap.
 func settle_now() -> void:
 	rig.settle_now()
 	_apply_camera()
+
+
+## Eases the picture home from wherever it is and drains the shake by the same clock, so the
+## frame the board becomes aimable is also the frame nothing is sliding under the pointer.
+## @param duration - seconds the ease home may take
+func release_to_neutral(duration: float) -> void:
+	if not _active or not rig.is_cutting():
+		return
+	if AccessibilityProfile.reduced_motion:
+		settle_now()
+		return
+	rig.release_to_neutral(AccessibilityProfile.motion_duration(duration))
+	_apply_camera()
+
+
+## Whether the picture is still moving.
+func is_cutting() -> bool:
+	return rig.is_cutting()
+
+
+## Seconds until the picture comes to rest, 0 when it already has.
+func shot_time_left() -> float:
+	return rig.shot_time_left()
 
 
 ## Leans the planes toward the enemy row while its phase plays, and releases them for the
@@ -197,6 +267,23 @@ func cut_focus() -> Vector2:
 ## The viewport the planes are measured against.
 func viewport_size() -> Vector2:
 	return _viewport
+
+
+## The card drawn for `unit`, or null when the board no longer draws it. The stage owns the
+## rows, so this is where a unit model becomes a rect the camera can frame.
+## @param unit - the model to find on screen
+func unit_control(unit: Unit) -> Control:
+	if unit == null or _overlay == null or not is_instance_valid(_overlay):
+		return null
+	for row_name: String in [ALLY_ROW_NAME, ENEMY_ROW_NAME]:
+		var row: Node = _overlay.get_node_or_null(row_name)
+		if row == null:
+			continue
+		for child: Node in row.get_children():
+			var ui: UnitUI = child as UnitUI
+			if ui != null and not ui.is_queued_for_deletion() and ui.unit == unit:
+				return ui
+	return null
 
 
 ## How many plane groups are currently mounted, one per `StageTheme.layers` entry that has
@@ -417,26 +504,56 @@ func _apply_camera() -> void:
 		_vignette_material.set_shader_parameter(&"dim", focus * theme.focus_dim)
 
 
-# The unit's rect is measured through the layer's current transform and then unwound, so a
-# cut asked for during another still aims at where the unit sits in a neutral picture.
-func _start_cut(
-	unit_ui: Control, zoom: float, rise: float, hold: float, fall: float, override: bool
-) -> void:
-	if not _active or unit_ui == null or not is_instance_valid(unit_ui):
-		return
-	if AccessibilityProfile.reduced_motion:
-		return
-	if not override and rig.is_cutting():
-		return
-	var measured: Vector2 = unit_ui.get_global_rect().get_center()
-	var neutral_point: Vector2 = measured
+func _zone_point(zone: CameraCue.Zone, caster: Control, targets: Array[Control]) -> Vector2:
+	var caster_is_ally: bool = _is_ally(caster)
+	match zone:
+		CameraCue.Zone.TARGET:
+			return _target_point(targets, caster, caster_is_ally)
+		CameraCue.Zone.SELF_ROW:
+			return _row_point(caster_is_ally)
+		CameraCue.Zone.FOE_ROW:
+			return _row_point(not caster_is_ally)
+		CameraCue.Zone.CASTER:
+			return _focus_of(caster)
+	return rig.centre()
+
+
+func _focus_of(control: Control) -> Vector2:
+	if control == null or not is_instance_valid(control):
+		return rig.centre()
+	var measured: Vector2 = control.get_global_rect().get_center()
 	if _overlay != null and is_instance_valid(_overlay):
-		neutral_point = _overlay.transform.affine_inverse() * measured
-	rig.cut_to(
-		neutral_point,
-		zoom,
-		AccessibilityProfile.motion_duration(rise),
-		AccessibilityProfile.motion_duration(hold),
-		AccessibilityProfile.motion_duration(fall)
-	)
+		return _overlay.transform.affine_inverse() * measured
+	return measured
+
+
+func _is_ally(control: Control) -> bool:
+	var ui: UnitUI = control as UnitUI
+	return ui != null and ui.unit != null and ui.unit.is_ally
+
+
+func _target_point(targets: Array[Control], caster: Control, caster_is_ally: bool) -> Vector2:
+	var total: Vector2 = Vector2.ZERO
+	var counted: int = 0
+	for target: Control in targets:
+		if target == null or not is_instance_valid(target):
+			continue
+		total += _focus_of(target)
+		counted += 1
+	if counted > 0:
+		return total / float(counted)
+	var across: Vector2 = _row_point(not caster_is_ally)
+	if across.is_equal_approx(rig.centre()):
+		return _focus_of(caster)
+	return across
+
+
+func _row_point(is_ally: bool) -> Vector2:
+	var row: Control = null
+	if _overlay != null and is_instance_valid(_overlay):
+		var row_name: String = ALLY_ROW_NAME if is_ally else ENEMY_ROW_NAME
+		row = _overlay.get_node_or_null(row_name) as Control
+	if row == null:
+		return rig.centre()
+	return _focus_of(row)
 #endregion

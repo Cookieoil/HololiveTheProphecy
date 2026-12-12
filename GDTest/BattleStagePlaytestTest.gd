@@ -27,6 +27,10 @@ const CUT_RISE_FRAMES: int = 5
 const CUT_DONE_FRAMES: int = 90
 ## The canvas layer the stage mounts its near planes on (`BattleStage._build`).
 const STAGE_FORE_NAME: String = "StageFore"
+## The largest magnification change one frame of a whole turn may carry. Zoom is the channel a
+## teleport shows up in however far the camera is travelling, which is why it is the measure
+## here: a legitimate pan across the board covers hundreds of pixels in a frame and no zoom.
+const MAX_TURN_ZOOM_STEP: float = 0.06
 #endregion
 
 #region Private Variables
@@ -367,4 +371,43 @@ func test_the_stage_unsubscribes_from_the_bus_when_the_scene_leaves() -> void:
 	# The stage itself is only out of the tree, not destroyed: the drop is the disconnect,
 	# not a freed node the bus quietly windows out.
 	assert_bool(is_instance_valid(stage)).is_true()
+#endregion
+
+
+#region A whole turn is continuous
+## The blind spot the suite had: every case inspected one cut in isolation, and none of them
+## played a turn. A turn is where the snapping actually happened - the enemy phase chains its
+## cuts, and the board used to be handed back with a teleport the moment the player's turn
+## resumed. Only real input and a per-frame sample can see that.
+func test_a_whole_enemy_phase_never_teleports_the_picture() -> void:
+	var scene: BattleScene = await _open(true)
+	assert_bool(_is_identity(_overlay().transform)).is_true()
+	# The cut curve is measured on the real clock, not the harness's fast-forward.
+	Engine.time_scale = 1.0
+	var previous: float = _overlay().transform.get_scale().x
+	var worst_step: float = 0.0
+	var furthest: float = 0.0
+
+	assert_bool(UiInteractionDriver.report_ok(
+		_driver.click_control(scene.end_turn_button))).is_true()
+	var returned: bool = false
+	for _i: int in range(MAX_WAIT_FRAMES * 2):
+		await get_tree().process_frame
+		var transform: Transform2D = _overlay().transform
+		var scale: float = transform.get_scale().x
+		worst_step = maxf(worst_step, absf(scale - previous))
+		furthest = maxf(furthest, transform.origin.length())
+		previous = scale
+		if scene.is_awaiting_player_action():
+			returned = true
+			break
+
+	assert_bool(returned).is_true()
+	assert_float(furthest).is_greater(1.0)
+	# Nothing teleported, and the board is handed back already drawn where it was authored.
+	assert_float(worst_step).is_less(MAX_TURN_ZOOM_STEP)
+	assert_bool(_is_identity(_overlay().transform)).is_true()
+	var enemy: Control = _first_enemy_ui()
+	assert_object(enemy).is_not_null()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(enemy))).is_true()
 #endregion

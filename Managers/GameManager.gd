@@ -480,7 +480,11 @@ func _handle_play(card: Card, ally: Unit) -> void:
 	await ui.play_unit_skill(
 		ally,
 		1 if card.is_odd() else 2,
-		rank
+		rank,
+		1.0,
+		skill,
+		ctx.targets,
+		ctx.is_merged
 	)
 
 	# A skill that just won the battle does not charge the gauge: the fight is
@@ -526,7 +530,7 @@ func _handle_ally_ultimate(ally: Unit) -> void:
 	_run_hook(HookEvent.on_ultimate_cast(state, ult, ally))
 	state.next_skill_bonus += saved_bonus
 
-	await ui.play_unit_ultimate(ally)
+	await ui.play_unit_ultimate(ally, ctx.targets, ult)
 	_refresh_enemy_intents()
 
 func _refresh_enemy_intents() -> void:
@@ -697,7 +701,15 @@ func _resolve_enemy_turns() -> void:
 	
 		# Return at the impact beat instead of the end of the animation, so the
 		# next enemy starts its attack while this one is still winding down.
-		await ui.play_unit_skill(intent.enemy, skill_index, rank, ENEMY_SKILL_OVERLAP_LEAD)
+		await ui.play_unit_skill(
+			intent.enemy,
+			skill_index,
+			rank,
+			ENEMY_SKILL_OVERLAP_LEAD,
+			intent.skill,
+			ctx.targets,
+			ctx.is_merged
+		)
 	
 		# Clear value modifiers after this enemy's action resolves
 		intent.enemy.clear_value_modifier()
@@ -736,7 +748,7 @@ func _execute_enemy_ultimate(enemy: Unit) -> void:
 	telemetry.begin_enemy_action(enemy, ult, null)
 	await _resolve_skill(ult, ctx)
 	_run_hook(HookEvent.on_ultimate_cast(state, ult, enemy))
-	await ui.play_unit_ultimate(enemy)
+	await ui.play_unit_ultimate(enemy, ctx.targets, ult)
 #endregion
 
 #region Wave Management
