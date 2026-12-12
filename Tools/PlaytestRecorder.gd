@@ -1,0 +1,251 @@
+class_name PlaytestRecorder
+extends RefCounted
+## Samples one `record` step: a trace row per frame per watched target, plus a downscaled PNG
+## every stride frames, written together under `<output>/records/<name>`.
+##
+## The rows are the evidence - a pop that lasts one frame is in them - while the PNGs are only
+## what `Tools/analyze_anim.py` tiles into one labelled filmstrip for the eye. Splitting this out
+## of `Tools/PlaytestRunner.gd` keeps that runner a step machine: the runner resolves a target
+## with the same grammar a gesture uses and hands the callable in, so `watch=enemy:0` names what
+## the player saw and a trace never spells a node path the scenario did not.
+##
+## `Tools/analyze_anim.py` reads the short keys below; `legend` in the trace spells them out so a
+## reader holding only the file knows what `r`, `s` and `a` hold.
+
+#region Constants
+const TRACE_NAME: String = "trace.json"
+const FRAMES_DIR_NAME: String = "frames"
+const FRAME_PREFIX: String = "frame"
+const RECORDS_DIR_NAME: String = "records"
+const FPS: int = 60
+## PNGs are written at a quarter of the window: a tile only has to be readable, and `shot` is
+## the step for a full-resolution frame.
+const DOWNSCALE: int = 4
+const LEGEND: Dictionary = {
+	"f": "frame index at 60 fps",
+	"n": "one entry per watched target, in watch order",
+	"p": "node path",
+	"r": "global rect [x, y, width, height]",
+	"s": "scale [x, y]",
+	"rot": "rotation in degrees",
+	"a": "modulate alpha, 0-1",
+	"v": "visible",
+	"z": "z_index",
+	"anim": "the animation the target is playing, when it has one",
+	"spine": "SpineSprite node path",
+	"name": "active animation name",
+	"time": "animation playback time in seconds",
+	"length": "AnimationPlayer clip length in seconds",
+	"alpha": "Spine track alpha",
+}
+#endregion
+
+#region Private Variables
+var _output_abs: String = ""
+var _resolve: Callable
+var _viewport: Viewport
+var _records: Array[Dictionary] = []
+#endregion
+
+#region Public Methods
+## Hands the recorder the capture root, the runner's target resolver and the viewport to read
+## frames from. Call once, before the first `record` step.
+func setup(output_abs: String, resolve: Callable, viewport: Viewport) -> void:
+	_output_abs = output_abs
+	_resolve = resolve
+	_viewport = viewport
+
+
+## The manifest rows for every record this run wrote, in the order the steps ran.
+func records() -> Array[Dictionary]:
+	return _records
+
+
+## Captures one step and answers `{ok, detail}`, the shape `PlaytestRunner._record` logs.
+func record(step: Dictionary) -> Dictionary:
+	var record_name: String = PlaytestActions.record_name_of(step)
+	var frame_count: int = PlaytestActions.int_of(step, "frames")
+	var stride: int = PlaytestActions.record_stride_of(step)
+	var watched: Array[Control] = []
+	var missing: PackedStringArray = PackedStringArray()
+	for target_text: String in PlaytestActions.watch_of(step):
+		var found: Variant = _resolve.call(target_text)
+		if not (found is Control):
+			missing.append(target_text)
+			continue
+		var control: Control = found
+		if not watched.has(control):
+			watched.append(control)
+	if not missing.is_empty():
+		return _failure("no node matches %s" % ", ".join(missing))
+	var dir_abs: String = _output_abs.path_join(RECORDS_DIR_NAME).path_join(record_name)
+	var frames_abs: String = dir_abs.path_join(FRAMES_DIR_NAME)
+	var dir_error: Error = DirAccess.make_dir_recursive_absolute(frames_abs)
+	if dir_error != OK and dir_error != ERR_ALREADY_EXISTS:
+		return _failure("cannot create %s" % frames_abs)
+	var rows: Array[Dictionary] = []
+	var captured: int = 0
+	for frame: int in range(frame_count):
+		await RenderingServer.frame_post_draw
+		rows.append(_trace_row(frame, watched))
+		if frame % stride == 0 or frame == frame_count - 1:
+			if _save_frame(frames_abs, frame):
+				captured += 1
+	var trace: Dictionary = {
+		"record": record_name,
+		"frames": frame_count,
+		"stride": stride,
+		"fps": FPS,
+		"window": _window(),
+		"watch": PlaytestActions.watch_of(step),
+		"legend": LEGEND,
+		"rows": rows,
+	}
+	if not _write_json(dir_abs.path_join(TRACE_NAME), trace):
+		return _failure("cannot write %s" % TRACE_NAME)
+	_records.append({
+		"name": record_name,
+		"dir": ProjectSettings.localize_path(dir_abs),
+		"frames": frame_count,
+		"stride": stride,
+		"captured": captured,
+	})
+	return {
+		"ok": true,
+		"detail": "%d frame(s), %d image(s), %d watched -> %s" % [
+			frame_count, captured, watched.size(), ProjectSettings.localize_path(dir_abs)
+		],
+	}
+#endregion
+
+#region Private Methods
+func _failure(reason: String) -> Dictionary:
+	return {"ok": false, "detail": reason}
+
+
+func _trace_row(frame: int, watched: Array[Control]) -> Dictionary:
+	var row: Dictionary = {"f": frame}
+	if watched.is_empty():
+		return row
+	var nodes: Array[Dictionary] = []
+	for control: Control in watched:
+		nodes.append(_node_trace(control))
+	row["n"] = nodes
+	return row
+
+
+func _node_trace(control: Control) -> Dictionary:
+	if control == null or not is_instance_valid(control):
+		return {"p": "", "v": false}
+	var rect: Rect2 = control.get_global_rect()
+	var entry: Dictionary = {
+		"p": str(control.get_path()),
+		"r": [rect.position.x, rect.position.y, rect.size.x, rect.size.y],
+		"s": [control.scale.x, control.scale.y],
+		"rot": rad_to_deg(control.rotation),
+		"a": control.modulate.a,
+		"v": control.visible,
+		"z": control.z_index,
+	}
+	var animated: Dictionary = _animation_trace(control)
+	if not animated.is_empty():
+		entry["anim"] = animated
+	return entry
+
+
+func _animation_trace(control: Control) -> Dictionary:
+	var spine: Dictionary = _spine_trace(control)
+	if not spine.is_empty():
+		return spine
+	var player: AnimationPlayer = _playing_animation(control)
+	if player == null:
+		return {}
+	return {
+		"player": str(player.get_path()),
+		"name": player.current_animation,
+		"time": player.current_animation_position,
+		"length": player.current_animation_length,
+	}
+
+
+# A portrait's Spine state is what a tween-driven control cannot show: which clip is running and
+# how far into it. The names are SpinePortrait's own calls, reached through `call` because a
+# build without the Spine runtime has no class to type against.
+func _spine_trace(control: Control) -> Dictionary:
+	var spine: Node = _node_with_method(control, "get_animation_state")
+	if spine == null:
+		return {}
+	var raw_state: Variant = spine.call("get_animation_state")
+	if not (raw_state is Object):
+		return {}
+	var state: Object = raw_state
+	var raw_track: Variant = state.call("get_current", 0)
+	if not (raw_track is Object):
+		return {}
+	var track: Object = raw_track
+	var raw_animation: Variant = track.call("get_animation")
+	if not (raw_animation is Object):
+		return {}
+	var animation: Object = raw_animation
+	return {
+		"spine": str(spine.get_path()),
+		"name": str(animation.call("get_name")),
+		"time": _number_of(track, "get_track_time", 0.0),
+		"alpha": _number_of(track, "get_alpha", 1.0),
+	}
+
+
+func _node_with_method(root: Control, method: String) -> Node:
+	if root.has_method(method):
+		return root
+	for node: Node in root.find_children("*", "", true, false):
+		if node.has_method(method):
+			return node
+	return null
+
+
+func _playing_animation(control: Control) -> AnimationPlayer:
+	for node: Node in control.find_children("*", "AnimationPlayer", true, false):
+		var player: AnimationPlayer = node as AnimationPlayer
+		if player != null and player.is_playing():
+			return player
+	return null
+
+
+func _number_of(target: Object, method: String, fallback: float) -> float:
+	if target == null or not target.has_method(method):
+		return fallback
+	var raw: Variant = target.call(method)
+	if raw is int:
+		var int_value: int = raw
+		return float(int_value)
+	if raw is float:
+		var float_value: float = raw
+		return float_value
+	return fallback
+
+
+func _save_frame(frames_abs: String, frame: int) -> bool:
+	var image: Image = _viewport.get_texture().get_image()
+	if image == null:
+		return false
+	var width: int = maxi(1, int(float(image.get_width()) / float(DOWNSCALE)))
+	var height: int = maxi(1, int(float(image.get_height()) / float(DOWNSCALE)))
+	image.resize(width, height, Image.INTERPOLATE_BILINEAR)
+	return image.save_png(frames_abs.path_join("%s_%04d.png" % [FRAME_PREFIX, frame])) == OK
+
+
+func _window() -> Array[float]:
+	var size: Vector2 = _viewport.get_visible_rect().size
+	var pair: Array[float] = [size.x, size.y]
+	return pair
+
+
+func _write_json(path: String, data: Dictionary) -> bool:
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(data, "  "))
+	file.close()
+	return true
+#endregion

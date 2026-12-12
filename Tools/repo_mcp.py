@@ -52,7 +52,7 @@ import time
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.8.0"
+SERVER_VERSION = "1.9.0"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
@@ -1777,6 +1777,159 @@ def handle_ui_snapshot(arguments: dict[str, object], root: pathlib.Path) -> tupl
     return "\n".join(blocks), False
 
 
+# The animation capture a `record` step writes: one trace row per frame plus a downscaled PNG
+# per stride, under `reports/anim/records/<name>`. `Tools/analyze_anim.py` reads both back.
+RECORD_DIR = "reports/anim"
+RECORD_SCENE = "res://Tools/playtest_runner.tscn"
+RECORD_MANIFEST = "manifest.json"
+# Ten seconds is longer than any shipped gesture, and a stride of 30 is the coarsest a filmstrip
+# can be sampled at before the frames a pop happens between are simply not in it.
+RECORD_MAX_FRAMES = 600
+RECORD_MAX_STRIDE = 30
+
+
+def record_scenario(arguments: dict[str, object], name: str, frames: int, stride: int) -> list[str]:
+    """The scenario lines: the caller's setup, then a `record` step unless it wrote its own."""
+    actions = arguments.get("actions")
+    if actions is not None and not isinstance(actions, str):
+        raise ToolError("`actions` must be a string of playtest steps, one per line")
+    lines = [line for line in (actions or "").splitlines() if line.strip()]
+    if any(line.split()[0] == "record" for line in lines if line.split()):
+        return lines
+    step = f"record {name} {frames} stride={stride}"
+    watch = string_list(arguments, "watch")
+    if watch:
+        step += " watch=" + ",".join(watch)
+    return [*lines, step]
+
+
+def record_directory(root: pathlib.Path, location: str) -> pathlib.Path | None:
+    """A manifest `dir` (`res://reports/anim/records/x`) as a path inside this checkout."""
+    relative = location[len("res://"):] if location.startswith("res://") else location
+    candidate = root.joinpath(*[part for part in relative.split("/") if part])
+    return candidate if candidate.is_dir() else None
+
+
+def handle_record_anim(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
+    """`playtest_runner.tscn` + `analyze_anim.py`: record an animation and say what broke in it.
+
+    Watching a clip answers *that* something popped; it cannot say which frame, how far, or
+    whether a Spine clip was even advancing. So the record is a trace - one row per frame per
+    watched target - and the answer is `analyze_anim.py`'s findings table, which names the frame
+    and the measured delta. The PNGs it also writes are tiled into one labelled `filmstrip.png`,
+    so the visual proof costs one image instead of thirty and a text-only caller can act on the
+    table alone.
+
+    `actions` is the setup the animation needs (`click #EndTurnButton`); the record step is
+    appended unless the caller wrote one, so the common call is one argument. The earlier run's
+    manifest is cleared first: a run that dies before its first frame must not be answered with
+    the previous run's records. It starts the engine, and `--fixed-fps 60` is what makes its
+    frame numbers repeatable.
+    """
+    runner = root / "Tools" / "run_godot.ps1"
+    if not runner.is_file():
+        raise ToolError(f"no Tools/run_godot.ps1 under {root}; the capture needs this checkout's runner")
+    name = optional_label(arguments, "name") or "anim"
+    frames = bounded_int(arguments, "frames", 90, RECORD_MAX_FRAMES)
+    stride = bounded_int(arguments, "stride", 3, RECORD_MAX_STRIDE)
+    lines = record_scenario(arguments, name, frames, stride)
+    scenario = root / RECORD_DIR / "scenarios" / f"{name}.txt"
+    scenario.parent.mkdir(parents=True, exist_ok=True)
+    scenario.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    manifest = root / RECORD_DIR / RECORD_MANIFEST
+    try:
+        manifest.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError as failure:
+        raise ToolError(
+            f"could not clear the earlier run at {RECORD_DIR}/{RECORD_MANIFEST}: {failure}"
+        ) from failure
+    engine = [
+        shell_tool(),
+        "-NoProfile",
+        "-File",
+        str(runner),
+        "--audio-driver",
+        "Dummy",
+        "--position",
+        "-4000,-4000",
+        "--fixed-fps",
+        "60",
+        "--path",
+        ".",
+        RECORD_SCENE,
+        "--",
+        "--scenario",
+        str(scenario),
+        "--output-dir",
+        f"res://{RECORD_DIR}",
+    ]
+    text, engine_failed = run(engine, root)
+    try:
+        parsed = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError):
+        parsed = None
+    if not isinstance(parsed, dict):
+        # No manifest: the runner died before its last step, and the engine's own lines are the
+        # only clue. A green answer here would be the exact blindness this tool exists to end.
+        return "\n".join([
+            f"record_anim: {RECORD_DIR} has no readable {RECORD_MANIFEST}; the run did not finish",
+            text[-1200:],
+        ]), True
+    raw_records = parsed.get("records")
+    records = [entry for entry in (raw_records if isinstance(raw_records, list) else [])
+               if isinstance(entry, dict)]
+    if not records:
+        failures = [str(failure) for failure in (parsed.get("failures") or [])]
+        return "\n".join([
+            "record_anim: the scenario ran but recorded nothing - no `record` step reached the board",
+            *[f"  FAILED: {failure}" for failure in failures],
+            text[-1200:],
+        ]), True
+    chosen = records[-1]
+    for entry in records:
+        if str(entry.get("name")) == name:
+            chosen = entry
+    location = chosen.get("dir")
+    directory = record_directory(root, location) if isinstance(location, str) else None
+    if directory is None:
+        return "\n".join([
+            f"record_anim: the manifest names {location}, which is not a directory - nothing was written",
+            text[-1200:],
+        ]), True
+    analyzer = ["--record", str(directory)]
+    if arguments.get("mp4") is True:
+        analyzer.append("--mp4")
+    report, analyze_failed = run(python_tool("analyze_anim", *analyzer), root)
+    steps = [row for row in (parsed.get("steps") or []) if isinstance(row, dict)]
+    failures = [str(failure) for failure in (parsed.get("failures") or [])]
+    step_failed = any(row.get("ok") is False for row in steps)
+    shown = str(location).replace("res://", "")
+    blocks = [
+        (
+            f"record_anim: {chosen.get('name')} - {chosen.get('frames')} frame(s), stride "
+            f"{chosen.get('stride')}, {chosen.get('captured')} image(s) in {shown}"
+        ),
+        "## Playtest",
+    ]
+    blocks += [
+        f"  {'ok  ' if row.get('ok') else 'FAIL'} {row.get('step')} {row.get('detail') or ''}".rstrip()
+        for row in steps[:12]
+    ]
+    if not steps:
+        blocks.append("  no steps - the scenario held only the record step")
+    blocks += [f"  FAILED: {failure}" for failure in failures]
+    blocks += ["", "## Analysis", report, ""]
+    blocks.append(f"look: read_files {shown}/filmstrip.png  (one labelled frame per tile)")
+    blocks.append(f"trace: {shown}/trace.json  (every frame of every watched target)")
+    if engine_failed or failures or step_failed:
+        blocks += ["", text[-1200:]]
+    return "\n".join(blocks), engine_failed or analyze_failed or bool(failures) or step_failed
+
+
+
+
 TOOLS: dict[str, dict[str, object]] = {
     "repo_context": {
         "description": (
@@ -2308,6 +2461,63 @@ TOOLS: dict[str, dict[str, object]] = {
             "changed pixels that prove nothing"
         ),
         "handler": handle_ui_snapshot,
+    },
+    "repo_record_anim": {
+        "description": (
+            "Record an animation and answer what broke in it: one trace row per frame for the "
+            "targets you name, a labelled `filmstrip.png`, and a findings table that names the "
+            "frame of every pop, snap, flicker, stall or off-window rest - a number to act on "
+            "instead of a video to watch. Starts the engine."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "string",
+                    "description": (
+                        "Setup steps, one per line, in the playtest grammar - e.g. "
+                        "`click #EndTurnButton`. The `record` step is appended, so leave it out "
+                        "unless you want to place it mid-scenario."
+                    ),
+                },
+                "name": {
+                    "type": "string",
+                    "description": "The record's folder under reports/anim/records (default anim).",
+                },
+                "frames": {
+                    "type": "integer",
+                    "description": "Frames to record at 60fps (default 90 = 1.5s, max 600).",
+                },
+                "stride": {
+                    "type": "integer",
+                    "description": (
+                        "Frames between captured PNGs; the trace still samples every frame, so "
+                        "the filmstrip thins without losing the frame a pop is on (default 3)."
+                    ),
+                },
+                "watch": {
+                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
+                    "description": (
+                        "Targets to follow, in the playtest shorthands: `card:0`, `ally:0`, "
+                        "`enemy:1`, `orb:ally:0`, `#NodeName`."
+                    ),
+                },
+                "mp4": {
+                    "type": "boolean",
+                    "description": "Also encode clip.mp4 with ffmpeg, when it is installed.",
+                },
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "annotations": annotations("Record an animation", read_only=False, idempotent=True),
+        "recovery": (
+            "the real renderer is needed (run it where a display exists, or under xvfb); a run "
+            "that recorded nothing names the failing step, and a `record` step needs the board "
+            "past its consent gate - put `wait 30` after the gesture that starts the animation if "
+            "the first frame is still the idle pose"
+        ),
+        "handler": handle_record_anim,
     },
 }
 

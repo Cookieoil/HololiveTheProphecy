@@ -670,6 +670,12 @@ else {
         # trusted: a comparison whose PNG reader is wrong reports "no change" for two
         # images that differ, which is a green tick over something nobody looked at.
         @{ Name = 'Snapshot comparator'; Script = 'Tools/compare_snapshots_test.py' },
+        # The animation record is the only tool that says an animation *broke*, and a finding
+        # that is too eager or too lax is silent either way: too eager teaches a reader to skip
+        # the list, too lax reports "none" over the 1-frame snap the trace exists to catch. Each
+        # finding is pinned in both directions, plus the filmstrip bound that stops a 600-frame
+        # record from becoming 200 tiles and the label strip that keeps a tile from being anonymous.
+        @{ Name = 'Animation record analysis'; Script = 'Tools/analyze_anim_test.py' },
         # The localization tooling is what a translator's pull request is built on, so it
         # is tested in the same shape: the parser and the merge as units, then the whole
         # extractor and validator end to end against a repository the suite writes itself.

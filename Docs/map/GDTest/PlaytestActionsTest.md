@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/PlaytestActionsTest.gd` — `class_name PlaytestActionsTest` extends `GdUnitTestSuite`
 
-`132` lines · [back to the map](../../CODEBASE_MAP.md)
+`181` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the playtest action-script parser (Tools/PlaytestActions.gd). The parser is the gate on the playtest runner's input, so a step it silently drops is a gree…
 
@@ -22,6 +22,9 @@ Public API:
 - L100-107 `test_the_new_actions_require_their_fields() -> void`
 - L110-116 `test_scrubbing_a_slider_parses_a_normalised_value() -> void`
 - L119-131 `test_a_scrub_without_a_usable_value_is_refused() -> void`
+- L134-144 `test_a_record_step_parses_its_shorthands() -> void`
+- L147-158 `test_a_record_step_defaults_its_stride_and_takes_a_json_watch_list() -> void`
+- L161-179 `test_a_record_step_that_could_write_outside_the_capture_is_refused() -> void`
 
 Uses: PlaytestActions
 Used by: —

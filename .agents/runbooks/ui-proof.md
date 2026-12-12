@@ -78,6 +78,7 @@ key F1
 assert_blocked #EndTurnButton
 wait 0.4
 shot step1.png
+record end_turn 90 stride=3 watch=enemy:0
 ```
 
 Three worked scripts live in `Tools/scenarios/` — copy one and edit it:
@@ -103,3 +104,34 @@ Named the way a player sees them, not as a node tree: `#NodeName`, `$NodePath`, 
 `drag_by <target> <dx,dy>` moves a panel by its header; `scrub slider:Music 0.75` puts a
 slider at a normalised level. A screenshot taken on the same frame as a `hover` catches the
 tween at zero — leave a `wait` before a `shot` of anything that animates in.
+
+## 4. Record an animation — the trace, not the video
+
+A video shows *that* something popped. It cannot say which frame, how far, or whether a Spine
+clip was even advancing — and a 1-frame alpha snap is invisible at playback speed. So the capture
+is a **trace**: `record <name> <frames> [stride=N] [watch=a,b]` samples **every** frame per
+watched target into `reports/…/records/<name>/trace.json` (`r` rect, `s` scale, `rot`, `a` alpha,
+`v` visible, `z`, plus the Spine clip name and playback time), and writes one downscaled PNG
+every `stride` frames. `watch` takes the same shorthands a gesture does (`card:0`, `enemy:1`,
+`orb:ally:0`, `#NodeName`), so the row names what the player saw.
+
+Then `Tools/analyze_anim.py --record <dir>` reads it back and **names the breakage by frame**:
+TELEPORT (a jump over a quarter of the window in one frame), ALPHA_POP, SCALE_POP, VISIBILITY,
+FLICKER (hidden and back within 3 frames), STALL (a clip reporting itself without advancing),
+CLIPPED (rests outside the window) and FROZEN (nothing moved at all — usually "the animation
+never started"). It also prints each target's travel, peak px/frame and settle frame, tiles the
+PNGs into one labelled `filmstrip.png` (finding frames marked `!` in red), and `--mp4` writes
+`clip.mp4` when `ffmpeg` is installed.
+
+```powershell
+godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn `
+  -- --scenario Tools/scenarios/02_card_drag_and_end_turn.txt --output-dir res://reports/anim
+python Tools/analyze_anim.py --record reports/anim/records/end_turn --mp4
+```
+
+Through the `repo` MCP server this is one call: `repo_record_anim {"actions": "click
+#EndTurnButton", "watch": ["enemy:0"], "frames": 90}` runs the board, records, analyses and
+returns the findings table plus the paths to `filmstrip.png` and `trace.json`. Read the table
+first — a text-only answer with a frame number beats an image — and open the filmstrip only when
+the question is what the pixels did.
+

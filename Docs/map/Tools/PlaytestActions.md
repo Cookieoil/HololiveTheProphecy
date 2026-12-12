@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestActions.gd` — `class_name PlaytestActions` extends `RefCounted`
 
-`290` lines · [back to the map](../../CODEBASE_MAP.md)
+`406` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pure parser for a playtest action script: a list of things a player would do, which Tools/PlaytestRunner.gd then performs with real input events. Two forms are…
 
@@ -10,36 +10,47 @@ Sections: Constants · Public Methods · Private Methods
 Constants:
 - L31 `ACTIONS: PackedStringArray = [` — Every action a script may use, in the order the help text lists them.
 - L37 `STEP_KEYS: PackedStringArray = [` — The keys a step object may carry. Anything else is a typo that would read as "unset", so it fails the parse instead.
-- L41 `TARGET_ACTIONS: PackedStringArray = [` — Actions that need a `target`.
-- L44 `DRAG_ARROW: String = "->"`
-- L45 `PNG_SUFFIX: String = ".png"`
+- L42 `RECORD_DEFAULT_STRIDE: int = 3` — Frames between two captured PNGs of a `record` step when the step names no stride.
+- L44 `RECORD_MAX_NAME: int = 40` — Longest `record` name: it becomes one directory under the output tree.
+- L45 `RECORD_NAME_EXTRA: String = "._-"`
+- L47 `TARGET_ACTIONS: PackedStringArray = [` — Actions that need a `target`.
+- L50 `DRAG_ARROW: String = "->"`
+- L51 `PNG_SUFFIX: String = ".png"`
 
 Public API:
-- L51-57 `static parse(text: String) -> Dictionary` — Parses an action script. Returns `{ok, steps, error}`: `steps` is only meaningful when `ok` is true, and `error` names the offending line or key.
-- L61-62 `static ok(parsed: Dictionary) -> bool` — True when `parse()` accepted the script.
-- L66-70 `static error_of(parsed: Dictionary) -> String` — Why the script was rejected, in one line.
-- L74-84 `static steps_of(parsed: Dictionary) -> Array[Dictionary]` — The parsed steps, as typed dictionaries. Empty when `ok()` is false.
-- L88-99 `static int_of(step: Dictionary, key: String) -> int` — An integer step field, coerced the way JSON needs (every JSON number parses as float).
-- L103-111 `static delta_of(step: Dictionary) -> Vector2` — How far a gesture moves: `"dx,dy"` in the line form, or `{"x": dx, "y": dy}` in JSON.
-- L116-117 `static ratio_of(step: Dictionary) -> float` — How far along its track a scrub goes: `"0.75"` in the line form, a number in JSON. The value is normalised, so a script says "about three quarters" rather than…
-- L122-123 `static usage() -> String` — The whole supported grammar as one line, for `--help` and for the error a bad action gets.
-- L128-138 `static validate(step: Dictionary) -> String` — Validates one step. Returns an empty string when the step is usable, otherwise the reason, which the caller attaches to the line or step number.
+- L57-63 `static parse(text: String) -> Dictionary` — Parses an action script. Returns `{ok, steps, error}`: `steps` is only meaningful when `ok` is true, and `error` names the offending line or key.
+- L67-68 `static ok(parsed: Dictionary) -> bool` — True when `parse()` accepted the script.
+- L72-76 `static error_of(parsed: Dictionary) -> String` — Why the script was rejected, in one line.
+- L80-90 `static steps_of(parsed: Dictionary) -> Array[Dictionary]` — The parsed steps, as typed dictionaries. Empty when `ok()` is false.
+- L94-105 `static int_of(step: Dictionary, key: String) -> int` — An integer step field, coerced the way JSON needs (every JSON number parses as float).
+- L109-117 `static delta_of(step: Dictionary) -> Vector2` — How far a gesture moves: `"dx,dy"` in the line form, or `{"x": dx, "y": dy}` in JSON.
+- L122-123 `static ratio_of(step: Dictionary) -> float` — How far along its track a scrub goes: `"0.75"` in the line form, a number in JSON. The value is normalised, so a script says "about three quarters" rather than…
+- L127-128 `static record_name_of(step: Dictionary) -> String` — The folder a `record` step writes its frames and trace into.
+- L133-136 `static record_stride_of(step: Dictionary) -> int` — Frames between two captured PNGs. Every frame is still sampled into the trace, so a stride of 3 keeps every pop while spending a third of the images on a 90-fra…
+- L142-143 `static watch_of(step: Dictionary) -> PackedStringArray` — What a `record` step follows: the same player-facing shorthands a gesture takes (`card:0`, `enemy:1`), so a trace names the thing the player saw rather than a n…
+- L148-149 `static usage() -> String` — The whole supported grammar as one line, for `--help` and for the error a bad action gets.
+- L154-164 `static validate(step: Dictionary) -> String` — Validates one step. Returns an empty string when the step is usable, otherwise the reason, which the caller attaches to the line or step number.
 
 Private:
-- L142-161 `_missing_field`
-- L165-166 `_fail`
-- L169-192 `_parse_json`
-- L195-209 `_parse_lines`
-- L212-235 `_parse_line`
-- L240-244 `_parse_pair`
-- L247-252 `_has_delta`
-- L257-260 `_has_ratio`
-- L263-270 `_number`
-- L273-277 `_parse_drag`
-- L280-281 `_word`
-- L284-288 `_text`
+- L168-189 `_missing_field`
+- L194-207 `_record_error`
+- L210-220 `_is_safe_name`
+- L223-230 `_is_name_char`
+- L234-235 `_fail`
+- L238-261 `_parse_json`
+- L264-278 `_parse_lines`
+- L281-306 `_parse_line`
+- L311-315 `_parse_pair`
+- L318-323 `_has_delta`
+- L328-331 `_has_ratio`
+- L334-341 `_number`
+- L344-348 `_parse_drag`
+- L354-372 `_parse_record`
+- L375-376 `_word`
+- L379-383 `_text`
+- L388-404 `_text_list`
 
 Uses: —
-Used by: GDTest/PlaytestActionsTest.gd, Tools/PlaytestRunner.gd
+Used by: GDTest/PlaytestActionsTest.gd, Tools/PlaytestRecorder.gd, Tools/PlaytestRunner.gd
 Loads: —
 

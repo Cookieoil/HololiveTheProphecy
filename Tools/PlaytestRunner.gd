@@ -56,6 +56,7 @@ var _steps: Array[Dictionary] = []
 var _scene: BattleScene
 var _driver: UiInteractionDriver
 var _shots: PackedStringArray = PackedStringArray()
+var _recorder: PlaytestRecorder
 #endregion
 
 #region Lifecycle Methods
@@ -66,6 +67,8 @@ func _ready() -> void:
 		_finish()
 		return
 	_driver = UiInteractionDriver.for_scene(_scene)
+	_recorder = PlaytestRecorder.new()
+	_recorder.setup(_output_abs, Callable(self, "_resolve"), get_viewport())
 	await _wait_for_consent()
 	if ARG_DUMP in OS.get_cmdline_user_args():
 		await _frames(SETTLE_FRAMES)
@@ -195,71 +198,37 @@ func _step_hover_stat() -> void:
 	var reached: bool = hovered != null and (hovered == target or target.is_ancestor_of(hovered))
 	_record("the wave stat keeps its own hover", reached, _path_of(hovered))
 	await _frames(SETTLE_FRAMES)
-	var overlay: HudTooltipOverlay = _tooltip_overlay()
+	var overlay: HudTooltipOverlay = PlaytestTooltips.overlay(get_tree().root)
 	if overlay == null:
 		_record("the hovered tooltip is drawn on the board", false, "there is no HudTooltipOverlay")
 		return
 	var on_board: bool = overlay.is_open() and overlay.slab() != null \
 		and overlay.slab().get_window() == _scene.get_window()
 	_record("the hovered tooltip is drawn on the board", on_board, _path_of(overlay.slab()))
-	_record("the hovered tooltip names the widget", _tooltip_says(overlay, "Wave"),
-		_tooltip_title(overlay))
-	_record("no embedded tooltip popup was built", _tooltip_popup() == null, "")
-
-
-func _tooltip_overlay() -> HudTooltipOverlay:
-	var stack: Array[Node] = [get_tree().root]
-	while not stack.is_empty():
-		var node: Node = stack.pop_back()
-		if node is HudTooltipOverlay:
-			return node as HudTooltipOverlay
-		for child: Node in node.get_children(true):
-			stack.append(child)
-	return null
+	_record("the hovered tooltip names the widget",
+		PlaytestTooltips.title(overlay) == "Wave", PlaytestTooltips.title(overlay))
+	_record("no embedded tooltip popup was built",
+		PlaytestTooltips.visible_popup(get_tree().root) == null, "")
 
 
 # The Sound page is built in code, so the engine would have drawn its own popup over it.
 func _step_settings_tooltip(slider: HSlider) -> void:
 	_driver.hover_control(slider)
 	await _frames(SETTLE_FRAMES)
-	var overlay: HudTooltipOverlay = _tooltip_overlay()
+	var overlay: HudTooltipOverlay = PlaytestTooltips.overlay(get_tree().root)
 	if overlay == null:
 		_record("a Settings row gets a tooltip", false, "there is no HudTooltipOverlay")
 		return
 	var on_board: bool = overlay.is_open() and overlay.slab() != null \
 		and overlay.slab().get_window() == _scene.get_window()
 	_record("the Settings tooltip is drawn on the board", on_board, _path_of(overlay.slab()))
-	_record("the Settings tooltip names the slider", _tooltip_says(overlay, "Music Volume"),
-		_tooltip_title(overlay))
+	_record("the Settings tooltip names the slider",
+		PlaytestTooltips.title(overlay) == "Music Volume", PlaytestTooltips.title(overlay))
 	var layer: CanvasLayer = _scene.get_node_or_null(TOOLTIP_LAYER_PATH) as CanvasLayer
 	var above: bool = layer != null and layer.layer > _scene.settings_layer.layer
 	_record("the Settings tooltip is painted above the window", above, "")
-	_record("no embedded tooltip popup was built in Settings", _tooltip_popup() == null, "")
-
-
-func _tooltip_says(overlay: HudTooltipOverlay, title: String) -> bool:
-	return _tooltip_title(overlay) == title
-
-
-func _tooltip_title(overlay: HudTooltipOverlay) -> String:
-	if overlay == null or overlay.slab() == null:
-		return "no slab"
-	for node: Node in overlay.slab().find_children("*", "Label", true, false):
-		var label: Label = node as Label
-		if label != null:
-			return label.text
-	return "no label"
-
-
-func _tooltip_popup() -> Window:
-	var stack: Array[Node] = [get_tree().root]
-	while not stack.is_empty():
-		var node: Node = stack.pop_back()
-		if node is PopupPanel and (node as Window).visible:
-			return node as Window
-		for child: Node in node.get_children(true):
-			stack.append(child)
-	return null
+	_record("no embedded tooltip popup was built in Settings",
+		PlaytestTooltips.visible_popup(get_tree().root) == null, "")
 
 
 func _step_settings_window() -> void:
@@ -552,6 +521,8 @@ func _run_step(step: Dictionary) -> void:
 			await _frames(PlaytestActions.int_of(step, "frames"))
 		"shot":
 			_shot(str(step.get("file", "shot.png")))
+		"record":
+			await _record_step(step)
 		"dump":
 			await _run_dump()
 		_:
@@ -824,6 +795,12 @@ func _path_of(node: Variant) -> String:
 	return str(control.get_path())
 
 
+func _record_step(step: Dictionary) -> void:
+	var result: Dictionary = await _recorder.record(step)
+	var ok: bool = result.get("ok", false) == true
+	_record("record %s" % PlaytestActions.record_name_of(step), ok, str(result.get("detail", "")))
+
+
 func _shot(file_name: String) -> void:
 	var image: Image = get_viewport().get_texture().get_image()
 	if image == null:
@@ -863,6 +840,7 @@ func _write_manifest() -> void:
 		"steps": _steps,
 		"failures": _failures,
 		"shots": _shots,
+		"records": _recorder.records() if _recorder != null else [],
 		"interactables": _dump_rows(),
 	}
 	var file: FileAccess = FileAccess.open(_output_abs.path_join(MANIFEST_NAME), FileAccess.WRITE)

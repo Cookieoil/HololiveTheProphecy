@@ -48,7 +48,7 @@ checkout's own:
 
 `autoApprove` is the cheap read-only twelve. `repo_quick_check` runs gates, `repo_verify_edits`
 chains gates and can start the engine, `repo_ui_snapshot` starts the engine to render the real
-screens, `repo_verify_summary`
+screens, `repo_record_anim` starts it to record an animation frame by frame, `repo_verify_summary`
 writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
 `repo_session` writes `HANDOFF.md`, so those stay behind a click: a write that happens unasked is
 the one thing a session should have to mean. (`repo_diagnostics` is read-only for the same
@@ -84,6 +84,7 @@ so it asks.
 | `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
 | `repo_log_tail` | the failure-shaped lines of a capture log, not the whole file | `reports/` cmd-logs · test-logs · mcp |
 | `repo_ui_snapshot` | render the real screens and name the PNGs to open, or pixel-diff two captures | `Tools/run_godot.ps1` + `Tools/snapshot_runner.tscn` + `Tools/compare_snapshots.py` |
+| `repo_record_anim` | record an animation frame by frame and name the frame of every pop, snap, stall, flicker or off-window rest, with one labelled filmstrip to look at | `Tools/run_godot.ps1` + `Tools/playtest_runner.tscn` + `Tools/analyze_anim.py` |
 
 A tool result is an error result when the command it wrapped failed, so a red gate cannot read as
 a green answer. `repo_bg_run` is the one place a non-zero exit code is a *state*: `Tools/bg_run.ps1`
