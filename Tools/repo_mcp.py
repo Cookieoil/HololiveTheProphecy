@@ -1805,6 +1805,22 @@ def record_scenario(arguments: dict[str, object], name: str, frames: int, stride
     return [*lines, step]
 
 
+def record_flags(arguments: dict[str, object]) -> list[str]:
+    """The `--flag` values this capture was asked for, refused here when one is not an assignment.
+
+    The runner validates them again - it is what actually applies them - but a capture starts an
+    engine, so the typo that would spend a boot to name itself is caught before the boot.
+    """
+    flags = string_list(arguments, "flags")
+    broken = [flag for flag in flags if "=" not in flag]
+    if broken:
+        raise ToolError(
+            f"`flags` entries are name=true|false, got {', '.join(broken)} - e.g. "
+            "`battle_parallax_stage=false`"
+        )
+    return flags
+
+
 def record_directory(root: pathlib.Path, location: str) -> pathlib.Path | None:
     """A manifest `dir` (`res://reports/anim/records/x`) as a path inside this checkout."""
     relative = location[len("res://"):] if location.startswith("res://") else location
@@ -1867,6 +1883,7 @@ def handle_record_anim(arguments: dict[str, object], root: pathlib.Path) -> tupl
         "--output-dir",
         f"res://{RECORD_DIR}",
     ]
+    engine += [item for flag in record_flags(arguments) for item in ("--flag", flag)]
     text, engine_failed = run(engine, root)
     try:
         parsed = json.loads(manifest.read_text(encoding="utf-8-sig"))
@@ -2515,6 +2532,14 @@ TOOLS: dict[str, dict[str, object]] = {
                 "mp4": {
                     "type": "boolean",
                     "description": "Also encode clip.mp4 with ffmpeg, when it is installed.",
+                },
+                "flags": {
+                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
+                    "description": (
+                        "Feature flags to force for this capture, as name=true|false - e.g. "
+                        "`battle_parallax_stage=false` to record the board without the staged "
+                        "backdrop. The runner's own defaults still apply; this only overrides one."
+                    ),
                 },
             },
             "required": [],

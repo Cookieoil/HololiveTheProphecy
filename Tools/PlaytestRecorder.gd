@@ -44,7 +44,8 @@ const LEGEND: Dictionary = {
 	"spine": "SpineSprite node path",
 	"name": "active animation name",
 	"time": "animation playback time in seconds",
-	"length": "AnimationPlayer clip length in seconds",
+	"length": "the clip's own duration in seconds, when the trace carries one",
+	"loop": "whether the clip repeats when it reaches its length",
 	"alpha": "Spine track alpha",
 }
 #endregion
@@ -178,7 +179,9 @@ func _node_trace(item: CanvasItem) -> Dictionary:
 # all happen on the visual root under its clickable slot, so the slot's own rect stays still and
 # only this union moves - without it an animating card reads as frozen. A child inside a
 # SubViewport (a card's supersampled face) is measured in that surface's space, not the board's,
-# so it is skipped: its rect would otherwise swallow the union.
+# so it is skipped: its rect would otherwise swallow the union. That leaves a change the shader
+# makes inside the face - a merge glow, a flip - out of the trace on purpose, because the
+# FakeCard3D warp has no board-space rect to report; the captured PNGs are its evidence.
 func _child_bounds(item: CanvasItem) -> Rect2:
 	var union: Rect2 = Rect2()
 	var host_viewport: Viewport = item.get_viewport()
@@ -205,17 +208,18 @@ func _animation_trace(item: CanvasItem) -> Dictionary:
 	var player: AnimationPlayer = _playing_animation(item)
 	if player == null:
 		return {}
+	var clip: Animation = player.get_animation(player.current_animation)
 	return {
 		"player": str(player.get_path()),
 		"name": player.current_animation,
 		"time": player.current_animation_position,
 		"length": player.current_animation_length,
+		"loop": clip != null and clip.loop_mode != Animation.LOOP_NONE,
 	}
 
 
-# A portrait's Spine state is what a tween-driven control cannot show: which clip is running and
-# how far into it. The names are SpinePortrait's own calls, reached through `call` because a
-# build without the Spine runtime has no class to type against.
+# Spine is reached through `call` because a build without the runtime has no class to type
+# against, and the clip's own length is what tells a finished one-shot from a frozen clock.
 func _spine_trace(item: CanvasItem) -> Dictionary:
 	var spine: Node = _node_with_method(item, "get_animation_state")
 	if spine == null:
@@ -232,12 +236,19 @@ func _spine_trace(item: CanvasItem) -> Dictionary:
 	if not (raw_animation is Object):
 		return {}
 	var animation: Object = raw_animation
-	return {
+	var entry: Dictionary = {
 		"spine": str(spine.get_path()),
 		"name": str(animation.call("get_name")),
 		"time": _number_of(track, "get_track_time", 0.0),
 		"alpha": _number_of(track, "get_alpha", 1.0),
+		# A build that cannot answer `get_loop` reads as looping, so an unknown ending keeps
+		# reporting a freeze instead of excusing one.
+		"loop": _bool_of(track, "get_loop", true),
 	}
+	var length: float = _number_of(animation, "get_duration", 0.0)
+	if length > 0.0:
+		entry["length"] = length
+	return entry
 
 
 func _node_with_method(root: CanvasItem, method: String) -> Node:
@@ -267,6 +278,16 @@ func _number_of(target: Object, method: String, fallback: float) -> float:
 	if raw is float:
 		var float_value: float = raw
 		return float_value
+	return fallback
+
+
+func _bool_of(target: Object, method: String, fallback: bool) -> bool:
+	if target == null or not target.has_method(method):
+		return fallback
+	var raw: Variant = target.call(method)
+	if raw is bool:
+		var value: bool = raw
+		return value
 	return fallback
 
 

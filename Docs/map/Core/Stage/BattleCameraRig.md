@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Stage/BattleCameraRig.gd` — `class_name BattleCameraRig` extends `RefCounted`
 
-`631` lines · [back to the map](../../../CODEBASE_MAP.md)
+`630` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The camera behind the multi-plane battle stage: one resting pose, a short list of poses a shot travels through, and the per-depth transform each plane asks for.…
 
@@ -96,37 +96,37 @@ Public API:
 - L351-352 `cut_focus() -> Vector2` — The point the shot in flight is aimed at, so a caller can check the picture is centred on the unit it asked for.
 
 Private:
-- L357-365 `_advance_shot`
-- L369-394 `_step_shot`
-- L397-405 `_blend_into`
-- L408-412 `_land_on`
-- L415-422 `_step_key`
-- L425-429 `_capture_pose`
-- L432-436 `_rest_pose`
-- L439-443 `_clear_shot`
-- L446-450 `_drop_carry`
-- L453-462 `_carry_into`
-- L465-475 `_drift_through_hold`
-- L478-494 `_track_velocity`
-- L497-512 `_clamp_carry`
-- L515-519 `_bounded_carry`
-- L522-525 `_bounded_carry_vector`
-- L529-530 `_pose_toward`
-- L533-535 `_is_at_rest`
-- L540-544 `_shape`
-- L547-548 `_smootherstep`
-- L554-561 `_advance_lean`
-- L565-572 `_drift_offset`
-- L576-577 `_picture_offset`
-- L582-589 `_shake_offset`
-- L592-596 `_shake_zoom`
-- L599-600 `_shake_phase`
-- L603-608 `_bleed_kick`
-- L611-614 `_kick_line`
-- L619-623 `_noise_signed`
-- L626-627 `_hash_signed`
+- L357-363 `_advance_shot`
+- L367-392 `_step_shot`
+- L395-403 `_blend_into`
+- L406-410 `_land_on`
+- L413-420 `_step_key`
+- L423-427 `_capture_pose`
+- L430-434 `_rest_pose`
+- L437-441 `_clear_shot`
+- L444-448 `_drop_carry`
+- L451-460 `_carry_into`
+- L463-473 `_drift_through_hold`
+- L476-492 `_track_velocity`
+- L495-510 `_clamp_carry`
+- L513-517 `_bounded_carry`
+- L520-523 `_bounded_carry_vector`
+- L527-528 `_pose_toward`
+- L531-533 `_is_at_rest`
+- L538-542 `_shape`
+- L545-546 `_smootherstep`
+- L552-560 `_advance_lean`
+- L564-571 `_drift_offset`
+- L575-576 `_picture_offset`
+- L581-588 `_shake_offset`
+- L591-595 `_shake_zoom`
+- L598-599 `_shake_phase`
+- L602-607 `_bleed_kick`
+- L610-613 `_kick_line`
+- L618-622 `_noise_signed`
+- L625-626 `_hash_signed`
 
 Uses: CameraCue, CameraKeyframe, StageLayerDef
-Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/CameraChoreographyTest.gd, GDTest/StageCameraRigTest.gd, Scenes/BattleScene/BattleStage.gd
+Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/StageCameraRigTest.gd, Scenes/BattleScene/BattleStage.gd
 Loads: —
 

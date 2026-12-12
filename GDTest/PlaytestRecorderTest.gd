@@ -71,6 +71,57 @@ func test_a_plain_node2d_target_traces_its_transform() -> void:
 	assert_vector(Vector2(scale[0], scale[1])).is_equal(Vector2(3.0, 3.0))
 
 
+# The clip's own length and loop flag are what let Tools/analyze_anim.py tell a finished one-shot
+# (parked on its last frame, not a problem) apart from a clock that stopped mid-clip.
+func test_an_animation_clip_traces_its_length_and_loop() -> void:
+	var host: Control = _root()
+	var player: AnimationPlayer = AnimationPlayer.new()
+	player.name = "Player"
+	var clip: Animation = Animation.new()
+	clip.length = 0.5
+	clip.loop_mode = Animation.LOOP_NONE
+	var library: AnimationLibrary = AnimationLibrary.new()
+	library.add_animation("swing", clip)
+	player.add_animation_library("", library)
+	host.add_child(player)
+	player.play("swing")
+
+	var anim: Dictionary = _trace(host).get("anim", {})
+	assert_str(str(anim.get("name", ""))).is_equal("swing")
+	assert_float(_number(anim, "length")).is_equal_approx(0.5, 0.001)
+	var looped: Variant = anim.get("loop", true)
+	assert_bool(looped is bool and looped == false).is_true()
+
+
+func test_a_looping_clip_says_so() -> void:
+	var host: Control = _root()
+	var player: AnimationPlayer = AnimationPlayer.new()
+	player.name = "Player"
+	var clip: Animation = Animation.new()
+	clip.length = 1.0
+	clip.loop_mode = Animation.LOOP_LINEAR
+	var library: AnimationLibrary = AnimationLibrary.new()
+	library.add_animation("idle", clip)
+	player.add_animation_library("", library)
+	host.add_child(player)
+	player.play("idle")
+
+	var anim: Dictionary = _trace(host).get("anim", {})
+	var looped: Variant = anim.get("loop", false)
+	assert_bool(looped is bool and looped == true).is_true()
+
+
+func _number(entry: Dictionary, key: String) -> float:
+	var raw: Variant = entry.get(key)
+	if raw is int:
+		var whole: int = raw
+		return float(whole)
+	if raw is float:
+		var decimal: float = raw
+		return decimal
+	return -1.0
+
+
 func _trace(item: CanvasItem) -> Dictionary:
 	var recorder: PlaytestRecorder = PlaytestRecorder.new()
 	return recorder._node_trace(item)

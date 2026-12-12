@@ -2,7 +2,7 @@ extends Node
 ## Opens the real battle scene and plays it with real mouse and keyboard input, reporting every step.
 ##
 ##   godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
-##   ... -- --dump-ui | -- --scenario Tools/playtest_scenario.txt | -- --output-dir reports/ui-playtest | -- --screenshot shot.png
+##   ... -- --dump-ui | -- --scenario Tools/playtest_scenario.txt | -- --output-dir reports/ui-playtest | -- --screenshot shot.png | -- --flag name=true
 ##
 ## With no arguments it plays a canonical smoke pass: the consent gate blocks the top bar and
 ## releases it, hovering a stat opens a tooltip slab, the pause menu's Settings path opens the
@@ -106,8 +106,11 @@ func _open_scene() -> BattleScene:
 	_fresh_scratch_path(GameplaySettings.FILE_NAME)
 	scene.steam_input_override = 0
 	RunSaveStore.set_storage_override(RunSaveStore.clear_path(_fresh_scratch_path("_playtest_run_save.json")))
-	# Hotkeys, the pad, the General page and the speed gauge sit behind kill switches; this pass plays them on purpose.
-	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: true, PileViewerBinding.FLAG_NAME: true, InventoryBinding.FLAG_NAME: true}
+	# Hotkeys, the pad, the General page, the speed gauge and the parallax stage sit behind kill switches; this pass plays them on purpose.
+	var flags: Dictionary = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: true, PileViewerBinding.FLAG_NAME: true, InventoryBinding.FLAG_NAME: true, BattleStage.FLAG_NAME: true}
+	for problem: String in PlaytestFlags.apply(flags, OS.get_cmdline_user_args()):
+		_fail(problem)
+	scene.flag_overrides = flags
 	add_child(scene)
 	return scene
 
@@ -860,6 +863,7 @@ func _write_manifest() -> void:
 		"steps": _steps,
 		"failures": _failures,
 		"shots": _shots,
+		"flags": _scene.flag_overrides if _scene != null else {},
 		"records": _recorder.records() if _recorder != null else [],
 		"interactables": _dump_rows(),
 	}
@@ -891,6 +895,3 @@ func _finish() -> void:
 	print("[playtest] FAILED: %d problem(s)" % _failures.size())
 	get_tree().quit(1)
 #endregion
-
-
-
