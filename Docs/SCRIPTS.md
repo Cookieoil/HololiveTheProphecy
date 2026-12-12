@@ -93,7 +93,7 @@
 | [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 295 | Opens the Deck / Discard pile viewer from the two top-bar st… |
 | [`Scenes/BattleScene/RunSaveBinding.gd`](map/Scenes/BattleScene/RunSaveBinding.md) | `RunSaveBinding` | 160 | Offers a stored run at launch, and keeps the run checkpoint… |
 | [`Scenes/BattleScene/StageBinding.gd`](map/Scenes/BattleScene/StageBinding.md) | `StageBinding` | 248 | Owns the multi-plane battle backdrop for one battle: creates… |
-| [`Scenes/BattleUnit/SpinePortrait.gd`](map/Scenes/BattleUnit/SpinePortrait.md) | `SpinePortrait` | 799 | A unit's Spine portrait, plus the queue that plays its actio… |
+| [`Scenes/BattleUnit/SpinePortrait.gd`](map/Scenes/BattleUnit/SpinePortrait.md) | `SpinePortrait` | 767 | A unit's Spine portrait, plus the queue that plays its actio… |
 | [`Scenes/BattleUnit/StatusIconCatalog.gd`](map/Scenes/BattleUnit/StatusIconCatalog.md) | `StatusIconCatalog` | 345 | Catalog for character buff/debuff status icons (separate fro… |
 | [`Scenes/BattleUnit/UnitHealthBar.gd`](map/Scenes/BattleUnit/UnitHealthBar.md) | `UnitHealthBar` | 554 | Owns the HP / shield bar of one `UnitUI`: the display lag be… |
 | [`Scenes/BattleUnit/UnitStatusStrip.gd`](map/Scenes/BattleUnit/UnitStatusStrip.md) | `UnitStatusStrip` | 199 | Owns the status badge strip of one `UnitUI`: which statuses… |
@@ -262,7 +262,7 @@
 | [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 149 | Locks the chrome the options window wears above and around i… |
 | [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 201 | Holds the options window inside the screen the player is act… |
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 351 | Locks Managers/SkillContextFactory.gd directly: the callable… |
-| [`GDTest/SpinePortraitFallbackTest.gd`](map/GDTest/SpinePortraitFallbackTest.md) | `SpinePortraitFallbackTest` | 223 | Locks the beat a unit with no playable clip still gets (Scen… |
+| [`GDTest/SpinePortraitFallbackTest.gd`](map/GDTest/SpinePortraitFallbackTest.md) | `SpinePortraitFallbackTest` | 207 | Locks the beat a unit with no playable clip still gets (Scen… |
 | [`GDTest/StageCameraRigTest.gd`](map/GDTest/StageCameraRigTest.md) | `StageCameraRigTest` | 544 | Locks the arithmetic behind the multi-plane battle backdrop… |
 | [`GDTest/StatusCatalogTest.gd`](map/GDTest/StatusCatalogTest.md) | `StatusCatalogTest` | 225 | Tests for the buff/debuff status system: Unit.statuses + Sta… |
 | [`GDTest/SteamInputDetectorTest.gd`](map/GDTest/SteamInputDetectorTest.md) | `SteamInputDetectorTest` | 140 | Locks the Steam Input rules (Core/Input/SteamInputDetector.g… |

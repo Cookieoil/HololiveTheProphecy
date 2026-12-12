@@ -34,13 +34,6 @@ const FALLBACK_SKILL_SECONDS: float = 0.5
 const FALLBACK_MERGED_SECONDS: float = 0.95
 const FALLBACK_SIGNATURE_SECONDS: float = 1.4
 const FALLBACK_ULTIMATE_SECONDS: float = 1.85
-## How far a fallback beat throws the placeholder art: a wind-up squash, a strike, then rest.
-## Skipped for reduced motion, and the whole envelope rides the beat's own clock, so Battle
-## Speed shortens it with the action it belongs to. The throw scales with the beat's length, up
-## to this factor, so an Ultimate's place-holder punch is visibly bigger than a plain jab's.
-const FALLBACK_PUNCH_SCALE: float = 0.06
-const FALLBACK_PUNCH_LIFT: float = 7.0
-const FALLBACK_PUNCH_EMPHASIS_MAX: float = 2.4
 
 @export var skeleton_data: Resource
 @export_group("Animations")
@@ -298,8 +291,6 @@ func _advance_fallback_action(delta: float) -> void:
 	_fallback_left -= delta
 	if _fallback_left <= 0.0:
 		_finish_fallback_action()
-		return
-	_punch_fallback(1.0 - _fallback_left / maxf(_fallback_length, 0.001))
 
 
 func _finish_fallback_action() -> void:
@@ -313,25 +304,6 @@ func _finish_fallback_action() -> void:
 	action_finished.emit(finished)
 
 
-func _punch_fallback(progress: float) -> void:
-	if _fallback == null or not is_instance_valid(_fallback) or AccessibilityProfile.reduced_motion:
-		return
-	var punch: float = 0.0
-	if progress < 0.3:
-		punch = -0.45 * (progress / 0.3)
-	elif progress < 0.55:
-		punch = lerpf(-0.45, 1.0, (progress - 0.3) / 0.25)
-	else:
-		punch = lerpf(1.0, 0.0, (progress - 0.55) / 0.45)
-	var emphasis: float = clampf(
-		_fallback_length / maxf(FALLBACK_SKILL_SECONDS, 0.001), 1.0, FALLBACK_PUNCH_EMPHASIS_MAX
-	)
-	var throw_scale: float = FALLBACK_PUNCH_SCALE * emphasis * punch
-	_fallback.pivot_offset = Vector2(_fallback.size.x * 0.5, _fallback.size.y)
-	_fallback.scale = Vector2(1.0 + throw_scale, 1.0 - throw_scale)
-	_fallback.position = Vector2(0.0, -FALLBACK_PUNCH_LIFT * emphasis * maxf(punch, 0.0))
-
-
 func _reset_fallback() -> void:
 	_fallback_running = false
 	_fallback_name = &""
@@ -339,10 +311,6 @@ func _reset_fallback() -> void:
 	_fallback_length = 0.0
 	_fallback_lead = 0.0
 	_fallback_lead_armed = false
-	if _fallback != null and is_instance_valid(_fallback):
-		_fallback.scale = Vector2.ONE
-		_fallback.position = Vector2.ZERO
-
 
 
 func _get_ultimate_anim() -> StringName:

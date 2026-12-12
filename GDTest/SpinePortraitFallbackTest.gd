@@ -124,8 +124,8 @@ func test_an_ultimate_beat_outlives_a_skill_beat() -> void:
 	portrait.free()
 
 
-## Reduced motion is a promise about the picture, not about the pacing: the beat still counts
-## down, or the board would be handed back over a shot that never opened.
+## The accessibility profile may skip motion but never the pacing: the beat still counts down,
+## or the board would be handed back over a shot that never opened.
 func test_reduced_motion_still_counts_the_beat_down() -> void:
 	AccessibilityProfile.reduced_motion = true
 	var portrait: SpinePortrait = SpinePortrait.new()
@@ -186,37 +186,21 @@ func test_cancelling_the_beat_releases_its_waiter() -> void:
 #endregion
 
 
-#region The placeholder art carries the beat
-## The placeholder art is the only thing a rig-less unit can move, so the beat throws it: a
-## wind-up squash into a strike, then back to rest.
-func test_the_placeholder_art_is_thrown_during_the_beat() -> void:
+#region The placeholder art holds its rest pose
+## The beat is pacing, not an animation: a rig-less unit shows the same still picture for the
+## whole wait, so nothing may scale or lift that art while the camera is moving over it.
+func test_the_placeholder_art_holds_its_rest_pose_during_the_beat() -> void:
 	var portrait: SpinePortrait = _mounted_portrait()
 	var art: TextureRect = portrait._fallback
 	assert_object(art).is_not_null()
 	assert_bool(portrait._request_fallback_action(
-		&"skill1", SpinePortrait.FALLBACK_SKILL_SECONDS, -1.0)).is_true()
+		&"unique", SpinePortrait.FALLBACK_ULTIMATE_SECONDS, -1.0)).is_true()
 
-	portrait._process(SpinePortrait.FALLBACK_SKILL_SECONDS * 0.45)
-	assert_float(art.scale.x).is_greater(1.0)
-	assert_float(art.scale.y).is_less(1.0)
-
-	portrait._process(SpinePortrait.FALLBACK_SKILL_SECONDS)
-	assert_float(art.scale.x).is_equal_approx(1.0, EPSILON)
+	portrait._process(SpinePortrait.FALLBACK_ULTIMATE_SECONDS * 0.45)
+	assert_vector(art.scale).is_equal(Vector2.ONE)
 	assert_float(art.position.y).is_equal_approx(0.0, EPSILON)
 
-
-## The rank has to be visible on the placeholder too, or the only animation a rig-less unit has
-## says a double merge or an Ultimate looks exactly like the jab it was merged from.
-func test_a_longer_beat_throws_the_placeholder_further() -> void:
-	var plain: SpinePortrait = _mounted_portrait()
-	var ultimate: SpinePortrait = _mounted_portrait()
-	assert_object(plain._fallback).is_not_null()
-	assert_object(ultimate._fallback).is_not_null()
-	plain._request_fallback_action(&"skill1", SpinePortrait.FALLBACK_SKILL_SECONDS, -1.0)
-	ultimate._request_fallback_action(&"unique", SpinePortrait.FALLBACK_ULTIMATE_SECONDS, -1.0)
-	# The same relative point of each beat, which is the frame the strike lands on.
-	plain._process(SpinePortrait.FALLBACK_SKILL_SECONDS * 0.45)
-	ultimate._process(SpinePortrait.FALLBACK_ULTIMATE_SECONDS * 0.45)
-	assert_float(ultimate._fallback.scale.x).is_greater(plain._fallback.scale.x)
-	assert_float(ultimate._fallback.position.y).is_less(plain._fallback.position.y)
+	portrait._process(SpinePortrait.FALLBACK_ULTIMATE_SECONDS)
+	assert_vector(art.scale).is_equal(Vector2.ONE)
+	assert_float(art.position.y).is_equal_approx(0.0, EPSILON)
 #endregion
