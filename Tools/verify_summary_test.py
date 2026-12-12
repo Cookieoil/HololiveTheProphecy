@@ -1050,6 +1050,73 @@ code, out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", s
 check("...and saying so in prose, so the next turn tests the claim instead of obeying it",
       "note:" in out and "read_files" in out, out + err)
 
+# The row shape that produced a false REDO on this repository's own store: a `run_commands` result whose
+# Python heredoc printed `## Goal`, `## State` and `## Next`. Three headings and no opening marker is not
+# a summary, and judging it reported fifteen decisions dropped from a command's own echo.
+DUMP = "[{'query': 'print(1)'}]\n\n## Goal\nx\n\n## State\ny\n\n## Next\nz\n"
+check("a tool result that prints the headings is not a summary",
+      verify_summary.skeleton_kind(DUMP) == "", verify_summary.skeleton_kind(DUMP))
+check("...so a transcript that holds only one yields none to judge",
+      verify_summary.summary_in_transcript([("m1 user", DUMP)]) is None,
+      str(verify_summary.summary_in_transcript([("m1 user", DUMP)])))
+
+# The note reads a quotation as a report of an old claim, not as an assertion - the shape a session
+# writes after it fixed the loop, and the one summary that must not be flagged.
+check("a quotation of the claim gets no note",
+      verify_summary.tool_outage("the old note claimed `read_files` returns nothing") == "",
+      verify_summary.tool_outage("the old note claimed `read_files` returns nothing"))
+
+# The summary this client writes lives beside the conversation, not in it: `<id>.messages.json` and
+# `<id>.compaction.json`. A checker that read only the conversation refused the one summary on disk and
+# sent the reader to re-run `/smol`.
+auto_dir = transcript({"role": "user", "content": "work in the checkout"})
+(auto_dir / "api_conversation_history.compaction.json").write_text(
+    json.dumps({"messages": [{"role": "user", "content": COMPACT_ROW}]}), encoding="utf-8"
+)
+beside = verify_summary.compaction_summary(auto_dir / "api_conversation_history.json")
+check("the summary a compaction left beside the conversation is found there",
+      beside is not None and beside[1].startswith("Context summary:"), str(beside)[:120])
+
+code, out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(auto_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+check("--latest-transcript judges a summary that is not a row of the conversation",
+      code in (0, 1) and document.get("shape") == "compact", out + err)
+probes = {row["probe"]: row["status"] for row in document.get("probes", [])}
+check("...against the section it wrote: `## Goal` answers the intent probe",
+      probes.get("intent") == "PASS", str(probes))
+check("...and `## Next` answers the continuation probe",
+      probes.get("continuation") == "PASS", str(probes))
+
+# The client's own summary is judged on what it lost from what it was *given*. Nobody hands it
+# `HANDOFF.md`, so a bullet it never saw is a note rather than a REDO - while the same drop in a `/smol`
+# summary stays a failure, because the keep-list did hand that one over.
+note_tree = git_repo("preserve-note", {
+    ".gitignore": "reports/\n",
+    "Tools/fresh.py": "print('seed')\n",
+    "HANDOFF.md": (
+        "# Handoff\n\n## Decisions\n"
+        "- keep the anchor under reports/ because a REDO must not build on it\n"
+    ),
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+compact_dir = transcript({"role": "user", "content": COMPACT_ROW})
+code, out, err = run_cli(note_tree, "--latest-transcript", "--task-dir", str(compact_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+notes = {row["probe"]: row["status"] for row in document.get("probes", [])}
+check("a bullet the client's own summary was never handed is a note, not a REDO",
+      notes.get("preservation") == "NOTE" and document.get("passed") is True, str(notes) + out + err)
+
+smol_dir = transcript({"role": "assistant", "content": (
+    "# Summary\n\n## Session intent\n- ship the fix\n\n## State\n- green\n\n"
+    "## Next step\n- edit `Tools/fresh.py`: ship it\n"
+)})
+code, out, err = run_cli(note_tree, "--latest-transcript", "--task-dir", str(smol_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+notes = {row["probe"]: row["status"] for row in document.get("probes", [])}
+check("...while the same drop in a /smol summary is still a failure, which was handed the note",
+      notes.get("preservation") == "FAIL" and document.get("passed") is False,
+      str(notes) + out + err)
+
 # A KEPT run leaves the anchor a second compaction merges into, so the next `/smol` of a session
 # carries this summary's sections forward instead of re-deriving them from a transcript that has
 # already gone. A REDO must leave none: a summary that lost evidence is the wrong base to build on.

@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import sys
@@ -59,9 +60,20 @@ COMPACTION_SUFFIX = ".compaction.json"
 # because it was in the summary. Reading it back is what turns a claim into the one call that refutes it.
 OUTAGE_CLAIM = re.compile(
     r"`?(read_files|run_commands|repo_search|repo_read_symbol)`?"
-    r"[^.\n]{0,80}(?:completely empty|empty output|no output|returns nothing|is broken|do not call)",
+    r"[^.\n]{0,80}(?:completely empty|empty output|no output|returns? nothing|is broken|do not call)",
     re.IGNORECASE,
 )
+# A claim is only counted when the summary *asserts* it. The summary that follows a poisoned one quotes
+# it back to report it ("saying `read_files` return completely empty output"), and a note that fires on
+# the report instead of the claim is one the reader learns to skip - the failure this tool exists to
+# avoid. So a match introduced by a reporting verb is a description of an old claim, not the state.
+QUOTED_BEFORE = re.compile(
+    r"\b(?:claim\w*|say(?:s|ing)?|said|quot\w*|report\w*|believ\w*|trust\w*|obey\w*|reads? as)\b",
+    re.IGNORECASE,
+)
+# How far before a match the reporting verb has to be: one clause. Wide enough for "saying `read_files`",
+# narrow enough that a verb in a previous bullet does not silence a real claim.
+QUOTE_WINDOW = 60
 # The tool whose arguments name the files a turn pulled in: the one signature counted here, because
 # it is the one that refills a window by itself.
 READ_TOOL = "read_files"
@@ -90,6 +102,10 @@ class Measurement(NamedTuple):
     heavy_results: int
     compactions: int
     opened: Counter[str]
+    # How each counted path was spelled the first time it was opened. The count is keyed on
+    # `normalized`, which folds case and separators, so the card would otherwise name a file
+    # `card.gd` on a repository that spells it `Card.gd`.
+    spellings: dict[str, str]
 
 
 def blocks(message: object) -> list[dict]:
@@ -102,6 +118,18 @@ def blocks(message: object) -> list[dict]:
     if not isinstance(content, list):
         return []
     return [block for block in content if isinstance(block, dict)]
+
+
+def normalized(path: str) -> str:
+    """One spelling for a path, so one file opened two ways is one entry rather than two.
+
+    A turn reaches a file through whatever spelling the call before left in its head - a forward-slash
+    path, a backslash path, a `./` prefix - so a counter keyed on the raw string reports three single
+    opens where the truth is one file opened three times, which is exactly the undercount that hides a
+    loop. `normcase` folds the separators and, on Windows, the drive letter and the casing; elsewhere
+    it leaves case alone, because two files may legitimately differ only there.
+    """
+    return os.path.normcase(path.replace("\\", "/"))
 
 
 def read_paths(block: dict) -> list[str]:
@@ -124,18 +152,37 @@ def read_paths(block: dict) -> list[str]:
     return found
 
 
-def is_compaction(message: object) -> bool:
-    """Whether one message is the summary an automatic compaction inserted in place of a transcript."""
-    if not isinstance(message, dict):
-        return False
-    content = message.get("content")
+def summary_text(message: object) -> str:
+    """The prose of one message: its `text` blocks joined, or its content when that is a plain string.
+
+    Tool calls and tool results are excluded on purpose. A summary is prose, and the file it lives in
+    also holds every turn that followed it, so a reader that took the whole file's text reported an old
+    claim - quoted in a later reply that fixed it - as the claim this summary makes. A `tool_result` is
+    what a tool answered rather than what the summarizer kept, and judging it as a summary is the same
+    mistake one level down.
+    """
+    content = message.get("content") if isinstance(message, dict) else None
     if isinstance(content, str):
-        return COMPACTION_MARKER in content
+        return content
+    parts: list[str] = []
     for block in blocks(message):
         text = block.get("text")
-        if isinstance(text, str) and COMPACTION_MARKER in text:
-            return True
-    return False
+        if isinstance(text, str) and block.get("type") == "text":
+            parts.append(text)
+    return "\n".join(parts)
+
+
+def is_compaction(message: object) -> bool:
+    """Whether one message is the summary an automatic compaction inserted in place of a transcript.
+
+    The marker has to *open* the prose, and the role has to be the user's, because that is how the
+    client writes the replacement text: a turn that merely mentions "Context summary:" mid-sentence -
+    a tool result reading this very file, say - is not a compaction, and counting it as one reported a
+    window replaced more often than it was.
+    """
+    if not isinstance(message, dict) or message.get("role") != "user":
+        return False
+    return summary_text(message).lstrip().startswith(COMPACTION_MARKER)
 
 
 def measure(messages: list) -> Measurement:
@@ -145,6 +192,7 @@ def measure(messages: list) -> Measurement:
     so a report can be argued with instead of trusted.
     """
     opened: Counter[str] = Counter()
+    spellings: dict[str, str] = {}
     read_calls = 0
     heavy = 0
     heaviest = 0
@@ -164,7 +212,10 @@ def measure(messages: list) -> Measurement:
             if kind not in TOOL_CALL_TYPES or block.get("name") != READ_TOOL:
                 continue
             read_calls += 1
-            opened.update(read_paths(block))
+            for path in read_paths(block):
+                key = normalized(path)
+                opened[key] += 1
+                spellings.setdefault(key, path)
     return Measurement(
         messages=len(messages),
         read_calls=read_calls,
@@ -173,14 +224,35 @@ def measure(messages: list) -> Measurement:
         heavy_results=heavy,
         compactions=compactions,
         opened=opened,
+        spellings=spellings,
     )
+
+
+def outage_claim(text: str) -> str:
+    """The tool `text` asserts is unusable, or `""` when it asserts none.
+
+    Advisory rather than evidence: a summary is allowed to be wrong about a tool, and naming the claim
+    before the next turn acts on it is the whole point of this tool. A match introduced by a reporting
+    verb is the summary *describing* an earlier claim - the shape a session writes after it fixed the
+    loop - so it is skipped rather than reported as the state to act on. `Tools/verify_summary.py`
+    reuses this function, so the note it prints and the line this card prints cannot disagree.
+    """
+    for found in OUTAGE_CLAIM.finditer(text):
+        before = text[max(0, found.start() - QUOTE_WINDOW) : found.start()]
+        if QUOTED_BEFORE.search(before):
+            continue
+        return found.group(1)
+    return ""
 
 
 def summary_claim(history: pathlib.Path) -> str:
     """The tool the newest compaction summary beside `history` claims is broken, or `""` for none.
 
     Only the newest summary is judged: it is the one the session is currently working from, so an old
-    summary that once claimed a tool was unusable is history rather than the state to act on.
+    summary that once claimed a tool was unusable is history rather than the state to act on. Within it,
+    only the summary messages are read - the file keeps the turns that followed the summary too, and
+    reading them as text reported the previous session's claim, quoted in a reply that fixed it, as
+    this session's live problem.
     """
 
     def newest_first(path: pathlib.Path) -> float:
@@ -195,12 +267,18 @@ def summary_claim(history: pathlib.Path) -> str:
     )
     for path in summaries[:1]:
         try:
-            text = path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
+            payload = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, json.JSONDecodeError):
             return ""
-        found = OUTAGE_CLAIM.search(text)
-        if found:
-            return found.group(1)
+        messages = payload.get("messages") if isinstance(payload, dict) else payload
+        if not isinstance(messages, list):
+            return ""
+        for message in messages:
+            if is_compaction(message):
+                claim = outage_claim(summary_text(message))
+                if claim:
+                    return claim
+        return ""
     return ""
 
 
@@ -217,7 +295,10 @@ def verdicts(measured: Measurement, limit: int = MAX_PATHS, claim: str = "") -> 
         (path, count) for path, count in measured.opened.most_common(limit) if count > REPEAT_LIMIT
     ]
     if repeats:
-        named = ", ".join(f"{pathlib.Path(path).name} {count}x" for path, count in repeats)
+        named = ", ".join(
+            f"{pathlib.Path(measured.spellings.get(path, path)).name} {count}x"
+            for path, count in repeats
+        )
         lines.append(
             f"loop-guard: {named} in this session - stop re-opening them; take a line range "
             "(`repo_read_symbol`) or record what the file answered (`repo_session` mode: finding)"
@@ -273,6 +354,8 @@ def report(root: pathlib.Path, limit: int = MAX_PATHS) -> tuple[list[str], dict[
         "heavy_results": measured.heavy_results,
         "compactions": measured.compactions,
         "summary_claim": claim,
+        # Keyed by `normalized`, so a caller re-checking a path sees one entry per file rather than one
+        # per spelling - the count is the evidence, and three spellings of one file is not.
         "opened": dict(measured.opened.most_common(limit)),
         "loop_guard": lines,
     }

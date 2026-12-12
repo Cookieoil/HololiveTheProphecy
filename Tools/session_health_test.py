@@ -49,7 +49,9 @@ def session_dir(name: str, messages: list, summary: str = "") -> Path:
     payload = json.dumps({"version": 1, "messages": messages})
     (root / f"{name}.messages.json").write_text(payload, encoding="utf-8")
     if summary:
-        claimed = json.dumps({"messages": [{"content": summary}]})
+        # The shape the client writes: the replacement text is a `user` message whose first line is the
+        # marker. A fixture without the role would pass a check the real file fails.
+        claimed = json.dumps({"messages": [{"role": "user", "content": summary}]})
         (root / f"{name}.compaction.json").write_text(claimed, encoding="utf-8")
     return root
 
@@ -118,7 +120,7 @@ loop = session_dir(
         compaction(),
         compaction(),
     ],
-    summary="## Blocked\n- `read_files` and `run_commands` return completely empty output. Do not call them.",
+    summary="Context summary:\n\n## Blocked\n- `read_files` and `run_commands` return completely empty output. Do not call them.",
 )
 
 store(loop.parent)
@@ -140,7 +142,7 @@ try:
           document.get("read_calls") == 12 and document.get("heavy_results") == 1
           and document.get("summary_claim") == "read_files", out)
     check("...including the paths it counted, so a caller can re-check them",
-          document.get("opened", {}).get(opened) == 12, out)
+          document.get("opened", {}).get(session_health.normalized(opened)) == 12, out)
 
     code, out, _err = run_cli("--root", str(CHECKOUT), "--limit", "1")
     named = [line for line in out.splitlines() if "in this session" in line]
@@ -202,6 +204,94 @@ check("a plain-string message counts as a compaction when it carries the marker"
       session_health.is_compaction({"role": "user", "content": "Context summary: hi"}), "")
 check("...while a message with no content is not one",
       not session_health.is_compaction({"role": "user"}), "")
+
+# The false positive that motivated this: the compaction file keeps the turns that followed the summary,
+# and one of them quoted the previous session's claim. Reading the whole file as text reported that
+# quotation as this session's live problem - a card line about a tool that answers fine.
+quoted = session_dir(
+    "quoted",
+    [{"role": "user", "content": [{"type": "text", "text": f"work in {CHECKOUT.as_posix()}"}]}],
+)
+(quoted / "quoted.compaction.json").write_text(
+    json.dumps({"messages": [
+        {"role": "user", "content": [{"type": "text", "text": "Context summary:\n\n## State\n- green"}]},
+        {"role": "assistant", "content": [{"type": "text", "text":
+            "the old note claimed `read_files` returns nothing; one call refuted it"}]},
+    ]}),
+    encoding="utf-8",
+)
+check("a claim a later turn quotes back is not this summary's claim",
+      session_health.summary_claim(quoted / "quoted.messages.json") == "",
+      session_health.summary_claim(quoted / "quoted.messages.json"))
+
+asserted = session_dir(
+    "asserted",
+    [{"role": "user", "content": [{"type": "text", "text": f"work in {CHECKOUT.as_posix()}"}]}],
+)
+(asserted / "asserted.compaction.json").write_text(
+    json.dumps({"messages": [{"role": "user", "content": [
+        {"type": "text", "text": "Context summary:\n\n## Blocked\n- `read_files` returns nothing"},
+    ]}]}),
+    encoding="utf-8",
+)
+check("...while a claim the summary states itself is still reported",
+      session_health.summary_claim(asserted / "asserted.messages.json") == "read_files",
+      session_health.summary_claim(asserted / "asserted.messages.json"))
+
+broken = session_dir("broken", [])
+(broken / "broken.compaction.json").write_text("{not json", encoding="utf-8")
+check("a summary file caught mid-write is an absence rather than a crash on the boot card",
+      session_health.summary_claim(broken / "broken.messages.json") == "", "")
+
+# The claim itself: an assertion counts, a quotation does not, and a plural subject counts too.
+check("the observed poisoned line is read as a claim",
+      session_health.outage_claim(
+          "- `read_files` and `run_commands` return completely empty output. Do not call them.")
+      == "read_files", "")
+check("...a plural subject that `return nothing` counts as well",
+      session_health.outage_claim("`read_files` and `run_commands` return nothing") == "read_files", "")
+check("...and a summary reporting that claim is quoting it, not making it",
+      session_health.outage_claim(
+          'saying *"`read_files` and `run_commands` return completely empty output"*') == "",
+      session_health.outage_claim(
+          'saying *"`read_files` and `run_commands` return completely empty output"*'))
+
+# The marker has to open the message: the store holds tool results that print this tool's own source,
+# and every one of them mentions the marker without being a compaction.
+check("a tool result that quotes the marker is not a compaction",
+      not session_health.is_compaction(
+          {"role": "user", "content": [{"type": "tool_result", "content": "Context summary: in a log"}]}), "")
+check("...nor is a turn that mentions it mid-sentence",
+      not session_health.is_compaction(
+          {"role": "assistant", "content": [{"type": "text", "text": "the Context summary: said so"}]}), "")
+
+# Two spellings, one file: a counter keyed on the raw string reports each as a single open, which is the
+# undercount that hides a loop.
+mixed = session_health.measure([read_call(opened), read_call(opened.replace("\\", "/"))])
+check("the same file spelled with either separator is one entry, not two halves of a loop",
+      len(mixed.opened) == 1 and list(mixed.opened.values()) == [2], str(dict(mixed.opened)))
+check("...and the report names it the way the repository spells it, not folded",
+      mixed.spellings[session_health.normalized(opened)] == opened, str(mixed.spellings))
+if os.name == "nt":
+    folded = session_health.measure([read_call(opened), read_call(opened.upper())])
+    check("...and on Windows the casing folds, so `C:` and `c:` are one file",
+          len(folded.opened) == 1, str(dict(folded.opened)))
+else:
+    print("skipped: this platform is case-sensitive, so folding the casing is a Windows-only rule")
+
+
+def reads(count: int) -> list:
+    """`count` calls that each open the same one file, which is all the repeat count needs."""
+    return [read_call(opened) for _ in range(count)]
+
+
+eight = session_health.measure(reads(session_health.REPEAT_LIMIT))
+nine = session_health.measure(reads(session_health.REPEAT_LIMIT + 1))
+check("a file opened REPEAT_LIMIT times is ordinary editing and stays silent",
+      session_health.verdicts(eight) == [], str(session_health.verdicts(eight)))
+check("...one past it is the loop the line exists for",
+      any("in this session" in line for line in session_health.verdicts(nine)),
+      str(session_health.verdicts(nine)))
 
 failed = [name for name, passed, _detail in results if not passed]
 for name, passed, detail in results:

@@ -128,8 +128,11 @@ def session_roots() -> list[pathlib.Path]:
     """The per-session store this build fills: one `<session id>` directory each, the override first.
 
     Kept separate from `editor_storage_roots` because it is not per-editor - the same `.cline` home
-    holds every client flavour's sessions - and because `Tools/session_health.py` reads this store
-    alone when it counts what one conversation asked the window for.
+    holds every client flavour's sessions - and because it is the store a compaction is visible in: the
+    conversation is `<id>.messages.json` and the summary that replaced one is `<id>.compaction.json`.
+    `candidate_roots` appends it to the task history rather than replacing it, so a search reaches both
+    and `Tools/session_health.py` - which asks `choose_transcript` for the newest conversation that
+    names the checkout - ends up reading this store whenever the client fills it.
     """
     override = os.environ.get(ENV_SESSIONS_DIR, "").strip()
     if override:

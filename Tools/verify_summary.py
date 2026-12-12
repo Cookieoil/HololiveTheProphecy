@@ -100,6 +100,7 @@ import subprocess
 import sys
 from datetime import datetime
 
+import session_health
 import transcript_search
 
 GATE_SUMMARY = pathlib.Path("reports") / "last_gate_summary.txt"
@@ -174,12 +175,15 @@ COMPACT_MINIMUM = 3
 # A poisoned summary: a tool named in the same breath as a claim that it answers nothing. The observed
 # one read "`read_files` and `run_commands` return completely empty output. Do not call them", written
 # when a *directory* listing was empty - and the next turn obeyed the summary instead of testing it,
-# then re-read fifteen files trying to rebuild what the claim had thrown away.
-TOOL_OUTAGE = re.compile(
-    r"`?(read_files|run_commands|repo_search|repo_read_symbol)`?"
-    r"[^.\n]{0,80}(?:completely empty|empty output|no output|returns nothing|is broken|do not call)",
-    re.IGNORECASE,
-)
+# then re-read fifteen files trying to rebuild what the claim had thrown away. Both this check and the
+# loop guard have to read that the same way, so the pattern - and its rule that a quotation is not an
+# assertion - lives in `Tools/session_health.py` and this tool asks it.
+COMPACTION_MARKER = session_health.COMPACTION_MARKER
+# The two headings the client's own summary writes where the keep-list asks for `Session intent` and
+# `Next step`. A probe that only knew the keep-list's names failed an automatic summary for a heading it
+# was never asked for - the note survives under a different label, so the probe follows the label the
+# summary actually wrote.
+GOAL = re.compile(r"^goal\b", re.IGNORECASE)
 # The instruction lines only the keep-list carries. They are what lets the check tell the prompt
 # apart from the reply inside one transcript, where both quote the same headings.
 PROMPT_MARKERS = ("Summarise this session as a note", "Fill every section from this session")
@@ -304,11 +308,16 @@ def skeleton_kind(text: str) -> str:
     `""` is neither, and the distinction is not cosmetic: the two call for different repairs. A block
     that answers neither shape is not a summary this tool can judge, while the client's own
     auto-compaction summary is one to judge *and* to read back, because it is the note already in the
-    transcript that the next turn resumes from.
+    transcript that the next turn resumes from. The automatic shape is recognised by its opening marker
+    rather than by its headings alone: a tool result that happened to print `## Goal`, `## State` and
+    `## Next` - a command whose own text does - answered three of the five headings and was judged as
+    the session's summary, which reported fifteen decisions dropped from a file dump.
     """
     if skeleton_count(text) >= SKELETON_MINIMUM:
         return "smol"
-    if skeleton_count(text, COMPACT_SKELETON) >= COMPACT_MINIMUM:
+    if text.lstrip().startswith(COMPACTION_MARKER) and (
+        skeleton_count(text, COMPACT_SKELETON) >= COMPACT_MINIMUM
+    ):
         return "compact"
     return ""
 
@@ -318,10 +327,11 @@ def tool_outage(text: str) -> str:
 
     Advisory rather than a probe: a summary is allowed to be wrong about a tool, and this check exists
     to say so before the next turn acts on it. It never changes the verdict, because the five probes
-    judge what the summary kept - not what it got wrong about the harness.
+    judge what the summary kept - not what it got wrong about the harness. The reading is the loop
+    guard's own (`Tools/session_health.py`), so the note here and the line on the resume card cannot
+    disagree about the same summary.
     """
-    found = TOOL_OUTAGE.search(text)
-    return found.group(1) if found else ""
+    return session_health.outage_claim(text)
 
 
 def is_summary(label: str, text: str, assistant_only: bool) -> bool:
@@ -351,6 +361,42 @@ def summary_in_transcript(rows: list[tuple[str, str]]) -> tuple[str, str] | None
         for label, text in reversed(rows):
             if is_summary(label, text, assistant_only):
                 return (label, text)
+    return None
+
+
+def compaction_summary(transcript: pathlib.Path) -> tuple[str, str] | None:
+    """The summary an automatic compaction wrote beside `transcript`, as `(label, text)`; else None.
+
+    The store this client fills keeps the conversation in `<id>.messages.json` and the text that
+    replaced a transcript in `<id>.compaction.json`, so the summary is not a row of the conversation at
+    all: a checker that read only the transcript answered "none answers in that shape" over a directory
+    that held the summary. The newest such file beside the transcript wins, and a file that will not
+    parse is an absence rather than a crash - a session writes itself while it is being read.
+    """
+
+    def newest_first(path: pathlib.Path) -> float:
+        """The mtime a sort needs, or a value that keeps an unreadable file out of the way."""
+        try:
+            return path.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    siblings = sorted(
+        transcript.parent.glob(f"*{session_health.COMPACTION_SUFFIX}"),
+        key=newest_first,
+        reverse=True,
+    )
+    for path in siblings:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        messages = payload.get("messages") if isinstance(payload, dict) else payload
+        if not isinstance(messages, list):
+            continue
+        for index, message in enumerate(messages):
+            if session_health.is_compaction(message):
+                return (f"{path.name} message {index}", session_health.summary_text(message))
     return None
 
 
@@ -689,13 +735,18 @@ def next_step_body(summary: str) -> str | None:
     return body_under(summary, NEXT_STEP)
 
 
-def session_intent_body(summary: str) -> str | None:
-    """The text under a `## Session intent` heading, up to the next heading anywhere."""
-    return body_under(summary, INTENT)
+def session_intent_body(summary: str, shape: str = "") -> str | None:
+    """The text under the summary's own intent heading, up to the next heading anywhere.
+
+    `## Session intent` from the keep-list, `## Goal` from the client's automatic compaction: the same
+    section under the name its summarizer chose, so the probe asks whether the goal survived rather than
+    which word it landed under.
+    """
+    return body_under(summary, GOAL if shape == "compact" else INTENT)
 
 
-def probe_intent(summary: str) -> tuple[bool, str, list[str]]:
-    """The summary states what the session was for, in a filled `## Session intent` section.
+def probe_intent(summary: str, shape: str = "") -> tuple[bool, str, list[str]]:
+    """The summary states what the session was for, in a filled intent section.
 
     A structural probe, and honest about it: the goal lives in the transcript, not on disk, so
     nothing here can compare it to a recorded fact. What it does catch is the failure that matters -
@@ -704,11 +755,12 @@ def probe_intent(summary: str) -> tuple[bool, str, list[str]]:
     `<` in it is content, not a blank. It reports no `missing` line on purpose: a lost heading is not
     a bullet to paste back, so `--patch` correctly leaves the fix to the writer.
     """
-    body = session_intent_body(summary)
+    heading = "Goal" if shape == "compact" else "Session intent"
+    body = session_intent_body(summary, shape)
     if body is None:
         return (
             False,
-            "no `## Session intent` section, so the next turn cannot tell what the session was for",
+            f"no `## {heading}` section, so the next turn cannot tell what the session was for",
             [],
         )
     # Strip the blanks first, then look for a word left over: `- <the goal>` has none, while
@@ -716,20 +768,26 @@ def probe_intent(summary: str) -> tuple[bool, str, list[str]]:
     if INTENT_WORD.search(PLACEHOLDER.sub(" ", body)):
         return (True, "the session intent is stated", [])
     if PLACEHOLDER.search(body):
-        return (False, "the Session intent section is the labelled blank, not an answer", [])
+        return (False, f"the {heading} section is the labelled blank, not an answer", [])
     if not body.strip():
-        return (False, "the Session intent section is empty, so the goal was not recorded", [])
-    return (False, "the Session intent section carries no text, so the goal was not recorded", [])
+        return (False, f"the {heading} section is empty, so the goal was not recorded", [])
+    return (False, f"the {heading} section carries no text, so the goal was not recorded", [])
 
 
-def probe_continuation(summary: str) -> tuple[bool, str, list[str]]:
-    """The next action is a file plus an edit, or an honest statement that nothing is queued."""
+def probe_continuation(summary: str, shape: str = "") -> tuple[bool, str, list[str]]:
+    """The next action is a file plus an edit, or an honest statement that nothing is queued.
+
+    Both summarizers title this section with `Next`, which `NEXT_STEP` already matches (`Next step` for
+    the keep-list, `Next` for the client's own), so `shape` changes only the words of a failure: a note
+    told it has no `Next step` when it wrote `## Next` reads as a heading it has to rename.
+    """
+    heading = "Next" if shape == "compact" else "Next step"
     body = next_step_body(summary)
     if body is None:
         return (
             False,
-            "no `Next step` section, so the summary cannot be resumed from",
-            ["add a Next step section naming the file and the edit"],
+            f"no `{heading}` section, so the summary cannot be resumed from",
+            [f"add a {heading} section naming the file and the edit"],
         )
     if PATH_TOKEN.search(body):
         return (True, "the Next step names a file to open", [])
@@ -1030,6 +1088,11 @@ def main(argv: list[str]) -> int:
             )
         found = summary_in_transcript(rows)
         if found is None:
+            # The summary may not be a row of the conversation at all: this client keeps it beside the
+            # transcript, in a `<id>.compaction.json` the conversation never repeats. Asking only the
+            # rows refused the one summary on disk and sent the reader to re-run `/smol`.
+            found = compaction_summary(pathlib.Path(where))
+        if found is None:
             return refuse(
                 arguments,
                 "transcript",
@@ -1079,24 +1142,38 @@ def main(argv: list[str]) -> int:
     # an older flow or a hand-written summary, and both probes then fall back to the tree and the note.
     handed_paths, handed_bullets = read_keep_file(root) or (None, None)
     results = {
-        "intent": probe_intent(summary),
+        "intent": probe_intent(summary, shape),
         "recall": probe_recall(read_gates(root), text, logs=latest_failure_logs(root)),
         "artifact": probe_artifact(changed, text, handed_paths),
-        "continuation": probe_continuation(summary),
+        "continuation": probe_continuation(summary, shape),
         "preservation": probe_preservation(root, summary, handed_bullets),
     }
+    # The client's own summary was never handed `HANDOFF.md`, so the bullets the preservation probe
+    # cannot find are evidence no summarizer ever saw - the false REDO `--stats` reported at 100% before
+    # the keep record existed. There it is a note and changes no verdict; a `/smol` summary is still
+    # held to every bullet the keep-list gave it.
+    advisory = {"preservation"} if shape == "compact" else set()
+
+    def status(name: str) -> str:
+        """`PASS`, `FAIL`, or `NOTE` for a miss judged against evidence the summary was never given."""
+        if results[name][0]:
+            return "PASS"
+        return "NOTE" if name in advisory else "FAIL"
+
     verdicts = [
         {
             "probe": name,
-            "status": "PASS" if results[name][0] else "FAIL",
+            "status": status(name),
             "detail": results[name][1],
             "missing": results[name][2],
         }
         for name in PROBES
     ]
-    passed = all(results[name][0] for name in PROBES)
+    passed = all(results[name][0] for name in PROBES if name not in advisory)
     addendum = (
-        build_addendum([line for name in PROBES for line in results[name][2]])
+        build_addendum(
+            [line for name in PROBES if name not in advisory for line in results[name][2]]
+        )
         if arguments.patch or arguments.copy
         else []
     )
@@ -1124,7 +1201,8 @@ def main(argv: list[str]) -> int:
         if shape == "compact":
             print(
                 "shape:  the client's own auto-compaction summary - judged against the /smol probes "
-                "anyway, because it is the note the session actually resumes from"
+                "anyway, because it is the note the session resumes from; `preservation` is a note "
+                "there, because nobody handed it HANDOFF.md"
             )
         if outage:
             print(
