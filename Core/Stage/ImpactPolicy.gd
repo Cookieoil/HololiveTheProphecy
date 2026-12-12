@@ -38,8 +38,6 @@ const LETHAL_STRENGTH: float = 0.65
 static func significance(source: Unit, target: Unit, amount: int, hp_lost: int) -> float:
 	if target == null or amount <= 0 or hp_lost <= 0:
 		return 0.0
-	# A tick burns the unit it is attached to: nothing travelled, so there is no blow to throw
-	# the recoil along - unless it ends the unit, which is the moment the fight turns.
 	if source == target and not target.is_dead:
 		return 0.0
 	var strength: float = 0.0

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Inventory/ItemDefinition.gd` — `class_name ItemDefinition` extends `RefCounted`
 
-`259` lines · [back to the map](../../../CODEBASE_MAP.md)
+`256` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > One entry of `res://Data/json/items.json`: what an item is called and looks like on its card, which cells it takes, what it is built from, which combat numbers…
 
@@ -56,8 +56,8 @@ Private:
 - L205-213 `_shape_of`
 - L216-226 `_recipe_of`
 - L229-236 `_modifiers_of`
-- L241-246 `_block_of`
-- L250-257 `_stone_effect_of`
+- L239-244 `_block_of`
+- L247-254 `_stone_effect_of`
 
 Uses: ItemShape, ModifierKeys, Unit
 Used by: Core/DataLoader.gd, Core/GameState.gd, Core/Hooks/InventoryLoadout.gd, Core/Hooks/ItemModifier.gd, Core/Inventory/GridInventory.gd, Core/Inventory/InventorySockets.gd, Core/Inventory/StoneEffect.gd, Core/Inventory/StoneRunner.gd, Core/Inventory/StoneText.gd, Core/Save/RunSaveSerializer.gd, GDTest/GridInventoryTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemRulesTest.gd, GDTest/ItemSocketTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/StoneTextTest.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryGridCanvas.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Tools/ItemRules.gd

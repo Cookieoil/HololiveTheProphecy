@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/ControllerTabView.gd` — `class_name ControllerTabView` extends `VBoxContainer`
 
-`452` lines · [back to the map](../../../CODEBASE_MAP.md)
+`443` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Controller page of the options window: the on/off switch, whatever Steam is doing to the pad, and one chip per action. View-only, like every other panel her…
 
@@ -64,43 +64,43 @@ State:
 - L84 `_syncing: bool = false`
 
 Public API:
-- L104-114 `refresh(settings: ControllerSettings, steam_status: Dictionary) -> void` — Pushes a ControllerSettings and the Steam status into the page without emitting any change signal, so a refresh from the scene is never mistaken for a player ed…
-- L118-119 `is_capturing() -> bool` — True while the page is waiting for the player to press a pad button.
-- L123-124 `capturing_action() -> String` — The action a capture is currently bound to, or `""` when none is.
-- L129-136 `cancel_capture() -> void` — Drops a capture without applying anything, so a pad press outside the page is never swallowed.
-- L140-145 `binding_for(action_id: String) -> Button` — The chip for one action, or null when the id is unknown.
-- L149-150 `steam_active() -> bool` — True when Steam Input owns the layout, so the page is read-only.
+- L102-112 `refresh(settings: ControllerSettings, steam_status: Dictionary) -> void` — Pushes a ControllerSettings and the Steam status into the page without emitting any change signal, so a refresh from the scene is never mistaken for a player ed…
+- L116-117 `is_capturing() -> bool` — True while the page is waiting for the player to press a pad button.
+- L121-122 `capturing_action() -> String` — The action a capture is currently bound to, or `""` when none is.
+- L127-134 `cancel_capture() -> void` — Drops a capture without applying anything, so a pad press outside the page is never swallowed.
+- L138-143 `binding_for(action_id: String) -> Button` — The chip for one action, or null when the id is unknown.
+- L147-148 `steam_active() -> bool` — True when Steam Input owns the layout, so the page is read-only.
 
 Private:
 - L88-91 `_init`
-- L94-98 `_notification`
-- L154-164 `_build_layout`
-- L169-188 `_build_steam_row`
-- L191-196 `_actions_of`
-- L199-207 `_build_group`
-- L210-229 `_build_tile`
-- L232-245 `_apply_chip_style`
-- L248-255 `_chip_fill`
-- L258-263 `_chip_edge`
-- L266-272 `_make_check`
-- L275-281 `_make_label`
-- L284-292 `_render`
-- L295-309 `_render_chip`
-- L315-316 `_lock_reason`
-- L321-324 `_chip_tint`
-- L327-336 `_render_steam`
-- L339-348 `_style_steam_button`
-- L351-357 `_reason`
-- L360-367 `_render_capture_label`
-- L370-373 `_begin_capture`
-- L376-379 `_locked`
-- L382-386 `_bool_of`
-- L391-400 `_input`
-- L403-417 `_handle_capture_key`
-- L420-431 `_handle_capture_button`
-- L434-440 `_on_chip_pressed`
-- L443-446 `_on_enabled_toggled`
-- L449-450 `_on_steam_pressed`
+- L94-96 `_notification`
+- L152-162 `_build_layout`
+- L165-184 `_build_steam_row`
+- L187-192 `_actions_of`
+- L195-203 `_build_group`
+- L206-225 `_build_tile`
+- L228-241 `_apply_chip_style`
+- L244-251 `_chip_fill`
+- L254-259 `_chip_edge`
+- L262-268 `_make_check`
+- L271-277 `_make_label`
+- L280-288 `_render`
+- L291-305 `_render_chip`
+- L308-309 `_lock_reason`
+- L312-315 `_chip_tint`
+- L318-327 `_render_steam`
+- L330-339 `_style_steam_button`
+- L342-348 `_reason`
+- L351-358 `_render_capture_label`
+- L361-364 `_begin_capture`
+- L367-370 `_locked`
+- L373-377 `_bool_of`
+- L382-391 `_input`
+- L394-408 `_handle_capture_key`
+- L411-422 `_handle_capture_button`
+- L425-431 `_on_chip_pressed`
+- L434-437 `_on_enabled_toggled`
+- L440-441 `_on_steam_pressed`
 
 Uses: ControllerSettings, HotkeysTabView, HudOptionsChrome, SteamInputDetector
 Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/SnapshotRunner.gd

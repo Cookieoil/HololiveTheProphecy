@@ -225,8 +225,6 @@ func set_oversampling(window: Window, factor: float) -> void:
 
 
 #region Private Methods
-# A window is only written when it really is outside: a corner that still fits is where the
-# player put it. An unreadable display carries no rect to clamp against, so nothing is moved.
 func _pull_inside(plan: DisplayModePlan) -> void:
 	if is_headless() or plan.usable.size.x <= 0 or plan.usable.size.y <= 0:
 		return

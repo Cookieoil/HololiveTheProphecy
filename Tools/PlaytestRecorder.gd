@@ -147,9 +147,6 @@ func _trace_row(frame: int, watched: Array[CanvasItem]) -> Dictionary:
 func _node_trace(item: CanvasItem) -> Dictionary:
 	if item == null or not is_instance_valid(item):
 		return {"p": "", "v": false}
-	# The canvas transform is the one the player sees: BattleStage moves the unit row's own
-	# CanvasLayer for a cut, zoom or shake, and a layout-space rect reports all of that as a
-	# still board. Transform, scale and rotation come from the same place so they agree.
 	var placed: Transform2D = item.get_global_transform_with_canvas()
 	var local: Rect2 = Rect2(Vector2.ZERO, Vector2.ZERO)
 	if item is Control:
@@ -175,10 +172,6 @@ func _node_trace(item: CanvasItem) -> Dictionary:
 	return entry
 
 
-# What the watched node's children actually draw: a card's hover lift, deal flight and merge
-# pop happen on the visual root under its clickable slot, so only this union moves - without
-# it an animating card reads as frozen. A child inside a SubViewport is measured in that
-# surface's space and skipped, so shader-only changes are out of the trace on purpose.
 func _child_bounds(item: CanvasItem) -> Rect2:
 	var union: Rect2 = Rect2()
 	var host_viewport: Viewport = item.get_viewport()
@@ -215,8 +208,6 @@ func _animation_trace(item: CanvasItem) -> Dictionary:
 	}
 
 
-# Spine is reached through `call` because a build without the runtime has no class to type
-# against, and the clip's own length is what tells a finished one-shot from a frozen clock.
 func _spine_trace(item: CanvasItem) -> Dictionary:
 	var spine: Node = _node_with_method(item, "get_animation_state")
 	if spine == null:
@@ -238,8 +229,6 @@ func _spine_trace(item: CanvasItem) -> Dictionary:
 		"name": str(animation.call("get_name")),
 		"time": _number_of(track, "get_track_time", 0.0),
 		"alpha": _number_of(track, "get_alpha", 1.0),
-		# A build that cannot answer `get_loop` reads as looping, so an unknown ending keeps
-		# reporting a freeze instead of excusing one.
 		"loop": _bool_of(track, "get_loop", true),
 	}
 	var length: float = _number_of(animation, "get_duration", 0.0)

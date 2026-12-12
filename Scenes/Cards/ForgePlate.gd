@@ -38,13 +38,9 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	# Set here rather than in `_init`, because a control can only be detached
-	# from its parent transform once it is in the tree.
 	top_level = true
 	if _rig != null:
 		_rig.apply_density()
-	# Connected from this Node, not from the rig: a plate is freed when its merge ends, and a
-	# Node frees its own connections instead of leaving one on the window.
 	var viewport: Viewport = get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(_on_viewport_resized):
 		viewport.size_changed.connect(_on_viewport_resized)

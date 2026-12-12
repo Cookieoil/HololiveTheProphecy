@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/HudTooltipOverlay.gd` — `class_name HudTooltipOverlay` extends `Control`
 
-`222` lines · [back to the map](../../../CODEBASE_MAP.md)
+`205` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Draws every hover tooltip in the game on the board's own canvas instead of inside the engine's embedded tooltip popup. `Viewport::_gui_show_tooltip()` uses a `P…
 
@@ -19,27 +19,27 @@ Constants:
 State:
 - L43 `_slab: PanelContainer`
 - L44 `_anchor: Control`
-- L47 `_payload: String = ""`
-- L50 `_button_held: bool = false`
-- L53 `_pointer: Vector2 = Vector2.ZERO`
+- L45 `_payload: String = ""`
+- L46 `_button_held: bool = false`
+- L47 `_pointer: Vector2 = Vector2.ZERO`
 
 Public API:
-- L101-125 `show_for(anchor: Control) -> void` — Opens the slab for `anchor`'s `tooltip_text`, below the widget and clamped inside the window. An anchor that is gone, hidden or carries no payload closes the sl…
-- L129-136 `static builder_of(anchor: Control) -> Callable` — The custom content builder a control carries, or an invalid `Callable` when it has none.
-- L142-146 `hide_tooltip() -> void` — Closes the slab. Its content is left in place and replaced on the next request, so a hover that ends with the scene being torn down (a wave rebuild, the battle…
-- L150-151 `is_open() -> bool` — Whether a tooltip is on screen right now.
-- L155-156 `current_anchor() -> Control` — The widget the open tooltip belongs to, or null when nothing is open.
-- L160-161 `slab() -> PanelContainer` — The slab itself, so a test or the playtest runner can read what a hover produced.
+- L90-112 `show_for(anchor: Control) -> void` — Opens the slab for `anchor`'s `tooltip_text`, below the widget and clamped inside the window. An anchor that is gone, hidden or carries no payload closes the sl…
+- L116-123 `static builder_of(anchor: Control) -> Callable` — The custom content builder a control carries, or an invalid `Callable` when it has none.
+- L129-133 `hide_tooltip() -> void` — Closes the slab. Its content is left in place and replaced on the next request, so a hover that ends with the scene being torn down (a wave rebuild, the battle…
+- L137-138 `is_open() -> bool` — Whether a tooltip is on screen right now.
+- L142-143 `current_anchor() -> Control` — The widget the open tooltip belongs to, or null when nothing is open.
+- L147-148 `slab() -> PanelContainer` — The slab itself, so a test or the playtest runner can read what a hover produced.
 
 Private:
-- L58-61 `_ready`
-- L64-80 `_input`
-- L85-92 `_process`
-- L166-174 `_build_slab`
-- L177-182 `_clear_content`
-- L185-193 `_build_custom`
-- L198-204 `_resolve_hovered`
-- L211-220 `_place_near`
+- L52-55 `_ready`
+- L58-71 `_input`
+- L74-81 `_process`
+- L153-161 `_build_slab`
+- L164-169 `_clear_content`
+- L172-180 `_build_custom`
+- L185-191 `_resolve_hovered`
+- L194-203 `_place_near`
 
 Uses: HudTooltip
 Used by: GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBenchView.gd, Tools/PlaytestRunner.gd, Tools/PlaytestTooltips.gd

@@ -71,7 +71,6 @@ var items: Dictionary = {}
 
 
 #region Private Variables
-# Enum allowlists, sourced from the runtime so the two can never drift apart.
 var _actions: PackedStringArray = PackedStringArray()
 var _target_modes: PackedStringArray = PackedStringArray()
 var _value_sources: PackedStringArray = PackedStringArray()
@@ -82,7 +81,6 @@ var _merged_modes: PackedStringArray = PackedStringArray()
 var _status_ids: PackedStringArray = PackedStringArray()
 var _wave_modes: PackedStringArray = PackedStringArray()
 
-# Canonical key sets, sourced from the workbook exporter so unknowns are typos.
 var _effect_keys: PackedStringArray = PackedStringArray()
 var _skill_keys: PackedStringArray = PackedStringArray()
 var _unit_keys: PackedStringArray = PackedStringArray()
@@ -249,9 +247,6 @@ func _warn_unknown_keys(source: Dictionary, known: PackedStringArray, context: S
 		warn("%s: unknown key '%s' (typo?)" % [context, key_name])
 
 
-# Coerces a raw JSON scalar into an int, reporting anything else. JSON numbers
-# always arrive as float, so whole floats are accepted and truncated halves are
-# rejected (they are almost always an authoring mistake).
 func _int_value(raw: Variant, context: String, fallback: int) -> int:
 	if raw is bool:
 		fail("%s: must be a number, not a boolean" % context)
@@ -309,8 +304,6 @@ func _bool_field(source: Dictionary, key: String, context: String, default_value
 	return default_value
 
 
-# Enum strings are compared exactly (no case folding / trimming) because
-# DataLoader also matches them exactly: a case or space typo must be an error.
 func _enum_field(source: Dictionary, key: String, context: String, allowed: PackedStringArray, default_value: String, required: bool) -> String:
 	if not source.has(key):
 		if required:
@@ -381,8 +374,6 @@ func _validate_skill(skill_id: String, entry: Dictionary, effect_id_owners: Dict
 		fail("%s: 'condition_threshold' must be >= 0 (found %d)" % [context, threshold])
 	_skill_meta[skill_id] = {"threshold": threshold}
 
-	# A camera move is named, never described: an unknown name would make the stage fall back
-	# silently, which is exactly the kind of typo a player sees and nobody can locate.
 	_validate_camera_preset(entry, context)
 
 	_validate_categories(_array_field(entry, "base_categories", context, false), "%s base_categories" % context)
@@ -548,7 +539,6 @@ func _check_effect_id(context: String, effect: Dictionary, effect_id_owners: Dic
 		effect_id_owners[effect_id] = context
 
 
-# Every numeric bound, returned so the later checks reuse the resolved values.
 func _check_effect_numbers(context: String, effect: Dictionary) -> Dictionary:
 	var target_count: int = _int_field(effect, "target_count", context, 1, false)
 	if target_count < 0:
@@ -625,8 +615,6 @@ func _record_effect_flow(producers: Dictionary, consumers: PackedStringArray, ta
 		producers["stored"] = true
 
 
-# Validates one units.json-style file. The per-entry checks are split into the unit's own
-# fields and its skill slots, so the loop here stays a loop.
 func _validate_units(units_json: Dictionary, label: String, is_enemy_file: bool, id_bucket: Dictionary) -> void:
 	if units_json.is_empty():
 		return
@@ -671,8 +659,6 @@ func _validate_unit_entry(context: String, entry: Dictionary, label: String, is_
 		])
 
 
-# The three skill slots: each must resolve to a loaded skill, and at least one must.
-# Returns how many did, so the caller can report a unit that defines no usable skill.
 func _validate_unit_skills(context: String, entry: Dictionary, is_enemy_file: bool) -> int:
 	var skill_count: int = 0
 	for slot: String in UNIT_SKILL_SLOTS:
@@ -888,8 +874,6 @@ func _validate_config_allies(config_json: Dictionary) -> void:
 				fail("%s: references unknown unit '%s'" % [context, ally_id])
 
 
-# The inventory chapter lives in Tools/ItemRules.gd - its own file because this class is at its
-# size ceiling, and because a rule about a recipe belongs next to the vocabulary it checks.
 func _validate_items(items_json: Dictionary) -> void:
 	var report: Dictionary = ItemRules.check(items_json, config)
 	for raw_message: Variant in as_array(report.get("errors", [])):

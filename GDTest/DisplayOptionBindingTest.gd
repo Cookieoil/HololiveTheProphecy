@@ -126,8 +126,6 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
-# A window the binding can write to without touching the one the test runner is using: it is
-# embedded in the test's own viewport, so no OS window is created.
 func _window() -> Window:
 	var window := Window.new()
 	add_child(window)
@@ -163,7 +161,6 @@ func _two_monitors() -> RecordingWindowBackend:
 	return backend
 
 
-# One size per screen the page is told about: a landscape panel first, a vertical one second.
 func _sizes(count: int) -> Array[Vector2i]:
 	var sizes: Array[Vector2i] = []
 	for index: int in range(maxi(count, 1)):
@@ -453,8 +450,6 @@ func test_the_oversampling_tool_forces_a_factor_and_clears_it_again() -> void:
 	binding.window_override = _window()
 	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_OVERSAMPLING, {"value": 1.5})
 	binding.handle_display_tool(DebugMenuPopup.CMD_DISPLAY_OVERSAMPLING, {"value": 0.0})
-	# Clearing the choice is not "no oversampling": it puts the policy back, which on a canvas
-	# the size of the test's own window is still a supersampled atlas.
 	assert_array(backend.oversamplings).contains_exactly([
 		1.5, FontOversampling.for_scale(binding.window_override.get_final_transform().get_scale().x),
 	])

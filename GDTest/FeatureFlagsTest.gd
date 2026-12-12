@@ -71,8 +71,6 @@ func test_a_flag_spreads_across_buckets() -> void:
 	for run_seed: int in range(1000):
 		if FeatureFlags.bucket_for(str(run_seed), "staged_half") < 50:
 			on += 1
-	# A 50% bucket over 1000 runs must land near half; a hash that collapsed to one
-	# bucket would show up here instead of only in the production numbers.
 	assert_bool(on >= 400 and on <= 600).is_true()
 
 
@@ -145,8 +143,6 @@ func test_a_typoed_key_is_rejected_instead_of_defaulting_to_full_rollout() -> vo
 		assert_bool(messages[0].contains("unknown key")).is_true()
 
 
-# The errors normalise() reports for one staged entry, as text, so a test can count them
-# without reaching into a Variant.
 func _errors_for(entry: Dictionary) -> PackedStringArray:
 	var normalized: Dictionary = FeatureFlags.normalize({"flags": {"staged": entry}})
 	var raw_errors: Variant = normalized.get("errors")
@@ -156,8 +152,6 @@ func _errors_for(entry: Dictionary) -> PackedStringArray:
 	return PackedStringArray()
 
 
-# The `rollout_percent` a normalise() call stored for one flag, or -1 when the flag
-# is missing. Typed so the test never calls int() on a Variant.
 func _stored_percent(normalized: Dictionary, flag_name: String) -> int:
 	var raw_flags: Variant = normalized.get("flags")
 	if not (raw_flags is Dictionary):

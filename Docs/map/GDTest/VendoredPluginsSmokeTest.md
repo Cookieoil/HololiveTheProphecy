@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/VendoredPluginsSmokeTest.gd` — `class_name VendoredPluginsSmokeTest` extends `GdUnitTestSuite`
 
-`101` lines · [back to the map](../../CODEBASE_MAP.md)
+`94` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Smoke tests for the two vendored editor plugins (Controller Icons v3.1.8 and Dialogue Manager v4.2.0). Both live under `addons/`, which the compile, lint and in…
 
@@ -17,15 +17,15 @@ Constants:
 - L35 `SCRATCH_SETTINGS: String` — A throwaway controller-settings file, so instantiating the game's own model never reads or writes the developer's real bindings.
 
 Public API:
-- L51-53 `test_both_autoloads_are_live() -> void`
-- L56-63 `test_the_vendored_settings_resource_loads_as_the_renamed_class() -> void`
-- L69-76 `test_the_games_own_controller_settings_keeps_its_global_name() -> void` — The collision the local patch resolves: both global class names exist, and each still points at its own file. This is what fails first if a future upgrade resto…
-- L80-86 `test_controller_icons_resolves_a_joypad_path_to_an_icon() -> void` — The whole path - device mapping, asset path, imported texture - through the real API.
-- L89-100 `test_dialogue_manager_compiles_a_script_and_returns_a_line() -> void`
+- L47-49 `test_both_autoloads_are_live() -> void`
+- L52-59 `test_the_vendored_settings_resource_loads_as_the_renamed_class() -> void`
+- L65-72 `test_the_games_own_controller_settings_keeps_its_global_name() -> void` — The collision the local patch resolves: both global class names exist, and each still points at its own file. This is what fails first if a future upgrade resto…
+- L76-81 `test_controller_icons_resolves_a_joypad_path_to_an_icon() -> void` — The whole path - device mapping, asset path, imported texture - through the real API.
+- L84-93 `test_dialogue_manager_compiles_a_script_and_returns_a_line() -> void`
 
 Private:
 - L38-40 `_autoload`
-- L47-48 `_call`
+- L43-44 `_call`
 
 Uses: ControllerSettings
 Used by: —

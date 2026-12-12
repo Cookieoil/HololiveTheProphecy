@@ -66,9 +66,6 @@ func after_test() -> void:
 	get_tree().root.size = _window_size
 
 
-# Minimal HandBar: the real one lives inside BattleScene, which would start a
-# whole game, so only the node path HandBar actually needs is built here. Pass a
-# parent to mount the bar somewhere other than this suite.
 func _make_hand_bar(parent: Node = null) -> HandBar:
 	var bar: HandBar = HandBar.new()
 	var margin: MarginContainer = MarginContainer.new()
@@ -115,7 +112,6 @@ func _plates(ui: CardUI) -> Array[ForgePlate]:
 	return result
 
 
-# Reads one of the fake-3D uniforms, so a test can assert on the card's pose.
 func _tilt(ui: CardUI, param: StringName) -> float:
 	var material: ShaderMaterial = ui._rig.material
 	assert_object(material).is_not_null()
@@ -153,7 +149,6 @@ func test_the_two_cards_are_mounted_where_they_were_and_the_layout_never_moves()
 	bar.set_hand([a, b, last])
 	await await_millis(LAYOUT_SETTLE_MILLIS)
 
-	# Where the two cards are on screen, and the slot the merge will produce.
 	var a_centre: Vector2 = _card_ui(bar, a).centre()
 	var b_centre: Vector2 = _card_ui(bar, b).centre()
 	var merged_slot: Vector2 = _card_ui(bar, a).position
@@ -164,28 +159,18 @@ func test_the_two_cards_are_mounted_where_they_were_and_the_layout_never_moves()
 
 	var merged_ui: CardUI = _card_ui(bar, merged)
 	assert_bool(merged_ui.is_merging()).is_true()
-	# The merged card itself is hidden while the two cards travel...
 	assert_bool(merged_ui._visual_root.visible).is_false()
-	# ...but the node carrying them is never dimmed. Dimming it here would take
-	# the two cards down with it, and the merge would read as two cards vanishing
-	# into a third one that appeared out of nowhere.
 	assert_float(merged_ui.modulate.a).is_equal_approx(1.0, 0.001)
-	# The merged card takes the slot the merge produced.
 	assert_int(merged_ui.get_index()).is_equal(0)
 
-	# Both cards are up, each setting off from exactly where it was on screen, at
-	# the size it was drawn at.
 	var plates: Array[ForgePlate] = _plates(merged_ui)
 	assert_int(plates.size()).is_equal(2)
 	assert_float(plates[0].centre().distance_to(a_centre)).is_less(0.5)
 	assert_float(plates[1].centre().distance_to(b_centre)).is_less(0.5)
 	assert_float(plates[0].scale.x).is_equal_approx(1.0, 0.001)
-	# And they are flat to start with: the fold only comes as they arrive.
 	assert_float(absf(plates[0].tilt().x)).is_less(1.0)
 
 	await await_millis(LAYOUT_SETTLE_MILLIS)
-	# The merge plays around the fixed layout slot, so the hand never re-flowed:
-	# the merged card is exactly on the slot the merge produced.
 	assert_vector(merged_ui.position).is_equal(merged_slot)
 	assert_int(bar.cards_row.get_child_count()).is_equal(2)
 	assert_object(_card_ui(bar, last)).is_not_null()
@@ -202,8 +187,6 @@ func test_the_merge_starts_from_where_the_card_was_released() -> void:
 	var target: Card = state.hand[2]
 	var slot_centre: Vector2 = _card_ui(bar, dragged).centre()
 	var target_centre: Vector2 = _card_ui(bar, target).centre()
-	# Somewhere well clear of the hand, as if the player had carried the card up
-	# and let go of it a little early.
 	var released: Vector2 = slot_centre + Vector2(-140.0, -90.0)
 
 	bar.note_merge_release(dragged, released)
@@ -214,16 +197,11 @@ func test_the_merge_starts_from_where_the_card_was_released() -> void:
 	var merged_ui: CardUI = _card_ui(bar, merged)
 	var plates: Array[ForgePlate] = _plates(merged_ui)
 	assert_int(plates.size()).is_equal(2)
-	# The carried card starts at the point of release, nowhere near its old slot...
 	assert_float(plates[0].centre().distance_to(released)).is_less(0.5)
 	assert_float(plates[0].centre().distance_to(slot_centre)).is_greater(100.0)
-	# ...at the size the drag preview was, so it does not shrink as it is taken
-	# over, and the card it was dropped on is simply where it was sitting.
 	assert_float(plates[0].scale.x).is_equal_approx(CardUI.DRAG_PREVIEW_SCALE, 0.001)
 	assert_float(plates[1].centre().distance_to(target_centre)).is_less(0.5)
 
-	# Half way in it is on its way from the release point to the merged card, and
-	# it has snapped to neither.
 	await await_millis(HALF_WAY_MILLIS)
 	var live: Array[ForgePlate] = _plates(merged_ui)
 	assert_int(live.size()).is_equal(2)
@@ -233,7 +211,6 @@ func test_the_merge_starts_from_where_the_card_was_released() -> void:
 	assert_float(travelled).is_less(released.distance_to(landing) - 5.0)
 
 	await await_millis(MERGE_SETTLE_MILLIS)
-	# ...and it gets there: the merge is over, with the card resting in the row.
 	assert_bool(merged_ui.is_merging()).is_false()
 	assert_object(_card_ui(bar, merged)).is_same(merged_ui)
 
@@ -267,8 +244,6 @@ func test_the_cards_fold_over_and_the_merged_card_unfolds_out_of_the_same_pose()
 	var merged: Card = _merge_on_state(bar, state, 1, 2)
 	var merged_ui: CardUI = _card_ui(bar, merged)
 
-	# One pass over the whole merge: the two cards travel flat, fold all the way
-	# over as they arrive, and the card that takes over from them unfolds to flat.
 	var first_fold: float = -1.0
 	var deepest_fold: float = 0.0
 	var opaque_fold: float = 0.0
@@ -292,23 +267,15 @@ func test_the_cards_fold_over_and_the_merged_card_unfolds_out_of_the_same_pose()
 		if not merged_ui.is_merging():
 			break
 
-	# They travel flat and fold all the way to edge on, so the fold reads as the
-	# two cards closing rather than as a card turning a little...
 	assert_float(first_fold).is_less(5.0)
 	assert_float(deepest_fold).is_equal_approx(CardUI.MERGE_FOLD_YAW, 2.0)
-	# ...but they are only drawn up to the fade angle: past it they are faded out,
-	# so the edge the fold ends on is never a thin bright line, and they are gone
-	# by the time the fold is finished.
 	assert_float(opaque_fold).is_less_equal(CardUI.MERGE_FADE_FROM_YAW + 2.0)
 	assert_float(last_plate_alpha).is_less(0.15)
 
-	# The card takes over still folded, from that same pose, so the turn carries
-	# straight on through the hand over instead of stepping.
 	assert_bool(became_visible).is_true()
 	assert_float(first_open_yaw).is_greater(40.0)
 
 	await await_millis(MERGE_SETTLE_MILLIS)
-	# ...and it lands dead flat, fully opaque, resting, in front, on the grid.
 	assert_float(_tilt(merged_ui, "y_rot")).is_equal_approx(0.0, 0.01)
 	assert_float(_tilt(merged_ui, "x_rot")).is_equal_approx(0.0, 0.01)
 	assert_float(merged_ui.modulate.a).is_equal_approx(1.0, 0.01)
@@ -326,12 +293,10 @@ func test_a_card_at_the_fold_angle_is_not_drawn_at_all() -> void:
 	assert_float(CardUI._fold_visibility(0.0)).is_equal_approx(1.0, 0.001)
 	assert_float(CardUI._fold_visibility(CardUI.MERGE_FADE_FROM_YAW)).is_equal_approx(1.0, 0.001)
 	assert_float(CardUI._fold_visibility(CardUI.MERGE_FOLD_YAW)).is_equal_approx(0.0, 0.001)
-	# A ramp, not a switch: half way between the two angles it is half drawn.
 	var middle: float = (CardUI.MERGE_FADE_FROM_YAW + CardUI.MERGE_FOLD_YAW) * 0.5
 	var half_way: float = CardUI._fold_visibility(middle)
 	assert_float(half_way).is_greater(0.3)
 	assert_float(half_way).is_less(0.7)
-	# And it is symmetric, so a card unfolding reads the same as one folding.
 	assert_float(CardUI._fold_visibility(-middle)).is_equal_approx(half_way, 0.001)
 
 
@@ -345,25 +310,20 @@ func test_the_merged_card_settles_flat_and_the_merge_is_cleaned_up() -> void:
 	await await_millis(MERGE_SETTLE_MILLIS)
 
 	assert_bool(merged_ui.is_merging()).is_false()
-	# Nothing of the merge survives on a card that is simply sitting in hand.
 	assert_int(_plates(merged_ui).size()).is_equal(0)
-	# It is up, resting, and back on the same pixel grid it was drawn on.
 	assert_bool(merged_ui._visual_root.visible).is_true()
 	assert_float(merged_ui.modulate.a).is_equal_approx(1.0, 0.001)
 	assert_float(merged_ui._visual_root.position.x).is_equal_approx(0.0, 0.01)
 	assert_float(merged_ui._visual_root.position.y).is_equal_approx(0.0, 0.01)
 	assert_float(merged_ui._visual_root.scale.x).is_equal_approx(1.0, 0.01)
-	# It is warped back to dead flat by the fake-3D shader...
 	assert_float(_tilt(merged_ui, "x_rot")).is_equal_approx(0.0, 0.01)
 	assert_float(_tilt(merged_ui, "y_rot")).is_equal_approx(0.0, 0.01)
-	# ...and back on the resting pixel grid, lined up with its slot.
 	assert_vector(merged_ui._rig.surface.canvas_transform.get_scale()).is_equal(Vector2.ONE)
 	assert_vector(Vector2(merged_ui._rig.surface.size)).is_equal(CardUI.QUAD_SIZE)
 
 
 func test_the_merged_card_takes_the_slot_the_merge_produced() -> void:
 	var bar: HandBar = _make_hand_bar()
-	# 3 + 5 = 8, sitting where the target 5 was: [2, 8].
 	var state: GameState = _ready_hand(bar, [2, 3, 5])
 	var merged: Card = _merge_on_state(bar, state, 1, 2)
 
@@ -373,7 +333,6 @@ func test_the_merged_card_takes_the_slot_the_merge_produced() -> void:
 	assert_int(row[1].card.get_effective_value()).is_equal(8)
 
 	await await_millis(MERGE_SETTLE_MILLIS)
-	# The merged card never teleports to the far right once the merge is over.
 	assert_object(_row(bar)[1].card).is_same(merged)
 	assert_int(bar.cards_row.get_child_count()).is_equal(2)
 
@@ -407,20 +366,15 @@ func test_the_hand_refresh_never_slides_the_merging_card() -> void:
 	bar.set_hand([first, second, third])
 	await await_millis(LAYOUT_SETTLE_MILLIS)
 
-	# 3 + 5 = 8 lands in the slot the 3 held.
 	var merged_slot: Vector2 = _card_ui(bar, second).position
 	var merged: Card = Card.new(8)
 	merged.is_merged = true
 	bar.play_merge(second, third, merged, [first, merged])
 	var merged_ui: CardUI = _card_ui(bar, merged)
 
-	# A refresh right after the merge would otherwise snapshot the merged card at
-	# its not-yet-laid-out position and slide the merge out from under the cards.
 	bar.set_hand([first, merged])
 	await await_millis(HALF_WAY_MILLIS)
 
-	# The merge is untouched: both cards are still travelling, and its slot was
-	# never slid away from the slot the merge produced.
 	assert_bool(merged_ui.is_merging()).is_true()
 	assert_int(_plates(merged_ui).size()).is_equal(2)
 	assert_vector(merged_ui.position).is_equal(merged_slot)
@@ -432,13 +386,10 @@ func test_grabbing_a_merging_card_snaps_it_flat() -> void:
 	var merged: Card = _merge_on_state(bar, state, 1, 2)
 	var merged_ui: CardUI = _card_ui(bar, merged)
 
-	# What a fast player does by dragging the freshly merged card.
 	merged_ui._finish_merge_immediate()
 
 	assert_bool(merged_ui.is_merging()).is_false()
 	assert_int(_plates(merged_ui).size()).is_equal(0)
-	# The card is visible and grabbable instead of being left hidden mid-flight,
-	# and it is flat instead of left part way through a fold.
 	assert_bool(merged_ui._visual_root.visible).is_true()
 	assert_float(merged_ui.modulate.a).is_equal_approx(1.0, 0.001)
 	assert_float(merged_ui._visual_root.position.x).is_equal_approx(0.0, 0.001)
@@ -455,7 +406,6 @@ func test_the_survivors_glide_into_the_gap_the_merge_left() -> void:
 	bar.set_hand([first, second, third])
 	await await_millis(LAYOUT_SETTLE_MILLIS)
 
-	# 3 + 5 = 8 sits in the slot the 3 held; the 5's slot is the one that closes.
 	var merged_slot_x: float = _card_ui(bar, second).position.x
 	var third_start_x: float = _card_ui(bar, third).position.x
 
@@ -464,10 +414,7 @@ func test_the_survivors_glide_into_the_gap_the_merge_left() -> void:
 	bar.play_merge(second, third, merged, [first, merged])
 	await await_millis(LAYOUT_SETTLE_MILLIS)
 
-	# Two cards became one, so the end of the hand really did move left...
 	assert_float(_card_ui(bar, merged).position.x).is_less(third_start_x)
-	# ...and the merged card sits exactly on the slot the merge produced, next to
-	# the survivor that never moved.
 	assert_float(_card_ui(bar, merged).position.x).is_equal_approx(merged_slot_x, 0.5)
 	assert_float(_card_ui(bar, first).position.x).is_equal_approx(0.0, 0.5)
 	assert_int(_row(bar).size()).is_equal(2)
@@ -479,7 +426,6 @@ func test_a_double_merge_merges_a_free_play_card() -> void:
 	var state: GameState = _ready_hand(bar, [4, 2, 2, 6])
 	await await_millis(LAYOUT_SETTLE_MILLIS)
 
-	# 4 + 2 = 6 (merged), then 6 + 6 + 1 = 13 and it plays for free.
 	var first_merge: Card = _merge_on_state(bar, state, 0, 1)
 	assert_bool(first_merge.is_merged).is_true()
 	await await_millis(MERGE_SETTLE_MILLIS)
@@ -492,8 +438,6 @@ func test_a_double_merge_merges_a_free_play_card() -> void:
 
 	var merged_ui: CardUI = _card_ui(bar, doubled)
 	assert_bool(merged_ui.is_merging()).is_true()
-	# A double merge is a free-play card, and the only thing that has to say so is
-	# the card itself: 13 DMV, which costs no action.
 	assert_int(_plates(merged_ui).size()).is_equal(2)
 
 	await await_millis(MERGE_SETTLE_MILLIS)
@@ -540,10 +484,6 @@ func test_the_two_cards_are_never_hidden_before_the_merged_card() -> void:
 	var became_visible: bool = false
 	for _sample: int in 80:
 		await await_millis(5)
-		# Dimming this node while the two cards are mounted would take them down
-		# with it, and the merge would read as two cards vanishing into a third one
-		# from nowhere. The card's own fade while it unfolds happens later, once
-		# the two cards have already been freed.
 		var plates: Array[ForgePlate] = _plates(merged_ui)
 		if merged_ui.modulate.a < 1.0 and not plates.is_empty():
 			dimmed_frames += 1
@@ -551,20 +491,14 @@ func test_the_two_cards_are_never_hidden_before_the_merged_card() -> void:
 			became_visible = true
 			continue
 		if plates.size() == 2:
-			# Both cards are on screen, at full strength, while the merged card is
-			# not: they are travelling, not faded.
 			if plates[0].modulate.a > 0.99 and plates[1].modulate.a > 0.99:
 				travel_frames += 1
 		else:
-			# Card hidden and both cards already gone: the dead frame the merge
-			# used to blink through.
 			blank_frames += 1
 
 	assert_bool(became_visible).is_true()
 	assert_int(dimmed_frames).is_equal(0)
 	assert_int(blank_frames).is_equal(0)
-	# The two cards are genuinely on screen for the whole travel, not faded out of
-	# it, so nothing disappears before the merged card is up.
 	assert_int(travel_frames).is_greater(10)
 
 
@@ -665,8 +599,6 @@ func test_merge_pose_math_matches_pinned_samples() -> void:
 		var alpha: float = sample[5]
 
 		ui._pose_converge(u)
-		# The centre is the release point interpolated to the merged card's slot, so the
-		# two cards arrive exactly where the card they become is waiting.
 		assert_float(plate_a.centre().distance_to(start_a.lerp(landing, eased))).is_less(0.5)
 		assert_float(plate_a.scale.x).is_equal_approx(scale, 0.001)
 		assert_float(plate_a.tilt().x).is_equal_approx(yaw, 0.05)

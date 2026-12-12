@@ -49,8 +49,6 @@ func _open() -> BattleScene:
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
-	# The General page's two records share one scratch folder: the pacing is written beside the
-	# language choice, so redirecting one redirects both.
 	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
@@ -147,8 +145,6 @@ func _dismiss_consent() -> void:
 	await _frames(2)
 
 
-# The player's route into the options window: the top bar's icon raises the pause menu, and
-# the menu's own Settings row raises the window over it.
 func _open_options(scene: BattleScene) -> bool:
 	if not scene.pause_menu.is_open():
 		_driver.click_control(scene.settings_button)

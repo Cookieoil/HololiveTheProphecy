@@ -99,7 +99,6 @@ func test_a_conflicting_bind_takes_the_key_over_and_names_the_old_owner() -> voi
 	var displaced: String = settings.bind_key(BOARD, KEY_Q)
 	assert_str(displaced).is_equal(ALLY_1)
 	assert_int(int(settings.get_key(BOARD))).is_equal(int(KEY_Q))
-	# The old owner is unbound rather than left claiming a key it no longer gets.
 	assert_bool(settings.is_bound(ALLY_1)).is_false()
 
 
@@ -166,7 +165,6 @@ func test_quick_cast_is_per_slot_and_every_listed_action_has_one() -> void:
 	assert_bool(settings.is_quick_cast(CARD_1)).is_true()
 	assert_bool(settings.is_quick_cast(HotkeySettings.ACTION_CARD_2)).is_false()
 	assert_bool(settings.any_quick_cast()).is_true()
-	# The options window draws a bolt under every keycap, so a turn action has one too.
 	settings.set_quick_cast(BOARD, true)
 	assert_bool(settings.is_quick_cast(BOARD)).is_true()
 	assert_bool(HotkeySettings.has_quick_cast(BOARD)).is_true()
@@ -213,7 +211,6 @@ func test_the_keycap_tooltip_names_the_action_its_key_and_its_cast_mode() -> voi
 	assert_bool(tooltip.contains("Quick Cast: on")).is_true()
 	var unbound: String = HotkeySettings.action_tooltip(BOARD, KEY_NONE, false)
 	assert_bool(unbound.contains(HotkeySettings.UNBOUND_TITLE)).is_true()
-	# A turn action has no cast mode to report.
 	assert_bool(unbound.contains("Quick Cast")).is_false()
 
 

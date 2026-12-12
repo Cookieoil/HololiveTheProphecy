@@ -78,11 +78,7 @@ var _syncing: bool = false
 # window call there, so the four controls that move the window are shown locked rather than
 # silently doing nothing.
 var _embedded: bool = false
-# True when the renderer can anti-alias 2D. GL Compatibility cannot, so the MSAA stepper says
-# so and stays inert instead of stepping a value the renderer ignores.
 var _msaa_supported: bool = true
-# The monitor the OS calls primary, so the row that names it and the row the player picks
-# agree on what "primary" means.
 var _primary: int = 0
 #endregion
 
@@ -227,8 +223,6 @@ func _apply_monitors(monitors: Array[Vector2i], primary_screen: int) -> void:
 	display_option.disabled = count < 2 or _embedded
 
 
-# "Monitor 2 (1920x1080, Primary)" - the size is what tells a player which panel is which, and
-# the marker is what stops the row that opens the game on the right screen from being a guess.
 func _monitor_title(index: int, monitors: Array[Vector2i], primary_screen: int) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	if index >= 0 and index < monitors.size():

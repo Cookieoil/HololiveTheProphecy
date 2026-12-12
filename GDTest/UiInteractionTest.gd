@@ -10,9 +10,6 @@ extends GdUnitTestSuite
 ## container that collapsed to nothing, a modal that never lets go of the board, or a
 ## drag whose lifecycle never ran.
 
-# Every test aims at its own row of the window, so the suite is order-independent: gdUnit
-# shuffles test order, and two controls at one point would make the later test the one
-# that fails.
 const CLICK_AT: Vector2 = Vector2(120.0, 120.0)
 const BACKDROP_AT: Vector2 = Vector2(120.0, 220.0)
 const COLLAPSED_AT: Vector2 = Vector2(120.0, 320.0)
@@ -268,8 +265,6 @@ func test_the_audit_reports_a_control_a_backdrop_covers() -> void:
 	assert_bool(blocked.get("ok", true) == false).is_true()
 	assert_bool(str(blocked.get("reason", "")).contains("Backdrop")).is_true()
 	assert_bool(button.is_visible_in_tree()).is_true()
-	# A full-window backdrop covers every other test's row too, so it is taken down here
-	# rather than left for whichever test runs next.
 	backdrop.visible = false
 
 
@@ -280,7 +275,6 @@ func test_the_trace_records_what_every_event_landed_on() -> void:
 
 	driver.click_control(button)
 	var entries: Array[Dictionary] = driver.entries()
-	# One hover for the reachability report, then the click's move, press and release.
 	assert_int(entries.size()).is_equal(4)
 	var last: Dictionary = entries[entries.size() - 1]
 	assert_bool(str(last.get("hovered", "")).ends_with("/Target")).is_true()
@@ -295,8 +289,6 @@ func test_dragging_a_panel_by_its_handle_moves_it_by_the_pointer_delta() -> void
 	root.add_child(handle)
 	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(root)
 
-	# Grabbing away from the handle's edge is what a player does: the point is picked along
-	# the handle, so a drag that starts on a button sharing the header would be avoided.
 	var report: Dictionary = driver.drag_control_by(handle, Vector2(40.0, -30.0))
 	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
 	assert_float(handle.travelled.x).is_between(39.0, 41.0)

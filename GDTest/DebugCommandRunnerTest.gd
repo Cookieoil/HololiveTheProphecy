@@ -127,7 +127,6 @@ func test_reroll_and_respawn_are_requests_not_calls() -> void:
 	assert_int(seen.size()).is_equal(2)
 	assert_str(seen[0]).is_equal("reroll")
 	assert_str(seen[1]).is_equal("respawn")
-	# The request is not silent: the tester sees what happened.
 	assert_int(ui.messages.size()).is_equal(2)
 
 

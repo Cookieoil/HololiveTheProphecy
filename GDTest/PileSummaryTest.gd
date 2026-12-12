@@ -112,8 +112,6 @@ func test_a_draw_pile_refuses_the_chronology_it_must_never_print() -> void:
 	Card.reset_id_counter()
 	var deck: Array[Card] = [Card.new(5), Card.new(2), Card.new(3)]
 
-	# Without the caller's permission the chronology falls back to value, so the draw order
-	# cannot be read out of a sort that was never offered for this pile.
 	var ordered: Array[Card] = PileSummary.sort_cards(deck, PileSummary.SortKey.RECENT, false)
 
 	assert_array(_values(ordered)).is_equal([5, 3, 2])

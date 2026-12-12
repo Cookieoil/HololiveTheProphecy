@@ -51,10 +51,6 @@ func _remove_tree(path: String) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-# An uploader pointed at its own scratch telemetry root, with the gates opened and
-# the transport replaced by `responses` (each entry `[HTTPRequest.Result, int]`).
-# `calls` collects every body the uploader tried to send. Not mounted yet, so a
-# test can stage the spool before `_ready()` sweeps it.
 func _new_uploader(responses: Array, calls: Array[String]) -> TelemetryUploader:
 	var uploader: TelemetryUploader = TelemetryUploader.new()
 	uploader.name = "TestUploader"
@@ -62,8 +58,6 @@ func _new_uploader(responses: Array, calls: Array[String]) -> TelemetryUploader:
 	uploader.endpoint_override = ENDPOINT
 	uploader.ignore_gates = true
 	uploader.archive_keep = 3
-	# Jitter off by default, so a case that asserts an exact backoff is not a coin flip; the
-	# jitter itself is covered by its own cases below.
 	uploader.retry_jitter = 0.0
 	var queue: Array = responses.duplicate(true)
 	uploader.transport_override = func(_url: String, _key: String, body: String) -> Array:
@@ -112,9 +106,6 @@ func _write_run(dir_path: String, file_name: String, event_count: int) -> void:
 	file.close()
 
 
-# A run whose every event is padded to the same length, so a case can prove the byte budget
-# splits a run that is nowhere near MAX_EVENTS. `pad_len` is chosen by the caller, so the
-# serialised size of each event is exactly predictable.
 func _write_padded_run(dir_path: String, file_name: String, event_count: int, pad_len: int) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_path))
 	var file: FileAccess = FileAccess.open(dir_path + "/" + file_name, FileAccess.WRITE)
@@ -174,8 +165,6 @@ func _has_header(headers: PackedStringArray, header_name: String, value: String)
 	return false
 
 
-# One run, one scripted response: a fresh uploader, mounted and drained once. Each code
-# gets its own uploader, so one response cannot decide the next code's outcome.
 func _drained_uploader_with_response(code: int) -> TelemetryUploader:
 	var calls: Array[String] = []
 	var uploader: TelemetryUploader = _new_uploader([[HTTPRequest.RESULT_SUCCESS, code]], calls)
@@ -224,7 +213,6 @@ func test_a_refused_batch_is_quarantined_and_the_drain_continues() -> void:
 	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
 	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
 	assert_int(uploader.last_rejected).is_equal(1)
-	# Both files were attempted: the refusal did not abort the pass.
 	assert_int(calls.size()).is_equal(2)
 #endregion
 
@@ -285,7 +273,6 @@ func test_the_retry_backoff_is_spread_but_never_shortened() -> void:
 		assert_bool(delay <= upper).is_true()
 		if delay > base:
 			seen_spread = true
-	# 200 draws from [0, 1) cannot all land on 0, so the spread really is applied.
 	assert_bool(seen_spread).is_true()
 
 	# Jitter disabled is the exact backoff, which is what the deterministic cases rely on.
@@ -333,7 +320,6 @@ func test_a_retry_after_header_raises_the_wait_to_the_servers_value() -> void:
 	if timer == null:
 		return
 	assert_bool(is_equal_approx(timer.wait_time, 180.0)).is_true()
-	# The run is still queued: a 429 is temporary, not a reason to throw the data away.
 	assert_int(_count_runs(uploader.outbox_path())).is_equal(1)
 
 
@@ -394,9 +380,6 @@ func test_retry_after_from_reads_only_the_delta_seconds_form() -> void:
 			TelemetryUploader.RETRY_MAX_DELAY
 		)
 	).is_true()
-	# A value that merely *starts* with digits, or one that is not an integer at all, is not
-	# a delta-seconds the server sent: `to_float()` would silently read 12 of `12abc` and
-	# back off for a number nobody wrote.
 	assert_bool(
 		is_equal_approx(uploader.retry_after_from(PackedStringArray(["Retry-After: 12abc"])), 0.0)
 	).is_true()
@@ -503,7 +486,6 @@ func test_a_multi_batch_run_is_posted_in_pieces_then_archived() -> void:
 func test_a_run_is_split_by_the_byte_budget_and_not_only_by_the_event_count() -> void:
 	var calls: Array[String] = []
 	var uploader: TelemetryUploader = _new_uploader([], calls)
-	# Five ~112-byte events against a ~300-byte budget: two fit, and the third would overflow.
 	uploader.max_batch_bytes = 300
 	_write_padded_run(uploader.outbox_path(), "run_wide.jsonl", 5, 96)
 	_mount(uploader)
@@ -516,7 +498,6 @@ func test_a_run_is_split_by_the_byte_budget_and_not_only_by_the_event_count() ->
 	assert_int(_sent_events(calls[2]).size()).is_equal(1)
 	for body: String in calls:
 		assert_bool(body.to_utf8_buffer().size() <= uploader.max_batch_bytes).is_true()
-	# The whole run still lands: a split is not a loss.
 	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
 	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
 

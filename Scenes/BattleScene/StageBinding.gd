@@ -147,8 +147,6 @@ func release_and_wait(duration: float = RELEASE_SECONDS) -> void:
 	if stage == null:
 		return
 	release_to_neutral(duration)
-	# Not only the shot: a hit landed a moment ago is still shaking the picture, and the board
-	# may not be handed over until that is gone too.
 	if not stage.is_moving():
 		return
 	await stage.shot_finished
@@ -185,8 +183,6 @@ func settle_now() -> void:
 #endregion
 
 #region Private Methods
-# A path the scene does not draw is skipped rather than fatal: a scene missing one of these
-# still gets the rest, and a test may mount the stage on a bare node.
 func _resolve_chrome(root: Node) -> Array[CanvasItem]:
 	var controls: Array[CanvasItem] = []
 	if root != null:
@@ -197,8 +193,6 @@ func _resolve_chrome(root: Node) -> Array[CanvasItem]:
 	return controls
 
 
-# The card on screen behind each unit, skipping any the board no longer draws: what the camera
-# frames has to be a rect, not a model.
 func _controls(units: Array[Unit]) -> Array[Control]:
 	var controls: Array[Control] = []
 	if stage == null:
@@ -210,8 +204,6 @@ func _controls(units: Array[Unit]) -> Array[Control]:
 	return controls
 
 
-# The Spine portrait behind a unit card, which is the only thing that knows how long an action
-# lasts - so the shot can be stretched over the animation instead of over a guess.
 func _portrait(control: Control) -> SpinePortrait:
 	var ui: UnitUI = control as UnitUI
 	if ui == null:
@@ -219,10 +211,6 @@ func _portrait(control: Control) -> SpinePortrait:
 	return ui.sprite as SpinePortrait
 
 
-# The lean follows whose unit is acting. An enemy phase holds the planes toward the enemy
-# row; the player's own action releases them, and `settle_now()` does the same whenever the
-# board becomes aimable. Read from the UnitUI the scene already hands over, so the scene
-# needs no line of its own for this.
 func _lean_for(unit_ui: Control) -> void:
 	var ui: UnitUI = unit_ui as UnitUI
 	if stage != null and ui != null and ui.unit != null:
@@ -230,18 +218,12 @@ func _lean_for(unit_ui: Control) -> void:
 #endregion
 
 #region Signal Handlers
-# Only a significant hit punches the picture: ImpactPolicy decides what counts, so a graze, a
-# shield that held and a status tick all leave the camera still while a blow that takes a real
-# share of a target - or finishes it - is thrown along the line it travelled.
 func _on_damage_dealt(source: Unit, target: Unit, amount: int, hp_lost: int) -> void:
 	var strength: float = ImpactPolicy.significance(source, target, amount, hp_lost)
 	if stage != null and strength > 0.0:
 		stage.impact_for(source, target, strength)
 
 
-# The bus is an autoload and the stage is not, so a scene that goes away has to let go of
-# it: a connection that outlives the picture keeps this binding alive and reaches a freed
-# node on the next hit.
 func _on_stage_exiting() -> void:
 	if EventBus.damage_dealt.is_connected(_on_damage_dealt):
 		EventBus.damage_dealt.disconnect(_on_damage_dealt)

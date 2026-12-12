@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Skills/SkillData.gd` — `class_name SkillData` extends `Resource`
 
-`76` lines · [back to the map](../../CODEBASE_MAP.md)
+`72` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Defines one skill slot (Skill 1 or Skill 2) on a unit Holds arrays of effects for unmerged and merged resolution
 - L6-10 `enum MergedMode` = AND_MERGED_FIRST, then base effects AND_BASE_FIRST, then merged effects (for "that target" follow-ups) OR
@@ -22,11 +22,11 @@ State:
 - L32 `merged_categories: PackedStringArray = []`
 
 Public API:
-- L44-58 `get_active_effects(is_merged: bool) -> Array[SkillEffect]` — The effects that fire for this skill in the given merge state, in resolution order. The turn loop, the keyword glossary and the damage preview all read this one…
-- L62-75 `get_active_categories(is_merged: bool) -> PackedStringArray` — Helper: Returns the active categories based on current merge status. Handles whether 'or' replaces base categories or if 'and' combines them.
+- L42-56 `get_active_effects(is_merged: bool) -> Array[SkillEffect]` — The effects that fire for this skill in the given merge state, in resolution order. The turn loop, the keyword glossary and the damage preview all read this one…
+- L60-71 `get_active_categories(is_merged: bool) -> PackedStringArray` — Helper: Returns the active categories based on current merge status. Handles whether 'or' replaces base categories or if 'and' combines them.
 
 Private:
-- L36-39 `_init`
+- L34-37 `_init`
 
 Uses: SkillEffect
 Used by: Core/DataLoader.gd, Core/EnemyIntent.gd, Core/GameUI.gd, Core/Hooks/HookEvent.gd, Core/Stage/CameraChoreography.gd, Core/Telemetry/TelemetryDecision.gd, Core/Telemetry/TelemetrySchema.gd, Core/UnitData.gd, Data/gameDatabase.gd, GDTest/AccessibilityProfileCoverageTest.gd, GDTest/AllyKitTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/CameraChoreographyTest.gd, GDTest/DebugMenuTest.gd, GDTest/DeterminismTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/EnemyUltAuraTest.gd, GDTest/HookPipelineTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/TelemetryDecisionTest.gd, GDTest/TelemetryFoundationTest.gd, GDTest/TelemetryTest.gd, GDTest/TooltipIconCatalogTest.gd, GDTest/TurnLoopTest.gd, Managers/GameManager.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/StageBinding.gd, Scenes/BattleUnit/UnitUI.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd, Tools/BattleSimulator.gd, Tools/validate_gameData.gd

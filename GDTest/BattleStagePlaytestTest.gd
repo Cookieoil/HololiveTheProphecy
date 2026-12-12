@@ -85,8 +85,6 @@ func _wait_for_frame(depth: float) -> void:
 		await get_tree().process_frame
 
 
-# Waits for the picture to come to rest, on the clock rather than on a frame count: a headless
-# run draws frames faster than 60 fps, so counting them waits a fraction of the seconds intended.
 func _settle() -> void:
 	for _i: int in range(MAX_WAIT_FRAMES):
 		if not _stage().rig.is_moving():
@@ -94,7 +92,6 @@ func _settle() -> void:
 		await get_tree().process_frame
 
 
-# Waits `seconds` of game time, so a turn lean has time to bleed off however fast frames come.
 func _wait_game_seconds(seconds: float) -> void:
 	var left: float = seconds
 	while left > 0.0:
@@ -102,8 +99,6 @@ func _wait_game_seconds(seconds: float) -> void:
 		left -= get_process_delta_time()
 
 
-# Mounts the battle scene the way the game does, with every answer file thrown away and the
-# stage's flag forced to `stage_on`.
 func _open(stage_on: bool) -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	TelemetryConsentPopup.reset_launch_flag()
@@ -171,8 +166,6 @@ func _is_identity(transform: Transform2D) -> bool:
 	return transform.origin.length() <= 0.001 and absf(transform.get_scale().x - 1.0) <= 0.001
 
 
-# A sprite's rect in viewport pixels, read through the transform the camera gave it: centred,
-# so its own origin is the middle of the art rather than a corner.
 func _sprite_rect(sprite: Sprite2D) -> Rect2:
 	if sprite.texture == null:
 		return Rect2()
@@ -200,7 +193,6 @@ func test_the_stage_never_takes_a_click_meant_for_the_board() -> void:
 	var scene: BattleScene = await _open(true)
 	assert_bool(_stage().is_active()).is_true()
 
-	# Nothing the stage owns is a hit target: the planes are not Controls, the overlays ignore it.
 	for node: Node in _stage().find_children("*", "Control", true, false):
 		var control: Control = node as Control
 		assert_object(control).is_not_null()
@@ -214,7 +206,6 @@ func test_the_stage_never_takes_a_click_meant_for_the_board() -> void:
 	assert_object(enemy).is_not_null()
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(enemy))).is_true()
 
-	# And the click that matters really lands: ending the turn is the busiest route there is.
 	assert_bool(UiInteractionDriver.report_ok(
 		_driver.click_control(scene.end_turn_button))).is_true()
 
@@ -262,7 +253,6 @@ func test_a_foreground_plane_is_one_prop_not_a_tiled_row() -> void:
 	assert_object(fore).is_not_null()
 	var groups: int = 0
 	for node: Node in fore.get_children():
-		# The copy that lets the cinema bars frost the picture is a Node2D too, but not a plane.
 		if not node is Node2D or node is BackBufferCopy:
 			continue
 		var group: Node2D = node as Node2D
@@ -279,7 +269,6 @@ func test_a_foreground_plane_is_one_prop_not_a_tiled_row() -> void:
 ## which is the frame a player actually clicks on.
 func test_a_cut_leaves_the_board_where_the_player_last_saw_it() -> void:
 	await _open(true)
-	# The cut curve is measured on the real clock, not the harness's fast-forward.
 	Engine.time_scale = 1.0
 	var target: Control = _first_enemy_ui()
 	assert_object(target).is_not_null()
@@ -288,7 +277,6 @@ func test_a_cut_leaves_the_board_where_the_player_last_saw_it() -> void:
 	_stage().focus_unit(target)
 	assert_bool(_stage().rig.is_cutting()).is_true()
 	await _wait_for_frame(0.3)
-	# Mid-cut the picture really is magnified, or a stage that silently no-ops would pass.
 	assert_float(_overlay().transform.get_scale().x).is_greater(1.001)
 
 	await _settle()
@@ -319,7 +307,6 @@ func test_the_cinema_frame_closes_during_a_cut_and_is_gone_after() -> void:
 	await _wait_for_frame(0.3)
 	assert_bool(frame.visible).is_true()
 	assert_float(_stage().rig.letterbox_amount()).is_greater(0.0)
-	# The click that matters lands where the unit is really drawn while the bars are up.
 	var drawn: Vector2 = _overlay().transform * target.get_global_rect().get_center()
 	var hit: Control = _driver.hover_at(drawn)
 	assert_object(hit).is_not_null()
@@ -507,7 +494,6 @@ func test_reduced_motion_leaves_the_picture_still() -> void:
 	await _frames(CUT_RISE_FRAMES)
 	assert_bool(_stage().rig.is_cutting()).is_false()
 	assert_bool(_is_identity(_overlay().transform)).is_true()
-	# The turn lean is the move a reduced-motion player would feel every enemy phase.
 	_stage().lean_toward_enemies(true)
 	await _frames(CUT_RISE_FRAMES)
 	assert_float(_stage().rig.camera_offset().length()).is_equal_approx(0.0, 0.001)
@@ -527,14 +513,12 @@ func test_an_enemy_action_leans_the_planes_and_leaves_the_board_still() -> void:
 	scene.stage_binding.focus_unit(enemy)
 	await _settle()
 	await _wait_game_seconds(LEAN_SETTLE_SECONDS)
-	# The planes leaned toward the enemy row, and the board a player clicks is untouched.
 	assert_float(_stage().rig.camera_offset().y).is_greater(BattleCameraRig.TURN_LEAN.y * 0.5)
 	assert_bool(_is_identity(_overlay().transform)).is_true()
 	assert_float(enemy.get_global_rect().get_center().x).is_equal_approx(
 		before_rect.get_center().x, 0.5)
 	assert_float(enemy.get_global_rect().get_center().y).is_equal_approx(
 		before_rect.get_center().y, 0.5)
-	# An ally acting is the player's own phase: the release has to reach it the same way.
 	var ally: Control = _first_ally_ui()
 	assert_object(ally).is_not_null()
 	scene.stage_binding.focus_unit(ally)
@@ -542,7 +526,6 @@ func test_an_enemy_action_leans_the_planes_and_leaves_the_board_still() -> void:
 	await _wait_game_seconds(LEAN_SETTLE_SECONDS)
 	assert_float(absf(_stage().rig.camera_offset().y)).is_less(
 		BattleCameraRig.TURN_LEAN.y * 0.5)
-	# And the board becoming aimable settles it whether or not a unit moved.
 	_stage().lean_toward_enemies(true)
 	await _wait_game_seconds(LEAN_SETTLE_SECONDS)
 	assert_float(_stage().rig.camera_offset().y).is_greater(BattleCameraRig.TURN_LEAN.y * 0.5)
@@ -593,8 +576,6 @@ func test_the_stage_unsubscribes_from_the_bus_when_the_scene_leaves() -> void:
 	remove_child(scene)
 	await _frames(2)
 	assert_int(EventBus.damage_dealt.get_connections().size()).is_less(wired)
-	# The stage itself is only out of the tree, not destroyed: the drop is the disconnect,
-	# not a freed node the bus quietly windows out.
 	assert_bool(is_instance_valid(stage)).is_true()
 #endregion
 
@@ -632,7 +613,6 @@ func test_a_whole_enemy_phase_never_teleports_the_picture() -> void:
 
 	assert_bool(returned).is_true()
 	assert_float(furthest).is_greater(1.0)
-	# Nothing teleported, and the board is handed back already drawn where it was authored.
 	assert_float(worst_step).is_less(MAX_TURN_ZOOM_STEP)
 	assert_bool(_is_identity(_overlay().transform)).override_failure_message(
 		"board handed back at %s (zoom %f, offset %s, cutting %s)" % [

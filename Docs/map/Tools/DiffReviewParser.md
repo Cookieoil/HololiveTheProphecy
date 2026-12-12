@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/DiffReviewParser.gd` — `class_name DiffReviewParser` extends `RefCounted`
 
-`890` lines · [back to the map](../../CODEBASE_MAP.md)
+`851` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pure review layer behind Tools/review_diff.gd. Every function takes a unified diff as text and returns plain Dictionaries: no file system access, no git, no pri…
 
@@ -66,44 +66,44 @@ Private:
 - L351-359 `_mentions_gate`
 - L362-368 `_added_texts`
 - L371-378 `_one_way_findings`
-- L385-392 `_assertionless_findings`
-- L395-408 `_file_assertionless`
-- L415-431 `_body_asserts`
-- L434-439 `_continues_body`
-- L442-449 `_has_assertion`
-- L456-462 `_rollout_findings`
-- L465-482 `_unstaged_flags`
-- L485-486 `_enables_flag`
-- L490-501 `_flag_declaration`
-- L507-520 `_rollout_value`
-- L523-527 `_dict`
-- L530-538 `_start_file`
-- L541-551 `_diff_path`
-- L554-558 `_is_diff_header`
-- L561-567 `_append_entry`
-- L570-592 `_line_findings`
-- L595-602 `_previous_surviving_line`
-- L605-609 `_next_line`
-- L615-621 `_comment_text`
-- L625-636 `_comment_finding`
-- L641-650 `_private_doc_finding`
-- L653-665 `_ui_bypass_finding`
-- L668-689 `_banned_finding`
-- L695-701 `_code_part`
-- L704-718 `_quoted_at`
-- L725-737 `_todo_finding`
-- L740-748 `_api_finding`
-- L754-765 `_declared_function_name`
-- L768-770 `_is_public_function`
-- L773-778 `_risk_finding`
-- L781-791 `_change_findings`
-- L797-804 `_reviewable_lines`
-- L807-813 `_needs_test`
-- L816-822 `_line_totals`
-- L825-842 `_stats`
-- L845-858 `_area`
-- L863-874 `_promote_strict`
-- L877-886 `_finding`
+- L381-388 `_assertionless_findings`
+- L391-404 `_file_assertionless`
+- L407-423 `_body_asserts`
+- L426-431 `_continues_body`
+- L434-441 `_has_assertion`
+- L444-450 `_rollout_findings`
+- L453-470 `_unstaged_flags`
+- L473-474 `_enables_flag`
+- L477-488 `_flag_declaration`
+- L491-504 `_rollout_value`
+- L507-511 `_dict`
+- L514-522 `_start_file`
+- L525-535 `_diff_path`
+- L538-542 `_is_diff_header`
+- L545-551 `_append_entry`
+- L554-576 `_line_findings`
+- L579-586 `_previous_surviving_line`
+- L589-593 `_next_line`
+- L599-605 `_comment_text`
+- L608-619 `_comment_finding`
+- L622-631 `_private_doc_finding`
+- L634-646 `_ui_bypass_finding`
+- L649-667 `_banned_finding`
+- L670-676 `_code_part`
+- L679-693 `_quoted_at`
+- L696-708 `_todo_finding`
+- L711-717 `_api_finding`
+- L720-731 `_declared_function_name`
+- L734-736 `_is_public_function`
+- L739-744 `_risk_finding`
+- L747-757 `_change_findings`
+- L760-767 `_reviewable_lines`
+- L770-776 `_needs_test`
+- L779-785 `_line_totals`
+- L788-805 `_stats`
+- L808-821 `_area`
+- L824-835 `_promote_strict`
+- L838-847 `_finding`
 
 Uses: CodeIndexParser, OneWayDoorClassifier
 Used by: GDTest/DiffReviewCommentTest.gd, GDTest/DiffReviewTest.gd, GDTest/OneWayDoorReviewTest.gd, Tools/DiffReviewFormatter.gd, Tools/review_diff.gd

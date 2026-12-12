@@ -40,7 +40,6 @@ func _wait_for_board(scene: BattleScene) -> bool:
 	return false
 
 
-# The dealt cards in hand order, value by value: identical seeds must agree.
 func _hand_signature(scene: BattleScene) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for card: Card in scene.game_manager.state.hand:

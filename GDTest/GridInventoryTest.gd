@@ -6,8 +6,6 @@ extends GdUnitTestSuite
 ## stashed one changes nothing.
 
 #region Fixtures
-# A four-item catalogue: two components, one recipe out of them, and one finished item whose
-# footprint is bigger than the parts it eats.
 func _catalogue() -> Dictionary:
 	var catalogue: Dictionary = {}
 	catalogue["shard"] = ItemDefinition.from_data("shard", {
@@ -48,7 +46,6 @@ func _bag(width: int = 5, height: int = 5) -> GridInventory:
 	return GridInventory.new(width, height)
 
 
-# A typed lookup, so a test reads like the code it exercises instead of carrying `Variant` around.
 func _def(catalogue: Dictionary, item_id: String) -> ItemDefinition:
 	return ItemDefinition.find(catalogue, item_id)
 #endregion
@@ -174,7 +171,6 @@ func test_crafting_consumes_the_parts_and_builds_the_upgrade() -> void:
 
 func test_a_finished_item_that_cannot_fit_goes_to_the_stash_rather_than_vanishing() -> void:
 	var catalogue: Dictionary = _catalogue()
-	# The bag is already full, so the parts wait in the stash and the upgrade has nowhere to land.
 	var bag: GridInventory = _bag(2, 2)
 	bag.place(_def(catalogue, "crown"), Vector2i(0, 0))
 	bag.stash_item(_def(catalogue, "shard"))
@@ -195,8 +191,6 @@ func test_a_craft_the_parts_cannot_pay_for_changes_nothing() -> void:
 #endregion
 
 #region Combat
-# A run with both staged flags on and `starting` in the bag: `apply_config` is what resolves the
-# flags and hands the definitions to the state, so a grant has to go through it.
 func _run(catalogue: Dictionary, starting: Array, bag_size: int = 5, flags_on: bool = true) -> GameState:
 	var state: GameState = GameState.new()
 	state.set_run_seed(7)
@@ -238,7 +232,6 @@ func test_a_placed_item_reaches_both_allies() -> void:
 
 func test_a_stashed_item_changes_nothing() -> void:
 	var catalogue: Dictionary = _catalogue()
-	# A one-cell bag cannot hold the two-cell plate, so the grant lands in the stash.
 	var state: GameState = _run(catalogue, ["plate"], 1)
 	assert_int(state.inventory.stash.size()).is_equal(1)
 	var ally: Unit = state.allies[0]

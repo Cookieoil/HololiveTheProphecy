@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/SnapshotRunner.gd` extends `Node`
 
-`622` lines · [back to the map](../../CODEBASE_MAP.md)
+`598` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Renders the canonical battle screens to PNGs for the "align visually" loop. Every normal gate is headless, and Godot's headless display driver is the dummy rend…
 
@@ -42,44 +42,44 @@ State:
 Private:
 - L91-96 `_ready`
 - L100-105 `_output_dir`
-- L107-174 `_capture`
-- L177-185 `_capture_unsaved_settings`
-- L188-195 `_capture_hotkeys_tab`
-- L198-211 `_capture_general_tab`
-- L214-220 `_capture_general_preview`
-- L223-234 `_capture_graphics_tab`
-- L237-242 `_capture_accessibility_tab`
-- L245-250 `_capture_controller_tab`
-- L253-271 `_capture_orb_states`
-- L274-284 `_capture_cast_effects`
-- L290-304 `_capture_card_flight`
-- L307-322 `_capture_card_merge`
-- L325-332 `_mergeable_pair`
-- L335-354 `_capture_unit_bars`
-- L357-375 `_capture_pile_viewer`
-- L378-381 `_drive_shield_gain`
-- L384-391 `_drive_heal_and_badges`
-- L396-400 `_drive_damage_chip`
-- L407-412 `_drive_death_shatter`
-- L415-442 `_open_scene`
-- L445-449 `_fresh_scratch_path`
-- L452-454 `_wait_frames`
-- L457-458 `_settle`
-- L461-466 `_wait_for_consent`
-- L469-474 `_wait_for_board`
-- L477-480 `_board_is_ready`
-- L483-488 `_show_ultimate_callout`
-- L491-500 `_unit_uis`
-- L504-510 `_orbs`
-- L513-517 `_orb_for`
-- L520-523 `_fill_moxie`
-- L528-535 `_callout_data`
-- L539-569 `_shot`
-- L572-581 `_distinct_colors`
-- L584-590 `_file_size`
-- L593-605 `_write_manifest`
-- L608-610 `_fail`
-- L613-620 `_finish`
+- L107-169 `_capture`
+- L172-180 `_capture_unsaved_settings`
+- L183-190 `_capture_hotkeys_tab`
+- L193-206 `_capture_general_tab`
+- L209-215 `_capture_general_preview`
+- L218-228 `_capture_graphics_tab`
+- L231-236 `_capture_accessibility_tab`
+- L239-244 `_capture_controller_tab`
+- L247-263 `_capture_orb_states`
+- L266-274 `_capture_cast_effects`
+- L277-290 `_capture_card_flight`
+- L293-308 `_capture_card_merge`
+- L311-318 `_mergeable_pair`
+- L321-339 `_capture_unit_bars`
+- L342-360 `_capture_pile_viewer`
+- L363-366 `_drive_shield_gain`
+- L369-376 `_drive_heal_and_badges`
+- L379-383 `_drive_damage_chip`
+- L386-391 `_drive_death_shatter`
+- L394-421 `_open_scene`
+- L424-428 `_fresh_scratch_path`
+- L431-433 `_wait_frames`
+- L436-437 `_settle`
+- L440-445 `_wait_for_consent`
+- L448-453 `_wait_for_board`
+- L456-459 `_board_is_ready`
+- L462-467 `_show_ultimate_callout`
+- L470-479 `_unit_uis`
+- L482-488 `_orbs`
+- L491-495 `_orb_for`
+- L498-501 `_fill_moxie`
+- L504-511 `_callout_data`
+- L515-545 `_shot`
+- L548-557 `_distinct_colors`
+- L560-566 `_file_size`
+- L569-581 `_write_manifest`
+- L584-586 `_fail`
+- L589-596 `_finish`
 
 Uses: AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, ControllerTabView, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, LanguageSettings, MoxieOrbUI, PileViewerBinding, PileViewerPopup, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit, UnitUI
 Used by: —

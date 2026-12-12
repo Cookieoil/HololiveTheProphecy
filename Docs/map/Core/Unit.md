@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Unit.gd` — `class_name Unit` extends `RefCounted`
 
-`392` lines · [back to the map](../../CODEBASE_MAP.md)
+`387` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Runtime instance of a unit on the board. Mutable HP/Shield state. This is all just data
 
@@ -50,31 +50,31 @@ Public API:
 - L114-117 `consume_moxie() -> void`
 - L124-129 `clear_moxie() -> void` — Empties the Moxie gauge and releases the once-per-turn Ultimate lock, without pretending an Ultimate was cast. Used when a unit dies and when the battle ends, s…
 - L136-140 `set_moxie(value: int) -> void` — Tester/debug hook: forces the Moxie gauge to `value` and clears the once-per-turn Ultimate lock, so a tester can fire an Ultimate on demand instead of waiting f…
-- L147-169 `take_damage(amount: int, ignore_shield: bool = false) -> int` — Absorbs via shield, then applies the remainder to HP. Emits `damaged` after both values have been updated so UnitUI can react (flinch + bar drop). Also fires wh…
-- L171-175 `heal(amount: int) -> int` — Capped at max_hp. Returns actual HP restored.
-- L176-184 `gain_shield(amount: int) -> int`
-- L185-187 `reset_shield() -> void`
-- L191-195 `reduce_shield(amount: int) -> int` — Directly reduce shield (e.g. Buff merged skill 1). Can't go below 0.
-- L200-202 `deal_true_damage(amount: int) -> int` — Deal damage to HP directly, bypassing shields. Can't go below 0.
-- L205-206 `apply_value_modifier(amount: int) -> void` — Modify the value based on the amount
-- L209-210 `clear_value_modifier() -> void` — Reset the value modifer to 0
-- L214-217 `raise_max_hp(new_max: int) -> void` — raise the unit max HP based on the new max HP
-- L223-237 `apply_status(status_id: String, amount: int = 1) -> int` — Applies (or stacks) a status. Duration statuses add to their remaining rounds, stack statuses add to their stack count.
-- L241-245 `get_status_count(status_id: String) -> int`
-- L248-249 `has_status(status_id: String) -> bool`
-- L253-257 `clear_statuses() -> void` — Removes every status (used when a unit dies so no badge lingers).
-- L267-318 `tick_round_end_statuses() -> Array[Dictionary]` — Runs every active status once, at the end of a round. What a status does comes from its STATUS_DEFS entry (`tick_kind` / `tick_scale` / `tick_amount`), so this…
+- L147-167 `take_damage(amount: int, ignore_shield: bool = false) -> int` — Absorbs via shield, then applies the remainder to HP. Emits `damaged` after both values have been updated so UnitUI can react (flinch + bar drop). Also fires wh…
+- L169-173 `heal(amount: int) -> int` — Capped at max_hp. Returns actual HP restored.
+- L174-182 `gain_shield(amount: int) -> int`
+- L183-185 `reset_shield() -> void`
+- L189-192 `reduce_shield(amount: int) -> int` — Directly reduce shield (e.g. Buff merged skill 1). Can't go below 0.
+- L197-199 `deal_true_damage(amount: int) -> int` — Deal damage to HP directly, bypassing shields. Can't go below 0.
+- L202-203 `apply_value_modifier(amount: int) -> void` — Modify the value based on the amount
+- L206-207 `clear_value_modifier() -> void` — Reset the value modifer to 0
+- L211-214 `raise_max_hp(new_max: int) -> void` — raise the unit max HP based on the new max HP
+- L220-234 `apply_status(status_id: String, amount: int = 1) -> int` — Applies (or stacks) a status. Duration statuses add to their remaining rounds, stack statuses add to their stack count.
+- L238-242 `get_status_count(status_id: String) -> int`
+- L245-246 `has_status(status_id: String) -> bool`
+- L250-254 `clear_statuses() -> void` — Removes every status (used when a unit dies so no badge lingers).
+- L264-314 `tick_round_end_statuses() -> Array[Dictionary]` — Runs every active status once, at the end of a round. What a status does comes from its STATUS_DEFS entry (`tick_kind` / `tick_scale` / `tick_amount`), so this…
 
 Private:
 - L92-100 `_init`
-- L323-327 `_to_string`
-- L331-332 `_normalize_status_id`
-- L335-342 `_status_def`
-- L345-348 `_def_int`
-- L351-358 `_def_bool`
-- L361-364 `_def_string`
-- L367-371 `_entry_count`
-- L374-390 `_coerce_int`
+- L319-323 `_to_string`
+- L326-327 `_normalize_status_id`
+- L330-337 `_status_def`
+- L340-343 `_def_int`
+- L346-353 `_def_bool`
+- L356-359 `_def_string`
+- L362-366 `_entry_count`
+- L369-385 `_coerce_int`
 
 Uses: UnitData
 Used by: Core/EnemyIntent.gd, Core/GameState.gd, Core/GameUI.gd, Core/Hooks/CombatModifier.gd, Core/Hooks/HookEvent.gd, Core/Hooks/HookPipeline.gd, Core/Hooks/ItemModifier.gd, Core/Hooks/ModifierQuery.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Hooks/UnitValueModifier.gd, Core/Inventory/ItemDefinition.gd, Core/Inventory/StoneRunner.gd, Core/Inventory/StoneText.gd, Core/Save/RunSaveSerializer.gd, Core/Stage/ImpactPolicy.gd, Core/Telemetry/TelemetryDecision.gd, Core/Telemetry/TelemetrySchema.gd, GDTest/AccessibilityProfileCoverageTest.gd, GDTest/AllyKitHitTestTest.gd, GDTest/AllyKitTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/DebugCommandRunnerTest.gd, GDTest/DebugMenuTest.gd, GDTest/DeterminismTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/EnemyUltAuraTest.gd, GDTest/GridInventoryTest.gd, GDTest/HookPipelineTest.gd, GDTest/ImpactPolicyTest.gd, GDTest/ItemSocketTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/SkillCameraTargetsTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/StatusCatalogTest.gd, GDTest/StoneTextTest.gd, GDTest/TelemetryDecisionTest.gd, GDTest/TelemetryTest.gd, GDTest/TooltipIconCatalogTest.gd, GDTest/TurnLoopTest.gd, GDTest/UnitHealthBarTest.gd, Managers/AudioManager.gd, Managers/DebugCommandRunner.gd, Managers/EventBus.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/BattleStage.gd, Scenes/BattleScene/StageBinding.gd, Scenes/BattleUnit/StatusIconCatalog.gd, Scenes/BattleUnit/UnitHealthBar.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/Cards/HandBar.gd, Scenes/HUD/AllyKitHitTest.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/MoxieOrbUI.gd, Scenes/HUD/TooltipIconCatalog.gd, Skills/EffectBlock.gd, Skills/KeywordGlossary.gd, Skills/SkillContext.gd, Skills/SkillPreviewFormatter.gd, Tools/BattleSimulator.gd, Tools/GameDataValidator.gd, Tools/ItemRules.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd

@@ -52,8 +52,6 @@ func is_active() -> bool:
 
 #region Private Methods
 func _build() -> void:
-	# A canvas_item screen texture only reads what a BackBufferCopy drew before it,
-	# so the copy sits first in the layer and the filter reads the whole viewport.
 	_back_buffer = BackBufferCopy.new()
 	_back_buffer.name = "BackBuffer"
 	_back_buffer.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT

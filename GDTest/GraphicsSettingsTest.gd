@@ -80,7 +80,6 @@ func test_picking_an_aspect_keeps_the_resolution_in_that_ratios_list() -> void:
 	assert_str(settings.aspect_ratio).is_equal(GraphicsSettings.ASPECT_CINEMA)
 	var presets: Array[Vector2i] = GraphicsSettings.resolutions_for(settings.aspect_ratio)
 	assert_bool(presets.has(settings.resolution)).is_true()
-	# An unknown ratio is refused rather than leaving the two describing different windows.
 	settings.set_aspect("9:16")
 	assert_str(settings.aspect_ratio).is_equal(GraphicsSettings.ASPECT_CINEMA)
 

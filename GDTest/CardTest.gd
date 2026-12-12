@@ -20,5 +20,4 @@ func test_card_effective_value_with_debuff() -> void:
 	var card: Card = Card.new(2)
 	card.value_debuff = 3
 	
-	# math: 2 - 3 = -1 (neg) = 1
 	assert_int(card.get_effective_value()).is_equal(1)

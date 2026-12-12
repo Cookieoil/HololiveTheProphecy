@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/PauseMenuOverlay.gd` — `class_name PauseMenuOverlay` extends `Control`
 
-`349` lines · [back to the map](../../../CODEBASE_MAP.md)
+`343` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The pause menu: the short stack of actions a player reaches by pressing Escape or the top bar's Settings icon. Built in code for the same reason the resume offe…
 
@@ -83,11 +83,11 @@ Private:
 - L225-241 `_build_stack`
 - L244-273 `_build_confirm`
 - L276-281 `_make_centre`
-- L287-300 `_add_frame`
-- L303-310 `_make_title`
-- L316-328 `_add_row`
-- L331-341 `_frame_box`
-- L346-347 `_sync_to_viewport`
+- L284-297 `_add_frame`
+- L300-307 `_make_title`
+- L310-322 `_add_row`
+- L325-335 `_frame_box`
+- L340-341 `_sync_to_viewport`
 
 Uses: DebugMenuPopup, SettingsRowChrome, TranslationLoader
 Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/PauseMenuPlaytestTest.gd, Scenes/BattleScene/PauseMenuBinding.gd

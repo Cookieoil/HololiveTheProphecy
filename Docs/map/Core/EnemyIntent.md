@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/EnemyIntent.gd` — `class_name EnemyIntent` extends `RefCounted`
 
-`60` lines · [back to the map](../../CODEBASE_MAP.md)
+`58` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pre-rolled intent for one enemy this turn. Created when the turn's intents are rolled (`_begin_turn`), resolved during the enemy phase. The roll is resolved thr…
 
@@ -21,7 +21,7 @@ Public API:
 Private:
 - L20-24 `_init`
 - L44-50 `_to_string`
-- L54-59 `_modified`
+- L52-57 `_modified`
 
 Uses: GameState, ModifierQuery, SkillData, Unit
 Used by: Core/GameUI.gd, Core/Save/RunCheckpoint.gd, Core/Save/RunSaveSerializer.gd, Core/Telemetry/TelemetryDecision.gd, Core/Telemetry/TelemetrySchema.gd, GDTest/BattleEndTest.gd, GDTest/CardFlashPolicyTest.gd, GDTest/DebugMenuTest.gd, GDTest/EnemyTurnOverlapTest.gd, GDTest/HookPipelineTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryDecisionTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd, Scenes/HUD/BattleOverlayController.gd, Skills/SkillPreviewFormatter.gd, Tools/BattleSimulator.gd

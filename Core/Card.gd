@@ -3,7 +3,6 @@ extends RefCounted
 ## One card in a deck. An instance is created and destroyed as cards merge, and a
 ## merge consumes two cards and produces one, so the total shrinks by one.
 
-# Ids are reused after a reset, so an id identifies a card only within one deck build.
 static var _next_id: int = 0
 
 var id: int = -1

@@ -79,7 +79,6 @@ static func _check_entry(
 	_check_stone_effect(entry, context, errors)
 
 
-# Only a completed item has a mechanic of its own, and that line is what the catalogue is built on.
 static func _check_item_effect(
 	entry: Dictionary, context: String, errors: Array[String]
 ) -> bool:
@@ -117,8 +116,6 @@ static func _check_effect_keys(block: Dictionary, context: String, errors: Array
 		])
 
 
-# A completed item has to offer somewhere to put a stone - that is what its tier buys; a fragment
-# offers none, because nothing draws a socket nested in a purchase.
 static func _check_sockets(entry: Dictionary, context: String, errors: Array[String]) -> void:
 	var tier: String = str(entry.get("tier", "")).strip_edges().to_lower()
 	var raw: Variant = entry.get("stone_slots", null)
@@ -140,7 +137,6 @@ static func _check_sockets(entry: Dictionary, context: String, errors: Array[Str
 		])
 
 
-# Only a stone may declare a socket operator, and each role takes only its own verbs.
 static func _check_stone_effect(entry: Dictionary, context: String, errors: Array[String]) -> void:
 	var raw: Variant = entry.get("stone_effect", null)
 	if raw == null:
@@ -200,9 +196,6 @@ static func _check_stone_block(
 			_check_echo_block(block, context, errors)
 
 
-# The two roles state an empower differently on purpose: the primary block names the multiplier it
-# applies, a support block the share it adds. Naming the other role's key is an error, because it
-# would be a number the compiler never reads.
 static func _check_empower(
 	block: Dictionary, primary: bool, context: String, errors: Array[String]
 ) -> void:
@@ -222,8 +215,6 @@ static func _check_empower(
 		])
 
 
-# A twist replaces what the item pays out on the beat it already reacts to, so it is sized by a payload
-# and an optional `scale` for the item's own numbers - never by a trigger.
 static func _check_twist(block: Dictionary, context: String, errors: Array[String]) -> void:
 	_check_payload_block(block, context, errors)
 	if not block.has(StoneEffect.KEY_SCALE):
@@ -246,8 +237,6 @@ static func _check_echo_block(block: Dictionary, context: String, errors: Array[
 		_check_positive_count(block, StoneEffect.KEY_CAP_PERCENT, context, errors)
 
 
-# The payload a mechanic or a rider names: an action with an amount, or a growth with a step and a
-# ceiling. Every payload is checked against the same rules, so a mechanic and a rider cannot drift.
 static func _check_payload_block(
 	block: Dictionary, context: String, errors: Array[String]
 ) -> void:
@@ -324,8 +313,6 @@ static func _check_positive_count(
 		errors.append("%s: '%s' must be at least 1 (found '%s')" % [context, key, str(block[key])])
 
 
-# One payload's action has to be something `StoneRunner` can apply, and a status payload has to name
-# a status the game ships - an id nothing ticks is a payload that silently does nothing.
 static func _check_payload(
 	block: Dictionary, key: String, context: String, errors: Array[String]
 ) -> void:
@@ -356,8 +343,6 @@ static func _check_whole_key(block: Dictionary, key: String, context: String, er
 		errors.append("%s: '%s' must be a whole number (found '%s')" % [context, key, str(block[key])])
 
 
-# True when a parsed JSON value is a whole number. JSON gives 2 as 2.0, so the tolerance is what
-# tells 2.0000001 apart from a typo.
 static func _is_whole(value: Variant) -> bool:
 	var amount: float = ModifierKeys.number(value, NAN)
 	if is_nan(amount):
@@ -375,8 +360,6 @@ static func _require_text(entry: Dictionary, key: String, context: String, error
 		errors.append("%s: '%s' must not be empty" % [context, key])
 
 
-# A finished item's prose is the sentence its mechanic generates, so an item with a mechanic must
-# have one. A fragment's line is its stat row (`+ 1 [icon] damage`), so its prose may be empty.
 static func _check_description(entry: Dictionary, context: String, errors: Array[String]) -> void:
 	var raw: Variant = entry.get("description", null)
 	if not (raw is String):
@@ -595,9 +578,6 @@ static func _recipe_ids(entry: Dictionary) -> PackedStringArray:
 	return ingredients
 
 
-# The bag a run starts with: its size has to be drawable and every granted id has to exist. A kit
-# that cannot fit is a warning rather than an error - the surplus is stashed, and the player decides
-# what to rearrange. A stashed grant costs no cell, so it is not measured against the bag at all.
 static func _check_bag(
 	config: Dictionary,
 	definitions: Dictionary,

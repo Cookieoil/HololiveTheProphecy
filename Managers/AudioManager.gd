@@ -51,12 +51,8 @@ var _voice_pool: Array[AudioStreamPlayer] = []
 var _sfx_cursor: int = 0
 var _ui_cursor: int = 0
 var _voice_cursor: int = 0
-# Pool player -> the cue it is voicing, so the voice is released when that player
-# finishes or is stolen by the next play.
 var _voice_owner: Dictionary = {}
-# Cue id -> how many of its voices are live right now (`max_polyphony`).
 var _active_by_cue: Dictionary = {}
-# Cue id -> ticks of its last play (`min_interval_sec`).
 var _last_played: Dictionary = {}
 var _app_focused: bool = true
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -214,8 +210,6 @@ func _make_pool(bus: String, count: int, prefix: String) -> Array[AudioStreamPla
 	return pool
 
 
-# Round-robin, so a burst spreads over the pool instead of restarting one player
-# and cutting the sound off mid-air.
 func _next_player(bus: String) -> AudioStreamPlayer:
 	if bus == AudioSettings.BUS_UI:
 		return _next_ui_player()

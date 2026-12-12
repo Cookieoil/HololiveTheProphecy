@@ -76,7 +76,6 @@ var preview_item_id: String = ""
 var preview_rotation: int = 0
 ## The instance the preview is allowed to overlap - the one being moved - or -1 for a new item.
 var preview_ignore_id: int = -1
-# The bag's answer on whether the last preview could land, so the piece in the hand reads it back.
 var _preview_valid: bool = true
 #endregion
 
@@ -228,9 +227,6 @@ func item_control(instance_id: int) -> Control:
 #endregion
 
 #region Private Methods
-# Each square is a panel rather than a flat rect: its fill and its own outline are what carry the
-# grid lines, so every slot is readable before anything is placed in it and the seams between two
-# cells read as the gutter the packing happens across.
 func _build_cells() -> void:
 	var box: StyleBoxFlat = _cell_box()
 	for y: int in inventory.height:
@@ -261,9 +257,6 @@ func _build_items() -> void:
 		_items.add_child(_item_node(instance))
 
 
-# An item is a wrapper over one tile per cell it covers. The wrapper draws nothing; the tiles are
-# what read as the shape, and the borders between two of the same item's cells are dropped so the
-# footprint is one silhouette rather than a tray of squares.
 func _item_node(instance: PlacedItem) -> Control:
 	var definition: ItemDefinition = ItemDefinition.find(definitions, instance.item_id)
 	var offsets: Array[Vector2i] = instance.offsets()
@@ -291,16 +284,12 @@ func _item_tile(
 		TILE_PREFIX, instance.instance_id, instance.origin.x + offset.x, instance.origin.y + offset.y
 	]
 	tile.position = _cell_rect(offset).position
-	# A cell grows into the seam on the sides it shares with its own item, so the footprint reads as
-	# one silhouette; two different items still keep the gap between them.
 	tile.size = Vector2(
 		CELL_SIZE + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
 		CELL_SIZE + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
 	)
 	tile.add_theme_stylebox_override("panel", _item_box(definition, offset, offsets))
 	tile.modulate = Color(1.0, 1.0, 1.0, HELD_ALPHA) if held else Color.WHITE
-	# A held item keeps its tiles out of the way of the pointer: they are the cells it has to be
-	# dropped back onto, so a press there must reach the cell and not pick the item up again.
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE if held else Control.MOUSE_FILTER_STOP
 	if not held:
 		tile.gui_input.connect(_on_item_input.bind(instance.instance_id))
@@ -308,9 +297,6 @@ func _item_tile(
 	return tile
 
 
-# What an item holds, at a glance: one small pip per filled stone slot, in the stone's own tier
-# tone, parked in the corner of the silhouette it changes. Null when nothing is socketed, so an
-# unsocketed item stays a bare shape.
 func _socket_pips(instance: PlacedItem) -> Control:
 	if instance == null or inventory == null:
 		return null
@@ -376,8 +362,6 @@ func _cell_rect(cell: Vector2i) -> Rect2:
 	return Rect2(Vector2(float(cell.x) * step, float(cell.y) * step), Vector2(CELL_SIZE, CELL_SIZE))
 
 
-# The panel an item covers is its footprint's extent, gap included, so two items touching do not
-# leave a seam between their borders.
 func _footprint_size(offsets: Array[Vector2i]) -> Vector2:
 	return _footprint_of(offsets, CELL_SIZE)
 
@@ -400,8 +384,6 @@ func _grid_size() -> Vector2:
 	)
 
 
-# One cell of an item's silhouette: filled in its tier's tone, with a border only on the sides
-# that face a gap, so the item reads as one piece and two neighbours still show their seam.
 func _item_box(definition: ItemDefinition, offset: Vector2i, offsets: Array[Vector2i]) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = fill_of(definition)
@@ -423,8 +405,6 @@ func _preview_box(valid: bool) -> StyleBoxFlat:
 	return box
 
 
-# Detached immediately and freed at the end of the frame: a rebuild can be triggered by an item's
-# own `gui_input`, and freeing the node that is emitting would take the signal handler with it.
 func _clear(layer: Control) -> void:
 	if layer == null:
 		return

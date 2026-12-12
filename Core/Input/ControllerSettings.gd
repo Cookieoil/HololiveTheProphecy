@@ -187,9 +187,6 @@ func bind_button(action_id: String, button: JoyButton) -> String:
 	if button != JOY_BUTTON_INVALID:
 		for other: String in ACTIONS:
 			if other != action_id and get_button(other) == button:
-				# An explicit JOY_BUTTON_INVALID, not an erase: a missing entry
-				# means "use the shipped default", so erasing would hand the
-				# displaced action its old button straight back.
 				_bindings[other] = int(JOY_BUTTON_INVALID)
 				displaced = other
 	_bindings[action_id] = int(button)

@@ -39,8 +39,6 @@ func _effect(effect_id: int, extra: Dictionary = {}) -> Dictionary:
 	return effect
 
 
-# A skill that trips nothing. `merged_description` is present but empty on purpose:
-# its absence is a warning, so leaving it out would pollute every other assertion.
 func _skill(effects: Array, extra: Dictionary = {}) -> Dictionary:
 	var skill: Dictionary = {
 		"display_name": "Skill",
@@ -194,7 +192,6 @@ func test_a_second_run_starts_from_a_clean_slate() -> void:
 	var broken: Dictionary = _with_ally({"max_hp": 0})
 	var first: int = _lines(validator.validate(broken), "errors").size()
 	assert_int(first).is_greater(0)
-	# The same broken bundle again reports the same thing, not twice as much.
 	assert_int(_lines(validator.validate(broken), "errors").size()).is_equal(first)
 	assert_int(_lines(validator.validate(_valid_bundle()), "errors").size()).is_equal(0)
 #endregion
@@ -655,7 +652,6 @@ func test_an_unknown_wave_transition_mode_is_an_error() -> void:
 
 
 #region Reporter (annotations and the job summary)
-# Two skills, each with one effect, so the locator has a second occurrence to skip.
 func _skills_text() -> String:
 	return """{
 	"striker_1": {
@@ -727,11 +723,8 @@ func test_the_diagnostic_line_locates_a_skill_and_its_effect() -> void:
 	var raw: Dictionary = {"res://Data/json/skills.json": _skills_text()}
 	var paths: Dictionary = GameDataValidatorRunner.DIAGNOSTIC_PATHS
 
-	# The skill's own line when the message names no effect...
 	assert_int(ValidationReporter.diagnostic_line("skills.json 'striker_2': boom", raw, paths)).is_equal(9)
-	# ...and the effect block's line when it does.
 	assert_int(ValidationReporter.diagnostic_line("skills.json 'striker_1' effect[0]: boom", raw, paths)).is_equal(5)
-	# A skill that is not in the text locates nothing, rather than the wrong line.
 	assert_int(ValidationReporter.diagnostic_line("skills.json 'ghost_1': boom", raw, paths)).is_equal(0)
 
 
@@ -744,7 +737,6 @@ func test_the_diagnostic_line_locates_a_unit_and_a_wave() -> void:
 
 	assert_int(ValidationReporter.diagnostic_line("allies.json 'healer': boom", raw, paths)).is_equal(5)
 	assert_int(ValidationReporter.diagnostic_line("waves.json wave[0] enemy[0]: boom", raw, paths)).is_equal(6)
-	# With no index to go on, the `waves` key is the best that can be said.
 	assert_int(ValidationReporter.diagnostic_line("waves.json: boom", raw, paths)).is_equal(2)
 
 
@@ -753,7 +745,6 @@ func test_the_diagnostic_line_locates_a_config_key() -> void:
 	var paths: Dictionary = GameDataValidatorRunner.DIAGNOSTIC_PATHS
 
 	assert_int(ValidationReporter.diagnostic_line("config.json: 'hand_size' must be >= 1", raw, paths)).is_equal(2)
-	# The key is found by name even when the message does not quote it.
 	assert_int(ValidationReporter.diagnostic_line("config.json decklist[0]: boom", raw, paths)).is_equal(4)
 
 

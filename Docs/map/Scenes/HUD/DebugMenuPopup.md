@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/DebugMenuPopup.gd` — `class_name DebugMenuPopup` extends `PanelContainer`
 
-`842` lines · [back to the map](../../../CODEBASE_MAP.md)
+`812` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Tester-only tool palette for the battle scene. Every button here is a *request*: it emits `debug_command_requested` upward and the turn loop performs the mutati…
 
@@ -90,62 +90,62 @@ State:
 - L136 `_close_button: Button`
 - L139 `header: HBoxContainer` — The header bar, which doubles as the drag handle: exposed so tooling can move the panel with a real pointer drag instead of poking its offsets.
 - L140 `_dragging: bool = false`
-- L143 `_gated_buttons: Array[Button] = []`
-- L144 `_target_entries: Array[Dictionary] = []`
-- L146 `_target_labels: PackedStringArray = PackedStringArray()`
-- L149 `_flags_hint: Label`
-- L150 `_flags_list: VBoxContainer`
-- L151 `_flag_labels: PackedStringArray = PackedStringArray()`
-- L152 `_flag_toggles: Dictionary[String, CheckButton] = {}`
+- L141 `_gated_buttons: Array[Button] = []`
+- L142 `_target_entries: Array[Dictionary] = []`
+- L143 `_target_labels: PackedStringArray = PackedStringArray()`
+- L144 `_flags_hint: Label`
+- L145 `_flags_list: VBoxContainer`
+- L146 `_flag_labels: PackedStringArray = PackedStringArray()`
+- L147 `_flag_toggles: Dictionary[String, CheckButton] = {}`
 
 Public API:
-- L177-199 `refresh(snapshot: Dictionary, targets: Array[Dictionary]) -> void` — Pushes live readouts and the unit list down from the scene. Called whenever the state changes (every action, every turn), never by this panel itself. turn/wave/…
-- L204-213 `set_gameplay_enabled(enabled: bool) -> void` — Enables or greys out every state-mutating tool. The scene locks the panel while the game is animating and unlocks it as soon as it waits for a player action.
-- L216-217 `is_open() -> bool`
-- L220-221 `open_menu() -> void`
-- L224-226 `close_menu() -> void`
-- L229-233 `toggle_menu() -> void`
-- L238-249 `show_tab(title: String) -> bool` — Selects a tab by its title. Tooling seam: the UI snapshot runner captures each tab, and a tester can jump straight to one.
-- L259-262 `refresh_display(snapshot: Dictionary) -> void` — Pushes the window's live display state down from the scene: which monitor it is on and what shape that monitor and the window are, the scale the canvas is drawn…
+- L171-193 `refresh(snapshot: Dictionary, targets: Array[Dictionary]) -> void` — Pushes live readouts and the unit list down from the scene. Called whenever the state changes (every action, every turn), never by this panel itself. turn/wave/…
+- L198-207 `set_gameplay_enabled(enabled: bool) -> void` — Enables or greys out every state-mutating tool. The scene locks the panel while the game is animating and unlocks it as soon as it waits for a player action.
+- L210-211 `is_open() -> bool`
+- L214-215 `open_menu() -> void`
+- L218-220 `close_menu() -> void`
+- L223-227 `toggle_menu() -> void`
+- L232-243 `show_tab(title: String) -> bool` — Selects a tab by its title. Tooling seam: the UI snapshot runner captures each tab, and a tester can jump straight to one.
+- L253-256 `refresh_display(snapshot: Dictionary) -> void` — Pushes the window's live display state down from the scene: which monitor it is on and what shape that monitor and the window are, the scale the canvas is drawn…
 
 Private:
-- L157-168 `_init`
-- L267-275 `_seat_above_bottom_left`
-- L281-293 `_move_by`
-- L296-306 `_apply_chrome`
-- L309-350 `_build_layout`
-- L355-402 `_build_cards_tab`
-- L405-447 `_build_resources_tab`
-- L450-501 `_build_units_tab`
-- L507-539 `_build_screen_tab`
-- L545-553 `_build_flags_tab`
-- L558-573 `_rebuild_flags`
-- L576-600 `_build_flag_rows`
-- L603-607 `_sync_flag_values`
-- L610-619 `_flag_enabled`
-- L622-630 `_flag_tooltip`
-- L633-637 `_on_flag_toggled`
-- L640-645 `_make_tab`
-- L648-654 `_make_label`
-- L657-658 `_make_section`
-- L661-666 `_make_row`
-- L670-678 `_make_gated_button`
-- L681-684 `_make_button`
-- L687-691 `_button_name`
-- L694-701 `_make_tool_button`
-- L704-725 `_display_text`
-- L728-729 `_make_unit_button`
-- L732-736 `_current_target_args`
-- L741-755 `_rebuild_targets`
-- L760-775 `_snap_int`
-- L778-786 `_snap_float`
-- L789-794 `_snap_vec`
-- L801-808 `_on_header_gui_input`
-- L811-812 `_on_close_pressed`
-- L815-816 `_on_action_pressed`
-- L819-820 `_on_display_tool_pressed`
-- L825-831 `_on_unit_action_pressed`
-- L834-838 `_on_spawn_custom_pressed`
+- L152-162 `_init`
+- L261-269 `_seat_above_bottom_left`
+- L272-284 `_move_by`
+- L287-297 `_apply_chrome`
+- L300-339 `_build_layout`
+- L342-389 `_build_cards_tab`
+- L392-434 `_build_resources_tab`
+- L437-488 `_build_units_tab`
+- L491-523 `_build_screen_tab`
+- L526-534 `_build_flags_tab`
+- L537-552 `_rebuild_flags`
+- L555-577 `_build_flag_rows`
+- L580-584 `_sync_flag_values`
+- L587-596 `_flag_enabled`
+- L599-607 `_flag_tooltip`
+- L610-614 `_on_flag_toggled`
+- L617-622 `_make_tab`
+- L625-631 `_make_label`
+- L634-635 `_make_section`
+- L638-643 `_make_row`
+- L646-654 `_make_gated_button`
+- L657-660 `_make_button`
+- L663-667 `_button_name`
+- L670-677 `_make_tool_button`
+- L680-701 `_display_text`
+- L704-705 `_make_unit_button`
+- L708-712 `_current_target_args`
+- L715-729 `_rebuild_targets`
+- L732-747 `_snap_int`
+- L750-758 `_snap_float`
+- L761-766 `_snap_vec`
+- L773-780 `_on_header_gui_input`
+- L783-784 `_on_close_pressed`
+- L787-788 `_on_action_pressed`
+- L791-792 `_on_display_tool_pressed`
+- L795-801 `_on_unit_action_pressed`
+- L804-808 `_on_spawn_custom_pressed`
 
 Uses: HudOptionsChrome
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryChrome.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd

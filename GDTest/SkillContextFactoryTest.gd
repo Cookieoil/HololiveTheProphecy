@@ -64,7 +64,6 @@ class PromptUI extends GameUI:
 
 
 #region Harness
-# A UI double that is freed with the test, so a run never leaves a node behind.
 func _make_ui() -> PromptUI:
 	var ui: PromptUI = PromptUI.new()
 	auto_free(ui)
@@ -76,7 +75,6 @@ func before() -> void:
 
 
 func after() -> void:
-	# Launch flags are process-wide, so they are cleared between suites.
 	TelemetryConsent.reset_launch_flag()
 	TelemetryConsentPopup.reset_launch_flag()
 	_remove_tree(_temp_dir)
@@ -116,7 +114,6 @@ func _make_state(ally_count: int, enemy_count: int) -> GameState:
 	return state
 
 
-# A consented recorder writing into `sink`, so a prompt's record can be read back.
 func _make_recorder(sink: MemorySink) -> TelemetryManager:
 	_run_index += 1
 	var run_id: String = "run%d" % _run_index
@@ -131,7 +128,6 @@ func _accept_units() -> Callable:
 	return func(_unit: Variant) -> bool: return true
 
 
-# A card filter that accepts one value only, so the offered list is easy to count.
 func _only_value(value: int) -> Callable:
 	return func(card: Variant) -> bool:
 		var typed: Card = card
@@ -177,7 +173,6 @@ func test_a_turn_wide_bonus_lands_on_the_card_value_and_is_spent() -> void:
 	assert_int(state.next_skill_bonus).is_equal(0)
 	assert_int(ui.messages.size()).is_equal(1)
 
-	# The next card of the same turn starts clean.
 	var next: SkillContext = SkillContextFactory.build_ally_context(
 		state.allies[0], Card.new(3), state, ui, TelemetryManager.new()
 	)

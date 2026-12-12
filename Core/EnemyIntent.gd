@@ -49,8 +49,6 @@ func _to_string() -> String:
 		enemy.data.display_name, raw_dice_value, effective_value, skill_label, cond, ult
 	]
 
-# The pipeline arm and the control arm, side by side. `value_modifier` is a pipeline modifier
-# (Core/Hooks/UnitValueModifier.gd), so the control arm has to spell out what it does.
 func _modified(kind: StringName, base: int) -> int:
 	if state != null and state.hook_active():
 		return state.modified_value(kind, base, enemy, enemy, null)

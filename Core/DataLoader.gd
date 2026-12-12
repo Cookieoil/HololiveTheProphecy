@@ -181,8 +181,6 @@ static func _compute_balance_hash() -> String:
 	return ("\n".join(parts)).sha256_text()
 
 
-# Reads a file as UTF-8 text, or "" when it is missing/unreadable. Used by the
-# balance hash, which must tolerate the same missing files the loader reports.
 static func _read_text(path: String) -> String:
 	if not FileAccess.file_exists(path):
 		return ""
@@ -194,8 +192,6 @@ static func _read_text(path: String) -> String:
 	return text
 
 
-# Coerces a JSON value into an int. JSON numbers always parse as float, so
-# every integer must be converted explicitly instead of assigned directly.
 static func _get_int(source: Dictionary, key: String, fallback: int) -> int:
 	var value: Variant = source.get(key, fallback)
 	return _to_int(value, fallback)
@@ -314,8 +310,6 @@ static func _add_effects(skill: SkillData, entry: Dictionary, skill_id: String) 
 			_errors.append("[DataLoader] skills.json '%s' has unknown trigger '%s'" % [skill_id, trigger])
 
 
-# Returns the embedded effect list ordered by "order", falling back to the JSON
-# array order (and keeping array order for ties) so hand edits stay predictable.
 static func _sorted_effects(entry: Dictionary) -> Array:
 	var raw_effects: Array = _get_array(entry, "effects")
 	if raw_effects.size() <= 1:
@@ -381,8 +375,6 @@ static func _build_effect_block(data: Dictionary, skill_id: String) -> EffectBlo
 	return block
 
 
-# Looks a JSON enum string up in its map, reporting unknown values instead of
-# silently falling back (typos in a hand-edited JSON are caught immediately).
 static func _resolve_enum(source_map: Dictionary, key: String, fallback: Variant, context: String) -> Variant:
 	if not source_map.has(key):
 		_errors.append("[DataLoader] %s: unknown value '%s'" % [context, key])
@@ -483,9 +475,6 @@ static func _build_items(items_json: Dictionary) -> Dictionary:
 	return items
 
 
-# Normalises res://Data/json/features.json through Core/FeatureFlags.gd and surfaces
-# its problems through get_errors(), so a malformed flag fails the data gate instead
-# of silently reading as off.
 static func _build_flags(raw: Dictionary) -> Dictionary:
 	var normalized: Dictionary = FeatureFlags.normalize(raw)
 	var raw_errors: Variant = normalized.get("errors")
@@ -500,9 +489,6 @@ static func _build_flags(raw: Dictionary) -> Dictionary:
 	return {}
 
 
-# The runtime config, built section by section - each helper owns its own diagnostics - and
-# keeping any key the loader does not know, so a setting can reach the game before the code
-# that reads it exists.
 static func _build_config(config_json: Dictionary, units: Dictionary, items: Dictionary) -> Dictionary:
 	if config_json.is_empty():
 		_errors.append("[DataLoader] config.json is empty")
@@ -551,8 +537,6 @@ static func _build_dice_progression(config_json: Dictionary) -> Array[int]:
 	return progression
 
 
-# The ally ids the run starts with. A blank entry is padding in the file; an entry that
-# names no unit would be a slot the player cannot use, so that one is reported.
 static func _build_config_allies(config_json: Dictionary, units: Dictionary) -> Array:
 	var allies: Array = []
 	for entry: Variant in _get_array(config_json, "allies"):

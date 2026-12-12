@@ -38,8 +38,6 @@ func before_test() -> void:
 
 func after_test() -> void:
 	Engine.time_scale = 1.0
-	# The root viewport outlives the scene it was mounted for, so a failed assertion here
-	# would otherwise leave every later suite running at 150%.
 	get_tree().root.content_scale_factor = 1.0
 	BattleSpeedProfile.reset()
 	AccessibilityProfile.reset()
@@ -62,9 +60,6 @@ func test_settings_window_stays_on_screen_at_150_percent_ui_scale() -> void:
 
 	assert_bool(await _open_options(scene)).is_true()
 	assert_bool(screen.encloses(popup.get_global_rect())).is_true()
-	# The window's own edges are where the ways out of it live: the X and Restore at the top,
-	# Apply and Cancel at the bottom. A panel that is merely "mostly on screen" is a panel a
-	# player on a small screen cannot close.
 	assert_bool(screen.encloses(popup.header.get_global_rect())).is_true()
 	assert_bool(screen.encloses(popup.close_button.get_global_rect())).is_true()
 	assert_bool(screen.encloses(popup.restore_button.get_global_rect())).is_true()
@@ -133,7 +128,6 @@ func _open() -> BattleScene:
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
-	# Redirected so a stored pace or language on the developer's machine cannot reach this run.
 	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
@@ -152,8 +146,6 @@ func _dismiss_consent() -> void:
 	await _frames(2)
 
 
-# The player's route into the options window: the top bar's icon raises the pause menu, and
-# the menu's own Settings row raises the window over it.
 func _open_options(scene: BattleScene) -> bool:
 	if not scene.pause_menu.is_open():
 		_driver.click_control(scene.settings_button)

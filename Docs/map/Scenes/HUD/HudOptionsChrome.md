@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/HudOptionsChrome.gd` — `class_name HudOptionsChrome` extends `RefCounted`
 
-`208` lines · [back to the map](../../../CODEBASE_MAP.md)
+`206` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The chrome the options surfaces share: the heading band above a group of rows, the tab strip above a page, and the handle on a slider. Self-contained on purpose…
 
@@ -52,8 +52,8 @@ Public API:
 Private:
 - L157-167 `_section_box`
 - L170-180 `_page_box`
-- L183-196 `_tab_box`
-- L199-206 `_tab_fill`
+- L183-194 `_tab_box`
+- L197-204 `_tab_fill`
 
 Uses: —
 Used by: GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/DebugMenuPopup.gd, Scenes/HUD/FoldSection.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd

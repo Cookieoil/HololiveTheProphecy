@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/triage.gd` extends `SceneTree`
 
-`212` lines · [back to the map](../../CODEBASE_MAP.md)
+`208` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Forward pressure: turns evidence into agent-ready task issues. An agent (or a human) should never have to *notice* work. This collects the signals the repositor…
 
@@ -20,18 +20,18 @@ Constants:
 
 Private:
 - L44-53 `_initialize`
-- L58-63 `_arg_value`
-- L66-75 `_read_report`
-- L78-86 `_collect_markers`
-- L89-98 `_scan_dir`
-- L101-108 `_scan_file`
-- L113-122 `_ratchet_warnings`
-- L125-140 `_print_summary`
-- L143-153 `_write_json`
-- L156-166 `_file_issues`
-- L170-177 `_ensure_label`
-- L180-189 `_open_issue_text`
-- L192-210 `_create_issue`
+- L57-62 `_arg_value`
+- L65-74 `_read_report`
+- L77-85 `_collect_markers`
+- L88-97 `_scan_dir`
+- L100-107 `_scan_file`
+- L110-119 `_ratchet_warnings`
+- L122-137 `_print_summary`
+- L140-150 `_write_json`
+- L153-163 `_file_issues`
+- L166-173 `_ensure_label`
+- L176-185 `_open_issue_text`
+- L188-206 `_create_issue`
 
 Uses: CodeIndexParser, TriageParser
 Used by: —

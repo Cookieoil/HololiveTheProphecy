@@ -71,8 +71,6 @@ func test_a_plain_node2d_target_traces_its_transform() -> void:
 	assert_vector(Vector2(scale[0], scale[1])).is_equal(Vector2(3.0, 3.0))
 
 
-# The clip's own length and loop flag are what let Tools/analyze_anim.py tell a finished one-shot
-# (parked on its last frame, not a problem) apart from a clock that stopped mid-clip.
 func test_an_animation_clip_traces_its_length_and_loop() -> void:
 	var host: Control = _root()
 	var player: AnimationPlayer = AnimationPlayer.new()
@@ -135,8 +133,6 @@ func _root() -> Control:
 	return root
 
 
-# A row's `[x, y]` or `[x, y, width, height]` as floats: the trace carries JSON numbers, and an
-# untyped read of one is an unsafe argument at the next call.
 func _numbers(entry: Dictionary, key: String) -> Array[float]:
 	var numbers: Array[float] = []
 	var raw: Variant = entry.get(key)

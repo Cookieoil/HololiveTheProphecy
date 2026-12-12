@@ -69,7 +69,6 @@ func _frames(count: int) -> void:
 #endregion
 
 #region Mounting
-# Mounts the battle scene the way the game does, with every answer file thrown away.
 func _open(overrides: Dictionary = {}) -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	TelemetryConsentPopup.reset_launch_flag()
@@ -125,12 +124,10 @@ func test_the_top_bar_icon_raises_the_pause_menu_and_resume_closes_it() -> void:
 		_driver.click_control(scene.settings_button))).is_true()
 	await _frames(SETTLE_FRAMES)
 
-	# The icon pauses the battle rather than jumping into the options window.
 	assert_bool(overlay.is_open()).is_true()
 	assert_bool(scene.settings_popup.is_open()).is_false()
 	assert_str(overlay.header_label.text).is_equal(PauseMenuOverlay.HEADER_TEXT)
 
-	# The four rows a player reads, in the order they read them.
 	var rows: Array[Button] = [
 		overlay.resume_button, overlay.settings_button,
 		overlay.give_up_button, overlay.save_and_quit_button,
@@ -145,7 +142,6 @@ func test_the_top_bar_icon_raises_the_pause_menu_and_resume_closes_it() -> void:
 		assert_bool(UiInteractionDriver.report_ok(_driver.interactable(row))).is_true()
 		assert_str(row.text).is_equal(titles[index])
 
-	# The board behind the menu is blocked, which is what stops a drag reaching a unit.
 	assert_bool(UiInteractionDriver.report_ok(
 		_driver.interactable(scene.end_turn_button))).is_false()
 
@@ -189,7 +185,6 @@ func test_settings_opens_the_options_window_and_closes_the_menu() -> void:
 	assert_bool(scene.settings_popup.is_open()).is_true()
 	assert_bool(overlay.is_open()).is_false()
 
-	# Cancelling the window hands the board back rather than leaving the menu up behind it.
 	assert_bool(UiInteractionDriver.report_ok(
 		_driver.click_control(scene.settings_popup.cancel_button))).is_true()
 	await _frames(SETTLE_FRAMES)
@@ -211,16 +206,12 @@ func test_give_up_asks_before_it_ends_the_run() -> void:
 	await _frames(SETTLE_FRAMES)
 	assert_bool(overlay.is_confirm_shown()).is_true()
 	assert_str(overlay.confirm_label.text).is_equal(PauseMenuOverlay.CONFIRM_TITLE_TEXT)
-	# The warning is the whole point of the card: the player is told the run is a loss before
-	# the press that ends it, not after.
 	assert_str(overlay.confirm_body_label.text).is_equal(PauseMenuOverlay.CONFIRM_BODY_TEXT)
-	# The stack is swapped for the card, so neither the rows nor the board answer a pointer.
 	assert_bool(UiInteractionDriver.report_ok(
 		_driver.interactable(overlay.resume_button))).is_false()
 	assert_bool(UiInteractionDriver.report_ok(
 		_driver.interactable(scene.end_turn_button))).is_false()
 
-	# "No" changes nothing, and so does Escape.
 	assert_bool(UiInteractionDriver.report_ok(
 		_driver.click_control(overlay.confirm_no_button))).is_true()
 	await _frames(SETTLE_FRAMES)
@@ -235,7 +226,6 @@ func test_give_up_asks_before_it_ends_the_run() -> void:
 	assert_bool(overlay.is_open()).is_true()
 	assert_bool(scene.game_manager.game_running).is_true()
 
-	# "Yes" ends the run the way a defeat ends it: result cutscene, no stored run.
 	assert_bool(UiInteractionDriver.report_ok(
 		_driver.click_control(overlay.give_up_button))).is_true()
 	await _frames(SETTLE_FRAMES)
@@ -250,7 +240,6 @@ func test_give_up_asks_before_it_ends_the_run() -> void:
 func test_save_and_quit_keeps_the_run_on_disk_and_leaves_the_game() -> void:
 	var scene: BattleScene = await _open()
 	var overlay: PauseMenuOverlay = _overlay()
-	# The player phase checkpoints itself, so a run is already on disk to keep.
 	assert_bool(RunSaveStore.new().has_save()).is_true()
 	var before: String = FileAccess.get_file_as_string(_save_path)
 	assert_bool(before.is_empty()).is_false()
@@ -264,7 +253,6 @@ func test_save_and_quit_keeps_the_run_on_disk_and_leaves_the_game() -> void:
 
 	assert_int(_quits).is_equal(1)
 	assert_bool(overlay.is_open()).is_false()
-	# The run survives the quit: the next launch has something to offer.
 	assert_bool(RunSaveStore.new().has_save()).is_true()
 	assert_bool(RunSaveStore.new().load_snapshot().is_empty()).is_false()
 
@@ -273,7 +261,6 @@ func test_the_menu_stays_shut_when_its_flag_is_off() -> void:
 	var scene: BattleScene = await _open({PauseMenuBinding.FLAG_NAME: false})
 	var overlay: PauseMenuOverlay = _overlay()
 
-	# The icon falls back to the options window exactly as it shipped.
 	assert_bool(UiInteractionDriver.report_ok(
 		_driver.click_control(scene.settings_button))).is_true()
 	await _frames(SETTLE_FRAMES)

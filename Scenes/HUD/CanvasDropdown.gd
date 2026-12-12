@@ -53,13 +53,11 @@ var selected: int = -1
 #region Private Variables
 var _texts: PackedStringArray = PackedStringArray()
 var _metadata: Array = []
-# The surface the list is drawn on: a full-rect Control on the options window's own layer.
 var _host: Control
 var _catcher: Control
 var _panel: PanelContainer
 var _column: VBoxContainer
 var _rows: Array[Button] = []
-# The entry the keyboard is on while the list is open, painted apart from `selected`.
 var _highlight: int = -1
 var _open: bool = false
 #endregion
@@ -99,7 +97,6 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-# The arrow the built-in theme gave an OptionButton: without it the trigger reads as a button.
 func _draw() -> void:
 	var centre := Vector2(size.x - CHEVRON_WIDTH * 0.5 - float(ITEM_SEPARATION), size.y * 0.5)
 	draw_colored_polygon(PackedVector2Array([
@@ -243,8 +240,6 @@ func _build_list() -> void:
 	_panel.add_child(_column)
 
 
-# The host outlives the window, so the list is taken off it when the dropdown leaves the tree
-# rather than left behind to be drawn over whatever opens next.
 func _release_list() -> void:
 	_open = false
 	for node: Node in [_panel, _catcher]:
@@ -297,8 +292,6 @@ func _move_highlight(delta: int) -> void:
 	_paint_rows()
 
 
-# Below the trigger at its own left edge, flipped above when there is no room under it, and both
-# axes kept inside the window - the walk the tooltip slab does, in the space the trigger reported.
 func _place() -> void:
 	_panel.size = Vector2.ZERO
 	var area: Vector2 = get_viewport_rect().size
@@ -325,8 +318,6 @@ func _choose(index: int) -> void:
 		return
 	selected = index
 	_refresh_text()
-	# Closed before the signal, so a page's handler can own the screen with a confirmation
-	# without a list drawn above it on a higher layer.
 	close()
 	item_selected.emit(index)
 
@@ -373,7 +364,6 @@ func _on_row_pressed(index: int) -> void:
 	_choose(index)
 
 
-# Anything outside the list is "not this one": the same answer as Escape.
 func _on_catcher_gui_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT and click.pressed:

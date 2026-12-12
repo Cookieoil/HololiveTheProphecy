@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryHeldPreview.gd` — `class_name InventoryHeldPreview` extends `Control`
 
-`305` lines · [back to the map](../../../CODEBASE_MAP.md)
+`286` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The piece a player is carrying, drawn under the pointer instead of only as the faint footprint the grid leaves behind: the footprint says *where* it would land,…
 
@@ -18,41 +18,41 @@ State:
 - L44 `_definition: ItemDefinition = null`
 - L45 `_rotation: int = 0`
 - L46 `_content: Control = null`
-- L49 `_pointer: Vector2 = Vector2.ZERO`
-- L52 `_chip_mode: bool = false`
-- L53 `_return_tween: Tween = null`
-- L57 `_follow_tween: Tween = null`
-- L60 `_target: Vector2 = Vector2(-1.0, -1.0)`
-- L62 `_placement_valid: bool = true`
+- L47 `_pointer: Vector2 = Vector2.ZERO`
+- L48 `_chip_mode: bool = false`
+- L49 `_return_tween: Tween = null`
+- L50 `_follow_tween: Tween = null`
+- L51 `_target: Vector2 = Vector2(-1.0, -1.0)`
+- L52 `_placement_valid: bool = true`
 
 Public API:
-- L76-92 `show_item(p_canvas: InventoryGridCanvas, definition: ItemDefinition, rotation: int, pointer_position: Vector2) -> void` — Lifts `definition`, turned `rotation`, and hangs it on `pointer`. An empty definition clears the piece instead - the same call a let-go makes.
-- L98-107 `set_chip_mode(active: bool) -> void` — Draws the piece as the stash chip it was lifted from instead of as the grid piece. Calling it with the mode already on screen does nothing, so the owner can ans…
-- L111-112 `is_chip_mode() -> bool` — True while the piece is drawn as a stash chip.
-- L118-122 `set_placement_valid(valid: bool) -> void` — Says whether the piece could land where it is drawn. A piece that can land wears the item's own colours - what is in the hand is what will be on the board - and…
-- L126-127 `placement_valid() -> bool` — True while the piece could land where it is drawn, so tooling can read the answer back.
-- L134-140 `rotate(rotation: int) -> void` — Turns the piece already in hand, rebuilding its silhouette so the new footprint is what the player sees - a rotation that only changed a number would be invisib…
-- L146-148 `move_to(pointer_position: Vector2) -> void` — Follows the pointer: the piece's own first cell is centred on it, so the cursor sits inside the piece instead of beside it. Pulled back inside the window on a p…
-- L154-156 `snap_to(top_left: Vector2) -> void` — Puts the piece's top-left corner exactly on `top_left`, which is where the drop would land. The owner calls this whenever the pointer is over a cell, so the pie…
-- L163-174 `return_to(target: Vector2, duration: float, on_arrived: Callable = Callable()) -> void` — Sends the piece home to `target`, the top-left corner of the chip it was lifted from. A stashed item let go over the tray has not moved, so the piece travels ba…
-- L178-186 `clear() -> void` — Drops the piece - the player put the item down, let it go, or the window closed.
-- L190-191 `has_item() -> bool` — True while a piece is on screen.
-- L195-196 `content_position() -> Vector2` — The top-left corner the piece is drawn at, so tooling can prove it followed the pointer.
-- L200-201 `content_size() -> Vector2` — The size of the drawn silhouette, so tooling can prove a turn rebuilt it.
+- L66-80 `show_item(p_canvas: InventoryGridCanvas, definition: ItemDefinition, rotation: int, pointer_position: Vector2) -> void` — Lifts `definition`, turned `rotation`, and hangs it on `pointer`. An empty definition clears the piece instead - the same call a let-go makes.
+- L86-93 `set_chip_mode(active: bool) -> void` — Draws the piece as the stash chip it was lifted from instead of as the grid piece. Calling it with the mode already on screen does nothing, so the owner can ans…
+- L97-98 `is_chip_mode() -> bool` — True while the piece is drawn as a stash chip.
+- L104-108 `set_placement_valid(valid: bool) -> void` — Says whether the piece could land where it is drawn. A piece that can land wears the item's own colours - what is in the hand is what will be on the board - and…
+- L112-113 `placement_valid() -> bool` — True while the piece could land where it is drawn, so tooling can read the answer back.
+- L120-125 `rotate(rotation: int) -> void` — Turns the piece already in hand, rebuilding its silhouette so the new footprint is what the player sees - a rotation that only changed a number would be invisib…
+- L131-133 `move_to(pointer_position: Vector2) -> void` — Follows the pointer: the piece's own first cell is centred on it, so the cursor sits inside the piece instead of beside it. Pulled back inside the window on a p…
+- L139-141 `snap_to(top_left: Vector2) -> void` — Puts the piece's top-left corner exactly on `top_left`, which is where the drop would land. The owner calls this whenever the pointer is over a cell, so the pie…
+- L148-159 `return_to(target: Vector2, duration: float, on_arrived: Callable = Callable()) -> void` — Sends the piece home to `target`, the top-left corner of the chip it was lifted from. A stashed item let go over the tray has not moved, so the piece travels ba…
+- L163-171 `clear() -> void` — Drops the piece - the player put the item down, let it go, or the window closed.
+- L175-176 `has_item() -> bool` — True while a piece is on screen.
+- L180-181 `content_position() -> Vector2` — The top-left corner the piece is drawn at, so tooling can prove it followed the pointer.
+- L185-186 `content_size() -> Vector2` — The size of the drawn silhouette, so tooling can prove a turn rebuilt it.
 
 Private:
-- L66-69 `_init`
-- L205-218 `_build`
-- L221-226 `_make_content`
-- L229-256 `_place`
-- L259-262 `_centre_offset`
-- L265-266 `_half_cell`
-- L269-272 `_tint`
-- L275-278 `_kill_return`
-- L281-284 `_kill_follow`
-- L287-291 `_clear_children`
-- L295-299 `_on_return_finished`
-- L302-303 `_on_follow_finished`
+- L56-59 `_init`
+- L190-201 `_build`
+- L204-209 `_make_content`
+- L212-237 `_place`
+- L240-243 `_centre_offset`
+- L246-247 `_half_cell`
+- L250-253 `_tint`
+- L256-259 `_kill_return`
+- L262-265 `_kill_follow`
+- L268-272 `_clear_children`
+- L276-280 `_on_return_finished`
+- L283-284 `_on_follow_finished`
 
 Uses: AccessibilityProfile, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition
 Used by: GDTest/InventoryPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd

@@ -136,11 +136,7 @@ var _dragging: bool = false
 var _dropdown_layer: CanvasLayer
 var _dropdown_host: Control
 var _column: VBoxContainer
-# True once the player has changed something, so the Apply button wears its
-# outline. Cleared when the window opens and when Apply is pressed.
 var _dirty: bool = false
-# True once the strip has been navigated from a key or a pad, which is the only thing the
-# ring above it is there to say.
 var _tab_ring: bool = false
 #endregion
 
@@ -401,8 +397,6 @@ func _content_width() -> float:
 	return _column.get_combined_minimum_size().x + inset
 
 
-# The page's rows decide the panel's real size, not `_fit_to_viewport()`, so the clamp runs again
-# once layout has settled - the only moment that rect is real.
 func _settle_on_screen() -> void:
 	if not visible or not is_inside_tree():
 		return
@@ -414,9 +408,6 @@ func _focus_and_settle() -> void:
 	_settle_on_screen()
 
 
-# Slides the panel by a mouse delta, clamped so the window always stays inside the
-# viewport. The clamp runs in screen space: a centre-anchored panel starts at a
-# negative offset, so clamping the raw offset would snap it on the first drag.
 func _move_by(delta: Vector2, panel_size: Vector2 = Vector2.ZERO) -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
 	var width: float = panel_size.x if panel_size.x > 0.0 else maxf(size.x, custom_minimum_size.x)
@@ -445,8 +436,6 @@ func _apply_chrome() -> void:
 	add_theme_stylebox_override("panel", box)
 
 
-# Built here, not by the widgets: the pages sit in a ScrollContainer that clips, so a list opened
-# near the bottom of the Graphics page would be cut in half. A CanvasLayer is not a Control.
 func _build_dropdown_host() -> void:
 	_dropdown_layer = CanvasLayer.new()
 	_dropdown_layer.name = "SettingsDropdownLayer"
@@ -471,7 +460,6 @@ func _tab_strip() -> TabBar:
 	return _tabs.get_tab_bar()
 
 
-# A pointer already shows where the next press lands; the ring only adds to a key or a pad.
 func _is_navigation_event(event: InputEvent) -> bool:
 	var key: InputEventKey = event as InputEventKey
 	if key != null:
@@ -563,8 +551,6 @@ func _build_layout() -> void:
 func _build_header() -> HBoxContainer:
 	header = HBoxContainer.new()
 	header.add_theme_constant_override("separation", ROW_SEPARATION)
-	# The header doubles as the drag handle: it slides the whole window, so a
-	# player can push it clear of whatever they are looking at.
 	header.mouse_filter = Control.MOUSE_FILTER_STOP
 	header.mouse_default_cursor_shape = Control.CURSOR_MOVE
 	header.tooltip_text = "Drag to move the settings window"

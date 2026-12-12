@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/TooltipIconCatalog.gd` — `class_name TooltipIconCatalog` extends `Resource`
 
-`375` lines · [back to the map](../../../CODEBASE_MAP.md)
+`362` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Inline icon registry for tooltip descriptions (SkillTooltipPopup bodies). Two authoring styles are supported, mirroring Legend of Runeterra (icon + colored keyw…
 
@@ -27,30 +27,30 @@ Exports:
 - L55 `fallback_status_catalog: StatusIconCatalog = null` — Optional bridge: statuses added to StatusIcons.tres but not here still get a left icon (ICON_AND_KEYWORD) with a buff/debuff default color.
 
 Public API:
-- L67-69 `register_default_entries() -> void` — Adds the sample status rules without overwriting authored entries.
-- L74-84 `find_entry(id_key: String) -> TooltipIconEntry` — Lookup by id, display name or alias, then by the optional fallback catalogs. Returns null when nothing can render the keyword.
-- L88-89 `has_entry(id_key: String) -> bool` — true when `id_key` can be rendered (authored entry or fallback).
-- L94-99 `format_description(text: String, icon_size: int = 0) -> String` — Converts a skill description into tooltip-ready BBCode. `icon_size` <= 0 falls back to `default_icon_size`.
+- L65-67 `register_default_entries() -> void` — Adds the sample status rules without overwriting authored entries.
+- L72-82 `find_entry(id_key: String) -> TooltipIconEntry` — Lookup by id, display name or alias, then by the optional fallback catalogs. Returns null when nothing can render the keyword.
+- L86-87 `has_entry(id_key: String) -> bool` — true when `id_key` can be rendered (authored entry or fallback).
+- L92-97 `format_description(text: String, icon_size: int = 0) -> String` — Converts a skill description into tooltip-ready BBCode. `icon_size` <= 0 falls back to `default_icon_size`.
 
 Private:
-- L61-62 `_init`
-- L103-115 `_add_default_entry`
-- L118-122 `_find_authored_entry`
-- L125-141 `_build_status_fallback_entry`
-- L146-158 `_build_category_fallback_entry`
-- L161-191 `_resolve_explicit_tokens`
-- L195-240 `_apply_keyword_links`
-- L243-261 `_link_plain_run`
-- L266-274 `_entry_for_match`
-- L277-282 `_lookup_index`
-- L286-294 `_build_keyword_index`
-- L297-314 `_build_keyword_pattern`
-- L319-323 `_has_unspaced_script`
-- L326-332 `_is_unspaced_codepoint`
-- L335-336 `_is_longer_key`
-- L339-343 `_escape_regex`
-- L347-365 `_bbcode_tag_name`
-- L369-373 `_collapse_repeated_spaces`
+- L59-60 `_init`
+- L101-113 `_add_default_entry`
+- L116-120 `_find_authored_entry`
+- L123-139 `_build_status_fallback_entry`
+- L142-154 `_build_category_fallback_entry`
+- L157-187 `_resolve_explicit_tokens`
+- L190-234 `_apply_keyword_links`
+- L237-255 `_link_plain_run`
+- L258-266 `_entry_for_match`
+- L269-274 `_lookup_index`
+- L277-285 `_build_keyword_index`
+- L288-305 `_build_keyword_pattern`
+- L308-312 `_has_unspaced_script`
+- L315-321 `_is_unspaced_codepoint`
+- L324-325 `_is_longer_key`
+- L328-332 `_escape_regex`
+- L335-353 `_bbcode_tag_name`
+- L356-360 `_collapse_repeated_spaces`
 
 Uses: CardIconCatalog, StatusIconCatalog, TooltipIconEntry, Unit
 Used by: GDTest/AllyKitTest.gd, GDTest/TooltipIconCatalogTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/KeywordTooltipStack.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd

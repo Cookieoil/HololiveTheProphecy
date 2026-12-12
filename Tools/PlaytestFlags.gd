@@ -52,8 +52,6 @@ static func _apply_one(overrides: Dictionary, args: PackedStringArray, index: in
 	return ""
 
 
-# The shape Core/FeatureFlags.normalize accepts, spelled out rather than compiled from that class's
-# pattern: this validates a command-line word, and an unknown-but-well-formed name is inert anyway.
 static func _is_flag_name(flag_name: String) -> bool:
 	if flag_name.is_empty():
 		return false

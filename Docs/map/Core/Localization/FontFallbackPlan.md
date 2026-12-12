@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Localization/FontFallbackPlan.gd` — `class_name FontFallbackPlan` extends `RefCounted`
 
-`247` lines · [back to the map](../../../CODEBASE_MAP.md)
+`241` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The scripts the interface has to draw, and the font layers that carry them: Latin, Cyrillic (and every Vietnamese diacritic) from the bundled face, CJK from sys…
 
@@ -33,9 +33,9 @@ Public API:
 - L187-199 `static missing_codepoints(font: Font, script_id: StringName) -> PackedStringArray` — The characters of `script_id`'s sample that `font` cannot draw. An empty answer means the face covers that script.
 
 Private:
-- L206-211 `_leading_with`
-- L214-218 `_is_traditional`
-- L225-245 `_in_order`
+- L204-209 `_leading_with`
+- L212-216 `_is_traditional`
+- L219-239 `_in_order`
 
 Uses: —
 Used by: GDTest/GeneralTabPlaytestTest.gd, GDTest/LanguageSettingsTest.gd, GDTest/UiFontCoverageTest.gd, Scenes/HUD/GeneralTabView.gd, Tools/gen_ui_theme.gd

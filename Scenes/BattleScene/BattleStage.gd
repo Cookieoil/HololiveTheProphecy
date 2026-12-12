@@ -74,7 +74,6 @@ var _letterbox_copy: BackBufferCopy
 var _mist_material: ShaderMaterial
 var _vignette_material: ShaderMaterial
 var _letterbox_material: ShaderMaterial
-# One entry per plane: `{layer, group, canvas, base}`, so the per-frame loop looks nothing up.
 var _planes: Array[Dictionary] = []
 var _viewport: Vector2 = Vector2(1280.0, 720.0)
 var _drift: float = 0.0
@@ -103,7 +102,6 @@ func setup(root: Node, overlay: CanvasLayer, p_theme: StageTheme = null) -> void
 	set_process(true)
 
 
-# The viewport outlives this stage, so the connection it made goes when the stage does.
 func _exit_tree() -> void:
 	if _root_viewport != null and is_instance_valid(_root_viewport) \
 		and _root_viewport.size_changed.is_connected(rebuild):
@@ -114,7 +112,6 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if not _built or not _active:
 		return
-	# `size_changed` is not promised before the first frame: re-measuring makes it correct.
 	if _current_viewport() != _viewport:
 		rebuild()
 	var calm: bool = AccessibilityProfile.reduced_motion
@@ -151,7 +148,6 @@ func set_active(active: bool) -> void:
 	if not active:
 		rig.reset()
 		_apply_camera()
-		# A stage that stops drawing cannot finish a shot, so a waiter is released here.
 		_was_moving = false
 		shot_finished.emit()
 
@@ -184,7 +180,6 @@ func play_skill_cue(
 	if AccessibilityProfile.reduced_motion:
 		return
 	var cues: Array[CameraCue] = CameraChoreography.cues(preset)
-	# No beats means "do not move": playing an empty list would snap the picture home.
 	if cues.is_empty():
 		return
 	var seconds: float = maxf(anim_duration, 0.0)
@@ -358,7 +353,6 @@ static func sample_gothic_theme() -> StageTheme:
 	var town: StageLayerDef = _make_layer(TOWN_TEXTURE, 0.42, 1.9, StageLayerDef.Anchor.BOTTOM)
 	town.offset = Vector2(0.0, -168.0)
 	town.tint = Color(0.94, 0.92, 1.0, 1.0)
-	# A larger, half-phase-shifted copy of the same skyline: its solid band closes the alleys.
 	var mid: StageLayerDef = _make_layer(TOWN_TEXTURE, 0.58, 2.1, StageLayerDef.Anchor.BOTTOM)
 	mid.offset = Vector2(-403.2, 60.0)
 	mid.tint = Color(0.80, 0.75, 0.90, 1.0)
@@ -387,7 +381,6 @@ static func _make_layer(
 	layer.depth = depth
 	layer.scale_factor = scale_factor
 	layer.anchor = anchor
-	# Linear: this pack arrives at 2x-4x, and a soft upscale sits beside the portraits.
 	layer.nearest = false
 	return layer
 
@@ -397,9 +390,7 @@ static func _make_front_layer(texture: Texture2D, depth: float, scale_factor: fl
 		texture, depth, scale_factor, StageLayerDef.Anchor.BOTTOM
 	)
 	layer.in_front = true
-	# One prop per entry: at 0 copies a foreground plane tiles into a fence across the board.
 	layer.copies = 1
-	# Dark enough to read as the near street, light enough that its own shading survives.
 	layer.tint = Color(0.46, 0.42, 0.58, 1.0)
 	return layer
 
@@ -423,14 +414,11 @@ func _build() -> void:
 	_fore_layer.layer = FORE_LAYER
 	add_child(_fore_layer)
 
-	# Mist sits between the far planes and the units, or the planes read as one flat cut-out.
 	_mist = _make_atmosphere(0)
 	_back_layer.add_child(_mist)
-	# The vignette closes the picture over the foreground dressing, still under the HUD.
 	_vignette = _make_atmosphere(1)
 	_fore_layer.add_child(_vignette)
 
-	# The cinema frame: over the units and under the HUD, with the copy it frosts on demand.
 	_letterbox_copy = BackBufferCopy.new()
 	_letterbox_copy.name = "LetterboxCopy"
 	_letterbox_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
@@ -442,18 +430,15 @@ func _build() -> void:
 	_built = true
 	_rebuild_planes()
 	_apply_camera()
-	# Hidden until a run's flag asks for it, so a control-path run keeps the shipped backdrop.
 	_set_layers_visible(false)
 
 
-# A CanvasLayer is not a CanvasItem, so hiding this Node would hide nothing.
 func _set_layers_visible(shown: bool) -> void:
 	for layer: CanvasLayer in [_back_layer, _fore_layer]:
 		if layer != null and is_instance_valid(layer):
 			layer.visible = shown
 
 
-# Rebuilt rather than resized, because the copy count is part of the answer.
 func _rebuild_planes() -> void:
 	var stale: Array[Dictionary] = _planes.duplicate()
 	_planes.clear()
@@ -479,7 +464,6 @@ func _add_plane(layer: StageLayerDef, canvas: CanvasLayer) -> void:
 		layer.texture.resource_path.get_file().get_basename(), roundi(layer.depth * 100.0)
 	]
 	canvas.add_child(group)
-	# Behind the mist and the vignette on the back canvas, under the vignette on the front.
 	if canvas == _back_layer and _mist != null:
 		canvas.move_child(group, _mist.get_index())
 	elif canvas == _fore_layer and _vignette != null:
@@ -495,7 +479,6 @@ func _add_plane(layer: StageLayerDef, canvas: CanvasLayer) -> void:
 		sprite.modulate = layer.tint
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if layer.nearest \
 			else CanvasItem.TEXTURE_FILTER_LINEAR
-		# Laid out around the group's own origin, so the group zooms about its anchor point.
 		sprite.position = Vector2((float(index) - (float(count) - 1.0) * 0.5) * size.x, 0.0)
 		group.add_child(sprite)
 
@@ -597,12 +580,9 @@ func _zone_point(zone: CameraCue.Zone, caster: Control, targets: Array[Control])
 func _focus_of(control: Control) -> Vector2:
 	if control == null or not is_instance_valid(control):
 		return rig.centre()
-	# A rect is already in the row's authored space - `get_global_rect()` never applies the
-	# canvas layer's transform - which is the space `rig.unit_transform()` acts on.
 	return _body_center(control)
 
 
-# The portrait, not the card: the panel's own middle sits above the badge, strip and stagger.
 func _body_center(control: Control) -> Vector2:
 	var ui: UnitUI = control as UnitUI
 	if ui != null and is_instance_valid(ui.sprite):

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Inventory/GridInventory.gd` — `class_name GridInventory` extends `RefCounted`
 
-`461` lines · [back to the map](../../../CODEBASE_MAP.md)
+`457` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The squad's shared bag: a fixed grid every placed item sits in, plus a stash for the items that do not fit yet. Sharing is the point. An item that is *placed* c…
 
@@ -56,8 +56,8 @@ Public API:
 Private:
 - L41-42 `_init`
 - L425-429 `_make_instance`
-- L434-450 `_consumption_plan`
-- L455-459 `_erase`
+- L432-448 `_consumption_plan`
+- L451-455 `_erase`
 
 Uses: ItemDefinition, ModifierKeys, PlacedItem, StoneEffect
 Used by: Core/GameState.gd, Core/Hooks/InventoryLoadout.gd, Core/Save/RunSaveSerializer.gd, GDTest/GridInventoryTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemSocketTest.gd, Scenes/HUD/InventoryGridCanvas.gd, Tools/ItemRules.gd

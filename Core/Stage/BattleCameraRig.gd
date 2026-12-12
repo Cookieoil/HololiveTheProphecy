@@ -99,14 +99,11 @@ var _elapsed: float = 0.0
 var _lean_active: bool = false
 var _turn_smooth: Vector2 = Vector2.ZERO
 var _shake_trauma: float = 0.0
-# The swing a hit threw the picture into and how fast it bleeds, recoil and all.
 var _kick: Vector2 = Vector2.ZERO
 var _kick_clock: float = 0.0
 var _kick_decay: float = IMPACT_KICK_DECAY
-# Bumped on every hit so no two blows jitter the picture the same way.
 var _hit_seed: float = 0.0
 var _shake_drain: float = TRAUMA_DECAY
-# The pose the picture is in right now: the only state a shot interpolates from.
 var _pose_offset: Vector2 = Vector2.ZERO
 var _pose_zoom: float = 1.0
 var _pose_vignette: float = 0.0
@@ -213,7 +210,6 @@ func release_to_neutral(duration: float) -> void:
 	if duration <= 0.0:
 		settle_now()
 		return
-	# A pose already home has no move to undo, but it may still be shaking: drain either way.
 	if is_cutting() or not _is_at_rest():
 		var home: Array[CameraKeyframe] = [
 			CameraKeyframe.make(
@@ -221,7 +217,6 @@ func release_to_neutral(duration: float) -> void:
 			),
 		]
 		play_shot(home, _shot_aim)
-	# Measured against the release rather than the shipped decay, so a hit landed a moment
 	_shake_drain = maxf(TRAUMA_DECAY, _shake_trauma / duration)
 	_kick_decay = maxf(IMPACT_KICK_DECAY, 6.0 / duration)
 
@@ -361,11 +356,9 @@ func _advance_shot(step: float) -> void:
 	var before_letterbox: float = _pose_letterbox
 	_step_shot(step)
 	_track_velocity(step, before_offset, before_zoom, before_vignette, before_letterbox)
-	# The planes are sized against MAX_TRAVEL, so a pose past it would slide art off the frame.
 	_pose_offset = _pose_offset.limit_length(MAX_TRAVEL)
 
 
-# One pass per beat, so a frame long enough to span two beats still lands on an exact pose.
 func _step_shot(step: float) -> void:
 	if _shot_keys.is_empty():
 		_rest_pose()
@@ -525,7 +518,6 @@ static func _bounded_carry_vector(velocity: Vector2, gap: Vector2, travel: float
 	return velocity.limit_length(CARRY_OVERSHOOT * gap.length() / (CARRY_PEAK * CARRY_REACH))
 
 
-# Where the picture sits when `focus` is brought to the middle of the screen at `scale`.
 func _pose_toward(focus: Vector2, scale: float) -> Vector2:
 	return (centre() - focus) * scale
 
@@ -535,8 +527,6 @@ func _is_at_rest() -> bool:
 		and is_zero_approx(_pose_vignette) and is_zero_approx(_pose_letterbox)
 
 
-# Both curves leave and arrive at rest; ARRIVE is front-weighted on top of that, so it
-# settles early and eases for the rest - the shape a camera cut has.
 func _shape(ease_mode: CameraCue.Ease, t: float) -> float:
 	var clamped: float = clampf(t, 0.0, 1.0)
 	if ease_mode == CameraCue.Ease.ARRIVE:
@@ -548,20 +538,15 @@ func _smootherstep(t: float) -> float:
 	return t * t * t * (t * (6.0 * t - 15.0) + 10.0)
 
 
-# Read every frame rather than latched when the call arrives, so turning reduced motion on
-# mid-lean stops at once. A zero range means the lean is off, and that snaps rather than
-# eases: a calm picture that takes a second to become calm is the tiring thing itself.
 func _advance_lean(step: float) -> void:
 	var target: Vector2 = turn_lean_range if _lean_active else Vector2.ZERO
 	if turn_lean_range == Vector2.ZERO:
 		_turn_smooth = target
 		return
-	# Exponential in `step`, so a 30 Hz and a 144 Hz machine settle on the same beat.
 	var blend: float = clampf(1.0 - exp(-TURN_LEAN_FOLLOW * step), 0.0, 1.0)
 	_turn_smooth = _turn_smooth.lerp(target, blend)
 
 
-# The breathing background and the turn lean. Planes only: see the class note.
 func _drift_offset() -> Vector2:
 	var sway: Vector2 = Vector2.ZERO
 	if sway_pixels > 0.0:
@@ -572,13 +557,10 @@ func _drift_offset() -> Vector2:
 	return sway + _turn_smooth
 
 
-# The camera move the units share: the punch, and the pose the shot is in - already scaled.
 func _picture_offset() -> Vector2:
 	return _shake_offset() + _pose_offset
 
 
-# The punch: a recoil thrown along the line the blow travelled, plus jitter drawn from value
-# noise. Two incommensurate sines trace the same figure-eight on every hit.
 func _shake_offset() -> Vector2:
 	var amount: float = _shake_trauma * _shake_trauma
 	var offset: Vector2 = Vector2(

@@ -138,8 +138,6 @@ var raw_transport_override: Callable = Callable()
 
 #region Private Variables
 var _http: HTTPRequest
-# One-shot retry clock. A Timer node (not SceneTreeTimer) so it pauses with the
-# scene and is freed with the uploader instead of firing into a dead node.
 var _retry_timer: Timer
 var _jitter_rng: RandomNumberGenerator
 var _busy: bool = false
@@ -168,10 +166,6 @@ func _ready() -> void:
 	add_child(_retry_timer)
 	_jitter_rng = RandomNumberGenerator.new()
 	_jitter_rng.seed = int(Time.get_unix_time_from_system() * 1000.0) ^ Time.get_ticks_usec()
-	# No drain here on purpose: BattleScene drives it once the disclosure has been answered
-	# this launch, so a queued run is never uploaded before the player could change their
-	# answer. Sweeping the spool is safe only here: this node mounts before the launch's first
-	# battle, so no run is mid-write yet (a retry-time sweep could catch one).
 	_promote_orphans()
 #endregion
 
@@ -323,10 +317,6 @@ func _list_files(dir_path: String) -> PackedStringArray:
 	return files
 
 
-# Recovers a run the game never got to seal. With a server configured the sink is
-# HttpBatchSink, which only promotes a run to the outbox in `close()`, so anything
-# still in the spool is a crash orphan. Without an endpoint the spool *is* the
-# record (Stage 1, read by Tools/analyze_telemetry.py), so it is left alone.
 func _promote_orphans() -> void:
 	if endpoint().is_empty():
 		return
@@ -364,8 +354,6 @@ func _read_batches(path: String) -> Array:
 		if line.is_empty():
 			continue
 		var json: JSON = JSON.new()
-		# JSON.parse (not parse_string) so one corrupt line cannot print an error
-		# and abort the whole upload.
 		if json.parse(line) != OK:
 			continue
 		var parsed: Variant = json.data
@@ -437,10 +425,6 @@ func _payload_bytes(payload: Dictionary) -> PackedByteArray:
 	return PackedByteArray()
 
 
-# Supabase reads the key on two headers: `apikey` at the API gateway, and, for a legacy anon
-# JWT, `Authorization: Bearer` at the Edge function's JWT check. Both are sent so the client
-# works with either key type. Both carry the same public, client-safe key - the secret key
-# never leaves the server - so neither header is a secret.
 func _headers() -> PackedStringArray:
 	var version: String = _game_version()
 	var headers: PackedStringArray = PackedStringArray([
@@ -461,8 +445,6 @@ func _game_version() -> String:
 	return configured if not configured.is_empty() else "unknown"
 
 
-# Drives one batch through an injected transport, so a suite can exercise every
-# status code without opening a socket.
 func _apply_transport(url: String, body: String) -> void:
 	var raw: Variant = transport_override.call(url, anon_key(), body)
 	if not (raw is Array):
@@ -530,10 +512,6 @@ func _is_success(result: int, code: int) -> bool:
 	return result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
 
 
-# A retry can help: the connection dropped, the server timed out or throttled, or it is
-# temporarily broken. 401/403 belong here too - they mean *our* credential is wrong, which a
-# redeploy or rotated key fixes, so the file stays queued rather than losing real runs. Any
-# other 4xx is the batch itself, and resending the same bytes cannot help.
 func _is_transient(result: int, code: int) -> bool:
 	if result != HTTPRequest.RESULT_SUCCESS:
 		return true
@@ -557,8 +535,6 @@ func _advance_batch() -> void:
 	_next_file()
 
 
-# Moves an uploaded run out of the outbox. Returns false when it could not be
-# moved, so the caller keeps it queued instead of pretending it was delivered.
 func _archive(file_name: String) -> bool:
 	if not _move_to(archive_path(), file_name, outbox_path()):
 		return false
@@ -566,8 +542,6 @@ func _archive(file_name: String) -> bool:
 	return true
 
 
-# Parks a batch the server refused outright so it cannot block the queue, then
-# carries on with the next file.
 func _reject_current() -> void:
 	if not _move_to(rejected_path(), _current_file, outbox_path()):
 		_fail_current()
@@ -578,8 +552,6 @@ func _reject_current() -> void:
 	_next_file()
 
 
-# Moves one file between two telemetry directories. Returns false when the move
-# failed, so a caller never assumes a file was delivered or parked.
 func _move_to(target_dir: String, file_name: String, source_dir: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(target_dir))
 	var error: int = DirAccess.rename_absolute(
@@ -589,7 +561,6 @@ func _move_to(target_dir: String, file_name: String, source_dir: String) -> bool
 	return error == OK
 
 
-# A failed request keeps the file in the outbox so the next pass retries it.
 func _fail_current(min_delay: float = 0.0) -> void:
 	_failed += 1
 	_pending_files = PackedStringArray()
@@ -615,8 +586,6 @@ func _jittered_delay(base: float) -> float:
 	return base * (1.0 + retry_jitter * _jitter_rng.randf())
 
 
-# Keeps one telemetry directory bounded: the oldest runs are dropped once there are
-# more than `keep`, so no folder (archive, rejected, outbox) can grow without bound.
 func _prune_dir(dir_path: String, keep: int) -> void:
 	var names: PackedStringArray = _list_files(dir_path)
 	if names.size() <= keep:

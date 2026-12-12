@@ -64,9 +64,6 @@ static func _guard(res_path: String) -> void:
 	guard.close()
 
 
-# Matched on the project-relative root rather than by walking up for a folder called
-# `reports`, so a checkout that happens to sit under a directory of that name is not
-# silently guarded in place of this one.
 static func _guard_dir(res_path: String) -> String:
 	if res_path.is_empty():
 		return ""

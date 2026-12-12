@@ -170,9 +170,6 @@ static func centre_pivot(control: Control) -> void:
 
 
 #region Private Methods
-# Takes one face off a fresh copy of the card scene, then frees the shell around it. The face
-# is detached from the node that actually holds it (`Bounds`): freeing the shell while the
-# face is still its grandchild would free the face too, so it is handed over first.
 static func _detached_face() -> Control:
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene
 	if packed == null:

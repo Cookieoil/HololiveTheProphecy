@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryPopup.gd` — `class_name InventoryPopup` extends `Control`
 
-`882` lines · [back to the map](../../../CODEBASE_MAP.md)
+`865` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The shared inventory window: the grid the squad is packing, the stash of items that do not fit yet, the inspector that explains whichever item the pointer is on…
 
@@ -86,80 +86,80 @@ State:
 - L128 `_hover_cell: Vector2i = Vector2i(-1, -1)`
 - L129 `_inspected_item_id: String = ""`
 - L130 `_inspected_instance_id: int = 0`
-- L133 `_last_slotted_instance_id: int = 0`
-- L134 `_pointer: Vector2 = Vector2.ZERO`
-- L135 `_pointer_valid: bool = false`
-- L136 `_drag_origin: Vector2 = Vector2.ZERO`
-- L137 `_dragging: bool = false`
-- L138 `_held_from_stash: bool = false`
+- L131 `_last_slotted_instance_id: int = 0`
+- L132 `_pointer: Vector2 = Vector2.ZERO`
+- L133 `_pointer_valid: bool = false`
+- L134 `_drag_origin: Vector2 = Vector2.ZERO`
+- L135 `_dragging: bool = false`
+- L136 `_held_from_stash: bool = false`
 
 Public API:
-- L189-198 `open_with(run: GameState) -> void` — Shows the window for `run` and redraws it from the bag as it stands.
-- L202-212 `refresh() -> void` — Redraws the grid, the stash, the bench, the inspector and the summary from the run's bag.
-- L216-221 `close_popup() -> void` — Closes the window. The owner re-reads nothing: nothing about the board changed.
-- L225-226 `is_open() -> bool` — True while the window is on screen.
-- L230-236 `rotate_held() -> void` — Turns the item in hand a quarter clockwise and previews it where the pointer last was.
-- L240-241 `held_instance_id() -> int` — The instance currently in hand, or 0 for none. Read by tooling and by the owner's hint text.
-- L245-246 `inspected_item_id() -> String` — The item the inspector is describing, or an empty id while it shows its prompt.
-- L250-251 `bench_view() -> InventoryBenchView` — The crafting bench, so tooling can press a real Craft button through it.
-- L255-256 `stash_control(instance_id: int) -> Control` — The stash chip for `instance_id`, so tooling can click it where a player would pick it up.
+- L185-194 `open_with(run: GameState) -> void` — Shows the window for `run` and redraws it from the bag as it stands.
+- L198-208 `refresh() -> void` — Redraws the grid, the stash, the bench, the inspector and the summary from the run's bag.
+- L212-217 `close_popup() -> void` — Closes the window. The owner re-reads nothing: nothing about the board changed.
+- L221-222 `is_open() -> bool` — True while the window is on screen.
+- L226-232 `rotate_held() -> void` — Turns the item in hand a quarter clockwise and previews it where the pointer last was.
+- L236-237 `held_instance_id() -> int` — The instance currently in hand, or 0 for none. Read by tooling and by the owner's hint text.
+- L241-242 `inspected_item_id() -> String` — The item the inspector is describing, or an empty id while it shows its prompt.
+- L246-247 `bench_view() -> InventoryBenchView` — The crafting bench, so tooling can press a real Craft button through it.
+- L251-252 `stash_control(instance_id: int) -> Control` — The stash chip for `instance_id`, so tooling can click it where a player would pick it up.
 
 Private:
-- L143-149 `_init`
-- L152-160 `_ready`
-- L165-183 `_input`
-- L261-299 `_build_layout`
-- L302-326 `_build_header`
-- L331-343 `_build_title_row`
-- L346-353 `_build_body`
-- L356-364 `_build_bag_column`
-- L367-386 `_build_grid_well`
-- L391-404 `_build_grid_tools`
-- L407-413 `_build_stash_area`
-- L416-433 `_build_detail_column`
-- L436-453 `_build_craft_fold`
-- L456-464 `_build_bonus_fold`
-- L467-468 `_panel_box`
-- L471-481 `_fit_to_viewport`
-- L484-488 `_refresh_stash`
-- L492-496 `_refresh_inspector`
-- L499-503 `_refresh_summary`
-- L506-514 `_refresh_cells`
-- L517-528 `_refresh_hint`
-- L531-540 `_set_inspected`
-- L543-579 `_hold`
-- L582-585 `_let_go`
-- L588-601 `_release_hand`
-- L604-615 `_track_pointer`
-- L618-626 `_move_pointer`
-- L629-637 `_preview_at_pointer`
-- L640-651 `_cell_under_pointer`
-- L654-662 `_drop_at_pointer`
-- L667-678 `_socket_at_drop`
-- L681-693 `_sync_held_preview`
-- L696-702 `_sync_stash_drop`
-- L705-708 `_pointer_over`
-- L711-712 `_to_local_point`
-- L715-717 `_apply_change`
-- L720-727 `_socket_held_into`
-- L730-740 `_stash_held`
-- L745-753 `_return_held_to_stash`
-- L756-758 `_fill_stash_slot`
-- L761-768 `_on_craft_fold_toggled`
-- L771-779 `_announce_craft`
-- L784-785 `_on_close_pressed`
-- L788-792 `_on_backdrop_input`
-- L795-801 `_on_cell_pressed`
-- L804-806 `_on_cell_hovered`
-- L809-815 `_on_item_pressed`
-- L818-825 `_on_item_alt_pressed`
-- L828-829 `_on_stash_drop_pressed`
-- L832-835 `_on_stash_drop_released`
-- L838-839 `_on_stash_instance_pressed`
-- L842-852 `_on_instance_hovered`
-- L855-858 `_on_item_hovered`
-- L861-868 `_on_socket_pressed`
-- L871-880 `_on_craft_pressed`
+- L141-147 `_init`
+- L150-156 `_ready`
+- L161-179 `_input`
+- L257-295 `_build_layout`
+- L298-322 `_build_header`
+- L325-337 `_build_title_row`
+- L340-347 `_build_body`
+- L350-358 `_build_bag_column`
+- L361-380 `_build_grid_well`
+- L383-395 `_build_grid_tools`
+- L398-404 `_build_stash_area`
+- L407-424 `_build_detail_column`
+- L427-444 `_build_craft_fold`
+- L447-455 `_build_bonus_fold`
+- L458-459 `_panel_box`
+- L462-472 `_fit_to_viewport`
+- L475-479 `_refresh_stash`
+- L482-486 `_refresh_inspector`
+- L489-493 `_refresh_summary`
+- L496-504 `_refresh_cells`
+- L507-518 `_refresh_hint`
+- L521-530 `_set_inspected`
+- L533-566 `_hold`
+- L569-572 `_let_go`
+- L575-588 `_release_hand`
+- L591-602 `_track_pointer`
+- L605-613 `_move_pointer`
+- L616-624 `_preview_at_pointer`
+- L627-638 `_cell_under_pointer`
+- L641-649 `_drop_at_pointer`
+- L652-663 `_socket_at_drop`
+- L666-678 `_sync_held_preview`
+- L681-687 `_sync_stash_drop`
+- L690-693 `_pointer_over`
+- L696-697 `_to_local_point`
+- L700-702 `_apply_change`
+- L705-712 `_socket_held_into`
+- L715-725 `_stash_held`
+- L728-736 `_return_held_to_stash`
+- L739-741 `_fill_stash_slot`
+- L744-751 `_on_craft_fold_toggled`
+- L754-762 `_announce_craft`
+- L767-768 `_on_close_pressed`
+- L771-775 `_on_backdrop_input`
+- L778-784 `_on_cell_pressed`
+- L787-789 `_on_cell_hovered`
+- L792-798 `_on_item_pressed`
+- L801-808 `_on_item_alt_pressed`
+- L811-812 `_on_stash_drop_pressed`
+- L815-818 `_on_stash_drop_released`
+- L821-822 `_on_stash_instance_pressed`
+- L825-835 `_on_instance_hovered`
+- L838-841 `_on_item_hovered`
+- L844-851 `_on_socket_pressed`
+- L854-863 `_on_craft_pressed`
 
 Uses: AccessibilityProfile, DebugMenuPopup, FoldSection, GameState, HudOptionsChrome, InventoryBenchView, InventoryBonusView, InventoryChrome, InventoryGridCanvas, InventoryHeldPreview, InventoryInspector, InventoryItemVisuals, InventorySockets, InventoryStashView, ItemDefinition, PlacedItem
 Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd

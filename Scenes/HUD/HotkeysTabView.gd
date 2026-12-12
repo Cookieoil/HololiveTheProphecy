@@ -130,8 +130,6 @@ func _init() -> void:
 
 
 func _notification(what: int) -> void:
-	# Leaving the tab (or the window closing) must drop a half-finished capture,
-	# otherwise the next key press anywhere would be swallowed by it.
 	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
 		cancel_capture()
 #endregion
@@ -284,8 +282,6 @@ func _build_bolt(action_id: String) -> Button:
 	bolt.custom_minimum_size = BOLT_SIZE
 	bolt.icon = QUICK_CAST_ICON
 	bolt.expand_icon = true
-	# A Button aligns its icon left by default, which left the bolt hugging the
-	# tile's own left edge instead of sitting centred under its keycap.
 	bolt.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bolt.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 	bolt.tooltip_text = _bolt_tooltip(action_id, false)
@@ -295,7 +291,6 @@ func _build_bolt(action_id: String) -> Button:
 	return bolt
 
 
-# The bolt means a different thing under a turn action, which has no target to pick.
 func _bolt_tooltip(action_id: String, quick: bool) -> String:
 	var state: String = "off" if quick else "on"
 	if HotkeySettings.slot_of(action_id) < 0:
@@ -370,8 +365,6 @@ func _keycap_edge(state: String) -> Color:
 	return KEYCAP_BORDER
 
 
-# A slider paints no `focus` box, so its cue is its own track: outlined while the keyboard
-# or a pad is on it, and the theme's track again once focus leaves.
 static func _mark_slider_focus(slider: Range, focused: bool) -> void:
 	if not focused:
 		slider.remove_theme_stylebox_override("slider")

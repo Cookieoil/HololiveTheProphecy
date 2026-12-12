@@ -80,12 +80,9 @@ var card: Card
 var hand_bar: HandBar
 
 var _slide_tween: Tween
-# True while the cursor sits inside the slot, even if the card is still flying
-# in from the deck. The hover is applied the moment it lands.
 var _hover_wanted: bool = false
 var _pick_selectable: bool = false
 var _flash_active: bool = false
-# True when the flash was caused by an enemy, so the glow turns red.
 var _flash_hostile: bool = false
 var _keyboard_selected: bool = false
 
@@ -97,7 +94,6 @@ var _glow: OutlineGlow
 var _value_tween: Tween
 var _animator: CardAnimator = CardAnimator.new()
 
-# Fake-3D rig, built in _ready() so CardUI.tscn stays a plain flat layout.
 var _visual_root: Control
 var _rig: CardSurfaceRig
 
@@ -110,11 +106,8 @@ var _rig: CardSurfaceRig
 
 
 func _ready() -> void:
-	# The tilted visual must be allowed to draw outside the fixed slot.
 	clip_contents = false
 
-	# This root is only the stable layout/input slot: the card itself lives on
-	# _visual_root, so tilting it can never disturb the hand layout or hit boxes.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -135,9 +128,6 @@ func _ready() -> void:
 		_stop_hover_for_animation, _make_visual_copy, func() -> bool: return _is_consumed
 	)
 
-	# None of the visual children should participate in GUI hit-testing.
-	# Consequently, the enlarged / tilted drawing cannot obstruct neighbouring
-	# cards.
 	CardFace.set_passthrough(_visual_root)
 	CardFace.set_passthrough(hover_visual)
 
@@ -147,14 +137,11 @@ func _ready() -> void:
 	mouse_entered.connect(_on_card_mouse_entered)
 	mouse_exited.connect(_on_card_mouse_exited)
 
-	# The hand UI is not rebuilt during the enemy turn, so the value label must
-	# react to runtime card changes (buffs / debuffs) on its own.
 	if EventBus.has_signal("card_value_changed"):
 		EventBus.card_value_changed.connect(_on_card_value_changed)
 
 
 func _process(_delta: float) -> void:
-	# Immediately clear merge highlight if the cursor leaves this card while dragging.
 	if not _pick_selectable and merge_glow and merge_glow.visible:
 		if not get_viewport().gui_is_dragging() \
 				or not get_global_rect().has_point(get_global_mouse_position()):
@@ -185,8 +172,6 @@ func set_pick_selectable(active: bool) -> void:
 	_pick_selectable = active
 	if merge_glow != null:
 		merge_glow.visible = active
-	# Refresh right away so every candidate lights up on the very frame the
-	# prompt appears instead of waiting for the next _process tick.
 	_refresh_glow()
 
 
@@ -259,7 +244,6 @@ func _exit_tree() -> void:
 
 
 func _style_card_panel() -> void:
-	# Prevent the unscaled root from drawing a second card background.
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	hover_visual.add_theme_stylebox_override("panel", CardFace.face_style())
 
@@ -290,10 +274,6 @@ func _style_merge_glow() -> void:
 
 #region Fake-3D rig
 
-# Builds the rig the card is drawn through (VisualRoot -> CardQuad -> CardSurface -> HoverVisual),
-# so the scene stays a flat, editor-friendly layout and the hand layout / hit box are never
-# disturbed by the 3D warp. VisualRoot (100x145, pivot bottom-centre) carries scale / lift / bank;
-# CardQuad (140x185, FakeCard3D) and the SubViewport sit below it, with HoverVisual as the face.
 func _build_fake_3d_rig() -> void:
 	_visual_root = Control.new()
 	_visual_root.name = "VisualRoot"
@@ -306,9 +286,6 @@ func _build_fake_3d_rig() -> void:
 	_rig = CardSurfaceRig.new()
 	_rig.build(_visual_root, hover_visual)
 
-	# The back the flip shows. The shader fits and blends the emblem itself, so
-	# only the texture is handed over; a card whose emblem texture is missing
-	# keeps the shader's own drawn star instead of showing a hole.
 	var back_logo: Texture2D = CardAnimator.card_back_logo_texture()
 	_rig.material.set_shader_parameter("back_logo", back_logo)
 	_rig.material.set_shader_parameter("draw_logo", back_logo != null)
@@ -321,8 +298,6 @@ func _on_card_mouse_entered() -> void:
 	_hover_wanted = true
 	if _drag_in_progress or get_viewport().gui_is_dragging():
 		return
-	# A card that is still flying in lands into its hover, so a deal never looks
-	# like it ignores the cursor that is already sitting on the slot.
 	if is_drawing():
 		return
 
@@ -337,14 +312,10 @@ func _on_card_mouse_exited() -> void:
 	_animate_hover(false)
 
 
-# Hovering only scales and lifts the card: it is never warped, so its footprint
-# (and therefore the size and spacing of the hand) stays exactly as laid out.
 func _animate_hover(active: bool) -> void:
 	_animator.animate_hover(active)
 
 
-# Snaps the card back to its resting transform, so a drag preview starts from the
-# normal pose rather than from an enlarged / lifted hover one.
 func _reset_hover_immediate() -> void:
 	_animator.reset_hover_immediate()
 #endregion
@@ -496,28 +467,17 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 	if hb == null:
 		return null
 
-	# A card that is still settling into hand is snapped flat first, so a fast
-	# player never has to wait out a deal animation before grabbing a card.
-	# The same goes for a card whose merge is still playing: a merged card can be
-	# played (or merged again) the instant it exists.
 	_finish_draw_immediate()
 	_finish_merge_immediate()
 
-	# A previous return animation may still be running if the player
-	# quickly starts another drag.
 	_cancel_return_animation()
 
-	# The drag preview must start from the normal card transform, not from
-	# an enlarged/lifted hover transform.
 	_reset_hover_immediate()
 
 	_drag_in_progress = true
 
-	# Built before the source dims, so the preview copies an undimmed card face.
 	set_drag_preview(_make_drag_preview())
 
-	# Keep the original card in CardsRow so the hand layout never changes.
-	# It acts as the slot to which the drag visual can return.
 	modulate.a = DRAG_SOURCE_ALPHA
 
 	hb.drag_started.emit(card)
@@ -539,10 +499,6 @@ func _make_drag_preview() -> Control:
 
 	return preview_root
 
-# Reuse the real card appearance instead of maintaining a second, simplified
-# preview layout that can drift out of sync with CardUI. Only the flat card face
-# is copied: the fake-3D quad and its SubViewport stay behind, so a drag preview
-# costs nothing extra and is already correct on the first frame of the drag.
 func _make_visual_copy() -> PanelContainer:
 	var visual := hover_visual.duplicate() as PanelContainer
 	visual.name = "DragCardVisual"
@@ -580,9 +536,7 @@ func _notification(what: int) -> void:
 	_drag_in_progress = false
 
 	if is_drag_successful():
-		# Stay hidden. The HandBar will collapse/remove this slot.
 		_cancel_return_animation(false)
-		# Safety net: if nothing actually used the card, show it again.
 		_restore_if_unconsumed.call_deferred()
 	else:
 		_animate_return_to_hand()
@@ -621,8 +575,6 @@ func _animate_return_to_hand() -> void:
 
 	var return_position: Vector2 = get_global_rect().position
 
-	# Use a dedicated CanvasLayer so the returning card renders above HUD,
-	# hand cards, units, and other CanvasLayers.
 	var layer := CanvasLayer.new()
 	layer.layer = RETURN_CANVAS_LAYER
 	get_tree().root.add_child(layer)
@@ -660,7 +612,6 @@ func _animate_return_to_hand() -> void:
 
 
 func _on_return_finished(layer: CanvasLayer) -> void:
-	# Ignore an obsolete animation if another drag has already started.
 	if _return_layer == layer:
 		_return_layer = null
 		_return_tween = null
@@ -711,20 +662,10 @@ func _drop_data(_at_position: Vector2, data: Variant) -> void:
 		hb = drag.source
 
 	if hb != null:
-		# The card being carried is centred on the cursor, so the point the drop
-		# landed on is the centre the card is at as the player lets go. Handing
-		# that on lets the merge pick the card up from exactly there instead of
-		# teleporting it back to the slot it came from.
 		hb.note_merge_release(drag.card, global_position + _at_position)
 		hb.merge_requested.emit(drag.card, card)
-		# Do not emit drag_ended here. The drag source emits it exactly once
-		# from NOTIFICATION_DRAG_END for successful and cancelled drags.
 
 
-# The HandBar this card was handed in `setup()`, or null for a card built without one
-# (tests, tooling). Only HandBar spawns cards and it always passes itself, so the
-# reference is the whole answer: there is no bar to search for, and a card sitting
-# under a HandBar it was never handed to does not claim it.
 func _resolve_hand_bar() -> HandBar:
 	if hand_bar != null and is_instance_valid(hand_bar):
 		return hand_bar
@@ -733,10 +674,6 @@ func _resolve_hand_bar() -> HandBar:
 
 #region EventBus handlers
 
-# Runtime card value change (skill buffs / debuffs, e.g. an enemy reducing the
-# value of cards in hand). The label waits `value_change_delay` before it
-# re-renders so the number lands with the reaction — the same beat UnitUI uses
-# for damage — instead of changing on the exact frame the model was mutated.
 func _on_card_value_changed(changed_card: Card, old_value: int, new_value: int) -> void:
 	if changed_card == null or changed_card != card or _is_consumed:
 		return

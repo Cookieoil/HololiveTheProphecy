@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/PileViewerBinding.gd` — `class_name PileViewerBinding` extends `RefCounted`
 
-`295` lines · [back to the map](../../../CODEBASE_MAP.md)
+`281` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Opens the Deck / Discard pile viewer from the two top-bar stat widgets. View-only, like every other panel here: it reads `GameState.deck` and `GameState.discard…
 
@@ -24,34 +24,34 @@ State:
 - L56 `_root: Node`
 - L57 `_deck_stat: Control`
 - L58 `_discard_stat: Control`
-- L60 `_interactive: bool = false`
-- L61 `_deck_hovered: bool = false`
-- L62 `_discard_hovered: bool = false`
-- L65 `_open_tab: String = ""`
-- L66 `_deck_tween: Tween`
-- L67 `_discard_tween: Tween`
+- L59 `_interactive: bool = false`
+- L60 `_deck_hovered: bool = false`
+- L61 `_discard_hovered: bool = false`
+- L62 `_open_tab: String = ""`
+- L63 `_deck_tween: Tween`
+- L64 `_discard_tween: Tween`
 
 Public API:
-- L74-105 `setup(root: Node) -> void` — Wires the viewer to the scene root and to the two widgets that open it.
-- L113-119 `open(tab: String) -> bool` — Opens the viewer on `tab`. Returns false when the flag is off or there is no run to read.
-- L124-128 `close_if_open() -> bool` — Closes the viewer when it is open. Returns true when there was one to close, so the scene can spend an Escape on it instead of passing it on to the board.
-- L132-133 `is_open() -> bool` — True while the viewer is on screen.
-- L139-144 `refresh(state: GameState) -> void` — Pushes the current piles down and keeps the stat cursor honest. Called on every state change, so a card drawn behind an open viewer lands in the list.
+- L71-102 `setup(root: Node) -> void` — Wires the viewer to the scene root and to the two widgets that open it.
+- L110-116 `open(tab: String) -> bool` — Opens the viewer on `tab`. Returns false when the flag is off or there is no run to read.
+- L121-125 `close_if_open() -> bool` — Closes the viewer when it is open. Returns true when there was one to close, so the scene can spend an Escape on it instead of passing it on to the board.
+- L129-130 `is_open() -> bool` — True while the viewer is on screen.
+- L136-141 `refresh(state: GameState) -> void` — Pushes the current piles down and keeps the stat cursor honest. Called on every state change, so a card drawn behind an open viewer lands in the list.
 
 Private:
-- L152-159 `_make_clickable`
-- L162-177 `_on_stat_gui_input`
-- L180-181 `_active`
-- L187-199 `_apply_interaction`
-- L202-205 `_apply_cursor`
-- L208-213 `_watch_pivot`
-- L216-219 `_centre_pivot`
-- L223-228 `_refresh_lift`
-- L233-260 `_fade_stat`
-- L263-266 `_state`
-- L271-278 `_on_stat_mouse_entered`
-- L281-288 `_on_stat_mouse_exited`
-- L291-293 `_on_popup_closed`
+- L146-153 `_make_clickable`
+- L156-170 `_on_stat_gui_input`
+- L173-174 `_active`
+- L177-189 `_apply_interaction`
+- L192-195 `_apply_cursor`
+- L198-203 `_watch_pivot`
+- L206-209 `_centre_pivot`
+- L212-217 `_refresh_lift`
+- L220-246 `_fade_stat`
+- L249-252 `_state`
+- L257-264 `_on_stat_mouse_entered`
+- L267-274 `_on_stat_mouse_exited`
+- L277-279 `_on_popup_closed`
 
 Uses: AccessibilityProfile, FeatureFlags, GameManager, GameState, PileViewerPopup
 Used by: GDTest/PileViewerPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd

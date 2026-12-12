@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/AccessibilityTabView.gd` — `class_name AccessibilityTabView` extends `VBoxContainer`
 
-`246` lines · [back to the map](../../../CODEBASE_MAP.md)
+`244` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Accessibility page of the options window: colour-blind correction and its strength, UI scale, reduced motion, reduced flashes and high-contrast text. View-o…
 
@@ -48,15 +48,15 @@ Private:
 - L154-172 `_apply_values`
 - L175-180 `_step_colorblind`
 - L183-188 `_step_scale`
-- L193-194 `_apply_inactive`
-- L199-200 `_on_colorblind_prev`
-- L203-204 `_on_colorblind_next`
-- L207-212 `_on_intensity_changed`
-- L215-220 `_on_high_contrast_toggled`
-- L223-224 `_on_scale_prev`
-- L227-228 `_on_scale_next`
-- L231-236 `_on_reduced_motion_toggled`
-- L239-244 `_on_reduce_flashes_toggled`
+- L191-192 `_apply_inactive`
+- L197-198 `_on_colorblind_prev`
+- L201-202 `_on_colorblind_next`
+- L205-210 `_on_intensity_changed`
+- L213-218 `_on_high_contrast_toggled`
+- L221-222 `_on_scale_prev`
+- L225-226 `_on_scale_next`
+- L229-234 `_on_reduced_motion_toggled`
+- L237-242 `_on_reduce_flashes_toggled`
 
 Uses: AccessibilitySettings, HudOptionsChrome, SettingsRowChrome
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd

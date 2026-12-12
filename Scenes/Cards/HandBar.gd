@@ -31,27 +31,17 @@ const DECK_STACK_STEP: Vector2 = Vector2(16.0, 8.0)
 
 var game_state: GameState
 
-# While _pick_active is true the game is waiting for the player to click cards
-# in hand, so every candidate keeps its pick highlight on.
 var _pick_active: bool = false
 var _pick_candidates: Array[Card] = []
 var _keyboard_card: Card
 
-# Where the card the player was carrying was let go of, if the merge about to be
-# played was driven by a real drag. Recorded by the card it was dropped on and
-# consumed by `play_merge`, so a merge can start from the point of release
-# rather than from the slot the card was dragged out of.
 var _release_card: Card
 var _release_centre: Vector2 = Vector2.ZERO
 var _has_merge_release: bool = false
 
-# Stagger slot handed to each card dealt within the same frame. Reset once the
-# frame is over, so a later, separate draw always starts at zero again.
 var _deal_slot: int = 0
 var _deal_slot_queued: bool = false
 
-# True once the row has been laid out at least once. Until then a card's
-# position is meaningless, so nothing may be animated away from it.
 var _row_laid_out: bool = false
 
 @onready var cards_row: HBoxContainer = $MarginContainer/VBox/CardsRow
@@ -62,8 +52,6 @@ var _row_laid_out: bool = false
 func _ready() -> void:
 	if EventBus.has_signal("card_played"):
 		EventBus.card_played.connect(_on_event_card_played)
-	# Skill-driven draws / discards happen mid-turn, while the hand UI is alive:
-	# react to them right away instead of waiting for the next full refresh.
 	if EventBus.has_signal("card_drawn"):
 		EventBus.card_drawn.connect(_on_event_card_drawn)
 	if EventBus.has_signal("card_discarded"):
@@ -129,10 +117,6 @@ func flash_auto_selected(cards: Array[Card], hostile: bool = false) -> void:
 			ui.set_flash_active(false)
 
 
-# Re-applies the current pick highlight to every card in the row.
-# Called after each pick (so already-chosen cards go dark while the remaining
-# candidates keep glowing) and after the row is rebuilt (so a mid-pick refresh
-# does not silently drop the highlight).
 func _apply_pick_candidates() -> void:
 	for child: Node in cards_row.get_children():
 		var ui := child as CardUI
@@ -170,8 +154,6 @@ func set_hand(cards: Array[Card]) -> void:
 		if _find_card_ui(card) == null:
 			_spawn_card(card, true)
 
-	# The container is the layout authority, so the row still has to be put in
-	# model order; the glide below hides the jump that reordering would cause.
 	for index: int in cards.size():
 		var ui: CardUI = _find_card_ui(cards[index])
 		if ui != null and ui.get_index() != index:
@@ -215,8 +197,6 @@ func play_merge(
 	merged_card: Card,
 	new_hand: Array[Card]
 ) -> void:
-	# The release point is taken up front and cleared whatever happens next, so a
-	# stale one can never be picked up by a later merge.
 	var released_here: bool = _has_merge_release and _release_card == card_a
 	var release_centre: Vector2 = _release_centre
 	_release_card = null
@@ -229,26 +209,17 @@ func play_merge(
 	var ui_a: CardUI = _find_card_ui(card_a)
 	var ui_b: CardUI = _find_card_ui(card_b)
 	if ui_a == null or ui_b == null:
-		# The row does not hold the two source cards (e.g. a merge driven straight
-		# on the model), so there is nothing to move together.
 		set_hand(new_hand)
 		return
 
-	# Where the two cards are on screen as the player lets go: the one they were
-	# carrying is wherever they released it, drawn at the size of the drag
-	# preview, and the one it landed on is simply sitting in its slot.
 	var start_centre_a: Vector2 = release_centre if released_here else ui_a.centre()
 	var start_scale_a: float = CardUI.DRAG_PREVIEW_SCALE if released_here else 1.0
 	var start_centre_b: Vector2 = ui_b.centre()
 
-	# Snapshots have to be taken before the cards are consumed, and the plates have
-	# to be built while their source cards are still alive.
 	var before: Dictionary[CardUI, Vector2] = _snapshot_slots()
 	var plate_a: ForgePlate = ui_a.make_merge_plate()
 	var plate_b: ForgePlate = ui_b.make_merge_plate()
 
-	# Both source cards left the model, so they leave the row at once and the
-	# survivors glide into the gap they opened.
 	_consume_card(card_a)
 	_consume_card(card_b)
 
@@ -277,22 +248,17 @@ func remove_card(card: Card) -> void:
 		_glide_to_new_slots(before)
 
 
-# Locks a card against further interaction and takes it out of the row, so the
-# layout closes the gap it left. Returns false when it was already gone.
 func _consume_card(card: Card) -> bool:
 	var ui: CardUI = _find_card_ui(card)
 	if ui == null:
 		return false
 
 	ui.mark_consumed()
-	# The card is invisible from here on, so it can leave the row immediately:
-	# the cards around it then glide into the space it used to hold.
 	cards_row.remove_child(ui)
 	ui.queue_free()
 	return true
 
 
-# The slot every card currently occupies, so a layout change can glide from it.
 func _snapshot_slots() -> Dictionary[CardUI, Vector2]:
 	var snapshot: Dictionary[CardUI, Vector2] = {}
 	for ui: CardUI in _live_card_uis():
@@ -300,9 +266,6 @@ func _snapshot_slots() -> Dictionary[CardUI, Vector2]:
 	return snapshot
 
 
-# Lets the container re-sort the row, then glides every card that was already on
-# screen from the slot it had to the slot it now belongs in. The sort and this
-# callback both run before the frame is drawn, so the snap never shows.
 func _glide_to_new_slots(before: Dictionary[CardUI, Vector2]) -> void:
 	var glide: bool = _row_laid_out and not before.is_empty()
 	_row_laid_out = true
@@ -315,8 +278,6 @@ func _apply_glide(before: Dictionary[CardUI, Vector2]) -> void:
 	for ui: CardUI in before:
 		if not is_instance_valid(ui) or ui.is_consumed():
 			continue
-		# A card that is being merged owns its own transform: sliding its layout
-		# slot would drag the two cards out from under that.
 		if ui.is_merging():
 			continue
 		var target: Vector2 = ui.position
@@ -339,8 +300,6 @@ func _spawn_card(card: Card, animate: bool) -> CardUI:
 		return ui
 
 	if card.is_merged:
-		# A merged card is forged in hand rather than dealt from the deck, so it
-		# simply fades into the slot that opened up for it.
 		ui.modulate.a = 0.0
 		var fade: Tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 		fade.tween_property(ui, "modulate:a", 1.0, AccessibilityProfile.motion_duration(ENTER_TWEEN_TIME))
@@ -351,8 +310,6 @@ func _spawn_card(card: Card, animate: bool) -> CardUI:
 	return ui
 
 
-# Hands out the next stagger slot for cards dealt in the same frame. The counter
-# resets once the frame is over, so a later, unrelated draw starts at zero again.
 func _next_deal_slot() -> int:
 	var slot: int = _deal_slot
 	_deal_slot += 1
@@ -367,9 +324,6 @@ func _reset_deal_slots() -> void:
 	_deal_slot = 0
 
 
-# Deck origin for a dealt card, in CardUI-local pixels. Drawn cards always land
-# at the right end of the row, so half the hand bar plus one card width is
-# always beyond the visible hand area, whatever the window size.
 func _deck_offset(slot: int) -> Vector2:
 	var bar_width: float = maxf(get_global_rect().size.x, CARD_WIDTH * 6.0)
 	var origin := Vector2(bar_width * 0.5 + CARD_WIDTH, DECK_DROP)
@@ -394,9 +348,6 @@ func can_merge(card_a: Card, card_b: Card) -> bool:
 	return not card_a.is_double_merged and not card_b.is_double_merged
 
 
-# The live GameState, pushed down by BattleScene.show_game_state() (see `game_state`).
-# The scene is the only thing that can know it, so nothing here searches the tree for
-# it: a null return means no hand has been dealt yet, and no card exists to merge.
 func _get_game_state() -> GameState:
 	if game_state != null and is_instance_valid(game_state):
 		return game_state
@@ -414,20 +365,14 @@ func _find_card_ui(card: Card) -> CardUI:
 
 #region EventBus handlers
 
-# Played cards collapse immediately on play — before play_unit_skill() even
-# starts — so the hand doesn't visibly hold a "used" card during the animation.
 func _on_event_card_played(card: Card, _ally: Unit) -> void:
 	remove_card(card)
 
 
-# A skill drew a card mid-turn. Deal it in right away, so the player can see it
-# (and pick it, when the same skill asks for a card) before the action resolves.
 func _on_event_card_drawn(card: Card) -> void:
 	add_card(card)
 
 
-# A skill discarded a card. Collapse it right away instead of waiting for the
-# post-action refresh.
 func _on_event_card_discarded(card: Card) -> void:
 	remove_card(card)
 

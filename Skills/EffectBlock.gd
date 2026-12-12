@@ -105,8 +105,6 @@ enum CardModType {
 #endregion
 
 #region Helpers
-# A unit's name in its side's colour. It stays here because it is the adapter that knows
-# a `Unit` (its display name and side); the colouring rule itself lives in ColorUtils.
 func _color_unit(unit: Unit) -> String:
 	return ColorUtils.unit_name(unit.data.display_name, unit.is_ally)
 #endregion
@@ -253,9 +251,6 @@ func _resolve_value(ctx: SkillContext) -> int:
 
 #region Phase 4: Execute Action
 func execute(ctx: SkillContext) -> void:
-	# A prior block in this same skill may have killed the caster (self-damage), or
-	# the caster died before the skill resolved. Never keep firing effects from
-	# beyond the grave.
 	if ctx.caster != null and ctx.caster.is_dead:
 		return
 	var targets: Array[Unit] = await _resolve_targets(ctx)

@@ -64,8 +64,6 @@ func _function_named(info: Dictionary, function_name: String) -> Dictionary:
 	return {}
 
 
-# Narrows one element of a parsed array into a Dictionary, so the strict typing
-# rules stay satisfied without casts scattered through the assertions.
 func _entry_at(entries: Array, index: int) -> Dictionary:
 	var value: Variant = entries[index]
 	if value is Dictionary:
@@ -104,8 +102,6 @@ func test_script_header_doc_becomes_the_summary() -> void:
 
 func test_member_doc_is_not_the_file_summary() -> void:
 	var info: Dictionary = CodeIndexParser.parse_script(SCRIPT_PATH, _member_doc_fixture())
-	# The only `##` block documents an @export, so the file has no header doc and
-	# the role falls back to a structural summary instead of a wrong sentence.
 	assert_str(CodeIndexParser.dict_string(info, "summary")).is_empty()
 	assert_str(CodeIndexParser.script_role(info)).is_equal("extends Node, 2 export(s), 1 function(s)")
 
@@ -162,7 +158,6 @@ func test_regions_and_two_line_annotations_are_collected() -> void:
 	assert_int(regions.size()).is_equal(1)
 	assert_str(regions[0]).is_equal("Signals")
 
-	# The annotation owns the export, whichever line the `var` itself sits on.
 	assert_int(CodeIndexParser.dict_array(info, "exports").size()).is_equal(2)
 	var inline_export: Dictionary = _entry_at(CodeIndexParser.dict_array(info, "exports"), 0)
 	assert_str(CodeIndexParser.dict_string(inline_export, "name")).is_equal("inline_export")
@@ -184,7 +179,6 @@ func test_a_member_doc_block_belongs_to_the_declaration_below_it() -> void:
 	var documented: Dictionary = _entry_at(signals, 1)
 	assert_str(CodeIndexParser.dict_string(documented, "name")).is_equal("documented")
 	assert_str(CodeIndexParser.dict_string(documented, "doc")).is_equal("Docs the next declaration.")
-	# ...and it is not mistaken for the file's own summary.
 	assert_str(CodeIndexParser.dict_string(info, "summary")).is_empty()
 
 
@@ -212,7 +206,6 @@ func test_wrapped_signature_keeps_arguments_and_return_type() -> void:
 	assert_str(CodeIndexParser.dict_string(apply, "args")).is_equal("amount: int, bonus: int = 0")
 	assert_str(CodeIndexParser.dict_string(apply, "returns")).is_equal("int")
 	assert_int(CodeIndexParser.dict_int(apply, "line")).is_equal(21)
-	# The range stops on the last body line, not on the next declaration.
 	assert_int(CodeIndexParser.dict_int(apply, "end")).is_equal(25)
 	assert_str(CodeIndexParser.line_range(apply)).is_equal("21-25")
 
@@ -266,7 +259,6 @@ func test_inner_class_is_listed_without_flattening_members() -> void:
 	var inner_entry: Dictionary = _entry_at(inner, 0)
 	assert_str(CodeIndexParser.dict_string(inner_entry, "name")).is_equal("RecordingUI")
 	assert_str(CodeIndexParser.dict_string(inner_entry, "extends")).is_equal("GameUI")
-	# Only the outer function is indexed; the inner body is not a declaration.
 	assert_int(CodeIndexParser.dict_array(info, "functions").size()).is_equal(1)
 
 
@@ -294,7 +286,6 @@ func test_scene_node_depths_and_instance() -> void:
 	assert_int(nodes.size()).is_equal(4)
 	assert_int(CodeIndexParser.dict_int(_entry_at(nodes, 0), "depth")).is_equal(0)
 	assert_int(CodeIndexParser.dict_int(_entry_at(nodes, 1), "depth")).is_equal(1)
-	# A child of a direct child of the root is two levels down, not one.
 	assert_int(CodeIndexParser.dict_int(_entry_at(nodes, 2), "depth")).is_equal(2)
 	assert_int(CodeIndexParser.dict_int(_entry_at(nodes, 3), "depth")).is_equal(3)
 	assert_str(CodeIndexParser.dict_string(_entry_at(nodes, 3), "instance")).is_equal("Scenes/Cards/CardUI.tscn")

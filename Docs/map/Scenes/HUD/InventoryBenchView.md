@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryBenchView.gd` — `class_name InventoryBenchView` extends `VBoxContainer`
 
-`275` lines · [back to the map](../../../CODEBASE_MAP.md)
+`260` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The crafting bench: one card per recipe, the ones the bag already pays for first. Split out of the bag window because the list is where most of the rule lives -…
 
@@ -45,18 +45,18 @@ Public API:
 Private:
 - L52-54 `_init`
 - L102-114 `_rows`
-- L119-124 `_sorts_before`
-- L127-132 `_missing_of`
-- L135-140 `_definition_of`
-- L143-166 `_card`
-- L171-188 `_art_frame`
-- L193-203 `_tooltip_content`
-- L206-221 `_card_text`
-- L224-238 `_craft_button`
-- L243-256 `_card_box`
-- L261-264 `_clear_children`
-- L268-269 `_on_craft_pressed`
-- L272-273 `_on_card_hovered`
+- L117-122 `_sorts_before`
+- L125-130 `_missing_of`
+- L133-138 `_definition_of`
+- L141-161 `_card`
+- L164-181 `_art_frame`
+- L184-194 `_tooltip_content`
+- L197-212 `_card_text`
+- L215-227 `_craft_button`
+- L230-243 `_card_box`
+- L246-249 `_clear_children`
+- L253-254 `_on_craft_pressed`
+- L257-258 `_on_card_hovered`
 
 Uses: DebugMenuPopup, GameState, HudTooltip, HudTooltipOverlay, InventoryItemVisuals, ItemDefinition
 Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd

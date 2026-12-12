@@ -72,8 +72,6 @@ func test_a_name_that_is_not_snake_case_is_refused() -> void:
 
 
 func test_an_unknown_but_well_formed_name_is_still_accepted() -> void:
-	# Parsing does not police the registry: FeatureFlags.resolve is what keeps an undeclared flag
-	# off, and the manifest's flag list is where a typo shows up.
 	var overrides: Dictionary = {}
 	var problems: PackedStringArray = PlaytestFlags.apply(
 		overrides, PackedStringArray(["--flag", "no_such_flag=true"])
@@ -109,7 +107,6 @@ func _flag(overrides: Dictionary, name: String) -> bool:
 	return false
 
 
-# The same read with the other default, so a forced-off flag is told apart from a missing one.
 func _flag_missing(overrides: Dictionary, name: String) -> bool:
 	var raw: Variant = overrides.get(name, true)
 	if raw is bool:

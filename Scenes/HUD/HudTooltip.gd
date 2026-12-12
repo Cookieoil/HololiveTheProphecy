@@ -76,9 +76,6 @@ static func build_tooltip_content(for_text: String) -> Control:
 
 
 #region Private Methods
-# One line of the tooltip content. Deliberately not wrapped: a wrapping Label reports the wrong
-# minimum height before it has been laid out, and the slab is sized from that minimum, so a long
-# line would be clipped instead of wrapped.
 static func _build_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text

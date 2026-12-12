@@ -119,7 +119,6 @@ func build_json_bundle(sheets: Dictionary) -> Dictionary:
 	var effects_by_skill: Dictionary = _read_effects(_grid(sheets, "effects"), enums, skills)
 	_attach_effects(skills, effects_by_skill)
 
-	# Units are partitioned into allies.json and enemies.json on is_enemy.
 	var units: Dictionary = _read_units(_grid(sheets, "units"), enums, skills)
 	var allies: Dictionary = {}
 	var enemies: Dictionary = {}
@@ -204,7 +203,6 @@ func _write_bundle(bundle: Dictionary, out_dir: String, overwrite_existing: bool
 	return OK
 
 
-# Bundle shape used when the workbook cannot be read at all.
 func _empty_bundle() -> Dictionary:
 	return {
 		"skills": {},
@@ -234,7 +232,6 @@ func _read_enums(grid: Array) -> Dictionary:
 		if enum_name.is_empty():
 			continue
 		var values: Array = []
-		# Skip the header row and the ALL-CAPS title row underneath it.
 		for row_index: int in range(header_index + 2, grid.size()):
 			var row: Array = _row_at(grid, row_index)
 			if column >= row.size():
@@ -359,9 +356,6 @@ func _parse_table(grid: Array, enums: Dictionary, sheet_name: String, check_dupl
 	return rows_out
 
 
-# Turns the header row into one spec per column, in sheet order. A cell with no
-# `name:type` is a warning and is read as a string; a gap column is skipped outright,
-# because a spreadsheet's trailing empties are not columns anybody declared.
 func _parse_column_specs(header: Array, sheet_name: String) -> Array:
 	var specs: Array = []
 	for column: int in range(header.size()):
@@ -385,8 +379,6 @@ func _primary_key_of(specs: Array) -> String:
 	return ""
 
 
-# One data row. An all-blank row is not an entry (spreadsheets keep them around), so it
-# comes back empty and the caller skips it.
 func _parse_table_row(
 	row: Array,
 	row_number: int,
@@ -461,8 +453,6 @@ func _cell_text(raw: String, spec: Dictionary) -> String:
 	return raw
 
 
-# An `int` column also accepts a float that happens to be whole ("3.0"), because that is
-# what a spreadsheet cell holding 3 often reads as.
 func _coerce_int(value: String, location: String) -> Variant:
 	if value.is_valid_int():
 		return value.to_int()
@@ -491,9 +481,6 @@ func _coerce_bool(value: String, location: String) -> Variant:
 	return false
 
 
-# A `list`/`array` cell is split on `;` when it has one, otherwise on `,`. When the column
-# names an enum target, every element is checked against it: a typo in the workbook is
-# otherwise only visible as a skill that does nothing at runtime.
 func _coerce_list(value: String, spec: Dictionary, enums: Dictionary, location: String) -> Variant:
 	var items: Array = []
 	if value.is_empty():
@@ -533,8 +520,6 @@ func _enum_contains(enums: Dictionary, enum_name: String, value: String) -> bool
 	return false
 
 
-# Builds an ordered JSON record for one row. Arrays are copied so the shared
-# default literals are never mutated.
 func _ordered_record(row: Dictionary, defaults: Dictionary) -> Dictionary:
 	var record: Dictionary = {}
 	for field_name: String in defaults:
@@ -624,8 +609,6 @@ func _attach_effects(skills: Dictionary, effects_by_skill: Dictionary) -> void:
 		skill["effects"] = effects
 
 
-# Units sheet -> { unit_id: ordered record }. Skill slots stay as string ids so
-# allies.json / enemies.json can be balanced without duplicating skill data.
 func _read_units(grid: Array, enums: Dictionary, skills: Dictionary) -> Dictionary:
 	var units: Dictionary = {}
 	for row: Dictionary in _parse_table(grid, enums, "units"):
@@ -717,9 +700,6 @@ func _find_config_header(grid: Array) -> int:
 	return -1
 
 
-# Normalises allies so the runtime always receives an Array of known ids, whether the
-# cell held a list or a single id. An unknown id is an error rather than a silent drop:
-# a typo here would otherwise only show up as a shorter roster in game.
 func _normalise_config_allies(raw: Variant, units: Dictionary) -> Array:
 	var allies: Array = []
 	if raw is Array:
@@ -776,9 +756,6 @@ func _scalar(text: String) -> Variant:
 	return trimmed
 
 
-# Pretty-prints a bundle value: objects stay multi-line while arrays of
-# scalars (categories, decklist, dice progression, ...) are kept on one line
-# so the JSON stays easy to balance by hand or with an AI editor.
 func _format_json_value(value: Variant, indent_level: int) -> String:
 	if value is Dictionary:
 		var dictionary: Dictionary = value

@@ -128,8 +128,6 @@ var _held_rotation: int = 0
 var _hover_cell: Vector2i = Vector2i(-1, -1)
 var _inspected_item_id: String = ""
 var _inspected_instance_id: int = 0
-# The last slotted item the panel described, so lifting a stone can put the panel back on the item
-# the stone is meant for instead of on the stone itself.
 var _last_slotted_instance_id: int = 0
 var _pointer: Vector2 = Vector2.ZERO
 var _pointer_valid: bool = false
@@ -150,8 +148,6 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	# `_input` is not enabled by defining it: Escape has to be asked for, or the press falls
-	# through to the board behind the window.
 	set_process_input(true)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var viewport: Viewport = get_viewport()
@@ -326,8 +322,6 @@ func _build_header() -> Control:
 	return header
 
 
-# The title and the one number that says how full the bag is, on one line: the count is the
-# readout a packing decision starts from, so it belongs beside the name rather than under the grid.
 func _build_title_row() -> Control:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "TitleRow"
@@ -386,8 +380,6 @@ func _build_grid_well() -> Control:
 	return well
 
 
-# The rotate control sits beside the grid, not in the header: it acts on the piece in hand, so it is
-# dead exactly when nothing is lifted and must be reachable without the pointer leaving the cells.
 func _build_grid_tools() -> Control:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "GridTools"
@@ -397,7 +389,6 @@ func _build_grid_tools() -> Control:
 	rotate_button.text = InventoryItemVisuals.copy(KEY_ROTATE, SOURCE_ROTATE)
 	rotate_button.tooltip_text = InventoryItemVisuals.copy(KEY_ROTATE_HINT, SOURCE_ROTATE_HINT)
 	rotate_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	# The row is a box: a FILL child would stretch the button across half the column.
 	rotate_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	rotate_button.pressed.connect(rotate_held)
 	row.add_child(rotate_button)
@@ -488,7 +479,6 @@ func _refresh_stash() -> void:
 	_stash_title.text = InventoryItemVisuals.copy(KEY_STASH, SOURCE_STASH) % stash_view.count()
 
 
-# The inspector is its own panel (`Scenes/HUD/InventoryInspector.gd`); this window only tracks the id.
 func _refresh_inspector() -> void:
 	if inspector == null or state == null:
 		return
@@ -562,13 +552,10 @@ func _hold(instance_id: int) -> void:
 			_set_inspected(host.item_id, focus)
 	else:
 		_set_inspected(instance.item_id, instance_id)
-	# The picked-up item's tiles stop taking clicks, so a press on its own footprint lands on the
-	# cell beneath and rotates or nudges it in place instead of picking the same item up again.
 	canvas.rebuild()
 	if not _pointer_valid:
 		_pointer = get_local_mouse_position()
 		_pointer_valid = true
-	# The drag starts where the press went down, so a click that never travels is not a drop.
 	_dragging = false
 	_drag_origin = _pointer
 	if held_preview != null:
@@ -662,8 +649,6 @@ func _drop_at_pointer() -> void:
 		_on_cell_pressed(cell)
 
 
-# A stone let go over a socket button, or over a finished item's chip in the tray, fills that item's
-# slot. False for everything else, so the release carries on to the tray and then to the cells.
 func _socket_at_drop() -> bool:
 	var slot: int = inspector.socket_at(_pointer) if inspector != null else -1
 	var host: int = _inspected_instance_id
@@ -740,8 +725,6 @@ func _stash_held() -> void:
 	_apply_change()
 
 
-# A stashed item let go over the tray it was lifted from has not moved: the piece travels back to the
-# chip it came from, the tray takes it back, and only when the piece has arrived does the slot fill.
 func _return_held_to_stash() -> void:
 	var instance_id: int = _held_instance_id
 	var chip: Control = stash_view.chip(instance_id) if stash_view != null else null

@@ -125,7 +125,6 @@ func test_a_scrub_without_a_usable_value_is_refused() -> void:
 	assert_bool(PlaytestActions.ok(unreadable)).is_false()
 	assert_bool(PlaytestActions.error_of(unreadable).contains("value")).is_true()
 
-	# Zero is a real instruction - scrub to the left end - not a missing value.
 	var zero: Dictionary = PlaytestActions.parse("scrub slider:Music 0")
 	assert_bool(PlaytestActions.ok(zero)).is_true()
 	assert_float(PlaytestActions.ratio_of(PlaytestActions.steps_of(zero)[0])).is_equal(0.0)

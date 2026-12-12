@@ -45,17 +45,12 @@ const ICON_BUTTONS: Array[String] = [
 ]
 
 
-# Builds the tooltip content for one payload and hands it to the test tree, so the
-# suite frees it with the test instead of leaking an orphan.
 func _make_content(tooltip_text: String) -> Control:
 	var content: Control = HudTooltip.build_tooltip_content(tooltip_text)
 	add_child(content)
 	return content
 
 
-# The battle scene's nodes carry the tooltip wiring, so a check has to read them.
-# Like the debug menu's scene checks, the real scene is mounted and released again by
-# the suite.
 func _instantiate_battle_scene() -> Node:
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene
 	assert_object(packed).is_not_null()
@@ -80,7 +75,6 @@ func _labels(panel: Control) -> Array[Label]:
 	return labels
 
 
-# The slab the overlay paints behind the tooltip content.
 func _tooltip_slab() -> StyleBoxFlat:
 	var theme: Theme = load(THEME_PATH) as Theme
 	assert_object(theme).is_not_null()
@@ -89,10 +83,6 @@ func _tooltip_slab() -> StyleBoxFlat:
 	return theme.get_stylebox(THEME_ITEM, THEME_TYPE) as StyleBoxFlat
 
 
-# `SkillTooltipPopup` builds its whole panel in `_init()`, so its node tree is what any
-# refactor must preserve: `show_callout` writes into these nodes by reference and a missing
-# slot silently drops a line. It lives in this suite because a hover and a callout are the
-# same question about two different panels.
 func _make_callout() -> SkillTooltipPopup:
 	var popup: SkillTooltipPopup = SkillTooltipPopup.new()
 	add_child(popup)
@@ -101,13 +91,11 @@ func _make_callout() -> SkillTooltipPopup:
 
 func test_the_callout_builds_one_slot_per_line_of_text() -> void:
 	var popup: SkillTooltipPopup = _make_callout()
-	# The pad holds the column, and nothing else.
 	assert_int(popup.get_child_count()).is_equal(1)
 	assert_object(popup.get_child(0)).is_equal(popup._margin)
 	assert_int(popup._margin.get_child_count()).is_equal(1)
 	assert_object(popup._margin.get_child(0)).is_equal(popup._vbox)
 
-	# In the order the player reads them: title row, subtitle, rule, body, rule, footer.
 	var slots: Array[Node] = popup._vbox.get_children()
 	assert_int(slots.size()).is_equal(6)
 	assert_bool(slots[0] is HBoxContainer).is_true()
@@ -117,7 +105,6 @@ func test_the_callout_builds_one_slot_per_line_of_text() -> void:
 	assert_object(slots[4]).is_equal(popup._footer_sep)
 	assert_object(slots[5]).is_equal(popup._footer_rtl)
 
-	# The title row holds the header and the (currently hidden) category icons.
 	var title_row: HBoxContainer = slots[0]
 	assert_int(title_row.get_child_count()).is_equal(2)
 	assert_object(title_row.get_child(0)).is_equal(popup._header_label)
@@ -136,7 +123,6 @@ func test_the_callout_body_wraps_its_text_instead_of_scrolling() -> void:
 		assert_bool(rtl.scroll_active).is_false()
 		assert_int(rtl.autowrap_mode).is_equal(TextServer.AUTOWRAP_WORD_SMART)
 		assert_bool(rtl.mouse_filter == Control.MOUSE_FILTER_IGNORE).is_true()
-	# The body is the larger of the two, and only it carries the icon breathing room.
 	assert_int(popup._body_rtl.get_theme_font_size("normal_font_size")).is_equal(13)
 	assert_int(popup._body_rtl.get_theme_font_size("bold_font_size")).is_equal(14)
 	assert_int(popup._body_rtl.get_theme_constant("line_separation")).is_equal(3)
@@ -215,18 +201,14 @@ func test_slab_reuses_the_debug_menu_background() -> void:
 	)
 	assert_bool(box.border_color.is_equal_approx(outline)).is_true()
 	assert_bool(box.border_color.a == 1.0).is_true()
-	# Same outline weight as the debug menu, so the two surfaces stay one chrome.
 	assert_int(box.border_width_left).is_equal(DebugMenuPopup.BORDER_WIDTH)
 	assert_int(box.border_width_top).is_equal(DebugMenuPopup.BORDER_WIDTH)
 	assert_int(box.border_width_right).is_equal(DebugMenuPopup.BORDER_WIDTH)
 	assert_int(box.border_width_bottom).is_equal(DebugMenuPopup.BORDER_WIDTH)
-	# Square corners on all four edges, like the debug menu itself.
 	assert_int(box.corner_radius_top_left).is_equal(0)
 	assert_int(box.corner_radius_top_right).is_equal(0)
 	assert_int(box.corner_radius_bottom_left).is_equal(0)
 	assert_int(box.corner_radius_bottom_right).is_equal(0)
-	# Even padding on all four edges (the built-in panel was 8 px across and 2 px down,
-	# which is what made the background look longer than the outline).
 	assert_int(int(box.content_margin_left)).is_equal(DebugMenuPopup.PADDING)
 	assert_int(int(box.content_margin_top)).is_equal(DebugMenuPopup.PADDING)
 	assert_int(int(box.content_margin_right)).is_equal(DebugMenuPopup.PADDING)
@@ -326,10 +308,8 @@ func test_top_bar_widgets_carry_the_hover_tooltip() -> void:
 		if widget == null:
 			continue
 		assert_bool(widget.get_script() == script).is_true()
-		# Title on the first line, short description after it.
 		assert_bool(widget.tooltip_text.contains("\n")).is_true()
 
-		# What the overlay builds when the hover arrives.
 		var content: Control = HudTooltip.build_tooltip_content(widget.tooltip_text)
 		assert_bool(content != null).is_true()
 		if content == null:
@@ -356,9 +336,6 @@ func test_action_buttons_are_labelless_icons() -> void:
 		assert_bool(button.icon != null).is_true()
 		assert_bool(button.expand_icon).is_true()
 		assert_bool(button.custom_minimum_size.x <= 34.0).is_true()
-		# No button chrome: the default styleboxes' padding would shrink the 28 px icon to
-		# a 14 px glyph, while every other icon draws its glyph at 20 px inside the same
-		# 28 px box. Padding stays at zero in every state, so hovering cannot resize it.
 		for state: String in ["normal", "hover", "pressed", "disabled"]:
 			var box: StyleBox = button.get_theme_stylebox(state)
 			assert_int(int(box.get_margin(SIDE_LEFT))).is_equal(0)

@@ -17,7 +17,6 @@ extends RefCounted
 var _scene: BattleScene
 var _settings: HotkeySettings
 var _selected_card: Card
-# The ally slot whose Ultimate callout is on screen, waiting for a second press.
 var _pending_ultimate_slot: int = -1
 #endregion
 
@@ -104,9 +103,6 @@ func _settings_key() -> bool:
 	return true
 
 
-# The bag is a window, so its key opens and closes it whatever the turn is doing: a player with no
-# actions left still needs to read what they packed. It keeps the settings key's rule that exactly
-# one modal is up at a time, so it can never open underneath the options window.
 func _bag_key() -> bool:
 	var panel: InventoryBinding = _inventory()
 	if panel == null:
@@ -285,8 +281,6 @@ func _input_available() -> bool:
 		return false
 	if _scene.result_overlay != null and _scene.result_overlay.is_showing():
 		return false
-	# The launch-time resume offer is answered with two buttons and nothing else: the board it
-	# covers has not started, so no key may open a window behind it.
 	if RunSaveBinding.offer_is_open(_scene):
 		return false
 	return not _text_field_focused()

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryStashView.gd` — `class_name InventoryStashView` extends `PanelContainer`
 
-`287` lines · [back to the map](../../../CODEBASE_MAP.md)
+`267` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The stash tray: the items the bag has no room for yet, where they grant nothing until they fit. Split out of the bag window because the tray is the one surface…
 
@@ -38,27 +38,27 @@ State:
 - L60 `_fill_tween: Tween = null`
 
 Public API:
-- L91-93 `setup(run: GameState) -> void` — Binds the tray to `run` and draws its chips.
-- L97-110 `refresh() -> void` — Redraws every chip from the run's stash, keeping whatever drop preview is up.
-- L114-115 `count() -> int` — How many chips the tray holds, so the section title can state the count.
-- L119-120 `chip(instance_id: int) -> Control` — The chip of one stashed instance, so a test can click it where a player would.
-- L126-133 `instance_at(point: Vector2) -> int` — The instance id of the chip whose rect contains `point`, or 0. Read by the window when a carried stone is let go over the tray, so a drop on a finished item's c…
-- L140-146 `set_drop_preview(item_id: String, active: bool) -> void` — Shows or hides the chip that is about to appear. `item_id` names the piece being carried; an empty id - or `active` false - takes the preview away again. A piec…
-- L150-151 `is_drop_target() -> bool` — True while the tray is lit as a drop target.
-- L155-156 `drop_preview() -> Control` — The preview chip, so a test can prove a carried item was previewed before it landed.
-- L163-170 `set_lifted(instance_id: int, animate: bool = false) -> void` — Empties the slot of `instance_id` while that item is the piece in hand, so the tray never shows the same item twice. 0 fills that slot again - in place, from th…
+- L88-90 `setup(run: GameState) -> void` — Binds the tray to `run` and draws its chips.
+- L94-107 `refresh() -> void` — Redraws every chip from the run's stash, keeping whatever drop preview is up.
+- L111-112 `count() -> int` — How many chips the tray holds, so the section title can state the count.
+- L116-117 `chip(instance_id: int) -> Control` — The chip of one stashed instance, so a test can click it where a player would.
+- L123-130 `instance_at(point: Vector2) -> int` — The instance id of the chip whose rect contains `point`, or 0. Read by the window when a carried stone is let go over the tray, so a drop on a finished item's c…
+- L137-143 `set_drop_preview(item_id: String, active: bool) -> void` — Shows or hides the chip that is about to appear. `item_id` names the piece being carried; an empty id - or `active` false - takes the preview away again. A piec…
+- L147-148 `is_drop_target() -> bool` — True while the tray is lit as a drop target.
+- L152-153 `drop_preview() -> Control` — The preview chip, so a test can prove a carried item was previewed before it landed.
+- L160-167 `set_lifted(instance_id: int, animate: bool = false) -> void` — Empties the slot of `instance_id` while that item is the piece in hand, so the tray never shows the same item twice. 0 fills that slot again - in place, from th…
 
 Private:
-- L64-86 `_init`
-- L174-190 `_refresh_preview`
-- L196-211 `_chip`
-- L217-233 `_fill_in`
-- L236-239 `_kill_fill`
-- L242-249 `_well_box`
-- L252-258 `_clear_row`
-- L264-271 `_on_well_input`
-- L274-281 `_on_chip_input`
-- L284-285 `_on_chip_entered`
+- L64-83 `_init`
+- L171-184 `_refresh_preview`
+- L187-199 `_chip`
+- L202-218 `_fill_in`
+- L221-224 `_kill_fill`
+- L227-231 `_well_box`
+- L234-240 `_clear_row`
+- L244-251 `_on_well_input`
+- L254-261 `_on_chip_input`
+- L264-265 `_on_chip_entered`
 
 Uses: AccessibilityProfile, GameState, InventoryChrome, InventoryItemVisuals, PlacedItem
 Used by: Scenes/HUD/InventoryPopup.gd

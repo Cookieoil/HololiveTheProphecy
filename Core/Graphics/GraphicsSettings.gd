@@ -311,8 +311,6 @@ func _read_bool(raw: Variant, fallback: bool) -> bool:
 	return fallback
 
 
-# The one reader that is static: whether a mode change needs confirming is a question about
-# two snapshots, so it has to be answerable without a record.
 static func _read_int(raw: Variant, fallback: int) -> int:
 	if raw is int:
 		var value: int = raw
@@ -323,9 +321,6 @@ static func _read_int(raw: Variant, fallback: int) -> int:
 	return fallback
 
 
-# A monitor that no longer exists reads as the last one that does, and the shipped default
-# reads as the primary monitor, so neither a screen unplugged since the record was written nor
-# an untouched default can be mistaken for a mode change the player asked for.
 static func _mode_value(
 	snapshot: Dictionary, key: String, screens: int, primary_screen: int
 ) -> Variant:

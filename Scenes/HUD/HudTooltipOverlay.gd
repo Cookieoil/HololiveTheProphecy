@@ -42,14 +42,8 @@ const SCREEN_MARGIN: float = 8.0
 #region Private Variables
 var _slab: PanelContainer
 var _anchor: Control
-# Payload the open slab was built from, so a control that rewrites its own `tooltip_text` under the
-# pointer (Mute to Unmute) is redrawn instead of left saying the old thing.
 var _payload: String = ""
-# The left button, tracked from the events the viewport delivers: `Input`'s own button state is the
-# OS state, which a synthesised event never touches, so a test pressing a slider would read as idle.
 var _button_held: bool = false
-# The pointer, likewise from the delivered events: `Viewport.get_mouse_position()` asks the OS, which
-# knows nothing about a synthesised hover and sits wherever the real cursor is.
 var _pointer: Vector2 = Vector2.ZERO
 #endregion
 
@@ -73,15 +67,10 @@ func _input(event: InputEvent) -> void:
 	if button.button_index != MOUSE_BUTTON_LEFT:
 		return
 	_button_held = button.pressed
-	# A held button is a gesture in progress: a slider being scrubbed, the Settings window being
-	# dragged by its header. The slab would be in the way of the very control it describes, and the
-	# `_process` below would put it back on the next frame.
 	if _button_held:
 		hide_tooltip()
 
 
-# The pointer is the trigger, so one node serves controls it has never seen - including every row
-# the Settings pages and the tester palette build at runtime.
 func _process(_delta: float) -> void:
 	if _button_held:
 		return
@@ -107,8 +96,6 @@ func show_for(anchor: Control) -> void:
 	if payload.is_empty() and not builder.is_valid():
 		hide_tooltip()
 		return
-	# The pointer rests on a widget for many frames; rebuilding the same slab each one would
-	# throw away the node the player is looking at.
 	if is_open() and anchor == _anchor and payload == _payload:
 		return
 	var content: Control = _build_custom(builder)
@@ -204,10 +191,6 @@ func _resolve_hovered() -> Control:
 	return null
 
 
-# Below the widget at the pointer's column, so a wide control (a slider track, a full-width row
-# caption) names itself where the pointer is instead of at its far left edge. A widget low on the
-# screen flips the slab above itself rather than pushing it off the bottom, and both axes are then
-# kept inside the window.
 func _place_near(anchor_rect: Rect2) -> void:
 	_slab.reset_size()
 	var slab_size: Vector2 = _slab.size

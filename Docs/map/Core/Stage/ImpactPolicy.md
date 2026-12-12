@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Stage/ImpactPolicy.gd` — `class_name ImpactPolicy` extends `RefCounted`
 
-`55` lines · [back to the map](../../../CODEBASE_MAP.md)
+`53` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > How hard a landed hit shakes the picture: the share of a target's hit points a blow has to take before the camera answers it at all, and where that answer reach…
 
@@ -14,7 +14,7 @@ Constants:
 - L27 `LETHAL_STRENGTH: float = 0.65` — What a killing blow is worth at least, so finishing a foe down to its last hit point - or on a status tick - still lands on the camera.
 
 Public API:
-- L38-53 `static significance(source: Unit, target: Unit, amount: int, hp_lost: int) -> float` — How hard one landed hit shakes the picture, 0 when it must not be felt at all.
+- L38-51 `static significance(source: Unit, target: Unit, amount: int, hp_lost: int) -> float` — How hard one landed hit shakes the picture, 0 when it must not be felt at all.
 
 Uses: Unit
 Used by: GDTest/ImpactPolicyTest.gd, Scenes/BattleScene/StageBinding.gd

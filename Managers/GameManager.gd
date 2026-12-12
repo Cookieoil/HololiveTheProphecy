@@ -40,10 +40,6 @@ const ENEMY_SKILL_OVERLAP_LEAD: float = 0.6
 
 
 #region Lifecycle Methods
-# Wires the runner's two requests. Both handlers read `state` / `ui` when they run
-# rather than when they are connected, so it does not matter that the board is
-# assigned after this node enters the tree - which is exactly what the test suite
-# does (it builds a manager by hand instead of calling setup_game).
 func _ready() -> void:
 	_debug.intents_reroll_requested.connect(_reroll_and_show_intents)
 	_debug.wave_respawn_requested.connect(_respawn_wave_and_show)
@@ -71,8 +67,6 @@ func setup_game(
 
 	state.wave_definitions = wave_defs
 	state.initialize_allies(ally_data)
-	# Open the telemetry run before the first wave spawns, so wave 0 and turn 1
-	# are captured from the very first session when the player agreed.
 	telemetry.start_run(state)
 	_spawn_wave(0)
 	state.build_deck() # the decklist was already applied by state.apply_config(config)
@@ -185,9 +179,6 @@ func _begin_turn() -> void:
 	_run_hook(HookEvent.on_turn_start(state, state.turn_number))
 
 
-# Both sides release the once-per-turn Ultimate lock and the allies lose their shields. Enemy
-# shields stay until the player phase ends (see _reset_enemy_shields), because they cover the
-# player phase.
 func _reset_turn_state() -> void:
 	for ally: Unit in state.allies:
 		ally.ult_used_this_turn = false
@@ -197,10 +188,6 @@ func _reset_turn_state() -> void:
 		enemy.ult_used_this_turn = false
 
 
-# Move the played cards to the discard pile, then settle a board the player just cleared.
-# Returns NEXT_TURN when a wave with a successor took over, BATTLE_OVER when the final wave
-# fell (the player's own action just won the run, so no enemy turn is left to resolve), or
-# CONTINUE_ROUND to let the enemy turn run.
 func _settle_player_phase() -> StepOutcome:
 	_run_hook(HookEvent.on_player_phase_end(state))
 	state.end_player_turn_cleanup()
@@ -213,18 +200,12 @@ func _settle_player_phase() -> StepOutcome:
 	return StepOutcome.BATTLE_OVER
 
 
-# Enemy shields cover the player phase, so they are cleared here - after the player has
-# finished and immediately before their owners act.
 func _reset_enemy_shields() -> void:
 	for enemy: Unit in state.enemies:
 		if not enemy.is_dead:
 			enemy.reset_shield()
 
 
-# Post-enemy-turn check. An ally wipe, or a final wave that just fell, ends the run and
-# skips the round tick. A wave WITH a successor advances here and still falls through to
-# the tick, so statuses fire exactly once per round - the one check that can advance the
-# wave and keep the round going.
 func _settle_enemy_turn() -> StepOutcome:
 	if state.all_allies_dead():
 		_close_turn_record()
@@ -237,9 +218,6 @@ func _settle_enemy_turn() -> StepOutcome:
 	return StepOutcome.CONTINUE_ROUND
 
 
-# Every buff/debuff ticks exactly once per round and the turn record closes. The tick can
-# finish off the last ally (a status death, not an ally wipe), clear a wave that still has
-# a successor, or win the run outright, so the outcome is re-checked here.
 func _tick_round() -> StepOutcome:
 	_end_of_turn_cleanup()
 	_close_turn_record()
@@ -254,9 +232,6 @@ func _tick_round() -> StepOutcome:
 	return StepOutcome.NEXT_TURN
 
 
-# Closes the recorded turn on every way out of the loop, so a lethal last turn is
-# still captured. The recorder only writes one turn_ended per turn number, so
-# calling it on each exit path is safe.
 func _close_turn_record() -> void:
 	telemetry.record_turn_ended(state)
 
@@ -271,9 +246,6 @@ func _clear_checkpoint() -> void:
 		checkpoints.clear()
 
 
-# A scene reload ("Play Again") or a quit mid-battle never reaches _finish_battle,
-# so close the open run as abandoned rather than losing the whole run - which
-# enemy and wave players quit on is itself a balance signal.
 func _exit_tree() -> void:
 	if game_running and state != null:
 		telemetry.abandon_run(state)
@@ -288,8 +260,6 @@ func _player_action_phase() -> void:
 	_checkpoint()
 		
 	while true:
-		# Snapshot everything the player can see *before* they choose, so the
-		# recorded decision carries the alternatives it was chosen over.
 		telemetry.begin_decision(state, current_intents)
 		_deciding = true
 		var action: Dictionary = await ui.get_player_action(state)
@@ -317,8 +287,6 @@ func _player_action_phase() -> void:
 			"ultimate":
 				var caster: Unit = action["caster"]
 				await _handle_ally_ultimate(caster)
-				# An Ultimate can clear the board too, so it runs the same wave /
-				# victory check a played card does instead of leaving the phase open.
 				if _resolve_enemy_clear_after_action():
 					end_phase = true
 
@@ -329,19 +297,14 @@ func _player_action_phase() -> void:
 				pass
 
 			"debug":
-				# Every tester tool taints the run, so balance views can ignore it.
 				telemetry.mark_debug_tainted()
 				_handle_debug_command(action)
-				# A result preview ends the battle right here, through the same exit
-				# a real ending uses (see _finish_battle).
 				if _debug.result_request != DebugCommandRunner.RESULT_NONE:
 					var preview_victory: bool = _debug.result_request == DebugCommandRunner.RESULT_VICTORY
 					_debug.result_request = DebugCommandRunner.RESULT_NONE
 					await _finish_battle(preview_victory, TelemetryManager.REASON_DEBUG_PREVIEW)
 					end_phase = true
 				elif _resolve_enemy_clear_after_action():
-					# A debug tool can clear a wave (or finish off the last enemy),
-					# so run the exact same wave check the "play" branch does.
 					end_phase = true
 
 			"end_turn":
@@ -354,8 +317,6 @@ func _player_action_phase() -> void:
 			_:
 				ui.show_message("Unknown action.")
 
-		# Close the decision window before leaving the phase, so the player's
-		# action is recorded even when it ended the battle.
 		telemetry.end_decision(action, state)
 		if end_phase:
 			break
@@ -363,10 +324,6 @@ func _player_action_phase() -> void:
 		ui.show_hand_and_resources(state)
 
 
-# Shared post-action check for every action that can kill enemies. Returns true when the
-# player phase must end because the board was cleared: a wave with a successor advances in
-# IMMEDIATE_SKIP (new enemies sit out the turn), and a final-wave clear ends the phase so the
-# loop declares the battle over instead of waiting for End Turn.
 func _resolve_enemy_clear_after_action() -> bool:
 	if not state.all_enemies_dead():
 		return false
@@ -408,7 +365,6 @@ func _handle_play(card: Card, ally: Unit) -> void:
 
 	var ctx: SkillContext = _build_ally_context(ally, card)
 	
-	# Resolve gameplay first, then submit the dramatic presentation cue.
 	await _resolve_skill(skill, ctx)
 	_run_hook(HookEvent.on_card_played(state, card, ally))
 	for intent: EnemyIntent in current_intents:
@@ -431,9 +387,6 @@ func _handle_play(card: Card, ally: Unit) -> void:
 		ctx.is_merged
 	)
 
-	# A skill that just won the battle does not charge the gauge: the fight is
-	# over, so no fresh Moxie (or "ULT READY" glow) may appear behind the result
-	# screen. Clearing a wave that still has a successor charges normally.
 	if _is_final_wave_cleared():
 		return
 
@@ -463,7 +416,6 @@ func _handle_ally_ultimate(ally: Unit) -> void:
 	var ult_str: String = ColorUtils.colorize("★ ULTIMATE: %s ★" % ult.skill_name, ColorUtils.COLOR_CARD)
 	ui.show_message("%s unleashes %s!" % [ally_str, ult_str])
 
-	# Preserve next_skill_bonus unless this Ultimate itself adds to it (e.g. buff_ult)
 	var saved_bonus: int = state.next_skill_bonus
 	state.next_skill_bonus = 0
 	var ctx: SkillContext = _build_ally_context(ally, null)
@@ -495,8 +447,6 @@ func _handle_merge(a: Card, b: Card) -> void:
 		return
 	telemetry.note_merge_result(result)
 	state.merges_left -= 1
-	# Presentation first: the hand plays the merge, then the counters refresh. The
-	# merged card is reused by that refresh, so the merge is not interrupted by it.
 	ui.on_cards_merged(a, b, result, state)
 	var result_str: String = ColorUtils.card_value(result.get_effective_value())
 	ui.show_message("Merged → %s" % result_str)
@@ -546,9 +496,6 @@ static func debug_tools_enabled() -> bool:
 	return OS.is_debug_build()
 
 
-# Applies one tester tool. The turn loop is the authority: a release build refuses every
-# command here, not just in the UI, and the runner gets the board and UI per command, so a
-# debug tool mutates nothing behind the loop's back.
 func _handle_debug_command(action: Dictionary) -> void:
 	if not debug_tools_enabled():
 		_debug.log_line(ui, "Debug tools are disabled in release builds.")
@@ -556,8 +503,6 @@ func _handle_debug_command(action: Dictionary) -> void:
 	_debug.apply(action, state, ui)
 
 
-# The runner asked for the enemy intents to be re-rolled, so a tester sees a new dice
-# size (or a respawned wave's rolls) immediately instead of on the next turn.
 func _reroll_and_show_intents() -> void:
 	_roll_enemy_intents()
 	ui.show_enemy_intents(current_intents)
@@ -625,17 +570,12 @@ func _resolve_enemy_turns() -> void:
 		])
 
 		var ctx: SkillContext = _build_enemy_context(intent.enemy, intent)
-		# Open the enemy action window so the damage it deals is attributed to this
-		# enemy and this skill (the situational matchup table).
 		telemetry.begin_enemy_action(intent.enemy, intent.skill, intent)
 		await _resolve_skill(intent.skill, ctx)
 	
-		# Use effective_value, matching EnemyIntent's odd/even skill selection.
 		var skill_index: int = 1 if intent.effective_value % 2 == 1 else 2
 		var rank: int = 1 if intent.condition_met else 0
 	
-		# Return at the impact beat instead of the end of the animation, so the
-		# next enemy starts its attack while this one is still winding down.
 		await ui.play_unit_skill(
 			intent.enemy,
 			skill_index,
@@ -704,30 +644,17 @@ func _try_advance_wave() -> bool:
 #endregion
 
 #region Battle End
-# Single exit for every way a battle can end. It parks the loop, wipes the leftover turn state
-# (pending enemy intents and every unit's Moxie gauge) so nothing claims a turn is coming, then
-# hands the result to the UI for the Victory / Defeat cutscene.
 func _finish_battle(victory: bool, reason: String = "", abandoned: bool = false) -> void:
 	game_running = false
 	_clear_checkpoint()
 
-	# Close the telemetry run first, while the board still holds the final state
-	# (intents were just cleared, Moxie is about to be wiped). `reason` names how
-	# the battle ended for the balance report.
 	telemetry.end_run(victory, reason, state, abandoned)
 
-	# No enemy is acting anymore, so no intent preview (and no orb preview
-	# segment) may survive the hit that ended the fight.
 	current_intents.clear()
 	ui.show_enemy_intents(current_intents)
 
-	# A finished battle holds no Moxie: every survivor's gauge is emptied, so no
-	# orb is left glowing "ULT READY" or holding frozen crystals behind the
-	# result screen. Each clear emits the unit's own `moxie_changed`.
 	_clear_all_moxie()
 
-	# The player phase may have been cut short by the winning action, so the hand
-	# and counters are refreshed once more before the result is shown.
 	ui.show_hand_and_resources(state)
 
 	EventBus.game_over.emit(victory)
@@ -751,9 +678,6 @@ func _is_final_wave_cleared() -> bool:
 
 
 #region Cleanup
-# Every buff/debuff ticks exactly once per round. "duration" statuses (Regeneration) apply
-# their effect then count down; "stacks" statuses (Gloom) keep their stacks and hit their
-# owner for one HP per stack (true damage, so shields never absorb it).
 func _end_of_turn_cleanup() -> void:
 	var ticked_units: Array[Unit] = []
 	ticked_units.append_array(state.allies)
@@ -775,8 +699,6 @@ func _end_of_turn_cleanup() -> void:
 	_run_hook(HookEvent.on_round_end(state, state.turn_number))
 
 
-# Formats one status tick result for the battle log. The tick's numbers are read
-# back out of the event Dictionary, so they arrive as Variants.
 func _log_status_event(unit: Unit, event: Dictionary) -> void:
 	var status_id: String = str(event.get("status_id", ""))
 	var kind: String = str(event.get("kind", ""))
@@ -799,9 +721,6 @@ func _log_status_event(unit: Unit, event: Dictionary) -> void:
 			ui.show_message("%s: %s loses %s HP (HP: %s, %d stack(s))" % [
 				label, unit_name, lost_str, hurt_hp_str, count
 			])
-			# Tell telemetry which status is dealing the hit, so a death by a
-			# damage-over-time tick is attributed to that status rather than
-			# being recorded as a mysterious unknown.
 			telemetry.begin_status_tick(status_id)
 			EventBus.damage_dealt.emit(unit, unit, count, amount)
 			if unit.is_dead:

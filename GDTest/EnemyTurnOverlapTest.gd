@@ -105,7 +105,6 @@ func test_consecutive_enemy_skills_overlap_at_the_impact_beat() -> void:
 
 
 func test_overlap_lead_keeps_an_actual_overlap_window() -> void:
-	# 1.0 would restore the old strictly sequential pacing (no overlap at all).
 	assert_bool(GameManager.ENEMY_SKILL_OVERLAP_LEAD > 0.0).is_true()
 	assert_bool(GameManager.ENEMY_SKILL_OVERLAP_LEAD < 1.0).is_true()
 
@@ -143,14 +142,11 @@ func test_player_skill_still_waits_for_the_full_animation() -> void:
 
 
 func test_lead_wait_is_a_slice_of_the_animation_duration() -> void:
-	# A longer animation gets a proportionally longer lead, so the overlap never
-	# depends on a fixed wall-clock delay.
 	var waited: float = SpinePortrait.lead_wait_seconds(2.0, GameManager.ENEMY_SKILL_OVERLAP_LEAD)
 	assert_bool(is_equal_approx(waited, 1.2)).is_true()
 
 
 func test_full_lead_means_wait_for_the_whole_animation() -> void:
-	# -1 tells the caller to await action_finished instead of a lead beat.
 	assert_float(SpinePortrait.lead_wait_seconds(2.0, 1.0)).is_equal(-1.0)
 	assert_float(SpinePortrait.lead_wait_seconds(2.0, 1.5)).is_equal(-1.0)
 
@@ -160,8 +156,6 @@ func test_lead_wait_never_goes_negative() -> void:
 	assert_float(SpinePortrait.lead_wait_seconds(-0.5, 0.5)).is_equal(0.0)
 
 
-# A bare portrait (never added to the tree) lets the release logic be driven by
-# hand, without a Spine skeleton or real-time waiting.
 func _make_bare_portrait(anim: StringName, lead: float) -> SpinePortrait:
 	var portrait: SpinePortrait = SpinePortrait.new()
 	portrait._action_running = true
@@ -213,8 +207,6 @@ func test_lead_beat_is_flushed_while_the_portrait_is_dying() -> void:
 	portrait.action_lead_reached.connect(
 		func(anim: StringName) -> void: reached.append(anim)
 	)
-	# set_dead() needs a SceneTree for its death delay, so set the flag directly:
-	# the point here is that a dying portrait never strands its chained caller.
 	portrait._dead = true
 
 	portrait._process(0.3)

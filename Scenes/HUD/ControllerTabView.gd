@@ -92,8 +92,6 @@ func _init() -> void:
 
 
 func _notification(what: int) -> void:
-	# Leaving the tab (or the window closing) must drop a half-finished capture,
-	# otherwise the next pad press anywhere would be swallowed by it.
 	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
 		cancel_capture()
 #endregion
@@ -164,8 +162,6 @@ func _build_layout() -> void:
 	add_child(capture_label)
 
 
-# The Steam block is the page's headline when it is active and one quiet line when
-# it is not, so a player never has to work out which of the two layouts they got.
 func _build_steam_row() -> void:
 	HudOptionsChrome.add_section(self, STEAM_TITLE)
 	var row := HBoxContainer.new()
@@ -309,15 +305,10 @@ func _render_chip(action_id: String, locked: bool) -> void:
 		]
 
 
-# Two different locks read as two different reasons: Steam owns the layout, or the
-# player switched the pad off. A single message would send a mouse-only player to
-# Steam's configurator to fix a switch that is on this page.
 func _lock_reason() -> String:
 	return LOCKED_PROMPT if steam_active() else DISABLED_PROMPT
 
 
-# Amber while the chip is waiting for a press, slate while the page is locked, and
-# plain white when it is just showing a binding.
 func _chip_tint(capturing: bool, locked: bool) -> Color:
 	if capturing:
 		return CAPTURE_COLOR

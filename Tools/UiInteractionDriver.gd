@@ -229,8 +229,6 @@ func reach_options(bar_button: Control, menu_row: Control, menu_open: bool) -> D
 	var report: Dictionary = click_control(bar_button)
 	if not report_ok(report):
 		return report
-	# A container sorts on the next frame, so a second press in this one lands on the stack as
-	# it was laid out while the menu was still hidden.
 	await RenderingServer.frame_post_draw
 	return click_control(menu_row)
 
@@ -455,10 +453,6 @@ func _joy_axis(axis: JoyAxis, value: float, device: int) -> InputEventJoypadMoti
 func _push(event: InputEvent) -> void:
 	if viewport == null:
 		return
-	# `in_local_coords = true`: the position is already in this viewport's canvas space (what
-	# `Control.get_global_rect()` reports); without it the event is read as window coords and
-	# scaled by the content scale (64/1280 headless), landing every click elsewhere. The OS
-	# cursor is not warped - a warp injects a motion a `relative` handler would double-count.
 	viewport.push_input(event, true)
 	_trace.append({
 		"event": event.as_text(),
@@ -474,8 +468,6 @@ func _report(ok: bool, reason: String, hit: Control) -> Dictionary:
 func _describe(control: Control) -> String:
 	if control == null:
 		return "nothing"
-	# The path already names the CanvasLayer the blocker lives on, which is what a reviewer
-	# needs to see; the layer's number would mean walking up a tree the driver does not own.
 	return "%s (%s, mouse_filter=%d)" % [
 		_path_of(control), control.get_class(), int(control.mouse_filter)
 	]
@@ -502,7 +494,6 @@ func _interactive_controls(root: Node) -> Array[Control]:
 	return found
 
 
-# A control that exists but cannot be operated: a switch, a button or a slider the page locked.
 func _is_disabled(control: Control) -> bool:
 	var button: BaseButton = control as BaseButton
 	if button != null:

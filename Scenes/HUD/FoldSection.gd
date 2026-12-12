@@ -56,8 +56,6 @@ func _init() -> void:
 	header.add_theme_font_size_override("font_size", TITLE_FONT_SIZE)
 	header.add_theme_color_override("font_color", TITLE_COLOR)
 	header.add_theme_color_override("font_hover_color", Color.WHITE)
-	# Every state has to be overridden: the built-in button theme draws a rounded, lighter box, and
-	# the band is the same square accent-underlined strip the window's own headings wear.
 	for state_name: String in ["normal", "hover", "pressed", "focus", "disabled"]:
 		header.add_theme_stylebox_override(state_name, _band_box(state_name))
 	header.pressed.connect(_on_header_pressed)

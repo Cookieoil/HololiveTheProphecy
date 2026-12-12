@@ -121,8 +121,6 @@ func _build() -> void:
 	row.add_theme_constant_override("separation", COLUMN_GAP)
 	add_child(row)
 
-	# The item's own art, at the top of the left edge and bare: it is what the thing looks like, and
-	# the panel it sits in is the only frame it gets.
 	_art = TextureRect.new()
 	_art.name = "InspectorArt"
 	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -130,7 +128,6 @@ func _build() -> void:
 	_art.custom_minimum_size = ART_SIZE
 	_art.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_art.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	# The art is a picture, not a target: a control that took the pointer would starve the words.
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(_art)
 
@@ -140,8 +137,6 @@ func _build() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 4)
 	row.add_child(body)
-	# The name and the parts it is built from share one line, the shape a card's own item row wears:
-	# the parts are bare icons, and a hover names each one.
 	var title: HBoxContainer = HBoxContainer.new()
 	title.name = "InspectorTitle"
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -170,8 +165,6 @@ func _build() -> void:
 		InventoryItemVisuals.MUTED_COLOR, "InspectorEmpty"
 	)
 	body.add_child(_empty)
-	# The footprint is the item's picture as a player packs it, at the top of the right edge: it is the
-	# one thing a packing decision reads off the panel, and it needs no frame around it.
 	_shape = VBoxContainer.new()
 	_shape.name = "InspectorShape"
 	_shape.custom_minimum_size = Vector2(SHAPE_WIDTH, 0.0)
@@ -256,8 +249,6 @@ func socket_at(point: Vector2) -> int:
 
 
 #region Private Methods
-# The stones in the described instance, in slot order. Empty while the panel describes a definition
-# alone - a bench recipe has no instance yet, so it has nothing socketed.
 func _stones_of(definitions: Dictionary) -> Array[ItemDefinition]:
 	if state == null or _instance_id <= 0:
 		return []
@@ -267,7 +258,6 @@ func _stones_of(definitions: Dictionary) -> Array[ItemDefinition]:
 	return state.inventory.socketed_definitions(instance, definitions)
 
 
-# What the socket row has banked, so a proc's gains read as the numbers they grew.
 func _bank_of() -> Dictionary:
 	if state == null or _instance_id <= 0:
 		return {}
@@ -277,8 +267,6 @@ func _bank_of() -> Dictionary:
 	return instance.socket_gain
 
 
-# The numbers the item resolves with, captioned when they land on the other side: a bare `- 2 damage`
-# would read as a debuff the squad carries.
 func _stat_row_of(definition: ItemDefinition, numbers: Dictionary) -> Control:
 	var row: Control = InventoryItemVisuals.stat_row(numbers)
 	if definition.scope != ItemDefinition.SCOPE_ENEMIES:
@@ -293,8 +281,6 @@ func _stat_row_of(definition: ItemDefinition, numbers: Dictionary) -> Control:
 	return row
 
 
-# What the item does *now*: its authored line while every socket is empty, the composed mechanic once
-# a stone is in it, and the stone's own roles - it has to say what it will do in a slot it is not in.
 func _effect_text(definition: ItemDefinition, stones: Array[ItemDefinition]) -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	var composed: String = StoneText.describe(definition, stones)
@@ -307,8 +293,6 @@ func _effect_text(definition: ItemDefinition, stones: Array[ItemDefinition]) -> 
 	return "\n".join(lines)
 
 
-# One button per stone slot, in slot order. A held stone goes into the slot on a press and the stone
-# already there hands itself back to the stash, so swapping is the same gesture as filling.
 func _refresh_sockets(definition: ItemDefinition, stones: Array[ItemDefinition]) -> void:
 	_clear(_sockets)
 	for slot: int in definition.stone_slots:
@@ -323,8 +307,6 @@ func _socket_button(definition: ItemDefinition, slot: int, stone: ItemDefinition
 	button.focus_mode = Control.FOCUS_NONE
 	button.expand_icon = true
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	# A square with no rounded corner, in the same shape as a grid cell: a socket is a cell the stone
-	# goes into, and the primary one is drawn lit because the stone there twists the item itself.
 	var rest: StyleBoxFlat = _socket_box(primary, false)
 	var glow: StyleBoxFlat = _socket_box(primary, true)
 	for state_name: String in ["normal", "disabled"]:
@@ -359,8 +341,6 @@ func _socket_box(primary: bool, lit: bool) -> StyleBoxFlat:
 	return box
 
 
-# Repaints a row that is one child: the new content is moved in child by child so the row keeps its
-# place in the panel, and the wrapper the factory returned is dropped.
 func _swap(row: Control, content: Control) -> void:
 	if row == null or content == null:
 		return

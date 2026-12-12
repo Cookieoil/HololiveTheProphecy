@@ -102,8 +102,6 @@ func _sweep(seed_value: int, count: int) -> void:
 	_check_win_rate(seed_value, victories, finished)
 
 
-# A soft-lock guard: a data edit that lets a battle never reach a conclusion blows the
-# turn count up long before the watchdog fires, so a sweep can fail on the count itself.
 func _check_turn_cap(seed_value: int, turns: int, cap: int) -> void:
 	if cap > 0 and turns > cap:
 		_fail("seed %d ran %d turn(s), over the soft-lock cap of %d" % [seed_value, turns, cap])
@@ -128,8 +126,6 @@ func _check_win_rate(seed_value: int, victories: int, finished: int) -> void:
 		])
 
 
-# The one-line summary a balance sweep is read for: outcomes plus the turn and decision
-# averages, so a drifted data edit shows up in the PR log without opening a trace.
 func _print_sweep_summary(seed_value: int, count: int, victories: int, finished: int, total_turns: int, shortest_turns: int, longest_turns: int, total_decisions: int) -> void:
 	print("[simulate] %d seed(s) from %d: %d victory(ies), %d defeat(s)" % [
 		count, seed_value, victories, finished - victories,
@@ -154,8 +150,6 @@ func _run(seed_value: int) -> BattleSimulator:
 	return sim
 
 
-# Records anything wrong with a finished run: a broken invariant, a card that leaked, or
-# a battle that never ended.
 func _report(seed_value: int, sim: BattleSimulator) -> void:
 	if not sim.recorder.violation.is_empty():
 		_fail("seed %d: %s" % [seed_value, sim.recorder.violation])
@@ -165,7 +159,6 @@ func _report(seed_value: int, sim: BattleSimulator) -> void:
 		_fail("seed %d never finished" % seed_value)
 
 
-# The per-turn trace, so a reported board can be compared against the replay's.
 func _print_trace(sim: BattleSimulator) -> void:
 	var trace: PackedStringArray = sim.recorder.trace
 	var shown: int = mini(trace.size(), TRACE_LIMIT)
@@ -188,7 +181,6 @@ func _flags() -> Dictionary:
 	return forced
 
 
-# The integer value after `name` on the command line, or `fallback`.
 func _arg_int(flag_name: String, fallback: int) -> int:
 	var raw: String = _arg_value(flag_name, "")
 	if raw.is_empty():
@@ -199,7 +191,6 @@ func _arg_int(flag_name: String, fallback: int) -> int:
 	return raw.to_int()
 
 
-# The floating-point value after `name` on the command line, or `fallback`.
 func _arg_float(flag_name: String, fallback: float) -> float:
 	var raw: String = _arg_value(flag_name, "")
 	if raw.is_empty():
@@ -210,7 +201,6 @@ func _arg_float(flag_name: String, fallback: float) -> float:
 	return raw.to_float()
 
 
-# The value after `flag_name` on the command line, or `fallback`.
 func _arg_value(flag_name: String, fallback: String) -> String:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	for index: int in range(args.size()):

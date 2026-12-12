@@ -64,8 +64,6 @@ var _rng_streams: Dictionary = {}
 ## apply_config() from res://Data/json/features.json. Empty means no experiment is
 ## active, and an unknown flag is never active. See Core/FeatureFlags.gd.
 var flags: Dictionary = {}
-# The registry this run resolved from, and the overrides forced on it, kept so a
-# tester tool can re-resolve mid-run instead of only at setup.
 var _flag_definitions: Dictionary = {}
 var _flag_overrides: Dictionary = {}
 
@@ -190,7 +188,6 @@ func draw_n_cards(count: int) -> Array[Card]:
 			deck = discard.duplicate()
 			discard.clear()
 			shuffle_cards(deck)
-		# pop_back is faster than pop_front
 		var c: Card = deck.pop_back()
 		hand.append(c)
 		drawn.append(c)
@@ -453,8 +450,6 @@ func dispatch_hook(event: HookEvent) -> Array[Dictionary]:
 #endregion
 
 #region Helpers
-# Coerces a Variant into an int. JSON always parses numbers as floats, so this
-# is the safe way to feed JSON values into typed integer fields.
 static func _to_int(value: Variant, fallback: int = 0) -> int:
 	if value is int:
 		var int_value: int = value
@@ -571,8 +566,6 @@ func apply_config(config: Dictionary) -> void:
 		var mode_key: String = str(config["wave_transition_mode"]).strip_edges().to_lower()
 		wave_transition_mode = WAVE_MODE_MAP.get(mode_key, WaveTransition.FULL_TURN)
 
-	# Keep the registry and the overrides so the tester tools can re-resolve mid-run
-	# through the same code path a setup-time resolve uses.
 	_flag_definitions = _dict_from(config, "flag_definitions")
 	_flag_overrides = _dict_from(config, "flag_overrides")
 	refresh_flags()
@@ -664,8 +657,6 @@ static func seed_from_config(config: Dictionary) -> int:
 	return generator.randi()
 
 
-# Reads an int config entry. JSON always parses numbers as float, so the value is
-# coerced instead of assigned straight into a typed int field.
 func _config_int(config: Dictionary, key: String, fallback: int) -> int:
 	return _coerce_int(config.get(key, fallback), fallback)
 

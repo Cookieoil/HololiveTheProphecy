@@ -114,8 +114,6 @@ static func resolve_preset(
 #endregion
 
 #region Private Methods
-# The gentlest tier: the picture leans toward the action and comes back with the frame open,
-# which is what a merged card earns without the HUD blinking out of the way.
 static func _follow_beats(preset: StringName) -> Array[CameraCue]:
 	var beats: Array[CameraCue]
 	match preset:
@@ -149,8 +147,6 @@ static func _follow_beats(preset: StringName) -> Array[CameraCue]:
 	return beats
 
 
-# The signature cut a double merge earns: the frame closes past the chrome and the picture comes
-# in close enough to read a pose on.
 static func _cut_beats(preset: StringName) -> Array[CameraCue]:
 	var beats: Array[CameraCue]
 	match preset:
@@ -184,8 +180,6 @@ static func _cut_beats(preset: StringName) -> Array[CameraCue]:
 	return beats
 
 
-# The top tier: a long dolly onto the caster, the widest frame the game draws, and a return
-# unhurried enough to be watched rather than merely survived.
 static func _ult_beats(preset: StringName) -> Array[CameraCue]:
 	var beats: Array[CameraCue]
 	match preset:
@@ -225,8 +219,6 @@ static func _beat(
 	return CameraCue.make(zone, zoom, vignette, travel, hold, ease_mode, letterbox)
 
 
-# The last beat of every shot: the picture back where it was authored, the frame open. It gets
-# the longest runway in the table, because the return is the move a player catches most.
 static func _home(share: float) -> CameraCue:
 	return CameraCue.make(CameraCue.Zone.BOARD, 1.0, 0.0, share, 0.0, CameraCue.Ease.GLIDE)
 
@@ -238,8 +230,6 @@ static func _effects(skill: SkillData, is_merged: bool) -> Array[SkillEffect]:
 	return skill.get_active_effects(is_merged)
 
 
-# A skill that takes something off the board earns a cut across it. Shields, heals, card
-# edits and self-buffs do not, which is why the healer's own shield never whips the camera.
 static func _is_offensive(skill: SkillData, is_merged: bool) -> bool:
 	for effect: SkillEffect in _effects(skill, is_merged):
 		var block: EffectBlock = effect as EffectBlock
@@ -252,7 +242,6 @@ static func _is_offensive(skill: SkillData, is_merged: bool) -> bool:
 	return false
 
 
-# A row-wide skill earns the wide frame; a single target keeps the close one.
 static func _is_wide(skill: SkillData, is_merged: bool) -> bool:
 	for effect: SkillEffect in _effects(skill, is_merged):
 		var block: EffectBlock = effect as EffectBlock
@@ -265,8 +254,6 @@ static func _is_wide(skill: SkillData, is_merged: bool) -> bool:
 	return false
 
 
-# Whether the skill reaches anyone but its caster, which is what separates a party support
-# move from a self-buff that only needs its own caster in frame.
 static func _reaches_allies(skill: SkillData, is_merged: bool) -> bool:
 	for effect: SkillEffect in _effects(skill, is_merged):
 		var block: EffectBlock = effect as EffectBlock

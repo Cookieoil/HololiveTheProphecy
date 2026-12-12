@@ -165,7 +165,6 @@ static func _inside_string(line: String, index: int) -> bool:
 	return not quote.is_empty()
 
 
-# Skills / Ultimates / cards that are offered often and picked almost never.
 static func _pick_rate_tasks(report: Dictionary) -> Array[Dictionary]:
 	var tasks: Array[Dictionary] = []
 	var picks: Dictionary = _dict(report.get("pick_rates", {}))
@@ -197,7 +196,6 @@ static func _pick_rate_tasks(report: Dictionary) -> Array[Dictionary]:
 	return tasks
 
 
-# An ally that is in the line-up for run after run and never gets a turn.
 static func _coverage_tasks(report: Dictionary) -> Array[Dictionary]:
 	var tasks: Array[Dictionary] = []
 	var coverage: Dictionary = _dict(report.get("roster_coverage", {}))
@@ -258,8 +256,6 @@ static func _lift_tasks(report: Dictionary) -> Array[Dictionary]:
 	return tasks
 
 
-# Players who start a run and never finish it: a pacing or onboarding signal that no
-# win rate shows, because an abandoned run is not a loss.
 static func _abandon_task(report: Dictionary) -> Array[Dictionary]:
 	var runs: Dictionary = _dict(report.get("runs", {}))
 	var finished: int = 0
@@ -320,8 +316,6 @@ static func _flag_decision_tasks(report: Dictionary) -> Array[Dictionary]:
 	return tasks
 
 
-# Leftover review markers in first-party code. The lint gate reports them on every run,
-# so this is the loop that empties that list instead of growing it.
 static func _marker_tasks(markers: Array[Dictionary]) -> Array[Dictionary]:
 	var tasks: Array[Dictionary] = []
 	for marker: Dictionary in markers:
@@ -340,8 +334,6 @@ static func _marker_tasks(markers: Array[Dictionary]) -> Array[Dictionary]:
 	return tasks
 
 
-# The anti-slop lint's stale-ratchet warnings: each one is a ceiling that was lowered
-# by a refactor and never tightened.
 static func _ratchet_tasks(warnings: PackedStringArray) -> Array[Dictionary]:
 	var tasks: Array[Dictionary] = []
 	for line: String in warnings:
@@ -365,8 +357,6 @@ static func _sort_tasks(tasks: Array[Dictionary]) -> void:
 	tasks.sort_custom(_task_before)
 
 
-# Severity first, then kind and subject: the order is stable, so the same evidence
-# always produces the same list.
 static func _task_before(a: Dictionary, b: Dictionary) -> bool:
 	var rank_a: int = SEVERITY_ORDER.find(CodeIndexParser.dict_string(a, "severity"))
 	var rank_b: int = SEVERITY_ORDER.find(CodeIndexParser.dict_string(b, "severity"))
@@ -407,8 +397,6 @@ static func _count_kind(tasks: Array[Dictionary], kind: String) -> int:
 	return total
 
 
-# How to see the number again: the report command, plus seeds that produced it so a
-# flagged battle can be replayed instead of guessed at.
 static func _report_repro(report: Dictionary) -> String:
 	var seeds: PackedStringArray = PackedStringArray()
 	var runs: Dictionary = _dict(report.get("runs", {}))

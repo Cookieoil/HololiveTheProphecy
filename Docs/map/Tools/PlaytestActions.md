@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestActions.gd` — `class_name PlaytestActions` extends `RefCounted`
 
-`406` lines · [back to the map](../../CODEBASE_MAP.md)
+`395` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pure parser for a playtest action script: a list of things a player would do, which Tools/PlaytestRunner.gd then performs with real input events. Two forms are…
 
@@ -32,23 +32,23 @@ Public API:
 - L154-164 `static validate(step: Dictionary) -> String` — Validates one step. Returns an empty string when the step is usable, otherwise the reason, which the caller attaches to the line or step number.
 
 Private:
-- L168-189 `_missing_field`
-- L194-207 `_record_error`
-- L210-220 `_is_safe_name`
-- L223-230 `_is_name_char`
-- L234-235 `_fail`
-- L238-261 `_parse_json`
-- L264-278 `_parse_lines`
-- L281-306 `_parse_line`
-- L311-315 `_parse_pair`
-- L318-323 `_has_delta`
-- L328-331 `_has_ratio`
-- L334-341 `_number`
-- L344-348 `_parse_drag`
-- L354-372 `_parse_record`
-- L375-376 `_word`
-- L379-383 `_text`
-- L388-404 `_text_list`
+- L167-188 `_missing_field`
+- L191-204 `_record_error`
+- L207-217 `_is_safe_name`
+- L220-227 `_is_name_char`
+- L231-232 `_fail`
+- L235-258 `_parse_json`
+- L261-275 `_parse_lines`
+- L278-303 `_parse_line`
+- L306-310 `_parse_pair`
+- L313-318 `_has_delta`
+- L323-326 `_has_ratio`
+- L329-336 `_number`
+- L339-343 `_parse_drag`
+- L346-364 `_parse_record`
+- L367-368 `_word`
+- L371-375 `_text`
+- L378-393 `_text_list`
 
 Uses: —
 Used by: GDTest/PlaytestActionsTest.gd, Tools/PlaytestRecorder.gd, Tools/PlaytestRunner.gd

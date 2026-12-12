@@ -159,8 +159,6 @@ func take_damage(amount: int, ignore_shield: bool = false) -> int:
 	if hp_lost > 0 or shield_lost > 0:
 		damaged.emit(hp_lost, shield_lost)
 
-	# A dead unit never keeps buffs/debuffs or a Moxie gauge around, so its orb
-	# drains to empty instead of freezing on the crystals it died holding.
 	if is_dead:
 		clear_statuses()
 		clear_moxie()
@@ -189,7 +187,6 @@ func reset_shield() -> void:
 ## @param amount	 the damage amount unit received
 ## @return removed	 return the amount of deduced shield from that damage
 func reduce_shield(amount: int) -> int:
-	# Maxi pick the largest num, Mini pick the smallest num
 	var removed := mini(shield, maxi(0, amount))
 	shield -= removed
 	return removed
@@ -297,7 +294,6 @@ func tick_round_end_statuses() -> Array[Dictionary]:
 				"status_id": status_id, "kind": "damage",
 				"amount": lost, "count": count,
 			})
-			# A dead unit keeps no badges.
 			if is_dead:
 				clear_statuses()
 				return events
@@ -327,7 +323,6 @@ func _to_string() -> String:
 	return "%s (%s%s%s)" % [data.display_name, status, mod_str, status_str]
 
 
-# "Regeneration " -> "regeneration" so ids stay forgiving for hand/AI edits.
 func _normalize_status_id(status_id: String) -> String:
 	return status_id.strip_edges().to_lower()
 

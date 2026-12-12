@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/HudTooltip.gd` — `class_name HudTooltip` extends `Control`
 
-`90` lines · [back to the map](../../../CODEBASE_MAP.md)
+`87` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Marks a top-bar widget (or the Debug button) as one that describes itself on hover. Every icon in the top bar is the same placeholder logo, so the icon alone ca…
 
@@ -21,7 +21,7 @@ Public API:
 
 Private:
 - L42-43 `_get_tooltip`
-- L82-88 `_build_label`
+- L79-85 `_build_label`
 
 Uses: AccessibilityProfile
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/HudTooltipTest.gd, Scenes/HUD/HudTooltipOverlay.gd, Scenes/HUD/InventoryBenchView.gd

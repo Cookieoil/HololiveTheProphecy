@@ -111,8 +111,6 @@ class Recorder extends GameUI:
 			]
 
 
-	# The policy: an Ultimate if one is ready, then a merge, then a play, then end the
-	# turn. Always legal, so a battle always terminates.
 	func _choose(state: GameState) -> Dictionary:
 		for index: int in state.allies.size():
 			if state.allies[index].can_cast_ultimate:

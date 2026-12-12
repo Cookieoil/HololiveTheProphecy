@@ -204,9 +204,6 @@ func bind_key(action_id: String, keycode: Key) -> String:
 	if keycode != KEY_NONE:
 		for other: String in ACTIONS:
 			if other != action_id and get_key(other) == keycode:
-				# An explicit KEY_NONE, not an erase: a missing entry means
-				# "use the shipped default", so erasing would hand the displaced
-				# action its old key straight back.
 				_bindings[other] = int(KEY_NONE)
 				displaced = other
 	_bindings[action_id] = int(keycode)
@@ -392,9 +389,6 @@ static func action_hint(action_id: String) -> String:
 static func action_tooltip(action_id: String, keycode: Key, quick_cast: bool) -> String:
 	var state: String = UNBOUND_TITLE if keycode == KEY_NONE else format_keycode(keycode)
 	var cast: String = ""
-	# Only a slot that picks a target has a cast mode to report: a turn action's toggle is a
-	# stored preference, and saying "Quick Cast: on" under End Turn would promise a step the
-	# key does not take.
 	if has_quick_cast(action_id) and slot_of(action_id) >= 0:
 		cast = "\nQuick Cast: %s" % ("on" if quick_cast else "off")
 	return "%s [%s]\n%s%s" % [action_title(action_id), state, action_hint(action_id), cast]

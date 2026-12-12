@@ -14,7 +14,6 @@ func _open() -> TooltipInspectionState:
 	return state
 
 
-# One frame of `delta` seconds.
 func _tick(state: TooltipInspectionState, delta: float = 0.05) -> bool:
 	return state.step(delta)
 #endregion
@@ -67,7 +66,6 @@ func test_resting_inside_the_callout_keeps_it_open_indefinitely() -> void:
 	assert_int(state.phase).is_equal(TooltipInspectionState.Phase.INSPECTING)
 
 
-# The walk from the word to the card is a corridor too, and it belongs to neither of them.
 func test_crossing_the_gap_to_a_card_is_covered_by_the_window() -> void:
 	var state: TooltipInspectionState = _open()
 	state.inspect_keyword("gloom", 0)
@@ -91,7 +89,6 @@ func test_a_hovered_term_names_the_card_and_its_depth() -> void:
 	assert_int(state.keyword_depth).is_equal(1)
 
 
-# The card leaves the moment nothing holds it, and the callout it sits beside stays.
 func test_a_card_leaves_while_the_callout_stays() -> void:
 	var state: TooltipInspectionState = _open()
 	state.inspect_keyword("gloom", 0)
@@ -104,7 +101,6 @@ func test_a_card_leaves_while_the_callout_stays() -> void:
 	assert_bool(state.is_open()).is_true()
 
 
-# The card under the hand keeps its own term alive, which is what lets a definition be read.
 func test_a_card_under_the_hand_keeps_its_term() -> void:
 	var state: TooltipInspectionState = _open()
 	state.inspect_keyword("shield", 1)
@@ -164,7 +160,6 @@ func test_a_hovered_terms_card_leaves_when_the_pointer_leaves_the_words() -> voi
 	assert_bool(_tick(state, 0.05)).is_true()
 	assert_str(state.keyword_id).is_equal("gloom")
 
-	# Off the words but still over the panel: not reading a term any more.
 	state.set_body_hovered(false)
 	state.release_keyword()
 	for i: int in range(20):
@@ -191,7 +186,6 @@ func test_the_card_survives_the_walk_from_the_word_into_the_card() -> void:
 		_tick(state, 0.1)
 	assert_str(state.keyword_id).is_equal("shield")
 
-	# And once the card is left too, it goes.
 	state.set_sub_tooltip_hovered(false)
 	for i: int in range(20):
 		_tick(state, 0.1)
@@ -254,7 +248,6 @@ func test_a_dragged_card_callout_never_takes_the_pointer() -> void:
 	state.open_preview(true)
 	assert_bool(state.is_open()).is_true()
 	assert_bool(state.wants_interaction()).is_false()
-	# Even if the panels report a hover - a card dragged over them - it stays read-only.
 	state.set_callout_hovered(true)
 	assert_bool(state.wants_interaction()).is_false()
 

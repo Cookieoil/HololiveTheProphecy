@@ -38,9 +38,6 @@ static func visible_popup(root: Node) -> Window:
 #endregion
 
 #region Private Methods
-# `owned = false` on purpose: bigger windows and runtime-built children are not owned by the
-# scene file, and a tooltip that exists but is skipped reads exactly like a board that never
-# drew one.
 static func _hud_nodes(root: Node) -> Array[Node]:
 	var found: Array[Node] = []
 	var stack: Array[Node] = [root]

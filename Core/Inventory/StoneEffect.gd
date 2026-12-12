@@ -308,8 +308,6 @@ static func _apply(
 			_echo(compiled, block)
 
 
-# A growth payload keeps the direction of the number it grows, so an item that reduces something
-# keeps reducing it instead of growing toward the other side.
 static func _growth(host: ItemDefinition, block: Dictionary, action: String) -> Dictionary:
 	var named: String = str(block.get(KEY_STAT, STAT_PRIMARY)).strip_edges()
 	var key: String = subject_of(host, named) if action == ACTION_PERMANENT_STAT else STAT_MAX_HP
@@ -324,10 +322,6 @@ static func _growth(host: ItemDefinition, block: Dictionary, action: String) -> 
 #endregion
 
 #region Operators
-# The two roles write the same verb at different depths: the primary states a multiplier and
-# grows the item *and* what its mechanic pays, a support states a percentage and grows only
-# the always-on numbers. Two multipliers alone would not separate them - `ceil` rounds 1.5x
-# and 1.25x of one or two to the same integer.
 static func _empower(compiled: CompiledItemEffect, block: Dictionary, primary: bool) -> void:
 	var factor: float = ModifierKeys.number(block.get(KEY_SCALE, 1.5), 1.5) if primary \
 		else 1.0 + float(ModifierKeys.count(block.get(KEY_PERCENT, 0))) / 100.0
@@ -340,9 +334,6 @@ static func _empower(compiled: CompiledItemEffect, block: Dictionary, primary: b
 		_scale_effect(effect, factor)
 
 
-# The primary slot swaps what the mechanic pays and keeps the beat it pays on: the item's own entry
-# keeps its trigger, chance and echo, and only its payloads are replaced - so a regen stone in a
-# warblade still reads "after you play a card", which is the mechanic the player bought.
 static func _twist(
 	compiled: CompiledItemEffect, host: ItemDefinition, stone: ItemDefinition, slot: int,
 	block: Dictionary
@@ -375,8 +366,6 @@ static func _ride(
 	_attach(CompiledItemEffect.payloads_of(compiled.effects[0]), payload)
 
 
-# Two riders that pay the same thing to the same side are one rider with their amounts added, so
-# two Gloom stones read as "apply 3 Gloom" instead of naming the same payload twice on one line.
 static func _attach(payloads: Array, payload: Dictionary) -> void:
 	for raw: Variant in payloads:
 		if not (raw is Dictionary):

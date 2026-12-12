@@ -21,8 +21,6 @@ const MIN_HOME_SHARE: float = 0.20
 #endregion
 
 #region Helpers
-# Whether a preset closes the cinema frame at all, which is exactly what separates the two
-# cinematic tiers from the board-level ones.
 func _closes_the_frame(preset_text: String) -> bool:
 	for cue: CameraCue in CameraChoreography.cues(StringName(preset_text)):
 		if cue.letterbox > 0.0:
@@ -30,7 +28,6 @@ func _closes_the_frame(preset_text: String) -> bool:
 	return false
 
 
-# The deepest magnification a preset reaches, which is how far into the fight it leans.
 func _deepest_zoom(preset_text: String) -> float:
 	var deepest: float = 0.0
 	for cue: CameraCue in CameraChoreography.cues(StringName(preset_text)):
@@ -243,7 +240,6 @@ func test_the_rank_picks_the_tier_and_a_plain_card_never_moves() -> void:
 	assert_str(str(CameraChoreography.resolve_preset(strike, false, false, 0))).is_equal("none")
 	assert_str(str(CameraChoreography.resolve_preset(support, false, false, 0))).is_equal("none")
 	assert_int(CameraChoreography.cues(CameraChoreography.NONE).size()).is_equal(0)
-	# A merge is worth a lean and keeps the frame open; a double merge closes it.
 	assert_str(str(CameraChoreography.resolve_preset(
 		strike, false, false, CameraChoreography.FOLLOW_RANK))).is_equal("follow_strike_single")
 	assert_str(str(CameraChoreography.resolve_preset(
@@ -252,7 +248,6 @@ func test_the_rank_picks_the_tier_and_a_plain_card_never_moves() -> void:
 		support, false, false, CameraChoreography.FOLLOW_RANK))).is_equal("follow_support_ally")
 	assert_str(str(CameraChoreography.resolve_preset(
 		support, false, false, CameraChoreography.SIGNATURE_RANK))).is_equal("support_ally")
-	# An Ultimate outranks every tier, whatever rank it was asked at.
 	for rank: int in [0, CameraChoreography.FOLLOW_RANK, CameraChoreography.SIGNATURE_RANK]:
 		assert_str(str(CameraChoreography.resolve_preset(strike, true, false, rank))).is_equal(
 			"ult_strike")

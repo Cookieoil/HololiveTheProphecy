@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/DiffReviewFormatter.gd` — `class_name DiffReviewFormatter` extends `RefCounted`
 
-`253` lines · [back to the map](../../CODEBASE_MAP.md)
+`249` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Rendering layer behind Tools/review_diff.gd. Turns the plain Dictionary that Tools/DiffReviewParser.gd produces into the markdown pull-request comment, the term…
 
@@ -22,13 +22,13 @@ Private:
 - L142-157 `_radius_section`
 - L160-172 `_radius_lines`
 - L175-178 `_gate_line`
-- L183-188 `_reversibility_markdown`
-- L191-195 `_reversibility_text`
-- L198-206 `_reason_strings`
-- L209-214 `_radius_hint`
-- L217-236 `_markdown_section`
-- L241-244 `_capped`
-- L247-251 `_dict`
+- L181-186 `_reversibility_markdown`
+- L189-193 `_reversibility_text`
+- L196-204 `_reason_strings`
+- L207-212 `_radius_hint`
+- L215-234 `_markdown_section`
+- L237-240 `_capped`
+- L243-247 `_dict`
 
 Uses: CodeIndexParser, DiffReviewParser, OneWayDoorClassifier
 Used by: GDTest/DiffReviewTest.gd, GDTest/OneWayDoorReviewTest.gd, Tools/review_diff.gd

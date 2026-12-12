@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitHealthBar.gd` — `class_name UnitHealthBar` extends `RefCounted`
 
-`554` lines · [back to the map](../../../CODEBASE_MAP.md)
+`537` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the HP / shield bar of one `UnitUI`: the display lag behind the model, the damage chip, the shield flash, the dynamic bar scale, the death shatter and ever…
 
@@ -37,40 +37,40 @@ State:
 - L49 `_hit_flash_timer: float = 0.0`
 - L50 `_shield_flash_timer: float = 0.0`
 - L52 `_pending_hits: Array[Dictionary] = []`
-- L54 `_withheld_hp: float = 0.0`
-- L55 `_withheld_shield: float = 0.0`
-- L57 `_was_dead: bool = false`
-- L58 `_pending_death_timer: float = -1.0`
-- L59 `_shatter_timer: float = 0.0`
-- L60 `_shatter_shards: Array[Dictionary] = []`
+- L53 `_withheld_hp: float = 0.0`
+- L54 `_withheld_shield: float = 0.0`
+- L56 `_was_dead: bool = false`
+- L57 `_pending_death_timer: float = -1.0`
+- L58 `_shatter_timer: float = 0.0`
+- L59 `_shatter_shards: Array[Dictionary] = []`
 
 Public API:
-- L69-102 `step(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> Dictionary` — One frame of the bar. `delays` carries the sprite's two reaction delays (`hit_flash`, `death`); `canvas_size` is the canvas it draws on. Returns the side effect…
-- L107-116 `draw(canvas: Control, unit: Unit) -> void` — Draws the bar into `canvas`, which is the whole of `HealthShieldContainer/BarCanvas`. A dead unit draws only the shatter: there is no bar left to show.
-- L121-135 `reset(unit: Unit) -> void` — Starts a fresh binding for `unit`: the bar is filled from the model, and nothing of a previous life (shards, a pending death, hits still in flight) survives.
-- L141-151 `record_damage(hp_lost: int, shield_lost: int, delay: float) -> bool` — The model already changed: hold the bar at its pre-hit values until the hit animation connects, then drop everything in one go. Returns false when there is noth…
-- L156-159 `clear_pending_hits() -> void` — Drops every hit that has not landed yet, so a death or a reset cannot leave the bar showing a value the unit no longer has.
-- L165-183 `trigger_death_shatter(canvas_size: Vector2) -> void` — Fills the bar with shards of itself, thrown outwards from the split, and starts the shatter clock. The scatter comes from a generator re-seeded here, so the sam…
+- L68-101 `step(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> Dictionary` — One frame of the bar. `delays` carries the sprite's two reaction delays (`hit_flash`, `death`); `canvas_size` is the canvas it draws on. Returns the side effect…
+- L106-115 `draw(canvas: Control, unit: Unit) -> void` — Draws the bar into `canvas`, which is the whole of `HealthShieldContainer/BarCanvas`. A dead unit draws only the shatter: there is no bar left to show.
+- L120-134 `reset(unit: Unit) -> void` — Starts a fresh binding for `unit`: the bar is filled from the model, and nothing of a previous life (shards, a pending death, hits still in flight) survives.
+- L140-150 `record_damage(hp_lost: int, shield_lost: int, delay: float) -> bool` — The model already changed: hold the bar at its pre-hit values until the hit animation connects, then drop everything in one go. Returns false when there is noth…
+- L155-158 `clear_pending_hits() -> void` — Drops every hit that has not landed yet, so a death or a reset cannot leave the bar showing a value the unit no longer has.
+- L164-182 `trigger_death_shatter(canvas_size: Vector2) -> void` — Fills the bar with shards of itself, thrown outwards from the split, and starts the shatter clock. The scatter comes from a generator re-seeded here, so the sam…
 
 Private:
-- L188-201 `_step_death_timer`
-- L206-218 `_step_revival`
-- L224-243 `_land_matured_hits`
-- L248-254 `_arm_damage_chip`
-- L257-276 `_step_shatter`
-- L281-296 `_step_hp_and_shield`
-- L302-306 `_approach`
-- L309-322 `_step_chip_and_cap`
-- L328-362 `_make_shard`
-- L365-378 `_draw_death_shatter`
-- L381-395 `_draw_shatter_beam`
-- L398-420 `_draw_shatter_split`
-- L423-448 `_draw_shatter_shards`
-- L451-498 `_draw_bar_segments`
-- L501-517 `_draw_shield_segment`
-- L520-535 `_draw_bar_ticks`
-- L538-541 `_bar_rect`
-- L544-552 `_get_tick_step`
+- L187-200 `_step_death_timer`
+- L203-215 `_step_revival`
+- L218-237 `_land_matured_hits`
+- L240-246 `_arm_damage_chip`
+- L249-268 `_step_shatter`
+- L271-286 `_step_hp_and_shield`
+- L289-293 `_approach`
+- L296-309 `_step_chip_and_cap`
+- L315-349 `_make_shard`
+- L352-365 `_draw_death_shatter`
+- L368-382 `_draw_shatter_beam`
+- L385-407 `_draw_shatter_split`
+- L410-435 `_draw_shatter_shards`
+- L438-481 `_draw_bar_segments`
+- L484-500 `_draw_shield_segment`
+- L503-518 `_draw_bar_ticks`
+- L521-524 `_bar_rect`
+- L527-535 `_get_tick_step`
 
 Uses: AccessibilityProfile, Unit
 Used by: GDTest/UnitHealthBarTest.gd, Scenes/BattleUnit/UnitUI.gd

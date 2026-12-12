@@ -34,7 +34,6 @@ func _review(fixture: String, strict: bool = false) -> Dictionary:
 	return DiffReviewParser.review(fixture, {"strict": strict})
 
 
-# A diff that adds `added` to one script, with `previous_line` as the line above it.
 func _comment_fixture(added: String, previous_line: String = " pass") -> String:
 	return "\n".join([
 		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",

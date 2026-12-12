@@ -136,7 +136,6 @@ static func _parse_sheet(zip: ZIPReader, target: String, shared: PackedStringArr
 					else:
 						cells[column_index] = ""
 				else:
-					# Numeric, boolean ("1"/"0") or inline string text.
 					cells[column_index] = raw_text
 		elif node_type == XMLParser.NODE_ELEMENT_END:
 			var closing_name: String = parser.get_node_name()

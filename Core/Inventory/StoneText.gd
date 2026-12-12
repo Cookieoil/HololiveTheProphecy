@@ -251,12 +251,9 @@ static func _status_name(payload: Dictionary) -> String:
 	return status_id
 
 
-# What one operator does to the host, as the verb a role line ends in.
 static func _op_verb(stone: ItemDefinition, primary: bool, block: Dictionary) -> String:
 	match StoneEffect.op_of(stone, primary):
 		StoneEffect.OP_EMPOWER:
-			# The two roles grow different depths, so they have to promise different things: the primary
-			# block turns the effect too, a support block only the numbers.
 			var verb: String = _copy(KEY_OP_EMPOWER, SOURCE_OP_EMPOWER) if primary \
 				else _copy(KEY_OP_EMPOWER_NUMBERS, SOURCE_OP_EMPOWER_NUMBERS)
 			return verb % _empower_percent(block, primary)
@@ -271,8 +268,6 @@ static func _op_verb(stone: ItemDefinition, primary: bool, block: Dictionary) ->
 	return ""
 
 
-# The percentage an empower states, which the two roles write differently on purpose: the primary
-# slot names the multiplier it applies and a support slot the share it adds.
 static func _empower_percent(block: Dictionary, primary: bool) -> int:
 	if not primary:
 		return ModifierKeys.count(block.get(StoneEffect.KEY_PERCENT, 0))

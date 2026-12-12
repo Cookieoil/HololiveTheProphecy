@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/ReportsDir.gd` — `class_name ReportsDir` extends `RefCounted`
 
-`76` lines · [back to the map](../../CODEBASE_MAP.md)
+`73` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Prepares the throwaway `reports/` directory a capturing tool writes into, and keeps that tree out of the editor's import scan. Every visual tool writes under `r…
 
@@ -17,7 +17,7 @@ Public API:
 
 Private:
 - L46-64 `_guard`
-- L70-75 `_guard_dir`
+- L67-72 `_guard_dir`
 
 Uses: —
 Used by: GDTest/ReportsDirTest.gd, Tools/FontProbe.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd

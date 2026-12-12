@@ -134,8 +134,6 @@ func _map_dir() -> String:
 	return _docs_dir + "/" + MAP_DIR_NAME
 
 
-# res:// path -> file content, so --check and the writer share one source of
-# truth and can never disagree about what "up to date" means.
 func _build_artifacts(global_signals: Array[Dictionary], scenes: Array[Dictionary], data_files: Array[Dictionary]) -> Dictionary:
 	var artifacts: Dictionary = {}
 	var used_by: Dictionary = _build_used_by()
@@ -157,9 +155,6 @@ func _collect(dir_path: String, extension: String, result: PackedStringArray) ->
 	if dir == null:
 		return
 	var base: String = dir_path if dir_path.ends_with("/") else dir_path + "/"
-	# Files directly in res:// are skipped on purpose: the project root only ever
-	# holds editor scratch saves (e.g. a stray scene copy), and indexing those
-	# would make the generated index differ between checkouts.
 	var skip_files: bool = dir_path == ROOT_DIR
 	dir.list_dir_begin()
 	var entry: String = dir.get_next()
@@ -175,8 +170,6 @@ func _collect(dir_path: String, extension: String, result: PackedStringArray) ->
 
 
 func _is_excluded(dir_path: String) -> bool:
-	# The output tree is never "excluded", even when --output-dir points inside
-	# res://reports/: orphan detection and pruning have to walk it.
 	if dir_path == _map_dir() or dir_path.begins_with(_map_dir() + "/"):
 		return false
 	for excluded: String in EXCLUDED_DIRS:
@@ -211,8 +204,6 @@ func _matches_artifact(res_path: String, expected: String) -> bool:
 	return _normalized_text(res_path) == expected
 
 
-# Pages under Docs/map/ that belong to no current source file (deleted or
-# renamed script), so a stale page can never be read as the truth.
 func _orphan_pages(artifacts: Dictionary) -> PackedStringArray:
 	var existing: PackedStringArray = PackedStringArray()
 	_collect(_map_dir(), ".md", existing)
@@ -286,12 +277,9 @@ func _map_link(page_res_path: String) -> String:
 	return page_res_path.substr(_docs_dir.length() + 1)
 
 
-# Deletes folders left empty under Docs/map/ after a page was orphaned, so a
-# rename or a delete cannot leave a stray empty directory in the tree.
 func _prune_empty_map_dirs() -> void:
 	var dirs: PackedStringArray = PackedStringArray()
 	_collect_dirs(_map_dir(), dirs)
-	# Deepest first, so a parent only looks empty once its children are gone.
 	dirs.reverse()
 	for dir_path: String in dirs:
 		var dir: DirAccess = DirAccess.open(dir_path)
@@ -464,8 +452,6 @@ func _collect_global_signals() -> Array[Dictionary]:
 	return result
 
 
-# Scene summary plus its full node tree, so @onready paths and instanced scenes
-# can be checked without opening the .tscn.
 func _collect_scenes() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for res_path: String in _scene_paths:
@@ -700,8 +686,6 @@ func _append_dependencies(out: PackedStringArray, info: Dictionary, used_by: Dic
 	out.append("")
 
 
-# One page per scene: the node tree, so @onready paths and instanced scenes can
-# be checked without opening the .tscn.
 func _render_scene_page(scene: Dictionary) -> String:
 	var path_value: String = CodeIndexParser.dict_string(scene, "path")
 	var out: PackedStringArray = PackedStringArray()
@@ -793,8 +777,6 @@ func _append_functions(out: PackedStringArray, functions: Array) -> void:
 	_append_section(out, "Private", private_parts)
 
 
-# One public entry: the full signature, so a page reader knows what a function takes and
-# returns without opening the script.
 func _public_function_line(record: Dictionary, name_value: String) -> String:
 	var prefix: String = "static " if CodeIndexParser.dict_bool(record, "static") else ""
 	var text: String = "L%s `%s%s(%s)" % [
@@ -813,8 +795,6 @@ func _public_function_line(record: Dictionary, name_value: String) -> String:
 	return text
 
 
-# A titled bullet list. Skipped entirely when there is nothing to list, so a page never
-# carries an empty heading.
 func _append_section(out: PackedStringArray, title: String, parts: PackedStringArray) -> void:
 	if parts.is_empty():
 		return

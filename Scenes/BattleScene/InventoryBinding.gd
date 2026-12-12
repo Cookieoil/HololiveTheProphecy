@@ -126,8 +126,6 @@ func set_hotkey_label(hotkey: String) -> void:
 #endregion
 
 #region Private Methods
-# The button is added to the bar's right group at position 0, so it reads before Convert: the
-# inventory is something the player opens, and the turn buttons are what they press.
 func _build_button() -> Button:
 	var bar: Node = null
 	if _root != null and is_instance_valid(_root):
@@ -138,8 +136,6 @@ func _build_button() -> Button:
 	added.name = BUTTON_NAME
 	added.custom_minimum_size = BUTTON_SIZE
 	added.focus_mode = Control.FOCUS_NONE
-	# No button chrome, the same four empty boxes the scene gives the bar's icons: the default
-	# styleboxes' padding would shrink the 28 px glyph every other action draws at full size.
 	var empty: StyleBoxEmpty = StyleBoxEmpty.new()
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		added.add_theme_stylebox_override(state, empty)
@@ -160,11 +156,7 @@ func _build_button() -> Button:
 func _apply_tooltip() -> void:
 	if button == null or not is_instance_valid(button):
 		return
-	# Reset first: a key the player unbound must stop being claimed by a tooltip that already read
-	# it, and the read below is the only place that can put one back.
 	_hotkey = ""
-	# The scene owns the bindings, so the key is read from it when the tooltip is drawn rather than
-	# pushed at the binding from a handler that would have to exist for every rebind.
 	if _root != null and is_instance_valid(_root) and ("hotkey_settings" in _root):
 		var raw: Variant = _root.get("hotkey_settings")
 		if raw is HotkeySettings:
@@ -222,8 +214,6 @@ func _on_button_hovered(hovered: bool) -> void:
 func _on_inventory_changed() -> void:
 	if _root != null and is_instance_valid(_root) and _root.is_inside_tree():
 		_root.get_viewport().set_input_as_handled()
-	# The bag changes every ally's numbers and the window writes it through GameState directly,
-	# never through the turn loop, so the checkpoint it never reaches is taken here instead.
 	if game_manager != null and is_instance_valid(game_manager):
 		game_manager.checkpoint_now()
 

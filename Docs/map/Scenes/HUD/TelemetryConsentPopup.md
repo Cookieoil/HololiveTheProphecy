@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/TelemetryConsentPopup.gd` — `class_name TelemetryConsentPopup` extends `Control`
 
-`334` lines · [back to the map](../../../CODEBASE_MAP.md)
+`322` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > First-launch disclosure for gameplay telemetry: a full-screen modal that asks the player whether their decisions may be collected to improve game design. Built…
 
@@ -57,25 +57,25 @@ State:
 Public API:
 - L95-96 `static should_prompt_this_launch() -> bool` — True while this launch has not asked yet. Deliberately ignores the stored answer: the disclosure is shown once per launch so a returning player still sees what…
 - L100-101 `static reset_launch_flag() -> void` — Test seam: forgets the launch flag so the once-per-launch rule can be checked.
-- L121-126 `open() -> void` — Shows the panel. Callers `await decided` to hold the game until answered.
-- L129-130 `is_open() -> bool`
-- L134-139 `decide(agreed: bool) -> void` — Records the answer and closes. Exposed so a test can decide without a click.
+- L117-122 `open() -> void` — Shows the panel. Callers `await decided` to hold the game until answered.
+- L125-126 `is_open() -> bool`
+- L130-135 `decide(agreed: bool) -> void` — Records the answer and closes. Exposed so a test can decide without a click.
 
 Private:
-- L105-116 `_ready`
-- L146-150 `_sync_to_viewport`
-- L153-179 `_build_ui`
-- L185-210 `_build_header`
-- L217-225 `_sync_header_lift`
-- L228-246 `_build_body`
-- L249-264 `_build_buttons`
-- L267-275 `_make_wrapped_label`
-- L278-291 `_make_button`
-- L294-300 `_make_button_style`
-- L303-310 `_make_frame_style`
-- L313-323 `_make_header_style`
-- L327-328 `_on_agree_pressed`
-- L331-332 `_on_decline_pressed`
+- L105-112 `_ready`
+- L142-146 `_sync_to_viewport`
+- L149-175 `_build_ui`
+- L178-203 `_build_header`
+- L206-214 `_sync_header_lift`
+- L217-235 `_build_body`
+- L238-253 `_build_buttons`
+- L256-264 `_make_wrapped_label`
+- L267-280 `_make_button`
+- L283-289 `_make_button_style`
+- L292-298 `_make_frame_style`
+- L301-311 `_make_header_style`
+- L315-316 `_on_agree_pressed`
+- L319-320 `_on_decline_pressed`
 
 Uses: TelemetryConsent
 Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ConsentGateBinding.gd

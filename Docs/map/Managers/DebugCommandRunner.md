@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/DebugCommandRunner.gd` — `class_name DebugCommandRunner` extends `RefCounted`
 
-`398` lines · [back to the map](../../CODEBASE_MAP.md)
+`385` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Tester-only mutations behind the in-game Debug menu (Scenes/HUD/DebugMenuPopup.gd). Extracted from Managers/GameManager.gd, which had grown a 360-line tester to…
 
@@ -25,32 +25,32 @@ State:
 
 Public API:
 - L61-70 `apply(action: Dictionary, state: GameState, ui: GameUI) -> void` — Applies one tester tool. The caller has already decided the build is allowed to run tools (GameManager owns that gate), so this only mutates and reports. The ta…
-- L171-172 `log_line(ui: GameUI, message: String) -> void` — Writes one-line confirmation into the message log, so a tester can see what a tool did. (Named `log_line` because `log()` is Godot's built-in logarithm.)
+- L169-170 `log_line(ui: GameUI, message: String) -> void` — Writes one-line confirmation into the message log, so a tester can see what a tool did. (Named `log_line` because `log()` is Godot's built-in logarithm.)
 
 Private:
 - L75-106 `_apply_hand_command`
-- L109-143 `_apply_unit_command`
-- L146-166 `_apply_loop_command`
-- L180-187 `_grant_item`
-- L190-206 `_to_int`
-- L209-213 `_to_dict`
-- L220-235 `_targets`
-- L240-245 `_step_dice`
-- L248-252 `_hp_summary`
-- L255-264 `_spawn_random`
-- L267-276 `_spawn_custom`
-- L279-285 `_draw`
-- L288-297 `_buff_hand`
-- L300-309 `_discard_random`
-- L312-319 `_clear_hand`
-- L322-328 `_set_moxie`
-- L331-336 `_heal`
-- L339-348 `_damage`
-- L351-356 `_shield`
-- L359-364 `_clear_shield`
-- L367-379 `_kill`
-- L382-390 `_apply_status`
-- L393-396 `_clear_statuses`
+- L109-141 `_apply_unit_command`
+- L144-164 `_apply_loop_command`
+- L175-182 `_grant_item`
+- L185-201 `_to_int`
+- L204-208 `_to_dict`
+- L211-226 `_targets`
+- L229-234 `_step_dice`
+- L237-241 `_hp_summary`
+- L244-253 `_spawn_random`
+- L256-264 `_spawn_custom`
+- L267-273 `_draw`
+- L276-284 `_buff_hand`
+- L287-296 `_discard_random`
+- L299-306 `_clear_hand`
+- L309-315 `_set_moxie`
+- L318-323 `_heal`
+- L326-335 `_damage`
+- L338-343 `_shield`
+- L346-351 `_clear_shield`
+- L354-366 `_kill`
+- L369-377 `_apply_status`
+- L380-383 `_clear_statuses`
 
 Uses: Card, ColorUtils, GameState, GameUI, PlacedItem, RunRng, Unit
 Used by: GDTest/DebugCommandRunnerTest.gd, GDTest/DebugMenuTest.gd, Managers/GameManager.gd

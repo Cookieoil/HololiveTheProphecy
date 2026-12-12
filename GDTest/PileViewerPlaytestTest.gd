@@ -101,8 +101,6 @@ func _wait_for_player_action() -> void:
 		await get_tree().process_frame
 
 
-# The stat widgets are scene nodes, not part of the viewer: resolved from the shipped path
-# so a rail rebuild cannot leave the test holding a freed copy.
 func _stat(scene: Node, node_name: String) -> Control:
 	var path: String = "HUD/TopBar/Margin/HBox/CenterGroup/%s" % node_name
 	return scene.get_node_or_null(path) as Control
@@ -170,8 +168,6 @@ func test_a_click_does_nothing_when_the_flag_is_off() -> void:
 	assert_bool(scene.battle_overlay.pile_viewer.is_open()).is_false()
 	assert_int(int(deck_stat.mouse_default_cursor_shape)).is_equal(int(Control.CURSOR_ARROW))
 
-	# The tell is part of the feature, not the chrome: with the flag off a hover leaves the
-	# stat exactly as it shipped.
 	_driver.hover_control(deck_stat)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(deck_stat.scale.is_equal_approx(Vector2.ONE)).is_true()
@@ -196,18 +192,15 @@ func test_hovering_a_stat_lifts_it_and_the_open_pile_keeps_it_lifted() -> void:
 	if deck_stat == null or discard_stat == null:
 		return
 
-	# At rest the two stats read as plain chrome, the same as the stats beside them.
 	assert_bool(deck_stat.scale.is_equal_approx(Vector2.ONE)).is_true()
 	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_true()
 
 	_driver.hover_control(deck_stat)
 	await _frames(SETTLE_FRAMES)
 	assert_float(deck_stat.scale.x).is_greater(1.0)
-	# A slight white lift, neutral: the three channels rise together, so no hue is cast.
 	assert_bool(deck_stat.modulate.is_equal_approx(Color.WHITE)).is_false()
 	assert_bool(is_equal_approx(deck_stat.modulate.r, deck_stat.modulate.g)).is_true()
 	assert_bool(is_equal_approx(deck_stat.modulate.g, deck_stat.modulate.b)).is_true()
-	# Only the stat under the pointer lifts: the pair are separate targets.
 	assert_bool(discard_stat.scale.is_equal_approx(Vector2.ONE)).is_true()
 
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(deck_stat))).is_true()
@@ -385,7 +378,6 @@ func test_the_list_tiles_are_the_hand_card_face() -> void:
 	).is_true()
 	await _frames(SETTLE_FRAMES)
 
-	# The tiles are the deck sorted by value, so the order is the list's own promise.
 	var ordered: Array[Card] = PileSummary.ordered_deck(state.deck)
 	assert_int(popup.deck_grid.get_child_count()).is_equal(ordered.size())
 	for index: int in ordered.size():
@@ -405,6 +397,5 @@ func test_the_list_tiles_are_the_hand_card_face() -> void:
 		var row: HBoxContainer = tile.get_node_or_null("Margin/VBox/IconRow") as HBoxContainer
 		assert_object(row).is_not_null()
 		if row != null:
-			# The star row and the parity word, the same two labels the hand draws.
 			assert_int(row.get_child_count()).is_equal(2)
 

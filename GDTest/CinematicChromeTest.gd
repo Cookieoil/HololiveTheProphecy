@@ -92,7 +92,6 @@ func test_handing_the_chrome_back_stops_the_writes() -> void:
 	chrome.set_enabled(false)
 	assert_bool(chrome.is_enabled()).is_false()
 	assert_float(controls[0].modulate.a).is_equal_approx(1.0, EPSILON)
-	# A frame still closing may not drag it back down: the caller owns the alpha now.
 	chrome.apply(1.0)
 	assert_float(controls[0].modulate.a).is_equal_approx(1.0, EPSILON)
 	chrome.restore()

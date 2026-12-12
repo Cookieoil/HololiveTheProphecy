@@ -29,15 +29,12 @@ func _make_controller() -> BattleOverlayController:
 	return controller
 
 
-# A texture with a visible size, so an AtlasTexture can be told apart from its source.
 func _texture(width: int = 8, height: int = 8) -> Texture2D:
 	var image: Image = Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
 	image.fill(Color(1.0, 0.5, 0.25, 1.0))
 	return ImageTexture.create_from_image(image)
 
 
-# A stand-in for the battle row: the lookup reads the children of the node it is handed,
-# because the portrait is a child of the UnitUI rather than the UnitUI itself.
 func _row_holder() -> Node:
 	var holder: Node = Node.new()
 	add_child(holder)
@@ -62,7 +59,6 @@ func test_the_portrait_lookup_understands_every_row_shape() -> void:
 	animated_row.add_child(animated)
 	assert_object(controller._find_character_texture_in_node(animated_row)).is_equal(source)
 
-	# A sprite sheet is sliced: the orb gets one frame, not the whole strip.
 	var sheet_row: Node = _row_holder()
 	var sheet: Sprite2D = Sprite2D.new()
 	sheet.texture = _texture(16, 8)
@@ -93,12 +89,8 @@ func test_the_portrait_lookup_ignores_the_intent_and_status_chrome() -> void:
 		decoy.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		decoy.size = Vector2(64.0, 64.0)
 		row.add_child(decoy)
-	# Only chrome in the row: there is no portrait to find, and a big status icon is not
-	# mistaken for one.
 	assert_object(controller._find_character_texture_in_node(row)).is_null()
 
-	# A small image inside a nested wrapper is not a portrait either, which is how the
-	# real row's skill-category icons are laid out.
 	var wrapper: MarginContainer = MarginContainer.new()
 	wrapper.name = "BodyVBox"
 	row.add_child(wrapper)

@@ -41,8 +41,6 @@ func close() -> void:
 		ProjectSettings.globalize_path(target)
 	)
 	if error != OK:
-		# Leave it in the spool rather than losing the run: the spool keeps it
-		# readable, and a later close can still promote it.
 		last_promotion_ok = false
 		return
 	file_path = target

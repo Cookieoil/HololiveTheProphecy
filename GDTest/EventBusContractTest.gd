@@ -59,8 +59,6 @@ func _signal_names(path: String) -> PackedStringArray:
 	return names
 
 
-# A reference is the autoload spelled out (`EventBus.<signal>.connect(`), which is the shape
-# every caller in the repository uses - a bus signal nobody reaches for is the defect.
 func _has_reference(needle: String, texts: Dictionary) -> bool:
 	for path: String in texts:
 		var text: Variant = texts[path]
@@ -77,7 +75,6 @@ func test_every_bus_signal_has_a_shipped_listener() -> void:
 	var names: PackedStringArray = _signal_names(EVENT_BUS_PATH)
 	var texts: Dictionary = _shipped_sources()
 
-	# A walk that found nothing would make the audit vacuous, so it is asserted first.
 	assert_int(names.size()).is_greater(5)
 	assert_int(texts.size()).is_greater(20)
 

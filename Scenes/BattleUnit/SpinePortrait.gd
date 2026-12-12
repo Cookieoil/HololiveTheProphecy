@@ -91,9 +91,6 @@ var _next_action_order: int = 0
 var _action_watchdog: float = 0.0
 
 var _action_lead: float = 0.0
-# True while an overlap wait is armed for the running action. Kept separate from
-# the counter so "already elapsed" (negative time) can never be confused with
-# "no lead requested".
 var _action_lead_armed: bool = false
 
 var _fallback_running: bool = false
@@ -147,8 +144,6 @@ func _process(delta: float) -> void:
 	_action_watchdog -= scaled_delta
 
 	if _action_watchdog <= 0.0:
-		# Prevents a missing/mismatched Spine completion signal from
-		# permanently blocking every subsequent action.
 		_finish_active_action()
 		
 ## Dynamically update the skeleton data (e.g., if assigned at runtime)
@@ -401,8 +396,6 @@ func _pump_action_queue() -> void:
 		BASE_TRACK
 	)
 
-	# The completion signal normally advances the route sooner.
-	# This timeout guarantees advancement even without that signal.
 	_action_watchdog = (
 		_get_animation_duration(_active_action)
 		+ ACTION_COMPLETION_GRACE
@@ -423,7 +416,6 @@ func _on_spine_animation_completed(
 	if track_idx != BASE_TRACK:
 		return
 
-	# Ignore completion notifications from older/interrupted track entries.
 	var raw_anim: Variant = track_entry.call("get_animation")
 	if not (raw_anim is Object):
 		return
@@ -475,11 +467,9 @@ func has_animation(anim_name: StringName) -> bool:
 ## Plays a one-shot by default, then automatically returns to idle.
 ## Pass loop = true for persistent states such as sleep, freeze, or giddy.
 func play_animation(anim_name: StringName, loop: bool = false) -> void:
-	# Death is a terminal, latched state. Hits, skills, etc. cannot interrupt it.
 	if _dead:
 		return
 
-	# Idle should always be a persistent looping state.
 	if anim_name == anim_idle:
 		loop = true
 
@@ -497,8 +487,6 @@ func _play_base_animation(
 	if not has_animation(anim_name):
 		return
 
-	# set_animation replaces the current action and its old queued return-to-idle.
-	# This also makes interrupting one action with another safe.
 	_animation_state.call(
 		"set_animation",
 		anim_name,
@@ -506,13 +494,9 @@ func _play_base_animation(
 		BASE_TRACK
 	)
 
-	# Looping animations continue indefinitely. Terminal animations such as
-	# death remain on their final frame.
 	if loop or hold_on_end:
 		return
 
-	# A zero delay means "when the previous entry finishes", not "immediately", so no
-	# timers, completion signals or per-frame animation checks are needed.
 	if has_animation(anim_idle):
 		_animation_state.call(
 			"add_animation",
@@ -523,8 +507,6 @@ func _play_base_animation(
 		)
 
 func _play_death_animation() -> void:
-	# Darken the shader at the exact instant the death animation starts,
-	# so the black tint never appears before the sprite is actually dying.
 	if _material != null:
 		_material.set_shader_parameter("death_mix", 1.0)
 
@@ -549,8 +531,6 @@ func set_dead(value: bool) -> void:
 			_clear_action_queue()
 			_play_death_animation()
 	else:
-		# Resurrection: clear the tint immediately — that's fine, it's the
-		# "be alive again" cue.
 		if _material != null:
 			_material.set_shader_parameter("death_mix", 0.0)
 		_clear_action_queue()
@@ -565,7 +545,6 @@ func _tick_pending_delays(delta: float) -> void:
 		_pending_hit_delay -= delta
 		if _pending_hit_delay <= 0.0:
 			_pending_hit_delay = -1.0
-			# Superseded by a death or skeleton reload.
 			if _dead or _animation_state == null:
 				return
 			request_action(anim_hit, ActionBeat.REACTION)
@@ -574,7 +553,6 @@ func _tick_pending_delays(delta: float) -> void:
 		_pending_death_delay -= delta
 		if _pending_death_delay <= 0.0:
 			_pending_death_delay = -1.0
-			# Resurrection or skeleton reload cancelled it.
 			if not _dead:
 				return
 			_clear_action_queue()
@@ -595,8 +573,6 @@ func _sync_animation_speed() -> void:
 
 func _create_spine_sprite() -> void:
 	if skeleton_data == null:
-		# Not having a rig yet is a normal configuration: a unit without a
-		# Spine/<char_id>/ export just shows the placeholder art.
 		_show_fallback("SpinePortrait: skeleton_data is not assigned", false)
 		return
 
@@ -718,8 +694,6 @@ func _finish_active_action() -> void:
 		return
 	var finished := _active_action
 
-	# A chained caller may still be waiting on this action's overlap beat (a very
-	# short animation can end before the lead elapses), so release it first.
 	_emit_action_lead()
 
 	_action_running = false
@@ -729,8 +703,6 @@ func _finish_active_action() -> void:
 	action_finished.emit(finished)
 
 
-# Releases a pending overlap wait. Safe to call when nothing is armed, and it
-# never fires twice for the same action because it always disarms first.
 func _emit_action_lead() -> void:
 	if not _action_lead_armed:
 		return

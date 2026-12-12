@@ -123,8 +123,6 @@ func test_the_keyboard_walks_the_list_and_accept_takes_the_entry() -> void:
 
 
 
-# Every embedded window under the options window: an OptionButton would have built one, and a list
-# drawn on the board must build none.
 func _engine_popups(scene: BattleScene) -> Array[Node]:
 	var found: Array[Node] = []
 	found.append_array(scene.settings_popup.find_children("*", "PopupMenu", true, false))
@@ -154,7 +152,6 @@ func _open() -> BattleScene:
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
-	# Redirected so a stored pace or language on the developer's machine cannot reach this run.
 	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
@@ -173,8 +170,6 @@ func _dismiss_consent() -> void:
 	await _frames(2)
 
 
-# The player's route into the options window: the top bar's icon raises the pause menu, and
-# the menu's own Settings row raises the window over it.
 func _open_options(scene: BattleScene) -> bool:
 	if not scene.pause_menu.is_open():
 		_driver.click_control(scene.settings_button)

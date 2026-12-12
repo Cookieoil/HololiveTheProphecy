@@ -91,9 +91,6 @@ func read_all() -> Array:
 #endregion
 
 #region Private Methods
-# Bounds the spool: the oldest runs are dropped once there are more than `spool_keep`,
-# so a local-only player's history cannot grow until it fills the disk. The count is
-# clamped so a cap of 0 (keep only the run being opened) can never index past the end.
 func _prune_spool() -> void:
 	var dir: DirAccess = DirAccess.open(dir_path)
 	if dir == null:

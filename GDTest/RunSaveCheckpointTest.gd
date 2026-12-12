@@ -88,7 +88,6 @@ func _config() -> Dictionary:
 	return config
 
 
-# A run with a squad, a bag and a deck - the parts a snapshot and `_finish_battle` both read.
 func _state() -> GameState:
 	var state: GameState = GameState.new()
 	state.set_run_seed(424242)
@@ -163,8 +162,6 @@ func test_a_bag_move_reaches_the_checkpoint() -> void:
 	var instance: PlacedItem = manager.state.grant_item("banner")
 	assert_object(instance).is_not_null()
 	assert_bool(instance.origin == MOVED_ORIGIN).is_false()
-	# The edit lands *inside* the player's window, after the checkpoint the phase took on entry,
-	# so what the file holds afterwards is the edit and not the position play started from.
 	var board: QuietUI = manager.ui
 	board.on_prompt = func() -> void:
 		manager.state.move_inventory_item(instance.instance_id, MOVED_ORIGIN, MOVED_ROTATION)

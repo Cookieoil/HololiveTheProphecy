@@ -23,7 +23,6 @@ const PLACEHOLDER_PORTRAIT: Texture2D = preload(
 	"res://Scenes/BattleScene/Assets/icon.svg"
 )
 
-# The enemy glow is an override; an ally orb glows through `ready_glow_preset`.
 const ENEMY_GLOW_CORE := Color(0.976, 0.408, 0.0, 1.0)
 const ENEMY_GLOW_MID  := Color(0.96, 0.26, 0.18, 1.0)
 const ENEMY_GLOW_DEEP := Color(0.52, 0.05, 0.08, 1.0)
@@ -56,7 +55,6 @@ const ENEMY_PREVIEW_DEEP  := Color("#6B222C")
 const ENEMY_PREVIEW_COLOR := Color("#E89BA0")
 const ENEMY_PREVIEW_CORE  := Color("#FFF0F2")
 
-# Bezel colours are RGB only; `_draw` applies the alpha.
 const ALLY_BEZEL_DEFAULT  := Color(0.36, 0.44, 0.52)
 const ALLY_BEZEL_HOVER    := Color(0.58, 0.70, 0.82)
 const ALLY_BEZEL_READY    := Color(0.84, 0.96, 1.00)
@@ -284,10 +282,6 @@ func refresh_accessibility() -> void:
 
 
 func _on_unit_moxie_changed(_cur: int, _max: int) -> void:
-	# An enemy's roll is spent the moment its Moxie actually changes: the rolled
-	# value just landed, or the Ultimate consumed the gauge. Keeping the preview
-	# alive past that point double-counts the roll, which falsely lights up the
-	# "Ultimate incoming" glow and leaves ghost segments on an emptied orb.
 	if unit != null and not unit.is_ally:
 		_preview_gain = 0
 
@@ -433,9 +427,6 @@ func _process(delta: float) -> void:
 
 	_anim_time += delta
 
-	# A death (or a revival) changes the ring's dimming and must drop any pending
-	# preview right away, even when the gauge itself never moved: a unit that dies
-	# still holding crystals would otherwise keep them lit on a finished board.
 	var death_changed := unit.is_dead != _was_dead
 	if death_changed:
 		_was_dead = unit.is_dead
@@ -518,8 +509,6 @@ func _draw() -> void:
 	var glowing: bool = (is_ready or enemy_will_ult) and not is_dead
 	var alpha_mul: float = 0.35 if is_dead else 1.0
 
-	# Three passes, in the order that makes them read as one object: the ripple
-	# behind everything, the seat the crystal sits in, then the bezels.
 	_draw_cast_ripple(center, is_ally)
 	_draw_monogram_fallback(center, alpha_mul)
 	_draw_bezels(
@@ -545,9 +534,6 @@ func _draw_cast_ripple(center: Vector2, is_ally: bool) -> void:
 		true
 	)
 
-# The fallback centre: a dark seat and the unit's monogram, drawn only when there is no
-# portrait texture to fill the orb with. A unit whose art never loaded still reads as a
-# socket rather than a hole.
 func _draw_monogram_fallback(center: Vector2, alpha_mul: float) -> void:
 	if _has_portrait:
 		return
@@ -573,8 +559,6 @@ func _draw_bezels(center: Vector2, bezel_rgb: Color, bezel_alpha: float,
 		_tint(bezel_rgb * inner_dim, bezel_alpha * 0.90), 1.0 * ORB_SCALE, true)
 
 
-# Which colour the bezel wears: ready, hovered, warned, or resting. Allies and enemies
-# have separate palettes because the two rails are read at a glance.
 func _bezel_color(is_ally: bool, is_ready: bool, enemy_will_ult: bool, is_dead: bool) -> Color:
 	if is_ally:
 		if is_ready:

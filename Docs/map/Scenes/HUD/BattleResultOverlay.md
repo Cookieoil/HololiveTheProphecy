@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/BattleResultOverlay.gd` — `class_name BattleResultOverlay` extends `Control`
 
-`370` lines · [back to the map](../../../CODEBASE_MAP.md)
+`353` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > End-of-battle cutscene, staged like a big-budget result screen. Built in code and mounted on its own CanvasLayer, like DebugMenuPopup, so no .tscn is hand-edite…
 
@@ -68,25 +68,25 @@ State:
 - L105 `_is_showing: bool = false`
 
 Public API:
-- L125-177 `play_cutscene(victory: bool) -> void` — Plays the cutscene for a finished battle and keeps the banner on screen until the player presses "Play Again". Callers may `await` it.
-- L181-182 `is_showing() -> bool` — True while the result banner owns the screen.
+- L125-172 `play_cutscene(victory: bool) -> void` — Plays the cutscene for a finished battle and keeps the banner on screen until the player presses "Play Again". Callers may `await` it.
+- L176-177 `is_showing() -> bool` — True while the result banner owns the screen.
 
 Private:
 - L110-119 `_init`
-- L186-218 `_build_ui`
-- L224-258 `_build_mark`
-- L261-269 `_build_title_label`
-- L272-287 `_configure`
-- L292-301 `_reset_cutscene_pose`
-- L307-321 `_start_ghost_tween`
-- L324-325 `_set_band_open`
-- L330-332 `_sync_screen_size`
-- L335-336 `_set_rule_wipe`
-- L339-340 `_set_title_tracking`
-- L343-345 `_sync_column_pivot`
-- L348-350 `_sync_ghost_pivot`
-- L353-359 `_kill_cutscene`
-- L364-368 `_on_restart_pressed`
+- L181-212 `_build_ui`
+- L215-248 `_build_mark`
+- L251-259 `_build_title_label`
+- L262-277 `_configure`
+- L280-289 `_reset_cutscene_pose`
+- L292-306 `_start_ghost_tween`
+- L309-310 `_set_band_open`
+- L313-315 `_sync_screen_size`
+- L318-319 `_set_rule_wipe`
+- L322-323 `_set_title_tracking`
+- L326-328 `_sync_column_pivot`
+- L331-333 `_sync_ghost_pivot`
+- L336-342 `_kill_cutscene`
+- L347-351 `_on_restart_pressed`
 
 Uses: AccessibilityProfile, BattleResultPrompt
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleEndTest.gd, Scenes/BattleScene/BattleScene.gd

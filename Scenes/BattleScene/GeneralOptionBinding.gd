@@ -77,10 +77,6 @@ func setup(scene: BattleScene, popup: SettingsPopup, path_override: String) -> v
 	popup.accepted.connect(_on_accepted)
 	popup.cancelled.connect(_on_cancelled)
 	popup.restore_defaults_requested.connect(_on_restore_defaults)
-	# The run's flag set only exists once GameManager starts the battle (after this window is
-	# built), and each wave start re-resolves the staged halves; the first lands before
-	# setup_game() returns. The bus outlives this battle, so the listener is dropped on exit -
-	# a stale one would keep writing a previous battle's pace into the profile.
 	if not EventBus.wave_started.is_connected(_on_wave_started):
 		EventBus.wave_started.connect(_on_wave_started)
 	_scene.tree_exited.connect(_on_scene_exited)
@@ -135,17 +131,12 @@ func apply_speed() -> void:
 #endregion
 
 #region Private Methods
-# The stop the battle should play at: the player's, unless the flag is off for this run, in
-# which case the shipped pace. A flag that switches mid-run therefore cannot leave a
-# control-group player in a sped-up battle.
 func _active_speed() -> float:
 	if not _speed_active():
 		return GameplaySettings.DEFAULT_SPEED
 	return gameplay.battle_speed
 
 
-# Loading the catalogs is what turns the locale above into visible text; with the flag
-# off nothing is registered and every translation falls back to its English source.
 func _translation_active() -> bool:
 	var state: GameState = _state()
 	if state == null:
@@ -153,9 +144,6 @@ func _translation_active() -> bool:
 	return FeatureFlags.is_active(state.flags, LIVE_FLAG_NAME)
 
 
-# Before the battle starts there is no flag set to consult, so the page stays available:
-# hiding a language selector because the flag set is not ready yet would leave the player
-# with no way to read the window in their own script.
 func _feature_active() -> bool:
 	var state: GameState = _state()
 	if state == null:
@@ -230,8 +218,6 @@ func _on_wave_started(_wave_index: int) -> void:
 	refresh_staged_flags()
 
 
-# The bus is an autoload and this binding is a RefCounted, so the connection would otherwise
-# outlive the battle it belongs to and keep applying a finished run's pace to the next one.
 func _on_scene_exited() -> void:
 	if EventBus.wave_started.is_connected(_on_wave_started):
 		EventBus.wave_started.disconnect(_on_wave_started)

@@ -107,7 +107,6 @@ func _wait_for_player_action() -> void:
 		await get_tree().process_frame
 
 
-# A real click on `control`, with the driver's own verdict on whether the pointer reached it.
 func _click(control: Control) -> void:
 	assert_object(control).is_not_null()
 	if control == null:
@@ -129,8 +128,6 @@ func _bag(scene: BattleScene) -> InventoryPopup:
 	return scene.battle_overlay.inventory_panel.popup
 
 
-# The example kit ships in config.json, so a test that aims a click at a named cell starts from an
-# empty grid: the two items it grants would otherwise be sitting where the click lands.
 func _clear_bag(scene: BattleScene) -> GameState:
 	var state: GameState = scene.game_manager.state
 	state.inventory.clear()
@@ -251,7 +248,6 @@ func test_a_component_tucks_into_the_notch_of_an_l_shaped_item() -> void:
 	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
 	await _frames(4)
-	# Out of the notch first, so the click back into it is the one under test.
 	await _click(popup.canvas.item_control(shard.instance_id))
 	await _click(popup.canvas.cell_control(Vector2i(4, 4)))
 	assert_object(state.inventory.item_at(Vector2i(4, 4))).is_same(shard)
@@ -399,7 +395,6 @@ func test_the_inventory_button_is_one_of_the_bar_icons() -> void:
 	assert_bool(button.icon != null).is_true()
 	assert_bool(button.expand_icon).is_true()
 	assert_vector(button.custom_minimum_size).is_equal(Vector2(28.0, 28.0))
-	# Two lines, because the hover slab draws the first as its title.
 	assert_bool(button.tooltip_text.contains("\n")).is_true()
 	assert_bool(button.tooltip_text.contains("Inventory")).is_true()
 
@@ -423,12 +418,10 @@ func test_the_inspector_tags_are_bare_icons_with_the_name_in_the_tooltip() -> vo
 	var tags: Array[Node] = popup.find_children(
 		InventoryItemVisuals.TAG_ICON_NAME, "TextureRect", true, false
 	)
-	# The recipe's two whetstones and its banner, plus one tile per stat the item moves.
 	assert_int(tags.size()).is_greater(3)
 	for node: Node in tags:
 		var icon: TextureRect = node as TextureRect
 		assert_bool(icon.texture != null).is_true()
-		# Bare and untinted: no colour wash over the stand-in art.
 		assert_bool(icon.modulate.is_equal_approx(Color.WHITE)).is_true()
 		assert_bool(icon.tooltip_text.strip_edges().is_empty()).is_false()
 
@@ -444,7 +437,6 @@ func test_the_inspector_tags_are_bare_icons_with_the_name_in_the_tooltip() -> vo
 		if icon != null:
 			named.append(icon.tooltip_text)
 			continue
-		# The only other thing in the row is the "+" between two parts: nothing boxes an icon.
 		assert_bool(child is Label).is_true()
 	assert_array(named).contains([
 		InventoryItemVisuals.item_name(state.item_definitions(), "whetstone"),
@@ -483,8 +475,6 @@ func test_a_held_item_follows_the_pointer_and_turns_with_it() -> void:
 
 	_driver.press_key(KEY_R)
 	await _frames(2)
-	# The silhouette turned with the item: what was its height is now its width, so a player who
-	# pressed R sees the piece they are carrying change before they commit the drop.
 	assert_bool(
 		popup.held_preview.content_size().is_equal_approx(Vector2(tall.y, tall.x))
 	).is_true()
@@ -494,7 +484,6 @@ func test_a_held_item_follows_the_pointer_and_turns_with_it() -> void:
 	assert_bool(popup.held_preview.has_item()).is_false()
 	assert_int(popup.held_instance_id()).is_equal(0)
 
-	# Picking the same item back up and letting it go drops the piece without moving it.
 	await _click(popup.canvas.item_control(banner.instance_id))
 	assert_bool(popup.held_preview.has_item()).is_true()
 	_driver.press_key(KEY_ESCAPE)
@@ -532,7 +521,6 @@ func test_a_turn_leaves_the_held_piece_under_the_pointer() -> void:
 		var at: Vector2 = popup.held_preview.content_position()
 		assert_bool(at.is_equal_approx(Vector2.ZERO)).is_false()
 		assert_bool(at.is_equal_approx(hand)).is_true()
-		# A quarter turn swaps the footprint's width and height, so the rebuild really happened.
 		assert_bool(
 			popup.held_preview.content_size().is_equal_approx(Vector2(size.y, size.x))
 		).is_true()
@@ -797,12 +785,10 @@ func test_the_inspector_draws_only_the_rows_it_has() -> void:
 	await _frames(2)
 	var height: float = popup.inspector.size.y
 
-	# A finished item: its parts drawn as icons beside the name, and the same well.
 	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
 	await _frames(2)
 	assert_bool(is_equal_approx(popup.inspector.size.y, height)).is_true()
 
-	# An item nothing else is built from: no parts row, the same well.
 	_driver.hover_control(popup.canvas.item_control(idol.instance_id))
 	await _frames(2)
 	assert_bool(is_equal_approx(popup.inspector.size.y, height)).is_true()

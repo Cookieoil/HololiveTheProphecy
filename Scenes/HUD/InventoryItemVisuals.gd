@@ -245,8 +245,6 @@ static func stat_art(key: String) -> Texture2D:
 
 
 #region Private Methods
-# The modifier keys in the order every readout draws them: sorted, so the fold never reorders itself
-# between two reads of the same bag.
 static func _sorted_keys(totals: Dictionary) -> PackedStringArray:
 	var keys: Array = totals.keys()
 	keys.sort()
@@ -256,8 +254,6 @@ static func _sorted_keys(totals: Dictionary) -> PackedStringArray:
 	return ordered
 
 
-# One stat as the three pieces the phrase is drawn from: the signed amount, the stat's own bare icon
-# (which carries its name on a hover) and the name itself.
 static func _stat_tile(key: String, raw_amount: Variant) -> Control:
 	var tile: HBoxContainer = HBoxContainer.new()
 	tile.name = "Stat_%s" % key

@@ -29,8 +29,6 @@ var box_cells: Vector2i = Vector2i.ZERO
 #endregion
 
 #region Lifecycle Methods
-# A silhouette is a drawing, not a target: whatever holds it - a chip, a card row, a socket - owns
-# the pointer, and an icon that took the hover would starve the control around it.
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 #endregion

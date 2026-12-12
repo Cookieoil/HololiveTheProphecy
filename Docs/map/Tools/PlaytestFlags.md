@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestFlags.gd` — `class_name PlaytestFlags` extends `RefCounted`
 
-`72` lines · [back to the map](../../CODEBASE_MAP.md)
+`70` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Merges a runner's `--flag name=true\|false` arguments into a playtest's flag overrides. A capture has to be able to A/B a staged feature - the parallax stage, a…
 
@@ -18,7 +18,7 @@ Public API:
 
 Private:
 - L40-52 `_apply_one`
-- L57-70 `_is_flag_name`
+- L55-68 `_is_flag_name`
 
 Uses: —
 Used by: GDTest/PlaytestFlagsTest.gd, Tools/PlaytestRunner.gd

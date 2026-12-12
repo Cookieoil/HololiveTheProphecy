@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Stage/CameraChoreography.gd` — `class_name CameraChoreography` extends `RefCounted`
 
-`281` lines · [back to the map](../../../CODEBASE_MAP.md)
+`268` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The camera's script: which move each kind of skill earns, and how many beats that move has. One table here is what keeps every cut in the game deliberate, so no…
 
@@ -30,15 +30,15 @@ Public API:
 - L92-113 `static resolve_preset(skill: SkillData, is_ultimate: bool, is_merged: bool, rank: int = 0) -> StringName` — Which move a skill earns. An explicit `camera_preset` wins; otherwise the skill's own effects decide its shape and the rank it was played at decides whether it…
 
 Private:
-- L119-149 `_follow_beats`
-- L154-184 `_cut_beats`
-- L189-213 `_ult_beats`
-- L216-225 `_beat`
-- L230-231 `_home`
-- L234-238 `_effects`
-- L243-252 `_is_offensive`
-- L256-265 `_is_wide`
-- L270-278 `_reaches_allies`
+- L117-147 `_follow_beats`
+- L150-180 `_cut_beats`
+- L183-207 `_ult_beats`
+- L210-219 `_beat`
+- L222-223 `_home`
+- L226-230 `_effects`
+- L233-242 `_is_offensive`
+- L245-254 `_is_wide`
+- L257-265 `_reaches_allies`
 
 Uses: CameraCue, EffectBlock, SkillData, SkillEffect
 Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/CameraChoreographyTest.gd, GDTest/CinematicChromeTest.gd, Scenes/BattleScene/BattleStage.gd, Scenes/BattleScene/StageBinding.gd, Tools/GameDataValidator.gd

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/InventoryBinding.gd` — `class_name InventoryBinding` extends `RefCounted`
 
-`236` lines · [back to the map](../../../CODEBASE_MAP.md)
+`226` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Opens the shared inventory from a top-bar icon button. The button is built here rather than added to `Scenes/BattleScene/BattleScene.tscn`, so the scene stays t…
 
@@ -39,15 +39,15 @@ Public API:
 - L123-125 `set_hotkey_label(hotkey: String) -> void` — Re-titles the button's tooltip from the live binding, so the icon names the key that opens the same window. The scene calls this whenever the bindings change.
 
 Private:
-- L131-157 `_build_button`
-- L160-180 `_apply_tooltip`
-- L183-184 `_active`
-- L189-198 `_apply_interaction`
-- L201-204 `_state`
-- L208-211 `_on_button_pressed`
-- L214-219 `_on_button_hovered`
-- L222-228 `_on_inventory_changed`
-- L231-234 `_on_popup_closed`
+- L129-153 `_build_button`
+- L156-172 `_apply_tooltip`
+- L175-176 `_active`
+- L181-190 `_apply_interaction`
+- L193-196 `_state`
+- L200-203 `_on_button_pressed`
+- L206-211 `_on_button_hovered`
+- L214-218 `_on_inventory_changed`
+- L221-224 `_on_popup_closed`
 
 Uses: FeatureFlags, GameManager, GameState, HotkeySettings, InventoryPopup, TranslationLoader
 Used by: GDTest/HudTooltipTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd

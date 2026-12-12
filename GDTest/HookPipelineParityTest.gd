@@ -53,8 +53,6 @@ func test_the_shipped_run_resolves_the_pipeline_and_installs_the_starting_kit() 
 	await sim.run_shipped(SEEDS[0])
 
 	assert_bool(sim.manager.state.hook_active()).is_true()
-	# One modifier per *placed* starting item, so the shipped kit is what the shipped numbers
-	# carry and an item left in the stash is not.
 	assert_int(sim.manager.state.inventory.placed.size()).is_greater(0)
 	assert_int(sim.manager.state.modifiers.size()).is_equal(
 		sim.manager.state.inventory.placed.size()

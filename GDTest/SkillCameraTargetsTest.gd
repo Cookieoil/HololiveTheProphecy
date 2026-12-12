@@ -19,7 +19,6 @@ func _make_unit(display_name: String, is_enemy: bool) -> Unit:
 	return Unit.new(data)
 
 
-# A block aimed at a fixed answer, so a pick can be driven without a prompt or a card.
 func _pick_block(action: EffectBlock.Action, value: int) -> EffectBlock:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = action
@@ -48,7 +47,6 @@ func _cached_block(action: EffectBlock.Action, value: int) -> EffectBlock:
 	return block
 
 
-# A context whose pick answers with `picked` and whose log is swallowed.
 func _make_context(caster: Unit, picked: Array[Unit]) -> SkillContext:
 	var ctx: SkillContext = SkillContext.new(caster, null, GameState.new())
 	ctx.pick_n_target = func(_count: int, _filter: Callable) -> Array[Unit]:

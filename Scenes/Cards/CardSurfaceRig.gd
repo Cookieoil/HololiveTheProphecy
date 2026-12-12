@@ -44,8 +44,6 @@ var material: ShaderMaterial
 
 #region Private Variables
 var _host: Control
-# How many times the resting density the surface is rendered at: 1.0 in hand,
-# CardUI.RENDER_SUPERSAMPLE for the card the deal is flying.
 var _multiplier: float = 1.0
 #endregion
 
@@ -93,8 +91,6 @@ func build(host: Control, face: Control, draw_back: bool = true) -> void:
 	quad.size = QUAD_SIZE
 	host.add_child(quad)
 
-	# A plate is usually set up before it is mounted, where there is no canvas to transform
-	# yet; the density is applied once the plate is in the tree.
 	if host.is_inside_tree():
 		apply_density()
 #endregion

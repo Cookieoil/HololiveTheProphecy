@@ -31,10 +31,7 @@ var screen_probe: Callable = Callable()
 #endregion
 
 #region Private Variables
-# True while a re-apply is already queued for this frame.
 var _pending: bool = false
-# The monitor the window was last seen on, so a move between two monitors of the *same* DPI
-# scale is still noticed: that drag reports nothing but a position change.
 var _last_screen: int = -1
 #endregion
 
@@ -71,9 +68,6 @@ func _notification(what: int) -> void:
 			_queue_on_monitor_change()
 
 
-# A window dragged from one 100% monitor to another keeps its size and its scale: the only
-# thing that changes is where it is, so the position notification is the only chance there is
-# to notice that the record is now describing the wrong monitor.
 func _queue_on_monitor_change() -> void:
 	var screen: int = current_screen()
 	if screen == _last_screen:

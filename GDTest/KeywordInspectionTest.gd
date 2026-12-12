@@ -56,7 +56,6 @@ func _make_stack(body: String, interactive: bool = true) -> KeywordTooltipStack:
 	return stack
 
 
-# The first glyph of a body, which is where a one-word fixture puts its only link.
 func _body_point(body: RichTextLabel) -> Vector2:
 	var area: Rect2 = body.get_global_rect()
 	return Vector2(area.position.x + 2.0, area.position.y + 8.0)

@@ -22,8 +22,6 @@ func _unit(hp: int, is_enemy: bool = true) -> Unit:
 	return unit
 
 
-# A landed hit, resolved the way the board resolves one: the HP comes off the unit first, and
-# the policy is then asked what the camera should feel.
 func _hit(source: Unit, target: Unit, amount: int) -> float:
 	var lost: int = target.take_damage(amount)
 	return ImpactPolicy.significance(source, target, amount, lost)

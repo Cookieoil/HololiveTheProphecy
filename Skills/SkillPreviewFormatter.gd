@@ -50,7 +50,6 @@ static func build_card_on_ally_data(
 		skill, ally, skill_val, is_merged, state, tooltip_catalog, card
 	)
 
-	# Helpful memory aid: when dragging an unmerged card, dimly remind what Merged does
 	if not is_merged and skill.merged_description.strip_edges() != "":
 		var no_blocks: Array[SkillEffect] = []
 		var merged_preview := _substitute_tokens(
@@ -68,8 +67,6 @@ static func build_card_on_ally_data(
 		COL_MOXIE, ally.moxie, next_moxie, ally.max_moxie, moxie_gain, ready_tag
 	]
 
-	# Accent reflects the hovered unit's side only (ally = blue, enemy = red),
-	# never the card's merge/parity state.
 	var accent := Color(0.49, 0.83, 0.99) if ally.is_ally else Color(0.95, 0.55, 0.45)
 
 	return {
@@ -272,9 +269,6 @@ static func _resolve_description_lines(
 		if base_txt != "":
 			out.append(base_txt)
 	else:
-		# Merged tooltips always read top-to-bottom: the main effect first, then the
-		# merged add-on / replacement in gold. The "Merged:" / "Merged (Instead):"
-		# prefix carries the semantics, so the eye never has to reorder the lines.
 		match skill.merged_mode:
 			SkillData.MergedMode.OR:
 				out.append(merged_txt if merged_txt != "" else base_txt)
@@ -296,9 +290,6 @@ static func _localized(skill: SkillData, suffix: String, english: String) -> Str
 	return TranslationLoader.translate_key("skill.%s.%s" % [skill.skill_id, suffix], english)
 
 
-# The description with every token resolved: the value phrases, the bracket arithmetic,
-# the "highest card" family, and finally the inline icons. One handler per family, so a
-# new token shape is a new function rather than another branch in here.
 static func _substitute_tokens(
 	text: String,
 	val: int,
@@ -314,18 +305,12 @@ static func _substitute_tokens(
 
 	var primary_computed: int = _compute_primary_value(val, state, blocks, caster)
 	var result: String = text
-	# Compound bracketed expressions run before the generic single-operator pattern: they
-	# use words ("Shield", "Highest Card in Hand") or chained operators, and only the
-	# resolved total is printed with the rule as a short hint, so the tooltip never reads
-	# like an algebra quiz.
 	result = _substitute_shield_token(result, val, caster)
 	result = _substitute_half_card_token(result, val, state, exclude_card)
 	result = _substitute_arithmetic_tokens(result, val)
 	result = _substitute_bracket_tokens(result, val)
 	result = _substitute_highest_card_token(result, state, exclude_card)
 	result = _substitute_value_phrases(result, val, primary_computed, blocks)
-	# Keywords/tokens become their inline icons (icon left of the keyword, or a pure
-	# glyph, depending on the TooltipIconCatalog entry).
 	if tooltip_catalog != null:
 		result = tooltip_catalog.format_description(result, icon_size)
 	return result
@@ -390,9 +375,6 @@ static func _substitute_arithmetic_tokens(text: String, val: int) -> String:
 	return result
 
 
-# The generic single-operator brackets: [Value], [Value + N], [Value - N], [Value * N],
-# [Value / N]. The 'x' form and the compound expressions are handled above, so this one
-# only ever sees a literal operator.
 static func _substitute_bracket_tokens(text: String, val: int) -> String:
 	var rx := RegEx.new()
 	rx.compile("\\[\\s*[Vv]alue\\s*(?:([+\\-*/])\\s*(\\d+))?\\s*\\]")
@@ -415,7 +397,6 @@ static func _substitute_highest_card_token(text: String, state: GameState, exclu
 	var hi_card := state.get_highest_card_in_hand(exclude_card)
 	var hi_val := hi_card.get_effective_value() if hi_card != null else 0
 	var rx := RegEx.new()
-	# The outer [ ] are optional and consumed, so no stray brackets survive.
 	rx.compile("\\[?(\\d+)\\s*\\+\\s*Highest Card(?:\\s+in\\s+Hand)?\\]?")
 	var result: String = text
 	for hm: RegExMatch in rx.search_all(text):
@@ -424,10 +405,6 @@ static func _substitute_highest_card_token(text: String, state: GameState, exclu
 	return result
 
 
-# The prose placeholders: `{value}`, "card's value", "card value", "dice value",
-# "rolled value". A single-effect skill prints the value that effect computed; anything
-# longer falls back to the raw skill value, because one number cannot speak for several
-# effects.
 static func _substitute_value_phrases(text: String, val: int, primary_computed: int, blocks: Array[SkillEffect]) -> String:
 	var rx := RegEx.new()
 	rx.compile("(?i)(\\{value\\}|card's value|card value|dice value|rolled value)")

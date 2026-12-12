@@ -378,10 +378,6 @@ static func _one_way_findings(reversibility_result: Dictionary) -> Array[Diction
 	return findings
 
 
-# A test that cannot fail is not proof, it is coverage theatre. Only *newly added*
-# `test_*` bodies are judged, and a body asserts if any of its own added lines mentions
-# `assert` (every gdUnit4 assertion is `assert_*`), so a helper that asserts inside
-# itself is not mistaken for an empty test.
 static func _assertionless_findings(files: Array[Dictionary]) -> Array[Dictionary]:
 	var findings: Array[Dictionary] = []
 	for file: Dictionary in files:
@@ -408,10 +404,6 @@ static func _file_assertionless(path_value: String, entries: Array) -> Array[Dic
 	return findings
 
 
-# True when the added block starting at `index` mentions a real assertion. A blank line, a
-# wrapped signature and a kept line stay inside the body; only a non-indented line after the
-# signature starts the next member, and a *removed* line is skipped, so deleting the only
-# assertion still reads as assertionless - the `assert` must sit outside a comment or literal.
 static func _body_asserts(entries: Array, index: int) -> bool:
 	var in_signature: bool = true
 	var cursor: int = index
@@ -449,10 +441,6 @@ static func _has_assertion(text: String) -> bool:
 	return false
 
 
-# A flag staged on a share of runs is where a feature quietly disappears for most players, so
-# the entry has to say why in a `canary` line. Each flag is judged on its own entry, read
-# forward from its own `"enabled"` line, so a second flag cannot answer for the first; a
-# declaration on a context line still counts. Advisory - the data gate refuses a bare share.
 static func _rollout_findings(files: Array[Dictionary]) -> Array[Dictionary]:
 	var findings: Array[Dictionary] = []
 	for file: Dictionary in files:
@@ -486,7 +474,6 @@ static func _enables_flag(text: String) -> bool:
 	return text.contains(ENABLED_KEY) and text.contains("true")
 
 
-# The share a flag declares and the reason it gives, read from its own line to the next flag.
 static func _flag_declaration(entries: Array, index: int) -> Dictionary:
 	var percent: int = -1
 	var canary: bool = false
@@ -501,9 +488,6 @@ static func _flag_declaration(entries: Array, index: int) -> Dictionary:
 	return {"percent": percent, "canary": canary}
 
 
-# The integer written after `rollout_percent` on this line, or -1 when the line does
-# not set one. The digits are read as text rather than trusting a parsed number's
-# type, because JSON numbers always arrive as floats.
 static func _rollout_value(text: String) -> int:
 	var key: int = text.find(ROLLOUT_KEY)
 	if key < 0:
@@ -621,7 +605,6 @@ static func _comment_text(text: String) -> String:
 	return ""
 
 
-# The comment shapes that always rot (see JUNK_COMMENT_PATTERN).
 static func _comment_finding(path_value: String, line: int, text: String) -> Dictionary:
 	if not path_value.ends_with(SCRIPT_SUFFIX):
 		return {}
@@ -636,8 +619,6 @@ static func _comment_finding(path_value: String, line: int, text: String) -> Dic
 			% comment.strip_edges())
 
 
-# A `##` doc block on a private declaration: the generated map drops it, so it is
-# published nowhere and can only mislead whoever reads the source next.
 static func _private_doc_finding(path_value: String, line: int, text: String, next_text: String) -> Dictionary:
 	if not path_value.ends_with(SCRIPT_SUFFIX) or not text.begins_with("##"):
 		return {}
@@ -666,9 +647,6 @@ static func _ui_bypass_finding(path_value: String, line: int, text: String) -> D
 
 
 static func _banned_finding(path_value: String, line: int, text: String) -> Dictionary:
-	# Only GDScript can call these: a diff that *documents* the ban (AGENTS.md, a
-	# changelog, this file's own rule list, a trailing comment) is prose, not a
-	# violation - which is also why the lint gate skips comment lines.
 	if not path_value.ends_with(SCRIPT_SUFFIX):
 		return {}
 	var code_text: String = _code_part(text)
@@ -689,9 +667,6 @@ static func _banned_finding(path_value: String, line: int, text: String) -> Dict
 	return {}
 
 
-# The code part of a line: everything before a `#` that is not inside a quoted literal.
-# A note-to-self that mentions an API is prose, not a call, so every marker rule reads
-# through here.
 static func _code_part(text: String) -> String:
 	var start: int = text.find("#")
 	while start >= 0:
@@ -718,10 +693,6 @@ static func _quoted_at(text: String, index: int) -> bool:
 	return not quote.is_empty()
 
 
-# Only shipped source is checked: a generated Docs/ page mirrors the source (and the constant
-# naming the marker), and a quoted marker is data, not a leftover. The marker must look like
-# one - TODO or FIXME immediately followed by a colon or `(` - so prose that merely mentions
-# the word, and the MARKER_TODO constant, stay quiet.
 static func _todo_finding(path_value: String, line: int, text: String) -> Dictionary:
 	if not path_value.ends_with(SCRIPT_SUFFIX):
 		return {}
@@ -738,8 +709,6 @@ static func _todo_finding(path_value: String, line: int, text: String) -> Dictio
 
 
 static func _api_finding(path_value: String, line: int, text: String, previous: String) -> Dictionary:
-	# A test suite's method name is its documentation, and GDScript has no private
-	# tests, so flagging them would bury the real API surface in noise.
 	if path_value.begins_with(TEST_DIR):
 		return {}
 	if not _is_public_function(text) or previous.begins_with("##"):
@@ -748,9 +717,6 @@ static func _api_finding(path_value: String, line: int, text: String, previous: 
 		"public function added with no `##` doc comment above it")
 
 
-# The name a `func` line declares, or "" when the line does not declare one. Shared by
-# the public-API rule and the assertionless-test rule, so both agree on what counts as
-# a function.
 static func _declared_function_name(text: String) -> String:
 	var rest: String = text
 	if rest.begins_with("static func "):
@@ -791,9 +757,6 @@ static func _change_findings(changed: PackedStringArray, files: Array[Dictionary
 	return findings
 
 
-# Changed lines a human actually has to read. `Docs/` is regenerated and `addons/` belongs
-# to an upstream project, so counting either would make every small change look oversize
-# and train the reader to ignore the rule.
 static func _reviewable_lines(files: Array[Dictionary]) -> int:
 	var total: int = 0
 	for file: Dictionary in files:
@@ -858,8 +821,6 @@ static func _area(path_value: String) -> String:
 	return "other"
 
 
-# Moves the high-signal advisories into `blocking`, so `--strict` can gate a
-# pre-push run without pretending the softer findings are failures.
 static func _promote_strict(result: Dictionary) -> void:
 	var blocking: Array[Dictionary] = []
 	var advisory: Array[Dictionary] = []

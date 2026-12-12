@@ -77,9 +77,6 @@ func _initialize() -> void:
 #endregion
 
 #region Private Methods
-# Diffs the branch against its base, with three lines of context so the parser can
-# see the line above a change (that is how "new public function without a doc
-# comment" is detected).
 func _git_diff(base: String) -> Dictionary:
 	var args: PackedStringArray = PackedStringArray(["diff", "-U3", base + "...HEAD"])
 	var output: Array = []
@@ -108,7 +105,6 @@ func _arg_value(name: String, fallback: String) -> String:
 	return fallback
 
 
-# The files already at their size ceiling, so appending to them is flagged.
 func _known_large_files() -> PackedStringArray:
 	var result: PackedStringArray = PackedStringArray()
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(BASELINE_PATH))
@@ -124,10 +120,6 @@ func _known_large_files() -> PackedStringArray:
 	return result
 
 
-# Trunk by *measurement*: a changed script the generated map says `TRUNK_FAN_IN` or more
-# others ship against is shared state, so it gets the line-by-line treatment even when its
-# folder looks leaf-like. Test suites and offline tools are skipped - they never reach a
-# player - and a missing page simply means "not measured".
 func _measure_trunk_files(files: Array[Dictionary]) -> PackedStringArray:
 	var trunk: PackedStringArray = PackedStringArray()
 	for file: Dictionary in files:

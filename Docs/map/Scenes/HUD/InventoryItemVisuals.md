@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryItemVisuals.gd` — `class_name InventoryItemVisuals` extends `RefCounted`
 
-`273` lines · [back to the map](../../../CODEBASE_MAP.md)
+`269` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The small factories the shared inventory draws its items with: a shape icon, a tag pill, the line that says what an item changes, and the words that go with the…
 
@@ -48,8 +48,8 @@ Public API:
 - L240-244 `static stat_art(key: String) -> Texture2D` — The stand-in art one stat's bare icon wears. An unknown key falls back to the component stand-in, so a hand edit that names a new modifier still draws something…
 
 Private:
-- L250-256 `_sorted_keys`
-- L261-269 `_stat_tile`
+- L248-254 `_sorted_keys`
+- L257-265 `_stat_tile`
 
 Uses: DebugMenuPopup, InventoryChrome, InventoryGridCanvas, ItemDefinition, ItemShapeIcon, ModifierKeys, TranslationLoader
 Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd

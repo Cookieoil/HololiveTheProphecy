@@ -75,7 +75,6 @@ func _make_unit_data(unit_name: String, is_enemy: bool, hp: int) -> UnitData:
 	return data
 
 
-# A skill that hits every enemy for a fixed amount, so a test can one-shot a wave.
 func _make_nuke_skill(amount: int) -> SkillData:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = EffectBlock.Action.DEAL_DAMAGE
@@ -303,7 +302,6 @@ func test_an_ultimate_that_clears_the_final_wave_ends_the_player_phase() -> void
 	await manager._player_action_phase()
 
 	assert_bool(manager.state.all_enemies_dead()).is_true()
-	# The queued "end_turn" was never asked for: the phase ended on its own.
 	assert_int(recorder.scripted_actions.size()).is_equal(1)
 #endregion
 
@@ -389,7 +387,6 @@ func test_the_loop_ends_the_battle_as_soon_as_the_final_wave_dies() -> void:
 	assert_bool(manager.game_running).is_false()
 	assert_int(recorder.battle_results.size()).is_equal(1)
 	assert_bool(recorder.battle_results[0]).is_true()
-	# The enemy turn never ran: the only animation played is the ally's own skill.
 	assert_int(recorder.skill_plays.size()).is_equal(1)
 	assert_bool(recorder.skill_plays[0] == ally).is_true()
 #endregion
@@ -422,7 +419,6 @@ func test_the_debug_preview_raises_the_victory_cutscene() -> void:
 	assert_bool(manager.game_running).is_false()
 	assert_int(recorder.battle_results.size()).is_equal(1)
 	assert_bool(recorder.battle_results[0]).is_true()
-	# A preview never touches the board: the boss is still standing.
 	assert_bool(manager.state.all_enemies_dead()).is_false()
 
 
@@ -451,7 +447,6 @@ func test_the_loop_stops_after_a_debug_preview() -> void:
 
 	assert_bool(manager.game_running).is_false()
 	assert_int(recorder.battle_results.size()).is_equal(1)
-	# No enemy ever acted.
 	assert_int(recorder.skill_plays.size()).is_equal(0)
 #endregion
 
@@ -521,8 +516,6 @@ func _make_overlay() -> BattleResultOverlay:
 	return overlay
 
 
-# The project runs with `viewport/hdr_2d=true`, so a channel above 1.0 would
-# bloom. The cutscene is deliberately flat: every colour has to stay in SDR range.
 func _is_flat_sdr(color: Color) -> bool:
 	return color.r <= 1.0 and color.g <= 1.0 and color.b <= 1.0 and color.a <= 1.0
 
@@ -557,7 +550,6 @@ func test_the_victory_banner_uses_its_placeholder_emblem_and_flat_colours() -> v
 	assert_bool(_is_flat_sdr(overlay._title.get_theme_color("font_color"))).is_true()
 	assert_bool(_is_flat_sdr(_shader_color(overlay._backdrop, "grade_tint"))).is_true()
 	assert_bool(_is_flat_sdr(_shader_color(overlay._emblem, "seal_color"))).is_true()
-	# The reveal ends with the tracking condensed into its locked value.
 	assert_int(overlay._title_variation.spacing_glyph).is_equal(BattleResultOverlay.TITLE_TRACK_TO)
 
 
@@ -651,19 +643,13 @@ func _load_battle_scene() -> BattleScene:
 func test_the_battle_scene_mounts_the_cutscene_above_every_other_layer() -> void:
 	var scene: BattleScene = _load_battle_scene()
 
-	# _setup_result_overlay() runs before the first await in _ready(), so the layer
-	# and its overlay already exist by the time add_child() returns.
 	assert_object(scene.result_layer).is_not_null()
 	assert_object(scene.result_overlay).is_not_null()
-	# The backdrop shader grades what is behind it, so the battle has to be copied
-	# into the back buffer first.
 	assert_object(scene.result_back_buffer).is_not_null()
 	assert_bool(scene.result_back_buffer.copy_mode == BackBufferCopy.COPY_MODE_VIEWPORT).is_true()
 	assert_bool(scene.result_overlay.visible).is_false()
-	# Above the HUD (2), the Moxie rails (3), the tooltip layer (10) and debug (20).
 	assert_int(scene.result_layer.layer).is_equal(30)
 	assert_bool(scene.result_layer.layer > scene.debug_layer.layer).is_true()
-	# "Play Again" is wired to the scene's own restart handler.
 	assert_bool(
 		scene.result_overlay.restart_requested.is_connected(
 			Callable(scene, "_on_restart_requested")

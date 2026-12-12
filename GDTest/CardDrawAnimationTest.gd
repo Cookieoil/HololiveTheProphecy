@@ -41,8 +41,6 @@ func _make_card_ui(card: Card) -> CardUI:
 	return ui
 
 
-# Minimal HandBar: the real one lives inside BattleScene, which would start a
-# whole game, so only the node path HandBar actually needs is built here.
 func _make_hand_bar() -> HandBar:
 	var bar: HandBar = HandBar.new()
 	var margin: MarginContainer = MarginContainer.new()
@@ -67,7 +65,6 @@ func _row(bar: HandBar) -> Array[CardUI]:
 	return result
 
 
-# The root viewport outlives this suite, so a test that scaled or resized it must put it back.
 func before_test() -> void:
 	_window_size = get_tree().root.size
 	get_tree().root.size = WINDOW_SIZE
@@ -83,7 +80,6 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
-# Reads one of the fake-3D uniforms, so a test can assert on the card's pose.
 func _tilt(ui: CardUI, param: StringName) -> float:
 	var material: ShaderMaterial = ui._rig.material
 	assert_object(material).is_not_null()
@@ -99,9 +95,7 @@ func test_every_card_owns_its_fake_3d_material() -> void:
 
 	assert_object(first._rig.material).is_not_null()
 	assert_object(second._rig.material).is_not_null()
-	# A shared material would tilt every card in hand at once.
 	assert_object(first._rig.material).is_not_same(second._rig.material)
-	# Resting cards stay dead flat, so the warp cannot change how they look.
 	assert_float(_tilt(first, "y_rot")).is_equal_approx(0.0, 0.001)
 	assert_float(_tilt(second, "x_rot")).is_equal_approx(0.0, 0.001)
 
@@ -111,9 +105,7 @@ func test_dealt_card_starts_face_down_and_lands_flat() -> void:
 	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
 
 	assert_bool(ui.is_drawing()).is_true()
-	# It leaves the deck showing its back, i.e. past the 90 degree flip point.
 	assert_float(absf(_tilt(ui, "y_rot"))).is_greater(90.0)
-	# ...and it starts beyond the right edge of the hand instead of on screen.
 	assert_float(ui._visual_root.position.x).is_greater(100.0)
 
 	await await_millis(FLIGHT_SETTLE_MILLIS)
@@ -126,10 +118,6 @@ func test_dealt_card_starts_face_down_and_lands_flat() -> void:
 
 
 func test_card_back_wears_the_emblem_image() -> void:
-	# The back a deal flips past is drawn by the shader, and the middle of it is
-	# the emblem image rather than the shader's own drawn star. The rig has to
-	# hand the shader both the texture and the go-ahead to draw it, or the flip
-	# would show a back nobody asked for.
 	var ui: CardUI = _make_card_ui(Card.new(3))
 	var material: ShaderMaterial = ui._rig.material
 
@@ -138,9 +126,6 @@ func test_card_back_wears_the_emblem_image() -> void:
 	var logo: Texture2D = raw_logo
 	assert_object(logo).is_same(CardUI.CARD_BACK_LOGO)
 
-	# Drawn far smaller than its source on a moving card, so it has to carry
-	# mipmaps: the Compatibility renderer draws a mipmap-filtered texture that
-	# has none as solid black.
 	assert_bool(logo.get_image().has_mipmaps()).is_true()
 
 	var raw_draw: Variant = material.get_shader_parameter("draw_logo")
@@ -155,7 +140,6 @@ func test_card_back_wears_the_emblem_image() -> void:
 func test_grabbing_a_card_mid_flight_snaps_it_flat() -> void:
 	var ui: CardUI = _make_card_ui(Card.new(6))
 	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
-	# What a fast player does by dragging the card before it has settled.
 	ui._finish_draw_immediate()
 
 	assert_bool(ui.is_drawing()).is_false()
@@ -195,7 +179,6 @@ func test_set_hand_only_deals_the_new_cards() -> void:
 	var row: Array[CardUI] = _row(bar)
 	assert_int(row.size()).is_equal(2)
 	assert_object(row[0]).is_same(original)
-	# The new card is dealt in from beyond the right edge of the hand.
 	assert_bool(row[1].is_drawing()).is_true()
 	assert_float(row[1]._visual_root.position.x).is_greater(100.0)
 
@@ -208,8 +191,6 @@ func test_merged_card_appears_in_place_instead_of_flying_in() -> void:
 	bar.set_hand([merged])
 
 	var ui: CardUI = _row(bar)[0]
-	# Forged in hand: it never leaves its slot for the deck, and it is never
-	# warped either.
 	assert_bool(ui.is_drawing()).is_false()
 	assert_float(absf(ui._visual_root.position.x)).is_less(0.01)
 	assert_float(absf(ui._visual_root.position.y)).is_less(0.01)
@@ -218,12 +199,10 @@ func test_merged_card_appears_in_place_instead_of_flying_in() -> void:
 
 
 func test_a_resting_card_renders_on_the_pixel_grid_of_its_slot() -> void:
-	# A surface resampled by the shader would no longer line up with its slot.
 	var ui: CardUI = _make_card_ui(Card.new(6))
 	assert_vector(ui._rig.surface.canvas_transform.get_scale()).is_equal(Vector2.ONE)
 	assert_vector(Vector2(ui._rig.surface.size)).is_equal(CardUI.QUAD_SIZE)
 
-	# It is only supersampled while the deal needs the extra resolution.
 	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
 	assert_float(ui._rig.surface.canvas_transform.get_scale().x).is_equal_approx(
 		CardUI.RENDER_SUPERSAMPLE, 0.001
@@ -285,16 +264,12 @@ func test_removed_card_leaves_the_row_at_once() -> void:
 	bar.set_hand([kept])
 
 	var row: Array[CardUI] = _row(bar)
-	# The dropped card is consumed and taken out of the row straight away, so the
-	# survivors can glide into the gap it left.
 	assert_int(row.size()).is_equal(1)
 	assert_object(row[0].card).is_same(kept)
 	assert_bool(dropped_ui.is_consumed()).is_true()
 
 
 func test_merged_card_is_placed_at_its_model_slot() -> void:
-	# A merge replaces two cards with one, and the row has to show the result
-	# where the merge happened, not at the far right.
 	var bar: HandBar = _make_hand_bar()
 	var first: Card = Card.new(2)
 	var eaten: Card = Card.new(3)
@@ -321,7 +296,6 @@ func test_survivors_glide_instead_of_snapping_into_place() -> void:
 	var third: Card = Card.new(5)
 	bar.set_hand([first, second, third])
 
-	# Let the row settle first, so the starting slots are the real ones.
 	await await_millis(60)
 	var last_ui: CardUI = _row(bar)[2]
 	var start_x: float = last_ui.position.x
@@ -332,9 +306,7 @@ func test_survivors_glide_instead_of_snapping_into_place() -> void:
 	await await_millis(400)
 	var settled_x: float = last_ui.position.x
 
-	# It is on its way after a couple of frames...
 	assert_float(early_x).is_less(start_x)
-	# ...and it is still travelling, i.e. it did not snap there in one step.
 	assert_float(settled_x).is_less(early_x)
 
 
@@ -349,13 +321,9 @@ func test_the_card_footprint_matches_its_layout_slot() -> void:
 
 
 func test_hover_scales_the_card_without_warping_it() -> void:
-	# Hovering may only scale and lift the card. Any 3D tilt would stretch the
-	# near edge past the card's own footprint and make the size and spacing of
-	# the hand look wrong, so the warp has to stay flat.
 	var ui: CardUI = _make_card_ui(Card.new(4))
 	ui._animate_hover(true)
 
-	# Mouse motion across the card - including right at its edge - must be inert.
 	var motion := InputEventMouseMotion.new()
 	motion.position = Vector2(2.0, 2.0)
 	ui._gui_input(motion)
@@ -397,8 +365,6 @@ func test_draw_pose_math_matches_pinned_samples() -> void:
 		assert_float(_tilt(ui, "y_rot")).is_equal_approx(yaw, 0.05)
 		assert_float(_tilt(ui, "x_rot")).is_equal_approx(pitch, 0.05)
 
-	# It starts showing its back - past the 90 degree flip point - and ends facing the
-	# player again, riding the same settle curve at both ends of the flip.
 	var first_yaw: float = DRAW_POSE_SAMPLES[0][5]
 	var last_yaw: float = DRAW_POSE_SAMPLES[DRAW_POSE_SAMPLES.size() - 1][5]
 	assert_float(absf(first_yaw)).is_greater(90.0)

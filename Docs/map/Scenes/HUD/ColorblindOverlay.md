@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/ColorblindOverlay.gd` — `class_name ColorblindOverlay` extends `CanvasLayer`
 
-`72` lines · [back to the map](../../../CODEBASE_MAP.md)
+`70` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Full-screen colour-blind correction, drawn above every other layer. The filter is a screen-space shader on a ColorRect that ignores the pointer, so the board un…
 
@@ -24,7 +24,7 @@ Public API:
 
 Private:
 - L30-34 `_init`
-- L54-70 `_build`
+- L54-68 `_build`
 
 Uses: —
 Used by: GDTest/ColorblindOverlayTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd

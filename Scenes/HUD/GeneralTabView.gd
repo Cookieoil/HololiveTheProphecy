@@ -142,9 +142,6 @@ func _make_group(title: String) -> VBoxContainer:
 	return group
 
 
-# The gameplay group is added by hand rather than through SettingsRowChrome.add_section,
-# because the gap above a group has to hang off the page: a gap inside the group would
-# scroll away with it and leave the page's first heading against the tab strip.
 func _build_gameplay_group() -> void:
 	_gameplay_gap = HudOptionsChrome.make_gap()
 	add_child(_gameplay_gap)
@@ -251,9 +248,6 @@ func _make_label(font_size: int, color: Color) -> Label:
 	return label
 
 
-# The body is rich text because the bold run is the point: a `[b]` resolves through
-# RichTextLabel/bold_font, and a theme that forgot that item draws the run at the
-# normal weight without failing any other gate.
 func _make_body() -> RichTextLabel:
 	var body := RichTextLabel.new()
 	body.bbcode_enabled = true

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/xlsx_reader.gd` — `class_name XlsxReader` extends `RefCounted`
 
-`173` lines · [back to the map](../../CODEBASE_MAP.md)
+`172` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Reads an .xlsx workbook (a zip of XML parts) into { sheet_name: Array[Array[String]] }. Every cell is returned as a String; DataBuilder performs the typed conve…
 
@@ -21,9 +21,9 @@ Private:
 - L50-64 `_read_workbook_sheets`
 - L67-81 `_read_workbook_rels`
 - L82-103 `_read_shared_strings`
-- L106-149 `_parse_sheet`
-- L152-160 `_column_from_reference`
-- L163-171 `_commit_row`
+- L106-148 `_parse_sheet`
+- L151-159 `_column_from_reference`
+- L162-170 `_commit_row`
 
 Uses: —
 Used by: Tools/dataBuilder.gd, Tools/validate_gameData.gd

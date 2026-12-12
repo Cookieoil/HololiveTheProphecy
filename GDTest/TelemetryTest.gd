@@ -131,7 +131,6 @@ func before() -> void:
 
 
 func after() -> void:
-	# Launch flags are process-wide, so they are cleared between suites.
 	TelemetryConsent.reset_launch_flag()
 	TelemetryConsentPopup.reset_launch_flag()
 	_remove_tree(_temp_dir)
@@ -183,8 +182,6 @@ func _enemy_data(unit_id: String) -> UnitData:
 	data.is_enemy = true
 	data.max_hp = 10
 	data.max_moxie = 20
-	# From an enemy caster ALL_ENEMIES resolves to the player's allies (see
-	# EffectBlock's target resolution), so this is the enemy's attack.
 	data.skill_1 = _nuke_skill("normal_enemy_1", EffectBlock.TargetMode.ALL_ENEMIES, 2)
 	data.skill_2 = _nuke_skill("normal_enemy_2", EffectBlock.TargetMode.ALL_ENEMIES, 2)
 	data.ultimate = _nuke_skill("normal_enemy_ult", EffectBlock.TargetMode.ALL_ENEMIES, 2)
@@ -260,7 +257,6 @@ func test_a_full_battle_records_run_wave_turn_and_decision_events() -> void:
 
 	await manager.setup_game(allies, _waves(), ui, _config())
 
-	# Run envelope.
 	var run_started: Array = _events_of(sink, "run_started")
 	assert_int(run_started.size()).is_equal(1)
 	var started_event: Dictionary = run_started[0]
@@ -280,12 +276,10 @@ func test_a_full_battle_records_run_wave_turn_and_decision_events() -> void:
 	assert_bool(tainted).is_false()
 	assert_int(total_decisions).is_greater(3)
 
-	# Both waves and every turn were captured.
 	assert_int(_events_of(sink, "wave_started").size()).is_equal(2)
 	assert_int(_events_of(sink, "turn_started").size()).is_greater(1)
 	assert_int(_events_of(sink, "turn_ended").size()).is_greater(1)
 
-	# One decision of each kind the script performed.
 	assert_bool(_first_decision(sink, TelemetryManager.DECISION_PLAY).is_empty()).is_false()
 	assert_bool(_first_decision(sink, TelemetryManager.DECISION_MERGE).is_empty()).is_false()
 	assert_bool(_first_decision(sink, TelemetryManager.DECISION_CONVERT).is_empty()).is_false()
@@ -327,7 +321,6 @@ func test_a_play_decision_carries_its_alternatives_and_outcome() -> void:
 	var play: Dictionary = _first_decision(sink, TelemetryManager.DECISION_PLAY)
 	assert_bool(play.is_empty()).is_false()
 
-	# Offered = the denominator of a pick-rate metric.
 	var offered: Dictionary = play.get("offered", {})
 	var cards_offered: Array = offered.get("cards_in_hand", [])
 	assert_int(cards_offered.size()).is_greater(0)
@@ -336,8 +329,6 @@ func test_a_play_decision_carries_its_alternatives_and_outcome() -> void:
 	assert_int(pairs.size()).is_greater(0)
 	var pair: Dictionary = pairs[0]
 	assert_bool(pair.has("kind")).is_true()
-	# The living lineup, the exact plays that were legal, the card identities and
-	# the enemy actually being faced: the denominators the reports divide by.
 	var living: Array = offered.get("living_ally_ids", [])
 	assert_int(living.size()).is_equal(1)
 	assert_str(str(living[0])).is_equal("striker")
@@ -355,7 +346,6 @@ func test_a_play_decision_carries_its_alternatives_and_outcome() -> void:
 	assert_int(facing.size()).is_greater(0)
 	assert_bool(offered.has("intent_max_roll")).is_true()
 
-	# Chosen = the card, the ally and the skill it unlocked.
 	var chosen: Dictionary = play.get("chosen", {})
 	var applied: bool = chosen.get("applied", false)
 	var skill_slot: int = chosen.get("skill_slot", 0)
@@ -366,7 +356,6 @@ func test_a_play_decision_carries_its_alternatives_and_outcome() -> void:
 	var card: Dictionary = chosen.get("card", {})
 	assert_str(str(card.get("parity", ""))).is_equal(TelemetrySchema.PARITY_ODD)
 
-	# Pre-decision board state, the anti-selection-bias context.
 	var context: Dictionary = play.get("context", {})
 	var metrics: Dictionary = context.get("metrics", {})
 	assert_bool(metrics.has("ally_hp_pct")).is_true()
@@ -375,7 +364,6 @@ func test_a_play_decision_carries_its_alternatives_and_outcome() -> void:
 	var intents: Array = context.get("intents", [])
 	assert_int(intents.size()).is_greater(0)
 
-	# Outcome deltas collected from the EventBus.
 	var outcome: Dictionary = play.get("outcome", {})
 	var damage: int = outcome.get("damage_dealt", 0)
 	assert_int(damage).is_greater(0)
@@ -438,8 +426,6 @@ func test_turn_ended_records_strategy_and_enemy_damage() -> void:
 
 	await manager.setup_game(allies, _waves(), ui, _config())
 
-	# Every turn that started is closed, including the lethal final one that ends the
-	# run before the loop reaches its own turn close.
 	assert_int(_events_of(sink, "turn_ended").size()).is_equal(_events_of(sink, "turn_started").size())
 
 	var merge_turn: Dictionary = _turn_ended(sink, 1)
@@ -448,8 +434,6 @@ func test_turn_ended_records_strategy_and_enemy_damage() -> void:
 	var merges_made: int = merge_outcome.get("merges_made", 0)
 	assert_int(merges_made).is_equal(1)
 
-	# The enemy attack during the enemy phase is attributed to the enemy and its skill,
-	# and to the ally it hit - the row the situational matchup table is built from.
 	var enemy_rows: Array = merge_outcome.get("enemy_damage_events", [])
 	assert_int(enemy_rows.size()).is_greater(0)
 	var row: Dictionary = enemy_rows[0]
@@ -465,7 +449,6 @@ func test_turn_ended_records_strategy_and_enemy_damage() -> void:
 	var converts_made: int = convert_outcome.get("converts_made", 0)
 	assert_int(converts_made).is_equal(1)
 
-	# Turn 3 was the Ultimate turn and it ended the battle.
 	var ult_turn: Dictionary = _turn_ended(sink, 3)
 	assert_bool(ult_turn.is_empty()).is_false()
 	var ult_outcome: Dictionary = ult_turn.get("outcome", {})
@@ -490,7 +473,6 @@ func test_an_abandoned_run_is_flagged_and_closed_once() -> void:
 	recorder.abandon_run(state)
 	var ended: Array = _events_of(sink, "run_ended")
 	assert_int(ended.size()).is_equal(1)
-	# The partial turn is closed too, so the turns written match the run's turn count.
 	assert_int(_events_of(sink, "turn_ended").size()).is_equal(1)
 	var end_event: Dictionary = ended[0]
 	var abandoned: bool = end_event.get("abandoned", false)
@@ -537,7 +519,6 @@ func test_http_batch_sink_promotes_only_after_close() -> void:
 	var spool_path: String = sink.file_path
 	sink.write_event({"type": "run_ended", "schema_version": 1})
 	assert_int(sink.event_count).is_equal(1)
-	# Still open, and therefore not yet up for upload.
 	assert_bool(sink.is_open()).is_true()
 	assert_bool(FileAccess.file_exists(spool_path)).is_true()
 
@@ -550,7 +531,6 @@ func test_http_batch_sink_promotes_only_after_close() -> void:
 	var events: Array = sink.read_all()
 	assert_int(events.size()).is_equal(1)
 
-	# Leave nothing behind: this test uses the real user:// spool on purpose.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(sink.file_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(HttpBatchSink.OUTBOX_DIR))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://telemetry"))
@@ -623,8 +603,6 @@ func test_the_run_number_increments_per_battle() -> void:
 	assert_int(recorder.player_run_number).is_equal(0)
 
 	recorder.start_run(GameState.new())
-	# The counter is per player directory, so earlier battles in this suite have
-	# already advanced it: assert the contract (it advances by one), not a constant.
 	var first_number: int = recorder.player_run_number
 	assert_int(first_number).is_greater(0)
 	recorder.start_run(GameState.new())
@@ -642,14 +620,12 @@ func test_turn_totals_split_damage_by_direction() -> void:
 
 	await manager.setup_game(allies, _waves(), ui, _config())
 
-	# Turn 0 ended with the player's own lethal play, before any enemy acted.
 	var player_turn: Dictionary = _turn_ended(sink, 0).get("outcome", {})
 	var dealt: int = player_turn.get("enemy_hp_lost", -1)
 	var taken: int = player_turn.get("ally_hp_lost", -1)
 	assert_int(dealt).is_greater(0)
 	assert_int(taken).is_equal(0)
 
-	# Turn 1 was a merge turn: no player damage, but the enemy hit back.
 	var enemy_turn: Dictionary = _turn_ended(sink, 1).get("outcome", {})
 	var dealt_1: int = enemy_turn.get("enemy_hp_lost", -1)
 	var taken_1: int = enemy_turn.get("ally_hp_lost", -1)

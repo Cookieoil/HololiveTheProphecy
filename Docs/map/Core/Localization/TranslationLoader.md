@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Localization/TranslationLoader.gd` — `class_name TranslationLoader` extends `RefCounted`
 
-`186` lines · [back to the map](../../../CODEBASE_MAP.md)
+`180` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Registers the catalogs in `Data/Localization/` with Godot's `TranslationServer`. The catalogs are GNU gettext `.po` files: the format Weblate and Crowdin both s…
 
@@ -26,12 +26,12 @@ Public API:
 Private:
 - L81-89 `_load_catalog`
 - L92-100 `_to_translation`
-- L105-109 `_as_bool`
-- L116-150 `_parse`
-- L153-157 `_keyword`
-- L160-165 `_append`
-- L168-169 `_unquote`
-- L172-184 `_unescape`
+- L103-107 `_as_bool`
+- L110-144 `_parse`
+- L147-151 `_keyword`
+- L154-159 `_append`
+- L162-163 `_unquote`
+- L166-178 `_unescape`
 
 Uses: LanguageSettings
 Used by: Core/Inventory/StoneText.gd, Core/Save/RunSaveSerializer.gd, GDTest/TranslationLoaderTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/RunSaveBinding.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/ResumeRunPrompt.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd

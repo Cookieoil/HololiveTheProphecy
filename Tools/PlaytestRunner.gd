@@ -78,7 +78,6 @@ func _ready() -> void:
 		await _run_scenario(_scenario_path())
 	else:
 		await _run_smoke()
-	# After the mode, so the frame is the exercised board - every step already waited for its draw.
 	var capture_name: String = _arg_value(ARG_SCREENSHOT, "")
 	if not capture_name.is_empty():
 		_shot(capture_name)
@@ -106,7 +105,6 @@ func _open_scene() -> BattleScene:
 	_fresh_scratch_path(GameplaySettings.FILE_NAME)
 	scene.steam_input_override = 0
 	RunSaveStore.set_storage_override(RunSaveStore.clear_path(_fresh_scratch_path("_playtest_run_save.json")))
-	# Hotkeys, the pad, the General page, the speed gauge and the parallax stage sit behind kill switches; this pass plays them on purpose.
 	var flags: Dictionary = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: true, PileViewerBinding.FLAG_NAME: true, InventoryBinding.FLAG_NAME: true, BattleStage.FLAG_NAME: true}
 	for problem: String in PlaytestFlags.apply(flags, OS.get_cmdline_user_args()):
 		_fail(problem)
@@ -120,15 +118,12 @@ func _frames(count: int) -> void:
 		await RenderingServer.frame_post_draw
 
 
-# The gesture before a record hands over at once: a settle would spend its 0.12-0.42s tween.
 func _settle_after() -> void:
 	if _record_follows:
 		return
 	await _frames(SETTLE_FRAMES)
 
 
-# A scratch file per run, never a leftover: a rebind saved by an earlier scenario would otherwise
-# change the keycaps (and the pixels) this run captures.
 func _fresh_scratch_path(file_name: String) -> String:
 	var path: String = _output_abs.path_join(file_name)
 	if FileAccess.file_exists(path):
@@ -565,9 +560,6 @@ func _do_assert(action: String, step: Dictionary, expect_ok: bool) -> void:
 	var report: Dictionary = _driver.interactable(target)
 	var reached: bool = UiInteractionDriver.report_ok(report)
 	if reached == expect_ok:
-		# A blocked control is a pass, so the reason is kept as the evidence that says what
-		# blocked it - reporting reachability here would log every successful
-		# assert_blocked as a failure.
 		_record(described, true, "" if expect_ok else UiInteractionDriver.report_reason(report))
 		return
 	_record(action, false, "expected reachable=%s, got %s" % [expect_ok, reached])
@@ -666,9 +658,6 @@ func _resolve(text: String) -> Control:
 	return _resolve_widget(text)
 
 
-# The player-facing shorthands: a card in hand, a unit slot, an Ultimate orb, a Settings
-# channel widget, a floating panel's drag handle. They exist so a script reads like the
-# gesture a player makes instead of like a node tree.
 func _resolve_widget(text: String) -> Control:
 	if text.begins_with("card:"):
 		return _card_ui(text.trim_prefix("card:").to_int())
@@ -718,9 +707,6 @@ func _field_of(text: String) -> Control:
 	var host_control: Control = _popup_of(parts[0])
 	if host_control == null:
 		return null
-	# A dotted path walks into a public widget's own public widget - `graphics_view
-	# .fullscreen_check` - so a scenario can reach one control on one page without spelling
-	# out a node path that any layout change would break.
 	var raw: Variant = host_control
 	for property_name: String in parts[1].split(".", false):
 		if not raw is Object:
@@ -778,8 +764,6 @@ func _point_of(text: String) -> Vector2:
 	return Vector2(parts[0].to_float(), parts[1].to_float())
 
 
-# Where a gesture starts or ends: a resolved control, or a raw `@x,y` point for the empty
-# space a player can drop a card onto.
 func _grab_point(text: String) -> Dictionary:
 	var control: Control = _resolve(text)
 	if control != null:

@@ -46,8 +46,6 @@ func _no_intents() -> Array[EnemyIntent]:
 	return []
 
 
-# The event Dictionaries hold Variants, so they are read back through the same helper
-# the serialisers use instead of an unsafe cast.
 func _int_of(source: Dictionary, key: String) -> int:
 	return TelemetrySchema.to_int(source.get(key, 0))
 
@@ -81,7 +79,6 @@ func test_offered_describes_the_hand_the_roster_and_the_plays() -> void:
 	assert_int(_array_of(decision, "offered_card_keys").size()).is_equal(3)
 	assert_int(_array_of(decision, "living_ally_ids").size()).is_equal(1)
 	assert_int(_array_of(decision, "dead_ally_ids").size()).is_equal(0)
-	# One ally and three playable cards, so its skills are on offer.
 	assert_int(_array_of(decision, "playable_skill_ids").size()).is_greater(0)
 	assert_int(_array_of(decision, "playable_skills").size()).is_greater(0)
 
@@ -94,7 +91,6 @@ func test_a_defeated_ally_is_reported_as_dead_not_living() -> void:
 
 	assert_int(_array_of(decision, "living_ally_ids").size()).is_equal(0)
 	assert_int(_array_of(decision, "dead_ally_ids").size()).is_equal(1)
-	# A dead ally can cast nothing, so nothing is on offer.
 	assert_int(_array_of(decision, "playable_skill_ids").size()).is_equal(0)
 
 
@@ -131,7 +127,6 @@ func test_legal_merge_pairs_name_the_value_the_merge_would_produce() -> void:
 
 	var pairs: Array = TelemetryDecision.legal_merge_pairs(state)
 
-	# Three cards drawn from two values, so at least two of them share a value.
 	assert_int(pairs.size()).is_greater(0)
 	var first: Variant = pairs[0]
 	assert_bool(first is Dictionary).is_true()
@@ -148,13 +143,11 @@ func test_chosen_play_tells_a_rejected_play_from_an_applied_one() -> void:
 	var card: Card = state.hand[0]
 	var action: Dictionary = {"card": card, "target_ally": state.allies[0]}
 
-	# The card is still in hand, so nothing happened.
 	assert_bool(_bool_of(TelemetryDecision.chosen_play(action, state), "applied")).is_false()
 
 	state.hand.remove_at(0)
 	var applied: Dictionary = TelemetryDecision.chosen_play(action, state)
 	assert_bool(_bool_of(applied, "applied")).is_true()
-	# A play that landed names the skill it unlocked.
 	assert_str(str(applied.get("skill_id", ""))).is_not_empty()
 	assert_int(_int_of(applied, "skill_slot")).is_greater(0)
 
@@ -175,11 +168,8 @@ func test_chosen_ultimate_requires_the_caster_to_have_spent_it() -> void:
 	var caster: Unit = state.allies[0]
 	var action: Dictionary = {"caster": caster}
 
-	# Nothing has been cast yet.
 	assert_bool(_bool_of(TelemetryDecision.chosen_ultimate(action), "applied")).is_false()
 
-	# A cast empties the gauge and takes the once-per-turn lock, which is what tells a
-	# spent Ultimate apart from one that was merely charged.
 	caster.set_moxie(caster.max_moxie)
 	caster.consume_moxie()
 	var cast: Dictionary = TelemetryDecision.chosen_ultimate(action)

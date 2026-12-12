@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/PileSummary.gd` — `class_name PileSummary` extends `RefCounted`
 
-`152` lines · [back to the map](../../CODEBASE_MAP.md)
+`150` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Read-only views of the cards a battle is holding, for the pile viewer. Pure on purpose, like the rest of `Core/`: no nodes and no rendering, so the sort and the…
 
@@ -18,9 +18,9 @@ Public API:
 - L99-108 `static parity_counts(cards: Array[Card]) -> Dictionary` — How a pile splits across the two skills a card can play.
 
 Private:
-- L115-132 `_reads_before`
-- L135-140 `_without_holes`
-- L143-150 `_to_int`
+- L113-130 `_reads_before`
+- L133-138 `_without_holes`
+- L141-148 `_to_int`
 
 Uses: Card
 Used by: GDTest/PileSummaryTest.gd, GDTest/PileViewerPlaytestTest.gd, Scenes/HUD/PileViewerPopup.gd

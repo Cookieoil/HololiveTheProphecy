@@ -72,9 +72,6 @@ func _init() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.name = "StashScroll"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# The tray's own clicks have to reach the panel wherever the pointer lands inside it: the scroll
-	# takes the hit for most of the well, and a drop that landed in the scroll's dead space would be a
-	# drop the window never heard about.
 	_scroll.gui_input.connect(_on_well_input)
 	add_child(_scroll)
 	_row = HFlowContainer.new()
@@ -176,9 +173,6 @@ func _refresh_preview() -> void:
 		_row.remove_child(_preview)
 		_preview.queue_free()
 	_preview = null
-	# The "nothing here yet" line is not one of the tray's slots: left up, it takes the first place in
-	# the row and a previewed chip is pushed past it, to a spot the drop never lands on. It steps
-	# aside for the preview and comes back when there is none.
 	if _empty != null:
 		_empty.visible = _drop_item_id.is_empty()
 	if _drop_item_id.is_empty() or state == null:
@@ -190,18 +184,12 @@ func _refresh_preview() -> void:
 	_row.add_child(_preview)
 
 
-# One chip: the item's own shape, then its name. `instance_id` 0 is the drop preview, which has no
-# instance yet - nothing about a chip needs one beyond its node name. The chip itself is drawn by
-# `InventoryItemVisuals`, because the piece lifted off the tray wears the same one.
 func _chip(item_id: String, instance_id: int) -> Control:
 	var chip: PanelContainer = InventoryItemVisuals.chip_panel(state.item_definitions(), item_id)
 	chip.name = "StashItem_%d" % instance_id if instance_id > 0 else "StashChip"
 	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	chip.tooltip_text = InventoryItemVisuals.item_name(state.item_definitions(), item_id)
 	if instance_id > 0 and instance_id == _lifted_id:
-		# The slot of the item in hand draws nothing: the player is already carrying it, and a ghost
-		# of the same chip only doubles it. It keeps its size, so the chips beside it do not slide
-		# mid-drag, and it takes no pointer, so the blank space cannot lift an item that is not there.
 		chip.modulate = Color(1.0, 1.0, 1.0, 0.0)
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	else:
@@ -211,9 +199,6 @@ func _chip(item_id: String, instance_id: int) -> Control:
 	return chip
 
 
-# Puts a slot's own chip back. The lift left that chip in the row - blank, but sized and placed - and
-# rebuilding the row to fill the hole is what a player sees as every chip jumping on the frame the
-# piece lands: freshly added children sit at the container's origin until it re-sorts them.
 func _fill_in(instance_id: int, animate: bool) -> void:
 	var slot: Control = chip(instance_id)
 	_lifted_id = 0
@@ -240,9 +225,6 @@ func _kill_fill() -> void:
 
 
 func _well_box(lit: bool) -> StyleBoxFlat:
-	# The lit outline is the resting outline in white at twice the width, and the border is drawn
-	# inside the content margin - so the chips stay exactly where they were and the tray never flinches
-	# under the pointer that is about to drop on it.
 	var box: StyleBoxFlat = InventoryChrome.well_box(PAD, CORNER_RADIUS, DROP_WIDTH if lit else BORDER_WIDTH)
 	if lit:
 		box.border_color = DROP_BORDER
@@ -259,8 +241,6 @@ func _clear_row() -> void:
 #endregion
 
 #region Signal Handlers
-# A press on the tray parks the item in hand; a release over it lands a piece dragged there. A
-# press on a chip is the pickup instead, so a release over an occupied chip still reaches the tray.
 func _on_well_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click == null or click.button_index != MOUSE_BUTTON_LEFT:

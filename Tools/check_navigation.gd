@@ -76,8 +76,6 @@ var _checks: int = 0
 
 #region Lifecycle Methods
 func _initialize() -> void:
-	# `-- --benchmark` prints only the cost report (and still fails when a recipe
-	# costs more than reading the sources).
 	if ARG_BENCHMARK in OS.get_cmdline_user_args():
 		_run_benchmark()
 		quit(_report())
@@ -125,9 +123,6 @@ func _read_lines(res_path: String) -> PackedStringArray:
 	return _read(res_path).split("\n")
 
 
-# Everything the generated map lists a row for: the scripts, the scenes and the data files.
-# Measured from the sources rather than parsed out of the overview, so a hand-edited map
-# cannot raise its own budget.
 func _indexed_entry_count() -> int:
 	var files: PackedStringArray = PackedStringArray()
 	_collect(ROOT_DIR, ".gd", files)
@@ -147,8 +142,6 @@ func _collect(dir_path: String, extension: String, result: PackedStringArray) ->
 	while entry != "":
 		if dir.current_is_dir():
 			var child: String = base + entry + "/"
-			# reports/ is skipped as game code, but it is where the scratch output
-			# of this harness lives, so it has to be walkable.
 			var excluded: bool = false
 			for prefix: String in EXCLUDED_DIRS:
 				if child.begins_with(prefix) and not child.begins_with(TEST_OUT_DIR):
@@ -306,7 +299,6 @@ func _join(values: PackedStringArray) -> String:
 	return ", ".join(head)
 
 
-# Independent scan of the sources: every top-level declaration must be indexed.
 func _check_declaration_coverage(rows: Array[Dictionary]) -> void:
 	var indexed: Dictionary = {}
 	for row: Dictionary in rows:
@@ -340,8 +332,6 @@ func _is_indexed(indexed: Dictionary, name_value: String, kind: String) -> bool:
 	return false
 
 
-# A deliberately simple oracle: the same "column 0 declaration" rule the parser
-# documents, written independently so a parser regression shows up as a diff.
 func _scan_declarations(lines: PackedStringArray) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for i: int in range(lines.size()):
@@ -452,8 +442,6 @@ func _check_scenes() -> void:
 			continue
 		var page_text: String = _read(page)
 		for node_name: String in _scan_node_names(_read_lines(res_path)):
-			# Pages render a node as "- Name `Type`", so the name is followed by a
-			# backticked type rather than being backticked itself.
 			if not page_text.contains(node_name + " `"):
 				missing_nodes.append("%s: %s" % [repo_path_value, node_name])
 	_check(missing_pages.is_empty(), "scene(s) without a page: %s" % _join(missing_pages))
@@ -472,7 +460,6 @@ func _scan_node_names(lines: PackedStringArray) -> PackedStringArray:
 	return names
 
 
-# The EventBus table must name exactly the scripts that emit or listen.
 func _check_signal_table(map_text: String) -> void:
 	var scripts: PackedStringArray = PackedStringArray()
 	_collect(ROOT_DIR, ".gd", scripts)
@@ -506,7 +493,6 @@ func _signal_row(map_text: String, signal_name: String) -> String:
 	return ""
 
 
-# Every runtime JSON file must appear with its real entry count.
 func _check_data_table(map_text: String) -> void:
 	var files: PackedStringArray = PackedStringArray()
 	_collect(DATA_JSON_DIR, ".json", files)
@@ -535,8 +521,6 @@ func _check_data_table(map_text: String) -> void:
 	_check(wrong.is_empty(), "data table disagrees with the JSON files: %s" % _join(wrong))
 
 
-# Exercises the generator in a throwaway output directory, so the committed
-# Docs/ is never touched and each behaviour can be checked in isolation.
 func _run_isolated_generation_tests() -> void:
 	print("Exercising the generator in %s ..." % TEST_OUT_DIR)
 	_remove_dir(TEST_OUT_DIR)
@@ -734,8 +718,6 @@ func _row_range(symbol: String) -> Dictionary:
 	return {}
 
 
-# The files a page lists as dependents: the honest baseline for "what breaks if
-# I change this?", because those are the files a reader would have to open.
 func _used_by_files(page_res_path: String) -> Array:
 	var entries: Array = []
 	for line: String in _read_lines(page_res_path):

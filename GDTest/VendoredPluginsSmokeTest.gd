@@ -40,10 +40,6 @@ func _autoload(path: String) -> Node:
 	return node
 
 
-# Neither addon declares a `class_name` on its autoload script, so a direct call on the
-# singleton would be an unsafe method access under this repo's warnings-as-errors rule.
-# Routing through a Callable keeps the smoke test honest instead of silencing the warning;
-# passing the arguments as an Array keeps every call site typed.
 func _call(target: Object, method: String, arguments: Array = []) -> Variant:
 	return Callable(target, method).callv(arguments)
 
@@ -80,7 +76,6 @@ func test_the_games_own_controller_settings_keeps_its_global_name() -> void:
 func test_controller_icons_resolves_a_joypad_path_to_an_icon() -> void:
 	var icons: Node = _autoload(ICONS_AUTOLOAD)
 	assert_object(icons).is_not_null()
-	# The autoload settles its input type one frame after `_ready`.
 	await get_tree().process_frame
 	var icon: Variant = _call(icons, "parse_path", ["joypad/a", INPUT_TYPE_CONTROLLER])
 	assert_bool(icon is Texture2D).is_true()
@@ -91,8 +86,6 @@ func test_dialogue_manager_compiles_a_script_and_returns_a_line() -> void:
 	assert_object(manager).is_not_null()
 	var resource: Resource = _call(manager, "create_resource_from_text", [DIALOGUE_SCRIPT])
 	assert_object(resource).is_not_null()
-	# The first cue is a cue name or a stringified line number, and the ids are generated per
-	# compile, so only its presence is stable here.
 	assert_bool(str(_call(resource, "get", ["first_cue"])).is_empty()).is_false()
 	var line: Object = await _call(manager, "get_next_dialogue_line", [resource, "start"])
 	assert_object(line).is_not_null()

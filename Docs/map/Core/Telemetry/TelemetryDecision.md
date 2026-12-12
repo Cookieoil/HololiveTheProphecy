@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Telemetry/TelemetryDecision.gd` — `class_name TelemetryDecision` extends `RefCounted`
 
-`213` lines · [back to the map](../../../CODEBASE_MAP.md)
+`212` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Pure shapers for one recorded decision: what the player could have done (`offered`) and what they actually did (`chosen`). Split out of Managers/TelemetryManage…
 
@@ -17,9 +17,9 @@ Public API:
 
 Private:
 - L149-170 `_ally_readiness`
-- L174-180 `_card_keys`
-- L183-189 `_playable_skill_ids`
-- L192-211 `_intent_threat`
+- L173-179 `_card_keys`
+- L182-188 `_playable_skill_ids`
+- L191-210 `_intent_threat`
 
 Uses: Card, EnemyIntent, GameState, SkillData, TelemetrySchema, Unit
 Used by: GDTest/TelemetryDecisionTest.gd, Managers/TelemetryManager.gd

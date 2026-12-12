@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/CanvasDropdown.gd` — `class_name CanvasDropdown` extends `Button`
 
-`384` lines · [back to the map](../../../CODEBASE_MAP.md)
+`374` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > A drop-down that draws its list on the board's own canvas instead of inside an embedded popup. `OptionButton` opens a `PopupMenu` - an embedded Window with a re…
 
@@ -35,46 +35,46 @@ State:
 - L50 `selected: int = -1` — The entry the trigger reads out, or -1 while the list is empty.
 - L54 `_texts: PackedStringArray = PackedStringArray()`
 - L55 `_metadata: Array = []`
-- L57 `_host: Control`
-- L58 `_catcher: Control`
-- L59 `_panel: PanelContainer`
-- L60 `_column: VBoxContainer`
-- L61 `_rows: Array[Button] = []`
-- L63 `_highlight: int = -1`
-- L64 `_open: bool = false`
+- L56 `_host: Control`
+- L57 `_catcher: Control`
+- L58 `_panel: PanelContainer`
+- L59 `_column: VBoxContainer`
+- L60 `_rows: Array[Button] = []`
+- L61 `_highlight: int = -1`
+- L62 `_open: bool = false`
 
 Public API:
-- L117-121 `attach_host(host: Control) -> void` — Hands the dropdown the surface its list is drawn on, so it can be opened above the pages instead of inside the scrolling one it sits in. A dropdown with no host…
-- L125-131 `add_item(label: String) -> void` — Appends one entry, the way `OptionButton.add_item()` does.
-- L135-141 `clear() -> void` — Empties the list. The trigger reads nothing until an entry is added again.
-- L145-151 `select(index: int) -> void` — Points the trigger at `index`. An empty list reads as "nothing chosen".
-- L155-158 `get_item_text(index: int) -> String` — One entry's text, or an empty string when `index` is not in the list.
-- L163-166 `set_item_metadata(index: int, value: Variant) -> void` — Attaches a payload to one entry, which is how the Graphics page keeps the resolution a row names beside the label it shows.
-- L170-173 `get_item_metadata(index: int) -> Variant` — The payload attached to one entry, or null when there is none.
-- L177-188 `open() -> void` — Opens the list under the trigger, or above it when there is no room below.
-- L192-197 `close() -> void` — Closes the list without choosing anything.
-- L201-202 `is_open() -> bool` — True while the list is on screen.
-- L208-209 `list_rows() -> Node` — The entries drawn on screen while the list is open, so a test or the playtest runner can click the widget a player would click instead of guessing at a node pat…
-- L213-217 `toggle() -> void` — Opens the list, or closes it when it is already open - what pressing the trigger does.
+- L114-118 `attach_host(host: Control) -> void` — Hands the dropdown the surface its list is drawn on, so it can be opened above the pages instead of inside the scrolling one it sits in. A dropdown with no host…
+- L122-128 `add_item(label: String) -> void` — Appends one entry, the way `OptionButton.add_item()` does.
+- L132-138 `clear() -> void` — Empties the list. The trigger reads nothing until an entry is added again.
+- L142-148 `select(index: int) -> void` — Points the trigger at `index`. An empty list reads as "nothing chosen".
+- L152-155 `get_item_text(index: int) -> String` — One entry's text, or an empty string when `index` is not in the list.
+- L160-163 `set_item_metadata(index: int, value: Variant) -> void` — Attaches a payload to one entry, which is how the Graphics page keeps the resolution a row names beside the label it shows.
+- L167-170 `get_item_metadata(index: int) -> Variant` — The payload attached to one entry, or null when there is none.
+- L174-185 `open() -> void` — Opens the list under the trigger, or above it when there is no room below.
+- L189-194 `close() -> void` — Closes the list without choosing anything.
+- L198-199 `is_open() -> bool` — True while the list is on screen.
+- L205-206 `list_rows() -> Node` — The entries drawn on screen while the list is open, so a test or the playtest runner can click the widget a player would click instead of guessing at a node pat…
+- L210-214 `toggle() -> void` — Opens the list, or closes it when it is already open - what pressing the trigger does.
 
 Private:
-- L69-74 `_init`
-- L77-83 `_notification`
-- L86-99 `_input`
-- L103-109 `_draw`
-- L222-243 `_build_list`
-- L248-257 `_release_list`
-- L260-280 `_rebuild_rows`
-- L283-290 `_paint_rows`
-- L293-297 `_move_highlight`
-- L302-319 `_place`
-- L322-331 `_choose`
-- L334-335 `_refresh_text`
-- L338-348 `_list_box`
-- L351-363 `_row_box`
-- L368-369 `_on_pressed`
-- L372-373 `_on_row_pressed`
-- L377-381 `_on_catcher_gui_input`
+- L67-72 `_init`
+- L75-81 `_notification`
+- L84-97 `_input`
+- L100-106 `_draw`
+- L219-240 `_build_list`
+- L243-252 `_release_list`
+- L255-275 `_rebuild_rows`
+- L278-285 `_paint_rows`
+- L288-292 `_move_highlight`
+- L295-312 `_place`
+- L315-322 `_choose`
+- L325-326 `_refresh_text`
+- L329-339 `_list_box`
+- L342-354 `_row_box`
+- L359-360 `_on_pressed`
+- L363-364 `_on_row_pressed`
+- L367-371 `_on_catcher_gui_input`
 
 Uses: DebugMenuPopup, SettingsRowChrome
 Used by: GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd

@@ -58,8 +58,6 @@ func _enemy_units_for(wave_index: int) -> Array[UnitData]:
 	return units
 
 
-# A run in the middle of a turn: cards in every pile, a merge on the table, a spawned token, a
-# turned item in the bag, statuses on both sides and a roll already made for each enemy.
 func _mid_turn_run() -> GameState:
 	var state: GameState = GameState.new()
 	state.set_run_seed(SEED)
@@ -104,8 +102,6 @@ func _intents_for(state: GameState) -> Array[EnemyIntent]:
 	return intents
 
 
-# Through the text a real save goes through, because that is where a 64-bit value loses its bits and
-# where an `int` becomes a `float`.
 func _round_trip(state: GameState, intents: Array[EnemyIntent]) -> RunSaveSerializer.RestoredRun:
 	var snapshot: Dictionary = RunSaveSerializer.serialize(state, intents, _db().balance_hash)
 	return RunSaveSerializer.deserialize(_through_text(snapshot), _db(), _config())
@@ -205,9 +201,6 @@ func _instance_of(state: GameState, item_id: String) -> PlacedItem:
 	return null
 
 
-# What each socketed item resolves with, read the way the pipeline reads it. A banked growth that
-# failed to travel shows up here as a different item, where comparing the bag's book-keeping alone
-# would only prove a dictionary key survived.
 func _socket_numbers(state: GameState) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for instance: PlacedItem in state.inventory.all_instances():
@@ -366,9 +359,6 @@ func test_a_socketed_stone_and_its_banked_growth_survive_the_trip() -> void:
 	assert_object(host).is_not_null()
 	assert_object(stone).is_not_null()
 	assert_bool(InventorySockets.socket(state, host.instance_id, stone.instance_id, 0)).is_true()
-	# A capped proc that has already grown the item. The growth is part of the run, so the number
-	# the resumed item resolves with has to carry it - and through `StoneEffect`, not just the
-	# dictionary the instance keeps it in.
 	host.socket_gain[StoneEffect.BANK_STAT + "damage_dealt_flat"] = 3
 	var numbers: String = _socket_numbers(state)
 	assert_bool(numbers.is_empty()).is_false()
@@ -464,8 +454,6 @@ func test_an_id_held_only_by_a_merge_source_is_not_handed_out_again() -> void:
 	var sources: Array = state.merge_table()[merged]
 	assert_int(sources.size()).is_greater(1)
 	var source: Card = sources[0]
-	# The source sits in nothing but the merge table, and it outranks every card on the board -
-	# what a save from a build whose newest card had just been merged into it looks like.
 	source.id = Card.new(1).id + 1000
 
 	var restored: RunSaveSerializer.RestoredRun = _round_trip(state, _intents_for(state))

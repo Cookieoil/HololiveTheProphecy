@@ -107,8 +107,6 @@ func _targets() -> Array[Dictionary]:
 	return targets
 
 
-# Finds the first Button with this exact label, so a test presses a real tool
-# instead of reaching into private state.
 func _find_button(root: Node, label: String) -> Button:
 	for child: Node in root.get_children():
 		var button: Button = child as Button
@@ -120,7 +118,6 @@ func _find_button(root: Node, label: String) -> Button:
 	return null
 
 
-# Finds the panel's tab container, so a test can tell which tab a tool lives in.
 func _find_tab_container(root: Node) -> TabContainer:
 	for child: Node in root.get_children():
 		var tabs: TabContainer = child as TabContainer
@@ -132,8 +129,6 @@ func _find_tab_container(root: Node) -> TabContainer:
 	return null
 
 
-# Index of a tab by title, or -1. Tests look tabs up by name so that adding one to
-# this tester panel does not break them.
 func _tab_index(tabs: TabContainer, title: String) -> int:
 	for index: int in range(tabs.get_tab_count()):
 		if tabs.get_tab_title(index) == title:
@@ -302,8 +297,6 @@ func test_result_previews_live_in_their_own_tab() -> void:
 	assert_object(tabs).is_not_null()
 	if tabs == null:
 		return
-	# Found by name on purpose: the palette is a tester tool and its tab list is
-	# expected to grow, which an index-and-count assertion would fight.
 	var screen_index: int = _tab_index(tabs, "Screen")
 	assert_int(screen_index).is_greater_equal(0)
 	if screen_index < 0:
@@ -312,7 +305,6 @@ func test_result_previews_live_in_their_own_tab() -> void:
 	var screen_page: Node = tabs.get_child(screen_index)
 	assert_object(_find_button(screen_page, "Preview victory")).is_not_null()
 	assert_object(_find_button(screen_page, "Preview defeat")).is_not_null()
-	# And they are gone from the Units tab they used to share.
 	var units_index: int = _tab_index(tabs, "Units")
 	assert_int(units_index).is_greater_equal(0)
 	if units_index >= 0:
@@ -366,7 +358,6 @@ func test_dragging_the_header_moves_the_panel() -> void:
 	var start_top: float = popup.offset_top
 	var grabbed: Vector2 = popup.header.get_global_rect().get_center()
 
-	# Motion without a press is not a drag.
 	driver.move_to(grabbed + Vector2(40.0, -30.0))
 	assert_float(popup.offset_left).is_equal(start_left)
 
@@ -375,7 +366,6 @@ func test_dragging_the_header_moves_the_panel() -> void:
 	assert_float(popup.offset_left).is_equal(start_left + 40.0)
 	assert_float(popup.offset_top).is_equal(start_top - 30.0)
 
-	# Releasing ends the drag.
 	driver.move_to(grabbed + Vector2(80.0, -30.0))
 	assert_float(popup.offset_left).is_equal(start_left + 40.0)
 
@@ -402,7 +392,6 @@ func test_header_is_a_wired_drag_handle() -> void:
 
 	assert_int(popup.header.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
 	assert_bool(popup.header.gui_input.is_connected(popup._on_header_gui_input)).is_true()
-	# The menu background must swallow clicks instead of leaking them to the cards.
 	assert_int(popup.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
 
 
@@ -412,13 +401,11 @@ func test_dragging_cannot_push_the_panel_off_screen() -> void:
 	var viewport_size: Vector2 = popup.get_viewport_rect().size
 	assert_bool(viewport_size.y >= DebugMenuPopup.PANEL_HEIGHT).is_true()
 
-	# Far up-left: the panel stops at the viewport's top/left edges.
 	driver.drag_control_by(popup.header, Vector2(-4000.0, -4000.0))
 	assert_float(popup.offset_left).is_equal(0.0)
 	assert_bool(popup.global_position.x >= 0.0).is_true()
 	assert_bool(popup.global_position.y >= 0.0).is_true()
 
-	# Far down-right: it stops with its own bottom-right corner on the edge.
 	driver.drag_control_by(popup.header, Vector2(4000.0, 4000.0))
 	assert_float(popup.offset_bottom).is_equal(0.0)
 	assert_bool(popup.global_position.x + popup.size.x <= viewport_size.x).is_true()
@@ -672,7 +659,6 @@ func test_scope_all_hits_both_rows() -> void:
 func test_untargeted_command_never_touches_the_enemy_row() -> void:
 	var manager: GameManager = _make_manager()
 
-	# A payload with no scope must fall back to the ally row, never the whole board.
 	_run(manager, "kill")
 
 	assert_bool(manager.state.allies[0].is_dead).is_true()
@@ -787,7 +773,6 @@ func test_a_release_build_never_mounts_the_overlay() -> void:
 
 	assert_object(scene.debug_menu).is_null()
 	assert_bool(scene.debug_layer.visible).is_false()
-	# The toggle and F1 share the same gate, so neither can bring the panel back.
 	scene._on_debug_button_pressed()
 	assert_object(scene.debug_menu).is_null()
 
@@ -819,8 +804,6 @@ func test_battle_scene_mounts_and_toggles_the_debug_menu() -> void:
 	add_child(scene)
 	auto_free(scene)
 
-	# _setup_debug_menu() runs before the first await in _ready(), so the panel and
-	# its label are already wired by the time add_child() returns.
 	assert_object(scene.debug_menu).is_not_null()
 	assert_bool(scene.debug_menu.is_open()).is_false()
 	assert_str(scene.debug_button.text).is_equal("Debug ▴")
@@ -837,7 +820,6 @@ func test_battle_scene_mounts_and_toggles_the_debug_menu() -> void:
 	assert_bool(scene.debug_menu.is_open()).is_true()
 	assert_str(scene.debug_button.text).is_equal("Debug ▾")
 
-	# Closing from inside the panel must put the toggle's label back.
 	scene.debug_menu.close_menu()
 	assert_str(scene.debug_button.text).is_equal("Debug ▴")
 
@@ -849,8 +831,6 @@ func test_battle_scene_locks_the_tools_until_the_player_turn_starts() -> void:
 	add_child(scene)
 	auto_free(scene)
 
-	# The animation half of the turn: the loop is not sitting on the action queue,
-	# so a tool press must be dropped instead of landing on the next turn.
 	scene._awaiting_player_action = false
 	var emitted: Array[int] = []
 	scene.action_decided.connect(func(_action: Dictionary) -> void: emitted.append(1))
@@ -874,8 +854,6 @@ func test_battle_scene_applies_a_tool_through_the_turn_loop() -> void:
 	var cap: int = scene.game_manager.state.max_hand_size
 	assert_int(scene.game_manager.state.hand.size()).is_equal(cap)
 
-	# Spawning past the cap, then clearing: the 5 debug tokens evaporate, so only
-	# the real deck cards reach the discard pile.
 	scene._on_debug_command_requested(DebugMenuPopup.CMD_SPAWN_RANDOM, {"count": 5})
 	assert_int(scene.game_manager.state.hand.size()).is_equal(cap + 5)
 

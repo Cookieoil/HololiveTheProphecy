@@ -201,8 +201,6 @@ static func missing_codepoints(font: Font, script_id: StringName) -> PackedStrin
 
 
 #region Private Methods
-# The declared order with one script moved to the front: every layer is kept, so the result is
-# a permutation of SYSTEM_SCRIPTS and never a shorter chain.
 static func _leading_with(first: StringName) -> Array[StringName]:
 	var order: Array[StringName] = [first]
 	for script_id: StringName in SYSTEM_SCRIPTS:
@@ -218,10 +216,6 @@ static func _is_traditional(language: String) -> bool:
 	)
 
 
-# The bundled symbol layer stays where it is - it carries the star and the arrow, and it is
-# not a CJK face - and the platform layers follow it in `order`. A layer the order does not
-# name is kept at the end rather than dropped, so an extra family in a hand-built theme is
-# reordered instead of lost.
 static func _in_order(layers: Array[Font], order: Array[StringName]) -> Array[Font]:
 	var result: Array[Font] = []
 	var carried: Dictionary = {}

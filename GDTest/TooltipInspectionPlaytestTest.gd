@@ -110,8 +110,6 @@ func test_travelling_into_the_callout_freezes_it() -> void:
 	var inside: Vector2 = tooltip.get_callout_rect().get_center()
 	assert_bool(tooltip.get_callout_rect().has_point(inside)).is_true()
 	_driver.move_to(inside)
-	# Four times the window it would have had on the orb: a callout that only survived by
-	# accident would be gone well before this.
 	await _wait_seconds(GRACE * 4.0 + 0.12)
 	assert_bool(tooltip.visible).is_true()
 
@@ -151,19 +149,15 @@ func test_a_tapped_term_opens_only_its_own_card() -> void:
 	assert_int(found.size()).is_equal(1)
 	if found.is_empty():
 		return
-	# One card, for a term the glossary knows, and nothing else listed beside it.
 	assert_str(found[0]).is_not_empty()
 	assert_bool(KeywordGlossary.KEYWORDS.has(found[0])).is_true()
 
-	# A tap is also the pin, so the panel and its card survive the pointer leaving everything -
-	# which is what makes the route usable on a touchscreen at all.
 	_driver.move_to(OFF_BOARD)
 	await _wait_seconds(GRACE * 4.0 + 0.12)
 	assert_bool(tooltip.visible).is_true()
 	assert_bool(stack.is_open()).is_true()
 	assert_array(stack.showing_ids()).contains_exactly(found)
 
-	# And a tap outside drops both.
 	_driver.click_at(OFF_BOARD)
 	await _frames(3)
 	assert_bool(tooltip.visible).is_false()
@@ -191,8 +185,6 @@ func test_holding_the_board_pins_the_callout_until_a_tap_outside() -> void:
 	assert_bool(tooltip.visible).is_true()
 	assert_bool(tooltip.is_locked()).is_false()
 
-	# Off the orb, then a finger rests on the board. Without the pin the callout would be gone
-	# by the end of the grace window, well before the hold matures.
 	_driver.move_to(OFF_BOARD)
 	_driver.press_touch(OFF_BOARD)
 	await _wait_seconds(LONG_PRESS + 0.15)
@@ -259,13 +251,10 @@ func test_a_held_card_opens_a_callout_that_never_freezes() -> void:
 		return
 
 	assert_bool(UiInteractionDriver.report_ok(_driver.begin_drag(card, ally))).is_true()
-	# Same-frame read: `UnitUI` cancels a drag hover on the next frame when the OS cursor is
-	# elsewhere, and a synthesised event never moves it.
 	assert_bool(tooltip.visible).is_true()
 	assert_bool(tooltip.is_interactive()).is_false()
 	assert_bool(stack.is_open()).is_false()
 
-	# Off the ally first, so the release hands the card back instead of playing it.
 	_driver.move_to(OFF_BOARD)
 	_driver.end_drag(OFF_BOARD)
 	await _wait_seconds(GRACE + 0.12)
@@ -421,7 +410,6 @@ func _open() -> BattleScene:
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
-	# Redirected so a stored pace or language on the developer's machine cannot reach this run.
 	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	scene.flag_overrides = {SkillPreviewFormatter.KEYWORD_FLAG: true}
 	add_child(scene)
@@ -430,8 +418,6 @@ func _open() -> BattleScene:
 	_driver = UiInteractionDriver.for_scene(scene)
 	await _dismiss_consent()
 	await _wait_for_player_action()
-	# The clock ran fast so the intro and the deal did not cost thousands of frames. From here
-	# the tooltip's own seconds are what is measured, so the pace goes back to real time.
 	Engine.time_scale = 1.0
 	await _frames(SETTLE_FRAMES)
 	return scene
@@ -457,8 +443,6 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
-# Real elapsed time rather than a frame count: a headless run has no vsync, so a frame says
-# nothing about how much of the grace window has passed.
 func _wait_seconds(seconds: float) -> void:
 	var deadline: int = Time.get_ticks_msec() + int(ceilf(seconds * 1000.0))
 	while Time.get_ticks_msec() < deadline:
@@ -473,10 +457,6 @@ func _body_rect(tooltip: SkillTooltipPopup) -> Rect2:
 	return Rect2()
 
 
-# Taps the pointer across the words themselves - the frame around the body is transparent, so a
-# point outside it belongs to the board behind it - and reports the terms whose cards opened on
-# the way. The link is found by the real hit test rather than by asking the widget where it thinks
-# its words are, so a body that never linked its own prose comes back empty.
 func _tap_a_term(tooltip: SkillTooltipPopup, stack: KeywordTooltipStack) -> PackedStringArray:
 	var area: Rect2 = _body_rect(tooltip)
 	var y: float = area.position.y + 2.0

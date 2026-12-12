@@ -188,8 +188,6 @@ func _step_scale(direction: int) -> void:
 	settings_changed.emit(next.to_dict())
 
 
-# A control waiting on another setting has to look like it is waiting: an editable-looking
-# strength slider beside the mode "Off" invited a drag that changed nothing.
 func _apply_inactive(control: Control, inactive: bool) -> void:
 	control.modulate.a = SettingsRowChrome.INACTIVE_ALPHA if inactive else 1.0
 #endregion

@@ -34,7 +34,6 @@ static var _storage_override: String = ""
 #endregion
 
 #region Lifecycle Methods
-# A caller can hand one store a throwaway path, so a test never touches the player's save.
 func _init(path: String = "") -> void:
 	storage_path = path if not path.is_empty() else default_path()
 #endregion
@@ -130,8 +129,6 @@ func _write_temp(path: String, text: String) -> bool:
 	return true
 
 
-# Keeps the last good file as the fallback and moves the new one into its place. The old fallback
-# is removed first, because a rename onto a path that already exists is not portable.
 func _promote(temp_path: String, target_path: String) -> bool:
 	var backup_path: String = target_path + BACKUP_SUFFIX
 	if not _remove(backup_path):

@@ -128,9 +128,6 @@ static func deserialize(data: Dictionary, db: GameDatabase, config: Dictionary =
 	_restore_rng(state, _dict_of(data.get(KEY_RNG, {})))
 	_restore_inventory(state, _dict_of(data.get(KEY_INVENTORY, {})), state.item_definitions())
 	state.sync_inventory_modifiers()
-	# Intents last: their effective value resolves through the modifier pipeline, so the bag
-	# has to be back in place before they are rebuilt or the preview would promise a number the
-	# board no longer uses.
 	result.intents = _restore_intents(state, _array_of(data.get(KEY_INTENTS, [])))
 	result.debug_tainted = _bool_of(data.get(KEY_DEBUG_TAINTED, false), false)
 	result.balance_mismatch = _is_balance_mismatch(data, db)
@@ -331,8 +328,6 @@ static func _restore_units(entries: Array, is_ally: bool, db: GameDatabase) -> A
 	return units
 
 
-# Every unit gets its own copy of its template: a wave override (a renamed, tougher variant) lives
-# on the template the wave built, so writing a restored name onto the shared one would leak.
 static func _unit_data_for(entry: Dictionary, is_ally: bool, db: GameDatabase) -> UnitData:
 	var unit_id: String = _string_of(entry.get("unit_id", ""))
 	var template: UnitData = null
@@ -396,8 +391,6 @@ static func _serialize_cards(cards: Array[Card], merge_table: Dictionary) -> Arr
 	return serialized
 
 
-# One card, plus the tree of base cards it unpacks into when it leaves the hand. `sources` present
-# with an empty list is the ephemeral card a tester spawns: it decomposes into nothing, on purpose.
 static func _serialize_card(card: Card, merge_table: Dictionary) -> Dictionary:
 	var entry: Dictionary = {
 		"id": card.id,
@@ -428,9 +421,6 @@ static func _restore_card_sets(state: GameState, sets: Dictionary) -> bool:
 	state.hand = _restore_cards(_array_of(sets.get("hand", [])), merge_table)
 	state.discard = _restore_cards(_array_of(sets.get("discard", [])), merge_table)
 	state.played_this_turn = _restore_cards(_array_of(sets.get("played", [])), merge_table)
-	# A hand that emptied every pile it owns into `played_this_turn` is a real snapshot: the turn
-	# cleanup has not run yet, so those cards are the run's only ones. Refusing it would drop a
-	# legitimate save, which is worse than any of the corruptions this guard is here for.
 	if state.deck.is_empty() and state.hand.is_empty() and state.discard.is_empty() \
 			and state.played_this_turn.is_empty():
 		return false
@@ -491,9 +481,6 @@ static func _highest_card_id(state: GameState, merge_table: Dictionary) -> int:
 	return highest
 
 
-# A source card lives nowhere but the merge table, so it is counted on its own: it carries its
-# id back onto the board the moment the merge it belongs to is unpacked, and a counter left
-# below it would hand the next fresh card an id one of those sources already owns.
 static func _highest_source_id(raw: Variant) -> int:
 	var highest: int = -1
 	if not (raw is Array):
@@ -506,9 +493,6 @@ static func _highest_source_id(raw: Variant) -> int:
 	return highest
 
 
-# The intent list as the board showed it. Only the roll is stored: the effective value, the skill it
-# picks and whether its condition is met are derived, so a stale one could not disagree with the
-# modifiers currently in force.
 static func _serialize_intents(state: GameState, intents: Array[EnemyIntent]) -> Array:
 	var serialized: Array = []
 	for intent: EnemyIntent in intents:
@@ -580,8 +564,6 @@ static func _serialize_sockets(inventory: GridInventory, instance: PlacedItem) -
 	return row
 
 
-# Rebuilds the bag cell for cell. An instance whose `item_id` this build no longer ships is dropped
-# rather than crashing the launch: there is nothing to place and nothing for the pipeline to read.
 static func _restore_inventory(state: GameState, data: Dictionary, definitions: Dictionary) -> void:
 	if data.is_empty() or state.inventory == null:
 		return

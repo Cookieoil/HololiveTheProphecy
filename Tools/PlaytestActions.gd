@@ -164,7 +164,6 @@ static func validate(step: Dictionary) -> String:
 	return _missing_field(action, step)
 
 
-# What the action still needs to run: its required fields, or "" when it has them all.
 static func _missing_field(action: String, step: Dictionary) -> String:
 	if action in TARGET_ACTIONS and _text(step, "target").is_empty():
 		return "%s needs a 'target'" % action
@@ -189,8 +188,6 @@ static func _missing_field(action: String, step: Dictionary) -> String:
 	return ""
 
 
-# A record names a directory, so a name that is not one path segment would write outside the
-# capture tree - and `..` is the spelling that makes that a silent escape rather than a typo.
 static func _record_error(step: Dictionary) -> String:
 	var name: String = record_name_of(step)
 	if name.is_empty():
@@ -306,8 +303,6 @@ static func _parse_line(line: String) -> Dictionary:
 	return {"action": action, "target": _word(words, 1)}
 
 
-# An action shaped `<action> <target> <number>`: a panel dragged by a delta, a slider
-# scrubbed to a ratio.
 static func _parse_pair(action: String, field: String, words: PackedStringArray) -> Dictionary:
 	var step: Dictionary = {"action": action, "target": _word(words, 1), field: _word(words, 2)}
 	if words.size() > 3:
@@ -348,9 +343,6 @@ static func _parse_drag(words: PackedStringArray) -> Dictionary:
 	return {"action": "drag", "from": words[1], "to": words[3]}
 
 
-# `record <name> <frames> [stride=N] [watch=a,b]`: the two positionals come first and the
-# `key=value` tokens may follow in any order, so a script reads left to right the way the
-# command it mirrors would.
 static func _parse_record(words: PackedStringArray) -> Dictionary:
 	var step: Dictionary = {"action": "record"}
 	var positional: int = 0
@@ -383,11 +375,8 @@ static func _text(step: Dictionary, key: String) -> String:
 	return str(raw).strip_edges()
 
 
-# One target list either way it is spelled: JSON sends an array, the line form a
-# comma-joined word, and both must yield the same names in the same order.
 static func _text_list(value: Variant) -> PackedStringArray:
 	var names: PackedStringArray = PackedStringArray()
-	# `str(null)` is the literal `<null>`, which would read as one target named after a bug.
 	if value == null:
 		return names
 	if value is Array:

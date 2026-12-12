@@ -100,8 +100,6 @@ static func _to_translation(entries: Array[Dictionary]) -> Translation:
 	return translation
 
 
-# A JSON-free parser still deals in Variants, so every read is narrowed here rather than
-# cast at the call site: `bool(variant)` is an unsafe call the project treats as an error.
 static func _as_bool(raw: Variant) -> bool:
 	if raw is bool:
 		var value: bool = raw
@@ -109,10 +107,6 @@ static func _as_bool(raw: Variant) -> bool:
 	return false
 
 
-# One entry per `msgctxt`/`msgid`/`msgstr` group. A comment line closes the one being
-# assembled, so a `#, fuzzy` above an entry belongs to that entry, not the one before.
-# Only a `#,` line may *set* the flag (`#|` carries the previous msgid under it), so clearing
-# it on any other comment would drop the one signal that says the text is unconfirmed.
 static func _parse(text: String) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	var current: Dictionary = {}

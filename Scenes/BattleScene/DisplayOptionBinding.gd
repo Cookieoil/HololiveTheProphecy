@@ -58,16 +58,12 @@ var _scene: BattleScene
 var _popup: SettingsPopup
 var _graphics_snapshot: Dictionary = {}
 var _accessibility_snapshot: Dictionary = {}
-# Re-entry guard: this class's own resize raises the same notification a player's drag does.
 var _applying: bool = false
-# The display record as it was before the mode change being confirmed, so the answer can put
-# it back without also undoing the VSync or MSAA the player changed earlier in the same visit.
 var _pending_revert: Dictionary = {}
 # True when both records came from a scratch folder (BattleScene.display_settings_dir_override):
 # a tooling runner pins its own window, so the fake record it owns must not be made real.
 var _scratch_records: bool = false
 var _settle: bool = false
-# The tester's own atlas density, or FontOversampling.AUTOMATIC to let the policy decide.
 var _oversampling_choice: float = FontOversampling.AUTOMATIC
 #endregion
 
@@ -265,9 +261,6 @@ func _state() -> GameState:
 	return _scene.game_manager.state
 
 
-# Before the battle starts there is no flag set to consult, so the pages stay
-# available: hiding an accessibility option because the flag set is not ready yet
-# would deny the player the correction they came for.
 func _feature_active() -> bool:
 	var state: GameState = _state()
 	if state == null:
@@ -285,17 +278,12 @@ func _build_revert_dialog(scene: BattleScene) -> void:
 	revert_dialog = DisplayRevertDialog.new()
 	revert_dialog.kept.connect(_on_revert_kept)
 	revert_dialog.reverted.connect(_on_revert_reverted)
-	# On the options layer, added after the window, so it covers every page and the board
-	# behind it without a layer of its own - and stays under the result cutscene and the
-	# consent gate, which own the screen when they are up.
 	if scene.settings_layer != null:
 		scene.settings_layer.add_child(revert_dialog)
 		return
 	scene.add_child(revert_dialog)
 
 
-# The new mode is already on screen when this runs: it can only be judged by looking at it,
-# so the confirmation is what makes the change safe rather than a step before it.
 func _open_revert(before: Dictionary) -> void:
 	_pending_revert = before
 	if revert_dialog == null:
@@ -303,17 +291,12 @@ func _open_revert(before: Dictionary) -> void:
 	revert_dialog.open(revert_duration)
 
 
-# The window finished with the change one way or another - applied, cancelled, restored to
-# defaults or reopened - so the confirmation is dismissed and its record forgotten. The mode
-# stays whatever it is: the caller is about to set it anyway.
 func _drop_pending() -> void:
 	_pending_revert = {}
 	if revert_dialog != null:
 		revert_dialog.dismiss()
 
 
-# The dialog held the key focus while it was up, so closing it would otherwise leave the
-# keyboard on a hidden button and nothing in the window would answer a press.
 func _restore_keyboard() -> void:
 	if _popup == null or not _popup.is_open():
 		return
@@ -451,7 +434,6 @@ func _apply_ui_scale() -> void:
 	window_backend.set_ui_scale(window, accessibility.scale_factor())
 
 
-# Not gated on `_canvas_writable()`: it moves no window, and a capture must show the real text.
 func _apply_oversampling() -> void:
 	if window_backend == null:
 		return

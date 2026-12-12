@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/validate_gameData.gd` — `class_name GameDataValidatorRunner` extends `Node`
 
-`385` lines · [back to the map](../../CODEBASE_MAP.md)
+`371` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Headless, offline validator for the whole game-data pipeline. res://Data/json/ is the single source of truth the game reads at runtime, while res://Data/xlsx/ga…
 
@@ -31,29 +31,29 @@ State:
 - L61 `_skip_workbook: bool = false`
 - L62 `_strict: bool = false`
 - L66 `_rules: GameDataValidator = GameDataValidator.new()`
-- L69 `_raw_text: Dictionary = {}`
-- L71 `_summary_path: String = ""`
-- L72 `_help_requested: bool = false`
+- L68 `_raw_text: Dictionary = {}`
+- L70 `_summary_path: String = ""`
+- L71 `_help_requested: bool = false`
 
 Private:
-- L76-90 `_ready`
-- L94-110 `_parse_arguments`
-- L114-141 `_report`
-- L143-144 `_fail`
-- L147-149 `_warn`
-- L153-156 `_all_errors`
-- L158-161 `_all_warnings`
-- L166-197 `_validate_workbook`
-- L199-201 `_bundle_count`
-- L203-215 `_validate_runtime_json`
-- L220-221 `_validate_bundle`
-- L224-245 `_read_json_object`
-- L249-272 `_check_loader_integration`
-- L274-286 `_print_usage`
-- L288-301 `_write_step_summary`
-- L305-333 `_validate_loader_consistency`
-- L335-364 `_validate_loaded_units`
-- L366-383 `_database_fingerprint`
+- L75-89 `_ready`
+- L91-107 `_parse_arguments`
+- L111-138 `_report`
+- L140-141 `_fail`
+- L143-145 `_warn`
+- L149-152 `_all_errors`
+- L154-157 `_all_warnings`
+- L159-190 `_validate_workbook`
+- L192-194 `_bundle_count`
+- L196-206 `_validate_runtime_json`
+- L211-212 `_validate_bundle`
+- L214-235 `_read_json_object`
+- L237-260 `_check_loader_integration`
+- L262-274 `_print_usage`
+- L276-289 `_write_step_summary`
+- L293-321 `_validate_loader_consistency`
+- L323-350 `_validate_loaded_units`
+- L352-369 `_database_fingerprint`
 
 Uses: DataBuilder, DataLoader, GameDataValidator, GameDatabase, SkillData, UnitData, ValidationReporter, XlsxReader
 Used by: GDTest/GameDataValidatorTest.gd

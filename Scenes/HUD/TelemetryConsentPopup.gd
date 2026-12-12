@@ -105,10 +105,6 @@ static func reset_launch_flag() -> void:
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
-	# BattleScene mounts this on a CanvasLayer, and a top-level Control has no parent
-	# rect to anchor against: a FULL_RECT preset collapses to zero there, which left
-	# the CenterContainer nothing to centre in (the window stuck at the top-left).
-	# Size the popup from the viewport instead and follow later resizes.
 	var viewport: Viewport = get_viewport()
 	if not viewport.size_changed.is_connected(_sync_to_viewport):
 		viewport.size_changed.connect(_sync_to_viewport)
@@ -179,9 +175,6 @@ func _build_ui() -> void:
 	column.add_child(_build_body())
 
 
-# The top plate, whose blue border is the thicker one. It is centred in a full
-# width row and shrunk to its text, so it frames the title rather than the window,
-# and it is lifted so its border sits centred on the window's top edge.
 func _build_header() -> MarginContainer:
 	_header_slot = MarginContainer.new()
 	_header_slot.name = "HeaderSlot"
@@ -210,10 +203,6 @@ func _build_header() -> MarginContainer:
 	return _header_slot
 
 
-# Pulls the plate up by half its own height, so half of it sits above the window's
-# top border and half below: the plate ends up centred on the blue frame rather
-# than hanging under it. The build happens after the text is sized, so the height
-# is read back from the plate itself.
 func _sync_header_lift() -> void:
 	if _header_row == null or _header_row.get_child_count() == 0:
 		return
@@ -306,7 +295,6 @@ func _make_frame_style() -> StyleBoxFlat:
 	style.border_color = FRAME_BORDER_COLOR
 	style.set_border_width_all(FRAME_BORDER)
 	style.set_corner_radius_all(12)
-	# No content margin: the header plate is meant to sit flush with the frame.
 	return style
 
 

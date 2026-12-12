@@ -147,9 +147,6 @@ func centre() -> Vector2:
 ## cards of a merge. The caller mounts it with `mount_merge_plate()`.
 func make_merge_plate() -> ForgePlate:
 	var plate := ForgePlate.new()
-	# `_make_visual_copy` is a bound callable, so its result arrives as a Variant:
-	# assigning it to a typed local is the checked conversion, where `as Control`
-	# would be an unchecked cast of an unknown type.
 	var face: Control = _make_visual_copy.call()
 	plate.setup(face)
 	return plate
@@ -167,8 +164,6 @@ func animate_hover(active: bool) -> void:
 	var target_scale: Vector2 = Vector2.ONE * HOVER_SCALE if active else Vector2.ONE
 	var target_y: float = -HOVER_LIFT if active else 0.0
 
-	# The fake-3D quad and the outline glow are both children of the visual root,
-	# so one tween moves the whole card as a rigid unit.
 	_hover_tween = _host.create_tween().set_parallel(true)
 	_hover_tween.set_ease(Tween.EASE_OUT)
 	_hover_tween.set_trans(Tween.TRANS_CUBIC)
@@ -482,8 +477,6 @@ static func quadratic_bezier(a: Vector2, control: Vector2, b: Vector2, t: float)
 
 #region Private Methods
 func _consumed() -> bool:
-	# A bound callable returns a Variant, so the value is taken into a typed local
-	# rather than handed to `bool()`, which would be an unchecked call argument.
 	var consumed: bool = _is_consumed.call()
 	return consumed
 

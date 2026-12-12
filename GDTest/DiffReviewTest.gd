@@ -81,10 +81,6 @@ func _api_fixture(document: bool) -> String:
 	return "\n".join(lines)
 
 
-# A public signature edited in place. Its doc line is unchanged and appears as context;
-# git then groups the removals before the additions, so the entry immediately above the
-# re-added `func` line is a *deleted* line. Reading that entry made every renamed
-# parameter report itself as a brand-new undocumented function.
 func _renamed_signature_fixture() -> String:
 	return "\n".join([
 		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
@@ -99,8 +95,6 @@ func _renamed_signature_fixture() -> String:
 	])
 
 
-# A Core/ purity break; the paired test keeps `untested_change` out of the picture,
-# so only one rule can be promoted.
 func _core_fixture() -> String:
 	return "\n".join([
 		"diff --git a/Core/Thing.gd b/Core/Thing.gd",
@@ -324,8 +318,6 @@ func test_a_test_may_wait_for_a_layout_frame_but_shipped_code_may_not() -> void:
 		"",
 	])
 	assert_bool(_rules(_review(shipped_frame)).has("banned_pattern")).is_true()
-	# The exemption is only for frame pumps: a timer is banned in a test too, exactly as
-	# the lint gate bans it.
 	var test_timer: String = "\n".join([
 		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
 		"--- a/GDTest/ThingTest.gd",
@@ -847,8 +839,6 @@ func test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() ->
 	assert_bool(_rules(covered).has("assertionless_test")).is_false()
 
 
-# A vendoring diff: the `addons/` half carries the shapes the rules flag, because that is
-# what real third-party code looks like and reviewing it buried the project's own findings.
 func _vendored_fixture(with_project_edit: bool) -> String:
 	var lines: Array[String] = [
 		"diff --git a/addons/thing/plugin.gd b/addons/thing/plugin.gd",

@@ -28,8 +28,6 @@ var _tooltip_layer: CanvasLayer
 var _tooltip: SkillTooltipPopup
 var _keyword_stack: KeywordTooltipStack
 var _inspection: TooltipInspectionState = TooltipInspectionState.new()
-# The cards the player has followed; entry `n` explains a term `n` definitions deep, so only
-# the terms actually inspected are ever on screen.
 var _chain: Array[Dictionary] = []
 
 var _orbs_by_unit: Dictionary[Unit, MoxieOrbUI] = {}
@@ -60,7 +58,6 @@ func _ready() -> void:
 	call_deferred("_auto_bind_scene_rows")
 
 
-# One frame of tooltip bookkeeping, and nothing at all while no callout is open.
 func _process(delta: float) -> void:
 	if not _inspection.is_open():
 		return
@@ -74,8 +71,6 @@ func _process(delta: float) -> void:
 		_keyword_stack.hide_keywords()
 
 
-# The pointer's own report, from the events rather than from the OS cursor: no synthetic pointer
-# moves that cursor, and a headless run has none at all.
 func _update_pointer_surfaces() -> void:
 	if _inspection.is_drag or not _pointer_seen:
 		return
@@ -105,8 +100,6 @@ func _track_pointer(event: InputEvent) -> void:
 	_pointer_seen = true
 
 
-# The keyboard and the two touch gestures a mouse does not have. Escape is swallowed on both
-# edges, or its release would reach the hotkey route and toggle the settings window.
 func _input(event: InputEvent) -> void:
 	_track_pointer(event)
 	if event is InputEventScreenTouch:
@@ -117,7 +110,6 @@ func _input(event: InputEvent) -> void:
 		_handle_click(event as InputEventMouseButton)
 
 
-# A click asks for an ally's kit - far too much text to flash under a passing pointer - and pins it.
 func _handle_click(click: InputEventMouseButton) -> void:
 	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -183,13 +175,10 @@ func _pointer_on_anchor(point: Vector2) -> bool:
 	return _anchor_rect.has_area() and _anchor_rect.has_point(point)
 
 
-# A tap on the unit its own kit describes is not a dismissal: the emulated press that follows it
-# is what keeps the panel there.
 func _pointer_on_ally(point: Vector2) -> bool:
 	return AllyKitHitTest.ally_under(_units_to_ui, point) != null
 
 
-# `target_candidates` is BattleScene's, and non-empty only while that click is a prompt's answer.
 func _target_prompt_pending() -> bool:
 	var root: Node = scene_root if scene_root != null else owner
 	if root == null or not ("target_candidates" in root):
@@ -233,7 +222,6 @@ func rebuild_for_units(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> voi
 	var live_allies: Array[UnitUI] = _live_uis(ally_uis)
 	var live_enemies: Array[UnitUI] = _live_uis(enemy_uis)
 
-	# Re-bind the live nodes first, so the rails below can read each unit's portrait.
 	_units_to_ui.clear()
 	_rebind_uis(live_enemies)
 	_rebind_uis(live_allies)
@@ -248,7 +236,6 @@ func rebuild_for_units(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> voi
 	inventory_panel.refresh(run.state if run != null else null)
 
 
-# The UnitUI nodes that are still usable: a freed node is not evidence of who is on the board.
 func _live_uis(candidates: Array[UnitUI]) -> Array[UnitUI]:
 	var live: Array[UnitUI] = []
 	for uui: UnitUI in candidates:
@@ -453,7 +440,6 @@ func _same_units_and_valid_orbs(old_list: Array[Unit], new_list: Array[Unit]) ->
 
 
 func _auto_bind_scene_rows() -> void:
-	# Resolved from the scene root, never by walking up from here.
 	var root: Node = scene_root if scene_root != null else owner
 	if root == null:
 		return
@@ -626,7 +612,6 @@ func _find_character_texture_in_node(root: Node) -> Texture2D:
 	return null
 
 
-# Skipped by name because the row draws intent, shield and status art that would pass for a face.
 func _is_chrome_node(node: Node) -> bool:
 	var node_name: String = node.name.to_lower()
 	return (
@@ -661,7 +646,6 @@ func _animation_frame(sprite: AnimatedSprite2D) -> Texture2D:
 	return sprite.sprite_frames.get_frame_texture(animation, 0)
 
 
-# A sprite sheet becomes a one-frame atlas so the orb shows a face, not the whole strip.
 func _sprite_texture(sprite: Sprite2D) -> Texture2D:
 	if sprite.texture == null:
 		return null
@@ -696,7 +680,6 @@ func _bind_unit_ui(uui: UnitUI) -> void:
 		uui.intent_hover_started.connect(_on_unit_intent_hover_started)
 	if uui.has_signal("intent_hover_ended") and not uui.intent_hover_ended.is_connected(_on_unit_intent_hover_ended):
 		uui.intent_hover_ended.connect(_on_unit_intent_hover_ended)
-	# The hand is the whole of what a pointer has to learn here: an ally carries no hover callout.
 	if uui.unit.is_ally:
 		uui.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -727,7 +710,6 @@ func _on_unit_card_hover_started(unit: Unit, card: Card, anchor_rect: Rect2) -> 
 	var data := SkillPreviewFormatter.build_card_on_ally_data(
 		unit, card, _get_state(), tooltip_icon_catalog
 	)
-	# Read-only: a drag holds the button down, so the pointer can never reach the panel.
 	_begin_inspection(data, anchor_rect, true)
 
 	var orb := _get_valid_orb(unit)
@@ -742,8 +724,6 @@ func _on_unit_card_hover_ended(unit: Unit) -> void:
 		orb.set_preview_gain(0)
 
 
-# An ally's kit is only readable with a card held over it otherwise. The enemy side keeps its
-# intent badge, whose hover already explains the slot a roll is about to fire.
 func _open_ally_kit(uui: UnitUI) -> void:
 	if not _is_live_unit_ui(uui) or not uui.unit.is_ally:
 		return
@@ -755,7 +735,6 @@ func _open_ally_kit(uui: UnitUI) -> void:
 	_pin_inspection()
 
 
-# True when a click landed on an ally and its kit is now the open panel.
 func _open_ally_kit_at(point: Vector2) -> bool:
 	if get_viewport().gui_is_dragging() or _target_prompt_pending():
 		return false
@@ -814,7 +793,6 @@ func _on_ultimate_cast(caster: Unit, _skill_name: String) -> void:
 		orb.play_cast_burst()
 
 
-# Nothing on the rails is actionable any more, so the open tooltip goes with them.
 func _on_game_over(_victory: bool) -> void:
 	_dismiss_inspection()
 	set_player_turn_interactive(false)
@@ -844,7 +822,6 @@ func _begin_inspection(data: Dictionary, anchor_rect: Rect2, is_drag: bool) -> v
 	_keyword_stack.set_interactive(false)
 
 
-# A deeper term replaces whatever the chain had opened past its own depth.
 func _open_keyword_card(id: String, depth: int) -> void:
 	var card: Dictionary = KeywordGlossary.card_for(id, tooltip_icon_catalog, depth)
 	if card.is_empty():
@@ -869,7 +846,6 @@ func _on_keyword_hover_ended(_keyword_id: String, _depth: int) -> void:
 	_inspection.release_keyword()
 
 
-# A click reaches the same card without a hover, and pins it: a finger and a pad have no hover.
 func _on_keyword_clicked(keyword_id: String, depth: int) -> void:
 	_pin_inspection()
 	_inspection.pin_keyword(keyword_id, depth)

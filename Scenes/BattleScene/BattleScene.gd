@@ -113,11 +113,7 @@ var _settings_hotkey_snapshot: Dictionary = {}
 ## prompt is open. Read by BattleHotkeyController so a prompt can be answered by
 ## pressing a slot key instead of clicking the unit.
 var target_candidates: Array[Unit] = []
-# True only while GameManager awaits a player action: the one window in which a
-# debug tool may be applied, because the turn loop is sitting on the action queue.
 var _awaiting_player_action: bool = false
-# A Give Up asked for while the board was not parked on the player's action. Spent by
-# `get_player_action()` at the next decision - see `request_give_up()`.
 var _give_up_pending: bool = false
 var _intent_cache: Dictionary[Unit, Dictionary] = {}
 
@@ -160,8 +156,6 @@ func _ready() -> void:
 	game_manager = GameManager.new()
 	add_child(game_manager)
 
-	# wire overlay right after game_manager exists, before setup_game
-	# so that show_game_state() -> _sync_overlay_units() has a valid overlay
 	battle_overlay.setup(game_manager, icon_catalog, tooltip_icon_catalog)
 	battle_overlay.ally_ultimate_requested.connect(_on_ally_ultimate_requested)
 	pause_menu.setup(self)
@@ -186,10 +180,7 @@ func _ready() -> void:
 	config["flag_definitions"] = db.flags
 	config["flag_overrides"] = flag_overrides
 
-	# Ask for telemetry consent before the run starts, so a first-session "Agree"
-	# captures turn 1 and a "Decline" never buffers a single decision.
 	await consent_gate.run()
-	# A stored run is offered before the first wave spawns, so an interrupted one continues.
 	if await RunSaveBinding.new().begin_run(self, game_manager, db, ally_data, config):
 		general_options.refresh_staged_flags()
 
@@ -227,8 +218,6 @@ func show_battle_result(victory: bool) -> void:
 		_sync_debug_toggle()
 	if result_overlay == null:
 		return
-	# Clear the stage first: the Moxie rails are combat chrome, so they step off
-	# before the cutscene takes the screen.
 	await battle_overlay.retreat_for_result()
 	await result_overlay.play_cutscene(victory)
 
@@ -251,9 +240,6 @@ func play_unit_ultimate(unit: Unit, targets: Array[Unit] = [], skill: SkillData 
 	await uui.play_ultimate_animation()
 
 func show_message(msg: String) -> void:
-	# The message log is authored in BBCode (ColorUtils.colorize and the help text),
-	# so it must be parsed as rich text and the line centred, which a Label could do
-	# with a property but a RichTextLabel cannot.
 	log_label.text = "[center]%s[/center]" % msg
 	var t := create_tween()
 	t.tween_property(log_label, "modulate:a", 1.0, 0.1)
@@ -292,8 +278,6 @@ func _update_top_bar(state: GameState) -> void:
 	discard_value_label.text = str(state.discard.size())
 
 
-# The top-bar action buttons are flat icons, so they light up while the pointer is over
-# them instead of drawing a hover chrome - the cue that they are clickable.
 func _setup_icon_button_hover(button: Button) -> void:
 	button.mouse_entered.connect(func() -> void: button.self_modulate = ICON_BUTTON_HOVER_TINT)
 	button.mouse_exited.connect(func() -> void: button.self_modulate = Color.WHITE)
@@ -348,14 +332,10 @@ func get_player_action(state: GameState) -> Dictionary:
 	convert_button.disabled = false
 
 	battle_overlay.set_player_turn_interactive(true)
-	# Debug tools unlock here and nowhere else: this is the one moment the turn
-	# loop is parked on the action queue and can accept another action.
 	_awaiting_player_action = true
 	_set_debug_interactive(true)
 	_refresh_debug_menu(state)
 
-	# A Give Up pressed while an enemy turn or a skill prompt still had the board went into
-	# this flag; it is spent here, at the one moment the turn machine is listening.
 	var action: Dictionary
 	if _give_up_pending:
 		action = {"type": "give_up"}
@@ -406,8 +386,6 @@ func ask_pick_cards(cards: Array[Card], count: int) -> Array[Card]:
 	if cards.is_empty():
 		return []
 	if cards.size() <= count:
-		# Nothing to choose: the game takes every matching card, so flash them
-		# instead of a prompt to show the player which cards were selected.
 		var auto_picked: Array[Card] = cards.duplicate()
 		await flash_auto_selected_cards(auto_picked)
 		return auto_picked
@@ -423,8 +401,6 @@ func ask_pick_cards(cards: Array[Card], count: int) -> Array[Card]:
 			continue
 		chosen.append(picked)
 		available.erase(picked)
-		# Already-picked cards go dark while the remaining candidates keep glowing
-		# until the last requested card has been chosen.
 		hand_bar.set_pick_candidates(available, true)
 		if chosen.size() < count:
 			show_message("Click %d more card(s) in hand!" % (count - chosen.size()))
@@ -715,10 +691,6 @@ func _on_settings_hotkey_switch_on_press_toggled(enabled: bool) -> void:
 
 
 #region Debug Menu
-# Tester overlay (Debug button + F1): every tool routes through the normal action queue, so it
-# runs the same turn-loop code as a real action and cannot desynchronise the wave machine, the
-# enemy intents or the HUD. It only exists in a debug build - `_debug_tools_allowed()` combines
-# the inspector toggle, build type and "no launch modal owns the screen", so a release refuses it.
 func _debug_tools_allowed() -> bool:
 	return debug_menu_enabled and GameManager.debug_tools_enabled() \
 		and not RunSaveBinding.offer_is_open(self)
@@ -732,8 +704,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		settings_popup.cancel()
 		return
-	# An open pause menu owns the keyboard: Escape steps it back and nothing below reaches
-	# the board, the tester palette or a combat hotkey.
 	if pause_menu.is_open():
 		if key_event.keycode == KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
@@ -780,7 +750,6 @@ func _on_debug_button_pressed() -> void:
 	_refresh_debug_menu()
 
 
-# The panel can close itself, so the toggle's arrow always matches its state.
 func _sync_debug_toggle() -> void:
 	if debug_menu == null or debug_button == null:
 		return
@@ -813,7 +782,6 @@ func _debug_state() -> GameState:
 	return game_manager.state
 
 
-# Read-only numbers for the panel, built here so the panel needs no game access.
 func _debug_snapshot(state: GameState) -> Dictionary:
 	return {
 		"hand": state.hand.size(),
@@ -831,9 +799,6 @@ func _debug_snapshot(state: GameState) -> Dictionary:
 	}
 
 
-# Target list for the Units tab: both rows plus every individual slot. The payload
-# is scope + slot, so the panel never holds a Unit reference that a wave respawn
-# could leave stale.
 func _build_debug_targets(state: GameState) -> Array[Dictionary]:
 	var targets: Array[Dictionary] = []
 	targets.append({"label": "All allies", "scope": DebugMenuPopup.Scope.ALLIES, "slot": -1})
@@ -877,9 +842,6 @@ func _setup_result_overlay() -> void:
 	result_layer.add_child(result_overlay)
 
 
-# "Play Again": restart from a clean scene. Reloading rebuilds GameManager,
-# GameState and the whole board, so nothing from the finished battle (Moxie,
-# intents, hand, shields) can leak into the new run.
 func _on_restart_requested() -> void:
 	_awaiting_player_action = false
 	get_tree().reload_current_scene()

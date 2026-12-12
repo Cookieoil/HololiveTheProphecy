@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/OneWayDoorClassifier.gd` — `class_name OneWayDoorClassifier` extends `RefCounted`
 
-`147` lines · [back to the map](../../CODEBASE_MAP.md)
+`136` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Reversibility classification behind Tools/review_diff.gd: is a change a *one-way door* (it acts outside the repo, so a revert does not undo it) or a *two-way do…
 
@@ -22,14 +22,14 @@ Public API:
 - L36-43 `static classify(files: Array[Dictionary]) -> Dictionary` — Classifies a change. Returns `{tier, reasons}` where `tier` is ONE_WAY_DOOR or TWO_WAY_DOOR and each reason is `{path, detail}` naming the door and where it cam…
 
 Private:
-- L48-60 `_reasons`
-- L65-74 `_is_destructive_migration`
-- L77-84 `_is_external_surface`
-- L91-110 `_removes_feature_flag`
-- L115-122 `_flag_name`
-- L125-129 `_matches`
-- L134-138 `_sql_code_part`
-- L141-145 `_dict`
+- L47-59 `_reasons`
+- L62-71 `_is_destructive_migration`
+- L74-81 `_is_external_surface`
+- L84-103 `_removes_feature_flag`
+- L106-113 `_flag_name`
+- L116-120 `_matches`
+- L123-127 `_sql_code_part`
+- L130-134 `_dict`
 
 Uses: CodeIndexParser
 Used by: Tools/DiffReviewFormatter.gd, Tools/DiffReviewParser.gd

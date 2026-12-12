@@ -56,15 +56,12 @@ func _placed(
 	return layer
 
 
-# A stand-in of a known size: the placement maths only ever asks the texture for its size,
-# so this needs no image on disk and no import.
 func _texture(width: int, height: int) -> Texture2D:
 	var texture: PlaceholderTexture2D = PlaceholderTexture2D.new()
 	texture.size = Vector2(width, height)
 	return texture
 
 
-# Advances in whole frames, so no case depends on one big step landing on a boundary.
 func _run(rig: BattleCameraRig, seconds: float) -> void:
 	var frames: int = maxi(1, roundi(seconds / FRAME))
 	for _index: int in frames:
@@ -77,8 +74,6 @@ func _is_identity(transform: Transform2D) -> bool:
 		and absf(transform.get_scale().y - 1.0) <= EPSILON
 
 
-# The biggest magnification change any single frame of the next `seconds` carries. A curve that
-# reaches the right zoom by jumping to it fails here, however correct its endpoints are.
 func _max_zoom_step(rig: BattleCameraRig, seconds: float) -> float:
 	var previous: float = rig.zoom()
 	var worst: float = 0.0
@@ -284,8 +279,6 @@ func test_a_hit_kicks_along_the_line_the_blow_travelled() -> void:
 	_run(right, FRAME)
 	_run(left, FRAME)
 	assert_float(right.camera_offset().x - left.camera_offset().x).is_greater(1.0)
-	# And the recoil is over quickly: a swing that outlived the screen shake would leave the
-	# picture leaning after the board became static.
 	_run(right, 0.5)
 	assert_bool(_is_identity(right.unit_transform())).is_true()
 
@@ -299,12 +292,10 @@ func test_the_enemy_phase_leans_the_planes_and_releases_them() -> void:
 	rig.sway_pixels = 0.0
 	rig.lean_toward_enemies(true)
 	_run(rig, 2.0)
-	# Looking up at the enemy row slides the world down, and never further than the range.
 	var leaned: float = rig.camera_offset().y
 	assert_float(leaned).is_greater(0.0)
 	assert_float(leaned).is_less(BattleCameraRig.TURN_LEAN.y + EPSILON)
 	assert_float(leaned).is_equal_approx(BattleCameraRig.TURN_LEAN.y, 0.5)
-	# Only the planes take it: a player aiming at the board never sees a hit box move.
 	assert_bool(_is_identity(rig.unit_transform())).is_true()
 	rig.lean_toward_enemies(false)
 	_run(rig, 4.0)
@@ -474,7 +465,6 @@ func test_a_long_hold_keeps_drifting_instead_of_freezing() -> void:
 	_run(rig, 0.3)
 	var later: float = rig.camera_offset().x
 	assert_float(absf(later - early)).is_greater(1.0)
-	# Toward where the shot goes next, which is home: the drift is an anticipation, not a move.
 	assert_float(absf(later)).is_less(absf(early))
 	_run(rig, 0.6)
 	assert_bool(rig.is_cutting()).is_false()
@@ -524,7 +514,6 @@ func test_retargeting_a_cut_mid_flight_keeps_the_picture_where_it_is() -> void:
 	var zoom_before: float = rig.zoom()
 
 	rig.cut_to(Vector2(300.0, 420.0), 1.24, 0.18, 0.14, 0.28)
-	# The call itself may not move the picture: that frame is the bug this pins shut.
 	assert_float((rig.unit_transform().origin - held.origin).length()).is_less(EPSILON)
 	assert_float(rig.zoom()).is_equal_approx(zoom_before, EPSILON)
 	assert_float(rig.cut_focus().x).is_equal_approx(300.0, EPSILON)

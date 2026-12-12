@@ -25,8 +25,6 @@ func _make_unit(display_name: String, is_enemy: bool) -> Unit:
 	return Unit.new(data)
 
 
-# A block aimed at the units already cached on the context, so one effect can be driven
-# at one target without a target prompt or a card.
 func _make_block(action: String, value: int) -> EffectBlock:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = DataLoader.ACTION_MAP[action]

@@ -1,12 +1,12 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/SpinePortrait.gd` — `class_name SpinePortrait` extends `Control`
 
-`768` lines · [back to the map](../../../CODEBASE_MAP.md)
+`740` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > A unit's Spine portrait, plus the queue that plays its actions in beat order. Timing has two owners. `Engine.time_scale` belongs to the harness (a headless test…
 
 Sections: Helper methods
-- L112-116 `enum ActionBeat` = REACTION, transformation, buff preparation, etc. ATTACK
+- L109-113 `enum ActionBeat` = REACTION, transformation, buff preparation, etc. ATTACK
 
 Signals:
 - L14 `action_finished(anim_name: StringName)`
@@ -69,66 +69,66 @@ State:
 - L90 `_next_action_order: int = 0`
 - L91 `_action_watchdog: float = 0.0`
 - L93 `_action_lead: float = 0.0`
-- L97 `_action_lead_armed: bool = false`
-- L99 `_fallback_running: bool = false`
-- L100 `_fallback_name: StringName = &""`
-- L101 `_fallback_left: float = 0.0`
-- L102 `_fallback_length: float = 0.0`
-- L103 `_fallback_lead: float = 0.0`
-- L104 `_fallback_lead_armed: bool = false`
-- L106 `_hit_cancel_token: int = 0`
-- L108 `_pending_hit_delay: float = -1.0`
-- L109 `_pending_death_delay: float = -1.0`
-- L110 `_applied_speed: float = -1.0`
+- L94 `_action_lead_armed: bool = false`
+- L96 `_fallback_running: bool = false`
+- L97 `_fallback_name: StringName = &""`
+- L98 `_fallback_left: float = 0.0`
+- L99 `_fallback_length: float = 0.0`
+- L100 `_fallback_lead: float = 0.0`
+- L101 `_fallback_lead_armed: bool = false`
+- L103 `_hit_cancel_token: int = 0`
+- L105 `_pending_hit_delay: float = -1.0`
+- L106 `_pending_death_delay: float = -1.0`
+- L107 `_applied_speed: float = -1.0`
 
 Public API:
-- L155-158 `set_skeleton_data(new_data: Resource) -> void` — Dynamically update the skeleton data (e.g., if assigned at runtime)
-- L169-171 `configure_from_unit(_display_name: String, is_enemy: bool) -> void`
-- L173-175 `set_hit_flash(strength: float) -> void`
-- L182-215 `request_action(anim_name: StringName, beat: ActionBeat = ActionBeat.ATTACK, lead_seconds: float = -1.0) -> bool` — Requests an animation without immediately interrupting another action. Lower beat values play first. Requests with the same beat remain FIFO. fires. -1 (default…
-- L218-223 `play_hit(delay: float = -1.0) -> void`
-- L240-241 `play_skill(skill_index: int, rank: int = 0) -> void`
-- L249-261 `play_skill_and_wait(skill_index: int, rank: int = 0, lead: float = 1.0) -> void` — Plays a skill action and waits for the caller's turn to continue. waits for the whole animation plus its blend back to idle, which is what the player's own turn…
-- L267-270 `static lead_wait_seconds(duration: float, lead_fraction: float) -> float` — Seconds the caller waits before the next actor may start, for an action lasting `duration` with an overlap request of `lead_fraction`. -1.0 means "wait for the…
-- L324-333 `play_ultimate_and_wait() -> void`
-- L342-346 `skill_animation_duration(skill_index: int, rank: int = 0) -> float` — Seconds the animation a skill cast would play lasts. The stage measures its camera move against this, so the shot is a share of the action instead of a length o…
-- L353-360 `static fallback_skill_seconds(rank: int) -> float` — Seconds a rig-less skill beat lasts at `rank`, which is also the length the stage sizes the camera move to. Static so a caller can ask without a portrait in han…
-- L365-370 `ultimate_animation_duration() -> float` — Seconds the Ultimate animation lasts, or the fallback beat's length when this skeleton has none.
-- L464-473 `has_animation(anim_name: StringName) -> bool` — Check if the current skeleton actually has the animation
-- L477-486 `play_animation(anim_name: StringName, loop: bool = false) -> void` — Plays a one-shot by default, then automatically returns to idle. Pass loop = true for persistent states such as sleep, freeze, or giddy.
-- L539-557 `set_dead(value: bool) -> void`
-- L742-747 `is_skill_animation(anim_name: StringName) -> bool` — True for animations where the character leaves its idle spot.
-- L749-752 `get_intro_duration() -> float` — How long the spawn animation lasts. UnitUI fades its HUD in after this.
-- L755-756 `get_canvas_group() -> CanvasGroup`
+- L150-153 `set_skeleton_data(new_data: Resource) -> void` — Dynamically update the skeleton data (e.g., if assigned at runtime)
+- L164-166 `configure_from_unit(_display_name: String, is_enemy: bool) -> void`
+- L168-170 `set_hit_flash(strength: float) -> void`
+- L177-210 `request_action(anim_name: StringName, beat: ActionBeat = ActionBeat.ATTACK, lead_seconds: float = -1.0) -> bool` — Requests an animation without immediately interrupting another action. Lower beat values play first. Requests with the same beat remain FIFO. fires. -1 (default…
+- L213-218 `play_hit(delay: float = -1.0) -> void`
+- L235-236 `play_skill(skill_index: int, rank: int = 0) -> void`
+- L244-256 `play_skill_and_wait(skill_index: int, rank: int = 0, lead: float = 1.0) -> void` — Plays a skill action and waits for the caller's turn to continue. waits for the whole animation plus its blend back to idle, which is what the player's own turn…
+- L262-265 `static lead_wait_seconds(duration: float, lead_fraction: float) -> float` — Seconds the caller waits before the next actor may start, for an action lasting `duration` with an overlap request of `lead_fraction`. -1.0 means "wait for the…
+- L319-328 `play_ultimate_and_wait() -> void`
+- L337-341 `skill_animation_duration(skill_index: int, rank: int = 0) -> float` — Seconds the animation a skill cast would play lasts. The stage measures its camera move against this, so the shot is a share of the action instead of a length o…
+- L348-355 `static fallback_skill_seconds(rank: int) -> float` — Seconds a rig-less skill beat lasts at `rank`, which is also the length the stage sizes the camera move to. Static so a caller can ask without a portrait in han…
+- L360-365 `ultimate_animation_duration() -> float` — Seconds the Ultimate animation lasts, or the fallback beat's length when this skeleton has none.
+- L456-465 `has_animation(anim_name: StringName) -> bool` — Check if the current skeleton actually has the animation
+- L469-476 `play_animation(anim_name: StringName, loop: bool = false) -> void` — Plays a one-shot by default, then automatically returns to idle. Pass loop = true for persistent states such as sleep, freeze, or giddy.
+- L521-537 `set_dead(value: bool) -> void`
+- L714-719 `is_skill_animation(anim_name: StringName) -> bool` — True for animations where the character leaves its idle spot.
+- L721-724 `get_intro_duration() -> float` — How long the spawn animation lasts. UnitUI fades its HUD in after this.
+- L727-728 `get_canvas_group() -> CanvasGroup`
 
 Private:
-- L118-122 `_ready`
-- L124-153 `_process`
-- L160-167 `_reload_spine`
-- L225-227 `_schedule_delayed_hit`
-- L228-239 `_get_skill_anim`
-- L272-282 `_request_fallback_action`
-- L285-295 `_advance_fallback_action`
-- L298-306 `_finish_fallback_action`
-- L309-315 `_reset_fallback`
-- L318-322 `_get_ultimate_anim`
-- L371-376 `_schedule_action_pump`
-- L379-411 `_pump_action_queue`
-- L414-436 `_on_spine_animation_completed`
-- L439-462 `_clear_action_queue`
-- L489-523 `_play_base_animation`
-- L525-536 `_play_death_animation`
-- L559-560 `_schedule_delayed_death`
-- L563-581 `_tick_pending_delays`
-- L584-593 `_sync_animation_speed`
-- L596-642 `_create_spine_sprite`
-- L645-660 `_create_material`
-- L663-675 `_fit_sprite`
-- L678-692 `_show_fallback`
-- L693-713 `_get_animation_duration`
-- L716-729 `_finish_active_action`
-- L734-739 `_emit_action_lead`
-- L759-766 `_ensure_canvas_group`
+- L115-119 `_ready`
+- L121-148 `_process`
+- L155-162 `_reload_spine`
+- L220-222 `_schedule_delayed_hit`
+- L223-234 `_get_skill_anim`
+- L267-277 `_request_fallback_action`
+- L280-290 `_advance_fallback_action`
+- L293-301 `_finish_fallback_action`
+- L304-310 `_reset_fallback`
+- L313-317 `_get_ultimate_anim`
+- L366-371 `_schedule_action_pump`
+- L374-404 `_pump_action_queue`
+- L407-428 `_on_spine_animation_completed`
+- L431-454 `_clear_action_queue`
+- L479-507 `_play_base_animation`
+- L509-518 `_play_death_animation`
+- L539-540 `_schedule_delayed_death`
+- L543-559 `_tick_pending_delays`
+- L562-571 `_sync_animation_speed`
+- L574-618 `_create_spine_sprite`
+- L621-636 `_create_material`
+- L639-651 `_fit_sprite`
+- L654-668 `_show_fallback`
+- L669-689 `_get_animation_duration`
+- L692-703 `_finish_active_action`
+- L706-711 `_emit_action_lead`
+- L731-738 `_ensure_canvas_group`
 
 Uses: BattleSpeedProfile
 Used by: GDTest/EnemyTurnOverlapTest.gd, GDTest/SpinePortraitFallbackTest.gd, Scenes/BattleScene/StageBinding.gd, Scenes/BattleUnit/UnitUI.gd

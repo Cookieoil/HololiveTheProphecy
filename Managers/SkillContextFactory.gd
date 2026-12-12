@@ -27,9 +27,6 @@ static func build_ally_context(
 		ui.show_message("  %s bonus value from Buff!" % bonus_str)
 		state.next_skill_bonus = 0
 
-	# The card's value goes through the modifier pipeline last, so a status or an item that
-	# changes what a card is worth adjusts the number every block resolves against - and the
-	# tooltip preview resolves that same number.
 	if card != null:
 		ctx.card_value = ctx.modified(ModifierQuery.CARD_VALUE, ctx.card_value)
 
@@ -60,7 +57,6 @@ static func build_ally_context(
 		telemetry.note_pick_card(candidates, count, picked, Time.get_ticks_msec() - started_ms)
 		return picked
 
-	# Flash_cards: reveal cards the game picked automatically (no prompt shown).
 	ctx.flash_cards = func(cards: Array[Card]) -> void:
 		if cards.is_empty():
 			return
@@ -101,8 +97,6 @@ static func build_enemy_context(
 		return result
 
 	ctx.pick_n_card = func(count: int, _filter: Callable) -> Array[Card]:
-		# Enemies never get a hand prompt, so auto-pick the top cards and reveal
-		# them with the hostile (red) flash, since an enemy caused the change.
 		var auto_cards: Array[Card] = state.get_top_n_cards(count)
 		if not auto_cards.is_empty():
 			await ui.flash_auto_selected_cards(auto_cards, true)

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/StageBinding.gd` — `class_name StageBinding` extends `RefCounted`
 
-`248` lines · [back to the map](../../../CODEBASE_MAP.md)
+`230` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the multi-plane battle backdrop for one battle: creates the stage, switches it on for the run's flag, and hands the camera the two moments worth a cut and…
 
@@ -25,19 +25,19 @@ Public API:
 - L100-113 `play_skill_cue(caster: Control, units: Array[Unit], skill: SkillData, is_merged: bool, skill_index: int, rank: int) -> void` — Plays the camera move a skill earns: the shot the choreography names for it, framed on the caster and on what the skill landed on, and sized to the animation th…
 - L120-132 `play_skill_ultimate(caster: Control, units: Array[Unit], skill: SkillData) -> void` — The deeper, dimmed shot an Ultimate earns, sized to the animation it plays.
 - L138-140 `release_to_neutral(duration: float = RELEASE_SECONDS) -> void` — Eases the picture home instead of teleporting it. The board is handed to the player only after this, so the first frame they may aim at is also the frame nothin…
-- L146-154 `release_and_wait(duration: float = RELEASE_SECONDS) -> void` — Eases the picture home and returns when it is drawn exactly where it was authored, which is the frame a player may aim at it. Returns at once when nothing was m…
-- L158-159 `is_cutting() -> bool` — Whether the picture is still moving.
-- L166-168 `set_cinematic_chrome(enabled: bool) -> void` — Hands the chrome back to the screen's next owner or lets it fade with the frame again. The result cutscene steps the rails off stage on its own tween, so the st…
-- L175-177 `release_for_result(duration: float = RELEASE_SECONDS) -> void` — The end of a battle: eases the picture home and hands the chrome back, because the result cutscene is about to fade the rails on its own tween. The board is nev…
-- L182-184 `settle_now() -> void` — Lands the camera on this frame. A teleport: for a reset or a cutscene, never for a board that is about to be aimable - that asks `release_to_neutral()`.
+- L146-152 `release_and_wait(duration: float = RELEASE_SECONDS) -> void` — Eases the picture home and returns when it is drawn exactly where it was authored, which is the frame a player may aim at it. Returns at once when nothing was m…
+- L156-157 `is_cutting() -> bool` — Whether the picture is still moving.
+- L164-166 `set_cinematic_chrome(enabled: bool) -> void` — Hands the chrome back to the screen's next owner or lets it fade with the frame again. The result cutscene steps the rails off stage on its own tween, so the st…
+- L173-175 `release_for_result(duration: float = RELEASE_SECONDS) -> void` — The end of a battle: eases the picture home and hands the chrome back, because the result cutscene is about to fade the rails on its own tween. The board is nev…
+- L180-182 `settle_now() -> void` — Lands the camera on this frame. A teleport: for a reset or a cutscene, never for a board that is about to be aimable - that asks `release_to_neutral()`.
 
 Private:
-- L190-197 `_resolve_chrome`
-- L202-210 `_controls`
-- L215-219 `_portrait`
-- L226-229 `_lean_for`
-- L236-239 `_on_damage_dealt`
-- L245-247 `_on_stage_exiting`
+- L186-193 `_resolve_chrome`
+- L196-204 `_controls`
+- L207-211 `_portrait`
+- L214-217 `_lean_for`
+- L221-224 `_on_damage_dealt`
+- L227-229 `_on_stage_exiting`
 
 Uses: BattleStage, CameraChoreography, FeatureFlags, GameState, ImpactPolicy, SkillData, SpinePortrait, Unit, UnitUI
 Used by: GDTest/BattleStagePlaytestTest.gd, Scenes/BattleScene/BattleScene.gd

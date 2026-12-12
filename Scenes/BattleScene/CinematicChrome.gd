@@ -26,7 +26,6 @@ const FADE_END: float = 0.62
 #endregion
 
 #region Private Variables
-# The controls whose alpha this owns: bound once, from the scene's own answer.
 var _controls: Array[CanvasItem] = []
 var _alpha: float = 1.0
 var _enabled: bool = true
@@ -80,7 +79,6 @@ func alpha() -> float:
 
 
 #region Private Methods
-# One write per change rather than one per frame: the resting board sets nothing at all.
 func _write(value: float) -> void:
 	if is_equal_approx(value, _alpha):
 		return

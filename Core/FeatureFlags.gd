@@ -206,8 +206,6 @@ static func _read_description(flag_name: String, entry: Dictionary, errors: Pack
 	return description
 
 
-# Reads the optional `canary` reason. Present means "staged on purpose"; a blank one is a
-# mistake, because saying *something* is the whole job of the field.
 static func _read_canary(flag_name: String, entry: Dictionary, errors: PackedStringArray) -> String:
 	if not entry.has(KEY_CANARY):
 		return ""
@@ -259,10 +257,6 @@ static func _is_valid_name(flag_name: String) -> bool:
 	return regex.search(flag_name) != null
 
 
-# Reads `rollout_percent` strictly: a whole number, 0..BUCKETS. Anything else (a string, a
-# bool, a fraction, out of range) is an error that returns -1, which the caller stores as 0.
-# Failing closed matters: the old fallback was DEFAULT_ROLLOUT, so an unreadable value meant a
-# full rollout to everyone, and -1 also keeps it from reading as "staged".
 static func _read_rollout(flag_name: String, raw: Variant, errors: PackedStringArray) -> int:
 	var number: float = 0.0
 	if raw is int:

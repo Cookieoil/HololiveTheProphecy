@@ -36,8 +36,6 @@ func _initialize() -> void:
 		if resource == null:
 			failures.append(path)
 			continue
-		# A script with a parse error can still come back non-null, so `load()`
-		# alone is not enough: only a compiled script can be instantiated.
 		var script: GDScript = resource as GDScript
 		if script == null or not script.can_instantiate():
 			failures.append(path)
@@ -55,8 +53,6 @@ func _initialize() -> void:
 #endregion
 
 #region Private Methods
-# The scripts named after `--`, as `res://` paths; empty when none were named, which is
-# what keeps the no-argument run the tree-wide gate unchanged.
 func _requested_scripts() -> PackedStringArray:
 	var requested: PackedStringArray = PackedStringArray()
 	for argument: String in OS.get_cmdline_user_args():

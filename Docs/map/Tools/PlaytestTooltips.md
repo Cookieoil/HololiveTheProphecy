@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestTooltips.gd` — `class_name PlaytestTooltips` extends `RefCounted`
 
-`54` lines · [back to the map](../../CODEBASE_MAP.md)
+`51` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Reads the hover slab the board draws, for the playtest steps that assert on a tooltip. Extracted from `Tools/PlaytestRunner.gd`: the board paints tooltips in it…
 
@@ -13,7 +13,7 @@ Public API:
 - L33-37 `static visible_popup(root: Node) -> Window` — An engine popup that is visible right now - the shape a tooltip must NOT take, because a native popup is painted over the board rather than on it.
 
 Private:
-- L44-52 `_hud_nodes`
+- L41-49 `_hud_nodes`
 
 Uses: HudTooltipOverlay
 Used by: Tools/PlaytestRunner.gd

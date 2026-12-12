@@ -65,8 +65,6 @@ var start_ms: int = 0
 #region Private Variables
 var _spool_dir: String = DEFAULT_SPOOL_DIR
 var _player_id_path: String = PLAYER_ID_PATH
-# Where the consent answer is read from (and re-read at `start_run`, because the
-# disclosure can be answered after this recorder was constructed).
 var _consent_path: String = TelemetryConsent.DEFAULT_PATH
 var _state: GameState = null
 var _owns_sink: bool = false
@@ -82,16 +80,9 @@ var _decision_start_ms: int = 0
 var _action_received_ms: int = 0
 var _decision_counter: int = 0
 var _merge_result: Dictionary = {}
-# The enemy currently resolving its skill, so the damage it deals can be
-# attributed to the enemy *and* the skill that caused it. Empty when no enemy is
-# acting (every player-phase damage row is player-caused).
 var _active_enemy: Dictionary = {}
-# The status currently ticking (a damage-over-time round tick), so a death it
-# causes is attributed to that status instead of an unknown source.
 var _active_status: String = ""
 var _ally_deaths: Array = []
-# Last turn number already closed, so `record_turn_ended` may be called on every
-# exit path of the loop while still writing exactly one turn_ended per turn.
 var _last_closed_turn: int = -1
 #endregion
 
@@ -136,9 +127,6 @@ func start_run(state: GameState, version: String = "") -> void:
 	_last_closed_turn = -1
 	_turn_outcome = _new_outcome()
 	_decision_outcome = _new_outcome()
-	# Re-read the answer from disk: the disclosure is shown once per launch, so the
-	# answer given a moment ago must win over the one loaded when this recorder was
-	# constructed (which may be from a previous session).
 	consent.load_from_path(_consent_path)
 	# And require that answer to come from *this* launch: a stored "granted" left
 	# over from an earlier session must never start collection on its own.
@@ -157,8 +145,6 @@ func start_run(state: GameState, version: String = "") -> void:
 		if not sink.is_open():
 			sink.open(run_id)
 	else:
-		# With a metric server configured, spool into the upload outbox so
-		# TelemetryUploader can drain it; otherwise stay fully local.
 		if _upload_endpoint().is_empty():
 			var file_sink: JsonlFileSink = JsonlFileSink.new(_spool_dir, run_id)
 			sink = file_sink
@@ -203,8 +189,6 @@ func end_run(victory: bool, reason: String, state: GameState, abandoned: bool = 
 	shutdown()
 
 
-# What ended a defeat: the cause of the last ally death. Empty on a victory,
-# because then nothing killed the run.
 func _killed_by(victory: bool) -> Dictionary:
 	if victory or _ally_deaths.is_empty():
 		return {}
@@ -217,8 +201,6 @@ func _killed_by(victory: bool) -> Dictionary:
 func abandon_run(state: GameState) -> void:
 	if not enabled or state == null:
 		return
-	# Close the partial turn first, so the turns written match the run's turn count
-	# even though the battle never reached the end of the round.
 	record_turn_ended(state)
 	end_run(false, REASON_ABANDONED, state, true)
 
@@ -263,8 +245,6 @@ func record_wave_started(wave_index: int) -> void:
 func record_turn_started(state: GameState, intents: Array[EnemyIntent], dice_sides: int) -> void:
 	if not enabled:
 		return
-	# A fresh dictionary per turn: emitted events keep the outcome they recorded
-	# instead of aliasing a buffer that the next turn would overwrite.
 	_turn_outcome = _new_outcome()
 	_decision_counter = 0
 	total_turns = maxi(total_turns, state.turn_number + 1)
@@ -380,9 +360,6 @@ func end_decision(action: Dictionary, state: GameState) -> void:
 	_decision_outcome = _new_outcome()
 
 
-# Mirrors what the player did into the turn buffer, so `turn_ended` can describe
-# the turn's strategy (which skills / Ultimates were used, merges, converts)
-# without a consumer having to replay every decision event.
 func _note_turn_action(decision_type: String, chosen: Dictionary) -> void:
 	var applied: bool = chosen.get("applied", false)
 	if not applied:
@@ -528,8 +505,6 @@ func _new_outcome() -> Dictionary:
 		"shield_gained": 0,
 		"shield_reduced": 0,
 		"healed": 0,
-		# Directional splits of the same events, so a report never has to guess
-		# which side a total belongs to (the keys above stay as combined totals).
 		"ally_hp_lost": 0,
 		"enemy_hp_lost": 0,
 		"ally_shield_gained": 0,
@@ -541,11 +516,7 @@ func _new_outcome() -> Dictionary:
 		"kills": [],
 		"card_value_changes": [],
 		"damage_events": [],
-		# Enemy -> ally damage rows, tagged with the enemy and the skill that caused
-		# them. Only the turn buffer ever fills this.
 		"enemy_damage_events": [],
-		# What the player actually did this turn, so turn_ended can answer "what
-		# strategy was used" without replaying every decision.
 		"player_skills_used": [],
 		"player_ultimates_cast": [],
 		"merges_made": 0,
@@ -608,7 +579,6 @@ func _chosen(action_type: String, action: Dictionary, state: GameState) -> Dicti
 			return {"applied": false}
 
 
-# Subscribes to the combat signals so outcome deltas need no call sites.
 func _connect_bus() -> void:
 	if _connected:
 		return
@@ -684,9 +654,6 @@ func _project_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
 
 
-# How many battles this player has started, including this one. Kept beside the
-# player id, so the reports can slice "still learning" runs from veteran runs
-# without collecting anything that identifies the player.
 func _load_and_bump_run_number() -> int:
 	var path: String = _run_count_path()
 	var count: int = 0
@@ -706,8 +673,6 @@ func _load_and_bump_run_number() -> int:
 	return count
 
 
-# The run counter lives beside the player id, so a test that points the id at a
-# throwaway directory keeps its counter there too.
 func _run_count_path() -> String:
 	return _player_id_path.get_base_dir() + "/" + RUN_COUNT_FILE
 
@@ -718,8 +683,6 @@ func _upload_endpoint() -> String:
 	return str(ProjectSettings.get_setting(TelemetryUploader.ENDPOINT_SETTING, ""))
 
 
-# The balance fingerprint of the JSON the run is playing, so metrics can be
-# split per balance patch without a manual version bump.
 func _current_balance_hash() -> String:
 	var database: GameDatabase = DataLoader.db()
 	return database.balance_hash
@@ -733,8 +696,6 @@ func _int(value: Variant, fallback: int = 0) -> int:
 func _on_damage_dealt(source: Unit, target: Unit, amount: int, hp_lost: int) -> void:
 	_accumulate("damage_dealt", amount)
 	_accumulate("hp_lost", hp_lost)
-	# The direction, so reports can tell "damage the player took" from "damage the
-	# player dealt" without re-deriving it from the per-row detail.
 	if target != null and target.is_ally:
 		_accumulate("ally_hp_lost", hp_lost)
 	elif target != null:
@@ -748,9 +709,6 @@ func _on_damage_dealt(source: Unit, target: Unit, amount: int, hp_lost: int) -> 
 		"hp_lost": hp_lost,
 	}
 	_append_damage_event(row)
-	# Enemy -> ally damage is attributed to the enemy *and* the skill it cast, so a
-	# situational matchup ("HP lost to boss_enemy while playing healer_2") can be
-	# answered without replaying the turn.
 	if not _active_enemy.is_empty() and target != null and target.is_ally:
 		var enemy_row: Dictionary = row.duplicate()
 		enemy_row["enemy_unit_id"] = str(_active_enemy.get("unit_id", ""))
@@ -794,9 +752,6 @@ func _on_unit_died(target: Unit) -> void:
 	_ally_deaths.append(_death_cause(unit_id))
 
 
-# Why an ally died: the enemy skill that was mid-resolution, the status that was
-# ticking, or unknown. "Which enemy kills players" is the single most useful stat
-# for tuning an overtuned encounter, so it is recorded per death.
 func _death_cause(unit_id: String) -> Dictionary:
 	var cause: Dictionary = {
 		"unit_id": unit_id,

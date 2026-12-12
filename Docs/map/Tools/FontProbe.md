@@ -1,12 +1,12 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/FontProbe.gd` extends `Node`
 
-`478` lines · [back to the map](../../CODEBASE_MAP.md)
+`475` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Measures how sharp the project's UI text is at each canvas scale, and prints the factors that decide it. The portrait-monitor complaint this exists for is not l…
 
 Sections: Constants · Private Variables · Lifecycle Methods · Private Methods · Measurement
-- L108 `class ProbeRow extends RefCounted` (members are not indexed)
+- L107 `class ProbeRow extends RefCounted` (members are not indexed)
 
 Constants:
 - L40 `OUTPUT_DIR: String = "res://reports/font-probe"`
@@ -46,40 +46,40 @@ State:
 - L98 `_theme: Theme = Theme.new()`
 - L99 `_rows: Array[ProbeRow] = []`
 - L100 `_failures: PackedStringArray = PackedStringArray()`
-- L102 `_base_scale: float = 1.0`
+- L101 `_base_scale: float = 1.0`
 
 Private:
-- L128-135 `_ready`
-- L139-144 `_arg`
-- L147-148 `_has_arg`
-- L151-158 `_scales`
-- L161-165 `_variants`
-- L168-188 `_build_sample`
-- L191-202 `_run`
-- L205-216 `_run_gate`
-- L219-224 `_gate_ratio`
-- L227-237 `_apply_variant`
-- L242-252 `_override_for`
-- L255-265 `_msdf_font`
-- L269-304 `_measure_case`
-- L309-313 `_panel_rect`
-- L316-339 `_scan_panel`
-- L342-347 `_is_panel_color`
-- L350-368 `_fill_metric`
-- L371-381 `_visit`
-- L384-389 `_tally`
-- L392-393 `_luminance`
-- L396-407 `_save_crop`
-- L410-420 `_line`
-- L423-424 `_size_text`
-- L427-428 `_scale_text`
-- L431-447 `_report`
-- L450-451 `_auto_at`
-- L454-455 `_policy_at`
-- L458-462 `_row_at`
-- L465-467 `_settle`
-- L470-472 `_fail`
-- L475-476 `_finish`
+- L127-134 `_ready`
+- L138-143 `_arg`
+- L146-147 `_has_arg`
+- L150-157 `_scales`
+- L160-164 `_variants`
+- L167-187 `_build_sample`
+- L190-201 `_run`
+- L204-215 `_run_gate`
+- L218-223 `_gate_ratio`
+- L226-236 `_apply_variant`
+- L241-251 `_override_for`
+- L254-264 `_msdf_font`
+- L268-303 `_measure_case`
+- L306-310 `_panel_rect`
+- L313-336 `_scan_panel`
+- L339-344 `_is_panel_color`
+- L347-365 `_fill_metric`
+- L368-378 `_visit`
+- L381-386 `_tally`
+- L389-390 `_luminance`
+- L393-404 `_save_crop`
+- L407-417 `_line`
+- L420-421 `_size_text`
+- L424-425 `_scale_text`
+- L428-444 `_report`
+- L447-448 `_auto_at`
+- L451-452 `_policy_at`
+- L455-459 `_row_at`
+- L462-464 `_settle`
+- L467-469 `_fail`
+- L472-473 `_finish`
 
 Uses: FontOversampling, ReportsDir
 Used by: —
