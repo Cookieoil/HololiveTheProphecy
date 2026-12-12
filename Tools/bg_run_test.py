@@ -24,7 +24,10 @@ Pins:
     sent the launcher down the Unix branch on Windows and hung every pipe-capturing caller,
   * every poll line it prints is numbered (`-PollSeq`) and a running report numbers the one after it, so
     following the hint cannot reproduce the call that printed it - a call repeated five times in a row is
-    what stopped a turn on a 292 s sweep that was green throughout.
+    what stopped a turn on a 292 s sweep that was green throughout,
+  * a launcher handed `PATHEXT=.CPL` and no `ComSpec` restores both before it spawns the runner, so a job
+    still resolves a bare command name - that truncation is what made a whole sweep report `node`, `deno`
+    and `git` missing over a machine that runs all three.
 """
 
 from __future__ import annotations
@@ -210,11 +213,20 @@ ENV_OS_READ = re.compile(r"(?i)\$env:OS\b(?!\s*=)")
 env_os_reads = [line for line in source.splitlines()
                 if ENV_OS_READ.search(line) and not line.lstrip().startswith("#")]
 check("the launcher never reads $env:OS to pick a branch", not env_os_reads, str(env_os_reads))
+# WHY: match the guard's body, not its one-line shape; a pin on the shape broke when it grew.
+WINDOWS_GUARD = re.compile(r"if \(\$onWindows\) \{(?P<body>.*?)^\}", re.S | re.M)
+guarded = WINDOWS_GUARD.search(source)
+windows_body = guarded.group("body") if guarded else ""
 check(
     "...and writes the runtime's answer for the job's own command",
-    bool(re.search(r"if \(\$onWindows\) \{ \$env:OS = 'Windows_NT' \}", source)),
+    "$env:OS = 'Windows_NT'" in windows_body,
     "the normalising line is gone, so a job launched under OS=Linux misleads its children",
 )
+# WHY: a launcher handing PATHEXT=.CPL and no ComSpec made every gate read node/git as missing.
+check("the launcher restores PATHEXT before a job inherits it",
+      "$env:PATHEXT =" in windows_body, "no PATHEXT repair in the launcher")
+check("...and a ComSpec, so a `.cmd` shim can run at all",
+      "$env:ComSpec =" in windows_body, "no ComSpec repair in the launcher")
 
 started = time.time()
 code, out = run("-Root", str(root), "-Command", "Write-Output 'hello-bg'")
@@ -372,6 +384,21 @@ if os.name == "nt" and " " not in str(WORK):
           all(path.exists() for path in unix_logs), str(unix_logs))
 else:
     print("note: the Unix detach branch is left to CI here (non-Windows host, or a path with a space).")
+
+# WHY: launch with the stripped env this suite's shell hides, so the repair is the thing proved.
+if os.name == "nt":
+    stripped = {key: value for key, value in os.environ.items()
+                if key.upper() not in ("PATHEXT", "COMSPEC")}
+    stripped["PATHEXT"] = ".CPL"
+    probe = ("Write-Output ('resolved=' + [string]((@(Get-Command git, pwsh "
+             "-ErrorAction SilentlyContinue) | Select-Object -First 1).Source))")
+    code, out = run("-Root", str(root), "-Command", probe, env=stripped)
+    stripped_job = launched(out)
+    code, out = wait_for(stripped_job)
+    stripped_log = read_log(root / "reports" / "bg" / f"{stripped_job}.log")
+    resolved = stripped_log.split("resolved=", 1)[-1].strip()
+    check("a job launched from a shell with PATHEXT=.CPL still resolves a bare command name",
+          code == 0 and resolved.lower().endswith(".exe"), stripped_log)
 
 lost_id = "bg-19700101-000000-999999"
 (bg_dir / f"{lost_id}.log").write_text("partial output\n", encoding="utf-8")

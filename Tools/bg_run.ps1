@@ -71,7 +71,20 @@ $unixDetach = (-not $onWindows) -or ($env:BG_RUN_FORCE_UNIX_DETACH -eq '1')
 # The job's own command inherits this process's environment, and a harness can export `OS=Linux` on a
 # Windows host: node, deno and a build helper all read it. Nothing in this tree reads it, so writing
 # the runtime's answer here only repairs what a child was handed. `Tools/pwsh_lint.py` is the gate.
-if ($onWindows) { $env:OS = 'Windows_NT' }
+# The two variables a child resolves a command *with* arrive stripped from the same launcher:
+# `PATHEXT=.CPL` alone leaves `Get-Command node` empty over a host where node runs, and no `ComSpec`
+# stops a `.cmd` shim before it starts. Restored the same way `Tools/repo_mcp.py` restores them, so a
+# job launched from a bare shell and one launched through the MCP server see the same toolchain.
+if ($onWindows) {
+    $env:OS = 'Windows_NT'
+    $extensions = @(($env:PATHEXT -split ';') | Where-Object { $_ })
+    $absent = @('.COM', '.EXE', '.BAT', '.CMD') | Where-Object { $extensions -notcontains $_ }
+    if ($absent) { $env:PATHEXT = (@($extensions) + @($absent)) -join ';' }
+    if (-not $env:ComSpec) {
+        $windowsRoot = if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\WINDOWS' }
+        $env:ComSpec = (Join-Path -Path $windowsRoot -ChildPath 'system32\cmd.exe')
+    }
+}
 
 function Initialize-JobDir {
     if (-not (Test-Path -LiteralPath $jobDir)) {

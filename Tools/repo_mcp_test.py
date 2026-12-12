@@ -143,6 +143,23 @@ check("a PATH is collapsed to its first spelling of each directory",
       repeated == (["C:/tools", "C:/other"] if sys.platform == "win32"
                    else ["C:/tools", "c:/tools", "C:/other"]), str(repeated))
 
+# WHY: the Cline host hands PATHEXT=.CPL and no ComSpec, so Get-Command searched one extension.
+stripped_child = repo_mcp.repaired_executable_resolution({"PATH": "C:/tools", "PATHEXT": ".CPL"})
+stripped_extensions = stripped_child.get("PATHEXT", "").upper().split(";")
+check("a child shell can still resolve an `.exe` when the launcher truncated PATHEXT",
+      {".EXE", ".BAT", ".CMD"} <= set(stripped_extensions), stripped_child.get("PATHEXT", ""))
+check("...keeping the extension the launcher did hand it, first",
+      stripped_extensions[:1] == [".CPL"], stripped_child.get("PATHEXT", ""))
+check("...and can still run a `.cmd` shim when the launcher dropped ComSpec",
+      stripped_child.get("COMSPEC", "").lower().endswith("system32\\cmd.exe"),
+      stripped_child.get("COMSPEC", ""))
+kept_comspec = repo_mcp.repaired_executable_resolution({"ComSpec": "D:\\shell\\cmd.exe"})
+check("...never overriding a ComSpec the launcher did set",
+      kept_comspec.get("COMSPEC") == "D:\\shell\\cmd.exe", str(kept_comspec.get("COMSPEC")))
+pathext_keys = [key for key in repo_mcp.child_environment() if key.upper() == "PATHEXT"]
+check("...with one PATHEXT key in the environment, whatever spelling the host used",
+      len(pathext_keys) <= 1 and (not pathext_keys or pathext_keys[0] == "PATHEXT"), str(pathext_keys))
+
 # A client reads these hints to decide what it may auto-approve and what it must not repeat, so a
 # tool that omits them is one every call has to ask about.
 annotated = {

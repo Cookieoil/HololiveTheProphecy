@@ -156,6 +156,16 @@ a fresh clone wants that line too, or the shell hands the leak on); `Tools/prefl
 job even under a shell that was already wrong; and `Tools/pwsh_lint.py` is a gate that refuses any `.ps1`
 which *reads* the variable, while allowing the assignment.
 
+The same launcher truncates two more variables, and the cost is a phantom "tool not found" rather than a wrong
+branch. This workspace's Cline host handed the MCP server `PATHEXT=.CPL` and no `ComSpec`, so `Get-Command`
+searched exactly one extension: `node`, `deno`, `actionlint`, `gitleaks` and `psql` all read as absent over a
+machine that runs each one, and `git` reported the checkout as "not inside a git repository". `PATH` was
+intact throughout - the executable was reachable and its extension was not searched. Three layers repair this
+too: `Tools/repo_mcp.py` (`repaired_executable_resolution`, the environment every shell tool it spawns gets),
+`Tools/bg_run.ps1` and `Tools/preflight.ps1` (the same restore before they launch a child, so a job launched
+from a bare shell and one launched through the MCP server see the same toolchain). Diagnose it with
+`pwsh -File Tools/preflight.ps1 -Toolchain`, which prints `MISSING` per tool without running a gate.
+
 
 
 ## The agent's command budget is 30 seconds

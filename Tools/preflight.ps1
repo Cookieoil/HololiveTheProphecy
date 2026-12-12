@@ -41,7 +41,19 @@ $ErrorActionPreference = 'Continue'
 # PowerShell 5.1, which has no `$IsWindows`. Writing the variable is safe: nothing in this tree reads
 # it, and every child gate launched below inherits the true value instead of what the shell was handed.
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or [bool]$IsWindows
-if ($onWindows) { $env:OS = 'Windows_NT' }
+if ($onWindows) {
+    $env:OS = 'Windows_NT'
+    # The same stripped launcher that hides a tool from `PATH` also truncates the two variables a gate
+    # resolves it *with*: `PATHEXT=.CPL` alone makes every `Get-Command node` below answer "not found"
+    # over a machine that runs node, and no `ComSpec` stops a `.cmd` shim before it starts.
+    $extensions = @(($env:PATHEXT -split ';') | Where-Object { $_ })
+    $absent = @('.COM', '.EXE', '.BAT', '.CMD') | Where-Object { $extensions -notcontains $_ }
+    if ($absent) { $env:PATHEXT = (@($extensions) + @($absent)) -join ';' }
+    if (-not $env:ComSpec) {
+        $windowsRoot = if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\WINDOWS' }
+        $env:ComSpec = (Join-Path -Path $windowsRoot -ChildPath 'system32\cmd.exe')
+    }
+}
 
 # The persisted `PATH` a new terminal would be handed, appended to the inherited one. An agent harness
 # (Cline's shell, the Kanban board, a GUI-launched MCP server) exports a stripped `PATH` to its

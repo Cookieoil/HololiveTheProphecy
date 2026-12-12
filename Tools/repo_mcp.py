@@ -540,6 +540,51 @@ def windows_path_entries() -> list[str]:
     return entries
 
 
+## The extensions Windows resolves a bare command name against. A launcher that hands a child
+## `PATHEXT=.CPL` alone makes `Get-Command node`, `where git` and every gate that spawns `python`
+## answer "not found" over a host where each one runs: the executable is on `PATH` and its
+## extension is never searched.
+WINDOWS_PATHEXT = ".COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.CPL"
+
+
+def restored_pathext(value: str) -> str:
+    """`value` with the executable extensions a stripped launcher dropped put back.
+
+    The inherited spellings keep their order and win, because a caller that narrowed `PATHEXT` on
+    purpose still means what it said; only the extensions it never mentioned are appended.
+    """
+    present = [part.strip() for part in value.split(";") if part.strip()]
+    seen = {part.upper() for part in present}
+    for part in WINDOWS_PATHEXT.split(";"):
+        if part.upper() not in seen:
+            present.append(part)
+            seen.add(part.upper())
+    return ";".join(present)
+
+
+def repaired_executable_resolution(environment: dict[str, str]) -> dict[str, str]:
+    """`environment` with a `PATHEXT` that can find a `.exe` and a `ComSpec` that can run a `.cmd`.
+
+    The same stripped launcher that hides a tool from `PATH` also truncates the two variables a
+    child resolves it *with*: a harness handing this server `PATHEXT=.CPL` and no `ComSpec`
+    (measured on this workspace's Cline host) left every gate answering "node not found" over a
+    machine that ran it, and the sweep's own `git` call reported the checkout as "not inside a git
+    repository". Both are restored the way `PATH` is - the inherited value wins, the host default
+    fills only what it forgot - and every spelling of the two keys is dropped first, for the same
+    byte-wise-sort reason documented on `child_environment`.
+    """
+    inherited = {key.upper(): value for key, value in environment.items()}
+    repaired = {
+        key: value
+        for key, value in environment.items()
+        if key.upper() not in ("PATHEXT", "COMSPEC")
+    }
+    repaired["PATHEXT"] = restored_pathext(inherited.get("PATHEXT", ""))
+    system_root = inherited.get("SYSTEMROOT") or inherited.get("WINDIR") or r"C:\WINDOWS"
+    repaired["COMSPEC"] = inherited.get("COMSPEC") or system_root.rstrip("\\") + r"\system32\cmd.exe"
+    return repaired
+
+
 def child_environment() -> dict[str, str]:
     """The environment every child shell gets: this server's own interpreter first on `PATH`, UTF-8 on.
 
@@ -557,7 +602,8 @@ def child_environment() -> dict[str, str]:
     but sorts it byte-wise, so an inherited `Path` *and* this dict's `PATH` are two entries and the
     one that sorts last wins inside the child - which made a whole toolchain invisible to a `pwsh`
     that a `git`-only shell could see. Every `path` spelling is dropped before the computed one is
-    set, so the value this function builds is the one the child resolves.
+    set, so the value this function builds is the one the child resolves. The two variables a child
+    resolves an executable *with* get the same repair on Windows - `repaired_executable_resolution`.
     """
     interpreter_dir = str(pathlib.Path(sys.executable).parent)
     inherited = [part for part in os.environ.get("PATH", "").split(os.pathsep) if part]
@@ -568,6 +614,8 @@ def child_environment() -> dict[str, str]:
     environment["PATH"] = os.pathsep.join(ordered)
     environment["PYTHONIOENCODING"] = "utf-8"
     environment["PYTHONUTF8"] = "1"
+    if sys.platform == "win32":
+        environment = repaired_executable_resolution(environment)
     return environment
 
 
