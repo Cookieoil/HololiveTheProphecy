@@ -13,6 +13,7 @@
 #   pwsh -File Tools/preflight.ps1 -Review            # also review the branch vs origin/main
 #   pwsh -File Tools/preflight.ps1 -ReviewOnly        # the review alone, when a sweep is already green
 #   pwsh -File Tools/preflight.ps1 -Summary           # one line per gate, failing log head only
+#   pwsh -File Tools/preflight.ps1 -Toolchain         # where each external tool resolves, then exit
 #   pwsh -File Tools/preflight.ps1 -SequentialPython  # run the Python suites one at a time
 #
 # Exits 0 when every gate is green, 1 otherwise.
@@ -27,6 +28,7 @@ param(
     [switch]$Review,
     [switch]$ReviewOnly,
     [switch]$Summary,
+    [switch]$Toolchain,
     [switch]$SequentialPython
 )
 
@@ -40,6 +42,55 @@ $ErrorActionPreference = 'Continue'
 # it, and every child gate launched below inherits the true value instead of what the shell was handed.
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or [bool]$IsWindows
 if ($onWindows) { $env:OS = 'Windows_NT' }
+
+# The persisted `PATH` a new terminal would be handed, appended to the inherited one. An agent harness
+# (Cline's shell, the Kanban board, a GUI-launched MCP server) exports a stripped `PATH` to its
+# children, so node, deno, psql, gitleaks and actionlint installed after that launcher started are on
+# the machine and invisible to every gate below - the sweep then reports them missing over a host
+# where each one runs, and the only cure was a hand prepend nobody repeats. The two registry keys are
+# what a new terminal gets; they go *after* the inherited entries, because an explicit `PATH` is the
+# caller's decision and the registry is only what it forgot. `Tools/repo_mcp.py` applies the same rule
+# to the children it spawns.
+if ($onWindows) {
+    $persisted = @()
+    foreach ($scope in @('Machine', 'User')) {
+        $value = [Environment]::GetEnvironmentVariable('Path', $scope)
+        if ($value) { $persisted += $value.Split(';') }
+    }
+    $seen = @{}
+    $merged = @()
+    foreach ($part in @($env:PATH.Split(';')) + $persisted) {
+        $entry = [Environment]::ExpandEnvironmentVariables($part).Trim()
+        if (-not $entry) { continue }
+        $key = $entry.ToLowerInvariant()
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+        $merged += $entry
+    }
+    $env:PATH = $merged -join ';'
+}
+
+# `-Toolchain` answers the one question this class of failure asks - "is the tool the sweep reports
+# missing actually on the host, and which copy would a gate run?" - without running a single gate. It
+# exits 1 only when a tool every gate needs is absent; node, deno, psql, actionlint and gitleaks gate
+# their own steps, so a missing one is reported here and counted there.
+if ($Toolchain) {
+    $requiredTools = @('git', 'python', 'pwsh')
+    $optionalTools = @('godot', 'node', 'deno', 'psql', 'actionlint', 'gitleaks', 'ruff')
+    $missingRequired = @()
+    foreach ($tool in @($requiredTools) + @($optionalTools)) {
+        $found = Get-Command $tool -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($found) {
+            Write-Output ($tool.PadRight(11) + $found.Source)
+        }
+        else {
+            Write-Output ($tool.PadRight(11) + 'MISSING')
+            if ($requiredTools -contains $tool) { $missingRequired += $tool }
+        }
+    }
+    if ($missingRequired.Count -gt 0) { exit 1 }
+    exit 0
+}
 
 # Steam ships godot.exe as a GUI-subsystem binary: PowerShell neither waits for it
 # nor sets $LASTEXITCODE, so every gate must be launched with -Wait -PassThru and
@@ -612,6 +663,7 @@ else {
         # Unix branch there. Its two directions are pinned - the write from the runtime must stay
         # legal, and a comment, a single-quoted message or a `<# ... #>` block must not read as one.
         @{ Name = 'PowerShell host rules'; Script = 'Tools/pwsh_lint_test.py' },
+        @{ Name = 'Sweep toolchain resolution'; Script = 'Tools/preflight_test.py' },
         @{ Name = 'Telemetry report maths'; Script = 'Tools/analyze_telemetry_test.py' },
         @{ Name = 'Spine rig patcher'; Script = 'Tools/rig_combat_actor_test.py' },
         # The only tool that can see a UI regression, so its decoder is pinned before it is

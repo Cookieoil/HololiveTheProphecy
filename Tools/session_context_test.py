@@ -95,7 +95,10 @@ def run(
     ceiling: str = "",
     arguments: tuple[str, ...] = (),
     extra_env: dict[str, str] | None = None,
+    script: Path | None = None,
 ) -> tuple[int, str]:
+    """`(exit code, stdout+stderr)` for one invocation; `script` defaults to the real tool."""
+    target = script or SCRIPT
     environment = dict(os.environ)
     if extra_env:
         environment.update(extra_env)
@@ -105,7 +108,7 @@ def run(
         # the "outside a repository" case into a report about somebody else's tree.
         environment["GIT_CEILING_DIRECTORIES"] = ceiling
     completed = subprocess.run(
-        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), *arguments],
+        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(target), *arguments],
         cwd=str(root),
         capture_output=True,
         text=True,
@@ -213,11 +216,27 @@ check("...nor does it reach the progress section at all",
       "example inside a fence" not in progress_block(out), progress_block(out))
 
 # ------------------------------------------------------- outside a repository
+# A *loose* copy of the script: the real one anchors to the repository it belongs to, so "outside a
+# repository" now means the copy has none either - the refusal still has to fire there, because a
+# handoff note read from somebody's home directory is not a session state.
+loose = WORK / "loose" / "Tools"
+loose.mkdir(parents=True, exist_ok=True)
+loose_script = loose / "session_context.ps1"
+shutil.copy2(SCRIPT, loose_script)
 outside = WORK / "outside"
-outside.mkdir(parents=True)
-code, out = run(outside, ceiling=str(WORK))
+outside.mkdir(parents=True, exist_ok=True)
+code, out = run(outside, ceiling=str(WORK), script=loose_script)
 check("outside a repository it refuses instead of reporting an empty session",
       code == 1 and "not inside a git repository" in out, tail(out))
+
+# The other direction, and the failure an MCP server hit: the caller's directory is not a repository
+# but the script's own tree is, and `repo_session` answered "not inside a git repository" over a
+# checkout where every gate runs. The boot card must read the repository the script belongs to.
+code, out = run(outside, ceiling=str(WORK))
+check("a foreign working directory still reads the script's own repository",
+      code == 0 and "=== Branch ===" in out, tail(out))
+check("...and the branch it prints is that repository's, not HEAD of nowhere",
+      "branch:" in out and "not inside a git repository" not in out, tail(out))
 
 # ------------------------------------------------- the compaction anchor (summary evidence)
 # -ForCompaction is what `.cline/workflows/compress.md` hands to `/smol`, so these cases pin

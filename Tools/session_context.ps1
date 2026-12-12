@@ -829,8 +829,22 @@ function Add-HandoffEntry([string]$Path, [string]$Section, [string]$Entry) {
 }
 
 # Bail out before printing anything if there is no repository: a "branch: HEAD,
-# clean tree" report from outside a repo would read as a real, empty session.
+# clean tree" report from outside a repo would read as a real, empty session. The caller's
+# directory is asked first, so a scratch checkout, a worktree or a subdirectory keeps answering
+# about *its* tree. Only when the caller stands outside every repository does the script's own
+# checkout answer instead - an MCP server, a detached job or an editor task starts this script
+# from wherever its launcher happened to stand, and refusing there reported "not inside a git
+# repository" over a tree where every gate runs (the boot card, the line a resumed session trusts
+# most). A script copied out of a repository has no such fallback, so a genuinely loose copy still
+# refuses.
 $branch = & $git.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null
+if ($LASTEXITCODE -ne 0) {
+    $scriptRepo = Split-Path -Parent $PSScriptRoot
+    if ($scriptRepo -and (Test-Path -LiteralPath (Join-Path $scriptRepo '.git'))) {
+        Set-Location -LiteralPath $scriptRepo
+        $branch = & $git.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null
+    }
+}
 if ($LASTEXITCODE -ne 0) {
     Write-Output 'session_context.ps1: not inside a git repository.'
     exit 1

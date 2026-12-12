@@ -5,12 +5,29 @@ The default integrated terminal is PowerShell 7 from `$env:USERPROFILE\Tools\Pow
 
 ## A freshly opened shell may have a stale PATH
 
-If `pwsh`, `rg`, `fd`, `uv`, `gh`, `node`, `gdformat` or `jq` are "not recognized", prepend
-the user-space toolchain:
+A shell that a harness, the Kanban board or a GUI launcher started inherits the `PATH` its launcher
+had, which can be a few system directories - so `pwsh`, `rg`, `fd`, `uv`, `gh`, `node`, `gdformat`
+or `jq` read as "not recognized" over a machine where each one runs. For interactive commands,
+prepend the user-space toolchain:
 
 ```powershell
 $env:Path = "$env:USERPROFILE\Tools\PowerShell7;$env:USERPROFILE\Tools\bin;$env:USERPROFILE\.local\bin;C:\Program Files\GitHub CLI;C:\Program Files\nodejs;C:\ffmpeg;" + [Environment]::GetEnvironmentVariable('Path','Machine')
 ```
+
+`Tools/preflight.ps1` no longer needs the prepend: it appends the persisted Machine and User `PATH`
+after the inherited entries (the same rule `Tools/repo_mcp.py` applies to its children), because
+node, deno, psql, gitleaks and actionlint installed after a launcher started were invisible to every
+gate - three `FAIL` and three `SKIP` over a host running all six. An explicit `PATH` still wins.
+
+Ask what the sweep itself resolves without running a gate:
+
+```powershell
+pwsh -File Tools/preflight.ps1 -Toolchain
+```
+
+One line per tool (`git`, `python`, `pwsh`, `godot`, `node`, `deno`, `psql`, `actionlint`,
+`gitleaks`, `ruff`), `MISSING` where the host has none, and exit 1 only when a tool every gate needs
+is absent; `Tools/preflight_test.py` pins the precedence.
 
 `gh` is installed and authenticated as `Cookieoil`, so `gh pr create`, `gh pr checks`,
 `gh pr merge`, `gh run list` and `gh api` work as-is; re-run `gh auth login` only if
