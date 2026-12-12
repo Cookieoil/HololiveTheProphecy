@@ -10,9 +10,10 @@ Why this exists: `/smol` replaces the transcript with a summary, and `Tools/veri
 only judge what the keep-list *handed over* - a fact the keep-list never named is gone, and the
 next turn re-derives it by re-exploring the tree. Cursor's *Dynamic context discovery* answers this
 by keeping the history as a file the agent may grep: degrade the summary, keep the evidence
-recoverable. This is that record's reader, for the two shapes a client keeps it in: JSON history
-under `globalStorage/saoudrizwan.claude-dev/tasks/<id>/`, and the SQLite full-text session index
-(`~/.cline/data/db/session-search.db`) a build that writes no JSON uses instead.
+recoverable. This is that record's reader, for the three shapes a client keeps it in: JSON history
+under `globalStorage/saoudrizwan.claude-dev/tasks/<id>/`, the per-session store this build fills
+instead (`~/.cline/data/sessions/<id>/<id>.messages.json`), and the SQLite full-text session index
+(`~/.cline/data/db/session-search.db`) a build that writes no JSON at all uses last.
 
 The checkout gate matters more than the search: a transcript belongs to one workspace, so the tool
 claims one only when its text names *this* checkout's absolute path - and the index is claimed the
@@ -43,8 +44,10 @@ import sqlite3
 import sys
 
 # Every path this tool will look in, in the order it prefers them. `CLINE_TASK_DIR` is the escape
-# hatch: a client that moved its storage, a CLI/Kanban run, or a test fixture names its own dir.
+# hatch: a client that moved its storage, a CLI/Kanban run, or a test fixture names its own dir. The
+# per-session store below has its own, because a build that keeps both should be able to pin one.
 ENV_TASK_DIR = "CLINE_TASK_DIR"
+ENV_SESSIONS_DIR = "CLINE_SESSIONS_DIR"
 # The client whose task storage this reads. One directory per editor flavour, because the editor
 # install owns the path - the same extension writes elsewhere in Insiders and VSCodium, and a CI
 # runner has none of them.
@@ -58,9 +61,19 @@ TRANSCRIPT_SUFFIX = ".json"
 # Never a transcript: the extension's per-task settings, and metadata a client may write beside the
 # history. Reading one would answer a search with a file that holds no conversation.
 NOT_TRANSCRIPT = frozenset({"settings.json", "task_metadata.json", "task_history.json"})
+# The store this build actually fills, and the one the `tasks/<id>/` history above cannot describe:
+# one directory per session holding `<id>.messages.json` (the conversation) and `<id>.compaction.json`
+# (the summaries that replaced one). Neither name is a `TRANSCRIPT_FILES` entry, so a reader that knew
+# only the task history answered "no history" over a checkout whose whole conversation was on disk -
+# the session that prompted this held 1,640 messages and 18.8 MB, and parsed in 0.06 s.
+CLIENT_SESSIONS_DIR = (".cline", "data", "sessions")
+SESSION_MESSAGES_GLOB = "*.messages.json"
+SESSION_COMPACTION_SUFFIX = ".compaction.json"
 # A transcript is the largest thing this tool reads, and a task that ran for a day can be tens of
 # megabytes. Past this the file is refused by name rather than truncated into a confident answer.
-MAX_TRANSCRIPT_BYTES = 8_000_000
+# 32 MB rather than 8: the per-session store above measured 18.8 MB for one long session, so the old
+# cap refused exactly the sessions a compaction recovery is about - and parsing 19 MB costs 0.06 s.
+MAX_TRANSCRIPT_BYTES = 32_000_000
 # Keys whose value is bookkeeping or a binary blob rather than conversation: a hit on an id, a
 # timestamp or a base64 image names nothing a reader can act on, and walking one costs the whole blob.
 NOT_CONTENT_KEYS = frozenset({
@@ -111,6 +124,19 @@ def editor_storage_roots(home: pathlib.Path, editor: str) -> list[pathlib.Path]:
     return [base / "User" / "globalStorage" / CLIENT_STORAGE / "tasks" for base in bases]
 
 
+def session_roots() -> list[pathlib.Path]:
+    """The per-session store this build fills: one `<session id>` directory each, the override first.
+
+    Kept separate from `editor_storage_roots` because it is not per-editor - the same `.cline` home
+    holds every client flavour's sessions - and because `Tools/session_health.py` reads this store
+    alone when it counts what one conversation asked the window for.
+    """
+    override = os.environ.get(ENV_SESSIONS_DIR, "").strip()
+    if override:
+        return [pathlib.Path(override)]
+    return [pathlib.Path.home().joinpath(*CLIENT_SESSIONS_DIR)]
+
+
 def candidate_roots() -> list[pathlib.Path]:
     """Every directory a client may keep its task history in, this platform's first."""
     roots: list[pathlib.Path] = []
@@ -120,6 +146,7 @@ def candidate_roots() -> list[pathlib.Path]:
     home = pathlib.Path.home()
     for editor in EDITOR_STORAGE_NAMES:
         roots.extend(editor_storage_roots(home, editor))
+    roots.extend(session_roots())
     return roots
 
 
@@ -228,11 +255,20 @@ def transcript_in(directory: pathlib.Path) -> list[pathlib.Path]:
             named.append(candidate)
     if named:
         return named
+    # The per-session store names its conversation `<id>.messages.json` beside the `<id>.compaction.json`
+    # summaries. Both end in `.json`, and the summary is the half a compaction *kept*: answering a
+    # search from it reports the paraphrase, so it is excluded by name rather than left to the
+    # fallback's ordering - and the conversation is matched first because it is the transcript.
+    session = [entry for entry in directory.glob(SESSION_MESSAGES_GLOB) if entry.is_file()]
+    if session:
+        return sorted(session, key=lambda path: path.stat().st_mtime, reverse=True)
     # A client that renamed its history file still leaves one JSON that is not the settings, so the
     # fallback is the newest such file rather than a hardcoded name a version bump would break.
     extras = [
         entry for entry in directory.glob(f"*{TRANSCRIPT_SUFFIX}")
-        if entry.is_file() and entry.name not in NOT_TRANSCRIPT
+        if entry.is_file()
+        and entry.name not in NOT_TRANSCRIPT
+        and not entry.name.endswith(SESSION_COMPACTION_SUFFIX)
     ]
     return sorted(extras, key=lambda path: path.stat().st_mtime, reverse=True)
 

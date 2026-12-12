@@ -1543,6 +1543,22 @@ check("...one that reached the cap says so, because that is why it came back ear
 check("...and an MCP wait names no shell cap it does not live under", poll_suffix("mcp", 200) == "")
 
 
+def child_path_keys() -> list[str]:
+    """The `PATH` spellings one child shell would be handed, as `child_environment()` builds them."""
+    import repo_mcp
+
+    return [key for key in repo_mcp.child_environment() if key.lower() == "path"]
+
+
+# One key, spelled `PATH`. Windows treats an environment block as case-insensitive but sorts it
+# byte-wise, so an inherited `Path` beside a computed `PATH` are two entries and the one sorting last
+# wins inside the child - which is how a toolchain present on the machine reads as absent to a gate,
+# the same way a server started before Git existed reported `git not found on PATH`.
+path_keys = child_path_keys()
+check("the child environment carries exactly one PATH key, whatever spelling the host used",
+      len(path_keys) == 1 and path_keys[0] == "PATH", str(path_keys))
+
+
 def next_hint(transport: str, arguments: dict[str, object]) -> str:
     """The poll a running answer tells the caller to make next."""
     import repo_mcp

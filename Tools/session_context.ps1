@@ -157,7 +157,29 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$git = Get-Command git -ErrorAction SilentlyContinue
+# `git` on PATH is the normal answer; the fallback names the two installs a Windows host has, because
+# a client that launches this script hands it the PATH its own launcher had. An MCP server started
+# before Git was installed otherwise answers "not found" over a machine where `git` runs - which reads
+# as "no repository" on the boot card, the one line a resumed session trusts most.
+function Resolve-Git {
+    $found = Get-Command git -ErrorAction SilentlyContinue
+    if ($found) { return $found }
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
+        if ([string]::IsNullOrWhiteSpace($base)) { continue }
+        foreach ($relative in @('Git/cmd/git.exe', 'Programs/Git/cmd/git.exe')) {
+            $candidate = Join-Path $base $relative
+            if (-not (Test-Path -LiteralPath $candidate)) { continue }
+            # `Get-Command` on the path rather than `Get-Item`: the callers use `.Source`, which a
+            # FileInfo does not carry - returning one made every later `& $git.Source` fail with
+            # "produced an object that was not valid" instead of running git.
+            $resolved = Get-Command -Name $candidate -ErrorAction SilentlyContinue
+            if ($resolved) { return $resolved }
+        }
+    }
+    return $null
+}
+
+$git = Resolve-Git
 if (-not $git) {
     Write-Output 'session_context.ps1: git not found on PATH.'
     exit 1
@@ -624,6 +646,22 @@ function Get-TranscriptHint([string]$Root) {
     # of evidence, and a card that printed it would read as one more thing the turn must handle.
     if (-not $line.StartsWith('transcript: ')) { return '' }
     return $line.Substring('transcript: '.Length)
+}
+
+# The re-read loop a compaction starts: the summary drops the file contents the turn had already
+# opened, the turn opens them again, and one batch of whole files refills the window often enough to
+# compact again - measured once at 39 minutes and fifteen files opened 45 to 76 times each. The client
+# cannot see its own window; `Tools/session_health.py` can see what the conversation asked for, so the
+# card names the file and its count instead of leaving the loop to be noticed. Silent on a healthy
+# session and on a client that kept no conversation, because a card prints only what it can prove.
+function Get-LoopGuard([string]$Root) {
+    $tool = Join-Path $PSScriptRoot 'session_health.py'
+    if (-not (Test-Path -LiteralPath $tool)) { return @() }
+    $python = Get-Python
+    if (-not $python) { return @() }
+    try { $lines = @(& $python.Source $tool '--root' $Root 2>$null) }
+    catch { return @() }
+    return @($lines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_.Length -gt 0 })
 }
 
 # The single "what was in progress" list both modes print: the changed declarations with the
@@ -1240,6 +1278,10 @@ if ($Resume) {
     # when nothing repeats, so the card stays six lines on a healthy checkout.
     foreach ($line in @(Get-FrictionLines $root)) { Write-Output $line }
 
+    # The loop a compaction starts is friction of a different kind - it is happening now, in the
+    # transcript this card was built from - so it is named before the reader spends another window.
+    foreach ($line in @(Get-LoopGuard $root)) { Write-Output $line }
+
     Write-Output 'full:   pwsh -File Tools/session_context.ps1 (the whole ledger)'
     exit 0
 }
@@ -1527,6 +1569,10 @@ if ($Reanchor) {
     if ($deadEnds.Count -gt 0) {
         Write-Output ('avoid:  ' + $deadEnds.Count + ' dead end(s) recorded - see ## Dead ends in HANDOFF.md')
     }
+
+    # The loop, named on the card pasted right after a compaction - the one moment it is both visible
+    # and cheap to refuse, because the files it names are the ones the summary just dropped.
+    foreach ($line in @(Get-LoopGuard $root)) { Write-Output $line }
 
     $reads = @(Get-ReadTrail $root)
     if ($reads.Count -gt 0) { Write-Output ('opened: do not re-read - ' + ($reads -join '; ')) }

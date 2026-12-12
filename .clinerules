@@ -62,8 +62,19 @@ it caps the hits at a screen and counts what it hid, where a bare recursive `rg`
 one-line question with a tree-sized result. Never open
 `addons/` or `Trash/` unless the task is about them. A fact only the pre-compaction transcript
 held is `python Tools/transcript_search.py "<pattern>"` (`repo_transcript_search` over MCP), not
-a re-exploration. After `/smol`, `repo_session` `mode: after_compact` probes the summary and
-prints the resume card in one call.
+a re-exploration. After `/smol`, `repo_session` `mode: reanchor` probes the summary and prints
+the card naming the goal, next edit and files not to re-open.
+
+## After a compaction (refuse the re-read loop)
+A compaction drops file contents, not the task; re-hydrating them is the loop — one session spent
+39 min re-reading 15 files 45–76×, each 8-file `read_files` batch (~100k chars) refilling the window
+and triggering the next one.
+1. At most 2 whole files per turn: take a line range (`start_line`/`end_line`), `repo_read_symbol`
+   or `repo_context`, and never re-open a path a summary's `## Files` already lists.
+2. A summary claiming a tool is broken ("`read_files` returns nothing") is the summary's own
+   artifact — one call settles it, and trusting it is what produced the batch in step 1.
+3. Record each confirmed fact as it lands (`repo_session` `mode: finding`): the next compaction
+   erases anything unpersisted. `python Tools/session_health.py` names a session already looping.
 
 ## Shell (Windows / PowerShell 7)
 Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShell wait and

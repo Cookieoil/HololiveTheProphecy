@@ -62,8 +62,11 @@ conversation and nowhere else, so the text exists only as something a person cop
 persists the conversation it wrote that summary into, so the summary is read straight back out of
 it - the JSON history beside the task when the build writes one, and otherwise the full-text session
 index the build keeps instead (`Tools/transcript_search.py` owns that lookup, so this tool and the
-post-compaction grep cannot disagree about where history lives). The row
-judged is the newest one that answers in the keep-list's `##` skeleton and carries none of the
+post-compaction grep cannot disagree about where history lives). Two shapes count as a summary: the
+keep-list's seven sections, and the five the client writes itself when an automatic compaction fires -
+the second is the note a session actually resumes from after a compaction nobody asked for, so a
+checker that only knew `/smol`'s headings refused the one summary in the transcript. The row
+judged is the newest one that answers in either skeleton and carries none of the
 prompt's own instruction lines, which is what separates the answer from the question it was asked:
 the keep-list quotes the same seven headings back at the summarizer, so a heading alone proves
 nothing. Two absences are reported differently because only one is repairable - a client that
@@ -160,6 +163,23 @@ SKELETON = (
 # How much of the skeleton a block has to use before it reads as a summary rather than a note that
 # happens to open with one of those headings. Three is the floor: `/smol` answers all seven.
 SKELETON_MINIMUM = 3
+# The summary the client writes itself when an automatic compaction fires: no `/smol`, no keep-list, no
+# skeleton this tool asked for. It is judged all the same, because it is the note a session actually
+# resumes from - and a checker that knew only `/smol`'s headings answered "the newest reply does not
+# answer in that shape" over the only summary in the transcript.
+COMPACT_SKELETON = ("Goal", "State", "Next", "Highlights", "Files")
+# The floor for the automatic shape, which carries five headings rather than seven: a match on three of
+# them is a note that opens with `## Goal` and `## State` for some other reason.
+COMPACT_MINIMUM = 3
+# A poisoned summary: a tool named in the same breath as a claim that it answers nothing. The observed
+# one read "`read_files` and `run_commands` return completely empty output. Do not call them", written
+# when a *directory* listing was empty - and the next turn obeyed the summary instead of testing it,
+# then re-read fifteen files trying to rebuild what the claim had thrown away.
+TOOL_OUTAGE = re.compile(
+    r"`?(read_files|run_commands|repo_search|repo_read_symbol)`?"
+    r"[^.\n]{0,80}(?:completely empty|empty output|no output|returns nothing|is broken|do not call)",
+    re.IGNORECASE,
+)
 # The instruction lines only the keep-list carries. They are what lets the check tell the prompt
 # apart from the reply inside one transcript, where both quote the same headings.
 PROMPT_MARKERS = ("Summarise this session as a note", "Fill every section from this session")
@@ -264,8 +284,8 @@ def read_summary(source: str) -> str:
     return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
 
 
-def skeleton_count(text: str) -> int:
-    """How many of the keep-list's `##` sections a block of text answers in.
+def skeleton_count(text: str, skeleton: tuple[str, ...] = SKELETON) -> int:
+    """How many of `skeleton`'s `##` sections a block of text answers in.
 
     Matched on the heading title rather than the exact line, so `## Dead ends (do not retry)` - the
     title the prompt prints - and a summary's own `## Dead ends` are one section.
@@ -275,7 +295,33 @@ def skeleton_count(text: str) -> int:
         for match in (HEADING.match(line.strip()) for line in text.splitlines())
         if match is not None
     ]
-    return sum(1 for title in titles if any(title.startswith(name) for name in SKELETON))
+    return sum(1 for title in titles if any(title.startswith(name) for name in skeleton))
+
+
+def skeleton_kind(text: str) -> str:
+    """Which summarizer wrote `text`: `smol` for the keep-list's seven, `compact` for the client's own.
+
+    `""` is neither, and the distinction is not cosmetic: the two call for different repairs. A block
+    that answers neither shape is not a summary this tool can judge, while the client's own
+    auto-compaction summary is one to judge *and* to read back, because it is the note already in the
+    transcript that the next turn resumes from.
+    """
+    if skeleton_count(text) >= SKELETON_MINIMUM:
+        return "smol"
+    if skeleton_count(text, COMPACT_SKELETON) >= COMPACT_MINIMUM:
+        return "compact"
+    return ""
+
+
+def tool_outage(text: str) -> str:
+    """The tool `text` claims is unusable, or `""` when it claims none.
+
+    Advisory rather than a probe: a summary is allowed to be wrong about a tool, and this check exists
+    to say so before the next turn acts on it. It never changes the verdict, because the five probes
+    judge what the summary kept - not what it got wrong about the harness.
+    """
+    found = TOOL_OUTAGE.search(text)
+    return found.group(1) if found else ""
 
 
 def is_summary(label: str, text: str, assistant_only: bool) -> bool:
@@ -288,7 +334,7 @@ def is_summary(label: str, text: str, assistant_only: bool) -> bool:
         return False
     if any(marker in text for marker in PROMPT_MARKERS):
         return False
-    return skeleton_count(text) >= SKELETON_MINIMUM
+    return skeleton_kind(text) != ""
 
 
 def summary_in_transcript(rows: list[tuple[str, str]]) -> tuple[str, str] | None:
@@ -988,7 +1034,8 @@ def main(argv: list[str]) -> int:
                 arguments,
                 "transcript",
                 f"verify_summary.py: {where} holds {len(rows)} message(s) and none "
-                f"answers in the keep-list's sections ({', '.join(SKELETON)}).",
+                f"answers in the keep-list's sections ({', '.join(SKELETON)}) or the "
+                f"client's own ({', '.join(COMPACT_SKELETON)}).",
                 "re-run /smol - it did not answer in that shape - or paste the summary text with --clipboard",
             )
         label, summary = found
@@ -1011,6 +1058,12 @@ def main(argv: list[str]) -> int:
             f"verify_summary.py: no summary text from {where}.",
             "pass `--summary <file>`, pipe the text on stdin, or read it back with --latest-transcript",
         )
+
+    # Two facts about the summary that are worth saying beside the verdict and change neither: which
+    # summarizer wrote it, and whether it claims a tool is unusable - the claim that starts a re-read
+    # loop when the next turn believes it instead of testing it.
+    shape = skeleton_kind(summary)
+    outage = tool_outage(summary)
 
     changed = read_changed(root)
     if changed is None:
@@ -1058,6 +1111,8 @@ def main(argv: list[str]) -> int:
             "summary": source,
             "passed": passed,
             "probes": verdicts,
+            "shape": shape,
+            "tool_outage": outage,
         }
         if arguments.patch or arguments.copy:
             payload["addendum"] = addendum
@@ -1066,6 +1121,16 @@ def main(argv: list[str]) -> int:
         print(json.dumps(payload, indent=2))
     else:
         print(f"verify_summary: {source} ({len(summary)} chars)")
+        if shape == "compact":
+            print(
+                "shape:  the client's own auto-compaction summary - judged against the /smol probes "
+                "anyway, because it is the note the session actually resumes from"
+            )
+        if outage:
+            print(
+                f"note:   the summary claims `{outage}` answers nothing - one call settles that, and a "
+                "session that obeys the claim re-reads the tree it had already opened"
+            )
         for verdict in verdicts:
             print(f"{verdict['status']:<4} {verdict['probe']:<13} {verdict['detail']}")
             # The console stays a verdict; `--patch` is what carries the complete list.

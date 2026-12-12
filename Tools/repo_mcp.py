@@ -491,13 +491,23 @@ def child_environment() -> dict[str, str]:
     installed hands every child a `PATH` without them, so `repo_bg_run` reads its own sweep as a
     missing tool. The host's persisted entries go after the inherited ones, because an explicit
     `PATH` is the caller's decision and the registry is only what it forgot.
+
+    One `PATH` key, always spelled `PATH`. Windows treats the environment block as case-insensitive
+    but sorts it byte-wise, so an inherited `Path` *and* this dict's `PATH` are two entries and the
+    one that sorts last wins inside the child - which made a whole toolchain invisible to a `pwsh`
+    that a `git`-only shell could see. Every `path` spelling is dropped before the computed one is
+    set, so the value this function builds is the one the child resolves.
     """
     interpreter_dir = str(pathlib.Path(sys.executable).parent)
     inherited = [part for part in os.environ.get("PATH", "").split(os.pathsep) if part]
     ordered = ordered_path([interpreter_dir, *inherited, *windows_path_entries()])
     # A child Python inherits the console code page when its stdout is a pipe, which turns the
     # `—` these tools print into a replacement character before this process ever reads it.
-    return dict(os.environ, PATH=os.pathsep.join(ordered), PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+    environment = {key: value for key, value in os.environ.items() if key.upper() != "PATH"}
+    environment["PATH"] = os.pathsep.join(ordered)
+    environment["PYTHONIOENCODING"] = "utf-8"
+    environment["PYTHONUTF8"] = "1"
+    return environment
 
 
 def run_code(argv: list[str], root: pathlib.Path, stdin_text: str | None = None) -> tuple[str, int]:

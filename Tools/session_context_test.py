@@ -1528,6 +1528,43 @@ note_forced = (lost / "HANDOFF.md").read_text(encoding="utf-8")
 check("-Force still resets when the caller knows the copy is lost",
       code == 0 and note_forced.startswith("# Handoff") and "- a hook" not in note_forced, tail(out))
 
+# A launcher hands this script the PATH its own process had, and an MCP server started before Git was
+# installed answers `git not found on PATH` over a machine where `git` runs - which reads as "no
+# repository" on the card a resumed session trusts most. The fallback names the install instead.
+fallback_git = Path(os.environ.get("ProgramFiles", "")) / "Git" / "cmd" / "git.exe"
+empty_path = WORK / "empty-path"
+empty_path.mkdir(parents=True, exist_ok=True)
+if fallback_git.is_file():
+    code, out = run(repo("no-git-on-path"), arguments=("-Resume",), extra_env={"PATH": str(empty_path)})
+    check("a boot card still finds git when the launcher's PATH left it out",
+          code == 0 and "branch: " in out and "git not found" not in out, tail(out))
+else:
+    print("skipped: git at a well-known install path, so the fallback has nothing to find")
+
+# The loop a compaction starts is named on both cards, because the file it names is the one the summary
+# just dropped. Silent when the store holds no conversation for this checkout, which is every scratch
+# root above - that silence is why the case is written with a store that does hold one.
+loop_repo = repo("loop-guard")
+store = WORK / "loop-store"
+(store / "1797_loop").mkdir(parents=True, exist_ok=True)
+(store / "1797_loop" / "1797_loop.messages.json").write_text(json.dumps({"messages": [
+    {"role": "user", "content": [{"type": "text", "text": f"work in {loop_repo.as_posix()}"}]},
+    *[{"role": "assistant", "content": [{"type": "tool_use", "name": "read_files",
+                                        "input": {"files": [{"path": f"{loop_repo.as_posix()}/Core/Card.gd"}]}}]}
+      for _ in range(9)],
+]}), encoding="utf-8")
+(store / "no-tasks").mkdir(parents=True, exist_ok=True)
+loop_env = {"CLINE_SESSIONS_DIR": str(store), "CLINE_TASK_DIR": str(store / "no-tasks")}
+code, out = run(loop_repo, arguments=("-Resume",), extra_env=loop_env)
+check("the boot card names a session that keeps re-opening the same file",
+      code == 0 and "loop-guard: Card.gd 9x" in out, tail(out))
+code, out = run(loop_repo, arguments=("-Reanchor",), extra_env=loop_env)
+check("...and so does the card pasted right after a compaction",
+      code == 0 and "loop-guard: Card.gd 9x" in out, tail(out))
+code, out = run(repo("loop-guard-quiet"), arguments=("-Resume",), extra_env=loop_env)
+check("...while a checkout the store says nothing about gets no loop line",
+      code == 0 and "loop-guard" not in out, tail(out))
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

@@ -744,6 +744,10 @@ else {
         # belonging to another checkout must not be claimed, and a client that persists no history
         # must say so rather than answer "no matches" - one of those facts is repairable.
         @{ Name = 'Transcript search'; Script = 'Tools/transcript_search_test.py' },
+        # The loop guard's whole output is silence on a healthy session, so its dangerous directions
+        # are pinned: a line printed for a session that opened each file once, a loop named with no
+        # path in it, and a poisoned compaction summary counted as evidence rather than as a claim.
+        @{ Name = 'Session health (re-read loop)'; Script = 'Tools/session_health_test.py' },
         # The workflow eval decides whether the *workflow* regressed, so its two dangerous
         # directions are pinned: a runtime change the picker answers with nothing must read as a
         # failure, and a record older than HEAD must be reported without judging this commit -

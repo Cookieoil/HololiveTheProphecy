@@ -48,6 +48,15 @@ spec = importlib.util.spec_from_file_location("verify_summary", MODULE)
 verify_summary = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify_summary)
 
+# The machine's own conversation must never reach a case. Every absence this suite asserts is about the
+# store a reader consults, and a real session on this box is a task dir that names another checkout -
+# which answers "a task dir holds somebody else's conversation" where the case expects "this checkout is
+# not indexed". Both history stores are pinned to one empty directory.
+NO_HISTORY = WORK / "no-history"
+NO_HISTORY.mkdir(parents=True, exist_ok=True)
+os.environ[verify_summary.transcript_search.ENV_TASK_DIR] = str(NO_HISTORY)
+os.environ[verify_summary.transcript_search.ENV_SESSIONS_DIR] = str(NO_HISTORY)
+
 results: list[tuple[str, bool, str]] = []
 
 
@@ -982,6 +991,38 @@ check("when a session compacted twice, the newer summary is the one judged",
 found = verify_summary.summary_in_transcript([("m1 assistant", "## State\n- all good\n")])
 check("one heading is not a summary, so a stray note is never judged as one", found is None, str(found))
 
+# The summary the client writes itself when an automatic compaction fires carries five headings, not the
+# seven `/smol` is asked for - and it is the note a session actually resumes from after the compaction
+# nobody asked for. A checker that only knew the keep-list's skeleton answered "the newest reply does not
+# answer in that shape" over the one summary in the transcript.
+COMPACT_ROW = (
+    "Context summary:\n\n"
+    "## Goal\nDiagnose why the letterbox never appears for an ally or the boss.\n\n"
+    "## State\n- Done: mapped the cue path through StageBinding.gd\n"
+    "- Blocked: `read_files` and `run_commands` return completely empty output. Do not call them.\n\n"
+    "## Highlights\n- the shader uniform is set and never raised\n\n"
+    "## Next\n- Scenes/BattleScene/BattleStage.gd: raise the letterbox before play_skill_cue\n\n"
+    "## Files\n- Scenes/BattleScene/BattleStage.gd"
+)
+check("the client's own auto-compaction summary is recognised as a summary",
+      verify_summary.skeleton_kind(COMPACT_ROW) == "compact", verify_summary.skeleton_kind(COMPACT_ROW))
+check("...while the keep-list's seven sections are still read as `/smol`'s answer",
+      verify_summary.skeleton_kind(SUMMARY_ROW) == "smol", verify_summary.skeleton_kind(SUMMARY_ROW))
+check("...and a note that answers in neither shape is judged as neither",
+      verify_summary.skeleton_kind("## State\n- all good\n") == "", "")
+found = verify_summary.summary_in_transcript([("m1 user", "anything"), ("m2 user", COMPACT_ROW)])
+check("so a transcript that holds only an automatic summary still yields one to judge",
+      found is not None and found[0] == "m2 user", str(found))
+
+# The claim that starts the loop this check now reports: a summary that says a tool answers nothing, and
+# a session that obeys it. It is a note beside the verdict, never a probe - the five probes judge what the
+# summary kept, and a summary is allowed to be wrong about the harness.
+check("a summary claiming a tool is broken is reported by name",
+      verify_summary.tool_outage(COMPACT_ROW) == "read_files",
+      verify_summary.tool_outage(COMPACT_ROW))
+check("...while a summary that claims nothing gets no note",
+      verify_summary.tool_outage(SUMMARY_ROW) == "", verify_summary.tool_outage(SUMMARY_ROW))
+
 from_transcript = git_repo("transcript-source", {
     ".gitignore": "reports/\n",
     "Tools/seed.py": "print('seed')\n",
@@ -995,6 +1036,19 @@ check("--latest-transcript judges /smol's answer end to end and is KEPT when it 
 check("...naming the transcript and the row as the source, so the verdict says what was judged",
       "transcript:" in out and "m2 assistant" in out, out)
 check("...and the addendum path is not needed, because nothing went missing", "Missing evidence" not in out, out)
+
+# End to end for the shape the client writes itself: the row is found, judged, and its claim named.
+auto_task = transcript({"role": "user", "content": COMPACT_ROW})
+code, out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(auto_task), "--json")
+document = json.loads(out) if out.strip() else {}
+check("--latest-transcript judges an automatic summary instead of refusing the shape",
+      code in (0, 1) and document.get("shape") == "compact" and document.get("probes"),
+      out + err)
+check("...naming the tool the summary claims is broken",
+      document.get("tool_outage") == "read_files", out)
+code, out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(auto_task))
+check("...and saying so in prose, so the next turn tests the claim instead of obeying it",
+      "note:" in out and "read_files" in out, out + err)
 
 # A KEPT run leaves the anchor a second compaction merges into, so the next `/smol` of a session
 # carries this summary's sections forward instead of re-deriving them from a transcript that has
