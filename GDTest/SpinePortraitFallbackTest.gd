@@ -42,24 +42,49 @@ func _mounted_portrait() -> SpinePortrait:
 
 
 #region The length the camera is told to size its move to
-## A rig-less unit still answers the stage with a length: the shot is stretched over it, so the
-## bars close over the action instead of over a move with no action behind it.
-func test_a_rigless_portrait_reports_the_fallback_lengths() -> void:
+## A rig-less unit still answers the stage with a length, and answers a different one per rank:
+## the shot is stretched over the beat, so the bars close over an action long enough to read
+## rather than over a move with nothing behind it.
+func test_a_rigless_portrait_reports_a_length_for_every_rank() -> void:
 	var portrait: SpinePortrait = _mounted_portrait()
 	assert_float(portrait.skill_animation_duration(1, 0)).is_equal(
 		SpinePortrait.FALLBACK_SKILL_SECONDS)
 	assert_float(portrait.skill_animation_duration(2, 0)).is_equal(
 		SpinePortrait.FALLBACK_SKILL_SECONDS)
+	assert_float(portrait.skill_animation_duration(1, 1)).is_equal(
+		SpinePortrait.FALLBACK_MERGED_SECONDS)
+	assert_float(portrait.skill_animation_duration(1, 2)).is_equal(
+		SpinePortrait.FALLBACK_SIGNATURE_SECONDS)
 	assert_float(portrait.ultimate_animation_duration()).is_equal(
 		SpinePortrait.FALLBACK_ULTIMATE_SECONDS)
 
 
-## The stage keeps its own copy of those two numbers for a caller with no portrait at all, so
-## the pair is pinned here: a shot sized to one of them and an action lasting the other would
-## cut the move off mid-beat.
+## The ladder climbs, or a double merge would be paced like the jab it was merged from, and a
+## rank this build does not know tops out instead of falling back to the shortest beat.
+func test_a_higher_rank_gets_a_longer_beat() -> void:
+	assert_float(SpinePortrait.FALLBACK_SKILL_SECONDS).is_less(
+		SpinePortrait.FALLBACK_MERGED_SECONDS)
+	assert_float(SpinePortrait.FALLBACK_MERGED_SECONDS).is_less(
+		SpinePortrait.FALLBACK_SIGNATURE_SECONDS)
+	assert_float(SpinePortrait.FALLBACK_SIGNATURE_SECONDS).is_less(
+		SpinePortrait.FALLBACK_ULTIMATE_SECONDS)
+	for rank: int in [0, 1, 2]:
+		assert_float(SpinePortrait.fallback_skill_seconds(rank)).is_equal(
+			BattleStage.fallback_anim_seconds(rank))
+	assert_float(SpinePortrait.fallback_skill_seconds(9)).is_equal(
+		SpinePortrait.FALLBACK_SIGNATURE_SECONDS)
+
+
+## The stage keeps its own copy of those numbers for a caller with no portrait at all, so the
+## two tables are pinned here: a shot sized to one of them and an action lasting the other
+## would cut the move off mid-beat.
 func test_the_fallback_lengths_match_the_ones_the_stage_sizes_a_shot_to() -> void:
 	assert_float(SpinePortrait.FALLBACK_SKILL_SECONDS).is_equal(
 		BattleStage.FALLBACK_ANIM_SECONDS)
+	assert_float(SpinePortrait.FALLBACK_MERGED_SECONDS).is_equal(
+		BattleStage.MERGED_FALLBACK_ANIM_SECONDS)
+	assert_float(SpinePortrait.FALLBACK_SIGNATURE_SECONDS).is_equal(
+		BattleStage.SIGNATURE_FALLBACK_ANIM_SECONDS)
 	assert_float(SpinePortrait.FALLBACK_ULTIMATE_SECONDS).is_equal(
 		BattleStage.ULTIMATE_FALLBACK_ANIM_SECONDS)
 #endregion
@@ -178,4 +203,20 @@ func test_the_placeholder_art_is_thrown_during_the_beat() -> void:
 	portrait._process(SpinePortrait.FALLBACK_SKILL_SECONDS)
 	assert_float(art.scale.x).is_equal_approx(1.0, EPSILON)
 	assert_float(art.position.y).is_equal_approx(0.0, EPSILON)
+
+
+## The rank has to be visible on the placeholder too, or the only animation a rig-less unit has
+## says a double merge or an Ultimate looks exactly like the jab it was merged from.
+func test_a_longer_beat_throws_the_placeholder_further() -> void:
+	var plain: SpinePortrait = _mounted_portrait()
+	var ultimate: SpinePortrait = _mounted_portrait()
+	assert_object(plain._fallback).is_not_null()
+	assert_object(ultimate._fallback).is_not_null()
+	plain._request_fallback_action(&"skill1", SpinePortrait.FALLBACK_SKILL_SECONDS, -1.0)
+	ultimate._request_fallback_action(&"unique", SpinePortrait.FALLBACK_ULTIMATE_SECONDS, -1.0)
+	# The same relative point of each beat, which is the frame the strike lands on.
+	plain._process(SpinePortrait.FALLBACK_SKILL_SECONDS * 0.45)
+	ultimate._process(SpinePortrait.FALLBACK_ULTIMATE_SECONDS * 0.45)
+	assert_float(ultimate._fallback.scale.x).is_greater(plain._fallback.scale.x)
+	assert_float(ultimate._fallback.position.y).is_less(plain._fallback.position.y)
 #endregion

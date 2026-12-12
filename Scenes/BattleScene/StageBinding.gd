@@ -28,9 +28,9 @@ const CHROME_PATHS: PackedStringArray = [
 const OVERLAY_PATH: String = "EntityOverlay"
 const STAGE_NAME: String = "BattleStage"
 ## Seconds the camera is given to come home before the board is handed back to the player.
-## Long enough that the return is watched rather than merely survived, and still shorter
-## than a player's own beat, so nobody waits for it.
-const RELEASE_SECONDS: float = 0.3
+## Long enough that the return is watched rather than merely survived - a deep cut needs more
+## runway to settle than a shallow one - and still shorter than a player's own beat.
+const RELEASE_SECONDS: float = 0.45
 #endregion
 
 #region Public Variables
@@ -104,11 +104,11 @@ func play_skill_cue(
 	if stage == null:
 		return
 	var portrait: SpinePortrait = _portrait(caster)
-	var seconds: float = 0.0 if portrait == null \
+	var seconds: float = BattleStage.fallback_anim_seconds(rank) if portrait == null \
 		else portrait.skill_animation_duration(skill_index, rank)
 	stage.play_skill_cue(
 		caster, _controls(units),
-		CameraChoreography.resolve_preset(skill, false, is_merged), seconds
+		CameraChoreography.resolve_preset(skill, false, is_merged, rank), seconds
 	)
 	_lean_for(caster)
 
@@ -124,7 +124,10 @@ func play_skill_ultimate(caster: Control, units: Array[Unit], skill: SkillData) 
 	var seconds: float = 0.0 if portrait == null else portrait.ultimate_animation_duration()
 	stage.play_skill_cue(
 		caster, _controls(units),
-		CameraChoreography.resolve_preset(skill, true, false), seconds
+		CameraChoreography.resolve_preset(
+			skill, true, false, CameraChoreography.SIGNATURE_RANK
+		),
+		seconds
 	)
 	_lean_for(caster)
 

@@ -41,11 +41,14 @@ const BARREL_TEXTURE: Texture2D = preload("res://Scenes/BattleScene/Assets/Stage
 ## having to hand a container down.
 const ENEMY_ROW_NAME: String = "EnemiesRow"
 const ALLY_ROW_NAME: String = "AlliesRow"
-## Seconds a cue is stretched over when the caster has no Spine portrait to measure, so a shot
-## still has a length. Both match the cuts the stage shipped with, so the fallback path keeps
-## the pacing the game was tuned at rather than inventing one.
-const FALLBACK_ANIM_SECONDS: float = 0.6
-const ULTIMATE_FALLBACK_ANIM_SECONDS: float = 1.08
+## Seconds a cue is stretched over when the caster has no Spine portrait to measure, one per
+## incantation rank plus the Ultimate. They mirror Scenes/BattleUnit/SpinePortrait.gd's own
+## numbers - the widget owns them, this copy exists only for a caller with no portrait - and
+## GDTest/SpinePortraitFallbackTest.gd pins the two tables together.
+const FALLBACK_ANIM_SECONDS: float = 0.5
+const MERGED_FALLBACK_ANIM_SECONDS: float = 0.95
+const SIGNATURE_FALLBACK_ANIM_SECONDS: float = 1.4
+const ULTIMATE_FALLBACK_ANIM_SECONDS: float = 1.85
 ## The mist's own speed, in shader-seconds per real second. Frozen for reduced motion.
 const MIST_SCROLL: float = 1.0
 #endregion
@@ -181,12 +184,16 @@ func play_skill_cue(
 		return
 	if AccessibilityProfile.reduced_motion:
 		return
+	var cues: Array[CameraCue] = CameraChoreography.cues(preset)
+	# No beats means "do not move": playing an empty list would snap the picture home.
+	if cues.is_empty():
+		return
 	var seconds: float = maxf(anim_duration, 0.0)
 	if seconds <= 0.0:
 		seconds = FALLBACK_ANIM_SECONDS
 	var keys: Array[CameraKeyframe] = []
 	var aim: Vector2 = rig.centre()
-	for cue: CameraCue in CameraChoreography.cues(preset):
+	for cue: CameraCue in cues:
 		var point: Vector2 = _zone_point(cue.zone, caster, targets)
 		keys.append(CameraKeyframe.make(
 			(rig.centre() - point) * cue.zoom,
@@ -207,7 +214,9 @@ func play_skill_cue(
 ## @param unit_ui - the unit on screen to bring to the middle
 func focus_unit(unit_ui: Control) -> void:
 	var none: Array[Control] = []
-	play_skill_cue(unit_ui, none, CameraChoreography.STRIKE_SINGLE, FALLBACK_ANIM_SECONDS)
+	play_skill_cue(
+		unit_ui, none, CameraChoreography.STRIKE_SINGLE, SIGNATURE_FALLBACK_ANIM_SECONDS
+	)
 
 
 ## The deeper, dimmed cut an Ultimate earns, for a caller that has only the caster.
@@ -215,6 +224,19 @@ func focus_unit(unit_ui: Control) -> void:
 func focus_ultimate(unit_ui: Control) -> void:
 	var none: Array[Control] = []
 	play_skill_cue(unit_ui, none, CameraChoreography.ULT_STRIKE, ULTIMATE_FALLBACK_ANIM_SECONDS)
+
+
+## The length a rig-less beat lasts at `rank`, which is what a shot is stretched over when
+## there is no Spine portrait to measure. Mirrors SpinePortrait's own table.
+## @param rank - 0 plain, 1 merged, 2 double merged
+static func fallback_anim_seconds(rank: int) -> float:
+	match rank:
+		0:
+			return FALLBACK_ANIM_SECONDS
+		1:
+			return MERGED_FALLBACK_ANIM_SECONDS
+		_:
+			return SIGNATURE_FALLBACK_ANIM_SECONDS
 
 
 ## Shakes the picture for a landed hit. `strength` is 0..1; trauma accumulates, so a flurry
@@ -529,7 +551,6 @@ func _make_atmosphere(mode: int) -> ColorRect:
 	return rect
 
 
-# One frame of the rig: each plane takes its weighted share, the row takes the picture's.
 func _apply_camera() -> void:
 	if not _built:
 		return

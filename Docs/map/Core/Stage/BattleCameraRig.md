@@ -28,7 +28,7 @@ Constants:
 - L57 `MAX_IMPACT_PIXELS: float` — The most a single hit may move the picture, so a frame is never unreadable. Jitter is a figure on both axes, hence the diagonal.
 - L60 `SHAKE_ROTATION: float = 0.012` — How far a hit rocks and magnifies the picture. Both tiny: they exist to make a punch tactile rather than to be noticed.
 - L61 `SHAKE_ZOOM: float = 0.009`
-- L66 `ARRIVE_LEAD: float = 1.55` — How front-weighted an ARRIVE beat is. Above 1.0 the move covers most of its distance early and then eases for the rest of the beat, which is the shape a camera…
+- L66 `ARRIVE_LEAD: float = 1.22` — How front-weighted an ARRIVE beat is. Above 1.0 the move covers most of its distance early and then eases for the rest of the beat, which is the shape a camera…
 
 State:
 - L72 `sway_pixels: float = IDLE_SWAY_PIXELS` — Pixels the idle drift may wander. Zero freezes the background for a player who asked for reduced motion.

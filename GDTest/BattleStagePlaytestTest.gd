@@ -21,10 +21,12 @@ const MAX_WAIT_FRAMES: int = 1800
 ## Fast-forward for the intro and the deal; the cut curve is measured on the real clock.
 const TIME_SCALE: float = 4.0
 const SCRATCH_DIR: String = "user://battle_stage_playtest"
-## Frames that land inside a skill cut's rise at 60 fps with the clock left alone.
+## Frames that land inside a skill cut's rise, for the cases that only need "some frames have
+## passed" (a stage that did not move has nothing to wait for).
 const CUT_RISE_FRAMES: int = 5
-## Comfortably longer than the longest cut the stage can be asked for.
-const CUT_DONE_FRAMES: int = 90
+## Game seconds a turn lean needs to reach its target or bleed off: the planes close at 2.2 per
+## second, so this leaves about a seventh of the distance.
+const LEAN_SETTLE_SECONDS: float = 0.9
 ## The canvas layer the stage mounts its near planes on (`BattleStage._build`).
 const STAGE_FORE_NAME: String = "StageFore"
 ## The largest magnification change one frame of a whole turn may carry. Zoom is the channel a
@@ -77,6 +79,23 @@ func _wait_for_frame(depth: float) -> void:
 		if _stage().rig.letterbox_amount() >= depth:
 			return
 		await get_tree().process_frame
+
+
+# Waits for the picture to come to rest, on the clock rather than on a frame count: a headless
+# run draws frames faster than 60 fps, so counting them waits a fraction of the seconds intended.
+func _settle() -> void:
+	for _i: int in range(MAX_WAIT_FRAMES):
+		if not _stage().rig.is_moving():
+			return
+		await get_tree().process_frame
+
+
+# Waits `seconds` of game time, so a turn lean has time to bleed off however fast frames come.
+func _wait_game_seconds(seconds: float) -> void:
+	var left: float = seconds
+	while left > 0.0:
+		await get_tree().process_frame
+		left -= get_process_delta_time()
 
 
 # Mounts the battle scene the way the game does, with every answer file thrown away and the
@@ -177,8 +196,7 @@ func test_the_stage_never_takes_a_click_meant_for_the_board() -> void:
 	var scene: BattleScene = await _open(true)
 	assert_bool(_stage().is_active()).is_true()
 
-	# Nothing the stage owns is a hit target: the mist and the vignette ignore the pointer,
-	# and the planes are not Controls at all.
+	# Nothing the stage owns is a hit target: the planes are not Controls, the overlays ignore it.
 	for node: Node in _stage().find_children("*", "Control", true, false):
 		var control: Control = node as Control
 		assert_object(control).is_not_null()
@@ -265,12 +283,11 @@ func test_a_cut_leaves_the_board_where_the_player_last_saw_it() -> void:
 
 	_stage().focus_unit(target)
 	assert_bool(_stage().rig.is_cutting()).is_true()
-	await _frames(CUT_RISE_FRAMES)
-	# Mid-cut the picture really is magnified - a stage that silently no-ops would pass the
-	# rest of this case otherwise.
+	await _wait_for_frame(0.3)
+	# Mid-cut the picture really is magnified, or a stage that silently no-ops would pass.
 	assert_float(_overlay().transform.get_scale().x).is_greater(1.001)
 
-	await _frames(CUT_DONE_FRAMES)
+	await _settle()
 	assert_bool(_stage().rig.is_cutting()).is_false()
 	assert_bool(_is_identity(_overlay().transform)).is_true()
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(target))).is_true()
@@ -295,7 +312,7 @@ func test_the_cinema_frame_closes_during_a_cut_and_is_gone_after() -> void:
 	var target: Control = _first_enemy_ui()
 	assert_object(target).is_not_null()
 	_stage().focus_unit(target)
-	await _frames(CUT_RISE_FRAMES)
+	await _wait_for_frame(0.3)
 	assert_bool(frame.visible).is_true()
 	assert_float(_stage().rig.letterbox_amount()).is_greater(0.0)
 	# The click that matters lands where the unit is really drawn while the bars are up.
@@ -304,7 +321,7 @@ func test_the_cinema_frame_closes_during_a_cut_and_is_gone_after() -> void:
 	assert_object(hit).is_not_null()
 	assert_bool(hit == target or target.is_ancestor_of(hit)).is_true()
 
-	await _frames(CUT_DONE_FRAMES)
+	await _settle()
 	assert_bool(frame.visible).is_false()
 	assert_bool(copy.visible).is_false()
 	assert_float(_stage().rig.letterbox_amount()).is_equal_approx(0.0, 0.001)
@@ -313,10 +330,11 @@ func test_the_cinema_frame_closes_during_a_cut_and_is_gone_after() -> void:
 ## The regression no camera-only test could see: an ally's own skill closed no frame at all. A
 ## unit with no Spine rig returned from its cast on the frame it began, so the scene released
 ## the stage on that same frame and the shot - bars, zoom and all - was cancelled before one
-## was drawn. Driven through BattleScene.play_unit_skill(), the method the turn loop calls, and
-## the release the loop performs straight after it; sampled as it plays, because a peak read
-## once the call returns is a frame already opening again.
-func test_an_ally_skill_without_a_rig_still_closes_the_frame() -> void:
+## was drawn. The fallback beat fixed that (GDTest/SpinePortraitFallbackTest.gd); the promise
+## here is the tier that should close the frame, driven through BattleScene.play_unit_skill(),
+## the method the turn loop calls, plus the release it performs straight after, and sampled per
+## frame because a peak read once the call returns is a frame already opening again.
+func test_a_rigless_ally_cast_still_closes_the_frame() -> void:
 	var scene: BattleScene = await _open(true)
 	Engine.time_scale = 1.0
 	var ally: UnitUI = _first_ally_ui() as UnitUI
@@ -335,17 +353,47 @@ func test_an_ally_skill_without_a_rig_still_closes_the_frame() -> void:
 		deepest[0] = maxf(deepest[0], _stage().rig.letterbox_amount())
 		faintest[0] = minf(faintest[0], top_bar.modulate.a)
 	get_tree().process_frame.connect(sample)
-	await scene.play_unit_skill(ally.unit, 1, 0, 1.0, skill, [], false)
+	await scene.play_unit_skill(
+		ally.unit, 1, CameraChoreography.SIGNATURE_RANK, 1.0, skill, [], false
+	)
 	await scene.stage_binding.release_and_wait()
 	get_tree().process_frame.disconnect(sample)
 
 	assert_float(deepest[0]).is_greater_equal(0.5)
 	assert_float(faintest[0]).is_equal_approx(0.0, 0.001)
 
-	await _frames(CUT_DONE_FRAMES)
+	await _settle()
 	assert_float(_stage().rig.letterbox_amount()).is_equal_approx(0.0, 0.001)
 	assert_bool(frame.visible).is_false()
 	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
+
+
+## The other half of the tier, and the reason the cut stopped wearing thin: the card a player
+## throws three of a turn has to leave the picture alone. A plain cast keeps the frame open, the
+## chrome opaque and the board exactly where it was authored, so the next two cards follow
+## without the HUD blinking in between.
+func test_a_plain_ally_cast_leaves_the_frame_open_and_the_board_still() -> void:
+	var scene: BattleScene = await _open(true)
+	Engine.time_scale = 1.0
+	var ally: UnitUI = _first_ally_ui() as UnitUI
+	assert_object(ally).is_not_null()
+	var raw: Variant = DataLoader.db().skills.get("striker_1")
+	assert_bool(raw is SkillData).is_true()
+	var skill: SkillData = raw
+	var top_bar: Control = scene.get_node_or_null("HUD/TopBar") as Control
+	assert_object(top_bar).is_not_null()
+
+	var deepest: Array[float] = [0.0]
+	var sample: Callable = func() -> void:
+		deepest[0] = maxf(deepest[0], _stage().rig.letterbox_amount())
+	get_tree().process_frame.connect(sample)
+	await scene.play_unit_skill(ally.unit, 1, 0, 1.0, skill, [], false)
+	await scene.stage_binding.release_and_wait()
+	get_tree().process_frame.disconnect(sample)
+
+	assert_float(deepest[0]).is_equal_approx(0.0, 0.001)
+	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
+	assert_bool(_is_identity(_overlay().transform)).is_true()
 
 
 #region The chrome steps back for the frame
@@ -374,7 +422,7 @@ func test_the_chrome_steps_back_while_the_frame_is_closed() -> void:
 	assert_float(hand.modulate.a).is_less(1.0)
 	assert_float(rail.modulate.a).is_less(1.0)
 
-	await _frames(CUT_DONE_FRAMES)
+	await _settle()
 	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
 	assert_float(hand.modulate.a).is_equal_approx(1.0, 0.001)
 	assert_float(rail.modulate.a).is_equal_approx(1.0, 0.001)
@@ -394,7 +442,7 @@ func test_the_scene_hands_the_chrome_back_for_the_result() -> void:
 	_scene.stage_binding.set_cinematic_chrome(false)
 	assert_bool(_stage().chrome.is_enabled()).is_false()
 	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
-	await _frames(CUT_DONE_FRAMES)
+	await _settle()
 	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
 
 
@@ -442,7 +490,8 @@ func test_an_enemy_action_leans_the_planes_and_leaves_the_board_still() -> void:
 	assert_object(enemy).is_not_null()
 	var before_rect: Rect2 = enemy.get_global_rect()
 	scene.stage_binding.focus_unit(enemy)
-	await _frames(CUT_DONE_FRAMES)
+	await _settle()
+	await _wait_game_seconds(LEAN_SETTLE_SECONDS)
 	# The planes leaned toward the enemy row, and the board a player clicks is untouched.
 	assert_float(_stage().rig.camera_offset().y).is_greater(BattleCameraRig.TURN_LEAN.y * 0.5)
 	assert_bool(_is_identity(_overlay().transform)).is_true()
@@ -450,20 +499,20 @@ func test_an_enemy_action_leans_the_planes_and_leaves_the_board_still() -> void:
 		before_rect.get_center().x, 0.5)
 	assert_float(enemy.get_global_rect().get_center().y).is_equal_approx(
 		before_rect.get_center().y, 0.5)
-	# An ally acting is the player's own phase: the release has to reach it through the same
-	# call the scene makes.
+	# An ally acting is the player's own phase: the release has to reach it the same way.
 	var ally: Control = _first_ally_ui()
 	assert_object(ally).is_not_null()
 	scene.stage_binding.focus_unit(ally)
-	await _frames(CUT_DONE_FRAMES)
+	await _settle()
+	await _wait_game_seconds(LEAN_SETTLE_SECONDS)
 	assert_float(absf(_stage().rig.camera_offset().y)).is_less(
 		BattleCameraRig.TURN_LEAN.y * 0.5)
 	# And the board becoming aimable settles it whether or not a unit moved.
 	_stage().lean_toward_enemies(true)
-	await _frames(CUT_DONE_FRAMES)
+	await _wait_game_seconds(LEAN_SETTLE_SECONDS)
 	assert_float(_stage().rig.camera_offset().y).is_greater(BattleCameraRig.TURN_LEAN.y * 0.5)
 	_stage().settle_now()
-	await _frames(CUT_DONE_FRAMES)
+	await _wait_game_seconds(LEAN_SETTLE_SECONDS)
 	assert_float(absf(_stage().rig.camera_offset().y)).is_less(
 		BattleCameraRig.TURN_LEAN.y * 0.5)
 #endregion
@@ -519,11 +568,15 @@ func test_the_stage_unsubscribes_from_the_bus_when_the_scene_leaves() -> void:
 ## The blind spot the suite had: every case inspected one cut in isolation, and none of them
 ## played a turn. A turn is where the snapping actually happened - the enemy phase chains its
 ## cuts, and the board used to be handed back with a teleport the moment the player's turn
-## resumed. Only real input and a per-frame sample can see that.
+## resumed. Only real input and a per-frame sample can see that - and a plain skill now moves
+## nothing on purpose, so the case opens with a cinematic cut and samples the chain out of it.
 func test_a_whole_enemy_phase_never_teleports_the_picture() -> void:
 	var scene: BattleScene = await _open(true)
 	assert_bool(_is_identity(_overlay().transform)).is_true()
 	Engine.time_scale = 1.0
+	var enemy: Control = _first_enemy_ui()
+	assert_object(enemy).is_not_null()
+	scene.stage_binding.focus_ultimate(enemy)
 	var previous: float = _overlay().transform.get_scale().x
 	var worst_step: float = 0.0
 	var furthest: float = 0.0
@@ -552,7 +605,5 @@ func test_a_whole_enemy_phase_never_teleports_the_picture() -> void:
 			str(_stage().rig.is_cutting()),
 		]
 	).is_true()
-	var enemy: Control = _first_enemy_ui()
-	assert_object(enemy).is_not_null()
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(enemy))).is_true()
 #endregion

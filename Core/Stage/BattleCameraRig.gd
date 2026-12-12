@@ -62,8 +62,8 @@ const SHAKE_ZOOM: float = 0.009
 ## How front-weighted an ARRIVE beat is. Above 1.0 the move covers most of its distance
 ## early and then eases for the rest of the beat, which is the shape a camera cut has; the
 ## smootherstep it is composed with still leaves at rest, so the cut never starts with a
-## lurch.
-const ARRIVE_LEAD: float = 1.55
+## lurch. Kept close to 1 so a beat of a second or more reads as a dolly rather than a snap.
+const ARRIVE_LEAD: float = 1.22
 #endregion
 
 #region Public Variables

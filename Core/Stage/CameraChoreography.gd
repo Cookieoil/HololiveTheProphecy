@@ -4,35 +4,52 @@ extends RefCounted
 ## has. One table here is what keeps every cut in the game deliberate, so no author places
 ## a camera by hand and a new character inherits the grammar by existing.
 ##
-## A preset is inferred from the skill itself - what its effects do and who they land on -
-## so the shipped data needs no new field. A skill that deserves its own move names one in
-## `camera_preset` (Data/json/skills.json), and the same preset can be shared by any number
-## of skills: a signature shot is reused on purpose, not duplicated per character.
+## Four tiers, and only the top one takes the screen: a plain incantation plays on the board
+## with no move at all, a merged one earns a gentle follow, a double-merged one earns the
+## signature cut, and an Ultimate closes the frame. A cut on every jab is how a camera stops
+## meaning anything.
 ##
-## Every preset's shares add up to the whole animation, because the last beat of every shot
-## is the ease home. A move therefore always ends before the action it frames does, and every
-## beat also says how far the cinema bars close: a plain skill frames the shot, an Ultimate
-## closes it, and no unit is left with a move too shallow to read over the HUD.
+## A preset is inferred from the skill itself - its effects, who they land on, and the rank it
+## was played at - so the shipped data needs no new field; a skill that deserves its own move
+## names one in `camera_preset`. Every preset's shares add up to the whole animation and end
+## on the ease home, so a move always finishes before the action it frames.
 ##
 ## Pure data and pure functions - no nodes, no scene, no clock - so
 ## GDTest/CameraChoreographyTest.gd pins the grammar headlessly.
 
 #region Constants
-## A single-target attack: wind up on the caster, then follow the strike to its target.
+## The rank at which an incantation stops playing on the board and earns a camera follow, and
+## the rank at which it earns the signature cut. The ranks are the game's own: 0 plain, 1
+## merged, 2 double merged (Core/Card.gd), so a data author reads them the way a player does.
+const FOLLOW_RANK: int = 1
+const SIGNATURE_RANK: int = 2
+## No move at all: the camera holds the board still and the action plays on the unit itself.
+## A plain incantation earns this, because the card a player throws two or three times a turn
+## is the one a cut would wear out.
+const NONE: StringName = &"none"
+## A gentle follow on a merged incantation: the picture leans toward the action and comes back,
+## with the frame open and the HUD in place. Enough to feel the upgrade, never enough to take
+## the screen for a card the player still has two more of.
+const FOLLOW_STRIKE_SINGLE: StringName = &"follow_strike_single"
+const FOLLOW_STRIKE_AOE: StringName = &"follow_strike_aoe"
+const FOLLOW_SUPPORT_ALLY: StringName = &"follow_support_ally"
+const FOLLOW_SUPPORT_SELF: StringName = &"follow_support_self"
+## The signature cut a double-merged incantation earns: the frame closes and the chrome steps
+## off, because a double merge is the one card in a turn the player built toward.
 const STRIKE_SINGLE: StringName = &"strike_single"
-## An attack that lands on a whole row: wind up, then widen onto that row.
 const STRIKE_AOE: StringName = &"strike_aoe"
-## A heal, shield or buff that lands on the caster's own side.
 const SUPPORT_ALLY: StringName = &"support_ally"
-## A self-buff, a card draw or a hand edit: only the caster is framed, the board holds still.
 const SUPPORT_SELF: StringName = &"support_self"
-## The signature beat: a deeper, dimmed cut on the caster, then the strike.
+## The full frame: a deeper, dimmed cut on the caster, a long hold, then the strike.
 const ULT_STRIKE: StringName = &"ult_strike"
 const ULT_STRIKE_AOE: StringName = &"ult_strike_aoe"
 ## A support Ultimate: it holds the caster, then opens onto the whole row.
 const ULT_SUPPORT: StringName = &"ult_support"
-## Every preset this build knows, which is also what data validation checks against.
+## Every preset this build knows, which is also what data validation checks against. Written
+## in tier order, so the list reads as the ladder a card climbs.
 const KNOWN_PRESETS: PackedStringArray = [
+	"none",
+	"follow_strike_single", "follow_strike_aoe", "follow_support_ally", "follow_support_self",
 	"strike_single", "strike_aoe", "support_ally", "support_self",
 	"ult_strike", "ult_strike_aoe", "ult_support",
 ]
@@ -48,72 +65,31 @@ static func is_known(preset: StringName) -> bool:
 ## never needs a separate release to finish and can never leave the picture zoomed in.
 ## Travel is given the larger share of every beat on purpose: a move that has to accelerate
 ## and settle needs the room, and a short one is the lurch this table exists to avoid.
+## `NONE` is the one preset with no beats, which is what "do not move" means here.
 static func cues(preset: StringName) -> Array[CameraCue]:
-	var beats: Array[CameraCue]
 	match preset:
-		STRIKE_SINGLE:
-			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.10, 0.35, 0.26, 0.10, 0.45,
-					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.TARGET, 1.13, 0.45, 0.26, 0.16, 0.65),
-				_home(0.22),
-			]
-		STRIKE_AOE:
-			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.08, 0.28, 0.24, 0.08, 0.45,
-					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.FOE_ROW, 1.05, 0.38, 0.28, 0.18, 0.70),
-				_home(0.22),
-			]
-		SUPPORT_ALLY:
-			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.07, 0.22, 0.20, 0.16, 0.42,
-					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.SELF_ROW, 1.08, 0.20, 0.18, 0.22, 0.58),
-				_home(0.24),
-			]
-		SUPPORT_SELF:
-			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.06, 0.18, 0.24, 0.28, 0.55,
-					CameraCue.Ease.ARRIVE),
-				_home(0.48),
-			]
-		ULT_STRIKE:
-			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.18, 0.70, 0.32, 0.12, 0.78,
-					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.TARGET, 1.22, 1.00, 0.32, 0.06, 1.0),
-				_home(0.18),
-			]
-		ULT_STRIKE_AOE:
-			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.16, 0.65, 0.32, 0.10, 0.78,
-					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.FOE_ROW, 1.14, 1.00, 0.34, 0.06, 1.0),
-				_home(0.18),
-			]
-		ULT_SUPPORT:
-			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.16, 0.60, 0.30, 0.14, 0.72,
-					CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.SELF_ROW, 1.08, 0.45, 0.26, 0.10, 0.92),
-				_home(0.20),
-			]
-		_:
-			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.08, 0.30, 0.24, 0.14, 0.48,
-					CameraCue.Ease.ARRIVE),
-				_home(0.62),
-			]
-	return beats
+		NONE:
+			return []
+		FOLLOW_STRIKE_SINGLE, FOLLOW_STRIKE_AOE, FOLLOW_SUPPORT_ALLY, FOLLOW_SUPPORT_SELF:
+			return _follow_beats(preset)
+		STRIKE_SINGLE, STRIKE_AOE, SUPPORT_ALLY, SUPPORT_SELF:
+			return _cut_beats(preset)
+		ULT_STRIKE, ULT_STRIKE_AOE, ULT_SUPPORT:
+			return _ult_beats(preset)
+	# A name this build does not know still moves, and moves gently: the tier a caller could
+	# not describe is the one that must never take the screen by surprise.
+	return _follow_beats(FOLLOW_STRIKE_SINGLE)
 
 
 ## Which move a skill earns. An explicit `camera_preset` wins; otherwise the skill's own
-## effects decide, so a skill the data has never named still gets a deliberate shot.
+## effects decide its shape and the rank it was played at decides whether it moves at all.
 ## @param skill - the skill being cast, null when the caller only has a unit
 ## @param is_ultimate - whether this is the unit's signature beat
 ## @param is_merged - which of the skill's effects are in play
-static func resolve_preset(skill: SkillData, is_ultimate: bool, is_merged: bool) -> StringName:
+## @param rank - 0 plain, 1 merged, 2 double merged
+static func resolve_preset(
+	skill: SkillData, is_ultimate: bool, is_merged: bool, rank: int = 0
+) -> StringName:
 	if skill != null and not skill.camera_preset.is_empty():
 		var named: StringName = StringName(skill.camera_preset)
 		if is_known(named):
@@ -124,12 +100,117 @@ static func resolve_preset(skill: SkillData, is_ultimate: bool, is_merged: bool)
 		if not offensive:
 			return ULT_SUPPORT
 		return ULT_STRIKE_AOE if wide else ULT_STRIKE
-	if offensive:
-		return STRIKE_AOE if wide else STRIKE_SINGLE
-	return SUPPORT_ALLY if _reaches_allies(skill, is_merged) else SUPPORT_SELF
+	if rank >= SIGNATURE_RANK:
+		if offensive:
+			return STRIKE_AOE if wide else STRIKE_SINGLE
+		return SUPPORT_ALLY if _reaches_allies(skill, is_merged) else SUPPORT_SELF
+	if rank >= FOLLOW_RANK:
+		if offensive:
+			return FOLLOW_STRIKE_AOE if wide else FOLLOW_STRIKE_SINGLE
+		return FOLLOW_SUPPORT_ALLY if _reaches_allies(skill, is_merged) else FOLLOW_SUPPORT_SELF
+	return NONE
 #endregion
 
 #region Private Methods
+# The gentlest tier: the picture leans toward the action and comes back with the frame open,
+# which is what a merged card earns without the HUD blinking out of the way.
+static func _follow_beats(preset: StringName) -> Array[CameraCue]:
+	var beats: Array[CameraCue]
+	match preset:
+		FOLLOW_STRIKE_AOE:
+			beats = [
+				_beat(CameraCue.Zone.CASTER, 1.04, 0.14, 0.22, 0.20, 0.0,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.FOE_ROW, 1.06, 0.20, 0.26, 0.16, 0.0),
+				_home(0.16),
+			]
+		FOLLOW_SUPPORT_ALLY:
+			beats = [
+				_beat(CameraCue.Zone.CASTER, 1.04, 0.12, 0.20, 0.20, 0.0,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.SELF_ROW, 1.05, 0.16, 0.20, 0.24, 0.0),
+				_home(0.16),
+			]
+		FOLLOW_SUPPORT_SELF:
+			beats = [
+				_beat(CameraCue.Zone.CASTER, 1.05, 0.14, 0.24, 0.34, 0.0,
+					CameraCue.Ease.ARRIVE),
+				_home(0.42),
+			]
+		_:
+			beats = [
+				_beat(CameraCue.Zone.CASTER, 1.05, 0.16, 0.24, 0.22, 0.0,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.TARGET, 1.08, 0.22, 0.24, 0.14, 0.0),
+				_home(0.16),
+			]
+	return beats
+
+
+# The signature cut a double merge earns: the frame closes past the chrome and the picture comes
+# in close enough to read a pose on.
+static func _cut_beats(preset: StringName) -> Array[CameraCue]:
+	var beats: Array[CameraCue]
+	match preset:
+		STRIKE_AOE:
+			beats = [
+				_beat(CameraCue.Zone.CASTER, 1.08, 0.28, 0.24, 0.08, 0.72,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.FOE_ROW, 1.05, 0.38, 0.28, 0.18, 0.78),
+				_home(0.22),
+			]
+		SUPPORT_ALLY:
+			beats = [
+				_beat(CameraCue.Zone.CASTER, 1.07, 0.22, 0.20, 0.16, 0.72,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.SELF_ROW, 1.08, 0.20, 0.18, 0.22, 0.76),
+				_home(0.24),
+			]
+		SUPPORT_SELF:
+			beats = [
+				_beat(CameraCue.Zone.CASTER, 1.06, 0.18, 0.24, 0.28, 0.74,
+					CameraCue.Ease.ARRIVE),
+				_home(0.48),
+			]
+		_:
+			beats = [
+				_beat(CameraCue.Zone.CASTER, 1.10, 0.35, 0.26, 0.10, 0.72,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.TARGET, 1.13, 0.45, 0.26, 0.16, 0.78),
+				_home(0.22),
+			]
+	return beats
+
+
+# The top tier: a long dolly onto the caster, the widest frame the game draws, and a return
+# unhurried enough to be watched rather than merely survived.
+static func _ult_beats(preset: StringName) -> Array[CameraCue]:
+	var beats: Array[CameraCue]
+	match preset:
+		ULT_STRIKE_AOE:
+			beats = [
+				_beat(CameraCue.Zone.CASTER, 1.16, 0.65, 0.28, 0.18, 0.90,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.FOE_ROW, 1.14, 1.00, 0.22, 0.14, 1.0),
+				_home(0.18),
+			]
+		ULT_SUPPORT:
+			beats = [
+				_beat(CameraCue.Zone.CASTER, 1.16, 0.60, 0.28, 0.18, 0.88,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.SELF_ROW, 1.08, 0.45, 0.22, 0.13, 0.96),
+				_home(0.19),
+			]
+		_:
+			beats = [
+				_beat(CameraCue.Zone.CASTER, 1.18, 0.70, 0.28, 0.18, 0.90,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.TARGET, 1.22, 1.00, 0.22, 0.14, 1.0),
+				_home(0.18),
+			]
+	return beats
+
+
 static func _beat(
 	zone: CameraCue.Zone,
 	zoom: float,

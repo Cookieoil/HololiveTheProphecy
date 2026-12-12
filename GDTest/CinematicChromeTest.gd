@@ -52,10 +52,12 @@ func test_a_part_closed_frame_only_ghosts_the_chrome() -> void:
 	assert_float(chrome.alpha()).is_less(1.0)
 
 
-## Every move the choreography can ask for has to take the chrome off the picture entirely by
-## its deepest beat: a skill the HUD sits on top of reads as a cut that happened inside the
-## HUD rather than one the HUD got out of the way of.
-func test_every_move_fades_the_chrome_out_entirely() -> void:
+## Every cut the choreography can ask for has to take the chrome off the picture entirely by its
+## deepest beat: a skill the HUD sits on top of reads as a cut that happened inside the HUD
+## rather than one the HUD got out of the way of. The board-level tiers are the opposite
+## promise - a card that stays on the board keeps its hand and its top bar, because the player
+## still has two more to throw.
+func test_every_preset_either_clears_the_chrome_or_leaves_it_whole() -> void:
 	for preset_text: String in CameraChoreography.KNOWN_PRESETS:
 		var deepest: float = 0.0
 		for cue: CameraCue in CameraChoreography.cues(StringName(preset_text)):
@@ -63,6 +65,13 @@ func test_every_move_fades_the_chrome_out_entirely() -> void:
 		var chrome: CinematicChrome = CinematicChrome.new()
 		chrome.bind(_controls(1))
 		chrome.apply(deepest)
+		if deepest <= 0.0:
+			assert_float(chrome.alpha()).override_failure_message(
+				"%s left the chrome at %f for a card that stays on the board" % [
+					preset_text, chrome.alpha()
+				]
+			).is_equal_approx(1.0, EPSILON)
+			continue
 		assert_float(chrome.alpha()).override_failure_message(
 			"%s closes only %f of the frame, leaving the chrome at %f" % [
 				preset_text, deepest, chrome.alpha()

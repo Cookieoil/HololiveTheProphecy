@@ -1,36 +1,46 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Stage/CameraChoreography.gd` — `class_name CameraChoreography` extends `RefCounted`
 
-`197` lines · [back to the map](../../../CODEBASE_MAP.md)
+`278` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The camera's script: which move each kind of skill earns, and how many beats that move has. One table here is what keeps every cut in the game deliberate, so no…
 
 Sections: Constants · Public Methods · Private Methods
 
 Constants:
-- L22 `STRIKE_SINGLE: StringName = &"strike_single"` — A single-target attack: wind up on the caster, then follow the strike to its target.
-- L24 `STRIKE_AOE: StringName = &"strike_aoe"` — An attack that lands on a whole row: wind up, then widen onto that row.
-- L26 `SUPPORT_ALLY: StringName = &"support_ally"` — A heal, shield or buff that lands on the caster's own side.
-- L28 `SUPPORT_SELF: StringName = &"support_self"` — A self-buff, a card draw or a hand edit: only the caster is framed, the board holds still.
-- L30 `ULT_STRIKE: StringName = &"ult_strike"` — The signature beat: a deeper, dimmed cut on the caster, then the strike.
-- L31 `ULT_STRIKE_AOE: StringName = &"ult_strike_aoe"`
-- L33 `ULT_SUPPORT: StringName = &"ult_support"` — A support Ultimate: it holds the caster, then opens onto the whole row.
-- L35 `KNOWN_PRESETS: PackedStringArray = [` — Every preset this build knows, which is also what data validation checks against.
+- L24 `FOLLOW_RANK: int = 1` — The rank at which an incantation stops playing on the board and earns a camera follow, and the rank at which it earns the signature cut. The ranks are the game'…
+- L25 `SIGNATURE_RANK: int = 2`
+- L29 `NONE: StringName = &"none"` — No move at all: the camera holds the board still and the action plays on the unit itself. A plain incantation earns this, because the card a player throws two o…
+- L33 `FOLLOW_STRIKE_SINGLE: StringName = &"follow_strike_single"` — A gentle follow on a merged incantation: the picture leans toward the action and comes back, with the frame open and the HUD in place. Enough to feel the upgrad…
+- L34 `FOLLOW_STRIKE_AOE: StringName = &"follow_strike_aoe"`
+- L35 `FOLLOW_SUPPORT_ALLY: StringName = &"follow_support_ally"`
+- L36 `FOLLOW_SUPPORT_SELF: StringName = &"follow_support_self"`
+- L39 `STRIKE_SINGLE: StringName = &"strike_single"` — The signature cut a double-merged incantation earns: the frame closes and the chrome steps off, because a double merge is the one card in a turn the player buil…
+- L40 `STRIKE_AOE: StringName = &"strike_aoe"`
+- L41 `SUPPORT_ALLY: StringName = &"support_ally"`
+- L42 `SUPPORT_SELF: StringName = &"support_self"`
+- L44 `ULT_STRIKE: StringName = &"ult_strike"` — The full frame: a deeper, dimmed cut on the caster, a long hold, then the strike.
+- L45 `ULT_STRIKE_AOE: StringName = &"ult_strike_aoe"`
+- L47 `ULT_SUPPORT: StringName = &"ult_support"` — A support Ultimate: it holds the caster, then opens onto the whole row.
+- L50 `KNOWN_PRESETS: PackedStringArray = [` — Every preset this build knows, which is also what data validation checks against. Written in tier order, so the list reads as the ladder a card climbs.
 
 Public API:
-- L43-44 `static is_known(preset: StringName) -> bool` — Whether `preset` is one of the moves above.
-- L51-108 `static cues(preset: StringName) -> Array[CameraCue]` — The beats of one preset, in play order. The last beat is always the ease home, so a shot never needs a separate release to finish and can never leave the pictur…
-- L116-129 `static resolve_preset(skill: SkillData, is_ultimate: bool, is_merged: bool) -> StringName` — Which move a skill earns. An explicit `camera_preset` wins; otherwise the skill's own effects decide, so a skill the data has never named still gets a deliberat…
+- L60-61 `static is_known(preset: StringName) -> bool` — Whether `preset` is one of the moves above.
+- L69-81 `static cues(preset: StringName) -> Array[CameraCue]` — The beats of one preset, in play order. The last beat is always the ease home, so a shot never needs a separate release to finish and can never leave the pictur…
+- L90-111 `static resolve_preset(skill: SkillData, is_ultimate: bool, is_merged: bool, rank: int = 0) -> StringName` — Which move a skill earns. An explicit `camera_preset` wins; otherwise the skill's own effects decide its shape and the rank it was played at decides whether it…
 
 Private:
-- L133-142 `_beat`
-- L146-147 `_home`
-- L150-154 `_effects`
-- L159-168 `_is_offensive`
-- L172-181 `_is_wide`
-- L186-194 `_reaches_allies`
+- L117-147 `_follow_beats`
+- L152-182 `_cut_beats`
+- L187-211 `_ult_beats`
+- L214-223 `_beat`
+- L227-228 `_home`
+- L231-235 `_effects`
+- L240-249 `_is_offensive`
+- L253-262 `_is_wide`
+- L267-275 `_reaches_allies`
 
 Uses: CameraCue, EffectBlock, SkillData, SkillEffect
-Used by: GDTest/CameraChoreographyTest.gd, GDTest/CinematicChromeTest.gd, Scenes/BattleScene/BattleStage.gd, Scenes/BattleScene/StageBinding.gd, Tools/GameDataValidator.gd
+Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/CameraChoreographyTest.gd, GDTest/CinematicChromeTest.gd, Scenes/BattleScene/BattleStage.gd, Scenes/BattleScene/StageBinding.gd, Tools/GameDataValidator.gd
 Loads: —
 

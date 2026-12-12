@@ -25,16 +25,22 @@ const BASE_TRACK: int = 0
 const ACTION_COMPLETION_GRACE: float = 0.25
 const FALLBACK_ACTION_DURATION: float = 2.0
 ## Seconds a beat lasts when the skeleton cannot play the clip, either because the unit has no
-## rig yet or because the rig does not carry that animation. The stage sizes its camera move
-## against these two values (Scenes/BattleScene/BattleStage.gd), so the shot and the action a
-## caller waits for still end on the same frame instead of the shot being cut off on its first.
-const FALLBACK_SKILL_SECONDS: float = 0.6
-const FALLBACK_ULTIMATE_SECONDS: float = 1.08
+## rig yet or because the rig does not carry that animation - one per incantation rank plus the
+## Ultimate. The stage sizes its camera move against these (Scenes/BattleScene/BattleStage.gd
+## keeps the same four), so the shot and the action a caller waits for end on the same frame
+## instead of the shot being cut off on its first. They are also the fight's pacing: a plain
+## card is a jab, a merged one a beat, a double merge and an Ultimate something worth watching.
+const FALLBACK_SKILL_SECONDS: float = 0.5
+const FALLBACK_MERGED_SECONDS: float = 0.95
+const FALLBACK_SIGNATURE_SECONDS: float = 1.4
+const FALLBACK_ULTIMATE_SECONDS: float = 1.85
 ## How far a fallback beat throws the placeholder art: a wind-up squash, a strike, then rest.
 ## Skipped for reduced motion, and the whole envelope rides the beat's own clock, so Battle
-## Speed shortens it with the action it belongs to.
+## Speed shortens it with the action it belongs to. The throw scales with the beat's length, up
+## to this factor, so an Ultimate's place-holder punch is visibly bigger than a plain jab's.
 const FALLBACK_PUNCH_SCALE: float = 0.06
 const FALLBACK_PUNCH_LIFT: float = 7.0
+const FALLBACK_PUNCH_EMPHASIS_MAX: float = 2.4
 
 @export var skeleton_data: Resource
 @export_group("Animations")
@@ -317,11 +323,13 @@ func _punch_fallback(progress: float) -> void:
 		punch = lerpf(-0.45, 1.0, (progress - 0.3) / 0.25)
 	else:
 		punch = lerpf(1.0, 0.0, (progress - 0.55) / 0.45)
-	_fallback.pivot_offset = Vector2(_fallback.size.x * 0.5, _fallback.size.y)
-	_fallback.scale = Vector2(
-		1.0 + FALLBACK_PUNCH_SCALE * punch, 1.0 - FALLBACK_PUNCH_SCALE * punch
+	var emphasis: float = clampf(
+		_fallback_length / maxf(FALLBACK_SKILL_SECONDS, 0.001), 1.0, FALLBACK_PUNCH_EMPHASIS_MAX
 	)
-	_fallback.position = Vector2(0.0, -FALLBACK_PUNCH_LIFT * maxf(punch, 0.0))
+	var throw_scale: float = FALLBACK_PUNCH_SCALE * emphasis * punch
+	_fallback.pivot_offset = Vector2(_fallback.size.x * 0.5, _fallback.size.y)
+	_fallback.scale = Vector2(1.0 + throw_scale, 1.0 - throw_scale)
+	_fallback.position = Vector2(0.0, -FALLBACK_PUNCH_LIFT * emphasis * maxf(punch, 0.0))
 
 
 func _reset_fallback() -> void:
@@ -358,12 +366,28 @@ func play_ultimate_and_wait() -> void:
 ## Seconds the animation a skill cast would play lasts. The stage measures its camera move
 ## against this, so the shot is a share of the action instead of a length of its own. A
 ## skeleton that does not carry the clip answers with the fallback beat's length - the same
-## number the caller waits - so the shot and the wait can never disagree.
+## number the caller waits - so the shot and the wait can never disagree. A real clip is
+## floored to the same number, so a short one still gets the beat its rank is worth instead of
+## squeezing a cinematic cut into a third of a second.
 func skill_animation_duration(skill_index: int, rank: int = 0) -> float:
 	var anim: StringName = _get_skill_anim(skill_index, rank)
 	if not has_animation(anim):
-		return FALLBACK_SKILL_SECONDS
-	return _get_animation_duration(anim)
+		return fallback_skill_seconds(rank)
+	return maxf(_get_animation_duration(anim), fallback_skill_seconds(rank))
+
+
+## Seconds a rig-less skill beat lasts at `rank`, which is also the length the stage sizes the
+## camera move to. Static so a caller can ask without a portrait in hand, and the only place
+## the per-rank lengths are decided.
+## @param rank - 0 plain, 1 merged, 2 double merged
+static func fallback_skill_seconds(rank: int) -> float:
+	match rank:
+		0:
+			return FALLBACK_SKILL_SECONDS
+		1:
+			return FALLBACK_MERGED_SECONDS
+		_:
+			return FALLBACK_SIGNATURE_SECONDS
 
 
 ## Seconds the Ultimate animation lasts, or the fallback beat's length when this skeleton has

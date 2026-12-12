@@ -16,11 +16,11 @@ extends RefCounted
 #region Constants
 ## How far the frame has to close before the chrome begins to step back. Low enough that the
 ## first frames of a cut already soften it, high enough that the idle sway never touches it.
-const FADE_START: float = 0.05
-## The frame depth at which the chrome is gone entirely. Every move closes past it at its
-## deepest beat - the shallowest is a self-buff at 0.55 - so a skill is watched with nothing of
-## the HUD under it rather than a top bar ghosting the bars. A frame at rest is still opaque.
-const FADE_END: float = 0.42
+const FADE_START: float = 0.08
+## The frame depth at which the chrome is gone entirely. Every cut closes well past it - the
+## shallowest is a self-buff at 0.74 - and the follow tier never closes the frame at all, so a
+## card that stays on the board keeps its hand and a cut is watched with nothing under it.
+const FADE_END: float = 0.55
 #endregion
 
 #region Private Variables
