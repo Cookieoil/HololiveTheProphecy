@@ -62,15 +62,19 @@ func apply_flag(state: GameState) -> void:
 ## Leans the camera toward the unit that is about to act.
 ## @param unit_ui - the unit on screen to bring toward the middle
 func focus_unit(unit_ui: Control) -> void:
-	if stage != null:
-		stage.focus_unit(unit_ui)
+	if stage == null:
+		return
+	stage.focus_unit(unit_ui)
+	_lean_for(unit_ui)
 
 
 ## The deeper cut an Ultimate earns.
 ## @param unit_ui - the caster on screen
 func focus_ultimate(unit_ui: Control) -> void:
-	if stage != null:
-		stage.focus_ultimate(unit_ui)
+	if stage == null:
+		return
+	stage.focus_ultimate(unit_ui)
+	_lean_for(unit_ui)
 
 
 ## Lands the camera, so a board that is about to be aimable is drawn where it was authored.
@@ -80,6 +84,16 @@ func settle_now() -> void:
 #endregion
 
 #region Signal Handlers
+# The lean follows whose unit is acting. An enemy phase holds the planes toward the enemy
+# row; the player's own action releases them, and `settle_now()` does the same whenever the
+# board becomes aimable. Read from the UnitUI the scene already hands over, so the scene
+# needs no line of its own for this.
+func _lean_for(unit_ui: Control) -> void:
+	var ui: UnitUI = unit_ui as UnitUI
+	if stage != null and ui != null and ui.unit != null:
+		stage.lean_toward_enemies(not ui.unit.is_ally)
+
+
 # A landed hit punches the picture, scaled by the damage so a graze breathes and a big hit
 # snaps. The stage clamps and accumulates the rest.
 func _on_damage_dealt(_source: Unit, _target: Unit, amount: int, _hp_lost: int) -> void:

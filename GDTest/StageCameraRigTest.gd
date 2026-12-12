@@ -81,11 +81,11 @@ func test_the_unit_row_travels_with_the_camera() -> void:
 
 #region Resting state
 ## The property the board depends on: however long the background has been breathing,
-## however far the pointer has leaned it, a board nobody is cutting to is drawn exactly
+## however far an enemy phase has leaned it, a board nobody is cutting to is drawn exactly
 ## where it was authored, so every hit box is where the player last saw it.
 func test_the_unit_row_is_untouched_while_the_board_rests() -> void:
 	var rig: BattleCameraRig = _make_rig()
-	rig.set_pointer(Vector2(0.0, 0.0))
+	rig.lean_toward_enemies(true)
 	_run(rig, 4.0)
 	assert_float(rig.camera_offset().length()).is_greater(0.5)
 	assert_bool(_is_identity(rig.unit_transform())).is_true()
@@ -204,25 +204,25 @@ func test_shake_decays_to_rest_and_stays_bounded() -> void:
 	assert_bool(_is_identity(rig.unit_transform())).is_true()
 
 
-## The pointer lean turns the camera toward the pointer, is clamped at the screen edge (a
-## pointer that leaves the window must not swing the stage further), and eases back to the
-## middle once the pointer is gone.
-func test_the_pointer_lean_is_clamped_and_eases_back() -> void:
+## The lean is the stage answering the enemy phase, not the cursor: it slides the planes and
+## holds while enemies keep acting, it is bounded by its own range, and it eases home once the
+## board is the player's again. The units never move, which is the whole point of keeping it
+## out of the picture offset.
+func test_the_enemy_phase_leans_the_planes_and_releases_them() -> void:
 	var rig: BattleCameraRig = _make_rig()
 	rig.sway_pixels = 0.0
-	rig.set_pointer(Vector2(0.0, 0.0))
+	rig.lean_toward_enemies(true)
 	_run(rig, 2.0)
-	var leaned: Vector2 = rig.camera_offset()
-	# Looking left moves the world right, the way turning your head moves a room.
-	assert_float(leaned.x).is_greater(0.0)
-	assert_float(leaned.x).is_less(BattleCameraRig.POINTER_RANGE.x + EPSILON)
-	rig.set_pointer(Vector2(-40000.0, -40000.0))
+	# Looking up at the enemy row slides the world down, and never further than the range.
+	var leaned: float = rig.camera_offset().y
+	assert_float(leaned).is_greater(0.0)
+	assert_float(leaned).is_less(BattleCameraRig.TURN_LEAN.y + EPSILON)
+	assert_float(leaned).is_equal_approx(BattleCameraRig.TURN_LEAN.y, 0.5)
+	# Only the planes take it: a player aiming at the board never sees a hit box move.
+	assert_bool(_is_identity(rig.unit_transform())).is_true()
+	rig.lean_toward_enemies(false)
 	_run(rig, 4.0)
-	assert_float(rig.camera_offset().x).is_less(BattleCameraRig.POINTER_RANGE.x + EPSILON)
-	assert_float(rig.camera_offset().x).is_greater(0.0)
-	rig.clear_pointer()
-	_run(rig, 4.0)
-	assert_float(absf(rig.camera_offset().x)).is_less(0.5)
+	assert_float(absf(rig.camera_offset().y)).is_less(0.5)
 
 
 ## Reduced motion is answered by the stage zeroing these two fields, so the rig has to rest
@@ -230,45 +230,9 @@ func test_the_pointer_lean_is_clamped_and_eases_back() -> void:
 func test_a_still_rig_never_drifts() -> void:
 	var rig: BattleCameraRig = _make_rig()
 	rig.sway_pixels = 0.0
-	rig.pointer_range = Vector2.ZERO
-	rig.set_pointer(Vector2(0.0, 0.0))
+	rig.turn_lean_range = Vector2.ZERO
+	rig.lean_toward_enemies(true)
 	_run(rig, 3.0)
 	assert_float(rig.camera_offset().length()).is_equal_approx(0.0, EPSILON)
 	assert_bool(_is_identity(rig.unit_transform())).is_true()
-
-
-## The lean is an edge zone, not a full-screen mapping: the middle of the screen is where
-## the units and the hand are, so a pointer resting there has to leave the picture exactly
-## where it was drawn. Only the band at each edge turns the camera, and it eases in.
-func test_the_pointer_lean_begins_at_the_screen_edge() -> void:
-	var rig: BattleCameraRig = _make_rig()
-	rig.sway_pixels = 0.0
-	# The band is `POINTER_EDGE_ZONE` of the width wide, so this is the line it starts at.
-	var edge_x: float = VIEWPORT.x * BattleCameraRig.POINTER_EDGE_ZONE
-	rig.set_pointer(rig.centre())
-	_run(rig, 1.0)
-	assert_float(rig.camera_offset().length()).is_equal_approx(0.0, EPSILON)
-	# Halfway out to the band is still the board's own territory: nothing moves.
-	rig.set_pointer(Vector2(rig.centre().x + edge_x, rig.centre().y))
-	_run(rig, 1.0)
-	assert_float(rig.camera_offset().length()).is_equal_approx(0.0, EPSILON)
-	# The line itself is silent too - the lean arrives, it does not snap on as it crosses.
-	rig.set_pointer(Vector2(VIEWPORT.x - edge_x, rig.centre().y))
-	_run(rig, 1.0)
-	assert_float(rig.camera_offset().x).is_equal_approx(0.0, EPSILON)
-	# Inside the band the lean grows, and it is still short of the full range.
-	rig.set_pointer(Vector2(VIEWPORT.x - edge_x * 0.75, rig.centre().y))
-	_run(rig, 2.0)
-	var leaning: float = rig.camera_offset().x
-	assert_float(leaning).is_less(0.0)
-	assert_float(absf(leaning)).is_less(BattleCameraRig.POINTER_RANGE.x - EPSILON)
-	# The very edge is the whole lean, and never more than it.
-	rig.set_pointer(Vector2(VIEWPORT.x, rig.centre().y))
-	_run(rig, 2.0)
-	assert_float(absf(rig.camera_offset().x)).is_greater(absf(leaning))
-	assert_float(absf(rig.camera_offset().x)).is_less(BattleCameraRig.POINTER_RANGE.x + EPSILON)
-	# Back over the board, the picture is released to where it rests.
-	rig.set_pointer(rig.centre())
-	_run(rig, 3.0)
-	assert_float(absf(rig.camera_offset().x)).is_less(0.5)
 #endregion

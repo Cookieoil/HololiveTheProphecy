@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/BattleStagePlaytestTest.gd` — `class_name BattleStagePlaytestTest` extends `GdUnitTestSuite`
 
-`323` lines · [back to the map](../../CODEBASE_MAP.md)
+`350` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the two things the multi-plane backdrop must never cost a player (Scenes/BattleScene/BattleStage.gd): a click, and a hit box that has slid away from where…
 
-Sections: Constants · Private Variables · Harness · The board stays clickable · The foreground frames the picture instead of covering it · A cut lands before the board is aimable · The flag · Leaving the tree
+Sections: Constants · Private Variables · Harness · The board stays clickable · The foreground frames the picture instead of covering it · A cut lands before the board is aimable · The lean follows whose turn it is · The flag · (+1 more)
 
 Constants:
 - L16 `SCENE_PATH: String`
@@ -31,9 +31,10 @@ Public API:
 - L219-231 `test_a_foreground_plane_is_one_prop_not_a_tiled_row() -> void` — A foreground entry is one prop, never a row of them. Left at its default copy count a plane tiles to cover the worst-case camera travel, which for a lamp-sized…
 - L242-262 `test_a_cut_leaves_the_board_where_the_player_last_saw_it() -> void` — A skill cut moves the layer the units live in. The contract is that it always lands: the picture is back to the identity and the same unit is still reachable at…
 - L267-276 `test_reduced_motion_leaves_the_picture_still() -> void` — Reduced motion is a promise, not a preference: the stage must answer it with a still picture and no cut at all, so a player who asked for calm never sees the bo…
-- L284-289 `test_a_rebuild_replaces_the_planes_instead_of_stacking_them() -> void` — A resize re-measures the planes and rebuilds them. It must replace them, not stack a second copy of every layer: a display change would otherwise double the tow…
-- L294-303 `test_the_flag_off_leaves_the_flat_backdrop_and_the_board_neutral() -> void` — Off for a run means the flat backdrop the scene shipped with, and a board that is not touched at all - the control path has to be byte for byte what it was.
-- L311-322 `test_the_stage_unsubscribes_from_the_bus_when_the_scene_leaves() -> void` — The bus is an autoload and the stage is not. A scene that leaves the tree with its hit listener still wired keeps the binding alive on the bus and calls into a…
+- L284-303 `test_an_enemy_action_leans_the_planes_and_leaves_the_board_still() -> void` — The lean replaced the cursor-driven parallax, so the two things that made that one tiring have to hold here: the planes move with the turn, and nothing the play…
+- L311-316 `test_a_rebuild_replaces_the_planes_instead_of_stacking_them() -> void` — A resize re-measures the planes and rebuilds them. It must replace them, not stack a second copy of every layer: a display change would otherwise double the tow…
+- L321-330 `test_the_flag_off_leaves_the_flat_backdrop_and_the_board_neutral() -> void` — Off for a run means the flat backdrop the scene shipped with, and a board that is not touched at all - the control path has to be byte for byte what it was.
+- L338-349 `test_the_stage_unsubscribes_from_the_bus_when_the_scene_leaves() -> void` — The bus is an autoload and the stage is not. A scene that leaves the tree with its hit listener still wired keeps the binding alive on the bus and calls into a…
 
 Private:
 - L53-63 `_remove_tree`
@@ -48,7 +49,7 @@ Private:
 - L135-141 `_sprite_rect`
 - L144-150 `_unit_controls`
 
-Uses: AccessibilityProfile, BattleScene, BattleStage, RunSaveBinding, TelemetryConsent, TelemetryConsentPopup, UiInteractionDriver
+Uses: AccessibilityProfile, BattleCameraRig, BattleScene, BattleStage, RunSaveBinding, TelemetryConsent, TelemetryConsentPopup, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

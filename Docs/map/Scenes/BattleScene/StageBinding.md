@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/StageBinding.gd` — `class_name StageBinding` extends `RefCounted`
 
-`96` lines · [back to the map](../../../CODEBASE_MAP.md)
+`110` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the multi-plane battle backdrop for one battle: creates the stage, switches it on for the run's flag, and hands the camera the two moments worth a cut and…
 
@@ -20,15 +20,16 @@ Public API:
 - L36-45 `setup(root: Node) -> void` — Creates the stage under `root` and wires it to the events it answers. Called from BattleScene._ready() with the scene root, after every other overlay, so the st…
 - L50-51 `is_active() -> bool` — Whether the stage is drawing this run's planes.
 - L57-59 `apply_flag(state: GameState) -> void` — Switches the stage on or off for the run whose state this is. Presentation only, so it is decided from the same flag set the board uses and costs nothing when i…
-- L64-66 `focus_unit(unit_ui: Control) -> void` — Leans the camera toward the unit that is about to act.
-- L71-73 `focus_ultimate(unit_ui: Control) -> void` — The deeper cut an Ultimate earns.
-- L77-79 `settle_now() -> void` — Lands the camera, so a board that is about to be aimable is drawn where it was authored.
+- L64-68 `focus_unit(unit_ui: Control) -> void` — Leans the camera toward the unit that is about to act.
+- L73-77 `focus_ultimate(unit_ui: Control) -> void` — The deeper cut an Ultimate earns.
+- L81-83 `settle_now() -> void` — Lands the camera, so a board that is about to be aimable is drawn where it was authored.
 
 Private:
-- L85-87 `_on_damage_dealt`
-- L93-95 `_on_stage_exiting`
+- L91-94 `_lean_for`
+- L99-101 `_on_damage_dealt`
+- L107-109 `_on_stage_exiting`
 
-Uses: BattleStage, FeatureFlags, GameState, Unit
+Uses: BattleStage, FeatureFlags, GameState, Unit, UnitUI
 Used by: Scenes/BattleScene/BattleScene.gd
 Loads: —
 

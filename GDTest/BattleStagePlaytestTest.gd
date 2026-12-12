@@ -277,6 +277,33 @@ func test_reduced_motion_leaves_the_picture_still() -> void:
 #endregion
 
 
+#region The lean follows whose turn it is
+## The lean replaced the cursor-driven parallax, so the two things that made that one tiring
+## have to hold here: the planes move with the turn, and nothing the player aims at moves at
+## all. Driven through the binding, because the routing is what decides whose side is acting.
+func test_an_enemy_action_leans_the_planes_and_leaves_the_board_still() -> void:
+	var scene: BattleScene = await _open(true)
+	Engine.time_scale = 1.0
+	var enemy: Control = _first_enemy_ui()
+	assert_object(enemy).is_not_null()
+	var before_rect: Rect2 = enemy.get_global_rect()
+	scene.stage_binding.focus_unit(enemy)
+	await _frames(CUT_DONE_FRAMES)
+	# The planes leaned toward the enemy row, and the board a player clicks is untouched.
+	assert_float(_stage().rig.camera_offset().y).is_greater(1.0)
+	assert_bool(_is_identity(_overlay().transform)).is_true()
+	assert_float(enemy.get_global_rect().get_center().x).is_equal_approx(
+		before_rect.get_center().x, 0.5)
+	assert_float(enemy.get_global_rect().get_center().y).is_equal_approx(
+		before_rect.get_center().y, 0.5)
+	# The player's own phase releases it.
+	_stage().settle_now()
+	await _frames(CUT_DONE_FRAMES)
+	assert_float(absf(_stage().rig.camera_offset().y)).is_less(
+		BattleCameraRig.TURN_LEAN.y * 0.5)
+#endregion
+
+
 #region The flag
 ## A resize re-measures the planes and rebuilds them. It must replace them, not stack a
 ## second copy of every layer: a display change would otherwise double the town's opacity

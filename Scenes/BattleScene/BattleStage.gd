@@ -96,26 +96,10 @@ func _process(delta: float) -> void:
 		rebuild()
 	var calm: bool = AccessibilityProfile.reduced_motion
 	rig.sway_pixels = 0.0 if calm else BattleCameraRig.IDLE_SWAY_PIXELS
-	rig.pointer_range = Vector2.ZERO if calm else BattleCameraRig.POINTER_RANGE
+	rig.turn_lean_range = Vector2.ZERO if calm else BattleCameraRig.TURN_LEAN
 	rig.advance(delta)
 	_drift += 0.0 if calm else delta * MIST_SCROLL
 	_apply_camera()
-
-
-# From the events, never the OS cursor: a headless run has no pointer to lean with.
-func _input(event: InputEvent) -> void:
-	if not _active:
-		return
-	if event is InputEventMouseMotion:
-		rig.set_pointer((event as InputEventMouseMotion).position)
-	elif event is InputEventMouseButton:
-		rig.set_pointer((event as InputEventMouseButton).position)
-
-
-# A pointer that leaves the window forgets itself, so the lean eases back instead of freezing.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_MOUSE_EXIT and _active:
-		rig.clear_pointer()
 #endregion
 
 
@@ -187,6 +171,13 @@ func settle_now() -> void:
 	_apply_camera()
 
 
+## Leans the planes toward the enemy row while its phase plays, and releases them for the
+## player's own. Planes only: the board never moves, so this cannot cost a click.
+## @param active - whether an enemy is the side acting right now
+func lean_toward_enemies(active: bool) -> void:
+	rig.lean_toward_enemies(active)
+
+
 ## The point a running cut is aimed at, in viewport pixels.
 func cut_focus() -> Vector2:
 	return rig.cut_focus()
@@ -211,12 +202,17 @@ func plane_count() -> int:
 ## is what makes the board read as being in the street rather than in front of a picture.
 ## The foreground props frame the bottom corners, below the row and outboard of the hand,
 ## so a lamp reads as something the player looks past rather than as a fence over a unit.
+## The mid plane closes the alleys, so the near houses never look onto the far plane's floor.
 static func sample_gothic_theme() -> StageTheme:
 	var result: StageTheme = StageTheme.new()
 	var far: StageLayerDef = _make_layer(SKY_TEXTURE, 0.14, 4.0, StageLayerDef.Anchor.CENTER)
 	var town: StageLayerDef = _make_layer(TOWN_TEXTURE, 0.42, 1.9, StageLayerDef.Anchor.BOTTOM)
 	town.offset = Vector2(0.0, -168.0)
 	town.tint = Color(0.94, 0.92, 1.0, 1.0)
+	# A larger, half-phase-shifted copy of the same skyline: its solid band closes the alleys.
+	var mid: StageLayerDef = _make_layer(TOWN_TEXTURE, 0.58, 2.1, StageLayerDef.Anchor.BOTTOM)
+	mid.offset = Vector2(-403.2, 60.0)
+	mid.tint = Color(0.80, 0.75, 0.90, 1.0)
 	var near: StageLayerDef = _make_layer(HOUSES_TEXTURE, 0.80, 1.8, StageLayerDef.Anchor.BOTTOM)
 	near.offset = Vector2(0.0, 46.0)
 	near.tint = Color(0.66, 0.62, 0.78, 1.0)
@@ -228,7 +224,7 @@ static func sample_gothic_theme() -> StageTheme:
 	barrel.offset = Vector2(-536.8, 0.0)
 	var barrel_right: StageLayerDef = _make_front_layer(BARREL_TEXTURE, 1.30, 3.6)
 	barrel_right.offset = Vector2(536.8, 0.0)
-	result.layers = [far, town, near, lamp_left, lamp_right, barrel, barrel_right]
+	result.layers = [far, town, mid, near, lamp_left, lamp_right, barrel, barrel_right]
 	return result
 #endregion
 
@@ -322,7 +318,9 @@ func _add_plane(layer: StageLayerDef, canvas: CanvasLayer) -> void:
 	if layer == null or layer.texture == null:
 		return
 	var group: Node2D = Node2D.new()
-	group.name = "Plane_%s" % layer.texture.resource_path.get_file().get_basename()
+	group.name = "Plane_%s_%d" % [
+		layer.texture.resource_path.get_file().get_basename(), roundi(layer.depth * 100.0)
+	]
 	canvas.add_child(group)
 	# Behind the mist and the vignette on the back canvas, under the vignette on the front.
 	if canvas == _back_layer and _mist != null:
