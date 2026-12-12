@@ -350,6 +350,10 @@ Initialize-JobDir
 # `& Tools/preflight.ps1` alone reports 0 even when the sweep failed. Converting it here is what makes
 # a failed gate a FAIL job instead of a green one; a command that exits at its own top level never
 # reaches these lines.
+# A bare `--` is PowerShell's end-of-parameters token, and this file is re-parsed by a second pwsh, so
+# the separator was eaten before the callee saw it: a `godot ... -- --scenario x` job reached the engine
+# with no user arguments and ran the default suite. A quoted separator is a value, not the token.
+$Command = [regex]::Replace($Command, '(?<=^|\s)--(?=\s|$)', "'--'")
 $propagatingCommand = $Command + "`n" + @'
 if ($null -ne $LASTEXITCODE) { exit [int]$LASTEXITCODE }
 if (-not $?) { exit 1 }

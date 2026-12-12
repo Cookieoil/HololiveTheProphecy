@@ -6,7 +6,7 @@ things they are blind to. **Required for any change under `Scenes/` or `Shaders/
 ## 1. Look at the pixels — snapshot
 
 ```powershell
-godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/snapshot_runner.tscn
+godot --audio-driver Dummy --position '-4000,-4000' --fixed-fps 60 --path . res://Tools/snapshot_runner.tscn
 ```
 
 Renders nine canonical screens to `reports/ui-snapshots/` (real OpenGL, plus a
@@ -40,7 +40,7 @@ thresholds default to `0`). Paste that table into the PR body — it is the
 ## 2. Play it — real input
 
 ```powershell
-godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
+godot --audio-driver Dummy --position '-4000,-4000' --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
 ```
 
 Drives the same seeded battle through `Tools/UiInteractionDriver.gd`: every step is a real
@@ -54,7 +54,7 @@ back and a dropped card merges. Steps and every control's reachability go to
 ### Take one frame to look at it yourself
 
 ```powershell
-godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn -- --screenshot opening.png
+godot --audio-driver Dummy --position '-4000,-4000' --fixed-fps 60 --path . res://Tools/playtest_runner.tscn -- --screenshot opening.png
 ```
 
 Captures the board the run ended on — consent dismissed, the hand real and every step already
@@ -92,7 +92,7 @@ Three worked scripts live in `Tools/scenarios/` — copy one and edit it:
 Run one with:
 
 ```powershell
-godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn -- --scenario Tools/scenarios/01_settings_window.txt
+godot --audio-driver Dummy --position '-4000,-4000' --fixed-fps 60 --path . res://Tools/playtest_runner.tscn -- --scenario Tools/scenarios/01_settings_window.txt
 ```
 
 ### Targets
@@ -112,29 +112,56 @@ clip was even advancing — and a 1-frame alpha snap is invisible at playback sp
 is a **trace**: `record <name> <frames> [stride=N] [watch=a,b]` samples **every** frame per
 watched target into `reports/…/records/<name>/trace.json` (`r` rect in canvas space — a camera cut
 moves it — plus `c`, the union of the visible children, `s` scale, `rot`, `a` alpha, `v` visible,
-`z`, and the Spine clip name and playback time), and writes one downscaled PNG every `stride`
-frames. `watch` takes the same shorthands a gesture does (`card:0`, `enemy:1`, `orb:ally:0`,
-`#NodeName`, `$NodePath` for a plain Node2D), so the row names what the player saw. A `record`
-directly after a gesture starts on that gesture's own frame — the 24-frame settle is skipped for
-exactly that pair, so `drag card:0 -> card:1` then `record merge 40 stride=1` catches the merge.
+`z`, and the Spine clip name, playback time, length and loop flag), and writes one downscaled PNG
+every `stride` frames. `watch` takes the same shorthands a gesture does (`card:0`, `enemy:1`,
+`orb:ally:0`, `#NodeName`, `$NodePath` for a plain Node2D), so the row names what the player saw. A
+`record` directly after a gesture starts on that gesture's own frame — the 24-frame settle is
+skipped for exactly that pair, so `drag card:0 -> card:1` then `record merge 40 stride=1` catches
+the merge.
+
+A card's face lives in its own `SubViewport` (the supersampled `CardSurface`), so it is measured in
+that surface's coordinates and is deliberately left out of `c`: the `FakeCard3D` warp has no
+board-space rect to report. The card's hover lift, deal flight and merge pop happen on the visual
+root outside it and are in `c`; a change the shader makes *inside* the face — a merge glow, the
+flip — is what the captured PNGs are for.
+
+A staged feature is A/B'd from the same command line instead of an edit to the runner:
+
+```powershell
+godot ... res://Tools/playtest_runner.tscn -- --scenario Tools/scenarios/02_card_drag_and_end_turn.txt --flag battle_parallax_stage=false
+```
+
+`--flag name=true|false` is repeatable and lands in `BattleScene.flag_overrides`; the resolved set
+is written beside the steps in `manifest.json`, so an override that never resolved is visible
+there rather than assumed.
 
 Then `Tools/analyze_anim.py --record <dir>` reads it back and **names the breakage by frame**:
 TELEPORT (a jump over a quarter of the window in one frame), ALPHA_POP, SCALE_POP, VISIBILITY,
 FLICKER (hidden and back within 3 frames), STALL (a clip reporting itself without advancing),
 CLIPPED (rests outside the window) and FROZEN (nothing moved at all — usually "the animation
-never started"). It also prints each target's travel, peak px/frame and settle frame, tiles the
-PNGs into one labelled `filmstrip.png` (finding frames marked `!` in red), and `--mp4` writes
-`clip.mp4` when `ffmpeg` is installed.
+never started"). A STALL is judged against the clip's recorded length: a **non-looping** clip
+parked on its final frame has finished, not frozen, so it is not reported — while a freeze short
+of the length, or in a looping clip, still is. It also prints each target's travel, peak px/frame
+and settle frame, tiles the PNGs into one labelled `filmstrip.png` (finding frames marked `!` in
+red), and `--mp4` writes `clip.mp4` when `ffmpeg` is installed.
+
+Two readings the numbers cannot make on their own. `r` is canvas space, so a camera cut moves a
+target: a `CLIPPED` on the last frame of a capture that ended **mid-shot** is a unit out of frame
+*during* the cut, not stuck there — record long enough for the last beat to ease home (the `settles
+fN` column says where that is) before treating it as a bug. And a `FROZEN` on a unit is only a
+finding when something could have moved: with no Spine runtime in the build, `SpinePortrait` falls
+back to a still image, so every unit target reads FROZEN and the PNGs are again the evidence.
 
 ```powershell
-godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn `
+godot --audio-driver Dummy --position '-4000,-4000' --fixed-fps 60 --path . res://Tools/playtest_runner.tscn `
   -- --scenario Tools/scenarios/02_card_drag_and_end_turn.txt --output-dir res://reports/anim
 python Tools/analyze_anim.py --record reports/anim/records/end_turn --mp4
 ```
 
 Through the `repo` MCP server this is one call: `repo_record_anim {"actions": "click
 #EndTurnButton", "watch": ["enemy:0"], "frames": 90}` runs the board, records, analyses and
-returns the findings table plus the paths to `filmstrip.png` and `trace.json`. Read the table
-first — a text-only answer with a frame number beats an image — and open the filmstrip only when
-the question is what the pixels did.
+returns the findings table plus the paths to `filmstrip.png` and `trace.json`; a `flags` entry
+(`"flags": ["battle_parallax_stage=false"]`) is the `--flag` override in the same call. Read the
+table first — a text-only answer with a frame number beats an image — and open the filmstrip only
+when the question is what the pixels did.
 

@@ -181,6 +181,66 @@ wrapped = capture("loop-wrap", [
 check("...while a loop that wraps back to the time it started on is not",
       "STALL" not in kinds(analyze_anim.find_anomalies(analyze_anim.load_trace(wrapped))), "")
 
+check("the STALL names the first frozen frame, not the sample its count filled up on",
+      [item["frame"] for item in analyze_anim.find_anomalies(analyze_anim.load_trace(late_freeze))
+       if item["kind"] == "STALL"] == [3],
+      json.dumps([item["frame"] for item in
+                  analyze_anim.find_anomalies(analyze_anim.load_trace(late_freeze))]))
+
+# A record with a stride leaves gaps between samples, so a count of equal samples and the elapsed
+# frames they stand for disagree - the mismatch is what let a stalled clip in a light capture pass.
+sparse_stall = capture("sparse-stall",
+                       [row(frame, anim={"name": "idle", "time": 0.5})
+                        for frame in (0, 3, 6, 9, 12, 15)], stride=3)
+sparse_findings = analyze_anim.find_anomalies(analyze_anim.load_trace(sparse_stall))
+check("a stalled clip sampled every third frame is still a STALL 12 elapsed frames in",
+      [item["frame"] for item in sparse_findings if item["kind"] == "STALL"] == [0],
+      json.dumps(sparse_findings)[:300])
+
+# A one-shot clip that reaches its length stops advancing on purpose, so its flat time is the
+# clip ending rather than the clip breaking - the reading a reader cannot argue with either way
+# unless the trace carries the length.
+parked = capture("parked", [
+    row(frame, anim={"name": "attack", "time": 1.2, "length": 1.2, "loop": False})
+    for frame in range(20)
+])
+parked_findings = analyze_anim.find_anomalies(analyze_anim.load_trace(parked))
+check("a finished one-shot parked on its last frame is not a STALL",
+      "STALL" not in kinds(parked_findings), json.dumps(parked_findings)[:300])
+check("...and holding that final pose is not FROZEN either",
+      "FROZEN" not in kinds(parked_findings), json.dumps(parked_findings)[:300])
+
+parked_later = capture("parked-later", [
+    row(frame, anim={"name": "attack", "time": 0.5 if frame < 8 else 1.2,
+                     "length": 1.2, "loop": False})
+    for frame in range(20)
+])
+check("...and a clip that plays out and then rests is not one either",
+      "STALL" not in kinds(analyze_anim.find_anomalies(analyze_anim.load_trace(parked_later))), "")
+
+mid_freeze = capture("mid-freeze", [
+    row(frame, anim={"name": "attack", "time": 0.4, "length": 1.2, "loop": False})
+    for frame in range(20)
+])
+check("a one-shot frozen before its own length is still a STALL",
+      "STALL" in kinds(analyze_anim.find_anomalies(analyze_anim.load_trace(mid_freeze))), "")
+
+loop_end = capture("loop-end", [
+    row(frame, anim={"name": "idle", "time": 2.0, "length": 2.0, "loop": True})
+    for frame in range(20)
+])
+loop_end_findings = analyze_anim.find_anomalies(analyze_anim.load_trace(loop_end))
+check("a looping clip frozen at its length is a STALL - the loop never comes round",
+      "STALL" in kinds(loop_end_findings), json.dumps(loop_end_findings)[:300])
+check("...and FROZEN, because nothing else moved for it to hide behind",
+      "FROZEN" in kinds(loop_end_findings), json.dumps(loop_end_findings)[:300])
+
+unknown_loop = capture("unknown-loop", [
+    row(frame, anim={"name": "idle", "time": 2.0, "length": 2.0}) for frame in range(20)
+])
+check("a trace with a length but no loop flag still reports the STALL rather than excusing it",
+      "STALL" in kinds(analyze_anim.find_anomalies(analyze_anim.load_trace(unknown_loop))), "")
+
 clipped = capture("clipped", [row(0, x=100.0), row(1, x=1260.0), row(2, x=1600.0)])
 check("a target that rests outside the window is CLIPPED on its last frame",
       "CLIPPED" in kinds(analyze_anim.find_anomalies(analyze_anim.load_trace(clipped))), "")

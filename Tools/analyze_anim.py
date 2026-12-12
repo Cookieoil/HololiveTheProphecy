@@ -325,7 +325,13 @@ def _flicker(path: str, series: list) -> list[dict]:
 
 
 def _animation_runs(series: list) -> list[dict]:
-    """Each stretch of frames one clip was named for, with every time it reported."""
+    """Each stretch of frames one clip was named for, with every time it reported.
+
+    A run keeps its samples as `(frame, time)` pairs rather than a bare time list: a finding has to
+    name the frame the trace actually holds, and a stride that skipped a frame would otherwise
+    shift it. `length` and `loop` are read from the first sample that carried them, which is what
+    tells a finished one-shot apart from a stalled clip.
+    """
     runs: list[dict] = []
     current: dict | None = None
     for frame, entry in series:
@@ -334,13 +340,40 @@ def _animation_runs(series: list) -> list[dict]:
         animation_time = anim.get("time")
         if current is None or current["name"] != name:
             current = {"name": name, "start": frame, "end": frame,
-                       "first_time": animation_time, "time": animation_time, "times": []}
+                       "first_time": animation_time, "time": animation_time,
+                       "samples": [], "length": _clip_length(anim), "loop": anim.get("loop")}
             runs.append(current)
         else:
             current["end"] = frame
             current["time"] = animation_time
-        current["times"].append(animation_time)
+            if current["length"] is None:
+                current["length"] = _clip_length(anim)
+            if current["loop"] is None:
+                current["loop"] = anim.get("loop")
+        current["samples"].append((frame, animation_time))
     return runs
+
+
+def _clip_length(anim: dict) -> float | None:
+    """The clip's own duration when the trace carries a usable one, else None."""
+    value = anim.get("length")
+    if _is_number(value) and float(value) > 0.0:
+        return float(value)
+    return None
+
+
+def _held_at_end(run: dict, value: float) -> bool:
+    """True when a finished one-shot is only parked on its last frame.
+
+    A non-looping clip stops advancing once it reaches its length, and a trace of that reads
+    exactly like a frozen clock - so the clip's own length is what settles it: past the end there
+    is nothing left to play. A time short of the length, a looping clip frozen anywhere, or a trace
+    with no length still is a stall, because none of those explains why the clock stopped.
+    """
+    length = run.get("length")
+    if not _is_number(length):
+        return False
+    return run.get("loop") is False and value >= float(length) - 0.01
 
 
 def _animation_anomalies(path: str, series: list) -> list[dict]:
@@ -348,34 +381,51 @@ def _animation_anomalies(path: str, series: list) -> list[dict]:
     for run in _animation_runs(series):
         if not run["name"] or run["end"] - run["start"] < STALL_FRAMES:
             continue
-        times = [float(value) for value in run["times"] if _is_number(value)]
+        points = [(frame, float(value)) for frame, value in run["samples"] if _is_number(value)]
         # A clip that advances for three frames and then stops reads like a normal clip when only
         # its first and last time are compared, and a loop that wraps back near its start reads
         # like a freeze the same way. Only a contiguous stretch of equal times proves the time
-        # stopped, so the stretch is what is measured.
-        frozen_steps = 0
+        # stopped, so the stretch is measured - in frames, because a heavy stride makes one
+        # sample stand for several frames and a sample count would then under-report the stall.
+        previous: tuple[int, float] | None = None
+        froze_from: int | None = None
         reported = False
-        previous = None
-        for offset, value in enumerate(times):
-            if previous is not None and abs(value - previous) <= 0.001:
-                frozen_steps += 1
+        for frame, value in points:
+            if previous is not None and abs(value - previous[1]) <= 0.001:
+                if froze_from is None:
+                    froze_from = previous[0]
             else:
-                frozen_steps = 0
+                froze_from = None
                 reported = False
-            if frozen_steps == STALL_FRAMES and not reported:
-                found.append({"kind": "STALL",
-                              "frame": run["start"] + offset - frozen_steps, "path": path,
+            stalled = froze_from is not None and frame - froze_from >= STALL_FRAMES
+            if stalled and not reported and not _held_at_end(run, value):
+                found.append({"kind": "STALL", "frame": froze_from, "path": path,
                               "detail": f"'{run['name']}' time froze at {value:.2f}s "
-                                        f"for {frozen_steps} frame(s)"})
+                                        f"for {frame - froze_from} frame(s)"})
                 reported = True
-            previous = value
+            previous = (frame, value)
     return found
 
 
 def _never_moved(series: list) -> bool:
-    return len(series) > 1 and not any(
+    if len(series) <= 1 or _parked_at_clip_end(series):
+        return False
+    return not any(
         _moved(before, after) for (_, before), (_, after) in zip(series, series[1:])
     )
+
+
+def _parked_at_clip_end(series: list) -> bool:
+    """True when the whole window is one finished one-shot holding its final pose.
+
+    Nothing moves in such a window, so a bare `_never_moved` would report the clip that just
+    played as FROZEN - the same false alarm the length rule removes from STALL.
+    """
+    runs = [run for run in _animation_runs(series) if run["name"]]
+    if len(runs) != 1:
+        return False
+    last = runs[0]["samples"][-1][1]
+    return _is_number(last) and _held_at_end(runs[0], float(last))
 
 
 def _clipped(entry: dict, width: float, height: float) -> bool:

@@ -56,6 +56,21 @@ if ($LASTEXITCODE -eq 0) { 'green' }
 
 Use it whenever you want one gate's output inline instead of the whole `preflight.ps1` sweep.
 
+## A new `class_name` needs one `--import` before anything can name it
+
+The engine reads `.godot/global_script_class_cache.cfg` at startup and only the editor scan
+rewrites it, so a `class_name` script created on disk is invisible to the very next headless run:
+`check_scripts.gd` fails with `Identifier "X" not declared in the current scope`, and
+`Tools/godot_lsp_check.py` reports the same thing as its stale-cache note (exit 2). One command
+fixes both:
+
+```powershell
+pwsh -File Tools/run_godot.ps1 --headless --path . --import
+```
+
+It is also what a CI runner does before its gates, so a cache the local editor happens to hold is
+never the thing a green sweep depends on.
+
 ## Keeping a long command's output out of the context window
 
 `Tools/run_godot.ps1` and `Tools/run_test.ps1` own Godot and gdUnit4. Everything else an agent
@@ -165,6 +180,8 @@ since a detached process inherits the session `PATH` (see the trap below). `-Com
 exists for a one-liner, and `-Cleanup` drops old job files. `-Wait` is a poll, so it is refused
 with exit `2` in the same call as `-Run`/`-Command`: a launch hands back a job id and a poll reads a
 job that already exists, and a dropped `-Wait` reads as a wait that found the job already finished.
+The launcher quotes a bare `--` separator itself, because PowerShell eats that token before the
+command it separates ever runs — a `record`-style playtest launched without it ran the default suite.
 
 **`-Poll` is not optional for an agent.** A coding harness renders any non-zero exit code as a
 *failed tool call*, so a bare poll answering `3` reads as a broken tool even though it read a healthy
