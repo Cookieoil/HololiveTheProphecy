@@ -1,27 +1,17 @@
 class_name FontFallbackPlan
 extends RefCounted
-## The scripts the interface has to draw, and the font layers that carry them.
+## The scripts the interface has to draw, and the font layers that carry them: Latin,
+## Cyrillic (and every Vietnamese diacritic) from the bundled face, CJK from system
+## families because a CJK face is ten to twenty megabytes per weight.
 ##
-## The audience is the languages Steam players actually read, plus Vietnamese: English,
-## Simplified Chinese, Russian, Spanish, Portuguese, German, French, Japanese, Korean and
-## Vietnamese. Of those, the Latin and Cyrillic pairs (including every Vietnamese
-## diacritic) are carried by the bundled face, and the CJK pairs are carried by system
-## families, because a CJK face is ten to twenty megabytes per weight and every platform
-## that can run the game already ships one.
+## The bundled faces are placeholders - Noto Sans and Noto Sans Math, SIL OFL 1.1, whose
+## text sits in `Data/Fonts/OFL.txt` - chosen because Noto Sans 600 measured within three
+## pixels of the engine's Open Sans SemiBold. Changing the face is this file's path
+## constants plus `Tools/gen_ui_theme.gd`, which rewrites `Scenes/HUD/UiTheme.tres`.
 ##
-## The bundled faces are placeholders. They are Noto Sans and Noto Sans Math - both SIL Open
-## Font Licence 1.1, whose text sits beside them in `Data/Fonts/OFL.txt` - chosen because
-## Noto Sans at weight 600 measured within three pixels of the engine's own Open Sans
-## SemiBold on every label size the game draws, so the swap to a commissioned face is a
-## visible change but not a re-layout. Changing the face is this file's path constants plus
-## `godot --headless --path . --script res://Tools/gen_ui_theme.gd`, which rewrites
-## `Scenes/HUD/UiTheme.tres`; `GDTest/UiFontCoverageTest.gd` fails if the saved theme and
-## this plan ever disagree.
-##
-## A theme cannot fix this from `Theme.default_font` alone. The built-in theme gives
-## `Label`, `Button`, `RichTextLabel`, `CheckBox` and `TabBar` their own `font` item, and a
-## `Label` with a project `default_font` set still resolved Open Sans (measured), so every
-## text-bearing type is overridden one by one and that list lives in `text_types()`.
+## A theme cannot fix this from `Theme.default_font` alone: a Label with a project
+## default_font still resolved Open Sans, so every text-bearing type is overridden one by
+## one in `text_types()`.
 
 #region Constants
 ## The bundled face every Latin, Greek, Cyrillic and Vietnamese glyph starts from.

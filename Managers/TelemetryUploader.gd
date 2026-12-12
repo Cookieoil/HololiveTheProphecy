@@ -1,35 +1,18 @@
 class_name TelemetryUploader
 extends Node
-## Drains the telemetry outbox to the metric server, in the background.
+## Drains the telemetry outbox to the metric server, in the background: picks up the
+## per-run JSONL files HttpBatchSink leaves in user://telemetry/outbox/, POSTs them in
+## batches and only then moves each file to the archive, so nothing is lost or uploaded
+## twice.
 ##
-## It picks up the per-run JSONL files HttpBatchSink leaves in
-## user://telemetry/outbox/, POSTs them in batches to the configured endpoint and
-## only then moves the file to the archive. A failed request keeps the file where
-## it is and tries again later, so nothing is ever lost or uploaded twice.
+## A failure is retried only when retrying could help. Connection drops, timeouts, 408/429,
+## 401/403 and 5xx stay in the outbox with exponential backoff (401/403 is a key problem,
+## not a bad batch). 400/413/422 means the batch itself is wrong, so that file is
+## quarantined in user://telemetry/rejected/ instead of starving later runs.
 ##
-## A failure is only ever retried when retrying could help. A dropped connection, a
-## timeout, a 408/429, a 401/403 or a 5xx is transient: the file stays in the outbox
-## and the pass is retried with exponential backoff. A 401/403 is a deployment or key
-## problem rather than a bad batch, so it must never quarantine the run. A 400/413/422
-## means the batch itself is wrong, so retrying it forever would starve every later run
-## queued behind it: that file is quarantined in user://telemetry/rejected/ instead and
-## the drain carries on with the next one.
-##
-## A retry wait is spread by a small random fraction (`retry_jitter`), so a fleet that all
-## failed at the same moment - a server restart, a shared outage - does not retry in lockstep
-## and re-create the very spike it is backing off from. The spread comes from this node's own
-## generator, seeded from the clock in `_ready()`, never from the global RNG the determinism
-## audit protects: upload jitter has no business being a function of a battle's run seed.
-##
-## Configure with the project settings `telemetry/endpoint` and `telemetry/anon_key`;
-## the key is sent as both `apikey` and `Authorization: Bearer`, which are the two the
-## Supabase gateway and the Edge function's JWT check read. With no endpoint the game
-## stays local-only and this node does nothing at all.
-##
-## Every request also names the build (`User-Agent` and `X-Client-Version`, both derived from
-## `application/config/version`), so the gateway's `forward` line and the function's `stored`
-## line can be filtered by client version during an incident instead of someone reading event
-## bodies to find out.
+## The backoff is jittered by this node's own clock-seeded generator, never the global RNG
+## the determinism audit protects. Settings are `telemetry/endpoint` and
+## `telemetry/anon_key`; with no endpoint the game stays local-only.
 
 #region Signals
 ## Emitted after one drain pass: `sent` files moved to the archive, `failed` kept in

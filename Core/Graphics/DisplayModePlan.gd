@@ -1,29 +1,17 @@
 class_name DisplayModePlan
 extends RefCounted
 ## The window one display record asks for, worked out against the monitors this machine
-## actually has: which monitor, whether it is covered, how big the window is, where it
-## sits and how the design frame letterboxes inside it.
+## actually has: which monitor, whether it is covered, how big the window is, where it sits
+## and how the design frame letterboxes inside it.
 ##
-## The record is a wish - "1920x1080, fullscreen, monitor 2" - and a machine with a single
-## 1366x768 panel has to turn that wish into something the player can still see. That
-## translation is the part that goes wrong on real hardware and cannot be reproduced on a
-## headless runner, so it lives here where it can be tested: nothing in this file reads a
-## DisplayServer, and Scenes/BattleScene/DisplayWindowBackend.gd is what reads the display
-## and sends the calls a plan describes.
+## The record is a wish ("1920x1080, fullscreen, monitor 2") a single-panel machine has to
+## turn into something the player can still see. Nothing here reads a DisplayServer;
+## Scenes/BattleScene/DisplayWindowBackend.gd reads the display and sends a plan's calls.
 ##
-## The subtlety is the hop. A fullscreen window cannot be moved between monitors - the engine
-## only honours a screen change for a windowed one - so a fullscreen move has to come down to
-## windowed, change screen and go back up, in that order. Leaving fullscreen is the same hop
-## without the way back up: the engine restores the windowed rectangle the player had before
-## fullscreen, which can be on the monitor they are leaving, so the window has to be placed
-## inside the monitor it lands on while it is still windowed.
-##
-## The second subtlety is the shape. The game is authored at 1280x720 and the canvas is
-## scaled to whatever window it is given, so a window whose shape does not match the frame is
-## not a cosmetic detail: the engine then scales the two axes by different amounts (measured
-## on a 1129x635 window: 0.88125 across, 0.88194 down) and every glyph is resampled
-## anisotropically. Cutting an oversized window down proportionally instead of clamping each
-## axis keeps the window the shape of the frame it shows.
+## A fullscreen window cannot move between monitors, so a fullscreen move hops through
+## windowed. The canvas is scaled to the window, so a window whose shape does not match the
+## 1280x720 frame resamples glyphs anisotropically; an oversized window is cut down
+## proportionally, not clamped per axis, to keep the frame's shape.
 
 #region Constants
 ## The canvas modes a record can ask for. A fixed ratio letterboxes the design frame; only

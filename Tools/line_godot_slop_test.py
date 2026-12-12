@@ -511,6 +511,18 @@ scene({"GDTest/ThingTest.gd": PRINT_SCRIPT})
 code, output = run_lint()
 check("a print() in GDTest/ is test reporting, not slop", code == 0, output)
 
+_shipped_errors: list = []
+slop._check_shipped_prints("Managers/Thing.gd", ["\tpass  # print() would be a bug\n"], _shipped_errors)
+check("a print() named in a trailing comment is not a leak", not _shipped_errors, _shipped_errors)
+
+_shipped_errors = []
+slop._check_shipped_prints("Managers/Thing.gd", ["\tprints(\"debug\")\n"], _shipped_errors)
+check("prints() is caught like print()", bool(_shipped_errors), _shipped_errors)
+
+_shipped_errors = []
+slop._check_shipped_prints("Managers/Thing.gd", ["\tprint_verbose(\"debug\")\n"], _shipped_errors)
+check("print_verbose() is caught like print()", bool(_shipped_errors), _shipped_errors)
+
 
 # ------------------------------------------------------ end to end: core purity
 scene({"Core/Thing.gd": "extends Node\n"})

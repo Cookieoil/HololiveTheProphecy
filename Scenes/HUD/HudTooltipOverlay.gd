@@ -1,33 +1,18 @@
 class_name HudTooltipOverlay
 extends Control
-## Draws every hover tooltip in the game on the board's own canvas instead of inside the engine's
-## embedded tooltip popup.
+## Draws every hover tooltip in the game on the board's own canvas instead of inside the
+## engine's embedded tooltip popup.
 ##
-## `Viewport::_gui_show_tooltip()` puts a tooltip in a `PopupPanel` - an embedded Window with a
-## render target of its own - and then composites that target onto the board. Measured on the
-## real battle scene, the target is laid out at the canvas scale and resampled onto the board:
-## 238x65 at canvas scale 0.9375 and 380x104 at 1.5, against a 253x69 tooltip. Asking the popup
-## for a denser atlas does not help, because an explicit `oversampling_override` caps an embedded
-## window's render target at one atlas pixel per canvas pixel - both scales then produce the same
-## 253x69 target, upscaled 1.5x on the 1080p monitor. So the slab is drawn here instead, on the
-## host window's own canvas, where the window's oversampling already applies. It is the route
-## `SkillTooltipPopup` takes, and the reason that callout stays crisp.
+## `Viewport::_gui_show_tooltip()` uses a `PopupPanel` - an embedded Window whose render
+## target is laid out at the canvas scale and resampled onto the board (238x65 at 0.9375,
+## 380x104 at 1.5, against a 253x69 tooltip) - and an explicit `oversampling_override` only
+## caps it at one atlas pixel per canvas pixel. So the slab is drawn here, on the host
+## window's canvas where its oversampling already applies, the route SkillTooltipPopup takes.
 ##
-## The engine is kept out of the way for *every* control, not only the top bar. The Settings pages
-## and the tester palette build their rows in code, and a `Button` or an `HSlider` cannot answer
-## `_get_tooltip()` the way `HudTooltip` does, so the engine's own tooltip timer is parked far
-## beyond a session (`ENGINE_TOOLTIP_DELAY_SEC`, mirrored in `project.godot`). What is left is
-## this node following the pointer: whichever control is under it, the nearest ancestor carrying
-## `tooltip_text` gets the slab - the same walk `Viewport::_gui_show_tooltip()` performed.
-##
-## Following the pointer instead of connecting a listener to each widget is what lets one node
-## serve the top bar, the five Settings pages, the debug palette and anything added later, and it
-## is what Godot itself did on a timer. The comparison is a no-op while the pointer rests, and a
-## held mouse button closes the slab, so a slider being scrubbed or the Settings window being
-## dragged is never covered by the tooltip describing it.
-##
-## Only one slab is ever open: a second request replaces the first, which is what the engine's
-## own popup did.
+## The engine tooltip timer is parked beyond a session (`ENGINE_TOOLTIP_DELAY_SEC`, mirrored
+## in project.godot) for every control. This node follows the pointer: whichever control is
+## under it, the nearest ancestor carrying `tooltip_text` gets the slab. A held mouse button
+## closes it, and only one slab is ever open.
 
 #region Constants
 ## Node name the slab is given, so tooling can find it without knowing the child order.

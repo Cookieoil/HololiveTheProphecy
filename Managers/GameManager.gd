@@ -405,13 +405,7 @@ func _handle_play(card: Card, ally: Unit) -> void:
 	ui.show_message("%s plays (%s) → %s%s" % [
 		ally_str, card_str, merged_str, skill_str
 	])
-	
-	if card.is_merged:
-		ui.show_message(ColorUtils.colorize("> " + skill.description, ColorUtils.COLOR_DEAD))
-		ui.show_message(ColorUtils.colorize("> " + skill.merged_description, ColorUtils.COLOR_DEAD))
-	else:
-		ui.show_message(ColorUtils.colorize("> " + skill.description, ColorUtils.COLOR_DEAD))
-		
+
 	var ctx: SkillContext = _build_ally_context(ally, card)
 	
 	# Resolve gameplay first, then submit the dramatic presentation cue.
@@ -450,7 +444,7 @@ func _handle_play(card: Card, ally: Unit) -> void:
 			"+%d Moxie (%d/%d)" % [moxie_gained, ally.moxie, ally.max_moxie],
 			ColorUtils.COLOR_CARD
 		)
-		ui.show_message("  %s → %s" % [ColorUtils.unit_name(ally.data.display_name, ally.is_ally), moxie_str])
+		ui.show_message("%s → %s" % [ColorUtils.unit_name(ally.data.display_name, ally.is_ally), moxie_str])
 	_refresh_enemy_intents()
 
 func _handle_ally_ultimate(ally: Unit) -> void:
@@ -468,8 +462,6 @@ func _handle_ally_ultimate(ally: Unit) -> void:
 	var ally_str: String = ColorUtils.unit_name(ally.data.display_name, ally.is_ally)
 	var ult_str: String = ColorUtils.colorize("★ ULTIMATE: %s ★" % ult.skill_name, ColorUtils.COLOR_CARD)
 	ui.show_message("%s unleashes %s!" % [ally_str, ult_str])
-	if ult.description != "":
-		ui.show_message(ColorUtils.colorize("> " + ult.description, ColorUtils.COLOR_DEAD))
 
 	# Preserve next_skill_bonus unless this Ultimate itself adds to it (e.g. buff_ult)
 	var saved_bonus: int = state.next_skill_bonus
@@ -597,7 +589,9 @@ func _resolve_skill(skill: SkillData, ctx: SkillContext) -> void:
 #region Combat Hooks
 func _run_hook(event: HookEvent) -> void:
 	for record: Dictionary in state.dispatch_hook(event):
-		ui.show_message(str(record.get("text", "")))
+		var text: String = str(record.get("text", ""))
+		if text != "":
+			ui.show_message(text)
 #endregion
 
 
@@ -626,14 +620,10 @@ func _resolve_enemy_turns() -> void:
 		var condition_met: String = ""
 		if intent.condition_met == true:
 			condition_met = ColorUtils.colorize("Merged ", ColorUtils.COLOR_CARD)
-		ui.show_message("\n[%d] %s plays (%s) → %s%s" % [
-			intent.enemy.slot_index, enemy_name, dice_value, condition_met, skill_name
+		ui.show_message("%s plays (%s) → %s%s" % [
+			enemy_name, dice_value, condition_met, skill_name
 		])
-	
-		ui.show_message(ColorUtils.colorize("> " + intent.skill.description, ColorUtils.COLOR_DEAD))
-		if intent.condition_met and not intent.skill.merged_description.is_empty():
-			ui.show_message(ColorUtils.colorize("> " + intent.skill.merged_description, ColorUtils.COLOR_DEAD))
-			
+
 		var ctx: SkillContext = _build_enemy_context(intent.enemy, intent)
 		# Open the enemy action window so the damage it deals is attributed to this
 		# enemy and this skill (the situational matchup table).
@@ -679,9 +669,7 @@ func _execute_enemy_ultimate(enemy: Unit) -> void:
 	
 	var enemy_name: String = ColorUtils.unit_name(enemy.data.display_name, enemy.is_ally)
 	var ult_str: String = ColorUtils.colorize("ULTIMATE: %s" % ult.skill_name, ColorUtils.COLOR_ENEMY)
-	ui.show_message("\n%s unleashes %s!" % [enemy_name, ult_str])
-	if ult.description != "":
-		ui.show_message(ColorUtils.colorize("> " + ult.description, ColorUtils.COLOR_DEAD))
+	ui.show_message("%s unleashes %s!" % [enemy_name, ult_str])
 	
 	var dummy_intent: EnemyIntent = EnemyIntent.new(enemy, 0, state)
 	var ctx: SkillContext = _build_enemy_context(enemy, dummy_intent)
@@ -701,7 +689,7 @@ func _try_advance_wave() -> bool:
 		return false
 	
 	var wave_header: String = ColorUtils.colorize("★ WAVE %d CLEARED! ★" % (state.current_wave + 1), ColorUtils.COLOR_HEADER)
-	ui.show_message("\n" + wave_header)
+	ui.show_message(wave_header)
 	
 	for ally: Unit in state.allies:
 		ally.reset_shield()
@@ -742,9 +730,6 @@ func _finish_battle(victory: bool, reason: String = "", abandoned: bool = false)
 	# and counters are refreshed once more before the result is shown.
 	ui.show_hand_and_resources(state)
 
-	var banner: String = "\n══ VICTORY ══" if victory else "\n══ DEFEAT ══"
-	var color: String = ColorUtils.COLOR_ALLY if victory else ColorUtils.COLOR_ENEMY
-	ui.show_message(ColorUtils.colorize(banner, color))
 	EventBus.game_over.emit(victory)
 	await ui.show_battle_result(victory)
 
@@ -782,7 +767,7 @@ func _end_of_turn_cleanup() -> void:
 		if events.is_empty():
 			continue
 		if not header_shown:
-			ui.show_message("\n" + ColorUtils.colorize("── End of Round ──", ColorUtils.COLOR_HEADER))
+			ui.show_message(ColorUtils.colorize("End of Round", ColorUtils.COLOR_HEADER))
 			header_shown = true
 		for event: Dictionary in events:
 			_log_status_event(unit, event)
@@ -804,14 +789,14 @@ func _log_status_event(unit: Unit, event: Dictionary) -> void:
 		"heal":
 			var healed_str: String = ColorUtils.stat_value(amount)
 			var hp_str: String = ColorUtils.stat_value(unit.current_hp)
-			ui.show_message("  %s: %s restores %s HP (HP: %s, %d round(s) left)" % [
+			ui.show_message("%s: %s restores %s HP (HP: %s, %d round(s) left)" % [
 				label, unit_name, healed_str, hp_str, maxi(0, count - 1)
 			])
 			EventBus.unit_healed.emit(unit, amount)
 		"damage":
 			var lost_str: String = ColorUtils.stat_value(amount)
 			var hurt_hp_str: String = ColorUtils.stat_value(unit.current_hp)
-			ui.show_message("  %s: %s loses %s HP (HP: %s, %d stack(s))" % [
+			ui.show_message("%s: %s loses %s HP (HP: %s, %d stack(s))" % [
 				label, unit_name, lost_str, hurt_hp_str, count
 			])
 			# Tell telemetry which status is dealing the hit, so a death by a
@@ -820,14 +805,14 @@ func _log_status_event(unit: Unit, event: Dictionary) -> void:
 			telemetry.begin_status_tick(status_id)
 			EventBus.damage_dealt.emit(unit, unit, count, amount)
 			if unit.is_dead:
-				ui.show_message(ColorUtils.colorize("  %s is defeated by %s!" % [
+				ui.show_message(ColorUtils.colorize("%s is defeated by %s!" % [
 					unit.data.display_name, status_id.capitalize()
 				], ColorUtils.COLOR_DEAD))
 				EventBus.unit_died.emit(unit)
 				_run_hook(HookEvent.on_unit_died(state, unit))
 			telemetry.end_status_tick()
 		"expired":
-			ui.show_message("  %s: %s expired on %s." % [
+			ui.show_message("%s: %s expired on %s." % [
 				label, status_id.capitalize(), unit_name
 			])
 

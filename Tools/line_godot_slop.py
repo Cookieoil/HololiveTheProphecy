@@ -107,7 +107,7 @@ CORE_EXTENDS_EXCEPTIONS = {
 ## behind, and the engine log is not a player-facing surface. `Tools/` (CLI output) and
 ## `GDTest/` (test reporting) are the two places a `print()` is the intended interface.
 SHIPPED_PARTS = frozenset({"Core", "Managers", "Scenes", "Skills"})
-STDOUT_CALL = re.compile(r"\b(?:print|printt|printraw|print_rich|print_debug)\s*\(")
+STDOUT_CALL = re.compile(r"\b(?:prints|printt|printraw|print_rich|print_debug|print_verbose|print)\s*\(")
 
 BASELINE_RELATIVE = "Tools/slop_baseline.json"
 DEFAULT_MAX_FILE_LINES = 900
@@ -912,10 +912,12 @@ def _check_shipped_prints(rel: str, lines: list[str], errors: list[str]) -> None
     if rel.split("/", 1)[0] not in SHIPPED_PARTS:
         return
     for line_no, line in enumerate(lines, start=1):
-        if line.strip().startswith("#"):
+        start = _comment_start(line)
+        code = line if start < 0 else line[:start]
+        if code.strip() == "":
             continue
-        for match in STDOUT_CALL.finditer(line):
-            if not _inside_string(line, match.start()):
+        for match in STDOUT_CALL.finditer(code):
+            if not _inside_string(code, match.start()):
                 errors.append(
                     f"{rel}:{line_no}: ERROR: `print()` in shipped code is a debug line left "
                     "behind. Remove it, or surface the information through a signal or the "

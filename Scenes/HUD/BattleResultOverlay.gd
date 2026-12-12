@@ -1,27 +1,16 @@
 class_name BattleResultOverlay
 extends Control
-## End-of-battle cutscene, staged like a big-budget result screen.
+## End-of-battle cutscene, staged like a big-budget result screen. Built in code and mounted
+## on its own CanvasLayer, like DebugMenuPopup, so no .tscn is hand-edited.
 ##
-## The battle scene is the only scene, so the result screen is built in code and
-## mounted on its own CanvasLayer (like DebugMenuPopup and SkillTooltipPopup) - no
-## .tscn has to be hand-edited for it.
+## Top to bottom: a screen-space grade over the live battlefield (colour drained, softly
+## vignetted, a feathered cinema band across the middle - BattleResultBackdrop.gdshader),
+## the emblem as an etched seal with the title lapped over its lower edge (and a ghost
+## imprint behind it), and one frameless action prompt.
 ##
-## Composition, top to bottom:
-##   - a screen-space grade over the live battlefield: colour drained, softly
-##     vignetted, with a full-width feathered cinema band across the middle
-##     (see res://Scenes/HUD/BattleResultBackdrop.gdshader),
-##   - the emblem as a low-contrast etched seal with the title lapped over its
-##     lower edge (see res://Scenes/HUD/BattleResultEmblem.gdshader), plus a wider
-##     ghost imprint of the same word drifting behind it,
-##   - and one frameless action prompt below the band.
-##
-## No boxes: no slab around the title, no tile around the emblem, no border on the
-## button. No neon either - every colour stays in SDR range and nothing glows, so
-## the scene's own WorldEnvironment glow cannot flare it.
-##
-## Both emblems are placeholder art until the hand-drawn icons land, so they are
-## exported and can be swapped from the inspector (set `raw_emblem_mode` to draw
-## finished art untouched).
+## No boxes, no neon: every colour stays in SDR so WorldEnvironment glow cannot flare it.
+## Both emblems are placeholder art, exported so the inspector can swap them
+## (`raw_emblem_mode` draws finished art untouched).
 
 #region Signals
 ## The player pressed "Play Again". The owner decides how to restart the battle
