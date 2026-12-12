@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/BattleResultOverlay.gd` — `class_name BattleResultOverlay` extends `Control`
 
-`353` lines · [back to the map](../../../CODEBASE_MAP.md)
+`352` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > End-of-battle cutscene, staged like a big-budget result screen. Built in code and mounted on its own CanvasLayer, like DebugMenuPopup, so no .tscn is hand-edite…
 
@@ -68,25 +68,25 @@ State:
 - L105 `_is_showing: bool = false`
 
 Public API:
-- L125-172 `play_cutscene(victory: bool) -> void` — Plays the cutscene for a finished battle and keeps the banner on screen until the player presses "Play Again". Callers may `await` it.
-- L176-177 `is_showing() -> bool` — True while the result banner owns the screen.
+- L124-171 `play_cutscene(victory: bool) -> void` — Plays the cutscene for a finished battle and keeps the banner on screen until the player presses "Play Again". Callers may `await` it.
+- L175-176 `is_showing() -> bool` — True while the result banner owns the screen.
 
 Private:
-- L110-119 `_init`
-- L181-212 `_build_ui`
-- L215-248 `_build_mark`
-- L251-259 `_build_title_label`
-- L262-277 `_configure`
-- L280-289 `_reset_cutscene_pose`
-- L292-306 `_start_ghost_tween`
-- L309-310 `_set_band_open`
-- L313-315 `_sync_screen_size`
-- L318-319 `_set_rule_wipe`
-- L322-323 `_set_title_tracking`
-- L326-328 `_sync_column_pivot`
-- L331-333 `_sync_ghost_pivot`
-- L336-342 `_kill_cutscene`
-- L347-351 `_on_restart_pressed`
+- L110-118 `_init`
+- L180-211 `_build_ui`
+- L214-247 `_build_mark`
+- L250-258 `_build_title_label`
+- L261-276 `_configure`
+- L279-288 `_reset_cutscene_pose`
+- L291-305 `_start_ghost_tween`
+- L308-309 `_set_band_open`
+- L312-314 `_sync_screen_size`
+- L317-318 `_set_rule_wipe`
+- L321-322 `_set_title_tracking`
+- L325-327 `_sync_column_pivot`
+- L330-332 `_sync_ghost_pivot`
+- L335-341 `_kill_cutscene`
+- L346-350 `_on_restart_pressed`
 
 Uses: AccessibilityProfile, BattleResultPrompt
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleEndTest.gd, Scenes/BattleScene/BattleScene.gd

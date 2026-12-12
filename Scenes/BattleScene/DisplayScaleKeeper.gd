@@ -76,8 +76,7 @@ func _queue_on_monitor_change() -> void:
 	_queue()
 
 
-# call_deferred rather than a timer or a frame await: the deferral queue is the engine's own
-# end-of-frame hook, and the flag is what turns the burst into a single re-apply.
+# GODOT: call_deferred, not timer/frame await; flag coalesces a burst into one apply.
 func _queue() -> void:
 	_last_screen = current_screen()
 	if _pending:

@@ -117,8 +117,7 @@ var capture_label: Label
 var _source: HotkeySettings
 var _capturing_action: String = ""
 var _hint_override: String = ""
-# True while `refresh()` is writing into the widgets: a programmatic toggle move
-# must not echo back out as a player edit.
+# SYNC: refresh() writes widgets; a programmatic toggle must not echo as a player edit.
 var _syncing: bool = false
 #endregion
 
@@ -476,8 +475,7 @@ func _input(event: InputEvent) -> void:
 		code = key_event.physical_keycode
 	if HotkeySettings.is_modifier(code):
 		return
-	# The capture owns the very next key: it must not also reach the battle's own
-	# keyboard handling, or rebinding End Turn onto Escape would fire both.
+	# INPUT: capture consumes the next key; End Turn->Escape must not fire both.
 	get_viewport().set_input_as_handled()
 	var action_id: String = _capturing_action
 	if code == KEY_ESCAPE:

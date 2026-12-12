@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/HudTooltipOverlay.gd` — `class_name HudTooltipOverlay` extends `Control`
 
-`205` lines · [back to the map](../../../CODEBASE_MAP.md)
+`204` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Draws every hover tooltip in the game on the board's own canvas instead of inside the engine's embedded tooltip popup. `Viewport::_gui_show_tooltip()` uses a `P…
 
@@ -38,8 +38,8 @@ Private:
 - L153-161 `_build_slab`
 - L164-169 `_clear_content`
 - L172-180 `_build_custom`
-- L185-191 `_resolve_hovered`
-- L194-203 `_place_near`
+- L184-190 `_resolve_hovered`
+- L193-202 `_place_near`
 
 Uses: HudTooltip
 Used by: GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBenchView.gd, Tools/PlaytestRunner.gd, Tools/PlaytestTooltips.gd

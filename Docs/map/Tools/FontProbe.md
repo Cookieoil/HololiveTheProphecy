@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/FontProbe.gd` extends `Node`
 
-`475` lines · [back to the map](../../CODEBASE_MAP.md)
+`474` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Measures how sharp the project's UI text is at each canvas scale, and prints the factors that decide it. The portrait-monitor complaint this exists for is not l…
 
@@ -59,27 +59,27 @@ Private:
 - L204-215 `_run_gate`
 - L218-223 `_gate_ratio`
 - L226-236 `_apply_variant`
-- L241-251 `_override_for`
-- L254-264 `_msdf_font`
-- L268-303 `_measure_case`
-- L306-310 `_panel_rect`
-- L313-336 `_scan_panel`
-- L339-344 `_is_panel_color`
-- L347-365 `_fill_metric`
-- L368-378 `_visit`
-- L381-386 `_tally`
-- L389-390 `_luminance`
-- L393-404 `_save_crop`
-- L407-417 `_line`
-- L420-421 `_size_text`
-- L424-425 `_scale_text`
-- L428-444 `_report`
-- L447-448 `_auto_at`
-- L451-452 `_policy_at`
-- L455-459 `_row_at`
-- L462-464 `_settle`
-- L467-469 `_fail`
-- L472-473 `_finish`
+- L240-250 `_override_for`
+- L253-263 `_msdf_font`
+- L267-302 `_measure_case`
+- L305-309 `_panel_rect`
+- L312-335 `_scan_panel`
+- L338-343 `_is_panel_color`
+- L346-364 `_fill_metric`
+- L367-377 `_visit`
+- L380-385 `_tally`
+- L388-389 `_luminance`
+- L392-403 `_save_crop`
+- L406-416 `_line`
+- L419-420 `_size_text`
+- L423-424 `_scale_text`
+- L427-443 `_report`
+- L446-447 `_auto_at`
+- L450-451 `_policy_at`
+- L454-458 `_row_at`
+- L461-463 `_settle`
+- L466-468 `_fail`
+- L471-472 `_finish`
 
 Uses: FontOversampling, ReportsDir
 Used by: —

@@ -409,9 +409,7 @@ func _touch(index: int, pressed: bool, position: Vector2) -> InputEventScreenTou
 	return event
 
 
-# A touch has no motion of its own, but everything that hit-tests above the engine - the
-# viewport's hovered control, a RichTextLabel's meta - reads the pointer, so the driver keeps
-# it in step with the last finger position.
+# GODOT: touch has no motion; pointer kept at the last finger position for hover.
 func _move_pointer(position: Vector2) -> void:
 	_last_position = position
 

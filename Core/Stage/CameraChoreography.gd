@@ -78,8 +78,7 @@ static func cues(preset: StringName) -> Array[CameraCue]:
 			return _cut_beats(preset)
 		ULT_STRIKE, ULT_STRIKE_AOE, ULT_SUPPORT:
 			return _ult_beats(preset)
-	# A name this build does not know still moves, and moves gently: the tier a caller could
-	# not describe is the one that must never take the screen by surprise.
+	# FALLBACK: unknown preset moves gently; never takes the screen by surprise.
 	return _follow_beats(FOLLOW_STRIKE_SINGLE)
 
 

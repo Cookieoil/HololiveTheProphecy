@@ -124,7 +124,7 @@ DEFAULT_MAX_GET_PARENT = 0
 ## the one artifact no compiler checks, so the count ratchets down and a file may
 ## not grow past the ceiling: a change that wants more prose has to move it into a
 ## `##` contract on the symbol it describes, or delete it.
-DEFAULT_MAX_COMMENTS = 12
+DEFAULT_MAX_COMMENTS = 6
 ## `##` doc lines on a single member (`func`/`var`/`const`/`signal`/`enum`). This is
 ## the one `##` shape that reliably turns into an essay - a step-by-step narration of
 ## the body, a history, an argument with a reviewer - because it sits right next to
@@ -260,10 +260,14 @@ RESTATEMENT_MAX_WORDS = 4
 ## How many lines below a comment are still read as "the line it labels": the hunks of one diff
 ## are not contiguous, so a comment closing one hunk never stands in for a line in another.
 RESTATEMENT_LOOKAHEAD = 3
-## A block of consecutive `#` lines longer than this is the in-body essay: a non-obvious *why*
-## fits in a few lines, and the rest belongs in the `##` contract or a `#region`. Ratcheted per
-## file so the tree's existing long blocks may only shrink.
-DEFAULT_MAX_COMMENT_BLOCK_LINES = 4
+## A block of consecutive `#` lines longer than this is the in-body essay: one telegraphic
+## `# TAG: fact` line is the whole budget, and the rest belongs in the `##` contract or a
+## `#region`. Ratcheted per file so a long block may only shrink.
+DEFAULT_MAX_COMMENT_BLOCK_LINES = 1
+## Characters a standalone `#` line may carry, tag included. The reader is an agent, not a
+## person: one compressed fact per line (`# ORDER: seed before state`) beats a wrapped
+## paragraph, and a line that needs more room is carrying two facts or a restatement.
+DEFAULT_MAX_COMMENT_LINE_CHARS = 100
 ## Narrated `#` lines a file may carry before this gate fails. Zero by default - a file with
 ## no entry may not narrate at all - and the entries below hold the few files a hygiene pass
 ## has not rewritten yet at their measured count.
@@ -673,6 +677,12 @@ def _check_comments(rel: str, lines: list[str], errors: list[str]) -> int:
         if comment.startswith(REGION_MARKERS):
             index += 1
             continue
+        if len(comment) > DEFAULT_MAX_COMMENT_LINE_CHARS:
+            errors.append(
+                f"{rel}:{index + 1}: ERROR: `#` comment is {len(comment)} chars, over the "
+                f"{DEFAULT_MAX_COMMENT_LINE_CHARS}-char ceiling. Keep one telegraphic fact per "
+                "line (`# ORDER: ...`); anything longer belongs in the `##` contract."
+            )
         count += 1
         errors.extend(_junk_comments(rel, index + 1, comment))
         index += 1
@@ -852,7 +862,7 @@ def _check_comment_blocks(
     if longest > allowed:
         errors.append(
             f"`{rel}`: ERROR: a block of {longest} consecutive `#` lines is over the ratchet "
-            f"ceiling of {allowed}. A non-obvious *why* fits in {allowed} lines; move the rest "
+            f"ceiling of {allowed}. A non-obvious *why* fits in {allowed} line(s); move the rest "
             "into the symbol's `##` contract or a `#region`."
         )
         for start, length in runs:
@@ -1147,6 +1157,11 @@ def _added_findings(
             previous = line_no
             continue
         prose += 1
+        if len(comment) > DEFAULT_MAX_COMMENT_LINE_CHARS:
+            messages.append(
+                f"{path}:{line_no}: ERROR: this change adds a {len(comment)}-char `#` line, over "
+                f"the {DEFAULT_MAX_COMMENT_LINE_CHARS}-char ceiling. One telegraphic fact per line."
+            )
         run = run + 1 if line_no == previous + 1 else 1
         previous = line_no
         if run == cap + 1:

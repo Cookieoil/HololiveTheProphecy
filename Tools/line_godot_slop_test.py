@@ -638,15 +638,34 @@ check("the narration error names the line", "Managers/Thing.gd:8:" in output, ou
 scene({"Managers/Thing.gd": NARRATED}, {"junk": {"Managers/Thing.gd": 1}})
 check("a recorded narration count passes", run_lint()[0] == 0)
 
-FIVE_LINES = CLEAN_SCRIPT + "\n\n" + "\n".join("# line %d" % index for index in range(5)) + "\n"
-scene({"Managers/Thing.gd": FIVE_LINES})
+BLOCK_CAP = slop.DEFAULT_MAX_COMMENT_BLOCK_LINES
+OVER_BLOCK = CLEAN_SCRIPT + "\n\n" + "\n".join(
+    "# line %d" % index for index in range(BLOCK_CAP + 1)) + "\n"
+scene({"Managers/Thing.gd": OVER_BLOCK})
 code, output = run_lint()
-check("a 5-line `#` block fails the gate", code == 1 and "consecutive" in output, output)
-scene({"Managers/Thing.gd": FIVE_LINES}, {"comment_block": {"Managers/Thing.gd": 5}})
+check("a `#` block over the block ceiling fails the gate",
+      code == 1 and "consecutive" in output, output)
+scene({"Managers/Thing.gd": OVER_BLOCK}, {"comment_block": {"Managers/Thing.gd": BLOCK_CAP + 1}})
 check("a recorded block length passes", run_lint()[0] == 0)
 scene({"Managers/Thing.gd": CLEAN_SCRIPT + "\n\n" + "\n".join(
-    "# line %d" % index for index in range(4)) + "\n"})
-check("a 4-line `#` block is under the ceiling", run_lint()[0] == 0)
+    "# line %d" % index for index in range(BLOCK_CAP)) + "\n"})
+check("a block exactly on the ceiling passes", run_lint()[0] == 0)
+
+LONG_COMMENT = "# " + "x" * slop.DEFAULT_MAX_COMMENT_LINE_CHARS
+long_errors: list = []
+slop._check_comments("x.gd", [LONG_COMMENT, "var x: int = 1"], long_errors)
+check("a standalone `#` line over the char ceiling fails", len(long_errors) == 1, str(long_errors))
+SHORT_COMMENT = "# " + "x" * (slop.DEFAULT_MAX_COMMENT_LINE_CHARS - 2)
+short_errors: list = []
+slop._check_comments("x.gd", [SHORT_COMMENT, "var x: int = 1"], short_errors)
+check("a `#` line exactly on the char ceiling passes", not short_errors, str(short_errors))
+LONG_DIFF = (
+    "+++ b/Core/Card.gd\n@@ -1,0 +2,1 @@\n+"
+    "# " + "x" * slop.DEFAULT_MAX_COMMENT_LINE_CHARS + "\n"
+)
+check("a long `#` line added by a change is refused",
+      any("char ceiling" in message for message in slop._check_added(LONG_DIFF)),
+      str(slop._check_added(LONG_DIFF)))
 
 scene({"Managers/Thing.gd": CLEAN_SCRIPT}, {"junk": {"Managers/Gone.gd": 2}})
 check("a stale junk entry warns too", "Gone.gd" in run_lint()[1])

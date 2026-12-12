@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/DisplayRevertDialog.gd` — `class_name DisplayRevertDialog` extends `Control`
 
-`294` lines · [back to the map](../../../CODEBASE_MAP.md)
+`293` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Confirms a display-mode change before keeping it. Fullscreen, the monitor, the resolution and the aspect ratio can each leave a player looking at a black screen…
 
@@ -46,29 +46,29 @@ State:
 - L77 `_frame: PanelContainer`
 
 Public API:
-- L114-123 `open(duration: float = DEFAULT_DURATION) -> void` — Shows the confirmation and starts the clock. `duration` is a tooling seam; a real run gets DEFAULT_DURATION.
-- L127-128 `is_open() -> bool` — True while a display change is waiting for an answer.
-- L132-133 `remaining_seconds() -> float` — Seconds left before the change reverts itself.
-- L138-144 `advance(delta: float) -> void` — Ticks the clock. Called by `_process`, and directly by a test so a countdown can be spent without waiting the frames a real one would take.
-- L148-152 `keep() -> void` — Keeps the change and closes.
-- L156-160 `revert() -> void` — Puts the previous display mode back and closes.
-- L166-169 `dismiss() -> void` — Closes without answering. Used when the options window is torn down underneath it: there is nothing left to keep and nothing worth putting back, because the rec…
+- L113-122 `open(duration: float = DEFAULT_DURATION) -> void` — Shows the confirmation and starts the clock. `duration` is a tooling seam; a real run gets DEFAULT_DURATION.
+- L126-127 `is_open() -> bool` — True while a display change is waiting for an answer.
+- L131-132 `remaining_seconds() -> float` — Seconds left before the change reverts itself.
+- L137-143 `advance(delta: float) -> void` — Ticks the clock. Called by `_process`, and directly by a test so a countdown can be spent without waiting the frames a real one would take.
+- L147-151 `keep() -> void` — Keeps the change and closes.
+- L155-159 `revert() -> void` — Puts the previous display mode back and closes.
+- L165-168 `dismiss() -> void` — Closes without answering. Used when the options window is torn down underneath it: there is nothing left to keep and nothing worth putting back, because the rec…
 
 Private:
-- L81-88 `_init`
-- L91-95 `_ready`
-- L98-99 `_process`
-- L102-108 `_input`
-- L173-178 `_close`
-- L181-188 `_update_countdown`
-- L191-199 `_sync_to_viewport`
-- L202-231 `_build_ui`
-- L234-249 `_build_buttons`
-- L252-258 `_make_button`
-- L261-270 `_make_label`
-- L273-283 `_make_panel_style`
-- L287-288 `_on_keep_pressed`
-- L291-292 `_on_revert_pressed`
+- L81-87 `_init`
+- L90-94 `_ready`
+- L97-98 `_process`
+- L101-107 `_input`
+- L172-177 `_close`
+- L180-187 `_update_countdown`
+- L190-198 `_sync_to_viewport`
+- L201-230 `_build_ui`
+- L233-248 `_build_buttons`
+- L251-257 `_make_button`
+- L260-269 `_make_label`
+- L272-282 `_make_panel_style`
+- L286-287 `_on_keep_pressed`
+- L290-291 `_on_revert_pressed`
 
 Uses: DebugMenuPopup, SettingsRowChrome
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Tools/PlaytestRunner.gd

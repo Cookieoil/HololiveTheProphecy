@@ -287,8 +287,7 @@ func _icon_texture(card: Dictionary) -> Texture2D:
 	return null if entry == null else entry.icon
 
 
-# Away from the anchor first, toward the window when the far side has no room: the stack
-# must never sit on the unit the callout is describing.
+# PLACE: away from anchor first, toward window if no room; never cover the unit.
 func _place(callout_rect: Rect2, callout_on_right: bool) -> void:
 	var area: Vector2 = get_viewport_rect().size
 	var right_x: float = callout_rect.end.x + GAP_FROM_CALLOUT

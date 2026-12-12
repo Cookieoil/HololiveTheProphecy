@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Save/RunSaveSerializer.gd` — `class_name RunSaveSerializer` extends `RefCounted`
 
-`686` lines · [back to the map](../../../CODEBASE_MAP.md)
+`685` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns one run into a plain dictionary and a plain dictionary back into a run. ADR-0001 is why this is a value serializer: `GameState`, `Unit`, `Card` and `GridI…
 
@@ -40,35 +40,35 @@ Private:
 - L230-244 `_serialize_rng`
 - L247-258 `_restore_rng`
 - L261-262 `_serialize_generator`
-- L267-271 `_restore_generator`
-- L274-280 `_serialize_units`
-- L283-310 `_serialize_unit`
-- L313-315 `_restore_units_into`
-- L318-328 `_restore_units`
-- L331-346 `_unit_data_for`
-- L349-360 `_clone_unit`
-- L363-382 `_restore_unit_fields`
-- L385-391 `_serialize_cards`
-- L394-415 `_serialize_card`
-- L418-429 `_restore_card_sets`
-- L432-441 `_restore_cards`
-- L444-463 `_restore_card`
-- L466-481 `_highest_card_id`
-- L484-493 `_highest_source_id`
-- L496-508 `_serialize_intents`
-- L511-525 `_restore_intents`
-- L528-537 `_serialize_inventory`
-- L540-553 `_serialize_instances`
-- L556-564 `_serialize_sockets`
-- L567-578 `_restore_inventory`
-- L581-607 `_restore_instances`
-- L610-625 `_restore_sockets`
-- L628-631 `_is_balance_mismatch`
-- L634-650 `_int_of`
-- L653-663 `_bool_of`
-- L666-670 `_string_of`
-- L673-677 `_dict_of`
-- L680-684 `_array_of`
+- L266-270 `_restore_generator`
+- L273-279 `_serialize_units`
+- L282-309 `_serialize_unit`
+- L312-314 `_restore_units_into`
+- L317-327 `_restore_units`
+- L330-345 `_unit_data_for`
+- L348-359 `_clone_unit`
+- L362-381 `_restore_unit_fields`
+- L384-390 `_serialize_cards`
+- L393-414 `_serialize_card`
+- L417-428 `_restore_card_sets`
+- L431-440 `_restore_cards`
+- L443-462 `_restore_card`
+- L465-480 `_highest_card_id`
+- L483-492 `_highest_source_id`
+- L495-507 `_serialize_intents`
+- L510-524 `_restore_intents`
+- L527-536 `_serialize_inventory`
+- L539-552 `_serialize_instances`
+- L555-563 `_serialize_sockets`
+- L566-577 `_restore_inventory`
+- L580-606 `_restore_instances`
+- L609-624 `_restore_sockets`
+- L627-630 `_is_balance_mismatch`
+- L633-649 `_int_of`
+- L652-662 `_bool_of`
+- L665-669 `_string_of`
+- L672-676 `_dict_of`
+- L679-683 `_array_of`
 
 Uses: Card, EnemyIntent, GameDatabase, GameState, GridInventory, ItemDefinition, PlacedItem, TranslationLoader, Unit, UnitData
 Used by: Core/Save/RunCheckpoint.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, Managers/GameManager.gd, Scenes/BattleScene/RunSaveBinding.gd

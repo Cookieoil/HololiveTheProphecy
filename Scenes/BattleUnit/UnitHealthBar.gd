@@ -309,9 +309,7 @@ func _step_chip_and_cap(delta: float, max_hp: float) -> void:
 	_display_max_cap = lerpf(target_cap, _display_max_cap, exp(-cap_speed * delta))
 
 
-# One shard of the shattered bar: a small irregular polygon at a jittered cell centre,
-# thrown away from the middle and falling as it fades. `rng` is the shatter's own
-# generator, so the scatter is reproducible.
+# SHARD: jittered polygon, thrown outward, falls+fades; rng makes it reproducible.
 func _make_shard(
 	rng: RandomNumberGenerator,
 	row: int,

@@ -136,8 +136,7 @@ func test_a_pin_survives_the_pointer_leaving_everything() -> void:
 	assert_bool(state.is_open()).is_true()
 
 
-# A tap on a term pins the callout and opens that term's card, which is the whole touch route:
-# tap the word, read the card, tap outside. A stale hover release must not take it away.
+# INV: tap pins callout + opens term card; stale hover release must not dismiss.
 func test_a_tapped_term_pins_the_callout_and_names_its_card() -> void:
 	var state: TooltipInspectionState = _open()
 	state.lock()

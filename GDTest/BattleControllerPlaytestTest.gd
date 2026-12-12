@@ -157,8 +157,7 @@ func test_the_ally_outline_goes_out_when_the_pad_cursor_returns_to_the_hand() ->
 	await _frames(4)
 	assert_int(int(pad.area())).is_equal(int(BattleControllerInput.Area.HAND))
 	assert_object(pad.glowing_ally()).is_null()
-	# The card stays in hand: moving the cursor is how the player picks a merge
-	# partner, it must never drop what they are carrying.
+	# INV: moving the cursor never drops the picked card (merge partner).
 	assert_object(pad.selected_card()).is_same(picked)
 
 
@@ -174,8 +173,7 @@ func test_the_pad_cancel_steps_back_from_the_give_up_card() -> void:
 	await _frames(SETTLE_FRAMES)
 	assert_bool(overlay.is_confirm_shown()).is_true()
 
-	# B steps the warning back to the stack, the way Escape does: a pad-only player must not lose
-	# the run to a Cancel that was meant to back out of a question they had not answered.
+	# INV: pad Cancel steps the warning back; a pad-only run must not be lost.
 	_driver.press_joy_button(JOY_BUTTON_B)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(overlay.is_confirm_shown()).is_false()

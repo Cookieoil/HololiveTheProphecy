@@ -44,10 +44,7 @@ var decided_at_unix: float = 0.0
 #endregion
 
 #region Private Variables
-# True once the player has answered in *this* launch. A stored "granted" from an
-# earlier session must never be enough on its own: the recorder waits for this
-# launch's answer, which is what guarantees nothing is collected before the player
-# has been asked.
+# GATE: per-launch answer; stored "granted" alone never starts collection.
 static var _answered_this_launch: bool = false
 #endregion
 
@@ -118,8 +115,7 @@ func load_from_path(path: String = "") -> void:
 		return
 	var text: String = file.get_as_text()
 	file.close()
-	# JSON.parse (not parse_string) so a corrupt file stays silent instead of
-	# printing an engine error: a bad file simply means "undecided".
+	# SILENT: JSON.parse not parse_string; corrupt file = undecided, no engine error.
 	var json: JSON = JSON.new()
 	if json.parse(text) != OK:
 		return

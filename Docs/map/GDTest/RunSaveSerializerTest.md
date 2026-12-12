@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/RunSaveSerializerTest.gd` — `class_name RunSaveSerializerTest` extends `GdUnitTestSuite`
 
-`557` lines · [back to the map](../../CODEBASE_MAP.md)
+`556` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the run snapshot (Core/Save/RunSaveSerializer.gd) against the property that makes it useful: a run read back from its dictionary *is* the run that was wri…
 
@@ -34,8 +34,8 @@ Public API:
 - L487-495 `test_a_snapshot_with_no_run_block_is_refused() -> void`
 - L498-507 `test_a_snapshot_with_an_empty_board_is_refused() -> void`
 - L510-519 `test_a_snapshot_with_no_cards_is_refused() -> void`
-- L522-540 `test_a_snapshot_whose_only_cards_were_played_is_read() -> void`
-- L543-554 `test_a_snapshot_from_another_balance_patch_is_read_and_flagged() -> void`
+- L522-539 `test_a_snapshot_whose_only_cards_were_played_is_read() -> void`
+- L542-553 `test_a_snapshot_from_another_balance_patch_is_read_and_flagged() -> void`
 
 Private:
 - L28-29 `_db`

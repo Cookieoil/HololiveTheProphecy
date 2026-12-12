@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Stage/CameraChoreography.gd` — `class_name CameraChoreography` extends `RefCounted`
 
-`268` lines · [back to the map](../../../CODEBASE_MAP.md)
+`267` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The camera's script: which move each kind of skill earns, and how many beats that move has. One table here is what keeps every cut in the game deliberate, so no…
 
@@ -26,19 +26,19 @@ Constants:
 
 Public API:
 - L60-61 `static is_known(preset: StringName) -> bool` — Whether `preset` is one of the moves above.
-- L71-83 `static cues(preset: StringName) -> Array[CameraCue]` — The beats of one preset, in play order. The last beat is always the ease home, so a shot never needs a separate release to finish and can never leave the pictur…
-- L92-113 `static resolve_preset(skill: SkillData, is_ultimate: bool, is_merged: bool, rank: int = 0) -> StringName` — Which move a skill earns. An explicit `camera_preset` wins; otherwise the skill's own effects decide its shape and the rank it was played at decides whether it…
+- L71-82 `static cues(preset: StringName) -> Array[CameraCue]` — The beats of one preset, in play order. The last beat is always the ease home, so a shot never needs a separate release to finish and can never leave the pictur…
+- L91-112 `static resolve_preset(skill: SkillData, is_ultimate: bool, is_merged: bool, rank: int = 0) -> StringName` — Which move a skill earns. An explicit `camera_preset` wins; otherwise the skill's own effects decide its shape and the rank it was played at decides whether it…
 
 Private:
-- L117-147 `_follow_beats`
-- L150-180 `_cut_beats`
-- L183-207 `_ult_beats`
-- L210-219 `_beat`
-- L222-223 `_home`
-- L226-230 `_effects`
-- L233-242 `_is_offensive`
-- L245-254 `_is_wide`
-- L257-265 `_reaches_allies`
+- L116-146 `_follow_beats`
+- L149-179 `_cut_beats`
+- L182-206 `_ult_beats`
+- L209-218 `_beat`
+- L221-222 `_home`
+- L225-229 `_effects`
+- L232-241 `_is_offensive`
+- L244-253 `_is_wide`
+- L256-264 `_reaches_allies`
 
 Uses: CameraCue, EffectBlock, SkillData, SkillEffect
 Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/CameraChoreographyTest.gd, GDTest/CinematicChromeTest.gd, Scenes/BattleScene/BattleStage.gd, Scenes/BattleScene/StageBinding.gd, Tools/GameDataValidator.gd

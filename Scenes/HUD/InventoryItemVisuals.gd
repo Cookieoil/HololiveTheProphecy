@@ -150,8 +150,7 @@ static func tag_icon(art: Texture2D, tooltip: String) -> TextureRect:
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.modulate = Color.WHITE
-	# PASS: the overlay resolves a tag's tooltip from whatever the pointer is on, and a control that
-	# ignored the pointer would never be that - but a tag must not swallow a click either.
+	# INPUT: PASS so the overlay resolves a tag tooltip; a tag must not swallow a click.
 	icon.mouse_filter = Control.MOUSE_FILTER_PASS
 	icon.tooltip_text = tooltip
 	return icon

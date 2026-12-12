@@ -66,13 +66,15 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
   `#region` is structure. Banned outright: file-path headers, divider banners, `@author`/`@version`,
   hack rationalisations (`workaround`, `temp fix`, "add this to..."), commented-out code, and `##`
   on a private declaration (the generator drops it). `Tools/line_godot_slop.py` ratchets `#` lines
-  to zero per file (default 12); `--diff` refuses any shape above on a line a change *adds* -
+  to zero per file (default 6); `--diff` refuses any shape above on a line a change *adds* -
   including a trailing comment that restates its own line and a plural step range - and judges
   untracked new files before `git add`. `quick_check.ps1 -Changed`, `repo_verify_edits` and the
   pre-commit hook run it, so the comment dies on the turn it was written.
-- **A `#` block longer than 4 lines and a member `##` doc longer than 8 are refused**
-  (`DEFAULT_MAX_COMMENT_BLOCK_LINES`, `DEFAULT_MAX_SYMBOL_DOC_LINES`): the in-body essay and the
-  step-by-step narration of a body are what rot fastest - trim them, never baseline them.
+- **One `#` line per fact, ≤ 100 chars, tag first** (`DEFAULT_MAX_COMMENT_BLOCK_LINES`,
+  `DEFAULT_MAX_COMMENT_LINE_CHARS`; a member `##` doc stays ≤ 8): write `# TAG: compressed fact`
+  for an AI reader, e.g. `# ORDER: seed before state; a seed assignment resets RNG state.` or
+  `# SYNC: command ids must match GameManager._handle_debug_command().`. No prose paragraph -
+  the agent reads the constraint, not the essay, and the same limit refuses a wrapped one.
   **File-header `##` docs ratchet** (`doc_header`, default 16): the class contract may only shrink.
 - **Scene safety.** Prefer editing `.gd` over hand-editing complex `.tscn`; never invent `uid://`,
   let the editor assign them.

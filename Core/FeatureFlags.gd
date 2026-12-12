@@ -225,10 +225,7 @@ static func _read_canary(flag_name: String, entry: Dictionary, errors: PackedStr
 	return reason
 
 
-# The default is every run: 100 needs no argument, and a share below it is the one number
-# a player cannot see for themselves - a switch on a quarter of the runs is a switch three
-# players in four never find. So a staged share has to be argued for in the entry, and a
-# full share must not keep an argument it no longer needs.
+# RULE: rollout<100 needs canary reason; 100 forbids stale canary.
 static func _check_rollout_reason(
 	flag_name: String,
 	percent: int,

@@ -76,9 +76,7 @@ func _build_theme() -> Theme:
 		return null
 
 	var theme: Theme = Theme.new()
-	# Every text type is overridden by name: the built-in theme gives Label, Button,
-	# RichTextLabel, CheckBox and TabBar their own `font` item, and a measured Label kept
-	# rendering the engine's face with `default_font` set on the project theme.
+	# THEME: override every text type by name; default_font alone missed Label etc.
 	theme.default_font = chain
 	for type_name: StringName in FontFallbackPlan.TEXT_TYPES:
 		theme.set_font(&"font", type_name, chain)

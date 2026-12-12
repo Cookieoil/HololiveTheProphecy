@@ -59,8 +59,7 @@ func _build_ui() -> void:
 	_margin = MarginContainer.new()
 	_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_margin)
-	# Anchored rather than full-rect: `show_callout` states the callout's own size, which a
-	# full-rect child would have overridden on the next resize (the engine warns about it).
+	# GODOT: top-left preset; full-rect would override show_callout size on resize.
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	var content_w: float = _apply_side_margins()
 

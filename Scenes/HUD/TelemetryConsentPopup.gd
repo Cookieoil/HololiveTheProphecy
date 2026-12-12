@@ -78,9 +78,7 @@ var buttons_row: HBoxContainer
 #endregion
 
 #region Private Variables
-# True once this launch has asked. Static on purpose: "Play Again" reloads the
-# battle scene in the same process and must not ask a second time, while a fresh
-# process still gets the prompt.
+# GATE: static asked-this-launch; Play Again must not re-ask, a new process must.
 static var _asked_this_launch: bool = false
 var _header_slot: MarginContainer
 var _header_row: CenterContainer
@@ -136,9 +134,7 @@ func decide(agreed: bool) -> void:
 #endregion
 
 #region Private Methods
-# Keeps the modal exactly the size of the screen, centred in it. Anchors are left
-# at the top-left corner on purpose: with anchors Godot would re-derive the size
-# from the (zero) CanvasLayer parent rect and collapse the window again.
+# GODOT: top-left anchors; CanvasLayer parent rect is 0 and would collapse size.
 func _sync_to_viewport() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	var screen: Vector2 = get_viewport_rect().size

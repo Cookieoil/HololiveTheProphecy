@@ -31,8 +31,7 @@ enum CardTier { BASE, MERGED, DOUBLE_MERGED }
 #endregion
 
 #region Constants
-# Command ids. GameManager._handle_debug_command() is the matching half of this
-# contract; the two lists have to stay in sync.
+# SYNC: command ids must match GameManager._handle_debug_command().
 const CMD_SPAWN_RANDOM: String = "spawn_random"           # { count: int }
 const CMD_SPAWN_CUSTOM: String = "spawn_custom"           # { value: int, tier: int }
 const CMD_DRAW: String = "draw"                           # { count: int }
@@ -153,8 +152,7 @@ func _init() -> void:
 	name = "DebugMenuPopup"
 	visible = false
 	custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
-	# Opaque to clicks: the menu background must never let a click through to the
-	# hand cards behind it.
+	# CLICK: opaque; menu blocks the hand cards behind it.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_seat_above_bottom_left()
 	_build_layout()
@@ -768,8 +766,7 @@ func _snap_vec(snapshot: Dictionary, key: String) -> Vector2i:
 
 
 #region Signal Handlers
-# Header drag. Godot keeps routing motion to the control that was pressed while a
-# button is held, so the drag keeps working even when the cursor leaves the panel.
+# GODOT: motion routes to the pressed control; drag works outside the panel.
 func _on_header_gui_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT:

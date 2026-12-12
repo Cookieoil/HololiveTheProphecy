@@ -236,8 +236,7 @@ func _apply_variant(variant: String) -> void:
 			_theme.default_font = _msdf_font()
 
 
-# The oversampling a variant asks for, given the scale the canvas is really drawn at. Zero
-# hands the choice back to the engine, which is the `auto` baseline.
+# SCALE: 0 hands oversampling to the engine (auto); else derived from canvas scale.
 func _override_for(variant: String, scale: float) -> float:
 	match variant:
 		"policy":

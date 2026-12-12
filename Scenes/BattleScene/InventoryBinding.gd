@@ -176,8 +176,7 @@ func _active(state: GameState) -> bool:
 	return FeatureFlags.is_active(state.flags, FLAG_NAME)
 
 
-# Turning the flag off takes the button away with it: a run whose inventory is not active must not
-# keep a control from the run before it, and a window left open has to close.
+# INV: flag off -> button removed + window closed; no control survives a run.
 func _apply_interaction(active: bool) -> void:
 	if button == null or not is_instance_valid(button):
 		return

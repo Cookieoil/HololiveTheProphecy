@@ -424,9 +424,7 @@ func _open(speed_on: bool = true) -> BattleScene:
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
 	scene.language_settings_path_override = LANGUAGE_PATH
-	# The two groups are canaried, so a test that needs them says so instead of depending on
-	# the seed. `speed_on` turns the pacing experiment off for the run that checks the kill
-	# switch really stops it applying.
+	# FIXTURE: flags canaried; speed_on disables pacing to prove the kill switch.
 	scene.flag_overrides = {
 		GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: speed_on
 	}

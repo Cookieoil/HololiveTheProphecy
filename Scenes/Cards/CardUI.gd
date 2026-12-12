@@ -485,8 +485,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 
 
 func _make_drag_preview() -> Control:
-	# Godot controls the root preview's position. Therefore, the centered
-	# visual must be a child with a negative half-size offset.
+	# GODOT: root preview owns position; centred visual = child with -half-size offset.
 	var preview_root := Control.new()
 	preview_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 

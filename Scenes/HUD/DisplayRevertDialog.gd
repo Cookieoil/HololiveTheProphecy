@@ -82,8 +82,7 @@ func _init() -> void:
 	name = "DisplayRevertDialog"
 	visible = false
 	set_process(false)
-	# Opaque to clicks: while a display change waits for an answer, the window behind this
-	# one must not take an edit the answer is about to undo.
+	# CLICK: opaque; the window behind cannot take an edit the answer will undo.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
 

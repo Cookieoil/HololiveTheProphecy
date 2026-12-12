@@ -210,8 +210,7 @@ func test_a_cue_draws_its_variation_from_the_generator_it_is_given() -> void:
 	cue.pitch_min = 0.9
 	cue.pitch_max = 1.1
 
-	# Two generators on the same seed pick the same variant and the same pitch, which
-	# is what keeps audio variety off the global RNG the replay audit bans.
+	# DET: same seed -> same variant and pitch; keeps audio off the global RNG.
 	var first := RandomNumberGenerator.new()
 	first.seed = 7
 	var second := RandomNumberGenerator.new()

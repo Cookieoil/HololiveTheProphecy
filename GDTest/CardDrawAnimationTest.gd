@@ -155,9 +155,7 @@ func test_set_hand_reuses_the_cards_already_in_the_row() -> void:
 	var first_row: Array[CardUI] = _row(bar)
 	assert_int(first_row.size()).is_equal(3)
 
-	# This refresh runs twice per turn (show_game_state, then
-	# show_hand_and_resources) and after every action: it must never tear the row
-	# down, or a deal in flight and a hover would both be lost.
+	# INV: refresh twice per turn + after actions; never tear the row (deal/hover).
 	bar.set_hand(hand)
 
 	var second_row: Array[CardUI] = _row(bar)
@@ -288,8 +286,7 @@ func test_merged_card_is_placed_at_its_model_slot() -> void:
 
 
 func test_survivors_glide_instead_of_snapping_into_place() -> void:
-	# A card leaving must not teleport the others: they have to travel to their
-	# new slot over SLIDE_TIME.
+	# INV: a leaving card slides the others over SLIDE_TIME; no teleport.
 	var bar: HandBar = _make_hand_bar()
 	var first: Card = Card.new(2)
 	var second: Card = Card.new(3)
@@ -311,9 +308,7 @@ func test_survivors_glide_instead_of_snapping_into_place() -> void:
 
 
 func test_the_card_footprint_matches_its_layout_slot() -> void:
-	# The fake-3D rig must not change how big a card is, or the hand spacing
-	# would drift. The padded quad has to be exactly the card plus its padding,
-	# so the visible card body lines up with the 100x145 layout slot.
+	# INV: quad = card + padding exactly; rig never changes size (100x145 slot).
 	var ui: CardUI = _make_card_ui(Card.new(3))
 	assert_vector(ui._rig.quad.size).is_equal(CardUI.QUAD_SIZE)
 	assert_vector(ui._rig.quad.position).is_equal(-CardUI.CARD_PADDING)

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/UiFontCoverageTest.gd` — `class_name UiFontCoverageTest` extends `GdUnitTestSuite`
 
-`284` lines · [back to the map](../../CODEBASE_MAP.md)
+`283` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the interface's font chain: the project theme must draw every script the translations will bring, and the saved theme must still be the one `Core/Localiza…
 
@@ -29,7 +29,7 @@ Private:
 - L254-260 `_chain_order`
 - L263-267 `_planned_order`
 - L270-274 `_layer_for`
-- L279-283 `_drawer_of`
+- L278-282 `_drawer_of`
 
 Uses: FontFallbackPlan
 Used by: —

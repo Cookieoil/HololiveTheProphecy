@@ -31,9 +31,7 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	size = CARD_SIZE
 	custom_minimum_size = CARD_SIZE
-	# No pivot. The card is scaled about the corner it is drawn from, so
-	# `position` is always that corner and the centre maths below never has to
-	# guess how the engine folds a pivot into `global_position`.
+	# GODOT: no pivot; card scales about its drawn corner, centre maths needs no pivot.
 	pivot_offset = Vector2.ZERO
 
 

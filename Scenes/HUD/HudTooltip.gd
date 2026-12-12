@@ -37,8 +37,7 @@ const BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
 
 
 #region Lifecycle Methods
-# An empty answer is the second lock on the engine's tooltip popup, after the parked delay in
-# project.godot: if that delay is ever shortened, this widget still never builds one.
+# LOCK: empty answer; second lock after the engine delay in project.godot.
 func _get_tooltip(_at_position: Vector2) -> String:
 	return ""
 #endregion

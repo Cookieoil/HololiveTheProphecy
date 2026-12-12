@@ -60,9 +60,7 @@ var _errors: PackedStringArray = PackedStringArray()
 var _warnings: PackedStringArray = PackedStringArray()
 var _skip_workbook: bool = false
 var _strict: bool = false
-# The rule engine (Tools/GameDataValidator.gd). It owns the rule diagnostics; this Node
-# owns the file reads, the workbook smoke test, the DataLoader integration check, the
-# CLI and the reporting, and records its own failures into the same run.
+# SPLIT: rule engine owns diagnostics; this node owns reads/CLI/reporting.
 var _rules: GameDataValidator = GameDataValidator.new()
 
 var _raw_text: Dictionary = {}
@@ -110,8 +108,6 @@ func _parse_arguments() -> void:
 #region Private Methods
 func _report() -> void:
 	print("")
-	# The rule engine keeps its own diagnostics, so the two lists are merged here: this
-	# node's own failures (a missing file, the workbook, the loader) first, then the rules'.
 	var errors: PackedStringArray = _all_errors()
 	var warnings: PackedStringArray = _all_warnings()
 	var exit_code: int = 0
@@ -144,8 +140,7 @@ func _warn(message: String) -> void:
 	if not _warnings.has(message):
 		_warnings.append(message)
 
-# Every problem found: this node's own first (a missing file, the workbook, the loader),
-# then the rule engine's, which is the order the run happened in.
+# ORDER: this node errors first, then the rule engine errors.
 func _all_errors() -> PackedStringArray:
 	var merged: PackedStringArray = _errors.duplicate()
 	merged.append_array(_rules.errors)
@@ -205,9 +200,7 @@ func _validate_runtime_json() -> void:
 	}
 	_validate_bundle(bundle)
 
-# Hands an already-parsed bundle to the rule engine. The engine starts from a clean slate
-# of its own, so the workbook failures recorded above survive in this node's list and are
-# merged back in by `_all_errors()`.
+# INV: rule engine starts clean; node errors survive and merge in _all_errors().
 func _validate_bundle(bundle: Dictionary) -> void:
 	_rules.validate(bundle)
 
@@ -288,8 +281,7 @@ func _write_step_summary(exit_code: int) -> void:
 	file.store_string(ValidationReporter.step_summary(exit_code, _all_errors(), _all_warnings(), counts))
 	file.close()
 
-# Proves the loaded database matches the raw JSON one-to-one (nothing was
-# silently dropped) and that loading is deterministic across reloads.
+# INV: loaded DB matches raw JSON 1:1; reload is deterministic.
 func _validate_loader_consistency(database: GameDatabase) -> void:
 	if database == null:
 		return

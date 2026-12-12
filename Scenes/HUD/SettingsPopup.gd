@@ -145,8 +145,7 @@ func _init() -> void:
 	name = "SettingsPopup"
 	visible = false
 	custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
-	# Opaque to clicks: the window must never let a click through to the hand
-	# cards behind it.
+	# CLICK: opaque; window blocks the hand cards behind it.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_seat_centered()
 	_build_layout()
@@ -532,8 +531,7 @@ func _build_layout() -> void:
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_column.add_child(_tabs)
 	HudOptionsChrome.style_tabs(_tabs)
-	# Never the engine's own focus box: it boxes the tab the window opens on, before the
-	# player has chosen anything.
+	# FOCUS: engine focus box suppressed; it boxes the tab the window opens on.
 	_tabs.add_theme_stylebox_override("tab_focus", StyleBoxEmpty.new())
 	var strip: TabBar = _tab_strip()
 	if strip != null:
@@ -807,8 +805,7 @@ func _on_battle_speed_changed(speed: float) -> void:
 	battle_speed_changed.emit(speed)
 
 
-# Header drag. Godot keeps routing motion to the control that was pressed while a
-# button is held, so the drag keeps working even when the cursor leaves the panel.
+# GODOT: motion routes to the pressed control; drag works outside the panel.
 func _on_header_gui_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT:

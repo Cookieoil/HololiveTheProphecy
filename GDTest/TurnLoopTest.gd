@@ -161,8 +161,7 @@ func _ally_data(hp: int, odd_card_skill: SkillData, even_card_skill: SkillData) 
 	return data
 
 
-# An enemy whose two skills are identical, so its dice roll never changes what it
-# does. No Ultimate: a full gauge must not add an unpredicted second action.
+# FIXTURE: identical skills so the die never changes behavior; no Ultimate.
 func _enemy_data(display_name: String, hp: int, attack: int, skill: SkillData = null) -> UnitData:
 	var data: UnitData = UnitData.new()
 	data.display_name = display_name

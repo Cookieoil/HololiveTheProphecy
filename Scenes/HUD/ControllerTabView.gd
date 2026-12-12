@@ -79,8 +79,7 @@ var _source: ControllerSettings
 var _steam: Dictionary = {}
 var _capturing_action: String = ""
 var _hint_override: String = ""
-# True while `refresh()` is writing into the widgets: a programmatic toggle move
-# must not echo back out as a player edit.
+# SYNC: refresh() writes widgets; a programmatic toggle must not echo as a player edit.
 var _syncing: bool = false
 #endregion
 
@@ -102,8 +101,7 @@ func _notification(what: int) -> void:
 func refresh(settings: ControllerSettings, steam_status: Dictionary) -> void:
 	_source = settings
 	_steam = steam_status
-	# A page that has just become read-only must not keep silently waiting for a
-	# press the player can no longer apply.
+	# INV: a read-only page stops waiting for a press the player cannot apply.
 	if _locked():
 		_capturing_action = ""
 		_hint_override = ""
@@ -409,8 +407,7 @@ func _handle_capture_key(event: InputEventKey) -> void:
 
 
 func _handle_capture_button(event: InputEventJoypadButton) -> void:
-	# The capture owns the very next pad press: it must not also reach the battle's
-	# own controller handling, or rebinding Confirm onto B would confirm and cancel.
+	# INPUT: capture consumes the next pad press; Confirm->B must not also cancel.
 	get_viewport().set_input_as_handled()
 	var button: JoyButton = event.button_index
 	if not ControllerSettings.is_bindable(button):

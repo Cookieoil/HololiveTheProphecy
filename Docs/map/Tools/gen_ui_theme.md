@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/gen_ui_theme.gd` extends `SceneTree`
 
-`142` lines · [back to the map](../../CODEBASE_MAP.md)
+`140` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Writes `res://Scenes/HUD/UiTheme.tres`: the project theme, which is the interface's font chain plus the tooltip slab chrome. Usage: godot --headless --path . --…
 
@@ -20,12 +20,12 @@ Constants:
 Private:
 - L41-53 `_initialize`
 - L57-67 `_write_header`
-- L69-91 `_build_theme`
-- L94-102 `_chain_for`
-- L105-108 `_system_weight`
-- L111-120 `_fallbacks`
-- L123-127 `_load_face`
-- L130-140 `_tooltip_panel`
+- L69-89 `_build_theme`
+- L92-100 `_chain_for`
+- L103-106 `_system_weight`
+- L109-118 `_fallbacks`
+- L121-125 `_load_face`
+- L128-138 `_tooltip_panel`
 
 Uses: FontFallbackPlan
 Used by: —

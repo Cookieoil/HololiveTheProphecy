@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/KeywordTooltipStack.gd` — `class_name KeywordTooltipStack` extends `Control`
 
-`360` lines · [back to the map](../../../CODEBASE_MAP.md)
+`359` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The glossary cards chained beside an open skill callout. One card per inspected term, stacked in reading order: the term the pointer is on first, then the term…
 
@@ -62,13 +62,13 @@ Private:
 - L266-274 `_int_of`
 - L277-280 `_body_of`
 - L283-287 `_icon_texture`
-- L292-308 `_place`
-- L311-321 `_open`
-- L324-331 `_clear_cards`
-- L334-337 `_kill_tween`
-- L340-344 `_on_meta_hover_started`
-- L347-351 `_on_meta_hover_ended`
-- L354-358 `_on_meta_clicked`
+- L291-307 `_place`
+- L310-320 `_open`
+- L323-330 `_clear_cards`
+- L333-336 `_kill_tween`
+- L339-343 `_on_meta_hover_started`
+- L346-350 `_on_meta_hover_ended`
+- L353-357 `_on_meta_clicked`
 
 Uses: AccessibilityProfile, KeywordGlossary, TooltipIconCatalog, TooltipIconEntry
 Used by: GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd

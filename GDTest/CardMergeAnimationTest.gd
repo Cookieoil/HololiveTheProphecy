@@ -345,8 +345,7 @@ func test_the_hand_refresh_reuses_the_merging_card() -> void:
 	var merged: Card = _merge_on_state(bar, state, 1, 2)
 	var merged_ui: CardUI = _card_ui(bar, merged)
 
-	# BattleScene refreshes the hand after every action, right after the merge
-	# (show_hand_and_resources). That refresh must not tear the merge down.
+	# INV: post-action hand refresh must not tear the merge down.
 	bar.set_hand(state.hand)
 
 	assert_object(_card_ui(bar, merged)).is_same(merged_ui)

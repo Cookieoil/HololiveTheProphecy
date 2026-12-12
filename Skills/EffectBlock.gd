@@ -112,10 +112,7 @@ func _color_unit(unit: Unit) -> String:
 func _resolve_targets(ctx: SkillContext) -> Array[Unit]:
 	match target_mode:
 		TargetMode.NONE:
-			# A block that needs no unit targets must NOT erase targets cached by an earlier block in
-			# the same skill: a merged skill picks an enemy, runs a utility block (add_bonus, target_mode
-			# none), then deals cached damage, and clearing ctx.targets here would force a second target
-			# prompt. Leave the cache untouched.
+			# INV: target_mode=none keeps ctx.targets; merged utility block precedes cached damage.
 			return []
 			
 		TargetMode.CASTER:
@@ -207,9 +204,7 @@ func compute_value_from_inputs(
 		ValueSource.CARD_VALUE:
 			base = card_val
 		ValueSource.CARD_VALUE_HALF:
-			# Halved the long way round: dividing two ints would raise the
-			# `integer_division` warning, and this repo fixes warnings instead of
-			# suppressing them.
+			# WARN: float() avoids integer_division error (warnings are errors).
 			base = maxi(1, int(float(card_val) / 2.0)) if card_val > 0 else 0
 		ValueSource.CARD_VALUE_DOUBLE:
 			base = card_val * 2

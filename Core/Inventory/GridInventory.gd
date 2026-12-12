@@ -31,9 +31,7 @@ var stash: Array[PlacedItem] = []
 
 #region Private Variables
 var _next_instance_id: int = 1
-# The stone instances that live in a host's socket, keyed by instance id. They are kept apart from
-# `placed` and `stash` on purpose: a socketed stone takes no cell and is not a free component, so
-# the grid's ownership questions must not count it twice.
+# INV: socketed stones keyed by instance id; no cell, not free, excluded from placed/stash.
 var _socketed: Dictionary = {}
 #endregion
 

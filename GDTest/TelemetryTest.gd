@@ -241,8 +241,7 @@ func _config() -> Dictionary:
 		"decklist": [[3, 8], [5, 7]],
 		"dice_progression": [6, 8, 10, 12],
 		"wave_transition_mode": "full_turn",
-		# A fixed seed keeps every telemetry assertion reproducible, and doubles as
-		# the seed-replay check (the seed is recorded and can be re-loaded).
+		# DET: fixed seed -> reproducible assertions + seed-replay check.
 		"seed": SEED,
 	}
 #endregion

@@ -596,8 +596,7 @@ func _kick_line(direction: Vector2) -> Vector2:
 	return Vector2(1.0 if fposmod(_hit_seed, 2.0) < 1.0 else -1.0, 0.0)
 
 
-# Value noise in [-1, 1]: a hash at each whole step, smoothed into a curve. Deterministic
-# from the clock and the hit count, so two hits never jitter the same way.
+# DET: value noise [-1,1] from clock+hit count; two hits never jitter alike.
 func _noise_signed(x: float) -> float:
 	var cell: float = floorf(x)
 	var blend: float = x - cell

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GeneralTabPlaytestTest.gd` — `class_name GeneralTabPlaytestTest` extends `GdUnitTestSuite`
 
-`482` lines · [back to the map](../../CODEBASE_MAP.md)
+`480` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the General page the way a player reaches it: the window opens on it, the language list is opened with a real click, an entry is taken from the list the d…
 
@@ -42,12 +42,12 @@ Private:
 - L331-341 `_lit_stop`
 - L380-389 `_face_order`
 - L392-414 `_pick`
-- L417-440 `_open`
-- L443-447 `_dismiss_consent`
-- L450-455 `_wait_for_player_action`
-- L458-464 `_open_options`
-- L467-469 `_frames`
-- L472-480 `_remove_tree`
+- L417-438 `_open`
+- L441-445 `_dismiss_consent`
+- L448-453 `_wait_for_player_action`
+- L456-462 `_open_options`
+- L465-467 `_frames`
+- L470-478 `_remove_tree`
 
 Uses: BattleScene, BattleSpeedProfile, FontFallbackPlan, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, LanguageSettings, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —

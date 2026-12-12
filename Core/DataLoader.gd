@@ -170,9 +170,7 @@ static func _read_json_object(path: String) -> Dictionary:
 	return data
 
 
-# Deterministic SHA-256 over the six JSON data files, in a fixed order, so the
-# same balance numbers always produce the same hash on every machine. The raw
-# file text is hashed: any edit to a number, key or order changes the hash.
+# HASH: SHA-256 over raw JSON text, fixed file order; any number/key/order edit changes it.
 static func _compute_balance_hash() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for path: String in [SKILLS_PATH, ALLIES_PATH, ENEMIES_PATH, WAVES_PATH, CONFIG_PATH, ITEMS_PATH]:

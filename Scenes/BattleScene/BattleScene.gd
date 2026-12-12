@@ -175,8 +175,7 @@ func _ready() -> void:
 	# Replay tooling can pin the deal and the rolls; 0 keeps the random seed.
 	if fixed_seed_override != 0:
 		config["seed"] = fixed_seed_override
-	# The state resolves its own flags from the registry plus any override, bucketed
-	# on the run seed, so a staged experiment is reproducible run to run.
+	# DET: flags from registry+override, bucketed on run seed; reproducible.
 	config["flag_definitions"] = db.flags
 	config["flag_overrides"] = flag_overrides
 
@@ -726,8 +725,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-# Builds the tester overlay. The panel is created in code, so the battle scene has
-# no extra nodes to keep in sync and the .tscn only carries the toggle button.
+# CODE: tester panel built in code; .tscn keeps only the toggle button.
 func _setup_debug_menu() -> void:
 	if not _debug_tools_allowed():
 		debug_layer.visible = false
@@ -821,9 +819,7 @@ func _debug_target_entry(code: String, unit: Unit, slot: int, is_ally: bool) -> 
 
 
 #region Battle Result
-# Builds the end-of-battle cutscene in code on its own CanvasLayer. Layer 30 sits above the
-# HUD, the Moxie rails, the tooltip layer and the debug palette, so the result owns the screen;
-# built in code for the same reason as the debug menu - the .tscn keeps no extra nodes in sync.
+# LAYER: result cutscene CanvasLayer 30 above HUD/rails/tooltip/debug; built in code.
 func _setup_result_overlay() -> void:
 	result_layer = CanvasLayer.new()
 	result_layer.name = "ResultLayer"

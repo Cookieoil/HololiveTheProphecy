@@ -119,8 +119,7 @@ func _ready() -> void:
 	resized.connect(_fit_sprite)
 
 func _process(delta: float) -> void:
-	# Delayed cues and the overlap beat are plain countdowns, not timers: they follow
-	# Engine.time_scale and Battle Speed's own scale, so a sped-up action and its wait agree.
+	# TIME: countdowns follow Engine.time_scale + Battle Speed; action and wait agree.
 	var scaled_delta: float = delta * BattleSpeedProfile.speed_scale()
 	_tick_pending_delays(scaled_delta)
 	_sync_animation_speed()
@@ -129,10 +128,7 @@ func _process(delta: float) -> void:
 	if not _action_running:
 		return
 
-	# Deterministic delta counter instead of a timer: the overlap beat is a
-	# slice of the animation itself, so it follows Engine.time_scale for free.
-	# It keeps counting while dying, so a chained caller is released instead of
-	# waiting for the death delay to clear the queue.
+	# TIME: delta counter not timer; keeps counting while dying so the chain releases.
 	if _action_lead_armed:
 		_action_lead -= scaled_delta
 		if _action_lead <= 0.0:

@@ -156,8 +156,7 @@ func _ready() -> void:
 	_fit_to_viewport()
 
 
-# Escape closes the window and R turns the item in hand, both before the board sees them - the
-# window is modal, so a press it spends must not also reach a drag or a hotkey behind it.
+# MODAL: Escape closes, R turns the item; a press must not reach the board.
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/TelemetryConsentPopup.gd` — `class_name TelemetryConsentPopup` extends `Control`
 
-`322` lines · [back to the map](../../../CODEBASE_MAP.md)
+`318` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > First-launch disclosure for gameplay telemetry: a full-screen modal that asks the player whether their decisions may be collected to improve game design. Built…
 
@@ -50,32 +50,32 @@ State:
 - L75 `main_label: Label`
 - L76 `sub_label: Label`
 - L77 `buttons_row: HBoxContainer`
-- L84 `_asked_this_launch: bool = false`
-- L85 `_header_slot: MarginContainer`
-- L86 `_header_row: CenterContainer`
+- L82 `_asked_this_launch: bool = false`
+- L83 `_header_slot: MarginContainer`
+- L84 `_header_row: CenterContainer`
 
 Public API:
-- L95-96 `static should_prompt_this_launch() -> bool` — True while this launch has not asked yet. Deliberately ignores the stored answer: the disclosure is shown once per launch so a returning player still sees what…
-- L100-101 `static reset_launch_flag() -> void` — Test seam: forgets the launch flag so the once-per-launch rule can be checked.
-- L117-122 `open() -> void` — Shows the panel. Callers `await decided` to hold the game until answered.
-- L125-126 `is_open() -> bool`
-- L130-135 `decide(agreed: bool) -> void` — Records the answer and closes. Exposed so a test can decide without a click.
+- L93-94 `static should_prompt_this_launch() -> bool` — True while this launch has not asked yet. Deliberately ignores the stored answer: the disclosure is shown once per launch so a returning player still sees what…
+- L98-99 `static reset_launch_flag() -> void` — Test seam: forgets the launch flag so the once-per-launch rule can be checked.
+- L115-120 `open() -> void` — Shows the panel. Callers `await decided` to hold the game until answered.
+- L123-124 `is_open() -> bool`
+- L128-133 `decide(agreed: bool) -> void` — Records the answer and closes. Exposed so a test can decide without a click.
 
 Private:
-- L105-112 `_ready`
-- L142-146 `_sync_to_viewport`
-- L149-175 `_build_ui`
-- L178-203 `_build_header`
-- L206-214 `_sync_header_lift`
-- L217-235 `_build_body`
-- L238-253 `_build_buttons`
-- L256-264 `_make_wrapped_label`
-- L267-280 `_make_button`
-- L283-289 `_make_button_style`
-- L292-298 `_make_frame_style`
-- L301-311 `_make_header_style`
-- L315-316 `_on_agree_pressed`
-- L319-320 `_on_decline_pressed`
+- L103-110 `_ready`
+- L138-142 `_sync_to_viewport`
+- L145-171 `_build_ui`
+- L174-199 `_build_header`
+- L202-210 `_sync_header_lift`
+- L213-231 `_build_body`
+- L234-249 `_build_buttons`
+- L252-260 `_make_wrapped_label`
+- L263-276 `_make_button`
+- L279-285 `_make_button_style`
+- L288-294 `_make_frame_style`
+- L297-307 `_make_header_style`
+- L311-312 `_on_agree_pressed`
+- L315-316 `_on_decline_pressed`
 
 Uses: TelemetryConsent
 Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ConsentGateBinding.gd

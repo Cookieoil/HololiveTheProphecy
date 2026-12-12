@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/DisplayScaleKeeper.gd` — `class_name DisplayScaleKeeper` extends `Node`
 
-`93` lines · [back to the map](../../../CODEBASE_MAP.md)
+`92` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Notices the player moving the game window to another monitor and asks for the display record to be re-applied. A display change made in the options window is on…
 
@@ -23,8 +23,8 @@ Private:
 - L39-40 `_ready`
 - L63-68 `_notification`
 - L71-76 `_queue_on_monitor_change`
-- L81-86 `_queue`
-- L89-91 `_resync`
+- L80-85 `_queue`
+- L88-90 `_resync`
 
 Uses: —
 Used by: GDTest/DisplayScaleKeeperTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd

@@ -274,8 +274,7 @@ func _layer_for(chain: FontVariation, script_id: String) -> Font:
 	return null
 
 
-# The script whose face would draw `code` first, which is the order the engine consults the
-# chain in.
+# ORDER: first face in the chain that draws the code; engine consult order.
 func _drawer_of(chain: FontVariation, code: int) -> StringName:
 	for layer: Font in chain.fallbacks:
 		if layer.has_char(code):

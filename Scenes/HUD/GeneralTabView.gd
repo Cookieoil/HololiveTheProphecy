@@ -61,14 +61,10 @@ var speed_buttons: Array[Button] = []
 #endregion
 
 #region Private Variables
-# True while `refresh()` is writing into the widgets: a programmatic selection must not
-# echo back out as a player edit.
+# SYNC: refresh() writes widgets; a programmatic selection must not echo as an edit.
 var _syncing: bool = false
 var _selected_speed_index: int = -1
-# The two groups of rows, each in its own container so a staged flag can take one out
-# without leaving its heading band behind. The gap that separates them lives on the page
-# rather than inside the group, because a group that is hidden must not open the page on
-# the space it used to keep.
+# LAYOUT: two groups, own containers so a staged flag hides its heading; gap on page.
 var _language_group: VBoxContainer
 var _gameplay_group: VBoxContainer
 var _gameplay_gap: Control
@@ -217,10 +213,7 @@ func _apply_preview(locale: String) -> void:
 	_apply_face(locale)
 
 
-# The three preview controls copy the theme's chain with this script's face first: `体`, `言`
-# and `直` are one codepoint each whose glyph differs per CJK script, so the shared chain
-# mixes Japanese and Chinese faces inside one sentence (and muddles their weights on Windows).
-# The copy is local on purpose - reassigning the shared chain's fallbacks stalls the engine.
+# FONT: local chain copy per script (CJK mixing; shared-chain reassign stalls engine).
 func _apply_face(locale: String) -> void:
 	var project_theme: Theme = ThemeDB.get_project_theme()
 	if project_theme == null:

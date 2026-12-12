@@ -30,8 +30,7 @@ func after_test() -> void:
 	AccessibilityProfile.reset()
 
 
-# A portrait in the tree, so a beat counts down on the engine's own clock. Its skeleton is
-# never assigned: a unit without a rig yet is the supported placeholder path, not an error.
+# FIXTURE: mounted portrait, no skeleton = supported placeholder path.
 func _mounted_portrait() -> SpinePortrait:
 	var portrait: SpinePortrait = SpinePortrait.new()
 	portrait.custom_minimum_size = Vector2(110.0, 135.0)

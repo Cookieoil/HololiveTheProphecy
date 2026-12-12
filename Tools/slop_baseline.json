@@ -4,19 +4,25 @@
     "max_file_lines": 900,
     "max_function_lines": 80,
     "max_complexity": 12,
-    "max_comments": 12,
+    "max_comments": 6,
     "max_junk_comments": 0,
-    "max_comment_block_lines": 4
+    "max_comment_block_lines": 1
   },
   "files": {},
   "functions": {},
   "complexity": {},
   "get_parent": {},
   "comments": {
-    "Managers/GameManager.gd": 17,
-    "Scenes/BattleScene/BattleScene.gd": 13,
-    "Scenes/HUD/DebugMenuPopup.gd": 36,
-    "Skills/EffectBlock.gd": 46
+    "Core/Stage/CameraCue.gd": 7,
+    "GDTest/AllyKitTest.gd": 11,
+    "GDTest/BattleEndTest.gd": 8,
+    "GDTest/EnemySkillBalanceTest.gd": 8,
+    "GDTest/EnemyTurnOverlapTest.gd": 7,
+    "GDTest/EnemyUltAuraTest.gd": 11,
+    "Managers/GameManager.gd": 12,
+    "Scenes/BattleScene/BattleScene.gd": 9,
+    "Scenes/HUD/DebugMenuPopup.gd": 33,
+    "Skills/EffectBlock.gd": 41
   },
   "doc_header": {
     "Core/Accessibility/AccessibilityProfile.gd": 18,

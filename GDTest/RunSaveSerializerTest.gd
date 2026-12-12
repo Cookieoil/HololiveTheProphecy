@@ -524,8 +524,7 @@ func test_a_snapshot_whose_only_cards_were_played_is_read() -> void:
 	assert_bool(state.play_card_on_ally(state.hand[0], state.allies[0])).is_true()
 	var snapshot: Dictionary = RunSaveSerializer.serialize(state, _intents_for(state), _db().balance_hash)
 	var sets: Dictionary = snapshot[RunSaveSerializer.KEY_CARD_SETS]
-	# Every pile the turn cleanup has not reached yet is empty, so the played table holds the only
-	# cards this run has left. That is a legitimate save, and the guard must not refuse it.
+	# INV: empty piles + cards in played table is a valid save; guard allows it.
 	snapshot[RunSaveSerializer.KEY_CARD_SETS] = {
 		"deck": [], "hand": [], "discard": [],
 		"played": sets.get("played", []),

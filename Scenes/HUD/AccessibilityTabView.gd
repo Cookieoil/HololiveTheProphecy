@@ -47,8 +47,7 @@ var high_contrast_check: CheckBox
 
 #region Private Variables
 var _source: AccessibilitySettings
-# True while `refresh()` is writing into the widgets: a programmatic move must not
-# echo back out as a player edit.
+# SYNC: refresh() writes widgets; a programmatic move must not echo as a player edit.
 var _syncing: bool = false
 #endregion
 

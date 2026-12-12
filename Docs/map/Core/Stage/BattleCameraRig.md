@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Stage/BattleCameraRig.gd` — `class_name BattleCameraRig` extends `RefCounted`
 
-`613` lines · [back to the map](../../../CODEBASE_MAP.md)
+`612` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The camera behind the multi-plane battle stage: one resting pose, a short list of poses a shot travels through, and the per-depth transform each plane asks for.…
 
@@ -123,8 +123,8 @@ Private:
 - L581-582 `_shake_phase`
 - L585-590 `_bleed_kick`
 - L593-596 `_kick_line`
-- L601-605 `_noise_signed`
-- L608-609 `_hash_signed`
+- L600-604 `_noise_signed`
+- L607-608 `_hash_signed`
 
 Uses: CameraCue, CameraKeyframe, StageLayerDef
 Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/CameraChoreographyTest.gd, GDTest/StageCameraRigTest.gd, Scenes/BattleScene/BattleStage.gd

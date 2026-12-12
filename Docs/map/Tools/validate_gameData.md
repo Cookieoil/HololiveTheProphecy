@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/validate_gameData.gd` — `class_name GameDataValidatorRunner` extends `Node`
 
-`371` lines · [back to the map](../../CODEBASE_MAP.md)
+`363` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Headless, offline validator for the whole game-data pipeline. res://Data/json/ is the single source of truth the game reads at runtime, while res://Data/xlsx/ga…
 
@@ -30,30 +30,30 @@ State:
 - L60 `_warnings: PackedStringArray = PackedStringArray()`
 - L61 `_skip_workbook: bool = false`
 - L62 `_strict: bool = false`
-- L66 `_rules: GameDataValidator = GameDataValidator.new()`
-- L68 `_raw_text: Dictionary = {}`
-- L70 `_summary_path: String = ""`
-- L71 `_help_requested: bool = false`
+- L64 `_rules: GameDataValidator = GameDataValidator.new()`
+- L66 `_raw_text: Dictionary = {}`
+- L68 `_summary_path: String = ""`
+- L69 `_help_requested: bool = false`
 
 Private:
-- L75-89 `_ready`
-- L91-107 `_parse_arguments`
-- L111-138 `_report`
-- L140-141 `_fail`
-- L143-145 `_warn`
-- L149-152 `_all_errors`
-- L154-157 `_all_warnings`
-- L159-190 `_validate_workbook`
-- L192-194 `_bundle_count`
-- L196-206 `_validate_runtime_json`
-- L211-212 `_validate_bundle`
-- L214-235 `_read_json_object`
-- L237-260 `_check_loader_integration`
-- L262-274 `_print_usage`
-- L276-289 `_write_step_summary`
-- L293-321 `_validate_loader_consistency`
-- L323-350 `_validate_loaded_units`
-- L352-369 `_database_fingerprint`
+- L73-87 `_ready`
+- L89-105 `_parse_arguments`
+- L109-134 `_report`
+- L136-137 `_fail`
+- L139-141 `_warn`
+- L144-147 `_all_errors`
+- L149-152 `_all_warnings`
+- L154-185 `_validate_workbook`
+- L187-189 `_bundle_count`
+- L191-201 `_validate_runtime_json`
+- L204-205 `_validate_bundle`
+- L207-228 `_read_json_object`
+- L230-253 `_check_loader_integration`
+- L255-267 `_print_usage`
+- L269-282 `_write_step_summary`
+- L285-313 `_validate_loader_consistency`
+- L315-342 `_validate_loaded_units`
+- L344-361 `_database_fingerprint`
 
 Uses: DataBuilder, DataLoader, GameDataValidator, GameDatabase, SkillData, UnitData, ValidationReporter, XlsxReader
 Used by: GDTest/GameDataValidatorTest.gd

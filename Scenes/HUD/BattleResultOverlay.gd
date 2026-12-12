@@ -110,8 +110,7 @@ var _is_showing: bool = false
 func _init() -> void:
 	name = "BattleResultOverlay"
 	visible = false
-	# Opaque to clicks: the result screen must never let a click reach the board
-	# or the hand behind it.
+	# CLICK: opaque; result screen blocks the board and hand behind it.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()

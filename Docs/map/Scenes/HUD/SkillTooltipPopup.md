@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SkillTooltipPopup.gd` — `class_name SkillTooltipPopup` extends `Control`
 
-`412` lines · [back to the map](../../../CODEBASE_MAP.md)
+`411` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > A term the player pointed at inside the body, so its card can be opened beside the callout.
 
@@ -43,34 +43,34 @@ State:
 - L47 `_locked: bool = false`
 
 Public API:
-- L173-234 `show_callout(data: Dictionary, anchor_rect: Rect2) -> void`
-- L237-241 `hide_callout() -> void`
-- L248-252 `set_interactive(enabled: bool) -> void` — Lets the callout take the pointer so a linked term can be hovered or tapped. Off while the callout is hidden, and off for the whole of a card drag: the drag hol…
-- L258-262 `set_locked_visual(locked: bool) -> void` — Marks the callout as pinned. A player who tapped to lock it needs to see that it will stay on screen until they tap outside, which a frame drawn identically to…
-- L266-267 `is_locked() -> bool` — Whether the callout is pinned right now.
-- L272-273 `is_interactive() -> bool` — Whether the body currently takes the pointer. False while the callout is hidden and for the whole of a card drag, and a test reads it to prove a drop is never b…
-- L279-282 `is_pointer_on_body(point: Vector2) -> bool` — True while `point` is over the words themselves. A linked term only exists inside them, so this is what tells a reader that has wandered off the prose from one…
-- L293-294 `get_callout_rect() -> Rect2` — The rect the callout settles on, so a second slab (the chained keyword stack) can dock beside it instead of guessing the same geometry. Not a live `get_global_r…
-- L299-300 `is_arrow_on_left() -> bool` — True while the callout sits to the right of its anchor, i.e. its beak is on the left edge and anything chained to it belongs on the right.
+- L172-233 `show_callout(data: Dictionary, anchor_rect: Rect2) -> void`
+- L236-240 `hide_callout() -> void`
+- L247-251 `set_interactive(enabled: bool) -> void` — Lets the callout take the pointer so a linked term can be hovered or tapped. Off while the callout is hidden, and off for the whole of a card drag: the drag hol…
+- L257-261 `set_locked_visual(locked: bool) -> void` — Marks the callout as pinned. A player who tapped to lock it needs to see that it will stay on screen until they tap outside, which a frame drawn identically to…
+- L265-266 `is_locked() -> bool` — Whether the callout is pinned right now.
+- L271-272 `is_interactive() -> bool` — Whether the body currently takes the pointer. False while the callout is hidden and for the whole of a card drag, and a test reads it to prove a drop is never b…
+- L278-281 `is_pointer_on_body(point: Vector2) -> bool` — True while `point` is over the words themselves. A linked term only exists inside them, so this is what tells a reader that has wandered off the prose from one…
+- L292-293 `get_callout_rect() -> Rect2` — The rect the callout settles on, so a second slab (the chained keyword stack) can dock beside it instead of guessing the same geometry. Not a live `get_global_r…
+- L298-299 `is_arrow_on_left() -> bool` — True while the callout sits to the right of its anchor, i.e. its beak is on the left edge and anything chained to it belongs on the right.
 
 Private:
 - L50-55 `_init`
-- L58-78 `_build_ui`
-- L81-98 `_build_header_row`
-- L101-109 `_build_subtitle`
-- L112-117 `_make_separator`
-- L120-136 `_build_body`
-- L139-150 `_build_footer`
-- L153-161 `_apply_side_margins`
-- L164-170 `_sync_wrap_widths`
-- L303-318 `_apply_text_contrast`
-- L321-324 `_kill_open_tween`
-- L327-328 `_panel_alpha`
-- L331-349 `_rebuild_category_icons`
-- L352-390 `_draw`
-- L393-397 `_on_meta_hover_started`
-- L400-404 `_on_meta_hover_ended`
-- L407-411 `_on_meta_clicked`
+- L58-77 `_build_ui`
+- L80-97 `_build_header_row`
+- L100-108 `_build_subtitle`
+- L111-116 `_make_separator`
+- L119-135 `_build_body`
+- L138-149 `_build_footer`
+- L152-160 `_apply_side_margins`
+- L163-169 `_sync_wrap_widths`
+- L302-317 `_apply_text_contrast`
+- L320-323 `_kill_open_tween`
+- L326-327 `_panel_alpha`
+- L330-348 `_rebuild_category_icons`
+- L351-389 `_draw`
+- L392-396 `_on_meta_hover_started`
+- L399-403 `_on_meta_hover_ended`
+- L406-410 `_on_meta_clicked`
 
 Uses: AccessibilityProfile, CardIconCatalog, KeywordGlossary
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd

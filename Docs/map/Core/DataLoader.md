@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/DataLoader.gd` — `class_name DataLoader` extends `RefCounted`
 
-`554` lines · [back to the map](../../CODEBASE_MAP.md)
+`552` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Runtime loader for the game data JSON files in res://Data/json/. Those JSON files are the single source of truth; the workbook (res://Data/xlsx/game_data.xlsx)…
 
@@ -39,29 +39,29 @@ Public API:
 
 Private:
 - L155-170 `_read_json_object`
-- L176-181 `_compute_balance_hash`
-- L184-192 `_read_text`
-- L195-197 `_get_int`
-- L200-216 `_to_int`
-- L219-237 `_get_bool`
-- L240-247 `_get_string`
-- L250-260 `_get_string_array`
-- L263-268 `_get_array`
-- L269-293 `_build_skills`
-- L296-310 `_add_effects`
-- L313-335 `_sorted_effects`
-- L338-375 `_build_effect_block`
-- L378-382 `_resolve_enum`
-- L383-401 `_build_units`
-- L404-412 `_resolve_skill`
-- L415-448 `_build_waves`
-- L451-462 `_clone_unit`
-- L463-475 `_build_items`
-- L478-489 `_build_flags`
-- L492-509 `_build_config`
-- L512-528 `_build_decklist`
-- L531-537 `_build_dice_progression`
-- L540-552 `_build_config_allies`
+- L174-179 `_compute_balance_hash`
+- L182-190 `_read_text`
+- L193-195 `_get_int`
+- L198-214 `_to_int`
+- L217-235 `_get_bool`
+- L238-245 `_get_string`
+- L248-258 `_get_string_array`
+- L261-266 `_get_array`
+- L267-291 `_build_skills`
+- L294-308 `_add_effects`
+- L311-333 `_sorted_effects`
+- L336-373 `_build_effect_block`
+- L376-380 `_resolve_enum`
+- L381-399 `_build_units`
+- L402-410 `_resolve_skill`
+- L413-446 `_build_waves`
+- L449-460 `_clone_unit`
+- L461-473 `_build_items`
+- L476-487 `_build_flags`
+- L490-507 `_build_config`
+- L510-526 `_build_decklist`
+- L529-535 `_build_dice_progression`
+- L538-550 `_build_config_allies`
 
 Uses: EffectBlock, FeatureFlags, GameDatabase, GameState, ItemDefinition, SkillData, UnitData
 Used by: GDTest/AllyKitTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/CameraChoreographyTest.gd, GDTest/DataLoaderTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/ItemRulesTest.gd, GDTest/ItemSocketTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/StoneTextTest.gd, GDTest/TelemetryFoundationTest.gd, Managers/TelemetryManager.gd, Managers/TelemetryUploader.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd, Tools/GameDataValidator.gd, Tools/validate_gameData.gd

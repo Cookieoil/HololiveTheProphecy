@@ -28,8 +28,7 @@ var last_error: String = ""
 #endregion
 
 #region Private Variables
-# Tooling seam, on the same footing as `BattleScene.consent_path_override`: a capture or a playtest
-# sets a throwaway path for the process, so verifying the game cannot overwrite the real run.
+# SEAM: storage override for capture/playtest; the real run cannot be overwritten.
 static var _storage_override: String = ""
 #endregion
 

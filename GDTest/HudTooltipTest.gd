@@ -187,10 +187,7 @@ func test_slab_reuses_the_debug_menu_background() -> void:
 		return
 
 	assert_bool(box.bg_color.is_equal_approx(DebugMenuPopup.PANEL_BG)).is_true()
-	# The outline has to *look* like the debug menu's: the engine draws a semi-transparent
-	# border far fainter inside the tooltip's popup window than a plain panel does (measured:
-	# a fifth), so the theme carries the debug menu's rendered border colour, opaque, which the
-	# popup renders exactly.
+	# THEME: tooltip border = debug menu colour, opaque; popup draws it 5x fainter.
 	var border: Color = DebugMenuPopup.PANEL_BORDER
 	var backdrop: Color = DebugMenuPopup.PANEL_BG
 	var outline := Color(

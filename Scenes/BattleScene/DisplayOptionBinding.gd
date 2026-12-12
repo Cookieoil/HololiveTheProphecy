@@ -60,8 +60,7 @@ var _graphics_snapshot: Dictionary = {}
 var _accessibility_snapshot: Dictionary = {}
 var _applying: bool = false
 var _pending_revert: Dictionary = {}
-# True when both records came from a scratch folder (BattleScene.display_settings_dir_override):
-# a tooling runner pins its own window, so the fake record it owns must not be made real.
+# INV: scratch-dir records never become real (runner pins its own window).
 var _scratch_records: bool = false
 var _settle: bool = false
 var _oversampling_choice: float = FontOversampling.AUTOMATIC

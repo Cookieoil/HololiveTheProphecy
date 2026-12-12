@@ -793,9 +793,7 @@ func _container_child(container: Node, index: int) -> Control:
 	return container.get_child(index) as Control
 
 
-# The path of a node, or "" for null and for anything already freed. A node that an
-# interaction destroyed (a card the merge consumed, a popup that closed itself) must not
-# take the report down with it - the step already has its answer by then.
+# INV: node path, "" for null/freed; a destroyed node must not abort the report.
 func _path_of(node: Variant) -> String:
 	if node == null or not is_instance_valid(node):
 		return ""

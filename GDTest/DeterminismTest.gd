@@ -76,10 +76,7 @@ func _enemy_data(unit_id: String, max_hp: int) -> UnitData:
 	data.is_enemy = true
 	data.max_hp = max_hp
 	data.max_moxie = 20
-	# From an enemy caster ALL_ENEMIES resolves to the player's allies, so these are the
-	# enemy's attacks. The two skills deliberately differ: the enemy picks one by rolling
-	# its intent die, so a roll that stopped coming from the run seed would show up as a
-	# different board rather than as the same board reached a different way.
+	# INV: enemy caster ALL_ENEMIES -> player allies; intent die uses the run seed.
 	data.skill_1 = _damage_skill("%s_1" % unit_id, EffectBlock.TargetMode.ALL_ENEMIES, 4)
 	data.skill_2 = _damage_skill("%s_2" % unit_id, EffectBlock.TargetMode.ALL_ENEMIES, 9)
 	data.ultimate = _damage_skill("%s_ult" % unit_id, EffectBlock.TargetMode.ALL_ENEMIES, 4)
@@ -124,9 +121,7 @@ func _run(seed_value: int, sim: BattleSimulator, plan: Array = []) -> void:
 	await sim.run(allies, _waves(), _config(seed_value), plan)
 
 
-# Runs `count` battles from `seed_value` and returns every invariant break found,
-# prefixed with the seed that produced it. `shipped` runs the real battle from Data/json
-# instead of the fixture.
+# SWEEP: count battles from seed_value; shipped reads Data/json, else fixture.
 func _sweep_seeds(seed_value: int, count: int, shipped: bool) -> PackedStringArray:
 	var broken: PackedStringArray = PackedStringArray()
 	for offset: int in count:

@@ -180,8 +180,7 @@ func _build_custom(builder: Callable) -> Control:
 	return content
 
 
-# The control under the pointer, or the nearest ancestor that carries a tooltip - the walk the
-# engine performed, so a cell inside a row still resolves to the row's own description.
+# WALK: hovered control or nearest tooltip ancestor; a cell resolves to its row.
 func _resolve_hovered() -> Control:
 	var node: Control = get_viewport().gui_get_hovered_control()
 	while node != null and is_instance_valid(node):

@@ -207,8 +207,7 @@ func test_hovering_a_stat_lifts_it_and_the_open_pile_keeps_it_lifted() -> void:
 	await _frames(SETTLE_FRAMES)
 	assert_bool(binding.popup.is_open()).is_true()
 
-	# The click leaves the pointer on the panel, so from here the open pile is the only
-	# reason the stat may stay lifted - and the other stat must not join in.
+	# INV: pointer on panel lifts only the open pile; the other stat stays down.
 	_driver.move_to(Vector2(4.0, 4.0))
 	await _frames(SETTLE_FRAMES)
 	assert_float(deck_stat.scale.x).is_greater(1.0)

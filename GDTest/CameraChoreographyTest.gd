@@ -42,8 +42,7 @@ func _skill(skill_id: String) -> SkillData:
 	return found
 
 
-# A stand-in skill built in memory rather than read from the shipped data: the override cases
-# mutate it, and the loader's database is a process-wide cache a test must not dirty.
+# FIXTURE: in-memory skill; loader cache is process-wide, never dirtied.
 func _damage_skill(
 	action: EffectBlock.Action, mode: EffectBlock.TargetMode, count: int
 ) -> SkillData:

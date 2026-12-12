@@ -408,7 +408,7 @@ func _open_scene() -> BattleScene:
 	scene.display_settings_dir_override = _output_abs.path_join(DISPLAY_DIR_NAME)
 	scene.language_settings_path_override = _fresh_scratch_path(LANGUAGE_FILE_NAME)
 	_fresh_scratch_path(GameplaySettings.FILE_NAME)
-	# The General page, the speed gauge and the pile viewer are staged: a capture cannot depend on the seed.
+	# STAGED: General page, speed gauge, pile viewer forced on; capture is seed-free.
 	scene.flag_overrides = {
 		GeneralOptionBinding.FLAG_NAME: true,
 		GeneralOptionBinding.SPEED_FLAG: true,

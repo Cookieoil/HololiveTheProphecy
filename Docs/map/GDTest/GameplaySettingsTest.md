@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GameplaySettingsTest.gd` — `class_name GameplaySettingsTest` extends `GdUnitTestSuite`
 
-`207` lines · [back to the map](../../CODEBASE_MAP.md)
+`206` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the gameplay record and the pace it publishes: Core/Gameplay/GameplaySettings.gd and Core/Gameplay/BattleSpeedProfile.gd. The failure this exists for is q…
 
@@ -22,8 +22,8 @@ Public API:
 - L162-185 `test_the_shipped_flag_reaches_every_run() -> void` — The gauge is a preference the player owns, not an experiment a cohort decides, so it ships to every run. Staging it is what hid the control from three players i…
 
 Private:
-- L190-198 `_int_of`
-- L201-206 `_bool_of`
+- L189-197 `_int_of`
+- L200-205 `_bool_of`
 
 Uses: AccessibilityProfile, BattleSpeedProfile, FeatureFlags, GameplaySettings
 Used by: —

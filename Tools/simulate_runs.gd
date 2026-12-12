@@ -107,9 +107,7 @@ func _check_turn_cap(seed_value: int, turns: int, cap: int) -> void:
 		_fail("seed %d ran %d turn(s), over the soft-lock cap of %d" % [seed_value, turns, cap])
 
 
-# An optional win-rate band for a data or skill change: a sweep that has stopped being a
-# game (nobody ever wins, or everybody does) fails here instead of needing a human eye.
-# Both bounds are -1 unless passed, so the three-seed smoke run enforces nothing.
+# BAND: optional win-rate bounds; -1 = off, the smoke run enforces nothing.
 func _check_win_rate(seed_value: int, victories: int, finished: int) -> void:
 	if finished <= 0:
 		return

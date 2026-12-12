@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/ControllerTabView.gd` — `class_name ControllerTabView` extends `VBoxContainer`
 
-`443` lines · [back to the map](../../../CODEBASE_MAP.md)
+`440` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Controller page of the options window: the on/off switch, whatever Steam is doing to the pad, and one chip per action. View-only, like every other panel her…
 
@@ -61,46 +61,46 @@ State:
 - L79 `_steam: Dictionary = {}`
 - L80 `_capturing_action: String = ""`
 - L81 `_hint_override: String = ""`
-- L84 `_syncing: bool = false`
+- L83 `_syncing: bool = false`
 
 Public API:
-- L102-112 `refresh(settings: ControllerSettings, steam_status: Dictionary) -> void` — Pushes a ControllerSettings and the Steam status into the page without emitting any change signal, so a refresh from the scene is never mistaken for a player ed…
-- L116-117 `is_capturing() -> bool` — True while the page is waiting for the player to press a pad button.
-- L121-122 `capturing_action() -> String` — The action a capture is currently bound to, or `""` when none is.
-- L127-134 `cancel_capture() -> void` — Drops a capture without applying anything, so a pad press outside the page is never swallowed.
-- L138-143 `binding_for(action_id: String) -> Button` — The chip for one action, or null when the id is unknown.
-- L147-148 `steam_active() -> bool` — True when Steam Input owns the layout, so the page is read-only.
+- L101-110 `refresh(settings: ControllerSettings, steam_status: Dictionary) -> void` — Pushes a ControllerSettings and the Steam status into the page without emitting any change signal, so a refresh from the scene is never mistaken for a player ed…
+- L114-115 `is_capturing() -> bool` — True while the page is waiting for the player to press a pad button.
+- L119-120 `capturing_action() -> String` — The action a capture is currently bound to, or `""` when none is.
+- L125-132 `cancel_capture() -> void` — Drops a capture without applying anything, so a pad press outside the page is never swallowed.
+- L136-141 `binding_for(action_id: String) -> Button` — The chip for one action, or null when the id is unknown.
+- L145-146 `steam_active() -> bool` — True when Steam Input owns the layout, so the page is read-only.
 
 Private:
-- L88-91 `_init`
-- L94-96 `_notification`
-- L152-162 `_build_layout`
-- L165-184 `_build_steam_row`
-- L187-192 `_actions_of`
-- L195-203 `_build_group`
-- L206-225 `_build_tile`
-- L228-241 `_apply_chip_style`
-- L244-251 `_chip_fill`
-- L254-259 `_chip_edge`
-- L262-268 `_make_check`
-- L271-277 `_make_label`
-- L280-288 `_render`
-- L291-305 `_render_chip`
-- L308-309 `_lock_reason`
-- L312-315 `_chip_tint`
-- L318-327 `_render_steam`
-- L330-339 `_style_steam_button`
-- L342-348 `_reason`
-- L351-358 `_render_capture_label`
-- L361-364 `_begin_capture`
-- L367-370 `_locked`
-- L373-377 `_bool_of`
-- L382-391 `_input`
-- L394-408 `_handle_capture_key`
-- L411-422 `_handle_capture_button`
-- L425-431 `_on_chip_pressed`
-- L434-437 `_on_enabled_toggled`
-- L440-441 `_on_steam_pressed`
+- L87-90 `_init`
+- L93-95 `_notification`
+- L150-160 `_build_layout`
+- L163-182 `_build_steam_row`
+- L185-190 `_actions_of`
+- L193-201 `_build_group`
+- L204-223 `_build_tile`
+- L226-239 `_apply_chip_style`
+- L242-249 `_chip_fill`
+- L252-257 `_chip_edge`
+- L260-266 `_make_check`
+- L269-275 `_make_label`
+- L278-286 `_render`
+- L289-303 `_render_chip`
+- L306-307 `_lock_reason`
+- L310-313 `_chip_tint`
+- L316-325 `_render_steam`
+- L328-337 `_style_steam_button`
+- L340-346 `_reason`
+- L349-356 `_render_capture_label`
+- L359-362 `_begin_capture`
+- L365-368 `_locked`
+- L371-375 `_bool_of`
+- L380-389 `_input`
+- L392-406 `_handle_capture_key`
+- L409-419 `_handle_capture_button`
+- L422-428 `_on_chip_pressed`
+- L431-434 `_on_enabled_toggled`
+- L437-438 `_on_steam_pressed`
 
 Uses: ControllerSettings, HotkeysTabView, HudOptionsChrome, SteamInputDetector
 Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/SnapshotRunner.gd

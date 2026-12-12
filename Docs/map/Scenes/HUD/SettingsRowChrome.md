@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsRowChrome.gd` — `class_name SettingsRowChrome` extends `RefCounted`
 
-`322` lines · [back to the map](../../../CODEBASE_MAP.md)
+`321` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Shared row chrome for the record-backed options pages. Graphics and Accessibility are two pages of one window, so a setting on either page has to be the same wi…
 
@@ -56,13 +56,13 @@ Public API:
 - L237-238 `static attach_focus_ring(control: Control) -> void` — Puts the window's focus ring on a control built outside this file - a slider, an icon button, the window's own footer - so every focusable thing in the window i…
 
 Private:
-- L245-259 `_make_segment_stop`
-- L262-271 `_style_segment`
-- L274-279 `_segment_box`
-- L282-289 `_make_value_label`
-- L292-302 `_control_box`
-- L305-312 `_control_fill`
-- L315-320 `_control_edge`
+- L244-258 `_make_segment_stop`
+- L261-270 `_style_segment`
+- L273-278 `_segment_box`
+- L281-288 `_make_value_label`
+- L291-301 `_control_box`
+- L304-311 `_control_fill`
+- L314-319 `_control_edge`
 
 Uses: CanvasDropdown, DebugMenuPopup, HotkeysTabView, HudOptionsChrome
 Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd

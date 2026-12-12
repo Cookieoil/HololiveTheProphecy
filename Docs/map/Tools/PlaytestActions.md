@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestActions.gd` — `class_name PlaytestActions` extends `RefCounted`
 
-`395` lines · [back to the map](../../CODEBASE_MAP.md)
+`394` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pure parser for a playtest action script: a list of things a player would do, which Tools/PlaytestRunner.gd then performs with real input events. Two forms are…
 
@@ -42,13 +42,13 @@ Private:
 - L278-303 `_parse_line`
 - L306-310 `_parse_pair`
 - L313-318 `_has_delta`
-- L323-326 `_has_ratio`
-- L329-336 `_number`
-- L339-343 `_parse_drag`
-- L346-364 `_parse_record`
-- L367-368 `_word`
-- L371-375 `_text`
-- L378-393 `_text_list`
+- L322-325 `_has_ratio`
+- L328-335 `_number`
+- L338-342 `_parse_drag`
+- L345-363 `_parse_record`
+- L366-367 `_word`
+- L370-374 `_text`
+- L377-392 `_text_list`
 
 Uses: —
 Used by: GDTest/PlaytestActionsTest.gd, Tools/PlaytestRecorder.gd, Tools/PlaytestRunner.gd

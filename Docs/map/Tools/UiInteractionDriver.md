@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/UiInteractionDriver.gd` — `class_name UiInteractionDriver` extends `RefCounted`
 
-`514` lines · [back to the map](../../CODEBASE_MAP.md)
+`512` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drives a live UI with real pointer and keyboard events and reports what actually received them. Synthetic input is the only way to catch what a method-call test…
 
@@ -57,18 +57,18 @@ Private:
 - L382-389 `_motion`
 - L392-401 `_button`
 - L404-409 `_touch`
-- L415-416 `_move_pointer`
-- L419-424 `_key`
-- L427-433 `_physical_key`
-- L436-442 `_joy_button`
-- L445-450 `_joy_axis`
-- L453-461 `_push`
-- L464-465 `_report`
-- L468-473 `_describe`
-- L476-479 `_path_of`
-- L482-494 `_interactive_controls`
-- L497-504 `_is_disabled`
-- L507-512 `_is_interactive`
+- L413-414 `_move_pointer`
+- L417-422 `_key`
+- L425-431 `_physical_key`
+- L434-440 `_joy_button`
+- L443-448 `_joy_axis`
+- L451-459 `_push`
+- L462-463 `_report`
+- L466-471 `_describe`
+- L474-477 `_path_of`
+- L480-492 `_interactive_controls`
+- L495-502 `_is_disabled`
+- L505-510 `_is_interactive`
 
 Uses: CardUI, MoxieOrbUI, UnitUI
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UiInteractionTest.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd

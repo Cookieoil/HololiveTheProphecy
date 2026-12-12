@@ -262,8 +262,7 @@ static func _serialize_generator(generator: RandomNumberGenerator) -> Dictionary
 	return {"seed": str(generator.seed), "state": str(generator.state)}
 
 
-# Seed *then* state: assigning a seed is what resets the state the engine derives from it, so
-# the reverse order would silently restart the stream at the top of its sequence.
+# ORDER: seed before state; assigning a seed resets the RNG state it derives.
 static func _restore_generator(generator: RandomNumberGenerator, data: Dictionary) -> void:
 	if data.is_empty():
 		return

@@ -128,8 +128,7 @@ func start_run(state: GameState, version: String = "") -> void:
 	_turn_outcome = _new_outcome()
 	_decision_outcome = _new_outcome()
 	consent.load_from_path(_consent_path)
-	# And require that answer to come from *this* launch: a stored "granted" left
-	# over from an earlier session must never start collection on its own.
+	# GATE: collection needs this launch answer; stored granted alone is not enough.
 	enabled = may_collect() and consent.is_granted() and TelemetryConsent.answered_this_launch()
 	if not enabled:
 		return
@@ -335,8 +334,7 @@ func end_decision(action: Dictionary, state: GameState) -> void:
 		return
 	var action_type: String = str(action.get("type", ""))
 	var mapped: String = _decision_type(action_type)
-	# "stats" / "hand" are information lookups, not decisions: they must not count
-	# as a choice or dilute a pick-rate denominator.
+	# INV: stats/hand are lookups, not choices; never enter pick-rate denominators.
 	if mapped == DECISION_UNKNOWN:
 		return
 	var chosen: Dictionary = _chosen(action_type, action, state)
@@ -677,8 +675,7 @@ func _run_count_path() -> String:
 	return _player_id_path.get_base_dir() + "/" + RUN_COUNT_FILE
 
 
-# Non-empty when a metric server is configured (see project.godot / TelemetryUploader),
-# which switches the spool from the local-only directory to the upload outbox.
+# UPLOAD: endpoint set -> outbox; unset -> local-only spool.
 func _upload_endpoint() -> String:
 	return str(ProjectSettings.get_setting(TelemetryUploader.ENDPOINT_SETTING, ""))
 

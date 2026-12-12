@@ -593,9 +593,7 @@ static func _next_line(entries: Array, index: int) -> String:
 	return CodeIndexParser.dict_string(following, "text")
 
 
-# The comment on a line, from its first `#` that is not inside a quoted literal, or "".
-# A test fixture that feeds the parser a comment-shaped string is data, not a comment,
-# so it must not be flagged - the same rule the banned patterns use.
+# DATA: only a # outside a quoted literal is a comment; fixtures are data.
 static func _comment_text(text: String) -> String:
 	var start: int = text.find("#")
 	while start >= 0:

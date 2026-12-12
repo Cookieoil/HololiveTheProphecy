@@ -58,10 +58,7 @@ func setup_game(
 ) -> void:
 	state = GameState.new()
 	ui = p_ui
-	# Seed first: the flag rollout resolved by apply_config() is keyed on the run
-	# seed, which keeps an experiment reproducible and needs no player identifier.
-	# Seeding up front also means the whole battle can be replayed from this one
-	# number, and telemetry can name it.
+	# ORDER: seed before apply_config; rollout keyed on seed, replay+telemetry need it.
 	state.set_run_seed(GameState.seed_from_config(config))
 	state.apply_config(config)
 
@@ -126,9 +123,7 @@ func checkpoint_now() -> void:
 
 
 #region Main Game Loop
-# The round driver: one line per step, in the order the game depends on. Every boundary
-# in here is pinned by GDTest/TurnLoopTest.gd - read that suite before reordering a step
-# or moving a reset, because the three outcome checks below look alike and are not.
+# DRIVER: round-loop order pinned by GDTest/TurnLoopTest.gd; read it before reorder.
 func _run_game_loop(resuming_mid_turn: bool = false) -> void:
 	if resuming_mid_turn:
 		ui.show_enemy_intents(current_intents)

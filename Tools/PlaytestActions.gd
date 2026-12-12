@@ -318,8 +318,7 @@ static func _has_delta(step: Dictionary) -> bool:
 	return parts.size() == 2 and parts[0].is_valid_float() and parts[1].is_valid_float()
 
 
-# Present *and* a number: a ratio of 0.0 is a real instruction (scrub to the left end), so
-# an absent value and a zero must not read the same.
+# INV: ratio present AND numeric; 0.0 is real (scrub left), absent is not.
 static func _has_ratio(step: Dictionary) -> bool:
 	if not step.has("value"):
 		return false

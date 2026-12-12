@@ -335,8 +335,7 @@ func _frame_box() -> StyleBoxFlat:
 	return box
 
 
-# The whole screen, via the anchor preset: assigning `size` on a control whose anchors span
-# the viewport is what the engine warns about, and the preset already follows a resize.
+# GODOT: full-rect preset; assigning size on an anchored control warns.
 func _sync_to_viewport() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 #endregion

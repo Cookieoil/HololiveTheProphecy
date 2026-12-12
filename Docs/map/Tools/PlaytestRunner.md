@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestRunner.gd` extends `Node`
 
-`882` lines · [back to the map](../../CODEBASE_MAP.md)
+`880` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Opens the real battle scene and plays it with real mouse and keyboard input, reporting every step. godot --audio-driver Dummy --position -4000,-4000 --fixed-fps…
 
@@ -93,15 +93,15 @@ Private:
 - L776-781 `_vector_of`
 - L784-787 `_reachable`
 - L790-793 `_container_child`
-- L799-803 `_path_of`
-- L806-809 `_record_step`
-- L812-823 `_shot`
-- L826-827 `_scenario_path`
-- L830-833 `_script_path`
-- L836-841 `_arg_value`
-- L844-859 `_write_manifest`
-- L862-867 `_failed_step_count`
-- L870-880 `_finish`
+- L797-801 `_path_of`
+- L804-807 `_record_step`
+- L810-821 `_shot`
+- L824-825 `_scenario_path`
+- L828-831 `_script_path`
+- L834-839 `_arg_value`
+- L842-857 `_write_manifest`
+- L860-865 `_failed_step_count`
+- L868-878 `_finish`
 
 Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, BattleStage, Card, CardUI, DisplayRevertDialog, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, HudTooltipOverlay, InventoryBinding, MoxieOrbUI, PileViewerBinding, PlaytestActions, PlaytestFlags, PlaytestRecorder, PlaytestTooltips, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit
 Used by: —

@@ -71,12 +71,9 @@ var msaa_label: Label
 
 #region Private Variables
 var _source: GraphicsSettings
-# True while `refresh()` is writing into the widgets: a programmatic move must not
-# echo back out as a player edit.
+# SYNC: refresh() writes widgets; a programmatic move must not echo as a player edit.
 var _syncing: bool = false
-# True while the game runs inside the editor's embedded window. The engine refuses every
-# window call there, so the four controls that move the window are shown locked rather than
-# silently doing nothing.
+# EDITOR: window calls refused when embedded; window controls shown locked.
 var _embedded: bool = false
 var _msaa_supported: bool = true
 var _primary: int = 0

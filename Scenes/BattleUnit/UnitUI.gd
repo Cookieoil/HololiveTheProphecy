@@ -96,10 +96,7 @@ var _glow: OutlineGlow
 var _ult_warning_active: bool = false
 
 #region Health bar
-# Everything about the HP / shield bar - the display lag behind the model, the damage
-# chip, the shield flash, the dynamic scale, the death shatter and every pixel of it -
-# lives in UnitHealthBar. This widget keeps only the side effects the bar must not know
-# about: the sprite, the HUD, the outline glow and the intent label.
+# SPLIT: HealthBar owns HP/shield visuals; UnitUI keeps sprite, HUD, glow, intent.
 var health_bar: UnitHealthBar = UnitHealthBar.new()
 
 var _status_strip: UnitStatusStrip = UnitStatusStrip.new()
