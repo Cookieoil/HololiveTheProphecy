@@ -53,6 +53,9 @@ const MIST_SCROLL: float = 1.0
 #region Public Variables
 ## The camera arithmetic. Exposed so a test can drive a cut without a running battle.
 var rig: BattleCameraRig = BattleCameraRig.new()
+## The chrome that steps back while the cinema frame is closed, bound by StageBinding - the half
+## that knows which of the scene's own nodes are combat chrome.
+var chrome: CinematicChrome = CinematicChrome.new()
 ## The planes this stage was built from.
 var theme: StageTheme
 #endregion
@@ -114,6 +117,7 @@ func _process(delta: float) -> void:
 	var calm: bool = AccessibilityProfile.reduced_motion
 	rig.sway_pixels = 0.0 if calm else BattleCameraRig.IDLE_SWAY_PIXELS
 	rig.turn_lean_range = Vector2.ZERO if calm else BattleCameraRig.TURN_LEAN
+	rig.shot_speed = BattleSpeedProfile.speed_scale()
 	rig.advance(delta)
 	_drift += 0.0 if calm else delta * MIST_SCROLL
 	_apply_camera()
@@ -555,6 +559,7 @@ func _apply_camera() -> void:
 		_letterbox.visible = closed
 	if _letterbox_copy != null and is_instance_valid(_letterbox_copy):
 		_letterbox_copy.visible = closed
+	chrome.apply(frame)
 
 
 func _zone_point(zone: CameraCue.Zone, caster: Control, targets: Array[Control]) -> Vector2:

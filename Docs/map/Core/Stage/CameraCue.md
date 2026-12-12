@@ -23,6 +23,6 @@ Public API:
 - L70-71 `share() -> float` — Share of the animation this beat consumes, move and hold together.
 
 Uses: —
-Used by: Core/Stage/BattleCameraRig.gd, Core/Stage/CameraChoreography.gd, Core/Stage/CameraKeyframe.gd, GDTest/CameraChoreographyTest.gd, Scenes/BattleScene/BattleStage.gd
+Used by: Core/Stage/BattleCameraRig.gd, Core/Stage/CameraChoreography.gd, Core/Stage/CameraKeyframe.gd, GDTest/CameraChoreographyTest.gd, GDTest/CinematicChromeTest.gd, Scenes/BattleScene/BattleStage.gd
 Loads: —
 

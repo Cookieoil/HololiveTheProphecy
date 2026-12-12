@@ -13,10 +13,17 @@ extends RefCounted
 ## length ceiling does not grow a second overlay's worth of wiring.
 
 #region Constants
-## How much damage counts as a full-strength hit. Anything at or above this shakes the
-## picture as hard as it goes; a graze still reads, because nothing lands at zero.
-const IMPACT_FULL_DAMAGE: float = 12.0
-const IMPACT_MIN: float = 0.2
+## The scene's combat chrome, in the order the stage steps it back while the cinema frame is
+## closed: the top bar, the card hand, the debug button and the Moxie rails. The message log
+## is deliberately absent - it is what tells the player what the skill did - and so is every
+## modal, because a shot never takes the screen from the player.
+const CHROME_PATHS: PackedStringArray = [
+	"HUD/TopBar",
+	"HUD/HandBar",
+	"DebugLayer/DebugButton",
+	"BattleOverlay/MoxieRailsLayer/EnemyMoxieRail",
+	"BattleOverlay/MoxieRailsLayer/AllyMoxieRail",
+]
 ## The canvas layer holding the unit rows, resolved from the scene root by `setup`.
 const OVERLAY_PATH: String = "EntityOverlay"
 const STAGE_NAME: String = "BattleStage"
@@ -45,6 +52,7 @@ func setup(root: Node) -> void:
 	stage.name = STAGE_NAME
 	root.add_child(stage)
 	stage.setup(root, overlay)
+	stage.chrome.bind(_resolve_chrome(root))
 	EventBus.damage_dealt.connect(_on_damage_dealt)
 	stage.tree_exiting.connect(_on_stage_exiting)
 #endregion
@@ -148,6 +156,24 @@ func is_cutting() -> bool:
 	return stage != null and stage.is_cutting()
 
 
+## Hands the chrome back to the screen's next owner or lets it fade with the frame again. The
+## result cutscene steps the rails off stage on its own tween, so the stage releases that
+## alpha first rather than fighting it; `release_for_result()` is the call that does it.
+## @param enabled - whether the chrome may fade with the cinema frame
+func set_cinematic_chrome(enabled: bool) -> void:
+	if stage != null:
+		stage.chrome.set_enabled(enabled)
+
+
+## The end of a battle: eases the picture home and hands the chrome back, because the result
+## cutscene is about to fade the rails on its own tween. The board is never aimable again on
+## this screen, so there is nothing left for the stage to keep an alpha for.
+## @param duration - seconds the ease home may take
+func release_for_result(duration: float = RELEASE_SECONDS) -> void:
+	set_cinematic_chrome(false)
+	release_to_neutral(duration)
+
+
 ## Lands the camera on this frame. A teleport: for a reset or a cutscene, never for a board
 ## that is about to be aimable - that asks `release_to_neutral()`.
 func settle_now() -> void:
@@ -156,6 +182,18 @@ func settle_now() -> void:
 #endregion
 
 #region Private Methods
+# A path the scene does not draw is skipped rather than fatal: a scene missing one of these
+# still gets the rest, and a test may mount the stage on a bare node.
+func _resolve_chrome(root: Node) -> Array[CanvasItem]:
+	var controls: Array[CanvasItem] = []
+	if root != null:
+		for path: String in CHROME_PATHS:
+			var control: CanvasItem = root.get_node_or_null(path) as CanvasItem
+			if control != null:
+				controls.append(control)
+	return controls
+
+
 # The card on screen behind each unit, skipping any the board no longer draws: what the camera
 # frames has to be a rect, not a model.
 func _controls(units: Array[Unit]) -> Array[Control]:
@@ -189,13 +227,13 @@ func _lean_for(unit_ui: Control) -> void:
 #endregion
 
 #region Signal Handlers
-# A landed hit punches the picture, scaled by the damage so a graze breathes and a big hit
-# snaps, and thrown along the line the blow travelled: a bounce is what a punch is.
-func _on_damage_dealt(source: Unit, target: Unit, amount: int, _hp_lost: int) -> void:
-	if stage != null:
-		stage.impact_for(
-			source, target, clampf(float(amount) / IMPACT_FULL_DAMAGE, IMPACT_MIN, 1.0)
-		)
+# Only a significant hit punches the picture: ImpactPolicy decides what counts, so a graze, a
+# shield that held and a status tick all leave the camera still while a blow that takes a real
+# share of a target - or finishes it - is thrown along the line it travelled.
+func _on_damage_dealt(source: Unit, target: Unit, amount: int, hp_lost: int) -> void:
+	var strength: float = ImpactPolicy.significance(source, target, amount, hp_lost)
+	if stage != null and strength > 0.0:
+		stage.impact_for(source, target, strength)
 
 
 # The bus is an autoload and the stage is not, so a scene that goes away has to let go of

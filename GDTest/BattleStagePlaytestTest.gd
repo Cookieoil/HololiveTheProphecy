@@ -72,6 +72,13 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
+func _wait_for_frame(depth: float) -> void:
+	for _i: int in range(MAX_WAIT_FRAMES):
+		if _stage().rig.letterbox_amount() >= depth:
+			return
+		await get_tree().process_frame
+
+
 # Mounts the battle scene the way the game does, with every answer file thrown away and the
 # stage's flag forced to `stage_on`.
 func _open(stage_on: bool) -> BattleScene:
@@ -301,6 +308,70 @@ func test_the_cinema_frame_closes_during_a_cut_and_is_gone_after() -> void:
 	assert_bool(frame.visible).is_false()
 	assert_bool(copy.visible).is_false()
 	assert_float(_stage().rig.letterbox_amount()).is_equal_approx(0.0, 0.001)
+
+
+#region The chrome steps back for the frame
+## The reason the cinema frame read as a cut nobody could see on most skills: the top bar and
+## the card hand draw over the bars at full alpha. The chrome stepping off is what turns a cut
+## into a shot, and the board has to be handed back exactly as opaque as it was taken.
+func test_the_chrome_steps_back_while_the_frame_is_closed() -> void:
+	await _open(true)
+	Engine.time_scale = 1.0
+	var top_bar: Control = _scene.get_node_or_null("HUD/TopBar") as Control
+	var hand: Control = _scene.get_node_or_null("HUD/HandBar") as Control
+	var rails: CanvasLayer = _scene.get_node_or_null("BattleOverlay/MoxieRailsLayer") as CanvasLayer
+	assert_object(top_bar).is_not_null()
+	assert_object(hand).is_not_null()
+	assert_object(rails).is_not_null()
+	var rail: Control = rails.get_node_or_null("EnemyMoxieRail") as Control
+	assert_object(rail).is_not_null()
+	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
+	assert_float(rail.modulate.a).is_equal_approx(1.0, 0.001)
+
+	var target: Control = _first_enemy_ui()
+	assert_object(target).is_not_null()
+	_stage().focus_unit(target)
+	await _wait_for_frame(0.3)
+	assert_float(top_bar.modulate.a).is_less(1.0)
+	assert_float(hand.modulate.a).is_less(1.0)
+	assert_float(rail.modulate.a).is_less(1.0)
+
+	await _frames(CUT_DONE_FRAMES)
+	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
+	assert_float(hand.modulate.a).is_equal_approx(1.0, 0.001)
+	assert_float(rail.modulate.a).is_equal_approx(1.0, 0.001)
+
+
+## The result cutscene steps the rails off stage on its own tween, so the scene hands the chrome
+## back before that starts: two authors on one alpha is a stutter, not a fade.
+func test_the_scene_hands_the_chrome_back_for_the_result() -> void:
+	await _open(true)
+	Engine.time_scale = 1.0
+	var top_bar: Control = _scene.get_node_or_null("HUD/TopBar") as Control
+	assert_object(top_bar).is_not_null()
+	var target: Control = _first_enemy_ui()
+	_stage().focus_unit(target)
+	await _wait_for_frame(0.3)
+	assert_float(top_bar.modulate.a).is_less(1.0)
+	_scene.stage_binding.set_cinematic_chrome(false)
+	assert_bool(_stage().chrome.is_enabled()).is_false()
+	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
+	await _frames(CUT_DONE_FRAMES)
+	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
+
+
+## The message log is what tells the player what the skill did, and no modal may ever be taken
+## by a shot: the fade list is combat chrome and nothing else.
+func test_only_combat_chrome_is_ever_faded() -> void:
+	assert_int(StageBinding.CHROME_PATHS.size()).is_greater(0)
+	for path: String in StageBinding.CHROME_PATHS:
+		for excluded: String in [
+			"MessageLog", "Settings", "Pause", "Result", "Consent", "Tooltip", "DebugMenu",
+		]:
+			assert_bool(path.contains(excluded)).override_failure_message(
+				"%s would fade %s" % [path, excluded]
+			).is_false()
+#endregion
 
 
 ## Reduced motion is a promise, not a preference: the stage must answer it with a still

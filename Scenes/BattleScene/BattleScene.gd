@@ -221,7 +221,7 @@ func show_battle_result(victory: bool) -> void:
 	end_turn_button.disabled = true
 	convert_button.disabled = true
 	battle_overlay.set_player_turn_interactive(false)
-	stage_binding.release_to_neutral()
+	stage_binding.release_for_result()
 	if debug_menu != null and debug_menu.is_open():
 		debug_menu.close_menu()
 		_sync_debug_toggle()

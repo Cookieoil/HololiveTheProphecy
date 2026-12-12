@@ -72,6 +72,10 @@ const ARRIVE_LEAD: float = 1.55
 var sway_pixels: float = IDLE_SWAY_PIXELS
 ## The lean the enemy phase produces. Zero disables it for a player who asked for calm.
 var turn_lean_range: Vector2 = TURN_LEAN
+## How fast a shot plays against real time. Raised with the player's Battle Speed so the move
+## still ends inside the animation it frames instead of outliving it and being cut off; the
+## idle sway and the trauma bleed keep the clock they were tuned on either way.
+var shot_speed: float = 1.0
 #endregion
 
 #region Private Variables
@@ -131,7 +135,7 @@ func advance(delta: float) -> void:
 	if is_zero_approx(_shake_trauma):
 		_shake_drain = TRAUMA_DECAY
 		_kick_decay = IMPACT_KICK_DECAY
-	_advance_shot(step)
+	_advance_shot(step * maxf(shot_speed, 1.0))
 	_advance_lean(step)
 
 
@@ -258,7 +262,7 @@ func shot_time_left() -> float:
 		var key: CameraKeyframe = _shot_keys[index]
 		var spent: float = _shot_clock if index == _shot_index else 0.0
 		left += maxf(key.duration() - spent, 0.0)
-	return left
+	return left / maxf(shot_speed, 1.0)
 
 
 ## How far the corners are darkened, 0 at rest and 1 at the deepest beat. The stage dims by

@@ -10,6 +10,9 @@ extends GdUnitTestSuite
 
 #region Constants
 const EPSILON: float = 0.00001
+## The shallowest frame a move may close and still read: below this the frosted bars sit
+## entirely under the top bar and the card hand, which is a frame nobody sees.
+const MIN_FRAME_CLOSE: float = 0.4
 #endregion
 
 #region Helpers
@@ -116,6 +119,19 @@ func test_an_ultimate_closes_the_frame_further_than_a_plain_skill() -> void:
 	var ultimate: Array[CameraCue] = CameraChoreography.cues(CameraChoreography.ULT_STRIKE)
 	assert_float(ultimate[1].letterbox).is_greater(plain[1].letterbox)
 	assert_float(ultimate[1].letterbox).is_equal_approx(1.0, EPSILON)
+
+
+## A frame too shallow to clear the top bar and the card hand is a frame nobody sees: the bars
+## are drawn under the HUD (Scenes/BattleScene/BattleStage.gd), so every move - a support heal
+## and an enemy's own buff included - has to close past the chrome at its deepest beat.
+func test_every_move_closes_a_frame_that_clears_the_hud() -> void:
+	for preset_text: String in CameraChoreography.KNOWN_PRESETS:
+		var deepest: float = 0.0
+		for cue: CameraCue in CameraChoreography.cues(StringName(preset_text)):
+			deepest = maxf(deepest, cue.letterbox)
+		assert_float(deepest).override_failure_message(
+			"%s closes only %f of the frame" % [preset_text, deepest]
+		).is_greater_equal(MIN_FRAME_CLOSE)
 #endregion
 
 
