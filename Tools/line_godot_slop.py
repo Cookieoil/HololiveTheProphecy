@@ -56,6 +56,7 @@ import argparse
 import json
 import pathlib
 import re
+import subprocess
 import sys
 
 # Generated output, third-party code and scratch space are never linted.
@@ -173,10 +174,81 @@ COMMENTED_OUT_CODE = re.compile(
     r"|^#+\s*(?:print|push_error|push_warning)\s*\("
     r"|^#+\s*await\s+\w"
 )
+## Code-shaped comment the narrow ban above does not name: a control statement ending in a
+## colon, a bare call, or an assignment. Deliberately lower-case and syntax-anchored, because
+## prose comment often opens with a capital and a verb (`# Reset (each round)` is English,
+## `# reset_allies()` is a dead call).
+COMMENTED_OUT_CODE_EXTRA = re.compile(
+    r"^#+\s*(?:if|elif|else|for|while|match)\b[^,;]*:\s*$"
+    r"|^#+\s*[a-z_]\w*(?:\.[a-z_]\w*)*\([^)]*\)\s*;?\s*$"
+    r"|^#+\s*[a-z_]\w*(?:\.[a-z_]\w*)*\s*(?:\+=|-=|\*=|/=|=)\s*[^=\s]"
+)
+## Play-by-play narration: a numbered "step" of a body restates the body in prose, and the
+## number is stale the moment a step is inserted. The behaviour belongs in the code and its
+## test, not in a sequence comment the reader has to keep in sync.
+STEP_NARRATION = re.compile(
+    r"^#+\s*(?:step|phase|part|stage)\s*\d+\b"
+    r"|^#+\s*\d+[.)]\s+\S",
+    re.IGNORECASE,
+)
+## Change-log narration: git already owns what changed and when, for the same reason a doc tag
+## is banned. The past-tense verb has to be followed by a determiner or preposition, so a domain
+## term (`# Fixed timestep keeps the sim stable`) is not read as `# Fixed the race`.
+CHANGE_NARRATION = re.compile(
+    r"^#+\s*(?:added|fixed|changed|updated|removed|deleted|introduced|renamed)\s+"
+    r"(?:the|a|an|this|these|that|for|to|so|since|because|by|in|on|when|now|from)\b"
+    r"|^#+\s*previously\b"
+    r"|^#+\s*(?:new|old)\s*:\s"
+    r"|^#+\s*note\s*:\s*(?:added|fixed|changed|updated|removed)\b",
+    re.IGNORECASE,
+)
+## The three narration shapes that are ratcheted rather than hard-banned, because the tree
+## carries a few of them already: each may only shrink per file, and a new one fails a file
+## that has no baseline entry. Anything a change *adds* is refused outright by `--diff`.
+JUNK_RATCHET_PATTERNS = (
+    (STEP_NARRATION, "numbered play-by-play narration"),
+    (
+        CHANGE_NARRATION,
+        "change-log narration (git owns what changed)",
+    ),
+    (
+        COMMENTED_OUT_CODE_EXTRA,
+        "code-shaped comment (delete it, git keeps the history)",
+    ),
+)
 ## A `##` block that documents one of these is published nowhere: the generator
 ## drops a private function's doc (Tools/gen_code_index.gd, `_append_functions`),
 ## so the text can only rot unseen while still counting toward the file's size.
 PRIVATE_DECLARATION = re.compile(r"^(?:static\s+)?(?:func|var|const)\s+_")
+## Words that carry no meaning for the restatement rule below: a comment made only of these
+## says nothing, and matching them against code would flag every sentence in the repository.
+RESTATEMENT_STOPWORDS = frozenset(
+    "the a an is are was were be to of it its this that these those for and or not so we you "
+    "only once then when with any all on in at by as if else from into also here there which "
+    "who has have had do does did will would can may must no yes same one two both each every "
+    "never always per own first last next new old".split()
+)
+## How many meaningful words a comment may carry before the restatement rule stops reading it
+## as a restatement: a one-clause label (`# update health`) is the shape that repeats the code.
+RESTATEMENT_MAX_WORDS = 4
+## How many lines below a comment are still read as "the line it labels": the hunks of one diff
+## are not contiguous, so a comment closing one hunk never stands in for a line in another.
+RESTATEMENT_LOOKAHEAD = 3
+## A block of consecutive `#` lines longer than this is the in-body essay: a non-obvious *why*
+## fits in a few lines, and the rest belongs in the `##` contract or a `#region`. Ratcheted per
+## file so the tree's existing long blocks may only shrink.
+DEFAULT_MAX_COMMENT_BLOCK_LINES = 4
+## Narrated `#` lines a file may carry before this gate fails. Zero by default - a file with
+## no entry may not narrate at all - and the entries below hold the few files a hygiene pass
+## has not rewritten yet at their measured count.
+DEFAULT_MAX_JUNK_COMMENTS = 0
+## How many narrated lines one over-the-ceiling file names before the rest become a count: enough
+## for an editor or an MCP tool to jump to each, without a 70-line wall for a bad file.
+JUNK_DETAIL_LIMIT = 8
+## How many more commentary lines than code lines a single change may add before it is read as
+## writing prose instead of code. Only `--diff` applies it, and only once the change carries
+## enough comments for the ratio to mean anything.
+DIFF_MIN_COMMENT_LINES = 6
 ANNOTATION_LINE = re.compile(r"^\s*@")
 REGION_MARKERS = ("#region", "#endregion")
 ## The two halves, separately, for the balance check below.
@@ -306,7 +378,7 @@ def _load_baseline(root: pathlib.Path) -> dict:
     except json.JSONDecodeError as exc:
         raise SystemExit(f"ERROR: {BASELINE_RELATIVE} is not valid JSON: {exc}")
     for section in ("defaults", "files", "functions", "complexity", "get_parent", "comments",
-                    "doc_header"):
+                    "doc_header", "junk", "comment_block"):
         data.setdefault(section, {})
     return data
 
@@ -367,6 +439,19 @@ def _is_standalone_comment(line: str) -> bool:
     """True when the line is only a comment, with no code before it."""
     start = _comment_start(line)
     return start >= 0 and line[:start].strip() == ""
+
+
+def _prose_text(line: str) -> str:
+    """The comment text of a line when it is `#` prose, or "" for a `##` doc or a region marker.
+
+    The narration rules below read prose only. A `##` block is the contract the generated map
+    publishes, and an enumeration inside one (`## 1. a and b are in hand`) is that contract's
+    structure, not play-by-play narration about the code underneath it.
+    """
+    comment = _comment_text(line)
+    if comment.startswith(DOC_PREFIX) or comment.startswith(REGION_MARKERS):
+        return ""
+    return comment
 
 
 def _declaration_after(lines: list[str], index: int) -> str:
@@ -553,6 +638,159 @@ def _check_comments(rel: str, lines: list[str], errors: list[str]) -> int:
     return count
 
 
+def _plain_comment_lines(lines: list[str]) -> list[int]:
+    """Indices of the standalone `#` lines: prose, not a `##` doc or a `#region` marker."""
+    indices: list[int] = []
+    for index, line in enumerate(lines):
+        if not _is_standalone_comment(line):
+            continue
+        text = _comment_text(line)
+        if text.startswith(DOC_PREFIX) or text.startswith(REGION_MARKERS):
+            continue
+        indices.append(index)
+    return indices
+
+
+def _long_comment_runs(lines: list[str]) -> list[tuple[int, int]]:
+    """`(first_line, length)` for every block of consecutive plain `#` lines, in file order."""
+    plain = set(_plain_comment_lines(lines))
+    runs: list[tuple[int, int]] = []
+    start = -1
+    for index in range(len(lines) + 1):
+        if index in plain:
+            if start < 0:
+                start = index
+            continue
+        if start >= 0:
+            runs.append((start + 1, index - start))
+            start = -1
+    return runs
+
+
+def _significant_words(comment: str) -> list[str]:
+    """The words of a comment that survive for the restatement rule, snake_case split apart."""
+    body = comment.lstrip("#").strip().lower()
+    words: list[str] = []
+    for raw in re.findall(r"[a-z0-9_]+", body):
+        for part in raw.split("_"):
+            if len(part) >= 3 and part not in RESTATEMENT_STOPWORDS:
+                words.append(part)
+    return words
+
+
+def _code_terms(line: str) -> set[str]:
+    """Every name a code line mentions, split into its identifier words."""
+    terms: set[str] = set()
+    for chunk in re.findall(r"[A-Za-z0-9_]+", line):
+        terms.update(part for part in chunk.lower().split("_") if part)
+    return terms
+
+
+def _next_code_line(lines: list[str], index: int) -> str:
+    """The first non-comment line below `index`, within a few lines of it."""
+    for offset in range(index + 1, min(index + 1 + RESTATEMENT_LOOKAHEAD, len(lines))):
+        stripped = lines[offset].strip()
+        if stripped and not stripped.startswith("#"):
+            return lines[offset]
+    return ""
+
+
+def _restates(comment: str, code_line: str) -> bool:
+    """True when the comment's every meaningful word already appears in the code below it.
+
+    This is the one junk shape no pattern catches, because its words are all domain nouns: a
+    label such as `# update health` above `update_health(unit)` repeats the line without a
+    single banned token. Reading the words against the next line's identifiers is what makes
+    the rule measurable, and the word budget keeps it off prose that merely *mentions* a name.
+    """
+    words = _significant_words(comment)
+    if not 1 <= len(words) <= RESTATEMENT_MAX_WORDS:
+        return False
+    terms = _code_terms(code_line)
+    return bool(terms) and all(word in terms for word in words)
+
+
+def _junk_run_findings(lines: list[str]) -> list[tuple[int, str]]:
+    """`(line_number, kind)` for every narrated `#` comment this file carries.
+
+    The three patterns are checked on the comment text of any line (a trailing comment narrates
+    too), while a restatement is only read on a one-line standalone block: a wrapped comment
+    splits into fragments whose last line looks like a label, and calling that a restatement
+    would punish the prose this gate is trying to keep.
+    """
+    plain = set(_plain_comment_lines(lines))
+    findings: list[tuple[int, str]] = []
+    for index, line in enumerate(lines):
+        comment = _prose_text(line)
+        if comment == "":
+            continue
+        for pattern, kind in JUNK_RATCHET_PATTERNS:
+            if pattern.match(comment):
+                findings.append((index + 1, kind))
+                break
+        else:
+            alone = (index - 1) not in plain and (index + 1) not in plain
+            if index in plain and alone and _restates(comment, _next_code_line(lines, index)):
+                findings.append((index + 1, "restates the code below it"))
+    return findings
+
+
+def _check_junk(
+    rel: str,
+    lines: list[str],
+    allowed: int,
+    tracked: bool,
+    errors: list[str],
+    warnings: list[str],
+) -> None:
+    """Fails a file over its narrated-comment ceiling, naming every line that pushed it over."""
+    findings = _junk_run_findings(lines)
+    measured = len(findings)
+    if measured > allowed:
+        errors.append(
+            f"`{rel}`: ERROR: {measured} narrated `#` comment(s) is over the ratchet ceiling of "
+            f"{allowed}. Delete each comment that repeats the code beside it, and keep a `#` line "
+            "for the one non-obvious *why* only."
+        )
+        for line_no, kind in findings[:JUNK_DETAIL_LIMIT]:
+            errors.append(f"{rel}:{line_no}: ERROR: {kind}. Delete it, or state the constraint it stood in for.")
+        hidden = measured - JUNK_DETAIL_LIMIT
+        if hidden > 0:
+            errors.append(f"{rel}: {hidden} more narrated comment(s) in this file.")
+    elif tracked and measured < allowed:
+        warnings.append(
+            f"`{rel}`: WARNING: narrated comments measured {measured}, below the ratchet baseline "
+            f"of {allowed}; tighten {BASELINE_RELATIVE}."
+        )
+
+
+def _check_comment_blocks(
+    rel: str,
+    lines: list[str],
+    allowed: int,
+    tracked: bool,
+    errors: list[str],
+    warnings: list[str],
+) -> None:
+    """Fails a file whose longest run of consecutive `#` lines is over its ceiling."""
+    runs = _long_comment_runs(lines)
+    longest = max((length for _, length in runs), default=0)
+    if longest > allowed:
+        errors.append(
+            f"`{rel}`: ERROR: a block of {longest} consecutive `#` lines is over the ratchet "
+            f"ceiling of {allowed}. A non-obvious *why* fits in {allowed} lines; move the rest "
+            "into the symbol's `##` contract or a `#region`."
+        )
+        for start, length in runs:
+            if length > allowed:
+                errors.append(f"{rel}:{start}: ERROR: `#` block of {length} lines; trim it to the constraint it states.")
+    elif tracked and longest < allowed:
+        warnings.append(
+            f"`{rel}`: WARNING: the longest `#` block measured {longest}, below the ratchet "
+            f"baseline of {allowed}; tighten {BASELINE_RELATIVE}."
+        )
+
+
 def _banned_matches(line: str) -> list[str]:
     """Messages for every banned pattern used as code (not quoted) on this line."""
     messages: list[str] = []
@@ -643,6 +881,172 @@ def _warn_stale(tracked: set[str], seen: set[str], what: str, warnings: list[str
         )
 
 
+DIFF_FILE_HEADER = re.compile(r"^\+\+\+ b/(.+)$")
+DIFF_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+## Scripts the diff check reads. A `.gd` edit is the common case; the `Tools/` a model also
+## writes gets the same shape rules, and a `.ps1` gets the shapes but not the code/comment ratio.
+DIFF_PATH_SUFFIXES = (".gd", ".py", ".ps1")
+
+
+def _git_diff(root: pathlib.Path, staged: bool) -> str | None:
+    """The change against `HEAD` as diff text, or None when there is no baseline to compare.
+
+    `git diff HEAD` is the working tree *and* the index against the last commit, which is the
+    set an edit-in-progress occupies; `--cached` narrows it to what a commit would carry. A
+    checkout with no commit yet has no `HEAD`, and that is a skip rather than a failure: there
+    is nothing for the check to compare the edit against.
+    """
+    args = ["git", "-C", str(root), "diff", "-U0", "--no-color", "--no-ext-diff"]
+    if staged:
+        args.append("--cached")
+    args.append("HEAD")
+    try:
+        completed = subprocess.run(
+            args, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False
+        )
+    except OSError:
+        return None
+    if completed.returncode != 0:
+        return None
+    return completed.stdout
+
+
+def _added_lines(diff_text: str) -> list[tuple[str, int, str]]:
+    """`(path, line_number, text)` for every line a unified diff adds, in file order."""
+    added: list[tuple[str, int, str]] = []
+    path = ""
+    line_no = 0
+    for raw in diff_text.splitlines():
+        header = DIFF_FILE_HEADER.match(raw)
+        if header:
+            path = header.group(1).strip()
+            continue
+        if raw.startswith("+++"):
+            path = ""
+            continue
+        hunk = DIFF_HUNK.match(raw)
+        if hunk:
+            line_no = int(hunk.group(1))
+            continue
+        if not path:
+            continue
+        if raw.startswith("+"):
+            added.append((path, line_no, raw[1:]))
+            line_no += 1
+        elif raw.startswith(" "):
+            line_no += 1
+    return added
+
+
+def _code_text(line: str) -> str:
+    """The code part of a line with its trailing comment removed."""
+    start = _comment_start(line)
+    return (line if start < 0 else line[:start]).strip()
+
+
+def _is_prose_line(line: str) -> bool:
+    """True when the line is only commentary: a `#`/`##` line, not a `##` doc or `#region`."""
+    comment = _comment_text(line)
+    return (
+        comment != ""
+        and _is_standalone_comment(line)
+        and not comment.startswith(DOC_PREFIX)
+        and not comment.startswith(REGION_MARKERS)
+    )
+def _added_findings(
+    path: str, entries: list[tuple[int, str]], cap: int
+) -> tuple[list[str], int, int]:
+    """`(messages, prose lines, code lines)` for one file's added lines.
+
+    This is the half of the gate a whole-file ratchet cannot give an agent: a file with room
+    left on its ceiling can absorb a new narrated comment and still measure inside it, because
+    the ratchet only holds a total. Reading the *added* lines keeps the new comment in view no
+    matter what the file already carried, so "the file was already over" is never an excuse.
+    """
+    messages: list[str] = []
+    shapes = path.endswith(DIFF_PATH_SUFFIXES)
+    restating = path.endswith((".gd", ".py"))
+    prose = 0
+    code = 0
+    run = 0
+    previous = -10
+    for index, (line_no, text) in enumerate(entries):
+        comment = _prose_text(text)
+        if shapes and comment:
+            for pattern, kind in JUNK_RATCHET_PATTERNS:
+                if pattern.match(comment):
+                    messages.append(
+                        f"{path}:{line_no}: ERROR: this change adds {kind}. Delete the comment: "
+                        "the code beside it already says what it does, and git says what changed."
+                    )
+                    break
+        if not (restating and _is_prose_line(text)):
+            if _code_text(text) != "":
+                code += 1
+            run = 0
+            previous = line_no
+            continue
+        prose += 1
+        run = run + 1 if line_no == previous + 1 else 1
+        previous = line_no
+        if run == cap + 1:
+            messages.append(
+                f"{path}:{line_no}: ERROR: this change adds a block of {run} consecutive `#` "
+                f"lines. A non-obvious *why* fits in {cap}; move the rest into the symbol's `##` "
+                "contract, which the generated map actually publishes."
+            )
+        if run != 1:
+            continue
+        following = ""
+        if index + 1 < len(entries) and entries[index + 1][0] - line_no <= RESTATEMENT_LOOKAHEAD:
+            following = entries[index + 1][1]
+        if following and not _is_prose_line(following) and _restates(comment, _code_text(following)):
+            messages.append(
+                f"{path}:{line_no}: ERROR: this comment restates the line below it. Delete it: "
+                "a `#` line earns its place only by stating a non-obvious *why*."
+            )
+    return messages, prose, code
+
+
+def _check_added(diff_text: str) -> list[str]:
+    """Every error this change's *added* lines earn, keyed by `path:line`.
+
+    Deliberately independent of the ratchet baseline: the baseline says which files have slack,
+    and an edit uses that slack to slip a narrated comment back in. A pure function of the diff
+    text, so the suite can pin it without a git checkout.
+    """
+    by_file: dict[str, list[tuple[int, str]]] = {}
+    for path, line_no, text in _added_lines(diff_text):
+        if path.endswith(DIFF_PATH_SUFFIXES):
+            by_file.setdefault(path, []).append((line_no, text))
+    messages: list[str] = []
+    for path, entries in sorted(by_file.items()):
+        file_messages, prose, code = _added_findings(path, entries, DEFAULT_MAX_COMMENT_BLOCK_LINES)
+        messages.extend(file_messages)
+        if path.endswith(".gd") and prose >= DIFF_MIN_COMMENT_LINES and prose > code:
+            messages.append(
+                f"{path}: ERROR: this change adds {prose} commentary lines against {code} lines "
+                "of code. A change explains itself through the code, one `#` line for a "
+                "non-obvious *why*, and a `##` contract on the symbol."
+            )
+    return messages
+
+
+def lint_diff(root: pathlib.Path, staged: bool) -> int:
+    """The `--diff` mode: refuses the commentary this change adds, not the commentary it inherits."""
+    diff_text = _git_diff(root, staged)
+    if diff_text is None:
+        print("Anti-slop diff check: no git baseline to compare against (no HEAD, or git missing).")
+        return 0
+    errors = _check_added(diff_text)
+    if errors:
+        print("\n".join(errors))
+        print(f"\nAnti-slop diff check failed: {len(errors)} added line(s) that will rot.")
+        return 1
+    print("Anti-slop diff check passed: this change adds no comment that only repeats the code.")
+    return 0
+
+
 def lint(root: pathlib.Path, strict: bool, only=None) -> int:
     baseline = _load_baseline(root)
     defaults = baseline["defaults"]
@@ -652,12 +1056,16 @@ def lint(root: pathlib.Path, strict: bool, only=None) -> int:
     max_comments = int(defaults.get("max_comments", DEFAULT_MAX_COMMENTS))
     max_symbol_doc = int(defaults.get("max_symbol_doc_lines", DEFAULT_MAX_SYMBOL_DOC_LINES))
     max_header_doc = int(defaults.get("max_header_doc_lines", DEFAULT_MAX_HEADER_DOC_LINES))
+    max_junk = int(defaults.get("max_junk_comments", DEFAULT_MAX_JUNK_COMMENTS))
+    max_block = int(defaults.get("max_comment_block_lines", DEFAULT_MAX_COMMENT_BLOCK_LINES))
     file_baseline: dict = baseline["files"]
     function_baseline: dict = baseline["functions"]
     complexity_baseline: dict = baseline["complexity"]
     get_parent_baseline: dict = baseline["get_parent"]
     comment_baseline: dict = baseline["comments"]
     doc_header_baseline: dict = baseline["doc_header"]
+    junk_baseline: dict = baseline["junk"]
+    block_baseline: dict = baseline["comment_block"]
 
     errors: list[str] = []
     warnings: list[str] = []
@@ -666,6 +1074,8 @@ def lint(root: pathlib.Path, strict: bool, only=None) -> int:
     seen_get_parent: set[str] = set()
     seen_comments: set[str] = set()
     seen_doc_header: set[str] = set()
+    seen_junk: set[str] = set()
+    seen_blocks: set[str] = set()
 
     scope: frozenset[str] | None = None
     if only is not None:
@@ -722,6 +1132,24 @@ def lint(root: pathlib.Path, strict: bool, only=None) -> int:
             errors,
             warnings,
         )
+        seen_junk.add(rel)
+        _check_junk(
+            rel,
+            lines,
+            int(junk_baseline.get(rel, max_junk)),
+            rel in junk_baseline,
+            errors,
+            warnings,
+        )
+        seen_blocks.add(rel)
+        _check_comment_blocks(
+            rel,
+            lines,
+            int(block_baseline.get(rel, max_block)),
+            rel in block_baseline,
+            errors,
+            warnings,
+        )
 
         for name, start, end in _function_bodies(lines):
             key = f"{rel}::{name}"
@@ -765,6 +1193,8 @@ def lint(root: pathlib.Path, strict: bool, only=None) -> int:
         _warn_stale(set(get_parent_baseline), seen_get_parent, "file", warnings)
         _warn_stale(set(comment_baseline), seen_comments, "file", warnings)
         _warn_stale(set(doc_header_baseline), seen_doc_header, "file", warnings)
+        _warn_stale(set(junk_baseline), seen_junk, "file", warnings)
+        _warn_stale(set(block_baseline), seen_blocks, "file", warnings)
 
     for message in warnings:
         print(message)
@@ -810,7 +1240,25 @@ def main() -> int:
             "whole tree, so it cannot stand in for the gate."
         ),
     )
+    parser.add_argument(
+        "--diff",
+        action="store_true",
+        help=(
+            "Judge what this change ADDS against HEAD instead of the whole tree: a narrated or "
+            "code-restating comment on an added line fails even when the file's ratchet has "
+            "slack. The act-mode loop's check, not the gate."
+        ),
+    )
+    parser.add_argument(
+        "--staged",
+        action="store_true",
+        help="With --diff: judge the index (what a commit would carry) instead of the working tree.",
+    )
     args = parser.parse_args()
+    if args.staged and not args.diff:
+        parser.error("--staged only narrows --diff; pass --diff too.")
+    if args.diff:
+        return lint_diff(args.root.resolve(), args.staged)
     return lint(args.root.resolve(), args.strict, args.files)
 
 

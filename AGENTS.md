@@ -59,8 +59,13 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
   header and public API *is* the generated map; `#region` is structure; a `#` line only for a
   non-obvious *why*. Banned outright: file-path headers, divider banners, `@author`/`@version`,
   hack rationalisations (`workaround`, `temp fix`, "add this to..."), commented-out code, and `##` on
-  a private declaration (the generator drops it). History/narration belongs in git or the code, not a
-  doc comment. Only `#` lines ratchet (default 20/file, may only shrink) via `Tools/slop_baseline.json`.
+  a private declaration (the generator drops it). Held at zero per file (ratcheted, may only shrink):
+  numbered play-by-play (`# Step 1:`), change-log narration (`# Added ...`, `# Previously ...`), a
+  `#` label that only repeats the identifiers on the line below it, and a `#` block longer than 4
+  lines. `line_godot_slop.py --diff` refuses any of those on a line a change *adds*, whatever slack
+  the file's ratchet has left - `quick_check.ps1 -Changed`, `repo_verify_edits` and the pre-commit
+  hook run it, so the comment is deleted on the turn that wrote it. Only `#` lines ratchet (default
+  12/file) via `Tools/slop_baseline.json`.
 - **Member `##` docs are hard-capped at 8 lines** (`DEFAULT_MAX_SYMBOL_DOC_LINES`): a step-by-step
   narration of the body beside the body is the essay that rots fastest — trim it, never baseline it.
   **File-header `##` docs ratchet** (`doc_header` in the baseline, default 16): the class contract may

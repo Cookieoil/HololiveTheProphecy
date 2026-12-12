@@ -885,6 +885,8 @@ def handle_quick_check(arguments: dict[str, object], root: pathlib.Path) -> tupl
         argv += ["-Files", ",".join(paths)]
     if arguments.get("compile") is True:
         argv.append("-Compile")
+    if arguments.get("diff") is True:
+        argv.append("-Diff")
     return run(argv, root)
 
 
@@ -2129,6 +2131,14 @@ TOOLS: dict[str, dict[str, object]] = {
                     "description": "The files just edited, e.g. [\"Core/Card.gd\"].",
                 },
                 "compile": {"type": "boolean", "description": "Also compile every script (needs the engine)."},
+                "diff": {
+                    "type": "boolean",
+                    "description": (
+                        "Also judge the comments this edit ADDS against HEAD (`line_godot_slop.py "
+                        "--diff`), which a file's ratchet slack cannot absorb. Default off; "
+                        "`repo_verify_edits` always runs it."
+                    ),
+                },
             },
             "required": [],
             "additionalProperties": False,

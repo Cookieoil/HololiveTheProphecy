@@ -43,9 +43,9 @@ const STRICT_RULES: Array[String] = [
 ]
 ## Comment shapes that always rot, mirrored from Tools/line_godot_slop.py (the gate)
 ## but reported on the exact added line: a divider banner, a file-path header, a doc
-## tag git already owns, a hack rationalisation, or code the author commented out
-## instead of deleting.
-const JUNK_COMMENT_PATTERN: String = "^#+\\s*(?:[=\\-*_]{3,}|[─━═]{2,})|^#+\\s*(?:res://)?[A-Za-z0-9_/.\\-]*\\.gd\\s*$|^##\\s*@(?:author|version)\\b|\\b(?:workaround|band-?aid|kludge)\\b|\\btemp(?:orary)?\\s+(?:fix|hack|workaround|patch|band-?aid)\\b|\\b(?:add|insert|put)\\s+this\\s+(?:to|into|in|before|after|at)\\b|\\breplace\\s+this\\s+with\\b|^#+\\s*(?:var|const|static var)\\s+[A-Za-z_]\\w*\\s*[:=]|^#+\\s*(?:static\\s+)?func\\s+[A-Za-z_]\\w*\\s*\\(|^#+\\s*EventBus\\.\\w+|^#+\\s*(?:print|push_error|push_warning)\\s*\\(|^#+\\s*await\\s+\\w"
+## tag git already owns, a hack rationalisation, commented-out code, a numbered step
+## or change-log narration. The gate also reads the line below for a restatement.
+const JUNK_COMMENT_PATTERN: String = "^#+\\s*(?:[=\\-*_]{3,}|[─━═]{2,})|^#+\\s*(?:res://)?[A-Za-z0-9_/.\\-]*\\.gd\\s*$|^##\\s*@(?:author|version)\\b|\\b(?:workaround|band-?aid|kludge)\\b|\\btemp(?:orary)?\\s+(?:fix|hack|workaround|patch|band-?aid)\\b|\\b(?:add|insert|put)\\s+this\\s+(?:to|into|in|before|after|at)\\b|\\breplace\\s+this\\s+with\\b|^#+\\s*(?:var|const|static var)\\s+[A-Za-z_]\\w*\\s*[:=]|^#+\\s*(?:static\\s+)?func\\s+[A-Za-z_]\\w*\\s*\\(|^#+\\s*EventBus\\.\\w+|^#+\\s*(?:print|push_error|push_warning)\\s*\\(|^#+\\s*await\\s+\\w|^#(?!#)\\s*(?i:step|phase|part|stage)\\s*\\d+\\b|^#(?!#)\\s*\\d+[.)]\\s+\\S|^#(?!#)\\s*(?i:added|fixed|changed|updated|removed|deleted|introduced|renamed)\\s+(?:the|a|an|this|these|that|for|to|so|since|because|by|in|on|when|now|from)\\b|^#(?!#)\\s*(?i:previously)\\b|^#(?!#)\\s*(?i:new|old)\\s*:\\s|^#(?!#)\\s*(?i:note)\\s*:\\s*(?i:added|fixed|changed|updated|removed)\\b|^#(?!#)\\s*(?:if|elif|else|for|while|match)\\b[^,;]*:\\s*$|^#(?!#)\\s*[a-z_]\\w*(?:\\.[a-z_]\\w*)*\\([^)]*\\)\\s*;?\\s*$|^#(?!#)\\s*[a-z_]\\w*(?:\\.[a-z_]\\w*)*\\s*(?:\\+=|-=|\\*=|/=|=)\\s*[^=\\s]"
 ## A `##` block that documents one of these is published nowhere: the generator drops
 ## a private function's doc (Tools/gen_code_index.gd, `_append_functions`), so the text
 ## can only rot unseen while still counting toward the file's size.

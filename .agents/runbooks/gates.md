@@ -24,8 +24,12 @@ or narrow the scope. A gate that is wrong is fixed in the gate, with a case in i
    Every `GDTest/` suite. A UI change also needs a case driving real input through
    `Tools/UiInteractionDriver.gd` (`.agents/standards/testing.md`).
 5. **Anti-slop lint** — `python Tools/line_godot_slop.py --strict`
-   Comment shapes, member `##` docs (8-line cap), the file-header ratchet, size/branch ratchets, and
-   the byte caps on `AGENTS.md` and `.clinerules`. Then `python Tools/arch_lint.py` for the layer
+   Comment shapes, member `##` docs (8-line cap), the file-header ratchet, size/branch ratchets,
+   zero narrated comments per file (a numbered step, a change log, a code-shaped line, a label that
+   restates the code below it), the 4-line `#` block ratchet, and the byte caps on `AGENTS.md` and
+   `.clinerules`. `--diff` is the loop form of the same rule: it judges what a change *adds* against
+   `HEAD`, which a file's ratchet slack cannot absorb, and `quick_check.ps1 -Changed` and the
+   pre-commit hook run it. Then `python Tools/arch_lint.py` for the layer
    direction (`Core/` points only downward), held at zero findings. Then `python Tools/pwsh_lint.py`
    for the host: no `.ps1` may read `$env:OS` to decide its platform (a harness can export `OS=Linux`
    on a Windows machine), so `$IsWindows` is the answer and the assignment form stays legal.
