@@ -142,13 +142,23 @@ def _floats(value, count: int, fallback: tuple) -> tuple:
     return fallback
 
 
+def _rect(entry: dict) -> tuple:
+    """The rect the player sees: the child union when the trace carries one, the target's own.
+
+    `r` is measured in canvas space, so a camera cut moves it, while a card's hover lift, deal
+    flight and merge pop live on a child visual root and are only in `c`.
+    """
+    own = _floats(entry.get("r"), 4, (0.0, 0.0, 0.0, 0.0))
+    return _floats(entry.get("c"), 4, own)
+
+
 def _xy(entry: dict) -> tuple:
-    rect = _floats(entry.get("r"), 4, (0.0, 0.0, 0.0, 0.0))
+    rect = _rect(entry)
     return rect[0], rect[1]
 
 
 def _size(entry: dict) -> tuple:
-    rect = _floats(entry.get("r"), 4, (0.0, 0.0, 0.0, 0.0))
+    rect = _rect(entry)
     return rect[2], rect[3]
 
 
@@ -175,6 +185,10 @@ def _moved(before: dict, after: dict) -> bool:
     x1, y1 = _xy(after)
     if math.hypot(x1 - x0, y1 - y0) > SETTLE_EPSILON:
         return True
+    w0, h0 = _size(before)
+    w1, h1 = _size(after)
+    if abs(w1 - w0) > SETTLE_EPSILON or abs(h1 - h0) > SETTLE_EPSILON:
+        return True
     s0, s1 = _scale(before), _scale(after)
     if abs(s1[0] - s0[0]) > 0.01 or abs(s1[1] - s0[1]) > 0.01:
         return True
@@ -183,7 +197,24 @@ def _moved(before: dict, after: dict) -> bool:
     rot = _floats([before.get("rot"), after.get("rot")], 2, (0.0, 0.0))
     if abs(rot[1] - rot[0]) > SETTLE_EPSILON:
         return True
+    if _clip_advanced(before, after):
+        return True
     return _visible(before) != _visible(after) or before.get("z") != after.get("z")
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _clip_advanced(before: dict, after: dict) -> bool:
+    """True when a named clip's playback time moved - an in-place Spine loop has no travel."""
+    first, second = _anim(before), _anim(after)
+    if str(first.get("name", "")) != str(second.get("name", "")):
+        return True
+    before_time, after_time = first.get("time"), second.get("time")
+    if _is_number(before_time) and _is_number(after_time):
+        return abs(float(after_time) - float(before_time)) > 0.001
+    return False
 
 
 # ------------------------------------------------------------------ finding the breakages
@@ -212,12 +243,14 @@ def target_summaries(series: dict) -> list[dict]:
         travel = math.hypot(end_x - start_x, end_y - start_y)
         peak = 0.0
         settle = first_frame
+        moved = False
         for (_, before), (frame, after) in zip(points, points[1:]):
             before_x, before_y = _xy(before)
             after_x, after_y = _xy(after)
             peak = max(peak, math.hypot(after_x - before_x, after_y - before_y))
             if _moved(before, after):
                 settle = frame
+                moved = True
         rows.append({
             "path": path,
             "first": first_frame,
@@ -227,7 +260,7 @@ def target_summaries(series: dict) -> list[dict]:
             "settle": settle,
             "start": (start_x, start_y),
             "end": (end_x, end_y),
-            "still": peak <= SETTLE_EPSILON,
+            "still": not moved,
         })
     return rows
 
@@ -292,7 +325,7 @@ def _flicker(path: str, series: list) -> list[dict]:
 
 
 def _animation_runs(series: list) -> list[dict]:
-    """Each stretch of frames one clip was named for, with the time it reported at both ends."""
+    """Each stretch of frames one clip was named for, with every time it reported."""
     runs: list[dict] = []
     current: dict | None = None
     for frame, entry in series:
@@ -301,27 +334,41 @@ def _animation_runs(series: list) -> list[dict]:
         animation_time = anim.get("time")
         if current is None or current["name"] != name:
             current = {"name": name, "start": frame, "end": frame,
-                       "first_time": animation_time, "time": animation_time}
+                       "first_time": animation_time, "time": animation_time, "times": []}
             runs.append(current)
         else:
             current["end"] = frame
             current["time"] = animation_time
+        current["times"].append(animation_time)
     return runs
 
 
 def _animation_anomalies(path: str, series: list) -> list[dict]:
     found: list[dict] = []
     for run in _animation_runs(series):
-        span = run["end"] - run["start"]
-        first, last = run["first_time"], run["time"]
-        if not run["name"] or span < STALL_FRAMES:
+        if not run["name"] or run["end"] - run["start"] < STALL_FRAMES:
             continue
-        if not isinstance(first, (int, float)) or not isinstance(last, (int, float)):
-            continue
-        if abs(float(last) - float(first)) < 0.001:
-            found.append({"kind": "STALL", "frame": run["start"], "path": path,
-                          "detail": f"'{run['name']}' named for {span} frames with its "
-                                    f"time frozen at {float(first):.2f}s"})
+        times = [float(value) for value in run["times"] if _is_number(value)]
+        # A clip that advances for three frames and then stops reads like a normal clip when only
+        # its first and last time are compared, and a loop that wraps back near its start reads
+        # like a freeze the same way. Only a contiguous stretch of equal times proves the time
+        # stopped, so the stretch is what is measured.
+        frozen_steps = 0
+        reported = False
+        previous = None
+        for offset, value in enumerate(times):
+            if previous is not None and abs(value - previous) <= 0.001:
+                frozen_steps += 1
+            else:
+                frozen_steps = 0
+                reported = False
+            if frozen_steps == STALL_FRAMES and not reported:
+                found.append({"kind": "STALL",
+                              "frame": run["start"] + offset - frozen_steps, "path": path,
+                              "detail": f"'{run['name']}' time froze at {value:.2f}s "
+                                        f"for {frozen_steps} frame(s)"})
+                reported = True
+            previous = value
     return found
 
 
@@ -348,24 +395,34 @@ def _clipped(entry: dict, width: float, height: float) -> bool:
 
 
 def select_tiles(shots: list, alert_frames: set, max_tiles: int) -> list:
-    """Indices into `shots` to show: the frames around a finding first, then an even spread."""
+    """Indices into `shots` to show: the frames around a finding first, then an even spread.
+
+    The spread has to reach the last shot. Stepping it by half a slot stopped the walk around
+    the middle of the clip, so a long record was drawn as its first half twelve times over and
+    the tail - where a gesture usually settles - had one tile at the end.
+    """
     if len(shots) <= max_tiles:
         return list(range(len(shots)))
-    wanted: set = {0, len(shots) - 1}
+    if max_tiles <= 1:
+        return [0]
+    last = len(shots) - 1
+    wanted: set = {0, last}
+    alert_indices: set = set()
     for frame in sorted(alert_frames):
-        wanted.add(min(range(len(shots)), key=lambda index: abs(shots[index][0] - frame)))
-    spread = max(1.0, (len(shots) - 1) / float(max(1, max_tiles)))
-    position = 0.0
-    while len(wanted) < max_tiles and position < len(shots) - 1:
-        wanted.add(int(round(position)))
-        position += spread / 2.0
-    chosen = sorted(wanted)
-    if len(chosen) > max_tiles:
-        kept = chosen[:max_tiles - 1]
-        if chosen[-1] not in kept:
-            kept.append(chosen[-1])
-        chosen = kept
-    return chosen
+        nearest = min(range(len(shots)), key=lambda index: abs(shots[index][0] - frame))
+        wanted.add(nearest)
+        alert_indices.add(nearest)
+    for slot in range(max_tiles):
+        wanted.add(int(round(slot * last / float(max_tiles - 1))))
+    if len(wanted) <= max_tiles:
+        return sorted(wanted)
+    # Over budget because findings were added: a finding keeps its tile, the rest is spread.
+    keep: set = {0, last} | set(sorted(alert_indices)[: max_tiles - 2])
+    for index in sorted(wanted):
+        if len(keep) >= max_tiles:
+            break
+        keep.add(index)
+    return sorted(keep)
 
 
 def downscale(rgba: bytes, width: int, height: int, max_width: int) -> tuple:

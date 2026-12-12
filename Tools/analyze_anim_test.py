@@ -92,6 +92,34 @@ check("...while its travel and peak are still measured",
       json.dumps({key: summary[key] for key in ("travel", "peak", "settle")}))
 check("...and it is not reported as still", summary["still"] is False, str(summary["still"]))
 
+fading = capture("fading", [row(frame, alpha=1.0 - frame * 0.02) for frame in range(30)])
+fading_summary = analyze_anim.target_summaries(analyze_anim.samples(
+    analyze_anim.load_trace(fading)))[0]
+check("a target that only fades is not reported as still",
+      fading_summary["still"] is False, str(fading_summary["still"]))
+
+in_place = capture("in-place", [
+    row(frame, anim={"name": "idle", "time": frame / 60.0}) for frame in range(20)
+])
+in_place_trace = analyze_anim.load_trace(in_place)
+in_place_summary = analyze_anim.target_summaries(analyze_anim.samples(in_place_trace))[0]
+check("...nor is an in-place clip whose playback time keeps advancing",
+      in_place_summary["still"] is False
+      and "FROZEN" not in kinds(analyze_anim.find_anomalies(in_place_trace)),
+      str(in_place_summary["still"]))
+
+child_rows = []
+for frame in range(20):
+    entry_row = row(frame)
+    entry_row["n"][0]["c"] = [200.0, 150.0, 80.0, 60.0 - frame * 2.0]
+    child_rows.append(entry_row)
+child_trace = analyze_anim.load_trace(capture("child-union", child_rows))
+child_summary = analyze_anim.target_summaries(analyze_anim.samples(child_trace))[0]
+check("a child that grows while its host stays put is motion, not a frozen target",
+      child_summary["still"] is False
+      and "FROZEN" not in kinds(analyze_anim.find_anomalies(child_trace)),
+      str(child_summary["still"]))
+
 # ------------------------------------------------------- each finding, in both directions
 teleport = capture("teleport", [row(0, x=100.0), row(1, x=380.0), row(2, x=900.0)])
 teleport_findings = analyze_anim.find_anomalies(analyze_anim.load_trace(teleport))
@@ -140,6 +168,18 @@ advancing = capture("advancing", [
 ])
 check("...and a clip whose time advances is not",
       "STALL" not in kinds(analyze_anim.find_anomalies(analyze_anim.load_trace(advancing))), "")
+
+late_freeze = capture("late-freeze", [
+    row(frame, anim={"name": "attack", "time": 0.5 if frame < 3 else 0.55})
+    for frame in range(20)
+])
+check("a clip that advances for three frames and then freezes is still a STALL",
+      "STALL" in kinds(analyze_anim.find_anomalies(analyze_anim.load_trace(late_freeze))), "")
+wrapped = capture("loop-wrap", [
+    row(frame, anim={"name": "idle", "time": (frame * 0.05) % 2.0}) for frame in range(41)
+])
+check("...while a loop that wraps back to the time it started on is not",
+      "STALL" not in kinds(analyze_anim.find_anomalies(analyze_anim.load_trace(wrapped))), "")
 
 clipped = capture("clipped", [row(0, x=100.0), row(1, x=1260.0), row(2, x=1600.0)])
 check("a target that rests outside the window is CLIPPED on its last frame",
@@ -193,6 +233,8 @@ check("the filmstrip is a real PNG of the size it reports",
       f"{strip_width}x{strip_height}")
 check("...tall enough for a label strip under every tile, so no tile is anonymous",
       strip_height >= 3 * 36 + 3 * analyze_anim.LABEL_HEIGHT, str(strip_height))
+check("...and every quarter of a long record is drawn, not just its first half",
+      sum(1 for frame in strip["shown"] if frame >= 300) >= 4, str(strip["shown"]))
 
 alert_record = capture("alert-strip", [row(frame, x=100.0 if frame < 10 else 900.0)
                                        for frame in range(60)], frames=60, stride=3)

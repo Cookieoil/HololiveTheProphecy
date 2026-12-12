@@ -57,6 +57,7 @@ var _scene: BattleScene
 var _driver: UiInteractionDriver
 var _shots: PackedStringArray = PackedStringArray()
 var _recorder: PlaytestRecorder
+var _record_follows: bool = false
 #endregion
 
 #region Lifecycle Methods
@@ -68,7 +69,7 @@ func _ready() -> void:
 		return
 	_driver = UiInteractionDriver.for_scene(_scene)
 	_recorder = PlaytestRecorder.new()
-	_recorder.setup(_output_abs, Callable(self, "_resolve"), get_viewport())
+	_recorder.setup(_output_abs, Callable(self, "_resolve_trace"), get_viewport())
 	await _wait_for_consent()
 	if ARG_DUMP in OS.get_cmdline_user_args():
 		await _frames(SETTLE_FRAMES)
@@ -114,6 +115,13 @@ func _open_scene() -> BattleScene:
 func _frames(count: int) -> void:
 	for i: int in range(count):
 		await RenderingServer.frame_post_draw
+
+
+# The gesture before a record hands over at once: a settle would spend its 0.12-0.42s tween.
+func _settle_after() -> void:
+	if _record_follows:
+		return
+	await _frames(SETTLE_FRAMES)
 
 
 # A scratch file per run, never a leftover: a rebind saved by an earlier scenario would otherwise
@@ -485,8 +493,12 @@ func _run_scenario(path: String) -> void:
 	if state == null or not await _wait_for_player_action(state):
 		_fail("the board never reached the player-action state")
 		return
-	for step: Dictionary in PlaytestActions.steps_of(parsed):
-		await _run_step(step)
+	var steps: Array[Dictionary] = PlaytestActions.steps_of(parsed)
+	for index: int in range(steps.size()):
+		_record_follows = index + 1 < steps.size() \
+			and str(steps[index + 1].get("action", "")) == "record"
+		await _run_step(steps[index])
+	_record_follows = false
 
 
 func _answer_consent() -> void:
@@ -570,7 +582,7 @@ func _do_drag(step: Dictionary) -> void:
 	var report: Dictionary = _reachable(_resolve(from_text))
 	if UiInteractionDriver.report_ok(report):
 		_driver.drag_between(_vector_of(from, "point"), _vector_of(to, "point"))
-	await _frames(SETTLE_FRAMES)
+	await _settle_after()
 	_record_report(described, report)
 
 
@@ -581,7 +593,7 @@ func _do_drag_by(step: Dictionary) -> void:
 		return
 	var delta: Vector2 = PlaytestActions.delta_of(step)
 	var report: Dictionary = _driver.drag_control_by(target, delta)
-	await _frames(SETTLE_FRAMES)
+	await _settle_after()
 	_record_report("drag_by %s by %s" % [_path_of(target), str(delta)], report)
 
 
@@ -593,7 +605,7 @@ func _do_scrub(step: Dictionary) -> void:
 		return
 	var ratio: float = PlaytestActions.ratio_of(step)
 	var report: Dictionary = _driver.drag_slider_to(slider, ratio)
-	await _frames(SETTLE_FRAMES)
+	await _settle_after()
 	_record_report("scrub %s to %.2f" % [_path_of(slider), ratio], report)
 
 
@@ -608,7 +620,7 @@ func _do_tab(step: Dictionary) -> void:
 		_record("tab %s" % text, false, "no tabs under '%s'" % parts[0])
 		return
 	var report: Dictionary = _driver.click_tab(tabs, parts[1])
-	await _frames(SETTLE_FRAMES)
+	await _settle_after()
 	_record_report("tab %s" % text, report)
 
 
@@ -619,7 +631,7 @@ func _do_key(step: Dictionary) -> void:
 		_record("key %s" % key_name, false, "unknown key name")
 		return
 	_driver.press_key(key)
-	await _frames(SETTLE_FRAMES)
+	await _settle_after()
 	_record("key %s" % key_name, true, "")
 
 
@@ -632,6 +644,15 @@ func _keycode(key_name: String) -> Key:
 
 func _record_report(step_name: String, report: Dictionary) -> void:
 	_record(step_name, UiInteractionDriver.report_ok(report), UiInteractionDriver.report_reason(report))
+
+
+func _resolve_trace(text: String) -> CanvasItem:
+	var control: Control = _resolve(text)
+	if control != null:
+		return control
+	if text.begins_with("$"):
+		return _scene.get_node_or_null(text.substr(1)) as CanvasItem
+	return null
 
 
 func _resolve(text: String) -> Control:
@@ -819,7 +840,6 @@ func _scenario_path() -> String:
 	return _arg_value(ARG_SCENARIO, "")
 
 
-# A script may be given as a repo path (`Tools/playtest_scenario.txt`) or a `res://` path.
 func _script_path(path: String) -> String:
 	if path.contains(":"):
 		return path

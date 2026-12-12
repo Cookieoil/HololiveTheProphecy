@@ -2499,7 +2499,7 @@ TOOLS: dict[str, dict[str, object]] = {
                     "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
                     "description": (
                         "Targets to follow, in the playtest shorthands: `card:0`, `ally:0`, "
-                        "`enemy:1`, `orb:ally:0`, `#NodeName`."
+                        "`enemy:1`, `orb:ally:0`, `#NodeName`, or `$NodePath` for a plain Node2D."
                     ),
                 },
                 "mp4": {
@@ -2514,8 +2514,8 @@ TOOLS: dict[str, dict[str, object]] = {
         "recovery": (
             "the real renderer is needed (run it where a display exists, or under xvfb); a run "
             "that recorded nothing names the failing step, and a `record` step needs the board "
-            "past its consent gate - put `wait 30` after the gesture that starts the animation if "
-            "the first frame is still the idle pose"
+            "past its consent gate - the gesture written just before the record starts the trace "
+            "on its own frame, so a `wait` only belongs there when the animation starts elsewhere"
         ),
         "handler": handle_record_anim,
     },

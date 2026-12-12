@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestRunner.gd` extends `Node`
 
-`877` lines · [back to the map](../../CODEBASE_MAP.md)
+`897` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Opens the real battle scene and plays it with real mouse and keyboard input, reporting every step. godot --audio-driver Dummy --position -4000,-4000 --fixed-fps…
 
@@ -36,69 +36,72 @@ State:
 - L57 `_driver: UiInteractionDriver`
 - L58 `_shots: PackedStringArray = PackedStringArray()`
 - L59 `_recorder: PlaytestRecorder`
+- L60 `_record_follows: bool = false`
 
 Private:
-- L63-84 `_ready`
-- L88-111 `_open_scene`
-- L114-116 `_frames`
-- L121-125 `_fresh_scratch_path`
-- L128-134 `_wait_for_consent`
-- L137-143 `_wait_for_player_action`
-- L146-159 `_run_smoke`
-- L162-167 `_record`
-- L170-172 `_fail`
-- L175-179 `_check`
-- L182-189 `_step_consent_gate`
-- L192-211 `_step_hover_stat`
-- L215-231 `_step_settings_tooltip`
-- L234-264 `_step_settings_window`
-- L267-334 `_step_display_pages`
-- L337-346 `_step_hotkey`
-- L349-380 `_step_hotkeys_page`
-- L383-395 `_step_cancelled_card_drag`
-- L398-414 `_step_card_merge`
-- L417-421 `_card_ui`
-- L424-432 `_card_ui_for`
-- L435-443 `_mergeable_pair`
-- L446-457 `_run_dump`
-- L460-463 `_dump_rows`
-- L466-471 `_blocked_count`
-- L474-489 `_run_scenario`
-- L492-496 `_answer_consent`
-- L499-529 `_run_step`
-- L532-541 `_do_target`
-- L544-558 `_do_assert`
-- L561-574 `_do_drag`
-- L577-585 `_do_drag_by`
-- L588-597 `_do_scrub`
-- L600-612 `_do_tab`
-- L615-623 `_do_key`
-- L626-630 `_keycode`
-- L633-634 `_record_report`
-- L637-642 `_resolve`
-- L648-667 `_resolve_widget`
-- L670-673 `_keycap_for`
-- L676-679 `_quick_cast_for`
-- L682-687 `_popup_of`
-- L690-709 `_field_of`
-- L712-722 `_orb_for_text`
-- L725-730 `_orb_for`
-- L733-738 `_settings_widget`
-- L741-747 `_tabs_of`
-- L750-754 `_point_of`
-- L759-765 `_grab_point`
-- L768-773 `_vector_of`
-- L776-779 `_reachable`
-- L782-785 `_container_child`
-- L791-795 `_path_of`
-- L798-801 `_record_step`
-- L804-815 `_shot`
-- L818-819 `_scenario_path`
-- L823-826 `_script_path`
-- L829-834 `_arg_value`
-- L837-851 `_write_manifest`
-- L854-859 `_failed_step_count`
-- L862-872 `_finish`
+- L64-85 `_ready`
+- L89-112 `_open_scene`
+- L115-117 `_frames`
+- L121-124 `_settle_after`
+- L129-133 `_fresh_scratch_path`
+- L136-142 `_wait_for_consent`
+- L145-151 `_wait_for_player_action`
+- L154-167 `_run_smoke`
+- L170-175 `_record`
+- L178-180 `_fail`
+- L183-187 `_check`
+- L190-197 `_step_consent_gate`
+- L200-219 `_step_hover_stat`
+- L223-239 `_step_settings_tooltip`
+- L242-272 `_step_settings_window`
+- L275-342 `_step_display_pages`
+- L345-354 `_step_hotkey`
+- L357-388 `_step_hotkeys_page`
+- L391-403 `_step_cancelled_card_drag`
+- L406-422 `_step_card_merge`
+- L425-429 `_card_ui`
+- L432-440 `_card_ui_for`
+- L443-451 `_mergeable_pair`
+- L454-465 `_run_dump`
+- L468-471 `_dump_rows`
+- L474-479 `_blocked_count`
+- L482-501 `_run_scenario`
+- L504-508 `_answer_consent`
+- L511-541 `_run_step`
+- L544-553 `_do_target`
+- L556-570 `_do_assert`
+- L573-586 `_do_drag`
+- L589-597 `_do_drag_by`
+- L600-609 `_do_scrub`
+- L612-624 `_do_tab`
+- L627-635 `_do_key`
+- L638-642 `_keycode`
+- L645-646 `_record_report`
+- L649-655 `_resolve_trace`
+- L658-663 `_resolve`
+- L669-688 `_resolve_widget`
+- L691-694 `_keycap_for`
+- L697-700 `_quick_cast_for`
+- L703-708 `_popup_of`
+- L711-730 `_field_of`
+- L733-743 `_orb_for_text`
+- L746-751 `_orb_for`
+- L754-759 `_settings_widget`
+- L762-768 `_tabs_of`
+- L771-775 `_point_of`
+- L780-786 `_grab_point`
+- L789-794 `_vector_of`
+- L797-800 `_reachable`
+- L803-806 `_container_child`
+- L812-816 `_path_of`
+- L819-822 `_record_step`
+- L825-836 `_shot`
+- L839-840 `_scenario_path`
+- L843-846 `_script_path`
+- L849-854 `_arg_value`
+- L857-871 `_write_manifest`
+- L874-879 `_failed_step_count`
+- L882-892 `_finish`
 
 Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, DisplayRevertDialog, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, HudTooltipOverlay, InventoryBinding, MoxieOrbUI, PileViewerBinding, PlaytestActions, PlaytestRecorder, PlaytestTooltips, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit
 Used by: —

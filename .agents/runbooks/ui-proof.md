@@ -76,7 +76,7 @@ click #SettingsButton
 drag card:0 -> card:1
 key F1
 assert_blocked #EndTurnButton
-wait 0.4
+wait 24
 shot step1.png
 record end_turn 90 stride=3 watch=enemy:0
 ```
@@ -110,10 +110,13 @@ tween at zero — leave a `wait` before a `shot` of anything that animates in.
 A video shows *that* something popped. It cannot say which frame, how far, or whether a Spine
 clip was even advancing — and a 1-frame alpha snap is invisible at playback speed. So the capture
 is a **trace**: `record <name> <frames> [stride=N] [watch=a,b]` samples **every** frame per
-watched target into `reports/…/records/<name>/trace.json` (`r` rect, `s` scale, `rot`, `a` alpha,
-`v` visible, `z`, plus the Spine clip name and playback time), and writes one downscaled PNG
-every `stride` frames. `watch` takes the same shorthands a gesture does (`card:0`, `enemy:1`,
-`orb:ally:0`, `#NodeName`), so the row names what the player saw.
+watched target into `reports/…/records/<name>/trace.json` (`r` rect in canvas space — a camera cut
+moves it — plus `c`, the union of the visible children, `s` scale, `rot`, `a` alpha, `v` visible,
+`z`, and the Spine clip name and playback time), and writes one downscaled PNG every `stride`
+frames. `watch` takes the same shorthands a gesture does (`card:0`, `enemy:1`, `orb:ally:0`,
+`#NodeName`, `$NodePath` for a plain Node2D), so the row names what the player saw. A `record`
+directly after a gesture starts on that gesture's own frame — the 24-frame settle is skipped for
+exactly that pair, so `drag card:0 -> card:1` then `record merge 40 stride=1` catches the merge.
 
 Then `Tools/analyze_anim.py --record <dir>` reads it back and **names the breakage by frame**:
 TELEPORT (a jump over a quarter of the window in one frame), ALPHA_POP, SCALE_POP, VISIBILITY,
