@@ -22,6 +22,8 @@ var travel: float = 0.0
 ## Seconds the pose is held before the next beat begins.
 var hold: float = 0.0
 var ease: CameraCue.Ease = CameraCue.Ease.GLIDE
+## How far the cinema bars are closed over the picture here, 0 at rest.
+var letterbox: float = 0.0
 #endregion
 
 #region Public Methods
@@ -31,7 +33,8 @@ static func make(
 	p_vignette: float,
 	p_travel: float,
 	p_hold: float,
-	p_ease: CameraCue.Ease = CameraCue.Ease.GLIDE
+	p_ease: CameraCue.Ease = CameraCue.Ease.GLIDE,
+	p_letterbox: float = 0.0
 ) -> CameraKeyframe:
 	var key: CameraKeyframe = CameraKeyframe.new()
 	key.offset = p_offset
@@ -40,6 +43,7 @@ static func make(
 	key.travel = maxf(p_travel, 0.0)
 	key.hold = maxf(p_hold, 0.0)
 	key.ease = p_ease
+	key.letterbox = clampf(p_letterbox, 0.0, 1.0)
 	return key
 
 
@@ -51,5 +55,5 @@ func duration() -> float:
 ## Whether this pose is the resting state the board is authored at.
 func is_rest() -> bool:
 	return offset == Vector2.ZERO and is_equal_approx(zoom, 1.0) \
-		and is_zero_approx(vignette)
+		and is_zero_approx(vignette) and is_zero_approx(letterbox)
 #endregion

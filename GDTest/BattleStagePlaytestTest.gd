@@ -233,7 +233,8 @@ func test_a_foreground_plane_is_one_prop_not_a_tiled_row() -> void:
 	assert_object(fore).is_not_null()
 	var groups: int = 0
 	for node: Node in fore.get_children():
-		if not node is Node2D:
+		# The copy that lets the cinema bars frost the picture is a Node2D too, but not a plane.
+		if not node is Node2D or node is BackBufferCopy:
 			continue
 		var group: Node2D = node as Node2D
 		var sprites: Array[Node] = group.find_children("*", "Sprite2D", true, false)
@@ -270,6 +271,38 @@ func test_a_cut_leaves_the_board_where_the_player_last_saw_it() -> void:
 		before_rect.get_center().x, 0.5)
 
 
+## The cinema frame is a Control mounted over the board, so it has to prove three things: it
+## closes while the shot is in flight, it costs no click while it does, and it is gone -
+## invisible, not merely transparent - once the board is the player's again.
+func test_the_cinema_frame_closes_during_a_cut_and_is_gone_after() -> void:
+	await _open(true)
+	Engine.time_scale = 1.0
+	var fore: String = STAGE_FORE_NAME
+	var frame: Control = _stage().get_node_or_null(fore + "/Letterbox") as Control
+	assert_object(frame).is_not_null()
+	assert_bool(frame.visible).is_false()
+	var copy: CanvasItem = _stage().get_node_or_null(fore + "/LetterboxCopy") as CanvasItem
+	assert_object(copy).is_not_null()
+	assert_bool(copy.visible).is_false()
+
+	var target: Control = _first_enemy_ui()
+	assert_object(target).is_not_null()
+	_stage().focus_unit(target)
+	await _frames(CUT_RISE_FRAMES)
+	assert_bool(frame.visible).is_true()
+	assert_float(_stage().rig.letterbox_amount()).is_greater(0.0)
+	# The click that matters lands where the unit is really drawn while the bars are up.
+	var drawn: Vector2 = _overlay().transform * target.get_global_rect().get_center()
+	var hit: Control = _driver.hover_at(drawn)
+	assert_object(hit).is_not_null()
+	assert_bool(hit == target or target.is_ancestor_of(hit)).is_true()
+
+	await _frames(CUT_DONE_FRAMES)
+	assert_bool(frame.visible).is_false()
+	assert_bool(copy.visible).is_false()
+	assert_float(_stage().rig.letterbox_amount()).is_equal_approx(0.0, 0.001)
+
+
 ## Reduced motion is a promise, not a preference: the stage must answer it with a still
 ## picture and no cut at all, so a player who asked for calm never sees the board move.
 func test_reduced_motion_leaves_the_picture_still() -> void:
@@ -282,8 +315,7 @@ func test_reduced_motion_leaves_the_picture_still() -> void:
 	await _frames(CUT_RISE_FRAMES)
 	assert_bool(_stage().rig.is_cutting()).is_false()
 	assert_bool(_is_identity(_overlay().transform)).is_true()
-	# The turn lean is the camera move a reduced-motion player would feel every enemy phase,
-	# so it has to be dead here rather than merely short.
+	# The turn lean is the move a reduced-motion player would feel every enemy phase.
 	_stage().lean_toward_enemies(true)
 	await _frames(CUT_RISE_FRAMES)
 	assert_float(_stage().rig.camera_offset().length()).is_equal_approx(0.0, 0.001)
@@ -309,8 +341,8 @@ func test_an_enemy_action_leans_the_planes_and_leaves_the_board_still() -> void:
 		before_rect.get_center().x, 0.5)
 	assert_float(enemy.get_global_rect().get_center().y).is_equal_approx(
 		before_rect.get_center().y, 0.5)
-	# An ally acting is the player's own phase: the shock of it is the release, driven through
-	# the same call the scene makes, so a stale lean cannot survive into the player's turn.
+	# An ally acting is the player's own phase: the release has to reach it through the same
+	# call the scene makes.
 	var ally: Control = _first_ally_ui()
 	assert_object(ally).is_not_null()
 	scene.stage_binding.focus_unit(ally)
@@ -382,7 +414,6 @@ func test_the_stage_unsubscribes_from_the_bus_when_the_scene_leaves() -> void:
 func test_a_whole_enemy_phase_never_teleports_the_picture() -> void:
 	var scene: BattleScene = await _open(true)
 	assert_bool(_is_identity(_overlay().transform)).is_true()
-	# The cut curve is measured on the real clock, not the harness's fast-forward.
 	Engine.time_scale = 1.0
 	var previous: float = _overlay().transform.get_scale().x
 	var worst_step: float = 0.0
@@ -406,7 +437,12 @@ func test_a_whole_enemy_phase_never_teleports_the_picture() -> void:
 	assert_float(furthest).is_greater(1.0)
 	# Nothing teleported, and the board is handed back already drawn where it was authored.
 	assert_float(worst_step).is_less(MAX_TURN_ZOOM_STEP)
-	assert_bool(_is_identity(_overlay().transform)).is_true()
+	assert_bool(_is_identity(_overlay().transform)).override_failure_message(
+		"board handed back at %s (zoom %f, offset %s, cutting %s)" % [
+			str(_overlay().transform), _stage().rig.zoom(), str(_stage().rig.camera_offset()),
+			str(_stage().rig.is_cutting()),
+		]
+	).is_true()
 	var enemy: Control = _first_enemy_ui()
 	assert_object(enemy).is_not_null()
 	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(enemy))).is_true()

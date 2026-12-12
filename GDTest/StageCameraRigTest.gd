@@ -23,7 +23,14 @@ const EPSILON: float = 0.0001
 ## up in whatever the picture is doing: a snap home ends the shot's own curve, which is a jump
 ## to 1.0, and the fastest honest move still arrives over a whole beat. Pixels are no good as
 ## the measure - a legitimate pan across the board covers hundreds per frame.
+## The largest magnification change a move may carry on its very first or very last frame.
+## A curve that launches at speed shows up here and nowhere else: the endpoints are the same
+## whatever shape the move has, which is why assertion on them never caught the lurch.
 const MAX_ZOOM_STEP: float = 0.06
+## The largest magnification change a move may carry on its very first or very last frame.
+## A curve that launches at speed shows up here and nowhere else: the endpoints are identical
+## whatever shape the move has, which is why asserting on them never caught the lurch.
+const MAX_LAUNCH_STEP: float = 0.02
 #endregion
 
 #region Helpers
@@ -234,8 +241,8 @@ func test_a_second_cut_takes_over_from_the_first() -> void:
 
 #region Shake and lean
 ## A landed hit snaps and then stops. Trauma is squared, so the shake has to be bounded by
-## its own amplitude and be gone once the trauma has bled out - a shake that never ends
-## would leave the board permanently unreadable.
+## its own amplitude - jitter plus recoil - and be gone once the trauma and the recoil have
+## bled out: a shake that never ends leaves the board permanently unreadable.
 func test_shake_decays_to_rest_and_stays_bounded() -> void:
 	var rig: BattleCameraRig = _make_rig()
 	rig.sway_pixels = 0.0
@@ -243,9 +250,28 @@ func test_shake_decays_to_rest_and_stays_bounded() -> void:
 	_run(rig, FRAME)
 	var peak: float = rig.camera_offset().length()
 	assert_float(peak).is_greater(0.0)
-	assert_float(peak).is_less(BattleCameraRig.SHAKE_PIXELS * 1.5)
+	assert_float(peak).is_less(BattleCameraRig.MAX_IMPACT_PIXELS)
 	_run(rig, 3.0)
 	assert_bool(_is_identity(rig.unit_transform())).is_true()
+
+
+## A punch is a punch because it is thrown: the picture has to move the way the blow
+## travelled on the first frames, not merely wobble in place. Two rigs are kicked in opposite
+## directions from the same seed, so the jitter cancels and only the recoil is left.
+func test_a_hit_kicks_along_the_line_the_blow_travelled() -> void:
+	var right: BattleCameraRig = _make_rig()
+	var left: BattleCameraRig = _make_rig()
+	for rig: BattleCameraRig in [right, left]:
+		rig.sway_pixels = 0.0
+	right.impact(1.0, Vector2(1.0, 0.0))
+	left.impact(1.0, Vector2(-1.0, 0.0))
+	_run(right, FRAME)
+	_run(left, FRAME)
+	assert_float(right.camera_offset().x - left.camera_offset().x).is_greater(1.0)
+	# And the recoil is over quickly: a swing that outlived the screen shake would leave the
+	# picture leaning after the board became static.
+	_run(right, 0.5)
+	assert_bool(_is_identity(right.unit_transform())).is_true()
 
 
 ## The lean is the stage answering the enemy phase, not the cursor: it slides the planes and
@@ -381,6 +407,51 @@ func test_a_cut_never_jumps_from_one_frame_to_the_next() -> void:
 	rig.sway_pixels = 0.0
 	rig.cut_to(Vector2(1080.0, 250.0), 1.24, 0.2, 0.2, 0.3)
 	assert_float(_max_zoom_step(rig, 1.2)).is_less(MAX_ZOOM_STEP)
+
+
+## The other half of the lurch: a move has to leave the pose it started from gently, and drop
+## into the pose it arrives at gently. The old curve hit its top speed on the first frame and
+## every endpoint assertion below still passed, because the endpoints were never the problem.
+func test_a_cut_never_starts_or_ends_at_full_speed() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	rig.cut_to(Vector2(1080.0, 250.0), 1.30, 0.4, 0.0, 0.2)
+	rig.advance(FRAME)
+	assert_float(absf(rig.zoom() - 1.0)).is_less(MAX_LAUNCH_STEP)
+	_run(rig, 0.4 - FRAME * 1.5)
+	var arriving: float = rig.zoom()
+	rig.advance(FRAME)
+	assert_float(absf(rig.zoom() - arriving)).is_less(MAX_LAUNCH_STEP)
+
+
+## The cinema frame is part of the shot, not a separate overlay: it closes as the camera
+## arrives and is open again by the time the picture is home, or a board a player aims at
+## wears a black frame nobody asked for.
+func test_the_letterbox_closes_with_a_cut_and_opens_on_the_way_home() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	assert_float(rig.letterbox_amount()).is_equal_approx(0.0, EPSILON)
+	rig.cut_to(Vector2(900.0, 360.0), 1.24, 0.2, 0.2, 0.2)
+	_run(rig, 0.25)
+	assert_float(rig.letterbox_amount()).is_equal_approx(1.0, EPSILON)
+	_run(rig, 0.5)
+	assert_float(rig.letterbox_amount()).is_equal_approx(0.0, EPSILON)
+	assert_bool(_is_identity(rig.unit_transform())).is_true()
+
+
+## A release is the move a player catches most often, so it opens the frame on the same
+## easing it brings the picture home on - never a fade running on its own clock.
+func test_a_release_opens_the_letterbox_with_the_picture() -> void:
+	var rig: BattleCameraRig = _make_rig()
+	rig.sway_pixels = 0.0
+	rig.cut_to(Vector2(1080.0, 250.0), 1.24, 0.2, 0.4, 0.2)
+	_run(rig, 0.3)
+	assert_float(rig.letterbox_amount()).is_greater(0.5)
+	rig.release_to_neutral(0.25)
+	assert_float(rig.letterbox_amount()).is_greater(0.5)
+	_run(rig, 0.35)
+	assert_float(rig.letterbox_amount()).is_equal_approx(0.0, EPSILON)
+	assert_bool(_is_identity(rig.unit_transform())).is_true()
 
 
 ## Retargeting is where the picture used to teleport: starting a cut reset its own amount to

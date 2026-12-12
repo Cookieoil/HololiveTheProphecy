@@ -10,7 +10,8 @@ extends RefCounted
 ## of skills: a signature shot is reused on purpose, not duplicated per character.
 ##
 ## Every preset's shares add up to the whole animation, because the last beat of every shot
-## is the ease home. A move therefore always ends before the action it frames does.
+## is the ease home. A move therefore always ends before the action it frames does, and every
+## beat also says how far the cinema bars close - a jab is a nudge, an Ultimate is a frame.
 ##
 ## Pure data and pure functions - no nodes, no scene, no clock - so
 ## GDTest/CameraChoreographyTest.gd pins the grammar headlessly.
@@ -44,54 +45,64 @@ static func is_known(preset: StringName) -> bool:
 
 ## The beats of one preset, in play order. The last beat is always the ease home, so a shot
 ## never needs a separate release to finish and can never leave the picture zoomed in.
+## Travel is given the larger share of every beat on purpose: a move that has to accelerate
+## and settle needs the room, and a short one is the lurch this table exists to avoid.
 static func cues(preset: StringName) -> Array[CameraCue]:
 	var beats: Array[CameraCue]
 	match preset:
 		STRIKE_SINGLE:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.10, 0.35, 0.20, 0.10, CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.TARGET, 1.13, 0.45, 0.18, 0.18),
-				_home(0.34),
+				_beat(CameraCue.Zone.CASTER, 1.10, 0.35, 0.26, 0.10, 0.30,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.TARGET, 1.13, 0.45, 0.26, 0.16, 0.50),
+				_home(0.22),
 			]
 		STRIKE_AOE:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.08, 0.28, 0.18, 0.08, CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.FOE_ROW, 1.05, 0.38, 0.20, 0.25),
-				_home(0.29),
+				_beat(CameraCue.Zone.CASTER, 1.08, 0.28, 0.24, 0.08, 0.28,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.FOE_ROW, 1.05, 0.38, 0.28, 0.18, 0.55),
+				_home(0.22),
 			]
 		SUPPORT_ALLY:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.07, 0.22, 0.22, 0.12, CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.SELF_ROW, 1.08, 0.20, 0.18, 0.22),
-				_home(0.26),
+				_beat(CameraCue.Zone.CASTER, 1.07, 0.22, 0.20, 0.16, 0.16,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.SELF_ROW, 1.08, 0.20, 0.18, 0.22, 0.22),
+				_home(0.24),
 			]
 		SUPPORT_SELF:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.06, 0.18, 0.20, 0.35, CameraCue.Ease.ARRIVE),
-				_home(0.45),
+				_beat(CameraCue.Zone.CASTER, 1.06, 0.18, 0.18, 0.20, 0.12,
+					CameraCue.Ease.ARRIVE),
+				_home(0.62),
 			]
 		ULT_STRIKE:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.18, 0.70, 0.14, 0.14, CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.TARGET, 1.22, 1.00, 0.18, 0.28),
-				_home(0.26),
+				_beat(CameraCue.Zone.CASTER, 1.18, 0.70, 0.32, 0.12, 0.70,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.TARGET, 1.22, 1.00, 0.32, 0.06, 1.0),
+				_home(0.18),
 			]
 		ULT_STRIKE_AOE:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.16, 0.65, 0.14, 0.12, CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.FOE_ROW, 1.14, 1.00, 0.18, 0.32),
-				_home(0.24),
+				_beat(CameraCue.Zone.CASTER, 1.16, 0.65, 0.32, 0.10, 0.68,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.FOE_ROW, 1.14, 1.00, 0.34, 0.06, 1.0),
+				_home(0.18),
 			]
 		ULT_SUPPORT:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.16, 0.60, 0.16, 0.20, CameraCue.Ease.ARRIVE),
-				_beat(CameraCue.Zone.SELF_ROW, 1.08, 0.45, 0.20, 0.30),
-				_home(0.14),
+				_beat(CameraCue.Zone.CASTER, 1.16, 0.60, 0.30, 0.14, 0.55,
+					CameraCue.Ease.ARRIVE),
+				_beat(CameraCue.Zone.SELF_ROW, 1.08, 0.45, 0.26, 0.10, 0.70),
+				_home(0.20),
 			]
 		_:
 			beats = [
-				_beat(CameraCue.Zone.CASTER, 1.08, 0.30, 0.20, 0.12, CameraCue.Ease.ARRIVE),
-				_home(0.68),
+				_beat(CameraCue.Zone.CASTER, 1.08, 0.30, 0.24, 0.14, 0.20,
+					CameraCue.Ease.ARRIVE),
+				_home(0.62),
 			]
 	return beats
 
@@ -124,12 +135,13 @@ static func _beat(
 	vignette: float,
 	travel: float,
 	hold: float,
+	letterbox: float,
 	ease: CameraCue.Ease = CameraCue.Ease.GLIDE
 ) -> CameraCue:
-	return CameraCue.make(zone, zoom, vignette, travel, hold, ease)
+	return CameraCue.make(zone, zoom, vignette, travel, hold, ease, letterbox)
 
 
-# The last beat of every shot: the picture back where it was authored.
+# The last beat of every shot: the picture back where it was authored, the frame open.
 static func _home(share: float) -> CameraCue:
 	return CameraCue.make(CameraCue.Zone.BOARD, 1.0, 0.0, share, 0.0, CameraCue.Ease.GLIDE)
 

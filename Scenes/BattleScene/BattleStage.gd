@@ -18,8 +18,8 @@ extends Node
 ## rollback is one JSON edit.
 
 #region Signals
-## Emitted on the frame the picture comes to rest after a shot, so a caller can hand the
-## board back knowing nothing is sliding under the pointer.
+## Emitted on the frame the picture comes to rest after a shot or a hit's shake, so a caller
+## can hand the board back knowing nothing is sliding under the pointer.
 signal shot_finished
 #endregion
 
@@ -63,8 +63,11 @@ var _back_layer: CanvasLayer
 var _fore_layer: CanvasLayer
 var _mist: ColorRect
 var _vignette: ColorRect
+var _letterbox: ColorRect
+var _letterbox_copy: BackBufferCopy
 var _mist_material: ShaderMaterial
 var _vignette_material: ShaderMaterial
+var _letterbox_material: ShaderMaterial
 # One entry per plane: `{layer, group, canvas, base}`, so the per-frame loop looks nothing up.
 var _planes: Array[Dictionary] = []
 var _viewport: Vector2 = Vector2(1280.0, 720.0)
@@ -72,7 +75,7 @@ var _drift: float = 0.0
 var _built: bool = false
 var _active: bool = false
 var _root_viewport: Viewport
-var _was_cutting: bool = false
+var _was_moving: bool = false
 #endregion
 #region Lifecycle Methods
 ## Builds the stage under `root` and hands it the unit row's canvas. Called once, from
@@ -114,11 +117,10 @@ func _process(delta: float) -> void:
 	rig.advance(delta)
 	_drift += 0.0 if calm else delta * MIST_SCROLL
 	_apply_camera()
-	# A board that was moving and is now still is exactly the frame a player may aim at it,
-	# so this fires after the transform landed rather than before it.
-	if _was_cutting and not rig.is_cutting():
+	# Fired after the transform landed: a still board is the frame a player may aim at.
+	if _was_moving and not rig.is_moving():
 		shot_finished.emit()
-	_was_cutting = rig.is_cutting()
+	_was_moving = rig.is_moving()
 #endregion
 
 
@@ -144,7 +146,7 @@ func set_active(active: bool) -> void:
 		rig.reset()
 		_apply_camera()
 		# A stage that stops drawing cannot finish a shot, so a waiter is released here.
-		_was_cutting = false
+		_was_moving = false
 		shot_finished.emit()
 
 
@@ -188,7 +190,8 @@ func play_skill_cue(
 			cue.vignette,
 			AccessibilityProfile.motion_duration(seconds * cue.travel_share),
 			AccessibilityProfile.motion_duration(seconds * cue.hold_share),
-			cue.ease
+			cue.ease,
+			cue.letterbox
 		))
 		if cue.zone != CameraCue.Zone.BOARD:
 			aim = point
@@ -219,6 +222,24 @@ func impact(strength: float) -> void:
 	rig.impact(strength)
 
 
+## Punches the picture for a hit that just landed, thrown away from whoever dealt it, so the
+## recoil travels the way the blow did. `impact()` is the version for a caller with no units.
+## @param source - who landed the blow, which the recoil is thrown away from
+## @param target - who took it
+## @param strength - how hard the hit landed, 0..1
+func impact_for(source: Unit, target: Unit, strength: float) -> void:
+	if not _active or AccessibilityProfile.reduced_motion:
+		return
+	var from: Control = unit_control(source)
+	var to: Control = unit_control(target)
+	if from == null or to == null:
+		rig.impact(strength)
+		return
+	rig.impact(
+		strength, to.get_global_rect().get_center() - from.get_global_rect().get_center()
+	)
+
+
 ## Drops every camera move at once, without a transition. A teleport, so it is for a reset
 ## or a cutscene taking the screen - a board about to become aimable calls
 ## `release_to_neutral()` instead, so the player never watches the picture snap.
@@ -231,7 +252,7 @@ func settle_now() -> void:
 ## frame the board becomes aimable is also the frame nothing is sliding under the pointer.
 ## @param duration - seconds the ease home may take
 func release_to_neutral(duration: float) -> void:
-	if not _active or not rig.is_cutting():
+	if not _active:
 		return
 	if AccessibilityProfile.reduced_motion:
 		settle_now()
@@ -241,6 +262,11 @@ func release_to_neutral(duration: float) -> void:
 
 
 ## Whether the picture is still moving.
+func is_moving() -> bool:
+	return _active and rig.is_moving()
+
+
+## Whether a shot is still playing.
 func is_cutting() -> bool:
 	return rig.is_cutting()
 
@@ -379,6 +405,16 @@ func _build() -> void:
 	_vignette = _make_atmosphere(1)
 	_fore_layer.add_child(_vignette)
 
+	# The cinema frame: over the units and under the HUD, with the copy it frosts by staying
+	# hidden unless a bar is drawn, so a resting board pays nothing for it.
+	_letterbox_copy = BackBufferCopy.new()
+	_letterbox_copy.name = "LetterboxCopy"
+	_letterbox_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	_letterbox_copy.visible = false
+	_fore_layer.add_child(_letterbox_copy)
+	_letterbox = _make_atmosphere(2)
+	_fore_layer.add_child(_letterbox)
+
 	_built = true
 	_rebuild_planes()
 	_apply_camera()
@@ -393,8 +429,8 @@ func _set_layers_visible(shown: bool) -> void:
 			layer.visible = shown
 
 
-# Rebuilt rather than resized, because the copy count is part of the answer: a wider
-# letterbox can need one more tile of town. The old groups are freed first.
+# Rebuilt rather than resized, because the copy count is part of the answer: a wider frame
+# can need one more tile of town.
 func _rebuild_planes() -> void:
 	var stale: Array[Dictionary] = _planes.duplicate()
 	_planes.clear()
@@ -455,13 +491,15 @@ func _clear_built() -> void:
 	_fore_layer = null
 	_mist = null
 	_vignette = null
+	_letterbox = null
+	_letterbox_copy = null
 	_mist_material = null
 	_vignette_material = null
 
 
 func _make_atmosphere(mode: int) -> ColorRect:
 	var rect: ColorRect = ColorRect.new()
-	rect.name = "Mist" if mode == 0 else "Vignette"
+	rect.name = "Mist" if mode == 0 else ("Vignette" if mode == 1 else "Letterbox")
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	rect.color = Color.WHITE
@@ -472,6 +510,13 @@ func _make_atmosphere(mode: int) -> ColorRect:
 		material.set_shader_parameter(&"mist_color", theme.mist_color)
 		material.set_shader_parameter(&"mist_strength", theme.mist_strength)
 		_mist_material = material
+	elif mode == 2:
+		material.set_shader_parameter(&"letterbox_color", theme.letterbox_color)
+		material.set_shader_parameter(&"letterbox_strength", theme.letterbox_strength)
+		material.set_shader_parameter(&"letterbox_depth", theme.letterbox_depth)
+		material.set_shader_parameter(&"letterbox_feather", theme.letterbox_feather)
+		material.set_shader_parameter(&"letterbox_blur", theme.letterbox_blur)
+		_letterbox_material = material
 	else:
 		material.set_shader_parameter(&"vignette_color", theme.vignette_color)
 		material.set_shader_parameter(&"vignette_strength", theme.vignette_strength)
@@ -480,8 +525,7 @@ func _make_atmosphere(mode: int) -> ColorRect:
 	return rect
 
 
-# One frame of the rig: every plane takes its own weighted share of the camera move, the
-# unit row takes the picture's share, and the corners deepen with a cut.
+# One frame of the rig: each plane takes its weighted share, the row takes the picture's.
 func _apply_camera() -> void:
 	if not _built:
 		return
@@ -494,6 +538,7 @@ func _apply_camera() -> void:
 			continue
 		var zoom: float = rig.plane_zoom(layer)
 		group.scale = Vector2.ONE * zoom
+		group.rotation = rig.shake_rotation()
 		group.position = centre + (base - centre) * zoom + rig.plane_offset(layer)
 	if _overlay != null and is_instance_valid(_overlay):
 		_overlay.transform = rig.unit_transform()
@@ -502,6 +547,14 @@ func _apply_camera() -> void:
 		_mist_material.set_shader_parameter(&"drift", _drift)
 	if _vignette_material != null:
 		_vignette_material.set_shader_parameter(&"dim", focus * theme.focus_dim)
+	var frame: float = rig.letterbox_amount()
+	if _letterbox_material != null:
+		_letterbox_material.set_shader_parameter(&"letterbox", frame)
+	var closed: bool = frame > 0.001
+	if _letterbox != null and is_instance_valid(_letterbox):
+		_letterbox.visible = closed
+	if _letterbox_copy != null and is_instance_valid(_letterbox_copy):
+		_letterbox_copy.visible = closed
 
 
 func _zone_point(zone: CameraCue.Zone, caster: Control, targets: Array[Control]) -> Vector2:

@@ -1,14 +1,14 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/BattleStage.gd` — `class_name BattleStage` extends `Node`
 
-`559` lines · [back to the map](../../../CODEBASE_MAP.md)
+`612` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The multi-plane backdrop behind the battle: a far sky, the town that recedes behind the unit row, a near row of houses and foreground dressing that slides past…
 
 Sections: Signals · Constants · Public Variables · Private Variables · Lifecycle Methods · Public Methods · Private Methods
 
 Signals:
-- L23 `shot_finished` — Emitted on the frame the picture comes to rest after a shot, so a caller can hand the board back knowing nothing is sliding under the pointer.
+- L23 `shot_finished` — Emitted on the frame the picture comes to rest after a shot or a hit's shake, so a caller can hand the board back knowing nothing is sliding under the pointer.
 
 Constants:
 - L28 `FLAG_NAME: String = "battle_parallax_stage"` — Staged feature flag that bounds the stage (Core/FeatureFlags.gd).
@@ -34,54 +34,59 @@ State:
 - L63 `_fore_layer: CanvasLayer`
 - L64 `_mist: ColorRect`
 - L65 `_vignette: ColorRect`
-- L66 `_mist_material: ShaderMaterial`
-- L67 `_vignette_material: ShaderMaterial`
-- L69 `_planes: Array[Dictionary] = []`
-- L70 `_viewport: Vector2 = Vector2(1280.0, 720.0)`
-- L71 `_drift: float = 0.0`
-- L72 `_built: bool = false`
-- L73 `_active: bool = false`
-- L74 `_root_viewport: Viewport`
-- L75 `_was_cutting: bool = false`
+- L66 `_letterbox: ColorRect`
+- L67 `_letterbox_copy: BackBufferCopy`
+- L68 `_mist_material: ShaderMaterial`
+- L69 `_vignette_material: ShaderMaterial`
+- L70 `_letterbox_material: ShaderMaterial`
+- L72 `_planes: Array[Dictionary] = []`
+- L73 `_viewport: Vector2 = Vector2(1280.0, 720.0)`
+- L74 `_drift: float = 0.0`
+- L75 `_built: bool = false`
+- L76 `_active: bool = false`
+- L77 `_root_viewport: Viewport`
+- L78 `_was_moving: bool = false`
 
 Public API:
-- L84-94 `setup(root: Node, overlay: CanvasLayer, p_theme: StageTheme = null) -> void` — Builds the stage under `root` and hands it the unit row's canvas. Called once, from BattleScene._ready(), after the row exists and after every other overlay so…
-- L128-129 `is_active() -> bool` — Whether the stage is drawing this run's planes. Off leaves the scene's flat backdrop in charge, exactly as it shipped.
-- L136-148 `set_active(active: bool) -> void` — Turns the stage on or off for a run. Idempotent, so the scene can call it on every state change without rebuilding anything. Turning it off resets the rig first…
-- L154-160 `rebuild() -> void` — Re-measures the viewport and rebuilds every plane. Connected to the viewport's own `size_changed`, so a letterbox or a display change never leaves a plane short…
-- L171-195 `play_skill_cue(caster: Control, targets: Array[Control], preset: StringName, anim_duration: float) -> void` — Plays the camera move a skill earns. The preset's zones are resolved against the board and its shares against `anim_duration`, so the shot ends inside the anima…
-- L201-203 `focus_unit(unit_ui: Control) -> void` — A cut toward one unit, for a caller that has no skill to describe it with. Prefer `play_skill_cue()`: it frames what the skill landed on and sizes the move to t…
-- L208-210 `focus_ultimate(unit_ui: Control) -> void` — The deeper, dimmed cut an Ultimate earns, for a caller that has only the caster.
-- L216-219 `impact(strength: float) -> void` — Shakes the picture for a landed hit. `strength` is 0..1; trauma accumulates, so a flurry of hits reads as one long shake rather than as a burst of separate ones…
-- L225-227 `settle_now() -> void` — Drops every camera move at once, without a transition. A teleport, so it is for a reset or a cutscene taking the screen - a board about to become aimable calls…
-- L233-240 `release_to_neutral(duration: float) -> void` — Eases the picture home from wherever it is and drains the shake by the same clock, so the frame the board becomes aimable is also the frame nothing is sliding u…
-- L244-245 `is_cutting() -> bool` — Whether the picture is still moving.
-- L249-250 `shot_time_left() -> float` — Seconds until the picture comes to rest, 0 when it already has.
-- L256-259 `lean_toward_enemies(active: bool) -> void` — Leans the planes toward the enemy row while its phase plays, and releases them for the player's own. Planes only: the board never moves, so this cannot cost a c…
-- L263-264 `cut_focus() -> Vector2` — The point a running cut is aimed at, in viewport pixels.
-- L268-269 `viewport_size() -> Vector2` — The viewport the planes are measured against.
-- L275-286 `unit_control(unit: Unit) -> Control` — The card drawn for `unit`, or null when the board no longer draws it. The stage owns the rows, so this is where a unit model becomes a rect the camera can frame…
-- L292-293 `plane_count() -> int` — How many plane groups are currently mounted, one per `StageTheme.layers` entry that has art. Exposed so a test can prove a rebuild replaced the planes rather th…
-- L304-326 `static sample_gothic_theme() -> StageTheme` — The sample theme: a CC0 gothic town by Luis Zuno (ansimuz), split into the planes the parallax needs. Attribution and the source URL live in `CREDITS.txt` besid…
+- L87-97 `setup(root: Node, overlay: CanvasLayer, p_theme: StageTheme = null) -> void` — Builds the stage under `root` and hands it the unit row's canvas. Called once, from BattleScene._ready(), after the row exists and after every other overlay so…
+- L130-131 `is_active() -> bool` — Whether the stage is drawing this run's planes. Off leaves the scene's flat backdrop in charge, exactly as it shipped.
+- L138-150 `set_active(active: bool) -> void` — Turns the stage on or off for a run. Idempotent, so the scene can call it on every state change without rebuilding anything. Turning it off resets the rig first…
+- L156-162 `rebuild() -> void` — Re-measures the viewport and rebuilds every plane. Connected to the viewport's own `size_changed`, so a letterbox or a display change never leaves a plane short…
+- L173-198 `play_skill_cue(caster: Control, targets: Array[Control], preset: StringName, anim_duration: float) -> void` — Plays the camera move a skill earns. The preset's zones are resolved against the board and its shares against `anim_duration`, so the shot ends inside the anima…
+- L204-206 `focus_unit(unit_ui: Control) -> void` — A cut toward one unit, for a caller that has no skill to describe it with. Prefer `play_skill_cue()`: it frames what the skill landed on and sizes the move to t…
+- L211-213 `focus_ultimate(unit_ui: Control) -> void` — The deeper, dimmed cut an Ultimate earns, for a caller that has only the caster.
+- L219-222 `impact(strength: float) -> void` — Shakes the picture for a landed hit. `strength` is 0..1; trauma accumulates, so a flurry of hits reads as one long shake rather than as a burst of separate ones…
+- L230-240 `impact_for(source: Unit, target: Unit, strength: float) -> void` — Punches the picture for a hit that just landed, thrown away from whoever dealt it, so the recoil travels the way the blow did. `impact()` is the version for a c…
+- L246-248 `settle_now() -> void` — Drops every camera move at once, without a transition. A teleport, so it is for a reset or a cutscene taking the screen - a board about to become aimable calls…
+- L254-261 `release_to_neutral(duration: float) -> void` — Eases the picture home from wherever it is and drains the shake by the same clock, so the frame the board becomes aimable is also the frame nothing is sliding u…
+- L265-266 `is_moving() -> bool` — Whether the picture is still moving.
+- L270-271 `is_cutting() -> bool` — Whether a shot is still playing.
+- L275-276 `shot_time_left() -> float` — Seconds until the picture comes to rest, 0 when it already has.
+- L282-285 `lean_toward_enemies(active: bool) -> void` — Leans the planes toward the enemy row while its phase plays, and releases them for the player's own. Planes only: the board never moves, so this cannot cost a c…
+- L289-290 `cut_focus() -> Vector2` — The point a running cut is aimed at, in viewport pixels.
+- L294-295 `viewport_size() -> Vector2` — The viewport the planes are measured against.
+- L301-312 `unit_control(unit: Unit) -> Control` — The card drawn for `unit`, or null when the board no longer draws it. The stage owns the rows, so this is where a unit model becomes a rect the camera can frame…
+- L318-319 `plane_count() -> int` — How many plane groups are currently mounted, one per `StageTheme.layers` entry that has art. Exposed so a test can prove a rebuild replaced the planes rather th…
+- L330-352 `static sample_gothic_theme() -> StageTheme` — The sample theme: a CC0 gothic town by Luis Zuno (ansimuz), split into the planes the parallax needs. Attribution and the source URL live in `CREDITS.txt` besid…
 
 Private:
-- L98-102 `_exit_tree`
-- L105-121 `_process`
-- L331-341 `_make_layer`
-- L344-353 `_make_front_layer`
-- L356-360 `_current_viewport`
-- L363-386 `_build`
-- L390-393 `_set_layers_visible`
-- L398-412 `_rebuild_planes`
-- L415-448 `_add_plane`
-- L449-459 `_clear_built`
-- L462-480 `_make_atmosphere`
-- L485-504 `_apply_camera`
-- L507-518 `_zone_point`
-- L521-527 `_focus_of`
-- L530-532 `_is_ally`
-- L535-548 `_target_point`
-- L551-558 `_row_point`
+- L101-105 `_exit_tree`
+- L108-123 `_process`
+- L357-367 `_make_layer`
+- L370-379 `_make_front_layer`
+- L382-386 `_current_viewport`
+- L389-422 `_build`
+- L426-429 `_set_layers_visible`
+- L434-448 `_rebuild_planes`
+- L451-484 `_add_plane`
+- L485-497 `_clear_built`
+- L500-525 `_make_atmosphere`
+- L529-557 `_apply_camera`
+- L560-571 `_zone_point`
+- L574-580 `_focus_of`
+- L583-585 `_is_ally`
+- L588-601 `_target_point`
+- L604-611 `_row_point`
 
 Uses: AccessibilityProfile, BattleCameraRig, CameraChoreography, CameraCue, CameraKeyframe, StageLayerDef, StageTheme, Unit, UnitUI
 Used by: GDTest/BattleStagePlaytestTest.gd, Scenes/BattleScene/StageBinding.gd

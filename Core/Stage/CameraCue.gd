@@ -20,11 +20,11 @@ enum Zone {
 	BOARD,     # The whole picture, unfocused. Every shot ends on this one.
 }
 
-## How the move into a beat decelerates. A camera that arrives at full speed reads as a
-## swipe; one that launches at full speed and settles reads as a cut.
+## How the move into a beat is shaped. Both leave and arrive at rest, so a beat never
+## lurches off the frame it started on; they differ in where the move spends its speed.
 enum Ease {
-	ARRIVE,  # Fast out of the gate, soft landing: the wind-up into a pose.
-	GLIDE,   # Soft at both ends: a pan across the board, and the ease home.
+	ARRIVE,  # Front-weighted: settles early, then eases for the rest. The wind-up into a pose.
+	GLIDE,   # Even at both ends: a pan across the board, and the ease home.
 }
 #endregion
 
@@ -39,6 +39,10 @@ var travel_share: float = 0.22
 ## Share of the animation the beat is held for.
 var hold_share: float = 0.2
 var ease: Ease = Ease.GLIDE
+## How far the cinema bars close over the picture here, 0 at rest and 1 for a full frame.
+## The stage draws them as a feathered gradient with the picture behind it frosted, which
+## is what makes an attack read as a shot rather than as a zoom.
+var letterbox: float = 0.0
 #endregion
 
 #region Public Methods
@@ -48,7 +52,8 @@ static func make(
 	p_vignette: float,
 	p_travel_share: float,
 	p_hold_share: float,
-	p_ease: Ease = Ease.GLIDE
+	p_ease: Ease = Ease.GLIDE,
+	p_letterbox: float = 0.0
 ) -> CameraCue:
 	var cue: CameraCue = CameraCue.new()
 	cue.zone = p_zone
@@ -57,6 +62,7 @@ static func make(
 	cue.travel_share = p_travel_share
 	cue.hold_share = p_hold_share
 	cue.ease = p_ease
+	cue.letterbox = clampf(p_letterbox, 0.0, 1.0)
 	return cue
 
 

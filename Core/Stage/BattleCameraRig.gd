@@ -40,12 +40,30 @@ const IDLE_SWAY_VERTICAL_RATIO: float = 0.55
 ## 144 Hz machine arrive on the same beat.
 const TURN_LEAN: Vector2 = Vector2(0.0, 18.0)
 const TURN_LEAN_FOLLOW: float = 2.2
-## A hit's punch: the shake amplitude at full trauma, its frequency, and how fast trauma
-## bleeds away. Trauma is squared before it is applied, so a hard hit snaps and a graze
-## only breathes.
-const SHAKE_PIXELS: float = 11.0
-const SHAKE_FREQUENCY: float = 26.0
-const TRAUMA_DECAY: float = 1.9
+## A hit's punch: how far the picture jitters away at full trauma, how fast that jitter
+## changes direction, and how quickly trauma bleeds away. Trauma is squared before it is
+## applied, so a hard hit snaps and a graze only breathes.
+const SHAKE_PIXELS: float = 10.0
+const SHAKE_FREQUENCY: float = 30.0
+const TRAUMA_DECAY: float = 2.6
+## The recoil a hit throws along the line the blow travelled: how far, the rate it swings
+## back at, and how fast that swing dies. A kick is what makes a hit read as force; jitter
+## alone reads as a dropped frame.
+const IMPACT_KICK_PIXELS: float = 8.0
+const IMPACT_KICK_RATE: float = 58.0
+const IMPACT_KICK_DECAY: float = 15.0
+## The most a single hit may move the picture, so a frame is never unreadable. Jitter is a
+## figure on both axes, hence the diagonal.
+const MAX_IMPACT_PIXELS: float = SHAKE_PIXELS * 1.4143 + IMPACT_KICK_PIXELS
+## How far a hit rocks and magnifies the picture. Both tiny: they exist to make a punch
+## tactile rather than to be noticed.
+const SHAKE_ROTATION: float = 0.012
+const SHAKE_ZOOM: float = 0.009
+## How front-weighted an ARRIVE beat is. Above 1.0 the move covers most of its distance
+## early and then eases for the rest of the beat, which is the shape a camera cut has; the
+## smootherstep it is composed with still leaves at rest, so the cut never starts with a
+## lurch.
+const ARRIVE_LEAD: float = 1.55
 #endregion
 
 #region Public Variables
@@ -62,19 +80,25 @@ var _elapsed: float = 0.0
 var _lean_active: bool = false
 var _turn_smooth: Vector2 = Vector2.ZERO
 var _shake_trauma: float = 0.0
-# How fast trauma is bleeding out. A release raises it so the shake is gone by the frame the
-# board becomes aimable, rather than leaving a hit box drifting under the pointer.
+# The swing a hit threw the picture into and how fast it bleeds, recoil and all.
+var _kick: Vector2 = Vector2.ZERO
+var _kick_clock: float = 0.0
+var _kick_decay: float = IMPACT_KICK_DECAY
+# Bumped on every hit so no two blows jitter the picture the same way.
+var _hit_seed: float = 0.0
 var _shake_drain: float = TRAUMA_DECAY
 # The pose the picture is in right now: the only state a shot interpolates from.
 var _pose_offset: Vector2 = Vector2.ZERO
 var _pose_zoom: float = 1.0
 var _pose_vignette: float = 0.0
+var _pose_letterbox: float = 0.0
 var _shot_keys: Array[CameraKeyframe] = []
 var _shot_index: int = 0
 var _shot_clock: float = 0.0
 var _shot_from_offset: Vector2 = Vector2.ZERO
 var _shot_from_zoom: float = 1.0
 var _shot_from_vignette: float = 0.0
+var _shot_from_letterbox: float = 0.0
 var _shot_aim: Vector2 = Vector2.ZERO
 #endregion
 
@@ -103,8 +127,10 @@ func advance(delta: float) -> void:
 	var step: float = maxf(delta, 0.0)
 	_elapsed += step
 	_shake_trauma = maxf(0.0, _shake_trauma - step * _shake_drain)
+	_bleed_kick(step)
 	if is_zero_approx(_shake_trauma):
 		_shake_drain = TRAUMA_DECAY
+		_kick_decay = IMPACT_KICK_DECAY
 	_advance_shot(step)
 	_advance_lean(step)
 
@@ -131,12 +157,16 @@ func play_shot(keys: Array[CameraKeyframe], aim: Vector2) -> void:
 ## A one-beat shot toward `focus`: rise, hold, and ease home. Kept alongside `play_shot()`
 ## for a caller that has a point and a zoom rather than a whole script.
 ## @param target_zoom - the magnification at the deepest point of the move, at least 1.0
-func cut_to(focus: Vector2, target_zoom: float, rise: float, hold: float, fall: float) -> void:
+## @param letterbox - how far the cinema bars close over the deepest beat
+func cut_to(
+	focus: Vector2, target_zoom: float, rise: float, hold: float, fall: float,
+	letterbox: float = 1.0
+) -> void:
 	var deep_zoom: float = maxf(target_zoom, 1.0)
 	var keys: Array[CameraKeyframe] = [
 		CameraKeyframe.make(
 			_pose_toward(focus, deep_zoom), deep_zoom, 1.0,
-			maxf(rise, 0.0), maxf(hold, 0.0), CameraCue.Ease.ARRIVE
+			maxf(rise, 0.0), maxf(hold, 0.0), CameraCue.Ease.ARRIVE, letterbox
 		),
 		CameraKeyframe.make(
 			Vector2.ZERO, 1.0, 0.0, maxf(fall, 0.0), 0.0, CameraCue.Ease.GLIDE
@@ -145,29 +175,39 @@ func cut_to(focus: Vector2, target_zoom: float, rise: float, hold: float, fall: 
 	play_shot(keys, focus)
 
 
-## Eases the picture home from wherever it is, draining the shake by the same clock so the
-## two arrive at rest together. This is what a board that is about to be aimable asks for;
-## `settle_now()` is the hard version, for a reset that must not be watched.
+## Eases the picture home from wherever it is, drains the shake and opens the cinema bars
+## by the same clock so all of it arrives at rest together. This is what a board that is
+## about to be aimable asks for; `settle_now()` is the hard version, for a reset that must
+## not be watched.
 ## @param duration - seconds the ease home may take; 0 lands it on this frame
 func release_to_neutral(duration: float) -> void:
 	if duration <= 0.0:
 		settle_now()
 		return
-	var home: Array[CameraKeyframe] = [
-		CameraKeyframe.make(
-			Vector2.ZERO, 1.0, 0.0, duration, 0.0, CameraCue.Ease.GLIDE
-		),
-	]
-	play_shot(home, _shot_aim)
+	# A pose already home has no move to undo, but it may still be shaking: drain either way.
+	if is_cutting() or not _is_at_rest():
+		var home: Array[CameraKeyframe] = [
+			CameraKeyframe.make(
+				Vector2.ZERO, 1.0, 0.0, duration, 0.0, CameraCue.Ease.GLIDE
+			),
+		]
+		play_shot(home, _shot_aim)
 	# Measured against the release rather than the shipped decay, so a hit landed a moment
-	# ago is gone by the frame the player gets the board back.
 	_shake_drain = maxf(TRAUMA_DECAY, _shake_trauma / duration)
+	_kick_decay = maxf(IMPACT_KICK_DECAY, 6.0 / duration)
 
 
-## Adds a shake. Trauma accumulates and is capped at 1.0, so a flurry of hits reads as one
-## long shake rather than as a seizure.
-func impact(strength: float) -> void:
-	_shake_trauma = minf(1.0, _shake_trauma + clampf(strength, 0.0, 1.0))
+## Adds a hit's punch, thrown along the line the blow travelled. Trauma accumulates and is
+## capped at 1.0, so a flurry of hits reads as one long shake rather than as a seizure.
+## @param direction - the line the blow travelled, from the striker to what it hit; a zero
+## vector kicks horizontally, because a vertical-only kick reads as a dropped frame
+func impact(strength: float, direction: Vector2 = Vector2.ZERO) -> void:
+	var amount: float = clampf(strength, 0.0, 1.0)
+	_shake_trauma = minf(1.0, _shake_trauma + amount)
+	_hit_seed += 1.0
+	_kick = _kick_line(direction) * (amount * IMPACT_KICK_PIXELS)
+	_kick_clock = 0.0
+	_kick_decay = IMPACT_KICK_DECAY
 
 
 ## Drops every camera move a unit can feel at once - the shot and the shake - and releases
@@ -178,6 +218,8 @@ func settle_now() -> void:
 	_rest_pose()
 	_shake_trauma = 0.0
 	_shake_drain = TRAUMA_DECAY
+	_kick = Vector2.ZERO
+	_kick_decay = IMPACT_KICK_DECAY
 	_lean_active = false
 
 
@@ -200,6 +242,12 @@ func is_cutting() -> bool:
 	return not _shot_keys.is_empty()
 
 
+## Whether anything a player can see is still moving: a shot, a shake or a recoil. This is
+## what a caller waits for before it hands the board back.
+func is_moving() -> bool:
+	return is_cutting() or _shake_trauma > 0.0 or not _kick.is_zero_approx()
+
+
 ## Seconds until the picture comes to rest, 0 when it already has. What a caller waits for
 ## before it hands the board back.
 func shot_time_left() -> float:
@@ -219,9 +267,24 @@ func focus_amount() -> float:
 	return _pose_vignette
 
 
+## How far the cinema bars are closed over the picture, 0 at rest and 1 at the deepest beat.
+## The stage draws them, so the frame arrives with the cut and is gone when the board is.
+func letterbox_amount() -> float:
+	return _pose_letterbox
+
+
+## How far a hit has rocked the picture, in radians. Zero at rest, so a board a player aims
+## at is never tilted.
+func shake_rotation() -> float:
+	var amount: float = _shake_trauma * _shake_trauma
+	if amount <= 0.0:
+		return 0.0
+	return _noise_signed(_shake_phase() * 0.61 + 7.3) * amount * SHAKE_ROTATION
+
+
 ## The camera's magnification, 1.0 at rest.
 func zoom() -> float:
-	return _pose_zoom
+	return _pose_zoom + _shake_zoom()
 
 
 ## How far the background planes have moved from neutral, drift included.
@@ -251,7 +314,7 @@ func plane_zoom(layer: StageLayerDef) -> float:
 func unit_transform() -> Transform2D:
 	var scale: float = zoom()
 	var origin: Vector2 = centre() * (1.0 - scale) + _picture_offset()
-	return Transform2D(0.0, Vector2(scale, scale), 0.0, origin)
+	return Transform2D(shake_rotation(), Vector2(scale, scale), 0.0, origin)
 
 
 ## The point the shot in flight is aimed at, so a caller can check the picture is centred
@@ -262,8 +325,7 @@ func cut_focus() -> Vector2:
 
 
 #region Private Methods
-# One pass per beat, so a frame long enough to span two beats still lands on an exact pose
-# instead of skipping one.
+# One pass per beat, so a frame long enough to span two beats still lands on an exact pose.
 func _advance_shot(step: float) -> void:
 	if _shot_keys.is_empty():
 		_rest_pose()
@@ -297,12 +359,14 @@ func _blend_into(key: CameraKeyframe, elapsed: float) -> void:
 	_pose_offset = _shot_from_offset.lerp(key.offset, eased)
 	_pose_zoom = lerpf(_shot_from_zoom, key.zoom, eased)
 	_pose_vignette = lerpf(_shot_from_vignette, key.vignette, eased)
+	_pose_letterbox = lerpf(_shot_from_letterbox, key.letterbox, eased)
 
 
 func _land_on(key: CameraKeyframe) -> void:
 	_pose_offset = key.offset
 	_pose_zoom = key.zoom
 	_pose_vignette = key.vignette
+	_pose_letterbox = key.letterbox
 
 
 func _step_key() -> void:
@@ -318,12 +382,14 @@ func _capture_pose() -> void:
 	_shot_from_offset = _pose_offset
 	_shot_from_zoom = _pose_zoom
 	_shot_from_vignette = _pose_vignette
+	_shot_from_letterbox = _pose_letterbox
 
 
 func _rest_pose() -> void:
 	_pose_offset = Vector2.ZERO
 	_pose_zoom = 1.0
 	_pose_vignette = 0.0
+	_pose_letterbox = 0.0
 
 
 func _clear_shot() -> void:
@@ -337,27 +403,34 @@ func _pose_toward(focus: Vector2, scale: float) -> Vector2:
 	return (centre() - focus) * scale
 
 
-# ARRIVE launches at full speed and settles, which reads as a camera cutting in; GLIDE is
-# soft at both ends, which is a pan across the board and the ease home.
+func _is_at_rest() -> bool:
+	return _pose_offset.is_zero_approx() and is_equal_approx(_pose_zoom, 1.0) \
+		and is_zero_approx(_pose_vignette) and is_zero_approx(_pose_letterbox)
+
+
+# Both curves leave and arrive at rest; ARRIVE is front-weighted on top of that, so it
+# settles early and eases for the rest - the shape a camera cut has.
 func _shape(ease_mode: CameraCue.Ease, t: float) -> float:
 	var clamped: float = clampf(t, 0.0, 1.0)
 	if ease_mode == CameraCue.Ease.ARRIVE:
-		var inverted: float = 1.0 - clamped
-		return 1.0 - inverted * inverted * inverted
-	return clamped * clamped * (3.0 - 2.0 * clamped)
+		clamped = 1.0 - pow(1.0 - clamped, ARRIVE_LEAD)
+	return _smootherstep(clamped)
 
 
-# Read every frame rather than latched when the call arrives, so a player who turns reduced
-# motion on mid-lean stops at once instead of gliding home after asking for calm. A zero
-# range is the stage saying the lean is off, and a lean that is off has nothing to ease out
-# of: snapping is what keeps a calm picture calm.
+func _smootherstep(t: float) -> float:
+	return t * t * t * (t * (6.0 * t - 15.0) + 10.0)
+
+
+# Read every frame rather than latched when the call arrives, so turning reduced motion on
+# mid-lean stops at once. A zero range means the lean is off, and that snaps rather than
+# eases: a calm picture that takes a second to become calm is the tiring thing itself.
 func _advance_lean(step: float) -> void:
 	var target: Vector2 = turn_lean_range if _lean_active else Vector2.ZERO
 	if turn_lean_range == Vector2.ZERO:
 		_turn_smooth = target
 		return
-	# Exponential rather than linear in `step`: a 30 Hz and a 144 Hz machine settle on the
-	# same beat, and the lean is far too slow to be the one thing frame rate changes.
+	# Exponential rather than linear in `step`, so a 30 Hz and a 144 Hz machine settle on
+	# the same beat.
 	var blend: float = clampf(1.0 - exp(-TURN_LEAN_FOLLOW * step), 0.0, 1.0)
 	_turn_smooth = _turn_smooth.lerp(target, blend)
 
@@ -373,16 +446,59 @@ func _drift_offset() -> Vector2:
 	return sway + _turn_smooth
 
 
-# The camera move the units share: the punch of a hit, and the pose the shot is in. The pose
-# is stored already scaled - `_pose_toward()` multiplies the travel by the zoom once - so a
-# move never re-multiplies it and whips at the end of every beat.
+# The camera move the units share: the punch, and the pose the shot is in - already scaled.
 func _picture_offset() -> Vector2:
-	var shake: Vector2 = Vector2.ZERO
-	if _shake_trauma > 0.0:
-		var amount: float = _shake_trauma * _shake_trauma
-		var phase: float = _elapsed * SHAKE_FREQUENCY
-		shake = Vector2(sin(phase), sin(phase * 1.7 + 1.3)) * (amount * SHAKE_PIXELS)
-	return shake + _pose_offset
+	return _shake_offset() + _pose_offset
+
+
+# The punch: a recoil thrown along the line the blow travelled, plus jitter drawn from value
+# noise. Two incommensurate sines trace the same figure-eight on every hit.
+func _shake_offset() -> Vector2:
+	var amount: float = _shake_trauma * _shake_trauma
+	var offset: Vector2 = Vector2(
+		_noise_signed(_shake_phase()), _noise_signed(_shake_phase() * 1.37 + 41.7)
+	) * (amount * SHAKE_PIXELS)
+	if not _kick.is_zero_approx():
+		offset += _kick * (exp(-_kick_clock * _kick_decay) * sin(_kick_clock * IMPACT_KICK_RATE))
+	return offset
+
+
+func _shake_zoom() -> float:
+	var amount: float = _shake_trauma * _shake_trauma
+	if amount <= 0.0:
+		return 0.0
+	return _noise_signed(_shake_phase() * 0.41 + 3.1) * amount * SHAKE_ZOOM
+
+
+func _shake_phase() -> float:
+	return _elapsed * SHAKE_FREQUENCY + _hit_seed * 17.0
+
+
+func _bleed_kick(step: float) -> void:
+	if _kick.is_zero_approx():
+		return
+	_kick_clock += step
+	if exp(-_kick_clock * _kick_decay) * IMPACT_KICK_PIXELS < 0.05:
+		_kick = Vector2.ZERO
+
+
+func _kick_line(direction: Vector2) -> Vector2:
+	if not direction.is_zero_approx():
+		return direction.normalized()
+	return Vector2(1.0 if fposmod(_hit_seed, 2.0) < 1.0 else -1.0, 0.0)
+
+
+# Value noise in [-1, 1]: a hash at each whole step, smoothed into a curve. Deterministic
+# from the clock and the hit count, so two hits never jitter the same way.
+func _noise_signed(x: float) -> float:
+	var cell: float = floorf(x)
+	var blend: float = x - cell
+	var smooth: float = blend * blend * (3.0 - 2.0 * blend)
+	return lerpf(_hash_signed(cell), _hash_signed(cell + 1.0), smooth)
+
+
+static func _hash_signed(cell: float) -> float:
+	return fposmod(sin(cell * 12.9898) * 43758.5453, 2.0) - 1.0
 #endregion
 
 

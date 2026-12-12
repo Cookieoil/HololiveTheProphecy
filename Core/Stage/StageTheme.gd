@@ -25,6 +25,19 @@ extends Resource
 ## How much darker the corners go while a zoom cut is holding, so the caster reads
 ## against the stage instead of drowning in it.
 @export_range(0.0, 1.0, 0.01) var focus_dim: float = 0.24
+## How opaque the cinema bars get at full openness. Below 1.0 the picture stays faintly
+## visible through them, which reads as a frame rather than as a curtain.
+@export_range(0.0, 1.0, 0.01) var letterbox_strength: float = 0.92
+## How much of the height each bar covers at full openness.
+@export_range(0.0, 0.45, 0.01) var letterbox_depth: float = 0.16
+## How softly a bar's inner edge falls away, as a share of the height. A short feather
+## reads as a black rectangle; a long one is the gradient the frame is drawn for.
+@export_range(0.01, 0.5, 0.01) var letterbox_feather: float = 0.13
+## How far the picture behind the gradient is frosted, in screen pixels.
+@export_range(0.0, 24.0, 0.5) var letterbox_blur: float = 10.0
+## The bars' own colour: near-black rather than a clipped black, so they still read on an
+## OLED panel and beside the stage's own vignette.
+@export var letterbox_color: Color = Color(0.012, 0.012, 0.02, 1.0)
 #endregion
 
 #region Public Methods

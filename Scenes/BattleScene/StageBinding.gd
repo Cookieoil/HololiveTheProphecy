@@ -21,8 +21,9 @@ const IMPACT_MIN: float = 0.2
 const OVERLAY_PATH: String = "EntityOverlay"
 const STAGE_NAME: String = "BattleStage"
 ## Seconds the camera is given to come home before the board is handed back to the player.
-## Short enough that nobody waits for it, long enough that the picture never teleports.
-const RELEASE_SECONDS: float = 0.18
+## Long enough that the return is watched rather than merely survived, and still shorter
+## than a player's own beat, so nobody waits for it.
+const RELEASE_SECONDS: float = 0.3
 #endregion
 
 #region Public Variables
@@ -135,7 +136,9 @@ func release_and_wait(duration: float = RELEASE_SECONDS) -> void:
 	if stage == null:
 		return
 	release_to_neutral(duration)
-	if stage.shot_time_left() <= 0.0:
+	# Not only the shot: a hit landed a moment ago is still shaking the picture, and the board
+	# may not be handed over until that is gone too.
+	if not stage.is_moving():
 		return
 	await stage.shot_finished
 
@@ -187,10 +190,12 @@ func _lean_for(unit_ui: Control) -> void:
 
 #region Signal Handlers
 # A landed hit punches the picture, scaled by the damage so a graze breathes and a big hit
-# snaps. The stage clamps and accumulates the rest.
-func _on_damage_dealt(_source: Unit, _target: Unit, amount: int, _hp_lost: int) -> void:
+# snaps, and thrown along the line the blow travelled: a bounce is what a punch is.
+func _on_damage_dealt(source: Unit, target: Unit, amount: int, _hp_lost: int) -> void:
 	if stage != null:
-		stage.impact(clampf(float(amount) / IMPACT_FULL_DAMAGE, IMPACT_MIN, 1.0))
+		stage.impact_for(
+			source, target, clampf(float(amount) / IMPACT_FULL_DAMAGE, IMPACT_MIN, 1.0)
+		)
 
 
 # The bus is an autoload and the stage is not, so a scene that goes away has to let go of

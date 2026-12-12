@@ -59,6 +59,7 @@ func test_every_preset_is_a_whole_shot_that_ends_at_rest() -> void:
 		assert_int(last.zone).is_equal(CameraCue.Zone.BOARD)
 		assert_float(last.zoom).is_equal_approx(1.0, EPSILON)
 		assert_float(last.vignette).is_equal_approx(0.0, EPSILON)
+		assert_float(last.letterbox).is_equal_approx(0.0, EPSILON)
 		assert_float(last.hold_share).is_equal_approx(0.0, EPSILON)
 
 
@@ -99,6 +100,22 @@ func test_an_ultimate_arrives_closer_and_darker_than_a_plain_skill() -> void:
 	assert_float(ultimate[0].zoom).is_greater(plain[0].zoom)
 	assert_float(ultimate[1].zoom).is_greater(plain[1].zoom)
 	assert_float(ultimate[1].vignette).is_greater(plain[1].vignette)
+
+
+## The cinema frame has to be earned by the move, not left on: every shot closes it somewhere,
+## only an Ultimate closes it all the way, and the home beat always opens it again.
+func test_an_ultimate_closes_the_frame_further_than_a_plain_skill() -> void:
+	for preset_text: String in CameraChoreography.KNOWN_PRESETS:
+		var cues: Array[CameraCue] = CameraChoreography.cues(StringName(preset_text))
+		var deepest: float = 0.0
+		for cue: CameraCue in cues:
+			deepest = maxf(deepest, cue.letterbox)
+		assert_float(deepest).override_failure_message(
+			"%s never closes the frame" % preset_text).is_greater(0.0)
+	var plain: Array[CameraCue] = CameraChoreography.cues(CameraChoreography.STRIKE_SINGLE)
+	var ultimate: Array[CameraCue] = CameraChoreography.cues(CameraChoreography.ULT_STRIKE)
+	assert_float(ultimate[1].letterbox).is_greater(plain[1].letterbox)
+	assert_float(ultimate[1].letterbox).is_equal_approx(1.0, EPSILON)
 #endregion
 
 
