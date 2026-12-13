@@ -1,4 +1,4 @@
--- Executes migrations 001-022 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-024 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -47,7 +47,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-022 did not create the view %', view_name;
+            raise exception 'migrations 001-024 did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -2493,5 +2493,314 @@ end $$;
 
 truncate telemetry_rate_limits;
 
--- The test reverts its own fixtures: the database is left exactly as 001-022 made it.
+-- ===========================================================================
+-- 15. The analytics reader can read, and holds nothing else (024).
+--
+-- 008 says a dashboard connects "with the service role (which bypasses RLS) or a dedicated
+-- role", and no dedicated role existed, so every reader shared `service_role` - a role that
+-- bypasses RLS and holds INSERT/UPDATE on the ingest tables. 024 creates the read-only one.
+--
+-- An invoker view resolves its rows with the caller's privileges, so this role *must* have
+-- SELECT on the tables behind every view, not only on the view itself. Both halves are asserted
+-- here rather than described in the migration's prose, because the failure that matters is a
+-- later grant quietly widening the role - and the behavioural half below executes *every* `v_*`
+-- view from the role's own seat, which is the only thing that catches a missing base-table
+-- grant: a privilege check on the view alone reads green while the query fails with 42501.
+-- ===========================================================================
+do $$
+declare
+    tbl        text;
+    write_priv text;
+    view_name  text;
+    sig        text;
+    fn         oid;
+    missing    text := '';
+    cfg        text[];
+begin
+    if not exists (select 1 from pg_roles where rolname = 'analytics_reader') then
+        raise exception '024: analytics_reader was not created';
+    end if;
+
+    -- The pristine-chain state: 024 creates the role `nologin` and re-running never sets LOGIN,
+    -- so a role that can log in here was opened deliberately on this cluster (OPS_RUNBOOK),
+    -- which this scratch-database gate cannot tell apart from a credential that shipped.
+    if (select rolcanlogin from pg_roles where rolname = 'analytics_reader') then
+        raise exception '024: analytics_reader can log in on this cluster; the chain creates it nologin - a cluster where an operator enabled LOGIN fails this gate, so run `alter role analytics_reader nologin` first';
+    end if;
+
+    -- Ownership and bypass flags as well as login: a later `alter role ... bypassrls` (or
+    -- superuser) would make the RLS this boundary rests on moot, and a CREATEROLE reader could
+    -- grant itself more, so the attributes are part of the contract.
+    if exists (
+        select 1 from pg_roles
+         where rolname = 'analytics_reader'
+           and (rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls)
+    ) then
+        raise exception '024: analytics_reader holds a role attribute it must not (super / createrole / createdb / replication / bypassrls)';
+    end if;
+
+    -- NOINHERIT is the attribute that keeps the check above meaningful in the other direction:
+    -- PostgreSQL makes a new membership INHERIT unless the member role says otherwise, so
+    -- without it `grant pg_read_all_data to analytics_reader` would widen the role even if a
+    -- later hand edit removed this assertion from the test.
+    if (select rolinherit from pg_roles where rolname = 'analytics_reader') then
+        raise exception '024: analytics_reader must be noinherit, or a membership granted later is inherited with no explicit set role';
+    end if;
+
+    -- A membership is the widening the `pg_roles` columns above cannot see: `grant
+    -- pg_read_all_data to analytics_reader` (or service_role) leaves every rol* flag false and
+    -- inherits the grantee's reads - auth.users and every other schema an analytics reader has
+    -- no business in. 024 grants no membership; the role is meant to stay a leaf.
+    if exists (select 1 from pg_auth_members where member = 'analytics_reader'::regrole) then
+        raise exception '024: analytics_reader must hold no role membership (it would inherit every privilege of the granted role)';
+    end if;
+
+    -- Bounded, so a retrying client cannot take every connection slot the ingest role needs. The
+    -- number is the cap 024 states; a dashboard whose pool is larger changes both together.
+    if (select rolconnlimit from pg_roles where rolname = 'analytics_reader') <> 20 then
+        raise exception '024: analytics_reader must be capped at 20 connections, got %',
+            (select rolconnlimit from pg_roles where rolname = 'analytics_reader');
+    end if;
+
+    select rolconfig into cfg from pg_roles where rolname = 'analytics_reader';
+    if cfg is null or not (cfg && array['default_transaction_read_only=on']) then
+        raise exception '024: analytics_reader must default to a read-only transaction, got %', cfg;
+    end if;
+
+    -- `alter role ... set` keeps the literal text 024 writes, so the exact spelling is assertable
+    -- and a different one means the role was re-set outside this migration.
+    if cfg is null or not (cfg && array['statement_timeout=120s']) then
+        raise exception '024: analytics_reader must cap one statement at 120 s, got %', cfg;
+    end if;
+    if cfg is null or not (cfg && array['idle_in_transaction_session_timeout=60s']) then
+        raise exception '024: analytics_reader must time out an idle transaction at 60 s, got %', cfg;
+    end if;
+    if cfg is null or not (cfg && array['search_path=public, pg_temp']) then
+        raise exception '024: analytics_reader must pin search_path to public, pg_temp, got %', cfg;
+    end if;
+
+    if not has_schema_privilege('analytics_reader', 'public', 'USAGE') then
+        raise exception '024: analytics_reader needs USAGE on schema public, or a grant on a view cannot be used';
+    end if;
+
+    -- USAGE and not CREATE: a reader that may create a table or function in public can shadow or
+    -- extend the very surface it was scoped to. FALSE on PostgreSQL 15+, where the public schema
+    -- grants CREATE to nobody, so a TRUE here means the cluster was restored from an older one -
+    -- `revoke create on schema public from public` restores the boundary.
+    if has_schema_privilege('analytics_reader', 'public', 'CREATE') then
+        raise exception '024: analytics_reader must not be able to create objects in schema public';
+    end if;
+
+    -- The five relations the views read, by name: SELECT, RLS on, and the policy's content.
+    -- Write denial is the sweep below's job, which is also what covers a sixth table nobody adds
+    -- to this list.
+    foreach tbl in array array[
+        'balance_versions', 'telemetry_runs', 'telemetry_turns', 'telemetry_decisions',
+        'telemetry_rate_limits'
+    ] loop
+        if not has_table_privilege('analytics_reader', 'public.' || tbl, 'SELECT') then
+            missing := missing || tbl || ' SELECT; ';
+        end if;
+
+        -- RLS stays on and the named policy is what lets a row through: a grant without it
+        -- answers every query with zero rows, the failure a reader cannot diagnose.
+        if not (select relrowsecurity from pg_class where oid = ('public.' || tbl)::regclass) then
+            raise exception '024: % must keep row level security enabled', tbl;
+        end if;
+        -- The policy's *content*, not just its name: a same-named policy with `using (false)`,
+        -- a different command or another role's name would leave a query answering zero rows
+        -- while every name-based check here read green.
+        if not exists (
+            select 1 from pg_policies
+             where schemaname = 'public'
+               and tablename = tbl
+               and policyname = 'analytics_reader_select'
+               and permissive = 'PERMISSIVE'
+               and cmd = 'SELECT'
+               and qual = 'true'
+               and roles = array['analytics_reader']::name[]
+        ) then
+            raise exception '024: % must carry a permissive SELECT policy for analytics_reader with using (true), or the role reads nothing through a view', tbl;
+        end if;
+    end loop;
+
+    -- Every relation a write can land on - tables, partitioned tables, views, materialized views
+    -- and foreign tables - not only the five listed above: a later migration that creates one and
+    -- forgets its `revoke ... from public` (or grants it) would widen the reader silently, exactly
+    -- as a table nobody listed hid the rate-limit counter from the first version of this section.
+    -- A view belongs in the list on its own merit: an updatable one takes INSERT/UPDATE/DELETE
+    -- *through* the view, so a write grant there is the same hole as one on a table.
+    for tbl in
+        select c.relname
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f')
+    loop
+        foreach write_priv in array array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'] loop
+            if has_table_privilege('analytics_reader', 'public.' || tbl, write_priv) then
+                missing := missing || tbl || ' ' || write_priv || ' (must not hold); ';
+            end if;
+        end loop;
+    end loop;
+
+    -- SELECT is the privilege the role exists for, so the write sweep above cannot be the whole
+    -- answer: everything outside the allowlist 024 grants - the five tables and the v_* views -
+    -- must be unreadable, or a later table (or a view someone forgot to prefix `v_`) hands the
+    -- reader data no view ever exposed. `pg_views` above only sees the `v_*` half.
+    for tbl in
+        select c.relname
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public'
+           and c.relkind in ('r', 'p', 'v', 'm', 'f')
+           and c.relname not in (
+               'balance_versions', 'telemetry_runs', 'telemetry_turns',
+               'telemetry_decisions', 'telemetry_rate_limits'
+           )
+           and c.relname not like 'v\_%'
+    loop
+        if has_table_privilege('analytics_reader', 'public.' || tbl, 'SELECT') then
+            missing := missing || tbl || ' SELECT (must not hold); ';
+        end if;
+    end loop;
+
+    -- Every v_% view, not only the list 024 names: a view added by a later migration without a
+    -- grant fails here instead of becoming a dashboard query that quietly returns nothing.
+    for view_name in
+        select viewname from pg_views where schemaname = 'public' and viewname like 'v\_%'
+    loop
+        if not has_table_privilege('analytics_reader', 'public.' || view_name, 'SELECT') then
+            missing := missing || view_name || ' SELECT; ';
+        end if;
+    end loop;
+
+    -- The five entry points this chain ships, by name - so a rename or a drop fails here too. That
+    -- `analytics_reader` holds EXECUTE on none of them is the sweep below's assertion; keeping the
+    -- two apart leaves one owner per invariant, and the sweep is what covers a sixth routine.
+    foreach sig in array array[
+        'public.ingest_telemetry_batch(jsonb)',
+        'public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)',
+        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)',
+        'public.prune_telemetry_data(int, int, int, int, boolean)',
+        'public.purge_player_data(uuid, boolean)'
+    ] loop
+        if to_regprocedure(sig) is null then
+            missing := missing || sig || ' (the chain left no such function); ';
+        end if;
+    end loop;
+
+    -- Every routine in public this chain defines, not only the five above: the same forward-looking
+    -- reason as the table sweep. Extension members are skipped because PostgreSQL leaves them
+    -- executable by PUBLIC (pgcrypto's `digest`, `gen_random_uuid`, ...) and this role calls none.
+    for fn in
+        select p.oid
+          from pg_proc p
+          join pg_namespace n on n.oid = p.pronamespace
+         where n.nspname = 'public'
+           and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+    loop
+        if has_function_privilege('analytics_reader', fn, 'EXECUTE') then
+            missing := missing || fn::regprocedure::text || ' EXECUTE (must not hold); ';
+        end if;
+    end loop;
+
+    if missing <> '' then
+        raise exception '024: analytics_reader privilege boundary is wrong: %', missing;
+    end if;
+end $$;
+
+-- The behavioural half: read from the role's own seat, then fail to write from it. An ACL read
+-- alone would pass for a role whose policy resolves to no row at all.
+--
+-- `set role` does not apply 024's `alter role ... set` defaults - those land at login - so the
+-- write below is refused by the missing grant (42501), not by the read-only default. That grant
+-- is the boundary that matters, and the reason this half exists rather than a GUC check.
+--
+-- The session joins the role first: PostgreSQL grants a CREATEROLE creator ADMIN, SET FALSE by
+-- default, so on hosted Supabase - whose `postgres` is not a superuser - a bare `set role` is
+-- 42501. The membership is transactional and this whole file rolls back, so it never survives.
+grant analytics_reader to current_user;
+--
+-- One row in every table a view reads, so a policy that resolves to nothing fails the direct
+-- count below instead of hiding behind an empty table - including a RESTRICTIVE policy a later
+-- migration adds next to 024's permissive one, which the pg_policies check above cannot see.
+insert into balance_versions (balance_hash, game_version) values ('024-proof', '0.0');
+
+insert into telemetry_runs (run_id, total_decisions)
+values ('00000000-0000-4000-8000-000000000024', 1);
+
+insert into telemetry_turns (run_id, turn_number)
+values ('00000000-0000-4000-8000-000000000024', 1);
+
+insert into telemetry_decisions (event_id, run_id, decision_type)
+values ('00000000-0000-4000-8000-0000000000d4', '00000000-0000-4000-8000-000000000024', 'end_turn');
+
+-- The counter behind the second view a reader opens: one bucket inside the hour, so a positive
+-- count proves the window filter keeps it too.
+insert into telemetry_rate_limits (bucket_key) values ('024-proof');
+
+set role analytics_reader;
+
+do $$
+declare
+    tbl       text;
+    view_name text;
+    seen      bigint;
+    broken    text := '';
+begin
+    -- The five base tables first: each must answer a positive count from the role's own seat,
+    -- which is the policy passing a row through rather than the ACL and the policy name agreeing.
+    foreach tbl in array array[
+        'balance_versions', 'telemetry_runs', 'telemetry_turns', 'telemetry_decisions',
+        'telemetry_rate_limits'
+    ] loop
+        execute format('select count(*) from public.%I', tbl) into seen;
+        if seen < 1 then
+            broken := broken || tbl || ' (0 rows: the policy let nothing through); ';
+        end if;
+    end loop;
+
+    -- Every view executed, not inspected: a privilege check on the view reads green while the
+    -- query behind it fails on a table the role was never granted, and the counter that
+    -- `v_ops_rate_limit_pressure` reads is the one relation a list of "the four" would miss.
+    for view_name in
+        select viewname from pg_views
+         where schemaname = 'public' and viewname like 'v\_%'
+         order by viewname
+    loop
+        begin
+            execute format('select count(*) from public.%I', view_name) into seen;
+            -- v_ops_versions reads the seeded run and v_ops_rate_limit_pressure the seeded
+            -- bucket, so a positive count here also proves those two bodies resolve for this
+            -- role. The rest legitimately answer zero for one bare run; executing them is the
+            -- assertion there.
+            if view_name in ('v_ops_versions', 'v_ops_rate_limit_pressure') and seen < 1 then
+                broken := broken || view_name || ' (0 rows: the policy let nothing through); ';
+            end if;
+        exception when others then
+            broken := broken || view_name || ' (' || sqlstate || ': ' || sqlerrm || '); ';
+        end;
+    end loop;
+
+    if broken <> '' then
+        raise exception '024: analytics_reader cannot read this surface: %', broken;
+    end if;
+end $$;
+
+do $$
+begin
+    begin
+        insert into public.telemetry_runs (run_id) values (gen_random_uuid());
+        raise exception '024: analytics_reader must not be able to write the raw tables';
+    exception when insufficient_privilege then
+        raise notice '024: a write as analytics_reader is refused (insufficient_privilege)';
+    end;
+end $$;
+
+reset role;
+
+truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions, telemetry_rate_limits;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-024 made it.
 rollback;
+

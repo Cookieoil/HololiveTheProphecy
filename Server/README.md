@@ -137,6 +137,10 @@ Server/supabase/
                                          # a paused/stale retention job, the event-cap and
                                          # breaker throttling verdicts, a batched bucket sweep,
                                          # and overflow-safe ops-view sums
+  migrations/024_analytics_reader_role.sql  # the dedicated read-only role 008 anticipated:
+                                         # SELECT on the tables an invoker view reads and on
+                                         # every v_* view, read-only by default, nologin until
+                                         # an operator sets a password
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
@@ -146,7 +150,7 @@ Server/supabase/
   tests/supabase_roles.sql               # creates anon / authenticated / service_role, so the
                                          # guarded ACL blocks in 008-023 actually execute in the
                                          # gate; apply it BEFORE the migrations
-  tests/migrations_test.sql              # 001-023 applied to a real PostgreSQL, then the
+  tests/migrations_test.sql              # 001-024 applied to a real PostgreSQL, then the
                                          # views, the RPC, the counter, the prune and the API
                                          # role boundary asserted
 ```
@@ -507,7 +511,7 @@ project's Connect panel - and prints a notice instead of failing where it is not
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`022` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`024` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
 `desperate`, never `winning`), the abandoned run that must not count as a loss, the
@@ -551,6 +555,12 @@ per-IP bucket at its cap is a warning that the cap parameter silences — while 
 must hold INSERT and UPDATE on the four tables `001` created (the privileges a `security
 invoker` ingest needs), the four tables must keep RLS on, and on a plain PostgreSQL — which has
 no `service_role` — the section says it skipped rather than passing as though it had checked.
+`024` is asserted in both halves a privilege role has: the ACL it should carry (SELECT on the
+five tables the views read and on every `v_*` view, no write and no unexpected SELECT anywhere
+in `public`, no EXECUTE on any routine the chain defines, no membership, `noinherit`, the cap,
+the settings and the pinned `search_path`), and the behaviour behind it (every base table
+answers a positive count from the role's own seat with a row seeded in each, every `v_*` view
+executes, and a write is refused with `42501`).
 Everything runs in one transaction that is rolled back, so the database is left as the
 migrations made it.
 
