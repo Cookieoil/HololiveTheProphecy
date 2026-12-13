@@ -1280,9 +1280,13 @@ else {
                 if ($probeLine.Trim().Length -gt 0) { Write-Host ('  ' + $probeLine.Trim()) -ForegroundColor DarkGray }
             }
             $skipped += 'Migration parity'
+            # Recorded with its own reason: the reconciliation at the end labels an unrecorded skip
+            # `missing tool`, and here the tool is installed - it is the server that did not answer.
+            Add-GateResult -Name 'Migration parity' -Status 'SKIP' -Detail 'no PostgreSQL server answered (CI runs it on every pull request)'
         }
         else {
             $migrationOk = $true
+            $applied = 0
             & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("drop database if exists $scratchDb with (force)")
             if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
             if ($migrationOk) {
@@ -1305,6 +1309,7 @@ else {
                     Write-Host ('  applying ' + $migration.Name) -ForegroundColor DarkGray
                     & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' $migration.FullName
                     if ($LASTEXITCODE -ne 0) { $migrationOk = $false; break }
+                    $applied++
                 }
             }
             if ($migrationOk) {
@@ -1313,9 +1318,13 @@ else {
             }
             if ($migrationOk) {
                 Write-Host 'PASSED: Migration parity' -ForegroundColor Green
+                # Printed and recorded: a verdict that never reaches the ledger is one the stop
+                # gate and the retro cannot see, so this gate would read as never having run.
+                Add-GateResult -Name 'Migration parity' -Status 'PASS' -Detail ([string]$applied + ' migration(s) applied in order to a scratch database')
             }
             else {
                 Write-Host 'FAILED: Migration parity' -ForegroundColor Red
+                Add-GateResult -Name 'Migration parity' -Status 'FAIL' -Detail ('stopped at migration ' + [string]($applied + 1) + ' - see the psql output above')
                 $failed += 'Migration parity'
             }
         }
