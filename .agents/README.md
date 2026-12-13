@@ -18,6 +18,8 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | read one symbol's body without pulling its whole file into the conversation | `repo_read_symbol` (the `repo` MCP server, by `name` and optionally `path`) |
 | touch a player-facing screen, or turn "fix the sidebar" into a node and a test | [`feature-map.md`](feature-map.md) |
 | understand what is there before writing code, then compact at that boundary | [`skills/research.md`](skills/research.md) (`/research`) |
+| hand a resolved design to a fast, literal Act model with nothing left to invent | [`skills/plan.md`](skills/plan.md) (`/plan`), [`templates/execution_plan.md`](templates/execution_plan.md) |
+| reject a `PLAN.md` a fast model would have to guess at, before act mode starts | `python Tools/check_plan.py PLAN.md` (`skills/plan.md`) |
 | change UI or a shader and need visual / interaction proof | [`runbooks/ui-proof.md`](runbooks/ui-proof.md) |
 | look at the rendered screens in one call, or pixel-diff two captures | `repo_ui_snapshot` (the `repo` MCP server, `runbooks/repo-mcp.md`) |
 | run a command from a shell | [`runbooks/windows-terminal.md`](runbooks/windows-terminal.md) |
@@ -65,6 +67,7 @@ only names the folder, because the list is paid for on every turn and this is no
 | Command | Fires when |
 | --- | --- |
 | `/research` | understanding comes before code — writes a `path:line`-anchored `PLAN.md` and compacts at that boundary |
+| `/plan` | the work is understood and the next turn is a fast Act model — writes `PLAN.md` in the execution-plan shape, then lints it |
 | `/gates` | one gate is red and the command behind it is not obvious (`runbooks/gates.md`) |
 | `/checkpoint` | mid-session, before a pivot or an automatic compaction (`skills/handoff.md`) |
 | `/compress` | the window is filling: snapshot, then `/smol` with the anchored keep-list |
@@ -83,7 +86,8 @@ only names the folder, because the list is paid for on every turn and this is no
 - `standards/` — the judgement calls a reviewer applies (they are read during review, not
   during implementation).
 - `skills/` — small, composable workflows an agent follows on demand.
-- `templates/` — copyable shapes (a feature checklist) the skills point at, not read on their own.
+- `templates/` — copyable shapes (a feature checklist, the Plan → Act execution plan) the skills
+  point at, not read on their own.
 
 ## Keeping this honest
 

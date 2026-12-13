@@ -103,9 +103,9 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
   `python Tools/diff_summary.py` is the same for a `git diff` that would be a screenful.
 
 ## Workflows
-A task with real design branches, a hard bug, or a test-first build uses a skill from
-`.agents/skills/` (`research`, `grill-with-docs`, `tdd`, `diagnose`, `code-review`, `verify`,
-`improve-architecture`, `retro`, `handoff`) rather than improvising, and the repeatable ones are
+A task with design branches, a hard bug, or a test-first build uses a skill from
+`.agents/skills/` (`research`, `plan`, `grill-with-docs`, `tdd`, `diagnose`, `code-review`, `verify`,
+`improve-architecture`, `retro`, `handoff`) rather than improvising; the repeatables are
 slash commands under `.cline/workflows/` — `.agents/README.md` says which branch fires which. A task
 that needs understanding before code starts with `/research`: it writes a `path:line`-anchored
 `PLAN.md` and compacts at that boundary, so implementation runs in a short window. A long session

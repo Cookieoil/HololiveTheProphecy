@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Regression suite for Tools/check_plan.py - the Plan -> Act handoff contract.
+
+    python Tools/check_plan_test.py
+
+Why this exists: the linter's whole job is to refuse a plan a fast model would guess at, so both of
+its failure directions are silent. Too lax and the handoff reads `OK` over the exact brief
+(`add a fade`, a `TBD` duration, a box with no command) that made the implementer invent the design;
+too eager and a planner learns to skip the check instead of filling the blank. Every rule is
+therefore pinned with a passing plan, the one edit that breaks it, and the message that names it -
+plus the template's own refusal, because a template that lints clean is a template nobody filled in.
+
+The `Check:` pairing is pinned in the shape `Get-Checklist` (Tools/session_context.ps1) reads: an
+indented line under its own box, never an unindented one two lines below.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+SCRIPT = TOOLS / "check_plan.py"
+TEMPLATE = TOOLS.parent / ".agents" / "templates" / "execution_plan.md"
+WORK = Path(tempfile.mkdtemp(prefix="check-plan-test-"))
+
+spec = importlib.util.spec_from_file_location("check_plan", SCRIPT)
+check_plan = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(check_plan)
+
+results: list[tuple[str, bool, str]] = []
+
+
+def check(name: str, condition: bool, detail: str = "") -> None:
+    results.append((name, bool(condition), detail))
+
+
+def scratch(name: str) -> Path:
+    """A checkout the plan's paths resolve against, built fresh per case."""
+    root = WORK / name
+    if root.exists():
+        shutil.rmtree(root)
+    (root / "Scenes" / "HUD").mkdir(parents=True)
+    (root / "GDTest").mkdir(parents=True)
+    (root / "Core").mkdir(parents=True)
+    (root / "Scenes" / "HUD" / "EndTurnButton.gd").write_text(
+        "\n".join(f"# line {number}" for number in range(1, 21)) + "\n", encoding="utf-8"
+    )
+    (root / "Core" / "Card.gd").write_text("\n".join("var x: int" for _ in range(30)) + "\n", encoding="utf-8")
+    return root
+
+
+def run(plan: Path, root: Path, *arguments: str) -> tuple[int, str]:
+    completed = subprocess.run(
+        [sys.executable, str(SCRIPT), str(plan), "--root", str(root), *arguments],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    return completed.returncode, (completed.stdout + completed.stderr).replace("\r\n", "\n")
+
+
+def verdict(text: str, root: Path, tier: str = "standard") -> tuple[list[str], int, int]:
+    report = check_plan.check(text, root, tier)
+    return [message for _, message in report.findings], report.steps, report.anchors
+
+
+def named(messages: list[str], fragment: str) -> bool:
+    return any(fragment in message for message in messages)
+
+
+def edited(text: str, old: str, new: str) -> str:
+    """One targeted change, so the case proves the rule and not the fixture's shape."""
+    if old not in text:
+        raise AssertionError(f"the fixture no longer contains {old!r}")
+    return text.replace(old, new, 1)
+
+
+PLAN = """# Plan: fade the battle chrome in
+
+## Persona & Task
+
+- **Persona:** senior Godot 4 UI engineer on the battle HUD
+- **Task:** the hand and the Moxie rails fade in on the first turn instead of snapping on
+- **Blast radius:** medium - the HUD chrome only
+- **Reversibility:** two-way door
+- **Feature flag:** hud_intro_fade
+
+## Context & References
+
+### Current Behaviour
+
+- the chrome is at full alpha on the launch frame - `Scenes/HUD/EndTurnButton.gd:1-8`
+
+### File Touch Map
+
+| Action | Path | Responsibility | Anchor |
+| --- | --- | --- | --- |
+| EDIT | `Scenes/HUD/EndTurnButton.gd` | owns the plate alpha | `Scenes/HUD/EndTurnButton.gd:1-20` |
+| CREATE | `GDTest/HudIntroFadeTest.gd` | locks the gesture through the driver | - |
+
+### Do Not Touch
+
+- `Scenes/BattleScene/BattleScene.tscn` - its anchors are hand tuned
+
+## Constraints
+
+### Locked Values
+
+- duration = 0.35 s - the user's answer
+- curve = TRANS_CUBIC, EASE_OUT - matches HudIntroFade.gd
+
+### Contracts
+
+```gdscript
+signal intro_finished
+func play_intro_fade(duration: float) -> void
+```
+
+### Edge Cases
+
+| State | Trigger | Guard | Next state | Side effect |
+| --- | --- | --- | --- | --- |
+| idle | scene reload | - | fading | alpha resets to 0 |
+| fading | cancel pressed | input blocked | idle | alpha snaps to 1 |
+
+## Output Format & Chain of Thought
+
+1. Before each step, name the file and the edge-case row it covers.
+2. Apply the steps in order and run each Check, then tick the box with its output.
+
+## Steps
+
+- [ ] the chrome fades in over 0.35 s
+      Check: `pwsh -File Tools/run_test.ps1 -Suite HudIntroFadeTest`
+- [ ] flag-off path unchanged
+      Check: `pwsh -File Tools/run_test.ps1 -Suite BattleScenePlaytestTest`
+
+## Out of Scope
+
+- the victory overlay
+
+## Open Questions
+"""
+
+ROOT = scratch("base")
+
+messages, steps, anchors = verdict(PLAN, ROOT)
+check("a filled standard plan is act-ready", messages == [], str(messages))
+check("...and the report counts its steps and verified anchors", (steps, anchors) == (2, 2), f"{steps} steps, {anchors} anchors")
+
+plan_file = ROOT / "PLAN.md"
+plan_file.write_text(PLAN, encoding="utf-8")
+code, out = run(plan_file, ROOT)
+check("the CLI prints one OK line and exits 0", code == 0 and "act-ready" in out, out)
+check("...naming the tier, so the reader knows the table was required", "standard" in out, out)
+check("the micro tier accepts the same text", run(plan_file, ROOT, "--tier", "micro")[0] == 0, "")
+
+messages, _, _ = verdict(edited(PLAN, "## Steps", "## Outcomes"), ROOT)
+check("a missing section is named rather than assumed", named(messages, "missing `## Steps`"), str(messages))
+messages, _, _ = verdict(edited(PLAN, "## Constraints", "## Notes"), ROOT)
+check("...and so is a renamed Constraints section", named(messages, "missing `## Constraints`"), str(messages))
+messages, _, _ = verdict(edited(PLAN, "### Do Not Touch", "### Notes"), ROOT)
+check("a missing sub-block is named", named(messages, "missing `### Do Not Touch`"), str(messages))
+
+messages, _, _ = verdict(edited(PLAN, "duration = 0.35 s - the user's answer", "duration = TBD"), ROOT)
+check("a deferred value (`TBD`) is refused, because the implementer would choose it", named(messages, "`tbd`"), str(messages))
+messages, _, _ = verdict(edited(PLAN, "senior Godot 4 UI engineer on the battle HUD", "<role>"), ROOT)
+check("an unfilled `<blank>` is refused", named(messages, "`<role>`"), str(messages))
+messages, _, _ = verdict(edited(PLAN, "** medium - the HUD chrome only", "** huge - everything"), ROOT)
+check("a blast radius outside the tool's tiers is refused", named(messages, "Blast radius"), str(messages))
+
+messages, _, _ = verdict(
+    edited(PLAN, "      Check: `pwsh -File Tools/run_test.ps1 -Suite HudIntroFadeTest`",
+           "Check: `pwsh -File Tools/run_test.ps1 -Suite HudIntroFadeTest`"),
+    ROOT,
+)
+check("an unindented `Check:` belongs to no box, exactly as Get-Checklist reads it",
+      named(messages, "no indented `Check:`"), str(messages))
+fenced = PLAN.replace(
+    "## Out of Scope\n\n- the victory overlay",
+    "## Out of Scope\n\n```\n- [ ] a sample nobody meant\n```\n\n- the victory overlay",
+)
+messages, steps, _ = verdict(fenced, ROOT)
+check("a box inside a fence is not a step", messages == [] and steps == 2, f"{steps} steps, {messages}")
+
+messages, _, _ = verdict(edited(PLAN, "| EDIT | `Scenes/HUD/EndTurnButton.gd` |", "| EDIT | `Scenes/HUD/Missing.gd` |"), ROOT)
+check("an EDIT of a path that is not there is refused as a guess", named(messages, "does not exist"), str(messages))
+existing = ROOT / "GDTest" / "ExistingTest.gd"
+existing.write_text("extends Node\n", encoding="utf-8")
+messages, _, _ = verdict(edited(PLAN, "`GDTest/HudIntroFadeTest.gd`", "`GDTest/ExistingTest.gd`"), ROOT)
+check("a CREATE of a file that already exists is refused, so a stale plan cannot pass",
+      named(messages, "already exists"), str(messages))
+existing.unlink()
+messages, _, _ = verdict(edited(PLAN, "`Scenes/HUD/EndTurnButton.gd:1-20`", "`Scenes/HUD/EndTurnButton.gd:1-99`"), ROOT)
+check("an anchor past the end of its file is refused", named(messages, "outside the file's 20 lines"), str(messages))
+
+messages, _, _ = verdict(edited(PLAN, "- [ ] flag-off path unchanged", "- [ ] the last step"), ROOT)
+check("a declared flag with no flag-off step is refused", named(messages, "flag-off path is unchanged"), str(messages))
+messages, _, _ = verdict(edited(PLAN, "** hud_intro_fade", "** none"), ROOT)
+check("...while `Feature flag: none` needs no flag-off step", messages == [], str(messages))
+ui = edited(PLAN, "pwsh -File Tools/run_test.ps1 -Suite HudIntroFadeTest", "pwsh -File Tools/quick_check.ps1")
+ui = edited(ui, "pwsh -File Tools/run_test.ps1 -Suite BattleScenePlaytestTest", "pwsh -File Tools/quick_check.ps1")
+messages, _, _ = verdict(ui, ROOT)
+check("a player-facing edit with no real-input proof is refused before act mode (gate 13)",
+      named(messages, "gate 13"), str(messages))
+core = edited(PLAN, "`Scenes/HUD/EndTurnButton.gd`", "`Core/Card.gd`")
+core = edited(core, "`Scenes/HUD/EndTurnButton.gd:1-20`", "`Core/Card.gd:1-10`")
+core = edited(core, "`Scenes/HUD/EndTurnButton.gd:1-8`", "`Core/Card.gd:1-8`")
+messages, _, _ = verdict(core, ROOT)
+check("...while a core-only change needs no such proof", messages == [], str(messages))
+
+messages, _, _ = verdict(PLAN + "- is the curve right?\n", ROOT)
+check("a non-empty Open Questions is refused, so a guess cannot hide in it",
+      named(messages, "Open Questions` still holds"), str(messages))
+messages, _, _ = verdict(PLAN.replace("## Open Questions\n", ""), ROOT)
+check("...and its absence is refused at the standard tier", named(messages, "missing `## Open Questions`"), str(messages))
+
+micro = PLAN[:PLAN.index("### Edge Cases")] + PLAN[PLAN.index("## Output Format"):]
+micro = micro[:micro.index("## Open Questions")]
+messages, _, _ = verdict(micro, ROOT)
+check("the standard tier requires the edge-case table", named(messages, "missing `### Edge Cases`"), str(messages))
+messages, _, _ = verdict(micro, ROOT, "micro")
+check("...and the micro tier drops only that table", messages == [], str(messages))
+short_rows = edited(PLAN, "| fading | cancel pressed | input blocked | idle | alpha snaps to 1 |\n", "")
+messages, _, _ = verdict(short_rows, ROOT)
+check("a one-row table is refused, because one row is not the edge cases", named(messages, "at least 2 rows"), str(messages))
+narrow = edited(PLAN, "| idle | scene reload | - | fading | alpha resets to 0 |", "| idle | reload | fading |")
+messages, _, _ = verdict(narrow, ROOT)
+check("a row that lost a column is refused", named(messages, "columns"), str(messages))
+
+template_messages, _, _ = verdict(TEMPLATE.read_text(encoding="utf-8"), TOOLS.parent)
+check("the shipped template is refused until every blank is filled in",
+      bool(template_messages) and named(template_messages, "unfilled blank"), str(template_messages[:3]))
+
+absent_code, absent_out = run(ROOT / "absent.md", ROOT)
+check("a plan that is not there is exit 2, not a pass", absent_code == 2, absent_out)
+check("an unknown tier is exit 2 rather than a silently weaker check", run(plan_file, ROOT, "--tier", "huge")[0] == 2, "")
+bad = ROOT / "bad.md"
+bad.write_text(edited(PLAN, "duration = 0.35 s - the user's answer", "duration = TBD"), encoding="utf-8")
+bad_code, bad_out = run(bad, ROOT)
+check("a refused plan exits 1 and names the file and line",
+      bad_code == 1 and f"{bad}:" in bad_out and "`tbd`" in bad_out, bad_out)
+check("...and the last line counts the findings instead of implying success",
+      "finding(s)" in bad_out, bad_out)
+
+
+failures = [entry for entry in results if not entry[1]]
+for name, ok, detail in results:
+    if not ok:
+        print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
+shutil.rmtree(WORK, ignore_errors=True)
+print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
+raise SystemExit(1 if failures else 0)
+
+
+

@@ -831,7 +831,13 @@ else {
         # directions are pinned: a runtime change the picker answers with nothing must read as a
         # failure, and a record older than HEAD must be reported without judging this commit -
         # the same rule verify_done.ps1 applies to a sweep that ran before the last edit.
-        @{ Name = 'Workflow eval'; Script = 'Tools/eval_workflow_test.py' }
+        @{ Name = 'Workflow eval'; Script = 'Tools/eval_workflow_test.py' },
+        # The plan linter is the only gate that reads the brief an implementation turn acts on, and
+        # both of its failures are silent: too lax and it says `OK` over the `add a fade` plan a fast
+        # model then invents, too eager and the planner learns to skip it. Each rule is pinned with
+        # one edit that breaks it, and the shipped template is pinned as *refused* - a template that
+        # lints clean is a template nobody filled in.
+        @{ Name = 'Plan handoff contract'; Script = 'Tools/check_plan_test.py' }
     )
     if ($SequentialPython) {
         foreach ($suite in $pythonSuites) {
