@@ -248,6 +248,17 @@ test("the limiter is off until a salt makes hashing privacy-preserving", () => {
   assert.equal(custom.maxEvents, DEFAULT_MAX_EVENTS);
 });
 
+test("a non-positive window falls back to the default instead of becoming a second", () => {
+  // 0 has no meaning for a fixed window: the SQL counter would clamp it to 1s
+  // (`greatest(coalesce(p_window_seconds, 60), 1)`), silently turning the per-IP limit into a
+  // per-second one. A blank or non-numeric value is no better.
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_WINDOW_SECONDS: "0" }).windowSeconds, DEFAULT_WINDOW_SECONDS);
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_WINDOW_SECONDS: "-5" }).windowSeconds, DEFAULT_WINDOW_SECONDS);
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_WINDOW_SECONDS: "abc" }).windowSeconds, DEFAULT_WINDOW_SECONDS);
+  // One second is still a legitimate (if aggressive) window.
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_WINDOW_SECONDS: "1" }).windowSeconds, 1);
+});
+
 
 test("a disabled limiter allows the batch without touching a counter", async () => {
   const db = new FakeLimitDb();

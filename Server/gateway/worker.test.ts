@@ -85,6 +85,8 @@ type Outbound = {
   connectingIp: string | null;
   clientVersion: string | null;
   encoding: string | null;
+  /** Every header the gateway forwarded, so the allowlist can be asserted as a whole. */
+  headers: Record<string, string>;
   /** The body exactly as forwarded, undecoded, so a gzip passthrough can be compared. */
   bytes: Uint8Array;
   body: string;
@@ -113,6 +115,10 @@ const gatewayFor = (
     log: (event: LogEvent) => logs.push(event),
     fetch: async (request: Request) => {
       const bytes = new Uint8Array(await request.arrayBuffer());
+      const headers: Record<string, string> = {};
+      request.headers.forEach((value, name) => {
+        headers[name] = value;
+      });
       forwarded.push({
         url: request.url,
         secret: request.headers.get("x-gateway-secret"),
@@ -122,6 +128,7 @@ const gatewayFor = (
         connectingIp: request.headers.get("cf-connecting-ip"),
         clientVersion: request.headers.get("x-client-version"),
         encoding: request.headers.get("content-encoding"),
+        headers,
         bytes,
         body: new TextDecoder().decode(bytes),
       });
@@ -374,8 +381,11 @@ test("a failing upstream is answered 502 instead of hanging the client", async (
 
   const response = await handler(post({ events: [] }));
   assert.equal(response.status, 502);
-  assert.equal(logs[0].stage, "forward");
-  assert.equal(logs[0].outcome, "error");
+  // The gateway also logs a `gateway_secret` misconfiguration for this deployment (it has no
+  // secret configured), so the forward line is found rather than assumed to be the first.
+  const forward = logs.find((event) => event.stage === "forward");
+  assert.ok(forward !== undefined);
+  assert.equal(forward.outcome, "error");
 });
 
 test("an upstream that never answers is answered 504, not 502", async () => {
@@ -398,8 +408,9 @@ test("an upstream that never answers is answered 504, not 502", async () => {
   // separates them is what they tell an operator. A timeout means "try again in a minute"; a
   // 502 means the deployment is wrong and retrying will not help.
   assert.equal(response.status, 504);
-  assert.equal(logs[0].stage, "forward");
-  assert.equal(logs[0].outcome, "timeout");
+  const forward = logs.find((event) => event.stage === "forward");
+  assert.ok(forward !== undefined);
+  assert.equal(forward.outcome, "timeout");
 });
 
 test("the gateway stamps the upstream request with its correlation id", async () => {
@@ -607,5 +618,58 @@ test("an unsafe client version is dropped rather than forwarded", async () => {
   assert.equal(response.status, 200);
   assert.equal(forwarded.length, 1);
   assert.equal(forwarded[0].clientVersion, null);
+});
+
+test("an unsupported content-encoding is refused before it is forwarded", async () => {
+  const { handler, forwarded } = gatewayFor();
+  const request = new Request(INGEST_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "content-encoding": "br",
+      "cf-connecting-ip": "203.0.113.7",
+    },
+    body: "{not-gzip}",
+  });
+
+  const response = await handler(request);
+  assert.equal(response.status, 415);
+  // The function would refuse it too, but only after a Supabase invocation was spent on it.
+  assert.equal(forwarded.length, 0);
+});
+
+test("the JWT headers survive the allowlist while a forged one does not", async () => {
+  const { handler, forwarded } = gatewayFor();
+  await handler(post(
+    { events: [] },
+    {
+      authorization: "Bearer anon-key",
+      apikey: "anon-key",
+      "x-custom-header": "smuggled",
+      "x-client-ip": "1.2.3.4",
+    },
+  ));
+
+  const headers = forwarded[0].headers;
+  // The two the Supabase gateway verifies the JWT with must survive, or production answers
+  // every batch with a 401 (`verify_jwt = true`).
+  assert.equal(headers.authorization, "Bearer anon-key");
+  assert.equal(headers.apikey, "anon-key");
+  // Everything outside the allowlist is dropped, and the address is re-stamped from the edge.
+  assert.equal(headers["x-custom-header"], undefined);
+  assert.equal(headers["x-client-ip"], "203.0.113.7");
+});
+
+test("a gateway with no secret logs the misconfiguration instead of failing silently", async () => {
+  const { handler, logs } = gatewayFor({ env: { INGEST_GATEWAY_SECRET: undefined } });
+  await handler(post({ events: [] }, { "cf-ray": "ray-secret" }));
+
+  // Without its secret the gateway forwards nothing the function can authenticate, so a
+  // deployment that set one on the function refuses every request with a 403.
+  const line = logs.find((event) => event.stage === "gateway_secret");
+  assert.ok(line !== undefined);
+  assert.equal(line.outcome, "misconfigured");
+  assert.equal(line.reason, "missing_secret");
+  assert.equal(line.request_id, "ray-secret");
 });
 

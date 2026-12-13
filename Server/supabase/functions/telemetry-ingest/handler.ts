@@ -292,6 +292,7 @@ const zeroStored = (): Record<string, number> =>
  */
 const droppedFields = (dropped: DroppedEvents): Record<string, number> => {
   const fields: Record<string, number> = {};
+  if (dropped.malformed > 0) fields.dropped_malformed = dropped.malformed;
   if (dropped.schema > 0) fields.dropped_schema = dropped.schema;
   if (dropped.runId > 0) fields.dropped_run_id = dropped.runId;
   if (dropped.eventId > 0) fields.dropped_event_id = dropped.eventId;
@@ -378,15 +379,24 @@ export const createIngestHandler =
     }
     const raw: string = body.text;
 
-    let payload: { events?: unknown };
+    let parsed: unknown;
     try {
-      payload = JSON.parse(raw) as { events?: unknown };
+      parsed = JSON.parse(raw);
     } catch {
       return json({ error: "invalid JSON body" }, 400);
     }
+    // `JSON.parse("null")` and a bare primitive both succeed, and reading `.events` off either
+    // then throws a TypeError that would leave the caller with an unhandled 500. The envelope
+    // has to be a plain object for the batch contract to mean anything.
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json({ error: "invalid JSON body" }, 400);
+    }
+    const payload = parsed as { events?: unknown };
 
     const events = Array.isArray(payload.events) ? payload.events as Event[] : [];
-    if (events.length === 0) return json({ stored: { decisions: 0 } });
+    // Every section at zero - the same shape the RPC's own answer has - so a client never has
+    // to special-case a batch that carries nothing.
+    if (events.length === 0) return json({ stored: zeroStored() });
     if (events.length > MAX_BATCH) return json({ error: "batch too large" }, 413);
 
     const db = deps.createDb(url, key);
@@ -396,6 +406,7 @@ export const createIngestHandler =
     // anon-key holder cannot flood synthetic runs or burn database quota. The check is one
     // atomic RPC; a counter that cannot be reached fails open (logged) so a database blip
     // never turns into data loss, since the ingest RPC below would fail on the same blip.
+    let rateLimitHeaders: Record<string, string> = {};
     if (rateConfig.enabled) {
       const outcome = await enforceRateLimit(
         db,
@@ -411,6 +422,9 @@ export const createIngestHandler =
           outcome.headers,
         );
       }
+      // An allowed request still carries its remaining budget, so a client can pace itself
+      // instead of learning the cap by being refused.
+      rateLimitHeaders = outcome.headers;
     }
 
     const rows = collectBatch(events);
@@ -429,7 +443,7 @@ export const createIngestHandler =
         ...zeroStored(),
         ...droppedFields(rows.dropped),
       });
-      return json({ stored: zeroStored() });
+      return json({ stored: zeroStored() }, 200, rateLimitHeaders);
     }
 
     // One RPC for the whole batch. The database writes the sections in the documented
@@ -457,5 +471,5 @@ export const createIngestHandler =
       ...stored,
       ...droppedFields(rows.dropped),
     });
-    return json({ stored });
+    return json({ stored }, 200, rateLimitHeaders);
   };

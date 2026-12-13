@@ -211,13 +211,28 @@ test("a batch reports why each event was dropped", () => {
 
   // One of each reason, and the valid event still lands: a drop is counted, never fatal. The
   // count is the only place a client/server schema drift is visible - every response is 200.
-  assert.deepEqual(rows.dropped, { schema: 1, runId: 1, eventId: 1, type: 1 });
+  assert.deepEqual(rows.dropped, { malformed: 0, schema: 1, runId: 1, eventId: 1, type: 1 });
   assert.equal(rows.runStarts.length, 1);
 });
 
 test("a clean batch reports no drops", () => {
   const rows = collectBatch([runStarted(), turnStarted(0), turnEnded(0), runEnded(), decision()]);
-  assert.deepEqual(rows.dropped, { schema: 0, runId: 0, eventId: 0, type: 0 });
+  assert.deepEqual(rows.dropped, { malformed: 0, schema: 0, runId: 0, eventId: 0, type: 0 });
+});
+
+test("a null element is counted as malformed, not thrown on", () => {
+  // `{"events": [null]}` is valid JSON; reading `schema_version` off the null would throw a
+  // TypeError and answer a 400-shaped batch with an unhandled 500.
+  const rows = collectBatch([null as unknown as Event, runStarted()]);
+  assert.equal(rows.dropped.malformed, 1);
+  assert.equal(rows.runStarts.length, 1);
+});
+
+test("an array in flags is replaced with the empty object the column expects", () => {
+  // `typeof [] === "object"`, so an array would pass a naive check while the analytics views
+  // read the column as an object (`flags -> 'experiment'`).
+  const row = runStartRow(RUN_ID, { ...runStarted(), flags: ["not", "an", "object"] });
+  assert.deepEqual(row.flags, {});
 });
 
 test("wave_started is a known type, not an unknown one", () => {
@@ -227,8 +242,8 @@ test("wave_started is a known type, not an unknown one", () => {
     { type: "wave_started", schema_version: SCHEMA_VERSION, run_id: RUN_ID },
   ]);
   assert.equal(rows.dropped.type, 0);
-  // It still counts as a referenced run, so a wave-only batch keeps a parent for its siblings.
-  assert.deepEqual(rows.runSkeletons, [{ run_id: RUN_ID }]);
+  // It writes nothing, so it must not leave a parent row for a child that never arrives.
+  assert.deepEqual(rows.runSkeletons, []);
 });
 
 test("a decision carries its event id and the offered set", () => {

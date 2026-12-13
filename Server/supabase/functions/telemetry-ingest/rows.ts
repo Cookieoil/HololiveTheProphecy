@@ -186,8 +186,15 @@ export const runStartRow = (runId: string, started: Event): Row => ({
   ally_lineup: boundedStrList(started.ally_lineup),
   starting_deck: boundedJson(started.decklist ?? null),
   config_snapshot: boundedJson(started.config ?? null),
-  // {} keeps the column's default when a client from before the flag registry uploads.
-  flags: boundedJson(started.flags && typeof started.flags === "object" ? started.flags : {}) ?? {},
+  // {} keeps the column's default when a client from before the flag registry uploads. An
+  // array is rejected as well as a primitive: the analytics views read this column as an
+  // object (`-> 'experiment'`), and an array would satisfy `typeof === "object"` while
+  // breaking every one of them.
+  flags: boundedJson(
+    started.flags && typeof started.flags === "object" && !Array.isArray(started.flags)
+      ? started.flags
+      : {},
+  ) ?? {},
   run_seed: intOrNull(started.run_seed, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER),
   player_run_number: intOrNull(started.player_run_number),
   started_at: timestampOf(started.t),
@@ -325,6 +332,8 @@ export type BatchRows = {
  * otherwise lose 100% of its telemetry while every response still read `200 OK`.
  */
 export type DroppedEvents = {
+  /** A batch element that is not a plain object: `null`, a string, a number, an array. */
+  malformed: number;
   /** A `schema_version` this server does not speak: a newer client, an older server. */
   schema: number;
   /** A `run_id` that is not a uuid, which a uuid column would reject with `22P02`. */
@@ -374,11 +383,17 @@ export const collectBatch = (events: Event[]): BatchRows => {
   const runs = new Map<string, { started?: Event; ended?: Event }>();
   const turns = new Map<string, { started?: Event; ended?: Event }>();
   const decisions: Row[] = [];
-  /** Every run this batch mentions, so a child row can always find its parent. */
+  /** Every run a child row (turn or decision) references, so that row can find its parent. */
   const referenced = new Set<string>();
-  const dropped: DroppedEvents = { schema: 0, runId: 0, eventId: 0, type: 0 };
+  const dropped: DroppedEvents = { malformed: 0, schema: 0, runId: 0, eventId: 0, type: 0 };
 
   for (const event of events) {
+    // A `null` or primitive element is not an event, and `event.schema_version` on one throws
+    // a TypeError - which would answer a 400-shaped batch with an unhandled 500.
+    if (event === null || typeof event !== "object" || Array.isArray(event)) {
+      dropped.malformed += 1;
+      continue;
+    }
     if (num(event.schema_version, 0) !== SCHEMA_VERSION) {
       dropped.schema += 1;
       continue;
@@ -403,7 +418,6 @@ export const collectBatch = (events: Event[]): BatchRows => {
       dropped.eventId += 1;
       continue;
     }
-    referenced.add(runId);
     if (type === "run_started") {
       // Bounded exactly like the run row it accompanies: `balance_hash` is the foreign
       // key the two rows join on, so an unbounded value here would defeat the cap that
@@ -426,6 +440,7 @@ export const collectBatch = (events: Event[]): BatchRows => {
       // on the raw value would put two such events in two cells that both write
       // turn_number = -1 - one upsert updating the same row twice, which Postgres
       // rejects with 21000 (a 500 the client retries forever).
+      referenced.add(runId);
       const key = `${runId}|${intOrNull(event.turn_number) ?? -1}`;
       const cell = turns.get(key) ?? {};
       if (type === "turn_started") {
@@ -435,6 +450,7 @@ export const collectBatch = (events: Event[]): BatchRows => {
       }
       turns.set(key, cell);
     } else if (type === "decision") {
+      referenced.add(runId);
       decisions.push(decisionRow(event));
     }
   }
