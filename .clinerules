@@ -39,9 +39,8 @@ Fourteen gates, in `pwsh -File Tools/preflight.ps1`'s order; **the command behin
 14. Steering docs true (every path named resolves)
 
 Every run writes `reports/last_gate_summary.txt` (one line per gate, plus the first failing one);
-`Tools/session_context.ps1` prints it, so a resumed session reads the verdicts instead of
-re-running the sweep. `Tools/preflight.ps1` is the one-shot (`-FixIndex` regenerates `Docs/`
-first; `-SkipIndexCheck` leaves it alone).
+`Tools/session_context.ps1` prints it, so a resumed session reads the verdicts. `preflight.ps1` is
+the one-shot (`-FixIndex` regenerates `Docs/` first; `-SkipIndexCheck` leaves it alone).
 
 ## Before pushing (main is protected — land through a branch and a pull request)
 Commit first, run the second-pass review (`pwsh -File Tools/preflight.ps1 -Review`, which diffs the
@@ -66,8 +65,7 @@ the card naming the goal, next edit and files not to re-open.
 
 ## Long sessions (refuse the re-read loop)
 A compaction drops file contents, not the task; re-hydrating them is the loop — one session spent
-39 min re-reading 15 files 45–76×, each ~100k-char `read_files` batch refilling the window and
-triggering the next one.
+39 min re-reading 15 files 45–76×, each ~100k-char batch refilling the window.
 1. At most 2–3 files or ~40k chars per **turn**, in every phase: parallel `read_files` calls in one
    turn share that one budget, and the harness's "read them together" is for independent calls, not
    whole trees. Take a line range (`start_line`/`end_line`), `repo_read_symbol` or `repo_context`,

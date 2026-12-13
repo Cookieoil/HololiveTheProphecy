@@ -187,6 +187,17 @@ $env:GIT_PAGER = 'cat'                     # one shell session
 `Tools/digest.ps1` already runs git with `--no-pager`. `python Tools/session_health.py` counts the hung
 results, so a session that keeps doing this says so on its own card (RT-23).
 
+## The model's context window is a setting in `~/.cline/data/settings/models.json`
+
+Cline reads a per-model `contextWindow` from its own settings store, and a preset entry there
+overrides what the upstream model would allow. Measured on this checkout: `@preset/preset-neon-flex`
+ran 205 turns above 200k tokens in one session (`$10.82` at a 97% cache hit), and one 180k cache miss
+cost `$0.50`. Pin that entry to `contextWindow: 200000` with `maxTokens: 65536` - usable input lands
+near 134k, so an ordinary audit never compacts mid-read and one cache miss is bounded near `$0.40`.
+Leave the `google/gemini-4-neon*` entries at 1M: they are a direct-provider route, not the preset.
+`python Tools/session_health.py` prints spend and cache-hit share per model, so a window that is too
+generous shows up as cost rather than as a mystery.
+
 ## The agent's command budget is 30 seconds
 
 The Cline CLI and the Kanban board give one shell call **30 seconds**, hard-coded, and a call
