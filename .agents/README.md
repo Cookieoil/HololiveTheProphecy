@@ -15,10 +15,13 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | name a domain concept (a mechanic, a module, a test) | [`../GLOSSARY.md`](../GLOSSARY.md) |
 | wonder *why* the code is shaped this way | [`adr/`](adr/README.md) |
 | answer "what is this, and what breaks if I change it" in one call | `python Tools/context_pack.py <symbol or path>` |
+| bring an outside source (a docs page, a proposal, a talk) in as a cited note, not a raw page | `python Tools/fetch_research.py <url> --digest-only` ([`../.cline/workflows/learn.md`](../.cline/workflows/learn.md), `/learn`) |
+| answer a side question without moving the task | [`../.cline/workflows/btw.md`](../.cline/workflows/btw.md) (`/btw`) |
 | read one symbol's body without pulling its whole file into the conversation | `repo_read_symbol` (the `repo` MCP server, by `name` and optionally `path`) |
 | touch a player-facing screen, or turn "fix the sidebar" into a node and a test | [`feature-map.md`](feature-map.md) |
 | understand what is there before writing code, then compact at that boundary | [`skills/research.md`](skills/research.md) (`/research`) |
 | hand a resolved design to a fast, literal Act model with nothing left to invent | [`skills/plan.md`](skills/plan.md) (`/plan`), [`templates/execution_plan.md`](templates/execution_plan.md) |
+| run that plan to green without asking between steps | [`../.cline/workflows/execute.md`](../.cline/workflows/execute.md) (`/execute`) |
 | reject a `PLAN.md` a fast model would have to guess at, before act mode starts | `python Tools/check_plan.py PLAN.md` (`skills/plan.md`) |
 | change UI or a shader and need visual / interaction proof | [`runbooks/ui-proof.md`](runbooks/ui-proof.md) |
 | look at the rendered screens in one call, or pixel-diff two captures | `repo_ui_snapshot` (the `repo` MCP server, `runbooks/repo-mcp.md`) |
@@ -52,6 +55,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | ask those questions as MCP calls instead of shell commands | [`runbooks/repo-mcp.md`](runbooks/repo-mcp.md) (`python Tools/repo_mcp.py`) |
 | see which dead ends and decisions keep coming back | `python Tools/session_lessons.py --report` |
 | ask whether the *workflow itself* regressed - the picker, the keep-list, the budget, a flaky gate | `python Tools/eval_workflow.py` (`--strict` to fail, `repo_diagnostics` `mode: workflow` over MCP) |
+| audit what the harness costs and decide what to cut | [`../.cline/workflows/doctor.md`](../.cline/workflows/doctor.md) (`/doctor`) |
 | ask where the sweep's time and failures actually go | `python Tools/gate_stats.py` (`reports/gate_history.jsonl`) |
 | keep a plan wider than one session, with its open boxes | [`templates/feature_checklist.md`](templates/feature_checklist.md) (`PLAN.md`, read with the handoff) |
 | land a green branch as a pull request, with the proof pasted | [`../.cline/workflows/ship.md`](../.cline/workflows/ship.md) |
@@ -68,6 +72,10 @@ only names the folder, because the list is paid for on every turn and this is no
 | --- | --- |
 | `/research` | understanding comes before code — writes a `path:line`-anchored `PLAN.md` and compacts at that boundary |
 | `/plan` | the work is understood and the next turn is a fast Act model — writes `PLAN.md` in the execution-plan shape, then lints it |
+| `/execute` | a linted `PLAN.md` runs to green: every box executed, every `Check:` pasted, six named reasons to interrupt |
+| `/learn` | an outside source (a docs page, a proposal, a talk) becomes a cited note under `reports/research/` |
+| `/btw` | a side question answered read-only in ten lines, ending with the step that resumes |
+| `/doctor` | the harness audits itself: steering budget, MCP registry, picker, recurring dead ends |
 | `/gates` | one gate is red and the command behind it is not obvious (`runbooks/gates.md`) |
 | `/checkpoint` | mid-session, before a pivot or an automatic compaction (`skills/handoff.md`) |
 | `/compress` | the window is filling: snapshot, then `/smol` with the anchored keep-list |

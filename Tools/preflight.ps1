@@ -837,7 +837,13 @@ else {
         # model then invents, too eager and the planner learns to skip it. Each rule is pinned with
         # one edit that breaks it, and the shipped template is pinned as *refused* - a template that
         # lints clean is a template nobody filled in.
-        @{ Name = 'Plan handoff contract'; Script = 'Tools/check_plan_test.py' }
+        @{ Name = 'Plan handoff contract'; Script = 'Tools/check_plan_test.py' },
+        # The research ingest decides what a Plan model sees of a page it was handed, and every way
+        # it can be wrong is silent: a capture that keeps the cookie banner reads as content, a
+        # digest that names no file sends the next turn looking, a transcript with invented stamps
+        # cites a lie. The strip, the caption pick, the three transcript shapes and the write are
+        # pinned offline - the suite fetches nothing, so a red gate is this tool and not the network.
+        @{ Name = 'Research ingest'; Script = 'Tools/fetch_research_test.py' }
     )
     if ($SequentialPython) {
         foreach ($suite in $pythonSuites) {

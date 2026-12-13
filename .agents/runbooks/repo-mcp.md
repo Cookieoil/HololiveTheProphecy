@@ -205,6 +205,14 @@ answer never becomes a committed artifact, and the full text stays one read away
 cap, one verbose call spends the context the call exists to protect - the same reason
 `Tools/digest.ps1` exists for the shell.
 
+## What deliberately is not a tool here
+
+`Tools/fetch_research.py` reaches the network, so it stays a shell command and does not join this
+registry. Two reasons, in that order: it would be the first `openWorldHint: true` tool in a set that
+currently promises the opposite (nothing here leaves the machine), and its schema would have to come
+out of a 16,000-byte registry already at 99.5% of that cap. The prose answer is Armin Ronacher's -
+`MCP` is for what a script cannot wrap, and a script that takes a URL and writes a file wraps itself.
+
 ## Checking it by hand
 
 ```powershell

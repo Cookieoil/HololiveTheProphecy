@@ -34,3 +34,8 @@ implementation begins in the cheapest window it will ever have.
 If the research itself needs several long outputs, `pwsh -File Tools/digest.ps1 -- <command>` keeps
 the failure-shaped lines and leaves the log on disk, and `python Tools/diff_summary.py` does the
 same for a diff.
+
+An external source - a docs page, a proposal thread, a GDC talk - is not this tree and the index
+cannot answer for it: `python Tools/fetch_research.py "<url>" --digest-only` prints its title,
+headings and size for one screen, and `/learn` captures it under `reports/research/` with a
+`[MM:SS]` or a line anchor to cite. Keep the finding, not the page.
