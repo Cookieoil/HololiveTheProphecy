@@ -54,12 +54,15 @@ fires without asking. It is best-effort there: a trim that could not archive lea
 alone rather than failing the gate that refreshed it.
 
 By hand, `pwsh -File Tools/session_context.ps1 -TrimHandoff` keeps the newest 8 bullets of
-`## Dead ends` and `## Decisions` and archives the older ones into `reports/session_lessons.jsonl` -
-through `Tools/session_lessons.py --archive --note`, so the lesson key is still computed in one
-place - before rewriting the note. It never touches `## Verified` or `## Open questions`: nothing
+`## Dead ends` and `## Decisions` - the snapshot guard's 3 instead when the note is already past
+its cap - and archives the older ones into `reports/session_lessons.jsonl` through
+`Tools/session_lessons.py --archive --note`, so the lesson key is still computed in one place,
+before rewriting the note. It never touches `## Verified` or `## Open questions`: nothing
 archives those, so a trim that dropped them would lose this task's own evidence (`-ResetSession` is
 the mode that retires a finished task wholesale). A failed archive stops the trim, the same way it
-stops a reset.
+stops a reset, and a note still past its cap after a successful trim says so and names
+`-ResetSession`: the trimmable sections are already at their floor, so the rest is stale task
+evidence.
 
 ## Steps
 

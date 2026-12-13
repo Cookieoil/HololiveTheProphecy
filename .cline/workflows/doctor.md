@@ -34,9 +34,10 @@ agent itself is made of.
    sessions to ignore it; that is a gate bug, not a discipline problem.
 5. **Separate the findings into two piles** before touching anything:
    - **Safe now** - a mechanical fix with no judgement: `pwsh -File Tools/session_context.ps1
-     -TrimHandoff` for a note past its screen, `pwsh -File Tools/quick_check.ps1 -AutoFix` for the
-     exec bit and ruff's fixes, a ratchet lowered in `Tools/slop_baseline.json` for a file whose
-     comments went down. Do these in the pass.
+     -TrimHandoff` for a note past its screen (a note still past its cap after that trim is stale
+     task evidence - `-ResetSession` when the task ends), `pwsh -File Tools/quick_check.ps1 -AutoFix`
+     for the exec bit and ruff's fixes, a ratchet lowered in `Tools/slop_baseline.json` for a file
+     whose comments went down. Do these in the pass.
    - **Needs a decision** - retiring a tool from `Tools/repo_mcp.py` and its row in
      `.agents/runbooks/repo-mcp.md`, shrinking or splitting a document, deleting a skill or workflow
      that stopped changing behaviour. Present these as a list with the measured number beside each,

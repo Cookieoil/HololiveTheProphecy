@@ -1014,6 +1014,73 @@ code, out = run(nowhere, arguments=("-TrimHandoff",))
 check("...while a checkout with no note has nothing to trim and says so",
       code == 1 and "to trim" in out, tail(out))
 
+# WHY: the doctor points at -TrimHandoff, so its default must reach the cap the snapshot guard does.
+over_pad = "  a reason long enough to spend a summary's window on a finished task\n" * 10
+over_trim = repo(
+    "trim-over-cap",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- spent {index} fails - why {index}\n{over_pad}" for index in range(10))
+    + "\n## Decisions\n"
+    + "".join(f"- chose {index} - because {index}\n" for index in range(10))
+    + "\n## Verified\n- a command passed - it proved something\n",
+)
+(over_trim / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", over_trim / "Tools" / "session_lessons.py")
+over_trim_bytes = (over_trim / "HANDOFF.md").stat().st_size
+code, out = run(over_trim, arguments=("-TrimHandoff",))
+over_trim_after = (over_trim / "HANDOFF.md").stat().st_size
+over_trim_note = (over_trim / "HANDOFF.md").read_text(encoding="utf-8")
+over_trim_store = over_trim / "reports" / "session_lessons.jsonl"
+over_trim_rows = over_trim_store.read_text(encoding="utf-8").splitlines() if over_trim_store.is_file() else []
+check("TrimHandoff with no -Keep trims an over-cap note to the snapshot guard's floor",
+      over_trim_bytes > 6000 and over_trim_after <= 6000 and code == 0 and "- spent 9 fails" in over_trim_note
+      and "- spent 0 fails" not in over_trim_note and len(over_trim_rows) == 14, tail(out, 700))
+check("...leaving ## Verified alone, because nothing archives that section",
+      "- a command passed - it proved something" in over_trim_note, over_trim_note[-400:])
+check("...and naming the budget it kept", "keeping the newest 3 per section" in out, tail(out, 500))
+
+under_trim = repo(
+    "trim-under-cap",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- small {index} fails - why {index}\n" for index in range(10))
+    + "\n## Verified\n- a command passed\n",
+)
+(under_trim / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", under_trim / "Tools" / "session_lessons.py")
+under_trim_bytes = (under_trim / "HANDOFF.md").stat().st_size
+code, out = run(under_trim, arguments=("-TrimHandoff",))
+under_trim_note = (under_trim / "HANDOFF.md").read_text(encoding="utf-8")
+check("TrimHandoff with no -Keep keeps the proactive eight on a note under the cap",
+      under_trim_bytes < 6000 and code == 0 and "- small 9 fails" in under_trim_note
+      and "- small 2 fails" in under_trim_note and "- small 1 fails" not in under_trim_note,
+      tail(out, 700))
+
+# WHY: the trim reaches only ## Dead ends and ## Decisions, so ## Verified can keep it over cap.
+still_over = repo(
+    "trim-still-over",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- spent {index} fails - why {index}\n{over_pad * 8}" for index in range(5))
+    + "\n## Verified\n"
+    + "".join(f"- a command passed - it proved something worth a line on the screen {index}\n" for index in range(80)),
+)
+(still_over / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", still_over / "Tools" / "session_lessons.py")
+still_over_bytes = (still_over / "HANDOFF.md").stat().st_size
+code, out = run(still_over, arguments=("-TrimHandoff", "-Keep", "8"))
+check("TrimHandoff with an explicit -Keep above the floor names the budget, not ## Verified",
+      still_over_bytes > 6000 and code == 0 and "nothing to move" in out
+      and "above the 3 floor" in out and "the rest is ## Verified" not in out, tail(out, 700))
+code, out = run(still_over, arguments=("-TrimHandoff",))
+still_over_after = (still_over / "HANDOFF.md").stat().st_size
+check("TrimHandoff that moved bullets and left the note over its cap says so",
+      still_over_after > 6000 and code == 0
+      and "moved 2 older bullet(s)" in out and "still over its 6000 B cap" in out
+      and "the rest is ## Verified" in out, tail(out, 700))
+code, out = run(still_over, arguments=("-TrimHandoff",))
+check("...and a second run with nothing left to move names the same cap and the reset",
+      code == 0 and "nothing to move" in out and "still over its 6000 B cap" in out
+      and "-ResetSession" in out, tail(out, 700))
+
 # The rewrite is the destructive half, so an archive that failed stops the trim exactly as it stops
 # `-ResetSession`: the note keeps its bullets and the caller gets a refusal, not a warning above
 # deleted lessons. `-Force` is that caller saying the copy is known lost.

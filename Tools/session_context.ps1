@@ -1103,13 +1103,17 @@ function Invoke-HandoffTrim {
     return [pscustomobject]@{ Moved = $moved; Archived = $archived; ArchiveFailed = $false }
 }
 
-# -TrimHandoff: the trim asked for by hand, on a note the caller already knows is long. The newest
-# `-Keep` bullets stay, because those are the ones this task can still retry, and the snapshot's own
-# guard (`$handoffAutoKeep`) is the automatic version that fires when the note crosses the cap.
+# -TrimHandoff: the trim asked for by hand, on a note the caller already knows is long. An explicit
+# `-Keep` wins; with none, an over-cap note trims to the snapshot guard's floor and one under it
+# keeps the proactive 8, so the doctor's "run -TrimHandoff" step can actually reach the cap.
 if ($TrimHandoff) {
     if (-not (Test-Path -LiteralPath $handoffPath)) {
         Write-Output ('session_context.ps1: no ' + $handoffPath + ' to trim.')
         exit 1
+    }
+    # WHY: the snapshot guard trims to $handoffAutoKeep over the cap; a manual 8 cannot reach it.
+    if (-not $PSBoundParameters.ContainsKey('Keep')) {
+        $Keep = if ((Get-Item -LiteralPath $handoffPath).Length -gt $handoffCap) { $handoffAutoKeep } else { 8 }
     }
     if ($Keep -lt 1) {
         Write-Output 'session_context.ps1: -Keep needs at least one bullet per section.'
@@ -1122,9 +1126,22 @@ if ($TrimHandoff) {
         Write-Output '  Fix Tools/session_lessons.py, or pass -Force to trim anyway.'
         exit 1
     }
+    # WHY: a note still past the cap after the trim is stale task evidence no trim may archive.
+    $stillOver = (Get-Item -LiteralPath $handoffPath).Length -gt $handoffCap
+    $overHint = ''
+    if ($stillOver) {
+        # WHY: an explicit -Keep above the floor is why a trim can stop short of the cap; say so.
+        if ($Keep -gt $handoffAutoKeep) {
+            $overHint = '  the note is still over its ' + $handoffCap + ' B cap; -Keep ' + $Keep + ' is above the ' + $handoffAutoKeep + ' floor - re-run with no -Keep (or a lower -Keep) before -ResetSession when this task ends'
+        }
+        else {
+            $overHint = '  the note is still over its ' + $handoffCap + ' B cap; the rest is ## Verified and the hand-written sections no trim archives - -ResetSession when this task ends'
+        }
+    }
     if ($trim.Moved -eq 0) {
         if (-not $Quiet) {
             Write-Output ('trim: nothing to move - ## Dead ends and ## Decisions already hold at most ' + $Keep + ' bullet(s)')
+            if ($overHint) { Write-Output $overHint }
         }
         exit 0
     }
@@ -1132,6 +1149,7 @@ if ($TrimHandoff) {
         Write-Output ('trim: moved ' + $trim.Moved + ' older bullet(s) out of HANDOFF.md, keeping the newest ' + $Keep + ' per section')
         Write-Output ('  lessons ' + $trim.Archived)
         Write-Output ('  ' + $handoffPath)
+        if ($overHint) { Write-Output $overHint }
     }
     exit 0
 }
