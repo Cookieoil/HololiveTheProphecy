@@ -383,11 +383,11 @@ end $$;
 -- ===========================================================================
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '020 did not create public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)';
+        raise exception '023 did not create public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)';
     end if;
 
     if (select prosecdef from pg_proc where oid = fn) then
@@ -1662,11 +1662,30 @@ begin
     end if;
 end $$;
 
+-- An outage that lasts longer than one window must stay critical. 015 compared the window with
+-- the one before it, so after `p_window_hours` both were empty and the check flipped back to
+-- `ok` - the longer the outage ran, the quieter it got, which is the one direction a health
+-- check must never move (023).
+delete from telemetry_runs;
+insert into telemetry_runs (run_id, game_version, victory, run_seed, started_at, received_at)
+values ('00000000-0000-4000-8000-0000000000b1', '0.1', true, 1001,
+        now() - interval '50 hours', now() - interval '50 hours');
+
+do $$
+declare
+    sev text;
+begin
+    select severity into sev from public.check_telemetry_health() where check_name = 'ingest_stalled';
+    if sev <> 'critical' then
+        raise exception '023: a 50-hour outage must stay critical, got %', sev;
+    end if;
+end $$;
+delete from telemetry_runs;
+
 -- A run that arrives now ends the stall - and, started three days ago, trips the clock check.
 insert into telemetry_runs (run_id, game_version, victory, run_seed, started_at, received_at)
 values ('00000000-0000-4000-8000-000000000093', '0.1', true, 903,
         now() - interval '3 days', now());
-
 do $$
 declare
     sev text;
@@ -1840,11 +1859,11 @@ end $$;
 -- rate-limit pressure check need three more), with the same re-statement.
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '020 left no public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)';
+        raise exception '023 left no public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)';
     end if;
     if (select prosecdef from pg_proc where oid = fn) then
         raise exception '016: check_telemetry_health must still run with the caller privileges';
@@ -2080,7 +2099,7 @@ begin
     foreach sig in array array[
         'public.ingest_telemetry_batch(jsonb)',
         'public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)',
-        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)',
+        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)',
         'public.prune_telemetry_data(int, int, int, int, boolean)',
         'public.purge_player_data(uuid, boolean)'
     ] loop
@@ -2307,9 +2326,41 @@ begin
     end if;
 end $$;
 
+-- A client refused for oversized batches: the counter increments once per request, so its request
+-- count can sit at 1 while its event count is at the cap - the throttling 020 could not see (023).
+delete from telemetry_rate_limits where bucket_key = 'ip:020-pressure';
+insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+values ('ip:020-events', now(), 1, 6000);
+
+do $$
+declare
+    sev        text;
+    v_observed text;
+begin
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+    if sev <> 'warning' then
+        raise exception '023: a bucket at the event cap must warn, got %', sev;
+    end if;
+    if v_observed not like '%6000-event cap%' then
+        raise exception '023: the event-cap verdict must name the cap it judged, got %', v_observed;
+    end if;
+
+    -- Widening the event cap silences it, the same way the request cap does.
+    select severity into sev
+      from public.check_telemetry_health(p_rate_limit_bucket_events => 100000)
+     where check_name = 'rate_limit_pressure';
+    if sev <> 'ok' then
+        raise exception '023: raising the event cap above the bucket must silence the check, got %', sev;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key = 'ip:020-events';
+end $$;
+
 -- The shared breaker is not a per-IP bucket: `global` is every caller's budget, so counting it
--- as one throttled address would send the operator to §3a's "tighten the edge" advice for what
--- is really the whole endpoint being throttled. It is reported, never counted.
+-- as one throttled address would send the operator to the per-address advice for what is really
+-- the whole endpoint being throttled. It is judged on its own cap, with its own advice, instead -
+-- 020 only reported it, so the worst case of all read as `ok` (023).
 delete from telemetry_rate_limits where bucket_key = 'ip:020-pressure';
 insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
 values ('global', now(), 99999, 99999)
@@ -2322,8 +2373,8 @@ declare
 begin
     select severity, observed into sev, v_observed
       from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
-    if sev <> 'ok' then
-        raise exception '020: the shared breaker alone must not read as a throttled client, got %', sev;
+    if sev <> 'warning' then
+        raise exception '023: a shared breaker at its cap must warn, got %', sev;
     end if;
     if v_observed not like '%shared breaker saw 99999%' then
         raise exception '020: the breaker count must still be reported, got %', v_observed;
@@ -2346,8 +2397,8 @@ declare
 begin
     select severity, observed into sev, v_observed
       from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
-    if sev <> 'ok' then
-        raise exception '022: a global shard must not read as a throttled client, got %', sev;
+    if sev <> 'warning' then
+        raise exception '023: a sharded breaker at its cap must warn, got %', sev;
     end if;
     -- Summed across both shards (99999 + 99999), not the busiest single one.
     if v_observed not like '%shared breaker saw 199998%' then

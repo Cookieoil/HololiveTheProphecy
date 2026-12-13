@@ -238,15 +238,15 @@ error to be decoded by hand.
 
 | check | severity | fires when |
 | --- | --- | --- |
-| `ingest_stalled` | critical | no run in the window while the window before it had some — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet) |
-| `retention_scheduled` | critical | `pg_cron` is installed and there is no `telemetry-retention` job — the store is unbounded |
-| `retention_ran` | critical | the most recent `telemetry-retention` run **failed** — a scheduled-but-throwing prune leaves the store growing while every other check stays green (`016`) |
+| `ingest_stalled` | critical | no run in the window on a store that has ever received one — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet). It stays critical for as long as the outage lasts: `023` removed `015`'s comparison with the previous window, which went quiet after one window |
+| `retention_scheduled` | critical | `pg_cron` is installed and there is no `telemetry-retention` job, or the job is **paused** (`active = false`) — the store is unbounded either way (`023`) |
+| `retention_ran` | critical | the most recent `telemetry-retention` run **failed**, or started more than two hours ago (the schedule is hourly) — a scheduled-but-throwing or stopped prune leaves the store growing while every other check stays green (`016`, `023`) |
 | `clock_skew` | warning | a run's client clock is more than `p_clock_skew_secs` (default 1 day) off the server's |
 | `debug_share` | warning | more than `p_debug_share_pct` (default 25%) of the window's runs are a developer build or tester-tainted |
 | `storage_growth` | warning | the telemetry relations hold more than `p_storage_bytes` (default 2 GiB) |
 | `storage_growth` | critical | they hold more than `p_storage_critical_bytes` (default 6 GiB) — the plan quota is close, and past it every insert fails while the client keeps retrying, so the store silently stops moving (`019`) |
 | `retention_backlog` | warning | more than `p_retention_backlog_rows` (default 25 000) rows on runs older than `p_raw_context_days` (default 60) still carry their verbose JSONB — the hourly sweep is **succeeding but not keeping up**, which `retention_ran` cannot see (`020`) |
-| `rate_limit_pressure` | warning | a per-IP bucket in the last hour reached `p_rate_limit_bucket_requests` (default 30, the function's own `RATE_LIMIT_MAX_REQUESTS`), so a real client is being handed `429`s (`020`) |
+| `rate_limit_pressure` | warning | a per-IP bucket reached `p_rate_limit_bucket_requests` (default 30, the function's `RATE_LIMIT_MAX_REQUESTS`), reached `p_rate_limit_bucket_events` (default 6000, `RATE_LIMIT_MAX_EVENTS`) without reaching the request cap, or the shared breaker reached `p_rate_limit_global_requests` (default 2000, `RATE_LIMIT_GLOBAL_MAX_REQUESTS`) — one address throttled, oversized batches, and the whole endpoint throttled are three different playbooks (`020`, `023`) |
 
 Every check returns a row whether or not it fires, so the healthy picture is visible too — a check
 that only speaks when it is angry cannot be told apart from one that stopped running. Tune a

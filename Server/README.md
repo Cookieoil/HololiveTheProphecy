@@ -133,6 +133,10 @@ Server/supabase/
                                          # the `global`/`global:*` shards into one summed
                                          # breaker row, so the health check stays correct
                                          # when RATE_LIMIT_GLOBAL_SHARDS > 1
+  migrations/023_health_verdicts_that_cannot_go_quiet.sql  # ingest_stalled that stays critical,
+                                         # a paused/stale retention job, the event-cap and
+                                         # breaker throttling verdicts, a batched bucket sweep,
+                                         # and overflow-safe ops-view sums
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
@@ -140,9 +144,9 @@ Server/supabase/
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
   tests/supabase_roles.sql               # creates anon / authenticated / service_role, so the
-                                         # guarded ACL blocks in 008-022 actually execute in the
+                                         # guarded ACL blocks in 008-023 actually execute in the
                                          # gate; apply it BEFORE the migrations
-  tests/migrations_test.sql              # 001-022 applied to a real PostgreSQL, then the
+  tests/migrations_test.sql              # 001-023 applied to a real PostgreSQL, then the
                                          # views, the RPC, the counter, the prune and the API
                                          # role boundary asserted
 ```
