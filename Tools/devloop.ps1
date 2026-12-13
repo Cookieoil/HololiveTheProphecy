@@ -127,7 +127,7 @@ function Write-Recitation {
     # WHY: the card fired on resume, after the window was spent; print it in the loop that spends it.
     $healthScript = Join-Path $toolsDir 'session_health.py'
     if ($python -and (Test-Path -LiteralPath $healthScript)) {
-        $guard = @(& $python.Source $healthScript --root $repoRoot 2>$null)
+        $guard = @(& $python.Source $healthScript --root $repoRoot --live 2>$null)
         $guard = @($guard | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_.Length -gt 0 })
         if ($guard.Count -gt 0) {
             Write-Output ''

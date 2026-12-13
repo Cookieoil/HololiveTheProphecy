@@ -1001,6 +1001,13 @@ def handle_verify_edits(arguments: dict[str, object], root: pathlib.Path) -> tup
         failed = failed or test_failed
         blocks += ["## Tests", test_text or "(no output)"]
 
+    # WHY: a looping or bleeding session is a fact of this turn, not of the next resume card.
+    guard_text, _guard_failed = run(
+        python_tool("session_health", "--root", str(root), "--live"), root
+    )
+    if guard_text and not guard_text.startswith("(no output"):
+        blocks += ["## Session health (live)", guard_text]
+
     verdict = "FAIL" if failed else "PASS"
     header = f"verify_edits: {verdict} (quick check + affected suites for the working-tree diff)"
     return "\n".join([header, *blocks]), failed
