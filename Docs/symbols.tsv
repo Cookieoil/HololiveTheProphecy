@@ -229,7 +229,7 @@ BODY_FONT_SIZE	const	Scenes/HUD/InventoryBenchView.gd:21-21	: int = 11
 BODY_FONT_SIZE	const	Scenes/HUD/KeywordTooltipStack.gd:45-45	: int = 12
 BODY_FONT_SIZE	const	Scenes/HUD/PauseMenuOverlay.gd:71-71	: int = 15
 BODY_FONT_SIZE	const	Scenes/HUD/ResumeRunPrompt.gd:31-31	: int = 18
-BODY_TEXT	const	GDTest/EndTurnButtonTest.gd:26-26	: String = "End your turn to start the enemy turn."
+BODY_TEXT	const	GDTest/EndTurnButtonTest.gd:28-28	: String = "End your turn to start the enemy turn."
 BODY_TEXT	const	Scenes/HUD/DisplayRevertDialog.gd:32-32	: String = "Keep this display mode?"
 BOLD_WEIGHT	const	Core/Localization/FontFallbackPlan.gd:29-29	: int = 700
 BOLT_BG	const	Scenes/HUD/HotkeysTabView.gd:53-53	: Color = Color(0.07, 0.09, 0.13, 1.0)
@@ -1441,7 +1441,7 @@ MAX_DOC_CHARS	const	Tools/CodeIndexParser.gd:18-18	: int = 160
 MAX_EVENTS	const	Managers/TelemetryUploader.gd:52-52	: int = 500
 MAX_FACTOR	const	Core/Graphics/FontOversampling.gd:25-25	: float = 4.0
 MAX_HAND_SIZE	const	Core/GameState.gd:7-7	: int = 7
-MAX_HEIGHT	const	GDTest/EndTurnButtonTest.gd:24-24	: float = 60.0
+MAX_HEIGHT	const	GDTest/EndTurnButtonTest.gd:26-26	: float = 60.0
 MAX_IMPACT_PIXELS	const	Core/Stage/BattleCameraRig.gd:57-57	: float
 MAX_INTENSITY	const	Core/Accessibility/AccessibilitySettings.gd:40-40	: float = 1.0
 MAX_ITEM_KEYS	const	Tools/CodeIndexParser.gd:17-17	: int = 24
@@ -1465,7 +1465,7 @@ MAX_WAIT_FRAMES	const	GDTest/CanvasDropdownPlaytestTest.gd:18-18	: int = 900
 MAX_WAIT_FRAMES	const	GDTest/DebugMenuTest.gd:16-16	: int = 900
 MAX_WAIT_FRAMES	const	GDTest/DisplayDebugPlaytestTest.gd:18-18	: int = 900
 MAX_WAIT_FRAMES	const	GDTest/DisplayRevertPlaytestTest.gd:20-20	: int = 900
-MAX_WAIT_FRAMES	const	GDTest/EndTurnButtonTest.gd:30-30	: int = 1800
+MAX_WAIT_FRAMES	const	GDTest/EndTurnButtonTest.gd:32-32	: int = 1800
 MAX_WAIT_FRAMES	const	GDTest/GeneralTabPlaytestTest.gd:23-23	: int = 900
 MAX_WAIT_FRAMES	const	GDTest/HudTooltipOverlayPlaytestTest.gd:23-23	: int = 900
 MAX_WAIT_FRAMES	const	GDTest/InventoryPlaytestTest.gd:19-19	: int = 900
@@ -1819,13 +1819,13 @@ REVEAL_POSE_SAMPLES	const	GDTest/CardMergeAnimationTest.gd:49-49	: Array = [
 REVERT_TEXT	const	Scenes/HUD/DisplayRevertDialog.gd:34-34	: String = "Revert"
 RICH_TEXT_ITEMS	const	Core/Localization/FontFallbackPlan.gd:86-86	: Array[StringName] = [
 RICH_TEXT_TYPE	const	Core/Localization/FontFallbackPlan.gd:84-84	: StringName = &"RichTextLabel"
-RIGHT_MARGIN_MAX	const	GDTest/EndTurnButtonTest.gd:22-22	: float = 40.0
+RIGHT_MARGIN_MAX	const	GDTest/EndTurnButtonTest.gd:24-24	: float = 56.0
 RIG_DIR	const	Tools/check_spine_runtime.gd:30-30	: String = "res://Scenes/BattleUnit/Spine/"
 RING_FLOW_SPEED	const	Scenes/HUD/MoxieOrbUI.gd:67-67	: float = 0.42
 RING_SHADER	const	Scenes/HUD/MoxieOrbUI.gd:19-19	: Shader = preload(
 ROLLOUT_FULL	const	Tools/DiffReviewParser.gd:93-93	: int = 100
 ROLLOUT_KEY	const	Tools/DiffReviewParser.gd:85-85	: String = "rollout_percent"
-ROOM_BELOW_MIN	const	GDTest/EndTurnButtonTest.gd:23-23	: float = 80.0
+ROOM_BELOW_MIN	const	GDTest/EndTurnButtonTest.gd:25-25	: float = 80.0
 ROOT_DIR	const	Tools/check_navigation.gd:32-32	: String = "res://"
 ROOT_DIR	const	Tools/check_scripts.gd:24-24	: String = "res://"
 ROOT_DIR	const	Tools/gen_code_index.gd:37-37	: String = "res://"
@@ -1936,7 +1936,7 @@ SCOPE_ALLIES	const	Managers/DebugCommandRunner.gd:36-36	: int = 0
 SCOPE_ENEMIES	const	Core/Inventory/ItemDefinition.gd:33-33	: String = "enemies"
 SCOPE_ENEMIES	const	Managers/DebugCommandRunner.gd:37-37	: int = 1
 SCRATCH_DIR	const	GDTest/BattleStagePlaytestTest.gd:23-23	: String = "user://battle_stage_playtest"
-SCRATCH_DIR	const	GDTest/EndTurnButtonTest.gd:34-34	: String = "user://end_turn_button_test"
+SCRATCH_DIR	const	GDTest/EndTurnButtonTest.gd:36-36	: String = "user://end_turn_button_test"
 SCRATCH_DIR	const	GDTest/PauseMenuPlaytestTest.gd:25-25	: String = "user://pause_menu_playtest"
 SCRATCH_DIR	const	GDTest/RunSaveResumePlaytestTest.gd:22-22	: String = "user://run_save_playtest"
 SCRATCH_DIR	const	GDTest/TranslationLoaderTest.gd:13-13	: String = "user://_translation_loader_test"
@@ -1977,7 +1977,7 @@ SEED	const	GDTest/CanvasDropdownPlaytestTest.gd:17-17	: int = 424242
 SEED	const	GDTest/DeterminismTest.gd:22-22	: int = 20260101
 SEED	const	GDTest/DisplayDebugPlaytestTest.gd:17-17	: int = 424242
 SEED	const	GDTest/DisplayRevertPlaytestTest.gd:19-19	: int = 424242
-SEED	const	GDTest/EndTurnButtonTest.gd:28-28	: int = 424242
+SEED	const	GDTest/EndTurnButtonTest.gd:30-30	: int = 424242
 SEED	const	GDTest/GeneralTabPlaytestTest.gd:22-22	: int = 424242
 SEED	const	GDTest/HudTooltipOverlayPlaytestTest.gd:21-21	: int = 424242
 SEED	const	GDTest/InventoryPlaytestTest.gd:18-18	: int = 424243
@@ -2015,7 +2015,7 @@ SETTLE_FRAMES	const	GDTest/BattleStagePlaytestTest.gd:19-19	: int = 24
 SETTLE_FRAMES	const	GDTest/CanvasDropdownPlaytestTest.gd:19-19	: int = 24
 SETTLE_FRAMES	const	GDTest/DisplayDebugPlaytestTest.gd:19-19	: int = 24
 SETTLE_FRAMES	const	GDTest/DisplayRevertPlaytestTest.gd:21-21	: int = 24
-SETTLE_FRAMES	const	GDTest/EndTurnButtonTest.gd:29-29	: int = 24
+SETTLE_FRAMES	const	GDTest/EndTurnButtonTest.gd:31-31	: int = 24
 SETTLE_FRAMES	const	GDTest/GeneralTabPlaytestTest.gd:24-24	: int = 24
 SETTLE_FRAMES	const	GDTest/HudTooltipOverlayPlaytestTest.gd:22-22	: int = 24
 SETTLE_FRAMES	const	GDTest/InventoryPlaytestTest.gd:20-20	: int = 24
@@ -2410,7 +2410,7 @@ TIME_SCALE	const	GDTest/BattleStagePlaytestTest.gd:22-22	: float = 4.0
 TIME_SCALE	const	GDTest/CanvasDropdownPlaytestTest.gd:24-24	: float = 8.0
 TIME_SCALE	const	GDTest/DisplayDebugPlaytestTest.gd:24-24	: float = 8.0
 TIME_SCALE	const	GDTest/DisplayRevertPlaytestTest.gd:30-30	: float = 8.0
-TIME_SCALE	const	GDTest/EndTurnButtonTest.gd:32-32	: float = 8.0
+TIME_SCALE	const	GDTest/EndTurnButtonTest.gd:34-34	: float = 8.0
 TIME_SCALE	const	GDTest/GeneralTabPlaytestTest.gd:36-36	: float = 8.0
 TIME_SCALE	const	GDTest/HudTooltipOverlayPlaytestTest.gd:26-26	: float = 8.0
 TIME_SCALE	const	GDTest/InventoryPlaytestTest.gd:22-22	: float = 8.0
@@ -2441,7 +2441,7 @@ TITLE_FONT_SIZE	const	Scenes/HUD/InventoryPopup.gd:45-45	: int = 14
 TITLE_FONT_SIZE	const	Scenes/HUD/KeywordTooltipStack.gd:44-44	: int = 13
 TITLE_FONT_SIZE	const	Scenes/HUD/PauseMenuOverlay.gd:70-70	: int = 20
 TITLE_FONT_SIZE	const	Scenes/HUD/PileViewerPopup.gd:59-59	: int = 14
-TITLE_TEXT	const	GDTest/EndTurnButtonTest.gd:25-25	: String = "End Turn"
+TITLE_TEXT	const	GDTest/EndTurnButtonTest.gd:27-27	: String = "End Turn"
 TITLE_TEXT	const	Scenes/HUD/DisplayRevertDialog.gd:31-31	: String = "DISPLAY CHANGE"
 TITLE_TEXT	const	Scenes/HUD/SettingsPopup.gd:98-98	: String = "≡ SETTINGS"
 TITLE_TEXT_DEFEAT	const	Scenes/HUD/BattleResultOverlay.gd:76-76	: String = "DEFEAT"
@@ -3509,7 +3509,7 @@ _dismiss_consent	func	GDTest/BattleStagePlaytestTest.gd:128-132	() -> void
 _dismiss_consent	func	GDTest/CanvasDropdownPlaytestTest.gd:166-170	() -> void
 _dismiss_consent	func	GDTest/DisplayDebugPlaytestTest.gd:222-226	() -> void
 _dismiss_consent	func	GDTest/DisplayRevertPlaytestTest.gd:248-252	() -> void
-_dismiss_consent	func	GDTest/EndTurnButtonTest.gd:105-109	() -> void
+_dismiss_consent	func	GDTest/EndTurnButtonTest.gd:107-111	() -> void
 _dismiss_consent	func	GDTest/GeneralTabPlaytestTest.gd:441-445	() -> void
 _dismiss_consent	func	GDTest/HudTooltipOverlayPlaytestTest.gd:277-281	() -> void
 _dismiss_consent	func	GDTest/InventoryPlaytestTest.gd:90-94	() -> void
@@ -3579,7 +3579,7 @@ _driver	var	GDTest/BattleStagePlaytestTest.gd:44-44	: UiInteractionDriver = null
 _driver	var	GDTest/CanvasDropdownPlaytestTest.gd:27-27	: UiInteractionDriver
 _driver	var	GDTest/DisplayDebugPlaytestTest.gd:27-27	: UiInteractionDriver
 _driver	var	GDTest/DisplayRevertPlaytestTest.gd:33-33	: UiInteractionDriver
-_driver	var	GDTest/EndTurnButtonTest.gd:39-39	: UiInteractionDriver = null
+_driver	var	GDTest/EndTurnButtonTest.gd:41-41	: UiInteractionDriver = null
 _driver	var	GDTest/GeneralTabPlaytestTest.gd:39-39	: UiInteractionDriver
 _driver	var	GDTest/HudTooltipOverlayPlaytestTest.gd:44-44	: UiInteractionDriver
 _driver	var	GDTest/InventoryPlaytestTest.gd:34-34	: UiInteractionDriver
@@ -3838,7 +3838,7 @@ _frames	func	GDTest/CardDrawAnimationTest.gd:78-80	(count: int) -> void
 _frames	func	GDTest/DisplayDebugPlaytestTest.gd:246-248	(count: int) -> void
 _frames	func	GDTest/DisplayOptionBindingTest.gd:124-126	(count: int) -> void
 _frames	func	GDTest/DisplayRevertPlaytestTest.gd:264-266	(count: int) -> void
-_frames	func	GDTest/EndTurnButtonTest.gd:71-73	(count: int) -> void
+_frames	func	GDTest/EndTurnButtonTest.gd:73-75	(count: int) -> void
 _frames	func	GDTest/GeneralTabPlaytestTest.gd:465-467	(count: int) -> void
 _frames	func	GDTest/HudTooltipOverlayPlaytestTest.gd:315-317	(count: int) -> void
 _frames	func	GDTest/InventoryPlaytestTest.gd:97-99	(count: int) -> void
@@ -4377,7 +4377,7 @@ _make_orb	func	GDTest/BattleEndTest.gd:457-461	(enemy: Unit) -> MoxieOrbUI
 _make_orb	func	GDTest/EnemyUltAuraTest.gd:25-29	(enemy: Unit) -> MoxieOrbUI
 _make_overlay	func	GDTest/BattleEndTest.gd:515-518	() -> BattleResultOverlay
 _make_panel_style	func	Scenes/HUD/DisplayRevertDialog.gd:272-282	() -> StyleBoxFlat
-_make_plate	func	GDTest/EndTurnButtonTest.gd:76-79	() -> EndTurnButton
+_make_plate	func	GDTest/EndTurnButtonTest.gd:78-81	() -> EndTurnButton
 _make_player	func	Managers/AudioManager.gd:197-203	(bus: String, player_name: String) -> AudioStreamPlayer
 _make_pool	func	Managers/AudioManager.gd:206-210	(bus: String, count: int, prefix: String) -> Array[AudioStreamPlayer]
 _make_popup	func	GDTest/AudioSystemTest.gd:86-90	() -> SettingsPopup
@@ -4789,7 +4789,7 @@ _open	func	GDTest/BattleStagePlaytestTest.gd:102-125	(stage_on: bool) -> BattleS
 _open	func	GDTest/CanvasDropdownPlaytestTest.gd:146-163	() -> BattleScene
 _open	func	GDTest/DisplayDebugPlaytestTest.gd:203-219	() -> BattleScene
 _open	func	GDTest/DisplayRevertPlaytestTest.gd:215-233	() -> BattleScene
-_open	func	GDTest/EndTurnButtonTest.gd:82-102	() -> BattleScene
+_open	func	GDTest/EndTurnButtonTest.gd:84-104	() -> BattleScene
 _open	func	GDTest/GeneralTabPlaytestTest.gd:417-438	(speed_on: bool = true) -> BattleScene
 _open	func	GDTest/HudTooltipOverlayPlaytestTest.gd:257-274	(extra_flags: Dictionary = {}) -> BattleScene
 _open	func	GDTest/InventoryPlaytestTest.gd:65-87	(bag_enabled: bool) -> BattleScene
@@ -5205,7 +5205,7 @@ _remove_tree	func	GDTest/CanvasDropdownPlaytestTest.gd:201-209	(path: String) ->
 _remove_tree	func	GDTest/ControllerSettingsTest.gd:40-47	(path: String) -> void
 _remove_tree	func	GDTest/DisplayDebugPlaytestTest.gd:281-287	(path: String) -> void
 _remove_tree	func	GDTest/DisplayRevertPlaytestTest.gd:289-297	(path: String) -> void
-_remove_tree	func	GDTest/EndTurnButtonTest.gd:58-68	(path: String) -> void
+_remove_tree	func	GDTest/EndTurnButtonTest.gd:60-70	(path: String) -> void
 _remove_tree	func	GDTest/GeneralTabPlaytestTest.gd:470-478	(path: String) -> void
 _remove_tree	func	GDTest/GraphicsSettingsTest.gd:27-35	(path: String) -> void
 _remove_tree	func	GDTest/HotkeySettingsTest.gd:40-47	(path: String) -> void
@@ -5419,7 +5419,7 @@ _scene	var	GDTest/BattleStagePlaytestTest.gd:43-43	: BattleScene = null
 _scene	var	GDTest/CanvasDropdownPlaytestTest.gd:26-26	: BattleScene
 _scene	var	GDTest/DisplayDebugPlaytestTest.gd:26-26	: BattleScene
 _scene	var	GDTest/DisplayRevertPlaytestTest.gd:32-32	: BattleScene
-_scene	var	GDTest/EndTurnButtonTest.gd:38-38	: BattleScene = null
+_scene	var	GDTest/EndTurnButtonTest.gd:40-40	: BattleScene = null
 _scene	var	GDTest/GeneralTabPlaytestTest.gd:38-38	: BattleScene
 _scene	var	GDTest/HudTooltipOverlayPlaytestTest.gd:43-43	: BattleScene
 _scene	var	GDTest/InventoryPlaytestTest.gd:33-33	: BattleScene
@@ -5849,7 +5849,7 @@ _text_list	func	Tools/PlaytestActions.gd:377-392	static (value: Variant) -> Pack
 _text_of	func	Core/Input/ControllerSettings.gd:365-370	static (source: Dictionary, key: String, fallback: String) -> String
 _text_of	func	Core/Input/HotkeySettings.gd:438-443	static (source: Dictionary, key: String, fallback: String) -> String
 _text_value	func	Core/Input/SteamInputDetector.gd:285-289	static (raw: Variant) -> String
-_texts	func	GDTest/EndTurnButtonTest.gd:127-135	(slab: Node) -> Array[String]
+_texts	func	GDTest/EndTurnButtonTest.gd:129-137	(slab: Node) -> Array[String]
 _texts	func	GDTest/HudTooltipOverlayPlaytestTest.gd:292-300	(slab: Node) -> Array[String]
 _texts	var	Scenes/HUD/CanvasDropdown.gd:54-54	: PackedStringArray = PackedStringArray()
 _texts	var	Tools/gen_code_index.gd:80-80	: Dictionary = {}
@@ -6051,7 +6051,7 @@ _wait_for_player_action	func	GDTest/CanvasDropdownPlaytestTest.gd:187-192	() -> 
 _wait_for_player_action	func	GDTest/DebugMenuTest.gd:19-23	(scene: BattleScene) -> void
 _wait_for_player_action	func	GDTest/DisplayDebugPlaytestTest.gd:267-272	() -> void
 _wait_for_player_action	func	GDTest/DisplayRevertPlaytestTest.gd:275-280	() -> void
-_wait_for_player_action	func	GDTest/EndTurnButtonTest.gd:112-117	() -> void
+_wait_for_player_action	func	GDTest/EndTurnButtonTest.gd:114-119	() -> void
 _wait_for_player_action	func	GDTest/GeneralTabPlaytestTest.gd:448-453	() -> void
 _wait_for_player_action	func	GDTest/HudTooltipOverlayPlaytestTest.gd:284-289	() -> void
 _wait_for_player_action	func	GDTest/InventoryPlaytestTest.gd:102-107	() -> void
@@ -6069,7 +6069,7 @@ _wait_for_turn	func	GDTest/BattleScenePlaytestTest.gd:745-751	(turn_before: int)
 _wait_frames	func	Tools/SnapshotRunner.gd:431-433	(count: int) -> void
 _wait_game_seconds	func	GDTest/BattleStagePlaytestTest.gd:95-99	(seconds: float) -> void
 _wait_seconds	func	GDTest/TooltipInspectionPlaytestTest.gd:446-449	(seconds: float) -> void
-_wait_until_hidden	func	GDTest/EndTurnButtonTest.gd:120-124	(plate: EndTurnButton) -> void
+_wait_until_hidden	func	GDTest/EndTurnButtonTest.gd:122-126	(plate: EndTurnButton) -> void
 _warn	func	Tools/validate_gameData.gd:139-141	(message: String) -> void
 _warn_duplicate_id	func	Tools/dataBuilder.gd:411-426	(entry: Dictionary, row_number: int, primary_key: String, seen_ids: Dictionary, sheet_name: String, enabled: bool) -> void
 _warn_unknown_keys	func	Tools/GameDataValidator.gd:242-247	(source: Dictionary, known: PackedStringArray, context: String, extra: PackedStringArray) -> void
@@ -6207,7 +6207,7 @@ after_test	func	GDTest/CardMergeAnimationTest.gd:65-66	() -> void
 after_test	func	GDTest/DebugMenuTest.gd:760-763	() -> void
 after_test	func	GDTest/DisplayDebugPlaytestTest.gd:93-102	() -> void
 after_test	func	GDTest/DisplayRevertPlaytestTest.gd:41-48	() -> void
-after_test	func	GDTest/EndTurnButtonTest.gd:49-55	() -> void
+after_test	func	GDTest/EndTurnButtonTest.gd:51-57	() -> void
 after_test	func	GDTest/GameplaySettingsTest.gd:21-25	() -> void
 after_test	func	GDTest/GeneralTabPlaytestTest.gd:49-56	() -> void
 after_test	func	GDTest/HudIntroFadeTest.gd:18-20	() -> void
@@ -6367,7 +6367,7 @@ before_test	func	GDTest/DebugMenuTest.gd:756-757	() -> void
 before_test	func	GDTest/DisplayDebugPlaytestTest.gd:86-90	() -> void
 before_test	func	GDTest/DisplayRevertPlaytestTest.gd:36-38	() -> void
 before_test	func	GDTest/DisplayScaleKeeperTest.gd:14-16	() -> void
-before_test	func	GDTest/EndTurnButtonTest.gd:43-46	() -> void
+before_test	func	GDTest/EndTurnButtonTest.gd:45-48	() -> void
 before_test	func	GDTest/GeneralTabPlaytestTest.gd:42-46	() -> void
 before_test	func	GDTest/GraphicsSettingsTest.gd:21-24	() -> void
 before_test	func	GDTest/HotkeySettingsTest.gd:35-37	() -> void
@@ -8488,7 +8488,7 @@ test_a_record_step_parses_its_shorthands	func	GDTest/PlaytestActionsTest.gd:133-
 test_a_record_step_that_could_write_outside_the_capture_is_refused	func	GDTest/PlaytestActionsTest.gd:160-178	() -> void
 test_a_recorded_plan_replays_against_a_fresh_board	func	GDTest/DeterminismTest.gd:214-224	() -> void
 test_a_reduced_motion_orb_holds_a_still_ring_and_skips_its_cast_burst	func	GDTest/AccessibilityProfileCoverageTest.gd:119-131	() -> void
-test_a_reduced_motion_player_skips_the_fade	func	GDTest/EndTurnButtonTest.gd:245-251	() -> void
+test_a_reduced_motion_player_skips_the_fade	func	GDTest/EndTurnButtonTest.gd:247-253	() -> void
 test_a_reduced_motion_player_skips_the_fade	func	GDTest/HudIntroFadeTest.gd:84-91	() -> void
 test_a_refresh_never_echoes_back_as_a_change	func	GDTest/AudioSystemTest.gd:428-441	() -> void
 test_a_refused_batch_is_quarantined_and_the_drain_continues	func	GDTest/TelemetryUploaderTest.gd:200-216	() -> void
@@ -9013,7 +9013,7 @@ test_hostile_flash_uses_the_crimson_preset	func	GDTest/CardUITest.gd:68-87	() ->
 test_hover_scales_the_card_without_warping_it	func	GDTest/CardDrawAnimationTest.gd:318-335	() -> void
 test_hovering_a_stat_lifts_it_and_the_open_pile_keeps_it_lifted	func	GDTest/PileViewerPlaytestTest.gd:185-220	() -> void
 test_hovering_an_item_fills_the_inspector	func	GDTest/InventoryPlaytestTest.gd:332-349	() -> void
-test_hovering_the_plate_opens_its_tooltip_on_the_board	func	GDTest/EndTurnButtonTest.gd:320-332	() -> void
+test_hovering_the_plate_opens_its_tooltip_on_the_board	func	GDTest/EndTurnButtonTest.gd:322-334	() -> void
 test_http_batch_sink_promotes_only_after_close	func	GDTest/TelemetryTest.gd:515-535	() -> void
 test_hunk_start_line_reads_the_new_file_side	func	GDTest/DiffReviewTest.gd:126-129	() -> void
 test_icon_only_mode_replaces_the_keyword_with_a_pure_glyph	func	GDTest/TooltipIconCatalogTest.gd:69-79	() -> void
@@ -9131,7 +9131,7 @@ test_popup_decline_writes_consent_and_emits_false	func	GDTest/TelemetryConsentTe
 test_popup_fills_and_centres_on_a_canvas_layer	func	GDTest/TelemetryConsentTest.gd:178-205	() -> void
 test_popup_shows_the_required_wording_and_button_order	func	GDTest/TelemetryConsentTest.gd:155-171	() -> void
 test_precedence_override_then_kill_switch_then_rollout	func	GDTest/FeatureFlagsTest.gd:77-86	() -> void
-test_pressing_the_plate_hands_the_turn_over_and_takes_it_off_screen	func	GDTest/EndTurnButtonTest.gd:337-349	() -> void
+test_pressing_the_plate_hands_the_turn_over_and_takes_it_off_screen	func	GDTest/EndTurnButtonTest.gd:339-351	() -> void
 test_priority_breaks_a_tie_inside_one_layer	func	GDTest/HookPipelineTest.gd:254-261	() -> void
 test_project_theme_reaches_the_tooltip_panel	func	GDTest/HudTooltipTest.gd:232-242	() -> void
 test_quick_cast_is_per_slot_and_every_listed_action_has_one	func	GDTest/HotkeySettingsTest.gd:161-177	() -> void
@@ -9246,7 +9246,7 @@ test_the_chain_never_follows_deeper_than_its_cap	func	GDTest/KeywordGlossaryTest
 test_the_chain_reads_a_merged_combo_in_resolution_order	func	GDTest/KeywordGlossaryTest.gd:254-265	() -> void
 test_the_choice_round_trips_through_its_file	func	GDTest/LanguageSettingsTest.gd:97-118	() -> void
 test_the_chrome_is_hidden_at_launch_and_opaque_when_the_fade_finishes	func	GDTest/HudIntroFadeTest.gd:54-67	() -> void
-test_the_chrome_is_opaque_and_reachable_when_the_turn_is_handed_over	func	GDTest/EndTurnButtonTest.gd:355-367	() -> void
+test_the_chrome_is_opaque_and_reachable_when_the_turn_is_handed_over	func	GDTest/EndTurnButtonTest.gd:357-369	() -> void
 test_the_chrome_is_opaque_at_rest_and_gone_at_a_full_frame	func	GDTest/CinematicChromeTest.gd:27-36	() -> void
 test_the_chrome_steps_back_while_the_frame_is_closed	func	GDTest/BattleStagePlaytestTest.gd:425-450	() -> void
 test_the_cinema_frame_closes_during_a_cut_and_is_gone_after	func	GDTest/BattleStagePlaytestTest.gd:293-318	() -> void
@@ -9365,14 +9365,14 @@ test_the_piece_in_hand_is_solid_and_refuses_where_the_bag_is_full	func	GDTest/In
 test_the_pinned_tags_are_the_colour_utils_palette	func	GDTest/EffectBlockMessageTest.gd:54-57	() -> void
 test_the_placeholder_art_holds_its_rest_pose_during_the_beat	func	GDTest/SpinePortraitFallbackTest.gd:199-212	() -> void
 test_the_plan_carries_the_monitor_it_resolved_against	func	GDTest/DisplayModePlanTest.gd:252-257	() -> void
-test_the_plate_fades_out_and_comes_back_with_the_next_turn	func	GDTest/EndTurnButtonTest.gd:225-241	() -> void
-test_the_plate_keeps_the_engine_tooltip_out	func	GDTest/EndTurnButtonTest.gd:188-199	() -> void
-test_the_plate_lights_only_when_no_actions_are_left_and_a_press_is_allowed	func	GDTest/EndTurnButtonTest.gd:205-220	() -> void
-test_the_plate_reads_the_turns_action_count	func	GDTest/EndTurnButtonTest.gd:310-315	() -> void
-test_the_plate_sits_at_the_bottom_right_of_the_hand	func	GDTest/EndTurnButtonTest.gd:267-305	() -> void
-test_the_plate_takes_its_word_from_the_locale_catalog	func	GDTest/EndTurnButtonTest.gd:255-259	() -> void
-test_the_plate_wears_the_hud_square_chrome	func	GDTest/EndTurnButtonTest.gd:141-164	() -> void
-test_the_plate_wraps_its_own_word	func	GDTest/EndTurnButtonTest.gd:169-183	() -> void
+test_the_plate_fades_out_and_comes_back_with_the_next_turn	func	GDTest/EndTurnButtonTest.gd:227-243	() -> void
+test_the_plate_keeps_the_engine_tooltip_out	func	GDTest/EndTurnButtonTest.gd:190-201	() -> void
+test_the_plate_lights_only_when_no_actions_are_left_and_a_press_is_allowed	func	GDTest/EndTurnButtonTest.gd:207-222	() -> void
+test_the_plate_reads_the_turns_action_count	func	GDTest/EndTurnButtonTest.gd:312-317	() -> void
+test_the_plate_sits_at_the_bottom_right_of_the_hand	func	GDTest/EndTurnButtonTest.gd:269-307	() -> void
+test_the_plate_takes_its_word_from_the_locale_catalog	func	GDTest/EndTurnButtonTest.gd:257-261	() -> void
+test_the_plate_wears_the_hud_square_chrome	func	GDTest/EndTurnButtonTest.gd:143-166	() -> void
+test_the_plate_wraps_its_own_word	func	GDTest/EndTurnButtonTest.gd:171-185	() -> void
 test_the_player_picks_a_language_from_the_list	func	GDTest/GeneralTabPlaytestTest.gd:86-132	() -> void
 test_the_pointer_feed_reports_the_words_and_the_move_off_them	func	GDTest/TooltipInspectionPlaytestTest.gd:374-399	() -> void
 test_the_portrait_lookup_ignores_the_intent_and_status_chrome	func	GDTest/BattleOverlayControllerTest.gd:81-109	() -> void

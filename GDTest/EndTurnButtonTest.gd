@@ -17,9 +17,11 @@ const TOP_BAR_PATH: String = "HUD/TopBar"
 const HAND_PATH: String = "HUD/HandBar"
 const OLD_BAR_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup/EndTurnButton"
 const PLATE_PATH: String = "HUD/EndTurnAnchor/EndTurnButton"
-## How far from the right edge the plate may stand, how much room it has to leave below itself
-## for the next control in that corner, and the tallest a one-word bar may be.
-const RIGHT_MARGIN_MAX: float = 40.0
+## The plate is parked flush in the corner of `HUD/EndTurnAnchor`, whose own `offset_right` sets
+## the gap from the screen edge (50 px). The cap keeps this check about the corner rather than one
+## exact anchor value; `ROOM_BELOW_MIN` keeps the corner below the plate free for the next control,
+## and `MAX_HEIGHT` the tallest a one-word bar may be.
+const RIGHT_MARGIN_MAX: float = 56.0
 const ROOM_BELOW_MIN: float = 80.0
 const MAX_HEIGHT: float = 60.0
 const TITLE_TEXT: String = "End Turn"
