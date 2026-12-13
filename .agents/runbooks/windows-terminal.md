@@ -190,11 +190,12 @@ results, so a session that keeps doing this says so on its own card (RT-23).
 ## The model's context window is a setting in `~/.cline/data/settings/models.json`
 
 Cline reads a per-model `contextWindow` from its own settings store, and a preset entry there
-overrides what the upstream model would allow. Measured on this checkout: `@preset/preset-neon-flex`
-ran 205 turns above 200k tokens in one session (`$10.82` at a 97% cache hit), and one 180k cache miss
-cost `$0.50`. Pin that entry to `contextWindow: 200000` with `maxTokens: 65536` - usable input lands
-near 134k, so an ordinary audit never compacts mid-read and one cache miss is bounded near `$0.40`.
-Leave the `google/gemini-4-neon*` entries at 1M: they are a direct-provider route, not the preset.
+overrides what the upstream model would allow. One local tuning that paid for itself: measured on this
+checkout, `@preset/preset-neon-flex` ran 205 turns above 200k tokens in a session (`$10.82` at a 97%
+cache hit) and one 180k cache miss cost `$0.50`. Pinning that entry to `contextWindow: 200000` with
+`maxTokens: 65536` puts usable input near 134k, so an ordinary audit never compacts mid-read and one
+cache miss is bounded near `$0.40`; the `google/gemini-4-neon*` entries stay at 1M because they are a
+direct-provider route, not the preset. This is an example rather than an invariant - presets change.
 `python Tools/session_health.py` prints spend and cache-hit share per model, so a window that is too
 generous shows up as cost rather than as a mystery.
 
