@@ -3,7 +3,7 @@
 
 [back to the codebase map](CODEBASE_MAP.md)
 
-## Game scripts at a glance (176)
+## Game scripts at a glance (177)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -79,12 +79,12 @@
 | [`Managers/TelemetryUploader.gd`](map/Managers/TelemetryUploader.md) | `TelemetryUploader` | 620 | Drains the telemetry outbox to the metric server, in the bac… |
 | [`Scenes/BattleScene/BattleControllerInput.gd`](map/Scenes/BattleScene/BattleControllerInput.md) | `BattleControllerInput` | 525 | Turns a gamepad press into a battle decision, and keeps the… |
 | [`Scenes/BattleScene/BattleHotkeyController.gd`](map/Scenes/BattleScene/BattleHotkeyController.md) | `BattleHotkeyController` | 334 | Turns a key press into a battle decision, and keeps the keyb… |
-| [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 852 | extends GameUI, 2 signal(s), 18 export(s), 66 function(s) |
+| [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 857 | extends GameUI, 2 signal(s), 18 export(s), 66 function(s) |
 | [`Scenes/BattleScene/BattleStage.gd`](map/Scenes/BattleScene/BattleStage.md) | `BattleStage` | 622 | The multi-plane backdrop behind the battle: a far sky, the t… |
 | [`Scenes/BattleScene/CinematicChrome.gd`](map/Scenes/BattleScene/CinematicChrome.md) | `CinematicChrome` | 90 | The scene's combat chrome - the top bar, the card hand, the… |
 | [`Scenes/BattleScene/ConsentGateBinding.gd`](map/Scenes/BattleScene/ConsentGateBinding.md) | `ConsentGateBinding` | 88 | The launch-time telemetry disclosure, and the outbox uploade… |
 | [`Scenes/BattleScene/ControllerOptionBinding.gd`](map/Scenes/BattleScene/ControllerOptionBinding.md) | `ControllerOptionBinding` | 144 | Owns the controller half of the options window: the Controll… |
-| [`Scenes/BattleScene/DisplayOptionBinding.gd`](map/Scenes/BattleScene/DisplayOptionBinding.md) | `DisplayOptionBinding` | 613 | Owns the display and accessibility halves of the options win… |
+| [`Scenes/BattleScene/DisplayOptionBinding.gd`](map/Scenes/BattleScene/DisplayOptionBinding.md) | `DisplayOptionBinding` | 616 | Owns the display and accessibility halves of the options win… |
 | [`Scenes/BattleScene/DisplayScaleKeeper.gd`](map/Scenes/BattleScene/DisplayScaleKeeper.md) | `DisplayScaleKeeper` | 92 | Notices the player moving the game window to another monitor… |
 | [`Scenes/BattleScene/DisplayWindowBackend.gd`](map/Scenes/BattleScene/DisplayWindowBackend.md) | `DisplayWindowBackend` | 236 | Every window call one display change makes, in the one order… |
 | [`Scenes/BattleScene/GeneralOptionBinding.gd`](map/Scenes/BattleScene/GeneralOptionBinding.md) | `GeneralOptionBinding` | 225 | Owns the General page of the options window: the LanguageSet… |
@@ -92,7 +92,7 @@
 | [`Scenes/BattleScene/PauseMenuBinding.gd`](map/Scenes/BattleScene/PauseMenuBinding.md) | `PauseMenuBinding` | 140 | The pause menu behind the top bar's Settings icon and the Es… |
 | [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 281 | Opens the Deck / Discard pile viewer from the two top-bar st… |
 | [`Scenes/BattleScene/RunSaveBinding.gd`](map/Scenes/BattleScene/RunSaveBinding.md) | `RunSaveBinding` | 160 | Offers a stored run at launch, and keeps the run checkpoint… |
-| [`Scenes/BattleScene/StageBinding.gd`](map/Scenes/BattleScene/StageBinding.md) | `StageBinding` | 230 | Owns the multi-plane battle backdrop for one battle: creates… |
+| [`Scenes/BattleScene/StageBinding.gd`](map/Scenes/BattleScene/StageBinding.md) | `StageBinding` | 231 | Owns the multi-plane battle backdrop for one battle: creates… |
 | [`Scenes/BattleUnit/SpinePortrait.gd`](map/Scenes/BattleUnit/SpinePortrait.md) | `SpinePortrait` | 736 | A unit's Spine portrait, plus the queue that plays its actio… |
 | [`Scenes/BattleUnit/StatusIconCatalog.gd`](map/Scenes/BattleUnit/StatusIconCatalog.md) | `StatusIconCatalog` | 338 | Catalog for character buff/debuff status icons (separate fro… |
 | [`Scenes/BattleUnit/UnitHealthBar.gd`](map/Scenes/BattleUnit/UnitHealthBar.md) | `UnitHealthBar` | 535 | Owns the HP / shield bar of one `UnitUI`: the display lag be… |
@@ -116,6 +116,7 @@
 | [`Scenes/HUD/ControllerTabView.gd`](map/Scenes/HUD/ControllerTabView.md) | `ControllerTabView` | 440 | The Controller page of the options window: the on/off switch… |
 | [`Scenes/HUD/DebugMenuPopup.gd`](map/Scenes/HUD/DebugMenuPopup.md) | `DebugMenuPopup` | 809 | Tester-only tool palette for the battle scene. Every button… |
 | [`Scenes/HUD/DisplayRevertDialog.gd`](map/Scenes/HUD/DisplayRevertDialog.md) | `DisplayRevertDialog` | 293 | Confirms a display-mode change before keeping it. Fullscreen… |
+| [`Scenes/HUD/EndTurnButton.gd`](map/Scenes/HUD/EndTurnButton.md) | `EndTurnButton` | 214 | The turn's own control: a square plate in the bottom right c… |
 | [`Scenes/HUD/FoldSection.gd`](map/Scenes/HUD/FoldSection.md) | `FoldSection` | 140 | A headed section a player can fold away: the band is the cli… |
 | [`Scenes/HUD/GeneralTabView.gd`](map/Scenes/HUD/GeneralTabView.md) | `GeneralTabView` | 292 | The General page of the options window: interface language a… |
 | [`Scenes/HUD/GraphicsTabView.gd`](map/Scenes/HUD/GraphicsTabView.md) | `GraphicsTabView` | 402 | The Graphics page of the options window: fullscreen, monitor… |
@@ -184,7 +185,7 @@
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 363 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 172 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## Tests at a glance (101)
+## Tests at a glance (102)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -225,6 +226,7 @@
 | [`GDTest/DisplayRevertPlaytestTest.gd`](map/GDTest/DisplayRevertPlaytestTest.md) | `DisplayRevertPlaytestTest` | 298 | Locks the display-change countdown and the revert behind it.… |
 | [`GDTest/DisplayScaleKeeperTest.gd`](map/GDTest/DisplayScaleKeeperTest.md) | `DisplayScaleKeeperTest` | 93 | Locks the node that notices the player moving the window bet… |
 | [`GDTest/EffectBlockMessageTest.gd`](map/GDTest/EffectBlockMessageTest.md) | `EffectBlockMessageTest` | 115 | Locks the colours of the battle-log lines EffectBlock writes… |
+| [`GDTest/EndTurnButtonTest.gd`](map/GDTest/EndTurnButtonTest.md) | `EndTurnButtonTest` | 308 | Locks the End Turn plate (`Scenes/HUD/EndTurnButton.gd`): th… |
 | [`GDTest/EnemySkillBalanceTest.gd`](map/GDTest/EnemySkillBalanceTest.md) | `EnemySkillBalanceTest` | 260 | Locks the enemy-skill balance pass: - an enemy threshold mat… |
 | [`GDTest/EnemyTurnOverlapTest.gd`](map/GDTest/EnemyTurnOverlapTest.md) | `EnemyTurnOverlapTest` | 231 | Locks the enemy-turn overlap ("fast mode" pacing): - consecu… |
 | [`GDTest/EnemyUltAuraTest.gd`](map/GDTest/EnemyUltAuraTest.md) | `EnemyUltAuraTest` | 131 | Locks in the enemy Ultimate warning lifecycle. The crimson c… |

@@ -26,7 +26,8 @@ const TOOLTIP_DELAY_SETTING: String = "gui/timers/tooltip_delay_sec"
 ## Theme type and item the engine's tooltip popup asks for its background.
 const THEME_TYPE: String = "TooltipPanel"
 const THEME_ITEM: String = "panel"
-## Top-bar widgets that must show a hover tooltip, in bar order.
+## Top-bar widgets that must show a hover tooltip, in bar order. The End Turn plate moves out of
+## the bar (`Scenes/HUD/EndTurnButton.gd`); `GDTest/EndTurnButtonTest.gd` holds its tooltip.
 const TOOLTIP_WIDGETS: Array[String] = [
 	"HUD/TopBar/Margin/HBox/LeftGroup/WaveStat",
 	"HUD/TopBar/Margin/HBox/LeftGroup/DiceStat",
@@ -35,13 +36,12 @@ const TOOLTIP_WIDGETS: Array[String] = [
 	"HUD/TopBar/Margin/HBox/CenterGroup/DeckStat",
 	"HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat",
 	"HUD/TopBar/Margin/HBox/RightGroup/ConvertButton",
-	"HUD/TopBar/Margin/HBox/RightGroup/EndTurnButton",
 	"HUD/TopBar/Margin/HBox/RightGroup/SettingsButton",
 ]
 ## The bar's icon-only action buttons, in bar order. The inventory is built by
 ## `Scenes/BattleScene/InventoryBinding.gd` rather than the scene, and it wears the same square.
 const ICON_BUTTONS: Array[String] = [
-	InventoryBinding.BUTTON_NAME, "ConvertButton", "EndTurnButton", "SettingsButton",
+	InventoryBinding.BUTTON_NAME, "ConvertButton", "SettingsButton",
 ]
 
 

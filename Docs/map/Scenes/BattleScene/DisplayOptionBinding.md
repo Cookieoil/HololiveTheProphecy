@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/DisplayOptionBinding.gd` — `class_name DisplayOptionBinding` extends `RefCounted`
 
-`613` lines · [back to the map](../../../CODEBASE_MAP.md)
+`616` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the display and accessibility halves of the options window: the GraphicsSettings and AccessibilitySettings records, the colour-blind overlay and the engine…
 
@@ -63,31 +63,31 @@ Private:
 - L372-378 `_apply_msaa`
 - L381-390 `_msaa_level`
 - L393-400 `_apply_accessibility`
-- L403-406 `_refresh_unit_accessibility`
-- L409-415 `_apply_log_contrast`
-- L418-424 `_apply_content_aspect`
-- L427-433 `_apply_ui_scale`
-- L436-449 `_apply_oversampling`
-- L452-455 `_canvas_writable`
-- L458-461 `_embedded`
-- L464-469 `_window`
-- L472-476 `_build_scale_keeper`
-- L479-485 `_reapply_canvas_contract`
-- L488-503 `_reconcile_window`
-- L506-514 `_hop_monitor`
-- L517-524 `_open_portrait_window`
-- L527-533 `_debug_popup`
-- L536-542 `_bind_debug_menu`
-- L545-549 `_refresh_debug_menu`
-- L552-559 `_to_float`
-- L563-564 `_on_opened`
-- L567-577 `_on_graphics_changed`
-- L580-583 `_on_accessibility_changed`
-- L586-587 `_on_accepted`
-- L590-591 `_on_cancelled`
-- L594-595 `_on_restore_defaults`
-- L598-600 `_on_revert_kept`
-- L603-611 `_on_revert_reverted`
+- L403-409 `_refresh_unit_accessibility`
+- L412-418 `_apply_log_contrast`
+- L421-427 `_apply_content_aspect`
+- L430-436 `_apply_ui_scale`
+- L439-452 `_apply_oversampling`
+- L455-458 `_canvas_writable`
+- L461-464 `_embedded`
+- L467-472 `_window`
+- L475-479 `_build_scale_keeper`
+- L482-488 `_reapply_canvas_contract`
+- L491-506 `_reconcile_window`
+- L509-517 `_hop_monitor`
+- L520-527 `_open_portrait_window`
+- L530-536 `_debug_popup`
+- L539-545 `_bind_debug_menu`
+- L548-552 `_refresh_debug_menu`
+- L555-562 `_to_float`
+- L566-567 `_on_opened`
+- L570-580 `_on_graphics_changed`
+- L583-586 `_on_accessibility_changed`
+- L589-590 `_on_accepted`
+- L593-594 `_on_cancelled`
+- L597-598 `_on_restore_defaults`
+- L601-603 `_on_revert_kept`
+- L606-614 `_on_revert_reverted`
 
 Uses: AccessibilityProfile, AccessibilitySettings, BattleScene, ColorblindOverlay, DebugMenuPopup, DisplayModePlan, DisplayRevertDialog, DisplayScaleKeeper, DisplayWindowBackend, FeatureFlags, FontOversampling, GameState, GraphicsSettings, SettingsPopup
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/BattleScene/BattleScene.gd

@@ -20,6 +20,7 @@ extends RefCounted
 const CHROME_PATHS: PackedStringArray = [
 	"HUD/TopBar",
 	"HUD/HandBar",
+	"HUD/EndTurnAnchor",
 	"DebugLayer/DebugButton",
 	"BattleOverlay/MoxieRailsLayer/EnemyMoxieRail",
 	"BattleOverlay/MoxieRailsLayer/AllyMoxieRail",

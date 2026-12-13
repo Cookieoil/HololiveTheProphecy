@@ -16,7 +16,7 @@ Constants:
 - L25 `TOOLTIP_DELAY_SETTING: String = "gui/timers/tooltip_delay_sec"` — Project setting for how long a hover has to last before the tooltip appears.
 - L27 `THEME_TYPE: String = "TooltipPanel"` — Theme type and item the engine's tooltip popup asks for its background.
 - L28 `THEME_ITEM: String = "panel"`
-- L30 `TOOLTIP_WIDGETS: Array[String] = [` — Top-bar widgets that must show a hover tooltip, in bar order.
+- L31 `TOOLTIP_WIDGETS: Array[String] = [` — Top-bar widgets that must show a hover tooltip, in bar order. The End Turn plate moves out of the bar (`Scenes/HUD/EndTurnButton.gd`); `GDTest/EndTurnButtonTest…
 - L43 `ICON_BUTTONS: Array[String] = [` — The bar's icon-only action buttons, in bar order. The inventory is built by `Scenes/BattleScene/InventoryBinding.gd` rather than the scene, and it wears the sam…
 - L460 `STACK_CALLOUT: Rect2`
 - L461 `STACK_CARDS: Array = [`

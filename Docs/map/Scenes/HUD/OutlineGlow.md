@@ -45,6 +45,6 @@ Private:
 - L223-246 `_ensure_mipmapped_silhouette`
 
 Uses: AccessibilityProfile
-Used by: GDTest/CardUITest.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/MoxieOrbUI.gd
+Used by: GDTest/CardUITest.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/MoxieOrbUI.gd
 Loads: res://Scenes/HUD/OutlineGlow.gdshader, res://Scenes/HUD/OutlineGlowGroup.gdshader
 

@@ -401,9 +401,12 @@ func _apply_accessibility() -> void:
 
 
 func _refresh_unit_accessibility() -> void:
-	if _scene == null or _scene.battle_overlay == null:
+	if _scene == null:
 		return
-	_scene.battle_overlay.refresh_accessibility()
+	if _scene.battle_overlay != null:
+		_scene.battle_overlay.refresh_accessibility()
+	if _scene.end_turn_button != null:
+		_scene.end_turn_button.refresh_accessibility()
 
 
 func _apply_log_contrast() -> void:

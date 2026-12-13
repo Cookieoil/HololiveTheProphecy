@@ -65,6 +65,6 @@ Private:
 - L314-319 `_control_edge`
 
 Uses: CanvasDropdown, DebugMenuPopup, HotkeysTabView, HudOptionsChrome
-Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd
+Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 

@@ -186,7 +186,7 @@ func _check(step_name: String, report: Dictionary) -> bool:
 
 
 func _step_consent_gate() -> void:
-	var blocked: Dictionary = _driver.interactable(_scene.end_turn_button)
+	var blocked: Dictionary = _driver.interactable(_scene.settings_button)
 	_record("the consent gate blocks the top bar", not UiInteractionDriver.report_ok(blocked),
 		"blocked by " + str(blocked.get("hit", "")))
 	if not _check("decline the disclosure", _driver.click_control(_scene.consent_popup.decline_button)):
