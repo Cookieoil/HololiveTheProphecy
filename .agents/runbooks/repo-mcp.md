@@ -106,6 +106,11 @@ tool call, not a long one.
 answers a 282 s sweep in one or two calls instead of six. Without it the default 45 s still works — it
 just costs more.
 
+The registry itself has a byte budget: `python Tools/context_budget.py` measures the `tools/list`
+payload (not the file) against `MCP_CAP` in that module, and it printed `over` until the descriptions
+were trimmed. A new sentence in a tool description is charged on every request of every session, so
+trim a description somewhere else rather than raise the cap.
+
 `poll` is what makes even the cheap path safe. A running answer ends with the exact next call -
 `next: repo_bg_run {"mode":"wait","job":"bg-...","wait":45,"poll":2}` - and the counter keeps that call
 from being spelled like the one that printed it, because a harness stops a turn on the same call five

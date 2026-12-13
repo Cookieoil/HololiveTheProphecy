@@ -93,8 +93,8 @@ HANG_MARKER = re.compile(
     r"|\btool call timed out\b|\bcall timed out after \d+",
     re.IGNORECASE,
 )
-# WHY: a result linked to another tool is a document about a timeout, never the timeout.
-SHELL_CALL_TOOLS = frozenset({"run_commands"})
+# WHY: two spellings of one shell - `run_commands` in this client, `execute_command` in stock Cline.
+SHELL_CALL_TOOLS = frozenset({"run_commands", "execute_command"})
 # WHY: the harness prefixes its note, so a command that merely printed the sentence stays out.
 HANG_WINDOW = 240
 # Searches answered `no matches`. A name the index in `Docs/symbols.tsv` cannot resolve does not

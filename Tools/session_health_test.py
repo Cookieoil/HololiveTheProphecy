@@ -439,6 +439,13 @@ printed = session_health.measure([
                                   "content": "[{'query': 'x', 'result': '" + ("x" * 300) + HANG_TEXT + "'}]"}]},
 ])
 check("...nor is a shell result that prints it past the head", printed.hangs == 0, str(printed.hangs))
+# WHY: stock Cline names the shell `execute_command`; a rule that knew only run_commands read 0.
+stock = session_health.measure([
+    {"role": "assistant", "content": [{"type": "tool_use", "id": "call-stock", "name": "execute_command",
+                                       "input": {"command": "git log -n 15 --oneline"}}]},
+    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "call-stock", "content": HANG_TEXT}]},
+])
+check("...and a stock Cline `execute_command` timeout is counted too", stock.hangs == 1, str(stock.hangs))
 
 failed = [name for name, passed, _detail in results if not passed]
 for name, passed, detail in results:

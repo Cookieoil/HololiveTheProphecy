@@ -2020,16 +2020,15 @@ def handle_record_anim(arguments: dict[str, object], root: pathlib.Path) -> tupl
 TOOLS: dict[str, dict[str, object]] = {
     "repo_context": {
         "description": (
-            "One block for a symbol or a script: declaration range, doc, callers and the gdUnit4 "
-            "suites a change reaches. `concise` trims the lists for the turn that only needs to "
-            "know the file exists."
+            "One block for a symbol or a script: declaration range, doc, callers and the suites a "
+            "change reaches; `concise` trims the lists."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "argument": {"type": "string", "description": "A symbol (get_effective_value) or a path (Core/Card.gd)."},
-                "limit": {"type": "integer", "description": "Callers and members printed before the rest is a count (default 12, or 4 under concise)."},
-                "concise": {"type": "boolean", "description": "Cut the caller and member lists short; an explicit `limit` still wins."},
+                "limit": {"type": "integer", "description": "Callers and members printed, then a count (default 12)."},
+                "concise": {"type": "boolean", "description": "Cut the lists short; an explicit `limit` wins."},
             },
             "required": ["argument"],
             "additionalProperties": False,
@@ -2044,20 +2043,19 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_hydrate": {
         "description": (
             "The whole pre-edit packet in one call: feature-map rows, the `.cline/rules/` a path "
-            "triggers, the ADRs it carries and the suites it reaches. Pass `feature`, `targets` or "
-            "`changed`."
+            "triggers, the ADRs and the suites. Pass `feature`, `targets` or `changed`."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "feature": {"type": "string", "description": "Keyword query against .agents/feature-map.md, e.g. \"options window\"."},
+                "feature": {"type": "string", "description": "Keyword against .agents/feature-map.md, e.g. \"options window\"."},
                 "targets": {
                     "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
                     "description": "Symbols (get_effective_value) or paths (Core/Card.gd).",
                 },
-                "changed": {"type": "boolean", "description": "Include the paths changed in the working tree."},
+                "changed": {"type": "boolean", "description": "Include the working-tree paths."},
                 "limit": {"type": "integer", "description": "Callers and members per target (default 8)."},
-                "json": {"type": "boolean", "description": "Emit the packet as one JSON object."},
+                "json": {"type": "boolean", "description": "One JSON object."},
             },
             "required": [],
             "additionalProperties": False,
@@ -2078,7 +2076,7 @@ TOOLS: dict[str, dict[str, object]] = {
             "type": "object",
             "properties": {
                 "symbol": {"type": "string", "description": "A bare identifier, e.g. apply_damage."},
-                "limit": {"type": "integer", "description": "Reference lines printed (default 40)."},
+                "limit": {"type": "integer", "description": "Lines printed (default 40)."},
             },
             "required": ["symbol"],
             "additionalProperties": False,
@@ -2088,14 +2086,14 @@ TOOLS: dict[str, dict[str, object]] = {
         "handler": handle_refs,
     },
     "repo_search": {
-        "description": "Regex search capped at 60 hits, for text the symbol index cannot name. `no matches` is a success.",
+        "description": "Regex search capped at 60 hits, for text the index cannot name; `no matches` is a success.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "pattern": {"type": "string", "description": "The regular expression to find."},
+                "pattern": {"type": "string", "description": "The regex to find."},
                 "paths": {
                     "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
-                    "description": "Files or directories to search instead of the whole checkout.",
+                    "description": "Files or dirs to search instead of the checkout.",
                 },
                 "limit": {"type": "integer", "description": "Hits printed (default 60, max 200)."},
                 "fixed": {"type": "boolean", "description": "Treat `pattern` as literal text."},
@@ -2114,16 +2112,16 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_data_lookup": {
         "description": (
-            "One `Data/json/` entry - a skill, ally, enemy, item - or the ids matching a field "
-            "(`where effects.action=apply_status`), instead of the file that holds them."
+            "One `Data/json/` entry, or the ids matching a field "
+            "(`where effects.action=apply_status`), instead of the whole file."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "file": {"type": "string", "description": "A data file name, e.g. skills.json."},
                 "entry": {"type": "string", "description": "An entry id; omit it to list every id."},
-                "where": {"type": "string", "description": "`field=value`, dotted for nested fields; lists matching ids."},
-                "files": {"type": "boolean", "description": "List the data files and their entry counts instead."},
+                "where": {"type": "string", "description": "`field=value`, dotted for nested fields."},
+                "files": {"type": "boolean", "description": "List the data files and their entry counts."},
             },
             "required": [],
             "additionalProperties": False,
@@ -2139,13 +2137,13 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_read_symbol": {
         "description": (
             "One symbol's source lines from its `Docs/symbols.tsv` range, so a long file is not "
-            "read for one function. An ambiguous name answers with the candidates; pass `path`."
+            "read for one function; an ambiguous name answers with candidates."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "name": {"type": "string", "description": "A bare symbol name, e.g. get_effective_value."},
-                "path": {"type": "string", "description": "The declaring file, when the name is ambiguous (e.g. Core/Card.gd)."},
+                "path": {"type": "string", "description": "The declaring file, when the name is ambiguous."},
             },
             "required": ["name"],
             "additionalProperties": False,
@@ -2159,15 +2157,15 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_affected_tests": {
         "description": (
-            "The gdUnit4 suites the working-tree diff (or `paths`) can break. `ALL` means the full "
-            "sweep is the honest answer."
+            "The gdUnit4 suites the working-tree diff (or `paths`) can break; `ALL` means the full "
+            "sweep."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "paths": {
                     "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
-                    "description": "Paths to judge instead of the working-tree diff.",
+                    "description": "Paths to judge instead of the diff.",
                 },
                 "staged": {"type": "boolean", "description": "Judge the index instead of the working tree."},
             },
@@ -2180,15 +2178,15 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_review_bundle": {
         "description": (
-            "Review the uncommitted change in one block: per-file diff with the declarations it "
-            "falls inside, the suites it reaches, the open checklist and the red gates. No engine."
+            "Review the uncommitted change in one block: per-file diff with its declarations, the "
+            "suites it reaches, the open checklist and the red gates. No engine."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "paths": {
                     "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
-                    "description": "Answer the suite lookup for these paths instead of the diff (the Diff stays the tree).",
+                    "description": "Answer the suite lookup for these paths (the Diff stays the tree).",
                 },
                 "staged": {"type": "boolean", "description": "Review the index instead of the working tree."},
                 "limit": {"type": "integer", "description": "Files printed with their counts (default 20)."},
@@ -2206,7 +2204,7 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_quick_check": {
         "description": (
             "The one-edit check: anti-slop, architecture lint and doc links for the files just "
-            "edited, plus `compile`. An error result means a check is red."
+            "edited, plus `compile`."
         ),
         "inputSchema": {
             "type": "object",
@@ -2219,9 +2217,8 @@ TOOLS: dict[str, dict[str, object]] = {
                 "diff": {
                     "type": "boolean",
                     "description": (
-                        "Also judge the comments this edit ADDS against HEAD (`line_godot_slop.py "
-                        "--diff`), which a file's ratchet slack cannot absorb. Default off; "
-                        "`repo_verify_edits` always runs it."
+                        "Also judge the comments this edit ADDS against HEAD "
+                        "(`line_godot_slop.py --diff`). Default off."
                     ),
                 },
             },
@@ -2237,19 +2234,19 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_verify_edits": {
         "description": (
-            "One verdict after an edit: autofix first, then the scoped lint and the suites for the "
-            "working-tree diff; `run_tests` runs them. An error result means the edit is not done."
+            "One verdict after an edit: autofix, then the scoped lint and the suites for the diff; "
+            "`run_tests` runs them."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "run_tests": {
                     "type": "boolean",
-                    "description": "Also run the affected suites through the engine (a few seconds). Default off.",
+                    "description": "Also run the affected suites (a few seconds). Default off.",
                 },
                 "autofix": {
                     "type": "boolean",
-                    "description": "Apply the deterministic fixes first (ruff --fix, the Tools/ exec bit). Default on.",
+                    "description": "Apply the deterministic fixes first (ruff --fix, exec bit). Default on.",
                 },
             },
             "required": [],
@@ -2264,10 +2261,9 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_session": {
         "description": (
-            "Session state: resume and re-anchor cards, the compaction keep-list, the `/smol` "
-            "prompt, `compress_prep` (the snapshot and that prompt in one call), `after_compact` "
-            "(the five probes and the card that resumes, in one call after /smol), a snapshot, the "
-            "session intent, or one appended verified fact, decision, dead end or finding."
+            "Session state: resume/re-anchor cards, the compaction keep-list, the `/smol` prompt, "
+            "`compress_prep` (snapshot + prompt), `after_compact`, a snapshot, the intent, or one "
+            "appended fact."
         ),
         "inputSchema": {
             "type": "object",
@@ -2288,7 +2284,7 @@ TOOLS: dict[str, dict[str, object]] = {
                         "finding",
                         "intent",
                     ],
-                    "description": "Which session_context mode to run.",
+                    "description": "Which mode to run.",
                 },
                 "entry": {"type": "string", "description": "The fact to record, for verify/decision/dead_end/finding/intent."},
             },
@@ -2307,7 +2303,7 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_bg_run": {
         "description": (
             "Launch a command that outlives the shell's 30 s, or read it back: run/wait/status/tail/"
-            "list. A job still running is a success; the answer names the next poll."
+            "list. A running job is a success, and the answer names the next poll."
         ),
         "inputSchema": {
             "type": "object",
@@ -2315,19 +2311,19 @@ TOOLS: dict[str, dict[str, object]] = {
                 "mode": {
                     "type": "string",
                     "enum": ["run", "wait", "status", "tail", "list"],
-                    "description": "run launches, wait polls, status reads once, tail reads the log, list shows history.",
+                    "description": "run launches, wait polls, status reads once, tail the log, list the history.",
                 },
                 "command": {
                     "type": "string",
-                    "description": "Required for mode=run: a script path and its arguments, e.g. \"Tools/preflight.ps1 -Summary\".",
+                    "description": "Required for mode=run: a script path and arguments (e.g. \"Tools/preflight.ps1 -Summary\").",
                 },
                 "job": {"type": "string", "description": "A job id; the newest running job when omitted."},
                 "wait": {
                     "type": "integer",
-                    "description": "Seconds a wait may hold the call open (default 45, max 240; 180 covers a whole sweep when the client timeout is 300).",
+                    "description": "Seconds a wait holds the call open (default 45, max 240; 180 covers a 300 s sweep).",
                 },
                 "lines": {"type": "integer", "description": "Tail lines for mode=tail (default 25)."},
-                "poll": {"type": "integer", "description": "The poll number from the previous `next:` line, so this call differs from the last."},
+                "poll": {"type": "integer", "description": "The poll number from the previous `next:` line."},
             },
             "required": ["mode"],
             "additionalProperties": False,
@@ -2342,7 +2338,7 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_task_progress": {
         "description": (
             "Verification-gated tasks: a task is done only when its own `check` exits 0, so a summary "
-            "cannot restate an unverified task as done. Read, add, run or remove one."
+            "cannot restate an unverified one as done."
         ),
         "inputSchema": {
             "type": "object",
@@ -2352,9 +2348,9 @@ TOOLS: dict[str, dict[str, object]] = {
                     "enum": ["open", "list", "json", "add", "run", "remove"],
                     "description": "Which task_progress mode to run.",
                 },
-                "description": {"type": "string", "description": "The task text, for mode=add."},
-                "check": {"type": "string", "description": "The command that proves the task done, for mode=add."},
-                "id": {"type": "integer", "description": "The task id, for mode=run or mode=remove."},
+                "description": {"type": "string", "description": "The task text (mode=add)."},
+                "check": {"type": "string", "description": "The command that proves it done (mode=add)."},
+                "id": {"type": "integer", "description": "The task id (mode=run/remove)."},
             },
             "required": ["mode"],
             "additionalProperties": False,
@@ -2368,9 +2364,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_verify_summary": {
         "description": (
-            "Judge a compaction summary against the gate ledger, the tree and HANDOFF.md: the five "
-            "probes answered KEPT or REDO, naming each missing path, gate or dropped bullet. Without "
-            "`summary` it reads the client's transcript, so no clipboard is needed."
+            "Judge a compaction summary against the ledger, the tree and HANDOFF.md: five probes "
+            "answered KEPT or REDO, naming each missing path, gate or bullet."
         ),
         "inputSchema": {
             "type": "object",
@@ -2385,7 +2380,7 @@ TOOLS: dict[str, dict[str, object]] = {
                 },
                 "patch": {
                     "type": "boolean",
-                    "description": "Print the missing lines as one addendum block to paste into the summary.",
+                    "description": "Print the missing lines as one addendum block to paste in.",
                 },
             },
             "required": [],
@@ -2402,8 +2397,7 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_transcript_search": {
         "description": (
             "The conversation `/smol` replaced, searched instead of re-derived: a bounded regex over "
-            "the client's own task history, so a fact the summary dropped costs one search. "
-            "`no matches` and `no transcript` are answers, not errors."
+            "the client's task history."
         ),
         "inputSchema": {
             "type": "object",
@@ -2427,13 +2421,13 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_gate_ledger": {
         "description": (
-            "The last sweep's verdicts and only its failing lines, straight from "
-            "`reports/last_gate_summary.txt` - no process start, so it is cheap to ask twice."
+            "The last sweep's verdicts and only its failing lines, from "
+            "`reports/last_gate_summary.txt` - no process start."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
-                "limit": {"type": "integer", "description": "Verdict lines and failing lines printed (default 30)."},
+                "limit": {"type": "integer", "description": "Verdict and failing lines printed (default 30)."},
             },
             "required": [],
             "additionalProperties": False,
@@ -2445,14 +2439,14 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_diff_summary": {
         "description": (
             "The working change as files, counts and the declarations each touched line sits inside, "
-            "not a whole `git diff` in the conversation."
+            "not a whole `git diff`."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "staged": {"type": "boolean", "description": "Only the changes staged for commit."},
-                "json": {"type": "boolean", "description": "Machine-readable summary instead of the screen."},
-                "limit": {"type": "integer", "description": "Files printed before the rest is a count (default 30)."},
+                "json": {"type": "boolean", "description": "JSON instead of the screen."},
+                "limit": {"type": "integer", "description": "Files printed, then a count (default 30)."},
             },
             "required": [],
             "additionalProperties": False,
@@ -2463,9 +2457,8 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_diagnostics": {
         "description": (
-            "The harness judging its own evidence, in one call: `lessons` ranks the Dead ends and "
-            "Decisions that keep recurring, `retro` names the gate that fails most and the compaction "
-            "probe that keeps losing evidence, `workflow` scores the harness itself."
+            "The harness judging its own evidence: `lessons` ranks recurring dead ends, `retro` "
+            "names the gate that fails most, `workflow` scores the harness."
         ),
         "inputSchema": {
             "type": "object",
@@ -2474,21 +2467,21 @@ TOOLS: dict[str, dict[str, object]] = {
                     "type": "string",
                     "enum": ["lessons", "retro", "workflow"],
                     "description": (
-                        "lessons: the ranked recurrence table; retro: gate failures plus compaction "
-                        "probes; workflow: the suite picker, probes, budget and gate flakiness."
+                        "lessons: recurrence table; retro: gate failures and probes; workflow: "
+                        "suite picker, budget."
                     ),
                 },
                 "limit": {
                     "type": "integer",
-                    "description": "`lessons` and `retro` only: rows shown per ranking (default 12).",
+                    "description": "`lessons`/`retro` only: rows per ranking (default 12).",
                 },
                 "commits": {
                     "type": "integer",
-                    "description": "`workflow` only: commits replayed for the picker check (default 15, at most 500).",
+                    "description": "`workflow` only: commits replayed (default 15, max 500).",
                 },
                 "json": {
                     "type": "boolean",
-                    "description": "`lessons` and `workflow` only: a machine-readable object instead of the screen.",
+                    "description": "`lessons`/`workflow` only: JSON instead of the screen.",
                 },
             },
             "required": ["mode"],
@@ -2506,19 +2499,18 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_log_tail": {
         "description": (
-            "The failure-shaped lines and tail of a `reports/` capture log - cmd-logs, test-logs, mcp - "
-            "instead of the whole file dumped into the conversation. Omit `log` to list the logs."
+            "The failure-shaped lines and tail of a `reports/` capture log, not the whole file."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "log": {
                     "type": "string",
-                    "description": "A log path under reports/ (reports/test-logs/x.log), or a bare name in the three log dirs; omit to list.",
+                    "description": "A path under reports/ (reports/test-logs/x.log), or a bare name; omit to list.",
                 },
                 "keep": {
                     "type": "string",
-                    "description": "A regex selecting the lines to print; defaults to the failure-shaped set.",
+                    "description": "A regex selecting the lines to print (default: failure-shaped).",
                 },
                 "max": {"type": "integer", "description": "Matching lines printed before the rest is a count (default 40)."},
                 "tail": {"type": "integer", "description": "Trailing lines shown when nothing matched (default 12)."},
@@ -2533,7 +2525,7 @@ TOOLS: dict[str, dict[str, object]] = {
     "repo_ui_snapshot": {
         "description": (
             "Render the canonical screens and name the PNGs, or pixel-diff two captures (`label`, "
-            "`compare_to`). The one proof a headless gate cannot give; starts the engine."
+            "`compare_to`). Starts the engine."
         ),
         "inputSchema": {
             "type": "object",
@@ -2546,7 +2538,7 @@ TOOLS: dict[str, dict[str, object]] = {
                     "type": "string",
                     "description": "An earlier `label` to pixel-diff against; needs `label` too.",
                 },
-                "limit": {"type": "integer", "description": "Shots listed before the rest is a count (default 20, max 40)."},
+                "limit": {"type": "integer", "description": "Shots listed, then a count (default 20, max 40)."},
             },
             "required": [],
             "additionalProperties": False,
@@ -2562,10 +2554,9 @@ TOOLS: dict[str, dict[str, object]] = {
     },
     "repo_record_anim": {
         "description": (
-            "Record an animation and answer what broke in it: one trace row per frame for the "
-            "targets you name, a labelled `filmstrip.png`, and a findings table that names the "
-            "frame of every pop, snap, flicker, stall or off-window rest - a number to act on "
-            "instead of a video to watch. Starts the engine."
+            "Record an animation and name what broke: one trace row per frame per watched target, "
+            "a labelled `filmstrip.png`, and the frame of every pop, snap, flicker, stall or "
+            "off-window rest. Starts the engine."
         ),
         "inputSchema": {
             "type": "object",
@@ -2573,14 +2564,13 @@ TOOLS: dict[str, dict[str, object]] = {
                 "actions": {
                     "type": "string",
                     "description": (
-                        "Setup steps, one per line, in the playtest grammar - e.g. "
-                        "`click #EndTurnButton`. The `record` step is appended, so leave it out "
-                        "unless you want to place it mid-scenario."
+                        "Setup steps, one per line, in the playtest grammar (e.g. "
+                        "`click #EndTurnButton`); the `record` step is appended."
                     ),
                 },
                 "name": {
                     "type": "string",
-                    "description": "The record's folder under reports/anim/records (default anim).",
+                    "description": "Folder under reports/anim/records (default anim).",
                 },
                 "frames": {
                     "type": "integer",
@@ -2588,28 +2578,24 @@ TOOLS: dict[str, dict[str, object]] = {
                 },
                 "stride": {
                     "type": "integer",
-                    "description": (
-                        "Frames between captured PNGs; the trace still samples every frame, so "
-                        "the filmstrip thins without losing the frame a pop is on (default 3)."
-                    ),
+                    "description": "Frames between captured PNGs; the trace still samples every frame (default 3).",
                 },
                 "watch": {
                     "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
                     "description": (
-                        "Targets to follow, in the playtest shorthands: `card:0`, `ally:0`, "
-                        "`enemy:1`, `orb:ally:0`, `#NodeName`, or `$NodePath` for a plain Node2D."
+                        "Targets to follow: `card:0`, `ally:0`, `enemy:1`, `orb:ally:0`, "
+                        "`#NodeName`, or `$NodePath`."
                     ),
                 },
                 "mp4": {
                     "type": "boolean",
-                    "description": "Also encode clip.mp4 with ffmpeg, when it is installed.",
+                    "description": "Also encode clip.mp4 with ffmpeg, if installed.",
                 },
                 "flags": {
                     "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
                     "description": (
-                        "Feature flags to force for this capture, as name=true|false - e.g. "
-                        "`battle_parallax_stage=false` to record the board without the staged "
-                        "backdrop. The runner's own defaults still apply; this only overrides one."
+                        "Feature flags to force, as name=true|false (e.g. "
+                        "`battle_parallax_stage=false`); the runner's own defaults still apply."
                     ),
                 },
             },
