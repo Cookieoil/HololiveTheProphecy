@@ -21,7 +21,8 @@ Two tiers, selected by `--tier`:
 - **`standard`** (default) — a feature, or anything touching more than two files. Carries the
   edge-case table and the emptied `Open Questions` section.
 - **`micro`** — one or two files. Same persona, touch map, locked values, contracts and steps;
-  no edge-case table, and the `Open Questions` heading is optional.
+  no edge-case table, and the `Open Questions` heading is optional. A third row is refused: that is
+  a feature, so it is planned at the `standard` tier.
 
 ## The block
 
@@ -109,11 +110,16 @@ func <name>(<argument>: <Type>) -> <ReturnType>
   inherited. At least one sits under `Current Behaviour`, so the present cannot be described from
   memory.
 - **A touch-map row names one of three verbs** — `EDIT`, `CREATE` or `DELETE` — and the tree says
-  whether it is true: a `CREATE` of an existing file and a `DELETE` of a missing one are both
-  refused, as is a path that sits in `Do Not Touch` as well.
+  whether it is true: a `CREATE` of an existing file, a `DELETE` of a missing one, a directory, an
+  empty responsibility or the same file on two rows is refused, as is a path that sits in
+  `Do Not Touch` as well. One row per file, and each row says what that file owns.
 - **A player-facing step proves itself with real input.** Its `Check:` names
   `Tools/UiInteractionDriver.gd`, `Tools/playtest_runner.tscn`, `Tools/scenarios/` or a suite whose
   own script drives the driver; a green `Core/` suite proves nothing about a click (gate 13).
+- **A `Data/json/` edit proves itself with the validator.** A row touching `Data/json/` — including
+  `features.json`, because a flag is a JSON edit too — adds a step whose `Check:` runs
+  `godot --headless --path . "res://Tools/validator.tscn" -- --strict`: gate 1, where a warning is
+  an error, and `preflight.ps1 -Fast` does not run it.
 - **A locked value is a literal.** `0.35 s, TRANS_CUBIC, EASE_OUT, alpha 0.0 → 1.0` is a
   constraint; "a smooth fade" is the guess this section exists to prevent. Name the source so the
   next reader can re-derive it.

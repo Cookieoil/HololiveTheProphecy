@@ -306,14 +306,25 @@ check("...while an invocation with `=false` proves it", messages == [], str(mess
 messages, _, _ = verdict(edited(PLAN, "** hud_intro_fade", "** hud_intro_fadee"), ROOT)
 check("a flag missing from features.json is refused, because an unknown flag is off",
       named(messages, "not in Data/json/features.json"), str(messages))
-new_flag = edited(
+staged = edited(
     edited(PLAN, "** hud_intro_fade", "** hud_intro_fadee"),
     "| CREATE | `GDTest/HudIntroFadeTest.gd` | locks the gesture through `Tools/UiInteractionDriver.gd` | - |",
     "| CREATE | `GDTest/HudIntroFadeTest.gd` | locks the gesture through `Tools/UiInteractionDriver.gd` | - |\n"
     "| EDIT | `Data/json/features.json` | stages `hud_intro_fadee` at 100% | - |",
 )
-messages, _, _ = verdict(new_flag, ROOT)
-check("...and the plan that stages it by editing features.json is accepted", messages == [], str(messages))
+messages, _, _ = verdict(staged, ROOT)
+check("a `Data/json/` edit with no validator step is refused, so gate 1 cannot arrive unplanned",
+      named(messages, "is game data"), str(messages))
+validated = edited(
+    staged,
+    "      Check: `pwsh -File Tools/run_test.ps1 -Suite BattleScenePlaytestTest`",
+    "      Check: `pwsh -File Tools/run_test.ps1 -Suite BattleScenePlaytestTest`\n"
+    "- [ ] the data still validates\n"
+    "      Check: `pwsh -File Tools/run_godot.ps1 --headless --path . res://Tools/validator.tscn -- --strict`",
+)
+messages, _, _ = verdict(validated, ROOT)
+check("...and the plan that stages it by editing features.json and running the validator is accepted",
+      messages == [], str(messages))
 
 core_only = PLAN.replace("-Suite HudIntroFadeTest", "-Suite CardTest").replace("-Suite BattleScenePlaytestTest", "-Suite CardTest")
 core_only = core_only.replace("locks the gesture through `Tools/UiInteractionDriver.gd`", "a plain helper test")
@@ -334,9 +345,117 @@ windows = windows.replace("| EDIT | `Scenes/HUD/EndTurnButton.gd` | owns the pla
 messages, _, _ = verdict(windows, ROOT)
 check("a Windows path still reaches gate 13, so the separator cannot bypass it", named(messages, "gate 13"), str(messages))
 
-template_messages, _, _ = verdict(TEMPLATE.read_text(encoding="utf-8"), TOOLS.parent)
-check("the shipped template is refused until every blank is filled in",
-      bool(template_messages) and named(template_messages, "unfilled blank"), str(template_messages[:3]))
+template_text = TEMPLATE.read_text(encoding="utf-8")
+template_messages, _, _ = verdict(template_text, TOOLS.parent)
+check("the shipped template is refused, because a fenced sample is not a plan",
+      bool(template_messages), str(template_messages[:3]))
+block = template_text.split("````markdown", 1)[1].split("````", 1)[0]
+block_messages, _, _ = verdict(block, TOOLS.parent)
+check("...and the block it hands a planner is refused until every blank is filled in",
+      bool(block_messages) and named(block_messages, "unfilled blank"), str(block_messages[:3]))
+
+mixed = edited(
+    PLAN,
+    "| EDIT | `Scenes/HUD/EndTurnButton.gd` | owns the plate alpha | `Scenes/HUD/EndTurnButton.gd:1-20` |",
+    "| EDIT | `Scenes/HUD/EndTurnButton.gd` | owns the plate alpha | `Scenes/HUD/EndTurnButton.gd:1-20` |\n"
+    "| EDIT | `Core/Card.gd` | the draw pile | `Core/Card.gd:1-10` |\n"
+    "| DELETE | `GDTest/CardTest.gd` | drops the old suite | - |",
+)
+messages, _, _ = verdict(mixed, ROOT, "micro")
+check("three files under `--tier micro` is refused, because micro is one or two",
+      named(messages, "takes one or two files"), str(messages))
+messages, _, _ = verdict(mixed, ROOT)
+check("...while the same three files are a standard-tier plan", messages == [], str(messages))
+
+fenced_behaviour = edited(
+    PLAN,
+    "- the chrome is at full alpha on the launch frame - `Scenes/HUD/EndTurnButton.gd:1-8`",
+    "```gdscript\nvar alpha: float = 1.0  # see `Scenes/HUD/EndTurnButton.gd:1-8`\n```\n- the chrome snaps on",
+)
+messages, _, _ = verdict(fenced_behaviour, ROOT)
+check("an anchor that only exists inside a fence does not describe the current behaviour",
+      named(messages, "cites no `path:start-end` anchor"), str(messages))
+
+anchored_protect = edited(PLAN, "- `Scenes/BattleScene/BattleScene.tscn` - its anchors are hand tuned",
+                          "- `Scenes/HUD/EndTurnButton.gd:1-8` - its anchors are hand tuned")
+messages, _, _ = verdict(anchored_protect, ROOT)
+check("a protected range of a file the plan edits is still a contradiction",
+      named(messages, "cannot obey both"), str(messages))
+bare_protect = edited(PLAN, "- `Scenes/BattleScene/BattleScene.tscn` - its anchors are hand tuned",
+                      "- Scenes/HUD/EndTurnButton.gd - its anchors are hand tuned")
+messages, _, _ = verdict(bare_protect, ROOT)
+check("...and so is a protected path written without backticks", named(messages, "cannot obey both"), str(messages))
+
+lowered = PLAN.replace("-Suite HudIntroFadeTest", "-suite HudIntroFadeTest")
+lowered = lowered.replace("-Suite BattleScenePlaytestTest", "-suite BattleScenePlaytestTest")
+messages, _, _ = verdict(lowered, ROOT)
+check("PowerShell matches `-suite` without case, so a lowercase proof still counts (gate 13)",
+      messages == [], str(messages))
+quoted = edited(PLAN, "-Suite BattleScenePlaytestTest", "-Suite 'BattleScenePlaytestTest'")
+messages, _, _ = verdict(quoted, ROOT)
+check("a quoted suite name is read as the suite it names", messages == [], str(messages))
+
+token_mention = edited(PLAN, "- the victory overlay", "- the `todo` token the parser skips")
+messages, _, _ = verdict(token_mention, ROOT)
+check("a vague word named in inline code is prose about the code, not a deferred decision",
+      messages == [], str(messages))
+
+directory_edit = edited(
+    PLAN,
+    "| EDIT | `Scenes/HUD/EndTurnButton.gd` | owns the plate alpha | `Scenes/HUD/EndTurnButton.gd:1-20` |",
+    "| EDIT | `Scenes/HUD` | owns the plate alpha | - |",
+)
+messages, _, _ = verdict(directory_edit, ROOT)
+check("an `EDIT` of a directory is refused, because a directory is not a file",
+      named(messages, "is a directory, not a file"), str(messages))
+twice = edited(
+    PLAN,
+    "| CREATE | `GDTest/HudIntroFadeTest.gd` | locks the gesture through `Tools/UiInteractionDriver.gd` | - |",
+    "| CREATE | `GDTest/HudIntroFadeTest.gd` | locks the gesture through `Tools/UiInteractionDriver.gd` | - |\n"
+    "| EDIT | `Scenes/HUD/EndTurnButton.gd` | a second owner | - |",
+)
+messages, _, _ = verdict(twice, ROOT)
+check("the same path on two touch-map rows is refused, so one file has one verb",
+      named(messages, "is on two touch-map rows"), str(messages))
+ownerless = edited(PLAN, "| owns the plate alpha |", "|  |")
+messages, _, _ = verdict(ownerless, ROOT)
+check("a touch-map row with no responsibility is refused", named(messages, "has no responsibility"), str(messages))
+
+phased = edited(PLAN, "## Steps\n", "## Steps\n\n### Phase 1\n")
+messages, steps, _ = verdict(phased, ROOT)
+check("a `### Phase 1` sub-heading inside `## Steps` does not empty the step list",
+      messages == [] and steps == 2, f"{steps} steps, {messages}")
+nested_fence = edited(
+    PLAN,
+    "```gdscript\nsignal intro_finished\nfunc play_intro_fade(duration: float) -> void\n```",
+    "````markdown\n```gdscript\n## not a heading\nsignal intro_finished\n```\n````",
+)
+messages, _, _ = verdict(nested_fence, ROOT)
+check("a ```` block may quote ``` and a `## ` line inside it, without ending the section",
+      messages == [], str(messages))
+tilde = edited(
+    PLAN,
+    "## Steps\n\n",
+    "## Steps\n\n~~~\n- [ ] a sample nobody meant\n      Check: `pwsh -File Tools/quick_check.ps1`\n~~~\n\n",
+)
+messages, steps, _ = verdict(tilde, ROOT)
+check("a `~~~` fence hides its boxes exactly as a ``` one does",
+      messages == [] and steps == 2, f"{steps} steps, {messages}")
+
+flagged = edited(PLAN, "** hud_intro_fade", "** `hud_intro_fade` — gated in the HUD")
+messages, _, _ = verdict(flagged, ROOT)
+check("a flag named with a note after it is read as the flag, not the note", messages == [], str(messages))
+messages, _, _ = verdict(edited(PLAN, "** hud_intro_fade", "** none - a small visual tweak"), ROOT)
+check("`none - a note` with an ASCII hyphen still means no flag", messages == [], str(messages))
+
+line_anchor = edited(PLAN, "`Scenes/HUD/EndTurnButton.gd:1-8`", "`Scenes/HUD/EndTurnButton.gd:8`")
+messages, _, anchors = verdict(line_anchor, ROOT)
+check("a one-line anchor is verified like a range", messages == [] and anchors == 2,
+      f"{anchors} anchors, {messages}")
+line_past = edited(PLAN, "`Scenes/HUD/EndTurnButton.gd:1-8`", "`Scenes/HUD/EndTurnButton.gd:99`")
+messages, _, _ = verdict(line_past, ROOT)
+check("...and a one-line anchor past the end of the file is refused",
+      named(messages, "outside the file's 20 lines"), str(messages))
 
 absent_code, absent_out = run(ROOT / "absent.md", ROOT)
 check("a plan that is not there is exit 2, not a pass", absent_code == 2, absent_out)
