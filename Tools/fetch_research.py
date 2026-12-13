@@ -74,6 +74,8 @@ DIGEST_HEADINGS = 8
 SLUG_MAX = 48
 CAPTION_MARKER = '"captionTracks":'
 YTDLP = "yt-dlp"
+# NARROW: `en.*` fans out to every locale; YouTube 429s part-way and yt-dlp still exits 1.
+YTDLP_SUB_LANGS = "en,en-orig"
 # ORDER: the free caption attempt runs first; yt-dlp is launched only if it came back empty.
 CAPTION_RECOVERY = (
     "install `yt-dlp` on PATH (the tool uses it automatically) or export the transcript and pass "
@@ -92,6 +94,10 @@ BLOCK_ELEMENTS = frozenset(
 )
 TIMESTAMP_PATTERN = re.compile(r"^\s*(\d{2}):(\d{2}):(\d{2})[.,](\d{3})\s*-->\s*")
 XML_CUE = re.compile(r'<text start="([\d.]+)"[^>]*>(.*?)</text>', re.DOTALL)
+# An auto track carries karaoke timing inside the cue text: `We're<00:00:19.039><c> no</c>`.
+INLINE_TAG = re.compile(r"<[^>]*>")
+# How far apart two cues can be and still be the same line scrolling - YouTube rolls at ~1 s.
+ROLL_WINDOW_MS = 2000
 SLUG_UNSAFE = re.compile(r"[^a-z0-9]+")
 SPACE_RUN = re.compile(r"[ \t\u00a0]+")
 BLANK_RUN = re.compile(r"\n{3,}")
@@ -404,6 +410,21 @@ def ytdlp_path() -> str:
     return shutil.which(YTDLP) or ""
 
 
+def pick_subtitle(produced: list[pathlib.Path]) -> pathlib.Path | None:
+    """The best `.vtt` yt-dlp wrote: the English track before the original-language one.
+
+    `en-orig` is the auto track in whatever language the video was spoken in, and on an
+    English-language talk both files exist with the same words; on a translated one the `en`
+    track is the translation a reader wants cited.
+    """
+    if not produced:
+        return None
+    for track in sorted(produced):
+        if track.name.endswith(".en.vtt"):
+            return track
+    return sorted(produced)[0]
+
+
 def transcript_via_ytdlp(video_id: str, timeout: int) -> str:
     """A `.vtt` transcript pulled by `yt-dlp`, or "" when the binary is absent or it failed.
 
@@ -412,6 +433,10 @@ def transcript_via_ytdlp(video_id: str, timeout: int) -> str:
     a real player can mint - so the embed parse is the cheap attempt and this is the one that still
     works. A failure here is not an error: the caller composes the refusal, because only it knows
     both recoveries.
+
+    The exit code is not the verdict: yt-dlp answers `1` when any track in the batch fails, so a
+    rate-limited locale loses the run after the English file has already landed on disk. What was
+    written is the evidence, and only an empty scratch directory is a failure.
     """
     binary = ytdlp_path()
     if not binary:
@@ -424,7 +449,7 @@ def transcript_via_ytdlp(video_id: str, timeout: int) -> str:
             "--write-subs",
             "--write-auto-subs",
             "--sub-langs",
-            "en.*,en",
+            YTDLP_SUB_LANGS,
             "--sub-format",
             "vtt",
             "--no-progress",
@@ -433,19 +458,17 @@ def transcript_via_ytdlp(video_id: str, timeout: int) -> str:
             f"https://www.youtube.com/watch?v={video_id}",
         ]
         try:
-            completed = subprocess.run(
+            subprocess.run(
                 command, capture_output=True, text=True, encoding="utf-8",
                 errors="replace", check=False, timeout=max(30, timeout * 4),
             )
         except (OSError, subprocess.SubprocessError):
             return ""
-        if completed.returncode != 0:
-            return ""
-        produced = sorted(pathlib.Path(scratch).glob("*.vtt"))
-        if not produced:
+        track = pick_subtitle(list(pathlib.Path(scratch).glob("*.vtt")))
+        if track is None:
             return ""
         try:
-            return produced[0].read_text(encoding="utf-8", errors="replace")
+            return track.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return ""
 
@@ -498,6 +521,28 @@ def cues_from_xml(markup: str) -> list[tuple[int, str]]:
     return cues
 
 
+def collapse_rolling_cues(cues: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """Drop the half-line a scrolling caption prints again a moment later.
+
+    An auto track rolls rather than replacing: cue N is a strict prefix of cue N+1 a second
+    later, so the raw captures a reader would get read every phrase twice, once truncated. The
+    longer line keeps the words and the later offset keeps the citation honest. The window is
+    what tells a roll from a genuinely repeated phrase - "no no no" spoken twice is kept.
+    """
+    kept: list[tuple[int, str]] = []
+    for offset, spoken in cues:
+        if kept:
+            last_offset, last_spoken = kept[-1]
+            if offset - last_offset <= ROLL_WINDOW_MS:
+                if spoken == last_spoken:
+                    continue
+                if spoken.startswith(last_spoken):
+                    kept[-1] = (offset, spoken)
+                    continue
+        kept.append((offset, spoken))
+    return kept
+
+
 def cues_from_vtt(text: str) -> list[tuple[int, str]]:
     """Timed cues out of a WebVTT `.vtt` file, which is what a browser download hands back."""
     cues: list[tuple[int, str]] = []
@@ -508,12 +553,12 @@ def cues_from_vtt(text: str) -> list[tuple[int, str]]:
             hours, minutes, seconds, millis = (int(part) for part in stamp.groups())
             pending = ((hours * 60 + minutes) * 60 + seconds) * 1000 + millis
             continue
-        stripped = line.strip()
-        if pending is None or not stripped or stripped.startswith(("NOTE", "WEBVTT")):
+        cleaned = " ".join(html.unescape(INLINE_TAG.sub("", line)).split())
+        if pending is None or not cleaned or cleaned.startswith(("NOTE", "WEBVTT")):
             continue
-        cues.append((pending, stripped))
+        cues.append((pending, cleaned))
         pending = None
-    return cues
+    return collapse_rolling_cues(cues)
 
 
 def transcript_cues(text: str) -> list[tuple[int, str]]:
@@ -760,6 +805,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str]) -> int:
+    # ENCODING: cp1252 aborts on a CJK caption, so both streams are reconfigured to UTF-8 first.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
     arguments = build_parser().parse_args(argv)
     root = pathlib.Path(arguments.root)
     if not root.is_dir():

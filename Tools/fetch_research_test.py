@@ -92,6 +92,27 @@ first cue
 second cue
 """
 
+# FIXTURE: what `yt-dlp --write-auto-subs` writes - karaoke timing in the cue, line repeated.
+AUTO_VTT = """WEBVTT
+Kind: captions
+Language: en
+
+00:00:18.800 --> 00:00:21.790 align:start position:0%
+We're<00:00:19.039><c> no</c><00:00:19.359><c> strangers</c><00:00:19.840><c> to</c><00:00:20.120><c> love</c>
+
+00:00:19.800 --> 00:00:21.790 align:start position:0%
+We're no strangers to love
+
+00:00:21.790 --> 00:00:23.500
+You know the rules &amp; so do I
+
+00:00:24.000 --> 00:00:25.000
+No no no
+
+00:00:26.500 --> 00:00:27.500
+No no no
+"""
+
 CAPTION_PAGE = """<html><head><title>A Talk</title></head><body>
 <script>var ytInitialPlayerResponse = {"captions":{"playerCaptionsTracklistRenderer":{
 "captionTracks":[
@@ -178,6 +199,27 @@ check("XML cues carry their offset in milliseconds",
 vtt = fetch_research.cues_from_vtt(VTT_TRACK)
 check("WebVTT cues carry their offset and skip the NOTE block",
       vtt == [(1000, "first cue"), (65500, "second cue")], str(vtt))
+auto = fetch_research.cues_from_vtt(AUTO_VTT)
+check("karaoke timing inside a cue is stripped instead of captured as text",
+      not any("<" in spoken for _offset, spoken in auto), str(auto))
+check("an auto cue reads as the words once, at the offset the line started",
+      auto[0] == (18800, "We're no strangers to love"), str(auto[:1]))
+check("an entity in a cue is decoded", auto[1] == (21790, "You know the rules & so do I"), str(auto[1:2]))
+check("a phrase genuinely said twice is kept, because it falls outside the roll window",
+      [spoken for _offset, spoken in auto].count("No no no") == 2, str(auto))
+check("a cue that rolls up contributes no extra line",
+      len(auto) == 4, str(auto))
+check("yt-dlp is asked for two exact English tracks, not a wildcard that fans out to every locale",
+      fetch_research.YTDLP_SUB_LANGS == "en,en-orig" and "*" not in fetch_research.YTDLP_SUB_LANGS,
+      fetch_research.YTDLP_SUB_LANGS)
+subtitle_root = workspace("subtitles")
+for name in ("abc.en-orig.vtt", "abc.en.vtt"):
+    (subtitle_root / name).write_text("WEBVTT\n", encoding="utf-8")
+check("the English track is preferred over the original-language one",
+      fetch_research.pick_subtitle(sorted(subtitle_root.glob("*.vtt"))).name == "abc.en.vtt",
+      str(sorted(subtitle_root.glob("*.vtt"))))
+check("a scratch directory with no subtitle is a failure, not an empty capture",
+      fetch_research.pick_subtitle([]) is None)
 check("a timed transcript prints one stamped line per cue",
       fetch_research.format_transcript([(12000, "hello")]) == "[00:12] hello\n",
       fetch_research.format_transcript([(12000, "hello")]))
@@ -199,6 +241,14 @@ check("...and the digest quoting the capture path",
       "reports/research/godot-tween-notes.md" in out, out)
 check("...ending on the next step, as every tool here does", out.rstrip().splitlines()[-1].startswith("next:"), out)
 check("...and naming the heading so the reader can jump", "1. Easing curves" in out, out)
+music_root = workspace("unicode")
+(music_root / "song.vtt").write_text(
+    "WEBVTT\n\n00:00:02.000 --> 00:00:04.000\n\u266a We are singing \u266a\n", encoding="utf-8")
+music_code, music_out, music_err = run_cli(music_root, "song.vtt")
+music_capture = music_root / "reports" / "research" / "song.md"
+check("a non-ASCII cue survives into the capture instead of being replaced",
+      music_code == 0 and "\u266a We are singing \u266a" in music_capture.read_text(encoding="utf-8"),
+      music_err or music_out)
 
 code, out, err = run_cli(root, "page.html")
 check("an existing capture is not silently overwritten", code == 2 and "already exists" in err, err)
