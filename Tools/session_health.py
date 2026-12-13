@@ -54,6 +54,7 @@ import pathlib
 import posixpath
 import re
 import sys
+import time
 from collections import Counter
 from typing import NamedTuple
 
@@ -77,6 +78,10 @@ COMPACTION_KEEP_SHARE = 0.70
 COMPACTION_HALVE_SHARE = 0.50
 # FLOOR: below this input, a missing cache read is a cold start rather than a billed window.
 CACHE_MISS_FLOOR = 20_000
+# DROP: a cache that kept under a quarter of what it served last turn re-bills like a full miss.
+CACHE_DROP_SHARE = 0.25
+# STALE: a transcript this old is a finished session; a fresh turn must not inherit its alarm.
+LIVE_STALE_SECONDS = 6 * 60 * 60
 # LIVE: an edit loop prints only what a turn can act on; cost >= 2 fired on 0 of 231 healthy runs.
 LIVE_COST_FLOOR = 2.0
 LIVE_CACHE_MISSES = 5
@@ -531,8 +536,7 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
             model = str((message.get("modelInfo") or {}).get("id") or "")
             tokens = count_metric(metered.get("inputTokens"))
             cached = count_metric(metered.get("cacheReadTokens"))
-            # WHY: an Anthropic-shaped row reports uncached input only, so the window adds the cache.
-            window = tokens + cached if cached > tokens else tokens
+            window = tokens
             if previous_tokens and model and window:
                 if model == previous_model:
                     if window < previous_tokens * COMPACTION_HALVE_SHARE or (
@@ -540,10 +544,11 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
                     ):
                         inferred += 1
                     elif (
-                        cached == 0 and previous_cached > 0
-                        and previous_tokens > CACHE_MISS_FLOOR
+                        previous_tokens > CACHE_MISS_FLOOR
+                        and previous_cached > 0
+                        and cached < previous_cached * CACHE_DROP_SHARE
                     ):
-                        # WHY: a re-read after a replacement has no cache either, and is not a miss.
+                        # WHY: a partial cliff (most of the cache gone) re-bills like a full miss.
                         cache_misses += 1
                 elif (
                     previous_tokens > CACHE_MISS_FLOOR
@@ -821,10 +826,11 @@ def verdicts(
     if measured.total_cost >= LIVE_COST_FLOOR:
         top = measured.models[0] if measured.models else None
         detail = f" on {top.model.split('/')[-1]} ({top.cache_hit_pct}% cached)" if top else ""
-        lines.append(
-            f"loop-guard: ${measured.total_cost:.2f} spent{detail} - an audit read on the expensive "
-            "model belongs on the cheap one once the reading is done"
-        )
+        if top and top.turns and top.cost / top.turns < 0.01:
+            advice = "checkpoint and compress - this spend is turn count, not the model"
+        else:
+            advice = "an audit read on the expensive model belongs on the cheap one once it is done"
+        lines.append(f"loop-guard: ${measured.total_cost:.2f} spent{detail} - {advice}")
     if measured.provider_cache_misses >= LIVE_CACHE_MISSES:
         lines.append(
             f"loop-guard: {measured.provider_cache_misses} provider cache miss(es) - each one re-bills "
@@ -981,6 +987,14 @@ def report(
         document = {**absent, "oversized": {"path": path.as_posix(), "bytes": size, "cap": cap}}
         return [line], document
     path, rows = chosen
+    if live:
+        try:
+            age = time.time() - path.stat().st_mtime
+        except OSError:
+            age = 0.0
+        if age > LIVE_STALE_SECONDS:
+            # WHY: a new turn must not inherit the alarm of a session that finished hours ago.
+            return [], {**absent, "history": path.as_posix()}
     try:
         payload = json.loads(path.read_text(encoding="utf-8", errors="replace"))
     except (OSError, json.JSONDecodeError):

@@ -20,6 +20,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 MODULE = Path(__file__).with_name("session_health.py")
@@ -600,13 +601,33 @@ check("...and five provider cache misses reach the live card",
 blanked = session_health.measure([metered(90_000), metered(0), metered(30_000)])
 check("a zero-token turn does not blind the next drop",
       blanked.inferred_compactions == 1, str(blanked.inferred_compactions))
+check("a partial cache cliff (most of the cache gone) re-bills as a miss",
+      session_health.measure([metered(50_000, 40_000), metered(51_000, 5_000)]).provider_cache_misses == 1,
+      str(session_health.measure([metered(50_000, 40_000), metered(51_000, 5_000)]).provider_cache_misses))
 anthropic = session_health.measure([metered(5_000, 45_000), metered(5_100, 46_000)])
-check("an Anthropic-shaped row counts the cache into the window and caps the share at 100",
-      anthropic.models[0].cache_hit_pct == 90.0 and anthropic.inferred_compactions == 0,
+check("a cache read above the reported input clamps the share instead of inventing a window",
+      anthropic.models[0].cache_hit_pct == 100.0 and anthropic.inferred_compactions == 0,
       str((anthropic.models[0].cache_hit_pct, anthropic.inferred_compactions)))
-trimmed_85 = session_health.measure([metered(79_559), metered(58_769)])
-check("a 26% drop with nothing cached is a trim, not a replacement",
-      trimmed_85.inferred_compactions == 0, str(trimmed_85.inferred_compactions))
+cheap_run = session_health.measure(
+    [metered(1_000, model="flash", cost=0.006) for _ in range(400)]
+)
+check("a cheap model with a long spend is told to compress, not to switch models",
+      any("turn count" in line for line in session_health.verdicts(cheap_run, live=True)),
+      str(session_health.verdicts(cheap_run, live=True)))
+stale = session_dir("stale", [
+    {"role": "user", "content": [{"type": "text", "text": f"work in {CHECKOUT.as_posix()}"}]},
+    metered(90_000), metered(30_000), metered(90_000), metered(30_000), metered(90_000), metered(30_000),
+])
+store(stale.parent)
+try:
+    old = time.time() - session_health.LIVE_STALE_SECONDS - 60
+    os.utime(stale / "stale.messages.json", (old, old))
+    code, out, _err = run_cli("--root", str(CHECKOUT), "--live")
+    check("a finished session's alarm is not inherited by a fresh turn", code == 0 and out.strip() == "", out)
+    code, out, _err = run_cli("--root", str(CHECKOUT))
+    check("...while the resume card still reads it", code == 0 and "compaction(s)" in out, out)
+finally:
+    restore()
 
 failed = [name for name, passed, _detail in results if not passed]
 

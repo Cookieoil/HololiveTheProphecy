@@ -1001,13 +1001,6 @@ def handle_verify_edits(arguments: dict[str, object], root: pathlib.Path) -> tup
         failed = failed or test_failed
         blocks += ["## Tests", test_text or "(no output)"]
 
-    # WHY: a looping or bleeding session is a fact of this turn, not of the next resume card.
-    guard_text, _guard_failed = run(
-        python_tool("session_health", "--root", str(root), "--live"), root
-    )
-    if guard_text and not guard_text.startswith("(no output"):
-        blocks += ["## Session health (live)", guard_text]
-
     verdict = "FAIL" if failed else "PASS"
     header = f"verify_edits: {verdict} (quick check + affected suites for the working-tree diff)"
     return "\n".join([header, *blocks]), failed
@@ -2652,6 +2645,33 @@ def tool_list() -> list[dict[str, object]]:
     ]
 
 
+# WHY: an edit loop hits this every call, so the card is re-read once a minute, printed if changed.
+LIVE_GUARD_INTERVAL = 60.0
+_GUARD_STATE: dict[str, object] = {"at": 0.0, "lines": ()}
+
+
+def live_guard(root: pathlib.Path) -> str:
+    """The session's `--live` verdicts, when they changed since the last call that printed them."""
+    now = time.monotonic()
+    last = float(_GUARD_STATE["at"])  # type: ignore[arg-type]
+    if last and now - last < LIVE_GUARD_INTERVAL:
+        return ""
+    _GUARD_STATE["at"] = now
+    try:
+        import session_health  # local: a store reader, imported only when a call needs the card
+        lines, _document = session_health.report(root, 8, live=True)
+    except (ImportError, OSError):
+        return ""
+    current = tuple(lines)
+    if not current:
+        _GUARD_STATE["lines"] = ()
+        return ""
+    if current == _GUARD_STATE["lines"]:
+        return ""
+    _GUARD_STATE["lines"] = current
+    return "## Session health (live)\n" + "\n".join(current)
+
+
 def call_tool(
     name: str, arguments: dict[str, object], root: pathlib.Path, transport: str = "mcp"
 ) -> dict[str, object]:
@@ -2699,6 +2719,11 @@ def call_tool(
         notice = pressure_notice(root)
         if notice:
             content = f"{content}\n{notice}"
+    # Guard last, and only on a passing call: a failure already ends in its own `next:` repair.
+    if not failed and name not in ("repo_session", "repo_diagnostics"):
+        guard = live_guard(root)
+        if guard:
+            content = f"{content}\n{guard}"
     return {"content": [{"type": "text", "text": content}], "isError": failed}
 
 
