@@ -72,11 +72,16 @@ HEAVY_RESULT_CHARS = 40_000
 # the work landed, and the summary it wrote is what the next turn has to work from.
 COMPACTION_LIMIT = 3
 # SHARE: a drop past this with no cache read is a replacement; a cached drop this small is a trim.
-COMPACTION_KEEP_SHARE = 0.85
+COMPACTION_KEEP_SHARE = 0.70
 # HALVE: cached or not, a window that halved cannot be growth - a replacement keeps only a tail.
 COMPACTION_HALVE_SHARE = 0.50
 # FLOOR: below this input, a missing cache read is a cold start rather than a billed window.
 CACHE_MISS_FLOOR = 20_000
+# LIVE: an edit loop prints only what a turn can act on; cost >= 2 fired on 0 of 231 healthy runs.
+LIVE_COST_FLOOR = 2.0
+LIVE_CACHE_MISSES = 5
+LIVE_ERROR_STREAK = 5
+LIVE_REPEAT_LIMIT = 24
 # One round trip's worth of context, in characters. A task is scoped at 40k tokens and this
 # repository's own conversion is 4 characters per token (`Tools/context_budget.py`), so a session
 # past this has spent more than the round trip it was planned at. `verdicts()` prints the multiple,
@@ -526,10 +531,12 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
             model = str((message.get("modelInfo") or {}).get("id") or "")
             tokens = count_metric(metered.get("inputTokens"))
             cached = count_metric(metered.get("cacheReadTokens"))
-            if previous_tokens and model:
+            # WHY: an Anthropic-shaped row reports uncached input only, so the window adds the cache.
+            window = tokens + cached if cached > tokens else tokens
+            if previous_tokens and model and window:
                 if model == previous_model:
-                    if tokens < previous_tokens * COMPACTION_HALVE_SHARE or (
-                        cached == 0 and tokens < previous_tokens * COMPACTION_KEEP_SHARE
+                    if window < previous_tokens * COMPACTION_HALVE_SHARE or (
+                        cached == 0 and window < previous_tokens * COMPACTION_KEEP_SHARE
                     ):
                         inferred += 1
                     elif (
@@ -540,15 +547,17 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
                         cache_misses += 1
                 elif (
                     previous_tokens > CACHE_MISS_FLOOR
-                    and tokens < previous_tokens * COMPACTION_HALVE_SHARE
+                    and window < previous_tokens * COMPACTION_HALVE_SHARE
                 ):
                     # WHY: a switch to a smaller window keeps the conversation, so a halving is one.
                     inferred += 1
-            previous_tokens, previous_model, previous_cached = tokens, model, cached
+            if window:
+                # WHY: a malformed zero-token turn must not blind the next turn's drop check.
+                previous_tokens, previous_model, previous_cached = window, model, cached
             row = spend.setdefault(model or "unknown", [0.0, 0.0, 0.0, 0.0])
             row[0] += 1
             row[1] += cost_metric(metered.get("cost"))
-            row[2] += tokens
+            row[2] += window
             row[3] += cached
         edited_here: set[str] = set()
         for block in blocks(message):
@@ -641,7 +650,7 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
             cost=round(row[1], 6),
             input_tokens=int(row[2]),
             cache_read_tokens=int(row[3]),
-            cache_hit_pct=round(row[3] / row[2] * 100, 1) if row[2] else 0.0,
+            cache_hit_pct=round(min(row[3] / row[2], 1.0) * 100, 1) if row[2] else 0.0,
         )
         for name, row in sorted(spend.items(), key=lambda item: (-item[1][1], item[0]))
     )
@@ -783,9 +792,19 @@ def sidecar_compactions(history: pathlib.Path) -> int:
 
 
 def verdicts(
-    measured: Measurement, limit: int = MAX_PATHS, claim: str = "", intent: str = ""
+    measured: Measurement,
+    limit: int = MAX_PATHS,
+    claim: str = "",
+    intent: str = "",
+    live: bool = False,
 ) -> list[str]:
-    """The `loop-guard:` lines one session earns, most load-bearing first; empty when it is healthy."""
+    """The `loop-guard:` lines one session earns, most load-bearing first; empty when it is healthy.
+
+    `live` keeps only what an edit loop can act on now: the poisoned summary, the compaction loop, a
+    spend or cache-bleed alarm, a severe re-read, an identical-call stall and an error storm. The
+    advisory ceilings (plan characters, heavy results, areas) stay on the resume card, because they
+    fired on nine of every ten recorded sessions and a hot path that prints them is wallpaper.
+    """
     lines: list[str] = []
     if claim:
         # First, because it is the cause of everything below it rather than a symptom of it.
@@ -799,6 +818,40 @@ def verdicts(
             f"loop-guard: {measured.compactions} compaction(s) in {measured.messages} "
             "messages - synthesise from what is already recorded instead of gathering more context"
         )
+    if measured.total_cost >= LIVE_COST_FLOOR:
+        top = measured.models[0] if measured.models else None
+        detail = f" on {top.model.split('/')[-1]} ({top.cache_hit_pct}% cached)" if top else ""
+        lines.append(
+            f"loop-guard: ${measured.total_cost:.2f} spent{detail} - an audit read on the expensive "
+            "model belongs on the cheap one once the reading is done"
+        )
+    if measured.provider_cache_misses >= LIVE_CACHE_MISSES:
+        lines.append(
+            f"loop-guard: {measured.provider_cache_misses} provider cache miss(es) - each one re-bills "
+            "the whole window uncached; stop re-reading it after a pause"
+        )
+    if live:
+        severe = [
+            f"{pathlib.Path(measured.spellings.get(path, path)).name} {count}x"
+            for path, count in measured.opened.most_common(limit)
+            if count > LIVE_REPEAT_LIMIT
+        ]
+        if severe:
+            lines.append(
+                f"loop-guard: {', '.join(severe)} re-opened in this session - record what the file "
+                "answered instead of reading it again"
+            )
+        if measured.identical_streak >= IDENTICAL_CALL_LIMIT:
+            lines.append(
+                f"loop-guard: {measured.identical_streak} identical `{measured.identical_tool}` calls "
+                "in a row - change the argument, or read what it is waiting on"
+            )
+        if measured.error_streak >= LIVE_ERROR_STREAK:
+            lines.append(
+                f"loop-guard: {measured.error_streak} tool results in a row carry an error - read the "
+                "first failure's line and fix that"
+            )
+        return lines
     repeats = [
         (path, count) for path, count in measured.opened.most_common(limit) if count > REPEAT_LIMIT
     ]
@@ -899,7 +952,9 @@ def summary_line(document: dict[str, object], label: str) -> str:
     )
 
 
-def report(root: pathlib.Path, limit: int = MAX_PATHS) -> tuple[list[str], dict[str, object]]:
+def report(
+    root: pathlib.Path, limit: int = MAX_PATHS, live: bool = False
+) -> tuple[list[str], dict[str, object]]:
     """This checkout's newest session as `(verdict lines, the numbers they were read from)`.
 
     The document always carries `history` (`None` when no conversation names the checkout),
@@ -947,7 +1002,7 @@ def report(root: pathlib.Path, limit: int = MAX_PATHS) -> tuple[list[str], dict[
         measured = measured._replace(compactions=measured.inferred_compactions)
     # The goal the session stated, when it stated one: the only fact that turns "four areas opened"
     # from a count into drift (`RT-12`).
-    lines = verdicts(measured, limit, claim, session_intent(root))
+    lines = verdicts(measured, limit, claim, session_intent(root), live=live)
     document = {
         "history": path.as_posix(),
         # The row count comes from the reader, so a store that dropped a message still shows the
@@ -1000,6 +1055,11 @@ def main(argv: list[str]) -> int:
     )
     parser.add_argument("--json", action="store_true", help="machine-readable verdict")
     parser.add_argument(
+        "--live",
+        action="store_true",
+        help="print only the verdicts an edit loop can act on (the hot-path form)",
+    )
+    parser.add_argument(
         "--strict",
         action="store_true",
         help="exit 1 when any loop-guard line fires (the stop gate calls this form)",
@@ -1014,7 +1074,7 @@ def main(argv: list[str]) -> int:
     if not root.is_dir():
         print(f"session_health.py: {root} is not a directory", file=sys.stderr)
         return 2
-    lines, document = report(root, max(arguments.limit, 1))
+    lines, document = report(root, max(arguments.limit, 1), live=arguments.live)
     if arguments.json:
         print(json.dumps(document, indent=2, default=str))
         return 1 if arguments.strict and lines else 0

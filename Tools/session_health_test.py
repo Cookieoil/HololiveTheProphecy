@@ -579,6 +579,35 @@ check("a looping session names its compactions before any line a dispatcher trun
           "loop-guard: 3 compaction(s)"),
       str((loud.inferred_compactions, session_health.verdicts(loud._replace(compactions=3)))))
 
+# WHY: the resume card may print advisory ceilings; an edit loop that does becomes wallpaper.
+chatty = session_health.measure([result(30_000) for _ in range(6)])
+check("--live stays silent on a session whose only fault is total context",
+      session_health.verdicts(chatty, live=True) == [] and session_health.verdicts(chatty) != [],
+      str(session_health.verdicts(chatty)))
+check("...while the compaction loop is still its first live line",
+      session_health.verdicts(loud._replace(compactions=3), live=True)[0].startswith(
+          "loop-guard: 3 compaction(s)"),
+      str(session_health.verdicts(loud._replace(compactions=3), live=True)))
+pricey = session_health.measure([metered(1_000, cost=1.25), metered(2_000, cost=1.25)])
+check("...and a session that has spent $2 is named with its model",
+      any("$2.50 spent" in line for line in session_health.verdicts(pricey, live=True)),
+      str(session_health.verdicts(pricey, live=True)))
+flaky = session_health.measure([m for _ in range(5) for m in (metered(50_000, 40_000), metered(51_000))])
+check("...and five provider cache misses reach the live card",
+      any("5 provider cache miss" in line for line in session_health.verdicts(flaky, live=True))
+      and flaky.provider_cache_misses == 5,
+      str((flaky.provider_cache_misses, session_health.verdicts(flaky, live=True))))
+blanked = session_health.measure([metered(90_000), metered(0), metered(30_000)])
+check("a zero-token turn does not blind the next drop",
+      blanked.inferred_compactions == 1, str(blanked.inferred_compactions))
+anthropic = session_health.measure([metered(5_000, 45_000), metered(5_100, 46_000)])
+check("an Anthropic-shaped row counts the cache into the window and caps the share at 100",
+      anthropic.models[0].cache_hit_pct == 90.0 and anthropic.inferred_compactions == 0,
+      str((anthropic.models[0].cache_hit_pct, anthropic.inferred_compactions)))
+trimmed_85 = session_health.measure([metered(79_559), metered(58_769)])
+check("a 26% drop with nothing cached is a trim, not a replacement",
+      trimmed_85.inferred_compactions == 0, str(trimmed_85.inferred_compactions))
+
 failed = [name for name, passed, _detail in results if not passed]
 
 
