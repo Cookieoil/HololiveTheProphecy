@@ -26,8 +26,10 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("session_context.ps1")
+REPO = SCRIPT.parent.parent
 PROGRESS_MARKER = "=== Task progress (checklist in PLAN.md / HANDOFF.md) ==="
 HANDOFF_MARKER = "=== Handoff (HANDOFF.md) ==="
+BRANCH_MARKER = "=== Branch ==="
 
 results: list[tuple[str, bool, str]] = []
 
@@ -55,6 +57,15 @@ def progress_block(output: str) -> str:
         return ""
     end = output.find(HANDOFF_MARKER, start)
     return output[start:end if end >= 0 else len(output)]
+
+
+def branch_block(output: str) -> str:
+    """Only the branch section, for the same reason as `progress_block`."""
+    start = output.find(BRANCH_MARKER)
+    if start < 0:
+        return ""
+    end = output.find("\n=== ", start + len(BRANCH_MARKER))
+    return output[start:end if end > 0 else len(output)]
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -235,8 +246,10 @@ check("outside a repository it refuses instead of reporting an empty session",
 code, out = run(outside, ceiling=str(WORK))
 check("a foreign working directory still reads the script's own repository",
       code == 0 and "=== Branch ===" in out, tail(out))
+# WHY: the note's "Branch / commit" line satisfied the old whole-output form over no branch.
+real_branch = (git(REPO, "rev-parse", "--abbrev-ref", "HEAD").stdout or "").strip()
 check("...and the branch it prints is that repository's, not HEAD of nowhere",
-      "branch:" in out and "not inside a git repository" not in out, tail(out))
+      bool(real_branch) and real_branch in branch_block(out), tail(out))
 
 # ------------------------------------------------- the compaction anchor (summary evidence)
 # -ForCompaction is what `.cline/workflows/compress.md` hands to `/smol`, so these cases pin
