@@ -23,7 +23,13 @@ Two tiers, because a one-file fix and a new subsystem are not the same document:
     contracts and the checkable steps; drops the table.
 
 A plan is act-ready *before* implementation starts: a `CREATE` row whose file already exists
-describes a tree the planner never looked at, so it is refused.
+describes a tree the planner never looked at, so it is refused, and a path in both the touch map
+and `Do Not Touch` is a contradiction the act model would have to resolve by itself.
+
+Every rule reads Markdown *prose*: a fenced block is an example, so a `#` comment, a `path:range`
+or a `<blank>` inside one is the sample it looks like rather than a citation. A sensor is kept
+only where the shape it names is almost always a real defect - one that cries wolf is a linter a
+planner learns to skip instead of one that fills the blank.
 
 Exit codes: 0 the plan is act-ready, 1 at least one finding (each names its line), 2 the plan or
 the root cannot be read.
@@ -32,6 +38,7 @@ the root cannot be read.
 from __future__ import annotations
 
 import argparse
+import json
 import pathlib
 import re
 import sys
@@ -69,12 +76,17 @@ REQUIRED_SUB = {
 }
 MIN_EDGE_ROWS = 2
 EDGE_COLUMNS = 5
+TOUCH_ACTIONS = ("EDIT", "CREATE", "DELETE")
 # WHY: gate 13 arrives here, so a player-facing edit names its real-input proof before act mode.
-UI_PREFIXES = ("Scenes/", "Shaders/")
-UI_PROOF_MARKERS = ("GDTest/", "playtest_runner", "UiInteractionDriver", "scenarios/", "run_test")
+UI_PREFIXES = ("scenes/", "shaders/")
+# The tokens `runbooks/ui-proof.md` names, not any suite that happens to be green.
+UI_PROOF_MARKERS = ("UiInteractionDriver", "playtest_runner", "scenarios/", "ui_snapshot", "record_anim")
+UI_DRIVER = "UiInteractionDriver"
+SUITE = re.compile(r"-Suite\s+(\S+)")
 # The flag-off half `.agents/templates/feature_checklist.md` requires of any flag-gated change.
-FLAG_OFF_MARKERS = ("off", "disabled", "unchanged")
-FLAG_NONE = ("none", "no flag", "n a", "-")
+FLAG_OFF = re.compile(r"(?<![a-z0-9])(?:off|disabled|unchanged)(?![a-z0-9])")
+FLAG_OFF_LITERAL = "=false"
+FLAG_NONE = ("none", "no flag", "n a")
 BLAST_RADII = ("high", "medium", "low")
 REVERSIBILITY = ("one-way door", "two-way door")
 # Words that mean the planner deferred a decision to the model that would have to improvise it.
@@ -93,8 +105,13 @@ VAGUE = (
     "[nodename]",
     "[paste",
 )
+# WHOLE: a word matched whole, so `mastodon` is prose and `# TODO` inside a fence is an example.
+VAGUE_WORD = re.compile(
+    r"(?<![a-z0-9])(?:" + "|".join(re.escape(word) for word in VAGUE) + r")(?![a-z0-9])"
+)
 # WHY: a placeholder starts with a letter; `alpha < 1.0` does not, so it stays prose.
 PLACEHOLDER = re.compile(r"<([A-Za-z][A-Za-z0-9 _/.,'’\-]{0,60})>")
+INLINE_CODE = re.compile(r"`[^`\n]*`")
 HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 FENCE = "```"
 BOX_OPEN = re.compile(r"^\s*-\s*\[\s*\]\s*(.+?)\s*$")
@@ -102,6 +119,7 @@ BOX_ANY = re.compile(r"^\s*-\s*\[\s*[ xX]?\]\s*(.+?)\s*$")
 # SYNC: mirrors Get-Checklist in session_context.ps1 - an unindented Check: proves nothing.
 CHECK_LINE = re.compile(r"^\s+[-*]?\s*Check:\s*(.+?)\s*$")
 ANCHOR = re.compile(r"`([^`\s]+?):(\d+)-(\d+)`")
+BACKTICKED = re.compile(r"`([^`\s]+)`")
 
 
 class Report(NamedTuple):
@@ -128,11 +146,17 @@ def unfenced(lines: list[str]) -> list[bool]:
     return outside
 
 
-def sections(lines: list[str]) -> dict[str, tuple[int, list[str]]]:
-    """Heading text -> its one-based line and the body below it, until the next heading."""
+def sections(lines: list[str], outside: list[bool]) -> dict[str, tuple[int, list[str]]]:
+    """Heading text -> its one-based line and the body below it, until the next heading.
+
+    A `#` comment inside a fenced GDScript block is code, not Markdown, so the walk follows
+    `unfenced` rather than the raw text.
+    """
     found: dict[str, tuple[int, list[str]]] = {}
     starts: list[tuple[int, str]] = []
     for index, line in enumerate(lines):
+        if not outside[index]:
+            continue
         match = HEADING.match(line)
         if match:
             starts.append((index, normalise(match.group(2))))
@@ -143,14 +167,19 @@ def sections(lines: list[str]) -> dict[str, tuple[int, list[str]]]:
 
 
 def meaningful(body: list[str]) -> list[str]:
-    """The body lines that carry a decision: blanks, comments and separators dropped."""
+    """The body lines that carry a decision: blanks, comments, separators and fence marks dropped."""
     kept: list[str] = []
     for line in body:
         text = line.strip()
-        if not text or text.startswith("<!--") or set(text) <= set("-*_ "):
+        if not text or text.startswith("<!--") or text.startswith(FENCE) or set(text) <= set("-*_ "):
             continue
         kept.append(text)
     return kept
+
+
+def numbered(start: int, body: list[str]) -> list[tuple[int, str]]:
+    """Each body line with its one-based file line, so a finding points at the line it means."""
+    return [(start + 1 + index, line) for index, line in enumerate(body)]
 
 
 def table_rows(body: list[str]) -> list[list[str]]:
@@ -168,7 +197,13 @@ def table_rows(body: list[str]) -> list[list[str]]:
 
 
 def labelled(body: list[str], label: str) -> str:
-    pattern = re.compile(r"(?im)^[^\n]*?\b" + re.escape(label) + r"\s*:\s*(.+)$")
+    """The value of a `**Label:** value` bullet, with its markdown dressing removed.
+
+    The three shapes a planner writes - `- **Persona:** x`, `- **Persona**: x` and `Persona: x` -
+    all resolve to `x`, and an empty one resolves to `""` so it is refused rather than read as
+    `**` and left looking filled in.
+    """
+    pattern = re.compile(r"(?im)^[ \t>*_`+-]*" + re.escape(label) + r"[ \t]*[*_`]*[ \t]*:[ \t]*[*_`]*[ \t]*(.*)$")
     found = pattern.search("\n".join(body))
     return found.group(1).strip() if found else ""
 
@@ -180,7 +215,19 @@ def bare(value: str) -> str:
 
 
 def is_none(value: str) -> bool:
-    return bare(value) in FLAG_NONE
+    """`none`, `no flag` or a dash all mean the control path is untouched; a blank means unset."""
+    return bare(value) in FLAG_NONE or not bare(value)
+
+
+def declares_none(body: list[str]) -> bool:
+    """A section that says `none` is a decision; one that is blank, or only a fence, is not."""
+    words = [re.sub(r"[*_`\s]+", "", line).lower() for line in meaningful(body)]
+    return any(word in ("none", "n/a", "na") for word in words)
+
+
+def path_key(raw: str) -> str:
+    """A path compared across two sections: separators, `res://` and case normalised."""
+    return raw.strip().strip("`*_ ").replace("\\", "/").replace("res://", "").strip("/").lower()
 
 
 def resolve(root: pathlib.Path, raw: str) -> pathlib.Path:
@@ -190,20 +237,29 @@ def resolve(root: pathlib.Path, raw: str) -> pathlib.Path:
     return (root / cleaned).resolve()
 
 
+def escapes(root: pathlib.Path, target: pathlib.Path) -> bool:
+    """A path that climbs out of the checkout is a guessed path, not a planned one."""
+    try:
+        return not target.is_relative_to(root.resolve())
+    except (OSError, ValueError):
+        return True
+
+
 def line_count(path: pathlib.Path) -> int:
     return len(path.read_text(encoding="utf-8", errors="replace").splitlines())
 
 
-def scan_vague(lines: list[str]) -> list[tuple[int, str]]:
+def scan_vague(lines: list[str], outside: list[bool]) -> list[tuple[int, str]]:
     """The words and blanks that hand a decision back to the model that has to guess it."""
     findings: list[tuple[int, str]] = []
     for index, line in enumerate(lines):
-        lowered = line.lower()
-        hit = next((word for word in VAGUE if word in lowered), "")
-        if hit:
-            findings.append((index + 1, f"`{hit}` defers a decision to the model that would have to guess it"))
+        if not outside[index]:
             continue
-        for blank in PLACEHOLDER.finditer(line):
+        hit = VAGUE_WORD.search(line.lower())
+        if hit:
+            findings.append((index + 1, f"`{hit.group(0)}` defers a decision to the model that would have to guess it"))
+            continue
+        for blank in PLACEHOLDER.finditer(INLINE_CODE.sub(" ", line)):
             findings.append((index + 1, f"`<{blank.group(1)}>` is an unfilled blank; write the value"))
     return findings
 
@@ -225,16 +281,14 @@ def check_persona(body: list[str], line: int) -> list[tuple[int, str]]:
     return findings
 
 
-def row_ranges(row: list[str]) -> list[tuple[int, int]]:
-    spans: list[tuple[int, int]] = []
-    for cell in row:
-        for found in ANCHOR.finditer(cell):
-            spans.append((int(found.group(2)), int(found.group(3))))
-    return spans
-
-
 def check_touch_map(body: list[str], root: pathlib.Path, line: int) -> list[tuple[int, str]]:
-    """Every row resolvable: an EDIT of a file that is not there is a guessed path."""
+    """Every row resolvable: an EDIT of a file that is not there is a guessed path.
+
+    A row says one of three verbs, and the file says whether that verb makes sense - a `CREATE`
+    of an existing file is a plan describing a tree it never looked at, a `DELETE` of a missing
+    one is nothing to delete. Anchor bounds are judged by `check_anchors`, so a bad range is
+    reported once, against the file it actually names.
+    """
     findings: list[tuple[int, str]] = []
     rows = table_rows(body)
     if not rows:
@@ -244,9 +298,15 @@ def check_touch_map(body: list[str], root: pathlib.Path, line: int) -> list[tupl
         if len(row) < 3:
             findings.append((line, f"a touch-map row has {len(row)} cell(s); it needs action, path and responsibility"))
             continue
-        action = row[0].upper()
-        relative = row[1].strip().strip("`").replace("res://", "")
+        action = row[0].strip().strip("`*_ ").upper()
+        if action not in TOUCH_ACTIONS:
+            findings.append((line, f"`{row[0].strip()}` is not an action; write one of {', '.join(TOUCH_ACTIONS)}"))
+            continue
+        relative = row[1].strip().strip("`*_ ").replace("\\", "/").replace("res://", "")
         target = resolve(root, relative)
+        if escapes(root, target):
+            findings.append((line, f"`{relative}` resolves outside the checkout - a plan cannot edit what it cannot see"))
+            continue
         if action == "CREATE":
             if target.exists():
                 findings.append((line, f"`CREATE {relative}` already exists - the plan is describing a tree it has not seen; make it EDIT"))
@@ -254,24 +314,37 @@ def check_touch_map(body: list[str], root: pathlib.Path, line: int) -> list[tupl
         if not target.exists():
             findings.append((line, f"`{action} {relative}` does not exist - a guessed path cannot be edited"))
             continue
-        if not target.is_file():
-            continue
-        depth = line_count(target)
-        for start, end in row_ranges(row):
-            if start < 1 or end < start or end > depth:
-                findings.append((line, f"`{relative}:{start}-{end}` is outside the file's {depth} lines"))
     return findings
 
 
-def check_anchors(lines: list[str], root: pathlib.Path) -> tuple[list[tuple[int, str]], int]:
-    """Every cited `path:start-end` is read here, so a stale range cannot travel into act mode."""
+def check_overlap(touch: list[list[str]], protect: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """A path in both lists is a contradiction, and the act model would resolve it by itself."""
+    touched = {path_key(row[1]) for row in touch if len(row) > 1}
+    findings: list[tuple[int, str]] = []
+    for line, text in protect:
+        for found in BACKTICKED.finditer(text):
+            if path_key(found.group(1)) in touched:
+                findings.append((line, f"`{found.group(1)}` is in `Do Not Touch` and in the File Touch Map - the act model cannot obey both"))
+    return findings
+
+
+def check_anchors(lines: list[str], outside: list[bool], root: pathlib.Path) -> tuple[list[tuple[int, str]], int]:
+    """Every cited `path:start-end` is read here, so a stale range cannot travel into act mode.
+
+    A range inside a fenced block is an example in a sample command, not a claim about the tree.
+    """
     findings: list[tuple[int, str]] = []
     checked = 0
     for index, line in enumerate(lines):
+        if not outside[index]:
+            continue
         for found in ANCHOR.finditer(line):
             relative = found.group(1).replace("res://", "")
-            target = resolve(root, relative)
             start, end = int(found.group(2)), int(found.group(3))
+            target = resolve(root, relative)
+            if escapes(root, target):
+                findings.append((index + 1, f"anchor `{relative}` resolves outside the checkout"))
+                continue
             if not target.is_file():
                 findings.append((index + 1, f"anchor `{relative}` names a file that is not there"))
                 continue
@@ -282,18 +355,26 @@ def check_anchors(lines: list[str], root: pathlib.Path) -> tuple[list[tuple[int,
     return findings, checked
 
 
-def check_steps(lines: list[str], outside: list[bool]) -> tuple[list[tuple[int, str]], int, list[str], list[str]]:
-    """Every box carries its own indented `Check:` - the pairing `Get-Checklist` depends on."""
+def check_steps(
+    lines: list[str], outside: list[bool], span: tuple[int, int]
+) -> tuple[list[tuple[int, str]], list[str], list[str]]:
+    """Every box under `## Steps` carries its own indented `Check:`, the pairing Get-Checklist reads.
+
+    The scan is scoped to the section: a box in `Out of Scope` is prose about what will not be
+    built, so counting it as a step is how an empty step list passed.
+    """
     findings: list[tuple[int, str]] = []
     boxes: list[str] = []
     proofs: list[str] = []
-    for index, line in enumerate(lines):
+    first, last = span
+    for index in range(first, min(last, len(lines))):
+        line = lines[index]
         if not outside[index] or not BOX_ANY.match(line):
             continue
         opened = BOX_OPEN.match(line)
         text = (opened or BOX_ANY.match(line)).group(1).strip()
         proof = ""
-        for later in range(index + 1, len(lines)):
+        for later in range(index + 1, min(last, len(lines))):
             if not lines[later].strip():
                 continue
             match = CHECK_LINE.match(lines[later])
@@ -302,51 +383,94 @@ def check_steps(lines: list[str], outside: list[bool]) -> tuple[list[tuple[int, 
         if not opened:
             continue
         boxes.append(text)
-        if proof:
-            proofs.append(proof)
+        proofs.append(proof)
         if not proof:
             findings.append((index + 1, "this box has no indented `Check:` beneath it, so nothing can settle it"))
         elif not proof.strip("`").strip():
             findings.append((index + 1, "the `Check:` is empty; name the exact command"))
-    return findings, len(boxes), boxes, proofs
+    return findings, boxes, proofs
 
 
-def check_ui_proof(rows: list[list[str]], proofs: list[str]) -> list[tuple[int, str]]:
-    """Gate 13, moved forward: a player-facing edit without a real-input proof is not planned."""
-    touched = [
-        row[1].strip().strip("`").replace("res://", "")
-        for row in rows
-        if len(row) > 1 and row[1].strip().strip("`").replace("res://", "").startswith(UI_PREFIXES)
-    ]
+def check_ui_proof(
+    touch: list[list[str]], boxes: list[str], proofs: list[str], root: pathlib.Path
+) -> list[tuple[int, str]]:
+    """Gate 13, moved forward: a player-facing edit without a real-input proof is not planned.
+
+    A proof is a token `runbooks/ui-proof.md` names, or a `-Suite` whose own script drives
+    `Tools/UiInteractionDriver.gd` - an existing suite, or the one this plan creates. A green
+    `Core/` suite proves nothing about a click, so naming one is not proof.
+    """
+    touched = [row[1].strip().strip("`") for row in touch if len(row) > 1 and path_key(row[1]).startswith(UI_PREFIXES)]
     if not touched:
         return []
-    if any(marker in proof for proof in proofs for marker in UI_PROOF_MARKERS):
-        return []
+    planned = {
+        path_key(row[1]).rsplit("/", 1)[-1].removesuffix(".gd")
+        for row in touch
+        if len(row) > 1 and UI_DRIVER in " ".join(row[2:])
+    }
+    for box, proof in zip(boxes, proofs):
+        text = f"{box} {proof}"
+        if any(marker in text for marker in UI_PROOF_MARKERS):
+            return []
+        for requested in SUITE.findall(text):
+            stem = requested.strip("`").replace("\\", "/").replace("res://", "").rsplit("/", 1)[-1]
+            if stem.endswith(".gd"):
+                stem = stem[:-3]
+            suite = root / "GDTest" / f"{stem}.gd"
+            if stem.lower() in planned or (suite.is_file() and UI_DRIVER in suite.read_text(encoding="utf-8", errors="replace")):
+                return []
     return [(
         0,
-        f"`{touched[0]}` is player-facing, so a step must run `GDTest/`, `Tools/scenarios/` or `playtest_runner` (gate 13)",
+        f"`{touched[0]}` is player-facing, so a step must drive it through `Tools/UiInteractionDriver.gd`, `Tools/playtest_runner.tscn` or `Tools/scenarios/` (gate 13)",
     )]
 
 
-def check_flag(flag: str, boxes: list[str]) -> list[tuple[int, str]]:
+def check_flag(flag: str, boxes: list[str], proofs: list[str]) -> list[tuple[int, str]]:
     """The flag-off half of every flag-gated change, as a tickable step rather than a promise."""
     if is_none(flag):
         return []
-    for box in boxes:
-        lowered = box.lower()
-        if "flag" in lowered and any(marker in lowered for marker in FLAG_OFF_MARKERS):
+    for box, proof in zip(boxes, proofs):
+        text = f"{box} {proof}".lower()
+        if FLAG_OFF_LITERAL in text:
+            return []
+        if "flag" in text and FLAG_OFF.search(text):
             return []
     return [(
         0,
-        f"flag `{flag.strip('`')}` is declared but no step proves the flag-off path is unchanged",
+        f"flag `{flag.strip('`*_ ')}` is declared but no step proves the flag-off path is unchanged",
+    )]
+
+
+def check_flag_declared(flag: str, touch: list[list[str]], root: pathlib.Path) -> list[tuple[int, str]]:
+    """A declared flag is in `features.json`, or this plan is the edit that adds it.
+
+    An unknown flag is off for every run (`AGENTS.md`), so a typo'd name ships a change nobody
+    meets, and a new flag with no registry edit is staged nowhere.
+    """
+    name = flag.strip("`*_ ")
+    registry = root / "Data" / "json" / "features.json"
+    if is_none(flag) or not name or not registry.is_file():
+        return []
+    try:
+        data = json.loads(registry.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    known = data.get("flags") if isinstance(data, dict) else None
+    if isinstance(known, dict) and name in known:
+        return []
+    if any(len(row) > 1 and path_key(row[1]) == "data/json/features.json" for row in touch):
+        return []
+    return [(
+        0,
+        f"flag `{name}` is not in Data/json/features.json and no row edits that file - an unknown flag is off for every run",
     )]
 
 
 def check(text: str, root: pathlib.Path, tier: str) -> Report:
     lines = text.splitlines()
     outside = unfenced(lines)
-    found = sections(lines)
-    findings: list[tuple[int, str]] = list(scan_vague(lines))
+    found = sections(lines, outside)
+    findings: list[tuple[int, str]] = list(scan_vague(lines, outside))
 
     for name in REQUIRED:
         if name not in found:
@@ -360,6 +484,10 @@ def check(text: str, root: pathlib.Path, tier: str) -> Report:
     for name in ("current behaviour", "do not touch"):
         if name in found and not meaningful(found[name][1]):
             findings.append((found[name][0], f"empty `{name.title()}` - a heading with nothing under it decides nothing"))
+    if "current behaviour" in found:
+        behaviour_line, behaviour = found["current behaviour"]
+        if meaningful(behaviour) and not any(ANCHOR.search(line_text) for line_text in behaviour):
+            findings.append((behaviour_line, "`Current Behaviour` cites no `path:start-end` anchor - a claim with no anchor is a guess"))
     if "output format & chain of thought" in found:
         line, body = found["output format & chain of thought"]
         if len(meaningful(body)) < 2:
@@ -370,10 +498,13 @@ def check(text: str, root: pathlib.Path, tier: str) -> Report:
         line, body = found["file touch map"]
         touch_rows = table_rows(body)
         findings.extend(check_touch_map(body, root, line))
+    if "do not touch" in found:
+        protect_line, protect_body = found["do not touch"]
+        findings.extend(check_overlap(touch_rows, numbered(protect_line, protect_body)))
     for name in ("locked values", "contracts"):
         if name in found:
             line, body = found[name]
-            if not meaningful(body) and not is_none(" ".join(body)):
+            if not meaningful(body) and not declares_none(body):
                 findings.append((line, f"empty `{name.title()}` - write the exact value, or the word `none`"))
     if "edge cases" in found:
         line, body = found["edge cases"]
@@ -384,18 +515,26 @@ def check(text: str, root: pathlib.Path, tier: str) -> Report:
             if len(row) < EDGE_COLUMNS:
                 findings.append((line, f"an edge-case row has {len(row)} columns, so one of state, trigger, guard, next, effect is missing"))
 
-    anchor_findings, anchors = check_anchors(lines, root)
+    anchor_findings, anchors = check_anchors(lines, outside, root)
     findings.extend(anchor_findings)
-    step_findings, steps, boxes, proofs = check_steps(lines, outside)
-    findings.extend(step_findings)
-    if "steps" in found and steps == 0:
-        findings.append((found["steps"][0], "no `- [ ]` box - a step list nothing can tick is a paragraph"))
 
-    findings.extend(check_ui_proof(touch_rows, proofs))
+    steps = 0
+    boxes: list[str] = []
+    proofs: list[str] = []
+    if "steps" in found:
+        step_line, step_body = found["steps"]
+        step_findings, boxes, proofs = check_steps(lines, outside, (step_line, step_line + len(step_body)))
+        findings.extend(step_findings)
+        steps = len(boxes)
+        if not boxes:
+            findings.append((step_line, "no `- [ ]` box - a step list nothing can tick is a paragraph"))
+
+    findings.extend(check_ui_proof(touch_rows, boxes, proofs, root))
     if "persona & task" in found:
         flag = labelled(found["persona & task"][1], "feature flag")
         if flag:
-            findings.extend(check_flag(flag, boxes))
+            findings.extend(check_flag(flag, boxes, proofs))
+            findings.extend(check_flag_declared(flag, touch_rows, root))
 
     if "open questions" in found:
         leftover = meaningful(found["open questions"][1])

@@ -24,7 +24,8 @@ the removal happened.
    duration, curve, offset, hotkey, copy, tie-break. A blank left in the plan is a design decision
    handed to the model with the least context.
 3. **Choose the tier.** `standard` for a feature or more than two files; `micro` for a one- or
-   two-file fix. Only the edge-case table differs.
+   two-file fix. Two things change with the tier — the edge-case table and the still-required,
+   empty `Open Questions` heading — and nothing else.
 4. **Write `PLAN.md`** from the template's block, at the repository root, so
    `Tools/session_context.ps1` reads its open boxes beside `HANDOFF.md`.
 5. **Lint, and do not hand off red.** `python Tools/check_plan.py PLAN.md` (add `--tier micro`).

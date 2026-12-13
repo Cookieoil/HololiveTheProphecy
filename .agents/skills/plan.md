@@ -34,10 +34,11 @@ the Act model is forbidden to touch — so the Act model decides those itself, d
    checklist, beside `HANDOFF.md`.
 
 5. **Lint it, and do not hand off red.** `python Tools/check_plan.py PLAN.md` — every finding names
-   its line. `TBD`, `as needed`, `<a blank>`, an anchor outside its file, a box with no command, a
-   `CREATE` of a file that already exists, a player-facing edit with no real-input proof, a flag
-   with no flag-off step, a non-empty `Open Questions`: each is the Act model's next improvisation,
-   refused here while it costs a sentence.
+   its line. `TBD`, `as needed`, `<a blank>`, an anchor outside its file, a `Current Behaviour` with
+   no anchor, a box with no command, a `CREATE` of a file that already exists, a path in both the
+   touch map and `Do Not Touch`, a player-facing edit with no real-input proof, a flag with no
+   flag-off step, a flag `features.json` does not know, a non-empty `Open Questions`: each is the
+   Act model's next improvisation, refused here while it costs a sentence.
 
 6. **Hand off, then stop.** State the tier, the step count and the `OK:` line. Implementation
    belongs to Act mode reading `PLAN.md`, not to this turn extending it — a plan that keeps growing

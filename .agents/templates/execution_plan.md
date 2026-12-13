@@ -4,10 +4,11 @@
 executes without redesigning anything. It is what `/plan` writes and the shape
 `python Tools/check_plan.py` judges, so it is a contract rather than a suggestion.
 
-It answers the five questions Google's prompt guidance names — who is acting, what is true now,
-what is forbidden, what a finished answer looks like, and how the answer must be produced — plus
-the two a game studio adds: the exact player-facing values, and the state transitions nobody would
-think to test.
+It answers the five questions a structured prompt answers — who is acting, what is true now,
+what is forbidden, what a finished answer looks like, and how the answer must be produced — the
+role, context, constraints, output-shape and step-order framing both Anthropic's and Google's
+prompting guides describe. On top sit the two a game studio adds: the exact player-facing values,
+and the state transitions nobody would think to test.
 
 Why it is this long: `/research` answers *what is there*, `/spec` answers *what done means*, and
 neither removes the freedom to invent the code. "Add an opening fade" leaves the owning script, the
@@ -20,7 +21,7 @@ Two tiers, selected by `--tier`:
 - **`standard`** (default) — a feature, or anything touching more than two files. Carries the
   edge-case table and the emptied `Open Questions` section.
 - **`micro`** — one or two files. Same persona, touch map, locked values, contracts and steps;
-  no edge-case table.
+  no edge-case table, and the `Open Questions` heading is optional.
 
 ## The block
 
@@ -80,13 +81,17 @@ func <name>(<argument>: <Type>) -> <ReturnType>
 1. Before each step, state in two lines <what is changing> and <which edge-case row it covers>.
 2. Apply the steps in the order below; do not reorder or combine them.
 3. After each step, run its `Check:` and paste the output; tick the box only with that output.
+4. If a cited anchor, path or contract does not match the file on disk, stop and report the
+   mismatch. An improvised replacement is how a wrong plan becomes wrong code.
 
 ## Steps
 
-- [ ] <the behaviour as a player observes it>
-      Check: `<exact command>`
+- [ ] <the behaviour as a player observes it, driven the way a player reaches it>
+      Check: `pwsh -File Tools/run_test.ps1 -Suite <NewFeature>Test`
 - [ ] flag-off path unchanged
-      Check: `<exact command with the feature flag disabled>`
+      Check: `<the same proof with the flag off, e.g. ... --flag <flag_name>=false>`
+- [ ] the change is green on the whole tree
+      Check: `pwsh -File Tools/preflight.ps1 -Fast -Summary`
 
 ## Out of Scope
 
@@ -101,10 +106,20 @@ func <name>(<argument>: <Type>) -> <ReturnType>
 
 - **A finding with no anchor is a guess.** Every claim about the current tree carries
   `path:start-end`, and `check_plan.py` opens each one, so a stale range is refused rather than
-  inherited.
+  inherited. At least one sits under `Current Behaviour`, so the present cannot be described from
+  memory.
+- **A touch-map row names one of three verbs** — `EDIT`, `CREATE` or `DELETE` — and the tree says
+  whether it is true: a `CREATE` of an existing file and a `DELETE` of a missing one are both
+  refused, as is a path that sits in `Do Not Touch` as well.
+- **A player-facing step proves itself with real input.** Its `Check:` names
+  `Tools/UiInteractionDriver.gd`, `Tools/playtest_runner.tscn`, `Tools/scenarios/` or a suite whose
+  own script drives the driver; a green `Core/` suite proves nothing about a click (gate 13).
 - **A locked value is a literal.** `0.35 s, TRANS_CUBIC, EASE_OUT, alpha 0.0 → 1.0` is a
   constraint; "a smooth fade" is the guess this section exists to prevent. Name the source so the
   next reader can re-derive it.
+- **A locked value obeys what the repo already fixes.** Player-visible copy resolves through
+  `translate_key`, gameplay randomness comes from `RunRng`, and an animation honours reduced motion
+  and the battle-speed gauge — a literal that ignores one of those is a bug with a number on it.
 - **Contracts are copy-paste-ready and 100% typed.** The Act model writes the body, never the
   signature; this repository fails a compile on an untyped declaration, so an invented signature is
   a wasted step.

@@ -47,10 +47,19 @@ def scratch(name: str) -> Path:
     (root / "Scenes" / "HUD").mkdir(parents=True)
     (root / "GDTest").mkdir(parents=True)
     (root / "Core").mkdir(parents=True)
+    (root / "Data" / "json").mkdir(parents=True)
     (root / "Scenes" / "HUD" / "EndTurnButton.gd").write_text(
         "\n".join(f"# line {number}" for number in range(1, 21)) + "\n", encoding="utf-8"
     )
     (root / "Core" / "Card.gd").write_text("\n".join("var x: int" for _ in range(30)) + "\n", encoding="utf-8")
+    (root / "GDTest" / "CardTest.gd").write_text("extends GdUnitTestSuite\n", encoding="utf-8")
+    (root / "GDTest" / "BattleScenePlaytestTest.gd").write_text(
+        'const DRIVER := preload("res://Tools/UiInteractionDriver.gd")\n', encoding="utf-8"
+    )
+    (root / "Data" / "json" / "features.json").write_text(
+        '{"flags": {"hud_intro_fade": {"enabled": true, "rollout_percent": 100, "description": "fixture"}}}\n',
+        encoding="utf-8",
+    )
     return root
 
 
@@ -103,7 +112,7 @@ PLAN = """# Plan: fade the battle chrome in
 | Action | Path | Responsibility | Anchor |
 | --- | --- | --- | --- |
 | EDIT | `Scenes/HUD/EndTurnButton.gd` | owns the plate alpha | `Scenes/HUD/EndTurnButton.gd:1-20` |
-| CREATE | `GDTest/HudIntroFadeTest.gd` | locks the gesture through the driver | - |
+| CREATE | `GDTest/HudIntroFadeTest.gd` | locks the gesture through `Tools/UiInteractionDriver.gd` | - |
 
 ### Do Not Touch
 
@@ -234,6 +243,96 @@ check("a one-row table is refused, because one row is not the edge cases", named
 narrow = edited(PLAN, "| idle | scene reload | - | fading | alpha resets to 0 |", "| idle | reload | fading |")
 messages, _, _ = verdict(narrow, ROOT)
 check("a row that lost a column is refused", named(messages, "columns"), str(messages))
+
+shadow = edited(PLAN, "```gdscript\nsignal intro_finished", "```gdscript\n## Example\nsignal intro_finished")
+messages, _, _ = verdict(shadow, ROOT)
+check("a `## ` line inside a fence does not end the section above it", messages == [], str(messages))
+fenced_todo = edited(PLAN, "signal intro_finished", "# TODO: rename\nsignal intro_finished")
+messages, _, _ = verdict(fenced_todo, ROOT)
+check("a `TODO` inside a fence belongs to the sample, not the plan", messages == [], str(messages))
+fenced_anchor = edited(PLAN, "signal intro_finished", "# see `Scenes/HUD/EndTurnButton.gd:1-99`\nsignal intro_finished")
+messages, _, anchors = verdict(fenced_anchor, ROOT)
+check("a heading and a `path:range` inside a fence are the sample, not a citation",
+      messages == [] and anchors == 2, f"{anchors} anchors, {messages}")
+fenced_code = edited(PLAN, "signal intro_finished\nfunc play_intro_fade(duration: float) -> void", "if a<b and b>0:\n    pass")
+messages, _, _ = verdict(fenced_code, ROOT)
+check("a comparison inside a fence is code, not an unfilled blank", messages == [], str(messages))
+inline = edited(PLAN, "- the victory overlay", "- the `a<b and b>0` guard")
+messages, _, _ = verdict(inline, ROOT)
+check("...and inside backticks it is prose about code", messages == [], str(messages))
+empty_fence = edited(PLAN, "```gdscript\nsignal intro_finished\nfunc play_intro_fade(duration: float) -> void\n```", "```\n```")
+messages, _, _ = verdict(empty_fence, ROOT)
+check("an empty fence carries no contract", named(messages, "empty `Contracts`"), str(messages))
+
+messages, _, _ = verdict(edited(PLAN, "- **Persona:** senior Godot 4 UI engineer on the battle HUD", "- **Persona:**"), ROOT)
+check("an empty `**Persona:**` is refused instead of reading as `**`",
+      named(messages, "no `Persona:`") and not named(messages, "`**`"), str(messages))
+messages, _, _ = verdict(edited(PLAN, "- **Persona:** senior", "- **Persona**: senior"), ROOT)
+check("a label whose colon sits outside the bold is read", messages == [], str(messages))
+messages, _, _ = verdict(edited(PLAN, "- the victory overlay", "- the mastodon overlay"), ROOT)
+check("a word that merely contains `todo` is prose, not a deferred decision", messages == [], str(messages))
+
+overlap = edited(PLAN, "- `Scenes/BattleScene/BattleScene.tscn` - its anchors are hand tuned", "- `Scenes/HUD/EndTurnButton.gd` - its anchors are hand tuned")
+messages, _, _ = verdict(overlap, ROOT)
+check("a path in both `Do Not Touch` and the touch map is refused", named(messages, "cannot obey both"), str(messages))
+messages, _, _ = verdict(edited(PLAN, "| EDIT | `Scenes/HUD/EndTurnButton.gd` |", "| FROBNICATE | `Scenes/HUD/EndTurnButton.gd` |"), ROOT)
+check("an invented action verb is refused", named(messages, "is not an action"), str(messages))
+messages, _, _ = verdict(edited(PLAN, "| EDIT | `Scenes/HUD/EndTurnButton.gd` |", "| `EDIT` | `Scenes/HUD/EndTurnButton.gd` |"), ROOT)
+check("...while a backticked verb is read as the verb it names", messages == [], str(messages))
+messages, _, _ = verdict(edited(PLAN, "| CREATE | `GDTest/HudIntroFadeTest.gd` | locks the gesture through `Tools/UiInteractionDriver.gd` | - |", "| DELETE | `GDTest/Gone.gd` | drops a test | - |"), ROOT)
+check("a `DELETE` of a file that is not there is refused", named(messages, "does not exist"), str(messages))
+messages, _, _ = verdict(edited(PLAN, "| EDIT | `Scenes/HUD/EndTurnButton.gd` |", "| EDIT | `../../outside.gd` |"), ROOT)
+check("a path that climbs out of the checkout is refused", named(messages, "outside the checkout"), str(messages))
+duplicate = edited(PLAN, "`Scenes/HUD/EndTurnButton.gd:1-20`", "`Scenes/HUD/EndTurnButton.gd:1-99`")
+messages, _, _ = verdict(duplicate, ROOT)
+check("a stale range is reported once, not once per section that mentions it",
+      sum("outside the file's 20 lines" in message for message in messages) == 1, str(messages))
+messages, _, _ = verdict(edited(PLAN, " - `Scenes/HUD/EndTurnButton.gd:1-8`", ""), ROOT)
+check("a `Current Behaviour` with no anchor is a guess",
+      named(messages, "cites no `path:start-end` anchor"), str(messages))
+
+moved = PLAN.replace(
+    "- [ ] the chrome fades in over 0.35 s\n      Check: `pwsh -File Tools/run_test.ps1 -Suite HudIntroFadeTest`\n"
+    "- [ ] flag-off path unchanged\n      Check: `pwsh -File Tools/run_test.ps1 -Suite BattleScenePlaytestTest`\n",
+    "",
+).replace("## Out of Scope\n\n", "## Out of Scope\n\n- [ ] a box someone left here\n      Check: `pwsh -File Tools/run_test.ps1 -Suite CardTest`\n\n")
+messages, open_steps, _ = verdict(moved, ROOT)
+check("a box outside `## Steps` is not a step", named(messages, "no `- [ ]` box") and open_steps == 0,
+      f"{open_steps} steps, {messages}")
+messages, _, _ = verdict(edited(PLAN, "- [ ] flag-off path unchanged", "- [ ] flag offset tuned"), ROOT)
+check("`flag offset` does not stand in for the flag-off path", named(messages, "flag-off path is unchanged"), str(messages))
+messages, _, _ = verdict(edited(PLAN, "- [ ] flag-off path unchanged", "- [ ] the intro plays with hud_intro_fade=false"), ROOT)
+check("...while an invocation with `=false` proves it", messages == [], str(messages))
+messages, _, _ = verdict(edited(PLAN, "** hud_intro_fade", "** hud_intro_fadee"), ROOT)
+check("a flag missing from features.json is refused, because an unknown flag is off",
+      named(messages, "not in Data/json/features.json"), str(messages))
+new_flag = edited(
+    edited(PLAN, "** hud_intro_fade", "** hud_intro_fadee"),
+    "| CREATE | `GDTest/HudIntroFadeTest.gd` | locks the gesture through `Tools/UiInteractionDriver.gd` | - |",
+    "| CREATE | `GDTest/HudIntroFadeTest.gd` | locks the gesture through `Tools/UiInteractionDriver.gd` | - |\n"
+    "| EDIT | `Data/json/features.json` | stages `hud_intro_fadee` at 100% | - |",
+)
+messages, _, _ = verdict(new_flag, ROOT)
+check("...and the plan that stages it by editing features.json is accepted", messages == [], str(messages))
+
+core_only = PLAN.replace("-Suite HudIntroFadeTest", "-Suite CardTest").replace("-Suite BattleScenePlaytestTest", "-Suite CardTest")
+core_only = core_only.replace("locks the gesture through `Tools/UiInteractionDriver.gd`", "a plain helper test")
+messages, _, _ = verdict(core_only, ROOT)
+check("a pure-Core suite is not gate 13 proof for a player-facing edit", named(messages, "gate 13"), str(messages))
+planned_only = edited(PLAN, "Check: `pwsh -File Tools/run_test.ps1 -Suite BattleScenePlaytestTest`", "Check: `pwsh -File Tools/quick_check.ps1`")
+messages, _, _ = verdict(planned_only, ROOT)
+check("a suite this plan creates, whose row names the driver, is gate 13 proof", messages == [], str(messages))
+on_disk = edited(PLAN, "locks the gesture through `Tools/UiInteractionDriver.gd`", "a plain helper test")
+on_disk = edited(on_disk, "Check: `pwsh -File Tools/run_test.ps1 -Suite HudIntroFadeTest`", "Check: `pwsh -File Tools/run_test.ps1 -Suite CardTest`")
+messages, _, _ = verdict(on_disk, ROOT)
+check("...and so is an existing suite whose own script drives the driver", messages == [], str(messages))
+windows = PLAN.replace("-Suite HudIntroFadeTest", "-Suite CardTest")
+windows = windows.replace("-Suite BattleScenePlaytestTest", "-Suite CardTest")
+windows = windows.replace("locks the gesture through `Tools/UiInteractionDriver.gd`", "a plain helper test")
+windows = windows.replace("| EDIT | `Scenes/HUD/EndTurnButton.gd` | owns the plate alpha | `Scenes/HUD/EndTurnButton.gd:1-20` |",
+                          r"| EDIT | `Scenes\HUD\EndTurnButton.gd` | owns the plate alpha | - |")
+messages, _, _ = verdict(windows, ROOT)
+check("a Windows path still reaches gate 13, so the separator cannot bypass it", named(messages, "gate 13"), str(messages))
 
 template_messages, _, _ = verdict(TEMPLATE.read_text(encoding="utf-8"), TOOLS.parent)
 check("the shipped template is refused until every blank is filled in",
