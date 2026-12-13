@@ -87,6 +87,10 @@ LIVE_COST_FLOOR = 2.0
 LIVE_CACHE_MISSES = 5
 LIVE_ERROR_STREAK = 5
 LIVE_REPEAT_LIMIT = 24
+# PREMIUM: flash ~$0.001-0.012/turn, preset/carbon from ~$0.024; $0.02 splits them.
+PREMIUM_COST_PER_TURN = 0.02
+# RAW: raw rows split cache from input; cache read near 9x inp clears this, a token or two does not.
+RAW_WINDOW_MARGIN = 1.05
 # One round trip's worth of context, in characters. A task is scoped at 40k tokens and this
 # repository's own conversion is 4 characters per token (`Tools/context_budget.py`), so a session
 # past this has spent more than the round trip it was planned at. `verdicts()` prints the multiple,
@@ -282,6 +286,8 @@ class Measurement(NamedTuple):
     # Spend from `metrics.cost`, per model: one preset turn buys ~45 turns of the flash model.
     total_cost: float = 0.0
     models: tuple[ModelSpend, ...] = ()
+    # WHY: the spend advice follows the model on the last turn, not whichever spent most over the run.
+    active_model: str = ""
 
 
 def blocks(message: object) -> list[dict]:
@@ -485,6 +491,60 @@ def cost_metric(value: object) -> float:
     return float(value)
 
 
+def _departed_recovers(
+    series: list[tuple[str, int, int]], start: int, departed: str, departed_window: int
+) -> bool:
+    """Whether the model a switch left behind comes back at its old size - a Plan excursion, not a drop."""
+    if not departed or not departed_window:
+        return False
+    for model, window, _cached in series[start + 1 :]:
+        if model == departed:
+            return window >= departed_window * COMPACTION_KEEP_SHARE
+    return False
+
+
+def _compaction_events(series: list[tuple[str, int, int]]) -> tuple[int, int]:
+    """Inferred window replacements and partial cache cliffs, from one `(model, window, cached)` per turn.
+
+    A replacement throws the window away once, but a session can see that one throw from two models
+    (Act 271k -> Plan 27k -> Act 71k), so a confirmed replacement clears every model's baseline and is
+    counted once. A drop on a switch is that throw only when the model it switched away from does not
+    come back at its old size: a Plan excursion returning to the full window (355k -> 30k -> 423k) is
+    the same conversation, not a replacement. A same-model drop is the sawtooth an overwritten summary
+    hides. A cache read falling under a quarter with the input still past the floor re-bills as a miss.
+    A live prefix ending inside an excursion has no return turn yet, so it reads the switch as a drop
+    until the departed model reappears - the count can step back once rather than over-report.
+    """
+    inferred = 0
+    cache_misses = 0
+    last_by_model: dict[str, int] = {}
+    previous_model = ""
+    previous_window = 0
+    previous_cached = 0
+    for index, (model, window, cached) in enumerate(series):
+        same = model == previous_model
+        baseline = previous_window if same else last_by_model.get(model, 0)
+        replaced = (baseline and window < baseline * COMPACTION_HALVE_SHARE) or (
+            same and cached == 0 and baseline and window < baseline * COMPACTION_KEEP_SHARE
+        )
+        if replaced and not (not same and _departed_recovers(series, index, previous_model, previous_window)):
+            inferred += 1
+            last_by_model.clear()
+            last_by_model[model] = window
+            previous_model, previous_window, previous_cached = model, window, cached
+            continue
+        if (
+            same
+            and previous_window > CACHE_MISS_FLOOR
+            and previous_cached > 0
+            and cached < previous_cached * CACHE_DROP_SHARE
+        ):
+            cache_misses += 1
+        previous_model, previous_window, previous_cached = model, window, cached
+        last_by_model[model] = window
+    return inferred, cache_misses
+
+
 def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
     """What one conversation asked its window for: repeats, heavy results, compactions and spend.
 
@@ -524,9 +584,20 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
     areas: list[str] = []
     inferred = 0
     cache_misses = 0
-    previous_tokens = 0
-    previous_model = ""
-    previous_cached = 0
+    active_model = ""
+    # WHY: a raw row reports the cache apart from input, so the format is read once per model.
+    raw_window_models: set[str] = set()
+    series: list[tuple[str, int, int]] = []
+    for message in messages:
+        metered = message.get("metrics") if isinstance(message, dict) else None
+        if not isinstance(metered, dict):
+            continue
+        model = str((message.get("modelInfo") or {}).get("id") or "")
+        tokens = count_metric(metered.get("inputTokens"))
+        cached = count_metric(metered.get("cacheReadTokens"))
+        cache_write = count_metric(metered.get("cacheWriteTokens"))
+        if tokens and cached + cache_write > tokens * RAW_WINDOW_MARGIN:
+            raw_window_models.add(model)
     spend: dict[str, list[float]] = {}
     for message in messages:
         if is_compaction(message):
@@ -536,29 +607,12 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
             model = str((message.get("modelInfo") or {}).get("id") or "")
             tokens = count_metric(metered.get("inputTokens"))
             cached = count_metric(metered.get("cacheReadTokens"))
-            window = tokens
-            if previous_tokens and model and window:
-                if model == previous_model:
-                    if window < previous_tokens * COMPACTION_HALVE_SHARE or (
-                        cached == 0 and window < previous_tokens * COMPACTION_KEEP_SHARE
-                    ):
-                        inferred += 1
-                    elif (
-                        previous_tokens > CACHE_MISS_FLOOR
-                        and previous_cached > 0
-                        and cached < previous_cached * CACHE_DROP_SHARE
-                    ):
-                        # WHY: a partial cliff (most of the cache gone) re-bills like a full miss.
-                        cache_misses += 1
-                elif (
-                    previous_tokens > CACHE_MISS_FLOOR
-                    and window < previous_tokens * COMPACTION_HALVE_SHARE
-                ):
-                    # WHY: a switch to a smaller window keeps the conversation, so a halving is one.
-                    inferred += 1
+            cache_write = count_metric(metered.get("cacheWriteTokens"))
+            window = tokens + cached + cache_write if model in raw_window_models else tokens
+            active_model = model or "unknown"
+            # WHY: a malformed zero-token turn is not a window, so it never joins the drop series.
             if window:
-                # WHY: a malformed zero-token turn must not blind the next turn's drop check.
-                previous_tokens, previous_model, previous_cached = window, model, cached
+                series.append((model, window, cached))
             row = spend.setdefault(model or "unknown", [0.0, 0.0, 0.0, 0.0])
             row[0] += 1
             row[1] += cost_metric(metered.get("cost"))
@@ -648,6 +702,7 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
             else:
                 spin += 1
                 spin_worst = max(spin_worst, spin)
+    inferred, cache_misses = _compaction_events(series)
     models = tuple(
         ModelSpend(
             model=name,
@@ -684,6 +739,7 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
         provider_cache_misses=cache_misses,
         total_cost=round(sum(row[1] for row in spend.values()), 6),
         models=models,
+        active_model=active_model,
     )
 
 
@@ -796,6 +852,11 @@ def sidecar_compactions(history: pathlib.Path) -> int:
         return 0
 
 
+def _premium(row: ModelSpend | None) -> bool:
+    """Whether one model's per-turn rate is high enough that the spend advice names the model itself."""
+    return row is not None and row.turns > 0 and row.cost / row.turns >= PREMIUM_COST_PER_TURN
+
+
 def verdicts(
     measured: Measurement,
     limit: int = MAX_PATHS,
@@ -824,12 +885,15 @@ def verdicts(
             "messages - synthesise from what is already recorded instead of gathering more context"
         )
     if measured.total_cost >= LIVE_COST_FLOOR:
-        top = measured.models[0] if measured.models else None
+        top = next(
+            (row for row in measured.models if row.model == measured.active_model),
+            measured.models[0] if measured.models else None,
+        )
         detail = f" on {top.model.split('/')[-1]} ({top.cache_hit_pct}% cached)" if top else ""
-        if top and top.turns and top.cost / top.turns < 0.01:
-            advice = "checkpoint and compress - this spend is turn count, not the model"
+        if _premium(top):
+            advice = "an audit read on the premium model belongs on the cheap one once it is done"
         else:
-            advice = "an audit read on the expensive model belongs on the cheap one once it is done"
+            advice = "checkpoint and compress - this spend is turn count, not the model"
         lines.append(f"loop-guard: ${measured.total_cost:.2f} spent{detail} - {advice}")
     if measured.provider_cache_misses >= LIVE_CACHE_MISSES:
         lines.append(
@@ -947,6 +1011,55 @@ def verdicts(
     return lines
 
 
+def _premium_top(document: dict[str, object]) -> bool:
+    """Whether the spend verdict names the model rather than the turn count, from the session's last."""
+    models = document.get("models")
+    if not isinstance(models, list) or not models:
+        return False
+    active = str(document.get("active_model") or "")
+    row = next((r for r in models if isinstance(r, dict) and r.get("model") == active), None)
+    if row is None:
+        row = models[0] if isinstance(models[0], dict) else None
+    if not isinstance(row, dict):
+        return False
+    return _premium(ModelSpend(
+        model=str(row.get("model") or ""),
+        turns=int(row.get("turns") or 0),
+        cost=float(row.get("cost") or 0.0),
+        input_tokens=0,
+        cache_read_tokens=0,
+        cache_hit_pct=0.0,
+    ))
+
+
+def live_signature(document: dict[str, object]) -> tuple[object, ...]:
+    """A stable key for one set of live verdicts: only a metric past its own firing threshold counts.
+
+    `Tools/repo_mcp.py` reprints the live card when this changes, so a number that moved without
+    reaching a `verdicts()` line - one error, a second compaction, fifteen re-reads under
+    `LIVE_REPEAT_LIMIT`, two cache misses - must read the same here or the card repeats every minute.
+    Spend is bucketed per whole dollar past `LIVE_COST_FLOOR` and carries the advice branch, so a
+    session that crosses into the model-tier advice reprints on that change.
+    """
+    opened = document.get("opened")
+    worst_open = max(opened.values()) if isinstance(opened, dict) and opened else 0
+    cost = float(document.get("total_cost") or 0.0)
+    compactions = int(document.get("compactions") or 0)
+    misses = int(document.get("provider_cache_misses") or 0)
+    identical = int(document.get("identical_streak") or 0)
+    errors = int(document.get("error_streak") or 0)
+    return (
+        str(document.get("summary_claim") or ""),
+        compactions if compactions >= COMPACTION_LIMIT else 0,
+        (int(cost), _premium_top(document)) if cost >= LIVE_COST_FLOOR else (0, False),
+        misses if misses >= LIVE_CACHE_MISSES else 0,
+        worst_open // 5 if worst_open > LIVE_REPEAT_LIMIT else 0,
+        identical if identical >= IDENTICAL_CALL_LIMIT else 0,
+        errors if errors >= LIVE_ERROR_STREAK else 0,
+        bool(document.get("oversized")),
+    )
+
+
 def summary_line(document: dict[str, object], label: str) -> str:
     """The numbers a card prints when it has to say something: one line, whichever verdict it precedes."""
     return (
@@ -976,6 +1089,14 @@ def report(
             return [], absent
         path, size = refused
         cap = transcript_search.MAX_TRANSCRIPT_BYTES
+        if live:
+            try:
+                stale = time.time() - path.stat().st_mtime > LIVE_STALE_SECONDS
+            except OSError:
+                stale = False
+            if stale:
+                # WHY: a huge transcript from a finished session must not alarm a fresh turn either.
+                return [], {**absent, "oversized": {"path": path.as_posix(), "bytes": size, "cap": cap}}
         # Silence here is indistinguishable from a client that keeps no history, and it arrives
         # exactly when the loop is worst: the store outgrew the reader's cap, so the file holding the
         # evidence is the one the guard cannot open - the loop's own size turning the alarm off.
@@ -1043,6 +1164,7 @@ def report(
         "provider_cache_misses": measured.provider_cache_misses,
         "total_cost": measured.total_cost,
         "models": [spend._asdict() for spend in measured.models],
+        "active_model": measured.active_model,
         "compaction_files": summarised,
         "summary_claim": claim,
         "intent": session_intent(root),

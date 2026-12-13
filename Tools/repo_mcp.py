@@ -2645,31 +2645,49 @@ def tool_list() -> list[dict[str, object]]:
     ]
 
 
-# WHY: an edit loop hits this every call, so the card is re-read once a minute, printed if changed.
+# WHY: an edit loop hits this every call: re-read once a minute, printed only when it changed.
 LIVE_GUARD_INTERVAL = 60.0
-_GUARD_STATE: dict[str, object] = {"at": 0.0, "lines": ()}
+# WHY: per checkout - one server can serve several roots, and one root must not mute another.
+_GUARD_STATE: dict[str, dict[str, object]] = {}
+
+
+def wants_json(arguments: dict[str, object]) -> bool:
+    """Whether a call asked for machine-readable output, which no prose footer may be appended to."""
+    return arguments.get("json") is True or arguments.get("mode") == "json"
+
+
+def _guard_key(root: pathlib.Path) -> str:
+    """One key per checkout: a resolved, case-folded path, so two spellings of one root share state."""
+    try:
+        return os.path.normcase(str(root.resolve()))
+    except OSError:
+        return os.path.normcase(str(root))
 
 
 def live_guard(root: pathlib.Path) -> str:
-    """The session's `--live` verdicts, when they changed since the last call that printed them."""
+    """The session's `--live` verdicts, printed only when the verdicts themselves changed."""
+    state = _GUARD_STATE.setdefault(_guard_key(root), {"at": 0.0, "signature": ()})
     now = time.monotonic()
-    last = float(_GUARD_STATE["at"])  # type: ignore[arg-type]
+    last = float(state["at"])  # type: ignore[arg-type]
     if last and now - last < LIVE_GUARD_INTERVAL:
         return ""
-    _GUARD_STATE["at"] = now
     try:
         import session_health  # local: a store reader, imported only when a call needs the card
-        lines, _document = session_health.report(root, 8, live=True)
+        lines, document = session_health.report(root, 8, live=True)
     except (ImportError, OSError):
         return ""
-    current = tuple(lines)
-    if not current:
-        _GUARD_STATE["lines"] = ()
+    # WHY: a rewriting store returns, not raises, so the marker is caught before `at` moves.
+    if session_health.UNREADABLE in document:
         return ""
-    if current == _GUARD_STATE["lines"]:
+    state["at"] = now
+    if not lines:
+        state["signature"] = ()
         return ""
-    _GUARD_STATE["lines"] = current
-    return "## Session health (live)\n" + "\n".join(current)
+    signature = session_health.live_signature(document)
+    if signature == state["signature"]:
+        return ""
+    state["signature"] = signature
+    return "## Session health (live)\n" + "\n".join(lines)
 
 
 def call_tool(
@@ -2715,12 +2733,12 @@ def call_tool(
     # The crossing is announced on the call that crossed it, not only on the next resume card a long
     # turn may never ask for - except from `repo_session`, whose own card already carries the number
     # and where a second footer stating it would read as two different measurements.
-    if name != "repo_session":
+    if name != "repo_session" and not wants_json(arguments):
         notice = pressure_notice(root)
         if notice:
             content = f"{content}\n{notice}"
     # Guard last, and only on a passing call: a failure already ends in its own `next:` repair.
-    if not failed and name not in ("repo_session", "repo_diagnostics"):
+    if not failed and name not in ("repo_session", "repo_diagnostics") and not wants_json(arguments):
         guard = live_guard(root)
         if guard:
             content = f"{content}\n{guard}"

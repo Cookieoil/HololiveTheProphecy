@@ -27,8 +27,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 
 import compare_snapshots
+import session_health
 
 SCRIPT = pathlib.Path(__file__).with_name("repo_mcp.py")
 WORK = pathlib.Path(tempfile.mkdtemp(prefix="repo-mcp-test-"))
@@ -208,6 +210,145 @@ check("...and the autoApprove example it prints names advertised tools, not rena
 check("...including the read-only tools a retro and a commit reach for",
       {"repo_diff_summary", "repo_diagnostics", "repo_log_tail"} <= set(approvals),
       str(approvals))
+
+# WHY: the live card reprints only when the verdict changed, and a JSON caller must never get prose.
+class _StubHealth(types.ModuleType):
+    def __init__(self) -> None:
+        super().__init__("session_health")
+        self.lines: list[str] = []
+        self.document: dict[str, object] = {}
+        self.unreadable = False
+        # WHY: the real thresholding function is the subject, so the stub carries it rather than a copy.
+        self.live_signature = session_health.live_signature
+        # WHY: live_guard keys on the real marker, so the stub answers with the same constant.
+        self.UNREADABLE = session_health.UNREADABLE
+
+    def report(self, root: object, limit: int = 8, live: bool = False) -> tuple[list[str], dict[str, object]]:  # noqa: ARG002
+        if self.unreadable:
+            return [], {self.UNREADABLE: "unreadable"}
+        return list(self.lines), dict(self.document)
+
+
+def drive_guard(stub: _StubHealth, root: pathlib.Path) -> str:
+    saved = sys.modules.get("session_health")
+    sys.modules["session_health"] = stub
+    try:
+        return repo_mcp.live_guard(root)
+    finally:
+        if saved is not None:
+            sys.modules["session_health"] = saved
+        else:
+            sys.modules.pop("session_health", None)
+
+
+saved_interval = repo_mcp.LIVE_GUARD_INTERVAL
+saved_state = {key: dict(value) for key, value in repo_mcp._GUARD_STATE.items()}
+repo_mcp.LIVE_GUARD_INTERVAL = 0.0
+repo_mcp._GUARD_STATE.clear()
+try:
+    stub = _StubHealth()
+    stub.lines = ["loop-guard: 3 compaction(s) in 120 messages - compress"]
+    stub.document = {"compactions": 3, "total_cost": 2.10, "provider_cache_misses": 0,
+                     "identical_streak": 0, "error_streak": 0, "opened": {}, "summary_claim": ""}
+    check("the live guard prints a looping session's card",
+          "## Session health (live)" in drive_guard(stub, WORK), "")
+    stub.lines = ["loop-guard: 3 compaction(s) in 167 messages - compress"]
+    stub.document = {"compactions": 3, "total_cost": 2.18, "provider_cache_misses": 0,
+                     "identical_streak": 0, "error_streak": 0, "opened": {}, "summary_claim": ""}
+    check("...and does not reprint it when only the message count and pennies moved",
+          drive_guard(stub, WORK) == "", "reprinted")
+    stub.document = {**stub.document, "compactions": 4}
+    check("...but a genuinely new verdict reprints", "## Session health (live)" in drive_guard(stub, WORK), "")
+    repo_mcp._GUARD_STATE.clear()
+    other_root = WORK / "guard-other"
+    other_root.mkdir(parents=True, exist_ok=True)
+    stub.lines = ["loop-guard: 3 compaction(s) in 5 messages - compress"]
+    stub.document = {"compactions": 3, "total_cost": 2.10, "provider_cache_misses": 0,
+                     "identical_streak": 0, "error_streak": 0, "opened": {}, "summary_claim": ""}
+    both = bool(drive_guard(stub, WORK)) and bool(drive_guard(stub, other_root))
+    check("each checkout keeps its own guard state, so one root cannot mute another", both, "")
+finally:
+    repo_mcp.LIVE_GUARD_INTERVAL = saved_interval
+    repo_mcp._GUARD_STATE.clear()
+    repo_mcp._GUARD_STATE.update(saved_state)
+
+# WHY: report() returns an unreadable marker (not an exception), so the guard reads it first.
+transient_interval = repo_mcp.LIVE_GUARD_INTERVAL
+transient_state = {key: dict(value) for key, value in repo_mcp._GUARD_STATE.items()}
+repo_mcp.LIVE_GUARD_INTERVAL = 0.0
+repo_mcp._GUARD_STATE.clear()
+try:
+    transient_root = WORK / "guard-transient"
+    transient_root.mkdir(parents=True, exist_ok=True)
+    stub = _StubHealth()
+    stub.lines = ["loop-guard: 3 compaction(s) in 120 messages - compress"]
+    stub.document = {"compactions": 3, "total_cost": 2.10, "provider_cache_misses": 0,
+                     "identical_streak": 0, "error_streak": 0, "opened": {}, "summary_claim": ""}
+    first = drive_guard(stub, transient_root)
+    key = repo_mcp._guard_key(transient_root)
+    at_before = repo_mcp._GUARD_STATE[key]["at"]
+    stub.unreadable = True
+    muted = drive_guard(stub, transient_root)
+    at_after = repo_mcp._GUARD_STATE[key]["at"]
+    stub.unreadable = False
+    after = drive_guard(stub, transient_root)
+    check("a store rewriting itself under the guard keeps the card: `at` holds and the next unchanged read is silent",
+          "## Session health (live)" in first and muted == "" and at_after == at_before and after == "",
+          f"first={bool(first)} muted={muted!r} at={at_before}->{at_after} after={after!r}")
+finally:
+    repo_mcp.LIVE_GUARD_INTERVAL = transient_interval
+    repo_mcp._GUARD_STATE.clear()
+    repo_mcp._GUARD_STATE.update(transient_state)
+
+check("a JSON request is recognised so no prose footer is appended to it",
+      repo_mcp.wants_json({"json": True}) and repo_mcp.wants_json({"mode": "json"})
+      and not repo_mcp.wants_json({"mode": "open"}) and not repo_mcp.wants_json({}), "")
+
+# WHY: a JSON switch `wants_json` misses is the one call the footer would corrupt.
+schemas = {tool["name"]: tool["inputSchema"].get("properties") or {} for tool in repo_mcp.tool_list()}
+json_flag_tools = [name for name, props in schemas.items() if "json" in props]
+mode_json_tools = [name for name, props in schemas.items()
+                   if "json" in (props.get("mode", {}).get("enum") or [])]
+mode_plain_tools = [name for name, props in schemas.items()
+                    if "mode" in props and "json" not in (props.get("mode", {}).get("enum") or [])]
+check("every tool advertising a JSON output is recognised by `wants_json`",
+      bool(json_flag_tools) and bool(mode_json_tools)
+      and all(repo_mcp.wants_json({"json": True}) for _ in json_flag_tools)
+      and all(repo_mcp.wants_json({"mode": "json"}) for _ in mode_json_tools),
+      f"json={json_flag_tools} mode={mode_json_tools}")
+check("...and a token mode that is not `json` is not mistaken for one",
+      bool(mode_plain_tools) and all(not repo_mcp.wants_json({"mode": "status"}) for _ in mode_plain_tools),
+      f"modes={mode_plain_tools}")
+
+# WHY: a JSON answer is parsed downstream, so the footer is skipped for it and kept for prose.
+real_guard, real_notice = repo_mcp.live_guard, repo_mcp.pressure_notice
+
+
+def _sentinel_guard(root: object) -> str:  # noqa: ARG001
+    return "GUARD-SENTINEL"
+
+
+def _sentinel_notice(root: object) -> str:  # noqa: ARG001
+    return "NOTICE-SENTINEL"
+
+
+try:
+    repo_mcp.live_guard = _sentinel_guard
+    repo_mcp.pressure_notice = _sentinel_notice
+    json_text = repo_mcp.call_tool("repo_task_progress", {"mode": "json"}, WORK)["content"][0]["text"]
+    parsed = True
+    try:
+        json.loads(json_text)
+    except json.JSONDecodeError:
+        parsed = False
+    check("a JSON-mode tool stays parseable JSON even when the guard would fire",
+          parsed and "GUARD-SENTINEL" not in json_text and "NOTICE-SENTINEL" not in json_text,
+          json_text[:200])
+    open_text = repo_mcp.call_tool("repo_task_progress", {"mode": "open"}, WORK)["content"][0]["text"]
+    check("...while a plain result still carries the guard and the pressure notice",
+          "GUARD-SENTINEL" in open_text and "NOTICE-SENTINEL" in open_text, open_text[:200])
+finally:
+    repo_mcp.live_guard, repo_mcp.pressure_notice = real_guard, real_notice
 
 # ---------------------------------------------------------------------------- the transport
 reply = session([

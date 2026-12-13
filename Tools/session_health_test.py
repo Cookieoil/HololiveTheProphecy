@@ -507,8 +507,36 @@ check("a model switch that keeps most of the window is neither",
       switched.inferred_compactions == 0 and switched.provider_cache_misses == 0,
       str((switched.inferred_compactions, switched.provider_cache_misses)))
 reused = session_health.measure([metered(379_265, model="flash"), metered(26_721)])
-check("...while a switch to a window that cannot hold it is a replacement",
-      reused.inferred_compactions == 1, str((reused.inferred_compactions, reused.provider_cache_misses)))
+check("a switch to a model never seen this session proves no compaction on its own",
+      reused.inferred_compactions == 0, str((reused.inferred_compactions, reused.provider_cache_misses)))
+compacted_switch = session_health.measure([
+    metered(190_000, model="flash"), metered(28_000, model="preset"), metered(53_000, model="flash"),
+])
+check("a switch back to a model at half its last window is the compaction the transcript proves",
+      compacted_switch.inferred_compactions == 1,
+      str((compacted_switch.inferred_compactions, compacted_switch.provider_cache_misses)))
+recovered_switch = session_health.measure([
+    metered(355_000, model="flash"), metered(30_000, model="preset"), metered(423_000, model="flash"),
+])
+check("a Plan excursion that returns to the full window is not a compaction",
+      recovered_switch.inferred_compactions == 0,
+      str((recovered_switch.inferred_compactions, recovered_switch.provider_cache_misses)))
+# EVIDENCE: eda4e - Act 271k, Plan 27k, Act 71k with the plan window seen once before is ONE throw.
+double_counted = session_health.measure([
+    metered(65_000, model="preset"), metered(271_000, model="flash"),
+    metered(27_000, model="preset"), metered(71_000, model="flash"),
+])
+check("one compaction seen from Plan and Act is counted once, not once per model",
+      double_counted.inferred_compactions == 1,
+      str((double_counted.inferred_compactions, double_counted.provider_cache_misses)))
+# EVIDENCE: pncs9 - plan 82k drops to 30k while Act recovers to 423k: no throw.
+excursion = session_health.measure([
+    metered(82_000, model="preset"), metered(355_000, model="flash"),
+    metered(30_000, model="preset"), metered(50_000, model="preset"), metered(423_000, model="flash"),
+])
+check("a plan window that drops on a fresh excursion while Act outgrows its old high is not a throw",
+      excursion.inferred_compactions == 0,
+      str((excursion.inferred_compactions, excursion.provider_cache_misses)))
 spent = session_health.measure([
     metered(1_000, 500, cost=0.02),
     metered(2_000, 1_000, cost=0.06),
@@ -605,15 +633,67 @@ check("a partial cache cliff (most of the cache gone) re-bills as a miss",
       session_health.measure([metered(50_000, 40_000), metered(51_000, 5_000)]).provider_cache_misses == 1,
       str(session_health.measure([metered(50_000, 40_000), metered(51_000, 5_000)]).provider_cache_misses))
 anthropic = session_health.measure([metered(5_000, 45_000), metered(5_100, 46_000)])
-check("a cache read above the reported input clamps the share instead of inventing a window",
-      anthropic.models[0].cache_hit_pct == 100.0 and anthropic.inferred_compactions == 0,
+check("a raw Anthropic row (cache read above the reported input) sums to the real window, near 90%",
+      anthropic.models[0].cache_hit_pct == 90.0 and anthropic.inferred_compactions == 0,
       str((anthropic.models[0].cache_hit_pct, anthropic.inferred_compactions)))
+growth = session_health.measure([metered(5_000, 45_000), metered(1_000, 49_000)])
+check("raw Anthropic cached growth (5k+45k -> 1k+49k) is neither a compaction nor a cache miss",
+      growth.inferred_compactions == 0 and growth.provider_cache_misses == 0,
+      str((growth.inferred_compactions, growth.provider_cache_misses)))
+expiry = session_health.measure([metered(5_000, 45_000), metered(50_000, 0)])
+check("raw Anthropic cache expiry (5k+45k -> 50k+0) is a cache miss, not a compaction",
+      expiry.provider_cache_misses == 1 and expiry.inferred_compactions == 0,
+      str((expiry.provider_cache_misses, expiry.inferred_compactions)))
 cheap_run = session_health.measure(
     [metered(1_000, model="flash", cost=0.006) for _ in range(400)]
 )
 check("a cheap model with a long spend is told to compress, not to switch models",
       any("turn count" in line for line in session_health.verdicts(cheap_run, live=True)),
       str(session_health.verdicts(cheap_run, live=True)))
+premium_run = session_health.measure(
+    [metered(200_000, model="preset", cost=0.08) for _ in range(30)]
+)
+check("a per-turn rate above the premium split moves the audit advice, it does not recommend compress",
+      any("belongs on the cheap one" in line for line in session_health.verdicts(premium_run, live=True)),
+      str(session_health.verdicts(premium_run, live=True)))
+switch_to_cheap = session_health.measure(
+    [metered(200_000, model="preset", cost=0.60) for _ in range(3)]
+    + [metered(1_000, model="flash", cost=0.004) for _ in range(100)]
+)
+check("a session that already moved to the cheap model is told its spend is turn count, not to switch",
+      switch_to_cheap.active_model == "flash"
+      and any("turn count" in line for line in session_health.verdicts(switch_to_cheap, live=True))
+      and not any("belongs on the cheap one" in line
+                  for line in session_health.verdicts(switch_to_cheap, live=True)),
+      str((switch_to_cheap.active_model, switch_to_cheap.total_cost,
+           session_health.verdicts(switch_to_cheap, live=True))))
+quiet_doc: dict[str, object] = {
+    "summary_claim": "", "compactions": 3, "total_cost": 2.10, "provider_cache_misses": 0,
+    "identical_streak": 0, "error_streak": 0, "opened": {}, "models": [],
+}
+noisy_doc: dict[str, object] = {
+    "summary_claim": "", "compactions": 3, "total_cost": 2.18, "provider_cache_misses": 2,
+    "identical_streak": 2, "error_streak": 1, "opened": {"Core/Card.gd": 15}, "models": [],
+}
+check("sub-threshold churn leaves the live signature unchanged, so the card cannot reprint",
+      session_health.live_signature(quiet_doc) == session_health.live_signature(noisy_doc),
+      str((session_health.live_signature(quiet_doc), session_health.live_signature(noisy_doc))))
+check("...but a compaction past the limit changes it, so the card reprints",
+      session_health.live_signature({**quiet_doc, "compactions": 4})
+      != session_health.live_signature(quiet_doc), "")
+premium_doc: dict[str, object] = {
+    **quiet_doc, "models": [{"model": "preset", "turns": 30, "cost": 2.40, "cache_hit_pct": 60.0}],
+}
+check("...and the advice branch is part of the key, so a premium session reprints when it flips",
+      session_health.live_signature(premium_doc) != session_health.live_signature(quiet_doc), "")
+mixed_doc: dict[str, object] = {
+    **quiet_doc, "active_model": "flash",
+    "models": [{"model": "preset", "turns": 3, "cost": 1.80, "cache_hit_pct": 40.0},
+               {"model": "flash", "turns": 100, "cost": 0.40, "cache_hit_pct": 0.0}],
+}
+check("...the key follows the active (last) model, so spend on a premium model it left is not premium",
+      session_health._premium_top(mixed_doc) is False
+      and session_health.live_signature(mixed_doc) == session_health.live_signature(quiet_doc), "")
 stale = session_dir("stale", [
     {"role": "user", "content": [{"type": "text", "text": f"work in {CHECKOUT.as_posix()}"}]},
     metered(90_000), metered(30_000), metered(90_000), metered(30_000), metered(90_000), metered(30_000),
