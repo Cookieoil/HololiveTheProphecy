@@ -240,6 +240,13 @@ your own, and the guard has nothing repeated to act on however long the sweep ru
 both stop handing a poll back and print a `verdict:` naming `-Tail`/`mode=tail`, because a job still
 running after five reads is a decision.
 
+**A live pid is not a live job.** A poll's `[RUNNING]` only proves the runner process exists: the
+2026-12-12 freeze reported `RUNNING` for thirteen minutes while `pwsh` sat wedged in a gate and the
+log had not moved since it started, and each 3-4 minute wait read as a slow sweep. So a report for a
+running job whose newest log has been silent for two minutes (`BG_RUN_STALL_SECS` overrides it) adds a
+`stall:` line with the idle seconds and the runner pid, plus the `-Tail 25`/`Stop-Process` pair that
+ends it. A `stall:` is the one `RUNNING` that needs a decision rather than another poll.
+
 A bare `-Status`/`-List` on a live job is the third shape of the same stop: it exits `3` for a job that
 is fine, and a report carrying `RUNNING` without `-Poll` now says so on its own line. Two identical
 `-Status` calls in a row is already a loop the client is counting.
@@ -322,7 +329,7 @@ not installed — a skipped gate is not a passing gate, and CI runs all of them 
 
 | Tool | Gate | Install (Windows) |
 | --- | --- | --- |
-| `psql` + a server | Migration parity | `scoop install postgresql` |
+| `psql` + a server | Migration parity | `scoop install postgresql` — an installed but idle cluster is started for the gate and stopped after it |
 | `gitleaks` | Secret scan | `scoop install gitleaks` |
 | `actionlint` | Workflow lint | the checksum-verified recipe below — **not** `scoop install actionlint` |
 | `shellcheck` | (the shell inside those workflows) | `scoop install shellcheck` |
@@ -338,20 +345,22 @@ nothing about the shell — silently. That is the half CI fails on: an `SC2024`-
 now prints the missing half as a `SKIPPED` line, so a trimmed run cannot be read as a fully
 green one, but installing `shellcheck` is what actually closes the gap.
 
-### `actionlint` can hang on Windows with `shellcheck` installed
+### `actionlint` deadlocked on Windows: the 4,096-byte pipe, not the tool
 
-`actionlint` feeds each embedded `run:` script to `shellcheck` and waits for it. With
-`shellcheck 0.11.0` and the pinned `actionlint 1.7.12`, `.github/workflows/deploy_gateway.yml`
-never returns: the workflow-lint gate sat with no output instead of reporting, and the whole
-sweep looked stuck. It is one file, not the pair — the other workflows answer in under a
-second, and `actionlint '-shellcheck='` (the empty value turns the integration off) answers in
-0.1 s, which is also the way to check the YAML and the expressions by hand.
+`actionlint` feeds each embedded `run:` script to `shellcheck` and waits for the answer, and it
+writes the whole script into the pipe before reading one. A Windows pipe buffer is 4,096 bytes, so
+one `run:` block larger than that deadlocks the pair: `actionlint` blocks writing while `shellcheck`
+blocks reading, and neither ever returns. Measured on the block that renders `wrangler.toml` —
+4,095 bytes answered in 0.05 s, 4,200 bytes never came back. It was never the version pair, and
+`actionlint '-shellcheck='` (the empty value turns the integration off) is still the way to check
+the YAML and expressions by hand.
 
-`Tools/preflight.ps1` therefore gives that gate a 60-second clock: on a timeout it prints a
-warning, reports `Workflow lint (shellcheck)` as a **skipped** half, and re-runs with
-`-shellcheck=` so the YAML and the expression grammar are still checked. A skipped half is
-never silent, and CI runs the same pair on Linux where it works. If a workflow-lint gate
-ever hangs again, this pair is the reason.
+The fix belongs in the workflow, not the gate: `.github/workflows/deploy_gateway.yml` keeps that
+step's explanation in YAML comments above the step and its shell at ~3.5 KB, and the pair now
+answers in under a second on all eight workflows — `Workflow lint (shellcheck)` is a real check in a
+local sweep, recorded in the ledger as its own `PASS`. `Tools/preflight.ps1` keeps a 15-second clock
+as a backstop, so a workflow that grows back past the budget shows up as a skipped half instead of a
+stuck sweep. Keep a `run:` block's prose above it.
 
 `ruff` only runs its `EXE` rules on Unix, so on Windows nothing sees a `Tools/*.py` whose
 `#!` line git stores as `100644` — a permission error on any Unix checkout, and invisible
@@ -379,7 +388,8 @@ For `1.7.12` the `windows_amd64` digest is
 `6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9`.
 
 The PostgreSQL package initializes its cluster for the `postgres` role, not the Windows
-user, so a shell needs `$env:PGUSER = 'postgres'` before `psql` will connect. `pg_ctl -D
-"$env:USERPROFILE\scoop\apps\postgresql\current\data" start` also never returns — the server
-inherits the terminal — so launch it the detached way described above, or leave it to a
-shell you do not need back.
+user, so a shell needs `$env:PGUSER = 'postgres'` before `psql` will connect. A *piped*
+`pg_ctl -D ... start` never returns on Windows: the server it forks inherits the pipe's write end,
+so PowerShell keeps waiting for a close that never comes. `Tools/preflight.ps1` waits on the
+`pg_ctl` process instead. Do the same by hand — `Start-Process pg_ctl -ArgumentList ...` without
+`-Wait` (PowerShell's `-Wait` follows the daemon), or launch it from a shell you do not need back.

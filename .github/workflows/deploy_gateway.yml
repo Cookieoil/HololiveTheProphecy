@@ -132,6 +132,33 @@ jobs:
       # `[[ratelimits]]` key is plural on purpose: a singular `[[ratelimit]]` is not a field
       # wrangler knows, it warns once and deploys *without* the binding, and the edge counter
       # is then silently off (Server/README.md, "Abuse limits").
+      #
+      # The script below is code only, and that is a Windows constraint rather than a style: a
+      # Windows pipe buffer is 4,096 bytes and `actionlint` hands each `run:` block to shellcheck
+      # through a pipe it fills before reading, so a block carrying this much prose deadlocks the
+      # local workflow lint in `Tools/preflight.ps1` (measured: 4,095 B passes, 4,200 B hangs).
+      # Keep the why here and the shell under 4 KB.
+      #
+      # Every value is trimmed once before use: a value pasted into the dashboard often carries a
+      # trailing space or a CRLF, and one that is right except for that whitespace fails as a
+      # wrangler parse error naming the rendered field (`name`, `period`) and not the variable it
+      # came from. The project ref is trimmed before it is interpolated, or a stray space lands
+      # *inside* the derived URL where the outer trim cannot reach.
+      #
+      # GATEWAY_WORKERS_DEV is written into the TOML unquoted and must be one of TOML's two
+      # booleans, so it is checked here while the variable's name is still in the message instead
+      # of being left to wrangler's parse error. Turning it off is only safe with a route to answer
+      # on: nothing else in this template publishes the Worker, so `false` with no route leaves it
+      # with no hostname at all, and the probe below would report that as an upstream 5xx rather
+      # than as the configuration mistake it is. The route is rendered into the same heredoc as
+      # everything else so the file this step writes stays one document with one shape; it is
+      # empty in the shipped case, where the client posts to the *.workers.dev hostname.
+      #
+      # `limit` and `period` are unquoted too: a value that is not a bare positive integer fails as
+      # a file wrangler cannot parse - a message that names the file and not the variable that broke
+      # it, and one that arrives after the `wrangler deploy` half has already spent its turn. So
+      # both are checked before the heredoc, and `period` against the closed set Cloudflare
+      # documents (10 or 60 seconds) rather than left for the API to reject.
       - name: Render wrangler.toml
         if: steps.config.outputs.configured == 'true'
         env:
@@ -144,21 +171,12 @@ jobs:
           SUPABASE_INGEST_URL: ${{ vars.SUPABASE_INGEST_URL || secrets.SUPABASE_INGEST_URL }}
         run: |
           set -euo pipefail
-          # A value pasted into the dashboard often carries a trailing space or a CRLF, and one
-          # that is right except for that whitespace fails as a wrangler parse error naming the
-          # rendered field (`name`, `period`) and not the variable it came from. Normalise every
-          # value once here, so the messages below name the setting the maintainer actually set.
           trim() { printf '%s' "$1" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
           gateway_name="$(trim "${GATEWAY_NAME:-telemetry-ingest-gateway}")"
-          # Trim the project ref before it is interpolated, or a stray space in it lands *inside*
-          # the derived URL where the outer trim cannot reach.
           project_ref="$(trim "${SUPABASE_PROJECT_REF:-}")"
           ingest_url="$(trim "${SUPABASE_INGEST_URL:-https://${project_ref}.supabase.co/functions/v1/telemetry-ingest}")"
           window_seconds="$(trim "${EDGE_WINDOW_SECONDS:-60}")"
           max_requests="$(trim "${EDGE_MAX_REQUESTS:-60}")"
-          # `true` unless a maintainer turned it off. The value is written into the TOML
-          # unquoted and must be one of TOML's two booleans, so it is checked here while the
-          # variable's name is still in the message rather than left to wrangler's parse error.
           workers_dev="$(trim "${GATEWAY_WORKERS_DEV:-true}")"
           case "${workers_dev}" in
             true | false) ;;
@@ -167,10 +185,6 @@ jobs:
               exit 1
               ;;
           esac
-          # Turning workers_dev off is only safe with a route to answer on: nothing else in this
-          # template publishes the Worker, so false with no route would leave it with no hostname
-          # at all, and the probe below would report that as an upstream 5xx rather than as the
-          # configuration mistake it is.
           route_pattern="$(trim "${GATEWAY_ROUTE_PATTERN:-}")"
           zone_name="$(trim "${GATEWAY_ZONE_NAME:-}")"
           if [ -n "${route_pattern}" ] && [ -z "${zone_name}" ]; then
@@ -181,19 +195,10 @@ jobs:
             echo "::error::GATEWAY_WORKERS_DEV=false with no GATEWAY_ROUTE_PATTERN leaves the Worker with no hostname at all. Set GATEWAY_ROUTE_PATTERN and GATEWAY_ZONE_NAME to the custom route first, repoint the client's telemetry endpoint at it, and then turn workers_dev off."
             exit 1
           fi
-          # The route is rendered into the same heredoc as everything else, so the file this step
-          # writes stays one document with one shape. Empty when no route is configured, which is
-          # the shipped case: the client posts to the *.workers.dev hostname.
           routes_block=""
           if [ -n "${route_pattern}" ]; then
             routes_block="routes = [ { pattern = \"${route_pattern}\", zone_name = \"${zone_name}\" } ]"
           fi
-          # `limit` and `period` are written into the TOML unquoted, so a value that is not a
-          # bare positive integer fails as a file wrangler cannot parse - a message that names
-          # the file and not the variable that broke it, and one that arrives after the
-          # `wrangler deploy` half has already spent its turn. Check both here, where the
-          # variable's name is still in the message, and check the closed set Cloudflare
-          # documents for `period` (10 or 60 seconds) rather than let the API reject it.
           for pair in "EDGE_MAX_REQUESTS=${max_requests}" "EDGE_WINDOW_SECONDS=${window_seconds}"; do
             var_name="${pair%%=*}"
             var_value="${pair#*=}"

@@ -52,10 +52,12 @@ or narrow the scope. A gate that is wrong is fixed in the gate, with a case in i
 11. **Seed replay** — `godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 3`
     The turn machine still produces a convergent battle from a fixed seed. A determinism break is
     invisible to a unit test that never plays two turns.
-12. **Migration parity** — `psql -v ON_ERROR_STOP=1 -d <scratch-db> -f Server/supabase/tests/migrations_test.sql`
-    Skipped when `psql` is absent, and the skip is recorded as `SKIP` rather than a pass. A view
-    change that only looks harmless can stop the chain here (`create or replace view` cannot add a
-    column in the middle), so the skip is a debt to pay in CI, never a green tick.
+12. **Migration parity** — `psql -v ON_ERROR_STOP=1 -w -d <scratch-db> -f Server/supabase/tests/migrations_test.sql`
+    Skipped when `psql` is absent, and the skip is recorded as `SKIP` rather than a pass. A cluster
+    that is installed but idle is started for the run and stopped after it (never one you started),
+    so an install is the only setup a local sweep needs. A view change that only looks harmless can
+    stop the chain here (`create or replace view` cannot add a column in the middle), so a skip is a
+    debt to pay in CI, never a green tick.
 13. **Real input** — `godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn`
     **Required for any change under `Scenes/` or `Shaders/`.** Green gates rasterise nothing and
     click nothing; the recipe and the scenario language are `.agents/runbooks/ui-proof.md`.

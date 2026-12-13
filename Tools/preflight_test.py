@@ -106,6 +106,16 @@ if sys.platform == "win32":
     check("...so the sweep no longer calls an installed node missing",
           found.get("node", "MISSING") != "MISSING", f"node -> {found.get('node', '')}")
 
+# PGCTL: piped `pg_ctl start` hangs - the daemon keeps the pipe - so the gate waits on its process.
+source = SCRIPT.read_text(encoding="utf-8")
+check("the cluster start waits on pg_ctl's process, not its pipe",
+      not re.search(r"&\s*\$pgCtl\.Source", source),
+      "call Invoke-ClusterControl: a piped pg_ctl waits for a close the daemon never sends")
+check("...and the start and the stop each carry the clock that bounds them",
+      source.count("Invoke-ClusterControl -FilePath $pgCtl.Source") == 2
+      and "WaitForExit($ClockMs)" in source,
+      "expected one bounded start and one bounded stop through the helper")
+
 failed = [name for name, passed, _detail in results if not passed]
 for name, passed, detail in results:
     print(f"{'ok  ' if passed else 'FAIL'} {name}")

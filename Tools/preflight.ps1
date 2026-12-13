@@ -1031,13 +1031,12 @@ else {
     # is how an `SC2024`-class finding (a redirect that `sudo` never sees) reached CI. The
     # gap is reported as a skip so a trimmed run can never be read as a fully green one.
     #
-    # The pair has a Windows failure mode with no verdict at all: shellcheck 0.11.0 and the
-    # pinned actionlint stand still on `.github/workflows/deploy_gateway.yml` (reproducible
-    # on the run block that renders wrangler.toml), so the sweep never finished and nothing
-    # was reported. A hang is worse than either answer, so this gate gets a clock; when the
-    # clock runs out the shell half is reported as a SKIP and the YAML/expression half is
-    # still checked, which is what a person can act on. CI runs the same pair on the
-    # platform where it works.
+    # The pair used to have a Windows failure mode with no verdict at all: it stood still on
+    # `.github/workflows/deploy_gateway.yml` (the run block that renders wrangler.toml), so the
+    # sweep never finished and reported nothing. A hang is worse than either answer, so this gate
+    # keeps a clock; when it runs out the shell half is reported as a SKIP and the
+    # YAML/expression half is still checked, which is what a person can act on. The hang itself is
+    # fixed at its cause - see the note under `$useShellcheck` - so the clock no longer fires here.
     $shellcheck = Get-Command shellcheck -ErrorAction SilentlyContinue
     $shellcheckExe = ''
     if ($shellcheck) { $shellcheckExe = $shellcheck.Source }
@@ -1055,21 +1054,12 @@ else {
         $skipped += 'Workflow lint (shellcheck)'
     }
     $useShellcheck = [bool]$shellcheckExe
-    # shellcheck 0.11.0 does not fail on Windows, it stands still: the clock below killed the same
-    # pair on every local sweep and reported the same SKIP, so a minute per run bought nothing but a
-    # longer wait. A known pair is not launched at all, and the SKIP names the version to upgrade, so
-    # a later release re-enables the real check without an edit here. CI runs the pair on Linux.
-    # The skip records its own reason: the reconciliation at the end of the sweep labels an unrecorded
-    # skip `missing tool`, and this one is installed - it is the pair that cannot answer.
-    if ($useShellcheck -and $onWindows) {
-        $shellcheckVersion = ((& $shellcheckExe --version 2>$null) -join ' ')
-        if ($shellcheckVersion -match 'version:\s*0\.11\.0') {
-            Write-Host 'SKIPPED: shellcheck 0.11.0 stands still with this actionlint on Windows (deploy_gateway.yml), so the shell embedded in a `run:` block is NOT checked in this run - CI runs the pair on Linux.' -ForegroundColor Yellow
-            $skipped += 'Workflow lint (shellcheck)'
-            Add-GateResult -Name 'Workflow lint (shellcheck)' -Status 'SKIP' -Detail 'shellcheck 0.11.0 stands still on Windows (CI runs it on Linux)'
-            $useShellcheck = $false
-        }
-    }
+    # This gate used to skip itself on Windows, and the cause was never the tool: a Windows pipe
+    # buffer is 4,096 bytes, and actionlint fills the pipe with a whole `run:` block before reading
+    # the answer, so one workflow carrying more prose than that deadlocked every sweep. Measured
+    # here: 4,095 B answers in 0.05 s, 4,200 B never returns. `deploy_gateway.yml` keeps its
+    # explanation above the step and its shell at ~3.5 KB now, so the pair answers in under a second
+    # on all eight workflows and the real check runs locally; the clock below is only a backstop.
     # Never launch actionlint bare: with no `-shellcheck=` it looks shellcheck up on PATH by itself and
     # hangs on the same workflow, which is the hang this gate is trying to avoid - measured on this
     # machine, a bare `actionlint` was still running after 300 s while `-shellcheck=` returned at once.
@@ -1144,6 +1134,11 @@ else {
         else {
             Write-Host 'PASSED: Workflow lint' -ForegroundColor Green
             Add-GateResult -Name 'Workflow lint' -Status 'PASS' -DurationMs $lintDurationMs
+            # Recorded, not merely implied by the gate above: the ledger is what a retro reads to
+            # tell "shellcheck checked the shell" from "shellcheck was never on PATH".
+            if ($useShellcheck) {
+                Add-GateResult -Name 'Workflow lint (shellcheck)' -Status 'PASS' -Detail 'shellcheck read the shell in every `run:` block' -DurationMs $lintDurationMs
+            }
         }
     }
 }
@@ -1164,6 +1159,41 @@ if (-not $gitleaks) {
 }
 else {
     Invoke-Gate -Name 'Secret scan' -FilePath $gitleaks.Source -Arguments @('git', '.', '--no-banner', '--redact')
+}
+
+# HANG: `pg_ctl start` returns as soon as the server it forked is up, but on Windows that server
+# inherits the write end of the pipe a `& pg_ctl ... 2>&1 | Out-Null` waits to see closed, so the
+# pipeline never ends. Wait on the pg_ctl *process*: the daemon keeps the pipe, not the handle.
+function Invoke-ClusterControl {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments,
+        [int]$ClockMs = 45000
+    )
+    $info = [System.Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = $FilePath
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $info.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    $info.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+    foreach ($argument in $Arguments) { $info.ArgumentList.Add([string]$argument) }
+    $control = [System.Diagnostics.Process]::Start($info)
+    $outTask = $control.StandardOutput.ReadToEndAsync()
+    $errTask = $control.StandardError.ReadToEndAsync()
+    $timedOut = -not $control.WaitForExit($ClockMs)
+    if ($timedOut) {
+        $control.Kill($true)
+        $control.WaitForExit()
+    }
+    # AFTER: a drained pipe only exists once the command ended, so a daemon still holding the write
+    # end would be a read that never returns - the wait this function exists to avoid.
+    $output = ''
+    if ($outTask.IsCompleted) { $output = $outTask.Result }
+    if ($errTask.IsCompleted) { $output = ($output + "`n" + $errTask.Result).Trim() }
+    $exitCode = if ($timedOut) { -1 } else { $control.ExitCode }
+    return [pscustomobject]@{ ExitCode = $exitCode; TimedOut = $timedOut; Output = $output.Trim() }
 }
 
 # The migrations were, until this gate existed, only ever *read*: `create or replace
@@ -1196,7 +1226,9 @@ if (-not $psql) {
 }
 else {
     $scratchDb = 'telemetry_test'
-    $psqlArgs = @('-v', 'ON_ERROR_STOP=1')
+    # `-w` never prompts: a password the environment does not supply must fail the gate, not wait
+    # on a terminal the sweep does not own - which is a hung sweep instead of a red gate.
+    $psqlArgs = @('-v', 'ON_ERROR_STOP=1', '-w')
     if ([string]::IsNullOrWhiteSpace($env:PGUSER)) {
         $psqlArgs += @('-U', 'postgres')
         Write-Host '  PGUSER is not set, so psql connects as `postgres`. Set PGUSER to use another role.' -ForegroundColor DarkGray
@@ -1206,49 +1238,100 @@ else {
     # with libpq's own reason - instead of painting the whole sweep red for a service the
     # machine simply is not running, which is how a real migration break gets ignored.
     $probeOutput = & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' 'select 1' 2>&1 | Out-String
+    $startedServer = $false
+    $serverLog = Join-Path ([System.IO.Path]::GetTempPath()) ('preflight-pg-' + [guid]::NewGuid().ToString('N') + '.log')
+    $pgCtl = $null
+    $pgData = ''
     if ($LASTEXITCODE -ne 0) {
-        Write-Host 'SKIPPED: no PostgreSQL server answered; CI runs this gate on every pull request.' -ForegroundColor Yellow
-        foreach ($probeLine in ($probeOutput.Trim() -split "\r?\n")) {
-            if ($probeLine.Trim().Length -gt 0) { Write-Host ('  ' + $probeLine.Trim()) -ForegroundColor DarkGray }
-        }
-        $skipped += 'Migration parity'
-    }
-    else {
-        $migrationOk = $true
-        & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("drop database if exists $scratchDb with (force)")
-        if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-        if ($migrationOk) {
-            & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("create database $scratchDb")
-            if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-        }
-        # The three API roles a hosted project already has; Server/supabase/tests/supabase_roles.sql
-        # says why they have to exist *before* the chain. Migrations 008-022 state their privilege
-        # boundary behind `if exists (select 1 from pg_roles ...)` guards, so without these the whole
-        # boundary is a no-op here and this gate could never see it - which is how 018's missing
-        # `service_role` grant reached production. Idempotent: an existing role (a local
-        # `supabase start` cluster, say) is noticed and left exactly as it is, and nothing is dropped.
-        if ($migrationOk) {
-            & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' 'Server/supabase/tests/supabase_roles.sql'
-            if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-        }
-
-        if ($migrationOk) {
-            foreach ($migration in (Get-ChildItem -LiteralPath 'Server/supabase/migrations' -Filter '*.sql' | Sort-Object Name)) {
-                Write-Host ('  applying ' + $migration.Name) -ForegroundColor DarkGray
-                & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' $migration.FullName
-                if ($LASTEXITCODE -ne 0) { $migrationOk = $false; break }
-            }
-        }
-        if ($migrationOk) {
-            & $psql.Source @psqlArgs '-d' $scratchDb '-f' 'Server/supabase/tests/migrations_test.sql'
-            if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-        }
-        if ($migrationOk) {
-            Write-Host 'PASSED: Migration parity' -ForegroundColor Green
+        # The commonest gap on a Scoop checkout is a cluster that is installed and initialized but
+        # idle, so the gate starts it for its own duration and stops it in the `finally` below. That
+        # turns a permanent SKIP into a real answer without leaving a service running that the
+        # machine's owner did not ask for - and a server somebody else started is never touched.
+        $pgCtl = Get-Command pg_ctl -ErrorAction SilentlyContinue
+        if (-not [string]::IsNullOrWhiteSpace($env:PGDATA) -and (Test-Path -LiteralPath (Join-Path $env:PGDATA 'PG_VERSION'))) {
+            $pgData = $env:PGDATA
         }
         else {
-            Write-Host 'FAILED: Migration parity' -ForegroundColor Red
-            $failed += 'Migration parity'
+            # Scoop keeps the cluster beside the versioned install: apps\postgresql\current\bin -> persist\postgresql\data.
+            $appDir = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $psql.Source))
+            $scoopRoot = Split-Path -Parent (Split-Path -Parent $appDir)
+            $candidate = Join-Path $scoopRoot 'persist\postgresql\data'
+            if (Test-Path -LiteralPath (Join-Path $candidate 'PG_VERSION')) { $pgData = $candidate }
+        }
+        if ($pgCtl -and $pgData) {
+            Write-Host ('  no server answered; starting the local cluster at ' + $pgData + ' for this gate') -ForegroundColor DarkGray
+            $pgStart = Invoke-ClusterControl -FilePath $pgCtl.Source -Arguments @('-D', $pgData, '-l', $serverLog, '-t', '30', '-w', 'start')
+            if ($pgStart.ExitCode -eq 0) {
+                $startedServer = $true
+                $probeOutput = & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' 'select 1' 2>&1 | Out-String
+            }
+            else {
+                # The skip below prints this, so a cluster that refuses to come up names its own
+                # reason instead of leaving the reader with a bare "no server answered".
+                $startFailure = if ($pgStart.TimedOut) { 'pg_ctl start gave no verdict inside 45s' } else { $pgStart.Output }
+                $probeOutput = ($probeOutput.TrimEnd() + "`n" + $startFailure).Trim()
+            }
+        }
+    }
+    try {
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host 'SKIPPED: no PostgreSQL server answered; CI runs this gate on every pull request.' -ForegroundColor Yellow
+            foreach ($probeLine in ($probeOutput.Trim() -split "\r?\n")) {
+                if ($probeLine.Trim().Length -gt 0) { Write-Host ('  ' + $probeLine.Trim()) -ForegroundColor DarkGray }
+            }
+            $skipped += 'Migration parity'
+        }
+        else {
+            $migrationOk = $true
+            & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("drop database if exists $scratchDb with (force)")
+            if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+            if ($migrationOk) {
+                & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("create database $scratchDb")
+                if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+            }
+            # The three API roles a hosted project already has; Server/supabase/tests/supabase_roles.sql
+            # says why they have to exist *before* the chain. Migrations 008-022 state their privilege
+            # boundary behind `if exists (select 1 from pg_roles ...)` guards, so without these the whole
+            # boundary is a no-op here and this gate could never see it - which is how 018's missing
+            # `service_role` grant reached production. Idempotent: an existing role (a local
+            # `supabase start` cluster, say) is noticed and left exactly as it is, and nothing is dropped.
+            if ($migrationOk) {
+                & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' 'Server/supabase/tests/supabase_roles.sql'
+                if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+            }
+
+            if ($migrationOk) {
+                foreach ($migration in (Get-ChildItem -LiteralPath 'Server/supabase/migrations' -Filter '*.sql' | Sort-Object Name)) {
+                    Write-Host ('  applying ' + $migration.Name) -ForegroundColor DarkGray
+                    & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' $migration.FullName
+                    if ($LASTEXITCODE -ne 0) { $migrationOk = $false; break }
+                }
+            }
+            if ($migrationOk) {
+                & $psql.Source @psqlArgs '-d' $scratchDb '-f' 'Server/supabase/tests/migrations_test.sql'
+                if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+            }
+            if ($migrationOk) {
+                Write-Host 'PASSED: Migration parity' -ForegroundColor Green
+            }
+            else {
+                Write-Host 'FAILED: Migration parity' -ForegroundColor Red
+                $failed += 'Migration parity'
+            }
+        }
+    }
+    finally {
+        if ($startedServer) {
+            $pgStop = Invoke-ClusterControl -FilePath $pgCtl.Source -Arguments @('-D', $pgData, '-m', 'fast', '-t', '30', '-w', 'stop')
+            if ($pgStop.ExitCode -eq 0) {
+                Write-Host '  stopped the local PostgreSQL cluster this gate started.' -ForegroundColor DarkGray
+            }
+            else {
+                Write-Host ('WARNING: the cluster this gate started may still be up - `pg_ctl -D ' + $pgData + ' -m fast -w stop`') -ForegroundColor Yellow
+            }
+        }
+        if (Test-Path -LiteralPath $serverLog) {
+            Remove-Item -LiteralPath $serverLog -Force -ErrorAction SilentlyContinue
         }
     }
 }
