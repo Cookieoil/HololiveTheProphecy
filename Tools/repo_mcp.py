@@ -1057,13 +1057,14 @@ def bg_answer(text: str, code: int, hint: str = "") -> tuple[str, bool]:
     return text, True
 
 
-def bg_next_hint(transport: str, arguments: dict[str, object]) -> str:
+def bg_next_hint(transport: str, arguments: dict[str, object], poll: int | None = None) -> str:
     """The exact next poll, numbered so that following it cannot repeat the call that printed it.
 
     A harness stops a turn on the same call repeated five times, and a sweep leaves an agent with
     nothing to do between polls, so the *spelling* of the recovery has to differ: `poll` counts the
     calls and the hint names the next count. The wait is carried over as well, because the budget a
-    caller just proved it can hold is the one the next poll should ask for.
+    caller just proved it can hold is the one the next poll should ask for. A launch passes `poll`
+    itself, because a launch is not a poll and the first read of its job is still poll 1.
 
     Past `BG_POLL_CEILING` polls the hint stops being a poll at all. `Tools/bg_run.ps1` learned this
     for the shell path and this is the same ceiling: a job that has not finished after six reads is a
@@ -1072,17 +1073,27 @@ def bg_next_hint(transport: str, arguments: dict[str, object]) -> str:
     """
     seconds = bg_wait_budget(transport, arguments)
     jobs = string_list(arguments, "job")
-    poll = bounded_int(arguments, "poll", 1, 100000) + 1
+    counted = poll if poll is not None else bounded_int(arguments, "poll", 1, 100000) + 1
     job_part = f',"job":"{jobs[0]}"' if jobs else ""
-    if poll > BG_POLL_CEILING + 1:
+    if counted > BG_POLL_CEILING + 1:
         return (
-            f"verdict: polled {poll - 1} time(s) - stop polling and decide: read the log with "
+            f"verdict: polled {counted - 1} time(s) - stop polling and decide: read the log with "
             f'{{"mode":"tail"{job_part},"lines":25}}, then either give it more time or stop the job'
         )
     return (
-        f'next: repo_bg_run {{"mode":"wait"{job_part},"wait":{seconds},"poll":{poll}}}'
+        f'next: repo_bg_run {{"mode":"wait"{job_part},"wait":{seconds},"poll":{counted}}}'
         " - still running; the counter keeps that poll from repeating this one"
     )
+
+
+def bg_launched_job(text: str) -> str:
+    """The job id a `mode=run` answer printed, or `""` when the launcher printed none."""
+    for line in text.splitlines():
+        if line.startswith("bg_run: started "):
+            parts = line.split()
+            if len(parts) >= 3:
+                return parts[2]
+    return ""
 
 
 def handle_bg_run(
@@ -1114,7 +1125,14 @@ def handle_bg_run(
                 '`command` is required for mode=run, e.g. {"mode":"run","command":"Tools/preflight.ps1 -Summary"} '
                 "- a script path and its arguments, not a `pwsh -File` command line"
             )
-        return run([*base, "-Run", command.strip()], root)
+        # WHY: -Quiet; those poll/status/tail lines spell a shell call an MCP caller cannot type.
+        text, code = run_code([*base, *job_arguments, "-Run", command.strip(), "-Quiet"], root)
+        if code != 0:
+            return text, True
+        job_id = bg_launched_job(text)
+        if not job_id:
+            return text, False
+        return f"{text}\n{bg_next_hint(transport, {'job': job_id}, poll=1)}", False
     if mode == "status":
         text, code = run_code([*base, *job_arguments, "-Status", "-Quiet"], root)
         return bg_answer(text, code, bg_next_hint(transport, arguments))

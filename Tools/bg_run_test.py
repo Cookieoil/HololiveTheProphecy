@@ -27,6 +27,8 @@ Pins:
   * every poll line it prints is numbered (`-PollSeq`) and a running report numbers the one after it, so
     following the hint cannot reproduce the call that printed it - a call repeated five times in a row is
     what stopped a turn on a 292 s sweep that was green throughout,
+  * a `-Quiet` launch keeps its job id and drops every `pwsh -File Tools/bg_run.ps1` line, because
+    `repo_bg_run` reads that answer and its caller cannot type a shell poll,
   * a launcher handed `PATHEXT=.CPL` and no `ComSpec` restores both before it spawns the runner, so a job
     still resolves a bare command name - that truncation is what made a whole sweep report `node`, `deno`
     and `git` missing over a machine that runs all three.
@@ -359,6 +361,15 @@ check("...and forgetting the counter does not restart the numbering",
       code == 0 and forgotten_hint.isdigit() and int(forgotten_hint) == int(third_hint) + 1, out)
 code, out = wait_for(seq_id)
 check("...a finished job hands back no poll line at all", code == 0 and not poll_seq(out), out)
+
+# WHY: `-Quiet` is the MCP launch shape, and that caller cannot type a `pwsh -File` poll.
+code, out = run("-Root", str(root), "-Run", "Tools/stub.ps1", "-Quiet")
+quiet_id = launched(out)
+check("a -Quiet launch still names its job", code == 0 and bool(quiet_id), out)
+check("...and prints none of the shell lines an MCP caller cannot type",
+      "poll:" not in out and "status:" not in out and "tail:" not in out
+      and "pwsh -File Tools/bg_run.ps1" not in out, out)
+wait_for(quiet_id)
 
 # `-Run` takes the script a job runs, not the shell command that would run it - the spelling the docs'
 # `-Command` examples suggest. Naming the wanted shape is what keeps the next agent from reading

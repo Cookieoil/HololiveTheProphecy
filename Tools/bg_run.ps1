@@ -530,8 +530,11 @@ Set-Content -LiteralPath (Join-Path $jobDir ($jobId + '.json')) -Encoding utf8 -
 
 Write-Output ('bg_run: started ' + $jobId + ' (pid ' + $process.Id + ')')
 Write-Output ('  command: ' + $Command)
-Write-Output ('  poll:    ' + (New-PollCommand $jobId (Step-PollSeq $jobId $PollSeq)))
-Write-Output ('  status:  pwsh -File Tools/bg_run.ps1 -Status -Job ' + $jobId)
-Write-Output ('  tail:    pwsh -File Tools/bg_run.ps1 -Tail 25 -Job ' + $jobId)
+# WHY: -Quiet; these three lines spell `pwsh -File`, which an MCP caller cannot type.
+if (-not $Quiet) {
+    Write-Output ('  poll:    ' + (New-PollCommand $jobId (Step-PollSeq $jobId $PollSeq)))
+    Write-Output ('  status:  pwsh -File Tools/bg_run.ps1 -Status -Job ' + $jobId)
+    Write-Output ('  tail:    pwsh -File Tools/bg_run.ps1 -Tail 25 -Job ' + $jobId)
+}
 exit 0
 

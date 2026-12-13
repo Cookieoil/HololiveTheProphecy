@@ -1607,6 +1607,11 @@ started = bg_call({"mode": "run", "command": "Tools/stub.ps1"})
 first_job = launched_job(started.stdout)
 check("repo_bg_run launches the command that outlives the shell budget",
       started.returncode == 0 and bool(first_job), started.stdout)
+# WHY: an MCP caller cannot type a shell poll, so the launch answer must not name one.
+check("...naming the numbered wait that reads its job, not a shell poll line it cannot type",
+      '"mode":"wait"' in started.stdout and f'"job":"{first_job}"' in started.stdout
+      and '"poll":1' in started.stdout and "pwsh -File Tools/bg_run.ps1" not in started.stdout
+      and "-PollSeq" not in started.stdout, started.stdout)
 finished = bg_call({"mode": "wait", "job": first_job, "wait": 30})
 check("...and mode=wait reads the finished job as a green result",
       finished.returncode == 0 and "PASS exit=0" in finished.stdout, finished.stdout)
