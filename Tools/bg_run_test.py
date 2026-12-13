@@ -9,6 +9,8 @@ Pins:
   * a launch hands back its job id before the job ends even when the caller captures stdout to EOF and the
     shell exports `OS=Linux` - the platform comes from the runtime, and the Windows detach keeps the pipe,
   * a live pid with no exit-code file reports RUNNING (exit 3) and its real code once one lands,
+  * a running job whose log has stopped moving reports a stall naming its pid, where one that is still
+    writing never does - a live pid read as a busy job for 13 minutes on a sweep wedged in one gate,
   * `-Run` keeps a leading-dash argument (`-Summary`) that pwsh's -File binder would reject,
   * a job whose exit-code file never appears reads as LOST (exit 1), never as a silent pass, and its
     report carries the runner's own stderr - the only place a crash before that file can be explained,
@@ -293,6 +295,31 @@ code, out = wait_for(poll_id)
 check("...and the job still reports PASS once it lands", code == 0 and "PASS exit=0" in out, out)
 code, out = run("-Root", str(root), "-Status", "-Job", fail_id, "-Poll")
 check("-Poll does not soften a finished FAIL into a success", code == 1 and "FAIL" in out, out)
+
+# ALIVE != BUSY: the 12-12 freeze read RUNNING 13 min with its log unmoved since the first gate.
+STALL_ENV = dict(os.environ, BG_RUN_STALL_SECS="1")
+check("the stall threshold defaults to two minutes of log silence",
+      bool(re.search(r"\$stallSeconds\s*=\s*120", source)), "the default is gone from Tools/bg_run.ps1")
+code, out = run("-Root", str(root), "-Command", "Write-Output 'quiet'; Start-Sleep 6", env=STALL_ENV)
+stuck_id = launched(out)
+time.sleep(2.5)
+code, out = run("-Root", str(root), "-Status", "-Job", stuck_id, "-Poll", env=STALL_ENV)
+check("a running job whose log stopped moving reports a stall, not a bare RUNNING",
+      code == 0 and "stall: no log output for" in out, out)
+stuck_pid = json.loads((bg_dir / f"{stuck_id}.json").read_text(encoding="utf-8"))["pid"]
+check("...naming the pid that ends it, because the job's own exit code is not there yet",
+      f"Stop-Process -Id {stuck_pid} -Force" in out, out)
+code, out = run("-Root", str(root), "-Command",
+                "1..20 | ForEach-Object { Write-Output ('tick ' + $_); Start-Sleep -Milliseconds 300 }",
+                env=STALL_ENV)
+busy_id = launched(out)
+time.sleep(2.5)
+code, out = run("-Root", str(root), "-Status", "-Job", busy_id, "-Poll", env=STALL_ENV)
+check("...but a job that is still writing is never reported as stalled",
+      code == 0 and "stall:" not in out, out)
+code, out = wait_for(busy_id)
+check("...and a chatty job still lands PASS", code == 0 and "PASS exit=0" in out, out)
+wait_for(stuck_id)
 
 # A poll repeated five times is what stopped a turn: a 292 s sweep left nothing else to do between the
 # calls, and the same command five times in a row is what the harness's loop breaker reads. So the

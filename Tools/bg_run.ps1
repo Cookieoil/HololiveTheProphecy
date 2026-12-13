@@ -54,6 +54,12 @@ $repoRoot = if ($Root) {
     (Resolve-Path -LiteralPath $Root).Path
 } else { Split-Path -Parent $PSScriptRoot }
 $jobDir = Join-Path $repoRoot 'reports/bg'
+# STALL: a live pid is not a live job - the threshold is seconds of an unmoved log, overridable for tests.
+$stallSeconds = 120
+if ($env:BG_RUN_STALL_SECS) {
+    $askedStall = 0
+    if ([int]::TryParse($env:BG_RUN_STALL_SECS, [ref]$askedStall) -and $askedStall -gt 0) { $stallSeconds = $askedStall }
+}
 
 # The host is asked of the runtime, never of `$env:OS`. A shell that exported `OS=Linux` (an agent harness
 # can) sent this launcher down the Unix branch on Windows, where `-RedirectStandard*` forces
@@ -142,6 +148,24 @@ function Get-JobLogPaths($Meta) {
         Where-Object { $_ }
 }
 
+# ALIVE != BUSY: a job whose log has not moved in $stallSeconds is the 2026-12-12 freeze - RUNNING for
+# 13 minutes with the sweep wedged in one gate. Measured from the newest log (and the start, if none),
+# so a job that keeps writing resets it.
+function Get-JobIdleSeconds($Meta) {
+    if ($null -eq $Meta) { return 0 }
+    $newest = $null
+    foreach ($logPath in (Get-JobLogPaths $Meta)) {
+        if (-not (Test-Path -LiteralPath $logPath)) { continue }
+        $stamp = (Get-Item -LiteralPath $logPath).LastWriteTimeUtc
+        if ($null -eq $newest -or $stamp -gt $newest) { $newest = $stamp }
+    }
+    if ($null -eq $newest) {
+        if ($null -eq $Meta.started_epoch) { return 0 }
+        $newest = [datetime]'1970-01-01'.AddSeconds([double]$Meta.started_epoch)
+    }
+    return [int]([datetime]::UtcNow - $newest).TotalSeconds
+}
+
 function Get-JobFiles {
     # Enumerated from the metadata, not the log: a job whose output file never appeared still has a
     # state to report (LOST), and keying off the log hid exactly those.
@@ -220,6 +244,15 @@ function Write-JobReport([string]$JobPath, $Meta, $JobState, [switch]$Suggest, [
         }
     }
     $primary = [string]$meta.log_file
+    # Printed for -Quiet too, because `repo_bg_run` is the reader an agent polls with: a stall it cannot
+    # see is the freeze this line exists for.
+    if ($jobState.state -eq 'RUNNING') {
+        $idle = Get-JobIdleSeconds $meta
+        if ($idle -ge $stallSeconds) {
+            Write-Output ('    stall: no log output for ' + $idle + 's - this job is alive but not working (pid ' + [string]$meta.pid + ')')
+            Write-Output ('    hint: read it with `-Tail 25`, then Stop-Process -Id ' + [string]$meta.pid + ' -Force ends it')
+        }
+    }
     $verdict = @()
     if ($primary -and (Test-Path -LiteralPath $primary)) {
         # Verdict lines only, scanned across the whole log: a gate sweep writes tens of thousands of
