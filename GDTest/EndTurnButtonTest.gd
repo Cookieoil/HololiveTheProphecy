@@ -11,9 +11,15 @@ extends GdUnitTestSuite
 #region Constants
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const OVERLAY_PATH: String = "HudTooltipLayer/HudTooltipOverlay"
-## The path the plate was moved out of, and the one it lives on now.
+## The rail that occupies the right edge above the plate, and the path the plate was moved out of.
+const RAIL_PATH: String = "BattleOverlay/MoxieRailsLayer/AllyMoxieRail"
 const OLD_BAR_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup/EndTurnButton"
 const PLATE_PATH: String = "HUD/EndTurnAnchor/EndTurnButton"
+## How far from the right edge the plate may stand, how much room it has to leave below itself
+## for the next control in that corner, and the tallest a one-word bar may be.
+const RIGHT_MARGIN_MAX: float = 40.0
+const ROOM_BELOW_MIN: float = 80.0
+const MAX_HEIGHT: float = 60.0
 const TITLE_TEXT: String = "End Turn"
 const BODY_TEXT: String = "End your turn to start the enemy turn."
 ## A fixed seed, so the deal behind the plate is the same on every run.
@@ -156,6 +162,25 @@ func test_the_plate_wears_the_hud_square_chrome() -> void:
 		DebugMenuPopup.OVERFLOW_COLOR)).is_true()
 
 
+## The bar is its own word and padding, never a fixed frame: it is exactly its content minimum,
+## it never wraps to a second line, and a longer word makes it wider rather than taller.
+func test_the_plate_wraps_its_own_word() -> void:
+	var plate: EndTurnButton = _make_plate()
+	assert_bool(plate.autowrap_mode == TextServer.AUTOWRAP_OFF).is_true()
+	assert_float(plate.size.x).is_greater(plate.size.y * 1.5)
+	assert_float(plate.size.y).is_less(MAX_HEIGHT)
+	assert_float(plate.size.x).is_equal_approx(plate.get_combined_minimum_size().x, 0.01)
+	assert_float(plate.size.y).is_equal_approx(plate.get_combined_minimum_size().y, 0.01)
+
+	var snug: Vector2 = plate.size
+	plate.text = "A considerably longer end turn label"
+	plate._fit_to_text()
+	assert_float(plate.size.x).is_greater(snug.x + 40.0)
+	assert_float(absf(plate.size.y - snug.y)).override_failure_message(
+		"the bar grew taller instead of wider: %s -> %s" % [str(snug), str(plate.size)]
+	).is_less(1.0)
+
+
 ## The plate names itself on hover, and the engine's own popup stays out of the way: an empty
 ## `_get_tooltip()` is what leaves `HudTooltipOverlay` as the only slab on screen.
 func test_the_plate_keeps_the_engine_tooltip_out() -> void:
@@ -235,8 +260,8 @@ func test_the_plate_takes_its_word_from_the_locale_catalog() -> void:
 
 #region The plate where a player now finds it
 ## The relocation itself: the bar no longer carries the button, and the plate in the hand's free
-## corner is the one the scene drives. It is square, in the right-bottom quarter, clear of every
-## card, and entirely on screen.
+## corner is the one the scene drives. It hugs the right edge, stands clear of the ally moxie rail
+## above it and of every card, and leaves the corner below it free for the next control.
 func test_the_plate_sits_at_the_bottom_right_of_the_hand() -> void:
 	var scene: BattleScene = await _open()
 	assert_object(scene.get_node_or_null(OLD_BAR_PATH)).is_null()
@@ -245,7 +270,6 @@ func test_the_plate_sits_at_the_bottom_right_of_the_hand() -> void:
 	var plate: EndTurnButton = scene.end_turn_button
 	var rect: Rect2 = plate.get_global_rect()
 	var view: Rect2 = scene.get_viewport().get_visible_rect()
-	assert_float(absf(rect.size.x - rect.size.y)).is_less(1.0)
 	for child: Node in scene.hand_bar.cards_row.get_children():
 		var card: Control = child as Control
 		if card == null:
@@ -253,9 +277,26 @@ func test_the_plate_sits_at_the_bottom_right_of_the_hand() -> void:
 		assert_bool(rect.intersects(card.get_global_rect())).override_failure_message(
 			"the plate covers a card at %s" % str(card.get_global_rect())
 		).is_false()
+	var rail: Control = scene.get_node_or_null(RAIL_PATH) as Control
+	assert_object(rail).is_not_null()
+	if rail != null:
+		assert_bool(rect.intersects(rail.get_global_rect())).override_failure_message(
+			"the plate reaches into the ally moxie rail at %s" % str(rail.get_global_rect())
+		).is_false()
 	assert_bool(rect.position.x > view.size.x * 0.5).is_true()
 	assert_bool(rect.position.y > view.size.y * 0.5).is_true()
 	assert_bool(view.encloses(rect)).is_true()
+	var right_margin: float = view.size.x - rect.end.x
+	var room_below: float = view.size.y - rect.end.y
+	assert_float(right_margin).override_failure_message(
+		"the plate stands %s px from the right edge" % str(right_margin)
+	).is_less(RIGHT_MARGIN_MAX)
+	assert_float(room_below).override_failure_message(
+		"only %s px are left below the plate for the next control" % str(room_below)
+	).is_greater(ROOM_BELOW_MIN)
+	assert_float(rect.size.y).override_failure_message(
+		"the plate is %s px tall, taller than a bar wrapping one word" % str(rect.size)
+	).is_less(MAX_HEIGHT)
 	var report: Dictionary = _driver.interactable(plate)
 	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
 		str(report)

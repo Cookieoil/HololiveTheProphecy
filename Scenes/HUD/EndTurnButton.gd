@@ -1,22 +1,25 @@
 class_name EndTurnButton
 extends Button
-## The turn's own control: a square plate in the bottom right corner the hand leaves free.
+## The turn's own control: a slim bar in the bottom right corner the hand leaves free.
 ##
 ## It says the word the top bar's icon-only button could not, so the one action that hands the
-## turn to the enemy is legible without a hover. The plate wears the HUD's square chrome - the
-## Hotkeys keycap fill, no corner radius - and its hover ink is the palette's warning tone.
+## turn to the enemy is legible without a hover. The bar is its own word and padding - no fixed
+## frame, no dead space - and wears the HUD's square chrome: the Hotkeys keycap fill with the
+## palette's warning tone on the hover ink.
 ##
 ## Three calls are the whole contract. The scene calls `appear()` when the board is handed to the
 ## player and `disappear()` when the turn is spent, so the enemy phase has no button to press,
 ## and `set_actions_left()` on every state change: at zero actions the only move left is ending
-## the turn, so the plate lights with the same Arcane-gold glow a merge or an Ultimate shows.
+## the turn, so the bar lights with the same Arcane-gold glow a merge or an Ultimate shows.
 
 #region Constants
 ## Locale key and English source the plate draws (Data/Localization/ui_strings.json).
 const TEXT_KEY: String = "ui.battle.end_turn"
 const TEXT_SOURCE: String = "End Turn"
 const FONT_SIZE: int = 16
-const CONTENT_MARGIN: int = 8
+## Padding around the word: the bar is the text it draws and nothing else.
+const PAD_X: int = 14
+const PAD_Y: int = 8
 ## Square corners and a two-pixel edge: the same flat surface as the pause menu, the options
 ## window and the debug palette.
 const CORNER_RADIUS: int = 0
@@ -54,11 +57,11 @@ var _fade_tween: Tween
 func _ready() -> void:
 	focus_mode = Control.FOCUS_NONE
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	autowrap_mode = TextServer.AUTOWRAP_OFF
 	alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_glow = OutlineGlow.attach_to(self, CORNER_RADIUS, GLOW_BLEED)
-	refresh_text()
 	_apply_style()
+	refresh_text()
 	_refresh_ready()
 
 
@@ -120,6 +123,7 @@ func disappear() -> void:
 ## widget, so a language change has to reach it where it stands.
 func refresh_text() -> void:
 	text = TranslationLoader.translate_key(TEXT_KEY, TEXT_SOURCE)
+	_fit_to_text()
 
 
 ## Whether the plate is lighting the end of the turn as the only move left.
@@ -176,10 +180,10 @@ func _box(state: String) -> StyleBoxFlat:
 	box.border_color = _edge(state)
 	box.set_border_width_all(BORDER_WIDTH)
 	box.set_corner_radius_all(CORNER_RADIUS)
-	box.content_margin_left = CONTENT_MARGIN
-	box.content_margin_top = CONTENT_MARGIN
-	box.content_margin_right = CONTENT_MARGIN
-	box.content_margin_bottom = CONTENT_MARGIN
+	box.content_margin_left = PAD_X
+	box.content_margin_top = PAD_Y
+	box.content_margin_right = PAD_X
+	box.content_margin_bottom = PAD_Y
 	return box
 
 
@@ -199,6 +203,15 @@ func _edge(state: String) -> Color:
 	if state == "hover" or state == "pressed" or state == "hover_pressed" or _ready_lit:
 		return EDGE_HOVER
 	return EDGE
+
+
+# WRAP: the bar is the word plus its padding, parked flush in the corner of the frame holding it.
+func _fit_to_text() -> void:
+	var wanted: Vector2 = get_combined_minimum_size()
+	offset_left = -wanted.x
+	offset_top = -wanted.y
+	offset_right = 0.0
+	offset_bottom = 0.0
 
 
 func _kill_fade() -> void:
