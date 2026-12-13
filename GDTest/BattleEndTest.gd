@@ -13,6 +13,8 @@ extends GdUnitTestSuite
 ## reads a missing file as the shipped defaults, so the pace stored on the machine running the
 ## gate is never applied to a battle these tests measure.
 const GENERAL_DIR: String = "user://_battle_end_general"
+## How long the scene's opening fade is given to hand the board over before a test stops waiting.
+const MAX_WAIT_FRAMES: int = 900
 
 
 ## Test double that records what GameManager asks the presentation to do.
@@ -638,6 +640,13 @@ func _load_battle_scene() -> BattleScene:
 	return scene
 
 
+func _wait_for_player_action(scene: BattleScene) -> void:
+	for _i: int in range(MAX_WAIT_FRAMES):
+		if scene.is_awaiting_player_action():
+			return
+		await get_tree().process_frame
+
+
 ## The battle scene is where the cutscene layer, the overlay and the restart
 ## signal meet, so this loads the real scene and checks they are connected.
 func test_the_battle_scene_mounts_the_cutscene_above_every_other_layer() -> void:
@@ -672,6 +681,7 @@ func test_the_moxie_rails_retreat_for_the_result() -> void:
 ## place. The game loop is parked on the player action, so this never restarts.
 func test_the_scene_cutscene_raises_the_banner_and_locks_the_player_controls() -> void:
 	var scene: BattleScene = _load_battle_scene()
+	await _wait_for_player_action(scene)
 
 	await scene.show_battle_result(true)
 

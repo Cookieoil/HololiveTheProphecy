@@ -103,6 +103,9 @@ var general_options: GeneralOptionBinding = GeneralOptionBinding.new()
 var pause_menu: PauseMenuBinding = PauseMenuBinding.new()
 ## The multi-plane backdrop and its camera (Core/Stage/), one call per moment it answers.
 var stage_binding: StageBinding = StageBinding.new()
+## The opening fade: the chrome arrives with the first state instead of being on screen at
+## the launch frame. Bounded by `battle_hud_intro`; `get_player_action()` awaits it.
+var hud_intro: HudIntroFade = HudIntroFade.new()
 ## The options window, built in code and mounted on its own layer (25): above the
 ## HUD and the debug palette, below the result cutscene and the consent gate.
 var settings_popup: SettingsPopup
@@ -159,6 +162,7 @@ func _ready() -> void:
 	battle_overlay.ally_ultimate_requested.connect(_on_ally_ultimate_requested)
 	pause_menu.setup(self)
 	stage_binding.setup(self)
+	hud_intro.prepare(self)
 
 	var db: GameDatabase = DataLoader.db()
 	var ally_ids: Array = db.config.get("allies", ["striker", "healer", "buff"])
@@ -255,6 +259,7 @@ func show_game_state(state: GameState) -> void:
 	_sync_overlay_units()   # refresh A1/A2/A3 & E1/E2/E3 rails
 	_refresh_debug_menu(state)
 	stage_binding.apply_flag(state)
+	hud_intro.play(state.flags)
 
 
 func show_hand_and_resources(state: GameState) -> void:
@@ -327,6 +332,7 @@ func _apply_intent_to(u_ui: UnitUI) -> void:
 
 
 func get_player_action(state: GameState) -> Dictionary:
+	await hud_intro.wait_finished()
 	await stage_binding.release_and_wait()
 	end_turn_button.set_actions_left(state.actions_left)
 	end_turn_button.set_interactive(true)

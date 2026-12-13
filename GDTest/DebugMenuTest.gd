@@ -12,6 +12,15 @@ extends GdUnitTestSuite
 ## reads a missing file as the shipped defaults, so the pace or language stored on the machine
 ## running the gate is never applied to a battle these tests measure.
 const GENERAL_DIR: String = "user://_debug_menu_general"
+## How long the scene's opening fade is given to hand the board over before a test stops waiting.
+const MAX_WAIT_FRAMES: int = 900
+
+
+func _wait_for_player_action(scene: BattleScene) -> void:
+	for _i: int in range(MAX_WAIT_FRAMES):
+		if scene.is_awaiting_player_action():
+			return
+		await get_tree().process_frame
 
 
 ## Test double: the debug tools only ever log and repaint through GameUI.
@@ -847,8 +856,9 @@ func test_battle_scene_applies_a_tool_through_the_turn_loop() -> void:
 	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
+	await _wait_for_player_action(scene)
 
-	assert_bool(scene._awaiting_player_action).is_true()
+	assert_bool(scene.is_awaiting_player_action()).is_true()
 	assert_str(scene.debug_menu._status_label.text).is_equal("ready")
 	var cap: int = scene.game_manager.state.max_hand_size
 	assert_int(scene.game_manager.state.hand.size()).is_equal(cap)

@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/ResumeRunPrompt.gd` — `class_name ResumeRunPrompt` extends `Control`
 
-`196` lines · [back to the map](../../../CODEBASE_MAP.md)
+`217` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The launch-time offer to continue the run the player was in. Built in code, for the same reason the consent gate and the tester palette are: the battle scene ca…
 
-Sections: Signals · Constants · Public Variables · Lifecycle Methods · Public Methods · Private Methods · Signal Handlers
+Sections: Signals · Constants · Public Variables · Private Variables · Lifecycle Methods · Public Methods · Private Methods · Signal Handlers
 
 Signals:
 - L15 `decided(resume: bool)` — The player answered. True keeps the stored run, false starts a fresh one.
@@ -30,31 +30,34 @@ Constants:
 - L37 `HEADER_COLOR: Color = Color(0.96, 0.97, 1.0, 1.0)`
 - L38 `BODY_COLOR: Color = Color(0.80, 0.84, 0.90, 1.0)`
 - L39 `WARNING_COLOR: Color = Color(0.95, 0.76, 0.38, 1.0)`
+- L42 `OPEN_FADE_TIME: float = 0.25` — How long the offer takes to arrive. It is the first board a returning player sees, so it fades in rather than replacing whatever was on screen before it.
 
 State:
-- L45 `chose_resume: bool = false` — What the player chose. Read by the caller after `decided` fires, so no caller has to take the signal's argument as an untyped value.
-- L47 `resume_button: Button` — Exposed so a test (or the playtest driver) can press the same two buttons a player sees.
-- L48 `new_run_button: Button`
-- L49 `header_label: Label`
-- L50 `body_label: Label`
-- L51 `hint_label: Label`
-- L52 `warning_label: Label`
+- L48 `chose_resume: bool = false` — What the player chose. Read by the caller after `decided` fires, so no caller has to take the signal's argument as an untyped value.
+- L50 `resume_button: Button` — Exposed so a test (or the playtest driver) can press the same two buttons a player sees.
+- L51 `new_run_button: Button`
+- L52 `header_label: Label`
+- L53 `body_label: Label`
+- L54 `hint_label: Label`
+- L55 `warning_label: Label`
+- L59 `_fade_tween: Tween`
 
 Public API:
-- L69-82 `open(detail: String, warning: String = "") -> void` — Shows the offer. `detail` names the run, `warning` carries a note about the data it was saved under (empty when the numbers have not moved).
-- L86-87 `is_open() -> bool` — True while the offer is on screen.
-- L91-96 `decide(resume: bool) -> void` — Answers without a click. Exposed so a test can decide the same way a player does.
+- L76-90 `open(detail: String, warning: String = "") -> void` — Shows the offer. `detail` names the run, `warning` carries a note about the data it was saved under (empty when the numbers have not moved).
+- L94-95 `is_open() -> bool` — True while the offer is on screen.
+- L99-104 `decide(resume: bool) -> void` — Answers without a click. Exposed so a test can decide the same way a player does.
 
 Private:
-- L56-63 `_ready`
-- L101-156 `_build_ui`
-- L159-167 `_make_label`
-- L170-175 `_make_button`
-- L178-184 `_sync_to_viewport`
-- L189-190 `_on_resume_pressed`
-- L193-194 `_on_new_run_pressed`
+- L63-70 `_ready`
+- L109-119 `_fade_in`
+- L122-177 `_build_ui`
+- L180-188 `_make_label`
+- L191-196 `_make_button`
+- L199-205 `_sync_to_viewport`
+- L210-211 `_on_resume_pressed`
+- L214-215 `_on_new_run_pressed`
 
-Uses: TranslationLoader
+Uses: AccessibilityProfile, TranslationLoader
 Used by: GDTest/RunSaveResumePlaytestTest.gd, Scenes/BattleScene/RunSaveBinding.gd
 Loads: —
 

@@ -13,6 +13,8 @@ const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const OVERLAY_PATH: String = "HudTooltipLayer/HudTooltipOverlay"
 ## The rail that occupies the right edge above the plate, and the path the plate was moved out of.
 const RAIL_PATH: String = "BattleOverlay/MoxieRailsLayer/AllyMoxieRail"
+const TOP_BAR_PATH: String = "HUD/TopBar"
+const HAND_PATH: String = "HUD/HandBar"
 const OLD_BAR_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup/EndTurnButton"
 const PLATE_PATH: String = "HUD/EndTurnAnchor/EndTurnButton"
 ## How far from the right edge the plate may stand, how much room it has to leave below itself
@@ -345,4 +347,22 @@ func test_pressing_the_plate_hands_the_turn_over_and_takes_it_off_screen() -> vo
 	await _frames(SETTLE_FRAMES)
 	assert_bool(plate.visible).is_true()
 	assert_float(plate.modulate.a).is_greater(0.9)
+
+
+## The opening fade is over before the turn is handed over, so the bar and the hand stand opaque
+## and a real pointer on the Settings icon still reaches it - a half-faded HUD that swallowed a
+## click would be worse than the hard cut it replaced.
+func test_the_chrome_is_opaque_and_reachable_when_the_turn_is_handed_over() -> void:
+	var scene: BattleScene = await _open()
+	var top_bar: Control = scene.get_node_or_null(TOP_BAR_PATH) as Control
+	var hand: Control = scene.get_node_or_null(HAND_PATH) as Control
+	assert_object(top_bar).is_not_null()
+	assert_object(hand).is_not_null()
+	if top_bar == null or hand == null:
+		return
+	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
+	assert_float(hand.modulate.a).is_equal_approx(1.0, 0.001)
+	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(scene.settings_button))).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scene.pause_menu.is_open()).is_true()
 #endregion

@@ -61,6 +61,9 @@ const DECLINE_HOVER: Color = Color(0.92, 0.50, 0.53, 1.0)
 const DECLINE_BORDER: Color = Color(0.52, 0.19, 0.23, 1.0)
 const BUTTON_INK: Color = Color(0.09, 0.11, 0.10, 1.0)
 const BUTTON_SIZE: Vector2 = Vector2(220.0, 58.0)
+## How long the disclosure takes to arrive. It owns the screen before anything else has drawn,
+## so fading it in is what keeps the first frame of the game from being a hard cut.
+const OPEN_FADE_TIME: float = 0.25
 #endregion
 
 #region Public Variables
@@ -82,6 +85,7 @@ var buttons_row: HBoxContainer
 static var _asked_this_launch: bool = false
 var _header_slot: MarginContainer
 var _header_row: CenterContainer
+var _fade_tween: Tween
 #endregion
 
 #region Public Methods
@@ -116,6 +120,7 @@ func open() -> void:
 	_asked_this_launch = true
 	_sync_to_viewport()
 	visible = true
+	_fade_in()
 	if agree_button != null:
 		agree_button.grab_focus()
 
@@ -134,6 +139,19 @@ func decide(agreed: bool) -> void:
 #endregion
 
 #region Private Methods
+func _fade_in() -> void:
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	if AccessibilityProfile.reduced_motion:
+		modulate.a = 1.0
+		return
+	modulate.a = 0.0
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(
+		self, "modulate:a", 1.0, AccessibilityProfile.motion_duration(OPEN_FADE_TIME)
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
 # GODOT: top-left anchors; CanvasLayer parent rect is 0 and would collapse size.
 func _sync_to_viewport() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
