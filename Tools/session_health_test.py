@@ -7,7 +7,8 @@ Why this exists: this tool's output is *silence* on a healthy session, so the fa
 notices are the loud ones - a line printed for a session that read each file once (the card stops
 being read), a loop reported with no path in it (the reader cannot act), and a poisoned compaction
 summary ("`read_files` returns nothing") counted as evidence instead of as the claim that started the
-re-read. Each is pinned here, along with the three absences the card has to tell apart.
+re-read. Each is pinned here, along with the three absences the card has to tell apart, the sawtooth a
+store that overwrites its summary file hides, and the provider cache miss that looks like it.
 """
 
 from __future__ import annotations
@@ -78,6 +79,18 @@ def result(size: int) -> dict:
     return {"role": "user", "content": [{"type": "tool_result", "content": "x" * size}]}
 
 
+def edit_call(path: str) -> dict:
+    """One `editor` call changing one line of `path`, in the shape the client stores a call in."""
+    return {"role": "assistant", "content": [{"type": "tool_use", "name": "editor",
+            "input": {"path": path, "old_text": "a", "new_text": "b"}}]}
+
+
+def edit_batch(*paths: str) -> dict:
+    """One assistant turn carrying several `editor` calls, the way a parallel edit arrives."""
+    return {"role": "assistant", "content": [{"type": "tool_use", "name": "editor",
+            "input": {"path": path, "old_text": "a", "new_text": "b"}} for path in paths]}
+
+
 def compaction() -> dict:
     """One message that is the summary an automatic compaction inserted into the conversation."""
     return {"role": "user", "content": [{"type": "text", "text": "Context summary:\n\n## Goal\nship"}]}
@@ -134,7 +147,7 @@ try:
           out.startswith("loop-guard: the compaction summary claims `read_files` answers nothing")
           and out.index("claims `read_files`") < out.index("Card.gd 12x"), out)
     check("...counting the summaries a build inserts as messages",
-          "3 compaction summaries in" in out, out)
+          "3 compaction(s) in" in out, out)
 
     code, out, _err = run_cli("--root", str(CHECKOUT), "--json")
     document = json.loads(out) if out.strip() else {}
@@ -447,7 +460,128 @@ stock = session_health.measure([
 ])
 check("...and a stock Cline `execute_command` timeout is counted too", stock.hangs == 1, str(stock.hangs))
 
+# WHY: the store overwrites its summary file: the files counted are a lower bound on replacements.
+def metered(tokens: int, cached: int = 0, model: str = "preset", cost: float = 0.01) -> dict:
+    """One assistant turn as the client meters it: what the window held and what came from cache."""
+    return {
+        "role": "assistant",
+        "modelInfo": {"id": model},
+        "metrics": {"inputTokens": tokens, "outputTokens": 10, "cacheReadTokens": cached,
+                    "cacheWriteTokens": 0, "cost": cost},
+    }
+
+
+# EVIDENCE: each pair below is a recorded turn sequence, so thresholds are pinned by the corpus.
+collapsed = session_health.measure([metered(90_194), result(10_000), metered(33_035)])
+check("a replacement that left the input at 37% of the turn before is counted",
+      collapsed.inferred_compactions == 1 and collapsed.provider_cache_misses == 0,
+      str((collapsed.inferred_compactions, collapsed.provider_cache_misses)))
+partial = session_health.measure([metered(327_651), metered(25_759, 12_742)])
+check("...as is one whose summary still answers part of the new prefix from cache",
+      partial.inferred_compactions == 1 and partial.provider_cache_misses == 0,
+      str((partial.inferred_compactions, partial.provider_cache_misses)))
+trimmed = session_health.measure([metered(63_709, 37_889), metered(47_733, 38_304)])
+check("a drop that keeps 80% of the window cached is a trim, not a replacement",
+      trimmed.inferred_compactions == 0 and trimmed.provider_cache_misses == 0,
+      str((trimmed.inferred_compactions, trimmed.provider_cache_misses)))
+refilled = session_health.measure([metered(48_630), result(170_798), metered(68_564)])
+check("a window refilling after a replacement is growth, never a second replacement",
+      refilled.inferred_compactions == 0 and refilled.provider_cache_misses == 0,
+      str((refilled.inferred_compactions, refilled.provider_cache_misses)))
+imaged = session_health.measure([
+    metered(50_000),
+    {"role": "user", "content": [{"type": "tool_result", "content": [
+        {"type": "image", "source": {"type": "base64", "data": "A" * 400_000}}]}]},
+    metered(66_000),
+])
+check("a screenshot's base64 payload never reads as a window that was replaced",
+      imaged.inferred_compactions == 0 and imaged.provider_cache_misses == 0,
+      str((imaged.inferred_compactions, imaged.provider_cache_misses)))
+missed = session_health.measure([metered(90_435, 80_000), result(200), metered(95_963)])
+check("a provider cache miss while the input grows is not a compaction",
+      missed.inferred_compactions == 0 and missed.provider_cache_misses == 1,
+      str((missed.inferred_compactions, missed.provider_cache_misses)))
+switched = session_health.measure([metered(90_000), metered(50_000, model="flash")])
+check("a model switch that keeps most of the window is neither",
+      switched.inferred_compactions == 0 and switched.provider_cache_misses == 0,
+      str((switched.inferred_compactions, switched.provider_cache_misses)))
+reused = session_health.measure([metered(379_265, model="flash"), metered(26_721)])
+check("...while a switch to a window that cannot hold it is a replacement",
+      reused.inferred_compactions == 1, str((reused.inferred_compactions, reused.provider_cache_misses)))
+spent = session_health.measure([
+    metered(1_000, 500, cost=0.02),
+    metered(2_000, 1_000, cost=0.06),
+    metered(300, 0, model="flash", cost=0.001),
+])
+check("the spend and the cache-hit share are read per model, most expensive first",
+      abs(spent.total_cost - 0.081) < 1e-9 and spent.models[0].model == "preset"
+      and spent.models[0].turns == 2 and spent.models[0].cache_hit_pct == 50.0,
+      str((spent.total_cost, [tuple(row) for row in spent.models])))
+
+sawtooth = session_dir(
+    "sawtooth",
+    [
+        {"role": "user", "content": [{"type": "text", "text": f"work in {CHECKOUT.as_posix()}"}]},
+        *[
+            message
+            for high, low in ((86_000, 30_000), (88_000, 31_000), (90_000, 32_000), (87_000, 30_000))
+            for message in (metered(high), result(160_000), metered(low))
+        ],
+    ],
+)
+store(sawtooth.parent)
+try:
+    code, out, _err = run_cli("--root", str(CHECKOUT))
+    check("a store that overwrote its summaries still reports the replacements it proves",
+          code == 0 and "compaction(s) in" in out, out)
+    code, out, _err = run_cli("--root", str(CHECKOUT), "--json")
+    document = json.loads(out) if out.strip() else {}
+    check("...and --json names the inferred count the verdict was read from",
+          document.get("inferred_compactions") == 4 and document.get("compactions") == 4
+          and abs(float(document.get("total_cost", 0)) - 0.08) < 1e-9, out)
+    code, out, _err = run_cli("--root", str(CHECKOUT), "--explain")
+    check("...and --explain still names the spend, so a looping session sees what it cost",
+          code == 0 and "spend:" in out and "spent" in out and "cache miss" in out, out)
+finally:
+    restore()
+
+# WHY: normcase spells `\` on Windows, so splitting only on `/` made a whole path look like an area.
+check("a Windows spelling still resolves to its top-level area",
+      session_health.area_of(session_health.normalized(opened, CHECKOUT)).lower() == "core",
+      session_health.area_of(session_health.normalized(opened, CHECKOUT)))
+check("...and two files in one folder are one area, not two",
+      tuple(area.lower() for area in session_health.measure(
+          [read_call(opened), read_call(other)], CHECKOUT).areas) == ("core",),
+      str(session_health.measure([read_call(opened), read_call(other)], CHECKOUT).areas))
+
+# WHY: parallel hunks in one turn are one edit pass; the card names the file that repeated.
+parallel = session_health.measure([edit_batch(opened, opened, opened)])
+check("three parallel hunks in one turn are one edit pass, not a revert loop",
+      parallel.edit_repeat == 1 and not any("edited" in line
+                                            for line in session_health.verdicts(parallel)),
+      str((parallel.edit_repeat, session_health.verdicts(parallel))))
+separate = session_health.measure([edit_call(opened) for _ in range(3)])
+check("...while three turns editing one file with no read between is the loop",
+      separate.edit_repeat == 3 and any("Card.gd edited 3 times" in line
+                                        for line in session_health.verdicts(separate)),
+      str((separate.edit_repeat, session_health.verdicts(separate))))
+mixed_edits = session_health.measure([edit_call(opened)] * 3 + [edit_call(other)])
+check("...and the card names the file that repeated, not the one edited last",
+      Path(mixed_edits.edit_path).name == "Card.gd", mixed_edits.edit_path)
+
+loud = session_health.measure([
+    metered(90_000), metered(30_000), metered(90_000), metered(30_000), metered(90_000),
+    metered(30_000), result(80_000),
+])
+check("a looping session names its compactions before any line a dispatcher truncates",
+      loud.inferred_compactions == 3
+      and session_health.verdicts(loud._replace(compactions=3))[0].startswith(
+          "loop-guard: 3 compaction(s)"),
+      str((loud.inferred_compactions, session_health.verdicts(loud._replace(compactions=3)))))
+
 failed = [name for name, passed, _detail in results if not passed]
+
+
 for name, passed, detail in results:
     print(f"{'ok  ' if passed else 'FAIL'} {name}")
     if not passed and detail:

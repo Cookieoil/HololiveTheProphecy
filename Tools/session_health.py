@@ -27,11 +27,19 @@ five, and a result that outlived the harness's timeout. Silent on a healthy sess
 prints it is otherwise six lines, and silent on a client that kept no conversation for this checkout:
 a card prints only what it can prove.
 
+A reading comes from the `metrics` the client writes beside each turn, because the store this client
+writes overwrites its own summary file: the count of files says one however many times the window was
+replaced, while the transcript still proves each replacement. A drop of half the window is one
+whatever the cache says; a smaller drop counts only when nothing was served from cache, because a
+prefix that still answered from it was trimmed, not thrown away. A provider that loses its cache is
+billed like a loop without being one, so the two are counted apart, and the spend is read per model:
+the same paragraph costs ~45x more on the preset than on the flash model.
+
 The store is not re-derived here - `Tools/transcript_search.py` owns where history lives, so this tool
 asks it for the newest conversation that names the checkout and counts what it finds.
 
-Exits 0 when the session is quiet or the evidence says nothing, and `--strict` makes a verdict a
-gate rather than a card: the stop gate calls that form, so a session cannot commit past its own loop.
+Exits 0 when the session is quiet or the evidence says nothing; `--strict` turns any verdict into exit
+1, for a caller that wants to gate on it. No stop gate calls that form today (`Tools/verify_done.ps1`).
 
 Exit codes: 0 a verdict was produced (`no history` is an answer), 1 `--strict` and a verdict fired,
 2 an argument it cannot use.
@@ -63,6 +71,12 @@ HEAVY_RESULT_CHARS = 40_000
 # Compactions in one session past this are the loop itself: each one is a window that filled before
 # the work landed, and the summary it wrote is what the next turn has to work from.
 COMPACTION_LIMIT = 3
+# SHARE: a drop past this with no cache read is a replacement; a cached drop this small is a trim.
+COMPACTION_KEEP_SHARE = 0.85
+# HALVE: cached or not, a window that halved cannot be growth - a replacement keeps only a tail.
+COMPACTION_HALVE_SHARE = 0.50
+# FLOOR: below this input, a missing cache read is a cold start rather than a billed window.
+CACHE_MISS_FLOOR = 20_000
 # One round trip's worth of context, in characters. A task is scoped at 40k tokens and this
 # repository's own conversion is 4 characters per token (`Tools/context_budget.py`), so a session
 # past this has spent more than the round trip it was planned at. `verdicts()` prints the multiple,
@@ -204,6 +218,17 @@ COMPACTION_MARKER = "Context summary:"
 UNREADABLE = "error"
 
 
+class ModelSpend(NamedTuple):
+    """One model's share of a session: what it was asked, what it cost, and how much was cached."""
+
+    model: str
+    turns: int
+    cost: float
+    input_tokens: int
+    cache_read_tokens: int
+    cache_hit_pct: float
+
+
 class Measurement(NamedTuple):
     """What one conversation asked its window for, as numbers a caller can index by name."""
 
@@ -240,6 +265,13 @@ class Measurement(NamedTuple):
     identical_tool: str = ""
     # RT-23: shell answers past the harness timeout - a detached job never run, or an unset git pager.
     hangs: int = 0
+    # The window replacements the transcript proves when the store overwrote its summary file.
+    inferred_compactions: int = 0
+    # Runs where the provider stopped answering from cache while the input still grew.
+    provider_cache_misses: int = 0
+    # Spend from `metrics.cost`, per model: one preset turn buys ~45 turns of the flash model.
+    total_cost: float = 0.0
+    models: tuple[ModelSpend, ...] = ()
 
 
 def blocks(message: object) -> list[dict]:
@@ -398,9 +430,11 @@ def area_of(key: str) -> str:
 
     `Core/Card.gd` is `Core`; an absolute key outside the checkout (`C:/...` on Windows) has no
     repository area, and generated output (`reports/`, `Docs/`) is where a session's own evidence
-    lives rather than where it went out of scope.
+    lives rather than where it went out of scope. Both separators split here: `normcase` spells the
+    separator the platform's way, so a Windows key is `tools\\card.py` and splitting on `/` alone
+    answered the whole path as one "area" - twelve files in one folder read as twelve areas (RT-25).
     """
-    head = key.split("/", 1)[0]
+    head = re.split(r"[/\\]", key, maxsplit=1)[0]
     if not head or ":" in head or head in (".", ".."):
         return ""
     return "" if head.lower() in GENERATED_AREAS else head
@@ -423,14 +457,34 @@ def session_intent(root: pathlib.Path) -> str:
     return next((line.strip() for line in lines if line.strip()), "")
 
 
+def count_metric(value: object) -> int:
+    """One `metrics` count as an int; a missing or malformed one is zero rather than a crash.
+
+    The client writes these numbers, and a build that omits one or spells it as a string must not
+    turn the card that reports a loop into a traceback on the boot card.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0
+    return int(value)
+
+
+def cost_metric(value: object) -> float:
+    """One `metrics.cost` as a float; a client that reports no price reads as unpriced, not free."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    return float(value)
+
+
 def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
-    """What one conversation asked its window for: repeats, heavy results, and compactions.
+    """What one conversation asked its window for: repeats, heavy results, compactions and spend.
 
     Every number is read from the transcript the client already wrote, never inferred from a timing,
     so a report can be argued with instead of trusted. A read is counted by the file it names rather
     than by the tool: `read_files`, a shell verb that prints a file, and a symbol read are three doors
     to one window, and a rule that watched only the first was blind to a fifty-read loop. `root` keys
-    the counts root-relative, so an absolute path and a short one are one file.
+    the counts root-relative, so an absolute path and a short one are one file. The `metrics` beside
+    each turn are what a window replacement and a provider cache loss are told apart by, and they are
+    also the only record of what the session cost.
     """
     opened: Counter[str] = Counter()
     spellings: dict[str, str] = {}
@@ -447,7 +501,7 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
     edit_streak = 0
     edit_worst = 0
     edit_key = ""
-    edit_shown = ""
+    edit_worst_key = ""
     failures = 0
     failure_worst = 0
     misses = 0
@@ -458,9 +512,45 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
     same_tool = ""
     call_names: dict[str, str] = {}
     areas: list[str] = []
+    inferred = 0
+    cache_misses = 0
+    previous_tokens = 0
+    previous_model = ""
+    previous_cached = 0
+    spend: dict[str, list[float]] = {}
     for message in messages:
         if is_compaction(message):
             compactions += 1
+        metered = message.get("metrics") if isinstance(message, dict) else None
+        if isinstance(metered, dict):
+            model = str((message.get("modelInfo") or {}).get("id") or "")
+            tokens = count_metric(metered.get("inputTokens"))
+            cached = count_metric(metered.get("cacheReadTokens"))
+            if previous_tokens and model:
+                if model == previous_model:
+                    if tokens < previous_tokens * COMPACTION_HALVE_SHARE or (
+                        cached == 0 and tokens < previous_tokens * COMPACTION_KEEP_SHARE
+                    ):
+                        inferred += 1
+                    elif (
+                        cached == 0 and previous_cached > 0
+                        and previous_tokens > CACHE_MISS_FLOOR
+                    ):
+                        # WHY: a re-read after a replacement has no cache either, and is not a miss.
+                        cache_misses += 1
+                elif (
+                    previous_tokens > CACHE_MISS_FLOOR
+                    and tokens < previous_tokens * COMPACTION_HALVE_SHARE
+                ):
+                    # WHY: a switch to a smaller window keeps the conversation, so a halving is one.
+                    inferred += 1
+            previous_tokens, previous_model, previous_cached = tokens, model, cached
+            row = spend.setdefault(model or "unknown", [0.0, 0.0, 0.0, 0.0])
+            row[0] += 1
+            row[1] += cost_metric(metered.get("cost"))
+            row[2] += tokens
+            row[3] += cached
+        edited_here: set[str] = set()
         for block in blocks(message):
             kind = block.get("type")
             if kind == TOOL_RESULT_TYPE:
@@ -524,21 +614,37 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
                 spin = 0
                 target = edit_target(block)
                 key = normalized(target, root) if target else ""
-                if key and key == edit_key:
-                    edit_streak += 1
-                else:
-                    edit_streak = 1 if key else 0
-                    edit_key = key
-                    edit_shown = spellings.get(key, target)
-                if edit_streak > edit_worst:
-                    edit_worst = edit_streak
-                    edit_shown = spellings.get(edit_key, edit_shown)
                 area = area_of(key) if key else ""
                 if area and area not in areas:
                     areas.append(area)
+                if not key or key in edited_here:
+                    # WHY: parallel hunks in one turn are one edit pass, not three retries of one.
+                    continue
+                edited_here.add(key)
+                spellings.setdefault(key, target)
+                if key == edit_key:
+                    edit_streak += 1
+                else:
+                    edit_streak = 1
+                    edit_key = key
+                # WHY: the worst streak names its own file, not whichever file was edited last.
+                if edit_streak > edit_worst:
+                    edit_worst = edit_streak
+                    edit_worst_key = key
             else:
                 spin += 1
                 spin_worst = max(spin_worst, spin)
+    models = tuple(
+        ModelSpend(
+            model=name,
+            turns=int(row[0]),
+            cost=round(row[1], 6),
+            input_tokens=int(row[2]),
+            cache_read_tokens=int(row[3]),
+            cache_hit_pct=round(row[3] / row[2] * 100, 1) if row[2] else 0.0,
+        )
+        for name, row in sorted(spend.items(), key=lambda item: (-item[1][1], item[0]))
+    )
     return Measurement(
         messages=len(messages),
         read_calls=read_calls,
@@ -552,7 +658,7 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
         tool_calls=calls,
         edits=edits,
         spin=spin_worst,
-        edit_path=edit_shown,
+        edit_path=spellings.get(edit_worst_key, edit_worst_key),
         edit_repeat=edit_worst,
         error_streak=failure_worst,
         empty_searches=misses,
@@ -560,6 +666,10 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
         identical_streak=same_worst,
         identical_tool=same_tool,
         hangs=hangs,
+        inferred_compactions=inferred,
+        provider_cache_misses=cache_misses,
+        total_cost=round(sum(row[1] for row in spend.values()), 6),
+        models=models,
     )
 
 
@@ -683,6 +793,12 @@ def verdicts(
             f"loop-guard: the compaction summary claims `{claim}` answers nothing - one call settles "
             "that, and obeying the claim is usually what produced the batch below"
         )
+    if measured.compactions >= COMPACTION_LIMIT:
+        # WHY: second, because a dispatcher that prints only the first lines must never hide this one.
+        lines.append(
+            f"loop-guard: {measured.compactions} compaction(s) in {measured.messages} "
+            "messages - synthesise from what is already recorded instead of gathering more context"
+        )
     repeats = [
         (path, count) for path, count in measured.opened.most_common(limit) if count > REPEAT_LIMIT
     ]
@@ -769,12 +885,18 @@ def verdicts(
             f"characters, heaviest {measured.heaviest // 1000}k - one batch that size refills the "
             "window and the next compaction drops everything it bought"
         )
-    if measured.compactions >= COMPACTION_LIMIT:
-        lines.append(
-            f"loop-guard: {measured.compactions} compaction summaries in {measured.messages} "
-            "messages - synthesise from what is already recorded instead of gathering more context"
-        )
     return lines
+
+
+def summary_line(document: dict[str, object], label: str) -> str:
+    """The numbers a card prints when it has to say something: one line, whichever verdict it precedes."""
+    return (
+        f"{label}: {document['rows']} row(s), {document['read_calls']} read call(s), "
+        f"{document['characters']} character(s) of tool output, "
+        f"${float(str(document['total_cost'])):.2f} spent, "
+        f"{document['provider_cache_misses']} cache miss(es), "
+        f"longest identical run {document['identical_streak']}, {document['hangs']} timeout(s)"
+    )
 
 
 def report(root: pathlib.Path, limit: int = MAX_PATHS) -> tuple[list[str], dict[str, object]]:
@@ -820,6 +942,9 @@ def report(root: pathlib.Path, limit: int = MAX_PATHS) -> tuple[list[str], dict[
     summarised = sidecar_compactions(path)
     if summarised > measured.compactions:
         measured = measured._replace(compactions=summarised)
+    # WHY: the store overwrites its summary file, so the transcript's sawtooth is the honest count.
+    if measured.inferred_compactions > measured.compactions:
+        measured = measured._replace(compactions=measured.inferred_compactions)
     # The goal the session stated, when it stated one: the only fact that turns "four areas opened"
     # from a count into drift (`RT-12`).
     lines = verdicts(measured, limit, claim, session_intent(root))
@@ -845,6 +970,10 @@ def report(root: pathlib.Path, limit: int = MAX_PATHS) -> tuple[list[str], dict[
         "empty_searches": measured.empty_searches,
         "areas": list(measured.areas),
         "compactions": measured.compactions,
+        "inferred_compactions": measured.inferred_compactions,
+        "provider_cache_misses": measured.provider_cache_misses,
+        "total_cost": measured.total_cost,
+        "models": [spend._asdict() for spend in measured.models],
         "compaction_files": summarised,
         "summary_claim": claim,
         "intent": session_intent(root),
@@ -891,6 +1020,8 @@ def main(argv: list[str]) -> int:
         return 1 if arguments.strict and lines else 0
     for line in lines:
         print(line)
+    if lines and arguments.explain and "total_cost" in document:
+        print(summary_line(document, "spend"))
     # The card that calls this prints every line it gets, so the absence of a verdict is silence: only
     # a reader who asked for an explanation is told which absence it was.
     if lines or not arguments.explain:
@@ -902,11 +1033,7 @@ def main(argv: list[str]) -> int:
     if document.get(UNREADABLE):
         print(f"unreadable: {document['history']} was rewritten while it was being read - re-run")
         return 0
-    print(
-        f"healthy: {document['rows']} row(s), {document['read_calls']} read call(s), "
-        f"{document['characters']} character(s) of tool output, "
-        f"longest identical run {document['identical_streak']}, {document['hangs']} timeout(s)"
-    )
+    print(summary_line(document, "healthy"))
     return 0
 
 
