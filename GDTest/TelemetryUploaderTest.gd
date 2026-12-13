@@ -106,6 +106,16 @@ func _write_run(dir_path: String, file_name: String, event_count: int) -> void:
 	file.close()
 
 
+func _write_raw_run(dir_path: String, file_name: String, lines: Array[String]) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_path))
+	var file: FileAccess = FileAccess.open(dir_path + "/" + file_name, FileAccess.WRITE)
+	if file == null:
+		return
+	for line: String in lines:
+		file.store_line(line)
+	file.close()
+
+
 func _write_padded_run(dir_path: String, file_name: String, event_count: int, pad_len: int) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_path))
 	var file: FileAccess = FileAccess.open(dir_path + "/" + file_name, FileAccess.WRITE)
@@ -578,6 +588,21 @@ func test_an_empty_run_file_is_archived_without_a_request() -> void:
 
 	assert_int(calls.size()).is_equal(0)
 	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
+
+
+## A file whose every line is unreadable is quarantined, not archived: archiving it would count
+## dropped events as delivered.
+func test_an_unreadable_run_file_is_quarantined_instead_of_archived() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	_write_raw_run(uploader.outbox_path(), "run_corrupt.jsonl", ["{not json", "also not json"])
+	_mount(uploader)
+
+	uploader.drain()
+
+	assert_int(calls.size()).is_equal(0)
+	assert_int(_count_runs(uploader.archive_path())).is_equal(0)
+	assert_int(_count_runs(uploader.rejected_path())).is_equal(1)
 #endregion
 
 

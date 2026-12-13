@@ -329,9 +329,16 @@ func _next_file() -> void:
 		var file_name: String = _pending_files[0]
 		_pending_files.remove_at(0)
 		_current_file = file_name
-		_current_batches = _read_batches(outbox_path() + "/" + file_name)
+		var read: Dictionary = _read_batches(outbox_path() + "/" + file_name)
+		_current_batches = _batches_of(read)
 		_current_index = 0
 		if _current_batches.is_empty():
+			# CORRUPT: lines that none parse is unreadable, not empty - quarantine, never "delivered".
+			if _lines_of(read) > 0:
+				if not _reject_file(file_name):
+					_fail_current()
+					return
+				continue
 			if not _archive(file_name):
 				_fail_current()
 				return
@@ -342,17 +349,19 @@ func _next_file() -> void:
 	_finish()
 
 
-func _read_batches(path: String) -> Array:
+func _read_batches(path: String) -> Dictionary:
 	var events: Array = []
+	var lines: int = 0
 	if not FileAccess.file_exists(path):
-		return []
+		return {"batches": [], "lines": 0}
 	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		return []
+		return {"batches": [], "lines": 0}
 	while not file.eof_reached():
 		var line: String = file.get_line().strip_edges()
 		if line.is_empty():
 			continue
+		lines += 1
 		var json: JSON = JSON.new()
 		if json.parse(line) != OK:
 			continue
@@ -360,7 +369,23 @@ func _read_batches(path: String) -> Array:
 		if parsed is Dictionary:
 			events.append(parsed)
 	file.close()
-	return _split_batches(events)
+	return {"batches": _split_batches(events), "lines": lines}
+
+
+func _batches_of(read: Dictionary) -> Array:
+	var raw: Variant = read.get("batches")
+	if raw is Array:
+		var found: Array = raw
+		return found
+	return []
+
+
+func _lines_of(read: Dictionary) -> int:
+	var raw: Variant = read.get("lines", 0)
+	if raw is int:
+		var found: int = raw
+		return found
+	return 0
 
 
 func _split_batches(events: Array) -> Array:
@@ -543,13 +568,19 @@ func _archive(file_name: String) -> bool:
 
 
 func _reject_current() -> void:
-	if not _move_to(rejected_path(), _current_file, outbox_path()):
+	if not _reject_file(_current_file):
 		_fail_current()
 		return
-	_rejected += 1
-	_prune_dir(rejected_path(), rejected_keep)
 	_reset_backoff()
 	_next_file()
+
+
+func _reject_file(file_name: String) -> bool:
+	if not _move_to(rejected_path(), file_name, outbox_path()):
+		return false
+	_rejected += 1
+	_prune_dir(rejected_path(), rejected_keep)
+	return true
 
 
 func _move_to(target_dir: String, file_name: String, source_dir: String) -> bool:

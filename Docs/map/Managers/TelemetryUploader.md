@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/TelemetryUploader.gd` — `class_name TelemetryUploader` extends `Node`
 
-`620` lines · [back to the map](../../CODEBASE_MAP.md)
+`651` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drains the telemetry outbox to the metric server, in the background: picks up the per-run JSONL files HttpBatchSink leaves in user://telemetry/outbox/, POSTs th…
 
@@ -82,32 +82,35 @@ Private:
 - L155-169 `_ready`
 - L309-317 `_list_files`
 - L320-324 `_promote_orphans`
-- L327-342 `_next_file`
-- L345-363 `_read_batches`
-- L366-383 `_split_batches`
-- L386-403 `_post_current`
-- L406-409 `_flag_definitions`
-- L412-417 `_payload_headers`
-- L420-425 `_payload_bytes`
-- L428-440 `_headers`
-- L443-445 `_game_version`
-- L448-458 `_apply_transport`
-- L461-471 `_apply_raw_transport`
-- L474-485 `_coerce_headers`
-- L488-498 `_coerce_int`
-- L501-508 `_apply_response`
-- L511-512 `_is_success`
-- L515-522 `_is_transient`
-- L525-535 `_advance_batch`
-- L538-542 `_archive`
-- L545-552 `_reject_current`
-- L555-561 `_move_to`
-- L564-568 `_fail_current`
-- L571-574 `_finish`
-- L577-578 `_reset_backoff`
-- L581-586 `_jittered_delay`
-- L589-606 `_prune_dir`
-- L611-617 `_on_request_completed`
+- L327-349 `_next_file`
+- L352-372 `_read_batches`
+- L375-380 `_batches_of`
+- L383-388 `_lines_of`
+- L391-408 `_split_batches`
+- L411-428 `_post_current`
+- L431-434 `_flag_definitions`
+- L437-442 `_payload_headers`
+- L445-450 `_payload_bytes`
+- L453-465 `_headers`
+- L468-470 `_game_version`
+- L473-483 `_apply_transport`
+- L486-496 `_apply_raw_transport`
+- L499-510 `_coerce_headers`
+- L513-523 `_coerce_int`
+- L526-533 `_apply_response`
+- L536-537 `_is_success`
+- L540-547 `_is_transient`
+- L550-560 `_advance_batch`
+- L563-567 `_archive`
+- L570-575 `_reject_current`
+- L578-583 `_reject_file`
+- L586-592 `_move_to`
+- L595-599 `_fail_current`
+- L602-605 `_finish`
+- L608-609 `_reset_backoff`
+- L612-617 `_jittered_delay`
+- L620-637 `_prune_dir`
+- L642-648 `_on_request_completed`
 
 Uses: DataLoader, FeatureFlags, JsonlFileSink, TelemetryConsent
 Used by: GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/ConsentGateBinding.gd
