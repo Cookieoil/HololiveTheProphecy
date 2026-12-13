@@ -124,6 +124,20 @@ function Write-Recitation {
         Write-Output '=== Active tasks (recitation) ==='
         & $python.Source $tasksScript --root $repoRoot --list
     }
+    # WHY: the card fired on resume, after the window was spent; print it in the loop that spends it.
+    $healthScript = Join-Path $toolsDir 'session_health.py'
+    if ($python -and (Test-Path -LiteralPath $healthScript)) {
+        $guard = @(& $python.Source $healthScript --root $repoRoot 2>$null)
+        $guard = @($guard | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_.Length -gt 0 })
+        if ($guard.Count -gt 0) {
+            Write-Output ''
+            Write-Output '=== Session health (loop guard) ==='
+            $guard | Select-Object -First 8 | ForEach-Object { Write-Output ('  ' + $_) }
+            if ($guard.Count -gt 8) {
+                Write-Output ('  (+' + ($guard.Count - 8) + ' more: python Tools/session_health.py)')
+            }
+        }
+    }
 }
 
 $pwsh = (Get-Process -Id $PID).Path
