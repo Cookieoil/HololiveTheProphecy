@@ -38,6 +38,11 @@ name: Deploy Edge Gateway
 #   variable  EDGE_WINDOW_SECONDS       optional, defaults to 60
 #   variable  EDGE_MAX_REQUESTS         optional, defaults to 60
 #   variable  GATEWAY_WORKERS_DEV       optional, defaults to true
+#   variable  GATEWAY_PROBE_URL         where the post-deploy probe posts. Production falls back to
+#                                       project.godot's [telemetry] endpoint; staging has no
+#                                       fallback, because probing production proves nothing about
+#                                       the Worker this run deployed
+#   variable  GATEWAY_PROBE_KEY         the publishable key that probe sends, same fallback rule
 #
 # `GATEWAY_WORKERS_DEV` is the one setting here that is about *reachability* rather than
 # counting. A Worker with `workers_dev = true` is published on `<name>.<account>.workers.dev`
@@ -159,6 +164,33 @@ jobs:
       # it, and one that arrives after the `wrangler deploy` half has already spent its turn. So
       # both are checked before the heredoc, and `period` against the closed set Cloudflare
       # documents (10 or 60 seconds) rather than left for the API to reject.
+      # A value written into a double-quoted TOML string must not carry a quote or a backslash:
+      # the rendered file would either fail to parse (naming a field, not the variable it came
+      # from) or close the string early and inject a key. Checked in its own step so the render
+      # block below - already at the 4 KB shellcheck pipe limit - does not grow.
+      - name: Validate the rendered values
+        if: steps.config.outputs.configured == 'true'
+        env:
+          GATEWAY_NAME: ${{ vars.GATEWAY_NAME || secrets.GATEWAY_NAME }}
+          GATEWAY_ROUTE_PATTERN: ${{ vars.GATEWAY_ROUTE_PATTERN || secrets.GATEWAY_ROUTE_PATTERN }}
+          GATEWAY_ZONE_NAME: ${{ vars.GATEWAY_ZONE_NAME || secrets.GATEWAY_ZONE_NAME }}
+          SUPABASE_INGEST_URL: ${{ vars.SUPABASE_INGEST_URL || secrets.SUPABASE_INGEST_URL }}
+        run: |
+          set -euo pipefail
+          for pair in "GATEWAY_NAME=${GATEWAY_NAME:-telemetry-ingest-gateway}" \
+                      "GATEWAY_ROUTE_PATTERN=${GATEWAY_ROUTE_PATTERN:-}" \
+                      "GATEWAY_ZONE_NAME=${GATEWAY_ZONE_NAME:-}" \
+                      "SUPABASE_INGEST_URL=${SUPABASE_INGEST_URL:-}"; do
+            name="${pair%%=*}"
+            value="${pair#*=}"
+            case "${value}" in
+              *[\"\\]*)
+                echo "::error::${name} contains a double quote or a backslash, which cannot be written into the rendered TOML string it lands in. Remove it: a worker name, a URL and a route pattern never need one."
+                exit 1
+                ;;
+            esac
+          done
+
       - name: Render wrangler.toml
         if: steps.config.outputs.configured == 'true'
         env:
@@ -251,19 +283,32 @@ jobs:
       # A deploy that reported success is not a deploy that works, and the edge is the one
       # layer no database check can see. The probe posts a batch with no events - the function
       # answers `{"stored": {...}}` and writes nothing - to the endpoint the *client* is
-      # configured with (`project.godot` -> `[telemetry] endpoint`, whose key ships in the same
-      # file). It therefore proves, end to end and in one request: the Worker route resolves,
-      # the Worker forwards, `X-Gateway-Secret` matches the function's, the function boots and
-      # the ingest path answers. A `403 gateway required` here means the Worker has no secret
-      # set; a `401` means the publishable key was refused; either fails the run.
+      # configured with for that environment (`GATEWAY_PROBE_URL`/`GATEWAY_PROBE_KEY`; a
+      # production run falls back to `project.godot` -> `[telemetry]`, whose key ships in the
+      # same file). It therefore proves, end to end and in one request: the Worker route
+      # resolves, the Worker forwards, `X-Gateway-Secret` matches the function's, the function
+      # boots and the ingest path answers. A `403 gateway required` here means the Worker has no
+      # secret set; a `401` means the publishable key was refused; either fails the run.
       - name: Probe the deployed gateway
         if: steps.config.outputs.configured == 'true'
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.target_environment || 'production' }}
+          GATEWAY_PROBE_URL: ${{ vars.GATEWAY_PROBE_URL || secrets.GATEWAY_PROBE_URL }}
+          GATEWAY_PROBE_KEY: ${{ vars.GATEWAY_PROBE_KEY || secrets.GATEWAY_PROBE_KEY }}
         run: |
           set -euo pipefail
-          endpoint=$(sed -n 's/^endpoint="\(.*\)"$/\1/p' project.godot | head -n 1)
-          key=$(sed -n 's/^anon_key="\(.*\)"$/\1/p' project.godot | head -n 1)
-          if [ -z "${endpoint:-}" ] || [ -z "${key:-}" ]; then
-            echo "::warning::project.godot carries no [telemetry] endpoint/anon_key, so the deployed gateway cannot be probed from here. Set both to have this deploy prove the route, the secret and the function's boot path."
+          # `project.godot` describes the *production* client, so it is the probe's source only
+          # when this run deploys production. A staging run that fell back to it would post
+          # production's URL with production's key and pass without touching the Worker it just
+          # deployed, so staging must name its own pair or the probe is skipped loudly.
+          endpoint="${GATEWAY_PROBE_URL:-}"
+          key="${GATEWAY_PROBE_KEY:-}"
+          if [ "${TARGET_ENVIRONMENT}" = "production" ]; then
+            [ -n "${endpoint}" ] || endpoint=$(sed -n 's/^endpoint="\(.*\)"$/\1/p' project.godot | head -n 1)
+            [ -n "${key}" ] || key=$(sed -n 's/^anon_key="\(.*\)"$/\1/p' project.godot | head -n 1)
+          fi
+          if [ -z "${endpoint}" ] || [ -z "${key}" ]; then
+            echo "::warning::no probe endpoint/key for the ${TARGET_ENVIRONMENT} deployment: set GATEWAY_PROBE_URL and GATEWAY_PROBE_KEY on that GitHub Environment (production may keep using project.godot). The deploy above is unproven until one is set."
             exit 0
           fi
           code=000
