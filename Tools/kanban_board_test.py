@@ -23,6 +23,7 @@ import shutil
 import tempfile
 
 import kanban_board
+import sprint_tracker
 
 WORK = pathlib.Path(tempfile.mkdtemp(prefix="kanban-board-test-"))
 atexit.register(shutil.rmtree, WORK, True)
@@ -271,6 +272,55 @@ entry = (payload.get("media") or [{}])[0]
 check("inspect-media refuses a path outside kanban_media/",
       code == 0 and "outside" in str(entry.get("problem", "")) and "view" not in entry,
       out + err)
+
+# A prefix check alone lets `kanban_media/../secret` through: containment is the resolved path.
+prefix_root = fresh("prefix-escape")
+board = make_board()
+seed(board, 8, "prefixed", "s2")
+board["tasks"][0]["attachments"] = [
+    {"path": "kanban_media/../secret.txt", "kind": "file", "caption": ""}]
+write(prefix_root, board)
+(prefix_root / "secret.txt").write_text("not for a board reader", encoding="utf-8")
+code, out, err = run(["--root", str(prefix_root), "inspect-media", "8", "--json"])
+payload = json.loads(out) if out.strip().startswith("{") else {}
+entry = (payload.get("media") or [{}])[0]
+check("...including a `kanban_media/..` path that only passes a prefix check",
+      code == 0 and "outside" in str(entry.get("problem", "")) and "view" not in entry,
+      out + err)
+
+# The ledger reads the same file, so it must answer the handles `list` prints and `update` takes.
+parity_root = fresh("parity")
+board = make_board()
+board["tasks"].append({
+    "uuid": "tlegacy", "title": "legacy", "description": "", "category": "c1",
+    "steps": [], "in_sprint": True,
+})
+board["stages"][0]["tasks"].append("tlegacy")
+seed(board, 5, "explicit", "s1", sprint=True)
+board["next_code"] = 10
+write(parity_root, board)
+board_file = parity_root / kanban_board.BOARD_NAME
+published = sorted(row["code"] for row in kanban_board.task_rows(kanban_board.load_board(board_file)))
+ledger = sorted(task.code for task in sprint_tracker.parse_board_tasks(board_file))
+check("a legacy task is published under the handle a write would persist",
+      published == ledger == [5, 10], f"cli {published} ledger {ledger}")
+code, out, err = run(["--root", str(parity_root), "update", "10", "--title", "renamed"])
+check("...so `update` accepts the handle `list` just printed", code == 0, out + err)
+
+# An appetite is hours to spend, and a negative one is a typo the UI would clamp to zero.
+refused_root = fresh("appetite")
+board = make_board()
+seed(board, 1, "tiny", "s1")
+write(refused_root, board)
+code, out, err = run(["--root", str(refused_root), "update", "1", "--appetite", "-5"])
+check("a negative appetite is refused instead of written as a number",
+      code == 1 and "negative" in err, out + err)
+code, out, err = run(["--root", str(refused_root), "add", "--title", "x", "--appetite", "-1"])
+check("...by `add` as well", code == 1 and "negative" in err, out + err)
+
+check("...and a stamp is written in UTC, the format the Godot writer emits",
+      str(stamped["tasks"][0].get("created_at", "")).endswith("+00:00"),
+      repr(stamped["tasks"][0].get("created_at")))
 
 failed = [name for name, passed, _detail in results if not passed]
 for name, passed, detail in results:

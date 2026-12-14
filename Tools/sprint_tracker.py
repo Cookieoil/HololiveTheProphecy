@@ -73,6 +73,7 @@ import subprocess
 import sys
 import typing
 
+import kanban_board
 import transcript_search
 
 # A day is measured from 04:00: a 01:00 finish is the evening that began at 21:00, not a second day.
@@ -137,9 +138,7 @@ CACHE_RELATIVE = ("reports", "sprint_cache.json")
 SUMMARY_RELATIVE = ("reports", "sprint_summary.json")
 CACHE_VERSION = 1
 ROADMAP_NAME = "ROADMAP.md"
-BOARD_NAME = "kanban_tasks_data.kanban"
-# The columns a board closes a task in when its JSON has no explicit `is_done` yet.
-DONE_STAGE_TITLES = frozenset({"done", "shipped", "completed", "closed", "archive", "archived"})
+BOARD_NAME = kanban_board.BOARD_NAME
 # A commit names the task it serves as `(#21)`; that handle outranks a scope match.
 TASK_CODE = re.compile(r"#(\d+)\b")
 
@@ -573,10 +572,14 @@ def board_path(root: pathlib.Path) -> pathlib.Path:
 def parse_board_tasks(path: pathlib.Path) -> list[SprintTask]:
     """Every board task as a `SprintTask`; a missing or hand-broken board reads as no tasks.
 
-    The board is the one plan a human edits in a GUI, so this reader is deliberately forgiving:
-    an unknown field is ignored, an absent `code` is derived by position (the writer repairs it),
-    and only an explicit `is_done` or a column whose title is a closing word marks a task done -
-    because this checkout renames columns (`Heavy tasks` became `Backend`) and a hard-coded
+    The `#code` allocation and the closing-column rule come from `Tools/kanban_board.py`, the
+    writer the plugin shares the file with. A copy here derived a missing code by position, so
+    `list` printed a handle that `update` then refused for the same bytes.
+
+    The board is the one plan a human edits in a GUI, so this reader stays forgiving: an unknown
+    field is ignored, an absent `code` gets the stored `next_code` (the writer persists it), and
+    only an explicit `is_done` or a column whose title is a closing word marks a task done -
+    because this checkout renames columns (`Heavy tasks` became `Backend`), so a hard-coded
     `Done` string would silently stop counting the sprint.
     """
     try:
@@ -589,39 +592,21 @@ def parse_board_tasks(path: pathlib.Path) -> list[SprintTask]:
     tasks = decoded.get("tasks")
     if not isinstance(stages, list) or not isinstance(tasks, list):
         return []
-    stage_of: dict[str, dict] = {}
-    for stage in stages:
-        if not isinstance(stage, dict):
-            continue
-        held = stage.get("tasks")
-        if isinstance(held, list):
-            for task_uuid in held:
-                stage_of.setdefault(str(task_uuid), stage)
-
-    def closes(stage: dict) -> bool:
-        if stage.get("is_done") is True:
-            return True
-        return str(stage.get("title", "")).strip().lower() in DONE_STAGE_TITLES
+    board = {"stages": stages, "tasks": tasks, "next_code": decoded.get("next_code")}
+    by_stage = kanban_board.stage_of_task(board)
+    code_map, _ = kanban_board.allocate_codes(board)
+    assigned = {id(task): code for code, task in code_map.items()}
 
     found: list[SprintTask] = []
-    used: set[int] = set()
-    for index, task in enumerate(tasks):
+    for task in tasks:
         if not isinstance(task, dict):
             continue
-        try:
-            code = int(task.get("code", 0) or 0)
-        except (TypeError, ValueError):
-            code = 0
-        if code <= 0 or code in used:
-            code = index + 1
-            while code in used:
-                code += 1
-        used.add(code)
-        stage = stage_of.get(str(task.get("uuid", "")))
-        steps = task.get("steps")
-        step_list = [step for step in steps if isinstance(step, dict)] if isinstance(steps, list) else []
-        media = task.get("attachments")
-        media_list = [item for item in media if isinstance(item, dict)] if isinstance(media, list) else []
+        code = assigned.get(id(task))
+        if code is None:
+            continue
+        stage = by_stage.get(str(task.get("uuid", "")))
+        step_list = kanban_board.steps_of(task)
+        media_list = kanban_board.attachments_of(task)
         scopes = task.get("scopes")
         scope_list = tuple(
             str(scope).strip().lower() for scope in scopes if str(scope).strip()
@@ -641,7 +626,7 @@ def parse_board_tasks(path: pathlib.Path) -> list[SprintTask]:
             code=code,
             title=str(task.get("title", "")),
             stage=str(stage.get("title", "?")) if isinstance(stage, dict) else "?",
-            done=bool(stage) and closes(stage),
+            done=isinstance(stage, dict) and kanban_board.is_done_stage(stage),
             sprint=task.get("in_sprint") is True,
             appetite=max(0.0, appetite),
             scopes=scope_list,

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/KanbanPluginTest.gd` — `class_name KanbanPluginTest` extends `GdUnitTestSuite`
 
-`140` lines · [back to the map](../../CODEBASE_MAP.md)
+`152` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the vendored Kanban board's schema and the scripts this project edited. Every GDScript gate in `Tools/preflight.ps1` skips `addons/`, so a broken preload…
 
@@ -19,11 +19,12 @@ Public API:
 - L108-114 `test_a_done_column_is_data_not_a_title_match() -> void`
 - L117-134 `test_a_repaired_code_never_reuses_a_deleted_task_number() -> void`
 - L137-139 `test_a_new_task_is_stamped_in_utc() -> void`
+- L142-151 `test_a_media_path_is_resolved_inside_the_media_folder_only() -> void`
 
 Private:
 - L24-37 `_board_json`
 
 Uses: —
 Used by: —
-Loads: —
+Loads: res://kanban_media/a.png
 

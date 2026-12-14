@@ -125,17 +125,21 @@ def default_next_code(board: dict) -> int:
     return max(1, int(stored))
 
 
-def normalize_codes(board: dict) -> dict[int, dict]:
-    """Assign a unique `#code` to every task that lacks one, and return code -> task.
+def utc_now() -> str:
+    """The stamp the Godot writer produces: UTC with an explicit `+00:00`, never a local offset."""
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
-    A legacy board (or a duplicate the plugin cloned) can carry two tasks with one code, and a
-    code is the handle an agent is told to use - so a mutating command repairs the file rather
-    than leaving the ambiguity in place. `next_code` only moves forward: a deleted task's code
-    is never recycled to a different task.
+
+def allocate_codes(board: dict) -> tuple[dict[int, dict], int]:
+    """One `#code` per task by the plugin's own `__allocate_code` rule, without touching the board.
+
+    The read, the mutating write and the Godot writer must answer the same handle for the same
+    bytes: a `list` that derived a missing code by position disagreed with the `update` that then
+    repaired it with the stored `next_code`, so `update <the code list just printed>` was refused.
     """
-    used: set[int] = set()
-    highest = 0
     counter = default_next_code(board)
+    highest = 0
+    used: set[int] = set()
     code_map: dict[int, dict] = {}
     for task in board["tasks"]:
         if not isinstance(task, dict):
@@ -152,30 +156,28 @@ def normalize_codes(board: dict) -> dict[int, dict]:
             code = candidate
         used.add(code)
         highest = max(highest, code)
-        task["code"] = code
         code_map.setdefault(code, task)
-    board["next_code"] = max(counter, highest + 1)
+    return code_map, max(counter, highest + 1)
+
+
+def normalize_codes(board: dict) -> dict[int, dict]:
+    """Assign a unique `#code` to every task that lacks one, and return code -> task.
+
+    A legacy board (or a duplicate the plugin cloned) can carry two tasks with one code, and a
+    code is the handle an agent is told to use - so a mutating command repairs the file rather
+    than leaving the ambiguity in place. `next_code` only moves forward: a deleted task's code
+    is never recycled to a different task.
+    """
+    code_map, counter = allocate_codes(board)
+    for code, task in code_map.items():
+        task["code"] = code
+    board["next_code"] = counter
     return code_map
 
 
 def read_only_codes(board: dict) -> dict[int, dict]:
-    """The code map a read uses: never edits the board, and derives a missing code by position."""
-    code_map: dict[int, dict] = {}
-    used: set[int] = set()
-    for index, task in enumerate(board["tasks"]):
-        if not isinstance(task, dict):
-            continue
-        raw = task.get("code", 0)
-        try:
-            code = int(raw)
-        except (TypeError, ValueError):
-            code = 0
-        if code <= 0 or code in used:
-            code = index + 1
-            while code in used:
-                code += 1
-        used.add(code)
-        code_map.setdefault(code, task)
+    """The code map a read uses: the handles a write would persist, without editing the file."""
+    code_map, _ = allocate_codes(board)
     return code_map
 
 
@@ -357,6 +359,22 @@ def media_dir(root: pathlib.Path) -> pathlib.Path:
     return root / MEDIA_NAME
 
 
+def media_path(root: pathlib.Path, relative: str) -> pathlib.Path | None:
+    """The file a board-relative attachment names, or None when it escapes `kanban_media/`.
+
+    A prefix check alone passes `kanban_media/../secret`, so containment is decided on the
+    resolved path; the board is hand-editable, which makes this the only trust boundary.
+    """
+    if not relative or not relative.startswith(MEDIA_NAME + "/"):
+        return None
+    pure = pathlib.PurePosixPath(relative)
+    if pure.is_absolute() or ".." in pure.parts:
+        return None
+    folder = media_dir(root).resolve()
+    target = (root / pure).resolve()
+    return target if target.is_relative_to(folder) else None
+
+
 def ensure_media_guard(root: pathlib.Path) -> pathlib.Path:
     """Create `kanban_media/` and its `.gdignore`: the editor must never import task media."""
     folder = media_dir(root)
@@ -460,6 +478,15 @@ def parse_scopes(value: str) -> list[str]:
     return parsed
 
 
+def appetite_value(value: float | None) -> float:
+    """A Shape Up appetite is hours to spend; a negative one is a typo the board would show as 0."""
+    if value is None:
+        return 0.0
+    if value < 0:
+        raise BoardError(f"--appetite {value}: an appetite is hours to spend, never negative")
+    return float(value)
+
+
 def command_list(root: pathlib.Path, path: pathlib.Path, sprint_only: bool,
                  stage_filter: str, as_json: bool) -> int:
     board = load_board(path)
@@ -495,8 +522,8 @@ def command_add(root: pathlib.Path, path: pathlib.Path, arguments: argparse.Name
         "steps": steps,
         "code": code,
         "in_sprint": bool(arguments.sprint),
-        "appetite_hours": float(arguments.appetite),
-        "created_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "appetite_hours": appetite_value(arguments.appetite),
+        "created_at": utc_now(),
         "scopes": parse_scopes(arguments.scopes),
         "attachments": [],
     }
@@ -524,9 +551,9 @@ def command_update(path: pathlib.Path, handle: str, arguments: argparse.Namespac
     if arguments.sprint is not None:
         task["in_sprint"] = bool(arguments.sprint)
         if task["in_sprint"] and not str(task.get("created_at", "")).strip():
-            task["created_at"] = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+            task["created_at"] = utc_now()
     if arguments.appetite is not None:
-        task["appetite_hours"] = float(arguments.appetite)
+        task["appetite_hours"] = appetite_value(arguments.appetite)
     if arguments.scopes is not None:
         task["scopes"] = parse_scopes(arguments.scopes)
     if arguments.stage:
@@ -610,9 +637,9 @@ def command_inspect_media(root: pathlib.Path, path: pathlib.Path, handle: str, a
     views: list[dict] = []
     for item in attachments_of(task):
         relative = str(item.get("path", ""))
-        source = root / pathlib.PurePosixPath(relative)
+        source = media_path(root, relative)
         entry = {"kind": str(item.get("kind", "file")), "path": relative, "caption": str(item.get("caption", "")).strip()}
-        if not relative.startswith(MEDIA_NAME + "/"):
+        if source is None:
             entry["problem"] = f"the path is outside {MEDIA_NAME}/, so it is not read"
         elif not source.is_file():
             entry["problem"] = "the attachment file is missing on disk"

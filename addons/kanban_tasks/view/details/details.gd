@@ -381,6 +381,22 @@ func __media_folder() -> String:
 	return ProjectSettings.globalize_path("res://kanban_media")
 
 
+func __safe_media_path(relative: String) -> String:
+	# SYNC: mirrors Tools/kanban_board.py `media_path` - a `..` segment is not a media name.
+	if relative.is_empty() or relative.contains("\\"):
+		return ""
+	for part in relative.split("/"):
+		if part.is_empty() or part == "..":
+			return ""
+	var resolved := ("res://" + relative).simplify_path()
+	return resolved if resolved.begins_with("res://kanban_media/") else ""
+
+
+func __media_stamp() -> String:
+	# Ticks reset when the editor restarts, so the wall clock is what keeps two sessions apart.
+	return "%d_%06d" % [int(Time.get_unix_time_from_system()), Time.get_ticks_msec() % 1000000]
+
+
 func __ensure_media_folder() -> String:
 	var folder := __media_folder()
 	var error := DirAccess.make_dir_recursive_absolute(folder)
@@ -421,7 +437,9 @@ func __add_media_from(source_abs: String, caption: String) -> void:
 	var folder := __ensure_media_folder()
 	var task := board_data.get_task(data_uuid)
 	var suffix := source_abs.get_extension().to_lower()
-	var name := "T%d_%d.%s" % [task.code, Time.get_ticks_msec(), suffix]
+	var name := "T%d_%s%s" % [
+		task.code, __media_stamp(), ("." + suffix) if not suffix.is_empty() else ""
+	]
 	var target := folder.path_join(name)
 	var error := DirAccess.copy_absolute(source_abs, target)
 	if error != OK:
@@ -437,7 +455,7 @@ func __paste_image() -> void:
 		return
 	var folder := __ensure_media_folder()
 	var task := board_data.get_task(data_uuid)
-	var name := "T%d_%d.png" % [task.code, Time.get_ticks_msec()]
+	var name := "T%d_%s.png" % [task.code, __media_stamp()]
 	var error := image.save_png(folder.path_join(name))
 	if error != OK:
 		push_error("Kanban: cannot save the pasted image (%s)" % error_string(error))
@@ -469,14 +487,14 @@ func __refresh_media(task: __TaskData) -> void:
 		var item: Dictionary = attachments[index]
 		var relative := str(item.get("path", ""))
 		var kind := str(item.get("kind", "file"))
-		var in_media := relative.begins_with("kanban_media/")
+		var media_path := __safe_media_path(relative)
 		var row := HBoxContainer.new()
-		if kind == "image" and in_media:
+		if kind == "image" and not media_path.is_empty():
 			var preview := TextureRect.new()
 			preview.custom_minimum_size = Vector2(48, 48)
 			preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			var absolute := ProjectSettings.globalize_path("res://" + relative)
+			var absolute := ProjectSettings.globalize_path(media_path)
 			if FileAccess.file_exists(absolute):
 				var image := Image.load_from_file(absolute)
 				if image != null and not image.is_empty():
@@ -520,10 +538,11 @@ func __open_attachment(index: int) -> void:
 	if index < 0 or index >= attachments.size():
 		return
 	var relative := str(attachments[index].get("path", ""))
-	# SYNC: mirrors Tools/kanban_board.py - an attachment path outside the media folder is not opened.
-	if not relative.begins_with("kanban_media/"):
+	# SYNC: mirrors Tools/kanban_board.py `media_path` - nothing outside the folder is opened.
+	var resolved := __safe_media_path(relative)
+	if resolved.is_empty():
 		return
-	OS.shell_open(ProjectSettings.globalize_path("res://" + relative))
+	OS.shell_open(ProjectSettings.globalize_path(resolved))
 
 
 func __remove_attachment(index: int) -> void:

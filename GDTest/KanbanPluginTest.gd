@@ -137,3 +137,15 @@ func test_a_repaired_code_never_reuses_a_deleted_task_number() -> void:
 func test_a_new_task_is_stamped_in_utc() -> void:
 	var task: TASK = TASK.new("fresh")
 	assert_bool(task.created_at.ends_with("+00:00")).is_true()
+
+
+func test_a_media_path_is_resolved_inside_the_media_folder_only() -> void:
+	var script: GDScript = load("res://addons/kanban_tasks/view/details/details.gd") as GDScript
+	assert_that(script).is_not_null()
+	if script == null:
+		return
+	var details: Object = script.new()
+	assert_str(str(details.call("__safe_media_path", "kanban_media/a.png"))).is_equal("res://kanban_media/a.png")
+	assert_str(str(details.call("__safe_media_path", "kanban_media/../secret.txt"))).is_equal("")
+	assert_str(str(details.call("__safe_media_path", "../secret.txt"))).is_equal("")
+	details.free()

@@ -345,7 +345,10 @@ func __create_board() -> void:
 
 func __save_board(path: String) -> void:
 	if is_instance_valid(board_view):
-		if not path.is_empty() and FileAccess.file_exists(path):
+		if path.is_empty():
+			return
+		# ORDER: only the file this panel loaded can conflict; `Save as` overwrites the named target.
+		if path == board_path and not __board_digest.is_empty() and FileAccess.file_exists(path):
 			if FileAccess.get_md5(path) != __board_digest:
 				__keep_conflicting_edit(path)
 				return
@@ -360,11 +363,12 @@ func __save_board(path: String) -> void:
 func __keep_conflicting_edit(path: String) -> void:
 	var conflict := path + ".mine"
 	board_view.board_data.save(conflict)
-	push_warning(
-		"The board at %s changed on disk - reloading it; this panel's edit is saved in %s."
-		% [path, conflict]
-	)
-	__schedule_external_reload(path)
+	if not __external_reload_pending:
+		push_warning(
+			"The board at %s changed on disk - reloading it; this panel's edit is saved in %s."
+			% [path, conflict]
+		)
+	__schedule_external_reload(path, false)
 
 
 func __open_board(path: String) -> void:
@@ -423,11 +427,12 @@ func __reload_if_externally_changed() -> void:
 		__schedule_external_reload(board_path)
 
 
-func __schedule_external_reload(path: String) -> void:
+func __schedule_external_reload(path: String, warn: bool = true) -> void:
 	if __external_reload_pending:
 		return
 	__external_reload_pending = true
-	push_warning("The board at %s changed on disk - reloading it so the external edit wins." % path)
+	if warn:
+		push_warning("The board at %s changed on disk - reloading it so the external edit wins." % path)
 	__do_external_reload.call_deferred(path)
 
 
