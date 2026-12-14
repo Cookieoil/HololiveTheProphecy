@@ -818,6 +818,11 @@ else {
         # are pinned: a line printed for a session that opened each file once, a loop named with no
         # path in it, and a poisoned compaction summary counted as evidence rather than as a claim.
         @{ Name = 'Session health (re-read loop)'; Script = 'Tools/session_health_test.py' },
+        # The board writer shares `kanban_tasks_data.kanban` with the Godot plugin, so its silent
+        # failures are pinned: a duplicate `#code` (the handle an agent is told to trust), a
+        # formatting drift that turns one edit into a whole-file diff, and media the editor would
+        # import and the export plugin would ship.
+        @{ Name = 'Kanban board CLI'; Script = 'Tools/kanban_board_test.py' },
         # The pace ledger asks a human to stop working, so both ways it can be wrong are pinned: an
         # alarm on a healthy day, and a bedtime read off the wrong clock or the agent's own output.
         @{ Name = 'Sprint pace guard'; Script = 'Tools/sprint_tracker_test.py' },

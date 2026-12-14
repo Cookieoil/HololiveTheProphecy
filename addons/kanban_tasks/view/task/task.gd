@@ -32,6 +32,10 @@ var board_data: __BoardData:
 		__update_category_menu()
 var data_uuid: String
 
+var __code_label: Label
+var __sprint_badge: Label
+var __meta_label: Label
+
 var __style_focus: StyleBoxFlat
 var __style_panel: StyleBoxFlat
 
@@ -69,6 +73,7 @@ func _ready() -> void:
 	__category_menu.uuid_selected.connect(__on_category_menu_uuid_selected)
 
 	notification(NOTIFICATION_THEME_CHANGED)
+	__build_badges()
 
 	await get_tree().create_timer(0.0).timeout
 	var ctx: __EditContext = __Singletons.instance_of(__EditContext, self)
@@ -203,6 +208,7 @@ func update() -> void:
 	__update_category_menu()
 	__update_category_button()
 	__update_tooltip()
+	__update_badges()
 
 	queue_redraw()
 
@@ -323,16 +329,27 @@ func __update_tooltip() -> void:
 func __apply_filter() -> void:
 	var ctx: __EditContext = __Singletons.instance_of(__EditContext, self)
 
-	if not ctx.filter or ctx.filter.text.length() == 0:
+	if not ctx.filter:
 		show()
 		return
 
 	var task = board_data.get_task(data_uuid)
+	if ctx.filter.sprint_only and not task.in_sprint:
+		hide()
+		return
+	if ctx.filter.text.length() == 0:
+		show()
+		return
+
 	var filter_simple := __simplify_string(ctx.filter.text)
 	var filter_matches := false
 	if not filter_matches:
 		var text_simple := __simplify_string(task.title)
 		if text_simple.matchn("*" + filter_simple + "*"):
+			filter_matches = true
+	if not filter_matches:
+		var handle := "#" + str(task.code)
+		if __simplify_string(handle).matchn("*" + filter_simple + "*"):
 			filter_matches = true
 	if not filter_matches:
 		var category = board_data.get_category(task.category)
@@ -360,6 +377,58 @@ func __apply_filter() -> void:
 
 func __simplify_string(string: String) -> String:
 	return string.replace(" ", "").replace("\t", "")
+
+
+func __build_badges() -> void:
+	__code_label = Label.new()
+	__code_label.add_theme_font_size_override(&"font_size", 11)
+	__code_label.modulate = Color(1.0, 1.0, 1.0, 0.75)
+	__code_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title_row := title_label.get_parent()
+	if title_row is HBoxContainer:
+		title_row.add_child(__code_label)
+		title_row.move_child(__code_label, 0)
+	__sprint_badge = Label.new()
+	__sprint_badge.text = "SPRINT"
+	__sprint_badge.add_theme_font_size_override(&"font_size", 10)
+	__sprint_badge.modulate = Color(0.45, 0.85, 1.0)
+	__sprint_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	__meta_label = Label.new()
+	__meta_label.add_theme_font_size_override(&"font_size", 10)
+	__meta_label.modulate = Color(1.0, 1.0, 1.0, 0.55)
+	__meta_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var column := title_row.get_parent()
+	if column is VBoxContainer:
+		column.add_child(__sprint_badge)
+		column.move_child(__sprint_badge, 1)
+		column.add_child(__meta_label)
+
+
+func __update_badges() -> void:
+	if not is_instance_valid(__code_label) or not is_instance_valid(__sprint_badge):
+		return
+	var task := board_data.get_task(data_uuid)
+	__code_label.text = "#%d" % task.code
+	__sprint_badge.visible = task.in_sprint
+	if task.in_sprint and task.appetite_hours > 0.0:
+		__sprint_badge.text = "SPRINT  %.1fh" % task.appetite_hours
+	else:
+		__sprint_badge.text = "SPRINT"
+	var parts: Array[String] = []
+	var steps := task.steps
+	if steps.size() > 0:
+		var done := 0
+		for step in steps:
+			if step.done:
+				done += 1
+		parts.append("%d/%d steps" % [done, steps.size()])
+	var media := task.attachments.size()
+	if media > 0:
+		parts.append("%d media" % media)
+	if task.scopes.size() > 0:
+		parts.append(", ".join(PackedStringArray(task.scopes)))
+	__meta_label.text = "  |  ".join(parts)
+	__meta_label.visible = not parts.is_empty()
 
 
 func __update_context_menu() -> void:

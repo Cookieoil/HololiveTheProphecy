@@ -53,6 +53,10 @@ var board_changed: bool = false:
 
 var export_plugin: Variant = null
 
+## Modification time this panel last read or wrote, so an external editor's write is seen.
+var __board_mtime: int = 0
+var __external_reload_pending: bool = false
+
 func _enter_tree() -> void:
 	board_label = Label.new()
 	if not Engine.is_editor_hint():
@@ -207,6 +211,8 @@ func _notification(what: int) -> void:
 					get_tree().quit()
 				else:
 					__request_discard_changes(get_tree().quit)
+		NOTIFICATION_APPLICATION_FOCUS_IN:
+			__reload_if_externally_changed()
 
 
 func __update_menus() -> void:
@@ -339,9 +345,14 @@ func __create_board() -> void:
 
 func __save_board(path: String) -> void:
 	if is_instance_valid(board_view):
+		if not path.is_empty() and FileAccess.file_exists(path):
+			if FileAccess.get_modified_time(path) > __board_mtime:
+				__schedule_external_reload(path)
+				return
 		__add_to_recent_files(path)
 		board_path = path
 		board_view.board_data.save(path)
+		__board_mtime = FileAccess.get_modified_time(path)
 		board_changed = false
 
 
@@ -355,6 +366,7 @@ func __open_board(path: String) -> void:
 
 	board_path = path
 	board_changed = false
+	__board_mtime = FileAccess.get_modified_time(path)
 
 
 func __close_board() -> void:
@@ -386,6 +398,31 @@ func __on_board_changed() -> void:
 	board_changed = true
 	if Engine.is_editor_hint():
 		__request_save()
+
+
+func __reload_if_externally_changed() -> void:
+	if not Engine.is_editor_hint() or __external_reload_pending:
+		return
+	if not is_instance_valid(board_view) or board_path.is_empty() or board_changed:
+		return
+	if not FileAccess.file_exists(board_path):
+		return
+	if FileAccess.get_modified_time(board_path) > __board_mtime:
+		__schedule_external_reload(board_path)
+
+
+func __schedule_external_reload(path: String) -> void:
+	if __external_reload_pending:
+		return
+	__external_reload_pending = true
+	push_warning("The board at %s changed on disk - reloading it so the external edit wins." % path)
+	__do_external_reload.call_deferred(path)
+
+
+func __do_external_reload(path: String) -> void:
+	__external_reload_pending = false
+	if is_instance_valid(board_view):
+		__open_board(path)
 
 
 func __on_start_view_open_board(path: String) -> void:

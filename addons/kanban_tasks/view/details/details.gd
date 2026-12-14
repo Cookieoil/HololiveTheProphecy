@@ -4,6 +4,7 @@ extends AcceptDialog
 
 const __BoardData := preload("../../data/board.gd")
 const __StepData := preload("../../data/step.gd")
+const __TaskData := preload("../../data/task.gd")
 const __StepEntry := preload("../details/step_entry.gd")
 const __Singletons := preload("../../plugin_singleton/singletons.gd")
 const __EditContext := preload("../edit_context.gd")
@@ -12,6 +13,14 @@ var board_data: __BoardData
 var data_uuid: String
 
 var __step_data: __StepData
+
+var __updating_meta: bool = false
+var __code_label: Label
+var __sprint_check: CheckBox
+var __appetite_spin: SpinBox
+var __scopes_edit: LineEdit
+var __media_list: VBoxContainer
+var __file_dialog: FileDialog
 
 @onready var category_select: OptionButton = %Category
 @onready var h_split_container: HSplitContainer = %HSplitContainer
@@ -25,6 +34,7 @@ var __step_data: __StepData
 
 
 func _ready() -> void:
+	__build_task_tools()
 	about_to_popup.connect(__on_about_to_popup)
 	create_step_edit.text_submitted.connect(__create_step)
 	close_step_details_button.pressed.connect(__close_step_details)
@@ -83,6 +93,7 @@ func update() -> void:
 			step_edit.text_changed.disconnect(__on_step_details_changed)
 		step_edit.text = __step_data.details
 		step_edit.text_changed.connect(__on_step_details_changed)
+	__refresh_task_tools()
 
 
 # Workaround for godotengine/godot#70451
@@ -223,3 +234,299 @@ func __create_step(text: String) -> void:
 	for step in step_holder.get_step_entries():
 		if step.step_data == data:
 			step.grab_focus.call_deferred()
+
+
+func __build_task_tools() -> void:
+	var content := get_node_or_null(^"VBoxContainer") as VBoxContainer
+	if content == null:
+		return
+
+	var header := HBoxContainer.new()
+	__code_label = Label.new()
+	__code_label.add_theme_font_size_override(&"font_size", 15)
+	header.add_child(__code_label)
+	var copy_handle := Button.new()
+	copy_handle.text = "Copy #code"
+	copy_handle.tooltip_text = "Copy this task's handle for a commit subject or a prompt."
+	copy_handle.pressed.connect(__copy_handle)
+	header.add_child(copy_handle)
+	var copy_prompt := Button.new()
+	copy_prompt.text = "Copy plan prompt"
+	copy_prompt.tooltip_text = "Copy `Make a plan for task #<code>` for the agent."
+	copy_prompt.pressed.connect(__copy_prompt)
+	header.add_child(copy_prompt)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
+	content.add_child(header)
+	content.move_child(header, 0)
+
+	var meta := HBoxContainer.new()
+	meta.add_theme_constant_override(&"separation", 8)
+	__sprint_check = CheckBox.new()
+	__sprint_check.text = "In sprint"
+	__sprint_check.tooltip_text = "Commit this task to the sprint the tracker measures."
+	__sprint_check.toggled.connect(__on_sprint_toggled)
+	meta.add_child(__sprint_check)
+	meta.add_child(__label("Appetite (h)"))
+	__appetite_spin = SpinBox.new()
+	__appetite_spin.min_value = 0.0
+	__appetite_spin.max_value = 999.0
+	__appetite_spin.step = 0.5
+	__appetite_spin.suffix = "h"
+	__appetite_spin.custom_minimum_size = Vector2(90, 0)
+	__appetite_spin.value_changed.connect(__on_appetite_changed)
+	meta.add_child(__appetite_spin)
+	meta.add_child(__label("Scopes"))
+	__scopes_edit = LineEdit.new()
+	__scopes_edit.placeholder_text = "cards, hud"
+	__scopes_edit.tooltip_text = "Conventional-commit scopes this task owns (comma separated)."
+	__scopes_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	__scopes_edit.text_submitted.connect(__on_scopes_submitted)
+	__scopes_edit.focus_exited.connect(__commit_scopes)
+	meta.add_child(__scopes_edit)
+	content.add_child(meta)
+	content.move_child(meta, 1)
+
+	var media := VBoxContainer.new()
+	media.add_child(__label("Reference media (images and clips the agent can read)"))
+	var media_buttons := HBoxContainer.new()
+	var add_file := Button.new()
+	add_file.text = "Add File"
+	add_file.pressed.connect(__pick_media_file)
+	media_buttons.add_child(add_file)
+	var paste := Button.new()
+	paste.text = "Paste Image"
+	paste.tooltip_text = "Save an image from the clipboard under kanban_media/."
+	paste.pressed.connect(__paste_image)
+	media_buttons.add_child(paste)
+	media.add_child(media_buttons)
+	__media_list = VBoxContainer.new()
+	media.add_child(__media_list)
+	content.add_child(media)
+
+	__file_dialog = FileDialog.new()
+	__file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	__file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	__file_dialog.add_filter("*.png, *.jpg, *.jpeg, *.webp, *.gif, *.mp4, *.webm, *.mov", "Images and clips")
+	__file_dialog.add_filter("*.*", "All files")
+	__file_dialog.file_selected.connect(__on_media_file_selected)
+	add_child(__file_dialog)
+
+
+func __label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	return label
+
+
+func __refresh_task_tools() -> void:
+	if not is_instance_valid(__code_label) or not is_instance_valid(board_data) or data_uuid.is_empty():
+		return
+	var task := board_data.get_task(data_uuid)
+	if task == null:
+		return
+	__updating_meta = true
+	__code_label.text = "#%d" % task.code
+	__sprint_check.set_pressed_no_signal(task.in_sprint)
+	__appetite_spin.set_value_no_signal(task.appetite_hours)
+	__scopes_edit.text = ", ".join(PackedStringArray(task.scopes))
+	__updating_meta = false
+	__refresh_media(task)
+
+
+func __copy_handle() -> void:
+	if not is_instance_valid(board_data) or data_uuid.is_empty():
+		return
+	DisplayServer.clipboard_set("#%d" % board_data.get_task(data_uuid).code)
+
+
+func __copy_prompt() -> void:
+	if not is_instance_valid(board_data) or data_uuid.is_empty():
+		return
+	DisplayServer.clipboard_set("Make a plan for task #%d" % board_data.get_task(data_uuid).code)
+
+
+func __on_sprint_toggled(pressed: bool) -> void:
+	if __updating_meta or not is_instance_valid(board_data) or data_uuid.is_empty():
+		return
+	board_data.get_task(data_uuid).in_sprint = pressed
+
+
+func __on_appetite_changed(value: float) -> void:
+	if __updating_meta or not is_instance_valid(board_data) or data_uuid.is_empty():
+		return
+	board_data.get_task(data_uuid).appetite_hours = value
+
+
+func __on_scopes_submitted(_text: String) -> void:
+	__commit_scopes()
+
+
+func __commit_scopes() -> void:
+	if __updating_meta or not is_instance_valid(board_data) or data_uuid.is_empty():
+		return
+	var parsed: Array[String] = []
+	for part in __scopes_edit.text.split(",", false):
+		var cleaned := part.strip_edges().to_lower()
+		if not cleaned.is_empty():
+			parsed.append(cleaned)
+	board_data.get_task(data_uuid).scopes = parsed
+
+
+func __media_folder() -> String:
+	return ProjectSettings.globalize_path("res://kanban_media")
+
+
+func __ensure_media_folder() -> String:
+	var folder := __media_folder()
+	var error := DirAccess.make_dir_recursive_absolute(folder)
+	if error != OK and error != ERR_ALREADY_EXISTS:
+		push_error("Kanban: cannot create %s (%s)" % [folder, error_string(error)])
+	var guard := folder.path_join(".gdignore")
+	if not FileAccess.file_exists(guard):
+		var file := FileAccess.open(guard, FileAccess.WRITE)
+		if file != null:
+			file.store_string("# Written by the Kanban board - task media, never project resources.\n")
+			file.close()
+	return folder
+
+
+func __pick_media_file() -> void:
+	if is_instance_valid(__file_dialog):
+		__file_dialog.popup_centered_ratio(0.6)
+
+
+func __on_media_file_selected(path: String) -> void:
+	__add_media_from(path, "")
+
+
+func __kind_for(path: String) -> String:
+	match path.get_extension().to_lower():
+		"png", "jpg", "jpeg", "webp", "bmp", "gif":
+			return "image"
+		"mp4", "webm", "mov", "mkv", "avi":
+			return "video"
+		_:
+			return "file"
+
+
+func __add_media_from(source_abs: String, caption: String) -> void:
+	if not FileAccess.file_exists(source_abs):
+		push_error("Kanban: no media file at %s" % source_abs)
+		return
+	var folder := __ensure_media_folder()
+	var task := board_data.get_task(data_uuid)
+	var suffix := source_abs.get_extension().to_lower()
+	var name := "T%d_%d.%s" % [task.code, Time.get_ticks_msec(), suffix]
+	var target := folder.path_join(name)
+	var error := DirAccess.copy_absolute(source_abs, target)
+	if error != OK:
+		push_error("Kanban: cannot copy media (%s)" % error_string(error))
+		return
+	__append_attachment("kanban_media/" + name, __kind_for(target), caption)
+
+
+func __paste_image() -> void:
+	var image := DisplayServer.clipboard_get_image()
+	if image == null or image.is_empty():
+		push_warning("Kanban: the clipboard holds no image.")
+		return
+	var folder := __ensure_media_folder()
+	var task := board_data.get_task(data_uuid)
+	var name := "T%d_%d.png" % [task.code, Time.get_ticks_msec()]
+	var error := image.save_png(folder.path_join(name))
+	if error != OK:
+		push_error("Kanban: cannot save the pasted image (%s)" % error_string(error))
+		return
+	__append_attachment("kanban_media/" + name, "image", "")
+
+
+func __append_attachment(relative: String, kind: String, caption: String) -> void:
+	var task := board_data.get_task(data_uuid)
+	var attachments := task.attachments
+	attachments.append({"path": relative, "kind": kind, "caption": caption})
+	task.attachments = attachments
+	__refresh_task_tools()
+
+
+func __refresh_media(task: __TaskData) -> void:
+	if not is_instance_valid(__media_list):
+		return
+	for child in __media_list.get_children():
+		__media_list.remove_child(child)
+		child.queue_free()
+	var attachments := task.attachments
+	if attachments.is_empty():
+		var empty := __label("No attachments.")
+		empty.modulate = Color(1.0, 1.0, 1.0, 0.5)
+		__media_list.add_child(empty)
+		return
+	for index in attachments.size():
+		var item: Dictionary = attachments[index]
+		var relative := str(item.get("path", ""))
+		var kind := str(item.get("kind", "file"))
+		var row := HBoxContainer.new()
+		if kind == "image" and not relative.is_empty():
+			var preview := TextureRect.new()
+			preview.custom_minimum_size = Vector2(48, 48)
+			preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			var absolute := ProjectSettings.globalize_path("res://" + relative)
+			if FileAccess.file_exists(absolute):
+				var image := Image.load_from_file(absolute)
+				if image != null and not image.is_empty():
+					preview.texture = ImageTexture.create_from_image(image)
+			row.add_child(preview)
+		else:
+			var kind_label := __label(kind)
+			kind_label.custom_minimum_size = Vector2(48, 0)
+			row.add_child(kind_label)
+		var caption := LineEdit.new()
+		caption.text = str(item.get("caption", ""))
+		caption.placeholder_text = "caption"
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		caption.text_submitted.connect(func (text: String) -> void: __set_caption(index, text))
+		caption.focus_exited.connect(func () -> void: __set_caption(index, caption.text))
+		row.add_child(caption)
+		var open_button := Button.new()
+		open_button.text = "Open"
+		open_button.pressed.connect(func () -> void: __open_attachment(index))
+		row.add_child(open_button)
+		var remove_button := Button.new()
+		remove_button.text = "Remove"
+		remove_button.pressed.connect(func () -> void: __remove_attachment(index))
+		row.add_child(remove_button)
+		__media_list.add_child(row)
+
+
+func __set_caption(index: int, text: String) -> void:
+	var task := board_data.get_task(data_uuid)
+	var attachments := task.attachments
+	if index < 0 or index >= attachments.size():
+		return
+	var item: Dictionary = attachments[index]
+	item["caption"] = text.strip_edges()
+	attachments[index] = item
+	task.attachments = attachments
+
+
+func __open_attachment(index: int) -> void:
+	var attachments := board_data.get_task(data_uuid).attachments
+	if index < 0 or index >= attachments.size():
+		return
+	var relative := str(attachments[index].get("path", ""))
+	if relative.is_empty():
+		return
+	OS.shell_open(ProjectSettings.globalize_path("res://" + relative))
+
+
+func __remove_attachment(index: int) -> void:
+	var task := board_data.get_task(data_uuid)
+	var attachments := task.attachments
+	if index < 0 or index >= attachments.size():
+		return
+	attachments.remove_at(index)
+	task.attachments = attachments
+	__refresh_task_tools()
+

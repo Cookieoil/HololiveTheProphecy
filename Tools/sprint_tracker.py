@@ -134,8 +134,31 @@ HARNESS_SCOPES = frozenset({
 })
 STATE_RELATIVE = ("reports", "sprint_state.json")
 CACHE_RELATIVE = ("reports", "sprint_cache.json")
+SUMMARY_RELATIVE = ("reports", "sprint_summary.json")
 CACHE_VERSION = 1
 ROADMAP_NAME = "ROADMAP.md"
+BOARD_NAME = "kanban_tasks_data.kanban"
+# The columns a board closes a task in when its JSON has no explicit `is_done` yet.
+DONE_STAGE_TITLES = frozenset({"done", "shipped", "completed", "closed", "archive", "archived"})
+# A commit names the task it serves as `(#21)`; that handle outranks a scope match.
+TASK_CODE = re.compile(r"#(\d+)\b")
+
+
+@dataclasses.dataclass
+class SprintTask:
+    """One task the board says is in this sprint: the plan the supervisor can edit without git."""
+
+    code: int
+    title: str
+    stage: str
+    done: bool
+    sprint: bool
+    appetite: float
+    scopes: tuple[str, ...]
+    steps_done: int
+    steps_total: int
+    attachments: int
+    created: datetime.datetime | None = None
 
 
 @dataclasses.dataclass
@@ -192,6 +215,7 @@ class Usage:
     """Where the sprint's measured hours went: per bet, harness, product, or no commit at all."""
 
     bets: dict[str, float] = dataclasses.field(default_factory=dict)
+    tasks: dict[int, float] = dataclasses.field(default_factory=dict)
     product: float = 0.0
     harness: float = 0.0
     unattributed: float = 0.0
@@ -223,6 +247,7 @@ class Commit(typing.NamedTuple):
     scope: str
     harness: bool
     paths: tuple[str, ...]
+    code: int | None = None
 
 
 @dataclasses.dataclass
@@ -247,6 +272,8 @@ class Snapshot:
     harness_commits: int = 0
     milestone: Milestone | None = None
     roadmap_present: bool = True
+    board_tasks: list[SprintTask] = dataclasses.field(default_factory=list)
+    board_present: bool = False
 
 
 def state_path(root: pathlib.Path) -> pathlib.Path:
@@ -295,7 +322,9 @@ def write_atomic(path: pathlib.Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     try:
-        temporary.write_text(text, encoding="utf-8")
+        # ORDER: LF, not the platform default; Godot writes LF and a CRLF state file would differ.
+        with temporary.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
         os.replace(temporary, path)
     except OSError:
         temporary.unlink(missing_ok=True)
@@ -534,7 +563,102 @@ def parse_roadmap(path: pathlib.Path) -> Roadmap:
     return roadmap
 
 
-def roadmap_problems(roadmap: Roadmap) -> list[str]:
+
+
+def board_path(root: pathlib.Path) -> pathlib.Path:
+    """The Godot board: the supervisor's tasks, separate from the committed milestone plan."""
+    return root / BOARD_NAME
+
+
+def parse_board_tasks(path: pathlib.Path) -> list[SprintTask]:
+    """Every board task as a `SprintTask`; a missing or hand-broken board reads as no tasks.
+
+    The board is the one plan a human edits in a GUI, so this reader is deliberately forgiving:
+    an unknown field is ignored, an absent `code` is derived by position (the writer repairs it),
+    and only an explicit `is_done` or a column whose title is a closing word marks a task done -
+    because this checkout renames columns (`Heavy tasks` became `Backend`) and a hard-coded
+    `Done` string would silently stop counting the sprint.
+    """
+    try:
+        decoded = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    if not isinstance(decoded, dict):
+        return []
+    stages = decoded.get("stages")
+    tasks = decoded.get("tasks")
+    if not isinstance(stages, list) or not isinstance(tasks, list):
+        return []
+    stage_of: dict[str, dict] = {}
+    for stage in stages:
+        if not isinstance(stage, dict):
+            continue
+        held = stage.get("tasks")
+        if isinstance(held, list):
+            for task_uuid in held:
+                stage_of.setdefault(str(task_uuid), stage)
+
+    def closes(stage: dict) -> bool:
+        if stage.get("is_done") is True:
+            return True
+        return str(stage.get("title", "")).strip().lower() in DONE_STAGE_TITLES
+
+    found: list[SprintTask] = []
+    used: set[int] = set()
+    for index, task in enumerate(tasks):
+        if not isinstance(task, dict):
+            continue
+        try:
+            code = int(task.get("code", 0) or 0)
+        except (TypeError, ValueError):
+            code = 0
+        if code <= 0 or code in used:
+            code = index + 1
+            while code in used:
+                code += 1
+        used.add(code)
+        stage = stage_of.get(str(task.get("uuid", "")))
+        steps = task.get("steps")
+        step_list = [step for step in steps if isinstance(step, dict)] if isinstance(steps, list) else []
+        media = task.get("attachments")
+        media_list = [item for item in media if isinstance(item, dict)] if isinstance(media, list) else []
+        scopes = task.get("scopes")
+        scope_list = tuple(
+            str(scope).strip().lower() for scope in scopes if str(scope).strip()
+        ) if isinstance(scopes, list) else ()
+        try:
+            appetite = float(task.get("appetite_hours", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            appetite = 0.0
+        created_raw = task.get("created_at")
+        created: datetime.datetime | None = None
+        if isinstance(created_raw, str) and created_raw.strip():
+            try:
+                created = datetime.datetime.fromisoformat(created_raw.strip()).astimezone()
+            except ValueError:
+                created = None
+        found.append(SprintTask(
+            code=code,
+            title=str(task.get("title", "")),
+            stage=str(stage.get("title", "?")) if isinstance(stage, dict) else "?",
+            done=bool(stage) and closes(stage),
+            sprint=task.get("in_sprint") is True,
+            appetite=max(0.0, appetite),
+            scopes=scope_list,
+            steps_done=sum(1 for step in step_list if step.get("done") is True),
+            steps_total=len(step_list),
+            attachments=len(media_list),
+            created=created,
+        ))
+    return found
+
+
+def commit_task_code(subject: str) -> int | None:
+    """The `#21` a commit subject names, or None when it names no task."""
+    match = TASK_CODE.search(subject)
+    return int(match.group(1)) if match else None
+
+def roadmap_problems(roadmap: Roadmap, board_sprint_tasks: int = 0) -> list[str]:
     """What `--check` refuses: a plan with no milestone, a bet with no appetite, no sprint start.
 
     Each is a gap that would otherwise be discovered on the day it costs something - a sprint with
@@ -558,8 +682,11 @@ def roadmap_problems(roadmap: Roadmap) -> list[str]:
             problems.append(f"milestone {index} `{milestone.title}`: no `- exit:` criterion a player sees")
     if roadmap.sprint_name and roadmap.sprint_start is None:
         problems.append("`## Sprint` names a sprint with no `- start: YYYY-MM-DD` line")
-    if roadmap.sprint_name and not roadmap.bets:
-        problems.append("`## Sprint` names a sprint with no `## Bets` entry to spend it on")
+    if roadmap.sprint_name and not roadmap.bets and board_sprint_tasks == 0:
+        problems.append(
+            "`## Sprint` names a sprint with no plan: mark tasks `in_sprint` on the board "
+            "(kanban_tasks_data.kanban), or keep a `## Bets` entry in this file"
+        )
     if roadmap.sprint_name and roadmap.sprint_days < 1:
         problems.append("`## Sprint` `- length:` wants a positive number of days")
     billed: dict[str, str] = {}
@@ -775,7 +902,9 @@ def git_commits(root: pathlib.Path, since: datetime.datetime) -> list[Commit]:
             return
         scope = commit_scope(subject)
         frozen = tuple(path.replace("\\", "/") for path in paths if path)
-        commits.append(Commit(at, subject, scope, harness_commit(frozen, scope), frozen))
+        commits.append(
+            Commit(at, subject, scope, harness_commit(frozen, scope), frozen, commit_task_code(subject))
+        )
 
     for raw in completed.stdout.splitlines():
         if raw.startswith("@@"):
@@ -830,7 +959,8 @@ def bet_for(commit: Commit, bets: list[Bet]) -> Bet | None:
 
 
 def attribute(
-    blocks: list[tuple[datetime.datetime, datetime.datetime]], commits: list[Commit], bets: list[Bet]
+    blocks: list[tuple[datetime.datetime, datetime.datetime]], commits: list[Commit],
+    bets: list[Bet], tasks: list[SprintTask] | tuple[()] = (),
 ) -> Usage:
     """Spread each block's measured hours across the commits inside it, then across bets and kinds.
 
@@ -839,8 +969,17 @@ def attribute(
     per-step timer the client does not write. A block with no commit is supervision without a
     landing (reading, review, a design decision), reported as `unattributed` rather than quietly
     pushed into the nearest bet.
+
+    A board task is billed two ways, in order: the `#code` a commit subject names (one task, no
+    ambiguity), then the task's conventional-commit scopes - but only for commits authored after
+    the task existed, because a scope is a namespace the whole sprint shares and billing the
+    sprint's earlier `chore(kanban)` commits to a task created yesterday is a number that never
+    happened (measured on this board: 4.0 h credited to a one-minute-old task). Two sprint tasks
+    sharing a scope split evenly; the ambiguity a board allows and the roadmap's `--check` refused.
     """
     usage = Usage(commits=len(commits), harness_commits=sum(1 for commit in commits if commit.harness))
+    sprint_tasks = [task for task in tasks if task.sprint]
+    by_code = {task.code: task for task in sprint_tasks}
     for start, end in blocks:
         hours = (end - start).total_seconds() / 3600.0
         # ORDER: half-open, so a commit exactly on a rollover cut lands in one block, not both.
@@ -853,6 +992,17 @@ def attribute(
             bet = bet_for(commit, bets)
             if bet is not None:
                 usage.bets[bet.title] = usage.bets.get(bet.title, 0.0) + share
+            billed = by_code.get(commit.code) if commit.code is not None else None
+            if billed is not None:
+                usage.tasks[billed.code] = usage.tasks.get(billed.code, 0.0) + share
+            elif commit.scope:
+                shared = [
+                    task for task in sprint_tasks
+                    if commit.scope in task.scopes
+                    and task.created is not None and commit.at >= task.created
+                ]
+                for task in shared:
+                    usage.tasks[task.code] = usage.tasks.get(task.code, 0.0) + share / len(shared)
             if commit.harness:
                 usage.harness += share
             else:
@@ -993,6 +1143,8 @@ def snapshot_of(root: pathlib.Path, state: dict[str, object], now: datetime.date
     streak_days = {workday_of(commit.at, rollover) for commit in streak_commits}
     sprint_worked = active_days(sprint_commits, hours, rollover)
     sprint_days = [start + datetime.timedelta(days=offset) for offset in range(span)]
+    board_file = board_path(root)
+    board_tasks = [task for task in parse_board_tasks(board_file) if task.sprint]
     return Snapshot(
         now=now,
         workday=workday,
@@ -1007,11 +1159,13 @@ def snapshot_of(root: pathlib.Path, state: dict[str, object], now: datetime.date
         sprint_end=end,
         active_days=sum(1 for day in sprint_days if day in sprint_worked),
         streak=streak_of(streak_days, workday),
-        usage=attribute(sprint_blocks, sprint_commits, roadmap.bets),
+        usage=attribute(sprint_blocks, sprint_commits, roadmap.bets, board_tasks),
         sprint_commits=len(sprint_commits),
         harness_commits=sum(1 for commit in sprint_commits if commit.harness),
         milestone=current_milestone(roadmap),
         roadmap_present=plan_path.is_file(),
+        board_tasks=board_tasks,
+        board_present=board_file.is_file(),
     )
 
 
@@ -1033,6 +1187,13 @@ def pace_lines(snapshot: Snapshot) -> list[str]:
             "must-haves, cut the ~ lines, or re-shape the bet."
         )
     milestone = snapshot.milestone
+    for task in snapshot.board_tasks:
+        spent = snapshot.usage.tasks.get(task.code, 0.0)
+        if task.appetite > 0 and round(spent, 1) > round(task.appetite, 1):
+            lines.append(
+                f"task: #{task.code} `{task.title}` {spent:.1f}h / {task.appetite:.1f}h - over its "
+                "appetite: shrink the scope, or move the rest to a later sprint."
+            )
     if milestone is not None and milestone.target is not None:
         left = (milestone.target - snapshot.workday).days
         if left < 0:
@@ -1200,6 +1361,15 @@ def render_dashboard(snapshot: Snapshot) -> str:
         spent = snapshot.usage.bets.get(bet.title, 0.0)
         marker = "~" if bet.nice else "+"
         lines.append(labelled("bet", f"{marker} {bet.title} {spent:.1f}h / {bet.appetite:.1f}h"))
+    if snapshot.board_tasks:
+        done = sum(1 for task in snapshot.board_tasks if task.done)
+        lines.append(labelled("tasks", f"{done}/{len(snapshot.board_tasks)} sprint task(s) done"))
+        for task in snapshot.board_tasks:
+            spent = snapshot.usage.tasks.get(task.code, 0.0)
+            progress = f"{task.steps_done}/{task.steps_total}" if task.steps_total else "-"
+            budget = f"{spent:.1f}h / {task.appetite:.1f}h" if task.appetite > 0 else f"{spent:.1f}h"
+            state = "done" if task.done else task.stage
+            lines.append(labelled("task", f"#{task.code} {state} [{progress}] {budget} {task.title}"))
     if snapshot.usage.unattributed > 0.05:
         lines.append(labelled("open", f"{snapshot.usage.unattributed:.1f}h supervision with no commit"))
     milestone = snapshot.milestone
@@ -1250,6 +1420,19 @@ def render_retro(snapshot: Snapshot) -> str:
         over = round(spent, 1) > round(bet.appetite, 1)
         lines.append(labelled("bet", f"{bet.title} {spent:.1f}h / {bet.appetite:.1f}h  "
                                        f"{'over appetite' if over else 'inside appetite'}"))
+    if snapshot.board_tasks:
+        done = sum(1 for task in snapshot.board_tasks if task.done)
+        lines.append(labelled("tasks", f"{done}/{len(snapshot.board_tasks)} sprint task(s) done"))
+        for task in snapshot.board_tasks:
+            spent = snapshot.usage.tasks.get(task.code, 0.0)
+            progress = f"{task.steps_done}/{task.steps_total}" if task.steps_total else "-"
+            if task.appetite > 0:
+                over = round(spent, 1) > round(task.appetite, 1)
+                budget = f"{spent:.1f}h / {task.appetite:.1f}h  {'over appetite' if over else 'inside appetite'}"
+            else:
+                budget = f"{spent:.1f}h  (untimed)"
+            state = "done" if task.done else task.stage
+            lines.append(labelled("task", f"#{task.code} {state} [{progress}] {budget} {task.title}"))
     if snapshot.usage.unattributed > 0.05:
         lines.append(labelled("open", f"{snapshot.usage.unattributed:.1f}h supervision with no commit"))
     for day, spent in sorted(window):
@@ -1300,6 +1483,7 @@ def snapshot_json(snapshot: Snapshot) -> str:
         },
         "usage": {
             "bets": {title: round(spent, 2) for title, spent in snapshot.usage.bets.items()},
+            "tasks": {str(code): round(spent, 2) for code, spent in snapshot.usage.tasks.items()},
             "product": round(snapshot.usage.product, 2),
             "harness": round(snapshot.usage.harness, 2),
             "unattributed": round(snapshot.usage.unattributed, 2),
@@ -1315,6 +1499,26 @@ def snapshot_json(snapshot: Snapshot) -> str:
             }
             for bet in plan.bets
         ],
+        "board": {
+            "present": snapshot.board_present,
+            "done": sum(1 for task in snapshot.board_tasks if task.done),
+            "total": len(snapshot.board_tasks),
+            "tasks": [
+                {
+                    "code": task.code,
+                    "title": task.title,
+                    "stage": task.stage,
+                    "done": task.done,
+                    "steps_done": task.steps_done,
+                    "steps_total": task.steps_total,
+                    "attachments": task.attachments,
+                    "appetite": round(task.appetite, 2),
+                    "spent": round(snapshot.usage.tasks.get(task.code, 0.0), 2),
+                    "scopes": list(task.scopes),
+                }
+                for task in snapshot.board_tasks
+            ],
+        },
         "milestone": _milestone_json(snapshot.milestone),
         "milestones": [_milestone_json(milestone) for milestone in plan.milestones],
         "hours_by_day": {day.isoformat(): round(spent, 2) for day, spent in sorted(snapshot.hours_by_day.items())},
@@ -1335,6 +1539,73 @@ def _milestone_json(milestone: Milestone | None) -> dict[str, object] | None:
         "status": milestone.status,
     }
 
+
+
+
+def sprint_summary(snapshot: Snapshot) -> dict[str, object]:
+    """The small card the Godot board reads: no git, no transcript, no engine start."""
+    plan = snapshot.roadmap
+    day = None
+    if snapshot.sprint_start is not None:
+        day = (snapshot.workday - snapshot.sprint_start).days + 1
+    return {
+        "generated": snapshot.now.isoformat(timespec="minutes"),
+        "workday": snapshot.workday.isoformat(),
+        "sprint": {
+            "name": plan.sprint_name,
+            "start": snapshot.sprint_start.isoformat() if snapshot.sprint_start else None,
+            "end": snapshot.sprint_end.isoformat() if snapshot.sprint_end else None,
+            "day": day,
+            "days": plan.span,
+        },
+        "goal": {
+            "text": snapshot.today.goal,
+            "stretch": snapshot.today.stretch,
+            "done": snapshot.today.done,
+        },
+        "hours": {
+            "today": round(snapshot.hours_today, 2),
+            "sprint": round(snapshot.sprint_hours, 2),
+            "daily_cap": number(snapshot.state, "daily_cap", DEFAULT_DAILY_CAP),
+            "weekly_cap": number(snapshot.state, "weekly_cap", DEFAULT_WEEKLY_CAP),
+        },
+        "tasks": {
+            "done": sum(1 for task in snapshot.board_tasks if task.done),
+            "total": len(snapshot.board_tasks),
+            "detail": [
+                {
+                    "code": task.code,
+                    "title": task.title,
+                    "stage": task.stage,
+                    "done": task.done,
+                    "steps_done": task.steps_done,
+                    "steps_total": task.steps_total,
+                    "spent": round(snapshot.usage.tasks.get(task.code, 0.0), 2),
+                    "appetite": round(task.appetite, 2),
+                }
+                for task in snapshot.board_tasks
+            ],
+        },
+        "verdicts": verdicts(snapshot),
+    }
+
+
+def write_sprint_summary(root: pathlib.Path, snapshot: Snapshot) -> None:
+    """Publish the card atomically; a read-only checkout costs the board a refresh, not a crash.
+
+    The `reports/` rule matches `save_cache`: a scratch checkout that has no `reports/` folder is
+    not made to grow one by a read-only question, so `--json` on a fresh clone writes nothing.
+    """
+    folder = root / "reports"
+    if not folder.is_dir():
+        return
+    try:
+        write_atomic(
+            folder / SUMMARY_RELATIVE[1],
+            json.dumps(sprint_summary(snapshot), indent=2, ensure_ascii=False) + "\n",
+        )
+    except OSError:
+        return
 
 def main(argv: list[str]) -> int:
     """One mode per run; the dashboard is the default because that is what a human wants first."""
@@ -1428,7 +1699,8 @@ def main(argv: list[str]) -> int:
 
     if arguments.check:
         roadmap = parse_roadmap(plan)
-        problems = roadmap_problems(roadmap)
+        board_tasks = [task for task in parse_board_tasks(board_path(root)) if task.sprint]
+        problems = roadmap_problems(roadmap, len(board_tasks))
         if not plan.is_file():
             problems.insert(0, f"no {ROADMAP_NAME} - `/sprint` carries the shape to copy")
         if problems:
@@ -1437,7 +1709,7 @@ def main(argv: list[str]) -> int:
             print(f"roadmap: {len(problems)} problem(s)")
             return 1
         print(f"OK: {ROADMAP_NAME} reads as {len(roadmap.milestones)} milestone(s), "
-              f"{len(roadmap.bets)} bet(s)")
+              f"{len(roadmap.bets)} bet(s), {len(board_tasks)} sprint task(s)")
         return 0
 
     if arguments.set_day is not None:
@@ -1472,6 +1744,7 @@ def main(argv: list[str]) -> int:
         return 0
 
     snapshot = snapshot_of(root, state, now)
+    write_sprint_summary(root, snapshot)
     if arguments.json:
         print(snapshot_json(snapshot))
         return 0

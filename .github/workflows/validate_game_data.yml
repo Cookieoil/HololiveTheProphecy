@@ -250,6 +250,10 @@ jobs:
           # done by the add alone, or a red `--run` that still leaves it passing, is pinned - and so is
           # the shell a Check line runs in, because `shell=True` is cmd.exe on Windows.
           python3 Tools/task_progress_test.py
+          # The board writer shares kanban_tasks_data.kanban with the Godot plugin, so its silent
+          # failures are pinned: a duplicate #code, a formatting drift, and media the editor
+          # imports and the export plugin ships.
+          python3 Tools/kanban_board_test.py
           # The pre-edit hydrator hands a turn its files from four indexes at once, so the join that
           # answers "nothing to know" when it failed, and the ADR nobody hinted, are pinned.
           python3 Tools/hydrate_test.py

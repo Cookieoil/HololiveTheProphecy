@@ -14,6 +14,10 @@ func _get_name() -> String:
 var is_standalone_export: bool = false
 var base_path: String = ""
 
+## Board data and task reference media are authoring artifacts: never ship them in a game build.
+const EXCLUDED_PREFIXES: PackedStringArray = ["res://kanban_media/"]
+const EXCLUDED_FILES: PackedStringArray = ["res://kanban_tasks_data.kanban"]
+
 func _export_begin(features: PackedStringArray, is_debug: bool, path: String, flags: int) -> void:
 	is_standalone_export = features.has("kanban_tasks_standalone")
 	# Assumption: Located in base folder of plugin.
@@ -22,5 +26,12 @@ func _export_begin(features: PackedStringArray, is_debug: bool, path: String, fl
 func _export_file(path: String, type: String, features: PackedStringArray) -> void:
 	if is_standalone_export:
 		return
+	if path in EXCLUDED_FILES:
+		skip()
+		return
+	for prefix in EXCLUDED_PREFIXES:
+		if path.begins_with(prefix):
+			skip()
+			return
 	if path.begins_with(base_path):
 		skip()
