@@ -34,7 +34,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | run the whole edit loop (check + affected suites + task recitation) with a 2-strike breaker | `pwsh -File Tools/devloop.ps1` (`runbooks/windows-terminal.md`) |
 | typecheck an edited `.gd` in about a quarter second, without starting the engine | `python Tools/godot_lsp_check.py <paths>` (`runbooks/gates.md`) |
 | await a sweep or gate that outlives the shell's 30 s budget | `pwsh -File Tools/bg_run.ps1 -Run '<cmd>'` (`runbooks/windows-terminal.md`) |
-| hydrate a whole task (map rows, scripts, rules, ADRs, suites) in one call | `python Tools/hydrate.py --feature "<query>"`, or `repo_hydrate` on the MCP server |
+| hydrate a whole task (map rows, scripts, rules, ADRs, suites) in one call | `python Tools/hydrate.py --feature "<query>"` |
 | ask for one verdict covering the lint and the affected suites | `repo_verify_edits` (the `repo` MCP server, next row) |
 | review a diff before pushing | [`standards/review.md`](standards/review.md) |
 | write or fix a test | [`standards/testing.md`](standards/testing.md) |

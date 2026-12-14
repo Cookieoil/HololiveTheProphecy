@@ -6,9 +6,9 @@
     python Tools/repo_mcp.py --call repo_context '{"argument": "Core/Card.gd"}'
     python Tools/repo_mcp.py --mark-compaction  # a session boundary in the pressure log
 
-Why this exists: `context_pack.py`, `hydrate.py`, `find_refs.py`, `affected_tests.py`,
-`review_bundle.py`, `diff_summary.py`, `session_lessons.py`, `gate_stats.py`, `verify_summary.py`,
-`transcript_search.py`, `quick_check.ps1`, `run_test.ps1` and `session_context.ps1` answer the
+Why this exists: `context_pack.py`, `find_refs.py`, `diff_summary.py`, `session_lessons.py`,
+`gate_stats.py`, `verify_summary.py`, `transcript_search.py`, `quick_check.ps1`, `run_test.ps1`
+and `session_context.ps1` answer the
 questions a session asks constantly, but reaching one costs a shell invocation, a PowerShell
 start-up, a quoting rule and a full stdout - and that ritual is paid again on every turn that runs
 one. MCP is the transport the
@@ -16,6 +16,11 @@ client already speaks, so one call with a schema replaces it. Every handler belo
 over the script that owns the rule: nothing here re-implements a rule, so a fix to the script is a
 fix to the tool. One handler instead reads what `reports/` already holds: a verbose step's whole log
 stays on disk, so `repo_log_tail` returns the verdict-shaped lines rather than the file.
+
+The registry is a per-turn cost, so it is trimmed rather than grown: the `hydrate`, `review_bundle`
+and `affected_tests` wrappers were retired after a day of real calls never reached them (their CLI
+scripts remain, and `repo_verify_edits` still composes the affected-suite lookup). A tool added here
+pays its schema on every request whether or not a turn calls it.
 
 The cap is the point, not an afterthought: a result longer than `MAX_RESULT_CHARS` is written
 whole to `reports/mcp/<tool>.log` and only its head travels back, so the log stays one read away
@@ -52,7 +57,7 @@ import time
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.9.0"
+SERVER_VERSION = "1.10.0"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
@@ -719,40 +724,6 @@ def handle_context(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
     return text, failed
 
 
-def handle_hydrate(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`hydrate.py`: the whole pre-edit packet (feature rows, rules, ADRs, suites) in one call.
-
-    Stripe's minions hydrating a task deterministically before the first edit is the pattern: the
-    five lookups this replaces are five turns of exploration, and each one costs a call, a schema
-    and a screen of output. `feature` takes the player's own words, `targets` take symbols or
-    paths, and `changed` reads the working-tree diff - at least one, because a packet assembled
-    from nothing is not an answer.
-    """
-    feature = arguments.get("feature")
-    if feature is not None and (not isinstance(feature, str) or not feature.strip()):
-        raise ToolError("`feature` must be a non-empty string when given")
-    targets = string_list(arguments, "targets")
-    changed = arguments.get("changed") is True
-    if not targets and not changed and feature is None:
-        raise ToolError("pass `feature`, `targets` or `changed: true` - a packet needs a target")
-    argv = python_tool("hydrate", "--root", str(root))
-    # `--limit` is bounded like every other count here, and it comes before the positional targets
-    # so a target that begins with a dash is a target rather than an option.
-    argv += ["--limit", optional_limit(arguments, 8)]
-    if feature is not None:
-        argv += ["--feature", feature.strip()]
-    if changed:
-        argv.append("--changed")
-    if arguments.get("json") is True:
-        argv.append("--json")
-    argv += targets
-    text, failed = run(argv, root)
-    if not failed:
-        label = feature.strip() if isinstance(feature, str) else ", ".join(targets) or "the working-tree diff"
-        record_read(root, f"repo_hydrate: {label}")
-    return text, failed
-
-
 def handle_refs(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
     """`find_refs.py`: one line per reference, labelled with the declaration it sits in.
 
@@ -888,34 +859,6 @@ def handle_read_symbol(arguments: dict[str, object], root: pathlib.Path) -> tupl
     header = f"{name} ({kind}) {location}{(' ' + detail) if detail else ''}"
     record_read(root, f"repo_read_symbol: {name} ({location})")
     return "\n".join([header, *body]), False
-
-
-def handle_affected_tests(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`affected_tests.py`: the suites a diff (or a named set of paths) can break."""
-    if arguments.get("staged") is True:
-        text, failed = run(python_tool("affected_tests", "--staged"), root)
-    else:
-        paths = optional_paths(arguments)
-        text, failed = run(python_tool("affected_tests", *(["--paths", *paths] if paths else [])), root)
-    # An empty list is a real answer - a `.md` edit or an editor tool maps to no suite - but a
-    # caller reading an empty result cannot tell it from a tool that printed nothing at all.
-    if not failed and text.startswith("(no output"):
-        return "no suite reaches this diff: nothing to run (pwsh -File Tools/quick_check.ps1 is that loop)", False
-    return text, failed
-
-
-def handle_review_bundle(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`review_bundle.py`: the diff, its suites, the open checklist and the red gates in one block."""
-    argv = python_tool("review_bundle", "--root", str(root))
-    paths = optional_paths(arguments)
-    if paths:
-        # One comma-free list is safe here: argparse's `nargs="*"` consumes every value up to the
-        # next `--flag`, so the paths do not have to be comma-joined the way `pwsh -File` needs.
-        argv += ["--paths", *paths]
-    if arguments.get("staged") is True:
-        argv.append("--staged")
-    argv += ["--limit", optional_limit(arguments, 20)]
-    return run(argv, root)
 
 
 def handle_quick_check(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
@@ -2058,34 +2001,6 @@ TOOLS: dict[str, dict[str, object]] = {
         ),
         "handler": handle_context,
     },
-    "repo_hydrate": {
-        "description": (
-            "The whole pre-edit packet in one call: feature-map rows, the `.cline/rules/` a path "
-            "triggers, the ADRs and the suites. Pass `feature`, `targets` or `changed`."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "feature": {"type": "string", "description": "Keyword against .agents/feature-map.md, e.g. \"options window\"."},
-                "targets": {
-                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
-                    "description": "Symbols (get_effective_value) or paths (Core/Card.gd).",
-                },
-                "changed": {"type": "boolean", "description": "Include the working-tree paths."},
-                "limit": {"type": "integer", "description": "Callers and members per target (default 8)."},
-                "json": {"type": "boolean", "description": "One JSON object."},
-            },
-            "required": [],
-            "additionalProperties": False,
-        },
-        "annotations": annotations("Hydrate a task", read_only=True),
-        "recovery": (
-            "pass `feature` with the player's words, `targets` with a symbol or path, or "
-            "`changed: true` - a packet needs one of them; nothing matching means the feature map "
-            "has no row for that wording, so try a noun from `.agents/feature-map.md`"
-        ),
-        "handler": handle_hydrate,
-    },
     "repo_refs": {
         "description": (
             "Who calls a symbol: one line per reference, labelled with the declaration enclosing it."
@@ -2172,52 +2087,6 @@ TOOLS: dict[str, dict[str, object]] = {
             "`repo_context` names the file for a symbol you cannot place"
         ),
         "handler": handle_read_symbol,
-    },
-    "repo_affected_tests": {
-        "description": (
-            "The gdUnit4 suites the working-tree diff (or `paths`) can break; `ALL` means the full "
-            "sweep."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "paths": {
-                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
-                    "description": "Paths to judge instead of the diff.",
-                },
-                "staged": {"type": "boolean", "description": "Judge the index instead of the working tree."},
-            },
-            "required": [],
-            "additionalProperties": False,
-        },
-        "annotations": annotations("Affected suites", read_only=True),
-        "recovery": "pass `paths` to judge a specific change instead of the working-tree diff",
-        "handler": handle_affected_tests,
-    },
-    "repo_review_bundle": {
-        "description": (
-            "Review the uncommitted change in one block: per-file diff with its declarations, the "
-            "suites it reaches, the open checklist and the red gates. No engine."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "paths": {
-                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
-                    "description": "Answer the suite lookup for these paths (the Diff stays the tree).",
-                },
-                "staged": {"type": "boolean", "description": "Review the index instead of the working tree."},
-                "limit": {"type": "integer", "description": "Files printed with their counts (default 20)."},
-            },
-            "required": [],
-            "additionalProperties": False,
-        },
-        "annotations": annotations("Review bundle", read_only=True),
-        "recovery": (
-            "the bundle reads git, so it needs a commit to diff against; pass `staged: true` to "
-            "review the index, or commit the current work first"
-        ),
-        "handler": handle_review_bundle,
     },
     "repo_quick_check": {
         "description": (

@@ -29,12 +29,10 @@ checkout's own:
       "timeout": 300,
       "autoApprove": [
         "repo_context",
-        "repo_hydrate",
         "repo_refs",
         "repo_search",
         "repo_data_lookup",
         "repo_read_symbol",
-        "repo_review_bundle",
         "repo_gate_ledger",
         "repo_diff_summary",
         "repo_diagnostics",
@@ -46,7 +44,7 @@ checkout's own:
 }
 ```
 
-`autoApprove` is the cheap read-only twelve. `repo_quick_check` runs gates, `repo_verify_edits`
+`autoApprove` is the cheap read-only ten. `repo_quick_check` runs gates, `repo_verify_edits`
 chains gates and can start the engine, `repo_ui_snapshot` starts the engine to render the real
 screens, `repo_record_anim` starts it to record an animation frame by frame, `repo_verify_summary`
 writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
@@ -57,22 +55,18 @@ step, not a tool call.)
 `repo_log_tail` only reads a capture log under `reports/` and never writes, so it is safe to
 auto-approve; `repo_transcript_search` is the same bargain over the client's own task history, and
 the one call a turn makes right after `/smol` - a read that costs a click is a recovery that gets
-skipped. `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff,
-so it asks.
+skipped.
 
 ## The calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
 | `repo_context` | what is this, and what breaks if I change it (or the same block cut short with `concise`) | `Tools/context_pack.py` |
-| `repo_hydrate` | the whole pre-edit packet: feature-map rows, branch rules, ADRs and suites, in one call | `Tools/hydrate.py` |
 | `repo_refs` | who calls this symbol | `Tools/find_refs.py` |
 | `repo_search` | where does this text appear, capped at a screen | `Tools/search_bounded.py` |
 | `repo_data_lookup` | one entry of a `Data/json/` file, or the ids matching a field, not the file | `Tools/data_lookup.py` |
 | `repo_read_symbol` | the exact source lines of one symbol, not the whole file | `Docs/symbols.tsv` + a sliced read |
-| `repo_affected_tests` | which suites this diff can break | `Tools/affected_tests.py` |
 | `repo_bg_run` | launch the sweep that outlives the shell budget, or poll it: `run` · `wait` · `status` · `tail` · `list` (a job still running is a success, not an error) | `Tools/bg_run.ps1` |
-| `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
 | `repo_diff_summary` | the change as files, counts and the declarations each touched | `Tools/diff_summary.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
 | `repo_verify_edits` | one verdict for the edit: autofix first, then scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed -AutoFix` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |

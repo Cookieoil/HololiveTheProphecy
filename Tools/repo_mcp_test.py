@@ -179,7 +179,7 @@ check("every tool advertises its MCP annotations",
 check("...marking the read-only calls as safe to approve in advance",
       all(
           annotated[name].get("readOnlyHint") is True  # type: ignore[union-attr]
-          for name in ("repo_context", "repo_hydrate", "repo_refs", "repo_read_symbol",
+          for name in ("repo_context", "repo_refs", "repo_read_symbol",
                        "repo_gate_ledger", "repo_diff_summary", "repo_log_tail")
       ),
       json.dumps(annotated.get("repo_context"))[:300])
@@ -587,10 +587,7 @@ check("the ledger's failing line is printed under the verdicts",
 check("...and a FAIL makes the call an error result, so a caller cannot read it as green",
       completed.returncode == 1, str(completed.returncode))
 
-# ---------------------------------------------------- the review bundle (one call, four facts)
-# The bundle is the engine-free review: the diff, the suites it reaches, the open boxes and the red
-# gates. A wrapper that dropped a flag would still answer, so the case pins that the sections and the
-# root actually reach the script rather than that some text came back.
+# A scratch checkout the session and summary cases below share: one commit to diff against.
 bundle_root = WORK / "bundle"
 (bundle_root / "GDTest").mkdir(parents=True, exist_ok=True)
 (bundle_root / "GDTest" / "CardTest.gd").write_text("class_name CardTest\n", encoding="utf-8")
@@ -600,12 +597,6 @@ for arguments in (
     ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
 ):
     subprocess.run(["git", "-C", str(bundle_root), *arguments], capture_output=True, check=False)
-completed = execute(["--root", str(bundle_root), "--call", "repo_review_bundle", "{}"])
-check("repo_review_bundle answers with the diff and its suites in one block",
-      "review_bundle: " in completed.stdout and "## Diff" in completed.stdout
-      and "## Suites this change reaches" in completed.stdout, completed.stdout)
-check("...reading the tree it was pointed at rather than this checkout",
-      completed.returncode == 0 and "the working tree is clean" in completed.stdout, completed.stdout)
 
 # The compaction prompt is the text `/smol` is handed, not the anchor it reads: a client that asks
 # for it should get the section skeleton rather than reconstructing one from `for_compaction`.
@@ -1169,35 +1160,6 @@ check("...while a session that recorded neither gets the pressure line alone",
       bare.returncode == 0 and "run /compress now" in bare.stdout
       and "goal:" not in bare.stdout and "next:" not in bare.stdout, bare.stdout[-600:])
 
-# ------------------------------------------------------- the pre-edit packet, in one call
-# Stripe's minions hydrate a task before the first edit; the five lookups this replaces are five
-# turns of exploration, so the case pins that the wrapper reaches the script with the flags it was
-# handed rather than answering from nothing.
-hydrate_root = WORK / "hydrate"
-(hydrate_root / ".agents").mkdir(parents=True, exist_ok=True)
-(hydrate_root / "Core").mkdir(parents=True, exist_ok=True)
-(hydrate_root / ".agents" / "feature-map.md").write_text(
-    "| Area | Player does | Targets | Scripts | Proof |\n"
-    "| --- | --- | --- | --- | --- |\n"
-    "| options window | opens the settings panel | settings | `Core/Card.gd` | GDTest/OptionsTest.gd |\n",
-    encoding="utf-8",
-)
-(hydrate_root / "Core" / "Card.gd").write_text(
-    "class_name Card\n\nfunc play() -> void:\n\tpass\n", encoding="utf-8"
-)
-completed = execute(["--root", str(hydrate_root), "--call", "repo_hydrate", '{"feature": "options window"}'])
-check("repo_hydrate answers the feature-map row the wording names",
-      completed.returncode == 0 and "options window" in completed.stdout, completed.stdout)
-check("...recording itself in the read trail the keep-list carries",
-      "repo_hydrate: options window" in (hydrate_root / "reports" / "session_reads.txt").read_text(encoding="utf-8"),
-      completed.stdout)
-completed = execute(["--root", str(hydrate_root), "--call", "repo_hydrate", "{}"])
-check("...and a packet with no target is refused instead of assembled from nothing",
-      completed.returncode == 1 and "needs a target" in completed.stdout, completed.stdout)
-completed = execute(["--root", str(hydrate_root), "--call", "repo_hydrate", '{"feature": "   "}'])
-check("...while an empty feature is a refused argument, not an empty packet",
-      completed.returncode == 1 and "`feature`" in completed.stdout, completed.stdout)
-
 # --------------------------------------------------- the exploration setting (concise, not deaf)
 # A turn deciding whether to touch a file needs the declaration and the suites it reaches, not every
 # line that mentions it: `concise` is that setting, and it has to actually cut output rather than
@@ -1235,12 +1197,6 @@ check("a handler with nothing to read answers in words",
       completed.returncode == 1 and "neither a symbol nor a path" in completed.stdout
       and "Traceback" not in completed.stderr,
       completed.stdout + completed.stderr)
-
-# An empty suite list is a real answer, and a caller must not read it as a tool that printed
-# nothing: a `.md` edit maps to no suite, and saying so is the answer.
-completed = execute(["--root", str(WORK), "--call", "repo_affected_tests", '{"paths": ["README.md"]}'])
-check("a diff no suite reaches says so instead of returning an empty result",
-      completed.returncode == 0 and "no suite reaches this diff" in completed.stdout, completed.stdout)
 
 # ---------------------------------------------------- the verification-gated task list
 # A task reaches done only when its check exits 0, so the wrapper must carry a `run` straight to the
