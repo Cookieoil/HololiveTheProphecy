@@ -261,7 +261,7 @@ def task_rows(board: dict, sprint_only: bool = False, stage_filter: str = "") ->
     rows: list[dict] = []
     for code, task in sorted(read_only_codes(board).items()):
         stage = by_stage.get(task_uuid(board, task))
-        if wanted_stage and str(stage.get("title", "")).strip().lower() != wanted_stage:
+        if wanted_stage and stage_title(stage).strip().lower() != wanted_stage:
             continue
         sprint = task.get("in_sprint") is True
         if sprint_only and not sprint:
@@ -451,7 +451,13 @@ def default_category_uuid(board: dict, name: str = "") -> str:
 
 
 def parse_scopes(value: str) -> list[str]:
-    return [part.strip() for part in value.split(",") if part.strip()]
+    """Lowercased and de-duplicated, exactly the form `attribute()` compares a commit scope to."""
+    parsed: list[str] = []
+    for part in value.split(","):
+        cleaned = part.strip().lower()
+        if cleaned and cleaned not in parsed:
+            parsed.append(cleaned)
+    return parsed
 
 
 def command_list(root: pathlib.Path, path: pathlib.Path, sprint_only: bool,
@@ -517,6 +523,8 @@ def command_update(path: pathlib.Path, handle: str, arguments: argparse.Namespac
         task["description"] = arguments.description
     if arguments.sprint is not None:
         task["in_sprint"] = bool(arguments.sprint)
+        if task["in_sprint"] and not str(task.get("created_at", "")).strip():
+            task["created_at"] = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     if arguments.appetite is not None:
         task["appetite_hours"] = float(arguments.appetite)
     if arguments.scopes is not None:
@@ -604,7 +612,9 @@ def command_inspect_media(root: pathlib.Path, path: pathlib.Path, handle: str, a
         relative = str(item.get("path", ""))
         source = root / pathlib.PurePosixPath(relative)
         entry = {"kind": str(item.get("kind", "file")), "path": relative, "caption": str(item.get("caption", "")).strip()}
-        if not source.is_file():
+        if not relative.startswith(MEDIA_NAME + "/"):
+            entry["problem"] = f"the path is outside {MEDIA_NAME}/, so it is not read"
+        elif not source.is_file():
             entry["problem"] = "the attachment file is missing on disk"
         elif entry["kind"] == "video":
             sheet, problem = contact_sheet(root, source, code)

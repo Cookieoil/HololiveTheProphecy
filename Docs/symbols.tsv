@@ -8443,6 +8443,7 @@ test_a_new_overlay_is_hidden_so_the_extra_pass_costs_nothing	func	GDTest/Colorbl
 test_a_new_record_asks_for_the_shipped_pace	func	GDTest/GameplaySettingsTest.gd:30-37	() -> void
 test_a_new_seed_reseeds_every_stream	func	GDTest/RunRngTest.gd:122-128	() -> void
 test_a_new_sort_opens_at_the_end_a_player_reads_first	func	GDTest/PileSummaryTest.gd:121-125	() -> void
+test_a_new_task_is_stamped_in_utc	func	GDTest/KanbanPluginTest.gd:137-139	() -> void
 test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict	func	GDTest/DiffReviewTest.gd:831-839	() -> void
 test_a_non_numeric_scalar_falls_back_to_its_default	func	GDTest/DataLoaderTest.gd:136-139	() -> void
 test_a_non_object_skill_entry_is_an_error	func	GDTest/GameDataValidatorTest.gd:228-233	() -> void
@@ -8512,6 +8513,7 @@ test_a_renamed_signature_is_not_a_new_undocumented_function	func	GDTest/DiffRevi
 test_a_renderer_that_cannot_antialias_says_so_instead_of_offering_it	func	GDTest/DisplayOptionBindingTest.gd:615-628	() -> void
 test_a_rendering_option_is_not_a_display_mode_change	func	GDTest/GraphicsSettingsTest.gd:259-267	() -> void
 test_a_rendering_option_never_asks_for_confirmation	func	GDTest/DisplayRevertPlaytestTest.gd:175-190	() -> void
+test_a_repaired_code_never_reuses_a_deleted_task_number	func	GDTest/KanbanPluginTest.gd:117-134	() -> void
 test_a_reserved_key_is_refused_and_changes_nothing	func	GDTest/HotkeySettingsTest.gd:105-112	() -> void
 test_a_resting_card_renders_on_the_pixel_grid_of_its_slot	func	GDTest/CardDrawAnimationTest.gd:199-211	() -> void
 test_a_restored_generator_draws_the_same_numbers	func	GDTest/RunSaveSerializerTest.gd:393-402	() -> void

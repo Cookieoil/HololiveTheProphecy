@@ -476,6 +476,7 @@ func __action(action) -> void:
 		ACTIONS.DUPLICATE:
 			var copy := __TaskData.new()
 			copy.from_json(board_data.get_task(data_uuid).to_json())
+			copy.created_at = Time.get_datetime_string_from_system(true) + "+00:00"
 			var copy_uuid := board_data.add_task(copy)
 			for uuid in board_data.get_stages():
 				var tasks := board_data.get_stage(uuid).tasks

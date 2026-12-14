@@ -112,3 +112,28 @@ func test_a_done_column_is_data_not_a_title_match() -> void:
 	var legacy: STAGE = STAGE.new()
 	legacy.from_json({"title": "Done", "tasks": []})
 	assert_bool(legacy.is_done).is_false()
+
+
+func test_a_repaired_code_never_reuses_a_deleted_task_number() -> void:
+	var board: BOARD = BOARD.new()
+	board.from_json({
+		"categories": [{"uuid": "c1", "title": "Task", "color": "569eff"}],
+		"stages": [{"uuid": "s1", "title": "Backend", "tasks": ["t1", "t2", "t3"]}],
+		"tasks": [
+			{"uuid": "t1", "title": "first", "description": "", "category": "c1", "steps": [], "code": 1},
+			{"uuid": "t2", "title": "second", "description": "", "category": "c1", "steps": [], "code": 21},
+			{"uuid": "t3", "title": "legacy", "description": "", "category": "c1", "steps": []},
+		],
+		"layout": {"columns": [["s1"]]},
+		"next_code": 23,
+	})
+	var codes: Array[int] = []
+	for uuid in board.get_tasks():
+		codes.append(board.get_task(uuid).code)
+	assert_array(codes).contains_exactly([1, 21, 23])
+	assert_int(board.next_code).is_equal(24)
+
+
+func test_a_new_task_is_stamped_in_utc() -> void:
+	var task: TASK = TASK.new("fresh")
+	assert_bool(task.created_at.ends_with("+00:00")).is_true()

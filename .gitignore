@@ -43,6 +43,9 @@ reports/
 # not import it and the export plugin never ships it.
 kanban_media/
 
+# A board edit the Godot panel kept aside when Tools/kanban_board.py won the write race.
+*.kanban.mine
+
 # The agent's session handoff (`.agents/skills/handoff.md`). Ephemeral state that
 # orients the *next* session, not source: rewritten every session, never committed.
 # Lives at the repo root, not inside `.agents/`, so the reference-library tests never

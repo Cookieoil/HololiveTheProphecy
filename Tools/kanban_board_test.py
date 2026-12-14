@@ -233,6 +233,45 @@ renamed["stages"][2]["is_done"] = False
 check("a renamed legacy column still closes a task",
       kanban_board.is_done_stage(renamed["stages"][2]) is True, repr(renamed["stages"][2]))
 
+# A task no stage holds is a real shape after an undo glitch, and it used to crash `--stage`.
+orphan_root = fresh("orphan")
+board = make_board()
+seed(board, 1, "attached", "s1")
+board["tasks"].append({"uuid": "lost", "title": "orphan", "steps": []})
+write(orphan_root, board)
+code, out, err = run(["--root", str(orphan_root), "list", "--stage", "backend"])
+check("a task no stage holds does not crash `--stage`",
+      code == 0 and "attached" in out, out + err)
+
+check("scopes are stored lowercased and de-duplicated, the form the tracker compares",
+      kanban_board.parse_scopes("Cards, HUD, cards") == ["cards", "hud"],
+      repr(kanban_board.parse_scopes("Cards, HUD, cards")))
+
+# The tracker skips a scope match before `created_at`, so a legacy task joining needs one.
+legacy_sprint_root = fresh("legacy-sprint")
+board = make_board()
+seed(board, 9, "old task", "s1")
+write(legacy_sprint_root, board)
+code, out, err = run(["--root", str(legacy_sprint_root), "update", "9", "--sprint"])
+stamped = json.loads((legacy_sprint_root / kanban_board.BOARD_NAME).read_text(encoding="utf-8"))
+check("marking a legacy task in-sprint stamps created_at, so its scopes can bill",
+      code == 0 and stamped["tasks"][0]["in_sprint"] is True
+      and bool(stamped["tasks"][0].get("created_at")), out + err + repr(stamped["tasks"][0]))
+
+# The media reader an agent trusts must not follow a path out of the folder the CLI owns.
+outside_root = fresh("outside")
+board = make_board()
+seed(board, 6, "escaping", "s2")
+board["tasks"][0]["attachments"] = [{"path": "../secret.txt", "kind": "file", "caption": ""}]
+write(outside_root, board)
+(outside_root / "secret.txt").write_text("not for a board reader", encoding="utf-8")
+code, out, err = run(["--root", str(outside_root), "inspect-media", "6", "--json"])
+payload = json.loads(out) if out.strip().startswith("{") else {}
+entry = (payload.get("media") or [{}])[0]
+check("inspect-media refuses a path outside kanban_media/",
+      code == 0 and "outside" in str(entry.get("problem", "")) and "view" not in entry,
+      out + err)
+
 failed = [name for name, passed, _detail in results if not passed]
 for name, passed, detail in results:
     print(("ok   " if passed else "FAIL ") + name + ("" if passed else f"  [{detail}]"))

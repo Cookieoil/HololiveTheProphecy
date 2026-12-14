@@ -350,7 +350,10 @@ func __copy_prompt() -> void:
 func __on_sprint_toggled(pressed: bool) -> void:
 	if __updating_meta or not is_instance_valid(board_data) or data_uuid.is_empty():
 		return
-	board_data.get_task(data_uuid).in_sprint = pressed
+	var task := board_data.get_task(data_uuid)
+	task.in_sprint = pressed
+	if pressed and task.created_at.is_empty():
+		task.created_at = Time.get_datetime_string_from_system(true) + "+00:00"
 
 
 func __on_appetite_changed(value: float) -> void:
@@ -369,7 +372,7 @@ func __commit_scopes() -> void:
 	var parsed: Array[String] = []
 	for part in __scopes_edit.text.split(",", false):
 		var cleaned := part.strip_edges().to_lower()
-		if not cleaned.is_empty():
+		if not cleaned.is_empty() and cleaned not in parsed:
 			parsed.append(cleaned)
 	board_data.get_task(data_uuid).scopes = parsed
 
@@ -466,8 +469,9 @@ func __refresh_media(task: __TaskData) -> void:
 		var item: Dictionary = attachments[index]
 		var relative := str(item.get("path", ""))
 		var kind := str(item.get("kind", "file"))
+		var in_media := relative.begins_with("kanban_media/")
 		var row := HBoxContainer.new()
-		if kind == "image" and not relative.is_empty():
+		if kind == "image" and in_media:
 			var preview := TextureRect.new()
 			preview.custom_minimum_size = Vector2(48, 48)
 			preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -516,7 +520,8 @@ func __open_attachment(index: int) -> void:
 	if index < 0 or index >= attachments.size():
 		return
 	var relative := str(attachments[index].get("path", ""))
-	if relative.is_empty():
+	# SYNC: mirrors Tools/kanban_board.py - an attachment path outside the media folder is not opened.
+	if not relative.begins_with("kanban_media/"):
 		return
 	OS.shell_open(ProjectSettings.globalize_path("res://" + relative))
 

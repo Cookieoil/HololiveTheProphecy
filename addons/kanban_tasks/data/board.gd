@@ -64,6 +64,11 @@ func save(path: String) -> void:
 
 ## Initializes the board state from json data.
 func from_json(json: Dictionary) -> void:
+	# ORDER: read the counter before tasks, or a repaired code mints a deleted task's number.
+	if json.get("next_code") is float or json.get("next_code") is int:
+		next_code = maxi(next_code, int(float(json["next_code"])))
+	next_code = maxi(next_code, 1)
+
 	__instantiate_uuid_array(json.get("categories", null), __Category, __add_category)
 	__instantiate_uuid_array(json.get("stages", null), __Stage, __add_stage)
 	__instantiate_uuid_array(json.get("tasks", null), __Task, __add_task)
@@ -73,10 +78,6 @@ func from_json(json: Dictionary) -> void:
 		layout.from_json(json["layout"])
 	else:
 		push_warning("Loading incomplete board data which is missing layout data.")
-
-	if json.get("next_code") is float or json.get("next_code") is int:
-		next_code = maxi(next_code, int(float(json["next_code"])))
-	next_code = maxi(next_code, 1)
 
 
 ## Loads the data from `path` into the current instance.

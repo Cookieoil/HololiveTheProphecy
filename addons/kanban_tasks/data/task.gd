@@ -76,7 +76,7 @@ func _init(p_title: String = "", p_description: String = "", p_category: String 
 	steps = p_steps
 	super._init()
 	if not p_title.is_empty() and created_at.is_empty():
-		created_at = Time.get_datetime_string_from_system()
+		created_at = Time.get_datetime_string_from_system(true) + "+00:00"
 
 
 func add_step(step: __Step, silent: bool = false) -> void:

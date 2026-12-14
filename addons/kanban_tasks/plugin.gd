@@ -53,8 +53,8 @@ var board_changed: bool = false:
 
 var export_plugin: Variant = null
 
-## Modification time this panel last read or wrote, so an external editor's write is seen.
-var __board_mtime: int = 0
+## Content digest this panel last read or wrote; mtime alone misses a write inside the same second.
+var __board_digest: String = ""
 var __external_reload_pending: bool = false
 
 func _enter_tree() -> void:
@@ -346,14 +346,25 @@ func __create_board() -> void:
 func __save_board(path: String) -> void:
 	if is_instance_valid(board_view):
 		if not path.is_empty() and FileAccess.file_exists(path):
-			if FileAccess.get_modified_time(path) > __board_mtime:
-				__schedule_external_reload(path)
+			if FileAccess.get_md5(path) != __board_digest:
+				__keep_conflicting_edit(path)
 				return
 		__add_to_recent_files(path)
 		board_path = path
 		board_view.board_data.save(path)
-		__board_mtime = FileAccess.get_modified_time(path)
+		__board_digest = FileAccess.get_md5(path)
 		board_changed = false
+
+
+# WHY: the CLI wins the race, but this panel's typed edit is kept in `<board>.mine`, not discarded.
+func __keep_conflicting_edit(path: String) -> void:
+	var conflict := path + ".mine"
+	board_view.board_data.save(conflict)
+	push_warning(
+		"The board at %s changed on disk - reloading it; this panel's edit is saved in %s."
+		% [path, conflict]
+	)
+	__schedule_external_reload(path)
 
 
 func __open_board(path: String) -> void:
@@ -366,7 +377,7 @@ func __open_board(path: String) -> void:
 
 	board_path = path
 	board_changed = false
-	__board_mtime = FileAccess.get_modified_time(path)
+	__board_digest = FileAccess.get_md5(path)
 
 
 func __close_board() -> void:
@@ -374,6 +385,7 @@ func __close_board() -> void:
 	board_view = null
 	board_path = ""
 	board_changed = false
+	__board_digest = ""
 	start_view.show()
 
 
@@ -407,7 +419,7 @@ func __reload_if_externally_changed() -> void:
 		return
 	if not FileAccess.file_exists(board_path):
 		return
-	if FileAccess.get_modified_time(board_path) > __board_mtime:
+	if FileAccess.get_md5(board_path) != __board_digest:
 		__schedule_external_reload(board_path)
 
 

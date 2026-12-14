@@ -291,7 +291,8 @@
 			"scopes": [
 				"kanban",
 				"sprint"
-			]
+			],
+			"created_at": "2026-12-14T10:53:54-07:00"
 		},
 		{
 			"uuid": "0f347e93-a40f-4243-a5cc-7f7182706fc6",

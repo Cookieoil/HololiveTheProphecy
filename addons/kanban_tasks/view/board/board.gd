@@ -151,6 +151,8 @@ func __on_search_bar_entered(filter: String):
 
 
 func __on_filter_changed_external():
+	if is_instance_valid(__sprint_filter):
+		__sprint_filter.set_pressed_no_signal(false)
 	search_bar.text = ""
 
 
@@ -188,7 +190,7 @@ func __build_sprint_bar() -> void:
 	__sprint_filter = CheckButton.new()
 	__sprint_filter.text = "Sprint only"
 	__sprint_filter.tooltip_text = "Show only the tasks committed to this sprint."
-	__sprint_filter.toggled.connect(__on_sprint_filter_toggled)
+	__sprint_filter.toggled.connect(__on_filter_changed)
 	row.add_child(__sprint_filter)
 	var refresh := Button.new()
 	refresh.text = "Refresh"
@@ -198,11 +200,6 @@ func __build_sprint_bar() -> void:
 	add_child(bar)
 	move_child(bar, 0)
 	__refresh_sprint_summary()
-
-
-func __on_sprint_filter_toggled(pressed: bool) -> void:
-	var ctx: __EditContext = __Singletons.instance_of(__EditContext, self)
-	ctx.filter = __Filter.new(search_bar.text, button_advanced_search.button_pressed, pressed)
 
 
 func __load_summary() -> Dictionary:
