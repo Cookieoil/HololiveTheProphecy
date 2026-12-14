@@ -320,7 +320,7 @@ func test_a_recipe_is_crafted_from_the_bench() -> void:
 	await _click(_bag_button(scene))
 	await _frames(4)
 
-	await _click(popup.craft_fold.header)
+	await _click(popup.sidebar.craft_button)
 	await _frames(2)
 	await _click(popup.bench_view().craft_button("warblade"))
 	assert_int(state.inventory.owned_count("warblade")).is_equal(1)
@@ -593,9 +593,10 @@ func test_a_recipe_card_is_art_name_numbers_and_one_button() -> void:
 	await _frames(4)
 	var bench: InventoryBenchView = popup.bench_view()
 	assert_bool(bench.title_text().contains("ready")).is_false()
-	assert_bool(popup.craft_fold.is_open()).is_false()
-	await _click(popup.craft_fold.header)
-	assert_bool(popup.craft_fold.is_open()).is_true()
+	assert_bool(popup.sidebar.is_drawer_open()).is_false()
+	await _click(popup.sidebar.craft_button)
+	await _frames(2)
+	assert_int(popup.sidebar.active_section()).is_equal(InventorySidebar.Section.CRAFT)
 
 	var card: Control = bench.get_node_or_null("Craft_warblade") as Control
 	assert_object(card).is_not_null()
@@ -627,29 +628,45 @@ func test_a_recipe_card_is_art_name_numbers_and_one_button() -> void:
 	assert_str(button.tooltip_text).is_not_empty()
 
 
-## The bonus is the payoff the placed items add, so it starts open and folds when a player wants the
-## room; the bench starts closed because most visits do not craft. Both are one click either way.
-func test_the_bench_and_the_bonus_fold_away() -> void:
+## Crafting and the squad bonus live in drawers on the left rail, one at a time: the rail is shut when
+## the bag opens, a tab opens its drawer over the grid, the other tab swaps it, and the close button
+## puts the rail back. The grid itself never reflows, and the drawer's own controls stay reachable.
+func test_the_sidebar_opens_one_drawer_at_a_time() -> void:
 	var scene: BattleScene = await _open(true)
+	var state: GameState = _clear_bag(scene)
+	state.grant_item("whetstone")
+	state.grant_item("whetstone")
+	state.grant_item("banner")
 	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
 	await _frames(4)
-	assert_bool(popup.bonus_fold.is_open()).is_true()
-	assert_bool(popup.bonus_fold.body.visible).is_true()
+	var sidebar: InventorySidebar = popup.sidebar
+	assert_bool(sidebar.is_drawer_open()).is_false()
+	var resting: Vector2 = popup.canvas.cell_control(Vector2i(0, 0)).get_global_rect().position
 
-	await _click(popup.bonus_fold.header)
-	assert_bool(popup.bonus_fold.is_open()).is_false()
-	assert_bool(popup.bonus_fold.body.visible).is_false()
+	await _click(sidebar.craft_button)
+	assert_int(sidebar.active_section()).is_equal(InventorySidebar.Section.CRAFT)
+	assert_bool(sidebar.is_drawer_open()).is_true()
+	assert_bool(sidebar.bench_view.is_visible_in_tree()).is_true()
+	assert_bool(sidebar.bonus_view.is_visible_in_tree()).is_false()
+	var card: Button = popup.bench_view().craft_button("warblade")
+	assert_object(card).is_not_null()
+	if card != null:
+		var reachable: Dictionary = _driver.interactable(card)
+		assert_bool(UiInteractionDriver.report_ok(reachable)).override_failure_message(
+			UiInteractionDriver.report_reason(reachable)
+		).is_true()
 
-	await _click(popup.bonus_fold.header)
-	assert_bool(popup.bonus_fold.is_open()).is_true()
-	assert_bool(popup.bonus_fold.body.visible).is_true()
+	await _click(sidebar.bonus_button)
+	assert_int(sidebar.active_section()).is_equal(InventorySidebar.Section.BONUS)
+	assert_bool(sidebar.bonus_view.is_visible_in_tree()).is_true()
+	assert_bool(sidebar.bench_view.is_visible_in_tree()).is_false()
 
-	assert_bool(popup.craft_fold.body.visible).is_false()
-	await _click(popup.craft_fold.header)
-	await _frames(2)
-	assert_bool(popup.craft_fold.body.visible).is_true()
-	assert_int(popup.craft_fold.size_flags_vertical).is_equal(Control.SIZE_EXPAND_FILL)
+	await _click(sidebar.close_button)
+	assert_bool(sidebar.is_drawer_open()).is_false()
+	assert_bool(
+		popup.canvas.cell_control(Vector2i(0, 0)).get_global_rect().position.is_equal_approx(resting)
+	).is_true()
 
 
 ## Dragging a piece toward the stash has to stop promising a cell before it gets there, or the ghost

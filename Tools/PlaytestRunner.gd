@@ -510,9 +510,11 @@ func _run_step(step: Dictionary) -> void:
 	var action: String = str(step.get("action", ""))
 	match action:
 		"click":
-			_do_target(action, step, true)
+			_do_target(action, step, 1)
+		"double_click":
+			_do_target(action, step, 2)
 		"hover":
-			_do_target(action, step, false)
+			_do_target(action, step, 0)
 		"assert_clickable":
 			_do_assert(action, step, true)
 		"assert_blocked":
@@ -539,15 +541,15 @@ func _run_step(step: Dictionary) -> void:
 			_record(action, false, "unknown action")
 
 
-func _do_target(action: String, step: Dictionary, click: bool) -> void:
+func _do_target(action: String, step: Dictionary, gesture: int) -> void:
 	var target: Control = _resolve(str(step.get("target", "")))
 	if target == null:
 		_record(action, false, "no node matches '%s'" % str(step.get("target", "")))
 		return
 	var described: String = "%s %s" % [action, _path_of(target)]
 	var report: Dictionary = _driver.interactable(target)
-	if click and UiInteractionDriver.report_ok(report):
-		report = _driver.click_control(target)
+	if gesture > 0 and UiInteractionDriver.report_ok(report):
+		report = _driver.click_control(target) if gesture == 1 else _driver.double_click_control(target)
 	_record_report(described, report)
 
 

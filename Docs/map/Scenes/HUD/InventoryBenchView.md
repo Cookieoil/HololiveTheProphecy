@@ -59,6 +59,6 @@ Private:
 - L257-258 `_on_card_hovered`
 
 Uses: DebugMenuPopup, GameState, HudTooltip, HudTooltipOverlay, InventoryItemVisuals, ItemDefinition
-Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd
+Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventorySidebar.gd
 Loads: —
 

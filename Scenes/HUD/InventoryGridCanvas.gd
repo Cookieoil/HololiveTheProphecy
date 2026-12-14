@@ -30,8 +30,8 @@ signal rotate_requested()
 
 #region Constants
 ## The bag is the window's subject, so its squares are the largest thing on screen: an 8x8 grid at
-## this size fills the bag column, which is what leaves the panels beside it somewhere to live.
-const CELL_SIZE: float = 56.0
+## this size leaves the tray under it room to show two rows of chips on a 720-high window.
+const CELL_SIZE: float = 48.0
 const CELL_GAP: float = 3.0
 ## A cell is its own tile one step above the well behind the grid, so an empty bag reads as a grid
 ## of slots rather than as one dark void with items floating on it.
@@ -53,6 +53,9 @@ const PREVIEW_OK: Color = Color(0.30, 0.80, 0.45, 0.55)
 const PREVIEW_BAD: Color = Color(0.88, 0.28, 0.28, 0.55)
 const TILE_BORDER_WIDTH: int = 2
 const TILE_CORNER_RADIUS: int = 0
+## The outline the item the viewer is holding wears: the same accent the locked panel frames.
+const LOCK_BORDER_COLOR: Color = InventoryChrome.LOCK_ACCENT
+const LOCK_BORDER_WIDTH: int = 3
 ## What an item in hand is drawn at: faint enough to read the grid through it, solid enough that
 ## the player still sees what they picked up and which way it will land.
 const HELD_ALPHA: float = 0.22
@@ -77,6 +80,8 @@ var preview_rotation: int = 0
 ## The instance the preview is allowed to overlap - the one being moved - or -1 for a new item.
 var preview_ignore_id: int = -1
 var _preview_valid: bool = true
+## The instance the item viewer is holding, so its tiles wear the lock accent - or 0 for none.
+var locked_instance_id: int = 0
 #endregion
 
 #region Private Variables
@@ -288,10 +293,14 @@ func _item_tile(
 		CELL_SIZE + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
 		CELL_SIZE + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
 	)
-	tile.add_theme_stylebox_override("panel", _item_box(definition, offset, offsets))
+	tile.add_theme_stylebox_override(
+		"panel", _item_box(definition, offset, offsets, instance.instance_id == locked_instance_id)
+	)
 	tile.modulate = Color(1.0, 1.0, 1.0, HELD_ALPHA) if held else Color.WHITE
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE if held else Control.MOUSE_FILTER_STOP
 	if not held:
+		tile.tooltip_text = definition.display_name if definition != null else instance.item_id
+		tile.set_meta(HudTooltipOverlay.TOOLTIP_BUILDER_META, _tooltip_content.bind(instance))
 		tile.gui_input.connect(_on_item_input.bind(instance.instance_id))
 		tile.mouse_entered.connect(_on_item_entered.bind(instance.instance_id))
 	return tile
@@ -332,6 +341,10 @@ func _pip_box(item_id: String, primary: bool) -> StyleBoxFlat:
 	box.set_border_width_all(2 if primary else 1)
 	box.set_corner_radius_all(1)
 	return box
+
+
+func _tooltip_content(instance: PlacedItem) -> Control:
+	return InventoryTooltipBuilder.for_instance(definitions, inventory, instance)
 
 
 func _refresh_preview() -> void:
@@ -384,14 +397,17 @@ func _grid_size() -> Vector2:
 	)
 
 
-func _item_box(definition: ItemDefinition, offset: Vector2i, offsets: Array[Vector2i]) -> StyleBoxFlat:
+func _item_box(
+	definition: ItemDefinition, offset: Vector2i, offsets: Array[Vector2i], locked: bool = false
+) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = fill_of(definition)
-	box.border_color = border_of(definition)
-	box.border_width_left = 0 if offsets.has(offset + Vector2i.LEFT) else TILE_BORDER_WIDTH
-	box.border_width_right = 0 if offsets.has(offset + Vector2i.RIGHT) else TILE_BORDER_WIDTH
-	box.border_width_top = 0 if offsets.has(offset + Vector2i.UP) else TILE_BORDER_WIDTH
-	box.border_width_bottom = 0 if offsets.has(offset + Vector2i.DOWN) else TILE_BORDER_WIDTH
+	box.border_color = LOCK_BORDER_COLOR if locked else border_of(definition)
+	var width: int = LOCK_BORDER_WIDTH if locked else TILE_BORDER_WIDTH
+	box.border_width_left = 0 if offsets.has(offset + Vector2i.LEFT) else width
+	box.border_width_right = 0 if offsets.has(offset + Vector2i.RIGHT) else width
+	box.border_width_top = 0 if offsets.has(offset + Vector2i.UP) else width
+	box.border_width_bottom = 0 if offsets.has(offset + Vector2i.DOWN) else width
 	box.set_corner_radius_all(TILE_CORNER_RADIUS)
 	return box
 

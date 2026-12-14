@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/InventoryBinding.gd` — `class_name InventoryBinding` extends `RefCounted`
 
-`225` lines · [back to the map](../../../CODEBASE_MAP.md)
+`228` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Opens the shared inventory from a top-bar icon button. The button is built here rather than added to `Scenes/BattleScene/BattleScene.tscn`, so the scene stays t…
 
@@ -13,43 +13,44 @@ Constants:
 - L21 `POPUP_NAME: String = "InventoryPopup"`
 - L23 `BUTTON_PARENT_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup"` — Where the button goes: the bar's right group, before Convert, End Turn and Settings.
 - L24 `BUTTON_NAME: String = "InventoryButton"`
-- L26 `BUTTON_SIZE: Vector2 = Vector2(28.0, 28.0)` — The square the bar's three action icons wear, so the inventory is a fourth of the same kind.
-- L28 `BUTTON_ICON: Texture2D` — The placeholder logo every top-bar icon draws until the art pass gives each one its own.
-- L31 `HOVER_TINT: Color = Color(1.25, 1.25, 1.25, 1.0)` — A slight white tint while the pointer is on the button - the same neutral lift the bar's icon buttons wear.
-- L34 `KEY_BUTTON_TOOLTIP: String = "ui.inventory.button.tooltip"` — The tooltip names the inventory and the key that opens it. The key half is filled in from the live binding by the scene, so a rebind never leaves the button cla…
-- L35 `SOURCE_BUTTON_TOOLTIP: String`
-- L38 `KEY_BUTTON_TOOLTIP_UNBOUND: String = "ui.inventory.button.tooltip.unbound"` — The same slab for a run whose inventory key is unbound: the title line has to survive without a key, because a two-line payload is what the hover overlay is bui…
-- L39 `SOURCE_BUTTON_TOOLTIP_UNBOUND: String`
+- L26 `TOOLTIP_OVERLAY_PATH: String = "HudTooltipLayer/HudTooltipOverlay"` — The board's one hover slab, handed to the window so a piece in the hand can hold it shut.
+- L28 `BUTTON_SIZE: Vector2 = Vector2(28.0, 28.0)` — The square the bar's three action icons wear, so the inventory is a fourth of the same kind.
+- L30 `BUTTON_ICON: Texture2D` — The placeholder logo every top-bar icon draws until the art pass gives each one its own.
+- L33 `HOVER_TINT: Color = Color(1.25, 1.25, 1.25, 1.0)` — A slight white tint while the pointer is on the button - the same neutral lift the bar's icon buttons wear.
+- L36 `KEY_BUTTON_TOOLTIP: String = "ui.inventory.button.tooltip"` — The tooltip names the inventory and the key that opens it. The key half is filled in from the live binding by the scene, so a rebind never leaves the button cla…
+- L37 `SOURCE_BUTTON_TOOLTIP: String`
+- L40 `KEY_BUTTON_TOOLTIP_UNBOUND: String = "ui.inventory.button.tooltip.unbound"` — The same slab for a run whose inventory key is unbound: the title line has to survive without a key, because a two-line payload is what the hover overlay is bui…
+- L41 `SOURCE_BUTTON_TOOLTIP_UNBOUND: String`
 
 State:
-- L44 `popup: InventoryPopup` — The window, exposed so tooling can click the button with real input and read the bag back.
-- L45 `layer: CanvasLayer`
-- L46 `button: Button`
-- L48 `game_manager: GameManager` — The run whose bag the window shows. Set by BattleOverlayController.setup().
-- L52 `_root: Node`
-- L53 `_hotkey: String = ""`
+- L46 `popup: InventoryPopup` — The window, exposed so tooling can click the button with real input and read the bag back.
+- L47 `layer: CanvasLayer`
+- L48 `button: Button`
+- L50 `game_manager: GameManager` — The run whose bag the window shows. Set by BattleOverlayController.setup().
+- L54 `_root: Node`
+- L55 `_hotkey: String = ""`
 
 Public API:
-- L59-72 `setup(root: Node) -> void` — Wires the window to the scene root and adds the top-bar button that opens it.
-- L78-85 `open() -> bool` — Opens the window for the current run. False when the flag is off, the run is gone or the window is already open.
-- L91-94 `toggle() -> void` — Opens the shared inventory when it is closed and closes it when it is open. The Inventory button and the inventory hotkey both land here, so the two routes can…
-- L99-103 `close_if_open() -> bool` — Closes the window when it is open. True when there was one to close, so the scene can spend an Escape on it instead of passing it on to the board.
-- L107-108 `is_open() -> bool` — True while the window is on screen.
-- L113-118 `refresh(state: GameState) -> void` — Re-reads the run: pushes the current bag into an open window and turns the button on or off for this run's flag. Called on every state change, so a bag granted…
-- L123-125 `set_hotkey_label(hotkey: String) -> void` — Re-titles the button's tooltip from the live binding, so the icon names the key that opens the same window. The scene calls this whenever the bindings change.
+- L61-75 `setup(root: Node) -> void` — Wires the window to the scene root and adds the top-bar button that opens it.
+- L81-88 `open() -> bool` — Opens the window for the current run. False when the flag is off, the run is gone or the window is already open.
+- L94-97 `toggle() -> void` — Opens the shared inventory when it is closed and closes it when it is open. The Inventory button and the inventory hotkey both land here, so the two routes can…
+- L102-106 `close_if_open() -> bool` — Closes the window when it is open. True when there was one to close, so the scene can spend an Escape on it instead of passing it on to the board.
+- L110-111 `is_open() -> bool` — True while the window is on screen.
+- L116-121 `refresh(state: GameState) -> void` — Re-reads the run: pushes the current bag into an open window and turns the button on or off for this run's flag. Called on every state change, so a bag granted…
+- L126-128 `set_hotkey_label(hotkey: String) -> void` — Re-titles the button's tooltip from the live binding, so the icon names the key that opens the same window. The scene calls this whenever the bindings change.
 
 Private:
-- L129-153 `_build_button`
-- L156-172 `_apply_tooltip`
-- L175-176 `_active`
-- L180-189 `_apply_interaction`
-- L192-195 `_state`
-- L199-202 `_on_button_pressed`
-- L205-210 `_on_button_hovered`
-- L213-217 `_on_inventory_changed`
-- L220-223 `_on_popup_closed`
+- L132-156 `_build_button`
+- L159-175 `_apply_tooltip`
+- L178-179 `_active`
+- L183-192 `_apply_interaction`
+- L195-198 `_state`
+- L202-205 `_on_button_pressed`
+- L208-213 `_on_button_hovered`
+- L216-220 `_on_inventory_changed`
+- L223-226 `_on_popup_closed`
 
-Uses: FeatureFlags, GameManager, GameState, HotkeySettings, InventoryPopup, TranslationLoader
+Uses: FeatureFlags, GameManager, GameState, HotkeySettings, HudTooltipOverlay, InventoryPopup, TranslationLoader
 Used by: GDTest/HudTooltipTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg
 

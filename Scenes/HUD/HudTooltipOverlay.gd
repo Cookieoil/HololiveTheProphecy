@@ -44,6 +44,7 @@ var _slab: PanelContainer
 var _anchor: Control
 var _payload: String = ""
 var _button_held: bool = false
+var _suppressed: bool = false
 var _pointer: Vector2 = Vector2.ZERO
 #endregion
 
@@ -72,7 +73,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
-	if _button_held:
+	if _button_held or _suppressed:
 		return
 	var target: Control = _resolve_hovered()
 	if target == null:
@@ -88,6 +89,9 @@ func _process(_delta: float) -> void:
 ## a builder (`TOOLTIP_BUILDER_META`) is drawn from it instead of from the text.
 ## @param anchor - the widget the pointer is on
 func show_for(anchor: Control) -> void:
+	if _suppressed:
+		hide_tooltip()
+		return
 	if anchor == null or not is_instance_valid(anchor) or not anchor.is_visible_in_tree():
 		hide_tooltip()
 		return
@@ -131,6 +135,22 @@ func hide_tooltip() -> void:
 	_payload = ""
 	if _slab != null and is_instance_valid(_slab) and _slab.visible:
 		_slab.visible = false
+
+
+## Holds every hover tooltip shut until the caller releases it: a piece in the hand has to travel
+## to its drop without a slab opening over the cells it aims at, and click-to-place never holds a
+## button down, so the press that lifts the piece cannot close it on its own.
+func set_suppressed(suppressed: bool) -> void:
+	if _suppressed == suppressed:
+		return
+	_suppressed = suppressed
+	if _suppressed:
+		hide_tooltip()
+
+
+## True while an owner keeps the slab shut, whatever the pointer is over.
+func is_suppressed() -> bool:
+	return _suppressed
 
 
 ## Whether a tooltip is on screen right now.

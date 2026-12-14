@@ -140,7 +140,7 @@ func _show_bag(scene: BattleScene) -> InventoryPopup:
 
 func _bonus_words(popup: InventoryPopup) -> String:
 	var parts: PackedStringArray = PackedStringArray()
-	for node: Node in popup.bonus_view.find_children("*", "Label", true, false):
+	for node: Node in popup.sidebar.bonus_view.find_children("*", "Label", true, false):
 		var words: Label = node as Label
 		if words != null and words.is_visible_in_tree():
 			parts.append(words.text)
@@ -254,7 +254,7 @@ func test_a_recipe_card_states_itself_in_the_item_header() -> void:
 	var state: GameState = _clear_bag(scene)
 	state.grant_item("whetstone")
 	var popup: InventoryPopup = await _show_bag(scene)
-	await _click(popup.craft_fold.header)
+	await _click(popup.sidebar.craft_button)
 	await _frames(2)
 	var bench: InventoryBenchView = popup.bench_view()
 	var first_id: String = str(bench.recipe_ids()[0])
@@ -407,8 +407,10 @@ func test_the_squad_bonus_lists_each_number_behind_its_icon() -> void:
 	assert_object(clasp).is_not_null()
 	assert_object(idol).is_not_null()
 	var popup: InventoryPopup = await _show_bag(scene)
-	assert_bool(popup.bonus_fold.is_open()).is_true()
-	var row: Control = popup.bonus_view.get_node_or_null("BonusAllies") as Control
+	await _click(popup.sidebar.bonus_button)
+	assert_int(popup.sidebar.active_section()).is_equal(InventorySidebar.Section.BONUS)
+	var bonus: InventoryBonusView = popup.sidebar.bonus_view
+	var row: Control = bonus.get_node_or_null("BonusAllies") as Control
 	assert_object(row).is_not_null()
 	if row == null:
 		return
@@ -431,9 +433,9 @@ func test_the_squad_bonus_lists_each_number_behind_its_icon() -> void:
 	assert_str(amount.text).is_equal("- 1")
 	assert_bool(_bonus_words(popup).contains("Placed items")).is_false()
 
-	var caption: Label = popup.bonus_view.get_node_or_null("BonusEnemiesCaption") as Label
+	var caption: Label = bonus.get_node_or_null("BonusEnemiesCaption") as Label
 	assert_object(caption).is_not_null()
-	assert_object(popup.bonus_view.get_node_or_null("BonusEnemies")).is_not_null()
+	assert_object(bonus.get_node_or_null("BonusEnemies")).is_not_null()
 	if caption != null:
 		assert_str(caption.text).is_equal(InventoryItemVisuals.copy(
 			InventoryBonusView.KEY_ENEMIES, InventoryBonusView.SOURCE_ENEMIES
@@ -456,6 +458,8 @@ func test_the_stashed_starting_stone_can_be_carried_into_the_bag() -> void:
 	var popup: InventoryPopup = await _show_bag(scene)
 	var target: Vector2i = Vector2i(5, 5)
 
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
+	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.STONES)
 	await _click(popup.stash_control(stone.instance_id))
 	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
 	await _click(popup.canvas.cell_control(target))
@@ -469,6 +473,146 @@ func test_the_stashed_starting_stone_can_be_carried_into_the_bag() -> void:
 	assert_int(placed.origin.y).is_equal(target.y)
 	assert_int(state.inventory.stash.size()).is_equal(stash_count - 1)
 	assert_int(popup.held_instance_id()).is_equal(0)
+
+
+## The tray splits the stash into the two piles a socketing player thinks in: the four stones the
+## shipped kit starts with are put away on the Items tab and listed on Stones, each pile's count is
+## on its switch, and the tray title still counts the whole stash.
+func test_the_tray_switches_between_items_and_stones() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = scene.game_manager.state
+	var popup: InventoryPopup = await _show_bag(scene)
+	var tray: InventoryStashView = popup.stash_view
+	assert_int(tray.active_tab()).is_equal(InventoryStashView.Tab.ITEMS)
+	assert_int(tray.item_count()).is_equal(1)
+	assert_int(tray.stone_count()).is_equal(4)
+	var carried: PlacedItem = _first_stashed_item(state)
+	var stone: PlacedItem = _first_stashed_stone(state)
+	assert_object(carried).is_not_null()
+	assert_object(stone).is_not_null()
+	if carried == null or stone == null:
+		return
+	assert_object(tray.chip(carried.instance_id)).is_not_null()
+	assert_object(tray.chip(stone.instance_id)).is_null()
+
+	await _click(tray.tab_button(InventoryStashView.Tab.STONES))
+	assert_int(tray.active_tab()).is_equal(InventoryStashView.Tab.STONES)
+	assert_object(tray.chip(stone.instance_id)).is_not_null()
+	assert_object(tray.chip(carried.instance_id)).is_null()
+	var title: Label = tray.find_child("StashTitle", true, false) as Label
+	assert_object(title).is_not_null()
+	if title != null:
+		assert_str(title.text).is_equal(
+			InventoryItemVisuals.copy(InventoryStashView.KEY_TITLE, InventoryStashView.SOURCE_TITLE)
+			% state.inventory.stash.size()
+		)
+	var stones: Button = tray.tab_button(InventoryStashView.Tab.STONES)
+	assert_str(stones.text).is_equal(
+		InventoryItemVisuals.copy(
+			InventoryStashView.KEY_TAB_STONES, InventoryStashView.SOURCE_TAB_STONES
+		) % 4
+	)
+
+
+## Hovering a placed item opens the rich card on the board's one tooltip slab - its name, the numbers
+## it moves and a pip per stone slot - and holding a piece keeps the slab shut until the piece is put
+## down, so a card can never cover the cells a carried piece is aimed at.
+func test_a_placed_item_answers_a_hover_and_the_slab_rests_while_a_piece_is_held() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var idol: PlacedItem = state.grant_item("hollow_idol")
+	assert_object(idol).is_not_null()
+	if idol == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var overlay: HudTooltipOverlay = scene.get_node_or_null(OVERLAY_PATH) as HudTooltipOverlay
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	_driver.hover_control(popup.canvas.item_control(idol.instance_id))
+	await _frames(2)
+	assert_bool(overlay.is_open()).is_true()
+	var card: Control = overlay.slab().find_child("ItemTooltipCard", true, false) as Control
+	assert_object(card).is_not_null()
+	if card == null:
+		return
+	assert_object(card.find_child("ItemTooltipName", true, false)).is_not_null()
+	assert_object(card.find_child("ItemTooltipStats", true, false)).is_not_null()
+	assert_int(card.find_children("SocketPip_*", "Panel", true, false).size()).is_equal(
+		state.item_definition("hollow_idol").stone_slots
+	)
+
+	await _click(popup.canvas.item_control(idol.instance_id))
+	assert_bool(overlay.is_suppressed()).is_true()
+	_driver.hover_control(popup.canvas.cell_control(Vector2i(4, 4)))
+	await _frames(2)
+	assert_bool(overlay.is_open()).is_false()
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(2)
+	assert_bool(overlay.is_suppressed()).is_false()
+
+
+## A double click on a placed item locks it in the item viewer: the second press lands on the grabbed
+## piece's own cell, which is input-ignored while it is in hand, so the gesture is read from the
+## window's own input. The locked item keeps answering while another item is hovered and while a
+## stone is carried from the tray to its socket, which is the whole reason to lock it.
+func test_a_double_click_locks_the_item_while_its_stone_is_socketed() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var blade: PlacedItem = state.grant_item("warblade")
+	var other: PlacedItem = state.grant_item("whetstone")
+	var stoned: PlacedItem = state.inventory.stash_item(state.item_definition("damage_stone"))
+	assert_object(blade).is_not_null()
+	assert_object(other).is_not_null()
+	assert_object(stoned).is_not_null()
+	if blade == null or other == null or stoned == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var report: Dictionary = _driver.double_click_control(
+		popup.canvas.item_control(blade.instance_id)
+	)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		UiInteractionDriver.report_reason(report)
+	).is_true()
+	await _frames(2)
+	assert_bool(popup.inspector.is_locked()).is_true()
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(blade.instance_id)
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+	_driver.hover_control(popup.canvas.item_control(other.instance_id))
+	await _frames(2)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(blade.instance_id)
+	assert_str(popup.inspector.name_label.text).is_equal(
+		state.item_definition("warblade").display_name
+	)
+
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
+	await _click(popup.stash_control(stoned.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(stoned.instance_id)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(blade.instance_id)
+	var socket: Button = popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY)
+	assert_object(socket).is_not_null()
+	if socket == null:
+		return
+	await _click(socket)
+	await _frames(2)
+	var host: PlacedItem = state.inventory.find(blade.instance_id)
+	assert_object(host).is_not_null()
+	if host != null:
+		assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(stoned.instance_id)
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+	await _click(popup.inspector.lock_button)
+	await _frames(2)
+	assert_bool(popup.inspector.is_locked()).is_false()
+
+
+func _first_stashed_item(state: GameState) -> PlacedItem:
+	for instance: PlacedItem in state.inventory.stash:
+		var definition: ItemDefinition = state.item_definition(instance.item_id)
+		if definition != null and not definition.is_stone():
+			return instance
+	return null
 
 
 func _first_stashed_stone(state: GameState) -> PlacedItem:
@@ -493,6 +637,7 @@ func test_a_held_stone_fills_a_socket_and_the_socket_gives_it_back() -> void:
 	if host == null or stone == null:
 		return
 	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
 	_driver.hover_control(popup.canvas.item_control(host.instance_id))
 	await _frames(2)
 	assert_int(popup.inspector.inspected_instance_id()).is_equal(host.instance_id)
@@ -527,11 +672,12 @@ func test_a_held_stone_keeps_the_slotted_item_on_screen() -> void:
 	var state: GameState = _clear_bag(scene)
 	var host: PlacedItem = state.grant_item("warblade")
 	var stone: PlacedItem = state.inventory.stash_item(state.item_definition("regen_stone"))
-	var other: PlacedItem = state.inventory.stash_item(state.item_definition("whetstone"))
+	var other: PlacedItem = state.inventory.stash_item(state.item_definition("gloom_stone"))
 	assert_object(host).is_not_null()
 	if host == null or stone == null or other == null:
 		return
 	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
 	_driver.hover_control(popup.canvas.item_control(host.instance_id))
 	await _frames(2)
 	assert_int(popup.inspector.inspected_instance_id()).is_equal(host.instance_id)
@@ -564,6 +710,7 @@ func test_a_stone_lifted_first_finds_the_item_it_belongs_in() -> void:
 	if host == null or stone == null:
 		return
 	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
 	await _click(popup.stash_control(stone.instance_id))
 	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
 	assert_int(popup.inspector.inspected_instance_id()).is_equal(host.instance_id)
@@ -590,6 +737,7 @@ func test_a_stone_dragged_onto_a_socket_fills_that_socket() -> void:
 	if host == null or stone == null:
 		return
 	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
 	_driver.hover_control(popup.canvas.item_control(host.instance_id))
 	await _frames(2)
 	_driver.begin_drag(
@@ -620,6 +768,7 @@ func test_the_panel_states_what_a_stone_does_in_each_slot() -> void:
 	if stone == null:
 		return
 	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
 	_driver.hover_control(popup.stash_control(stone.instance_id))
 	await _frames(2)
 	var words: Label = popup.inspector.find_child("InspectorDescription", true, false) as Label
@@ -645,6 +794,7 @@ func test_the_panel_rewrites_a_socketed_items_line() -> void:
 	var popup: InventoryPopup = await _show_bag(scene)
 	_driver.hover_control(popup.canvas.item_control(host.instance_id))
 	await _frames(2)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
 	await _click(popup.stash_control(stone.instance_id))
 	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
 	var socket: Button = popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY)

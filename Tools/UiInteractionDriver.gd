@@ -220,6 +220,26 @@ func click_control(control: Control) -> Dictionary:
 	return report
 
 
+## Double-clicks the left button at `position`. The second press carries the engine's `double_click`
+## flag, which `push_input` never sets on its own: the flag is what a real double-click reports and
+## what the inventory's lock-on-double-click gesture reads.
+func double_click_at(position: Vector2) -> void:
+	click_at(position)
+	var second: InputEventMouseButton = _button(MOUSE_BUTTON_LEFT, true, position)
+	second.double_click = true
+	_push(second)
+	_push(_button(MOUSE_BUTTON_LEFT, false, position))
+
+
+## Double-clicks `control` when nothing blocks it. Returns the same report as `interactable()`.
+func double_click_control(control: Control) -> Dictionary:
+	var report: Dictionary = interactable(control)
+	if not report_ok(report):
+		return report
+	double_click_at(control.get_global_rect().get_center())
+	return report
+
+
 ## Reaches the options window from wherever the board is: the pause menu may already be up from
 ## the previous step, in which case its own row is the next press a player would make, and
 ## otherwise the top bar's icon raises the menu first. Returns the click that landed on the row.

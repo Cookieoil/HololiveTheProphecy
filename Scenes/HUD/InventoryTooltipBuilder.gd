@@ -1,0 +1,135 @@
+class_name InventoryTooltipBuilder
+extends RefCounted
+## The rich card the hover slab draws for one item - a placed tile, a stash chip or a bench card: the
+## item's art beside its name and the icons of the recipe it is built from, the numbers it moves once
+## its stones are counted, the composed effect line, and one pip per stone slot.
+##
+## Split out of the grid, the tray and the window because all three hover the same item and the card
+## has to read the same wherever the pointer finds it: one hover surface, one card, one call.
+
+#region Constants
+const CARD_WIDTH: float = 300.0
+const NAME_FONT_SIZE: int = 13
+const BODY_FONT_SIZE: int = 11
+const ART_SIZE: Vector2 = Vector2(52.0, 52.0)
+const ROW_GAP: int = 6
+const PIP_SIZE: float = 14.0
+const PIP_GAP: int = 3
+const PIP_FILLED: Color = Color(0.36, 0.27, 0.10, 1.0)
+const PIP_EMPTY: Color = Color(0.10, 0.13, 0.17, 1.0)
+const PIP_BORDER: Color = Color(0.96, 0.78, 0.34, 0.85)
+const PIP_EMPTY_BORDER: Color = Color(0.36, 0.42, 0.50, 0.85)
+#endregion
+
+#region Public Methods
+## The card for `definition` with `stones` socketed and `bank` as the gain those stones already pay.
+static func build(
+	definitions: Dictionary,
+	definition: ItemDefinition,
+	stones: Array[ItemDefinition],
+	bank: Dictionary
+) -> Control:
+	if definition == null:
+		return null
+	var card: VBoxContainer = VBoxContainer.new()
+	card.name = "ItemTooltipCard"
+	card.custom_minimum_size = Vector2(CARD_WIDTH, 0.0)
+	card.add_theme_constant_override("separation", ROW_GAP)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(_title_row(definitions, definition))
+	var numbers: Dictionary = StoneEffect.effective_modifiers(definition, stones, bank)
+	if not numbers.is_empty():
+		var stats: Control = InventoryItemVisuals.stat_row(numbers)
+		stats.name = "ItemTooltipStats"
+		card.add_child(stats)
+	var effect: String = _effect_text(definition, stones)
+	if not effect.is_empty():
+		card.add_child(InventoryItemVisuals.wrapped_label(
+			effect, BODY_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR, "ItemTooltipEffect"
+		))
+	if definition.has_stone_slots():
+		card.add_child(_socket_row(definition, stones))
+	return card
+
+
+## The card for one placed or stashed instance, resolved against the bag it sits in.
+static func for_instance(
+	definitions: Dictionary,
+	inventory: GridInventory,
+	instance: PlacedItem
+) -> Control:
+	if instance == null or inventory == null:
+		return null
+	var definition: ItemDefinition = ItemDefinition.find(definitions, instance.item_id)
+	var stones: Array[ItemDefinition] = inventory.socketed_definitions(instance, definitions)
+	return build(definitions, definition, stones, instance.socket_gain)
+#endregion
+
+#region Private Methods
+static func _title_row(definitions: Dictionary, definition: ItemDefinition) -> Control:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "ItemTooltipTitle"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", ROW_GAP)
+	var art: TextureRect = TextureRect.new()
+	art.name = "ItemTooltipArt"
+	art.texture = InventoryItemVisuals.tier_art(definition)
+	art.modulate = InventoryItemVisuals.tier_art_tint(definition)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size = ART_SIZE
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(art)
+	var words: VBoxContainer = VBoxContainer.new()
+	words.name = "ItemTooltipWords"
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_theme_constant_override("separation", 2)
+	var title: Label = InventoryItemVisuals.label(
+		definition.display_name, NAME_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR
+	)
+	title.name = "ItemTooltipName"
+	words.add_child(title)
+	if not definition.recipe.is_empty():
+		var recipe: Control = InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe)
+		recipe.name = "ItemTooltipRecipe"
+		words.add_child(recipe)
+	row.add_child(words)
+	return row
+
+
+static func _effect_text(definition: ItemDefinition, stones: Array[ItemDefinition]) -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	var composed: String = StoneText.describe(definition, stones)
+	if not composed.is_empty():
+		lines.append(composed)
+	if definition.is_stone():
+		var socketable: String = StoneText.describe_stone(definition)
+		if not socketable.is_empty():
+			lines.append(socketable)
+	return "\n".join(lines)
+
+
+static func _socket_row(definition: ItemDefinition, stones: Array[ItemDefinition]) -> Control:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "ItemTooltipSockets"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", PIP_GAP)
+	for slot: int in definition.stone_slots:
+		row.add_child(_socket_pip(slot, StoneEffect.stone_at(stones, slot)))
+	return row
+
+
+static func _socket_pip(slot: int, stone: ItemDefinition) -> Control:
+	var pip: Panel = Panel.new()
+	pip.name = "SocketPip_%d" % slot
+	pip.custom_minimum_size = Vector2(PIP_SIZE, PIP_SIZE)
+	pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = PIP_FILLED if stone != null else PIP_EMPTY
+	box.border_color = PIP_BORDER if stone != null else PIP_EMPTY_BORDER
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(0)
+	pip.add_theme_stylebox_override("panel", box)
+	return pip
+#endregion

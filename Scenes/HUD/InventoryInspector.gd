@@ -14,6 +14,8 @@ extends PanelContainer
 #region Signals
 ## A socket was pressed. The window decides whether that fills it from the hand or empties it.
 signal socket_pressed(slot: int)
+## The player asked the panel to stop holding its item against hover changes.
+signal unlock_requested()
 #endregion
 
 #region Constants
@@ -53,6 +55,10 @@ const KEY_EMPTY: String = "ui.inventory.inspect.empty"
 const SOURCE_EMPTY: String = "Point at an item - in the inventory, the stash or the bench - to read what it does."
 const KEY_ENEMIES: String = "ui.inventory.scope.enemies"
 const SOURCE_ENEMIES: String = "Enemies"
+const KEY_LOCKED: String = "ui.inventory.inspector.locked"
+const SOURCE_LOCKED: String = "LOCKED"
+const KEY_UNLOCK: String = "ui.inventory.inspector.unlock"
+const SOURCE_UNLOCK: String = "Unlock"
 #endregion
 
 #region Public Variables
@@ -60,6 +66,8 @@ const SOURCE_ENEMIES: String = "Enemies"
 var state: GameState
 ## The name the panel draws, so tooling can read back what an inspection produced.
 var name_label: Label
+## The button that releases a locked item, so tooling can press the real one.
+var lock_button: Button
 #endregion
 
 #region Private Variables
@@ -71,8 +79,10 @@ var _description: Label
 var _stats_row: Control
 var _sockets: HBoxContainer
 var _empty: Label
+var _lock_badge: Label
 var _item_id: String = ""
 var _instance_id: int = 0
+var _locked: bool = false
 #endregion
 
 #region Lifecycle Methods
@@ -112,6 +122,25 @@ func inspected_item_id() -> String:
 ## The instance the panel is reading, or 0 while it describes a definition alone.
 func inspected_instance_id() -> int:
 	return _instance_id
+
+
+## Holds the described item in place while a stone is socketed into it: the panel keeps the item, and
+## says so, instead of following the pointer away on the next hover.
+func set_locked(locked: bool) -> void:
+	if _locked == locked:
+		return
+	_locked = locked
+	add_theme_stylebox_override(
+		"panel",
+		InventoryChrome.locked_well_box(PADDING) if locked
+		else InventoryChrome.well_box(PADDING, 0, 1)
+	)
+	refresh()
+
+
+## True while the panel is holding its item against hover changes.
+func is_locked() -> bool:
+	return _locked
 #endregion
 
 #region Private Methods
@@ -149,6 +178,20 @@ func _build() -> void:
 	_recipe_icons.name = "InspectorRecipeIcons"
 	_recipe_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_child(_recipe_icons)
+	_lock_badge = InventoryItemVisuals.label(
+		InventoryItemVisuals.copy(KEY_LOCKED, SOURCE_LOCKED), SOCKET_LABEL_FONT_SIZE,
+		InventoryChrome.LOCK_ACCENT
+	)
+	_lock_badge.name = "InspectorLockedBadge"
+	title.add_child(_lock_badge)
+	lock_button = Button.new()
+	lock_button.name = "InspectorUnlockButton"
+	lock_button.text = InventoryItemVisuals.copy(KEY_UNLOCK, SOURCE_UNLOCK)
+	lock_button.focus_mode = Control.FOCUS_NONE
+	lock_button.add_theme_font_size_override("font_size", SOCKET_LABEL_FONT_SIZE)
+	lock_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	lock_button.pressed.connect(_on_unlock_pressed)
+	title.add_child(lock_button)
 	_stats_row = InventoryItemVisuals.stat_row({})
 	_stats_row.name = "InspectorStats"
 	body.add_child(_stats_row)
@@ -206,6 +249,8 @@ func refresh() -> void:
 	_stats_row.visible = known and not numbers.is_empty()
 	_sockets.visible = known and definition.has_stone_slots()
 	_empty.visible = not known
+	_lock_badge.visible = known and _locked
+	lock_button.visible = known and _locked
 	if not known:
 		_swap(_stats_row, InventoryItemVisuals.stat_row({}))
 		_clear(_recipe_icons)
@@ -362,4 +407,8 @@ func _clear(node: Node) -> void:
 #region Signal Handlers
 func _on_socket_pressed(slot: int) -> void:
 	socket_pressed.emit(slot)
+
+
+func _on_unlock_pressed() -> void:
+	unlock_requested.emit()
 #endregion

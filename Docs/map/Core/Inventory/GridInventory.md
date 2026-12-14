@@ -60,6 +60,6 @@ Private:
 - L449-453 `_erase`
 
 Uses: ItemDefinition, ModifierKeys, PlacedItem, StoneEffect
-Used by: Core/GameState.gd, Core/Hooks/InventoryLoadout.gd, Core/Save/RunSaveSerializer.gd, GDTest/GridInventoryTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemSocketTest.gd, Scenes/HUD/InventoryGridCanvas.gd, Tools/ItemRules.gd
+Used by: Core/GameState.gd, Core/Hooks/InventoryLoadout.gd, Core/Save/RunSaveSerializer.gd, GDTest/GridInventoryTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemSocketTest.gd, Scenes/HUD/InventoryGridCanvas.gd, Scenes/HUD/InventoryTooltipBuilder.gd, Tools/ItemRules.gd
 Loads: —
 
