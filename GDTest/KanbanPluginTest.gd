@@ -148,4 +148,6 @@ func test_a_media_path_is_resolved_inside_the_media_folder_only() -> void:
 	assert_str(str(details.call("__safe_media_path", "kanban_media/a.png"))).is_equal("res://kanban_media/a.png")
 	assert_str(str(details.call("__safe_media_path", "kanban_media/../secret.txt"))).is_equal("")
 	assert_str(str(details.call("__safe_media_path", "../secret.txt"))).is_equal("")
+	assert_str(str(details.call("__safe_media_path", "kanban_media/"))).is_equal("")
+	assert_str(str(details.call("__safe_media_path", "kanban_media/sub\\a.png"))).is_equal("")
 	details.free()

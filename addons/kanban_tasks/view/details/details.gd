@@ -389,7 +389,10 @@ func __safe_media_path(relative: String) -> String:
 		if part.is_empty() or part == "..":
 			return ""
 	var resolved := ("res://" + relative).simplify_path()
-	return resolved if resolved.begins_with("res://kanban_media/") else ""
+	if not resolved.begins_with("res://kanban_media/"):
+		return ""
+	# The folder itself is not a media file; a later path segment has to remain.
+	return resolved if resolved.trim_prefix("res://kanban_media/").length() > 0 else ""
 
 
 func __media_stamp() -> String:

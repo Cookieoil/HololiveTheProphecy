@@ -639,9 +639,14 @@ def parse_board_tasks(path: pathlib.Path) -> list[SprintTask]:
 
 
 def commit_task_code(subject: str) -> int | None:
-    """The `#21` a commit subject names, or None when it names no task."""
-    match = TASK_CODE.search(subject)
-    return int(match.group(1)) if match else None
+    """The first `#21` a commit subject names, or None when it names no task."""
+    codes = task_codes(subject)
+    return codes[0] if codes else None
+
+
+def task_codes(subject: str) -> tuple[int, ...]:
+    """Every `#<n>` a subject names, in order: a PR number (`#202`) must not shadow a task."""
+    return tuple(int(match.group(1)) for match in TASK_CODE.finditer(subject))
 
 def roadmap_problems(roadmap: Roadmap, board_sprint_tasks: int = 0) -> list[str]:
     """What `--check` refuses: a plan with no milestone, a bet with no appetite, no sprint start.
@@ -977,7 +982,11 @@ def attribute(
             bet = bet_for(commit, bets)
             if bet is not None:
                 usage.bets[bet.title] = usage.bets.get(bet.title, 0.0) + share
-            billed = by_code.get(commit.code) if commit.code is not None else None
+            billed = None
+            for candidate in task_codes(commit.subject):
+                if candidate in by_code:
+                    billed = by_code[candidate]
+                    break
             if billed is not None:
                 usage.tasks[billed.code] = usage.tasks.get(billed.code, 0.0) + share
             elif commit.scope:

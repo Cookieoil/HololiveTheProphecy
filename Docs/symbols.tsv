@@ -8402,7 +8402,7 @@ test_a_mechanic_must_pay_a_side_the_game_has	func	GDTest/ItemRulesTest.gd:178-18
 test_a_mechanic_needs_the_line_that_describes_it	func	GDTest/ItemRulesTest.gd:212-216	() -> void
 test_a_mechanic_that_grows_needs_its_step_and_its_ceiling	func	GDTest/ItemRulesTest.gd:151-157	() -> void
 test_a_mechanic_that_pays_out_needs_an_amount	func	GDTest/ItemRulesTest.gd:145-148	() -> void
-test_a_media_path_is_resolved_inside_the_media_folder_only	func	GDTest/KanbanPluginTest.gd:142-151	() -> void
+test_a_media_path_is_resolved_inside_the_media_folder_only	func	GDTest/KanbanPluginTest.gd:142-153	() -> void
 test_a_member_doc_block_belongs_to_the_declaration_below_it	func	GDTest/CodeIndexTest.gd:174-182	() -> void
 test_a_merge_decision_names_the_result_card	func	GDTest/TelemetryTest.gd:375-394	() -> void
 test_a_merge_plate_is_rendered_at_the_canvas_density	func	GDTest/CardDrawAnimationTest.gd:246-252	() -> void

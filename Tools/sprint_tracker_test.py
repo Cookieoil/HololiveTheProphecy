@@ -1076,6 +1076,15 @@ check("a commit that names #21 is billed to task 21, not to its scope",
       abs(board_usage.tasks.get(21, 0.0) - 2.0) < 0.01 and 22 not in board_usage.tasks,
       repr(board_usage.tasks))
 
+pr_commit = sprint_tracker.Commit(
+    at(10, 30), "feat(kanban): land #202 for the sprint (#21)", "kanban", True,
+    ("Tools/kanban_board.py",),
+    sprint_tracker.commit_task_code("feat(kanban): land #202 for the sprint (#21)"))
+pr_usage = sprint_tracker.attribute([(at(10), at(12))], [pr_commit], [], parsed_tasks)
+check("a PR number beside a task handle bills the task, never the PR",
+      abs(pr_usage.tasks.get(21, 0.0) - 2.0) < 0.01 and 202 not in pr_usage.tasks,
+      repr(pr_usage.tasks))
+
 scope_commit = sprint_tracker.Commit(
     at(10, 30), "feat(kanban): shared scope", "kanban", True, ("Tools/x.py",))
 shared_usage = sprint_tracker.attribute([(at(10), at(12))], [scope_commit], [], parsed_tasks)

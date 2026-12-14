@@ -39,6 +39,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -96,8 +97,13 @@ def load_board(path: pathlib.Path) -> dict:
 
 
 def dump_board(board: dict) -> str:
-    """Godot's own formatting, so a Python edit and a plugin save produce the same bytes."""
-    return json.dumps(board, indent="\t", ensure_ascii=False)
+    """Godot's own formatting, so a Python edit and a plugin save produce the same bytes.
+
+    `allow_nan=False` because Python writes `NaN`/`Infinity` by default and Godot's
+    `JSON.parse_string()` refuses the whole file over one such token - a board the panel
+    cannot open is worse than a refused edit.
+    """
+    return json.dumps(board, indent="\t", ensure_ascii=False, allow_nan=False)
 
 
 def write_atomic(path: pathlib.Path, text: str) -> None:
@@ -114,7 +120,11 @@ def write_atomic(path: pathlib.Path, text: str) -> None:
 
 
 def save_board(path: pathlib.Path, board: dict) -> None:
-    write_atomic(path, dump_board(board))
+    try:
+        text = dump_board(board)
+    except ValueError as failure:
+        raise BoardError(f"{path}: a value cannot be written as JSON ({failure})") from failure
+    write_atomic(path, text)
 
 
 def default_next_code(board: dict) -> int:
@@ -146,7 +156,7 @@ def allocate_codes(board: dict) -> tuple[dict[int, dict], int]:
             continue
         raw = task.get("code", 0)
         try:
-            code = int(raw)
+            code = 0 if isinstance(raw, bool) else int(raw)
         except (TypeError, ValueError):
             code = 0
         if code <= 0 or code in used:
@@ -365,14 +375,15 @@ def media_path(root: pathlib.Path, relative: str) -> pathlib.Path | None:
     A prefix check alone passes `kanban_media/../secret`, so containment is decided on the
     resolved path; the board is hand-editable, which makes this the only trust boundary.
     """
-    if not relative or not relative.startswith(MEDIA_NAME + "/"):
+    # SYNC: mirrors addons/kanban_tasks/view/details/details.gd `__safe_media_path`.
+    if not relative or "\\" in relative or not relative.startswith(MEDIA_NAME + "/"):
         return None
     pure = pathlib.PurePosixPath(relative)
     if pure.is_absolute() or ".." in pure.parts:
         return None
     folder = media_dir(root).resolve()
     target = (root / pure).resolve()
-    return target if target.is_relative_to(folder) else None
+    return target if target != folder and target.is_relative_to(folder) else None
 
 
 def ensure_media_guard(root: pathlib.Path) -> pathlib.Path:
@@ -482,6 +493,8 @@ def appetite_value(value: float | None) -> float:
     """A Shape Up appetite is hours to spend; a negative one is a typo the board would show as 0."""
     if value is None:
         return 0.0
+    if not math.isfinite(value):
+        raise BoardError(f"--appetite {value}: an appetite is a finite number of hours")
     if value < 0:
         raise BoardError(f"--appetite {value}: an appetite is hours to spend, never negative")
     return float(value)

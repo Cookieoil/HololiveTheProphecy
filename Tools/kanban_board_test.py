@@ -322,6 +322,37 @@ check("...and a stamp is written in UTC, the format the Godot writer emits",
       str(stamped["tasks"][0].get("created_at", "")).endswith("+00:00"),
       repr(stamped["tasks"][0].get("created_at")))
 
+# `NaN`/`Infinity` are tokens Godot's parser refuses for the whole file, so neither may land.
+for literal in ("nan", "inf", "-inf"):
+    code, out, err = run(["--root", str(refused_root), "update", "1", f"--appetite={literal}"])
+    check(f"a `{literal}` appetite is refused before it can be written",
+          code == 1 and "finite" in err, out + err)
+try:
+    kanban_board.save_board(refused_root / "nan.kanban", {"value": float("nan")})
+    refused_json = ""
+except kanban_board.BoardError as failure:
+    refused_json = str(failure)
+check("...and the serializer refuses a NaN instead of writing JSON Godot cannot parse",
+      "JSON" in refused_json, refused_json)
+
+# `True` is an int in Python, so a boolean `code` used to read as the handle `#1`.
+boolean_board = make_board()
+seed(boolean_board, 0, "boolean code", "s1")
+boolean_board["tasks"][0]["code"] = True
+boolean_board["next_code"] = 4
+boolean_handles = sorted(kanban_board.read_only_codes(boolean_board))
+check("a boolean `code` mints a real handle instead of reading as #1",
+      boolean_handles == [4], repr(boolean_handles))
+
+# The containment rule the Godot mirror shares: no backslash, and the folder is not a file.
+folder_as_media = kanban_board.MEDIA_NAME + "/"
+check("the media folder itself is not a media path",
+      kanban_board.media_path(prefix_root, folder_as_media) is None,
+      repr(kanban_board.media_path(prefix_root, folder_as_media)))
+check("...and a backslash is refused, the same rule the Godot mirror applies",
+      kanban_board.media_path(prefix_root, "kanban_media/sub\\a.png") is None,
+      repr(kanban_board.media_path(prefix_root, "kanban_media/sub\\a.png")))
+
 failed = [name for name, passed, _detail in results if not passed]
 for name, passed, detail in results:
     print(("ok   " if passed else "FAIL ") + name + ("" if passed else f"  [{detail}]"))

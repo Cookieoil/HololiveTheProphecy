@@ -385,7 +385,10 @@ func __open_board(path: String) -> void:
 
 
 func __close_board() -> void:
-	board_view.queue_free()
+	if is_instance_valid(board_view):
+		if board_view.board_data != null and board_view.board_data.changed.is_connected(__on_board_changed):
+			board_view.board_data.changed.disconnect(__on_board_changed)
+		board_view.queue_free()
 	board_view = null
 	board_path = ""
 	board_changed = false
@@ -438,6 +441,9 @@ func __schedule_external_reload(path: String, warn: bool = true) -> void:
 
 func __do_external_reload(path: String) -> void:
 	__external_reload_pending = false
+	# ORDER: a deferred reload that outlived its board must not resurrect it after a close.
+	if path != board_path:
+		return
 	if is_instance_valid(board_view):
 		__open_board(path)
 
@@ -451,6 +457,8 @@ func __on_start_view_open_board(path: String) -> void:
 
 func __make_board_view_visible(data: __BoardData) -> void:
 	if is_instance_valid(board_view):
+		if board_view.board_data != null and board_view.board_data.changed.is_connected(__on_board_changed):
+			board_view.board_data.changed.disconnect(__on_board_changed)
 		board_view.queue_free()
 	board_view = __BoardView.instantiate()
 	board_view.show_documentation.connect(__action.bind(ACTION_DOCUMENTATION))
