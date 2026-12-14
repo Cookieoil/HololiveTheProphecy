@@ -136,7 +136,7 @@ HARNESS_SCOPES = frozenset({
 STATE_RELATIVE = ("reports", "sprint_state.json")
 CACHE_RELATIVE = ("reports", "sprint_cache.json")
 SUMMARY_RELATIVE = ("reports", "sprint_summary.json")
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 ROADMAP_NAME = "ROADMAP.md"
 BOARD_NAME = kanban_board.BOARD_NAME
 # A commit names the task it serves as `(#21)`; that handle outranks a scope match.
@@ -733,19 +733,32 @@ def human_message(content: object) -> bool:
     return False
 
 
-def session_turns(path: pathlib.Path, tokens: list[str]) -> list[int] | None:
+def session_turns(
+    path: pathlib.Path, tokens: list[str], checkout: pathlib.Path | None = None
+) -> list[int] | None:
     """Every human turn's epoch-ms stamp in one session file, or None when the file is unusable.
 
-    A file that names another checkout answers `[]` rather than None: the parse succeeded, and
-    "none of my turns are in here" is a fact worth caching.
+    Ownership is settled by the `<id>.json` the client writes beside the conversation when it exists:
+    an exact workspace compare, where the raw-text substring test read a Windows path as `C:\\...`
+    against the `C:\\\\...` the JSON actually holds and cached a morning of real turns as "none". A
+    file with no such metadata (a fixture, an older store) keeps the text test, whose tokens carry
+    the escaped spelling now. A file that names another checkout answers `[]` rather than None: the
+    parse succeeded, and "none of my turns are in here" is a fact worth caching.
+
+    `checkout` is what makes the compare exact; `tokens` alone cannot be normalized back into it, since
+    the list also carries the `%20` and escaped spellings a raw-text reader needs. Left out, the text
+    test runs - which with no tokens claims nothing, rather than claiming every session it can parse.
     """
+    owned = transcript_search.session_belongs_to(path, checkout)
+    if owned is False:
+        return []
     try:
         if path.stat().st_size > transcript_search.MAX_TRANSCRIPT_BYTES:
             return None
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
-    if not transcript_search.names_checkout(text, tokens):
+    if owned is None and not transcript_search.names_checkout(text, tokens):
         return []
     try:
         payload = json.loads(text)
@@ -770,13 +783,14 @@ def human_times(root: pathlib.Path, since: datetime.datetime) -> list[datetime.d
     """Every supervisor turn written since `since`, pooled across sessions and forked copies.
 
     The location comes from `transcript_search.session_roots()` rather than a second guess at the
-    client's storage, and a file is claimed only when its text names this checkout - the same rule
-    that keeps a scratch clone from being answered with another task's conversation. Each claimed
-    file is kept in `reports/sprint_cache.json` keyed by `mtime_ns` and size - a file naming another
-    checkout cached as holding no turn, so it costs one read rather than one per run - so a re-run
-    costs a `stat()` per file instead of re-parsing megabytes, and no fixed cap has to drop the days
-    a long sprint keeps adding. A row older than `since` is dropped even inside a file that was
-    resumed later, so a pre-sprint evening cannot pad the sprint.
+    client's storage, and a file is claimed only when its `<id>.json` - or, for a store that predates
+    one, its text - names this checkout, the same rule that keeps a scratch clone from being answered
+    with another task's conversation. Each claimed file is kept in `reports/sprint_cache.json` keyed by
+    `mtime_ns` and size - a file naming another checkout cached as holding no turn, so it costs one
+    read rather than one per run - so a re-run costs a `stat()` per file instead of re-parsing
+    megabytes, and no fixed cap has to drop the days a long sprint keeps adding. A row older than
+    `since` is dropped even inside a file that was resumed later, so a pre-sprint evening cannot pad
+    the sprint.
     """
     tokens = transcript_search.checkout_tokens(root)
     cutoff = since.timestamp()
@@ -813,7 +827,7 @@ def human_times(root: pathlib.Path, since: datetime.datetime) -> list[datetime.d
             ):
                 stamps = [int(value) for value in kept]
         if stamps is None:
-            stamps = session_turns(path, tokens)
+            stamps = session_turns(path, tokens, root)
             if stamps is None:
                 continue
             cache[key] = {"mtime_ns": info.st_mtime_ns, "size": info.st_size, "turns": stamps}
