@@ -11,7 +11,7 @@ the Act model is forbidden to touch — so the Act model decides those itself, d
 
 ## Steps
 
-1. **Hydrate before writing a line.** `repo_hydrate` / `python Tools/hydrate.py --feature "<query>"`
+1. **Hydrate before writing a line.** `python Tools/hydrate.py --feature "<query>"`
    for the branches, ADRs and suites, then `python Tools/context_pack.py <symbol or path>` for each
    file the change will touch. A plan written from memory is the guess this skill removes — and the
    linter refuses a path it cannot open.

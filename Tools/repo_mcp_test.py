@@ -211,6 +211,16 @@ check("...including the read-only tools a retro and a commit reach for",
       {"repo_diff_summary", "repo_diagnostics", "repo_log_tail"} <= set(approvals),
       str(approvals))
 
+# Prose is never gated: this scan fails when a doc tells a reader to call a retired tool.
+NOT_TOOLS = {"repo_mcp", "repo_mcp_test"}
+referenced: list[str] = []
+for folder in (".agents", ".cline"):
+    for path in (SCRIPT.parent.parent / folder).rglob("*.md"):
+        for mentioned in re.findall(r"`(repo_[a-z_]+)`", path.read_text(encoding="utf-8")):
+            if mentioned not in NOT_TOOLS and mentioned not in names:
+                referenced.append(f"{path.relative_to(SCRIPT.parent.parent).as_posix()}: `{mentioned}`")
+check("no steering doc names a tool the registry retired", not referenced, "; ".join(referenced[:8]))
+
 # WHY: the live card reprints only when the verdict changed, and a JSON caller must never get prose.
 class _StubHealth(types.ModuleType):
     def __init__(self) -> None:

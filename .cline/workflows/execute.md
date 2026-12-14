@@ -17,7 +17,7 @@ plan it was handed to follow.
    `OK`. Red means the design is still being made; report the finding's line and hand back to
    `/plan`. Executing a red plan is how a missing locked value becomes an invented one.
 2. **Re-read the two lists.** The File Touch Map is the whole writable surface and `Do Not Touch` is
-   the fence. `repo_hydrate` (or `context_pack.py`) refreshes what the plan was written against, so
+   the fence. `context_pack.py` (or `Tools/hydrate.py`) refreshes what the plan was written against, so
    a stale anchor is caught here rather than three boxes in.
 3. **State the plan back in three lines** - tier, box count, and the first box's `Check:` command.
    That recitation is the session's anchor if a compaction lands mid-run.
