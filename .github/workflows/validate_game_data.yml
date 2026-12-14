@@ -259,6 +259,10 @@ jobs:
           # The detached job runner is the only way a session with a fixed command budget awaits a
           # sweep that outlives it, and a runner that calls a failure green is worse than none.
           python3 Tools/bg_run_test.py
+          # The pace ledger asks a human to stop working, so its measurement choices are pinned -
+          # and the committed plan it reads is linted here too, not only on the machine that wrote it.
+          python3 Tools/sprint_tracker_test.py
+          python3 Tools/sprint_tracker.py --check
 
       # The Python tooling is a gate suite in its own right - every script whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a

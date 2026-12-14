@@ -664,6 +664,18 @@ function Get-LoopGuard([string]$Root) {
     return @($lines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_.Length -gt 0 })
 }
 
+# The pace a resume card needs at 23:00: hours spent, the appetite left on the current bet, the rest
+# the calendar owes - and silence on a healthy day, so a card that shows it is still read.
+function Get-SprintGuard([string]$Root) {
+    $tool = Join-Path $PSScriptRoot 'sprint_tracker.py'
+    if (-not (Test-Path -LiteralPath $tool)) { return @() }
+    $python = Get-Python
+    if (-not $python) { return @() }
+    try { $lines = @(& $python.Source $tool '--live' '--root' $Root 2>$null) }
+    catch { return @() }
+    return @($lines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_.Length -gt 0 })
+}
+
 # The single "what was in progress" list both modes print: the changed declarations with the
 # line range the index gives them, then any file the diff touched without moving one. Shared
 # so the note and the compaction anchor can never disagree about the working set.
@@ -1313,6 +1325,7 @@ if ($Resume) {
     # The loop a compaction starts is friction of a different kind - it is happening now, in the
     # transcript this card was built from - so it is named before the reader spends another window.
     foreach ($line in @(Get-LoopGuard $root)) { Write-Output $line }
+    foreach ($line in @(Get-SprintGuard $root)) { Write-Output $line }
 
     Write-Output 'full:   pwsh -File Tools/session_context.ps1 (the whole ledger)'
     exit 0
@@ -1605,6 +1618,7 @@ if ($Reanchor) {
     # The loop, named on the card pasted right after a compaction - the one moment it is both visible
     # and cheap to refuse, because the files it names are the ones the summary just dropped.
     foreach ($line in @(Get-LoopGuard $root)) { Write-Output $line }
+    foreach ($line in @(Get-SprintGuard $root)) { Write-Output $line }
 
     $reads = @(Get-ReadTrail $root)
     if ($reads.Count -gt 0) { Write-Output ('opened: do not re-read - ' + ($reads -join '; ')) }

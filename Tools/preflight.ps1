@@ -818,6 +818,9 @@ else {
         # are pinned: a line printed for a session that opened each file once, a loop named with no
         # path in it, and a poisoned compaction summary counted as evidence rather than as a claim.
         @{ Name = 'Session health (re-read loop)'; Script = 'Tools/session_health_test.py' },
+        # The pace ledger asks a human to stop working, so both ways it can be wrong are pinned: an
+        # alarm on a healthy day, and a bedtime read off the wrong clock or the agent's own output.
+        @{ Name = 'Sprint pace guard'; Script = 'Tools/sprint_tracker_test.py' },
         # The red team is the guardrails' own adversary: 22 realistic AI malfunctions - token
         # overruns, tool-substitution loops, edit oscillation, poisoned summaries, a breaker that
         # alternates steps - each scored against the shipped rule, so a blind spot cannot be
@@ -856,6 +859,9 @@ else {
     # The audit itself, once its rules are pinned above: a repository whose flags or
     # signals have drifted fails here instead of on the next reader who trusts them.
     Invoke-Gate -Name 'Entropy audit' -FilePath $python.Source -Arguments @('Tools/audit_entropy.py')
+    # The committed plan is hand-edited prose no suite reads: a milestone with no date, a bet with
+    # no scope, or a leftover `## Today` only surfaces on the day it costs the sprint.
+    Invoke-Gate -Name 'Roadmap lint' -FilePath $python.Source -Arguments @('Tools/sprint_tracker.py', '--check')
 }
 
 # The Python tooling is a gate suite in its own right - its output is read as evidence -
