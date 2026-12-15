@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryGridCanvas.gd` — `class_name InventoryGridCanvas` extends `Control`
 
-`478` lines · [back to the map](../../../CODEBASE_MAP.md)
+`484` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The drawn half of the shared inventory: one cell per grid square, one tile per occupied cell of every placed item, and a green/red preview of where the item in…
 
@@ -46,50 +46,51 @@ State:
 - L78 `preview_item_id: String = ""` — The item in the player's hand and how it is turned, or an empty id for none.
 - L79 `preview_rotation: int = 0`
 - L81 `preview_ignore_id: int = -1` — The instance the preview is allowed to overlap - the one being moved - or -1 for a new item.
-- L82 `_preview_valid: bool = true`
-- L84 `locked_instance_id: int = 0` — The instance the item viewer is holding, so its tiles wear the lock accent - or 0 for none.
-- L86 `cell_size: float = CELL_SIZE` — How big one cell is drawn: `CELL_SIZE` unless the window shrank it to fit the viewport.
-- L89 `tooltip_guard: Callable = Callable()` — Answers `(item_id, instance_id)` true when the window already describes the item, so the floating hover card stays shut instead of repeating the item viewer.
-- L93 `_cells: Control`
-- L94 `_items: Control`
-- L95 `_preview: Control`
-- L96 `_hover_cell: Vector2i = Vector2i(-1, -1)`
+- L84 `preview_force_valid: bool = false` — Draws the preview as a valid landing where the bag cannot hold the piece: a stone over a socket it can fill is a real drop. The window decides it; the canvas ne…
+- L85 `_preview_valid: bool = true`
+- L87 `locked_instance_id: int = 0` — The instance the item viewer is holding, so its tiles wear the lock accent - or 0 for none.
+- L89 `cell_size: float = CELL_SIZE` — How big one cell is drawn: `CELL_SIZE` unless the window shrank it to fit the viewport.
+- L92 `tooltip_guard: Callable = Callable()` — Answers `(item_id, instance_id)` true when the window already describes the item, so the floating hover card stays shut instead of repeating the item viewer.
+- L96 `_cells: Control`
+- L97 `_items: Control`
+- L98 `_preview: Control`
+- L99 `_hover_cell: Vector2i = Vector2i(-1, -1)`
 
 Public API:
-- L115-118 `setup(p_inventory: GridInventory, p_definitions: Dictionary) -> void` — Binds the bag to draw and rebuilds every cell and item panel.
-- L122-127 `set_cell_size(size: float) -> void` — Resizes every cell so the bag fits a smaller viewport, rebuilding the drawn grid once it moved.
-- L134-142 `static fill_of(definition: ItemDefinition) -> Color` — The fill an item's own cells are drawn with: the finished tone for a built item, the warm stone tone for a socketable one, the component tone otherwise. Every s…
-- L147-150 `static border_of(definition: ItemDefinition) -> Color` — The outline an item's cells wear: gold on a stone, so a piece whose home is another item's slot reads as one even where the fill is a single small square.
-- L160-184 `build_silhouette(definition: ItemDefinition, rotation: int, p_cell_size: float, alpha: float) -> Control` — The silhouette of `definition`, turned `rotation`, as a free-standing control: one tile per occupied cell with the seams inside the shape filled in. The grid us…
-- L188-198 `rebuild() -> void` — Redraws the cells, the placed items and the preview from the bag as it stands.
-- L203-207 `set_preview(item_id: String, rotation: int, cell: Vector2i) -> void` — Shows where `item_id`, turned `rotation`, would land if it were dropped on `cell`. An empty id clears the preview.
-- L211-216 `clear_preview() -> void` — Drops the preview - the player put the item down or let it go.
-- L221-222 `preview_fits() -> bool` — Whether the item in hand could land where the last preview put it. True while nothing is previewed, so a piece held over the panels is never painted as a refusa…
-- L226-229 `cell_control(cell: Vector2i) -> Control` — The cell control at `cell`, so a test can drive it with a real pointer event.
-- L234-245 `item_control(instance_id: int) -> Control` — One tile of the item `instance_id`, so a test can click it where a player would. The first occupied cell is always returned, so a click aimed at it can never la…
+- L118-121 `setup(p_inventory: GridInventory, p_definitions: Dictionary) -> void` — Binds the bag to draw and rebuilds every cell and item panel.
+- L125-130 `set_cell_size(size: float) -> void` — Resizes every cell so the bag fits a smaller viewport, rebuilding the drawn grid once it moved.
+- L137-145 `static fill_of(definition: ItemDefinition) -> Color` — The fill an item's own cells are drawn with: the finished tone for a built item, the warm stone tone for a socketable one, the component tone otherwise. Every s…
+- L150-153 `static border_of(definition: ItemDefinition) -> Color` — The outline an item's cells wear: gold on a stone, so a piece whose home is another item's slot reads as one even where the fill is a single small square.
+- L163-187 `build_silhouette(definition: ItemDefinition, rotation: int, p_cell_size: float, alpha: float) -> Control` — The silhouette of `definition`, turned `rotation`, as a free-standing control: one tile per occupied cell with the seams inside the shape filled in. The grid us…
+- L191-201 `rebuild() -> void` — Redraws the cells, the placed items and the preview from the bag as it stands.
+- L206-210 `set_preview(item_id: String, rotation: int, cell: Vector2i) -> void` — Shows where `item_id`, turned `rotation`, would land if it were dropped on `cell`. An empty id clears the preview.
+- L214-220 `clear_preview() -> void` — Drops the preview - the player put the item down or let it go.
+- L225-226 `preview_fits() -> bool` — Whether the item in hand could land where the last preview put it. True while nothing is previewed, so a piece held over the panels is never painted as a refusa…
+- L230-233 `cell_control(cell: Vector2i) -> Control` — The cell control at `cell`, so a test can drive it with a real pointer event.
+- L238-249 `item_control(instance_id: int) -> Control` — One tile of the item `instance_id`, so a test can click it where a player would. The first occupied cell is always returned, so a click aimed at it can never la…
 
 Private:
-- L100-110 `_init`
-- L249-262 `_build_cells`
-- L265-271 `_cell_box`
-- L274-276 `_build_items`
-- L279-294 `_item_node`
-- L297-320 `_item_tile`
-- L323-347 `_socket_pips`
-- L350-357 `_pip_box`
-- L360-365 `_tooltip_content`
-- L368-388 `_refresh_preview`
-- L391-393 `_cell_rect`
-- L396-397 `_footprint_size`
-- L400-408 `_footprint_of`
-- L411-415 `_grid_size`
-- L418-430 `_item_box`
-- L433-439 `_preview_box`
-- L442-447 `_clear`
-- L451-458 `_on_cell_input`
-- L461-462 `_on_cell_entered`
-- L465-466 `_on_item_entered`
-- L469-476 `_on_item_input`
+- L103-113 `_init`
+- L253-266 `_build_cells`
+- L269-275 `_cell_box`
+- L278-280 `_build_items`
+- L283-298 `_item_node`
+- L301-324 `_item_tile`
+- L327-351 `_socket_pips`
+- L354-361 `_pip_box`
+- L364-369 `_tooltip_content`
+- L372-394 `_refresh_preview`
+- L397-399 `_cell_rect`
+- L402-403 `_footprint_size`
+- L406-414 `_footprint_of`
+- L417-421 `_grid_size`
+- L424-436 `_item_box`
+- L439-445 `_preview_box`
+- L448-453 `_clear`
+- L457-464 `_on_cell_input`
+- L467-468 `_on_cell_entered`
+- L471-472 `_on_item_entered`
+- L475-482 `_on_item_input`
 
 Uses: GridInventory, HudTooltipOverlay, InventoryChrome, InventoryTooltipBuilder, ItemDefinition, PlacedItem
 Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryScreenFitTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd, Scenes/HUD/InventoryTooltipBuilder.gd

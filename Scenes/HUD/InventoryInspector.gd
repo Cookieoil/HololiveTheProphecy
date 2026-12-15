@@ -119,6 +119,8 @@ func inspect(item_id: String, instance_id: int = 0) -> void:
 		return
 	_item_id = item_id
 	_instance_id = instance_id
+	if _scroll != null:
+		_scroll.scroll_vertical = 0
 	refresh()
 
 

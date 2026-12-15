@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryInspector.gd` — `class_name InventoryInspector` extends `PanelContainer`
 
-`440` lines · [back to the map](../../../CODEBASE_MAP.md)
+`442` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The panel that explains one item: the item's own art and its footprint, its name, and the bare icons of the parts it is built from and of the numbers it moves.…
 
@@ -62,30 +62,30 @@ State:
 
 Public API:
 - L111-113 `setup(run: GameState) -> void` — Binds the panel to `run` and redraws whatever it was describing.
-- L117-122 `inspect(item_id: String, instance_id: int = 0) -> void` — Describes `item_id`, reading the instance `instance_id` when one is named.
-- L126-127 `inspected_item_id() -> String` — The item currently described, or an empty id while the prompt is showing.
-- L131-132 `inspected_instance_id() -> int` — The instance the panel is reading, or 0 while it describes a definition alone.
-- L137-146 `set_locked(locked: bool) -> void` — Holds the described item in place while a stone is socketed into it: the panel keeps the item, and says so, instead of following the pointer away on the next ho…
-- L150-151 `is_locked() -> bool` — True while the panel is holding its item against hover changes.
-- L258-305 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
-- L309-312 `socket_button(slot: int) -> Button` — The socket button of one slot, so tooling can press the real one instead of calling the handler.
-- L318-325 `socket_at(point: Vector2) -> int` — The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is let go over the panel, so a drop on a socket fills that socket…
+- L117-124 `inspect(item_id: String, instance_id: int = 0) -> void` — Describes `item_id`, reading the instance `instance_id` when one is named.
+- L128-129 `inspected_item_id() -> String` — The item currently described, or an empty id while the prompt is showing.
+- L133-134 `inspected_instance_id() -> int` — The instance the panel is reading, or 0 while it describes a definition alone.
+- L139-148 `set_locked(locked: bool) -> void` — Holds the described item in place while a stone is socketed into it: the panel keeps the item, and says so, instead of following the pointer away on the next ho…
+- L152-153 `is_locked() -> bool` — True while the panel is holding its item against hover changes.
+- L260-307 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
+- L311-314 `socket_button(slot: int) -> Button` — The socket button of one slot, so tooling can press the real one instead of calling the handler.
+- L320-327 `socket_at(point: Vector2) -> int` — The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is let go over the panel, so a drop on a socket fills that socket…
 
 Private:
 - L97-102 `_init`
 - L105-106 `_ready`
-- L155-214 `_build`
-- L217-250 `_build_title`
-- L331-337 `_stones_of`
-- L340-346 `_bank_of`
-- L349-360 `_stat_row_of`
-- L363-366 `_refresh_sockets`
-- L369-395 `_socket_button`
-- L399-408 `_socket_box`
-- L411-418 `_swap`
-- L421-426 `_clear`
-- L430-431 `_on_socket_pressed`
-- L434-438 `_on_lock_pressed`
+- L157-216 `_build`
+- L219-252 `_build_title`
+- L333-339 `_stones_of`
+- L342-348 `_bank_of`
+- L351-362 `_stat_row_of`
+- L365-368 `_refresh_sockets`
+- L371-397 `_socket_button`
+- L401-410 `_socket_box`
+- L413-420 `_swap`
+- L423-428 `_clear`
+- L432-433 `_on_socket_pressed`
+- L436-440 `_on_lock_pressed`
 
 Uses: GameState, InventoryChrome, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition, ItemShapeIcon, PlacedItem, StoneEffect, StoneText
 Used by: GDTest/InventoryGuardPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryPopup.gd

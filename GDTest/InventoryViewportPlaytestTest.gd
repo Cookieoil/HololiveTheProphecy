@@ -165,11 +165,20 @@ func test_the_socket_row_stays_reachable_at_the_largest_scale() -> void:
 		return
 	description.text = "After you play a card, gain 1 Moxie and 1 Shield for every ally. ".repeat(6)
 	await _frames(SETTLE_FRAMES)
+	var screen := Rect2(Vector2.ZERO, popup.get_viewport_rect().size)
+	assert_float(screen.size.y).is_less(InventoryScreenFit.PANEL_HEIGHT)
+	assert_float(popup.canvas.cell_size).is_less(InventoryGridCanvas.CELL_SIZE)
+	var scroll: ScrollContainer = popup.inspector.find_child(
+		"InspectorScroll", true, false
+	) as ScrollContainer
+	assert_object(scroll).is_not_null()
+	if scroll == null:
+		return
+	assert_float(scroll.get_v_scroll_bar().max_value).is_greater(scroll.size.y)
 	var socket: Button = popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY)
 	assert_object(socket).is_not_null()
 	if socket == null:
 		return
-	var screen := Rect2(Vector2.ZERO, popup.get_viewport_rect().size)
 	assert_bool(screen.encloses(popup.inspector.get_global_rect())).is_true()
 	assert_bool(popup.inspector.get_global_rect().encloses(socket.get_global_rect())).is_true()
 	_assert_reachable(socket)

@@ -982,8 +982,11 @@ def _check_input_accept(rel: str, lines: list[str], errors: list[str]) -> None:
         if name not in INPUT_CALLBACKS:
             continue
         for index in range(start, end):
+            comment = _comment_start(lines[index])
             for match in ACCEPT_EVENT_CALL.finditer(lines[index]):
                 if _inside_string(lines[index], match.start()):
+                    continue
+                if comment >= 0 and match.start() > comment:
                     continue
                 errors.append(
                     f"{rel}:{index + 1}: ERROR: `accept_event()` inside `{name}()` is a "

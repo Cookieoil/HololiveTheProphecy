@@ -50,6 +50,18 @@ static func is_socket_target(state: GameState, instance_id: int) -> bool:
 	return definition != null and definition.has_stone_slots()
 
 
+## True when `host_id` can take the stone `held_id` right now: a stone in hand, a host that offers
+## sockets and one of them still free. The window reads it for the drag preview, so a stone over a
+## host it can fill is drawn as a landing rather than as a refusal.
+static func can_fill_slot(state: GameState, held_id: int, host_id: int) -> bool:
+	if not is_stone(state, held_id):
+		return false
+	var host: PlacedItem = state.inventory.find(host_id)
+	if host == null or host.socket_count() <= 0:
+		return false
+	return host.first_open_slot() >= 0
+
+
 ## The instance the item panel should describe while a stone is in hand: `preferred_id` when the bag
 ## still owns it and it takes a stone, otherwise the first slotted item the bag owns - placed items
 ## first, then the tray. 0 when nothing in the bag can take one.

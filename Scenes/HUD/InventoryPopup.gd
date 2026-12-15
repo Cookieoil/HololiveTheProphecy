@@ -616,6 +616,7 @@ func _preview_at_pointer() -> void:
 	if instance == null:
 		return
 	_hover_cell = _cell_under_pointer()
+	canvas.preview_force_valid = _socket_target_under_pointer()
 	canvas.set_preview(instance.item_id, _held_rotation, _hover_cell)
 	_sync_held_preview()
 
@@ -646,6 +647,10 @@ func _instance_under_pointer() -> int:
 	return instance.instance_id
 
 
+func _socket_target_under_pointer() -> bool:
+	return InventorySockets.can_fill_slot(state, _held_instance_id, _instance_under_pointer())
+
+
 func _drop_at_pointer() -> void:
 	if _socket_at_drop():
 		return
@@ -668,11 +673,7 @@ func _socket_at_drop() -> bool:
 		host = _instance_under_pointer()
 	if host <= 0:
 		return false
-	if not InventorySockets.socket(state, host, _held_instance_id, slot):
-		return false
-	_let_go()
-	_apply_change()
-	return true
+	return _socket_held_into(host, slot)
 
 
 func _sync_held_preview() -> void:
@@ -695,6 +696,10 @@ func _sync_stash_drop() -> void:
 		return
 	var instance: PlacedItem = state.inventory.find(_held_instance_id)
 	var item_id: String = instance.item_id if instance != null else ""
+	var host: int = stash_view.instance_at(_pointer) if _pointer_over(stash_view) else 0
+	if InventorySockets.can_fill_slot(state, _held_instance_id, host):
+		stash_view.set_drop_preview("", false)
+		return
 	var lands: bool = _held_instance_id > 0 and not _held_from_stash and _pointer_over(stash_view)
 	if lands:
 		stash_view.show_tab_for(item_id)

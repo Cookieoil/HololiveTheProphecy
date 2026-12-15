@@ -79,6 +79,9 @@ var preview_item_id: String = ""
 var preview_rotation: int = 0
 ## The instance the preview is allowed to overlap - the one being moved - or -1 for a new item.
 var preview_ignore_id: int = -1
+## Draws the preview as a valid landing where the bag cannot hold the piece: a stone over a socket
+## it can fill is a real drop. The window decides it; the canvas never guesses on its own.
+var preview_force_valid: bool = false
 var _preview_valid: bool = true
 ## The instance the item viewer is holding, so its tiles wear the lock accent - or 0 for none.
 var locked_instance_id: int = 0
@@ -210,6 +213,7 @@ func set_preview(item_id: String, rotation: int, cell: Vector2i) -> void:
 ## Drops the preview - the player put the item down or let it go.
 func clear_preview() -> void:
 	preview_item_id = ""
+	preview_force_valid = false
 	_preview_valid = true
 	_hover_cell = Vector2i(-1, -1)
 	if _preview != null:
@@ -376,7 +380,9 @@ func _refresh_preview() -> void:
 	if definition == null:
 		return
 	var offsets: Array[Vector2i] = definition.shape.rotated(preview_rotation).cells
-	_preview_valid = inventory.can_place_offsets(offsets, _hover_cell, preview_ignore_id)
+	_preview_valid = preview_force_valid or inventory.can_place_offsets(
+		offsets, _hover_cell, preview_ignore_id
+	)
 	var valid: bool = _preview_valid
 	for offset: Vector2i in offsets:
 		var ghost: Panel = Panel.new()
