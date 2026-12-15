@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryGridCanvas.gd` — `class_name InventoryGridCanvas` extends `Control`
 
-`506` lines · [back to the map](../../../CODEBASE_MAP.md)
+`513` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The drawn half of the shared inventory: one cell per grid square, one tile per occupied cell of every placed item, and a green/red preview of where the item in…
 
@@ -76,23 +76,24 @@ Private:
 - L278-280 `_build_items`
 - L283-298 `_item_node`
 - L301-324 `_item_tile`
-- L327-359 `_socket_pips`
-- L363-368 `_pip_corner`
-- L372-373 `_pip_width`
-- L376-383 `_pip_box`
-- L386-391 `_tooltip_content`
-- L394-416 `_refresh_preview`
-- L419-421 `_cell_rect`
-- L424-425 `_footprint_size`
-- L428-436 `_footprint_of`
-- L439-443 `_grid_size`
-- L446-458 `_item_box`
-- L461-467 `_preview_box`
-- L470-475 `_clear`
-- L479-486 `_on_cell_input`
-- L489-490 `_on_cell_entered`
-- L493-494 `_on_item_entered`
-- L497-504 `_on_item_input`
+- L327-360 `_socket_pips`
+- L364-369 `_pip_corner`
+- L373-375 `_pip_size`
+- L379-380 `_pip_width`
+- L383-390 `_pip_box`
+- L393-398 `_tooltip_content`
+- L401-423 `_refresh_preview`
+- L426-428 `_cell_rect`
+- L431-432 `_footprint_size`
+- L435-443 `_footprint_of`
+- L446-450 `_grid_size`
+- L453-465 `_item_box`
+- L468-474 `_preview_box`
+- L477-482 `_clear`
+- L486-493 `_on_cell_input`
+- L496-497 `_on_cell_entered`
+- L500-501 `_on_item_entered`
+- L504-511 `_on_item_input`
 
 Uses: GridInventory, HudTooltipOverlay, InventoryChrome, InventoryTooltipBuilder, ItemDefinition, PlacedItem, StoneEffect
 Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryScreenFitTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd, Scenes/HUD/InventoryTooltipBuilder.gd

@@ -72,6 +72,7 @@ var tooltip_guard: Callable = Callable()
 #endregion
 
 #region Private Variables
+var _header: Control
 var _scroll: ScrollContainer
 var _row: HFlowContainer
 var _preview: Control = null
@@ -214,6 +215,12 @@ func instance_at(point: Vector2) -> int:
 	return 0
 
 
+## The strip above the chips, which switches the pile rather than taking a dropped piece. The window
+## reads it so a drag that ends on a tab is not read as a stash.
+func header_rect() -> Rect2:
+	return _header.get_global_rect() if _header != null else Rect2()
+
+
 ## Shows or hides the chip that is about to appear. `item_id` names the piece being carried; an
 ## empty id - or `active` false - takes the preview away again. A piece already in the tray is
 ## carried as its own blank slot (see `set_lifted`), so nothing is previewed for it: it is where the
@@ -255,6 +262,7 @@ func set_lifted(instance_id: int, animate: bool = false) -> void:
 func _build_header() -> Control:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "StashHeader"
+	_header = row
 	row.add_theme_constant_override("separation", CHIP_GAP)
 	# INPUT: the header reads as a strip, not the well; a near-miss on a tab must not park a piece.
 	row.mouse_filter = Control.MOUSE_FILTER_STOP

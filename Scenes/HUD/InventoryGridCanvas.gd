@@ -336,11 +336,12 @@ func _socket_pips(instance: PlacedItem) -> Control:
 			filled_slots.append(slot)
 	if filled.is_empty():
 		return null
+	var pip_size: float = _pip_size(filled.size())
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "SocketPips"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", PIP_GAP)
-	row.size = Vector2(_pip_width(filled.size()), PIP_SIZE)
+	row.size = Vector2(_pip_width(filled.size(), pip_size), pip_size)
 	row.position = (
 		_cell_rect(_pip_corner(instance.offsets())).end
 		- Vector2(PIP_MARGIN, PIP_MARGIN)
@@ -350,7 +351,7 @@ func _socket_pips(instance: PlacedItem) -> Control:
 		var slot: int = filled_slots[index]
 		var pip: Panel = Panel.new()
 		pip.name = "Pip_%d" % slot
-		pip.custom_minimum_size = Vector2(PIP_SIZE, PIP_SIZE)
+		pip.custom_minimum_size = Vector2(pip_size, pip_size)
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pip.add_theme_stylebox_override(
 			"panel", _pip_box(filled[index], slot == StoneEffect.SLOT_PRIMARY)
@@ -368,9 +369,15 @@ func _pip_corner(offsets: Array[Vector2i]) -> Vector2i:
 	return corner
 
 
+# PIP: one pip's drawn size, shrunk from `PIP_SIZE` so a full row still fits a `MIN_CELL_SIZE` cell.
+func _pip_size(count: int) -> float:
+	var room: float = cell_size - PIP_MARGIN * 2.0 - float(maxi(count - 1, 0) * PIP_GAP)
+	return minf(PIP_SIZE, maxf(room, 1.0) / float(maxi(count, 1)))
+
+
 # PIP: the row's own width, which a Control outside a container never gets from its children.
-func _pip_width(count: int) -> float:
-	return float(count) * PIP_SIZE + float(maxi(count - 1, 0) * PIP_GAP)
+func _pip_width(count: int, size: float) -> float:
+	return float(count) * size + float(maxi(count - 1, 0) * PIP_GAP)
 
 
 func _pip_box(item_id: String, primary: bool) -> StyleBoxFlat:

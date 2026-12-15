@@ -545,6 +545,98 @@ func test_a_socket_pip_sits_inside_the_cell_it_marks() -> void:
 		return
 	assert_float(pip.size.y).is_equal(InventoryGridCanvas.PIP_SIZE)
 	assert_bool(tile.get_global_rect().encloses(pip.get_global_rect())).is_true()
+
+
+## A full socket row fits the cell it marks on the smallest grid the window shrinks to: three pips
+## at their full size plus their gaps are wider than a `MIN_CELL_SIZE` cell, so the row has to give
+## ground instead of spilling out over the grid beside the item.
+func test_a_full_socket_row_fits_the_cell_when_the_grid_shrinks() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var host: PlacedItem = state.grant_item("choir")
+	assert_object(host).is_not_null()
+	if host == null:
+		return
+	for slot: int in host.socket_count():
+		var stone: PlacedItem = state.inventory.stash_item(state.item_definition("damage_stone"))
+		assert_object(stone).is_not_null()
+		if stone == null:
+			return
+		assert_bool(InventorySockets.socket(state, host.instance_id, stone.instance_id, slot)).is_true()
+	var popup: InventoryPopup = await _show_bag(scene)
+	popup.canvas.set_cell_size(InventoryScreenFit.MIN_CELL_SIZE)
+	await _frames(2)
+	assert_float(popup.canvas.cell_size).is_equal(InventoryScreenFit.MIN_CELL_SIZE)
+	var wrapper: Control = popup.canvas.find_child(
+		"Item_%d" % host.instance_id, true, false
+	) as Control
+	assert_object(wrapper).is_not_null()
+	if wrapper == null:
+		return
+	var marked: Vector2i = host.origin + Vector2i(1, 1)
+	var tile: Control = wrapper.get_node_or_null(
+		"Tile_%d_%d_%d" % [host.instance_id, marked.x, marked.y]
+	) as Control
+	assert_object(tile).is_not_null()
+	if tile == null:
+		return
+	for slot: int in host.socket_count():
+		var pip: Panel = wrapper.find_child("Pip_%d" % slot, true, false) as Panel
+		assert_object(pip).is_not_null()
+		if pip == null:
+			return
+		assert_bool(tile.get_global_rect().encloses(pip.get_global_rect())).is_true()
+
+
+## A piece dragged across the window and let go on the tray's header stays in hand: that strip
+## switches the pile, so it must not park the piece the way the well under it does.
+func test_a_drag_released_on_the_tray_header_keeps_the_piece_in_hand() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var piece: PlacedItem = state.grant_item("banner")
+	assert_object(piece).is_not_null()
+	if piece == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var tile: Control = popup.canvas.item_control(piece.instance_id)
+	assert_object(tile).is_not_null()
+	var title: Control = popup.stash_view.find_child("StashTitle", true, false) as Control
+	assert_object(title).is_not_null()
+	if tile == null or title == null:
+		return
+	_driver.drag_between(tile.get_global_rect().get_center(), title.get_global_rect().get_center())
+	await _frames(2)
+	assert_int(popup.held_instance_id()).is_equal(piece.instance_id)
+	assert_int(state.inventory.stash.size()).is_equal(0)
+
+
+## A piece the bench builds with nowhere to place it lands in the tray, so the switch must name the
+## pile it landed in: a landing out of sight is the same "where did it go?" the other three paths
+## were fixed for.
+func test_crafting_a_piece_onto_the_tray_shows_the_pile_it_landed_in() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	for index: int in range(16):
+		assert_object(state.grant_item("bulwark")).is_not_null()
+	for index: int in range(3):
+		assert_object(state.inventory.stash_item(state.item_definition("salve"))).is_not_null()
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
+	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.STONES)
+	await _click(popup.sidebar.craft_button)
+	var craft: Button = popup.bench_view().craft_button("choir")
+	assert_object(craft).is_not_null()
+	if craft == null:
+		return
+	await _click(craft)
+	assert_int(state.inventory.owned_count("choir")).is_equal(1)
+	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.ITEMS)
+	assert_int(state.inventory.stash.size()).is_equal(1)
+	if state.inventory.stash.is_empty():
+		return
+	var crafted: PlacedItem = state.inventory.find(state.inventory.stash[0].instance_id)
+	assert_object(crafted).is_not_null()
+	assert_object(popup.stash_control(state.inventory.stash[0].instance_id)).is_not_null()
 #endregion
 
 #region Private Methods

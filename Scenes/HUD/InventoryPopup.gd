@@ -623,7 +623,7 @@ func _socket_target_under_pointer() -> bool:
 func _drop_at_pointer() -> void:
 	if _socket_at_drop():
 		return
-	if _pointer_over(stash_view):
+	if _pointer_over_stash_drop():
 		_stash_held()
 		return
 	var cell: Vector2i = _cell_under_pointer()
@@ -666,11 +666,12 @@ func _sync_stash_drop() -> void:
 		return
 	var instance: PlacedItem = state.inventory.find(_held_instance_id)
 	var item_id: String = instance.item_id if instance != null else ""
-	var host: int = stash_view.instance_at(_pointer) if _pointer_over(stash_view) else 0
+	var over: bool = _pointer_over_stash_drop()
+	var host: int = stash_view.instance_at(_pointer) if over else 0
 	if InventorySockets.can_fill_slot(state, _held_instance_id, host):
 		stash_view.set_drop_preview("", false)
 		return
-	var lands: bool = _held_instance_id > 0 and not _held_from_stash and _pointer_over(stash_view)
+	var lands: bool = _held_instance_id > 0 and not _held_from_stash and over
 	stash_view.set_drop_preview(item_id, lands)
 
 
@@ -680,6 +681,13 @@ func _pointer_over(control: Control) -> bool:
 	if sidebar != null and sidebar.is_drawer_open():
 		return false
 	return control.get_global_rect().has_point(_pointer)
+
+
+# PILE: the header strip switches the tray's pile, so a drag that ends on it is not a drop.
+func _pointer_over_stash_drop() -> bool:
+	if not _pointer_over(stash_view):
+		return false
+	return not stash_view.header_rect().has_point(_pointer)
 
 
 func _to_local_point(canvas_point: Vector2) -> Vector2:
@@ -869,6 +877,8 @@ func _on_craft_pressed(recipe_id: String) -> void:
 	if crafted == null:
 		return
 	_let_go()
+	if not crafted.is_placed() and stash_view != null:
+		stash_view.show_tab_for(crafted.item_id)
 	_apply_change()
 	_announce_craft(crafted)
 	_set_inspected(crafted.item_id, crafted.instance_id)

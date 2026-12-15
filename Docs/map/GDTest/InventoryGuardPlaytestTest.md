@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryGuardPlaytestTest.gd` — `class_name InventoryGuardPlaytestTest` extends `GdUnitTestSuite`
 
-`641` lines · [back to the map](../../CODEBASE_MAP.md)
+`733` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag window's guard rails through real input: a locked item stays in the viewer while another item is picked up or crafted, and a stone released over t…
 
@@ -45,20 +45,23 @@ Public API:
 - L470-489 `test_returning_a_stashed_piece_shows_the_pile_it_is_on() -> void` — A piece put back on the tray's pile while the tray shows the other one reappears where the player put it: a landing out of sight reads as a press that did nothi…
 - L494-513 `test_the_tray_header_does_not_park_the_piece_in_hand() -> void` — The tray's header is the strip that switches its pile: a press that misses a tab by a few pixels must not park the piece in hand the way a press on the well und…
 - L518-547 `test_a_socket_pip_sits_inside_the_cell_it_marks() -> void` — A socket pip is drawn inside the cell it marks: a choir's footprint corner is empty, so a pip anchored to the box would hang over the grid beside the item - or…
+- L553-588 `test_a_full_socket_row_fits_the_cell_when_the_grid_shrinks() -> void` — A full socket row fits the cell it marks on the smallest grid the window shrinks to: three pips at their full size plus their gaps are wider than a `MIN_CELL_SI…
+- L593-610 `test_a_drag_released_on_the_tray_header_keeps_the_piece_in_hand() -> void` — A piece dragged across the window and let go on the tray's header stays in hand: that strip switches the pile, so it must not park the piece the way the well un…
+- L616-639 `test_crafting_a_piece_onto_the_tray_shows_the_pile_it_landed_in() -> void` — A piece the bench builds with nowhere to place it lands in the tray, so the switch must name the pile it landed in: a landing out of sight is the same "where di…
 
 Private:
-- L551-570 `_open`
-- L573-577 `_dismiss_consent`
-- L580-588 `_click`
-- L591-594 `_bag_button`
-- L597-601 `_clear_bag`
-- L604-609 `_show_bag`
-- L613-615 `_stash_floor`
-- L618-620 `_frames`
-- L623-628 `_wait_for_player_action`
-- L631-639 `_remove_tree`
+- L643-662 `_open`
+- L665-669 `_dismiss_consent`
+- L672-680 `_click`
+- L683-686 `_bag_button`
+- L689-693 `_clear_bag`
+- L696-701 `_show_bag`
+- L705-707 `_stash_floor`
+- L710-712 `_frames`
+- L715-720 `_wait_for_player_action`
+- L723-731 `_remove_tree`
 
-Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryGridCanvas, InventoryInspector, InventoryItemVisuals, InventoryPopup, InventorySockets, InventoryStashView, PlacedItem, StoneEffect, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryGridCanvas, InventoryInspector, InventoryItemVisuals, InventoryPopup, InventoryScreenFit, InventorySockets, InventoryStashView, PlacedItem, StoneEffect, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 
