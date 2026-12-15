@@ -1,8 +1,9 @@
 class_name InventoryModalPlaytestTest
 extends GdUnitTestSuite
 ## Locks the modal contract of the bag window and the pile viewer through real input: the board's
-## own hotkeys and pad stay inert while a modal is up, no control in the bag can take the keyboard,
-## and a bag that changes under it releases the piece in hand and the host the inspector holds.
+## own hotkeys, pad and board clicks stay inert while a modal is up, no control in the bag can take
+## the keyboard, and a bag that changes under it releases the piece in hand and the host the
+## inspector holds.
 ##
 ## Split from `InventoryGuardPlaytestTest` because that suite reached the file ceiling: the guard
 ## suite pins what a gesture does to the bag, this one pins what the board may do while the window
@@ -188,9 +189,7 @@ func test_the_pile_viewer_gates_the_board_like_the_bag_does() -> void:
 	assert_bool(scene.is_awaiting_player_action()).is_true()
 	var turn: int = state.turn_number
 	var hand: int = state.hand.size()
-	var stat: Control = scene.get_node_or_null(
-		"HUD/TopBar/Margin/HBox/CenterGroup/DeckStat"
-	) as Control
+	var stat: Control = _deck_stat(scene)
 	assert_object(stat).is_not_null()
 	if stat == null:
 		return
@@ -214,6 +213,47 @@ func test_the_pile_viewer_gates_the_board_like_the_bag_does() -> void:
 	_driver.press_key(KEY_F)
 	await _frames(4)
 	assert_bool(scene.is_awaiting_player_action()).is_false()
+
+
+## The pile viewer covers the board like the bag does, so a click or tap meant for it must not
+## reach the ally-kit handler underneath: a callout pinned through the pad's own seam - which the
+## modal gate keeps off a live pad - stays pinned while the viewer is open.
+func test_board_clicks_behind_the_pile_viewer_leave_the_pinned_callout_alone() -> void:
+	var scene: BattleScene = await _open()
+	var stat: Control = _deck_stat(scene)
+	assert_object(stat).is_not_null()
+	if stat == null:
+		return
+	await _click(stat)
+	await _frames(SETTLE_FRAMES)
+	var viewer: PileViewerPopup = scene.battle_overlay.pile_viewer.popup
+	var tooltip: SkillTooltipPopup = scene.battle_overlay.get_skill_tooltip()
+	var inspection: TooltipInspectionState = scene.battle_overlay.get_inspection()
+	assert_object(viewer).is_not_null()
+	assert_object(tooltip).is_not_null()
+	assert_object(inspection).is_not_null()
+	if viewer == null or tooltip == null or inspection == null:
+		return
+	assert_bool(viewer.is_open()).is_true()
+	var shown: bool = false
+	for i: int in range(MAX_WAIT_FRAMES):
+		if scene.battle_overlay.show_ally_ultimate_callout(0):
+			shown = true
+			break
+		await get_tree().process_frame
+	assert_bool(shown).is_true()
+	var point: Vector2 = _point_off_callout(viewer, tooltip)
+	_driver.click_at(point)
+	await _frames(3)
+	assert_bool(viewer.is_open()).is_true()
+	assert_bool(inspection.is_open()).is_true()
+	assert_bool(inspection.is_locked()).is_true()
+	_driver.press_touch(point)
+	_driver.release_touch(point)
+	await _frames(3)
+	assert_bool(viewer.is_open()).is_true()
+	assert_bool(inspection.is_open()).is_true()
+	assert_bool(inspection.is_locked()).is_true()
 #endregion
 
 
@@ -265,6 +305,27 @@ func _bag_button(scene: Node) -> Button:
 	return scene.get_node_or_null(
 		"HUD/TopBar/Margin/HBox/RightGroup/%s" % InventoryBinding.BUTTON_NAME
 	) as Button
+
+
+func _deck_stat(scene: Node) -> Control:
+	return scene.get_node_or_null(
+		"HUD/TopBar/Margin/HBox/CenterGroup/DeckStat"
+	) as Control
+
+
+func _point_off_callout(viewer: PileViewerPopup, tooltip: SkillTooltipPopup) -> Vector2:
+	var callout: Rect2 = tooltip.get_callout_rect()
+	for label: Label in [viewer.title_label, viewer.summary_label]:
+		if label == null:
+			continue
+		var rect: Rect2 = label.get_global_rect()
+		for point: Vector2 in [
+			rect.position + Vector2(24.0, rect.size.y * 0.5),
+			rect.get_center(),
+		]:
+			if not callout.has_point(point):
+				return point
+	return viewer.get_global_rect().get_center()
 
 
 func _clear_bag(scene: BattleScene) -> GameState:
