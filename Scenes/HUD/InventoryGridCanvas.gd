@@ -84,6 +84,9 @@ var _preview_valid: bool = true
 var locked_instance_id: int = 0
 ## How big one cell is drawn: `CELL_SIZE` unless the window shrank it to fit the viewport.
 var cell_size: float = CELL_SIZE
+## Answers `(item_id, instance_id)` true when the window already describes the item, so the
+## floating hover card stays shut instead of repeating the item viewer.
+var tooltip_guard: Callable = Callable()
 #endregion
 
 #region Private Variables
@@ -355,6 +358,10 @@ func _pip_box(item_id: String, primary: bool) -> StyleBoxFlat:
 
 
 func _tooltip_content(instance: PlacedItem) -> Control:
+	if tooltip_guard.is_valid():
+		var suppressed: Variant = tooltip_guard.call(instance.item_id, instance.instance_id)
+		if suppressed == true:
+			return null
 	return InventoryTooltipBuilder.for_instance(definitions, inventory, instance)
 
 

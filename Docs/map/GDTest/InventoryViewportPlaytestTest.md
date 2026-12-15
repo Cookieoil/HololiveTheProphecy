@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryViewportPlaytestTest.gd` — `class_name InventoryViewportPlaytestTest` extends `GdUnitTestSuite`
 
-`189` lines · [back to the map](../../CODEBASE_MAP.md)
+`227` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Holds the bag window inside the logical viewport every accessibility UI scale leaves on a 720p screen: at 150% the screen is 853x480, so the bag has to shrink i…
 
@@ -28,20 +28,21 @@ State:
 Public API:
 - L35-37 `before_test() -> void`
 - L40-48 `after_test() -> void`
-- L54-99 `test_the_bag_window_stays_on_screen_at_every_ui_scale() -> void` — Every offered UI scale keeps the window, the bag grid, the tray and the exits inside the viewport, with the controls a player needs reachable through the engine…
+- L54-101 `test_the_bag_window_stays_on_screen_at_every_ui_scale() -> void` — Every offered UI scale keeps the window, the bag grid, the tray and the exits inside the viewport, with the controls a player needs reachable through the engine…
+- L107-137 `test_a_long_translation_keeps_the_window_and_lock_button_on_screen() -> void` — A longer translation must not push the window wider than the screen: the item name trims to the row and the lock button keeps its own width, so the exits and th…
 
 Private:
-- L103-110 `_assert_reachable`
-- L113-132 `_open`
-- L135-139 `_dismiss_consent`
-- L142-150 `_click`
-- L153-156 `_bag_button`
-- L159-163 `_clear_bag`
-- L166-168 `_frames`
-- L171-176 `_wait_for_player_action`
-- L179-187 `_remove_tree`
+- L141-148 `_assert_reachable`
+- L151-170 `_open`
+- L173-177 `_dismiss_consent`
+- L180-188 `_click`
+- L191-194 `_bag_button`
+- L197-201 `_clear_bag`
+- L204-206 `_frames`
+- L209-214 `_wait_for_player_action`
+- L217-225 `_remove_tree`
 
-Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryPopup, InventoryStashView, PlacedItem, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryGridCanvas, InventoryPopup, InventoryScreenFit, InventoryStashView, PlacedItem, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

@@ -52,6 +52,9 @@ const SOCKET_SECONDARY_BG: Color = Color(0.12, 0.16, 0.22, 1.0)
 const SOCKET_PRIMARY_BORDER: Color = Color(0.55, 0.80, 0.95, 0.95)
 const SOCKET_SECONDARY_BORDER: Color = Color(0.34, 0.44, 0.56, 0.95)
 const SOCKET_BORDER_WIDTH: int = 2
+## The lock button's fixed width: a translated lock label trims with an ellipsis (the full word
+## stays in its tooltip) instead of widening the title row and pushing the panel off-screen.
+const LOCK_BUTTON_WIDTH: float = 88.0
 
 const KEY_EMPTY: String = "ui.inventory.inspect.empty"
 const SOURCE_EMPTY: String = "Point at an item - in the inventory, the stash or the bench - to read what it does."
@@ -78,6 +81,7 @@ var lock_button: Button
 var _shape: VBoxContainer
 var _icon: ItemShapeIcon
 var _art: TextureRect
+var _scroll: ScrollContainer
 var _recipe_icons: HBoxContainer
 var _description: Label
 var _stats_row: Control
@@ -170,13 +174,57 @@ func _build() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 4)
 	row.add_child(body)
+	body.add_child(_build_title())
+	_scroll = ScrollContainer.new()
+	_scroll.name = "InspectorScroll"
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(_scroll)
+	var middle: VBoxContainer = VBoxContainer.new()
+	middle.name = "InspectorMiddle"
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	middle.add_theme_constant_override("separation", 4)
+	_scroll.add_child(middle)
+	_stats_row = InventoryItemVisuals.stat_row({})
+	_stats_row.name = "InspectorStats"
+	middle.add_child(_stats_row)
+	_description = InventoryItemVisuals.wrapped_label(
+		"", ROW_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR, "InspectorDescription"
+	)
+	middle.add_child(_description)
+	_empty = InventoryItemVisuals.wrapped_label(
+		InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), ROW_FONT_SIZE,
+		InventoryItemVisuals.MUTED_COLOR, "InspectorEmpty"
+	)
+	middle.add_child(_empty)
+	_sockets = HBoxContainer.new()
+	_sockets.name = "InspectorSockets"
+	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
+	body.add_child(_sockets)
+	_shape = VBoxContainer.new()
+	_shape.name = "InspectorShape"
+	_shape.custom_minimum_size = Vector2(SHAPE_WIDTH, 0.0)
+	_shape.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_shape.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(_shape)
+	_icon = ItemShapeIcon.new()
+	_icon.name = "InspectorIcon"
+	_icon.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_shape.add_child(_icon)
+
+
+func _build_title() -> HBoxContainer:
 	var title: HBoxContainer = HBoxContainer.new()
 	title.name = "InspectorTitle"
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_theme_constant_override("separation", 6)
-	body.add_child(title)
 	name_label = InventoryItemVisuals.label("", NAME_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR)
 	name_label.name = "InspectorName"
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	title.add_child(name_label)
 	_recipe_icons = HBoxContainer.new()
 	_recipe_icons.name = "InspectorRecipeIcons"
@@ -191,38 +239,15 @@ func _build() -> void:
 	lock_button = Button.new()
 	lock_button.name = "InspectorUnlockButton"
 	lock_button.text = InventoryItemVisuals.copy(KEY_UNLOCK, SOURCE_UNLOCK)
+	lock_button.custom_minimum_size = Vector2(LOCK_BUTTON_WIDTH, 0.0)
+	lock_button.clip_text = true
+	lock_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	lock_button.focus_mode = Control.FOCUS_NONE
 	lock_button.add_theme_font_size_override("font_size", SOCKET_LABEL_FONT_SIZE)
 	lock_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	lock_button.pressed.connect(_on_lock_pressed)
 	title.add_child(lock_button)
-	_stats_row = InventoryItemVisuals.stat_row({})
-	_stats_row.name = "InspectorStats"
-	body.add_child(_stats_row)
-	_description = InventoryItemVisuals.wrapped_label(
-		"", ROW_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR, "InspectorDescription"
-	)
-	body.add_child(_description)
-	_sockets = HBoxContainer.new()
-	_sockets.name = "InspectorSockets"
-	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
-	body.add_child(_sockets)
-	_empty = InventoryItemVisuals.wrapped_label(
-		InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), ROW_FONT_SIZE,
-		InventoryItemVisuals.MUTED_COLOR, "InspectorEmpty"
-	)
-	body.add_child(_empty)
-	_shape = VBoxContainer.new()
-	_shape.name = "InspectorShape"
-	_shape.custom_minimum_size = Vector2(SHAPE_WIDTH, 0.0)
-	_shape.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_shape.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(_shape)
-	_icon = ItemShapeIcon.new()
-	_icon.name = "InspectorIcon"
-	_icon.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_shape.add_child(_icon)
+	return title
 #endregion
 
 
@@ -258,6 +283,7 @@ func refresh() -> void:
 	lock_button.text = InventoryItemVisuals.copy(
 		KEY_UNLOCK if _locked else KEY_LOCK, SOURCE_UNLOCK if _locked else SOURCE_LOCK
 	)
+	lock_button.tooltip_text = lock_button.text
 	if not known:
 		_swap(_stats_row, InventoryItemVisuals.stat_row({}))
 		_clear(_recipe_icons)
@@ -265,6 +291,7 @@ func refresh() -> void:
 		_icon.setup([], SHAPE_CELL, InventoryChrome.WELL_BG, InventoryChrome.WELL_BORDER, SHAPE_BOX)
 		return
 	name_label.text = definition.display_name
+	name_label.tooltip_text = definition.display_name
 	_description.text = effect
 	_art.texture = InventoryItemVisuals.tier_art(definition)
 	_art.modulate = InventoryItemVisuals.tier_art_tint(definition)

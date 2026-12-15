@@ -248,7 +248,8 @@ func test_a_stash_item_let_go_over_the_tray_travels_back_to_its_chip() -> void:
 
 
 ## Hovering a recipe card states it in the header the item panel draws - the name, then the bare icons
-## of the parts it eats - rather than a written-out "built from" line in a second vocabulary.
+## of the parts it eats - and the floating card stays shut, because the item panel already lists the
+## same item without covering the bag.
 func test_a_recipe_card_states_itself_in_the_item_header() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
@@ -270,29 +271,19 @@ func test_a_recipe_card_states_itself_in_the_item_header() -> void:
 	).is_true()
 	_driver.hover_control(card)
 	await _frames(2)
-	assert_bool(overlay.is_open()).is_true()
-	var slab: PanelContainer = overlay.slab()
-	assert_object(slab).is_not_null()
-	if slab == null:
-		return
-	assert_bool(slab.size.y < 240.0).is_true()
-	var shared: Control = slab.find_child("ItemTooltipCard", true, false) as Control
-	assert_object(shared).is_not_null()
-	if shared == null:
-		return
-	var named: Label = shared.find_child("ItemTooltipName", true, false) as Label
-	assert_object(named).is_not_null()
-	if named != null:
-		assert_str(named.text).is_equal(state.item_definition(first_id).display_name)
-	var recipe: Control = shared.find_child("ItemTooltipRecipe", true, false) as Control
+	assert_str(popup.inspector.name_label.text).is_equal(
+		state.item_definition(first_id).display_name
+	)
+	var recipe: Control = popup.inspector.find_child("InspectorRecipeIcons", true, false) as Control
 	assert_object(recipe).is_not_null()
 	if recipe != null:
 		assert_int(
 			recipe.find_children("*", "TextureRect", true, false).size()
 		).is_equal(state.item_definition(first_id).recipe.size())
 	assert_int(
-		shared.find_children("SocketPip_*", "Panel", true, false).size()
+		popup.inspector.find_children("Socket_*", "Button", true, false).size()
 	).is_equal(state.item_definition(first_id).stone_slots)
+	assert_bool(overlay.is_open()).is_false()
 
 
 ## A piece dragged over an empty tray is previewed in the slot it will take - the first place in the
@@ -519,15 +510,17 @@ func test_the_tray_switches_between_items_and_stones() -> void:
 	)
 
 
-## Hovering a placed item opens the rich card on the board's one tooltip slab - its name, the numbers
-## it moves and a pip per stone slot - and holding a piece keeps the slab shut until the piece is put
-## down, so a card can never cover the cells a carried piece is aimed at.
-func test_a_placed_item_answers_a_hover_and_the_slab_rests_while_a_piece_is_held() -> void:
+## Hovering a placed item fills the item viewer instead of opening a second floating card over the
+## same tiles; locking it pins the viewer, so hovering a *different* item then opens the rich card
+## for quick review without losing the lock. Holding a piece keeps the slab shut entirely.
+func test_a_hover_fills_the_viewer_and_locking_opens_a_quick_review_card() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
 	var idol: PlacedItem = state.grant_item("hollow_idol")
+	var other: PlacedItem = state.grant_item("whetstone")
 	assert_object(idol).is_not_null()
-	if idol == null:
+	assert_object(other).is_not_null()
+	if idol == null or other == null:
 		return
 	var popup: InventoryPopup = await _show_bag(scene)
 	var overlay: HudTooltipOverlay = scene.get_node_or_null(OVERLAY_PATH) as HudTooltipOverlay
@@ -536,21 +529,25 @@ func test_a_placed_item_answers_a_hover_and_the_slab_rests_while_a_piece_is_held
 		return
 	_driver.hover_control(popup.canvas.item_control(idol.instance_id))
 	await _frames(2)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(idol.instance_id)
+	assert_bool(overlay.is_open()).is_false()
+
+	await _click(popup.inspector.lock_button)
+	assert_bool(popup.inspector.is_locked()).is_true()
+	_driver.hover_control(popup.canvas.item_control(other.instance_id))
+	await _frames(2)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(idol.instance_id)
 	assert_bool(overlay.is_open()).is_true()
 	var card: Control = overlay.slab().find_child("ItemTooltipCard", true, false) as Control
 	assert_object(card).is_not_null()
-	assert_bool(overlay.slab().size.y < 240.0).is_true()
-	if card == null:
-		return
-	assert_object(card.find_child("ItemTooltipName", true, false)).is_not_null()
-	assert_object(card.find_child("ItemTooltipStats", true, false)).is_not_null()
-	assert_int(card.find_children("SocketPip_*", "Panel", true, false).size()).is_equal(
-		state.item_definition("hollow_idol").stone_slots
-	)
+	if card != null:
+		var named: Label = card.find_child("ItemTooltipName", true, false) as Label
+		assert_object(named).is_not_null()
+		if named != null:
+			assert_str(named.text).is_equal(state.item_definition("whetstone").display_name)
 
-	await _click(popup.canvas.item_control(idol.instance_id))
+	await _click(popup.canvas.item_control(other.instance_id))
 	assert_bool(overlay.is_suppressed()).is_true()
-	_driver.hover_control(popup.canvas.cell_control(Vector2i(4, 4)))
 	await _frames(2)
 	assert_bool(overlay.is_open()).is_false()
 	_driver.press_key(KEY_ESCAPE)

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryGuardPlaytestTest.gd` — `class_name InventoryGuardPlaytestTest` extends `GdUnitTestSuite`
 
-`210` lines · [back to the map](../../CODEBASE_MAP.md)
+`360` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag window's guard rails through real input: a locked item stays in the viewer while another item is picked up or crafted, and a stone released over t…
 
@@ -28,20 +28,27 @@ Public API:
 - L29-31 `before_test() -> void`
 - L34-41 `after_test() -> void`
 - L49-91 `test_a_locked_item_keeps_the_viewer_when_another_item_is_held_or_crafted() -> void` — A locked item stays in the viewer whatever else the player picks up or crafts: the lock is a promise the panel keeps until Unlock, so grabbing another piece or…
-- L96-122 `test_a_stone_released_over_the_open_drawer_never_sockets_a_hidden_chip() -> void` — The drawer covers the tray, so a release over it must do nothing: the stash chip underneath is not the target the pointer is on, and a carried stone must not so…
+- L96-125 `test_the_lock_button_keeps_a_carried_stone_in_hand() -> void` — The Lock button pins the host while a stone is already in hand: locking the host must not release the stone the player carried to its socket, so the next press…
+- L130-156 `test_opening_the_drawer_releases_the_stone_before_it_can_socket_a_hidden_chip() -> void` — The drawer covers the tray, so opening it releases the stone in hand: nothing is left to socket into the chip hidden underneath, and a press on that covered sur…
+- L162-188 `test_a_stone_dropped_onto_a_placed_item_sockets_it() -> void` — A stone dragged from the tray and dropped onto a placed item on the grid fills that item's first socket - the same result as clicking the item while the stone i…
+- L193-202 `test_clicking_the_scrim_closes_the_open_drawer() -> void` — The scrim dims the bag behind an open drawer, so a press on that dimmed surface closes the drawer instead of being swallowed: a covered surface reads as blocked…
+- L207-216 `test_escape_closes_the_drawer_before_the_window() -> void` — Escape unwinds one layer at a time: it closes the open drawer before it closes the window, so a player who opened Craft by accident does not lose the whole inve…
+- L221-233 `test_reopening_the_window_starts_with_the_drawer_closed() -> void` — Reopening the bag starts from the closed rail: a drawer left open when the window closed must not come back covering the grid on the next open.
+- L238-250 `test_opening_a_drawer_releases_the_piece_in_hand() -> void` — Opening a drawer drops the piece in hand: a carried piece cannot float over a bag the drawer just covered, where every drop target behind the scrim is blocked.
+- L255-272 `test_a_double_click_locks_the_item_without_leaving_it_in_hand() -> void` — A double click locks the item without leaving a copy in the hand: the second press is consumed by the window, so the grabbed tile it would otherwise hit never p…
 
 Private:
-- L126-145 `_open`
-- L148-152 `_dismiss_consent`
-- L155-163 `_click`
-- L166-169 `_bag_button`
-- L172-176 `_clear_bag`
-- L179-184 `_show_bag`
-- L187-189 `_frames`
-- L192-197 `_wait_for_player_action`
-- L200-208 `_remove_tree`
+- L276-295 `_open`
+- L298-302 `_dismiss_consent`
+- L305-313 `_click`
+- L316-319 `_bag_button`
+- L322-326 `_clear_bag`
+- L329-334 `_show_bag`
+- L337-339 `_frames`
+- L342-347 `_wait_for_player_action`
+- L350-358 `_remove_tree`
 
-Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryInspector, InventoryItemVisuals, InventoryPopup, PlacedItem, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryInspector, InventoryItemVisuals, InventoryPopup, InventoryStashView, PlacedItem, StoneEffect, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

@@ -289,6 +289,12 @@ DOC_PREFIX = "##"
 FUNC_START = re.compile(r"^(?:static )?func ([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 BRANCH_STATEMENT = re.compile(r"^(?:if|elif|for|while|match)\b")
 GET_PARENT_CALL = re.compile(r"\bget_parent\s*\(")
+ACCEPT_EVENT_CALL = re.compile(r"\baccept_event\s*\(\s*\)")
+## Godot 4 marks a press handled only inside `_gui_input()`; from `_input()` the call is a no-op
+## and the event still reaches the cells and handlers under a modal.
+INPUT_CALLBACKS = frozenset(
+    {"_input", "_unhandled_input", "_shortcut_input", "_unhandled_key_input"}
+)
 # A function ends at the next top-level declaration. `##` starts a doc comment
 # block that belongs to the next declaration, not to the function above it.
 TOP_LEVEL = re.compile(
@@ -964,6 +970,28 @@ def _check_region_balance(rel: str, lines: list[str], errors: list[str]) -> None
         )
 
 
+def _check_input_accept(rel: str, lines: list[str], errors: list[str]) -> None:
+    """Refuse `accept_event()` inside an `_input()` callback, a Godot 4 no-op.
+
+    `Control.accept_event()` only marks the event handled while a control processes
+    `_gui_input()`. Called from `_input()`/`_unhandled_input()` it does nothing, so the
+    same press still lands on the cells and handlers under the modal.
+    `get_viewport().set_input_as_handled()` is the call that stops the whole chain.
+    """
+    for name, start, end in _function_bodies(lines):
+        if name not in INPUT_CALLBACKS:
+            continue
+        for index in range(start, end):
+            for match in ACCEPT_EVENT_CALL.finditer(lines[index]):
+                if _inside_string(lines[index], match.start()):
+                    continue
+                errors.append(
+                    f"{rel}:{index + 1}: ERROR: `accept_event()` inside `{name}()` is a "
+                    "Godot 4 no-op; call `get_viewport().set_input_as_handled()` so the "
+                    "event cannot reach the controls and handlers under the modal."
+                )
+
+
 def _check_core_purity(rel: str, path: pathlib.Path, lines: list[str], errors: list[str]) -> None:
     if "Core" not in path.parts or rel in CORE_EXTENDS_EXCEPTIONS:
         return
@@ -1311,6 +1339,7 @@ def lint(root: pathlib.Path, strict: bool, only=None) -> int:
         _check_shipped_prints(rel, lines, errors)
         _check_core_purity(rel, path, lines, errors)
         _check_region_balance(rel, lines, errors)
+        _check_input_accept(rel, lines, errors)
 
         seen_doc_header.add(rel)
         longest_header = _check_doc_blocks(rel, lines, max_symbol_doc, errors)

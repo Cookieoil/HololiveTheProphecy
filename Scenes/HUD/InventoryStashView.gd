@@ -68,6 +68,9 @@ const TAB_FONT_SIZE: int = 11
 #region Public Variables
 ## The run whose stash is drawn. Set by `setup`.
 var state: GameState
+## Answers `(item_id, instance_id)` true when the window already describes the item, so the
+## floating hover card stays shut instead of repeating the item viewer.
+var tooltip_guard: Callable = Callable()
 #endregion
 
 #region Private Variables
@@ -338,6 +341,10 @@ func _chip(item_id: String, instance_id: int) -> Control:
 func _tooltip_for(instance: PlacedItem) -> Control:
 	if state == null:
 		return null
+	if tooltip_guard.is_valid():
+		var suppressed: Variant = tooltip_guard.call(instance.item_id, instance.instance_id)
+		if suppressed == true:
+			return null
 	return InventoryTooltipBuilder.for_instance(state.item_definitions(), state.inventory, instance)
 
 

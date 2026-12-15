@@ -19,8 +19,9 @@ const PIP_FILLED: Color = InventoryGridCanvas.STONE_BG
 const PIP_EMPTY: Color = Color(0.10, 0.13, 0.17, 1.0)
 const PIP_BORDER: Color = InventoryGridCanvas.STONE_BORDER
 const PIP_EMPTY_BORDER: Color = Color(0.36, 0.42, 0.50, 0.85)
-## The characters one effect line holds before it breaks: an autowrap label reports its height for
-## a zero width, which would stretch the hover slab, so the card wraps the words itself.
+## The display columns one effect line holds before it breaks: an autowrap label reports its height
+## for a zero width, which would stretch the hover slab, so the card wraps the words itself. A wide
+## glyph counts two columns, and a token with no space to break on splits at the column edge.
 const EFFECT_WRAP_CHARS: int = 42
 #endregion
 
@@ -74,16 +75,64 @@ static func for_instance(
 static func _wrap_effect(text: String) -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	for paragraph: String in text.split("\n"):
-		var current: String = ""
-		for word: String in paragraph.split(" ", false):
-			if not current.is_empty() and current.length() + 1 + word.length() > EFFECT_WRAP_CHARS:
-				lines.append(current)
-				current = word
-				continue
-			current = word if current.is_empty() else current + " " + word
-		if not current.is_empty():
-			lines.append(current)
+		_wrap_paragraph(paragraph, lines)
 	return "\n".join(lines)
+
+
+static func _wrap_paragraph(paragraph: String, lines: PackedStringArray) -> void:
+	var current: String = ""
+	var width: int = 0
+	for word: String in paragraph.split(" ", false):
+		var word_width: int = _display_width(word)
+		var gap: int = 1 if not current.is_empty() else 0
+		if not current.is_empty() and width + gap + word_width > EFFECT_WRAP_CHARS:
+			lines.append(current)
+			current = ""
+			width = 0
+			gap = 0
+		if current.is_empty() and word_width > EFFECT_WRAP_CHARS:
+			for i: int in word.length():
+				var char_width: int = _char_width(word.unicode_at(i))
+				if not current.is_empty() and width + char_width > EFFECT_WRAP_CHARS:
+					lines.append(current)
+					current = ""
+					width = 0
+				current += word.substr(i, 1)
+				width += char_width
+			continue
+		if gap > 0:
+			current += " "
+		current += word
+		width += gap + word_width
+	if not current.is_empty():
+		lines.append(current)
+
+
+static func _display_width(text: String) -> int:
+	var width: int = 0
+	for i: int in text.length():
+		width += _char_width(text.unicode_at(i))
+	return width
+
+
+static func _char_width(code: int) -> int:
+	if code < 0x1100:
+		return 1
+	if (
+		code <= 0x115F
+		or code == 0x2329 or code == 0x232A
+		or (code >= 0x2E80 and code <= 0xA4CF and code != 0x303F)
+		or (code >= 0xAC00 and code <= 0xD7A3)
+		or (code >= 0xF900 and code <= 0xFAFF)
+		or (code >= 0xFE10 and code <= 0xFE19)
+		or (code >= 0xFE30 and code <= 0xFE6F)
+		or (code >= 0xFF00 and code <= 0xFF60)
+		or (code >= 0xFFE0 and code <= 0xFFE6)
+		or (code >= 0x1F300 and code <= 0x1FAFF)
+		or (code >= 0x20000 and code <= 0x3FFFD)
+	):
+		return 2
+	return 1
 
 
 static func _title_row(definitions: Dictionary, definition: ItemDefinition) -> Control:

@@ -91,9 +91,43 @@ func test_a_locked_item_keeps_the_viewer_when_another_item_is_held_or_crafted() 
 	assert_bool(popup.inspector.is_locked()).is_true()
 
 
-## The drawer covers the tray, so a release over it must do nothing: the stash chip underneath is
-## not the target the pointer is on, and a carried stone must not socket into it sight unseen.
-func test_a_stone_released_over_the_open_drawer_never_sockets_a_hidden_chip() -> void:
+## The Lock button pins the host while a stone is already in hand: locking the host must not release
+## the stone the player carried to its socket, so the next press fills the slot without re-lifting.
+func test_the_lock_button_keeps_a_carried_stone_in_hand() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var host: PlacedItem = state.grant_item("warblade")
+	var stone: PlacedItem = state.inventory.stash_item(state.item_definition("regen_stone"))
+	assert_object(host).is_not_null()
+	assert_object(stone).is_not_null()
+	if host == null or stone == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	await _click(popup.stash_control(stone.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(host.instance_id)
+	await _click(popup.inspector.lock_button)
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	assert_bool(popup.inspector.is_locked()).is_true()
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(host.instance_id)
+	var socket: Button = popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY)
+	assert_object(socket).is_not_null()
+	if socket == null:
+		return
+	await _click(socket)
+	await _frames(4)
+	assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(stone.instance_id)
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+
+## The drawer covers the tray, so opening it releases the stone in hand: nothing is left to socket
+## into the chip hidden underneath, and a press on that covered surface never fills a slot sight unseen.
+func test_opening_the_drawer_releases_the_stone_before_it_can_socket_a_hidden_chip() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
 	var host: PlacedItem = state.inventory.stash_item(state.item_definition("hollow_idol"))
@@ -113,13 +147,129 @@ func test_a_stone_released_over_the_open_drawer_never_sockets_a_hidden_chip() ->
 	await _click(popup.sidebar.craft_button)
 	assert_bool(popup.sidebar.is_drawer_open()).is_true()
 	assert_bool(popup.sidebar.drawer.get_global_rect().has_point(hidden)).is_true()
+	assert_int(popup.held_instance_id()).is_equal(0)
 	_driver.hover_at(hidden)
 	await _frames(2)
 	_driver.click_at(hidden)
 	await _frames(4)
 	for slot: int in host.socket_count():
 		assert_int(host.slot_at(slot)).is_equal(0)
-	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+
+
+## A stone dragged from the tray and dropped onto a placed item on the grid fills that item's first
+## socket - the same result as clicking the item while the stone is in hand - instead of being left
+## stuck to the pointer because the cell it landed on is occupied by the host.
+func test_a_stone_dropped_onto_a_placed_item_sockets_it() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var host: PlacedItem = state.grant_item("warblade")
+	var stone: PlacedItem = state.inventory.stash_item(state.item_definition("damage_stone"))
+	assert_object(host).is_not_null()
+	assert_object(stone).is_not_null()
+	if host == null or stone == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
+	var chip: Control = popup.stash_control(stone.instance_id)
+	var target: Control = popup.canvas.item_control(host.instance_id)
+	assert_object(chip).is_not_null()
+	assert_object(target).is_not_null()
+	if chip == null or target == null:
+		return
+	var landing: Vector2 = target.get_global_rect().get_center()
+	var report: Dictionary = _driver.begin_drag(chip, target)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		UiInteractionDriver.report_reason(report)
+	).is_true()
+	await _frames(2)
+	_driver.end_drag(landing)
+	await _frames(6)
+	assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(stone.instance_id)
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+
+## The scrim dims the bag behind an open drawer, so a press on that dimmed surface closes the drawer
+## instead of being swallowed: a covered surface reads as blocked, not as dead.
+func test_clicking_the_scrim_closes_the_open_drawer() -> void:
+	var scene: BattleScene = await _open()
+	_clear_bag(scene)
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.sidebar.craft_button)
+	assert_bool(popup.sidebar.is_drawer_open()).is_true()
+	var point: Vector2 = popup.inspector.get_global_rect().get_center()
+	_driver.click_at(point)
+	await _frames(2)
+	assert_bool(popup.sidebar.is_drawer_open()).is_false()
+
+
+## Escape unwinds one layer at a time: it closes the open drawer before it closes the window, so a
+## player who opened Craft by accident does not lose the whole inventory.
+func test_escape_closes_the_drawer_before_the_window() -> void:
+	var scene: BattleScene = await _open()
+	_clear_bag(scene)
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.sidebar.craft_button)
+	assert_bool(popup.sidebar.is_drawer_open()).is_true()
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(2)
+	assert_bool(popup.sidebar.is_drawer_open()).is_false()
+	assert_bool(popup.is_open()).is_true()
+
+
+## Reopening the bag starts from the closed rail: a drawer left open when the window closed must not
+## come back covering the grid on the next open.
+func test_reopening_the_window_starts_with_the_drawer_closed() -> void:
+	var scene: BattleScene = await _open()
+	_clear_bag(scene)
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.sidebar.craft_button)
+	assert_bool(popup.sidebar.is_drawer_open()).is_true()
+	await _click(popup.close_button)
+	await _frames(2)
+	assert_bool(popup.is_open()).is_false()
+	await _click(_bag_button(scene))
+	await _frames(4)
+	assert_bool(popup.is_open()).is_true()
+	assert_bool(popup.sidebar.is_drawer_open()).is_false()
+
+
+## Opening a drawer drops the piece in hand: a carried piece cannot float over a bag the drawer just
+## covered, where every drop target behind the scrim is blocked.
+func test_opening_a_drawer_releases_the_piece_in_hand() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var item: PlacedItem = state.grant_item("warblade")
+	assert_object(item).is_not_null()
+	if item == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.canvas.item_control(item.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(item.instance_id)
+	await _click(popup.sidebar.craft_button)
+	assert_bool(popup.sidebar.is_drawer_open()).is_true()
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+
+## A double click locks the item without leaving a copy in the hand: the second press is consumed by
+## the window, so the grabbed tile it would otherwise hit never picks the piece back up.
+func test_a_double_click_locks_the_item_without_leaving_it_in_hand() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var blade: PlacedItem = state.grant_item("warblade")
+	assert_object(blade).is_not_null()
+	if blade == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var report: Dictionary = _driver.double_click_control(
+		popup.canvas.item_control(blade.instance_id)
+	)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		UiInteractionDriver.report_reason(report)
+	).is_true()
+	await _frames(2)
+	assert_bool(popup.inspector.is_locked()).is_true()
+	assert_int(popup.held_instance_id()).is_equal(0)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(blade.instance_id)
 #endregion
 
 #region Private Methods

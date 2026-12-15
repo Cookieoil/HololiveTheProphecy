@@ -72,6 +72,8 @@ func test_the_bag_window_stays_on_screen_at_every_ui_scale() -> void:
 		await _frames(SETTLE_FRAMES)
 		assert_bool(popup.is_open()).is_true()
 		var screen := Rect2(Vector2.ZERO, popup.get_viewport_rect().size)
+		assert_float(screen.size.y).is_less(InventoryScreenFit.PANEL_HEIGHT)
+		assert_float(popup.canvas.cell_size).is_less(InventoryGridCanvas.CELL_SIZE)
 		var panel: Control = popup.get_node_or_null("Center/Panel") as Control
 		assert_object(panel).is_not_null()
 		if panel == null:
@@ -97,6 +99,42 @@ func test_the_bag_window_stays_on_screen_at_every_ui_scale() -> void:
 		assert_bool(popup.inspector.is_locked()).is_true()
 		assert_bool(screen.encloses(popup.inspector.lock_button.get_global_rect())).is_true()
 		_assert_reachable(popup.inspector.lock_button)
+
+
+## A longer translation must not push the window wider than the screen: the item name trims to the
+## row and the lock button keeps its own width, so the exits and the button a player reaches for
+## stay inside the viewport at the largest UI scale.
+func test_a_long_translation_keeps_the_window_and_lock_button_on_screen() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var blade: PlacedItem = state.grant_item("warblade")
+	assert_object(blade).is_not_null()
+	if blade == null:
+		return
+	var popup: InventoryPopup = scene.battle_overlay.inventory_panel.popup
+	var window: Window = scene.get_window()
+	assert_object(window).is_not_null()
+	if window == null:
+		return
+	window.content_scale_factor = 1.5
+	await _frames(SETTLE_FRAMES)
+	var screen := Rect2(Vector2.ZERO, popup.get_viewport_rect().size)
+	assert_float(screen.size.y).is_less(InventoryScreenFit.PANEL_HEIGHT)
+	await _click(_bag_button(scene))
+	await _frames(SETTLE_FRAMES)
+	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
+	await _frames(2)
+	popup.inspector.name_label.text = "Verstärkter Kriegsklingenaufsatz für alle Verbündeten"
+	popup.inspector.lock_button.text = "Ansicht dauerhaft entsperren"
+	await _frames(SETTLE_FRAMES)
+	var panel: Control = popup.get_node_or_null("Center/Panel") as Control
+	assert_object(panel).is_not_null()
+	if panel == null:
+		return
+	assert_bool(screen.encloses(panel.get_global_rect())).is_true()
+	assert_bool(screen.encloses(popup.inspector.get_global_rect())).is_true()
+	assert_bool(screen.encloses(popup.inspector.lock_button.get_global_rect())).is_true()
+	_assert_reachable(popup.inspector.lock_button)
 #endregion
 
 #region Private Methods

@@ -3,6 +3,19 @@ extends RefCounted
 ## The bag window's layout metrics and screen fit: the spacing its pieces use, the panel size, the
 ## grid cell size and the tray height that keep it inside the logical viewport at every UI scale.
 
+
+## One screen's fitted layout: the grid cell, the tray height that paid for it and the bag column
+## width that goes with the cell. `fit` returns all three together because the tray decides the
+## height budget the cell was measured against.
+class Fit extends RefCounted:
+	## The grid cell size the panel fits.
+	var cell_size: float = InventoryGridCanvas.CELL_SIZE
+	## The tray height the cell was measured with.
+	var stash_height: float = InventoryStashView.MIN_HEIGHT
+	## The bag column's minimum width for the cell.
+	var bag_width: float = 0.0
+
+
 #region Constants
 const PADDING: int = 14
 const ROW_SEPARATION: int = 8
@@ -35,40 +48,41 @@ static func panel_size(screen: Vector2) -> Vector2:
 	return Vector2(minf(PANEL_WIDTH, room.x), minf(PANEL_HEIGHT, room.y))
 
 
-## The cell size that fits the panel: the default, or smaller when the grid and the tray would
-## overflow the height or the item viewer would lose its width.
-static func cell_size(
-	panel: Vector2, bag: Vector2i, band_height: float, inset: float,
+## The layout `panel` supports for a `bag` of the given shape and `band` measurements: the grid
+## cell, the tray height that cell was measured with, and the bag column's width. All three come
+## from one call so the tray and the cell can never disagree at a scale between two stops.
+static func fit(
+	panel: Vector2, bag: Vector2i, band: Vector2, inset: float,
 	row_gap: float, column_gap: float, grid_pad: int
-) -> float:
+) -> Fit:
 	var inner: Vector2 = panel - Vector2(inset, inset)
 	var body_h: float = inner.y - HEADER_RESERVE - row_gap
 	var main_w: float = inner.x - InventorySidebar.RAIL_WIDTH - column_gap
+	var band_h: float = maxf(band.y, BAND_RESERVE)
+	var width_cell: float = _cell_for_width(main_w, bag.x, column_gap, grid_pad)
 	var stash_h: float = InventoryStashView.MIN_HEIGHT
 	var cell: float = minf(
-		_cell_for_width(main_w, bag.x, column_gap, grid_pad),
-		_cell_for_height(body_h, band_height, stash_h, bag.y, row_gap, grid_pad)
+		width_cell, _cell_for_height(body_h, band_h, stash_h, bag.y, row_gap, grid_pad)
 	)
 	if cell < InventoryGridCanvas.CELL_SIZE:
 		stash_h = InventoryStashView.COMPACT_HEIGHT
 		cell = minf(
-			_cell_for_width(main_w, bag.x, column_gap, grid_pad),
-			_cell_for_height(body_h, band_height, stash_h, bag.y, row_gap, grid_pad)
+			width_cell, _cell_for_height(body_h, band_h, stash_h, bag.y, row_gap, grid_pad)
 		)
-	return clampf(cell, MIN_CELL_SIZE, InventoryGridCanvas.CELL_SIZE)
+	var result: Fit = Fit.new()
+	result.cell_size = clampf(cell, MIN_CELL_SIZE, InventoryGridCanvas.CELL_SIZE)
+	result.stash_height = stash_h
+	result.bag_width = _bag_width(result.cell_size, bag.x, band.x, grid_pad)
+	return result
 
 
-## The tray height that goes with `cell`: the two-row tray at full size, the one-row tray once the
-## grid has shrunk.
-static func stash_height(cell: float) -> float:
-	if is_equal_approx(cell, InventoryGridCanvas.CELL_SIZE):
-		return InventoryStashView.MIN_HEIGHT
-	return InventoryStashView.COMPACT_HEIGHT
+## The body's minimum size from the main column's: the rail and its gap sit beside the column.
+static func body_minimum_size(main_min: Vector2, column_gap: float) -> Vector2:
+	return Vector2(InventorySidebar.RAIL_WIDTH + column_gap + main_min.x, main_min.y)
+#endregion
 
-
-## The bag column's minimum width for `cell`: the default column at full size, the well itself once
-## the grid has shrunk, never narrower than the band it carries.
-static func bag_width(cell: float, columns: int, band_width: float, grid_pad: int) -> float:
+#region Private Methods
+static func _bag_width(cell: float, columns: int, band_width: float, grid_pad: int) -> float:
 	var grid_w: float = (
 		float(columns) * cell
 		+ float(columns - 1) * InventoryGridCanvas.CELL_GAP
@@ -80,12 +94,6 @@ static func bag_width(cell: float, columns: int, band_width: float, grid_pad: in
 	return width
 
 
-## The body's minimum size from the main column's: the rail and its gap sit beside the column.
-static func body_minimum_size(main_min: Vector2, column_gap: float) -> Vector2:
-	return Vector2(InventorySidebar.RAIL_WIDTH + column_gap + main_min.x, main_min.y)
-#endregion
-
-#region Private Methods
 static func _cell_for_width(main_w: float, cells: int, column_gap: float, grid_pad: int) -> float:
 	var budget: float = main_w - column_gap - MIN_DETAIL_WIDTH
 	return _cell_for(budget, cells, grid_pad)

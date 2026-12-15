@@ -103,6 +103,9 @@ func show_for(anchor: Control) -> void:
 	if is_open() and anchor == _anchor and payload == _payload:
 		return
 	var content: Control = _build_custom(builder)
+	if builder.is_valid() and content == null:
+		hide_tooltip()
+		return
 	if content == null and not payload.is_empty():
 		content = HudTooltip.build_tooltip_content(payload)
 	if content == null:

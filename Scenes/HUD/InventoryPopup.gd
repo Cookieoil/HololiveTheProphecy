@@ -130,12 +130,12 @@ func _ready() -> void:
 	_fit_to_viewport()
 
 
-# MODAL: Escape closes, R turns the item; a press must not reach the board.
+# MODAL: Escape closes the drawer then the window; R turns the item; no press reaches the board.
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if _track_lock_gesture(event):
-		accept_event()
+		get_viewport().set_input_as_handled()
 		return
 	if _track_pointer(event):
 		return
@@ -145,14 +145,16 @@ func _input(event: InputEvent) -> void:
 	if key_event.keycode == KEY_ESCAPE:
 		if _held_instance_id > 0:
 			_let_go()
+		elif sidebar != null and sidebar.is_drawer_open():
+			sidebar.close_drawer()
 		else:
 			close_popup()
-		accept_event()
+		get_viewport().set_input_as_handled()
 		return
 	if key_event.keycode == KEY_R:
 		if _held_instance_id > 0:
 			rotate_held()
-		accept_event()
+		get_viewport().set_input_as_handled()
 #endregion
 
 
@@ -162,6 +164,8 @@ func open_with(run: GameState) -> void:
 	state = run
 	_let_go()
 	_reset_lock()
+	if sidebar != null:
+		sidebar.close_drawer()
 	visible = true
 	_fit_to_viewport()
 	_sync_scrim()
@@ -327,6 +331,7 @@ func _build_body() -> Control:
 	_bag_column = view.bag_column
 	_bag_band = view.bag_band
 	_scrim = view.scrim
+	_scrim.gui_input.connect(_on_scrim_input)
 	rotate_button = view.rotate_button
 	canvas = view.canvas
 	stash_view = view.stash_view
@@ -350,6 +355,9 @@ func _build_body() -> Control:
 	sidebar.bench_view.item_hovered.connect(_on_item_hovered)
 	sidebar.section_changed.connect(_on_sidebar_section_changed)
 	_main.minimum_size_changed.connect(_sync_body_min_size)
+	canvas.tooltip_guard = _tooltip_is_redundant
+	stash_view.tooltip_guard = _tooltip_is_redundant
+	sidebar.bench_view.tooltip_guard = _tooltip_is_redundant
 	return _body
 
 
@@ -369,22 +377,19 @@ func _apply_screen_fit(panel_size: Vector2) -> void:
 		state.inventory.height if state != null else GridInventory.DEFAULT_HEIGHT
 	)
 	var band: Vector2 = _bag_band.get_combined_minimum_size() if _bag_band != null else Vector2.ZERO
-	band.y = maxf(band.y, InventoryScreenFit.BAND_RESERVE)
 	var inset: float = float(InventoryScreenFit.PADDING + InventoryScreenFit.BORDER_WIDTH) * 2.0
-	var cell: float = InventoryScreenFit.cell_size(
-		panel_size, bag, band.y, inset,
+	var layout: InventoryScreenFit.Fit = InventoryScreenFit.fit(
+		panel_size, bag, band, inset,
 		float(InventoryScreenFit.ROW_SEPARATION),
 		float(InventoryScreenFit.COLUMN_SEPARATION),
 		InventoryScreenFit.GRID_PAD
 	)
 	if stash_view != null:
-		stash_view.custom_minimum_size = Vector2(0.0, InventoryScreenFit.stash_height(cell))
+		stash_view.custom_minimum_size = Vector2(0.0, layout.stash_height)
 	if canvas != null:
-		canvas.set_cell_size(cell)
+		canvas.set_cell_size(layout.cell_size)
 	if _bag_column != null:
-		_bag_column.custom_minimum_size = Vector2(
-			InventoryScreenFit.bag_width(cell, bag.x, band.x, InventoryScreenFit.GRID_PAD), 0.0
-		)
+		_bag_column.custom_minimum_size = Vector2(layout.bag_width, 0.0)
 	_sync_body_min_size()
 
 
@@ -460,20 +465,25 @@ func _set_inspected(item_id: String, instance_id: int = 0) -> void:
 	inspector.inspect(item_id, instance_id)
 
 
+func _tooltip_is_redundant(item_id: String, instance_id: int) -> bool:
+	return item_id == _inspected_item_id and instance_id == _inspected_instance_id
+
+
 func _stone_focus() -> int:
 	if _locked_instance_id > 0:
 		return _locked_instance_id
 	return InventorySockets.hold_focus(state, _inspected_instance_id, _last_slotted_instance_id)
 
 
-# LOCK: the second press of a double-click lands on the grabbed tile, which input-ignores in hand.
+# LOCK: the hand is only released when the item being locked is the one held.
 func _lock_inspected(instance_id: int) -> void:
 	if state == null:
 		return
 	var instance: PlacedItem = state.inventory.find(instance_id)
 	if instance == null:
 		return
-	_let_go()
+	if _held_instance_id == instance_id:
+		_let_go()
 	if _locked_instance_id == instance_id:
 		unlock_inspected()
 		return
@@ -624,6 +634,18 @@ func _cell_under_pointer() -> Vector2i:
 	return cell
 
 
+func _instance_under_pointer() -> int:
+	if state == null or canvas == null or not _pointer_over(canvas):
+		return 0
+	var cell: Vector2i = _cell_under_pointer()
+	if cell.x < 0:
+		return 0
+	var instance: PlacedItem = state.inventory.item_at(cell)
+	if instance == null or instance.instance_id == _held_instance_id:
+		return 0
+	return instance.instance_id
+
+
 func _drop_at_pointer() -> void:
 	if _socket_at_drop():
 		return
@@ -642,6 +664,8 @@ func _socket_at_drop() -> bool:
 	var host: int = _inspected_instance_id
 	if slot < 0:
 		host = stash_view.instance_at(_pointer) if stash_view != null else 0
+	if slot < 0 and host <= 0:
+		host = _instance_under_pointer()
 	if host <= 0:
 		return false
 	if not InventorySockets.socket(state, host, _held_instance_id, slot):
@@ -750,11 +774,22 @@ func _announce_craft(crafted: PlacedItem) -> void:
 
 #region Signal Handlers
 func _on_sidebar_section_changed(_section: int) -> void:
+	if sidebar != null and sidebar.is_drawer_open() and _held_instance_id > 0:
+		_let_go()
 	_sync_scrim()
 
 
 func _on_close_pressed() -> void:
 	close_popup()
+
+
+func _on_scrim_input(event: InputEvent) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if sidebar != null:
+		sidebar.close_drawer()
+	_scrim.accept_event()
 
 
 func _on_backdrop_input(event: InputEvent) -> void:

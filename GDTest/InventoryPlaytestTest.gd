@@ -99,6 +99,13 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
+func _settle_follow(popup: InventoryPopup, expected: Vector2) -> void:
+	for i: int in range(MAX_WAIT_FRAMES):
+		if popup.held_preview.content_position().is_equal_approx(expected):
+			return
+		await get_tree().process_frame
+
+
 func _wait_for_player_action() -> void:
 	for i: int in range(MAX_WAIT_FRAMES):
 		var state: GameState = _scene.game_manager.state
@@ -468,7 +475,7 @@ func test_a_held_item_follows_the_pointer_and_turns_with_it() -> void:
 
 	var away: Vector2 = Vector2(1000.0, 200.0)
 	_driver.move_to(away)
-	await _frames(2)
+	await _settle_follow(popup, _hand_at(away))
 	assert_bool(
 		popup.held_preview.content_position().is_equal_approx(_hand_at(away))
 	).is_true()
@@ -510,8 +517,8 @@ func test_a_turn_leaves_the_held_piece_under_the_pointer() -> void:
 	await _click(popup.canvas.item_control(buckler.instance_id))
 	assert_bool(popup.held_preview.has_item()).is_true()
 	_driver.move_to(pointer)
-	await _frames(2)
 	var hand: Vector2 = _hand_at(pointer)
+	await _settle_follow(popup, hand)
 	assert_bool(popup.held_preview.content_position().is_equal_approx(hand)).is_true()
 
 	var size: Vector2 = popup.held_preview.content_size()
