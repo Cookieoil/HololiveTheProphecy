@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryGuardPlaytestTest.gd` — `class_name InventoryGuardPlaytestTest` extends `GdUnitTestSuite`
 
-`393` lines · [back to the map](../../CODEBASE_MAP.md)
+`421` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag window's guard rails through real input: a locked item stays in the viewer while another item is picked up or crafted, and a stone released over t…
 
@@ -31,23 +31,24 @@ Public API:
 - L96-125 `test_the_lock_button_keeps_a_carried_stone_in_hand() -> void` — The Lock button pins the host while a stone is already in hand: locking the host must not release the stone the player carried to its socket, so the next press…
 - L130-156 `test_opening_the_drawer_releases_the_stone_before_it_can_socket_a_hidden_chip() -> void` — The drawer covers the tray, so opening it releases the stone in hand: nothing is left to socket into the chip hidden underneath, and a press on that covered sur…
 - L162-189 `test_a_stone_dropped_onto_a_placed_item_sockets_it() -> void` — A stone dragged from the tray and dropped onto a placed item on the grid fills that item's first socket - the same result as clicking the item while the stone i…
-- L195-221 `test_a_stone_dragged_onto_a_stashed_host_keeps_its_pile_on_screen() -> void` — A stone dragged onto a stashed host fills that host's socket instead of parking the stone, and the tray keeps the pile the chip is on: a tab that switched mid-d…
-- L226-235 `test_clicking_the_scrim_closes_the_open_drawer() -> void` — The scrim dims the bag behind an open drawer, so a press on that dimmed surface closes the drawer instead of being swallowed: a covered surface reads as blocked…
-- L240-249 `test_escape_closes_the_drawer_before_the_window() -> void` — Escape unwinds one layer at a time: it closes the open drawer before it closes the window, so a player who opened Craft by accident does not lose the whole inve…
-- L254-266 `test_reopening_the_window_starts_with_the_drawer_closed() -> void` — Reopening the bag starts from the closed rail: a drawer left open when the window closed must not come back covering the grid on the next open.
-- L271-283 `test_opening_a_drawer_releases_the_piece_in_hand() -> void` — Opening a drawer drops the piece in hand: a carried piece cannot float over a bag the drawer just covered, where every drop target behind the scrim is blocked.
-- L288-305 `test_a_double_click_locks_the_item_without_leaving_it_in_hand() -> void` — A double click locks the item without leaving a copy in the hand: the second press is consumed by the window, so the grabbed tile it would otherwise hit never p…
+- L195-225 `test_a_stone_dragged_onto_a_stashed_host_keeps_its_pile_on_screen() -> void` — A stone dragged onto a stashed host fills that host's socket instead of parking the stone, and the tray keeps the pile the chip is on even though the pointer cr…
+- L231-249 `test_clicking_a_stashed_host_while_holding_a_stone_sockets_it() -> void` — Clicking a stashed host while a stone is in hand fills its first socket, exactly as clicking a placed host does: the click-to-place the window's hint advertises…
+- L254-263 `test_clicking_the_scrim_closes_the_open_drawer() -> void` — The scrim dims the bag behind an open drawer, so a press on that dimmed surface closes the drawer instead of being swallowed: a covered surface reads as blocked…
+- L268-277 `test_escape_closes_the_drawer_before_the_window() -> void` — Escape unwinds one layer at a time: it closes the open drawer before it closes the window, so a player who opened Craft by accident does not lose the whole inve…
+- L282-294 `test_reopening_the_window_starts_with_the_drawer_closed() -> void` — Reopening the bag starts from the closed rail: a drawer left open when the window closed must not come back covering the grid on the next open.
+- L299-311 `test_opening_a_drawer_releases_the_piece_in_hand() -> void` — Opening a drawer drops the piece in hand: a carried piece cannot float over a bag the drawer just covered, where every drop target behind the scrim is blocked.
+- L316-333 `test_a_double_click_locks_the_item_without_leaving_it_in_hand() -> void` — A double click locks the item without leaving a copy in the hand: the second press is consumed by the window, so the grabbed tile it would otherwise hit never p…
 
 Private:
-- L309-328 `_open`
-- L331-335 `_dismiss_consent`
-- L338-346 `_click`
-- L349-352 `_bag_button`
-- L355-359 `_clear_bag`
-- L362-367 `_show_bag`
-- L370-372 `_frames`
-- L375-380 `_wait_for_player_action`
-- L383-391 `_remove_tree`
+- L337-356 `_open`
+- L359-363 `_dismiss_consent`
+- L366-374 `_click`
+- L377-380 `_bag_button`
+- L383-387 `_clear_bag`
+- L390-395 `_show_bag`
+- L398-400 `_frames`
+- L403-408 `_wait_for_player_action`
+- L411-419 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryInspector, InventoryItemVisuals, InventoryPopup, InventoryStashView, PlacedItem, StoneEffect, TelemetryConsent, UiInteractionDriver
 Used by: —

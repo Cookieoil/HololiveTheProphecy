@@ -190,8 +190,8 @@ func test_a_stone_dropped_onto_a_placed_item_sockets_it() -> void:
 
 
 ## A stone dragged onto a stashed host fills that host's socket instead of parking the stone, and the
-## tray keeps the pile the chip is on: a tab that switched mid-drag would take the target away from
-## the pointer that is aiming at it.
+## tray keeps the pile the chip is on even though the pointer crosses the tray's header on the way: a
+## pile that switched the moment the tray was entered would take the target from the pointer.
 func test_a_stone_dragged_onto_a_stashed_host_keeps_its_pile_on_screen() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
@@ -209,7 +209,11 @@ func test_a_stone_dragged_onto_a_stashed_host_keeps_its_pile_on_screen() -> void
 	assert_object(source).is_not_null()
 	if chip == null or source == null:
 		return
-	var report: Dictionary = _driver.begin_drag(source, chip)
+	var header: Vector2 = Vector2(
+		chip.get_global_rect().get_center().x, popup.stash_view.get_global_rect().position.y + 8.0
+	)
+	var route: Array[Vector2] = [header]
+	var report: Dictionary = _driver.begin_drag(source, chip, route)
 	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
 		UiInteractionDriver.report_reason(report)
 	).is_true()
@@ -217,6 +221,30 @@ func test_a_stone_dragged_onto_a_stashed_host_keeps_its_pile_on_screen() -> void
 	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.ITEMS)
 	_driver.end_drag(chip.get_global_rect().get_center())
 	await _frames(6)
+	assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(stone.instance_id)
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+
+## Clicking a stashed host while a stone is in hand fills its first socket, exactly as clicking a
+## placed host does: the click-to-place the window's hint advertises has to reach the tray too, or
+## the press drops the stone and hands the player the host instead.
+func test_clicking_a_stashed_host_while_holding_a_stone_sockets_it() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var host: PlacedItem = state.inventory.stash_item(state.item_definition("hollow_idol"))
+	var stone: PlacedItem = state.grant_item("damage_stone")
+	assert_object(host).is_not_null()
+	assert_object(stone).is_not_null()
+	if host == null or stone == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.canvas.item_control(stone.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	var chip: Control = popup.stash_control(host.instance_id)
+	assert_object(chip).is_not_null()
+	if chip == null:
+		return
+	await _click(chip)
 	assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(stone.instance_id)
 	assert_int(popup.held_instance_id()).is_equal(0)
 

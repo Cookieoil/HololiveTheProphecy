@@ -325,12 +325,14 @@ func click_tab(tabs: TabContainer, title: String) -> Dictionary:
 ## Presses on `source`, drags onto `target` and leaves the button held, so a caller can look
 ## at what a mid-drag hover produced - a preview tooltip, a lit drop target - before letting
 ## go. `end_drag()` finishes the gesture the caller started.
-func begin_drag(source: Control, target: Control) -> Dictionary:
+## @param via positions the pointer crosses on the way, so a hover the straight line would
+##            jump over - a gap above a chip, a header strip - is one the drag really makes.
+func begin_drag(source: Control, target: Control, via: Array[Vector2] = []) -> Dictionary:
 	var report: Dictionary = interactable(source)
 	if not report_ok(report):
 		return report
 	_press_and_move(
-		source.get_global_rect().get_center(), target.get_global_rect().get_center()
+		source.get_global_rect().get_center(), target.get_global_rect().get_center(), via
 	)
 	return report
 
@@ -370,9 +372,19 @@ func _hovered() -> Control:
 	return viewport.gui_get_hovered_control()
 
 
-func _press_and_move(from_position: Vector2, to_position: Vector2) -> void:
+func _press_and_move(
+	from_position: Vector2, to_position: Vector2, via: Array[Vector2] = []
+) -> void:
 	move_to(from_position)
 	_push(_button(MOUSE_BUTTON_LEFT, true, from_position))
+	var leg_start: Vector2 = from_position
+	for waypoint: Vector2 in via:
+		_drag_leg(leg_start, waypoint)
+		leg_start = waypoint
+	_drag_leg(leg_start, to_position)
+
+
+func _drag_leg(from_position: Vector2, to_position: Vector2) -> void:
 	for step: int in range(1, DRAG_STEPS + 1):
 		var progress: float = float(step) / float(DRAG_STEPS)
 		_push(_motion(from_position.lerp(to_position, progress)))

@@ -691,6 +691,7 @@ func _sync_held_preview() -> void:
 	held_preview.snap_to(_to_local_point(cell.get_global_rect().position))
 
 
+# DROP: the pile switches on release; a switch in flight takes the aimed chip from the pointer.
 func _sync_stash_drop() -> void:
 	if stash_view == null or state == null:
 		return
@@ -701,8 +702,6 @@ func _sync_stash_drop() -> void:
 		stash_view.set_drop_preview("", false)
 		return
 	var lands: bool = _held_instance_id > 0 and not _held_from_stash and _pointer_over(stash_view)
-	if lands:
-		stash_view.show_tab_for(item_id)
 	stash_view.set_drop_preview(item_id, lands)
 
 
@@ -745,6 +744,8 @@ func _stash_held() -> void:
 		return
 	if not state.stash_inventory_item(_held_instance_id):
 		return
+	if stash_view != null:
+		stash_view.show_tab_for(instance.item_id)
 	_let_go()
 	_apply_change()
 
@@ -848,6 +849,8 @@ func _on_stash_drop_released() -> void:
 
 
 func _on_stash_instance_pressed(instance_id: int) -> void:
+	if _held_instance_id > 0 and _socket_held_into(instance_id):
+		return
 	_hold(instance_id)
 
 

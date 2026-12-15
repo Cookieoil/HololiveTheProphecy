@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/UiInteractionDriver.gd` — `class_name UiInteractionDriver` extends `RefCounted`
 
-`532` lines · [back to the map](../../CODEBASE_MAP.md)
+`544` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drives a live UI with real pointer and keyboard events and reports what actually received them. Synthetic input is the only way to catch what a method-call test…
 
@@ -45,32 +45,33 @@ Public API:
 - L277-284 `drag_control_by(handle: Control, delta: Vector2, grab_ratio: float = 0.25) -> Dictionary` — Drags a floating panel by its own drag handle - a header bar - the way a player pushes a window clear of what they are looking at. `grab_ratio` picks the point…
 - L290-300 `drag_slider_to(slider: Range, ratio: float) -> Dictionary` — Drags a slider's grabber to `ratio` (0.0 to 1.0) along its track, the way a player scrubs a volume. The value has to come from the drag, so a slider that ignore…
 - L306-322 `click_tab(tabs: TabContainer, title: String) -> Dictionary` — Clicks a tab header on `tabs`, the way a player switches pages. `show_tab()` is the scripted seam `Tools/SnapshotRunner.gd` uses; this is the click a player act…
-- L328-335 `begin_drag(source: Control, target: Control) -> Dictionary` — Presses on `source`, drags onto `target` and leaves the button held, so a caller can look at what a mid-drag hover produced - a preview tooltip, a lit drop targ…
-- L339-340 `end_drag(position: Vector2) -> void` — Releases a drag started with `begin_drag()`, at the point the player let go.
-- L345-346 `is_dragging() -> bool` — True while Godot is mid-drag. A drag left open is how a card ends up stuck to the cursor after the player lets go.
-- L352-362 `audit_interactables(root: Node) -> Array[Dictionary]` — Every interactive control under `root`, each with whether a pointer can reach it. This is the "what can I click here" map, and it turns a silent occlusion into…
+- L330-337 `begin_drag(source: Control, target: Control, via: Array[Vector2] = []) -> Dictionary` — Presses on `source`, drags onto `target` and leaves the button held, so a caller can look at what a mid-drag hover produced - a preview tooltip, a lit drop targ…
+- L341-342 `end_drag(position: Vector2) -> void` — Releases a drag started with `begin_drag()`, at the point the player let go.
+- L347-348 `is_dragging() -> bool` — True while Godot is mid-drag. A drag left open is how a card ends up stuck to the cursor after the player lets go.
+- L354-364 `audit_interactables(root: Node) -> Array[Dictionary]` — Every interactive control under `root`, each with whether a pointer can reach it. This is the "what can I click here" map, and it turns a silent occlusion into…
 
 Private:
-- L367-370 `_hovered`
-- L373-378 `_press_and_move`
-- L381-385 `_point_across`
-- L388-392 `_range_ratio`
-- L395-399 `_tab_index`
-- L402-409 `_motion`
-- L412-421 `_button`
-- L424-429 `_touch`
-- L433-434 `_move_pointer`
-- L437-442 `_key`
-- L445-451 `_physical_key`
-- L454-460 `_joy_button`
-- L463-468 `_joy_axis`
-- L471-479 `_push`
-- L482-483 `_report`
-- L486-491 `_describe`
-- L494-497 `_path_of`
-- L500-512 `_interactive_controls`
-- L515-522 `_is_disabled`
-- L525-530 `_is_interactive`
+- L369-372 `_hovered`
+- L375-384 `_press_and_move`
+- L387-390 `_drag_leg`
+- L393-397 `_point_across`
+- L400-404 `_range_ratio`
+- L407-411 `_tab_index`
+- L414-421 `_motion`
+- L424-433 `_button`
+- L436-441 `_touch`
+- L445-446 `_move_pointer`
+- L449-454 `_key`
+- L457-463 `_physical_key`
+- L466-472 `_joy_button`
+- L475-480 `_joy_axis`
+- L483-491 `_push`
+- L494-495 `_report`
+- L498-503 `_describe`
+- L506-509 `_path_of`
+- L512-524 `_interactive_controls`
+- L527-534 `_is_disabled`
+- L537-542 `_is_interactive`
 
 Uses: CardUI, MoxieOrbUI, UnitUI
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UiInteractionTest.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
