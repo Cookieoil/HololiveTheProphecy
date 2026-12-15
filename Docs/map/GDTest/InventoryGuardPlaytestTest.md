@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryGuardPlaytestTest.gd` — `class_name InventoryGuardPlaytestTest` extends `GdUnitTestSuite`
 
-`774` lines · [back to the map](../../CODEBASE_MAP.md)
+`839` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag window's guard rails through real input: a locked item stays in the viewer while another item is picked up or crafted, and a stone released over t…
 
@@ -49,18 +49,20 @@ Public API:
 - L604-621 `test_a_drag_released_on_the_tray_header_keeps_the_piece_in_hand() -> void` — A piece dragged across the window and let go on the tray's header stays in hand: that strip switches the pile, so it must not park the piece the way the well un…
 - L626-651 `test_a_stashed_piece_dragged_onto_the_header_keeps_its_grid_look() -> void` — A stashed piece carried onto the header keeps its grid look: the strip takes the pointer off the chip, not the piece out of the tray, so the chip the player see…
 - L657-680 `test_crafting_a_piece_onto_the_tray_shows_the_pile_it_landed_in() -> void` — A piece the bench builds with nowhere to place it lands in the tray, so the switch must name the pile it landed in: a landing out of sight is the same "where di…
+- L686-718 `test_replacing_a_socketed_stone_shows_where_the_old_one_landed() -> void` — A stone dropped into a slot that already holds one swaps the old stone into the tray, so the switch must name the pile it landed in: the piece the player now mi…
+- L724-745 `test_a_piece_with_no_socket_cannot_be_locked() -> void` — The lock exists so a stone can travel to a host's socket without the viewer following the pointer, so a piece that offers no slot has nothing to hold: locking o…
 
 Private:
-- L684-703 `_open`
-- L706-710 `_dismiss_consent`
-- L713-721 `_click`
-- L724-727 `_bag_button`
-- L730-734 `_clear_bag`
-- L737-742 `_show_bag`
-- L746-748 `_stash_floor`
-- L751-753 `_frames`
-- L756-761 `_wait_for_player_action`
-- L764-772 `_remove_tree`
+- L749-768 `_open`
+- L771-775 `_dismiss_consent`
+- L778-786 `_click`
+- L789-792 `_bag_button`
+- L795-799 `_clear_bag`
+- L802-807 `_show_bag`
+- L811-813 `_stash_floor`
+- L816-818 `_frames`
+- L821-826 `_wait_for_player_action`
+- L829-837 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryGridCanvas, InventoryInspector, InventoryItemVisuals, InventoryPopup, InventoryScreenFit, InventorySockets, InventoryStashView, PlacedItem, StoneEffect, TelemetryConsent, UiInteractionDriver
 Used by: —

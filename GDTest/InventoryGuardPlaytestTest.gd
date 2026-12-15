@@ -678,6 +678,71 @@ func test_crafting_a_piece_onto_the_tray_shows_the_pile_it_landed_in() -> void:
 	var crafted: PlacedItem = state.inventory.find(state.inventory.stash[0].instance_id)
 	assert_object(crafted).is_not_null()
 	assert_object(popup.stash_control(state.inventory.stash[0].instance_id)).is_not_null()
+
+
+## A stone dropped into a slot that already holds one swaps the old stone into the tray, so the
+## switch must name the pile it landed in: the piece the player now misses is the one they did not
+## carry, and the pile showing the piece in hand is the wrong pile to leave them on.
+func test_replacing_a_socketed_stone_shows_where_the_old_one_landed() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var host: PlacedItem = state.grant_item("warblade")
+	var carried: PlacedItem = state.grant_item("damage_stone")
+	var seated: PlacedItem = state.inventory.stash_item(state.item_definition("regen_stone"))
+	assert_object(host).is_not_null()
+	assert_object(carried).is_not_null()
+	assert_object(seated).is_not_null()
+	if host == null or carried == null or seated == null:
+		return
+	assert_bool(
+		InventorySockets.socket(state, host.instance_id, seated.instance_id, StoneEffect.SLOT_PRIMARY)
+	).is_true()
+	var popup: InventoryPopup = await _show_bag(scene)
+	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.ITEMS)
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	await _click(popup.canvas.item_control(carried.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(carried.instance_id)
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	var socket: Button = popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY)
+	assert_object(socket).is_not_null()
+	if socket == null:
+		return
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(host.instance_id)
+	assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(seated.instance_id)
+	await _click(socket)
+	assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(carried.instance_id)
+	assert_bool(state.inventory.stash.has(seated)).is_true()
+	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.STONES)
+	assert_object(popup.stash_control(seated.instance_id)).is_not_null()
+
+
+## The lock exists so a stone can travel to a host's socket without the viewer following the
+## pointer, so a piece that offers no slot has nothing to hold: locking one would strand the viewer
+## on it and hide every host the stone in hand is meant for.
+func test_a_piece_with_no_socket_cannot_be_locked() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var stone: PlacedItem = state.grant_item("whetstone")
+	assert_object(stone).is_not_null()
+	if stone == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var tile: Control = popup.canvas.item_control(stone.instance_id)
+	assert_object(tile).is_not_null()
+	if tile == null:
+		return
+	_driver.hover_control(tile)
+	await _frames(2)
+	assert_bool(popup.inspector.lock_button.is_visible_in_tree()).is_false()
+	var report: Dictionary = _driver.double_click_control(tile)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		UiInteractionDriver.report_reason(report)
+	).is_true()
+	await _frames(2)
+	assert_bool(popup.inspector.is_locked()).is_false()
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
 #endregion
 
 #region Private Methods

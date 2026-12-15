@@ -448,6 +448,8 @@ func _lock_inspected(instance_id: int) -> void:
 	var instance: PlacedItem = state.inventory.find(instance_id)
 	if instance == null:
 		return
+	if not InventorySockets.is_socket_target(state, instance_id):
+		return
 	if _held_instance_id == instance_id:
 		_let_go()
 	if _locked_instance_id == instance_id:
@@ -705,8 +707,11 @@ func _apply_change() -> void:
 func _socket_held_into(host_id: int, slot: int = -1) -> bool:
 	if state == null or _held_instance_id <= 0 or host_id == _held_instance_id:
 		return false
+	var displaced: PlacedItem = InventorySockets.displaced_by_socket(state, host_id, slot)
 	if not InventorySockets.socket(state, host_id, _held_instance_id, slot):
 		return false
+	if displaced != null and displaced.instance_id != _held_instance_id:
+		_reveal_in_stash(displaced.item_id)
 	_let_go()
 	_apply_change()
 	return true

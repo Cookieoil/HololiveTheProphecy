@@ -179,7 +179,7 @@ func refresh() -> void:
 	_sockets.visible = known and definition.has_stone_slots()
 	_empty.visible = not known
 	_lock_badge.visible = known and _locked
-	lock_button.visible = known and _instance_id > 0
+	lock_button.visible = known and _instance_id > 0 and definition.has_stone_slots()
 	lock_button.text = InventoryItemVisuals.copy(
 		KEY_UNLOCK if _locked else KEY_LOCK, SOURCE_UNLOCK if _locked else SOURCE_LOCK
 	)
