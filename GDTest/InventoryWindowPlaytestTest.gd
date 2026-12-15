@@ -846,4 +846,27 @@ func test_the_carried_piece_glides_to_the_cell_it_is_heading_for() -> void:
 	assert_bool(popup.held_preview.content_position().is_equal_approx(lifted)).is_true()
 	await _frames(2)
 	assert_bool(popup.held_preview.content_position().is_equal_approx(landing)).is_true()
+
+
+## A recipe preview describes an item the bag does not own yet, so its socket row must not offer a
+## drop: the stone would be aimed at a host that has no instance to receive it.
+func test_a_recipe_preview_does_not_offer_socket_drops() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.sidebar.craft_button)
+	var card: Control = popup.bench_view().get_node_or_null("Craft_warblade") as Control
+	assert_object(card).is_not_null()
+	if card == null:
+		return
+	_driver.hover_control(card)
+	await _frames(2)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(0)
+	var socket: Button = popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY)
+	assert_object(socket).is_not_null()
+	if socket == null:
+		return
+	assert_bool(socket.disabled).is_true()
+	assert_int(popup.inspector.socket_at(socket.get_global_rect().get_center())).is_equal(-1)
+
 #endregion

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryInspector.gd` — `class_name InventoryInspector` extends `PanelContainer`
 
-`438` lines · [back to the map](../../../CODEBASE_MAP.md)
+`449` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The panel that explains one item: the item's own art and its footprint, its name, and the bare icons of the parts it is built from and of the numbers it moves.…
 
@@ -79,13 +79,13 @@ Private:
 - L329-335 `_stones_of`
 - L338-344 `_bank_of`
 - L347-358 `_stat_row_of`
-- L361-364 `_refresh_sockets`
-- L367-393 `_socket_button`
-- L397-406 `_socket_box`
-- L409-416 `_swap`
-- L419-424 `_clear`
-- L428-429 `_on_socket_pressed`
-- L432-436 `_on_lock_pressed`
+- L361-366 `_refresh_sockets`
+- L369-404 `_socket_button`
+- L408-417 `_socket_box`
+- L420-427 `_swap`
+- L430-435 `_clear`
+- L439-440 `_on_socket_pressed`
+- L443-447 `_on_lock_pressed`
 
 Uses: GameState, InventoryChrome, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition, ItemShapeIcon, PlacedItem, StoneEffect, StoneText
 Used by: GDTest/InventoryGuardPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryPopup.gd

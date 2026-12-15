@@ -216,7 +216,7 @@ func socket_button(slot: int) -> Button:
 ## let go over the panel, so a drop on a socket fills that socket instead of being handed to the
 ## cells (or to nothing) behind it.
 func socket_at(point: Vector2) -> int:
-	if _sockets == null or not _sockets.is_visible_in_tree():
+	if _sockets == null or not _sockets.is_visible_in_tree() or _instance_id <= 0:
 		return -1
 	for slot: int in _sockets.get_child_count():
 		var button: Control = _sockets.get_child(slot) as Control
@@ -361,10 +361,14 @@ func _stat_row_of(definition: ItemDefinition, numbers: Dictionary) -> Control:
 func _refresh_sockets(definition: ItemDefinition, stones: Array[ItemDefinition]) -> void:
 	_clear(_sockets)
 	for slot: int in definition.stone_slots:
-		_sockets.add_child(_socket_button(definition, slot, StoneEffect.stone_at(stones, slot)))
+		_sockets.add_child(
+			_socket_button(definition, slot, StoneEffect.stone_at(stones, slot), _instance_id > 0)
+		)
 
 
-func _socket_button(definition: ItemDefinition, slot: int, stone: ItemDefinition) -> Button:
+func _socket_button(
+	definition: ItemDefinition, slot: int, stone: ItemDefinition, interactive: bool
+) -> Button:
 	var primary: bool = slot == StoneEffect.SLOT_PRIMARY
 	var button: Button = Button.new()
 	button.name = "Socket_%d" % slot
@@ -380,11 +384,18 @@ func _socket_button(definition: ItemDefinition, slot: int, stone: ItemDefinition
 		button.add_theme_stylebox_override(state_name, glow)
 	button.pressed.connect(_on_socket_pressed.bind(slot))
 	var role: String = StoneText.role_label(slot)
+	if not interactive:
+		button.disabled = true
+		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if stone == null:
 		button.text = "+"
-		button.tooltip_text = "%s\n%s" % [
-			role, InventoryItemVisuals.copy(StoneText.KEY_SOCKET_FILL, StoneText.SOURCE_SOCKET_FILL)
-		]
+		if interactive:
+			button.tooltip_text = "%s\n%s" % [
+				role,
+				InventoryItemVisuals.copy(StoneText.KEY_SOCKET_FILL, StoneText.SOURCE_SOCKET_FILL)
+			]
+		else:
+			button.tooltip_text = role
 		return button
 	button.icon = InventoryItemVisuals.tier_art(stone)
 	button.tooltip_text = "%s\n%s\n%s" % [

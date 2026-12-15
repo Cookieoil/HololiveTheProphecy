@@ -137,6 +137,45 @@ func test_a_long_translation_keeps_the_window_and_lock_button_on_screen() -> voi
 	_assert_reachable(popup.inspector.lock_button)
 
 
+## The holding line is the header's tallest state, and the fit reserves exactly one line for it: a
+## translated holding line must trim in place instead of wrapping the tray past a 150% screen.
+func test_a_long_holding_hint_keeps_the_window_on_screen_at_the_largest_scale() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var blade: PlacedItem = state.grant_item("warblade")
+	assert_object(blade).is_not_null()
+	if blade == null:
+		return
+	var popup: InventoryPopup = scene.battle_overlay.inventory_panel.popup
+	var window: Window = scene.get_window()
+	assert_object(window).is_not_null()
+	if window == null:
+		return
+	window.content_scale_factor = 1.5
+	await _frames(SETTLE_FRAMES)
+	await _click(_bag_button(scene))
+	await _frames(SETTLE_FRAMES)
+	await _click(popup.canvas.item_control(blade.instance_id))
+	await _frames(2)
+	assert_int(popup.held_instance_id()).is_equal(blade.instance_id)
+	popup.hint_label.text = (
+		"Holding %s - click a cell to place it, right click or R to rotate, "
+		+ "double click to lock it, Escape to let go."
+	) % InventoryItemVisuals.item_name(state.item_definitions(), blade.item_id)
+	await _frames(SETTLE_FRAMES)
+	var screen := Rect2(Vector2.ZERO, popup.get_viewport_rect().size)
+	assert_float(screen.size.y).is_less(InventoryScreenFit.PANEL_HEIGHT)
+	var panel: Control = popup.get_node_or_null("Center/Panel") as Control
+	assert_object(panel).is_not_null()
+	if panel == null:
+		return
+	assert_bool(screen.encloses(panel.get_global_rect())).is_true()
+	assert_bool(screen.encloses(popup.hint_label.get_global_rect())).is_true()
+	assert_bool(screen.encloses(popup.canvas.get_global_rect())).is_true()
+	assert_bool(screen.encloses(popup.stash_view.get_global_rect())).is_true()
+	assert_float(popup.hint_label.size.y).is_less(24.0)
+
+
 ## The socket row stays reachable under a long effect line at the largest UI scale: the middle of the
 ## item viewer scrolls, so the sockets a player aims a stone at are never clipped by the panel.
 func test_the_socket_row_stays_reachable_at_the_largest_scale() -> void:

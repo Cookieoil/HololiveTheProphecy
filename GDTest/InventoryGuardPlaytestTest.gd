@@ -742,7 +742,56 @@ func test_a_piece_with_no_socket_cannot_be_locked() -> void:
 	).is_true()
 	await _frames(2)
 	assert_bool(popup.inspector.is_locked()).is_false()
-	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+
+## A right click is the rotate gesture the hint promises, so with a piece in hand it must turn that
+## piece even when the pointer sits over a neighbour: the neighbour is what the carried piece is
+## aimed *at*, and stashing it is a placed item vanishing under a press the player made to turn.
+func test_a_right_click_while_carrying_turns_the_piece_instead_of_stashing_its_neighbour() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var carried: PlacedItem = state.grant_item("banner")
+	var neighbour: PlacedItem = state.grant_item("bulwark")
+	assert_object(carried).is_not_null()
+	assert_object(neighbour).is_not_null()
+	if carried == null or neighbour == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.canvas.item_control(carried.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(carried.instance_id)
+	var before: Vector2 = popup.held_preview.content_size()
+	assert_bool(is_equal_approx(before.x, before.y)).is_false()
+	var target: Control = popup.canvas.item_control(neighbour.instance_id)
+	assert_object(target).is_not_null()
+	if target == null:
+		return
+	var point: Vector2 = target.get_global_rect().get_center()
+	_driver.press_button_at(MOUSE_BUTTON_RIGHT, point)
+	_driver.release_button_at(MOUSE_BUTTON_RIGHT, point)
+	await _frames(3)
+	assert_bool(state.inventory.stash.has(neighbour)).is_false()
+	assert_object(state.inventory.find(neighbour.instance_id)).is_not_null()
+	assert_int(popup.held_instance_id()).is_equal(carried.instance_id)
+	var after: Vector2 = popup.held_preview.content_size()
+	assert_float(after.x).is_equal(before.y)
+	assert_float(after.y).is_equal(before.x)
+
+
+## The window is modal and read on the keyboard, so nothing in it may take focus: a focused button
+## eats the Space/Enter the board's own hotkeys read, and the bag's X closing on one is a window
+## shutting under a press aimed at a cell.
+func test_no_control_in_the_bag_window_takes_keyboard_focus() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	assert_object(state).is_not_null()
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
+	await _click(popup.sidebar.craft_button)
+	var owner: Control = scene.get_viewport().gui_get_focus_owner()
+	assert_bool(owner != null and popup.is_ancestor_of(owner)).is_false()
+	assert_int(popup.close_button.focus_mode).is_equal(Control.FOCUS_NONE)
+	assert_int(popup.rotate_button.focus_mode).is_equal(Control.FOCUS_NONE)
 #endregion
 
 #region Private Methods

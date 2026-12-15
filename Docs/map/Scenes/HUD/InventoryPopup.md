@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryPopup.gd` — `class_name InventoryPopup` extends `Control`
 
-`893` lines · [back to the map](../../../CODEBASE_MAP.md)
+`899` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The shared inventory window: the grid the squad is packing, the stash of items that do not fit yet, the item viewer beside it and the tray under both; tools liv…
 
@@ -77,7 +77,7 @@ Public API:
 - L219-220 `inspected_item_id() -> String` — The item the inspector is describing, or an empty id while it shows its prompt.
 - L224-225 `bench_view() -> InventoryBenchView` — The crafting bench, so tooling can press a real Craft button through it.
 - L229-230 `stash_control(instance_id: int) -> Control` — The stash chip for `instance_id`, so tooling can click it where a player would pick it up.
-- L468-477 `unlock_inspected() -> void` — Releases the locked item, so the item viewer follows the pointer again.
+- L473-482 `unlock_inspected() -> void` — Releases the locked item, so the item viewer follows the pointer again.
 
 Private:
 - L108-114 `_init`
@@ -94,50 +94,50 @@ Private:
 - L383-387 `_refresh_inspector`
 - L390-398 `_refresh_cells`
 - L401-412 `_refresh_hint`
-- L415-418 `_sync_scrim`
-- L421-432 `_set_inspected`
-- L435-436 `_tooltip_is_redundant`
-- L439-442 `_stone_focus`
-- L445-464 `_lock_inspected`
-- L480-482 `_reset_lock`
-- L485-494 `_track_lock_gesture`
-- L497-530 `_hold`
-- L533-536 `_let_go`
-- L539-553 `_release_hand`
-- L556-568 `_track_pointer`
-- L572-580 `_move_pointer`
-- L583-592 `_preview_at_pointer`
-- L595-606 `_cell_under_pointer`
-- L609-618 `_instance_under_pointer`
-- L621-622 `_socket_target_under_pointer`
-- L625-633 `_drop_at_pointer`
-- L636-647 `_socket_at_drop`
-- L650-662 `_sync_held_preview`
-- L666-677 `_sync_stash_drop`
-- L680-685 `_pointer_over`
-- L689-692 `_pointer_over_stash_drop`
-- L695-696 `_to_local_point`
-- L699-704 `_apply_change`
-- L707-717 `_socket_held_into`
-- L720-731 `_stash_held`
-- L735-749 `_return_held_to_stash`
-- L752-754 `_fill_stash_slot`
-- L757-759 `_reveal_in_stash`
-- L762-770 `_announce_craft`
-- L775-778 `_on_sidebar_section_changed`
-- L781-782 `_on_close_pressed`
-- L785-791 `_on_scrim_input`
-- L794-798 `_on_backdrop_input`
-- L801-807 `_on_cell_pressed`
-- L810-812 `_on_cell_hovered`
-- L815-821 `_on_item_pressed`
-- L824-833 `_on_item_alt_pressed`
-- L836-837 `_on_stash_drop_pressed`
-- L840-843 `_on_stash_instance_pressed`
-- L846-856 `_on_instance_hovered`
-- L859-864 `_on_item_hovered`
-- L867-877 `_on_socket_pressed`
-- L880-891 `_on_craft_pressed`
+- L415-417 `_set_hint`
+- L420-423 `_sync_scrim`
+- L426-437 `_set_inspected`
+- L440-441 `_tooltip_is_redundant`
+- L444-447 `_stone_focus`
+- L450-469 `_lock_inspected`
+- L485-487 `_reset_lock`
+- L490-501 `_track_lock_gesture`
+- L504-537 `_hold`
+- L540-543 `_let_go`
+- L546-560 `_release_hand`
+- L563-579 `_track_pointer`
+- L583-591 `_move_pointer`
+- L594-603 `_preview_at_pointer`
+- L606-617 `_cell_under_pointer`
+- L620-629 `_instance_under_pointer`
+- L632-640 `_drop_at_pointer`
+- L643-654 `_socket_at_drop`
+- L657-669 `_sync_held_preview`
+- L673-684 `_sync_stash_drop`
+- L687-692 `_pointer_over`
+- L696-699 `_pointer_over_stash_drop`
+- L702-703 `_to_local_point`
+- L706-711 `_apply_change`
+- L714-724 `_socket_held_into`
+- L727-738 `_stash_held`
+- L742-756 `_return_held_to_stash`
+- L759-761 `_fill_stash_slot`
+- L764-766 `_reveal_in_stash`
+- L769-778 `_announce_craft`
+- L783-786 `_on_sidebar_section_changed`
+- L789-790 `_on_close_pressed`
+- L793-799 `_on_scrim_input`
+- L802-806 `_on_backdrop_input`
+- L809-815 `_on_cell_pressed`
+- L818-820 `_on_cell_hovered`
+- L823-829 `_on_item_pressed`
+- L832-839 `_on_item_alt_pressed`
+- L842-843 `_on_stash_drop_pressed`
+- L846-849 `_on_stash_instance_pressed`
+- L852-862 `_on_instance_hovered`
+- L865-870 `_on_item_hovered`
+- L873-883 `_on_socket_pressed`
+- L886-897 `_on_craft_pressed`
 
 Uses: AccessibilityProfile, GameState, GridInventory, HudTooltipOverlay, InventoryBenchView, InventoryBodyView, InventoryChrome, InventoryGridCanvas, InventoryHeaderView, InventoryHeldPreview, InventoryInspector, InventoryItemVisuals, InventoryScreenFit, InventorySidebar, InventorySockets, InventoryStashView, ItemDefinition, PlacedItem
 Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd

@@ -44,6 +44,11 @@ func build(title_text: String, hint_text: String, close_tooltip: String) -> Cont
 	titles.add_theme_constant_override("separation", 2)
 	titles.add_child(_build_title_row(title_text))
 	hint_label = InventoryItemVisuals.wrapped_label(hint_text, HINT_FONT_SIZE, SECTION_COLOR, "Hint")
+	# LAYOUT: the fit reserves one hint line; a translated hint wraps into the grid instead.
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	hint_label.clip_text = true
+	hint_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hint_label.tooltip_text = hint_text
 	titles.add_child(hint_label)
 	header.add_child(titles)
 
@@ -52,6 +57,7 @@ func build(title_text: String, hint_text: String, close_tooltip: String) -> Cont
 	close_button.text = "X"
 	close_button.tooltip_text = close_tooltip
 	close_button.custom_minimum_size = CLOSE_BUTTON_SIZE
+	close_button.focus_mode = Control.FOCUS_NONE
 	close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	header.add_child(close_button)
 	return header

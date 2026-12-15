@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryHeaderView.gd` — `class_name InventoryHeaderView` extends `RefCounted`
 
-`74` lines · [back to the map](../../../CODEBASE_MAP.md)
+`80` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The bag window's header: the title with the cells counter beside it, the state line under the two, and the close button at the window's right edge. Built here f…
 
@@ -23,10 +23,10 @@ State:
 - L27 `close_button: Button` — The X, left unconnected so the window owns the one handler that closes it.
 
 Public API:
-- L36-57 `build(title_text: String, hint_text: String, close_tooltip: String) -> Control` — Builds the band and leaves the close press to the caller, which is the one place that knows how the window shuts.
+- L36-63 `build(title_text: String, hint_text: String, close_tooltip: String) -> Control` — Builds the band and leaves the close press to the caller, which is the one place that knows how the window shuts.
 
 Private:
-- L62-72 `_build_title_row`
+- L68-78 `_build_title_row`
 
 Uses: DebugMenuPopup, InventoryItemVisuals, InventoryScreenFit
 Used by: Scenes/HUD/InventoryPopup.gd

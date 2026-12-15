@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryWindowPlaytestTest.gd` — `class_name InventoryWindowPlaytestTest` extends `GdUnitTestSuite`
 
-`850` lines · [back to the map](../../CODEBASE_MAP.md)
+`873` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag window's own furniture through real input: the eight-by-eight grid it now draws, the chip a stashed item is lifted as and the travel home when it…
 
@@ -47,6 +47,7 @@ Public API:
 - L766-783 `test_the_panel_states_what_a_stone_does_in_each_slot() -> void` — A stone is worth two lines its description never carries: what it does in the primary slot, where it twists the item's own mechanic, and what it does in a later…
 - L789-821 `test_the_panel_rewrites_a_socketed_items_line() -> void` — A socketed item reads as the effect its row actually compiles to, in this item's own numbers: the panel must not keep promising the authored line once a stone h…
 - L827-848 `test_the_carried_piece_glides_to_the_cell_it_is_heading_for() -> void` — The carried piece travels to the spot it is heading for instead of being written there. The frame the pointer lands on a far cell it is still where it was - the…
+- L853-870 `test_a_recipe_preview_does_not_offer_socket_drops() -> void` — A recipe preview describes an item the bag does not own yet, so its socket row must not offer a drop: the stone would be aimed at a host that has no instance to…
 
 Private:
 - L53-61 `_remove_tree`

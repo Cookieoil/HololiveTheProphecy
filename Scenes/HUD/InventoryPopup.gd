@@ -404,12 +404,17 @@ func _refresh_hint() -> void:
 	if rotate_button != null:
 		rotate_button.disabled = _held_instance_id <= 0
 	if _held_instance_id <= 0:
-		hint_label.text = InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT)
+		_set_hint(InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT))
 		return
 	var instance: PlacedItem = state.inventory.find(_held_instance_id)
 	var item_id: String = instance.item_id if instance != null else ""
-	hint_label.text = InventoryItemVisuals.copy(KEY_HOLDING, SOURCE_HOLDING) % \
-		InventoryItemVisuals.item_name(state.item_definitions(), item_id)
+	_set_hint(InventoryItemVisuals.copy(KEY_HOLDING, SOURCE_HOLDING) % \
+		InventoryItemVisuals.item_name(state.item_definitions(), item_id))
+
+
+func _set_hint(text: String) -> void:
+	hint_label.text = text
+	hint_label.tooltip_text = text
 
 
 func _sync_scrim() -> void:
@@ -490,6 +495,8 @@ func _track_lock_gesture(event: InputEvent) -> bool:
 		return false
 	if click.position.distance_to(_drag_origin) > DRAG_THRESHOLD:
 		return false
+	if not InventorySockets.is_socket_target(state, _held_instance_id):
+		return false
 	_lock_inspected(_held_instance_id)
 	return true
 
@@ -516,13 +523,13 @@ func _hold(instance_id: int) -> void:
 		_set_inspected(instance.item_id, instance_id)
 	canvas.rebuild()
 	if not _pointer_valid:
-		_pointer = get_local_mouse_position()
+		_pointer = get_viewport().get_mouse_position()
 		_pointer_valid = true
 	_dragging = false
 	_drag_origin = _pointer
 	if held_preview != null:
 		held_preview.show_item(
-			canvas, state.item_definition(instance.item_id), _held_rotation, _pointer
+			canvas, state.item_definition(instance.item_id), _held_rotation, _to_local_point(_pointer)
 		)
 	_preview_at_pointer()
 	_sync_stash_drop()
@@ -562,6 +569,10 @@ func _track_pointer(event: InputEvent) -> bool:
 	if click == null:
 		return false
 	_move_pointer(click.position)
+	if click.pressed and click.button_index == MOUSE_BUTTON_RIGHT and _held_instance_id > 0:
+		rotate_held()
+		get_viewport().set_input_as_handled()
+		return true
 	if click.button_index == MOUSE_BUTTON_LEFT and not click.pressed and _dragging:
 		_dragging = false
 		_drop_at_pointer()
@@ -587,7 +598,7 @@ func _preview_at_pointer() -> void:
 	if instance == null:
 		return
 	_hover_cell = _cell_under_pointer()
-	canvas.preview_force_valid = _socket_target_under_pointer()
+	canvas.preview_force_valid = InventorySockets.can_fill_slot(state, _held_instance_id, _instance_under_pointer())
 	canvas.set_preview(instance.item_id, _held_rotation, _hover_cell)
 	_sync_held_preview()
 
@@ -616,10 +627,6 @@ func _instance_under_pointer() -> int:
 	if instance == null or instance.instance_id == _held_instance_id:
 		return 0
 	return instance.instance_id
-
-
-func _socket_target_under_pointer() -> bool:
-	return InventorySockets.can_fill_slot(state, _held_instance_id, _instance_under_pointer())
 
 
 func _drop_at_pointer() -> void:
@@ -657,7 +664,7 @@ func _sync_held_preview() -> void:
 	if canvas != null and _hover_cell.x >= 0 and _hover_cell.y >= 0:
 		cell = canvas.cell_control(_hover_cell)
 	if cell == null:
-		held_preview.move_to(_pointer)
+		held_preview.move_to(_to_local_point(_pointer))
 		return
 	held_preview.snap_to(_to_local_point(cell.get_global_rect().position))
 
@@ -768,6 +775,7 @@ func _announce_craft(crafted: PlacedItem) -> void:
 	hint_label.text = InventoryItemVisuals.copy(KEY_CRAFTED, SOURCE_CRAFTED) % [
 		InventoryItemVisuals.item_name(state.item_definitions(), crafted.item_id), where
 	]
+	hint_label.tooltip_text = hint_label.text
 #endregion
 
 
@@ -822,10 +830,8 @@ func _on_item_pressed(instance_id: int) -> void:
 
 
 func _on_item_alt_pressed(instance_id: int) -> void:
-	if state == null:
+	if state == null or _held_instance_id > 0:
 		return
-	if _held_instance_id == instance_id:
-		_let_go()
 	var instance: PlacedItem = state.inventory.find(instance_id)
 	if instance == null or not state.stash_inventory_item(instance_id):
 		return
