@@ -135,6 +135,44 @@ func test_a_long_translation_keeps_the_window_and_lock_button_on_screen() -> voi
 	assert_bool(screen.encloses(popup.inspector.get_global_rect())).is_true()
 	assert_bool(screen.encloses(popup.inspector.lock_button.get_global_rect())).is_true()
 	_assert_reachable(popup.inspector.lock_button)
+
+
+## The socket row stays reachable under a long effect line at the largest UI scale: the middle of the
+## item viewer scrolls, so the sockets a player aims a stone at are never clipped by the panel.
+func test_the_socket_row_stays_reachable_at_the_largest_scale() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var blade: PlacedItem = state.grant_item("warblade")
+	assert_object(blade).is_not_null()
+	if blade == null:
+		return
+	var popup: InventoryPopup = scene.battle_overlay.inventory_panel.popup
+	var window: Window = scene.get_window()
+	assert_object(window).is_not_null()
+	if window == null:
+		return
+	window.content_scale_factor = 1.5
+	await _frames(SETTLE_FRAMES)
+	await _click(_bag_button(scene))
+	await _frames(SETTLE_FRAMES)
+	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
+	await _frames(2)
+	var description: Label = popup.inspector.find_child(
+		"InspectorDescription", true, false
+	) as Label
+	assert_object(description).is_not_null()
+	if description == null:
+		return
+	description.text = "After you play a card, gain 1 Moxie and 1 Shield for every ally. ".repeat(6)
+	await _frames(SETTLE_FRAMES)
+	var socket: Button = popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY)
+	assert_object(socket).is_not_null()
+	if socket == null:
+		return
+	var screen := Rect2(Vector2.ZERO, popup.get_viewport_rect().size)
+	assert_bool(screen.encloses(popup.inspector.get_global_rect())).is_true()
+	assert_bool(popup.inspector.get_global_rect().encloses(socket.get_global_rect())).is_true()
+	_assert_reachable(socket)
 #endregion
 
 #region Private Methods

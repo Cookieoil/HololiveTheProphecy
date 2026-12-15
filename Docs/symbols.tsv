@@ -2956,7 +2956,7 @@ _as_int	func	GDTest/EnemySkillBalanceTest.gd:38-45	static (value: Variant) -> in
 _asked_this_launch	var	Scenes/HUD/TelemetryConsentPopup.gd:85-85	: bool = false
 _asks_on	func	GDTest/TurnLoopTest.gd:275-281	(ui: TurnUI, turn: int) -> int
 _assert_drawable	func	GDTest/KeywordGlossaryTest.gd:288-300	(cards: Array[Dictionary]) -> void
-_assert_reachable	func	GDTest/InventoryViewportPlaytestTest.gd:141-148	(control: Control) -> void
+_assert_reachable	func	GDTest/InventoryViewportPlaytestTest.gd:179-186	(control: Control) -> void
 _assertionless_findings	func	Tools/DiffReviewParser.gd:381-388	static (files: Array[Dictionary]) -> Array[Dictionary]
 _attach	func	Core/Inventory/StoneEffect.gd:369-379	static (payloads: Array, payload: Dictionary) -> void
 _attach_effects	func	Tools/dataBuilder.gd:587-609	(skills: Dictionary, effects_by_skill: Dictionary) -> void
@@ -2983,7 +2983,7 @@ _bag	func	GDTest/ItemSocketTest.gd:136-137	() -> GridInventory
 _bag_band	var	Scenes/HUD/InventoryPopup.gd:97-97	: Control
 _bag_button	func	GDTest/InventoryGuardPlaytestTest.gd:316-319	(scene: Node) -> Button
 _bag_button	func	GDTest/InventoryPlaytestTest.gd:128-131	(scene: Node) -> Button
-_bag_button	func	GDTest/InventoryViewportPlaytestTest.gd:191-194	(scene: Node) -> Button
+_bag_button	func	GDTest/InventoryViewportPlaytestTest.gd:229-232	(scene: Node) -> Button
 _bag_button	func	GDTest/InventoryWindowPlaytestTest.gd:120-123	(scene: Node) -> Button
 _bag_column	var	Scenes/HUD/InventoryPopup.gd:96-96	: Control
 _bag_key	func	Scenes/BattleScene/BattleHotkeyController.gd:106-116	() -> bool
@@ -3373,7 +3373,7 @@ _clear_action_queue	func	Scenes/BattleUnit/SpinePortrait.gd:427-450	() -> void
 _clear_all_moxie	func	Managers/GameManager.gd:659-663	() -> void
 _clear_bag	func	GDTest/InventoryGuardPlaytestTest.gd:322-326	(scene: BattleScene) -> GameState
 _clear_bag	func	GDTest/InventoryPlaytestTest.gd:138-142	(scene: BattleScene) -> GameState
-_clear_bag	func	GDTest/InventoryViewportPlaytestTest.gd:197-201	(scene: BattleScene) -> GameState
+_clear_bag	func	GDTest/InventoryViewportPlaytestTest.gd:235-239	(scene: BattleScene) -> GameState
 _clear_bag	func	GDTest/InventoryWindowPlaytestTest.gd:126-130	(scene: BattleScene) -> GameState
 _clear_built	func	Scenes/BattleScene/BattleStage.gd:491-503	() -> void
 _clear_cards	func	Scenes/HUD/KeywordTooltipStack.gd:323-330	() -> void
@@ -3391,7 +3391,7 @@ _clear_shot	func	Core/Stage/BattleCameraRig.gd:432-436	() -> void
 _clear_statuses	func	Managers/DebugCommandRunner.gd:380-383	(ui: GameUI, units: Array[Unit]) -> void
 _click	func	GDTest/InventoryGuardPlaytestTest.gd:305-313	(control: Control) -> void
 _click	func	GDTest/InventoryPlaytestTest.gd:117-125	(control: Control) -> void
-_click	func	GDTest/InventoryViewportPlaytestTest.gd:180-188	(control: Control) -> void
+_click	func	GDTest/InventoryViewportPlaytestTest.gd:218-226	(control: Control) -> void
 _click	func	GDTest/InventoryWindowPlaytestTest.gd:109-117	(control: Control) -> void
 _click_living_enemies	func	GDTest/BattleScenePlaytestTest.gd:858-864	() -> void
 _click_stop	func	GDTest/GeneralTabPlaytestTest.gd:323-328	(view: GeneralTabView, index: int) -> void
@@ -3625,7 +3625,7 @@ _dismiss_consent	func	GDTest/GeneralTabPlaytestTest.gd:441-445	() -> void
 _dismiss_consent	func	GDTest/HudTooltipOverlayPlaytestTest.gd:277-281	() -> void
 _dismiss_consent	func	GDTest/InventoryGuardPlaytestTest.gd:298-302	() -> void
 _dismiss_consent	func	GDTest/InventoryPlaytestTest.gd:90-94	() -> void
-_dismiss_consent	func	GDTest/InventoryViewportPlaytestTest.gd:173-177	() -> void
+_dismiss_consent	func	GDTest/InventoryViewportPlaytestTest.gd:211-215	() -> void
 _dismiss_consent	func	GDTest/InventoryWindowPlaytestTest.gd:89-93	() -> void
 _dismiss_consent	func	GDTest/PauseMenuPlaytestTest.gd:98-102	() -> void
 _dismiss_consent	func	GDTest/PileViewerPlaytestTest.gd:84-88	() -> void
@@ -3963,7 +3963,7 @@ _frames	func	GDTest/GeneralTabPlaytestTest.gd:465-467	(count: int) -> void
 _frames	func	GDTest/HudTooltipOverlayPlaytestTest.gd:315-317	(count: int) -> void
 _frames	func	GDTest/InventoryGuardPlaytestTest.gd:337-339	(count: int) -> void
 _frames	func	GDTest/InventoryPlaytestTest.gd:97-99	(count: int) -> void
-_frames	func	GDTest/InventoryViewportPlaytestTest.gd:204-206	(count: int) -> void
+_frames	func	GDTest/InventoryViewportPlaytestTest.gd:242-244	(count: int) -> void
 _frames	func	GDTest/InventoryWindowPlaytestTest.gd:96-98	(count: int) -> void
 _frames	func	GDTest/PauseMenuPlaytestTest.gd:66-68	(count: int) -> void
 _frames	func	GDTest/PileViewerPlaytestTest.gd:91-93	(count: int) -> void
@@ -4924,7 +4924,7 @@ _open	func	GDTest/GeneralTabPlaytestTest.gd:417-438	(speed_on: bool = true) -> B
 _open	func	GDTest/HudTooltipOverlayPlaytestTest.gd:257-274	(extra_flags: Dictionary = {}) -> BattleScene
 _open	func	GDTest/InventoryGuardPlaytestTest.gd:276-295	() -> BattleScene
 _open	func	GDTest/InventoryPlaytestTest.gd:65-87	(bag_enabled: bool) -> BattleScene
-_open	func	GDTest/InventoryViewportPlaytestTest.gd:151-170	() -> BattleScene
+_open	func	GDTest/InventoryViewportPlaytestTest.gd:189-208	() -> BattleScene
 _open	func	GDTest/InventoryWindowPlaytestTest.gd:64-86	() -> BattleScene
 _open	func	GDTest/PauseMenuPlaytestTest.gd:72-95	(overrides: Dictionary = {}) -> BattleScene
 _open	func	GDTest/PileViewerPlaytestTest.gd:59-81	(viewer_enabled: bool) -> BattleScene
@@ -5346,7 +5346,7 @@ _remove_tree	func	GDTest/GraphicsSettingsTest.gd:27-35	(path: String) -> void
 _remove_tree	func	GDTest/HotkeySettingsTest.gd:40-47	(path: String) -> void
 _remove_tree	func	GDTest/InventoryGuardPlaytestTest.gd:350-358	(path: String) -> void
 _remove_tree	func	GDTest/InventoryPlaytestTest.gd:54-62	(path: String) -> void
-_remove_tree	func	GDTest/InventoryViewportPlaytestTest.gd:217-225	(path: String) -> void
+_remove_tree	func	GDTest/InventoryViewportPlaytestTest.gd:255-263	(path: String) -> void
 _remove_tree	func	GDTest/InventoryWindowPlaytestTest.gd:53-61	(path: String) -> void
 _remove_tree	func	GDTest/PauseMenuPlaytestTest.gd:53-63	(path: String) -> void
 _remove_tree	func	GDTest/PileViewerPlaytestTest.gd:48-56	(path: String) -> void
@@ -6219,7 +6219,7 @@ _wait_for_player_action	func	GDTest/GeneralTabPlaytestTest.gd:448-453	() -> void
 _wait_for_player_action	func	GDTest/HudTooltipOverlayPlaytestTest.gd:284-289	() -> void
 _wait_for_player_action	func	GDTest/InventoryGuardPlaytestTest.gd:342-347	() -> void
 _wait_for_player_action	func	GDTest/InventoryPlaytestTest.gd:109-114	() -> void
-_wait_for_player_action	func	GDTest/InventoryViewportPlaytestTest.gd:209-214	() -> void
+_wait_for_player_action	func	GDTest/InventoryViewportPlaytestTest.gd:247-252	() -> void
 _wait_for_player_action	func	GDTest/InventoryWindowPlaytestTest.gd:101-106	() -> void
 _wait_for_player_action	func	GDTest/PauseMenuPlaytestTest.gd:105-110	() -> void
 _wait_for_player_action	func	GDTest/PileViewerPlaytestTest.gd:96-101	() -> void
@@ -9681,6 +9681,7 @@ test_the_shipped_unit_scene_reacts_immediately	func	GDTest/UnitHealthBarTest.gd:
 test_the_sidebar_opens_one_drawer_at_a_time	func	GDTest/InventoryPlaytestTest.gd:641-691	() -> void
 test_the_single_generator_still_couples_the_draws	func	GDTest/RunRngTest.gd:154-167	() -> void
 test_the_skill_callout_slides_in_normally_and_snaps_for_a_reduced_motion_player	func	GDTest/AccessibilityProfileCoverageTest.gd:102-113	() -> void
+test_the_socket_row_stays_reachable_at_the_largest_scale	func	GDTest/InventoryViewportPlaytestTest.gd:142-175	() -> void
 test_the_speed_gauge_is_a_row_of_stops_a_player_can_click	func	GDTest/GeneralTabPlaytestTest.gd:172-203	() -> void
 test_the_speed_round_trips_through_its_file	func	GDTest/GameplaySettingsTest.gd:92-119	() -> void
 test_the_spool_is_left_alone_without_a_server	func	GDTest/TelemetryUploaderTest.gd:728-738	() -> void
