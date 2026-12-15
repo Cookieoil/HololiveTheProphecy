@@ -151,6 +151,80 @@ func set_locked(locked: bool) -> void:
 ## True while the panel is holding its item against hover changes.
 func is_locked() -> bool:
 	return _locked
+
+
+## Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds
+## small rows, never the bag.
+func refresh() -> void:
+	if name_label == null or not is_inside_tree():
+		return
+	var definitions: Dictionary = state.item_definitions() if state != null else {}
+	var definition: ItemDefinition = ItemDefinition.find(definitions, _item_id)
+	var known: bool = definition != null
+	var built_from: bool = known and not definition.recipe.is_empty()
+	var stones: Array[ItemDefinition] = []
+	if known:
+		stones = _stones_of(definitions)
+	var numbers: Dictionary = {}
+	var effect: String = ""
+	if known:
+		numbers = StoneEffect.effective_modifiers(definition, stones, _bank_of())
+		effect = InventoryItemVisuals.effect_text(definition, stones)
+	_shape.visible = known
+	_art.visible = known
+	name_label.visible = known
+	_recipe_icons.visible = built_from
+	_description.visible = known and not effect.is_empty()
+	_stats_row.visible = known and not numbers.is_empty()
+	_sockets.visible = known and definition.has_stone_slots()
+	_empty.visible = not known
+	_lock_badge.visible = known and _locked
+	lock_button.visible = known and _instance_id > 0
+	lock_button.text = InventoryItemVisuals.copy(
+		KEY_UNLOCK if _locked else KEY_LOCK, SOURCE_UNLOCK if _locked else SOURCE_LOCK
+	)
+	lock_button.tooltip_text = lock_button.text
+	if not known:
+		_swap(_stats_row, InventoryItemVisuals.stat_row({}))
+		_clear(_recipe_icons)
+		_clear(_sockets)
+		_icon.setup([], SHAPE_CELL, InventoryChrome.WELL_BG, InventoryChrome.WELL_BORDER, SHAPE_BOX)
+		return
+	name_label.text = definition.display_name
+	name_label.tooltip_text = definition.display_name
+	_description.text = effect
+	_art.texture = InventoryItemVisuals.tier_art(definition)
+	_art.modulate = InventoryItemVisuals.tier_art_tint(definition)
+	_icon.setup(
+		definition.shape.cells, SHAPE_CELL,
+		InventoryItemVisuals.fill_for(definitions, definition.item_id),
+		InventoryGridCanvas.border_of(definition), SHAPE_BOX
+	)
+	_swap(_stats_row, _stat_row_of(definition, numbers))
+	_swap(_recipe_icons, InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe))
+	_refresh_sockets(definition, stones)
+
+
+## The socket button of one slot, so tooling can press the real one instead of calling the handler.
+func socket_button(slot: int) -> Button:
+	if _sockets == null:
+		return null
+	return _sockets.get_node_or_null("Socket_%d" % slot) as Button
+
+
+## The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is
+## let go over the panel, so a drop on a socket fills that socket instead of being handed to the
+## cells (or to nothing) behind it.
+func socket_at(point: Vector2) -> int:
+	if _sockets == null or not _sockets.is_visible_in_tree():
+		return -1
+	for slot: int in _sockets.get_child_count():
+		var button: Control = _sockets.get_child(slot) as Control
+		if button != null and button.get_global_rect().has_point(point):
+			return slot
+	return -1
+
+
 #endregion
 
 #region Private Methods
@@ -250,86 +324,8 @@ func _build_title() -> HBoxContainer:
 	lock_button.pressed.connect(_on_lock_pressed)
 	title.add_child(lock_button)
 	return title
-#endregion
 
 
-
-#region Public Methods
-## Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds
-## small rows, never the bag.
-func refresh() -> void:
-	if name_label == null or not is_inside_tree():
-		return
-	var definitions: Dictionary = state.item_definitions() if state != null else {}
-	var definition: ItemDefinition = ItemDefinition.find(definitions, _item_id)
-	var known: bool = definition != null
-	var built_from: bool = known and not definition.recipe.is_empty()
-	var stones: Array[ItemDefinition] = []
-	if known:
-		stones = _stones_of(definitions)
-	var numbers: Dictionary = {}
-	var effect: String = ""
-	if known:
-		numbers = StoneEffect.effective_modifiers(definition, stones, _bank_of())
-		effect = InventoryItemVisuals.effect_text(definition, stones)
-	_shape.visible = known
-	_art.visible = known
-	name_label.visible = known
-	_recipe_icons.visible = built_from
-	_description.visible = known and not effect.is_empty()
-	_stats_row.visible = known and not numbers.is_empty()
-	_sockets.visible = known and definition.has_stone_slots()
-	_empty.visible = not known
-	_lock_badge.visible = known and _locked
-	lock_button.visible = known and _instance_id > 0
-	lock_button.text = InventoryItemVisuals.copy(
-		KEY_UNLOCK if _locked else KEY_LOCK, SOURCE_UNLOCK if _locked else SOURCE_LOCK
-	)
-	lock_button.tooltip_text = lock_button.text
-	if not known:
-		_swap(_stats_row, InventoryItemVisuals.stat_row({}))
-		_clear(_recipe_icons)
-		_clear(_sockets)
-		_icon.setup([], SHAPE_CELL, InventoryChrome.WELL_BG, InventoryChrome.WELL_BORDER, SHAPE_BOX)
-		return
-	name_label.text = definition.display_name
-	name_label.tooltip_text = definition.display_name
-	_description.text = effect
-	_art.texture = InventoryItemVisuals.tier_art(definition)
-	_art.modulate = InventoryItemVisuals.tier_art_tint(definition)
-	_icon.setup(
-		definition.shape.cells, SHAPE_CELL,
-		InventoryItemVisuals.fill_for(definitions, definition.item_id),
-		InventoryGridCanvas.border_of(definition), SHAPE_BOX
-	)
-	_swap(_stats_row, _stat_row_of(definition, numbers))
-	_swap(_recipe_icons, InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe))
-	_refresh_sockets(definition, stones)
-
-
-## The socket button of one slot, so tooling can press the real one instead of calling the handler.
-func socket_button(slot: int) -> Button:
-	if _sockets == null:
-		return null
-	return _sockets.get_node_or_null("Socket_%d" % slot) as Button
-
-
-## The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is
-## let go over the panel, so a drop on a socket fills that socket instead of being handed to the
-## cells (or to nothing) behind it.
-func socket_at(point: Vector2) -> int:
-	if _sockets == null or not _sockets.is_visible_in_tree():
-		return -1
-	for slot: int in _sockets.get_child_count():
-		var button: Control = _sockets.get_child(slot) as Control
-		if button != null and button.get_global_rect().has_point(point):
-			return slot
-	return -1
-#endregion
-
-
-
-#region Private Methods
 func _stones_of(definitions: Dictionary) -> Array[ItemDefinition]:
 	if state == null or _instance_id <= 0:
 		return []

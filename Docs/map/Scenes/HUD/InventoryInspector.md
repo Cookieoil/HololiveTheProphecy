@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryInspector.gd` — `class_name InventoryInspector` extends `PanelContainer`
 
-`442` lines · [back to the map](../../../CODEBASE_MAP.md)
+`438` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The panel that explains one item: the item's own art and its footprint, its name, and the bare icons of the parts it is built from and of the numbers it moves.…
 
-Sections: Signals · Constants · Public Variables · Private Variables · Lifecycle Methods · Public Methods · Private Methods · Public Methods · (+2 more)
+Sections: Signals · Constants · Public Variables · Private Variables · Lifecycle Methods · Public Methods · Private Methods · Signal Handlers
 
 Signals:
 - L16 `socket_pressed(slot: int)` — A socket was pressed. The window decides whether that fills it from the hand or empties it.
@@ -67,25 +67,25 @@ Public API:
 - L133-134 `inspected_instance_id() -> int` — The instance the panel is reading, or 0 while it describes a definition alone.
 - L139-148 `set_locked(locked: bool) -> void` — Holds the described item in place while a stone is socketed into it: the panel keeps the item, and says so, instead of following the pointer away on the next ho…
 - L152-153 `is_locked() -> bool` — True while the panel is holding its item against hover changes.
-- L260-307 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
-- L311-314 `socket_button(slot: int) -> Button` — The socket button of one slot, so tooling can press the real one instead of calling the handler.
-- L320-327 `socket_at(point: Vector2) -> int` — The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is let go over the panel, so a drop on a socket fills that socket…
+- L158-205 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
+- L209-212 `socket_button(slot: int) -> Button` — The socket button of one slot, so tooling can press the real one instead of calling the handler.
+- L218-225 `socket_at(point: Vector2) -> int` — The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is let go over the panel, so a drop on a socket fills that socket…
 
 Private:
 - L97-102 `_init`
 - L105-106 `_ready`
-- L157-216 `_build`
-- L219-252 `_build_title`
-- L333-339 `_stones_of`
-- L342-348 `_bank_of`
-- L351-362 `_stat_row_of`
-- L365-368 `_refresh_sockets`
-- L371-397 `_socket_button`
-- L401-410 `_socket_box`
-- L413-420 `_swap`
-- L423-428 `_clear`
-- L432-433 `_on_socket_pressed`
-- L436-440 `_on_lock_pressed`
+- L231-290 `_build`
+- L293-326 `_build_title`
+- L329-335 `_stones_of`
+- L338-344 `_bank_of`
+- L347-358 `_stat_row_of`
+- L361-364 `_refresh_sockets`
+- L367-393 `_socket_button`
+- L397-406 `_socket_box`
+- L409-416 `_swap`
+- L419-424 `_clear`
+- L428-429 `_on_socket_pressed`
+- L432-436 `_on_lock_pressed`
 
 Uses: GameState, InventoryChrome, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition, ItemShapeIcon, PlacedItem, StoneEffect, StoneText
 Used by: GDTest/InventoryGuardPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryPopup.gd

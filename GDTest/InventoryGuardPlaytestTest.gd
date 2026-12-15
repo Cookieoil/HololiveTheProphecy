@@ -331,6 +331,109 @@ func test_a_double_click_locks_the_item_without_leaving_it_in_hand() -> void:
 	assert_bool(popup.inspector.is_locked()).is_true()
 	assert_int(popup.held_instance_id()).is_equal(0)
 	assert_int(popup.inspector.inspected_instance_id()).is_equal(blade.instance_id)
+
+
+## A drop that lands nowhere leaves nothing armed: after a refused drag the next press is a press,
+## not the release half of a drag that parks the piece in the tray and switches the pile under it.
+func test_a_refused_drag_does_not_stash_the_piece_on_the_next_click() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var shard: PlacedItem = state.grant_item("whetstone")
+	var wall: PlacedItem = state.grant_item("banner")
+	assert_object(shard).is_not_null()
+	assert_object(wall).is_not_null()
+	if shard == null or wall == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var source: Control = popup.canvas.item_control(shard.instance_id)
+	var occupied: Control = popup.canvas.item_control(wall.instance_id)
+	assert_object(source).is_not_null()
+	assert_object(occupied).is_not_null()
+	if source == null or occupied == null:
+		return
+	var report: Dictionary = _driver.begin_drag(source, occupied)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		UiInteractionDriver.report_reason(report)
+	).is_true()
+	_driver.end_drag(occupied.get_global_rect().get_center())
+	await _frames(2)
+	assert_int(popup.held_instance_id()).is_equal(shard.instance_id)
+	assert_int(state.inventory.placed.size()).is_equal(2)
+	var items_tab: Button = popup.stash_view.tab_button(InventoryStashView.Tab.ITEMS)
+	assert_object(items_tab).is_not_null()
+	if items_tab == null:
+		return
+	await _click(items_tab)
+	assert_int(popup.held_instance_id()).is_equal(shard.instance_id)
+	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.ITEMS)
+	assert_int(state.inventory.stash.size()).is_equal(0)
+
+
+## A stone right-clicked off the grid is in the pile the player is not looking at: the tray has to
+## show it, or parking the piece reads as deleting it.
+func test_right_clicking_a_placed_stone_shows_it_in_the_stones_pile() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var stone: PlacedItem = state.grant_item("damage_stone")
+	assert_object(stone).is_not_null()
+	if stone == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.ITEMS)
+	var tile: Control = popup.canvas.item_control(stone.instance_id)
+	assert_object(tile).is_not_null()
+	if tile == null:
+		return
+	var point: Vector2 = tile.get_global_rect().get_center()
+	_driver.press_button_at(MOUSE_BUTTON_RIGHT, point)
+	_driver.release_button_at(MOUSE_BUTTON_RIGHT, point)
+	await _frames(2)
+	assert_int(state.inventory.stash.size()).is_equal(1)
+	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.STONES)
+
+
+## A stone in a support slot is drawn as a support stone: the lit pip marks the primary slot, so a
+## slot 1 stone with slot 0 empty must not claim the item's own effect was rewritten.
+func test_a_support_stone_pip_does_not_wear_the_primary_border() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var host: PlacedItem = state.grant_item("warblade")
+	var stone: PlacedItem = state.inventory.stash_item(state.item_definition("damage_stone"))
+	assert_object(host).is_not_null()
+	assert_object(stone).is_not_null()
+	if host == null or stone == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	await _click(popup.stash_control(stone.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	var socket: Button = popup.inspector.socket_button(1)
+	assert_object(socket).is_not_null()
+	if socket == null:
+		return
+	await _click(socket)
+	await _frames(4)
+	assert_int(host.slot_at(1)).is_equal(stone.instance_id)
+	assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(0)
+	var wrapper: Control = popup.canvas.find_child(
+		"Item_%d" % host.instance_id, true, false
+	) as Control
+	assert_object(wrapper).is_not_null()
+	if wrapper == null:
+		return
+	var pip: Panel = wrapper.find_child("Pip_1", true, false) as Panel
+	assert_object(pip).is_not_null()
+	if pip == null:
+		return
+	var box: StyleBoxFlat = pip.get_theme_stylebox("panel") as StyleBoxFlat
+	assert_object(box).is_not_null()
+	if box == null:
+		return
+	assert_int(box.border_width_top).is_equal(1)
 #endregion
 
 #region Private Methods

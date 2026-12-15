@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryGridCanvas.gd` — `class_name InventoryGridCanvas` extends `Control`
 
-`484` lines · [back to the map](../../../CODEBASE_MAP.md)
+`489` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The drawn half of the shared inventory: one cell per grid square, one tile per occupied cell of every placed item, and a green/red preview of where the item in…
 
@@ -76,23 +76,23 @@ Private:
 - L278-280 `_build_items`
 - L283-298 `_item_node`
 - L301-324 `_item_tile`
-- L327-351 `_socket_pips`
-- L354-361 `_pip_box`
-- L364-369 `_tooltip_content`
-- L372-394 `_refresh_preview`
-- L397-399 `_cell_rect`
-- L402-403 `_footprint_size`
-- L406-414 `_footprint_of`
-- L417-421 `_grid_size`
-- L424-436 `_item_box`
-- L439-445 `_preview_box`
-- L448-453 `_clear`
-- L457-464 `_on_cell_input`
-- L467-468 `_on_cell_entered`
-- L471-472 `_on_item_entered`
-- L475-482 `_on_item_input`
+- L327-356 `_socket_pips`
+- L359-366 `_pip_box`
+- L369-374 `_tooltip_content`
+- L377-399 `_refresh_preview`
+- L402-404 `_cell_rect`
+- L407-408 `_footprint_size`
+- L411-419 `_footprint_of`
+- L422-426 `_grid_size`
+- L429-441 `_item_box`
+- L444-450 `_preview_box`
+- L453-458 `_clear`
+- L462-469 `_on_cell_input`
+- L472-473 `_on_cell_entered`
+- L476-477 `_on_item_entered`
+- L480-487 `_on_item_input`
 
-Uses: GridInventory, HudTooltipOverlay, InventoryChrome, InventoryTooltipBuilder, ItemDefinition, PlacedItem
+Uses: GridInventory, HudTooltipOverlay, InventoryChrome, InventoryTooltipBuilder, ItemDefinition, PlacedItem, StoneEffect
 Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryScreenFitTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd, Scenes/HUD/InventoryTooltipBuilder.gd
 Loads: —
 

@@ -7,8 +7,8 @@ extends PanelContainer
 ## preview of what is about to appear. That is a target with a state, which is a control's job.
 ##
 ## Read-only towards the run, like every other view in this UI: a press on a chip is
-## `instance_pressed`, a press or a release on the tray is `drop_pressed` / `drop_released`, and the
-## window is what calls down into `GameState`.
+## `instance_pressed`, a press on the tray is `drop_pressed`, and the window is what calls down into
+## `GameState` - the release that lands a dragged piece is read by the window, before this view.
 
 #region Signals
 ## The player pressed the chip of a stashed item, so the window can pick it up.
@@ -17,8 +17,6 @@ signal instance_pressed(instance_id: int)
 signal instance_hovered(instance_id: int)
 ## The player pressed the tray itself while holding an item, the click that parks it.
 signal drop_pressed()
-## The player released over the tray, which is how a dragged piece is dropped into it.
-signal drop_released()
 #endregion
 
 #region Enums
@@ -416,8 +414,6 @@ func _on_well_input(event: InputEvent) -> void:
 		return
 	if click.pressed:
 		drop_pressed.emit()
-	else:
-		drop_released.emit()
 
 
 func _on_chip_input(event: InputEvent, instance_id: int) -> void:
@@ -426,8 +422,6 @@ func _on_chip_input(event: InputEvent, instance_id: int) -> void:
 		return
 	if click.pressed:
 		instance_pressed.emit(instance_id)
-	else:
-		drop_released.emit()
 
 
 func _on_chip_entered(instance_id: int) -> void:

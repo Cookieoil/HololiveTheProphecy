@@ -328,10 +328,12 @@ func _socket_pips(instance: PlacedItem) -> Control:
 	if instance == null or inventory == null:
 		return null
 	var filled: Array[String] = []
+	var filled_slots: Array[int] = []
 	for slot: int in instance.socket_count():
 		var stone: PlacedItem = inventory.find(instance.slot_at(slot))
 		if stone != null:
 			filled.append(stone.item_id)
+			filled_slots.append(slot)
 	if filled.is_empty():
 		return null
 	var row: HBoxContainer = HBoxContainer.new()
@@ -342,11 +344,14 @@ func _socket_pips(instance: PlacedItem) -> Control:
 	row.offset_right = -PIP_MARGIN
 	row.offset_bottom = -PIP_MARGIN
 	for index: int in filled.size():
+		var slot: int = filled_slots[index]
 		var pip: Panel = Panel.new()
-		pip.name = "Pip_%d" % index
+		pip.name = "Pip_%d" % slot
 		pip.custom_minimum_size = Vector2(PIP_SIZE, PIP_SIZE)
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pip.add_theme_stylebox_override("panel", _pip_box(filled[index], index == 0))
+		pip.add_theme_stylebox_override(
+			"panel", _pip_box(filled[index], slot == StoneEffect.SLOT_PRIMARY)
+		)
 		row.add_child(pip)
 	return row
 

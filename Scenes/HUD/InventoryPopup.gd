@@ -347,7 +347,6 @@ func _build_body() -> Control:
 	stash_view.instance_pressed.connect(_on_stash_instance_pressed)
 	stash_view.instance_hovered.connect(_on_instance_hovered)
 	stash_view.drop_pressed.connect(_on_stash_drop_pressed)
-	stash_view.drop_released.connect(_on_stash_drop_released)
 	inspector.socket_pressed.connect(_on_socket_pressed)
 	inspector.unlock_requested.connect(unlock_inspected)
 	inspector.lock_requested.connect(_lock_inspected)
@@ -587,23 +586,25 @@ func _release_hand(keep_slot: bool = false) -> void:
 func _track_pointer(event: InputEvent) -> bool:
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion != null:
-		_move_pointer(motion.position)
+		_move_pointer(motion.position, (motion.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0)
 		return true
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click == null:
 		return false
 	_move_pointer(click.position)
 	if click.button_index == MOUSE_BUTTON_LEFT and not click.pressed and _dragging:
+		_dragging = false
 		_drop_at_pointer()
 	return false
 
 
-func _move_pointer(position: Vector2) -> void:
-	_pointer = position
+# DRAG: only a held button turns travel into a drag, so click-to-place never arms a drop.
+func _move_pointer(pointer_position: Vector2, button_held: bool = false) -> void:
+	_pointer = pointer_position
 	_pointer_valid = true
 	if _held_instance_id <= 0:
 		return
-	if not _dragging and _pointer.distance_to(_drag_origin) > DRAG_THRESHOLD:
+	if not _dragging and button_held and _pointer.distance_to(_drag_origin) > DRAG_THRESHOLD:
 		_dragging = true
 	_preview_at_pointer()
 	_sync_stash_drop()
@@ -833,18 +834,15 @@ func _on_item_alt_pressed(instance_id: int) -> void:
 		return
 	if _held_instance_id == instance_id:
 		_let_go()
-	if not state.stash_inventory_item(instance_id):
+	var instance: PlacedItem = state.inventory.find(instance_id)
+	if instance == null or not state.stash_inventory_item(instance_id):
 		return
+	if stash_view != null:
+		stash_view.show_tab_for(instance.item_id)
 	_apply_change()
 
 
 func _on_stash_drop_pressed() -> void:
-	_stash_held()
-
-
-func _on_stash_drop_released() -> void:
-	if not _dragging:
-		return
 	_stash_held()
 
 

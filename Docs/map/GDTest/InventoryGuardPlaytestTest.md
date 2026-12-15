@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryGuardPlaytestTest.gd` — `class_name InventoryGuardPlaytestTest` extends `GdUnitTestSuite`
 
-`421` lines · [back to the map](../../CODEBASE_MAP.md)
+`524` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag window's guard rails through real input: a locked item stays in the viewer while another item is picked up or crafted, and a stone released over t…
 
@@ -38,17 +38,20 @@ Public API:
 - L282-294 `test_reopening_the_window_starts_with_the_drawer_closed() -> void` — Reopening the bag starts from the closed rail: a drawer left open when the window closed must not come back covering the grid on the next open.
 - L299-311 `test_opening_a_drawer_releases_the_piece_in_hand() -> void` — Opening a drawer drops the piece in hand: a carried piece cannot float over a bag the drawer just covered, where every drop target behind the scrim is blocked.
 - L316-333 `test_a_double_click_locks_the_item_without_leaving_it_in_hand() -> void` — A double click locks the item without leaving a copy in the hand: the second press is consumed by the window, so the grabbed tile it would otherwise hit never p…
+- L338-369 `test_a_refused_drag_does_not_stash_the_piece_on_the_next_click() -> void` — A drop that lands nowhere leaves nothing armed: after a refused drag the next press is a press, not the release half of a drag that parks the piece in the tray…
+- L374-392 `test_right_clicking_a_placed_stone_shows_it_in_the_stones_pile() -> void` — A stone right-clicked off the grid is in the pile the player is not looking at: the tray has to show it, or parking the piece reads as deleting it.
+- L397-436 `test_a_support_stone_pip_does_not_wear_the_primary_border() -> void` — A stone in a support slot is drawn as a support stone: the lit pip marks the primary slot, so a slot 1 stone with slot 0 empty must not claim the item's own eff…
 
 Private:
-- L337-356 `_open`
-- L359-363 `_dismiss_consent`
-- L366-374 `_click`
-- L377-380 `_bag_button`
-- L383-387 `_clear_bag`
-- L390-395 `_show_bag`
-- L398-400 `_frames`
-- L403-408 `_wait_for_player_action`
-- L411-419 `_remove_tree`
+- L440-459 `_open`
+- L462-466 `_dismiss_consent`
+- L469-477 `_click`
+- L480-483 `_bag_button`
+- L486-490 `_clear_bag`
+- L493-498 `_show_bag`
+- L501-503 `_frames`
+- L506-511 `_wait_for_player_action`
+- L514-522 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryInspector, InventoryItemVisuals, InventoryPopup, InventoryStashView, PlacedItem, StoneEffect, TelemetryConsent, UiInteractionDriver
 Used by: —
