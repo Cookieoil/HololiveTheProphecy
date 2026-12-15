@@ -146,23 +146,30 @@ func test_reduced_motion_still_counts_the_beat_down() -> void:
 
 #region The caller is held for the beat
 ## The regression itself: a cast used to return before the beat existed, so the scene released
-## the stage on the frame the shot started. A caller held for the beat has let frames pass.
+## the stage on the frame the shot started. A caller held for the beat has let frames pass. The
+## beat is ticked by hand here: a mounted portrait processes in the same frame the caller starts,
+## and one slow frame finishes the beat before any frame counter can tick.
 func test_a_rigless_cast_holds_its_caller_past_the_frame_it_began() -> void:
-	var portrait: SpinePortrait = _mounted_portrait()
+	var portrait: SpinePortrait = SpinePortrait.new()
 	var started: Array[StringName] = []
 	var finished: Array[StringName] = []
 	portrait.action_started.connect(func(anim: StringName) -> void: started.append(anim))
 	portrait.action_finished.connect(func(anim: StringName) -> void: finished.append(anim))
-	var frames: Array[int] = [0]
-	var count: Callable = func() -> void: frames[0] += 1
-	get_tree().process_frame.connect(count)
-	await portrait.play_skill_and_wait(1, 0, 1.0)
-	get_tree().process_frame.disconnect(count)
-
-	assert_int(frames[0]).is_greater(0)
+	var resumed: Array[bool] = [false]
+	var waiter: Callable = func() -> void:
+		await portrait.play_skill_and_wait(1, 0, 1.0)
+		resumed[0] = true
+	waiter.call()
+	assert_bool(resumed[0]).is_false()
+	assert_bool(portrait._fallback_running).is_true()
+	portrait._process(SpinePortrait.FALLBACK_SKILL_SECONDS * 0.5)
+	assert_bool(resumed[0]).is_false()
+	portrait._process(SpinePortrait.FALLBACK_SKILL_SECONDS * 0.5)
+	assert_bool(resumed[0]).is_true()
 	assert_int(started.size()).is_equal(1)
 	assert_str(String(started[0])).is_equal("skill1")
 	assert_int(finished.size()).is_equal(1)
+	portrait.free()
 
 
 ## A chained enemy turn may start while the beat winds down, so the overlap lead is a slice of
