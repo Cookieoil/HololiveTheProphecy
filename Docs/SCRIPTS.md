@@ -133,7 +133,7 @@
 | [`Scenes/HUD/InventoryHeldPreview.gd`](map/Scenes/HUD/InventoryHeldPreview.md) | `InventoryHeldPreview` | 292 | The piece a player is carrying, drawn under the pointer inst… |
 | [`Scenes/HUD/InventoryInspector.gd`](map/Scenes/HUD/InventoryInspector.md) | `InventoryInspector` | 449 | The panel that explains one item: the item's own art and its… |
 | [`Scenes/HUD/InventoryItemVisuals.gd`](map/Scenes/HUD/InventoryItemVisuals.md) | `InventoryItemVisuals` | 282 | The small factories the shared inventory draws its items wit… |
-| [`Scenes/HUD/InventoryPopup.gd`](map/Scenes/HUD/InventoryPopup.md) | `InventoryPopup` | 895 | The shared inventory window: the grid the squad is packing,… |
+| [`Scenes/HUD/InventoryPopup.gd`](map/Scenes/HUD/InventoryPopup.md) | `InventoryPopup` | 899 | The shared inventory window: the grid the squad is packing,… |
 | [`Scenes/HUD/InventoryScreenFit.gd`](map/Scenes/HUD/InventoryScreenFit.md) | `InventoryScreenFit` | 115 | The bag window's layout metrics and screen fit: the spacing… |
 | [`Scenes/HUD/InventorySidebar.gd`](map/Scenes/HUD/InventorySidebar.md) | `InventorySidebar` | 239 | The bag window's left rail: Crafting and Squad Bonus folded… |
 | [`Scenes/HUD/InventoryStashView.gd`](map/Scenes/HUD/InventoryStashView.md) | `InventoryStashView` | 440 | The stash tray: the items the bag has no room for yet, where… |
@@ -252,7 +252,7 @@
 | [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 600 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
 | [`GDTest/ImpactPolicyTest.gd`](map/GDTest/ImpactPolicyTest.md) | `ImpactPolicyTest` | 116 | Locks what a landed hit is worth to the camera (Core/Stage/I… |
 | [`GDTest/InventoryGuardPlaytestTest.gd`](map/GDTest/InventoryGuardPlaytestTest.md) | `InventoryGuardPlaytestTest` | 872 | Locks the bag window's guard rails through real input: a loc… |
-| [`GDTest/InventoryModalPlaytestTest.gd`](map/GDTest/InventoryModalPlaytestTest.md) | `InventoryModalPlaytestTest` | 281 | Locks the bag window's modal contract through real input: th… |
+| [`GDTest/InventoryModalPlaytestTest.gd`](map/GDTest/InventoryModalPlaytestTest.md) | `InventoryModalPlaytestTest` | 323 | Locks the modal contract of the bag window and the pile view… |
 | [`GDTest/InventoryPlaytestTest.gd`](map/GDTest/InventoryPlaytestTest.md) | `InventoryPlaytestTest` | 883 | Locks the player's own route through the shared bag: mount t… |
 | [`GDTest/InventoryScreenFitTest.gd`](map/GDTest/InventoryScreenFitTest.md) | `InventoryScreenFitTest` | 40 | Pins the single screen-fit call: the grid cell, the tray hei… |
 | [`GDTest/InventoryTooltipWrapTest.gd`](map/GDTest/InventoryTooltipWrapTest.md) | `InventoryTooltipWrapTest` | 37 | Locks the hover card's effect wrap: a translated line with n… |

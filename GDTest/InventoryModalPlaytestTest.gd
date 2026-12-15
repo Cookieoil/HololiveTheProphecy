@@ -1,8 +1,8 @@
 class_name InventoryModalPlaytestTest
 extends GdUnitTestSuite
-## Locks the bag window's modal contract through real input: the board's own hotkeys stay inert
-## while the window is up, no control in it can take the keyboard, and a bag that changes under it
-## releases the piece the player is carrying instead of leaving a ghost on the pointer.
+## Locks the modal contract of the bag window and the pile viewer through real input: the board's
+## own hotkeys and pad stay inert while a modal is up, no control in the bag can take the keyboard,
+## and a bag that changes under it releases the piece in hand and the host the inspector holds.
 ##
 ## Split from `InventoryGuardPlaytestTest` because that suite reached the file ceiling: the guard
 ## suite pins what a gesture does to the bag, this one pins what the board may do while the window
@@ -175,6 +175,45 @@ func test_a_bag_change_that_removes_the_held_piece_releases_the_hand() -> void:
 	assert_bool(popup.held_preview.has_item()).is_false()
 	assert_bool(overlay.is_suppressed()).is_false()
 	assert_bool(popup.inspector.is_locked()).is_false()
+	assert_str(popup.inspected_item_id()).is_empty()
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(0)
+
+
+## The pile viewer is a modal over the same board: its only key is Escape, so the combat hotkeys
+## and the pad must stay inert while the piles are up and go live once Escape shuts the viewer.
+func test_the_pile_viewer_gates_the_board_like_the_bag_does() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	assert_object(state).is_not_null()
+	assert_bool(scene.is_awaiting_player_action()).is_true()
+	var turn: int = state.turn_number
+	var hand: int = state.hand.size()
+	var stat: Control = scene.get_node_or_null(
+		"HUD/TopBar/Margin/HBox/CenterGroup/DeckStat"
+	) as Control
+	assert_object(stat).is_not_null()
+	if stat == null:
+		return
+	await _click(stat)
+	await _frames(SETTLE_FRAMES)
+	var viewer: PileViewerPopup = scene.battle_overlay.pile_viewer.popup
+	assert_object(viewer).is_not_null()
+	if viewer == null:
+		return
+	assert_bool(viewer.is_open()).is_true()
+	_driver.press_key(KEY_F)
+	_driver.press_joy_button(JOY_BUTTON_RIGHT_SHOULDER)
+	await _frames(4)
+	assert_bool(viewer.is_open()).is_true()
+	assert_bool(scene.is_awaiting_player_action()).is_true()
+	assert_int(state.turn_number).is_equal(turn)
+	assert_int(state.hand.size()).is_equal(hand)
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(3)
+	assert_bool(viewer.is_open()).is_false()
+	_driver.press_key(KEY_F)
+	await _frames(4)
+	assert_bool(scene.is_awaiting_player_action()).is_false()
 #endregion
 
 
@@ -190,7 +229,10 @@ func _open() -> BattleScene:
 	scene.controller_settings_path_override = CONTROLLER_PATH
 	scene.language_settings_path_override = LANGUAGE_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
-	scene.flag_overrides = {InventoryBinding.FLAG_NAME: true}
+	scene.flag_overrides = {
+		InventoryBinding.FLAG_NAME: true,
+		PileViewerBinding.FLAG_NAME: true,
+	}
 	add_child(scene)
 	auto_free(scene)
 	_scene = scene

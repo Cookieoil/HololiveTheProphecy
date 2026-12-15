@@ -181,6 +181,10 @@ func refresh() -> void:
 		_let_go()
 	if _locked_instance_id > 0 and state.inventory.find(_locked_instance_id) == null:
 		unlock_inspected()
+	if _inspected_instance_id > 0 and state.inventory.find(_inspected_instance_id) == null:
+		_set_inspected("", 0)
+	if _last_slotted_instance_id > 0 and state.inventory.find(_last_slotted_instance_id) == null:
+		_last_slotted_instance_id = 0
 	canvas.setup(state.inventory, state.item_definitions())
 	sidebar.refresh()
 	_refresh_stash()
