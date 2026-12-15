@@ -283,7 +283,14 @@ func _input_available() -> bool:
 		return false
 	if RunSaveBinding.offer_is_open(_scene):
 		return false
+	if _bag_is_open():
+		return false
 	return not _text_field_focused()
+
+
+func _bag_is_open() -> bool:
+	var panel: InventoryBinding = _inventory()
+	return panel != null and panel.is_open()
 
 
 func _hand_card(slot: int) -> Card:

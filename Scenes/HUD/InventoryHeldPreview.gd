@@ -72,6 +72,8 @@ func show_item(
 	canvas = p_canvas
 	_definition = definition
 	_rotation = rotation
+	_chip_mode = false
+	_placement_valid = true
 	if _definition == null or canvas == null:
 		clear()
 		return

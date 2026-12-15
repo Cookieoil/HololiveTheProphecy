@@ -157,7 +157,7 @@ func _input(event: InputEvent) -> void:
 func open_with(run: GameState) -> void:
 	state = run
 	_let_go()
-	_reset_lock()
+	unlock_inspected()
 	_last_slotted_instance_id = 0
 	_set_inspected("", 0)
 	if sidebar != null:
@@ -177,6 +177,8 @@ func open_with(run: GameState) -> void:
 func refresh() -> void:
 	if state == null:
 		return
+	if _held_instance_id > 0 and state.inventory.find(_held_instance_id) == null:
+		_let_go()
 	canvas.setup(state.inventory, state.item_definitions())
 	sidebar.refresh()
 	_refresh_stash()
@@ -190,7 +192,7 @@ func close_popup() -> void:
 	if not visible:
 		return
 	_let_go()
-	_reset_lock()
+	unlock_inspected()
 	visible = false
 	closed.emit()
 
@@ -482,11 +484,6 @@ func unlock_inspected() -> void:
 	_refresh_hint()
 
 
-func _reset_lock() -> void:
-	if _locked_instance_id > 0:
-		unlock_inspected()
-
-
 func _track_lock_gesture(event: InputEvent) -> bool:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click == null or not click.pressed or not click.double_click:
@@ -757,8 +754,7 @@ func _return_held_to_stash() -> void:
 
 
 func _fill_stash_slot() -> void:
-	if stash_view != null:
-		stash_view.set_lifted(0)
+	stash_view.set_lifted(0)
 
 
 func _reveal_in_stash(item_id: String) -> void:

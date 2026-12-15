@@ -776,22 +776,6 @@ func test_a_right_click_while_carrying_turns_the_piece_instead_of_stashing_its_n
 	var after: Vector2 = popup.held_preview.content_size()
 	assert_float(after.x).is_equal(before.y)
 	assert_float(after.y).is_equal(before.x)
-
-
-## The window is modal and read on the keyboard, so nothing in it may take focus: a focused button
-## eats the Space/Enter the board's own hotkeys read, and the bag's X closing on one is a window
-## shutting under a press aimed at a cell.
-func test_no_control_in_the_bag_window_takes_keyboard_focus() -> void:
-	var scene: BattleScene = await _open()
-	var state: GameState = _clear_bag(scene)
-	assert_object(state).is_not_null()
-	var popup: InventoryPopup = await _show_bag(scene)
-	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
-	await _click(popup.sidebar.craft_button)
-	var owner: Control = scene.get_viewport().gui_get_focus_owner()
-	assert_bool(owner != null and popup.is_ancestor_of(owner)).is_false()
-	assert_int(popup.close_button.focus_mode).is_equal(Control.FOCUS_NONE)
-	assert_int(popup.rotate_button.focus_mode).is_equal(Control.FOCUS_NONE)
 #endregion
 
 #region Private Methods

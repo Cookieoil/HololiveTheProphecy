@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryGuardPlaytestTest.gd` — `class_name InventoryGuardPlaytestTest` extends `GdUnitTestSuite`
 
-`888` lines · [back to the map](../../CODEBASE_MAP.md)
+`872` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag window's guard rails through real input: a locked item stays in the viewer while another item is picked up or crafted, and a stone released over t…
 
@@ -52,19 +52,18 @@ Public API:
 - L686-718 `test_replacing_a_socketed_stone_shows_where_the_old_one_landed() -> void` — A stone dropped into a slot that already holds one swaps the old stone into the tray, so the switch must name the pile it landed in: the piece the player now mi…
 - L724-745 `test_a_piece_with_no_socket_cannot_be_locked() -> void` — The lock exists so a stone can travel to a host's socket without the viewer following the pointer, so a piece that offers no slot has nothing to hold: locking o…
 - L751-778 `test_a_right_click_while_carrying_turns_the_piece_instead_of_stashing_its_neighbour() -> void` — A right click is the rotate gesture the hint promises, so with a piece in hand it must turn that piece even when the pointer sits over a neighbour: the neighbou…
-- L784-794 `test_no_control_in_the_bag_window_takes_keyboard_focus() -> void` — The window is modal and read on the keyboard, so nothing in it may take focus: a focused button eats the Space/Enter the board's own hotkeys read, and the bag's…
 
 Private:
-- L798-817 `_open`
-- L820-824 `_dismiss_consent`
-- L827-835 `_click`
-- L838-841 `_bag_button`
-- L844-848 `_clear_bag`
-- L851-856 `_show_bag`
-- L860-862 `_stash_floor`
-- L865-867 `_frames`
-- L870-875 `_wait_for_player_action`
-- L878-886 `_remove_tree`
+- L782-801 `_open`
+- L804-808 `_dismiss_consent`
+- L811-819 `_click`
+- L822-825 `_bag_button`
+- L828-832 `_clear_bag`
+- L835-840 `_show_bag`
+- L844-846 `_stash_floor`
+- L849-851 `_frames`
+- L854-859 `_wait_for_player_action`
+- L862-870 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryGridCanvas, InventoryInspector, InventoryItemVisuals, InventoryPopup, InventoryScreenFit, InventorySockets, InventoryStashView, PlacedItem, StoneEffect, TelemetryConsent, UiInteractionDriver
 Used by: —
