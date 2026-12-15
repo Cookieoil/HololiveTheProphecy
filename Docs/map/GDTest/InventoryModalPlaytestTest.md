@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryModalPlaytestTest.gd` — `class_name InventoryModalPlaytestTest` extends `GdUnitTestSuite`
 
-`233` lines · [back to the map](../../CODEBASE_MAP.md)
+`281` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag window's modal contract through real input: the board's own hotkeys stay inert while the window is up, no control in it can take the keyboard, and…
 
@@ -28,23 +28,24 @@ Public API:
 - L36-38 `before_test() -> void`
 - L41-48 `after_test() -> void`
 - L56-75 `test_no_control_in_the_bag_window_takes_keyboard_focus() -> void` — The window is modal and read on the keyboard, so nothing in it may take focus: a focused button eats the Space/Enter the board's own hotkeys read, and the bag's…
-- L81-103 `test_combat_hotkeys_do_not_fire_while_the_bag_is_open() -> void` — The bag is a window the player is reading, so the board's own keys must not act behind it: an End Turn or a card key spent there answers a board the window is c…
-- L109-129 `test_a_bag_change_that_removes_the_held_piece_releases_the_hand() -> void` — A bag that changes from under an open window - a debug grant, a wave rebuild - can take the piece the player is carrying with it, and the hand has to be let go:…
+- L82-111 `test_combat_hotkeys_do_not_fire_while_the_bag_is_open() -> void` — The bag is a window the player is reading, so the board's own keys must not act behind it: an End Turn or a card key spent there answers a board the window is c…
+- L117-139 `test_the_gamepad_does_not_fire_while_the_bag_is_open() -> void` — A pad routed through the same turn loop must be inert behind the bag too: the shoulder keys end the turn and convert, and Start raises the pause menu. The same…
+- L145-177 `test_a_bag_change_that_removes_the_held_piece_releases_the_hand() -> void` — A bag that changes from under an open window - a debug grant, a wave rebuild - can take the piece the player is carrying and the host the viewer is locked on wi…
 
 Private:
-- L134-153 `_open`
-- L156-160 `_dismiss_consent`
-- L163-171 `_click`
-- L174-177 `_bag_button`
-- L180-184 `_clear_bag`
-- L187-192 `_show_bag`
-- L195-197 `_frames`
-- L199-204 `_focusable_controls`
-- L207-211 `_names_of`
-- L214-219 `_wait_for_player_action`
-- L222-230 `_remove_tree`
+- L182-201 `_open`
+- L204-208 `_dismiss_consent`
+- L211-219 `_click`
+- L222-225 `_bag_button`
+- L228-232 `_clear_bag`
+- L235-240 `_show_bag`
+- L243-245 `_frames`
+- L247-252 `_focusable_controls`
+- L255-259 `_names_of`
+- L262-267 `_wait_for_player_action`
+- L270-278 `_remove_tree`
 
-Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, HudTooltipOverlay, InventoryBinding, InventoryPopup, InventoryStashView, PlacedItem, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, HotkeySettings, HudTooltipOverlay, InventoryBinding, InventoryPopup, InventoryStashView, PlacedItem, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

@@ -69,58 +69,58 @@ State:
 
 Public API:
 - L157-173 `open_with(run: GameState) -> void` — Shows the window for `run` and redraws it from the bag as it stands. A run restarts instance ids, so the item viewer starts on its prompt instead of on the last…
-- L177-187 `refresh() -> void` — Redraws the grid, the tray, the sidebar's views, the item viewer and the summary from the bag.
-- L191-197 `close_popup() -> void` — Closes the window. The owner re-reads nothing: nothing about the board changed.
-- L201-202 `is_open() -> bool` — True while the window is on screen.
-- L206-212 `rotate_held() -> void` — Turns the item in hand a quarter clockwise and previews it where the pointer last was.
-- L216-217 `held_instance_id() -> int` — The instance currently in hand, or 0 for none. Read by tooling and by the owner's hint text.
-- L221-222 `inspected_item_id() -> String` — The item the inspector is describing, or an empty id while it shows its prompt.
-- L226-227 `bench_view() -> InventoryBenchView` — The crafting bench, so tooling can press a real Craft button through it.
-- L231-232 `stash_control(instance_id: int) -> Control` — The stash chip for `instance_id`, so tooling can click it where a player would pick it up.
-- L475-484 `unlock_inspected() -> void` — Releases the locked item, so the item viewer follows the pointer again.
+- L177-189 `refresh() -> void` — Redraws the grid, the tray, the sidebar's views, the item viewer and the summary from the bag.
+- L193-199 `close_popup() -> void` — Closes the window. The owner re-reads nothing: nothing about the board changed.
+- L203-204 `is_open() -> bool` — True while the window is on screen.
+- L208-214 `rotate_held() -> void` — Turns the item in hand a quarter clockwise and previews it where the pointer last was.
+- L218-219 `held_instance_id() -> int` — The instance currently in hand, or 0 for none. Read by tooling and by the owner's hint text.
+- L223-224 `inspected_item_id() -> String` — The item the inspector is describing, or an empty id while it shows its prompt.
+- L228-229 `bench_view() -> InventoryBenchView` — The crafting bench, so tooling can press a real Craft button through it.
+- L233-234 `stash_control(instance_id: int) -> Control` — The stash chip for `instance_id`, so tooling can click it where a player would pick it up.
+- L477-486 `unlock_inspected() -> void` — Releases the locked item, so the item viewer follows the pointer again.
 
 Private:
 - L108-114 `_init`
 - L117-123 `_ready`
 - L127-150 `_input`
-- L237-280 `_build_layout`
-- L283-295 `_build_header`
-- L298-331 `_build_body`
-- L334-340 `_fit_to_viewport`
-- L343-363 `_apply_screen_fit`
-- L366-371 `_sync_body_min_size`
-- L374-377 `_refresh_stash`
-- L380-382 `_set_tooltip_suppressed`
-- L385-389 `_refresh_inspector`
-- L392-400 `_refresh_cells`
-- L403-414 `_refresh_hint`
-- L417-419 `_set_hint`
-- L422-425 `_sync_scrim`
-- L428-439 `_set_inspected`
-- L442-443 `_tooltip_is_redundant`
-- L446-449 `_stone_focus`
-- L452-471 `_lock_inspected`
-- L487-498 `_track_lock_gesture`
-- L501-534 `_hold`
-- L537-540 `_let_go`
-- L543-557 `_release_hand`
-- L560-576 `_track_pointer`
-- L580-588 `_move_pointer`
-- L591-600 `_preview_at_pointer`
-- L603-614 `_cell_under_pointer`
-- L617-626 `_instance_under_pointer`
-- L629-637 `_drop_at_pointer`
-- L640-651 `_socket_at_drop`
-- L654-666 `_sync_held_preview`
-- L670-681 `_sync_stash_drop`
-- L684-689 `_pointer_over`
-- L693-696 `_pointer_over_stash_drop`
-- L699-700 `_to_local_point`
-- L703-708 `_apply_change`
-- L711-721 `_socket_held_into`
-- L724-735 `_stash_held`
-- L739-753 `_return_held_to_stash`
-- L756-757 `_fill_stash_slot`
+- L239-282 `_build_layout`
+- L285-297 `_build_header`
+- L300-333 `_build_body`
+- L336-342 `_fit_to_viewport`
+- L345-365 `_apply_screen_fit`
+- L368-373 `_sync_body_min_size`
+- L376-379 `_refresh_stash`
+- L382-384 `_set_tooltip_suppressed`
+- L387-391 `_refresh_inspector`
+- L394-402 `_refresh_cells`
+- L405-416 `_refresh_hint`
+- L419-421 `_set_hint`
+- L424-427 `_sync_scrim`
+- L430-441 `_set_inspected`
+- L444-445 `_tooltip_is_redundant`
+- L448-451 `_stone_focus`
+- L454-473 `_lock_inspected`
+- L489-500 `_track_lock_gesture`
+- L503-536 `_hold`
+- L539-542 `_let_go`
+- L545-559 `_release_hand`
+- L562-578 `_track_pointer`
+- L582-590 `_move_pointer`
+- L593-602 `_preview_at_pointer`
+- L605-616 `_cell_under_pointer`
+- L619-628 `_instance_under_pointer`
+- L631-639 `_drop_at_pointer`
+- L642-653 `_socket_at_drop`
+- L656-668 `_sync_held_preview`
+- L672-683 `_sync_stash_drop`
+- L686-691 `_pointer_over`
+- L695-698 `_pointer_over_stash_drop`
+- L701-702 `_to_local_point`
+- L705-707 `_apply_change`
+- L710-720 `_socket_held_into`
+- L723-734 `_stash_held`
+- L738-752 `_return_held_to_stash`
+- L755-757 `_fill_stash_slot`
 - L760-762 `_reveal_in_stash`
 - L765-774 `_announce_craft`
 - L779-782 `_on_sidebar_section_changed`

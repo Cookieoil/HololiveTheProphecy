@@ -275,22 +275,9 @@ func _prompt_active() -> bool:
 
 
 func _input_available() -> bool:
-	if _scene.settings_popup != null and _scene.settings_popup.is_open():
-		return false
-	if _scene.consent_popup != null and _scene.consent_popup.is_open():
-		return false
-	if _scene.result_overlay != null and _scene.result_overlay.is_showing():
-		return false
-	if RunSaveBinding.offer_is_open(_scene):
-		return false
-	if _bag_is_open():
+	if _scene == null or _scene.has_blocking_modal_open():
 		return false
 	return not _text_field_focused()
-
-
-func _bag_is_open() -> bool:
-	var panel: InventoryBinding = _inventory()
-	return panel != null and panel.is_open()
 
 
 func _hand_card(slot: int) -> Card:

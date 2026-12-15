@@ -77,24 +77,32 @@ func test_no_control_in_the_bag_window_takes_keyboard_focus() -> void:
 
 ## The bag is a window the player is reading, so the board's own keys must not act behind it: an
 ## End Turn or a card key spent there answers a board the window is covering. The same End Turn key
-## ends the turn once the bag is shut again, so a dead key cannot pass this for an open one.
+## ends the turn once the bag is shut again, so a dead key cannot pass this for an open one. The
+## Settings key is rebound off Escape so the window's own Escape handler cannot mask the refusal.
 func test_combat_hotkeys_do_not_fire_while_the_bag_is_open() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
 	assert_object(state).is_not_null()
 	assert_bool(scene.is_awaiting_player_action()).is_true()
+	scene.hotkey_settings.bind_key(HotkeySettings.ACTION_SETTINGS, KEY_TAB)
 	var turn: int = state.turn_number
 	var hand: int = state.hand.size()
 	var popup: InventoryPopup = await _show_bag(scene)
 	_driver.press_key(KEY_F)
 	_driver.press_key(KEY_1)
 	_driver.press_key(KEY_D)
+	_driver.press_key(KEY_TAB)
 	await _frames(4)
 	assert_bool(popup.is_open()).is_true()
 	assert_bool(scene.is_awaiting_player_action()).is_true()
 	assert_int(state.turn_number).is_equal(turn)
 	assert_int(state.hand.size()).is_equal(hand)
 	assert_bool(scene.hotkeys.is_selection_active()).is_false()
+	assert_bool(scene.pause_menu.is_open()).is_false()
+	assert_object(scene.settings_popup).is_not_null()
+	if scene.settings_popup == null:
+		return
+	assert_bool(scene.settings_popup.is_open()).is_false()
 	_driver.press_key(KEY_I)
 	await _frames(3)
 	assert_bool(popup.is_open()).is_false()
@@ -103,30 +111,70 @@ func test_combat_hotkeys_do_not_fire_while_the_bag_is_open() -> void:
 	assert_bool(scene.is_awaiting_player_action()).is_false()
 
 
+## A pad routed through the same turn loop must be inert behind the bag too: the shoulder keys end
+## the turn and convert, and Start raises the pause menu. The same End Turn shoulder ends the turn
+## once the bag is shut again, so a dead pad cannot pass this for a live one.
+func test_the_gamepad_does_not_fire_while_the_bag_is_open() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	assert_object(state).is_not_null()
+	assert_bool(scene.is_awaiting_player_action()).is_true()
+	var turn: int = state.turn_number
+	var hand: int = state.hand.size()
+	var popup: InventoryPopup = await _show_bag(scene)
+	_driver.press_joy_button(JOY_BUTTON_RIGHT_SHOULDER)
+	_driver.press_joy_button(JOY_BUTTON_LEFT_SHOULDER)
+	_driver.press_joy_button(JOY_BUTTON_START)
+	await _frames(4)
+	assert_bool(popup.is_open()).is_true()
+	assert_bool(scene.is_awaiting_player_action()).is_true()
+	assert_int(state.turn_number).is_equal(turn)
+	assert_int(state.hand.size()).is_equal(hand)
+	assert_bool(scene.pause_menu.is_open()).is_false()
+	_driver.press_key(KEY_I)
+	await _frames(3)
+	assert_bool(popup.is_open()).is_false()
+	_driver.press_joy_button(JOY_BUTTON_RIGHT_SHOULDER)
+	await _frames(4)
+	assert_bool(scene.is_awaiting_player_action()).is_false()
+
+
 ## A bag that changes from under an open window - a debug grant, a wave rebuild - can take the
-## piece the player is carrying with it, and the hand has to be let go: a held id the bag no
-## longer owns leaves a ghost on the pointer and the hover slab shut for the rest of the run.
+## piece the player is carrying and the host the viewer is locked on with it: both the hand and
+## the lock have to be let go, or the ghost, the stuck slab and the frozen viewer outlive the bag.
 func test_a_bag_change_that_removes_the_held_piece_releases_the_hand() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
 	var carried: PlacedItem = state.grant_item("banner")
+	var host: PlacedItem = state.grant_item("warblade")
 	assert_object(carried).is_not_null()
-	if carried == null:
+	assert_object(host).is_not_null()
+	if carried == null or host == null:
 		return
 	var popup: InventoryPopup = await _show_bag(scene)
 	var overlay: HudTooltipOverlay = scene.get_node_or_null(
 		InventoryBinding.TOOLTIP_OVERLAY_PATH
 	) as HudTooltipOverlay
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	var lock_report: Dictionary = _driver.double_click_control(
+		popup.canvas.item_control(host.instance_id)
+	)
+	assert_bool(UiInteractionDriver.report_ok(lock_report)).override_failure_message(
+		UiInteractionDriver.report_reason(lock_report)
+	).is_true()
+	await _frames(2)
+	assert_bool(popup.inspector.is_locked()).is_true()
 	await _click(popup.canvas.item_control(carried.instance_id))
 	assert_int(popup.held_instance_id()).is_equal(carried.instance_id)
-	if overlay != null:
-		assert_bool(overlay.is_suppressed()).is_true()
+	assert_bool(overlay.is_suppressed()).is_true()
 	state.inventory.clear()
 	popup.refresh()
 	assert_int(popup.held_instance_id()).is_equal(0)
 	assert_bool(popup.held_preview.has_item()).is_false()
-	if overlay != null:
-		assert_bool(overlay.is_suppressed()).is_false()
+	assert_bool(overlay.is_suppressed()).is_false()
+	assert_bool(popup.inspector.is_locked()).is_false()
 #endregion
 
 
@@ -198,9 +246,9 @@ func _frames(count: int) -> void:
 
 func _focusable_controls(node: Node, found: Array[Control]) -> void:
 	for child: Node in node.get_children():
-		var button: BaseButton = child as BaseButton
-		if button != null and button.focus_mode != Control.FOCUS_NONE:
-			found.append(button)
+		var control: Control = child as Control
+		if control != null and control.focus_mode != Control.FOCUS_NONE:
+			found.append(control)
 		_focusable_controls(child, found)
 
 

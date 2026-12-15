@@ -123,7 +123,7 @@ func _ready() -> void:
 	_fit_to_viewport()
 
 
-# MODAL: Escape closes the drawer then the window; R turns the item; no press reaches the board.
+# MODAL: `_input()` owns pointer/Escape/R; BattleScene.has_blocking_modal_open() gates keys/pad.
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
@@ -179,6 +179,8 @@ func refresh() -> void:
 		return
 	if _held_instance_id > 0 and state.inventory.find(_held_instance_id) == null:
 		_let_go()
+	if _locked_instance_id > 0 and state.inventory.find(_locked_instance_id) == null:
+		unlock_inspected()
 	canvas.setup(state.inventory, state.item_definitions())
 	sidebar.refresh()
 	_refresh_stash()
@@ -702,9 +704,6 @@ func _to_local_point(canvas_point: Vector2) -> Vector2:
 
 func _apply_change() -> void:
 	refresh()
-	var gone: bool = state == null or state.inventory.find(_locked_instance_id) == null
-	if _locked_instance_id > 0 and gone:
-		unlock_inspected()
 	inventory_changed.emit()
 
 
@@ -754,7 +753,8 @@ func _return_held_to_stash() -> void:
 
 
 func _fill_stash_slot() -> void:
-	stash_view.set_lifted(0)
+	if stash_view != null:
+		stash_view.set_lifted(0)
 
 
 func _reveal_in_stash(item_id: String) -> void:
