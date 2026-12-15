@@ -175,7 +175,8 @@ static func tab_for(definition: ItemDefinition) -> int:
 	return Tab.STONES if definition != null and definition.is_stone() else Tab.ITEMS
 
 
-## Switches to the pile `item_id` belongs in. A no-op while the tray already shows it.
+## Switches to the pile `item_id` belongs in. A no-op while the tray already shows it. Every path
+## that puts a piece in the tray calls it, so no entry can leave the player on the other pile.
 func show_tab_for(item_id: String) -> void:
 	if state == null:
 		return

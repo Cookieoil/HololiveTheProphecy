@@ -586,6 +586,17 @@ func test_a_full_socket_row_fits_the_cell_when_the_grid_shrinks() -> void:
 		if pip == null:
 			return
 		assert_bool(tile.get_global_rect().encloses(pip.get_global_rect())).is_true()
+	var primary: Panel = wrapper.find_child(
+		"Pip_%d" % StoneEffect.SLOT_PRIMARY, true, false
+	) as Panel
+	assert_object(primary).is_not_null()
+	if primary == null:
+		return
+	var style: StyleBoxFlat = primary.get_theme_stylebox("panel") as StyleBoxFlat
+	assert_object(style).is_not_null()
+	if style == null:
+		return
+	assert_int(style.border_width_left).is_equal(1)
 
 
 ## A piece dragged across the window and let go on the tray's header stays in hand: that strip
@@ -608,6 +619,36 @@ func test_a_drag_released_on_the_tray_header_keeps_the_piece_in_hand() -> void:
 	await _frames(2)
 	assert_int(popup.held_instance_id()).is_equal(piece.instance_id)
 	assert_int(state.inventory.stash.size()).is_equal(0)
+
+
+## A stashed piece carried onto the header keeps its grid look: the strip takes the pointer off the
+## chip, not the piece out of the tray, so the chip the player sees is never the one they get back.
+func test_a_stashed_piece_dragged_onto_the_header_keeps_its_grid_look() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var piece: PlacedItem = state.grant_item("banner")
+	assert_object(piece).is_not_null()
+	if piece == null:
+		return
+	assert_bool(state.stash_inventory_item(piece.instance_id)).is_true()
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _frames(2)
+	var chip: Control = popup.stash_control(piece.instance_id)
+	var title: Control = popup.stash_view.find_child("StashTitle", true, false) as Control
+	assert_object(chip).is_not_null()
+	assert_object(title).is_not_null()
+	if chip == null or title == null:
+		return
+	var report: Dictionary = _driver.begin_drag(chip, title)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		UiInteractionDriver.report_reason(report)
+	).is_true()
+	await _frames(2)
+	assert_bool(popup.held_preview.is_chip_mode()).is_false()
+	_driver.end_drag(title.get_global_rect().get_center())
+	await _frames(2)
+	assert_int(popup.held_instance_id()).is_equal(piece.instance_id)
+	assert_int(state.inventory.stash.size()).is_equal(1)
 
 
 ## A piece the bench builds with nowhere to place it lands in the tray, so the switch must name the

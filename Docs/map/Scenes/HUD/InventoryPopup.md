@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryPopup.gd` — `class_name InventoryPopup` extends `Control`
 
-`886` lines · [back to the map](../../../CODEBASE_MAP.md)
+`888` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The shared inventory window: the grid the squad is packing, the stash of items that do not fit yet, the item viewer beside it and the tray under both; tools liv…
 
@@ -119,24 +119,25 @@ Private:
 - L693-694 `_to_local_point`
 - L697-702 `_apply_change`
 - L705-712 `_socket_held_into`
-- L715-727 `_stash_held`
-- L731-745 `_return_held_to_stash`
-- L748-750 `_fill_stash_slot`
-- L753-761 `_announce_craft`
-- L766-769 `_on_sidebar_section_changed`
-- L772-773 `_on_close_pressed`
-- L776-782 `_on_scrim_input`
-- L785-789 `_on_backdrop_input`
-- L792-798 `_on_cell_pressed`
-- L801-803 `_on_cell_hovered`
-- L806-812 `_on_item_pressed`
-- L815-825 `_on_item_alt_pressed`
-- L828-829 `_on_stash_drop_pressed`
-- L832-835 `_on_stash_instance_pressed`
-- L838-848 `_on_instance_hovered`
-- L851-856 `_on_item_hovered`
-- L859-870 `_on_socket_pressed`
-- L873-884 `_on_craft_pressed`
+- L715-726 `_stash_held`
+- L730-744 `_return_held_to_stash`
+- L747-749 `_fill_stash_slot`
+- L752-754 `_reveal_in_stash`
+- L757-765 `_announce_craft`
+- L770-773 `_on_sidebar_section_changed`
+- L776-777 `_on_close_pressed`
+- L780-786 `_on_scrim_input`
+- L789-793 `_on_backdrop_input`
+- L796-802 `_on_cell_pressed`
+- L805-807 `_on_cell_hovered`
+- L810-816 `_on_item_pressed`
+- L819-828 `_on_item_alt_pressed`
+- L831-832 `_on_stash_drop_pressed`
+- L835-838 `_on_stash_instance_pressed`
+- L841-851 `_on_instance_hovered`
+- L854-859 `_on_item_hovered`
+- L862-872 `_on_socket_pressed`
+- L875-886 `_on_craft_pressed`
 
 Uses: AccessibilityProfile, GameState, GridInventory, HudTooltipOverlay, InventoryBenchView, InventoryBodyView, InventoryChrome, InventoryGridCanvas, InventoryHeaderView, InventoryHeldPreview, InventoryInspector, InventoryItemVisuals, InventoryScreenFit, InventorySidebar, InventorySockets, InventoryStashView, ItemDefinition, PlacedItem
 Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd

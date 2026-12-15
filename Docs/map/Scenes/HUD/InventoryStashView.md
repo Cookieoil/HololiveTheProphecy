@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryStashView.gd` — `class_name InventoryStashView` extends `PanelContainer`
 
-`439` lines · [back to the map](../../../CODEBASE_MAP.md)
+`440` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The stash tray: the items the bag has no room for yet, where they grant nothing until they fit. Split out of the bag window because the tray is the one surface…
 
@@ -60,36 +60,36 @@ Public API:
 - L160-165 `set_tab(tab: int) -> void` — Shows `tab`'s pile. A tab already on screen is left alone, so a drag crossing the tray never rebuilds the chips under the pointer; an unknown value falls back t…
 - L169-170 `active_tab() -> int` — The pile the tray is showing.
 - L174-175 `static tab_for(definition: ItemDefinition) -> int` — The pile `item_id` belongs in, so the window can meet a dragged piece with the pile it lands in.
-- L179-182 `show_tab_for(item_id: String) -> void` — Switches to the pile `item_id` belongs in. A no-op while the tray already shows it.
-- L186-187 `item_count() -> int` — How many non-stone instances the stash holds, whatever pile the tray is showing.
-- L191-192 `stone_count() -> int` — How many stones the stash holds.
-- L196-197 `count() -> int` — How many chips the tray holds, so the section title can state the count.
-- L201-202 `chip(instance_id: int) -> Control` — The chip of one stashed instance, so a test can click it where a player would.
-- L208-215 `instance_at(point: Vector2) -> int` — The instance id of the chip whose rect contains `point`, or 0. Read by the window when a carried stone is let go over the tray, so a drop on a finished item's c…
-- L220-221 `header_rect() -> Rect2` — The strip above the chips, which switches the pile rather than taking a dropped piece. The window reads it so a drag that ends on a tab is not read as a stash.
-- L228-234 `set_drop_preview(item_id: String, active: bool) -> void` — Shows or hides the chip that is about to appear. `item_id` names the piece being carried; an empty id - or `active` false - takes the preview away again. A piec…
-- L238-239 `is_drop_target() -> bool` — True while the tray is lit as a drop target.
-- L243-244 `drop_preview() -> Control` — The preview chip, so a test can prove a carried item was previewed before it landed.
-- L251-258 `set_lifted(instance_id: int, animate: bool = false) -> void` — Empties the slot of `instance_id` while that item is the piece in hand, so the tray never shows the same item twice. 0 fills that slot again - in place, from th…
+- L180-183 `show_tab_for(item_id: String) -> void` — Switches to the pile `item_id` belongs in. A no-op while the tray already shows it. Every path that puts a piece in the tray calls it, so no entry can leave the…
+- L187-188 `item_count() -> int` — How many non-stone instances the stash holds, whatever pile the tray is showing.
+- L192-193 `stone_count() -> int` — How many stones the stash holds.
+- L197-198 `count() -> int` — How many chips the tray holds, so the section title can state the count.
+- L202-203 `chip(instance_id: int) -> Control` — The chip of one stashed instance, so a test can click it where a player would.
+- L209-216 `instance_at(point: Vector2) -> int` — The instance id of the chip whose rect contains `point`, or 0. Read by the window when a carried stone is let go over the tray, so a drop on a finished item's c…
+- L221-222 `header_rect() -> Rect2` — The strip above the chips, which switches the pile rather than taking a dropped piece. The window reads it so a drag that ends on a tab is not read as a stash.
+- L229-235 `set_drop_preview(item_id: String, active: bool) -> void` — Shows or hides the chip that is about to appear. `item_id` names the piece being carried; an empty id - or `active` false - takes the preview away again. A piec…
+- L239-240 `is_drop_target() -> bool` — True while the tray is lit as a drop target.
+- L244-245 `drop_preview() -> Control` — The preview chip, so a test can prove a carried item was previewed before it landed.
+- L252-259 `set_lifted(instance_id: int, animate: bool = false) -> void` — Empties the slot of `instance_id` while that item is the piece in hand, so the tray never shows the same item twice. 0 fills that slot again - in place, from th…
 
 Private:
 - L89-116 `_init`
-- L262-280 `_build_header`
-- L283-290 `_tab_button`
-- L293-310 `_refresh_tabs`
-- L313-326 `_refresh_preview`
-- L329-345 `_chip`
-- L348-355 `_tooltip_for`
-- L358-367 `_count_stones`
-- L370-371 `_empty_key`
-- L374-375 `_empty_source`
-- L378-394 `_fill_in`
-- L397-400 `_kill_fill`
-- L403-407 `_well_box`
-- L410-416 `_clear_row`
-- L420-425 `_on_well_input`
-- L428-433 `_on_chip_input`
-- L436-437 `_on_chip_entered`
+- L263-281 `_build_header`
+- L284-291 `_tab_button`
+- L294-311 `_refresh_tabs`
+- L314-327 `_refresh_preview`
+- L330-346 `_chip`
+- L349-356 `_tooltip_for`
+- L359-368 `_count_stones`
+- L371-372 `_empty_key`
+- L375-376 `_empty_source`
+- L379-395 `_fill_in`
+- L398-401 `_kill_fill`
+- L404-408 `_well_box`
+- L411-417 `_clear_row`
+- L421-426 `_on_well_input`
+- L429-434 `_on_chip_input`
+- L437-438 `_on_chip_entered`
 
 Uses: AccessibilityProfile, GameState, HudTooltipOverlay, InventoryChrome, InventoryItemVisuals, InventoryTooltipBuilder, ItemDefinition, PlacedItem
 Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryScreenFitTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd

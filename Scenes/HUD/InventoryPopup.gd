@@ -648,7 +648,7 @@ func _socket_at_drop() -> bool:
 func _sync_held_preview() -> void:
 	if held_preview == null or _held_instance_id <= 0:
 		return
-	held_preview.set_chip_mode(_held_from_stash and _pointer_over(stash_view))
+	held_preview.set_chip_mode(_held_from_stash and _pointer_over_stash_drop())
 	if canvas != null:
 		held_preview.set_placement_valid(canvas.preview_fits())
 	var cell: Control = null
@@ -721,8 +721,7 @@ func _stash_held() -> void:
 		return
 	if not state.stash_inventory_item(_held_instance_id):
 		return
-	if stash_view != null:
-		stash_view.show_tab_for(instance.item_id)
+	_reveal_in_stash(instance.item_id)
 	_let_go()
 	_apply_change()
 
@@ -733,8 +732,8 @@ func _return_held_to_stash() -> void:
 	var instance: PlacedItem = state.inventory.find(instance_id)
 	var chip: Control = stash_view.chip(instance_id) if stash_view != null else null
 	if chip == null:
-		if instance != null and stash_view != null:
-			stash_view.show_tab_for(instance.item_id)
+		if instance != null:
+			_reveal_in_stash(instance.item_id)
 		_let_go()
 		return
 	if held_preview == null:
@@ -748,6 +747,11 @@ func _return_held_to_stash() -> void:
 func _fill_stash_slot() -> void:
 	if stash_view != null:
 		stash_view.set_lifted(0)
+
+
+func _reveal_in_stash(item_id: String) -> void:
+	if stash_view != null:
+		stash_view.show_tab_for(item_id)
 
 
 func _announce_craft(crafted: PlacedItem) -> void:
@@ -820,8 +824,7 @@ func _on_item_alt_pressed(instance_id: int) -> void:
 	var instance: PlacedItem = state.inventory.find(instance_id)
 	if instance == null or not state.stash_inventory_item(instance_id):
 		return
-	if stash_view != null:
-		stash_view.show_tab_for(instance.item_id)
+	_reveal_in_stash(instance.item_id)
 	_apply_change()
 
 
@@ -865,8 +868,7 @@ func _on_socket_pressed(slot: int) -> void:
 	var removed: PlacedItem = InventorySockets.unsocket(state, _inspected_instance_id, slot)
 	if removed == null:
 		return
-	if stash_view != null:
-		stash_view.show_tab_for(removed.item_id)
+	_reveal_in_stash(removed.item_id)
 	_apply_change()
 
 
@@ -877,8 +879,8 @@ func _on_craft_pressed(recipe_id: String) -> void:
 	if crafted == null:
 		return
 	_let_go()
-	if not crafted.is_placed() and stash_view != null:
-		stash_view.show_tab_for(crafted.item_id)
+	if not crafted.is_placed():
+		_reveal_in_stash(crafted.item_id)
 	_apply_change()
 	_announce_craft(crafted)
 	_set_inspected(crafted.item_id, crafted.instance_id)

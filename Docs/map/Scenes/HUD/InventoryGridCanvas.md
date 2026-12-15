@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryGridCanvas.gd` — `class_name InventoryGridCanvas` extends `Control`
 
-`513` lines · [back to the map](../../../CODEBASE_MAP.md)
+`514` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The drawn half of the shared inventory: one cell per grid square, one tile per occupied cell of every placed item, and a green/red preview of where the item in…
 
@@ -80,20 +80,20 @@ Private:
 - L364-369 `_pip_corner`
 - L373-375 `_pip_size`
 - L379-380 `_pip_width`
-- L383-390 `_pip_box`
-- L393-398 `_tooltip_content`
-- L401-423 `_refresh_preview`
-- L426-428 `_cell_rect`
-- L431-432 `_footprint_size`
-- L435-443 `_footprint_of`
-- L446-450 `_grid_size`
-- L453-465 `_item_box`
-- L468-474 `_preview_box`
-- L477-482 `_clear`
-- L486-493 `_on_cell_input`
-- L496-497 `_on_cell_entered`
-- L500-501 `_on_item_entered`
-- L504-511 `_on_item_input`
+- L384-391 `_pip_box`
+- L394-399 `_tooltip_content`
+- L402-424 `_refresh_preview`
+- L427-429 `_cell_rect`
+- L432-433 `_footprint_size`
+- L436-444 `_footprint_of`
+- L447-451 `_grid_size`
+- L454-466 `_item_box`
+- L469-475 `_preview_box`
+- L478-483 `_clear`
+- L487-494 `_on_cell_input`
+- L497-498 `_on_cell_entered`
+- L501-502 `_on_item_entered`
+- L505-512 `_on_item_input`
 
 Uses: GridInventory, HudTooltipOverlay, InventoryChrome, InventoryTooltipBuilder, ItemDefinition, PlacedItem, StoneEffect
 Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryScreenFitTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd, Scenes/HUD/InventoryTooltipBuilder.gd

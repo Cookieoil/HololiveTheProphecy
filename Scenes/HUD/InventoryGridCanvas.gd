@@ -354,7 +354,7 @@ func _socket_pips(instance: PlacedItem) -> Control:
 		pip.custom_minimum_size = Vector2(pip_size, pip_size)
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pip.add_theme_stylebox_override(
-			"panel", _pip_box(filled[index], slot == StoneEffect.SLOT_PRIMARY)
+			"panel", _pip_box(filled[index], slot == StoneEffect.SLOT_PRIMARY, pip_size)
 		)
 		row.add_child(pip)
 	return row
@@ -380,12 +380,13 @@ func _pip_width(count: int, size: float) -> float:
 	return float(count) * size + float(maxi(count - 1, 0) * PIP_GAP)
 
 
-func _pip_box(item_id: String, primary: bool) -> StyleBoxFlat:
+# PIP: the border thins with the pip, so a shrunk primary still shows its stone, not a white square.
+func _pip_box(item_id: String, primary: bool, pip_size: float) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	var definition: ItemDefinition = ItemDefinition.find(definitions, item_id)
 	box.bg_color = fill_of(definition)
 	box.border_color = PIP_PRIMARY_BORDER if primary else border_of(definition)
-	box.set_border_width_all(2 if primary else 1)
+	box.set_border_width_all(2 if primary and pip_size >= PIP_SIZE else 1)
 	box.set_corner_radius_all(1)
 	return box
 
