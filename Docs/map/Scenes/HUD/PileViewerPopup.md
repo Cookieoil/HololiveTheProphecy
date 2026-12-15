@@ -160,6 +160,6 @@ Private:
 - L755-762 `_on_sort_pressed`
 
 Uses: AccessibilityProfile, Card, CardAnimator, CardFace, DebugMenuPopup, HudOptionsChrome, PileSummary, TranslationLoader
-Used by: GDTest/PileViewerPlaytestTest.gd, Scenes/BattleScene/PileViewerBinding.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/InventoryModalPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, Scenes/BattleScene/PileViewerBinding.gd, Tools/SnapshotRunner.gd
 Loads: —
 

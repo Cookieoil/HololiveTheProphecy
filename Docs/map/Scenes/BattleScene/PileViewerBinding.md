@@ -54,6 +54,6 @@ Private:
 - L277-279 `_on_popup_closed`
 
 Uses: AccessibilityProfile, FeatureFlags, GameManager, GameState, PileViewerPopup
-Used by: GDTest/PileViewerPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/InventoryModalPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

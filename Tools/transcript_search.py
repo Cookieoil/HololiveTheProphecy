@@ -69,6 +69,9 @@ NOT_TRANSCRIPT = frozenset({"settings.json", "task_metadata.json", "task_history
 CLIENT_SESSIONS_DIR = (".cline", "data", "sessions")
 SESSION_MESSAGES_GLOB = "*.messages.json"
 SESSION_COMPACTION_SUFFIX = ".compaction.json"
+# WHY: `<id>.json` names the workspace in 400 bytes, where the text test costs a multi-MB read.
+SESSION_META_SUFFIX = ".json"
+SESSION_META_FIELDS = ("workspace_root", "cwd")
 # A transcript is the largest thing this tool reads, and a task that ran for a day can be tens of
 # megabytes. Past this the file is refused by name rather than truncated into a confident answer.
 # 32 MB rather than 8: the per-session store above measured 18.8 MB for one long session, so the old
@@ -175,7 +178,60 @@ def index_key(checkout: pathlib.Path) -> str:
     dropped from both sides of the comparison, because a client that writes one would otherwise read
     as a different folder.
     """
-    return checkout.resolve().as_posix().lower().rstrip("/")
+    return workspace_key(checkout.resolve().as_posix())
+
+
+def workspace_key(spelling: str) -> str:
+    """One workspace spelling normalised the way `index_key` compares: stripped, slashes, lower case.
+
+    One function rather than two spellings of the rule: `index_key` normalises a resolved path and
+    `session_workspace` normalises the metadata's own text, and the comparison between the two is only
+    exact while both run through here. Whitespace is stripped because a field written as `" C:\\Repo "`
+    names the same folder, and a trailing separator is dropped for the same reason it already was.
+    """
+    return spelling.strip().replace("\\", "/").lower().rstrip("/")
+
+
+def session_workspace(path: pathlib.Path) -> str | None:
+    """The workspace a per-session store states for `<id>.messages.json`, normalised like `index_key`.
+
+    The client writes `<id>.json` beside every conversation, naming `workspace_root` and `cwd`. That
+    is the exact ownership test: it refuses a sibling checkout sharing a name prefix (`Repo` against
+    `Repo2`), it cannot be fooled by a command's output that happens to print another checkout's
+    path, and it answers before the multi-megabyte conversation beside it is read. `None` means the
+    path is not a session conversation, or its metadata is missing or unusable, so the caller falls
+    back to the text test a fixture or an older store needs.
+    """
+    suffix = SESSION_MESSAGES_GLOB.lstrip("*")
+    if not path.name.endswith(suffix):
+        return None
+    metadata = path.with_name(path.name[: -len(suffix)] + SESSION_META_SUFFIX)
+    try:
+        decoded = json.loads(metadata.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(decoded, dict):
+        return None
+    for field in SESSION_META_FIELDS:
+        value = decoded.get(field)
+        if isinstance(value, str) and value.strip():
+            return workspace_key(value)
+    return None
+
+
+def session_belongs_to(path: pathlib.Path, checkout: pathlib.Path | None) -> bool | None:
+    """Whether one session conversation belongs to `checkout`, tri-state so the caller keeps its fallback.
+
+    `True` is a metadata match on this checkout exactly; `False` is metadata naming another workspace,
+    which no text inside the conversation can overrule; `None` means there is no metadata to ask (a
+    fixture, an older store) or no checkout to ask about, so the text test still runs. Both
+    `choose_transcript` and `sprint_tracker.session_turns` settle ownership here: re-deriving the
+    comparison at a second call site is how the two tools came to disagree about one session's turns.
+    """
+    stated = session_workspace(path)
+    if stated is None or checkout is None:
+        return None
+    return stated == index_key(checkout)
 
 
 def session_db_uri(path: pathlib.Path) -> str:
@@ -344,13 +400,21 @@ def messages(payload: object) -> list[tuple[str, str]]:
 
 
 def checkout_tokens(root: pathlib.Path) -> list[str]:
-    """The spellings a transcript uses for this checkout: its absolute path, in the slash styles."""
+    """The spellings a transcript uses for this checkout: its absolute path, in the slash styles.
+
+    The JSON-escaped backslash spelling is load-bearing: a `.messages.json` written on Windows holds
+    `C:\\Projects\\X` as `C:\\\\Projects\\\\X`, so a raw-text reader that knew only the single-backslash
+    form answered "another workspace" over this one and dropped every turn it held.
+    """
     resolved = root.resolve()
-    return [
+    windows = str(resolved).replace("/", "\\")
+    spellings = [
         resolved.as_posix(),
-        str(resolved).replace("/", "\\"),
+        windows,
+        windows.replace("\\", "\\\\"),
         resolved.as_posix().replace(" ", "%20"),
     ]
+    return list(dict.fromkeys(spellings))
 
 
 def names_checkout(text: str, tokens: list[str]) -> bool:
@@ -383,15 +447,25 @@ def read_transcript(path: pathlib.Path) -> list[tuple[str, str]]:
 def choose_transcript(
     root: pathlib.Path | None, checkout: pathlib.Path | None
 ) -> tuple[pathlib.Path, list[tuple[str, str]]] | None:
-    """The first transcript that parses and, when a checkout is named, belongs to it."""
+    """The first transcript that parses and, when a checkout is named, belongs to it.
+
+    Ownership is settled by the session's own `<id>.json` when it has one: a stated workspace is
+    compared exactly, and a mismatch is skipped before the conversation beside it is read. A file
+    with no metadata (a fixture, an older store) keeps the text test, which needs the parsed rows.
+    """
     tokens = checkout_tokens(checkout) if checkout is not None else []
     for task in task_directories(root)[:SCAN_TASKS]:
         for path in transcript_in(task):
+            owned = session_belongs_to(path, checkout)
+            if owned is False:
+                continue
             try:
                 rows = read_transcript(path)
             except ValueError:
                 continue
-            if not tokens or names_checkout("\n".join(text for _role, text in rows), tokens):
+            if not tokens or owned or names_checkout(
+                "\n".join(text for _role, text in rows), tokens
+            ):
                 return path, rows
     return None
 

@@ -351,6 +351,63 @@ try:
 finally:
     restore()
 
+# WHY: tokens said `C:\Repo` while the JSON holds `C:\\Repo`, so 26 sessions cached as "none".
+meta_checkout = checkout("meta-checkout")
+meta_store = WORK / "meta-store"
+shutil.rmtree(meta_store, ignore_errors=True)
+meta_mine = meta_store / "meta-mine"
+meta_mine.mkdir(parents=True)
+(meta_mine / "meta-mine.messages.json").write_text(
+    json.dumps({"version": 1, "messages": [human(at(9)), human(at(9, 40))]}), encoding="utf-8")
+(meta_mine / "meta-mine.json").write_text(
+    json.dumps({"workspace_root": str(meta_checkout.resolve()).replace("/", "\\")}), encoding="utf-8")
+meta_prefix = meta_store / "meta-prefix"
+meta_prefix.mkdir(parents=True)
+(meta_prefix / "meta-prefix.messages.json").write_text(
+    json.dumps({"version": 1, "messages": marked([human(at(11))], meta_checkout)}), encoding="utf-8")
+(meta_prefix / "meta-prefix.json").write_text(
+    json.dumps({"workspace_root": str(meta_checkout.resolve()) + "2"}), encoding="utf-8")
+store(meta_store)
+try:
+    by_metadata = sprint_tracker.human_times(
+        meta_checkout, sprint_tracker.local_midnight(datetime.date(2026, 12, 1))
+    )
+    check("a session is claimed by its metadata even when no message names the checkout",
+          [moment.strftime("%H:%M") for moment in by_metadata] == ["09:00", "09:40"], repr(by_metadata))
+    check("...and a prefixed sibling the text would have claimed is refused by the exact match",
+          all(moment.hour == 9 for moment in by_metadata), repr(by_metadata))
+    foreign = meta_prefix / "meta-prefix.messages.json"
+    check("a foreign session is refused before its turns are read, so its hours cannot leak in",
+          sprint_tracker.session_turns(foreign, [], meta_checkout) == [],
+          repr(sprint_tracker.session_turns(foreign, [], meta_checkout)))
+    check("...and with no checkout and no tokens it is not claimed on its metadata alone",
+          sprint_tracker.session_turns(foreign, []) == [], repr(sprint_tracker.session_turns(foreign, [])))
+finally:
+    restore()
+
+# WHY: a store predating `<id>.json` keeps the text test, which needs the escaped spelling too.
+legacy_checkout = checkout("legacy-checkout")
+legacy_store = WORK / "legacy-store"
+shutil.rmtree(legacy_store, ignore_errors=True)
+legacy_folder = legacy_store / "legacy-1"
+legacy_folder.mkdir(parents=True)
+legacy_windows = str(legacy_checkout.resolve()).replace("/", "\\")
+(legacy_folder / "legacy-1.messages.json").write_text(
+    json.dumps({"version": 1, "messages": [
+        human(at(8)),
+        {"role": "system", "content": f"Working Directory: {legacy_windows}"},
+    ]}), encoding="utf-8")
+store(legacy_store)
+try:
+    fallback = sprint_tracker.human_times(
+        legacy_checkout, sprint_tracker.local_midnight(datetime.date(2026, 12, 1))
+    )
+    check("a session with no metadata is claimed through the escaped Windows path its JSON holds",
+          [moment.strftime("%H:%M") for moment in fallback] == ["08:00"], repr(fallback))
+finally:
+    restore()
+
+
 cache_checkout = checkout("cache")
 cache_store, _cache_file = session("cache", marked(
     [human(at(10)), tool_result(at(10, 5))], cache_checkout,
@@ -359,9 +416,9 @@ cache_calls = {"n": 0}
 real_turns = sprint_tracker.session_turns
 
 
-def counted(path, tokens):
+def counted(path, tokens, checkout=None):
     cache_calls["n"] += 1
-    return real_turns(path, tokens)
+    return real_turns(path, tokens, checkout)
 
 
 store(cache_store)
@@ -804,9 +861,9 @@ other_folder.mkdir(parents=True, exist_ok=True)
 reads = {"n": 0}
 
 
-def counted_again(path, tokens):
+def counted_again(path, tokens, checkout=None):
     reads["n"] += 1
-    return real_turns(path, tokens)
+    return real_turns(path, tokens, checkout)
 
 
 store(negative_store)

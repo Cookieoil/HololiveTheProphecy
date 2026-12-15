@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestRunner.gd` extends `Node`
 
-`880` lines · [back to the map](../../CODEBASE_MAP.md)
+`882` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Opens the real battle scene and plays it with real mouse and keyboard input, reporting every step. godot --audio-driver Dummy --position -4000,-4000 --fixed-fps…
 
@@ -67,41 +67,41 @@ Private:
 - L472-477 `_blocked_count`
 - L480-499 `_run_scenario`
 - L502-506 `_answer_consent`
-- L509-539 `_run_step`
-- L542-551 `_do_target`
-- L554-565 `_do_assert`
-- L568-581 `_do_drag`
-- L584-592 `_do_drag_by`
-- L595-604 `_do_scrub`
-- L607-619 `_do_tab`
-- L622-630 `_do_key`
-- L633-637 `_keycode`
-- L640-641 `_record_report`
-- L644-650 `_resolve_trace`
-- L653-658 `_resolve`
-- L661-680 `_resolve_widget`
-- L683-686 `_keycap_for`
-- L689-692 `_quick_cast_for`
-- L695-700 `_popup_of`
-- L703-719 `_field_of`
-- L722-732 `_orb_for_text`
-- L735-740 `_orb_for`
-- L743-748 `_settings_widget`
-- L751-757 `_tabs_of`
-- L760-764 `_point_of`
-- L767-773 `_grab_point`
-- L776-781 `_vector_of`
-- L784-787 `_reachable`
-- L790-793 `_container_child`
-- L797-801 `_path_of`
-- L804-807 `_record_step`
-- L810-821 `_shot`
-- L824-825 `_scenario_path`
-- L828-831 `_script_path`
-- L834-839 `_arg_value`
-- L842-857 `_write_manifest`
-- L860-865 `_failed_step_count`
-- L868-878 `_finish`
+- L509-541 `_run_step`
+- L544-553 `_do_target`
+- L556-567 `_do_assert`
+- L570-583 `_do_drag`
+- L586-594 `_do_drag_by`
+- L597-606 `_do_scrub`
+- L609-621 `_do_tab`
+- L624-632 `_do_key`
+- L635-639 `_keycode`
+- L642-643 `_record_report`
+- L646-652 `_resolve_trace`
+- L655-660 `_resolve`
+- L663-682 `_resolve_widget`
+- L685-688 `_keycap_for`
+- L691-694 `_quick_cast_for`
+- L697-702 `_popup_of`
+- L705-721 `_field_of`
+- L724-734 `_orb_for_text`
+- L737-742 `_orb_for`
+- L745-750 `_settings_widget`
+- L753-759 `_tabs_of`
+- L762-766 `_point_of`
+- L769-775 `_grab_point`
+- L778-783 `_vector_of`
+- L786-789 `_reachable`
+- L792-795 `_container_child`
+- L799-803 `_path_of`
+- L806-809 `_record_step`
+- L812-823 `_shot`
+- L826-827 `_scenario_path`
+- L830-833 `_script_path`
+- L836-841 `_arg_value`
+- L844-859 `_write_manifest`
+- L862-867 `_failed_step_count`
+- L870-880 `_finish`
 
 Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, BattleStage, Card, CardUI, DisplayRevertDialog, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, HudTooltipOverlay, InventoryBinding, MoxieOrbUI, PileViewerBinding, PlaytestActions, PlaytestFlags, PlaytestRecorder, PlaytestTooltips, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit
 Used by: —
