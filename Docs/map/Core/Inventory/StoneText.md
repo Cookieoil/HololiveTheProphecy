@@ -78,6 +78,6 @@ Private:
 - L303-304 `_copy`
 
 Uses: CompiledItemEffect, ItemDefinition, ModifierKeys, StoneEffect, TranslationLoader, Unit
-Used by: Core/Inventory/StoneRunner.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemSocketTest.gd, GDTest/StoneTextTest.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryTooltipBuilder.gd
+Used by: Core/Inventory/StoneRunner.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemSocketTest.gd, GDTest/StoneTextTest.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd
 Loads: —
 

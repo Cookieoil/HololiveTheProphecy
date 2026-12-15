@@ -182,16 +182,9 @@ func _art_frame(definition: ItemDefinition) -> Control:
 
 
 func _tooltip_content(definition: ItemDefinition) -> Control:
-	var header: HBoxContainer = HBoxContainer.new()
-	header.name = "BenchTooltipHeader"
-	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_theme_constant_override("separation", ROW_SEPARATION)
-	header.add_child(InventoryItemVisuals.label(
-		definition.display_name, HudTooltip.TITLE_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR
-	))
-	var definitions: Dictionary = state.item_definitions() if state != null else {}
-	header.add_child(InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe))
-	return header
+	if state == null or definition == null:
+		return null
+	return InventoryTooltipBuilder.build(state.item_definitions(), definition, [], {})
 
 
 func _card_text(definition: ItemDefinition) -> Control:

@@ -36,6 +36,9 @@ const PAD: int = 8
 ## Two rows of chips under the switch, so a tray with a few pieces in it still shows them without a
 ## scroll.
 const MIN_HEIGHT: float = 132.0
+## The shorter tray the window asks for when the grid had to shrink to fit the viewport: one chip
+## row, with the rest of the pile behind the tray's own scroll.
+const COMPACT_HEIGHT: float = 96.0
 ## The tray lights up while a piece is over it: the one surface in the window that takes a *drag*
 ## has to say so before the player lets go, or the drop is a guess. White, because the tray itself
 ## refuses a piece rather than accepting one - the colour says *here*, not *yes*.
@@ -151,12 +154,12 @@ func tab_button(tab: int) -> Button:
 
 
 ## Shows `tab`'s pile. A tab already on screen is left alone, so a drag crossing the tray never
-## rebuilds the chips under the pointer.
+## rebuilds the chips under the pointer; an unknown value falls back to the items pile.
 func set_tab(tab: int) -> void:
-	if _tab == tab:
-		_refresh_tabs()
+	var next: int = tab if tab == Tab.ITEMS or tab == Tab.STONES else Tab.ITEMS
+	if _tab == next:
 		return
-	_tab = tab
+	_tab = next
 	refresh()
 
 
@@ -291,8 +294,9 @@ func _refresh_tabs() -> void:
 			SOURCE_TAB_STONES if stone else SOURCE_TAB_ITEMS
 		) % (stone_count() if stone else item_count())
 		for state_name: String in ["normal", "hover", "pressed", "disabled"]:
+			var lit: bool = state_name == "hover" or state_name == "pressed"
 			button.add_theme_stylebox_override(
-				state_name, InventoryChrome.segment_box(tab == _tab)
+				state_name, InventoryChrome.segment_box(tab == _tab, lit)
 			)
 
 

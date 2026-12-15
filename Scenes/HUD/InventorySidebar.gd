@@ -7,6 +7,11 @@ extends Control
 ## the rail's right edge, one section at a time. Both views inside stay alive and are refreshed from
 ## the same bag, so switching sections is a visibility toggle rather than a rebuild.
 
+#region Signals
+## The rail switched section, so the window can dim what the drawer covers.
+signal section_changed(section: int)
+#endregion
+
 #region Enums
 ## The drawer the rail is showing. `NONE` is the closed rail the window opens on.
 enum Section { NONE, CRAFT, BONUS }
@@ -93,6 +98,7 @@ func open_section(section: int) -> void:
 		return
 	_section = next
 	_apply()
+	section_changed.emit(_section)
 
 
 ## Closes the drawer.
@@ -185,7 +191,6 @@ func _tab_button(node_name: String, key: String, source: String, section: int) -
 	var button: Button = Button.new()
 	button.name = node_name
 	button.text = InventoryItemVisuals.copy(key, source)
-	button.tooltip_text = InventoryItemVisuals.copy(key, source)
 	button.custom_minimum_size = Vector2(0.0, TAB_HEIGHT)
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -217,7 +222,10 @@ func _style_tab(button: Button, selected: bool) -> void:
 	if button == null:
 		return
 	for state_name: String in ["normal", "hover", "pressed", "disabled"]:
-		button.add_theme_stylebox_override(state_name, InventoryChrome.segment_box(selected))
+		var lit: bool = state_name == "hover" or state_name == "pressed"
+		button.add_theme_stylebox_override(
+			state_name, InventoryChrome.segment_box(selected, lit)
+		)
 
 
 func _refresh_title() -> void:

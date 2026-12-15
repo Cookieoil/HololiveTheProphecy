@@ -15,10 +15,13 @@ const ART_SIZE: Vector2 = Vector2(52.0, 52.0)
 const ROW_GAP: int = 6
 const PIP_SIZE: float = 14.0
 const PIP_GAP: int = 3
-const PIP_FILLED: Color = Color(0.36, 0.27, 0.10, 1.0)
+const PIP_FILLED: Color = InventoryGridCanvas.STONE_BG
 const PIP_EMPTY: Color = Color(0.10, 0.13, 0.17, 1.0)
-const PIP_BORDER: Color = Color(0.96, 0.78, 0.34, 0.85)
+const PIP_BORDER: Color = InventoryGridCanvas.STONE_BORDER
 const PIP_EMPTY_BORDER: Color = Color(0.36, 0.42, 0.50, 0.85)
+## The characters one effect line holds before it breaks: an autowrap label reports its height for
+## a zero width, which would stretch the hover slab, so the card wraps the words itself.
+const EFFECT_WRAP_CHARS: int = 42
 #endregion
 
 #region Public Methods
@@ -42,11 +45,13 @@ static func build(
 		var stats: Control = InventoryItemVisuals.stat_row(numbers)
 		stats.name = "ItemTooltipStats"
 		card.add_child(stats)
-	var effect: String = _effect_text(definition, stones)
+	var effect: String = InventoryItemVisuals.effect_text(definition, stones)
 	if not effect.is_empty():
-		card.add_child(InventoryItemVisuals.wrapped_label(
-			effect, BODY_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR, "ItemTooltipEffect"
-		))
+		var effect_label: Label = InventoryItemVisuals.label(
+			_wrap_effect(effect), BODY_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR
+		)
+		effect_label.name = "ItemTooltipEffect"
+		card.add_child(effect_label)
 	if definition.has_stone_slots():
 		card.add_child(_socket_row(definition, stones))
 	return card
@@ -66,6 +71,21 @@ static func for_instance(
 #endregion
 
 #region Private Methods
+static func _wrap_effect(text: String) -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	for paragraph: String in text.split("\n"):
+		var current: String = ""
+		for word: String in paragraph.split(" ", false):
+			if not current.is_empty() and current.length() + 1 + word.length() > EFFECT_WRAP_CHARS:
+				lines.append(current)
+				current = word
+				continue
+			current = word if current.is_empty() else current + " " + word
+		if not current.is_empty():
+			lines.append(current)
+	return "\n".join(lines)
+
+
 static func _title_row(definitions: Dictionary, definition: ItemDefinition) -> Control:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "ItemTooltipTitle"
@@ -96,18 +116,6 @@ static func _title_row(definitions: Dictionary, definition: ItemDefinition) -> C
 		words.add_child(recipe)
 	row.add_child(words)
 	return row
-
-
-static func _effect_text(definition: ItemDefinition, stones: Array[ItemDefinition]) -> String:
-	var lines: PackedStringArray = PackedStringArray()
-	var composed: String = StoneText.describe(definition, stones)
-	if not composed.is_empty():
-		lines.append(composed)
-	if definition.is_stone():
-		var socketable: String = StoneText.describe_stone(definition)
-		if not socketable.is_empty():
-			lines.append(socketable)
-	return "\n".join(lines)
 
 
 static func _socket_row(definition: ItemDefinition, stones: Array[ItemDefinition]) -> Control:

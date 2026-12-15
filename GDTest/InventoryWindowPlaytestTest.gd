@@ -275,19 +275,24 @@ func test_a_recipe_card_states_itself_in_the_item_header() -> void:
 	assert_object(slab).is_not_null()
 	if slab == null:
 		return
-	var header: Control = slab.find_child("BenchTooltipHeader", true, false) as Control
-	assert_object(header).is_not_null()
-	if header == null:
+	assert_bool(slab.size.y < 240.0).is_true()
+	var shared: Control = slab.find_child("ItemTooltipCard", true, false) as Control
+	assert_object(shared).is_not_null()
+	if shared == null:
 		return
-	var titled: PackedStringArray = PackedStringArray()
-	for node: Node in header.find_children("*", "Label", true, false):
-		var label: Label = node as Label
-		if label != null:
-			titled.append(label.text)
-	assert_array(titled).contains([state.item_definition(first_id).display_name])
+	var named: Label = shared.find_child("ItemTooltipName", true, false) as Label
+	assert_object(named).is_not_null()
+	if named != null:
+		assert_str(named.text).is_equal(state.item_definition(first_id).display_name)
+	var recipe: Control = shared.find_child("ItemTooltipRecipe", true, false) as Control
+	assert_object(recipe).is_not_null()
+	if recipe != null:
+		assert_int(
+			recipe.find_children("*", "TextureRect", true, false).size()
+		).is_equal(state.item_definition(first_id).recipe.size())
 	assert_int(
-		header.find_children("*", "TextureRect", true, false).size()
-	).is_equal(state.item_definition(first_id).recipe.size())
+		shared.find_children("SocketPip_*", "Panel", true, false).size()
+	).is_equal(state.item_definition(first_id).stone_slots)
 
 
 ## A piece dragged over an empty tray is previewed in the slot it will take - the first place in the
@@ -534,6 +539,7 @@ func test_a_placed_item_answers_a_hover_and_the_slab_rests_while_a_piece_is_held
 	assert_bool(overlay.is_open()).is_true()
 	var card: Control = overlay.slab().find_child("ItemTooltipCard", true, false) as Control
 	assert_object(card).is_not_null()
+	assert_bool(overlay.slab().size.y < 240.0).is_true()
 	if card == null:
 		return
 	assert_object(card.find_child("ItemTooltipName", true, false)).is_not_null()

@@ -24,6 +24,6 @@ Private:
 - L78-84 `_build_label`
 
 Uses: AccessibilityProfile
-Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, Scenes/HUD/HudTooltipOverlay.gd, Scenes/HUD/InventoryBenchView.gd
+Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, Scenes/HUD/HudTooltipOverlay.gd
 Loads: —
 

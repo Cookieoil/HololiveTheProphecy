@@ -1,0 +1,209 @@
+class_name InventoryGuardPlaytestTest
+extends GdUnitTestSuite
+## Locks the bag window's guard rails through real input: a locked item stays in the viewer while
+## another item is picked up or crafted, and a stone released over the open drawer never sockets
+## into the stash chip hidden underneath it.
+
+#region Constants
+const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+const SEED: int = 424245
+const MAX_WAIT_FRAMES: int = 900
+const SETTLE_FRAMES: int = 24
+## The intro, the deal and every reaction are animation-driven, and a headless run has no vsync.
+const TIME_SCALE: float = 8.0
+## Throwaway settings files, so a gate run never overwrites a real answer.
+const CONSENT_PATH: String = "user://_bag_guard_consent.json"
+const AUDIO_PATH: String = "user://_bag_guard_audio.json"
+const HOTKEY_PATH: String = "user://_bag_guard_hotkeys.json"
+const CONTROLLER_PATH: String = "user://_bag_guard_controller.json"
+const LANGUAGE_PATH: String = "user://_bag_guard_language.json"
+const DISPLAY_DIR: String = "user://_bag_guard_display"
+#endregion
+
+#region Private Variables
+var _scene: BattleScene
+var _driver: UiInteractionDriver
+#endregion
+
+#region Lifecycle Methods
+func before_test() -> void:
+	Engine.time_scale = TIME_SCALE
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DISPLAY_DIR))
+
+
+func after_test() -> void:
+	Engine.time_scale = 1.0
+	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
+	for path: String in [CONSENT_PATH, AUDIO_PATH, HOTKEY_PATH, CONTROLLER_PATH, LANGUAGE_PATH]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_remove_tree(DISPLAY_DIR)
+#endregion
+
+#region Tests
+## A locked item stays in the viewer whatever else the player picks up or crafts: the lock is a
+## promise the panel keeps until Unlock, so grabbing another piece or building one from the bench
+## must not rewrite it. The lock button is visible on any inspected instance, so the gesture is not
+## hidden behind the double click.
+func test_a_locked_item_keeps_the_viewer_when_another_item_is_held_or_crafted() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var blade: PlacedItem = state.grant_item("warblade")
+	var shard: PlacedItem = state.grant_item("whetstone")
+	state.grant_item("salve")
+	state.grant_item("salve")
+	state.grant_item("salve")
+	assert_object(blade).is_not_null()
+	assert_object(shard).is_not_null()
+	if blade == null or shard == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
+	await _frames(2)
+	assert_bool(popup.inspector.lock_button.is_visible_in_tree()).is_true()
+	assert_str(popup.inspector.lock_button.text).is_equal(
+		InventoryItemVisuals.copy(InventoryInspector.KEY_LOCK, InventoryInspector.SOURCE_LOCK)
+	)
+	await _click(popup.inspector.lock_button)
+	assert_bool(popup.inspector.is_locked()).is_true()
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(blade.instance_id)
+	assert_str(popup.inspector.lock_button.text).is_equal(
+		InventoryItemVisuals.copy(InventoryInspector.KEY_UNLOCK, InventoryInspector.SOURCE_UNLOCK)
+	)
+
+	await _click(popup.canvas.item_control(shard.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(shard.instance_id)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(blade.instance_id)
+	assert_bool(popup.inspector.is_locked()).is_true()
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(2)
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+	await _click(popup.sidebar.craft_button)
+	await _frames(2)
+	var craft: Button = popup.bench_view().craft_button("choir")
+	assert_object(craft).is_not_null()
+	if craft != null:
+		await _click(craft)
+	assert_int(state.inventory.owned_count("choir")).is_equal(1)
+	assert_int(popup.inspector.inspected_instance_id()).is_equal(blade.instance_id)
+	assert_bool(popup.inspector.is_locked()).is_true()
+
+
+## The drawer covers the tray, so a release over it must do nothing: the stash chip underneath is
+## not the target the pointer is on, and a carried stone must not socket into it sight unseen.
+func test_a_stone_released_over_the_open_drawer_never_sockets_a_hidden_chip() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var host: PlacedItem = state.inventory.stash_item(state.item_definition("hollow_idol"))
+	var stone: PlacedItem = state.grant_item("damage_stone")
+	assert_object(host).is_not_null()
+	assert_object(stone).is_not_null()
+	if host == null or stone == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var chip: Control = popup.stash_control(host.instance_id)
+	assert_object(chip).is_not_null()
+	if chip == null:
+		return
+	var hidden: Vector2 = chip.get_global_rect().get_center()
+	await _click(popup.canvas.item_control(stone.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	await _click(popup.sidebar.craft_button)
+	assert_bool(popup.sidebar.is_drawer_open()).is_true()
+	assert_bool(popup.sidebar.drawer.get_global_rect().has_point(hidden)).is_true()
+	_driver.hover_at(hidden)
+	await _frames(2)
+	_driver.click_at(hidden)
+	await _frames(4)
+	for slot: int in host.socket_count():
+		assert_int(host.slot_at(slot)).is_equal(0)
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+#endregion
+
+#region Private Methods
+func _open() -> BattleScene:
+	TelemetryConsent.reset_launch_flag()
+	var packed: PackedScene = load(SCENE_PATH) as PackedScene
+	var scene: BattleScene = packed.instantiate() as BattleScene
+	scene.fixed_seed_override = SEED
+	scene.consent_path_override = CONSENT_PATH
+	scene.audio_settings_path_override = AUDIO_PATH
+	scene.hotkey_settings_path_override = HOTKEY_PATH
+	scene.controller_settings_path_override = CONTROLLER_PATH
+	scene.language_settings_path_override = LANGUAGE_PATH
+	scene.display_settings_dir_override = DISPLAY_DIR
+	scene.flag_overrides = {InventoryBinding.FLAG_NAME: true}
+	add_child(scene)
+	auto_free(scene)
+	_scene = scene
+	_driver = UiInteractionDriver.for_scene(scene)
+	await _dismiss_consent()
+	await _wait_for_player_action()
+	await _frames(SETTLE_FRAMES)
+	return scene
+
+
+func _dismiss_consent() -> void:
+	if _scene.consent_popup == null or not _scene.consent_popup.is_open():
+		return
+	await _driver.click_control(_scene.consent_popup.decline_button)
+	await _frames(2)
+
+
+func _click(control: Control) -> void:
+	assert_object(control).is_not_null()
+	if control == null:
+		return
+	var report: Dictionary = await _driver.click_control(control)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		UiInteractionDriver.report_reason(report)
+	).is_true()
+	await _frames(2)
+
+
+func _bag_button(scene: Node) -> Button:
+	return scene.get_node_or_null(
+		"HUD/TopBar/Margin/HBox/RightGroup/%s" % InventoryBinding.BUTTON_NAME
+	) as Button
+
+
+func _clear_bag(scene: BattleScene) -> GameState:
+	var state: GameState = scene.game_manager.state
+	state.inventory.clear()
+	state.sync_inventory_modifiers()
+	return state
+
+
+func _show_bag(scene: BattleScene) -> InventoryPopup:
+	var popup: InventoryPopup = scene.battle_overlay.inventory_panel.popup
+	await _click(_bag_button(scene))
+	await _frames(4)
+	assert_bool(popup.is_open()).is_true()
+	return popup
+
+
+func _frames(count: int) -> void:
+	for i: int in range(count):
+		await get_tree().process_frame
+
+
+func _wait_for_player_action() -> void:
+	for i: int in range(MAX_WAIT_FRAMES):
+		var state: GameState = _scene.game_manager.state
+		if state != null and state.hand.size() > 0 and state.actions_left > 0:
+			return
+		await get_tree().process_frame
+
+
+func _remove_tree(path: String) -> void:
+	var global: String = ProjectSettings.globalize_path(path)
+	if not DirAccess.dir_exists_absolute(global):
+		return
+	for entry_name: String in DirAccess.get_files_at(global):
+		DirAccess.remove_absolute(global.path_join(entry_name))
+	for entry_name: String in DirAccess.get_directories_at(global):
+		_remove_tree(path.path_join(entry_name))
+	DirAccess.remove_absolute(global)
+#endregion

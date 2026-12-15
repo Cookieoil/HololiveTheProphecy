@@ -103,11 +103,15 @@ static func drawer_box(pad: int) -> StyleBoxFlat:
 	return box
 
 
-## A segment of the Items / Stones switch: the selected one is filled and underlined.
-static func segment_box(selected: bool) -> StyleBoxFlat:
+## A segment of the Items / Stones switch: the selected one is filled and underlined; `lit` is the
+## hover and press state, a step brighter than the resting segment.
+static func segment_box(selected: bool, lit: bool = false) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = SEGMENT_SELECTED_BG if selected else SEGMENT_BG
 	box.border_color = ACCENT_BRIGHT if selected else SEGMENT_BORDER
+	if lit:
+		box.bg_color = box.bg_color.lightened(0.10)
+		box.border_color = box.border_color.lightened(0.25)
 	box.set_border_width_all(1)
 	box.border_width_bottom = 2 if selected else 1
 	box.set_corner_radius_all(0)

@@ -643,12 +643,22 @@ func test_the_sidebar_opens_one_drawer_at_a_time() -> void:
 	var sidebar: InventorySidebar = popup.sidebar
 	assert_bool(sidebar.is_drawer_open()).is_false()
 	var resting: Vector2 = popup.canvas.cell_control(Vector2i(0, 0)).get_global_rect().position
+	var scrim: Control = popup.find_child("Scrim", true, false) as Control
+	assert_object(scrim).is_not_null()
 
 	await _click(sidebar.craft_button)
 	assert_int(sidebar.active_section()).is_equal(InventorySidebar.Section.CRAFT)
 	assert_bool(sidebar.is_drawer_open()).is_true()
 	assert_bool(sidebar.bench_view.is_visible_in_tree()).is_true()
 	assert_bool(sidebar.bonus_view.is_visible_in_tree()).is_false()
+	assert_bool(
+		popup.canvas.cell_control(Vector2i(0, 0)).get_global_rect().position.is_equal_approx(resting)
+	).is_true()
+	if scrim != null:
+		assert_bool(scrim.visible).is_true()
+	assert_bool(
+		UiInteractionDriver.report_ok(_driver.interactable(popup.canvas.cell_control(Vector2i(7, 7))))
+	).is_false()
 	var card: Button = popup.bench_view().craft_button("warblade")
 	assert_object(card).is_not_null()
 	if card != null:
@@ -666,6 +676,11 @@ func test_the_sidebar_opens_one_drawer_at_a_time() -> void:
 	assert_bool(sidebar.is_drawer_open()).is_false()
 	assert_bool(
 		popup.canvas.cell_control(Vector2i(0, 0)).get_global_rect().position.is_equal_approx(resting)
+	).is_true()
+	if scrim != null:
+		assert_bool(scrim.visible).is_false()
+	assert_bool(
+		UiInteractionDriver.report_ok(_driver.interactable(popup.canvas.cell_control(Vector2i(7, 7))))
 	).is_true()
 
 

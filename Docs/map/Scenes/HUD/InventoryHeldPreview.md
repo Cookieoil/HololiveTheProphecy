@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryHeldPreview.gd` — `class_name InventoryHeldPreview` extends `Control`
 
-`286` lines · [back to the map](../../../CODEBASE_MAP.md)
+`290` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The piece a player is carrying, drawn under the pointer instead of only as the faint footprint the grid leaves behind: the footprint says *where* it would land,…
 
@@ -46,13 +46,14 @@ Private:
 - L204-209 `_make_content`
 - L212-237 `_place`
 - L240-243 `_centre_offset`
-- L246-247 `_half_cell`
-- L250-253 `_tint`
-- L256-259 `_kill_return`
-- L262-265 `_kill_follow`
-- L268-272 `_clear_children`
-- L276-280 `_on_return_finished`
-- L283-284 `_on_follow_finished`
+- L246-247 `_cell_size`
+- L250-251 `_half_cell`
+- L254-257 `_tint`
+- L260-263 `_kill_return`
+- L266-269 `_kill_follow`
+- L272-276 `_clear_children`
+- L280-284 `_on_return_finished`
+- L287-288 `_on_follow_finished`
 
 Uses: AccessibilityProfile, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition
 Used by: GDTest/InventoryPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd

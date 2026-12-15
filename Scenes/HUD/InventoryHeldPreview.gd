@@ -206,7 +206,7 @@ func _make_content() -> Control:
 		return null
 	if _chip_mode:
 		return InventoryItemVisuals.chip_panel(canvas.definitions, _definition.item_id)
-	return canvas.build_silhouette(_definition, _rotation, PREVIEW_CELL, PREVIEW_ALPHA)
+	return canvas.build_silhouette(_definition, _rotation, _cell_size(), PREVIEW_ALPHA)
 
 
 func _place(origin: Vector2, animated: bool = true) -> void:
@@ -243,8 +243,12 @@ func _centre_offset() -> Vector2:
 	return _half_cell()
 
 
+func _cell_size() -> float:
+	return canvas.cell_size if canvas != null else PREVIEW_CELL
+
+
 func _half_cell() -> Vector2:
-	return Vector2(PREVIEW_CELL, PREVIEW_CELL) * 0.5
+	return Vector2(_cell_size(), _cell_size()) * 0.5
 
 
 func _tint() -> void:

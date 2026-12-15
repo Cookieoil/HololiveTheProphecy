@@ -82,6 +82,8 @@ var preview_ignore_id: int = -1
 var _preview_valid: bool = true
 ## The instance the item viewer is holding, so its tiles wear the lock accent - or 0 for none.
 var locked_instance_id: int = 0
+## How big one cell is drawn: `CELL_SIZE` unless the window shrank it to fit the viewport.
+var cell_size: float = CELL_SIZE
 #endregion
 
 #region Private Variables
@@ -113,6 +115,15 @@ func setup(p_inventory: GridInventory, p_definitions: Dictionary) -> void:
 	rebuild()
 
 
+## Resizes every cell so the bag fits a smaller viewport, rebuilding the drawn grid once it moved.
+func set_cell_size(size: float) -> void:
+	var next: float = maxf(size, 1.0)
+	if is_equal_approx(cell_size, next):
+		return
+	cell_size = next
+	rebuild()
+
+
 ## The fill an item's own cells are drawn with: the finished tone for a built item, the warm stone
 ## tone for a socketable one, the component tone otherwise. Every surface that draws an item - the
 ## grid, the carried piece, the tray chips and the panel's footprint - asks here, so a stone can
@@ -141,10 +152,10 @@ static func border_of(definition: ItemDefinition) -> Color:
 ## window for the piece a player is carrying, so both draw one shape from one piece of code - and
 ## neither writes the item's name on it, because a piece is read by its shape: the words live in the
 ## inspector and on a hover, where they cannot spill over the neighbouring cells.
-## @param cell_size  how big one cell of the silhouette is
-## @param alpha      the whole piece's opacity, 1.0 for a solid one
+## @param p_cell_size  how big one cell of the silhouette is
+## @param alpha        the whole piece's opacity, 1.0 for a solid one
 func build_silhouette(
-	definition: ItemDefinition, rotation: int, cell_size: float, alpha: float
+	definition: ItemDefinition, rotation: int, p_cell_size: float, alpha: float
 ) -> Control:
 	var silhouette: Control = Control.new()
 	silhouette.name = "Silhouette"
@@ -152,16 +163,16 @@ func build_silhouette(
 	if definition == null:
 		return silhouette
 	var offsets: Array[Vector2i] = definition.shape.rotated(rotation).cells
-	silhouette.custom_minimum_size = _footprint_of(offsets, cell_size)
+	silhouette.custom_minimum_size = _footprint_of(offsets, p_cell_size)
 	silhouette.size = silhouette.custom_minimum_size
-	var step: float = cell_size + CELL_GAP
+	var step: float = p_cell_size + CELL_GAP
 	for offset: Vector2i in offsets:
 		var tile: Panel = Panel.new()
 		tile.name = "Held_%d_%d" % [offset.x, offset.y]
 		tile.position = Vector2(float(offset.x) * step, float(offset.y) * step)
 		tile.size = Vector2(
-			cell_size + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
-			cell_size + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
+			p_cell_size + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
+			p_cell_size + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
 		)
 		tile.add_theme_stylebox_override("panel", _item_box(definition, offset, offsets))
 		tile.modulate = Color(1.0, 1.0, 1.0, alpha)
@@ -241,7 +252,7 @@ func _build_cells() -> void:
 			square.name = "Cell_%d_%d" % [x, y]
 			square.add_theme_stylebox_override("panel", box)
 			square.position = _cell_rect(cell).position
-			square.size = Vector2(CELL_SIZE, CELL_SIZE)
+			square.size = Vector2(cell_size, cell_size)
 			square.mouse_filter = Control.MOUSE_FILTER_STOP
 			square.gui_input.connect(_on_cell_input.bind(cell))
 			square.mouse_entered.connect(_on_cell_entered.bind(cell))
@@ -290,8 +301,8 @@ func _item_tile(
 	]
 	tile.position = _cell_rect(offset).position
 	tile.size = Vector2(
-		CELL_SIZE + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
-		CELL_SIZE + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
+		cell_size + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
+		cell_size + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
 	)
 	tile.add_theme_stylebox_override(
 		"panel", _item_box(definition, offset, offsets, instance.instance_id == locked_instance_id)
@@ -364,36 +375,36 @@ func _refresh_preview() -> void:
 		var ghost: Panel = Panel.new()
 		ghost.name = "Ghost_%d_%d" % [offset.x, offset.y]
 		ghost.position = _cell_rect(_hover_cell + offset).position
-		ghost.size = Vector2(CELL_SIZE, CELL_SIZE)
+		ghost.size = Vector2(cell_size, cell_size)
 		ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ghost.add_theme_stylebox_override("panel", _preview_box(valid))
 		_preview.add_child(ghost)
 
 
 func _cell_rect(cell: Vector2i) -> Rect2:
-	var step: float = CELL_SIZE + CELL_GAP
-	return Rect2(Vector2(float(cell.x) * step, float(cell.y) * step), Vector2(CELL_SIZE, CELL_SIZE))
+	var step: float = cell_size + CELL_GAP
+	return Rect2(Vector2(float(cell.x) * step, float(cell.y) * step), Vector2(cell_size, cell_size))
 
 
 func _footprint_size(offsets: Array[Vector2i]) -> Vector2:
-	return _footprint_of(offsets, CELL_SIZE)
+	return _footprint_of(offsets, cell_size)
 
 
-func _footprint_of(offsets: Array[Vector2i], cell_size: float) -> Vector2:
+func _footprint_of(offsets: Array[Vector2i], p_cell_size: float) -> Vector2:
 	var extent: Vector2i = Vector2i(1, 1)
 	for offset: Vector2i in offsets:
 		extent.x = maxi(extent.x, offset.x + 1)
 		extent.y = maxi(extent.y, offset.y + 1)
 	return Vector2(
-		float(extent.x) * cell_size + float(extent.x - 1) * CELL_GAP,
-		float(extent.y) * cell_size + float(extent.y - 1) * CELL_GAP
+		float(extent.x) * p_cell_size + float(extent.x - 1) * CELL_GAP,
+		float(extent.y) * p_cell_size + float(extent.y - 1) * CELL_GAP
 	)
 
 
 func _grid_size() -> Vector2:
 	return Vector2(
-		float(inventory.width) * CELL_SIZE + float(inventory.width - 1) * CELL_GAP,
-		float(inventory.height) * CELL_SIZE + float(inventory.height - 1) * CELL_GAP
+		float(inventory.width) * cell_size + float(inventory.width - 1) * CELL_GAP,
+		float(inventory.height) * cell_size + float(inventory.height - 1) * CELL_GAP
 	)
 
 

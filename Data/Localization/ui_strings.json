@@ -72,6 +72,7 @@
 		"ui.inventory.section.bonus": "SQUAD BONUS",
 		"ui.inventory.sidebar.craft": "Craft",
 		"ui.inventory.sidebar.bonus": "Bonus",
+		"ui.inventory.inspector.lock": "Lock",
 		"ui.inventory.inspector.locked": "LOCKED",
 		"ui.inventory.inspector.unlock": "Unlock",
 		"ui.inventory.rotate": "Rotate",

@@ -16,6 +16,8 @@ extends PanelContainer
 signal socket_pressed(slot: int)
 ## The player asked the panel to stop holding its item against hover changes.
 signal unlock_requested()
+## The player asked to hold the described item in place while a stone is socketed.
+signal lock_requested(instance_id: int)
 #endregion
 
 #region Constants
@@ -57,6 +59,8 @@ const KEY_ENEMIES: String = "ui.inventory.scope.enemies"
 const SOURCE_ENEMIES: String = "Enemies"
 const KEY_LOCKED: String = "ui.inventory.inspector.locked"
 const SOURCE_LOCKED: String = "LOCKED"
+const KEY_LOCK: String = "ui.inventory.inspector.lock"
+const SOURCE_LOCK: String = "Lock"
 const KEY_UNLOCK: String = "ui.inventory.inspector.unlock"
 const SOURCE_UNLOCK: String = "Unlock"
 #endregion
@@ -190,7 +194,7 @@ func _build() -> void:
 	lock_button.focus_mode = Control.FOCUS_NONE
 	lock_button.add_theme_font_size_override("font_size", SOCKET_LABEL_FONT_SIZE)
 	lock_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	lock_button.pressed.connect(_on_unlock_pressed)
+	lock_button.pressed.connect(_on_lock_pressed)
 	title.add_child(lock_button)
 	_stats_row = InventoryItemVisuals.stat_row({})
 	_stats_row.name = "InspectorStats"
@@ -240,7 +244,7 @@ func refresh() -> void:
 	var effect: String = ""
 	if known:
 		numbers = StoneEffect.effective_modifiers(definition, stones, _bank_of())
-		effect = _effect_text(definition, stones)
+		effect = InventoryItemVisuals.effect_text(definition, stones)
 	_shape.visible = known
 	_art.visible = known
 	name_label.visible = known
@@ -250,7 +254,10 @@ func refresh() -> void:
 	_sockets.visible = known and definition.has_stone_slots()
 	_empty.visible = not known
 	_lock_badge.visible = known and _locked
-	lock_button.visible = known and _locked
+	lock_button.visible = known and _instance_id > 0
+	lock_button.text = InventoryItemVisuals.copy(
+		KEY_UNLOCK if _locked else KEY_LOCK, SOURCE_UNLOCK if _locked else SOURCE_LOCK
+	)
 	if not known:
 		_swap(_stats_row, InventoryItemVisuals.stat_row({}))
 		_clear(_recipe_icons)
@@ -326,18 +333,6 @@ func _stat_row_of(definition: ItemDefinition, numbers: Dictionary) -> Control:
 	return row
 
 
-func _effect_text(definition: ItemDefinition, stones: Array[ItemDefinition]) -> String:
-	var lines: PackedStringArray = PackedStringArray()
-	var composed: String = StoneText.describe(definition, stones)
-	if not composed.is_empty():
-		lines.append(composed)
-	if definition.is_stone():
-		var socketable: String = StoneText.describe_stone(definition)
-		if not socketable.is_empty():
-			lines.append(socketable)
-	return "\n".join(lines)
-
-
 func _refresh_sockets(definition: ItemDefinition, stones: Array[ItemDefinition]) -> void:
 	_clear(_sockets)
 	for slot: int in definition.stone_slots:
@@ -409,6 +404,9 @@ func _on_socket_pressed(slot: int) -> void:
 	socket_pressed.emit(slot)
 
 
-func _on_unlock_pressed() -> void:
-	unlock_requested.emit()
+func _on_lock_pressed() -> void:
+	if _locked:
+		unlock_requested.emit()
+		return
+	lock_requested.emit(_instance_id)
 #endregion

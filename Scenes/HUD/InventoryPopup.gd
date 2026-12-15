@@ -1,7 +1,7 @@
 class_name InventoryPopup
 extends Control
 ## The shared inventory window: the grid the squad is packing, the stash of items that do not fit
-## yet, the inspector that explains whichever item the pointer is on, and the crafting bench.
+## yet, the item viewer beside it and the tray under both; tools live in the sidebar rail.
 ##
 ## The layout follows the decision. The bag is the window's subject, so it takes the upper left at
 ## the largest cell size the tray under it leaves; the item viewer is the column beside it, and the
@@ -26,34 +26,17 @@ signal inventory_changed()
 #endregion
 
 #region Constants
-const PANEL_WIDTH: float = 1180.0
-## The window takes the room a 720-high screen gives it: the item panel and the bench both grew, and
-## the bench's list is the one thing that has to show a recipe card without being scrolled first.
-const PANEL_HEIGHT: float = 688.0
-## Screen space the panel keeps clear on every edge when the screen is smaller than it is.
-const VIEWPORT_MARGIN: float = 16.0
-const PADDING: int = 14
-const ROW_SEPARATION: int = 8
-const COLUMN_SEPARATION: int = 16
-const CORNER_RADIUS: int = 0
-const BORDER_WIDTH: int = 2
 const BACKDROP_COLOR: Color = Color(0.0, 0.0, 0.0, 0.55)
 const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
 const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
-const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
 
 const TITLE_FONT_SIZE: int = 14
 const HINT_FONT_SIZE: int = 12
-const ROW_FONT_SIZE: int = 11
 const SMALL_FONT_SIZE: int = 10
 const CLOSE_BUTTON_SIZE: Vector2 = Vector2(28.0, 24.0)
 const FADE_TIME: float = 0.12
-## How wide the bag column is: the grid well at 48 px cells is 423 wide, and the item viewer takes
-## the rest of the row.
-const BAG_COLUMN_WIDTH: float = 440.0
-## The well the grid sits in is padded less than a text panel: the cells carry their own gap, and
-## every pixel here is a pixel the squares cannot use.
-const GRID_PAD: int = 8
+## The scrim that dims the bag behind an open sidebar drawer, so a covered surface reads as blocked.
+const SCRIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.45)
 ## How far the pointer has to travel before a press becomes a drag. Godot's own drag threshold is
 ## about this; a shorter one turns the tremor of a click into a drop somewhere else.
 const DRAG_THRESHOLD: float = 8.0
@@ -68,14 +51,6 @@ const KEY_HINT: String = "ui.inventory.hint"
 const SOURCE_HINT: String = "Placed items buff every ally. Stashed items grant nothing until they fit."
 const KEY_HOLDING: String = "ui.inventory.holding"
 const SOURCE_HOLDING: String = "Holding %s - click a cell to place it, right click or R to rotate, double click to lock it, Escape to let go."
-const KEY_BAG: String = "ui.inventory.section.bag"
-const SOURCE_BAG: String = "ACTIVE INVENTORY"
-const KEY_ROTATE: String = "ui.inventory.rotate"
-const SOURCE_ROTATE: String = "Rotate"
-const KEY_ROTATE_HINT: String = "ui.inventory.rotate.hint"
-const SOURCE_ROTATE_HINT: String = "Turn the item in hand a quarter clockwise (R, or a right click on a cell)."
-const KEY_INSPECT: String = "ui.inventory.section.inspect"
-const SOURCE_INSPECT: String = "ITEM"
 const KEY_CRAFTED: String = "ui.inventory.crafted"
 const SOURCE_CRAFTED: String = "%s built - %s"
 const KEY_CRAFTED_PLACED: String = "ui.inventory.crafted.placed"
@@ -116,6 +91,11 @@ var held_preview: InventoryHeldPreview
 #region Private Variables
 var _backdrop: ColorRect
 var _panel: PanelContainer
+var _body: Control
+var _main: Control
+var _bag_column: Control
+var _bag_band: Control
+var _scrim: ColorRect
 var _held_instance_id: int = 0
 var _held_rotation: int = 0
 var _hover_cell: Vector2i = Vector2i(-1, -1)
@@ -183,6 +163,8 @@ func open_with(run: GameState) -> void:
 	_let_go()
 	_reset_lock()
 	visible = true
+	_fit_to_viewport()
+	_sync_scrim()
 	canvas.setup(state.inventory, state.item_definitions())
 	sidebar.setup(state)
 	refresh()
@@ -268,20 +250,25 @@ func _build_layout() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "Panel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", InventoryChrome.panel_box(CORNER_RADIUS, BORDER_WIDTH))
+	_panel.add_theme_stylebox_override(
+		"panel",
+		InventoryChrome.panel_box(
+			InventoryScreenFit.CORNER_RADIUS, InventoryScreenFit.BORDER_WIDTH
+		)
+	)
 	center.add_child(_panel)
 
 	var margin: MarginContainer = MarginContainer.new()
 	margin.name = "Margin"
-	margin.add_theme_constant_override("margin_left", PADDING)
-	margin.add_theme_constant_override("margin_right", PADDING)
-	margin.add_theme_constant_override("margin_top", PADDING)
-	margin.add_theme_constant_override("margin_bottom", PADDING)
+	margin.add_theme_constant_override("margin_left", InventoryScreenFit.PADDING)
+	margin.add_theme_constant_override("margin_right", InventoryScreenFit.PADDING)
+	margin.add_theme_constant_override("margin_top", InventoryScreenFit.PADDING)
+	margin.add_theme_constant_override("margin_bottom", InventoryScreenFit.PADDING)
 	_panel.add_child(margin)
 
 	var column: VBoxContainer = VBoxContainer.new()
 	column.name = "Column"
-	column.add_theme_constant_override("separation", ROW_SEPARATION)
+	column.add_theme_constant_override("separation", InventoryScreenFit.ROW_SEPARATION)
 	margin.add_child(column)
 	column.add_child(_build_header())
 	column.add_child(_build_body())
@@ -294,7 +281,7 @@ func _build_layout() -> void:
 func _build_header() -> Control:
 	var header: HBoxContainer = HBoxContainer.new()
 	header.name = "Header"
-	header.add_theme_constant_override("separation", ROW_SEPARATION)
+	header.add_theme_constant_override("separation", InventoryScreenFit.ROW_SEPARATION)
 
 	var titles: VBoxContainer = VBoxContainer.new()
 	titles.name = "Titles"
@@ -321,7 +308,7 @@ func _build_header() -> Control:
 func _build_title_row() -> Control:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "TitleRow"
-	row.add_theme_constant_override("separation", ROW_SEPARATION)
+	row.add_theme_constant_override("separation", InventoryScreenFit.ROW_SEPARATION)
 	title_label = InventoryItemVisuals.label(
 		InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE), TITLE_FONT_SIZE, TITLE_COLOR
 	)
@@ -334,112 +321,36 @@ func _build_title_row() -> Control:
 
 
 func _build_body() -> Control:
-	var body: Control = Control.new()
-	body.name = "Body"
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var main: Control = _build_main_column()
-	main.name = "MainColumn"
-	body.add_child(main)
-	main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	main.offset_left = InventorySidebar.RAIL_WIDTH + float(COLUMN_SEPARATION)
-	sidebar = InventorySidebar.new()
-	sidebar.name = "Sidebar"
-	sidebar.bench_view.craft_requested.connect(_on_craft_pressed)
-	sidebar.bench_view.item_hovered.connect(_on_item_hovered)
-	body.add_child(sidebar)
-	sidebar.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	return body
-
-
-func _build_main_column() -> Control:
-	var column: VBoxContainer = VBoxContainer.new()
-	column.name = "MainColumn"
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", ROW_SEPARATION)
-	var top: HBoxContainer = HBoxContainer.new()
-	top.name = "TopRow"
-	top.add_theme_constant_override("separation", COLUMN_SEPARATION)
-	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	top.add_child(_build_bag_column())
-	top.add_child(_build_detail_column())
-	column.add_child(top)
-	column.add_child(_build_stash_area())
-	return column
-
-
-func _build_bag_column() -> Control:
-	var column: VBoxContainer = VBoxContainer.new()
-	column.name = "BagColumn"
-	column.custom_minimum_size = Vector2(BAG_COLUMN_WIDTH, 0.0)
-	column.add_theme_constant_override("separation", ROW_SEPARATION)
-	var band: HBoxContainer = InventoryChrome.add_band(
-		column, "GridBand", InventoryItemVisuals.copy(KEY_BAG, SOURCE_BAG)
-	)
-	var spacer: Control = Control.new()
-	spacer.name = "GridBandSpacer"
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	band.add_child(spacer)
-	rotate_button = Button.new()
-	rotate_button.name = "RotateButton"
-	rotate_button.text = InventoryItemVisuals.copy(KEY_ROTATE, SOURCE_ROTATE)
-	rotate_button.tooltip_text = InventoryItemVisuals.copy(KEY_ROTATE_HINT, SOURCE_ROTATE_HINT)
-	rotate_button.focus_mode = Control.FOCUS_NONE
-	rotate_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var view: InventoryBodyView = InventoryBodyView.new()
+	_body = view.build(SCRIM_COLOR)
+	_main = view.main
+	_bag_column = view.bag_column
+	_bag_band = view.bag_band
+	_scrim = view.scrim
+	rotate_button = view.rotate_button
+	canvas = view.canvas
+	stash_view = view.stash_view
+	inspector = view.inspector
+	sidebar = view.sidebar
 	rotate_button.pressed.connect(rotate_held)
-	band.add_child(rotate_button)
-	column.add_child(_build_grid_well())
-	return column
-
-
-func _build_grid_well() -> Control:
-	var well: PanelContainer = PanelContainer.new()
-	well.name = "GridWell"
-	well.add_theme_stylebox_override("panel", InventoryChrome.well_box(GRID_PAD, CORNER_RADIUS, 1))
-	well.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var centre: CenterContainer = CenterContainer.new()
-	centre.name = "GridCentre"
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	well.add_child(centre)
-
-	canvas = InventoryGridCanvas.new()
-	canvas.name = "Grid"
 	canvas.cell_pressed.connect(_on_cell_pressed)
 	canvas.cell_hovered.connect(_on_cell_hovered)
 	canvas.item_pressed.connect(_on_item_pressed)
 	canvas.item_alt_pressed.connect(_on_item_alt_pressed)
 	canvas.item_hovered.connect(_on_instance_hovered)
 	canvas.rotate_requested.connect(rotate_held)
-	centre.add_child(canvas)
-	return well
-
-
-func _build_stash_area() -> Control:
-	stash_view = InventoryStashView.new()
 	stash_view.instance_pressed.connect(_on_stash_instance_pressed)
 	stash_view.instance_hovered.connect(_on_instance_hovered)
 	stash_view.drop_pressed.connect(_on_stash_drop_pressed)
 	stash_view.drop_released.connect(_on_stash_drop_released)
-	return stash_view
-
-
-func _build_detail_column() -> Control:
-	var column: VBoxContainer = VBoxContainer.new()
-	column.name = "DetailColumn"
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", ROW_SEPARATION)
-	InventoryChrome.add_band(
-		column, "DetailBand", InventoryItemVisuals.copy(KEY_INSPECT, SOURCE_INSPECT)
-	)
-	inspector = InventoryInspector.new()
-	inspector.name = "Inspector"
-	inspector.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	inspector.socket_pressed.connect(_on_socket_pressed)
 	inspector.unlock_requested.connect(unlock_inspected)
-	column.add_child(inspector)
-	return column
+	inspector.lock_requested.connect(_lock_inspected)
+	sidebar.bench_view.craft_requested.connect(_on_craft_pressed)
+	sidebar.bench_view.item_hovered.connect(_on_item_hovered)
+	sidebar.section_changed.connect(_on_sidebar_section_changed)
+	_main.minimum_size_changed.connect(_sync_body_min_size)
+	return _body
 
 
 func _fit_to_viewport() -> void:
@@ -448,10 +359,40 @@ func _fit_to_viewport() -> void:
 	var screen: Vector2 = get_viewport_rect().size
 	if screen.x <= 0.0 or screen.y <= 0.0:
 		return
-	var room: Vector2 = screen - Vector2(VIEWPORT_MARGIN, VIEWPORT_MARGIN) * 2.0
-	_panel.custom_minimum_size = Vector2(
-		minf(PANEL_WIDTH, room.x),
-		minf(PANEL_HEIGHT, room.y)
+	_apply_screen_fit(InventoryScreenFit.panel_size(screen))
+
+
+func _apply_screen_fit(panel_size: Vector2) -> void:
+	_panel.custom_minimum_size = panel_size
+	var bag: Vector2i = Vector2i(
+		state.inventory.width if state != null else GridInventory.DEFAULT_WIDTH,
+		state.inventory.height if state != null else GridInventory.DEFAULT_HEIGHT
+	)
+	var band: Vector2 = _bag_band.get_combined_minimum_size() if _bag_band != null else Vector2.ZERO
+	band.y = maxf(band.y, InventoryScreenFit.BAND_RESERVE)
+	var inset: float = float(InventoryScreenFit.PADDING + InventoryScreenFit.BORDER_WIDTH) * 2.0
+	var cell: float = InventoryScreenFit.cell_size(
+		panel_size, bag, band.y, inset,
+		float(InventoryScreenFit.ROW_SEPARATION),
+		float(InventoryScreenFit.COLUMN_SEPARATION),
+		InventoryScreenFit.GRID_PAD
+	)
+	if stash_view != null:
+		stash_view.custom_minimum_size = Vector2(0.0, InventoryScreenFit.stash_height(cell))
+	if canvas != null:
+		canvas.set_cell_size(cell)
+	if _bag_column != null:
+		_bag_column.custom_minimum_size = Vector2(
+			InventoryScreenFit.bag_width(cell, bag.x, band.x, InventoryScreenFit.GRID_PAD), 0.0
+		)
+	_sync_body_min_size()
+
+
+func _sync_body_min_size() -> void:
+	if _body == null or _main == null:
+		return
+	_body.custom_minimum_size = InventoryScreenFit.body_minimum_size(
+		_main.get_combined_minimum_size(), float(InventoryScreenFit.COLUMN_SEPARATION)
 	)
 
 
@@ -498,7 +439,16 @@ func _refresh_hint() -> void:
 		InventoryItemVisuals.item_name(state.item_definitions(), item_id)
 
 
+func _sync_scrim() -> void:
+	if _scrim == null:
+		return
+	_scrim.visible = sidebar != null and sidebar.is_drawer_open()
+
+
 func _set_inspected(item_id: String, instance_id: int = 0) -> void:
+	# LOCK: while pinned, only the locked instance may replace what the viewer shows.
+	if _locked_instance_id > 0 and instance_id != _locked_instance_id:
+		return
 	if _inspected_item_id == item_id and _inspected_instance_id == instance_id:
 		return
 	_inspected_item_id = item_id
@@ -664,12 +614,12 @@ func _cell_under_pointer() -> Vector2i:
 	if canvas == null or state == null or not _pointer_over(canvas):
 		return Vector2i(-1, -1)
 	var local: Vector2 = canvas.get_global_transform_with_canvas().affine_inverse() * _pointer
-	var step: float = InventoryGridCanvas.CELL_SIZE + InventoryGridCanvas.CELL_GAP
+	var step: float = canvas.cell_size + InventoryGridCanvas.CELL_GAP
 	var cell: Vector2i = Vector2i(int(floorf(local.x / step)), int(floorf(local.y / step)))
 	if not state.inventory.is_inside(cell):
 		return Vector2i(-1, -1)
 	var within: Vector2 = local - Vector2(float(cell.x) * step, float(cell.y) * step)
-	if within.x > InventoryGridCanvas.CELL_SIZE or within.y > InventoryGridCanvas.CELL_SIZE:
+	if within.x > canvas.cell_size or within.y > canvas.cell_size:
 		return Vector2i(-1, -1)
 	return cell
 
@@ -686,6 +636,8 @@ func _drop_at_pointer() -> void:
 
 
 func _socket_at_drop() -> bool:
+	if sidebar != null and sidebar.is_drawer_open():
+		return false
 	var slot: int = inspector.socket_at(_pointer) if inspector != null else -1
 	var host: int = _inspected_instance_id
 	if slot < 0:
@@ -729,8 +681,7 @@ func _pointer_over(control: Control) -> bool:
 	if control == null or not control.is_visible_in_tree():
 		return false
 	if sidebar != null and sidebar.is_drawer_open():
-		if sidebar.drawer.get_global_rect().has_point(_pointer):
-			return false
+		return false
 	return control.get_global_rect().has_point(_pointer)
 
 
@@ -798,6 +749,10 @@ func _announce_craft(crafted: PlacedItem) -> void:
 
 
 #region Signal Handlers
+func _on_sidebar_section_changed(_section: int) -> void:
+	_sync_scrim()
+
+
 func _on_close_pressed() -> void:
 	close_popup()
 

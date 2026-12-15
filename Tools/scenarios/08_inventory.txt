@@ -36,12 +36,12 @@ click #StashTabItems
 wait 8
 click #SidebarCraft
 wait 14
-hover #Cell_5_5
+hover #Craft_warblade
 wait 8
 shot 07_craft_open.png
 click #SidebarBonus
 wait 12
-hover #Cell_5_5
+hover #SidebarBonus
 wait 8
 shot 08_bonus_open.png
 click #SidebarClose

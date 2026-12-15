@@ -1,0 +1,47 @@
+<!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
+# `GDTest/InventoryViewportPlaytestTest.gd` — `class_name InventoryViewportPlaytestTest` extends `GdUnitTestSuite`
+
+`189` lines · [back to the map](../../CODEBASE_MAP.md)
+
+> Holds the bag window inside the logical viewport every accessibility UI scale leaves on a 720p screen: at 150% the screen is 853x480, so the bag has to shrink i…
+
+Sections: Constants · Private Variables · Lifecycle Methods · Tests · Private Methods
+
+Constants:
+- L12 `SCENE_PATH: String`
+- L13 `SEED: int = 424244`
+- L14 `MAX_WAIT_FRAMES: int = 900`
+- L15 `SETTLE_FRAMES: int = 24`
+- L17 `TIME_SCALE: float = 8.0` — The intro, the deal and every reaction are animation-driven, and a headless run has no vsync.
+- L19 `SCALES: Array[float] = [1.15, 1.3, 1.5]` — Every UI scale the Accessibility page offers above the shipped 100%.
+- L21 `CONSENT_PATH: String = "user://_bag_viewport_consent.json"` — Throwaway settings files, so a gate run never overwrites a real answer.
+- L22 `AUDIO_PATH: String = "user://_bag_viewport_audio.json"`
+- L23 `HOTKEY_PATH: String = "user://_bag_viewport_hotkeys.json"`
+- L24 `CONTROLLER_PATH: String = "user://_bag_viewport_controller.json"`
+- L25 `LANGUAGE_PATH: String = "user://_bag_viewport_language.json"`
+- L26 `DISPLAY_DIR: String = "user://_bag_viewport_display"`
+
+State:
+- L30 `_scene: BattleScene`
+- L31 `_driver: UiInteractionDriver`
+
+Public API:
+- L35-37 `before_test() -> void`
+- L40-48 `after_test() -> void`
+- L54-99 `test_the_bag_window_stays_on_screen_at_every_ui_scale() -> void` — Every offered UI scale keeps the window, the bag grid, the tray and the exits inside the viewport, with the controls a player needs reachable through the engine…
+
+Private:
+- L103-110 `_assert_reachable`
+- L113-132 `_open`
+- L135-139 `_dismiss_consent`
+- L142-150 `_click`
+- L153-156 `_bag_button`
+- L159-163 `_clear_bag`
+- L166-168 `_frames`
+- L171-176 `_wait_for_player_action`
+- L179-187 `_remove_tree`
+
+Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryPopup, InventoryStashView, PlacedItem, TelemetryConsent, UiInteractionDriver
+Used by: —
+Loads: res://Scenes/BattleScene/BattleScene.tscn
+

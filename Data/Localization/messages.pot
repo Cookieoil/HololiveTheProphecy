@@ -525,6 +525,12 @@ msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.inspector.lock"
+msgid "Lock"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.inspector.locked"
 msgid "LOCKED"
 msgstr ""

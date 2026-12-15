@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryChrome.gd` — `class_name InventoryChrome` extends `RefCounted`
 
-`163` lines · [back to the map](../../../CODEBASE_MAP.md)
+`167` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The boxes the shared inventory draws its surfaces with: the panel that holds the window, the well a grid, an inspector or a stash tray sits in, and the chip a s…
 
@@ -35,12 +35,12 @@ Public API:
 - L67-79 `static chip_box(fill: Color, border: Color, radius: int, pad_h: float, pad_v: float) -> StyleBoxFlat` — A stash chip in the fill of the item it carries. The fill is decided by `InventoryItemVisuals`, which is what knows a component from a finished item, and the bo…
 - L83-89 `static rail_box() -> StyleBoxFlat` — The sidebar rail: a recessed strip one step below the panel, separated from the main area.
 - L93-103 `static drawer_box(pad: int) -> StyleBoxFlat` — The drawer a sidebar section opens onto the main area: the panel tone with even padding.
-- L107-118 `static segment_box(selected: bool) -> StyleBoxFlat` — A segment of the Items / Stones switch: the selected one is filled and underlined.
-- L122-125 `static locked_well_box(pad: int) -> StyleBoxFlat` — The inspector's well while an item is locked: the same well, framed in the lock accent.
-- L129-139 `static band_box() -> StyleBoxFlat` — The heading band above the grid and the tray, matching the options window's bands.
-- L144-161 `static add_band(page: VBoxContainer, band_name: String, text: String) -> HBoxContainer` — Opens a heading band on `page` and returns the row inside it, so a caller can put a control - the rotate button - on the same line as the title.
+- L108-122 `static segment_box(selected: bool, lit: bool = false) -> StyleBoxFlat` — A segment of the Items / Stones switch: the selected one is filled and underlined; `lit` is the hover and press state, a step brighter than the resting segment.
+- L126-129 `static locked_well_box(pad: int) -> StyleBoxFlat` — The inspector's well while an item is locked: the same well, framed in the lock accent.
+- L133-143 `static band_box() -> StyleBoxFlat` — The heading band above the grid and the tray, matching the options window's bands.
+- L148-165 `static add_band(page: VBoxContainer, band_name: String, text: String) -> HBoxContainer` — Opens a heading band on `page` and returns the row inside it, so a caller can put a control - the rotate button - on the same line as the title.
 
 Uses: DebugMenuPopup
-Used by: Scenes/HUD/InventoryGridCanvas.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventorySidebar.gd, Scenes/HUD/InventoryStashView.gd
+Used by: Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryGridCanvas.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventorySidebar.gd, Scenes/HUD/InventoryStashView.gd
 Loads: —
 
