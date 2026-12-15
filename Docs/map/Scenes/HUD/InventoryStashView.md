@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryStashView.gd` — `class_name InventoryStashView` extends `PanelContainer`
 
-`430` lines · [back to the map](../../../CODEBASE_MAP.md)
+`431` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The stash tray: the items the bag has no room for yet, where they grant nothing until they fit. Split out of the bag window because the tray is the one surface…
 
@@ -72,22 +72,22 @@ Public API:
 
 Private:
 - L88-115 `_init`
-- L255-271 `_build_header`
-- L274-281 `_tab_button`
-- L284-301 `_refresh_tabs`
-- L304-317 `_refresh_preview`
-- L320-336 `_chip`
-- L339-346 `_tooltip_for`
-- L349-358 `_count_stones`
-- L361-362 `_empty_key`
-- L365-366 `_empty_source`
-- L369-385 `_fill_in`
-- L388-391 `_kill_fill`
-- L394-398 `_well_box`
-- L401-407 `_clear_row`
-- L411-416 `_on_well_input`
-- L419-424 `_on_chip_input`
-- L427-428 `_on_chip_entered`
+- L255-272 `_build_header`
+- L275-282 `_tab_button`
+- L285-302 `_refresh_tabs`
+- L305-318 `_refresh_preview`
+- L321-337 `_chip`
+- L340-347 `_tooltip_for`
+- L350-359 `_count_stones`
+- L362-363 `_empty_key`
+- L366-367 `_empty_source`
+- L370-386 `_fill_in`
+- L389-392 `_kill_fill`
+- L395-399 `_well_box`
+- L402-408 `_clear_row`
+- L412-417 `_on_well_input`
+- L420-425 `_on_chip_input`
+- L428-429 `_on_chip_entered`
 
 Uses: AccessibilityProfile, GameState, HudTooltipOverlay, InventoryChrome, InventoryItemVisuals, InventoryTooltipBuilder, ItemDefinition, PlacedItem
 Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryScreenFitTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd

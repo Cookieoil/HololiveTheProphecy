@@ -36,6 +36,6 @@ Private:
 - L109-113 `_cell_for`
 
 Uses: InventoryGridCanvas, InventorySidebar, InventoryStashView
-Used by: GDTest/InventoryScreenFitTest.gd, GDTest/InventoryViewportPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryPopup.gd
+Used by: GDTest/InventoryScreenFitTest.gd, GDTest/InventoryViewportPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryHeaderView.gd, Scenes/HUD/InventoryPopup.gd
 Loads: —
 

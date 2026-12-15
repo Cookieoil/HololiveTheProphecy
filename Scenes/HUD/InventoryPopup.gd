@@ -27,13 +27,6 @@ signal inventory_changed()
 
 #region Constants
 const BACKDROP_COLOR: Color = Color(0.0, 0.0, 0.0, 0.55)
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
-
-const TITLE_FONT_SIZE: int = 14
-const HINT_FONT_SIZE: int = 12
-const SMALL_FONT_SIZE: int = 10
-const CLOSE_BUTTON_SIZE: Vector2 = Vector2(28.0, 24.0)
 const FADE_TIME: float = 0.12
 ## The scrim that dims the bag behind an open sidebar drawer, so a covered surface reads as blocked.
 const SCRIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.45)
@@ -159,11 +152,14 @@ func _input(event: InputEvent) -> void:
 
 
 #region Public Methods
-## Shows the window for `run` and redraws it from the bag as it stands.
+## Shows the window for `run` and redraws it from the bag as it stands. A run restarts instance ids,
+## so the item viewer starts on its prompt instead of on the last run's pick.
 func open_with(run: GameState) -> void:
 	state = run
 	_let_go()
 	_reset_lock()
+	_last_slotted_instance_id = 0
+	_set_inspected("", 0)
 	if sidebar != null:
 		sidebar.close_drawer()
 	visible = true
@@ -283,45 +279,18 @@ func _build_layout() -> void:
 
 
 func _build_header() -> Control:
-	var header: HBoxContainer = HBoxContainer.new()
-	header.name = "Header"
-	header.add_theme_constant_override("separation", InventoryScreenFit.ROW_SEPARATION)
-
-	var titles: VBoxContainer = VBoxContainer.new()
-	titles.name = "Titles"
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_theme_constant_override("separation", 2)
-	titles.add_child(_build_title_row())
-	hint_label = InventoryItemVisuals.wrapped_label(
-		InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT), HINT_FONT_SIZE, SECTION_COLOR, "Hint"
+	var view: InventoryHeaderView = InventoryHeaderView.new()
+	view.build(
+		InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE),
+		InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT),
+		InventoryItemVisuals.copy(KEY_CLOSE, SOURCE_CLOSE)
 	)
-	titles.add_child(hint_label)
-	header.add_child(titles)
-
-	close_button = Button.new()
-	close_button.name = "CloseButton"
-	close_button.text = "X"
-	close_button.tooltip_text = InventoryItemVisuals.copy(KEY_CLOSE, SOURCE_CLOSE)
-	close_button.custom_minimum_size = CLOSE_BUTTON_SIZE
-	close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	title_label = view.title_label
+	cells_label = view.cells_label
+	hint_label = view.hint_label
+	close_button = view.close_button
 	close_button.pressed.connect(_on_close_pressed)
-	header.add_child(close_button)
-	return header
-
-
-func _build_title_row() -> Control:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "TitleRow"
-	row.add_theme_constant_override("separation", InventoryScreenFit.ROW_SEPARATION)
-	title_label = InventoryItemVisuals.label(
-		InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE), TITLE_FONT_SIZE, TITLE_COLOR
-	)
-	row.add_child(title_label)
-	cells_label = InventoryItemVisuals.label("", SMALL_FONT_SIZE, SECTION_COLOR)
-	cells_label.name = "Cells"
-	cells_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(cells_label)
-	return row
+	return view.header
 
 
 func _build_body() -> Control:
@@ -450,7 +419,6 @@ func _sync_scrim() -> void:
 
 
 func _set_inspected(item_id: String, instance_id: int = 0) -> void:
-	# LOCK: while pinned, only the locked instance may replace what the viewer shows.
 	if _locked_instance_id > 0 and instance_id != _locked_instance_id:
 		return
 	if _inspected_item_id == item_id and _inspected_instance_id == instance_id:
@@ -474,7 +442,6 @@ func _stone_focus() -> int:
 	return InventorySockets.hold_focus(state, _inspected_instance_id, _last_slotted_instance_id)
 
 
-# LOCK: the hand is only released when the item being locked is the one held.
 func _lock_inspected(instance_id: int) -> void:
 	if state == null:
 		return
@@ -556,6 +523,7 @@ func _hold(instance_id: int) -> void:
 			canvas, state.item_definition(instance.item_id), _held_rotation, _pointer
 		)
 	_preview_at_pointer()
+	_sync_stash_drop()
 	_set_tooltip_suppressed(true)
 	_refresh_hint()
 
@@ -751,10 +719,17 @@ func _stash_held() -> void:
 	_apply_change()
 
 
+# PILE: a hidden chip is switched into view and faded back in; a flight would aim at an unlaid rect.
 func _return_held_to_stash() -> void:
 	var instance_id: int = _held_instance_id
+	var instance: PlacedItem = state.inventory.find(instance_id)
 	var chip: Control = stash_view.chip(instance_id) if stash_view != null else null
-	if chip == null or held_preview == null:
+	if chip == null:
+		if instance != null and stash_view != null:
+			stash_view.show_tab_for(instance.item_id)
+		_let_go()
+		return
+	if held_preview == null:
 		_let_go()
 		return
 	var target: Vector2 = _to_local_point(chip.get_global_rect().position)
@@ -879,8 +854,12 @@ func _on_socket_pressed(slot: int) -> void:
 	if _held_instance_id > 0:
 		_socket_held_into(_inspected_instance_id, slot)
 		return
-	if InventorySockets.unsocket(state, _inspected_instance_id, slot) != null:
-		_apply_change()
+	var removed: PlacedItem = InventorySockets.unsocket(state, _inspected_instance_id, slot)
+	if removed == null:
+		return
+	if stash_view != null:
+		stash_view.show_tab_for(removed.item_id)
+	_apply_change()
 
 
 func _on_craft_pressed(recipe_id: String) -> void:

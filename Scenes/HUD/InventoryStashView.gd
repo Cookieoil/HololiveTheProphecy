@@ -256,7 +256,8 @@ func _build_header() -> Control:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "StashHeader"
 	row.add_theme_constant_override("separation", CHIP_GAP)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# INPUT: the header reads as a strip, not the well; a near-miss on a tab must not park a piece.
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	_title = InventoryItemVisuals.label(
 		InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE) % 0, TAB_FONT_SIZE,
 		InventoryItemVisuals.TITLE_COLOR

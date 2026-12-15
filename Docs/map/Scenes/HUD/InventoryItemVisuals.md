@@ -53,6 +53,6 @@ Private:
 - L270-278 `_stat_tile`
 
 Uses: DebugMenuPopup, InventoryChrome, InventoryGridCanvas, ItemDefinition, ItemShapeIcon, ModifierKeys, StoneText, TranslationLoader
-Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventorySidebar.gd, Scenes/HUD/InventoryStashView.gd, Scenes/HUD/InventoryTooltipBuilder.gd
+Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryHeaderView.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventorySidebar.gd, Scenes/HUD/InventoryStashView.gd, Scenes/HUD/InventoryTooltipBuilder.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleScene/Assets/icon2.png
 

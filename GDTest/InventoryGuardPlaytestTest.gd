@@ -434,6 +434,117 @@ func test_a_support_stone_pip_does_not_wear_the_primary_border() -> void:
 	if box == null:
 		return
 	assert_int(box.border_width_top).is_equal(1)
+
+
+## A stone taken out of a socket lands in the tray, so the switch must name the pile it landed in: a
+## stone the tray is not showing reads as one the panel deleted.
+func test_unsocketing_a_stone_shows_the_pile_it_landed_in() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var host: PlacedItem = state.grant_item("warblade")
+	var stone: PlacedItem = state.inventory.stash_item(state.item_definition("damage_stone"))
+	assert_object(host).is_not_null()
+	assert_object(stone).is_not_null()
+	if host == null or stone == null:
+		return
+	assert_bool(
+		InventorySockets.socket(state, host.instance_id, stone.instance_id, StoneEffect.SLOT_PRIMARY)
+	).is_true()
+	var popup: InventoryPopup = await _show_bag(scene)
+	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.ITEMS)
+	_driver.hover_control(popup.canvas.item_control(host.instance_id))
+	await _frames(2)
+	var socket: Button = popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY)
+	assert_object(socket).is_not_null()
+	if socket == null:
+		return
+	await _click(socket)
+	await _frames(4)
+	assert_int(host.slot_at(StoneEffect.SLOT_PRIMARY)).is_equal(0)
+	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.STONES)
+	assert_object(popup.stash_control(stone.instance_id)).is_not_null()
+
+
+## A piece put back on the tray's pile while the tray shows the other one reappears where the player
+## put it: a landing out of sight reads as a press that did nothing.
+func test_returning_a_stashed_piece_shows_the_pile_it_is_on() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var stone: PlacedItem = state.inventory.stash_item(state.item_definition("damage_stone"))
+	assert_object(stone).is_not_null()
+	if stone == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.STONES))
+	await _click(popup.stash_control(stone.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	await _click(popup.stash_view.tab_button(InventoryStashView.Tab.ITEMS))
+	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
+	var floor_point: Vector2 = _stash_floor(popup)
+	_driver.press_button_at(MOUSE_BUTTON_LEFT, floor_point)
+	_driver.release_button_at(MOUSE_BUTTON_LEFT, floor_point)
+	await _frames(2)
+	assert_int(popup.held_instance_id()).is_equal(0)
+	assert_int(popup.stash_view.active_tab()).is_equal(InventoryStashView.Tab.STONES)
+	assert_object(popup.stash_control(stone.instance_id)).is_not_null()
+
+
+## The tray's header is the strip that switches its pile: a press that misses a tab by a few pixels
+## must not park the piece in hand the way a press on the well under it does.
+func test_the_tray_header_does_not_park_the_piece_in_hand() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var piece: PlacedItem = state.grant_item("banner")
+	assert_object(piece).is_not_null()
+	if piece == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _click(popup.canvas.item_control(piece.instance_id))
+	assert_int(popup.held_instance_id()).is_equal(piece.instance_id)
+	var title: Control = popup.stash_view.find_child("StashTitle", true, false) as Control
+	assert_object(title).is_not_null()
+	if title == null:
+		return
+	var header_point: Vector2 = title.get_global_rect().get_center()
+	_driver.press_button_at(MOUSE_BUTTON_LEFT, header_point)
+	_driver.release_button_at(MOUSE_BUTTON_LEFT, header_point)
+	await _frames(2)
+	assert_int(popup.held_instance_id()).is_equal(piece.instance_id)
+	assert_int(state.inventory.stash.size()).is_equal(0)
+
+
+## A socket pip is drawn inside the cell it marks: a choir's footprint corner is empty, so a pip
+## anchored to the box would hang over the grid beside the item - or over a neighbour's cell.
+func test_a_socket_pip_sits_inside_the_cell_it_marks() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var host: PlacedItem = state.grant_item("choir")
+	var stone: PlacedItem = state.inventory.stash_item(state.item_definition("damage_stone"))
+	assert_object(host).is_not_null()
+	assert_object(stone).is_not_null()
+	if host == null or stone == null:
+		return
+	assert_bool(InventorySockets.socket(state, host.instance_id, stone.instance_id, 1)).is_true()
+	var popup: InventoryPopup = await _show_bag(scene)
+	var wrapper: Control = popup.canvas.find_child(
+		"Item_%d" % host.instance_id, true, false
+	) as Control
+	assert_object(wrapper).is_not_null()
+	if wrapper == null:
+		return
+	var pip: Panel = wrapper.find_child("Pip_1", true, false) as Panel
+	assert_object(pip).is_not_null()
+	if pip == null:
+		return
+	var marked: Vector2i = host.origin + Vector2i(1, 1)
+	var tile: Control = wrapper.get_node_or_null(
+		"Tile_%d_%d_%d" % [host.instance_id, marked.x, marked.y]
+	) as Control
+	assert_object(tile).is_not_null()
+	if tile == null:
+		return
+	assert_float(pip.size.y).is_equal(InventoryGridCanvas.PIP_SIZE)
+	assert_bool(tile.get_global_rect().encloses(pip.get_global_rect())).is_true()
 #endregion
 
 #region Private Methods
@@ -496,6 +607,12 @@ func _show_bag(scene: BattleScene) -> InventoryPopup:
 	await _frames(4)
 	assert_bool(popup.is_open()).is_true()
 	return popup
+
+
+# FLOOR: the empty part of the tray under its chips, where a press is a press on the well itself.
+func _stash_floor(popup: InventoryPopup) -> Vector2:
+	var rect: Rect2 = popup.stash_view.get_global_rect()
+	return Vector2(rect.get_center().x, rect.end.y - 6.0)
 
 
 func _frames(count: int) -> void:

@@ -340,9 +340,12 @@ func _socket_pips(instance: PlacedItem) -> Control:
 	row.name = "SocketPips"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", PIP_GAP)
-	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	row.offset_right = -PIP_MARGIN
-	row.offset_bottom = -PIP_MARGIN
+	row.size = Vector2(_pip_width(filled.size()), PIP_SIZE)
+	row.position = (
+		_cell_rect(_pip_corner(instance.offsets())).end
+		- Vector2(PIP_MARGIN, PIP_MARGIN)
+		- row.size
+	)
 	for index: int in filled.size():
 		var slot: int = filled_slots[index]
 		var pip: Panel = Panel.new()
@@ -354,6 +357,20 @@ func _socket_pips(instance: PlacedItem) -> Control:
 		)
 		row.add_child(pip)
 	return row
+
+
+# PIP: the occupied cell nearest the bottom-right; a footprint's corner is empty on an L or a T.
+func _pip_corner(offsets: Array[Vector2i]) -> Vector2i:
+	var corner: Vector2i = Vector2i.ZERO
+	for offset: Vector2i in offsets:
+		if offset.y > corner.y or (offset.y == corner.y and offset.x > corner.x):
+			corner = offset
+	return corner
+
+
+# PIP: the row's own width, which a Control outside a container never gets from its children.
+func _pip_width(count: int) -> float:
+	return float(count) * PIP_SIZE + float(maxi(count - 1, 0) * PIP_GAP)
 
 
 func _pip_box(item_id: String, primary: bool) -> StyleBoxFlat:

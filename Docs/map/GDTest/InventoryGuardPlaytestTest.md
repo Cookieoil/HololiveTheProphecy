@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryGuardPlaytestTest.gd` — `class_name InventoryGuardPlaytestTest` extends `GdUnitTestSuite`
 
-`524` lines · [back to the map](../../CODEBASE_MAP.md)
+`641` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag window's guard rails through real input: a locked item stays in the viewer while another item is picked up or crafted, and a stone released over t…
 
@@ -41,19 +41,24 @@ Public API:
 - L338-369 `test_a_refused_drag_does_not_stash_the_piece_on_the_next_click() -> void` — A drop that lands nowhere leaves nothing armed: after a refused drag the next press is a press, not the release half of a drag that parks the piece in the tray…
 - L374-392 `test_right_clicking_a_placed_stone_shows_it_in_the_stones_pile() -> void` — A stone right-clicked off the grid is in the pile the player is not looking at: the tray has to show it, or parking the piece reads as deleting it.
 - L397-436 `test_a_support_stone_pip_does_not_wear_the_primary_border() -> void` — A stone in a support slot is drawn as a support stone: the lit pip marks the primary slot, so a slot 1 stone with slot 0 empty must not claim the item's own eff…
+- L441-465 `test_unsocketing_a_stone_shows_the_pile_it_landed_in() -> void` — A stone taken out of a socket lands in the tray, so the switch must name the pile it landed in: a stone the tray is not showing reads as one the panel deleted.
+- L470-489 `test_returning_a_stashed_piece_shows_the_pile_it_is_on() -> void` — A piece put back on the tray's pile while the tray shows the other one reappears where the player put it: a landing out of sight reads as a press that did nothi…
+- L494-513 `test_the_tray_header_does_not_park_the_piece_in_hand() -> void` — The tray's header is the strip that switches its pile: a press that misses a tab by a few pixels must not park the piece in hand the way a press on the well und…
+- L518-547 `test_a_socket_pip_sits_inside_the_cell_it_marks() -> void` — A socket pip is drawn inside the cell it marks: a choir's footprint corner is empty, so a pip anchored to the box would hang over the grid beside the item - or…
 
 Private:
-- L440-459 `_open`
-- L462-466 `_dismiss_consent`
-- L469-477 `_click`
-- L480-483 `_bag_button`
-- L486-490 `_clear_bag`
-- L493-498 `_show_bag`
-- L501-503 `_frames`
-- L506-511 `_wait_for_player_action`
-- L514-522 `_remove_tree`
+- L551-570 `_open`
+- L573-577 `_dismiss_consent`
+- L580-588 `_click`
+- L591-594 `_bag_button`
+- L597-601 `_clear_bag`
+- L604-609 `_show_bag`
+- L613-615 `_stash_floor`
+- L618-620 `_frames`
+- L623-628 `_wait_for_player_action`
+- L631-639 `_remove_tree`
 
-Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryInspector, InventoryItemVisuals, InventoryPopup, InventoryStashView, PlacedItem, StoneEffect, TelemetryConsent, UiInteractionDriver
+Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryGridCanvas, InventoryInspector, InventoryItemVisuals, InventoryPopup, InventorySockets, InventoryStashView, PlacedItem, StoneEffect, TelemetryConsent, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 
