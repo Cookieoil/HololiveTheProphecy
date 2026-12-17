@@ -723,7 +723,8 @@ func test_a_crash_orphan_in_the_spool_is_promoted_when_a_server_is_configured() 
 
 ## Recovery is half of the delivery contract, so it waits for the consent the upload does: a
 ## run spooled on a launch the player had not answered (or had declined) must not be queued for
-## a later launch to send. `_ready()` used to promote it whatever the answer was.
+## a later launch to send. `_ready()` used to promote it whatever the answer was. A headless
+## suite is refused as well, so a playtest cannot move the developer's own spool.
 func test_a_launch_without_consent_leaves_the_spool_alone() -> void:
 	TelemetryConsent.reset_launch_flag()
 	var calls: Array[String] = []

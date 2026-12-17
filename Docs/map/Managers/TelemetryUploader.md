@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/TelemetryUploader.gd` — `class_name TelemetryUploader` extends `Node`
 
-`660` lines · [back to the map](../../CODEBASE_MAP.md)
+`657` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drains the telemetry outbox to the metric server, in the background: picks up the per-run JSONL files HttpBatchSink leaves in user://telemetry/outbox/, POSTs th…
 
@@ -74,7 +74,7 @@ Public API:
 - L234-235 `outbox_path() -> String` — The four telemetry directories, resolved from `telemetry_root` so a suite only has to redirect one path. Each is derived from the same constant the game uses (H…
 - L239-240 `archive_path() -> String` — Where a delivered run is parked (see `_archive`).
 - L244-245 `rejected_path() -> String` — Where a batch the server refused outright is parked (see `_reject_current`).
-- L249-250 `spool_path() -> String` — The Stage 1 spool, swept once per launch for crash orphans when a server is configured.
+- L249-250 `spool_path() -> String` — The Stage 1 spool, swept once per launch for crash orphans when the uploader is enabled.
 - L256-266 `drain() -> void` — Starts one drain pass. Safe to call often: a second call while a pass is in flight is ignored, and a disabled uploader does nothing. The first pass of a launch…
 - L276-281 `retry_later(min_delay: float = 0.0) -> void` — Waits, then tries the whole outbox again (a dropped connection is temporary). The wait doubles after each failed pass so a server that is down is not hammered o…
 - L292-304 `retry_after_from(headers: PackedStringArray) -> float` — The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none. Only the delta-seconds form (RFC 9110 `1*DIGIT`) is read: the HTTP-date form is…
@@ -83,36 +83,36 @@ Private:
 - L156-170 `_ready`
 - L310-318 `_list_files`
 - L321-322 `_consent_granted`
-- L325-333 `_promote_orphans`
-- L336-358 `_next_file`
-- L361-381 `_read_batches`
-- L384-389 `_batches_of`
-- L392-397 `_lines_of`
-- L400-417 `_split_batches`
-- L420-437 `_post_current`
-- L440-443 `_flag_definitions`
-- L446-451 `_payload_headers`
-- L454-459 `_payload_bytes`
-- L462-474 `_headers`
-- L477-479 `_game_version`
-- L482-492 `_apply_transport`
-- L495-505 `_apply_raw_transport`
-- L508-519 `_coerce_headers`
-- L522-532 `_coerce_int`
-- L535-542 `_apply_response`
-- L545-546 `_is_success`
-- L549-556 `_is_transient`
-- L559-569 `_advance_batch`
-- L572-576 `_archive`
-- L579-584 `_reject_current`
-- L587-592 `_reject_file`
-- L595-601 `_move_to`
-- L604-608 `_fail_current`
-- L611-614 `_finish`
-- L617-618 `_reset_backoff`
-- L621-626 `_jittered_delay`
-- L629-646 `_prune_dir`
-- L651-657 `_on_request_completed`
+- L325-330 `_promote_orphans`
+- L333-355 `_next_file`
+- L358-378 `_read_batches`
+- L381-386 `_batches_of`
+- L389-394 `_lines_of`
+- L397-414 `_split_batches`
+- L417-434 `_post_current`
+- L437-440 `_flag_definitions`
+- L443-448 `_payload_headers`
+- L451-456 `_payload_bytes`
+- L459-471 `_headers`
+- L474-476 `_game_version`
+- L479-489 `_apply_transport`
+- L492-502 `_apply_raw_transport`
+- L505-516 `_coerce_headers`
+- L519-529 `_coerce_int`
+- L532-539 `_apply_response`
+- L542-543 `_is_success`
+- L546-553 `_is_transient`
+- L556-566 `_advance_batch`
+- L569-573 `_archive`
+- L576-581 `_reject_current`
+- L584-589 `_reject_file`
+- L592-598 `_move_to`
+- L601-605 `_fail_current`
+- L608-611 `_finish`
+- L614-615 `_reset_backoff`
+- L618-623 `_jittered_delay`
+- L626-643 `_prune_dir`
+- L648-654 `_on_request_completed`
 
 Uses: DataLoader, FeatureFlags, JsonlFileSink, TelemetryConsent
 Used by: GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/ConsentGateBinding.gd

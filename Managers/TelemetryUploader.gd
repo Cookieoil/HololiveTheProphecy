@@ -245,7 +245,7 @@ func rejected_path() -> String:
 	return telemetry_root + "/" + REJECTED_DIR.get_file()
 
 
-## The Stage 1 spool, swept once per launch for crash orphans when a server is configured.
+## The Stage 1 spool, swept once per launch for crash orphans when the uploader is enabled.
 func spool_path() -> String:
 	return telemetry_root + "/" + JsonlFileSink.DEFAULT_DIR.get_file()
 
@@ -323,10 +323,7 @@ func _consent_granted() -> bool:
 
 
 func _promote_orphans() -> void:
-	if _orphans_promoted or endpoint().is_empty():
-		return
-	# ORDER: once per launch, only after consent, and before a run opens its own spool file.
-	if not ignore_gates and not _consent_granted():
+	if _orphans_promoted or not is_enabled():
 		return
 	_orphans_promoted = true
 	for file_name: String in _list_files(spool_path()):
