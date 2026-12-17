@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/TelemetryUploader.gd` — `class_name TelemetryUploader` extends `Node`
 
-`651` lines · [back to the map](../../CODEBASE_MAP.md)
+`656` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drains the telemetry outbox to the metric server, in the background: picks up the per-run JSONL files HttpBatchSink leaves in user://telemetry/outbox/, POSTs th…
 
@@ -65,52 +65,53 @@ State:
 - L151 `_retry_delay: float = RETRY_DELAY`
 
 Public API:
-- L175-184 `is_enabled() -> bool` — True when an endpoint is configured and the player agreed to telemetry during this launch (a stored answer from an earlier session is not enough).
-- L187-192 `endpoint() -> String`
-- L195-200 `anon_key() -> String`
-- L206-214 `gzip_enabled() -> bool` — True when a batch should go on the wire with `Content-Encoding: gzip`. The override forces it for a suite; otherwise the staged `telemetry_gzip_upload` flag dec…
-- L220-229 `encode_payload(json_body: String) -> Dictionary` — The bytes and headers one POST carries: `{bytes: PackedByteArray, headers: PackedStringArray}`. Gzip is used only when the flag is on *and* the compressed body…
-- L235-236 `outbox_path() -> String` — The four telemetry directories, resolved from `telemetry_root` so a suite only has to redirect one path. Each is derived from the same constant the game uses (H…
-- L240-241 `archive_path() -> String` — Where a delivered run is parked (see `_archive`).
-- L245-246 `rejected_path() -> String` — Where a batch the server refused outright is parked (see `_reject_current`).
-- L250-251 `spool_path() -> String` — The Stage 1 spool, swept for crash orphans when a server is configured.
-- L256-265 `drain() -> void` — Starts one drain pass. Safe to call often: a second call while a pass is in flight is ignored, and a disabled uploader does nothing.
-- L275-280 `retry_later(min_delay: float = 0.0) -> void` — Waits, then tries the whole outbox again (a dropped connection is temporary). The wait doubles after each failed pass so a server that is down is not hammered o…
-- L291-303 `retry_after_from(headers: PackedStringArray) -> float` — The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none. Only the delta-seconds form (RFC 9110 `1*DIGIT`) is read: the HTTP-date form is…
+- L175-182 `is_enabled() -> bool` — True when an endpoint is configured and the player agreed to telemetry during this launch (a stored answer from an earlier session is not enough).
+- L185-190 `endpoint() -> String`
+- L193-198 `anon_key() -> String`
+- L204-212 `gzip_enabled() -> bool` — True when a batch should go on the wire with `Content-Encoding: gzip`. The override forces it for a suite; otherwise the staged `telemetry_gzip_upload` flag dec…
+- L218-227 `encode_payload(json_body: String) -> Dictionary` — The bytes and headers one POST carries: `{bytes: PackedByteArray, headers: PackedStringArray}`. Gzip is used only when the flag is on *and* the compressed body…
+- L233-234 `outbox_path() -> String` — The four telemetry directories, resolved from `telemetry_root` so a suite only has to redirect one path. Each is derived from the same constant the game uses (H…
+- L238-239 `archive_path() -> String` — Where a delivered run is parked (see `_archive`).
+- L243-244 `rejected_path() -> String` — Where a batch the server refused outright is parked (see `_reject_current`).
+- L248-249 `spool_path() -> String` — The Stage 1 spool, swept for crash orphans when a server is configured.
+- L254-263 `drain() -> void` — Starts one drain pass. Safe to call often: a second call while a pass is in flight is ignored, and a disabled uploader does nothing.
+- L273-278 `retry_later(min_delay: float = 0.0) -> void` — Waits, then tries the whole outbox again (a dropped connection is temporary). The wait doubles after each failed pass so a server that is down is not hammered o…
+- L289-301 `retry_after_from(headers: PackedStringArray) -> float` — The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none. Only the delta-seconds form (RFC 9110 `1*DIGIT`) is read: the HTTP-date form is…
 
 Private:
 - L155-169 `_ready`
-- L309-317 `_list_files`
-- L320-324 `_promote_orphans`
-- L327-349 `_next_file`
-- L352-372 `_read_batches`
-- L375-380 `_batches_of`
-- L383-388 `_lines_of`
-- L391-408 `_split_batches`
-- L411-428 `_post_current`
-- L431-434 `_flag_definitions`
-- L437-442 `_payload_headers`
-- L445-450 `_payload_bytes`
-- L453-465 `_headers`
-- L468-470 `_game_version`
-- L473-483 `_apply_transport`
-- L486-496 `_apply_raw_transport`
-- L499-510 `_coerce_headers`
-- L513-523 `_coerce_int`
-- L526-533 `_apply_response`
-- L536-537 `_is_success`
-- L540-547 `_is_transient`
-- L550-560 `_advance_batch`
-- L563-567 `_archive`
-- L570-575 `_reject_current`
-- L578-583 `_reject_file`
-- L586-592 `_move_to`
-- L595-599 `_fail_current`
-- L602-605 `_finish`
-- L608-609 `_reset_backoff`
-- L612-617 `_jittered_delay`
-- L620-637 `_prune_dir`
-- L642-648 `_on_request_completed`
+- L307-315 `_list_files`
+- L318-319 `_consent_granted`
+- L322-329 `_promote_orphans`
+- L332-354 `_next_file`
+- L357-377 `_read_batches`
+- L380-385 `_batches_of`
+- L388-393 `_lines_of`
+- L396-413 `_split_batches`
+- L416-433 `_post_current`
+- L436-439 `_flag_definitions`
+- L442-447 `_payload_headers`
+- L450-455 `_payload_bytes`
+- L458-470 `_headers`
+- L473-475 `_game_version`
+- L478-488 `_apply_transport`
+- L491-501 `_apply_raw_transport`
+- L504-515 `_coerce_headers`
+- L518-528 `_coerce_int`
+- L531-538 `_apply_response`
+- L541-542 `_is_success`
+- L545-552 `_is_transient`
+- L555-565 `_advance_batch`
+- L568-572 `_archive`
+- L575-580 `_reject_current`
+- L583-588 `_reject_file`
+- L591-597 `_move_to`
+- L600-604 `_fail_current`
+- L607-610 `_finish`
+- L613-614 `_reset_backoff`
+- L617-622 `_jittered_delay`
+- L625-642 `_prune_dir`
+- L647-653 `_on_request_completed`
 
 Uses: DataLoader, FeatureFlags, JsonlFileSink, TelemetryConsent
 Used by: GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/ConsentGateBinding.gd

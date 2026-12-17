@@ -721,6 +721,22 @@ func test_a_crash_orphan_in_the_spool_is_promoted_when_a_server_is_configured() 
 	assert_int(_count_runs(uploader.spool_path())).is_equal(0)
 
 
+## Recovery is half of the delivery contract, so it waits for the consent the upload does: a
+## run spooled on a launch the player had not answered (or had declined) must not be queued for
+## a later launch to send. `_ready()` used to promote it whatever the answer was.
+func test_a_launch_without_consent_leaves_the_spool_alone() -> void:
+	TelemetryConsent.reset_launch_flag()
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	uploader.ignore_gates = false
+	_write_run(uploader.spool_path(), "run_unconsented.jsonl", 1)
+
+	_mount(uploader)
+
+	assert_int(_count_runs(uploader.spool_path())).is_equal(1)
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
+
+
 ## Without an endpoint the spool *is* the record - Tools/analyze_telemetry.py reads
 ## it - so the sweep must leave it exactly where it is. An empty `endpoint_override` cannot
 ## say "no endpoint" on its own: it falls back to the project setting, which now names a

@@ -179,9 +179,7 @@ func is_enabled() -> bool:
 		return true
 	if DisplayServer.get_name() == "headless":
 		return false
-	if not TelemetryConsent.answered_this_launch():
-		return false
-	return TelemetryConsent.load_from().is_granted()
+	return _consent_granted()
 
 
 func endpoint() -> String:
@@ -317,8 +315,15 @@ func _list_files(dir_path: String) -> PackedStringArray:
 	return files
 
 
+func _consent_granted() -> bool:
+	return TelemetryConsent.answered_this_launch() and TelemetryConsent.load_from().is_granted()
+
+
 func _promote_orphans() -> void:
 	if endpoint().is_empty():
+		return
+	# ORDER: recovery waits for the same consent the upload does; a declined run is not queued.
+	if not ignore_gates and not _consent_granted():
 		return
 	for file_name: String in _list_files(spool_path()):
 		_move_to(outbox_path(), file_name, spool_path())
