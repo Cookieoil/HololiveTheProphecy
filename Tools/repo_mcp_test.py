@@ -106,17 +106,6 @@ check("repo_verify_edits declares its autofix opt-out in the schema, not only in
       isinstance(verify_props, dict) and {"run_tests", "autofix"} <= set(verify_props),
       json.dumps(verify_props)[:300])
 
-# The summary check's two sources are equally reachable, so neither may be required: a schema that
-# still demanded `summary` would make the transcript path uncallable from a client, which is the
-# single-session case it exists for.
-summary_schema = by_name.get("repo_verify_summary", {}).get("inputSchema", {})
-summary_props = summary_schema.get("properties", {}) if isinstance(summary_schema, dict) else {}
-summary_required = summary_schema.get("required", []) if isinstance(summary_schema, dict) else []
-check("repo_verify_summary asks for no required key, so the transcript source is callable",
-      isinstance(summary_props, dict) and not summary_required, json.dumps(summary_required))
-check("...and declares the task_dir that names which transcript to read",
-      isinstance(summary_props, dict) and {"summary", "task_dir"} <= set(summary_props),
-      json.dumps(summary_props)[:300])
 
 # The server spawns quick_check, the sweep and the suites, and each of them resolves `python` from
 # PATH. A client launches the server with its own launcher's PATH, which need not contain the
@@ -764,97 +753,6 @@ if shell:
 check("a KEPT summary's next step is the re-anchor card, named by the tool",
       repo_mcp.REANCHOR_HINT.startswith("next: repo_session")
       and '"mode":"reanchor"' in repo_mcp.REANCHOR_HINT, repo_mcp.REANCHOR_HINT)
-
-# --------------------------------------------- the summary check (the summary travels on stdin)
-# `verify_summary.py` reads a summary from the clipboard or a file for a human; a client already
-# holds it as a string, so the wrapper hands it in on stdin. A wrapper that skipped that would still
-# answer, so the case proves the text reached the five probes by making one of them fail.
-summary = json.dumps({"summary": "## Next step\n- Core/Card.gd: finish the guard"})
-(bundle_root / "reports").mkdir(exist_ok=True)
-(bundle_root / "reports" / "last_gate_summary.txt").write_text(
-    "FAIL\tUnit tests (gdUnit4)\tCardTest.gd:42 expected 3\n", encoding="utf-8"
-)
-completed = execute(["--root", str(bundle_root), "--call", "repo_verify_summary", summary])
-check("repo_verify_summary runs the probes against the text the call carried",
-      "FAIL recall" in completed.stdout and "Unit tests (gdUnit4)" in completed.stdout,
-      completed.stdout)
-check("...and a REDO is an error result, so a caller cannot read a lost summary as kept",
-      completed.returncode == 1, str(completed.returncode))
-check("...a REDO names the re-check, not the post-/smol card, because there is nothing to resume yet",
-      repo_mcp.REANCHOR_HINT not in completed.stdout, completed.stdout)
-
-# The success path is the half that had no end-to-end case: the constant above is pinned, but a
-# handler that stopped appending it would keep the suite green while a KEPT summary stopped naming
-# the card that resumes the session. A clean scratch repository is the fixture, because the artifact
-# probe answers "nothing to keep" there and the other four need no gate failure to pass.
-kept_root = WORK / "verify-kept"
-(kept_root / "reports").mkdir(parents=True, exist_ok=True)
-(kept_root / "reports" / "last_gate_summary.txt").write_text(
-    "# fixture\nPASS\tCompile all scripts\t\nPASS\tUnit tests (gdUnit4)\t\n", encoding="utf-8"
-)
-for arguments in (
-    ["init", "-q"],
-    ["add", "-A"],
-    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
-):
-    subprocess.run(["git", "-C", str(kept_root), *arguments], capture_output=True, check=False)
-kept_summary = json.dumps({"summary": (
-    "## Session intent\n- keep the sweep green while the rename lands\n\n"
-    "## Next step\n- Tools/preflight.ps1: re-run the full sweep before the commit\n"
-)})
-completed = execute(["--root", str(kept_root), "--call", "repo_verify_summary", kept_summary])
-check("a KEPT summary is a success result and ends with the post-/smol card as the next call",
-      completed.returncode == 0 and "KEPT" in completed.stdout
-      and repo_mcp.REANCHOR_HINT in completed.stdout, completed.stdout)
-
-# The single-session path: `/smol` writes its answer into the conversation and nowhere else, so the
-# wrapper reads it back out of the client's own task history instead of asking for a clipboard copy.
-# Without a `summary` the call must reach the transcript, not answer "summary is required" - and a
-# root with no history at all must say so, because that is a different fact from a lost summary.
-transcript_root = WORK / "verify-transcript"
-(transcript_root / "reports").mkdir(parents=True, exist_ok=True)
-(transcript_root / "reports" / "last_gate_summary.txt").write_text(
-    "# fixture\nPASS\tCompile all scripts\t\n", encoding="utf-8"
-)
-for arguments in (
-    ["init", "-q"],
-    ["add", "-A"],
-    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
-):
-    subprocess.run(["git", "-C", str(transcript_root), *arguments], capture_output=True, check=False)
-task_dir = WORK / "client-task"
-task_dir.mkdir(parents=True, exist_ok=True)
-(task_dir / "api_conversation_history.json").write_text(
-    json.dumps([
-        {"role": "user", "content": "Summarise this session as a note the next turn resumes from.\n\n"
-                                    "## Session intent\n- <the goal>\n\n## State\n- <facts>\n\n"
-                                    "## Next step\n- <file>: <the one edit>\n"},
-        {"role": "assistant", "content": (
-            "## Session intent\n- judge /smol's answer without a clipboard copy\n\n"
-            "## State\n- Gates: 1 PASS, 0 FAIL, 0 SKIP\n\n"
-            "## Next step\n- Tools/preflight.ps1: re-run the full sweep before the commit\n"
-        )},
-    ]),
-    encoding="utf-8",
-)
-completed = execute(
-    ["--root", str(transcript_root), "--call", "repo_verify_summary", json.dumps({"task_dir": str(task_dir)})]
-)
-check("a call with no summary judges the transcript's answer, with no clipboard copy",
-      completed.returncode == 0 and "KEPT" in completed.stdout
-      and "transcript:" in completed.stdout, completed.stdout + completed.stderr)
-check("...naming the task directory as the source it judged",
-      task_dir.as_posix() in completed.stdout.replace("\\", "/"), completed.stdout)
-check("...and a transcript source still ends with the post-/smol card, like the handed-in one",
-      repo_mcp.REANCHOR_HINT in completed.stdout, completed.stdout)
-
-completed = execute(["--root", str(transcript_root), "--call", "repo_verify_summary", "{}"])
-# The phrase is the check's own, not one absence's wording: this assertion has to hold on a machine
-# whose client keeps a session index (the index holds no session for a scratch tree) and on CI, where
-# that client is not installed at all and the store simply is not there.
-check("no summary and no transcript is an honest failure, not a silent pass",
-      completed.returncode == 1 and "no summary to read" in completed.stdout,
-      completed.stdout + completed.stderr)
 
 # A SKIP is a tool this machine lacks, not a red gate: it is reported under its own heading, so
 # a reader who sees `failing lines:` learns to trust it.

@@ -17,10 +17,11 @@ over the script that owns the rule: nothing here re-implements a rule, so a fix 
 fix to the tool. One handler instead reads what `reports/` already holds: a verbose step's whole log
 stays on disk, so `repo_log_tail` returns the verdict-shaped lines rather than the file.
 
-The registry is a per-turn cost, so it is trimmed rather than grown: the `hydrate`, `review_bundle`
-and `affected_tests` wrappers were retired after a day of real calls never reached them (their CLI
-scripts remain, and `repo_verify_edits` still composes the affected-suite lookup). A tool added here
-pays its schema on every request whether or not a turn calls it.
+The registry is a per-turn cost, so it is trimmed rather than grown: the `hydrate`, `review_bundle`,
+`affected_tests`, `record_anim` and `verify_summary` wrappers were retired after a day of real calls
+never reached them (their CLI scripts remain, and `repo_verify_edits` still composes the
+affected-suite lookup). A tool added here pays its schema on every request whether or not a turn
+calls it.
 
 The cap is the point, not an afterthought: a result longer than `MAX_RESULT_CHARS` is written
 whole to `reports/mcp/<tool>.log` and only its head travels back, so the log stays one read away
@@ -1376,42 +1377,6 @@ def handle_task_progress(arguments: dict[str, object], root: pathlib.Path) -> tu
     return run(argv, root)
 
 
-def handle_verify_summary(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`verify_summary.py`: the five compaction probes, against a summary handed in or on disk.
-
-    Two sources, chosen by who is holding the summary. A caller that already has it as a string - a
-    subagent, a script, a client that kept its own copy - passes it on stdin (`--summary -`); a
-    single session does not, because `/smol` writes its answer into the conversation and nowhere
-    else. That is what the clipboard round trip existed for, and the check it feeds is the one most
-    often skipped: it is run closest to the window limit, which is exactly the turn with no attention
-    left for a copy-paste. So the default reads the answer back out of the client's own task
-    transcript instead, and `task_dir` names one when the newest is not the session's.
-
-    A KEPT verdict ends with the next call as well as a REDO does: the summary passing means the
-    session resumes, and the card that resumes it is one tool name away - so the success path names
-    it instead of leaving the turn to reconstruct the re-anchor out of the workflow prose.
-    """
-    summary = arguments.get("summary")
-    task_dir = arguments.get("task_dir")
-    argv = python_tool("verify_summary", "--root", str(root))
-    # An empty stdin, not an inherited one: the child must never be left reading the server's own
-    # JSON-RPC pipe, which is what `input=None` would do when it did decide to read a line.
-    stdin_text = ""
-    if isinstance(summary, str) and summary.strip():
-        argv += ["--summary", "-"]
-        stdin_text = summary
-    else:
-        argv.append("--latest-transcript")
-        if isinstance(task_dir, str) and task_dir.strip():
-            argv += ["--task-dir", task_dir]
-    if arguments.get("patch") is True:
-        argv.append("--patch")
-    text, failed = run(argv, root, stdin_text=stdin_text)
-    if not failed:
-        text = f"{text}\n{REANCHOR_HINT}"
-    return text, failed
-
-
 def handle_gate_ledger(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
     """The last sweep's ledger, read in-process: the verdicts and only the failing lines."""
     ledger = root / GATE_LEDGER
@@ -1808,176 +1773,6 @@ def handle_ui_snapshot(arguments: dict[str, object], root: pathlib.Path) -> tupl
     return "\n".join(blocks), False
 
 
-# The animation capture a `record` step writes: one trace row per frame plus a downscaled PNG
-# per stride, under `reports/anim/records/<name>`. `Tools/analyze_anim.py` reads both back.
-RECORD_DIR = "reports/anim"
-RECORD_SCENE = "res://Tools/playtest_runner.tscn"
-RECORD_MANIFEST = "manifest.json"
-# Ten seconds is longer than any shipped gesture, and a stride of 30 is the coarsest a filmstrip
-# can be sampled at before the frames a pop happens between are simply not in it.
-RECORD_MAX_FRAMES = 600
-RECORD_MAX_STRIDE = 30
-
-
-def record_scenario(arguments: dict[str, object], name: str, frames: int, stride: int) -> list[str]:
-    """The scenario lines: the caller's setup, then a `record` step unless it wrote its own."""
-    actions = arguments.get("actions")
-    if actions is not None and not isinstance(actions, str):
-        raise ToolError("`actions` must be a string of playtest steps, one per line")
-    lines = [line for line in (actions or "").splitlines() if line.strip()]
-    if any(line.split()[0] == "record" for line in lines if line.split()):
-        return lines
-    step = f"record {name} {frames} stride={stride}"
-    watch = string_list(arguments, "watch")
-    if watch:
-        step += " watch=" + ",".join(watch)
-    return [*lines, step]
-
-
-def record_flags(arguments: dict[str, object]) -> list[str]:
-    """The `--flag` values this capture was asked for, refused here when one is not an assignment.
-
-    The runner validates them again - it is what actually applies them - but a capture starts an
-    engine, so the typo that would spend a boot to name itself is caught before the boot.
-    """
-    flags = string_list(arguments, "flags")
-    broken = [flag for flag in flags if "=" not in flag]
-    if broken:
-        raise ToolError(
-            f"`flags` entries are name=true|false, got {', '.join(broken)} - e.g. "
-            "`battle_parallax_stage=false`"
-        )
-    return flags
-
-
-def record_directory(root: pathlib.Path, location: str) -> pathlib.Path | None:
-    """A manifest `dir` (`res://reports/anim/records/x`) as a path inside this checkout."""
-    relative = location[len("res://"):] if location.startswith("res://") else location
-    candidate = root.joinpath(*[part for part in relative.split("/") if part])
-    return candidate if candidate.is_dir() else None
-
-
-def handle_record_anim(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
-    """`playtest_runner.tscn` + `analyze_anim.py`: record an animation and say what broke in it.
-
-    Watching a clip answers *that* something popped; it cannot say which frame, how far, or
-    whether a Spine clip was even advancing. So the record is a trace - one row per frame per
-    watched target - and the answer is `analyze_anim.py`'s findings table, which names the frame
-    and the measured delta. The PNGs it also writes are tiled into one labelled `filmstrip.png`,
-    so the visual proof costs one image instead of thirty and a text-only caller can act on the
-    table alone.
-
-    `actions` is the setup the animation needs (`click #EndTurnButton`); the record step is
-    appended unless the caller wrote one, so the common call is one argument. The earlier run's
-    manifest is cleared first: a run that dies before its first frame must not be answered with
-    the previous run's records. It starts the engine, and `--fixed-fps 60` is what makes its
-    frame numbers repeatable.
-    """
-    runner = root / "Tools" / "run_godot.ps1"
-    if not runner.is_file():
-        raise ToolError(f"no Tools/run_godot.ps1 under {root}; the capture needs this checkout's runner")
-    name = optional_label(arguments, "name") or "anim"
-    frames = bounded_int(arguments, "frames", 90, RECORD_MAX_FRAMES)
-    stride = bounded_int(arguments, "stride", 3, RECORD_MAX_STRIDE)
-    lines = record_scenario(arguments, name, frames, stride)
-    scenario = root / RECORD_DIR / "scenarios" / f"{name}.txt"
-    scenario.parent.mkdir(parents=True, exist_ok=True)
-    scenario.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    manifest = root / RECORD_DIR / RECORD_MANIFEST
-    try:
-        manifest.unlink()
-    except FileNotFoundError:
-        pass
-    except OSError as failure:
-        raise ToolError(
-            f"could not clear the earlier run at {RECORD_DIR}/{RECORD_MANIFEST}: {failure}"
-        ) from failure
-    engine = [
-        shell_tool(),
-        "-NoProfile",
-        "-File",
-        str(runner),
-        "--audio-driver",
-        "Dummy",
-        "--position",
-        "-4000,-4000",
-        "--fixed-fps",
-        "60",
-        "--path",
-        ".",
-        RECORD_SCENE,
-        "--",
-        "--scenario",
-        str(scenario),
-        "--output-dir",
-        f"res://{RECORD_DIR}",
-    ]
-    engine += [item for flag in record_flags(arguments) for item in ("--flag", flag)]
-    text, engine_failed = run(engine, root)
-    try:
-        parsed = json.loads(manifest.read_text(encoding="utf-8-sig"))
-    except (OSError, json.JSONDecodeError):
-        parsed = None
-    if not isinstance(parsed, dict):
-        # No manifest: the runner died before its last step, and the engine's own lines are the
-        # only clue. A green answer here would be the exact blindness this tool exists to end.
-        return "\n".join([
-            f"record_anim: {RECORD_DIR} has no readable {RECORD_MANIFEST}; the run did not finish",
-            text[-1200:],
-        ]), True
-    raw_records = parsed.get("records")
-    records = [entry for entry in (raw_records if isinstance(raw_records, list) else [])
-               if isinstance(entry, dict)]
-    if not records:
-        failures = [str(failure) for failure in (parsed.get("failures") or [])]
-        return "\n".join([
-            "record_anim: the scenario ran but recorded nothing - no `record` step reached the board",
-            *[f"  FAILED: {failure}" for failure in failures],
-            text[-1200:],
-        ]), True
-    chosen = records[-1]
-    for entry in records:
-        if str(entry.get("name")) == name:
-            chosen = entry
-    location = chosen.get("dir")
-    directory = record_directory(root, location) if isinstance(location, str) else None
-    if directory is None:
-        return "\n".join([
-            f"record_anim: the manifest names {location}, which is not a directory - nothing was written",
-            text[-1200:],
-        ]), True
-    analyzer = ["--record", str(directory)]
-    if arguments.get("mp4") is True:
-        analyzer.append("--mp4")
-    report, analyze_failed = run(python_tool("analyze_anim", *analyzer), root)
-    steps = [row for row in (parsed.get("steps") or []) if isinstance(row, dict)]
-    failures = [str(failure) for failure in (parsed.get("failures") or [])]
-    step_failed = any(row.get("ok") is False for row in steps)
-    shown = str(location).replace("res://", "")
-    blocks = [
-        (
-            f"record_anim: {chosen.get('name')} - {chosen.get('frames')} frame(s), stride "
-            f"{chosen.get('stride')}, {chosen.get('captured')} image(s) in {shown}"
-        ),
-        "## Playtest",
-    ]
-    blocks += [
-        f"  {'ok  ' if row.get('ok') else 'FAIL'} {row.get('step')} {row.get('detail') or ''}".rstrip()
-        for row in steps[:12]
-    ]
-    if not steps:
-        blocks.append("  no steps - the scenario held only the record step")
-    blocks += [f"  FAILED: {failure}" for failure in failures]
-    blocks += ["", "## Analysis", report, ""]
-    blocks.append(f"look: read_files {shown}/filmstrip.png  (one labelled frame per tile)")
-    blocks.append(f"trace: {shown}/trace.json  (every frame of every watched target)")
-    if engine_failed or failures or step_failed:
-        blocks += ["", text[-1200:]]
-    return "\n".join(blocks), engine_failed or analyze_failed or bool(failures) or step_failed
-
-
-
-
 TOOLS: dict[str, dict[str, object]] = {
     "repo_context": {
         "description": (
@@ -2249,38 +2044,6 @@ TOOLS: dict[str, dict[str, object]] = {
         ),
         "handler": handle_task_progress,
     },
-    "repo_verify_summary": {
-        "description": (
-            "Judge a compaction summary against the ledger, the tree and HANDOFF.md: five probes "
-            "answered KEPT or REDO, naming each missing path, gate or bullet."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "summary": {
-                    "type": "string",
-                    "description": "The summary text /smol produced; omit to read it from the transcript.",
-                },
-                "task_dir": {
-                    "type": "string",
-                    "description": "One task directory, when the newest is not this session.",
-                },
-                "patch": {
-                    "type": "boolean",
-                    "description": "Print the missing lines as one addendum block to paste in.",
-                },
-            },
-            "required": [],
-            "additionalProperties": False,
-        },
-        "annotations": annotations("Verify a compaction summary", read_only=False, idempotent=False),
-        "recovery": (
-            "a REDO means the summary lost evidence: re-run /smol with the keep-list from "
-            "`repo_session` mode=compress_prep (the anchor is rewritten first), then check the new "
-            "text with `patch: true`"
-        ),
-        "handler": handle_verify_summary,
-    },
     "repo_transcript_search": {
         "description": (
             "The conversation `/smol` replaced, searched instead of re-derived: a bounded regex over "
@@ -2377,7 +2140,7 @@ TOOLS: dict[str, dict[str, object]] = {
         "annotations": annotations("Diagnostics", read_only=True),
         "recovery": (
             "archive a note first (`python Tools/session_lessons.py --archive`) so `lessons` has rows, "
-            "run a sweep and one `repo_verify_summary` so `retro` and `workflow` have history, and read "
+            "run a sweep and one `python Tools/verify_summary.py` so `retro` and `workflow` have history, and read "
             "a SKIP as no evidence yet rather than a failure; a key the chosen `mode` does not read "
             "(a `commits` depth on `lessons`, a `json` switch on `retro`) is refused by name, because "
             "an argument a mode ignored would read as one it honoured"
@@ -2438,65 +2201,6 @@ TOOLS: dict[str, dict[str, object]] = {
             "changed pixels that prove nothing"
         ),
         "handler": handle_ui_snapshot,
-    },
-    "repo_record_anim": {
-        "description": (
-            "Record an animation and name what broke: one trace row per frame per watched target, "
-            "a labelled `filmstrip.png`, and the frame of every pop, snap, flicker, stall or "
-            "off-window rest. Starts the engine."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "actions": {
-                    "type": "string",
-                    "description": (
-                        "Setup steps, one per line, in the playtest grammar (e.g. "
-                        "`click #EndTurnButton`); the `record` step is appended."
-                    ),
-                },
-                "name": {
-                    "type": "string",
-                    "description": "Folder under reports/anim/records (default anim).",
-                },
-                "frames": {
-                    "type": "integer",
-                    "description": "Frames to record at 60fps (default 90 = 1.5s, max 600).",
-                },
-                "stride": {
-                    "type": "integer",
-                    "description": "Frames between captured PNGs; the trace still samples every frame (default 3).",
-                },
-                "watch": {
-                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
-                    "description": (
-                        "Targets to follow: `card:0`, `ally:0`, `enemy:1`, `orb:ally:0`, "
-                        "`#NodeName`, or `$NodePath`."
-                    ),
-                },
-                "mp4": {
-                    "type": "boolean",
-                    "description": "Also encode clip.mp4 with ffmpeg, if installed.",
-                },
-                "flags": {
-                    "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
-                    "description": (
-                        "Feature flags to force, as name=true|false (e.g. "
-                        "`battle_parallax_stage=false`); the runner's own defaults still apply."
-                    ),
-                },
-            },
-            "required": [],
-            "additionalProperties": False,
-        },
-        "annotations": annotations("Record an animation", read_only=False, idempotent=True),
-        "recovery": (
-            "the real renderer is needed (run it where a display exists, or under xvfb); a run "
-            "that recorded nothing names the failing step, and a `record` step needs the board "
-            "past its consent gate - the gesture written just before the record starts the trace "
-            "on its own frame, so a `wait` only belongs there when the animation starts elsewhere"
-        ),
-        "handler": handle_record_anim,
     },
 }
 
