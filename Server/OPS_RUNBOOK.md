@@ -184,6 +184,14 @@ redeployed one at a time:
 3. Once the gateway has been on the new value for a deploy, clear the grace value:
    `supabase secrets unset INGEST_GATEWAY_SECRET_PREVIOUS` and redeploy the function.
 
+Clearing `INGEST_GATEWAY_SECRET` while the grace value is still set is the half-finished version
+of that rotation, and it looks finished from the outside: `gatewaySecretOk` answers true for an
+empty expected secret, so nothing is refused — including a direct hit on the `*.supabase.co` URL
+that skips the gateway. The function serves the traffic and logs
+`{"stage":"rate_limit","scope":"gateway","outcome":"misconfigured","reason":"previous_without_current"}`
+on every request until the two are reconciled: either set the current value again or clear the
+grace value.
+
 **`RATE_LIMIT_SALT`** — a one-sided change per layer (it only keys the counter), so set the
 new value on both the function and the gateway; it starts a fresh window for every client (the
 bucket keys change), which is expected and harmless.

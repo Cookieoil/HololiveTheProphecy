@@ -24,6 +24,10 @@
 
 begin;
 
+-- The file is one transaction, and this marker is what keeps it one: a top-level `rollback` added
+-- mid-file would leave every section after it in autocommit, silently committing their fixtures.
+set local migrations_test.transaction = 'one-file';
+
 -- ===========================================================================
 -- 1. The migrations ran, and every view executes against the schema they made.
 --
@@ -2836,17 +2840,31 @@ begin
         raise exception '025: a tripped breaker must carry the endpoint-wide advice, got %', v_advice;
     end if;
 
-    -- A cap of 0 means "not enforced" in rate_limit.ts, so switching the per-IP cap off must not
-    -- turn every bucket into a finding: the verdict stays the breaker's.
+    -- A cap of 0 means "not enforced" in rate_limit.ts. Take the breaker out of the picture first,
+    -- because it is judged before the per-IP branch and would answer for any fixture that keeps it
+    -- tripped - the ordering test above is blind to the per-IP side for exactly that reason.
+    delete from telemetry_rate_limits where bucket_key = 'global';
+
+    -- Positive control: the lone bucket really is at its cap, so the quiet verdict below is the
+    -- guard answering rather than an empty fixture.
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+    if sev <> 'warning' or v_observed not like '%30-request cap%' then
+        raise exception '025: a lone bucket at the request cap must warn, got % / %', sev, v_observed;
+    end if;
+
+    -- And with the per-IP cap switched off it must go quiet. This is the assertion that fails if
+    -- `v_ip_cap > 0` is dropped from the counting filter: a zero cap would then count every bucket
+    -- as past it and invent a finding out of a disabled limit.
     select severity, observed into sev, v_observed
       from public.check_telemetry_health(p_rate_limit_bucket_requests => 0)
      where check_name = 'rate_limit_pressure';
-    if sev <> 'warning' or v_observed not like '%2000-request cap%' then
-        raise exception '025: a disabled per-IP cap must not change the breaker verdict, got % / %',
+    if sev <> 'ok' then
+        raise exception '025: a disabled per-IP cap must silence the per-IP verdict, got % / %',
             sev, v_observed;
     end if;
 
-    delete from telemetry_rate_limits where bucket_key in ('ip:025-throttled', 'global');
+    delete from telemetry_rate_limits where bucket_key = 'ip:025-throttled';
 end $$;
 
 do $$
@@ -2907,9 +2925,6 @@ begin
 
     delete from telemetry_rate_limits where bucket_key like 'ip:025-bulk-%';
 end $$;
-
--- The test reverts its own fixtures: the database is left exactly as 001-025 made it.
-rollback;
 
 do $$
 declare
@@ -2999,5 +3014,15 @@ begin
     delete from telemetry_rate_limits where bucket_key = 'global';
 end $$;
 
+-- The marker `begin;` set is gone if a top-level `rollback` above split the file, so this fires
+-- instead of letting the sections after that rollback autocommit their fixtures.
+do $$
+begin
+    if current_setting('migrations_test.transaction', true) is distinct from 'one-file' then
+        raise exception 'migrations_test.sql is no longer one transaction: a top-level rollback split the file, so the sections after it ran in autocommit';
+    end if;
+end $$;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-025 made it.
 rollback;
 
