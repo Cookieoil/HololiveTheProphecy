@@ -1,4 +1,4 @@
--- Executes migrations 001-024 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-025 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -51,7 +51,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-024 did not create the view %', view_name;
+            raise exception 'the migration chain did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;

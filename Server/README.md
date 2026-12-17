@@ -154,7 +154,7 @@ Server/supabase/
   tests/supabase_roles.sql               # creates anon / authenticated / service_role, so the
                                          # guarded ACL blocks in 008-023 actually execute in the
                                          # gate; apply it BEFORE the migrations
-  tests/migrations_test.sql              # 001-024 applied to a real PostgreSQL, then the
+  tests/migrations_test.sql              # 001-025 applied to a real PostgreSQL, then the
                                          # views, the RPC, the counter, the prune and the API
                                          # role boundary asserted
 ```
