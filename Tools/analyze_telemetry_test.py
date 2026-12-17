@@ -248,6 +248,58 @@ check("a run with no result is still listed, flagged as unfinished",
       report.index_runs(CRASHED_ROWS)["k1"]["ended"] is False
       and report.index_runs(EVEN_ROWS)["w1"]["ended"] is True)
 
+## An unfinished run has no `run_ended`, so its `balance_hash` only exists on `run_started`
+## (rows.ts writes the fingerprint to both halves). Reading it from the end alone filed every
+## crash under `balance -`, which reads as a third patch.
+patch_index = report.index_runs([
+    run_started("patch_win", balance_hash="patchA"),
+    run_ended("patch_win", victory=True, balance_hash="patchA"),
+    run_started("patch_crash", balance_hash="patchA"),
+])
+check("a run that never ended keeps the patch its start recorded",
+      patch_index["patch_crash"]["balance_hash"] == "patchA",
+      str(patch_index["patch_crash"]))
+check("...and is not counted as a defeat cause",
+      report.defeat_causes(patch_index)["killed_by"] == {})
+
+## `-- Run outcomes --` describes the runs the report documents: an unfinished one is named
+## as such instead of sharing `unknown` with a run that ended without a reason, and a run
+## `--production-only` excluded does not reappear there after being filtered out above.
+def render(events: list[dict], runs: dict[str, dict], excluded: dict | None = None) -> str:
+    decisions = [e for e in events if e.get("type") == "decision"]
+    return report.report(
+        events, runs,
+        report.offer_and_pick(decisions),
+        report.substitution(decisions),
+        report.match_presence(decisions, runs),
+        report.enemy_strategy(decisions),
+        report.situational_damage(events),
+        ["spool"],
+        report.roster_coverage(decisions, runs),
+        report.wasted_resources(decisions, events),
+        report.cohort_pick_rates(decisions, runs),
+        report.defeat_causes(runs),
+        excluded=excluded,
+    )
+
+
+outcome_events = [
+    run_started("done", balance_hash="patchA"),
+    run_ended("done", victory=True, balance_hash="patchA", end_reason="final_wave_cleared"),
+    run_started("halted", balance_hash="patchA"),
+]
+outcome_text = render(outcome_events, report.index_runs(outcome_events))
+check("an unfinished run is named in the outcomes, not filed as unknown",
+      "unfinished" in outcome_text and "unknown" not in outcome_text, outcome_text)
+
+tainted_runs = report.index_runs(outcome_events + [
+    run_started("devrun", is_debug_build=True),
+    run_ended("devrun", victory=False, end_reason="debug_preview"),
+])
+visible_text = render(outcome_events, tainted_runs, excluded={"devrun": tainted_runs["devrun"]})
+check("an excluded run does not reappear in the outcomes",
+      "debug_preview" not in visible_text, visible_text)
+
 ## The lift is the mean over plays, not over strata. Here the counts happen to be equal -
 ## one stratum whose baseline was already 100% (delta 0) and one even fight (delta 0.5) -
 ## so both formulas say 0.25. The lopsided fixture below separates them.

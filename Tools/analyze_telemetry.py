@@ -126,6 +126,8 @@ def index_runs(events: list[dict]) -> dict[str, dict]:
         kind = str(event.get("type", ""))
         if kind == "run_started":
             entry["run_seed"] = event.get("run_seed")
+            # run_started carries the fingerprint too; an unfinished run has no other record.
+            entry["balance_hash"] = str(event.get("balance_hash", ""))
             entry["player_run_number"] = int(event.get("player_run_number", 0) or 0)
             entry["ally_lineup"] = [str(ally) for ally in (event.get("ally_lineup") or [])]
             entry["dev_build"] = bool(event.get("is_debug_build", False))
@@ -683,7 +685,7 @@ def defeat_causes(runs: dict[str, dict]) -> dict:
     killed_by: Counter = Counter()
     ally_deaths: Counter = Counter()
     for run in runs.values():
-        if run["abandoned"]:
+        if run["abandoned"] or not run["ended"]:
             continue
         cause = run.get("killed_by") or {}
         if not run["victory"] and cause:
@@ -780,9 +782,13 @@ def report(events, runs, picks, instead, presence, strategy, damage, paths,
 
     add("")
     add("-- Run outcomes --")
-    reasons: Counter = Counter(run["end_reason"] for run in runs.values())
+    # Over the runs this report describes, not every run it indexed: excluded ones stay out.
+    reasons: Counter = Counter(
+        run["end_reason"] or ("unfinished" if not run["ended"] else "unknown")
+        for run in visible.values()
+    )
     for reason, count in reasons.most_common():
-        add("  %-24s %d" % (reason or "unknown", count))
+        add("  %-24s %d" % (reason, count))
     if abandoned:
         waves: Counter = Counter("wave %d" % run["final_wave"] for run in abandoned)
         add("  abandoned at: " + ", ".join("%s x%d" % kv for kv in waves.most_common()))
@@ -899,10 +905,10 @@ def report(events, runs, picks, instead, presence, strategy, damage, paths,
             add("  %-14s %12d %9d %7d %9s" % (
                 ally, row["runs_in_lineup"], row["runs_used"], row["casts"],
                 _pct(row["coverage"])))
-        add("  %d finished runs counted; %d of them used no ally at all"
+        add("  %d runs counted; %d of them used no ally at all"
             % (coverage["runs_counted"], coverage["runs_with_no_ally_used"]))
     else:
-        add("  (no finished runs to measure)")
+        add("  (no runs to measure)")
 
     add("")
     add("-- 7. Wasted resources --")

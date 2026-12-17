@@ -3071,7 +3071,7 @@ begin
             finished, abandoned;
     end if;
     if win_rate_value is distinct from 0.5 then
-        raise exception '026: v_run_overview win_rate should be 0.5 (1 win of 2 finished runs), got % - 0.666667 means the unfinished run is scored as a loss',
+        raise exception '026: v_run_overview win_rate should be 0.5 (1 win of 2 finished runs), got % - 0.333333 means the unfinished run is still scored as a loss',
             win_rate_value;
     end if;
 
