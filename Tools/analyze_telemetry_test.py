@@ -281,6 +281,23 @@ check("a start half without a hash keeps the end half's patch",
       half_end["end_only_hash"]["balance_hash"] == "patchB",
       str(half_end["end_only_hash"]))
 
+## The real client's shape: `Managers/TelemetryManager.gd` writes the fingerprint in
+## `run_started_snapshot` and never in `run_ended`. A fixture that repeats it on both halves
+## cannot see an end half that overwrites it with "" - which is exactly how that regression
+## survived the first pass.
+client_runs = report.index_runs([
+    run_started("real_run", balance_hash="patchA", run_seed=11, player_run_number=2,
+                ally_lineup=["striker"], is_debug_build=False, flags={"banner": True}),
+    run_ended("real_run", victory=True, abandoned=False, end_reason="final_wave_cleared",
+              final_wave=3, total_turns=12, total_decisions=40, was_debug_tainted=False,
+              run_seed=11, killed_by={}, ally_deaths=[], duration_ms=9000),
+])
+check("a finished run keeps the fingerprint its start half carried",
+      client_runs["real_run"]["balance_hash"] == "patchA",
+      str(client_runs["real_run"]))
+check("...and is still a finished win",
+      client_runs["real_run"]["ended"] is True and client_runs["real_run"]["victory"] is True)
+
 ## `-- Run outcomes --` describes the runs the report documents: an unfinished one is named
 ## as such instead of sharing `unknown` with a run that ended without a reason, and a run
 ## `--production-only` excluded does not reappear there after being filtered out above.

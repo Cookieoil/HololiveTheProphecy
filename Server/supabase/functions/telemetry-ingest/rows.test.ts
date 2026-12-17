@@ -629,6 +629,20 @@ test("a year outside PostgreSQL's range is dropped, not written as a signed year
   assert.equal(runStartRow(RUN_ID, { ...runStarted(), t: -200000000000 }).started_at, null);
 });
 
+test("a timestamp that is not a number or a string is dropped, not coerced to 1970", () => {
+  // `Number(false)` and `Number([])` are both 0, so the old `num()` path stamped
+  // 1970-01-01T00:00:00.000Z for a malformed `t` - a fabricated time the retention windows
+  // and the replay ordering then read as real. `intOrNull`/`realOrNull` refuse the same input.
+  assert.equal(timestampOf(false), null);
+  assert.equal(timestampOf(true), null);
+  assert.equal(timestampOf([]), null);
+  assert.equal(timestampOf({}), null);
+  assert.equal(timestampOf("   "), null);
+  assert.equal(runStartRow(RUN_ID, { ...runStarted(), t: false }).started_at, null);
+  assert.equal(timestampOf(0), "1970-01-01T00:00:00.000Z");
+  assert.equal(timestampOf("2026-01-01T00:00:00Z"), "2026-01-01T00:00:00.000Z");
+});
+
 test("a NUL byte never reaches a text or jsonb column", () => {
   // JSON.parse produces a real NUL from a `"\u0000"` escape in the client's body, and
   // Postgres refuses one inside `text` or `jsonb` with 22P05 - the batch's 500.

@@ -250,19 +250,23 @@ const MAX_TIMESTAMP_MS = 253402300799999;
  * so a number is converted and a string is validated and normalised. A string the
  * date parser cannot read (`"not-a-date"`) is dropped rather than sent to a
  * `timestamptz` column, where it would be `22007` and a retried 500.
+ *
+ * Anything that is neither a number nor a string is dropped too: `Number(false)` and
+ * `Number([])` are both `0`, so coercing them would record a fabricated epoch-1970 stamp
+ * instead of "unknown" - the reason `intOrNull` and `realOrNull` refuse the same inputs.
  */
 export const timestampOf = (value: unknown): string | null => {
-  if (value === null || value === undefined) return null;
   let millis: number;
   if (typeof value === "string") {
-    if (value.length === 0) return null;
+    if (value.trim().length === 0) return null;
     millis = Date.parse(value);
-  } else {
-    const seconds = num(value, Number.NaN);
-    if (!Number.isFinite(seconds)) return null;
+  } else if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
     // A finite number can still sit outside Date's range, where toISOString() throws
     // RangeError - one absurd `t` would then take the whole batch down as a 500.
-    millis = Math.round(seconds * 1000);
+    millis = Math.round(value * 1000);
+  } else {
+    return null;
   }
   // What PostgreSQL cannot take is narrower than what Date can: it has no year 0, and a
   // year outside 0001-9999 is written by toISOString() with a sign (`-004368-...`,
