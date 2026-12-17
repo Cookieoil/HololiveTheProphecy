@@ -376,18 +376,18 @@ end $$;
 --
 -- It reads no personal data - only counts and byte sizes - but it does report the operational
 -- picture, so it is locked down like 011/014 rather than left open for an anon-key holder to
--- poll. The signature is the eight-argument one 020 created: it dropped 019's five-argument
--- function to add the retention-backlog and rate-limit-pressure checks (PostgreSQL resolves the
--- zero-argument call by arity, so defaulted arguments would have made it ambiguous rather than
--- extended it).
+-- poll. The signature is the eleven-argument one 025 created, which added the shared breaker's
+-- *event* ceiling to the ten 023 left: each of 019, 020 and 023 dropped the previous arity to
+-- add arguments (PostgreSQL resolves the zero-argument call by arity, so a defaulted argument
+-- would have made the call ambiguous rather than extended it), and 025 does the same.
 -- ===========================================================================
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '023 did not create public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)';
+        raise exception '025 did not create public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)';
     end if;
 
     if (select prosecdef from pg_proc where oid = fn) then
@@ -1856,14 +1856,15 @@ end $$;
 -- 019 *did* change the signature (a storage critical tier needs a fifth argument, and arity is
 -- how PostgreSQL resolves the call), so the block below moved with it - and 019 re-states the
 -- revoke/grant for exactly that reason. 020 moved it again (a retention backlog and a
--- rate-limit pressure check need three more), with the same re-statement.
+-- rate-limit pressure check need three more), 023 for its breaker/event verdicts and staleness
+-- bounds, and 025 for the breaker's event ceiling - each with the same re-statement.
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '023 left no public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)';
+        raise exception '025 left no public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)';
     end if;
     if (select prosecdef from pg_proc where oid = fn) then
         raise exception '016: check_telemetry_health must still run with the caller privileges';
@@ -2099,7 +2100,7 @@ begin
     foreach sig in array array[
         'public.ingest_telemetry_batch(jsonb)',
         'public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)',
-        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)',
+        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)',
         'public.prune_telemetry_data(int, int, int, int, boolean)',
         'public.purge_player_data(uuid, boolean)'
     ] loop
@@ -2680,7 +2681,7 @@ begin
     foreach sig in array array[
         'public.ingest_telemetry_batch(jsonb)',
         'public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)',
-        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int)',
+        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)',
         'public.prune_telemetry_data(int, int, int, int, boolean)',
         'public.purge_player_data(uuid, boolean)'
     ] loop
@@ -2801,6 +2802,202 @@ reset role;
 
 truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions, telemetry_rate_limits;
 
--- The test reverts its own fixtures: the database is left exactly as 001-024 made it.
+-- ===========================================================================
+-- 16. A flood is what these layers exist for (025).
+--
+-- Every assertion below feeds the layer the *load* it was written against, which is why none of
+-- them belongs above: a handful of buckets and an ordinary hour fit inside every bound, and an
+-- `int4` overflow, a masked verdict or an unbounded sweep only shows at the numbers a flood
+-- produces. Each fixture is inserted here and cleared again, so the truncate above stays true.
+-- ===========================================================================
+do $$
+declare
+    sev        text;
+    v_observed text;
+    v_advice   text;
+begin
+    -- A real flood trips a per-IP cap *and* the shared breaker at the same time - and 023's
+    -- if/elsif order answered that compound state with the per-address advice every time, hiding
+    -- the one finding that says every player is being refused. The breaker is judged first now.
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('ip:025-throttled', now(), 30, 300),
+           ('global', now(), 2000, 2000);
+
+    select severity, observed, advice into sev, v_observed, v_advice
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+
+    if sev <> 'warning' then
+        raise exception '025: a tripped breaker must warn, got %', sev;
+    end if;
+    if v_observed not like '%2000-request cap%' then
+        raise exception '025: the shared breaker must be judged before the per-IP caps, got %', v_observed;
+    end if;
+    if v_advice not like '%whole endpoint is throttling everyone%' then
+        raise exception '025: a tripped breaker must carry the endpoint-wide advice, got %', v_advice;
+    end if;
+
+    -- A cap of 0 means "not enforced" in rate_limit.ts, so switching the per-IP cap off must not
+    -- turn every bucket into a finding: the verdict stays the breaker's.
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health(p_rate_limit_bucket_requests => 0)
+     where check_name = 'rate_limit_pressure';
+    if sev <> 'warning' or v_observed not like '%2000-request cap%' then
+        raise exception '025: a disabled per-IP cap must not change the breaker verdict, got % / %',
+            sev, v_observed;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key in ('ip:025-throttled', 'global');
+end $$;
+
+do $$
+declare
+    v_observed text;
+    v_advice   text;
+begin
+    -- 800 full batches: nowhere near the 2000-request ceiling, and 400 000 events - the point at
+    -- which RATE_LIMIT_GLOBAL_MAX_EVENTS refuses the whole endpoint. 023 read this number and
+    -- never judged it, so the endpoint could be throttling everybody while this check said ok.
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('global', now(), 800, 400000);
+
+    select observed, advice into v_observed, v_advice
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+    if v_observed not like '%400000-event cap%' then
+        raise exception '025: the breaker''s event ceiling must be judged, got %', v_observed;
+    end if;
+    if v_advice not like '%batches are too large%' then
+        raise exception '025: the event-ceiling verdict needs its own advice, got %', v_advice;
+    end if;
+
+    -- The ceiling is a parameter like every other one, so raising it past the bucket silences the
+    -- check rather than leaving a threshold the operator cannot retune.
+    select observed into v_observed
+      from public.check_telemetry_health(p_rate_limit_global_events => 500000)
+     where check_name = 'rate_limit_pressure';
+    if v_observed not like '%none at the 30-request cap%' then
+        raise exception '025: raising the global event cap must silence the check, got %', v_observed;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key = 'global';
+end $$;
+
+do $$
+declare
+    report jsonb;
+    v_left bigint;
+begin
+    -- `p_batch_limit => 1` floors each statement at 1000 rows and 025 caps a call at ten of them,
+    -- so 10 000 rows are the most one call can clear - and a 10 500-row backlog therefore proves
+    -- the cap from the outside, which is the thing 023's run-until-empty loop could not do.
+    insert into telemetry_rate_limits (bucket_key, window_start)
+    select 'ip:025-bulk-' || g::text, now() - interval '3 hours'
+      from generate_series(1, 10500) g;
+
+    report := public.prune_telemetry_data(0, 0, 0, 1, false);
+
+    if (report ->> 'rate_limit_buckets')::int <> 10000 then
+        raise exception '025: one call must clear at most ten statements of 1000 rows, got %',
+            report ->> 'rate_limit_buckets';
+    end if;
+
+    select count(*) into v_left from telemetry_rate_limits where bucket_key like 'ip:025-bulk-%';
+    if v_left <> 500 then
+        raise exception '025: the rest of the backlog must wait for the next hourly run, got %', v_left;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key like 'ip:025-bulk-%';
+end $$;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-025 made it.
+rollback;
+
+do $$
+declare
+    v_total int;
+begin
+    -- One bucket whose two counts sum past 2147483647. 023 clamped each *sum* to the int ceiling,
+    -- but `request_count + event_count` was evaluated in `int4` inside that clamp, so this row
+    -- raised 22003 and took the view - and the health call that reads it - down during the
+    -- incident it exists to describe.
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('ip:025-overflow', now(), 2000000000, 2000000000);
+
+    select total_activity into v_total
+      from public.v_ops_rate_limit_pressure where bucket_key = 'ip:025-overflow';
+    if v_total <> 2147483647 then
+        raise exception '025: total_activity must clamp at the int ceiling, got %', v_total;
+    end if;
+
+    -- The per-column sums still carry their real values (each is under the ceiling; it was only
+    -- their *sum* that was not), and the group is still one row per logical key: the fix widened
+    -- the addition, not the shape a dashboard reads.
+    if (select count(*) from public.v_ops_rate_limit_pressure
+         where bucket_key = 'ip:025-overflow' and request_count = 2000000000
+           and event_count = 2000000000) <> 1 then
+        raise exception '025: the ops view must keep one unmodified row per bucket';
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key = 'ip:025-overflow';
+end $$;
+
+do $$
+declare
+    decision   jsonb;
+    v_requests int;
+    v_events   int;
+begin
+    -- A bucket already pinned at the int ceiling, hit once more. The un-saturated increment
+    -- raised 22003, which `rate_limit.ts` reads as a transient database blip and fails *open* -
+    -- so the flood that overflowed the counter was the one the limiter stopped counting.
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('ip:025-saturated', now(), 2147483647, 2147483647);
+
+    decision := public.check_ingest_rate_limits('ip:025-saturated', '', 500, 30, 6000, 0, 0, 60);
+
+    if (decision ->> 'allowed')::boolean then
+        raise exception '025: a saturated per-IP bucket must stay refused, not overflow into allow';
+    end if;
+    if decision ->> 'scope' <> 'ip' then
+        raise exception '025: a saturated per-IP bucket must answer scope ip, got %', decision ->> 'scope';
+    end if;
+    if (decision ->> 'remaining_requests')::int <> 0 then
+        raise exception '025: a saturated per-IP bucket must report no remaining budget, got %',
+            decision ->> 'remaining_requests';
+    end if;
+
+    select request_count, event_count into v_requests, v_events
+      from telemetry_rate_limits where bucket_key = 'ip:025-saturated';
+    if v_requests <> 2147483647 or v_events <> 2147483647 then
+        raise exception '025: the counter must saturate at the int ceiling, got % / %', v_requests, v_events;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key = 'ip:025-saturated';
+end $$;
+
+do $$
+declare
+    decision jsonb;
+begin
+    -- The same saturation on the shared breaker, where the ceiling is reached by every caller at
+    -- once rather than by one address: its budget must read zero, not wrap negative.
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('global', now(), 2147483647, 2147483647);
+
+    decision := public.check_ingest_rate_limits('', 'global', 500, 0, 0, 2000, 400000, 60);
+
+    if (decision ->> 'allowed')::boolean then
+        raise exception '025: a saturated shared breaker must stay refused';
+    end if;
+    if decision ->> 'scope' <> 'global' then
+        raise exception '025: a saturated shared breaker must answer scope global, got %', decision ->> 'scope';
+    end if;
+    if (decision ->> 'remaining_requests')::int <> 0 or (decision ->> 'remaining_events')::int <> 0 then
+        raise exception '025: a saturated breaker must report no remaining budget, got %',
+            decision::text;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key = 'global';
+end $$;
+
 rollback;
 

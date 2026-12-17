@@ -141,6 +141,10 @@ Server/supabase/
                                          # SELECT on the tables an invoker view reads and on
                                          # every v_* view, read-only by default, nologin until
                                          # an operator sets a password
+  migrations/025_rate_limit_overflow_and_bounded_cleanup.sql  # the ops view's total_activity
+                                         # summed in int4 (22003 during a flood), a counter that
+                                         # could overflow into fail_open, a breaker verdict the
+                                         # per-IP checks masked, and a sweep unbounded per call
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
@@ -369,9 +373,12 @@ Rotating `INGEST_GATEWAY_SECRET` is a two-sided change, so it needs a grace valu
 zero-downtime: set the new value as `INGEST_GATEWAY_SECRET`, move the old one to
 `INGEST_GATEWAY_SECRET_PREVIOUS`, redeploy both the gateway and the function (in either
 order — the function accepts both while the previous value is set), then clear the previous
-one. `RATE_LIMIT_SALT` rotates the same way but has no previous-secret counterpart: it only
-resets every client's window, which is harmless. The step-by-step is in
-`Server/OPS_RUNBOOK.md` §3c.
+one. Clearing the current value while leaving the previous one set is a half-finished rotation:
+the function serves traffic and logs
+`{"stage":"rate_limit","scope":"gateway","outcome":"misconfigured","reason":"previous_without_current"}`
+rather than pretend the gateway is still enforced. `RATE_LIMIT_SALT` rotates the same way but
+has no previous-secret counterpart: it only resets every client's window, which is harmless. The
+step-by-step is in `Server/OPS_RUNBOOK.md` §3c.
 
 The defaults (`RATE_LIMIT_WINDOW_SECONDS` 60, `RATE_LIMIT_MAX_REQUESTS` 30,
 `RATE_LIMIT_MAX_EVENTS` 6000, and the looser `RATE_LIMIT_GLOBAL_*` circuit breaker) let a
@@ -389,6 +396,13 @@ divides by N. One request still costs one counter round-trip; the cost of shardi
 about one shard of precision, because a shard is picked at random per request. The default of a
 single shard keeps the exact key and behaviour this pipeline has always used, so raise it only
 under a burst that gets past the edge and would otherwise serialise every ingest on one row.
+
+Both counter columns are `int`, and the counter under a flood is the one thing that may exceed
+one: `025` saturates each increment at the `int` ceiling, because an overflow was worse than a
+wrong number - `rate_limit.ts` reads any RPC error as a transient database blip and fails
+**open**, so a flood that overflowed the counter would have been a flood the limiter stopped
+counting. A bucket pinned at the ceiling compares as "over every cap", which is the answer the
+check wants anyway.
 
 **Privacy:** the game never collects an IP address, and no counter keeps one — the function
 salts and hashes the address into a bucket key (`hashedClientKey`), and the gateway keys its
@@ -495,7 +509,7 @@ only speaks when it is angry cannot be told apart from one that stopped running.
 | `storage_growth` | warning | the telemetry relations hold more than 2 GiB |
 | `storage_growth` | critical | they hold more than 6 GiB — the plan quota is close, and past it every insert fails while the client keeps retrying (`019`) |
 | `retention_backlog` | warning | more than 25 000 rows on runs past the raw-context window still carry their verbose JSONB — the hourly sweep is **succeeding but falling behind**, which `retention_ran` cannot see (`020`) |
-| `rate_limit_pressure` | warning | a per-IP bucket reached its request cap in the last hour, so a real client is being handed `429`s — a dip `ingest_stalled` (which looks for zero) cannot see (`020`) |
+| `rate_limit_pressure` | warning | one of four throttling states, the shared breaker judged **first**: the breaker at its `p_rate_limit_global_requests` cap, the breaker at its `p_rate_limit_global_events` cap (800 full batches, well under 2000 requests), a per-IP bucket at its request cap, or a per-IP bucket at its event cap — a dip `ingest_stalled` (which looks for zero) cannot see (`020`, `023`, `025`) |
 
 `Server/check_health.sql` polls it and **exits non-zero on a critical finding**, which is what
 makes it usable from cron, CI or a monitor: the alert keys on the process status rather than on
@@ -511,7 +525,7 @@ project's Connect panel - and prints a notice instead of failing where it is not
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`024` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`025` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
 `desperate`, never `winning`), the abandoned run that must not count as a loss, the
