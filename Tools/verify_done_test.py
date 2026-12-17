@@ -317,6 +317,60 @@ write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: fast (
 code, out = run(scoped, ("-Strict",))
 check("a # scope: line does not rescue a -Fast ledger", code == 1 and "subset" in out, out)
 
+# The scope loop ignores what the freshness loop ignores, or `supabase/.temp/` reads as `server`.
+ignored = repo("scoped-ignored")
+(ignored / "supabase" / ".temp").mkdir(parents=True)
+(ignored / "supabase" / ".temp" / "x.txt").write_text("scratch\n", encoding="utf-8")
+ignored_header = ("# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD "
+                  + git(ignored, "rev-parse", "--short", "HEAD").stdout.strip() + "\n# scope: none\n")
+write_ledger(ignored, ignored_header + "".join(REQUIRED))
+code, out = run(ignored, ("-Strict",))
+check("a path the freshness loop ignores is not a domain the scope loop demands", code == 0, out)
+(ignored / "Server").mkdir()
+(ignored / "Server" / "x.ts").write_text("// s\n", encoding="utf-8")
+git(ignored, "add", "Server/x.ts")
+write_ledger(ignored, ignored_header + "".join(REQUIRED))
+code, out = run(ignored, ("-Staged",))
+check("...while a staged server path still fails the same sweep",
+      code == 1 and "server domain" in out, out)
+
+# A commit leaves no mtime, so the commits since the ledger's HEAD are judged by scope too.
+moved = repo("scoped-moved")
+moved_head = git(moved, "rev-parse", "--short", "HEAD").stdout.strip()
+write_ledger(moved, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD "
+             + moved_head + "\n# scope: none\n" + "".join(REQUIRED))
+(moved / "Tools").mkdir()
+(moved / "Tools" / "late.py").write_text("# late\n", encoding="utf-8")
+git(moved, "add", "Tools/late.py")
+git(moved, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "late")
+code, out = run(moved, ("-Strict",))
+check("a commit after the sweep is judged, not hidden by a clean working tree",
+      code == 1 and "Tools/late.py" in out and "committed after the sweep" in out, out)
+moved_game = repo("scoped-moved-game")
+write_ledger(moved_game, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD "
+             + git(moved_game, "rev-parse", "--short", "HEAD").stdout.strip()
+             + "\n# scope: none\n" + "".join(REQUIRED))
+(moved_game / "Core").mkdir()
+(moved_game / "Core" / "g.gd").write_text("# g\n", encoding="utf-8")
+git(moved_game, "add", "Core/g.gd")
+git(moved_game, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "game")
+code, out = run(moved_game, ("-Strict",))
+check("...while a game-only commit after the sweep rides it", code == 0, out)
+
+# The proof block is pasted into a one-screen PR body: a scoped sweep's 48 skips must not fill it.
+proof = repo("scoped-proof")
+write_ledger(proof, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD abc1234\n"
+             "# scope: none\n" + "".join(REQUIRED)
+             + "SKIP\tAnti-slop lint rules\tTools/ unchanged on this branch diff (-Scoped)\n"
+             + "SKIP\tBounded search\tTools/ unchanged on this branch diff (-Scoped)\n"
+             + "SKIP\tEdge gateway tests\tServer/ unchanged on this branch diff (-Scoped)\n"
+             + "SKIP\tWorkflow lint\tactionlint not found\n")
+code, out = run(proof, ("-Proof",))
+check("the proof block groups a scoped sweep's skips by reason",
+      code == 0 and "- SKIP (2 gates): Tools/ unchanged" in out and "- SKIP (1 gate): Server/" in out, out)
+check("...and still names a missing-tool skip on its own line",
+      "- SKIP: Workflow lint - actionlint not found" in out, out)
+
 # ----------------------------------- -Staged judges the index, not the whole tree
 staged = repo("staged")
 staged_mtime = write_ledger(staged, FULL_HEADER + "".join(REQUIRED))

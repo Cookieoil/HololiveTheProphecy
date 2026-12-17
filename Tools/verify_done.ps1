@@ -66,6 +66,21 @@ $ignoredPaths = @(
 )
 $ignoredNames = @('HANDOFF.md', '.gdignore')
 
+# One predicate for both consumers: the freshness loop and the scope loop judge the same path list,
+# and a filter applied in one but not the other reads a scratch file as a changed source in one
+# direction and as a committed domain in the other.
+function Test-IgnoredPath {
+    param([string]$Normalised)
+    foreach ($pattern in $ignoredPaths) {
+        if ($Normalised -match $pattern) { return $true }
+    }
+    $leaf = Split-Path -Leaf $Normalised
+    foreach ($ignoredName in $ignoredNames) {
+        if ($leaf -eq $ignoredName) { return $true }
+    }
+    return $false
+}
+
 # The domains a `-Scoped` sweep may report as SKIP. A path in one of these may only ride a ledger
 # whose `# scope:` line names that domain, so a narrowed local sweep cannot certify a commit from a
 # domain it skipped.
@@ -200,17 +215,7 @@ foreach ($entry in $changedPaths) {
     if ($relative -eq '') { continue }
     $normalised = $relative -replace '\\', '/'
 
-    $skip = $false
-    foreach ($pattern in $ignoredPaths) {
-        if ($normalised -match $pattern) { $skip = $true; break }
-    }
-    if (-not $skip) {
-        $leaf = Split-Path -Leaf $normalised
-        foreach ($ignoredName in $ignoredNames) {
-            if ($leaf -eq $ignoredName) { $skip = $true; break }
-        }
-    }
-    if ($skip) { continue }
+    if (Test-IgnoredPath -Normalised $normalised) { continue }
 
     $onDisk = Join-Path $root ($normalised -replace '/', [System.IO.Path]::DirectorySeparatorChar)
     if (-not (Test-Path -LiteralPath $onDisk)) {
@@ -244,14 +249,34 @@ if ($sweepMode -match '^scoped') {
         if ($sweepScope -ne 'none') {
             $judgedDomains = @($sweepScope -split '\s*,\s*' | Where-Object { $_ })
         }
+        # SYNC: a commit after the sweep leaves no mtime for `git diff HEAD` to see, so its paths join this check.
+        $sweepHeadSha = ''
+        if ($sweepHead -match '^(?<sha>[0-9a-f]{7,40})\b') { $sweepHeadSha = $Matches['sha'] }
+        $committedSince = @{}
+        if ($sweepHeadSha) {
+            & $git.Source 'rev-parse' '--verify' '--quiet' ($sweepHeadSha + '^{commit}') 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                foreach ($entry in @(& $git.Source 'diff' '--name-only' '--diff-filter=ACMRD' $sweepHeadSha 'HEAD' 2>$null)) {
+                    $path = ([string]$entry).Trim() -replace '\\', '/'
+                    if ($path) { $committedSince[$path] = $true }
+                }
+            }
+        }
+        $judgedPaths = @()
         foreach ($entry in $changedPaths) {
             $relative = ([string]$entry).Trim()
             if ($relative -eq '') { continue }
-            $normalised = $relative -replace '\\', '/'
+            $judgedPaths += ($relative -replace '\\', '/')
+        }
+        foreach ($path in $committedSince.Keys) { $judgedPaths += $path }
+        foreach ($normalised in $judgedPaths) {
+            if (Test-IgnoredPath -Normalised $normalised) { continue }
             foreach ($domain in $DOMAIN_PATTERNS.Keys) {
                 if ($normalised -notmatch $DOMAIN_PATTERNS[$domain]) { continue }
                 if ($judgedDomains -notcontains $domain) {
-                    $problems += ('  ' + $normalised + ' is in the ' + $domain + ' domain, which that scoped sweep did not judge')
+                    $when = 'is in'
+                    if ($committedSince.ContainsKey($normalised)) { $when = 'was committed after the sweep and is in' }
+                    $problems += ('  ' + $normalised + ' ' + $when + ' the ' + $domain + ' domain, which that scoped sweep did not judge')
                 }
                 break
             }
@@ -287,11 +312,19 @@ if ($problems.Count -gt 0) {
 if ($Proof) {
     Write-Output '## Proof (Tools/verify_done.ps1)'
     Write-Output ('- Sweep: ' + $sweepLabel + ' - ' + $verdicts.Count + ' gates, ' + $passed + ' PASS, ' + $skipped.Count + ' SKIP')
+    if ($sweepScope) { Write-Output ('- Scope: ' + $sweepScope + ' - every other domain read SKIP, and CI judges it') }
     if ($intent) { Write-Output ('- Intent: ' + $intent) }
-    foreach ($verdict in $skipped) {
+    # A scoped sweep skips whole domains, so one line per gate would bury the PR body it is pasted into.
+    foreach ($verdict in @($skipped | Where-Object { $_.Detail -notlike '*(-Scoped)' })) {
         $line = '- SKIP: ' + $verdict.Name
         if ($verdict.Detail) { $line += ' - ' + $verdict.Detail }
         Write-Output $line
+    }
+    foreach ($group in @($skipped | Where-Object { $_.Detail -like '*(-Scoped)' } | Group-Object -Property Detail)) {
+        $groupCount = @($group.Group).Count
+        $noun = ' gates'
+        if ($groupCount -eq 1) { $noun = ' gate' }
+        Write-Output ('- SKIP (' + $groupCount + $noun + '): ' + $group.Name)
     }
     Write-Output '- Nothing the sweep judged has changed since it ran.'
     exit 0
