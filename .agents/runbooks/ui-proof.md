@@ -131,9 +131,11 @@ A staged feature is A/B'd from the same command line instead of an edit to the r
 godot ... res://Tools/playtest_runner.tscn -- --scenario Tools/scenarios/02_card_drag_and_end_turn.txt --flag battle_parallax_stage=false
 ```
 
-`--flag name=true|false` is repeatable and lands in `BattleScene.flag_overrides`; the resolved set
-is written beside the steps in `manifest.json`, so an override that never resolved is visible
-there rather than assumed.
+`--flag name=true|false` is repeatable and lands in `BattleScene.flag_overrides`; `manifest.json`
+records the set the run resolved (`"flags"`) beside the overrides it was configured with
+(`"forced_flags"`), so an override that never resolved is visible there rather than assumed. A
+runner's own default set (`FORCED_FLAGS`) is filtered through the registry's kill switch first, so a
+parked flag cannot be forced back on by a default - only by the `--flag` the capture states out loud.
 
 Then `Tools/analyze_anim.py --record <dir>` reads it back and **names the breakage by frame**:
 TELEPORT (a jump over a quarter of the window in one frame), ALPHA_POP, SCALE_POP, VISIBILITY,

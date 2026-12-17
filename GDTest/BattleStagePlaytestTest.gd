@@ -182,6 +182,16 @@ func _unit_controls() -> Array[Control]:
 			if child is Control:
 				result.append(child as Control)
 	return result
+
+
+func _first_fore_sprite() -> Sprite2D:
+	var fore: CanvasLayer = _stage().get_node_or_null(STAGE_FORE_NAME) as CanvasLayer
+	if fore == null:
+		return null
+	for node: Node in fore.find_children("*", "Sprite2D", true, false):
+		return node as Sprite2D
+	return null
+
 #endregion
 
 
@@ -560,6 +570,25 @@ func test_the_flag_off_leaves_the_flat_backdrop_and_the_board_neutral() -> void:
 	await _frames(CUT_RISE_FRAMES)
 	assert_bool(_stage().rig.is_cutting()).is_false()
 	assert_bool(_is_identity(_overlay().transform)).is_true()
+
+
+## A parked stage has to cost nothing: no plane is built at all, and a resize that arrives while
+## it is off builds none. Neither is visible to a player, so only a read of the node state shows a
+## regression - the planes are the proof, because turning it on has to build every one of them.
+func test_an_off_stage_builds_no_plane_and_is_never_ticked() -> void:
+	await _open(false)
+	assert_bool(_stage().is_processing()).is_false()
+	assert_int(_stage().plane_count()).is_equal(0)
+	assert_object(_first_fore_sprite()).is_null()
+	_stage().rebuild()
+	assert_int(_stage().plane_count()).is_equal(0)
+	_stage().settle_now()
+	assert_object(_first_fore_sprite()).is_null()
+	_stage().set_active(true)
+	assert_bool(_stage().is_processing()).is_true()
+	assert_int(_stage().plane_count()).is_equal(_stage().theme.layers.size())
+	assert_object(_first_fore_sprite()).is_not_null()
+
 #endregion
 
 

@@ -45,6 +45,10 @@ const DISPLAY_DIR_NAME: String = "display"
 ## Throwaway run checkpoint, for the same reason as the answer files above: a capture must neither
 ## resume nor overwrite the developer's real run.
 const SAVE_FILE_NAME: String = "_snapshot_run_save.json"
+## Flags a shot needs whatever canary bucket the run's seed lands in. Empty because every flag
+## these shots reach has graduated to a full rollout, so the registry already turns it on; a new
+## canary adds its name here, and the kill switch still filters it.
+const FORCED_FLAGS: Dictionary = {}
 ## A fixed seed makes the dealt hand, the rolls and the enemy intents identical on
 ## every machine, so two captures of the same code are comparable.
 const SEED: int = 424242
@@ -408,12 +412,7 @@ func _open_scene() -> BattleScene:
 	scene.display_settings_dir_override = _output_abs.path_join(DISPLAY_DIR_NAME)
 	scene.language_settings_path_override = _fresh_scratch_path(LANGUAGE_FILE_NAME)
 	_fresh_scratch_path(GameplaySettings.FILE_NAME)
-	# STAGED: General page, speed gauge, pile viewer forced on; capture is seed-free.
-	scene.flag_overrides = {
-		GeneralOptionBinding.FLAG_NAME: true,
-		GeneralOptionBinding.SPEED_FLAG: true,
-		PileViewerBinding.FLAG_NAME: true
-	}
+	scene.flag_overrides = PlaytestFlags.defer_to_kill_switch(FORCED_FLAGS, DataLoader.db().flags)
 	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
 	scene.steam_input_override = 0
 	RunSaveStore.set_storage_override(RunSaveStore.clear_path(_fresh_scratch_path(SAVE_FILE_NAME)))

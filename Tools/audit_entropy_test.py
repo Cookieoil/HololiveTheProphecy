@@ -167,6 +167,42 @@ check("...and leaving the staged canary out of it",
       not any("staged_flag" in note for note in notes), str(notes))
 check("...while the count says how many are waiting", counts["graduated"] == 1, str(counts))
 
+# A parked flag is the mirror of a graduated one: the review's decision, never a finding.
+parked = repo("parked", {
+    "Data/json/features.json": flags(
+        ("parked_flag", '{"enabled": false, "rollout_percent": 100}'),
+    ),
+    "Managers/EventBus.gd": "signal turn_started(turn: int)\n",
+    "Core/Thing.gd": (
+        'const PARKED := "parked_flag"\n'
+        "func _ready() -> void:\n\tEventBus.turn_started.emit(1)\n"
+    ),
+})
+problems, notes, counts = audit_entropy.check(parked)
+check("a parked flag is a note, not a finding", problems == [], str(problems))
+check("...naming the flag the next release has to decide about",
+      any("parked_flag" in note for note in notes), str(notes))
+check("...counted apart from the graduation candidates",
+      counts["parked"] == 1 and counts["graduated"] == 0, str(counts))
+
+# A rollout of 0 is the same decision as `enabled: false`, so the audit reads both as parked.
+zero = repo("parked_zero", {
+    "Data/json/features.json": flags(
+        ("zero_flag", '{"enabled": true, "rollout_percent": 0, "canary": "why"}'),
+    ),
+    "Managers/EventBus.gd": "signal turn_started(turn: int)\n",
+    "Core/Thing.gd": (
+        'const ZERO := "zero_flag"\n'
+        "func _ready() -> void:\n\tEventBus.turn_started.emit(1)\n"
+    ),
+})
+problems, notes, counts = audit_entropy.check(zero)
+check("a zero rollout is parked too, not a graduation candidate",
+      problems == [], str(problems))
+check("...named in the parked note", any("zero_flag" in note for note in notes), str(notes))
+check("...counted as parked", counts["parked"] == 1 and counts["graduated"] == 0, str(counts))
+
+
 # ------------------------------------------------ a tree with no runtime script at all
 empty = repo("empty", {"Data/json/features.json": flags()})
 problems, _, counts = audit_entropy.check(empty)
