@@ -141,6 +141,7 @@ var _http: HTTPRequest
 var _retry_timer: Timer
 var _jitter_rng: RandomNumberGenerator
 var _busy: bool = false
+var _orphans_promoted: bool = false
 var _pending_files: PackedStringArray = PackedStringArray()
 var _current_file: String = ""
 var _current_batches: Array = []
@@ -244,16 +245,18 @@ func rejected_path() -> String:
 	return telemetry_root + "/" + REJECTED_DIR.get_file()
 
 
-## The Stage 1 spool, swept for crash orphans when a server is configured.
+## The Stage 1 spool, swept once per launch for crash orphans when a server is configured.
 func spool_path() -> String:
 	return telemetry_root + "/" + JsonlFileSink.DEFAULT_DIR.get_file()
 
 
 ## Starts one drain pass. Safe to call often: a second call while a pass is in
-## flight is ignored, and a disabled uploader does nothing.
+## flight is ignored, and a disabled uploader does nothing. The first pass of a
+## launch also recovers crash orphans from the spool (see `_promote_orphans`).
 func drain() -> void:
 	if _busy or not is_enabled():
 		return
+	_promote_orphans()
 	_sent = 0
 	_failed = 0
 	_rejected = 0
@@ -320,11 +323,12 @@ func _consent_granted() -> bool:
 
 
 func _promote_orphans() -> void:
-	if endpoint().is_empty():
+	if _orphans_promoted or endpoint().is_empty():
 		return
-	# ORDER: recovery waits for the same consent the upload does; a declined run is not queued.
+	# ORDER: once per launch, only after consent, and before a run opens its own spool file.
 	if not ignore_gates and not _consent_granted():
 		return
+	_orphans_promoted = true
 	for file_name: String in _list_files(spool_path()):
 		_move_to(outbox_path(), file_name, spool_path())
 

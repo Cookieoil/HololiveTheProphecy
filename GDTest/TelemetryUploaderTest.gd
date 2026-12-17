@@ -11,8 +11,8 @@ extends GdUnitTestSuite
 ##   which are the two headers Supabase's gateway and JWT check read,
 ## - a run larger than one POST is uploaded in pieces and only then archived,
 ## - an empty file is archived without a request,
-## - a crash orphan left in the spool is recovered when a server is configured, and
-##   left alone when it is not (there the spool is the record).
+## - a crash orphan left in the spool is recovered once, on the launch drain that follows
+##   the player's consent, and left alone when no server is configured or none answered.
 ##
 ## Every case drives a scripted transport, so no socket is ever opened and no
 ## response timing has to be guessed.
@@ -735,6 +735,48 @@ func test_a_launch_without_consent_leaves_the_spool_alone() -> void:
 
 	assert_int(_count_runs(uploader.spool_path())).is_equal(1)
 	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
+
+
+## The real launch order: `ConsentGateBinding.setup()` mounts the uploader while the gate is
+## still unanswered, and only afterwards does the answer arrive and the launch drain run. The
+## recovery has to happen on that drain, or a crash orphan is stranded for the rest of the
+## launch - `_ready()` alone is too early to ever promote it in a real session.
+func test_the_launch_drain_promotes_the_crash_orphan_once_the_player_answers() -> void:
+	TelemetryConsent.reset_launch_flag()
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	uploader.ignore_gates = false
+	_write_run(uploader.spool_path(), "run_orphan.jsonl", 1)
+
+	_mount(uploader)
+
+	assert_int(_count_runs(uploader.spool_path())).is_equal(1)
+
+	uploader.ignore_gates = true
+	uploader.drain()
+
+	assert_int(calls.size()).is_equal(1)
+	assert_int(_count_runs(uploader.spool_path())).is_equal(0)
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
+	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
+
+
+## The sweep is once per launch, and the retry timer can fire a later drain mid-battle while
+## the live sink holds its spool file open: renaming that file would upload a half-written run
+## (POSIX rename succeeds on an open handle), so a later pass must leave the spool alone.
+func test_a_later_drain_leaves_a_newly_spooled_run_alone() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	_write_run(uploader.spool_path(), "run_orphan.jsonl", 1)
+
+	_mount(uploader)
+	uploader.drain()
+	_write_run(uploader.spool_path(), "run_live.jsonl", 1)
+	uploader.drain()
+
+	assert_int(_count_runs(uploader.spool_path())).is_equal(1)
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
+	assert_int(calls.size()).is_equal(1)
 
 
 ## Without an endpoint the spool *is* the record - Tools/analyze_telemetry.py reads
