@@ -64,14 +64,27 @@ const NUL = /\u0000/g;
  * What a serialised body can carry that a `jsonb` or `text` column refuses with 22P05: a
  * NUL, or an unpaired UTF-16 surrogate (`"\ud800"` is valid JSON and invalid UTF-8). The
  * text scan is the cheap question - the tree is only copied when one is actually there.
+ *
+ * The backslash parity is what separates the two: an escape is real only after an even run
+ * of backslashes, so a client's literal `"\\u0000"` text (one escaped backslash) stays on
+ * the fast path while `"\\" + "\u0000"` is still caught.
  */
-const UNSENDABLE_ESCAPE = /\\u(?:0000|[dD][89a-fA-F][0-9a-fA-F]{2})/;
+const UNSENDABLE_ESCAPE = /(?<!\\)(?:\\\\)*\\u(?:0000|[dD][89a-fA-F][0-9a-fA-F]{2})/;
 
 /** How deep a JSON value may nest before it is dropped instead of copied. */
 const MAX_JSON_DEPTH = 32;
 
 /** Whether a JSON-shaped value could be stored, and the copy that can be. */
 type Sanitized = { ok: true; value: unknown } | { ok: false };
+
+/**
+ * Defines an own data property, never the inherited accessor: a parsed key of `__proto__`
+ * (or one that scrubs to it) would otherwise set the prototype, vanish from the payload and
+ * hand the inherited value to every `in`/property read downstream.
+ */
+const setOwn = (target: Record<string, unknown>, key: string, value: unknown): void => {
+  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
+};
 
 /**
  * A copy of a JSON-shaped value whose strings a `jsonb` column can store: NUL stripped, an
@@ -113,13 +126,13 @@ const sanitizeJson = (root: unknown): Sanitized => {
     for (const [key, item] of Object.entries(record)) {
       const safeKey = scrub(key);
       if (typeof item === "string") {
-        target[safeKey] = scrub(item);
+        setOwn(target, safeKey, scrub(item));
       } else if (item !== null && typeof item === "object") {
         const child: unknown[] | Record<string, unknown> = Array.isArray(item) ? [] : {};
-        target[safeKey] = child;
+        setOwn(target, safeKey, child);
         queue.push({ source: item, target: child, depth: frame.depth + 1 });
       } else {
-        target[safeKey] = item;
+        setOwn(target, safeKey, item);
       }
     }
   }

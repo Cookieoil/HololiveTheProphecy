@@ -681,21 +681,38 @@ test("the id cap cannot leave half a surrogate pair", () => {
 });
 
 test("a deeply nested json value is dropped instead of overflowing the stack", () => {
-  // 12,000 levels fit inside MAX_JSON_CHARS, so the size cap does not stop it - and a
-  // recursive walk of it throws RangeError, which would be one hostile field killing the
-  // batch (or, inside `try`, silently blanking a legitimate payload).
+  // MAX_JSON_CHARS does not bound depth, and a recursive walk of a deep value throws
+  // RangeError - so the copy is iterative and refuses past MAX_JSON_DEPTH. 40 levels is
+  // what separates the two: `JSON.stringify` handles it, `sanitizeJson` refuses it.
   const nest = (depth: number): unknown => {
     let node: unknown = "x\u0000y";
     for (let level = 0; level < depth; level += 1) node = level % 2 === 0 ? [node] : { n: node };
     return node;
   };
-  assert.equal(boundedJson(nest(12000)), null);
+  assert.equal(boundedJson(nest(40)), null);
   assert.deepEqual(boundedJson(nest(4)), { n: [{ n: ["xy"] }] });
 });
 
-test("a literal backslash-u0000 is not a NUL byte and is kept as written", () => {
-  // The escape scan runs over serialised text, where a client's own `"\\u0000"` (six
-  // printable characters) looks like the NUL escape without being one.
-  const literal = "\\u0000";
-  assert.deepEqual(boundedJson({ s: literal }), { s: literal });
+test("a literal backslash-u0000 is not a NUL byte and is kept without a copy", () => {
+  // The escape scan runs over serialised text, where a client's own `"\u0000"` (six
+  // printable characters) looks like the NUL escape unless an escaped backslash is read as
+  // what it is. The reference check is the point: a false positive costs a whole-tree copy.
+  const literal = { s: "\\u0000", t: "\\\\ud800" };
+  assert.strictEqual(boundedJson(literal), literal);
+  assert.deepEqual(boundedJson({ s: literal.s }), { s: literal.s });
+});
+
+test("a __proto__ key survives the copy as an own property", () => {
+  // `target["__proto__"] = ...` invokes the prototype setter: the key vanishes from the
+  // payload and every downstream property read answers from the injected object.
+  const payload = JSON.parse('{"__proto__":{"a":1},"x":"\\u0000"}') as Record<string, unknown>;
+  const copy = boundedJson(payload) as Record<string, unknown>;
+  assert.equal(Object.prototype.hasOwnProperty.call(copy, "__proto__"), true);
+  assert.equal(JSON.stringify(copy), '{"__proto__":{"a":1},"x":""}');
+  assert.equal((copy as { a?: number }).a, undefined);
+  assert.equal(Object.getPrototypeOf(copy), Object.prototype);
+
+  const scrubbed = boundedJson(JSON.parse('{"__pro\\u0000to__":{"a":1}}')) as Record<string, unknown>;
+  assert.equal(Object.prototype.hasOwnProperty.call(scrubbed, "__proto__"), true);
+  assert.equal((scrubbed as { a?: number }).a, undefined);
 });
