@@ -123,8 +123,9 @@ check("the seed survives indexing", indexed["r1"]["run_seed"] == 7)
 check("the end reason survives indexing", indexed["r1"]["end_reason"] == "final_wave_cleared")
 check("flags are sorted", report.index_runs(
     [run_started("r1", flags={"z": 1, "a": 1})])["r1"]["flags"] == ["a", "z"])
-check("a crash still yields a run, as a loss",
-      report.index_runs([run_started("r2")])["r2"]["victory"] is False)
+check("a crash still yields a run, but with no result", 
+      report.index_runs([run_started("r2")])["r2"]["victory"] is False
+      and report.index_runs([run_started("r2")])["r2"]["ended"] is False)
 check("an event without a run id is skipped", report.index_runs([{"type": "run_started"}]) == {})
 check("a developer build is marked as one",
       report.index_runs([run_started("r3", is_debug_build=True)])["r3"]["dev_build"] is True)
@@ -261,6 +262,24 @@ check("a run that never ended keeps the patch its start recorded",
       str(patch_index["patch_crash"]))
 check("...and is not counted as a defeat cause",
       report.defeat_causes(patch_index)["killed_by"] == {})
+
+## The two halves can arrive in either order and either can omit the fingerprint, so a blank
+## one must never erase a hash the other half carried - that is what filed crashes under
+## `balance -` and split one patch into two rows.
+half_start = report.index_runs([
+    run_started("start_only_hash", balance_hash="patchA"),
+    run_ended("start_only_hash", victory=True),
+])
+half_end = report.index_runs([
+    run_started("end_only_hash"),
+    run_ended("end_only_hash", victory=False, balance_hash="patchB"),
+])
+check("an end half without a hash keeps the start half's patch",
+      half_start["start_only_hash"]["balance_hash"] == "patchA",
+      str(half_start["start_only_hash"]))
+check("a start half without a hash keeps the end half's patch",
+      half_end["end_only_hash"]["balance_hash"] == "patchB",
+      str(half_end["end_only_hash"]))
 
 ## `-- Run outcomes --` describes the runs the report documents: an unfinished one is named
 ## as such instead of sharing `unknown` with a run that ended without a reason, and a run

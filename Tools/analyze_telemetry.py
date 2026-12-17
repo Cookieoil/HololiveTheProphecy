@@ -124,10 +124,12 @@ def index_runs(events: list[dict]) -> dict[str, dict]:
             continue
         entry = runs.setdefault(run_id, {})
         kind = str(event.get("type", ""))
+        # Either half can omit the fingerprint; a blank one must not erase what the other gave.
+        digest = str(event.get("balance_hash") or "")
         if kind == "run_started":
             entry["run_seed"] = event.get("run_seed")
-            # run_started carries the fingerprint too; an unfinished run has no other record.
-            entry["balance_hash"] = str(event.get("balance_hash", ""))
+            if digest:
+                entry["balance_hash"] = digest
             entry["player_run_number"] = int(event.get("player_run_number", 0) or 0)
             entry["ally_lineup"] = [str(ally) for ally in (event.get("ally_lineup") or [])]
             entry["dev_build"] = bool(event.get("is_debug_build", False))
@@ -139,12 +141,13 @@ def index_runs(events: list[dict]) -> dict[str, dict]:
                 "abandoned": bool(event.get("abandoned", False)),
                 "end_reason": str(event.get("end_reason", "")),
                 "tainted": bool(event.get("was_debug_tainted", False)),
-                "balance_hash": str(event.get("balance_hash", "")),
                 "final_wave": int(event.get("final_wave", 0) or 0),
                 "total_turns": int(event.get("total_turns", 0) or 0),
                 "killed_by": event.get("killed_by") or {},
                 "ally_deaths": event.get("ally_deaths") or [],
             })
+            if digest:
+                entry["balance_hash"] = digest
     for entry in runs.values():
         entry.setdefault("ended", False)
         entry.setdefault("victory", False)
