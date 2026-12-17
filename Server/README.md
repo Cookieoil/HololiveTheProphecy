@@ -145,6 +145,8 @@ Server/supabase/
                                          # summed in int4 (22003 during a flood), a counter that
                                          # could overflow into fail_open, a breaker verdict the
                                          # per-IP checks masked, and a sweep unbounded per call
+  migrations/026_unfinished_runs_are_not_losses.sql  # a run whose run_ended never arrived has
+                                         # victory = null, which both win views scored as 0.0
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
@@ -154,7 +156,7 @@ Server/supabase/
   tests/supabase_roles.sql               # creates anon / authenticated / service_role, so the
                                          # guarded ACL blocks in 008-025 actually execute in the
                                          # gate; apply it BEFORE the migrations
-  tests/migrations_test.sql              # 001-025 applied to a real PostgreSQL, then the
+  tests/migrations_test.sql              # 001-026 applied to a real PostgreSQL, then the
                                          # views, the RPC, the counter, the prune and the API
                                          # role boundary asserted
 ```
@@ -304,6 +306,9 @@ assert the rules this pipeline exists to protect:
   `player_anon_id`, detaching it from its balance patch, while a start-only batch recorded
   a battle that was still being played as `victory = false` — the flag `v_flag_cohorts`
   and `v_run_overview` use to tell a finished run from an abandoned one.)
+- A run whose `run_ended` part *never* arrived (a crash, or an end batch still in the
+  outbox) keeps `victory = null`, which is neither a win nor a loss: `v_win_loss_presence`
+  and `v_run_overview` exclude it (`026`), so a crash rate cannot read as a losing streak.
 - A batch that carries only turns or decisions — a run longer than 500 events, or a file
   whose first line was truncated and skipped — inserts a bare `{ run_id }` parent first,
   so `telemetry_turns.run_id` and `telemetry_decisions.run_id` resolve. Without it the
@@ -525,10 +530,11 @@ project's Connect panel - and prints a notice instead of failing where it is not
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`025` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`026` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
-`desperate`, never `winning`), the abandoned run that must not count as a loss, the
+`desperate`, never `winning`), the abandoned run that must not count as a loss, the run
+whose `run_ended` never arrived (`026`: no row, and no move in the baseline), the
 `sub_prompts` a target-picking skill wrote into `offered_options`, and the
 server-set `received_at` that `007` adds — on all three tables, with the index the
 retention sweep needs, and left untouched by an upsert that names other columns.

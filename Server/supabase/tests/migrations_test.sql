@@ -1,4 +1,4 @@
--- Executes migrations 001-025 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-026 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -3014,6 +3014,92 @@ begin
     delete from telemetry_rate_limits where bucket_key = 'global';
 end $$;
 
+-- ===========================================================================
+-- 17. A run with no result yet is neither a win nor a loss (026).
+--
+-- The ingest seals each half of a run separately (009), so a crash - or a batch still in
+-- the client's outbox - leaves a row with `abandoned = false` and `victory = null` while
+-- its decisions are already stored. Both win views used to score that NULL as a loss
+-- (`case when victory then 1.0 else 0.0 end` answers 0.0), so the win rate sagged by the
+-- crash rate and `v_win_loss_presence.matches` stopped equalling `in_wins + in_losses`.
+--
+--   u1  won,  ended
+--   u2  lost, ended
+--   u3  no result: only the start half ever arrived
+--
+-- Every decision is played on a board with no snapshot, so all three land in one stratum
+-- ('desperate', per 006) - which is what makes the baseline the number that moves: 0.5
+-- with the unfinished run excluded, 1/3 with it counted as a loss.
+-- ===========================================================================
+truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions;
+
+insert into balance_versions (balance_hash, game_version) values ('bal_unfinished', '0.1');
+
+insert into telemetry_runs (
+    run_id, balance_hash, game_version, abandoned, victory, run_seed, started_at
+) values
+    ('00000000-0000-4000-8000-0000000000e6', 'bal_unfinished', '0.1', false, true,  1201,
+     now() - interval '3 minutes'),
+    ('00000000-0000-4000-8000-0000000000e7', 'bal_unfinished', '0.1', false, false, 1202,
+     now() - interval '2 minutes'),
+    ('00000000-0000-4000-8000-0000000000e8', 'bal_unfinished', '0.1', false, null,  1203,
+     now() - interval '1 minute');
+
+insert into telemetry_decisions (event_id, run_id, decision_type, skill_id, chosen_payload)
+values
+    ('10000000-0000-4000-8000-0000000000e6', '00000000-0000-4000-8000-0000000000e6',
+     'play_card', 'u_won', '{"applied": true, "skill_id": "u_won"}'),
+    ('10000000-0000-4000-8000-0000000000e7', '00000000-0000-4000-8000-0000000000e7',
+     'play_card', 'u_lost', '{"applied": true, "skill_id": "u_lost"}'),
+    ('10000000-0000-4000-8000-0000000000e8', '00000000-0000-4000-8000-0000000000e8',
+     'play_card', 'u_unfinished', '{"applied": true, "skill_id": "u_unfinished"}');
+
+do $$
+declare
+    finished        bigint;
+    abandoned       bigint;
+    win_rate_value  numeric;
+    unfinished_rows bigint;
+    lift            numeric;
+    broken          bigint;
+begin
+    select finished_runs, abandoned_runs, win_rate into finished, abandoned, win_rate_value
+      from v_run_overview where balance_hash = 'bal_unfinished';
+
+    if finished <> 2 or abandoned <> 0 then
+        raise exception '026: bal_unfinished should be 2 finished / 0 abandoned, got %/% - 3 finished means the run with no result is still counted',
+            finished, abandoned;
+    end if;
+    if win_rate_value is distinct from 0.5 then
+        raise exception '026: v_run_overview win_rate should be 0.5 (1 win of 2 finished runs), got % - 0.666667 means the unfinished run is scored as a loss',
+            win_rate_value;
+    end if;
+
+    -- The unfinished run's own decision is not evidence at all, so it has no row.
+    select count(*) into unfinished_rows
+      from v_win_loss_presence where choice = 'skill:u_unfinished';
+    if unfinished_rows <> 0 then
+        raise exception '026: a skill played only in a run with no result must not appear in v_win_loss_presence';
+    end if;
+
+    -- One win and one loss in one stratum: the win lifts 0.5, the loss -0.5. Counting the
+    -- unfinished run as a loss would set the baseline at 1/3 and lift the win 0.666667.
+    select round(advantage_adjusted_lift::numeric, 6) into lift
+      from v_win_loss_presence where choice = 'skill:u_won';
+    if lift is distinct from 0.5 then
+        raise exception '026: skill:u_won lift should be 0.5 against a 0.5 baseline, got %; 0.666667 means an unfinished run joined the stratum',
+            lift;
+    end if;
+
+    -- The inconsistency that made the bug visible: a NULL victory counted in the mean but
+    -- not in `in_losses`, so a row could report more matches than wins and losses together.
+    select count(*) into broken
+      from v_win_loss_presence where matches <> in_wins + in_losses;
+    if broken <> 0 then
+        raise exception '026: v_win_loss_presence has % row(s) where matches <> in_wins + in_losses', broken;
+    end if;
+end $$;
+
 -- The marker `begin;` set is gone if a top-level `rollback` above split the file, so this fires
 -- instead of letting the sections after that rollback autocommit their fixtures.
 do $$
@@ -3023,6 +3109,6 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-025 made it.
+-- The test reverts its own fixtures: the database is left exactly as 001-026 made it.
 rollback;
 

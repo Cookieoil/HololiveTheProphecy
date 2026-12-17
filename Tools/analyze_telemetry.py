@@ -109,7 +109,13 @@ def index_runs(events: list[dict]) -> dict[str, dict]:
 
     `run_started` carries the seed, the run number and the line-up; `run_ended`
     carries the result. Defaults are filled in so a run that never finished (a
-    crash) still appears instead of being silently dropped.
+    crash) still appears instead of being silently dropped - and `ended` records
+    whether the result ever arrived at all, because `victory` defaults to False for
+    a run whose end simply has not been uploaded yet.
+
+    That flag is the same distinction the hosted views draw (`victory is not null`,
+    migration 026): a run with no result is neither a win nor a loss, so it is in no
+    win-rate denominator.
     """
     runs: dict[str, dict] = {}
     for event in events:
@@ -126,6 +132,7 @@ def index_runs(events: list[dict]) -> dict[str, dict]:
             entry["flags"] = sorted(str(flag) for flag in (event.get("flags") or {}))
         elif kind == "run_ended":
             entry.update({
+                "ended": True,
                 "victory": bool(event.get("victory", False)),
                 "abandoned": bool(event.get("abandoned", False)),
                 "end_reason": str(event.get("end_reason", "")),
@@ -137,6 +144,7 @@ def index_runs(events: list[dict]) -> dict[str, dict]:
                 "ally_deaths": event.get("ally_deaths") or [],
             })
     for entry in runs.values():
+        entry.setdefault("ended", False)
         entry.setdefault("victory", False)
         entry.setdefault("abandoned", False)
         entry.setdefault("end_reason", "")
@@ -347,7 +355,8 @@ def match_presence(decisions: list[dict], runs: dict[str, dict]) -> dict:
     played_matches = {"skill": 0, "ultimate": 0, "card": 0}
     lost_matches = {"skill": 0, "ultimate": 0, "card": 0}
     for run in runs.values():
-        if run["abandoned"]:
+        # A run with no run_ended has no result: victory defaults False and would read as a loss.
+        if run["abandoned"] or not run["ended"]:
             continue
         bucket = played_matches if run["victory"] else lost_matches
         for kind in kinds:
@@ -364,7 +373,7 @@ def match_presence(decisions: list[dict], runs: dict[str, dict]) -> dict:
     for decision in decisions:
         run_id = str(decision.get("run_id", ""))
         run = runs.get(run_id)
-        if run is None or run["abandoned"]:
+        if run is None or run["abandoned"] or not run["ended"]:
             continue
         chosen = decision.get("chosen") or {}
         if not bool(chosen.get("applied", False)):
@@ -694,7 +703,8 @@ def flag_cohorts(runs: dict[str, dict]) -> dict[str, dict]:
     """
     cohorts: dict[str, dict] = {}
     for run in runs.values():
-        if run["abandoned"]:
+        # v_flag_cohorts requires victory is not null: a run with no result is on neither side.
+        if run["abandoned"] or not run["ended"]:
             continue
         balance = str(run.get("balance_hash", ""))
         for flag in run.get("flags") or []:
@@ -711,7 +721,9 @@ def flag_cohorts(runs: dict[str, dict]) -> dict[str, dict]:
             row["on_wins"] += 1 if run["victory"] else 0
     for row in cohorts.values():
         for run in runs.values():
-            if run["abandoned"] or str(run.get("balance_hash", "")) != row["balance"]:
+            if run["abandoned"] or not run["ended"]:
+                continue
+            if str(run.get("balance_hash", "")) != row["balance"]:
                 continue
             if row["flag"] in (run.get("flags") or []):
                 continue
@@ -742,17 +754,22 @@ def report(events, runs, picks, instead, presence, strategy, damage, paths,
     # `--production-only` would claim "1 finished run" above empty tables.
     visible_ids: set = {str(event.get("run_id", "")) for event in events}
     visible = {rid: run for rid, run in runs.items() if rid in visible_ids}
-    finished = {rid: run for rid, run in visible.items() if not run["abandoned"]}
+    finished = {rid: run for rid, run in visible.items()
+                if not run["abandoned"] and run["ended"]}
     abandoned = [run for run in visible.values() if run["abandoned"]]
+    unfinished = [run for run in visible.values()
+                  if not run["abandoned"] and not run["ended"]]
     victories = sum(1 for run in finished.values() if run["victory"])
     decisions = [e for e in events if e.get("type") == "decision"]
 
     add("=== TELEMETRY BALANCE REPORT ===")
     add("spool:      " + ", ".join(str(p) for p in paths))
     add("events:     %d" % len(events))
-    add("runs:       %d finished (victories %d, win rate %s) + %d abandoned"
+    # A crashed run is named, not folded in: counting it as a loss understates the win rate.
+    add("runs:       %d finished (victories %d, win rate %s) + %d abandoned + %d unfinished"
         % (len(finished), victories,
-           _pct(victories / len(finished)) if finished else "  0.0%", len(abandoned)))
+           _pct(victories / len(finished)) if finished else "  0.0%",
+           len(abandoned), len(unfinished)))
     add("decisions:  %d" % len(decisions))
     # Named explicitly so a filtered number is never mistaken for the whole spool.
     if excluded:

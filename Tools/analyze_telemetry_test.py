@@ -17,6 +17,9 @@ The three that matter most:
     one control would read a balance change as a flag effect (Simpson's paradox).
   * abandoned runs are not losses. They are excluded from every denominator, or a
     player who restarted mid-fight would be counted as a defeat.
+  * neither is a run with no result at all. A crash writes no `run_ended`, so `victory`
+    is only the default False; the views and this report both exclude it (migration 026)
+    rather than understating the win rate by the crash rate.
 """
 
 from __future__ import annotations
@@ -227,6 +230,24 @@ check("an abandoned run is not counted as a loss, even when it was won",
       close(abandoned["rows"]["skill:filler"]["advantage_adjusted_lift"], -0.1),
       str(abandoned["rows"]["skill:filler"]))
 
+## A run with no result at all - the client crashed, or its `run_ended` batch is still in
+## the outbox - is neither a win nor a loss. `index_runs` defaults its `victory` to False,
+## so scoring it would move the even baseline from 3/5 to 3/6 and invent a lift for a skill
+## that was only ever played in a run nobody finished. `v_win_loss_presence` draws the same
+## line with `victory is not null` (migration 026).
+CRASHED_ROWS = EVEN_ROWS + [run_started("k1")]
+crashed = report.match_presence(
+    EVEN_DECISIONS + [even_decision("k1", "unfinished_only")],
+    report.index_runs(CRASHED_ROWS),
+)
+check("a run with no result never moves the stratum baseline",
+      close(crashed["baselines"]["even"], 0.6), str(crashed["baselines"]))
+check("a run with no result contributes no play to the lift",
+      "skill:unfinished_only" not in crashed["rows"], str(sorted(crashed["rows"])))
+check("a run with no result is still listed, flagged as unfinished",
+      report.index_runs(CRASHED_ROWS)["k1"]["ended"] is False
+      and report.index_runs(EVEN_ROWS)["w1"]["ended"] is True)
+
 ## The lift is the mean over plays, not over strata. Here the counts happen to be equal -
 ## one stratum whose baseline was already 100% (delta 0) and one even fight (delta 0.5) -
 ## so both formulas say 0.25. The lopsided fixture below separates them.
@@ -348,6 +369,19 @@ abandoned_flags = report.index_runs([
 ])
 check("an abandoned run joins no flag cohort",
       report.flag_cohorts(abandoned_flags)[f"banner|{PATCH_A}"]["on"] == 1)
+
+crashed_flags = report.index_runs([
+    run_started("on_a", flags={"banner": True}),
+    run_ended("on_a", victory=True, balance_hash=PATCH_A),
+    run_started("unfinished", flags={"banner": True}),
+    run_started("off_a"),
+    run_ended("off_a", victory=False, balance_hash=PATCH_A),
+])
+check("a run with no result joins no flag cohort",
+      report.flag_cohorts(crashed_flags)[f"banner|{PATCH_A}"]["on"] == 1,
+      str(report.flag_cohorts(crashed_flags)))
+check("...and is on neither the control side either",
+      report.flag_cohorts(crashed_flags)[f"banner|{PATCH_A}"]["off"] == 1)
 
 hashless = report.index_runs([
     run_started("on_a", flags={"banner": True}),
