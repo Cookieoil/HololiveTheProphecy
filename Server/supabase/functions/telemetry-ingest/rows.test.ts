@@ -11,6 +11,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  boundedJson,
+  boundedStr,
   boundedStrList,
   collectBatch,
   decisionRow,
@@ -600,4 +602,53 @@ test("a blank string for a real column is null, not a silent zero", () => {
   assert.equal(realOrNull("   "), null);
   assert.equal(realOrNull("0"), 0);
   assert.equal(turnStartRow(RUN_ID, { ...turnStarted(0), metrics: { ally_hp_pct: "" } }).ally_hp_pct_start, null);
+});
+
+test("a real past the float4 range is dropped, not sent to a column that would reject it", () => {
+  // `real` is float4: 1e100 overflows it and 1e-300 underflows it, and Postgres answers
+  // both with 22003 - a 500 the client retries forever. The boundary itself still lands.
+  assert.equal(realOrNull(1e100), null);
+  assert.equal(realOrNull(-1e100), null);
+  assert.equal(realOrNull(1e-300), null);
+  assert.equal(realOrNull(3.4028234663852886e38), 3.4028234663852886e38);
+  assert.equal(realOrNull(0), 0);
+  assert.equal(
+    turnStartRow(RUN_ID, { ...turnStarted(0), metrics: { threat_ratio: 1e100 } }).threat_ratio,
+    null,
+  );
+});
+
+test("a year outside PostgreSQL's range is dropped, not written as a signed year", () => {
+  // Date spans years -271821..275760 and toISOString() signs anything outside 0001-9999
+  // (`-004368-...`, `+274493-...`), while a `timestamptz` input rejects a signed year with
+  // 22007 - again a 500 the client retries forever.
+  assert.equal(timestampOf(-200000000000), null);
+  assert.equal(timestampOf(8600000000000), null);
+  assert.equal(timestampOf(-62135596800), "0001-01-01T00:00:00.000Z");
+  assert.equal(timestampOf(253402300799.999), "9999-12-31T23:59:59.999Z");
+  assert.equal(runStartRow(RUN_ID, { ...runStarted(), t: -200000000000 }).started_at, null);
+});
+
+test("a NUL byte never reaches a text or jsonb column", () => {
+  // JSON.parse produces a real NUL from a `"\u0000"` escape in the client's body, and
+  // Postgres refuses one inside `text` or `jsonb` with 22P05 - the batch's 500.
+  assert.equal(boundedStr("a\u0000b"), "ab");
+  assert.deepEqual(boundedJson({ a: "x\u0000y", "\u0000k": [1, "z\u0000"] }), {
+    a: "xy",
+    k: [1, "z"],
+  });
+
+  const start = runStartRow(RUN_ID, {
+    ...runStarted(),
+    game_version: "0.1\u0000.0",
+    config: { hand_size: 7, note: "n\u0000" },
+    flags: { exp: true, "bad\u0000": true },
+  });
+  assert.equal(start.game_version, "0.1.0");
+  assert.deepEqual(start.config_snapshot, { hand_size: 7, note: "n" });
+  assert.deepEqual(start.flags, { exp: true, bad: true });
+  assert.equal(JSON.stringify(start).includes("\\u0000"), false);
+
+  const plain = decisionRow({ ...decision(), chosen: { skill_id: "s\u0000kill" } });
+  assert.equal(plain.skill_id, "skill");
 });

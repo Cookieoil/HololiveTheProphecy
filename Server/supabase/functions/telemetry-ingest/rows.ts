@@ -22,7 +22,9 @@
 // serialises larger than MAX_JSON_CHARS is dropped, and an event whose `run_id` or
 // `event_id` is not a uuid is skipped here rather than sent to a uuid column - where
 // Postgres would answer 22P02, which reaches the client as a 500, which it reads as
-// transient and retries forever, starving every run queued behind it.
+// transient and retries forever, starving every run queued behind it. The same rule covers
+// the three inputs a `real`/`timestamptz`/`jsonb` column rejects with 22003, 22007 and
+// 22P05: a float outside the column's range, a year outside 0001-9999, and a NUL byte.
 
 export const SCHEMA_VERSION = 1;
 export const MAX_EVENTS = 500;
@@ -55,9 +57,32 @@ export const obj = (value: unknown): Record<string, unknown> =>
 
 export const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-/** An id-like string capped at MAX_ID_LENGTH; "" for a non-string. */
+/** A NUL byte is 22P05 for a `text` or `jsonb` value, so no string built here keeps one. */
+const NUL = /\u0000/g;
+
+/** Strips NUL from a JSON-shaped value, keys included, so a `jsonb` column can store it. */
+const withoutNul = (value: unknown): unknown => {
+  if (typeof value === "string") return value.replace(NUL, "");
+  if (Array.isArray(value)) return value.map(withoutNul);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key.replace(NUL, ""),
+        withoutNul(item),
+      ]),
+    );
+  }
+  return value;
+};
+
+/**
+ * An id-like string capped at MAX_ID_LENGTH; "" for a non-string.
+ *
+ * The NUL strip comes first because `JSON.parse` turns a `"\u0000"` escape in the client's
+ * body into the byte itself, and Postgres refuses that inside a `text` column.
+ */
 export const boundedStr = (value: unknown, fallback = ""): string => {
-  const text = str(value, fallback);
+  const text = str(value, fallback).replace(NUL, "");
   return text.length > MAX_ID_LENGTH ? text.slice(0, MAX_ID_LENGTH) : text;
 };
 
@@ -87,6 +112,16 @@ export const intOrNull = (
   return null;
 };
 
+/**
+ * The finite range a `real` (`float4`) column accepts.
+ *
+ * Past `FLOAT4_MAX`, and for the subnormal magnitudes below `FLOAT4_MIN`, the cast is
+ * `22003` - and a `22003` is a 500 the client retries forever, so a value outside the
+ * range is dropped here instead of being sent.
+ */
+export const FLOAT4_MAX = 3.4028234663852886e38;
+export const FLOAT4_MIN = 1.1754943508222875e-38;
+
 /** A finite number (int or float) for a `real` column; null otherwise, so NaN/Infinity never leak. */
 export const realOrNull = (value: unknown): number | null => {
   if (typeof value !== "number" && typeof value !== "string") return null;
@@ -94,7 +129,10 @@ export const realOrNull = (value: unknown): number | null => {
   // real column as zero rather than "unknown"; drop it like any other bad value.
   if (typeof value === "string" && value.trim() === "") return null;
   const coerced = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(coerced) ? coerced : null;
+  if (!Number.isFinite(coerced)) return null;
+  const magnitude = Math.abs(coerced);
+  if (magnitude > FLOAT4_MAX || (magnitude !== 0 && magnitude < FLOAT4_MIN)) return null;
+  return coerced;
 };
 
 /**
@@ -129,6 +167,13 @@ export const uuidOrNull = (value: unknown): string | null => {
 };
 
 /**
+ * The two ends of the `timestamptz` range this module will send: 0001-01-01T00:00:00Z and
+ * 9999-12-31T23:59:59.999Z, both of which `toISOString()` writes with a four-digit year.
+ */
+const MIN_TIMESTAMP_MS = -62135596800000;
+const MAX_TIMESTAMP_MS = 253402300799999;
+
+/**
  * A `timestamptz` literal PostgREST accepts.
  *
  * The recorder stamps `t` with `Time.get_unix_time_from_system()` - a float of seconds -
@@ -139,24 +184,39 @@ export const uuidOrNull = (value: unknown): string | null => {
  */
 export const timestampOf = (value: unknown): string | null => {
   if (value === null || value === undefined) return null;
+  let millis: number;
   if (typeof value === "string") {
     if (value.length === 0) return null;
-    const parsed = Date.parse(value);
-    return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
+    millis = Date.parse(value);
+  } else {
+    const seconds = num(value, Number.NaN);
+    if (!Number.isFinite(seconds)) return null;
+    // A finite number can still sit outside Date's range, where toISOString() throws
+    // RangeError - one absurd `t` would then take the whole batch down as a 500.
+    millis = Math.round(seconds * 1000);
   }
-  const seconds = num(value, Number.NaN);
-  if (!Number.isFinite(seconds)) return null;
-  // A finite number can still sit outside Date's range, where toISOString() throws
-  // RangeError - one absurd `t` would then take the whole batch down as a 500.
-  const date = new Date(Math.round(seconds * 1000));
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  // What PostgreSQL cannot take is narrower than what Date can: it has no year 0, and a
+  // year outside 0001-9999 is written by toISOString() with a sign (`-004368-...`,
+  // `+274493-...`), which the `timestamptz` input rejects with 22007.
+  if (!Number.isFinite(millis) || millis < MIN_TIMESTAMP_MS || millis > MAX_TIMESTAMP_MS) {
+    return null;
+  }
+  return new Date(millis).toISOString();
 };
 
-/** The value only while it serialises within MAX_JSON_CHARS; null otherwise. */
+/**
+ * The value only while it serialises within MAX_JSON_CHARS; null otherwise.
+ *
+ * A NUL inside the tree is stripped rather than dropped: a `jsonb` parameter carrying one
+ * is refused with 22P05, and that refusal is the batch's 500 - so the batch is re-sent
+ * forever. Stripping keeps the rest of a legitimate `config` or `offered` blob.
+ */
 export const boundedJson = (value: unknown): unknown => {
   if (value === null || value === undefined) return null;
   try {
-    return JSON.stringify(value).length <= MAX_JSON_CHARS ? value : null;
+    const serialized = JSON.stringify(value);
+    if (serialized === undefined || serialized.length > MAX_JSON_CHARS) return null;
+    return serialized.includes("\\u0000") ? withoutNul(value) : value;
   } catch {
     return null;
   }
