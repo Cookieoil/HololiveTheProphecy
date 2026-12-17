@@ -276,9 +276,10 @@ check("-Strict refuses a full sweep that never names the data gate",
 
 # A scoped sweep only proves the domains its scope line names.
 scoped = repo("scoped")
+scoped_head = git(scoped, "rev-parse", "--short", "HEAD").stdout.strip()
 (scoped / ".github" / "workflows").mkdir(parents=True)
 (scoped / ".github" / "workflows" / "w.yml").write_text("# w\n", encoding="utf-8")
-write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD abc1234\n"
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD " + scoped_head + "\n"
              "# scope: ci\n# scope-vs: origin/main - the domains above are what this sweep judged\n"
              + "".join(REQUIRED))
 code, out = run(scoped, ("-Strict",))
@@ -289,7 +290,7 @@ git(scoped, "add", "Tools/t.py")
 code, out = run(scoped, ("-Staged",))
 check("...but a staged path in a domain the sweep skipped fails the stop gate",
       code == 1 and "tools domain" in out, out)
-write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD abc1234\n"
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD " + scoped_head + "\n"
              "# scope: tools\n# scope-vs: origin/main - the domains above are what this sweep judged\n"
              + "".join(REQUIRED))
 code, out = run(scoped, ("-Staged",))
@@ -299,12 +300,12 @@ check("...and the same commit rides a sweep that judged that domain", code == 0,
 (scoped / "Core").mkdir()
 (scoped / "Core" / "g.gd").write_text("# g\n", encoding="utf-8")
 git(scoped, "add", "Core/g.gd")
-write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD abc1234\n"
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD " + scoped_head + "\n"
              + "".join(REQUIRED))
 code, out = run(scoped, ("-Strict",))
 check("a scoped ledger with no # scope: line is refused, not read as whole-tree",
       code == 1 and "no # scope:" in out, out)
-write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD abc1234\n"
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD " + scoped_head + "\n"
              "# scope: none\n" + "".join(REQUIRED))
 code, out = run(scoped, ("-Staged",))
 check("...scope: none refuses the staged Tools/ edit it never judged",
@@ -357,9 +358,33 @@ git(moved_game, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m
 code, out = run(moved_game, ("-Strict",))
 check("...while a game-only commit after the sweep rides it", code == 0, out)
 
+# A rebase or gc can strand the ledger's HEAD: an empty diff must not read as "nothing landed".
+unreachable = repo("scoped-unreachable")
+write_ledger(unreachable, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD deadbeef\n"
+             "# scope: none\n" + "".join(REQUIRED))
+code, out = run(unreachable, ("-Strict",))
+check("a scoped ledger whose HEAD git cannot diff is refused, not read as nothing-landed",
+      code == 1 and "cannot diff against this tree" in out, out)
+
+# One path can be committed after the sweep and then edited again: the scope loop must name it once.
+twice = repo("scoped-twice")
+twice_head = git(twice, "rev-parse", "--short", "HEAD").stdout.strip()
+write_ledger(twice, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD "
+             + twice_head + "\n# scope: none\n" + "".join(REQUIRED))
+(twice / "Tools").mkdir()
+(twice / "Tools" / "late.py").write_text("# late\n", encoding="utf-8")
+git(twice, "add", "Tools/late.py")
+git(twice, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "late")
+(twice / "Tools" / "late.py").write_text("# late again\n", encoding="utf-8")
+code, out = run(twice, ("-Strict",))
+scope_hits = [line for line in out.splitlines() if "was committed after the sweep and is in" in line]
+check("a path committed after the sweep and dirty again is reported once, not twice",
+      code == 1 and len(scope_hits) == 1 and "Tools/late.py" in scope_hits[0], out)
+
 # The proof block is pasted into a one-screen PR body: a scoped sweep's 48 skips must not fill it.
 proof = repo("scoped-proof")
-write_ledger(proof, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD abc1234\n"
+proof_head = git(proof, "rev-parse", "--short", "HEAD").stdout.strip()
+write_ledger(proof, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD " + proof_head + "\n"
              "# scope: none\n" + "".join(REQUIRED)
              + "SKIP\tAnti-slop lint rules\tTools/ unchanged on this branch diff (-Scoped)\n"
              + "SKIP\tBounded search\tTools/ unchanged on this branch diff (-Scoped)\n"

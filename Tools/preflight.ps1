@@ -166,12 +166,20 @@ if ($Scoped -and -not $Fast) {
         # The branch's own remote when it has one: a stacked branch is dozens of commits above main,
         # so a diff against main re-proves every domain and narrows nothing. Pushes run CI over the
         # history behind the remote, which is where a WIP commit's own domains are judged.
+        # @{upstream} first, because a branch cut from a parked parent and not yet pushed has no
+        # remote of its own: its upstream is that parent, which is the only diff that narrows.
         $scopeBaseRef = 'origin/main'
-        $scopeBranch = & $scopeGit.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null
-        if ($scopeBranch -and ([string]$scopeBranch).Trim() -ne 'HEAD') {
-            $remoteRef = 'origin/' + ([string]$scopeBranch).Trim()
-            & $scopeGit.Source 'rev-parse' '--verify' '--quiet' $remoteRef 2>$null | Out-Null
-            if ($LASTEXITCODE -eq 0) { $scopeBaseRef = $remoteRef }
+        $upstreamRef = & $scopeGit.Source 'rev-parse' '--abbrev-ref' '--symbolic-full-name' '@{upstream}' 2>$null
+        if ($LASTEXITCODE -eq 0 -and $upstreamRef -and ([string]$upstreamRef).Trim()) {
+            $scopeBaseRef = ([string]$upstreamRef).Trim()
+        }
+        else {
+            $scopeBranch = & $scopeGit.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null
+            if ($scopeBranch -and ([string]$scopeBranch).Trim() -ne 'HEAD') {
+                $remoteRef = 'origin/' + ([string]$scopeBranch).Trim()
+                & $scopeGit.Source 'rev-parse' '--verify' '--quiet' $remoteRef 2>$null | Out-Null
+                if ($LASTEXITCODE -eq 0) { $scopeBaseRef = $remoteRef }
+            }
         }
         $script:scopeBaseLabel = $scopeBaseRef
         $scopeBase = & $scopeGit.Source 'merge-base' $scopeBaseRef 'HEAD' 2>$null

@@ -253,14 +253,21 @@ if ($sweepMode -match '^scoped') {
         $sweepHeadSha = ''
         if ($sweepHead -match '^(?<sha>[0-9a-f]{7,40})\b') { $sweepHeadSha = $Matches['sha'] }
         $committedSince = @{}
+        $sweepBaseRead = $false
         if ($sweepHeadSha) {
             & $git.Source 'rev-parse' '--verify' '--quiet' ($sweepHeadSha + '^{commit}') 2>$null | Out-Null
             if ($LASTEXITCODE -eq 0) {
+                $sweepBaseRead = $true
                 foreach ($entry in @(& $git.Source 'diff' '--name-only' '--diff-filter=ACMRD' $sweepHeadSha 'HEAD' 2>$null)) {
                     $path = ([string]$entry).Trim() -replace '\\', '/'
                     if ($path) { $committedSince[$path] = $true }
                 }
             }
+        }
+        # A rebase, an amend or a `git gc` can leave the ledger's commit undiffable, and an empty
+        # path list would then read as "nothing landed since": the sweep is refused, not narrowed.
+        if (-not $sweepBaseRead) {
+            $problems += ('  the ledger names HEAD ' + $sweepHead + ', which git cannot diff against this tree, so what landed after that sweep is unproven')
         }
         $judgedPaths = @()
         foreach ($entry in $changedPaths) {
@@ -269,6 +276,9 @@ if ($sweepMode -match '^scoped') {
             $judgedPaths += ($relative -replace '\\', '/')
         }
         foreach ($path in $committedSince.Keys) { $judgedPaths += $path }
+        # One path can be both committed after the sweep and dirty again: two lines would read as
+        # two findings, and the second says nothing the first did not.
+        $judgedPaths = @($judgedPaths | Select-Object -Unique)
         foreach ($normalised in $judgedPaths) {
             if (Test-IgnoredPath -Normalised $normalised) { continue }
             foreach ($domain in $DOMAIN_PATTERNS.Keys) {
