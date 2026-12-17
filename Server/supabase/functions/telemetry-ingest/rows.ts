@@ -60,30 +60,84 @@ export const list = (value: unknown): unknown[] => (Array.isArray(value) ? value
 /** A NUL byte is 22P05 for a `text` or `jsonb` value, so no string built here keeps one. */
 const NUL = /\u0000/g;
 
-/** Strips NUL from a JSON-shaped value, keys included, so a `jsonb` column can store it. */
-const withoutNul = (value: unknown): unknown => {
-  if (typeof value === "string") return value.replace(NUL, "");
-  if (Array.isArray(value)) return value.map(withoutNul);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
-        key.replace(NUL, ""),
-        withoutNul(item),
-      ]),
-    );
+/**
+ * What a serialised body can carry that a `jsonb` or `text` column refuses with 22P05: a
+ * NUL, or an unpaired UTF-16 surrogate (`"\ud800"` is valid JSON and invalid UTF-8). The
+ * text scan is the cheap question - the tree is only copied when one is actually there.
+ */
+const UNSENDABLE_ESCAPE = /\\u(?:0000|[dD][89a-fA-F][0-9a-fA-F]{2})/;
+
+/** How deep a JSON value may nest before it is dropped instead of copied. */
+const MAX_JSON_DEPTH = 32;
+
+/** Whether a JSON-shaped value could be stored, and the copy that can be. */
+type Sanitized = { ok: true; value: unknown } | { ok: false };
+
+/**
+ * A copy of a JSON-shaped value whose strings a `jsonb` column can store: NUL stripped, an
+ * unpaired surrogate replaced, object keys included.
+ *
+ * Iterative and depth-capped on purpose. A body under MAX_JSON_CHARS can still nest 12,000
+ * levels deep, and a recursive walk of that overflows the stack; nothing this pipeline sends
+ * nests past a handful, so a deeper value is dropped rather than walked.
+ */
+const sanitizeJson = (root: unknown): Sanitized => {
+  const scrub = (text: string): string => text.replace(NUL, "").toWellFormed();
+  if (typeof root === "string") return { ok: true, value: scrub(root) };
+  if (root === null || typeof root !== "object") return { ok: true, value: root };
+
+  const rootTarget: unknown[] | Record<string, unknown> = Array.isArray(root) ? [] : {};
+  const queue: Array<{ source: object; target: unknown[] | Record<string, unknown>; depth: number }> = [
+    { source: root, target: rootTarget, depth: 1 },
+  ];
+  while (queue.length > 0) {
+    const frame = queue.pop() as { source: object; target: unknown[] | Record<string, unknown>; depth: number };
+    if (frame.depth > MAX_JSON_DEPTH) return { ok: false };
+    const source = frame.source;
+    if (Array.isArray(source)) {
+      const items: unknown[] = source;
+      const target = frame.target as unknown[];
+      for (let index = 0; index < items.length; index += 1) {
+        const item = items[index];
+        target[index] = typeof item === "string" ? scrub(item) : item;
+        if (item !== null && typeof item === "object") {
+          const child: unknown[] | Record<string, unknown> = Array.isArray(item) ? [] : {};
+          target[index] = child;
+          queue.push({ source: item, target: child, depth: frame.depth + 1 });
+        }
+      }
+      continue;
+    }
+    const target = frame.target as Record<string, unknown>;
+    const record = source as Record<string, unknown>;
+    for (const [key, item] of Object.entries(record)) {
+      const safeKey = scrub(key);
+      if (typeof item === "string") {
+        target[safeKey] = scrub(item);
+      } else if (item !== null && typeof item === "object") {
+        const child: unknown[] | Record<string, unknown> = Array.isArray(item) ? [] : {};
+        target[safeKey] = child;
+        queue.push({ source: item, target: child, depth: frame.depth + 1 });
+      } else {
+        target[safeKey] = item;
+      }
+    }
   }
-  return value;
+  return { ok: true, value: rootTarget };
 };
 
 /**
  * An id-like string capped at MAX_ID_LENGTH; "" for a non-string.
  *
  * The NUL strip comes first because `JSON.parse` turns a `"\u0000"` escape in the client's
- * body into the byte itself, and Postgres refuses that inside a `text` column.
+ * body into the byte itself, and Postgres refuses that inside a `text` column. `slice()`
+ * counts UTF-16 units, so the cap itself can leave half a surrogate pair - the same 22P05 -
+ * which is what `toWellFormed()` repairs.
  */
 export const boundedStr = (value: unknown, fallback = ""): string => {
   const text = str(value, fallback).replace(NUL, "");
-  return text.length > MAX_ID_LENGTH ? text.slice(0, MAX_ID_LENGTH) : text;
+  const capped = text.length > MAX_ID_LENGTH ? text.slice(0, MAX_ID_LENGTH) : text;
+  return capped.toWellFormed();
 };
 
 /**
@@ -115,9 +169,11 @@ export const intOrNull = (
 /**
  * The finite range a `real` (`float4`) column accepts.
  *
- * Past `FLOAT4_MAX`, and for the subnormal magnitudes below `FLOAT4_MIN`, the cast is
- * `22003` - and a `22003` is a 500 the client retries forever, so a value outside the
- * range is dropped here instead of being sent.
+ * Past `FLOAT4_MAX` the value rounds to infinity, and below `FLOAT4_MIN` it underflows to
+ * zero, and PostgreSQL answers both with `22003` - a 500 the client retries forever, so a
+ * value outside the range is dropped here instead of being sent. Subnormals between them
+ * are refused too: nothing this pipeline records (`*_hp_pct`, `threat_ratio`) is ever that
+ * small, and the conservative edge is what makes the guarantee easy to hold.
  */
 export const FLOAT4_MAX = 3.4028234663852886e38;
 export const FLOAT4_MIN = 1.1754943508222875e-38;
@@ -207,16 +263,18 @@ export const timestampOf = (value: unknown): string | null => {
 /**
  * The value only while it serialises within MAX_JSON_CHARS; null otherwise.
  *
- * A NUL inside the tree is stripped rather than dropped: a `jsonb` parameter carrying one
- * is refused with 22P05, and that refusal is the batch's 500 - so the batch is re-sent
- * forever. Stripping keeps the rest of a legitimate `config` or `offered` blob.
+ * A string a `jsonb` column cannot store - a NUL, an unpaired surrogate - is repaired rather
+ * than dropped: the column answers 22P05, and that refusal is the batch's 500, so the batch
+ * is re-sent forever. Repairing keeps the rest of a legitimate `config` or `offered` blob.
  */
 export const boundedJson = (value: unknown): unknown => {
   if (value === null || value === undefined) return null;
   try {
     const serialized = JSON.stringify(value);
     if (serialized === undefined || serialized.length > MAX_JSON_CHARS) return null;
-    return serialized.includes("\\u0000") ? withoutNul(value) : value;
+    if (!UNSENDABLE_ESCAPE.test(serialized)) return value;
+    const sanitized = sanitizeJson(value);
+    return sanitized.ok ? sanitized.value : null;
   } catch {
     return null;
   }

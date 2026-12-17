@@ -652,3 +652,50 @@ test("a NUL byte never reaches a text or jsonb column", () => {
   const plain = decisionRow({ ...decision(), chosen: { skill_id: "s\u0000kill" } });
   assert.equal(plain.skill_id, "skill");
 });
+
+test("an unpaired surrogate never reaches a text or jsonb column", () => {
+  // `"\ud800"` is valid RFC-8259 JSON, so `JSON.parse` hands it through and `stringify`
+  // re-emits the escape - and PostgreSQL refuses an unpaired surrogate with 22P05, exactly
+  // like a NUL. A real pair (an emoji) must survive untouched.
+  const lone = "bad\ud800str";
+  assert.equal(boundedStr(lone).isWellFormed(), true);
+  assert.equal(boundedStr(lone).includes("\ud800"), false);
+
+  const repaired = boundedJson({ s: lone, "k\ud800": "v\ud800" });
+  assert.equal(JSON.stringify(repaired).isWellFormed(), true);
+  assert.equal(JSON.stringify(repaired).includes("\\ud800"), false);
+
+  const pair = "\u{1F600}";
+  assert.deepEqual(boundedJson({ s: pair }), { s: pair });
+  assert.equal(boundedStr(pair), pair);
+});
+
+test("the id cap cannot leave half a surrogate pair", () => {
+  // `slice()` counts UTF-16 units, so a 4-byte character straddling MAX_ID_LENGTH used to
+  // come out as a lone high surrogate - a 22P05 the client would retry forever.
+  const straddle = "a".repeat(MAX_ID_LENGTH - 1) + "\u{1F600}";
+  const capped = boundedStr(straddle);
+  assert.equal(capped.length, MAX_ID_LENGTH);
+  assert.equal(capped.isWellFormed(), true);
+  assert.equal(JSON.stringify(capped).includes("\\ud83d"), false);
+});
+
+test("a deeply nested json value is dropped instead of overflowing the stack", () => {
+  // 12,000 levels fit inside MAX_JSON_CHARS, so the size cap does not stop it - and a
+  // recursive walk of it throws RangeError, which would be one hostile field killing the
+  // batch (or, inside `try`, silently blanking a legitimate payload).
+  const nest = (depth: number): unknown => {
+    let node: unknown = "x\u0000y";
+    for (let level = 0; level < depth; level += 1) node = level % 2 === 0 ? [node] : { n: node };
+    return node;
+  };
+  assert.equal(boundedJson(nest(12000)), null);
+  assert.deepEqual(boundedJson(nest(4)), { n: [{ n: ["xy"] }] });
+});
+
+test("a literal backslash-u0000 is not a NUL byte and is kept as written", () => {
+  // The escape scan runs over serialised text, where a client's own `"\\u0000"` (six
+  // printable characters) looks like the NUL escape without being one.
+  const literal = "\\u0000";
+  assert.deepEqual(boundedJson({ s: literal }), { s: literal });
+});
