@@ -1,13 +1,15 @@
--- Executes migrations 001-026 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-027 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
 -- implementations of the same four questions, and 006 exists precisely because the two
 -- had drifted. Reading a diff cannot tell you that a CASE falls through to ELSE on a
 -- NULL snapshot, or that a re-created CTE changed a denominator - only executing the
--- view against a row that exercises it can. Every fixture below is therefore a row
+-- view against a row that exercises it can. Every parity fixture below is therefore a row
 -- shape the local report already covers in Tools/analyze_telemetry_test.py, and the
--- numbers asserted here are the numbers that report produced.
+-- numbers asserted here are the numbers that report produced. Section 18 is the exception
+-- and says so: its rows are hostile shapes the report is never fed, so they are not
+-- mirrored there and must not be.
 --
 -- Run it with:
 --   for f in Server/supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d "$DB" < "$f"; done
@@ -3100,6 +3102,395 @@ begin
     end if;
 end $$;
 
+-- ===========================================================================
+-- 18. A malformed payload cannot take a view down (027).
+--
+-- `rows.ts` bounds the *size* of a JSONB field, not the type of every field inside it, and
+-- the anon key ships in the client - so a row like `{"applied": "oops"}` is something anyone
+-- can write. Read-side, that used to be fatal rather than wrong: `::boolean` raised 22P02
+-- when the view was queried, and `jsonb_array_elements` raised 22023 on a scalar, so every
+-- dashboard over the view answered an error until the row aged out of the 180-day window.
+-- The quieter half matters too: `::boolean` accepts `yes`/`no`/`1`/`0`, so a client that
+-- sent `"applied": "yes"` or `"applied": 1` was counted as an applied play.
+--
+-- One clean, finished run carrying every poison shape at once, plus a second run whose
+-- `flags` value is not an object (the cohort view is the one place `jsonb_object_keys` is
+-- called on a column, and only the ingest function guards that shape):
+--   f1  won, production, finished, a two-ally lineup, one readable flag, one applied play
+--       and one `"applied": "yes"` play that names the other ally
+--   f2  won, production, finished, `flags` is the JSON string "not an object"
+-- ===========================================================================
+truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions;
+
+insert into balance_versions (balance_hash, game_version) values ('bal_malformed', '0.1');
+
+insert into telemetry_runs (
+    run_id, balance_hash, game_version, abandoned, victory, run_seed, ally_lineup, flags,
+    started_at
+) values
+    ('00000000-0000-4000-8000-0000000000f1', 'bal_malformed', '0.1', false, true, 1301,
+     '{ally_a,ally_b}', '{"canary_x": true}', now() - interval '2 minutes'),
+    ('00000000-0000-4000-8000-0000000000f2', 'bal_malformed', '0.1', false, true, 1302,
+     '{}', '"not an object"', now() - interval '1 minute');
+
+-- Seven enemy-damage shapes: a scalar where an array is expected, an object where an array
+-- is expected, one array whose counters are a string and a float beside a real int, one real
+-- array with a string element beside a real object, one whose counters are negative - the
+-- two a `take_damage`-derived counter cannot be, and the one a roll modifier can - one whose
+-- counters are JSON *strings* the digits regex would otherwise accept, and one carrying an
+-- element that names no enemy at all.
+insert into telemetry_turns (
+    run_id, turn_number, active_enemy_ids, player_skills_used, enemy_damage_json
+) values
+    ('00000000-0000-4000-8000-0000000000f1', 1, '{mob}', '{s_live}', '"not an array"'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 2, '{mob}', '{s_live}',
+     '[{"enemy_unit_id": "mob", "enemy_skill_id": "bite",
+        "hp_lost": "lots", "damage": 7, "enemy_roll": 1.5}]'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 3, '{mob}', '{s_live}', '{"hp_lost": 5}'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 4, '{mob}', '{s_live}',
+     '["garbage", {"enemy_unit_id": "mob", "enemy_skill_id": "bite",
+                    "hp_lost": 3, "damage": 2, "enemy_roll": 1}]'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 5, '{mob}', '{s_live}',
+     '[{"enemy_unit_id": "mob9", "enemy_skill_id": "claw",
+        "hp_lost": -5, "damage": -7, "enemy_roll": -3}]'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 6, '{mob}', '{s_live}',
+     '[{"enemy_unit_id": "mob5", "enemy_skill_id": "claw",
+        "hp_lost": "5", "damage": "6", "enemy_roll": "2"}]'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 7, '{mob}', '{s_live}', '[{}]'::jsonb);
+
+-- Every shape a payload can break a view on: `applied` as a value `::boolean` rejects
+-- (`"oops"`), as values it *accepts* (`"yes"`, `1` - silently counted as applied), as the
+-- *string* `"true"` a text comparison accepts and a jsonb comparison does not, an
+-- unreadable `unused_actions` on an applied and on a rejected end_turn (one non-numeric, one
+-- a JSON *string*), a rejected Ultimate and a rejected merge, `offered_options` as a scalar,
+-- as a non-array prompt, as an object where `picked` should be a list, as an array with a
+-- string element, as a repeated `picked` entry beside a candidate that is an object with no
+-- `unit_id`, `chosen_payload` itself as a scalar, a `card` value that is a string instead of
+-- a card, and two plays that name an ally - `applied` true for one, `"yes"` for the other -
+-- so `v_roster_coverage`'s lateral runs over a lineup instead of short-circuiting on `'{}'`.
+insert into telemetry_decisions (
+    event_id, run_id, turn_number, decision_type, skill_id,
+    offered_skills, offered_card_keys, ready_ultimate_skills,
+    offered_options, chosen_payload
+) values
+    ('20000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_applied', '{p_applied}', '{}', '{}', null,
+     '{"applied": "yes", "skill_id": "p_applied"}'),
+    ('20000000-0000-4000-8000-0000000000f2', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_numeric', '{p_numeric}', '{}', '{}', null,
+     '{"applied": 1, "skill_id": "p_numeric"}'),
+    ('20000000-0000-4000-8000-0000000000f3', '00000000-0000-4000-8000-0000000000f1', 1,
+     'end_turn', null, '{p_end}', '{}', '{}', null,
+     '{"applied": true, "unused_actions": "oops"}'),
+    ('20000000-0000-4000-8000-0000000000f4', '00000000-0000-4000-8000-0000000000f1', 1,
+     'cast_ultimate', 'u_rejected', '{}', '{}', '{u_rejected}', null,
+     '{"applied": false, "ultimate_skill_id": "u_rejected"}'),
+    ('20000000-0000-4000-8000-0000000000f5', '00000000-0000-4000-8000-0000000000f1', 1,
+     'cast_ultimate', 'u_cast', '{}', '{}', '{u_cast}', null,
+     '{"applied": true, "ultimate_skill_id": "u_cast"}'),
+    ('20000000-0000-4000-8000-0000000000f6', '00000000-0000-4000-8000-0000000000f1', 1,
+     'merge_cards', null, '{}', '{3,4}', '{}', null,
+     '{"applied": "nope", "card_a": {"key": "3"}, "card_b": {"key": "4"}}'),
+    ('20000000-0000-4000-8000-0000000000f7', '00000000-0000-4000-8000-0000000000f1', 1,
+     'merge_cards', null, '{}', '{3,4}', '{}', null,
+     '{"applied": true, "card_a": {"key": "3"}, "card_b": {"key": "4"}}'),
+    ('20000000-0000-4000-8000-0000000000f8', '00000000-0000-4000-8000-0000000000f1', 1,
+     'pick_target', null, '{}', '{}', '{}',
+     '{"sub_prompts": [{"prompt": "pick_target", "candidates": "scalar", "picked": 42}]}',
+     '{"applied": true}'),
+    ('20000000-0000-4000-8000-0000000000f9', '00000000-0000-4000-8000-0000000000f1', 1,
+     'pick_target', null, '{}', '{}', '{}',
+     '{"sub_prompts": [{"prompt": "pick_target", "candidates": [{"unit_id": "mob"}],
+                        "picked": {"unit_id": "mob"}}]}',
+     '{"applied": true}'),
+    ('20000000-0000-4000-8000-0000000000fa', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_scalar', '{p_scalar}', '{}', '{}', '"oops"'::jsonb,
+     '{"applied": true, "skill_id": "p_scalar"}'),
+    ('20000000-0000-4000-8000-0000000000fb', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_oops', '{p_oops}', '{}', '{}', null,
+     '{"applied": "oops", "skill_id": "p_oops"}'),
+    ('20000000-0000-4000-8000-0000000000fc', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_str_true', '{p_str_true}', '{}', '{}', null,
+     '{"applied": "true", "skill_id": "p_str_true"}'),
+    ('20000000-0000-4000-8000-0000000000fd', '00000000-0000-4000-8000-0000000000f1', 1,
+     'end_turn', null, '{p_end2}', '{}', '{}', null,
+     '{"applied": false, "unused_actions": 2}'),
+    ('20000000-0000-4000-8000-0000000000fe', '00000000-0000-4000-8000-0000000000f1', 1,
+     'pick_target', null, '{}', '{}', '{}',
+     '{"sub_prompts": [{"prompt": "pick_target",
+                        "candidates": ["garbage", {"unit_id": "mob2"}],
+                        "picked": [{"unit_id": "mob2"}]}]}',
+     '{"applied": true}'),
+    ('20000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_payload', '{p_payload}', '{}', '{}', null,
+     '"not an object"'::jsonb),
+    ('20000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', null, '{}', '{7}', '{}', null,
+     '{"applied": true, "card": "not an object"}'),
+    ('20000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000f1', 1,
+     'pick_target', null, '{}', '{}', '{}',
+     '{"sub_prompts": [{"prompt": "pick_target",
+                        "candidates": [{"unit_id": "mob3"}, {}],
+                        "picked": [{"unit_id": "mob3"}, {"unit_id": "mob3"},
+                                   {"unit_id": "mob3"}]}]}',
+     '{"applied": true}'),
+    ('20000000-0000-4000-8000-0000000000a4', '00000000-0000-4000-8000-0000000000f1', 6,
+     'play_card', 's_helper', '{s_helper}', '{}', '{}', null,
+     '{"applied": true, "skill_id": "s_helper", "caster_id": "ally_a"}'),
+    ('20000000-0000-4000-8000-0000000000a5', '00000000-0000-4000-8000-0000000000f1', 7,
+     'play_card', 's_helper', '{s_helper}', '{}', '{}', null,
+     '{"applied": "yes", "skill_id": "s_helper", "caster_id": "ally_b"}'),
+    ('20000000-0000-4000-8000-0000000000a6', '00000000-0000-4000-8000-0000000000f1', 1,
+     'end_turn', null, '{p_end3}', '{}', '{}', null,
+     '{"applied": true, "unused_actions": "2"}');
+
+do $$
+declare
+    view_name  text;
+    rows_seen  bigint;
+    n_offered  bigint;
+    n_picked   bigint;
+    n_cast     bigint;
+    n_merged   bigint;
+    sum_hits   numeric;
+    sum_hp     numeric;
+    sum_damage numeric;
+    max_roll   numeric;
+begin
+    -- 1. Every one of the ten still answers: the poison row is a value, not an error.
+    foreach view_name in array array[
+        'v_skill_pick_rates', 'v_ultimate_rates', 'v_card_rates', 'v_chose_instead',
+        'v_win_loss_presence', 'v_situational_matchup', 'v_target_priority',
+        'v_roster_coverage', 'v_cohort_pick_rates', 'v_flag_cohorts'
+    ] loop
+        execute format('select count(*) from public.%I', view_name) into rows_seen;
+    end loop;
+
+    -- 2. `applied` is the JSON boolean or it is nothing. `"oops"` raised 22P02 when the view
+    --    was read before 027, `"yes"` / `1` used to read as applied (`::boolean` accepts
+    --    both), and the *string* `"true"` reads as applied under a `->>` text comparison -
+    --    so this one assertion covers the hard failure and all three silent ones.
+    select count(*) into rows_seen from v_skill_pick_rates p
+     where p.skill_id in ('p_applied', 'p_numeric', 'p_oops', 'p_str_true') and p.picked > 0;
+    if rows_seen <> 0 then
+        raise exception '027: a non-boolean `applied` must not count as a play (% row(s) did)', rows_seen;
+    end if;
+
+    select p.offered, p.picked into n_offered, n_picked
+      from v_skill_pick_rates p where p.skill_id = 'p_scalar';
+    if n_offered is distinct from 1 or n_picked is distinct from 1 then
+        raise exception '027: a real applied play must still count (offered % / picked %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 2c. A `chosen_payload` that is not an object at all. `->` answers NULL for a scalar, so
+    --     this stays a value rather than an error - and it must not read as an applied play,
+    --     which is the one shape the `skill_id` guard beside it cannot cover.
+    select p.offered, p.picked into n_offered, n_picked
+      from v_skill_pick_rates p where p.skill_id = 'p_payload';
+    if n_offered is distinct from 1 or n_picked is distinct from 0 then
+        raise exception '027: a scalar chosen_payload must not count as a play (offered % / picked %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 3. A rejected Ultimate is not a cast, an applied one is - the predicate the local
+    --    report has always applied and 002 did not. (`"cast"` needs quoting: a bare `cast` in
+    --    a select list is the type-conversion keyword, which is why the view's own alias works.)
+    select u."cast" into n_cast from v_ultimate_rates u where u.ultimate_id = 'u_rejected';
+    if n_cast is distinct from 0 then
+        raise exception '027: a rejected cast_ultimate must not count as a cast, got %', n_cast;
+    end if;
+
+    select u."cast" into n_cast from v_ultimate_rates u where u.ultimate_id = 'u_cast';
+    if n_cast is distinct from 1 then
+        raise exception '027: an applied cast_ultimate must count once, got %', n_cast;
+    end if;
+
+    -- 4. The same for a merge: card 3 appears in two merge decisions and only the applied one
+    --    may count.
+    select c.merged into n_merged from v_card_rates c where c.card_key = '3';
+    if n_merged is distinct from 1 then
+        raise exception '027: only the applied merge may count, card 3 shows % merge(s)', n_merged;
+    end if;
+
+    -- 4b. A `card` value that is a string has no key to match, so the decision is not a play
+    --     of any card - the `-> 'card' ->> 'key'` chain answers NULL instead of raising.
+    select c.in_hand, c.played into n_offered, n_picked
+      from v_card_rates c where c.card_key = '7';
+    if n_offered is distinct from 1 or n_picked is distinct from 0 then
+        raise exception '027: a scalar `card` must not count as a play (in_hand % / played %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 5. An `unused_actions` that is not an integer reads as 0, so the turn is a plain end_turn.
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end' and c.instead_action = 'end_turn';
+    if rows_seen <> 1 then
+        raise exception '027: an unreadable unused_actions must read as 0, got % row(s)', rows_seen;
+    end if;
+
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end' and c.instead_action = 'end_turn_with_actions';
+    if rows_seen <> 0 then
+        raise exception '027: "oops" must not read as unspent actions, got % row(s)', rows_seen;
+    end if;
+
+    -- 5b. A rejected end_turn is not an end_turn *with actions*: the local report only reads
+    --     `unused_actions` after `applied` is true, and the view has to agree.
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end2' and c.instead_action = 'end_turn';
+    if rows_seen <> 1 then
+        raise exception '027: a rejected end_turn must read as end_turn, got % row(s)', rows_seen;
+    end if;
+
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end2' and c.instead_action = 'end_turn_with_actions';
+    if rows_seen <> 0 then
+        raise exception '027: a rejected end_turn must not read as unspent actions, got % row(s)', rows_seen;
+    end if;
+
+    -- 5c. `"unused_actions": "2"` is a string, not a number: `->>` hands the regex `2`, which
+    --     matches - so without the jsonb type test it reads as two unspent actions.
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end3' and c.instead_action = 'end_turn';
+    if rows_seen <> 1 then
+        raise exception '027: a string unused_actions must read as 0, got % row(s) as a plain end_turn', rows_seen;
+    end if;
+
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end3' and c.instead_action = 'end_turn_with_actions';
+    if rows_seen <> 0 then
+        raise exception '027: "2" must not read as unspent actions, got % row(s)', rows_seen;
+    end if;
+
+    -- 6. A scalar and an object `enemy_damage_json` each contribute no row, and inside the
+    --    real arrays the string and the float are 0 while the ints survive - a string
+    --    *element* contributes no row either, rather than one with a NULL enemy. Each narrow
+    --    check comes before the totals, so a regression names its own shape instead of only
+    --    moving a sum.
+    select count(*) into rows_seen from v_situational_matchup s
+     where s.enemy_unit_id is null;
+    if rows_seen <> 0 then
+        raise exception '027: an element with no enemy_unit_id must not become a hit, got % row(s)', rows_seen;
+    end if;
+
+    -- 6a. A JSON *string* counter (`"hp_lost": "5"`) is not a number, even though `->>` hands
+    --     the regex `5` and it matches - and the row itself is still a hit, so the guard
+    --     rejects the value without discarding an enemy the client did report.
+    select s.hits, s.hp_lost, s.damage, s.avg_enemy_roll into rows_seen, sum_hp, sum_damage, max_roll
+      from v_situational_matchup s where s.enemy_unit_id = 'mob5';
+    if rows_seen is distinct from 1 or sum_hp is distinct from 0
+       or sum_damage is distinct from 0 or max_roll is distinct from 0 then
+        raise exception '027: a JSON string is not a number (mob5 got % hit(s) / % hp / % damage / % roll)',
+            rows_seen, sum_hp, sum_damage, max_roll;
+    end if;
+
+    -- 6b. A negative counter is not a hit that gave HP back: `hp_lost` and `damage` read 0,
+    --     because `Core/Unit.gd` refuses a non-positive `amount` and emitted damage is the
+    --     incoming hit. `enemy_roll` keeps its sign - `Core/EnemyIntent.gd` runs it through a
+    --     modifier pipeline, so a negative is a real value, not a malformed one.
+    select s.hits, s.hp_lost, s.damage, s.avg_enemy_roll
+      into rows_seen, sum_hp, sum_damage, max_roll
+      from v_situational_matchup s where s.enemy_unit_id = 'mob9';
+    if rows_seen is distinct from 1 or sum_hp is distinct from 0
+       or sum_damage is distinct from 0 or max_roll is distinct from -3 then
+        raise exception '027: a negative counter reads 0 for hp/damage and keeps its sign for a roll, got % hit(s) / % hp / % damage / % roll',
+            rows_seen, sum_hp, sum_damage, max_roll;
+    end if;
+
+    -- 6c. The totals, which catch any shape the checks above did not name.
+    select coalesce(sum(s.hits), 0), coalesce(sum(s.hp_lost), 0),
+           coalesce(sum(s.damage), 0), coalesce(max(s.avg_enemy_roll), 0)
+      into sum_hits, sum_hp, sum_damage, max_roll
+      from v_situational_matchup s;
+    if sum_hits <> 4 or sum_hp <> 3 or sum_damage <> 9 or max_roll <> 0.5 then
+        raise exception '027: v_situational_matchup should read 4 hits / 3 hp / 9 damage / 0.5 roll, got % / % / % / %',
+            sum_hits, sum_hp, sum_damage, max_roll;
+    end if;
+
+    -- 7. A scalar `candidates` contributes nothing, an object `picked` is no pick, a string
+    --    element beside a real candidate is not a candidate with no unit id, and a candidate
+    --    that is an object with no `unit_id` is not a row either - no target row can
+    --    represent it, and `NULL = NULL` would match nothing in `picked` anyway.
+    select count(*) into rows_seen from v_target_priority;
+    if rows_seen <> 3 then
+        raise exception '027: v_target_priority should read the three real candidates only, got % row(s)', rows_seen;
+    end if;
+
+    select count(*) into rows_seen from v_target_priority where candidate_unit_id is null;
+    if rows_seen <> 0 then
+        raise exception '027: a non-object or nameless element must not become a NULL candidate, got % row(s)', rows_seen;
+    end if;
+
+    select t.offered, t.picked into n_offered, n_picked
+      from v_target_priority t where t.candidate_unit_id = 'mob';
+    if n_offered is distinct from 1 or n_picked is distinct from 0 then
+        raise exception '027: an object where `picked` should be a list is no pick (offered % / picked %)',
+            n_offered, n_picked;
+    end if;
+
+    select t.offered, t.picked into n_offered, n_picked
+      from v_target_priority t where t.candidate_unit_id = 'mob2';
+    if n_offered is distinct from 1 or n_picked is distinct from 1 then
+        raise exception '027: the real candidate beside a string element must still count (offered % / picked %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 7b. A `picked` list that names the same candidate three times is one pick, not three:
+    --     a join on that list would emit a row per repeat and multiply both counters by it.
+    select t.offered, t.picked into n_offered, n_picked
+      from v_target_priority t where t.candidate_unit_id = 'mob3';
+    if n_offered is distinct from 1 or n_picked is distinct from 1 then
+        raise exception '027: a repeated `picked` entry must not multiply its candidate (offered % / picked %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 8. The win view keeps the applied decisions and drops the rejected Ultimate, which is
+    --    the predicate 027 tightened rather than loosened.
+    select count(*) into rows_seen from v_win_loss_presence w where w.choice = 'ultimate:u_rejected';
+    if rows_seen <> 0 then
+        raise exception '027: a rejected Ultimate must not appear in v_win_loss_presence';
+    end if;
+
+    select count(*) into rows_seen from v_win_loss_presence w where w.choice = 'ultimate:u_cast';
+    if rows_seen <> 1 then
+        raise exception '027: the applied Ultimate must be in v_win_loss_presence, got % row(s)', rows_seen;
+    end if;
+
+    -- 9. `v_flag_cohorts` answers a `flags` value that is not an object, and the run carrying
+    --    it stays on the "off" side of the readable flag's comparison - which is what 003
+    --    already means by a run with no flags - instead of taking the view down with 22023.
+    select count(*) into rows_seen from v_flag_cohorts f where f.flag = 'canary_x';
+    if rows_seen <> 1 then
+        raise exception '027: the readable flag must still have one cohort row, got %', rows_seen;
+    end if;
+
+    select f.runs_on, f.runs_off into n_offered, n_picked
+      from v_flag_cohorts f where f.flag = 'canary_x';
+    if n_offered is distinct from 1 or n_picked is distinct from 1 then
+        raise exception '027: a run with an unreadable flags value is the control group (on % / off %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 10. `v_roster_coverage` reads the same `applied`, inside a lateral that only runs for a
+    --     run with a lineup - so the fixture carries one. ally_a was used by the applied play;
+    --     ally_b was named only by `"applied": "yes"`, which `::boolean` accepted and a jsonb
+    --     comparison does not, so it is not a use.
+    select r.runs_in_lineup, r.runs_used into n_offered, n_picked
+      from v_roster_coverage r where r.ally_id = 'ally_a';
+    if n_offered is distinct from 1 or n_picked is distinct from 1 then
+        raise exception '027: v_roster_coverage must count an applied play as a use (lineup % / used %)',
+            n_offered, n_picked;
+    end if;
+
+    select r.runs_in_lineup, r.runs_used into n_offered, n_picked
+      from v_roster_coverage r where r.ally_id = 'ally_b';
+    if n_offered is distinct from 1 or n_picked is distinct from 0 then
+        raise exception '027: "applied": "yes" must not count as a use (lineup % / used %)',
+            n_offered, n_picked;
+    end if;
+end $$;
+
 -- The marker `begin;` set is gone if a top-level `rollback` above split the file, so this fires
 -- instead of letting the sections after that rollback autocommit their fixtures.
 do $$
@@ -3109,6 +3500,6 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-026 made it.
+-- The test reverts its own fixtures: the database is left exactly as 001-027 made it.
 rollback;
 

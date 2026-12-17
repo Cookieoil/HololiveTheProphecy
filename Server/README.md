@@ -147,6 +147,9 @@ Server/supabase/
                                          # per-IP checks masked, and a sweep unbounded per call
   migrations/026_unfinished_runs_are_not_losses.sql  # a run whose run_ended never arrived has
                                          # victory = null, which both win views scored as 0.0
+  migrations/027_views_that_survive_a_malformed_row.sql  # a JSONB field whose inner type is
+                                         # wrong (`"applied": "oops"`, a scalar where an array
+                                         # belongs) failed the view that read it, forever
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
@@ -154,9 +157,9 @@ Server/supabase/
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
   tests/supabase_roles.sql               # creates anon / authenticated / service_role, so the
-                                         # guarded ACL blocks in 008-026 actually execute in the
+                                         # guarded ACL blocks in 008-027 actually execute in the
                                          # gate; apply it BEFORE the migrations
-  tests/migrations_test.sql              # 001-026 applied to a real PostgreSQL, then the
+  tests/migrations_test.sql              # 001-027 applied to a real PostgreSQL, then the
                                          # views, the RPC, the counter, the prune and the API
                                          # role boundary asserted
 ```
@@ -530,7 +533,7 @@ project's Connect panel - and prints a notice instead of failing where it is not
 ## Testing the migrations
 
 The views are the other half of the report, and they used to be the half nobody ran.
-`tests/migrations_test.sql` applies `001`–`026` in order and then asserts what each view
+`tests/migrations_test.sql` applies `001`–`027` in order and then asserts what each view
 answers, using the fixtures `Tools/analyze_telemetry_test.py` already covers: the
 lopsided-stratum lift (0.125, not 0.25), a decision with no board snapshot (bucketed
 `desperate`, never `winning`), the abandoned run that must not count as a loss, the run
