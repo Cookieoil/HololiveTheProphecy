@@ -232,19 +232,29 @@ if ($stale.Count -gt 0) {
     $problems += '  re-run: pwsh -File Tools/preflight.ps1 -Summary'
 }
 
-# A path the scope line omits may not ride the ledger; a full sweep writes no scope line.
-if ($sweepScope) {
-    $judgedDomains = @($sweepScope -split '\s*,\s*' | Where-Object { $_ })
-    foreach ($entry in $changedPaths) {
-        $relative = ([string]$entry).Trim()
-        if ($relative -eq '') { continue }
-        $normalised = $relative -replace '\\', '/'
-        foreach ($domain in $DOMAIN_PATTERNS.Keys) {
-            if ($normalised -notmatch $DOMAIN_PATTERNS[$domain]) { continue }
-            if ($judgedDomains -notcontains $domain) {
-                $problems += ('  ' + $normalised + ' is in the ' + $domain + ' domain, which that scoped sweep did not judge')
+# A path the scope line omits may not ride the ledger; a full sweep writes no scope line, and a
+# `mode: scoped` ledger without one proves nothing about domains - so it is refused rather than
+# read as "no scope, no constraint".
+if ($sweepMode -match '^scoped') {
+    if (-not $sweepScope) {
+        $problems += '  the ledger says mode: scoped but records no # scope: line, so the domains it judged are unproven'
+    }
+    else {
+        $judgedDomains = @()
+        if ($sweepScope -ne 'none') {
+            $judgedDomains = @($sweepScope -split '\s*,\s*' | Where-Object { $_ })
+        }
+        foreach ($entry in $changedPaths) {
+            $relative = ([string]$entry).Trim()
+            if ($relative -eq '') { continue }
+            $normalised = $relative -replace '\\', '/'
+            foreach ($domain in $DOMAIN_PATTERNS.Keys) {
+                if ($normalised -notmatch $DOMAIN_PATTERNS[$domain]) { continue }
+                if ($judgedDomains -notcontains $domain) {
+                    $problems += ('  ' + $normalised + ' is in the ' + $domain + ' domain, which that scoped sweep did not judge')
+                }
+                break
             }
-            break
         }
     }
 }

@@ -139,9 +139,9 @@ function Add-GateResult {
 }
 
 # A scoped sweep is the edit loop: it reports the domains this branch never touched as SKIP
-# instead of re-proving the harness and the server over a one-file change. The full sweep stays
-# the pre-commit and CI verdict, and the ledger records the domains this run judged, so
-# Tools/verify_done.ps1 can refuse a commit from a domain the sweep skipped.
+# instead of re-proving the harness and the server over a one-file change. CI still runs the full
+# sweep, and the ledger records the domains this run judged, so Tools/verify_done.ps1 can refuse a
+# commit from a domain the sweep skipped.
 # SYNC: these prefixes must match Tools/verify_done.ps1's $DOMAIN_PATTERNS.
 $script:DOMAIN_PATTERNS = [ordered]@{
     tools  = '^(Tools/|\.githooks/|\.agents/|\.cline/|\.clinerules$|AGENTS\.md$)'
@@ -152,14 +152,15 @@ $script:skipTools = 'Tools/ unchanged on this branch diff (-Scoped)'
 $script:skipServer = 'Server/ unchanged on this branch diff (-Scoped)'
 $script:skipCi = '.github/ unchanged on this branch diff (-Scoped)'
 $script:scopeDomains = @($script:DOMAIN_PATTERNS.Keys)
-if ($Scoped) {
-    # The branch's whole diff, not the working tree alone: a WIP commit that carried a Tools/ edit
-    # must not let a later commit claim its domain was never touched. No git means no evidence, and
-    # every domain then runs, which is the safe direction.
-    $script:scopeBaseLabel = 'origin/main'
+$script:scopeBaseLabel = 'origin/main'
+# -Fast is a subset in its own right and wins the label: a ledger reading `scoped` over a -Fast run
+# would let Tools/verify_done.ps1 -Strict accept a sweep that ran neither the data nor the unit gate.
+if ($Scoped -and -not $Fast) {
     $scopeGit = Get-Command git -ErrorAction SilentlyContinue
-    $scopePaths = @()
     if ($scopeGit) {
+        # The branch's whole diff, not the working tree alone: a WIP commit that carried a Tools/ edit
+        # must not let a later commit claim its domain was never touched.
+        $scopePaths = @()
         $scopePaths += @(& $scopeGit.Source 'diff' '--name-only' '--diff-filter=ACMRD' 'HEAD' 2>$null)
         $scopePaths += @(& $scopeGit.Source 'ls-files' '--others' '--exclude-standard' 2>$null)
         # The branch's own remote when it has one: a stacked branch is dozens of commits above main,
@@ -176,13 +177,18 @@ if ($Scoped) {
         $scopeBase = & $scopeGit.Source 'merge-base' $scopeBaseRef 'HEAD' 2>$null
         if ($LASTEXITCODE -eq 0 -and $scopeBase) {
             $scopePaths += @(& $scopeGit.Source 'diff' '--name-only' '--diff-filter=ACMRD' ([string]$scopeBase).Trim() 2>$null)
-        }
-        $scopePaths = @($scopePaths | ForEach-Object { ([string]$_).Trim() -replace '\\', '/' } | Where-Object { $_ })
-        $script:scopeDomains = @()
-        foreach ($domain in $script:DOMAIN_PATTERNS.Keys) {
-            if (@($scopePaths | Where-Object { $_ -match $script:DOMAIN_PATTERNS[$domain] }).Count -gt 0) {
-                $script:scopeDomains += $domain
+            $scopePaths = @($scopePaths | ForEach-Object { ([string]$_).Trim() -replace '\\', '/' } | Where-Object { $_ })
+            $script:scopeDomains = @()
+            foreach ($domain in $script:DOMAIN_PATTERNS.Keys) {
+                if (@($scopePaths | Where-Object { $_ -match $script:DOMAIN_PATTERNS[$domain] }).Count -gt 0) {
+                    $script:scopeDomains += $domain
+                }
             }
+        }
+        else {
+            # No base means no evidence of what the branch leaves untouched, so every domain runs:
+            # narrowing on a partial diff is the direction that certifies a tree nobody looked at.
+            Write-Host ('Scoped sweep: no merge base with ' + $scopeBaseRef + ', so every domain runs.') -ForegroundColor DarkGray
         }
     }
     $judged = ($script:scopeDomains -join ', ')
@@ -229,8 +235,8 @@ function Write-GateSummary {
     # describes HEAD. Both are the difference between "the gates are green" and "the gates
     # were green when this file did not exist yet" for whoever reads it next.
     $mode = 'full'
+    if ($Scoped -and -not $Fast) { $mode = 'scoped' }
     if ($Fast) { $mode = 'fast (subset)' }
-    if ($Scoped) { $mode = 'scoped' }
     $head = 'unknown'
     $gitExe = Get-Command git -ErrorAction SilentlyContinue
     if ($gitExe) {
@@ -248,7 +254,7 @@ function Write-GateSummary {
         ('# Tools/preflight.ps1 - ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' - mode: ' + $mode + ' - HEAD ' + $head),
         '# result<TAB>gate<TAB>first line of failure output (read by Tools/session_context.ps1)'
     )
-    if ($Scoped) {
+    if ($Scoped -and -not $Fast) {
         $scopeText = ($script:scopeDomains -join ',')
         if (-not $scopeText) { $scopeText = 'none' }
         $lines += ('# scope: ' + $scopeText)
@@ -943,13 +949,10 @@ else {
     # signals have drifted fails here instead of on the next reader who trusts them.
     Invoke-Gate -Name 'Entropy audit' -FilePath $python.Source -Arguments @('Tools/audit_entropy.py')
     # The committed plan is hand-edited prose no suite reads: a milestone with no date, a bet with
-    # no scope, or a leftover `## Today` only surfaces on the day it costs the sprint.
-    if ($script:scopeDomains -contains 'tools') {
-        Invoke-Gate -Name 'Roadmap lint' -FilePath $python.Source -Arguments @('Tools/sprint_tracker.py', '--check')
-    }
-    else {
-        Skip-Gate -Name 'Roadmap lint' -Reason $script:skipTools
-    }
+    # no scope, or a leftover `## Today` only surfaces on the day it costs the sprint. It lints
+    # ROADMAP.md rather than Tools/, so -Scoped runs it every time: at 0.1 s it saves nothing and a
+    # skipped run would let a ROADMAP.md edit ride a sweep whose scope line never covered it.
+    Invoke-Gate -Name 'Roadmap lint' -FilePath $python.Source -Arguments @('Tools/sprint_tracker.py', '--check')
 }
 
 # The Python tooling is a gate suite in its own right - its output is read as evidence -
@@ -1508,7 +1511,7 @@ if ($Review) {
 
 Write-Host ''
 if ($skipped.Count -gt 0) {
-    Write-Host ('PRE-FLIGHT SKIPPED (missing tool, CI runs them): ' + ($skipped -join ', ')) -ForegroundColor Yellow
+    Write-Host ('PRE-FLIGHT SKIPPED (missing tool, or a domain -Scoped left out; CI runs them): ' + ($skipped -join ', ')) -ForegroundColor Yellow
 }
 Write-Host ''
 Write-GateSummary

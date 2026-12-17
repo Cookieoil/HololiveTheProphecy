@@ -295,6 +295,28 @@ write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped
 code, out = run(scoped, ("-Staged",))
 check("...and the same commit rides a sweep that judged that domain", code == 0, out)
 
+# A malformed scope line is refused: absent, and `none` (every harness domain skipped).
+(scoped / "Core").mkdir()
+(scoped / "Core" / "g.gd").write_text("# g\n", encoding="utf-8")
+git(scoped, "add", "Core/g.gd")
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD abc1234\n"
+             + "".join(REQUIRED))
+code, out = run(scoped, ("-Strict",))
+check("a scoped ledger with no # scope: line is refused, not read as whole-tree",
+      code == 1 and "no # scope:" in out, out)
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD abc1234\n"
+             "# scope: none\n" + "".join(REQUIRED))
+code, out = run(scoped, ("-Staged",))
+check("...scope: none refuses the staged Tools/ edit it never judged",
+      code == 1 and "tools domain" in out, out)
+git(scoped, "rm", "--cached", "-q", "Tools/t.py")
+code, out = run(scoped, ("-Staged",))
+check("...while a game-only commit rides a sweep that judged no harness domain", code == 0, out)
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: fast (subset) - HEAD abc1234\n"
+             "# scope: tools\n" + "".join(REQUIRED))
+code, out = run(scoped, ("-Strict",))
+check("a # scope: line does not rescue a -Fast ledger", code == 1 and "subset" in out, out)
+
 # ----------------------------------- -Staged judges the index, not the whole tree
 staged = repo("staged")
 staged_mtime = write_ledger(staged, FULL_HEADER + "".join(REQUIRED))
