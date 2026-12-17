@@ -20,10 +20,11 @@
 # working tree; `.githooks/pre-commit` uses it, because a scratch file left in the
 # tree must not block a commit it is not part of.
 #
-# -Strict also requires that the sweep was a full one (not `-Fast`) and that the
-# four load-bearing gates are named in the ledger. The list is deliberate: a stop
-# gate that quietly accepts a subset is the same bug it exists to catch, so a gate
-# rename must be reflected here rather than silently dropping out.
+# -Strict also requires that the sweep covered whole domains (`full`, or `scoped` with the
+# branch's own domains in its `# scope:` line) and that the four load-bearing gates are named
+# in the ledger. The list is deliberate: a stop gate that quietly accepts a subset is the same
+# bug it exists to catch, so a gate rename must be reflected here rather than silently dropping
+# out. A scoped ledger is checked the other way round as well: see the domain loop below.
 #
 # -Proof prints a paste-ready block for the "Proof" section of
 # .github/PULL_REQUEST_TEMPLATE.md, so the reviewer reads evidence instead of a claim.
@@ -65,6 +66,16 @@ $ignoredPaths = @(
 )
 $ignoredNames = @('HANDOFF.md', '.gdignore')
 
+# The domains a `-Scoped` sweep may report as SKIP. A path in one of these may only ride a ledger
+# whose `# scope:` line names that domain, so a narrowed local sweep cannot certify a commit from a
+# domain it skipped.
+# SYNC: these prefixes must match Tools/preflight.ps1's $script:DOMAIN_PATTERNS.
+$DOMAIN_PATTERNS = [ordered]@{
+    tools  = '^(Tools/|\.githooks/|\.agents/|\.cline/|\.clinerules$|AGENTS\.md$)'
+    server = '^(Server/|supabase/)'
+    ci     = '^\.github/'
+}
+
 $git = Get-Command git -ErrorAction SilentlyContinue
 if (-not $git) {
     Write-Output 'verify_done: git not found on PATH, so the sweep cannot be tied to a tree.'
@@ -90,6 +101,7 @@ if (-not (Test-Path -LiteralPath $ledgerPath)) {
 $sweepWhen = ''
 $sweepMode = ''
 $sweepHead = ''
+$sweepScope = ''
 $verdicts = @()
 foreach ($line in (Get-Content -LiteralPath $ledgerPath)) {
     if ($line.StartsWith('#')) {
@@ -97,6 +109,9 @@ foreach ($line in (Get-Content -LiteralPath $ledgerPath)) {
             $sweepWhen = $Matches['when']
             $sweepMode = $Matches['mode']
             $sweepHead = $Matches['head']
+        }
+        if ($line -match '^#\s*scope:\s*(?<scope>[^-\r\n]*?)\s*(-.*)?$') {
+            $sweepScope = ([string]$Matches['scope']).Trim()
         }
         continue
     }
@@ -124,7 +139,7 @@ foreach ($verdict in $failed) {
 # 2. A subset sweep is not a proof of a commit. Only -Strict asks, because the inner
 # loop is allowed to be a subset and the caller knows which one it wants.
 if ($Strict) {
-    if ($sweepMode -notmatch '^full') {
+    if ($sweepMode -notmatch '^(full|scoped)') {
         $problems += ('  the sweep was a subset (mode: ' + $sweepMode + '), so the gates it skipped are unproven')
     }
     foreach ($required in $requiredGates) {
@@ -215,6 +230,23 @@ foreach ($path in $stale) {
 }
 if ($stale.Count -gt 0) {
     $problems += '  re-run: pwsh -File Tools/preflight.ps1 -Summary'
+}
+
+# A path the scope line omits may not ride the ledger; a full sweep writes no scope line.
+if ($sweepScope) {
+    $judgedDomains = @($sweepScope -split '\s*,\s*' | Where-Object { $_ })
+    foreach ($entry in $changedPaths) {
+        $relative = ([string]$entry).Trim()
+        if ($relative -eq '') { continue }
+        $normalised = $relative -replace '\\', '/'
+        foreach ($domain in $DOMAIN_PATTERNS.Keys) {
+            if ($normalised -notmatch $DOMAIN_PATTERNS[$domain]) { continue }
+            if ($judgedDomains -notcontains $domain) {
+                $problems += ('  ' + $normalised + ' is in the ' + $domain + ' domain, which that scoped sweep did not judge')
+            }
+            break
+        }
+    }
 }
 
 $sweepLabel = 'mode: ' + $sweepMode

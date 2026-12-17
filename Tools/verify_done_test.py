@@ -274,6 +274,27 @@ code, out = run(partial, ("-Strict",))
 check("-Strict refuses a full sweep that never names the data gate",
       code == 1 and '"Validate game data"' in out, out)
 
+# A scoped sweep only proves the domains its scope line names.
+scoped = repo("scoped")
+(scoped / ".github" / "workflows").mkdir(parents=True)
+(scoped / ".github" / "workflows" / "w.yml").write_text("# w\n", encoding="utf-8")
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD abc1234\n"
+             "# scope: ci\n# scope-vs: origin/main - the domains above are what this sweep judged\n"
+             + "".join(REQUIRED))
+code, out = run(scoped, ("-Strict",))
+check("a scoped sweep satisfies -Strict while the branch sits inside its scope", code == 0, out)
+(scoped / "Tools").mkdir()
+(scoped / "Tools" / "t.py").write_text("# t\n", encoding="utf-8")
+git(scoped, "add", "Tools/t.py")
+code, out = run(scoped, ("-Staged",))
+check("...but a staged path in a domain the sweep skipped fails the stop gate",
+      code == 1 and "tools domain" in out, out)
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD abc1234\n"
+             "# scope: tools\n# scope-vs: origin/main - the domains above are what this sweep judged\n"
+             + "".join(REQUIRED))
+code, out = run(scoped, ("-Staged",))
+check("...and the same commit rides a sweep that judged that domain", code == 0, out)
+
 # ----------------------------------- -Staged judges the index, not the whole tree
 staged = repo("staged")
 staged_mtime = write_ledger(staged, FULL_HEADER + "".join(REQUIRED))
