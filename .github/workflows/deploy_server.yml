@@ -15,8 +15,9 @@ name: Deploy Server
 # It skips, loudly, on a repository that has not been given a project. The credentials are
 # per-environment and are not in the repository (gitleaks walks every commit), so with none
 # of them set there is nowhere to deploy to - and a job that fails red on every merge is a
-# job everyone learns to ignore. Configure once, under Settings -> Secrets and variables ->
-# Actions:
+# job everyone learns to ignore. Configure once, in the `production` and `staging` environments
+# (Settings -> Environments) - never at the repository level, where every workflow on every
+# branch can read a credential that can rewrite the production schema:
 #
 #   variable  SUPABASE_PROJECT_REF      the project ref (Variables tab; Secrets works too -
 #                                       the ref is not sensitive, and a repository that filed

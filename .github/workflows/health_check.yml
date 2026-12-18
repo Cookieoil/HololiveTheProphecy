@@ -24,13 +24,16 @@ name: Telemetry Health Check
 #     exists - is alerted as critical, because "no data" and "all clear" are the same three
 #     zeros and only the poll's own outcome tells them apart.
 #
-# Configure one secret, `SUPABASE_DB_URL`, under Settings -> Secrets and variables ->
-# Actions: the connection string from the project's Connect panel, password already in it.
+# Configure one secret, `SUPABASE_DB_URL`, in the **`monitoring` environment** (Settings ->
+# Environments), not at the repository level: this job binds `environment: monitoring`, so a
+# repository-level copy would be readable by every workflow on every branch. The value is the
+# connection string from the project's Connect panel, password already in it.
 # Take the **Session pooler** URI rather than the direct `db.<ref>.supabase.co` host - a
 # GitHub runner has no IPv6 route, and a newer project's direct host resolves to IPv6 only.
-# Optionally set `ALERT_WEBHOOK_URL` to a Slack or Discord incoming webhook to have findings
-# pushed out of GitHub; without it the run status is the only alert and the job says so.
-# Optionally set `HEALTHCHECK_PING_URL` to a dead-man's-switch (healthchecks.io or similar) to
+# Optionally set `ALERT_WEBHOOK_URL` in the same environment, to a Slack or Discord incoming
+# webhook, to have findings pushed out of GitHub; without it the run status is the only alert.
+# Optionally set `HEALTHCHECK_PING_URL` in the same environment, to a dead-man's-switch
+# (healthchecks.io or similar), to
 # have the *absence* of a run alerted too - GitHub disables a scheduled workflow after 60 days of
 # inactivity, and a disabled cron looks exactly like a quiet store from in here (§4b of the
 # runbook). It is pinged whenever the poll reached the SQL, a critical finding included: "did the

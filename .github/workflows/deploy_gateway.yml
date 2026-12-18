@@ -25,9 +25,10 @@ name: Deploy Edge Gateway
 # be raced by an unrelated deploy. A deploy that wiped them would silently turn the secret
 # check and the edge counter off - so this workflow never writes them.
 #
-# Configure once, under Settings -> Secrets and variables -> Actions (repository level) or per
-# environment (Settings -> Environments; a deploy of a matching `target_environment` binds to
-# it). Any value below may live in the Variables or the Secrets tab - the workflow reads either:
+# Configure once, per environment (Settings -> Environments; a deploy of a matching
+# `target_environment` binds to it) and never at the repository level, where every workflow on
+# every branch can read the token. Any value below may live in the Variables or the Secrets
+# tab - the workflow reads either:
 #
 #   secret    CLOUDFLARE_API_TOKEN      a token with Workers Scripts: Edit on the account
 #   variable  CLOUDFLARE_ACCOUNT_ID     the account id (the Secrets tab works too)
