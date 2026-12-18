@@ -199,11 +199,13 @@ psql -v ON_ERROR_STOP=1 -d "$DB" -f Server/check_health.sql
 
 `.github/workflows/health_check.yml` runs exactly that hourly against the hosted project and
 goes red on a critical finding, which is the alert - the run page carries the check lines. It
-needs one repository secret, `SUPABASE_DB_URL`: the **Session pooler** connection string from
-the project's Connect panel, because a GitHub runner has no IPv6 route and a newer project's
-direct `db.<ref>.supabase.co` host resolves to IPv6 only. A repository without the secret
-skips the run with a notice rather than failing. Key a pager on the run status, or run the
-command above from any cron that can reach the database.
+needs one secret, `SUPABASE_DB_URL`, in the **`monitoring` environment** (Settings -> Environments):
+the **Session pooler** connection string from the project's Connect panel, because a GitHub runner
+has no IPv6 route and a newer project's direct `db.<ref>.supabase.co` host resolves to IPv6 only.
+Keep it out of the repository-level secrets, which every workflow on every branch can read; the
+job binds `environment: monitoring`, so that is where it resolves from. An environment without
+the secret skips the run with a notice rather than failing. Key a pager on the run status, or run
+the command above from any cron that can reach the database.
 
 A **warning** is deliberately not a red run — paging somebody at 3am over a 2 GiB storage line is
 how an alerting channel gets muted — so `check_health.sql` prints one
@@ -213,10 +215,10 @@ telemetry-health-summary critical=N warning=M
 ```
 
 line on every path (including the failing one) and the workflow reads the counts from it: they go
-on the run's summary page, and they are pushed to **`ALERT_WEBHOOK_URL`** when that second secret
-is a Slack or Discord incoming webhook. Unset — the default — nothing is posted and the job says
-so. Both payload shapes are sent (`text` for Slack, `content` for Discord) because each ignores
-the other's key.
+on the run's summary page, and they are pushed to **`ALERT_WEBHOOK_URL`** — also in the
+`monitoring` environment — when that second secret is a Slack or Discord incoming webhook. Unset —
+the default — nothing is posted and the job says so. Both payload shapes are sent (`text` for
+Slack, `content` for Discord) because each ignores the other's key.
 
 A **failed poll** is pushed there too, as a critical. `psql` that never reaches the database — an
 unreachable pooler, a rotated password, an expired project — raises no finding, so every count is
@@ -265,9 +267,10 @@ line, not a query.
 
 Every route above assumes the poll *ran*. GitHub disables a scheduled workflow after 60 days
 without repository activity, and a disabled cron is indistinguishable from a quiet store: both
-produce no finding and no red run. So set one more secret, **`HEALTHCHECK_PING_URL`** — a
-[healthchecks.io](https://healthchecks.io) check, or any URL that treats "no ping" as an alert —
-and the workflow pings it whenever the poll *reached the SQL*, which is a narrower claim than
+produce no finding and no red run. So set one more secret in the same `monitoring` environment —
+**`HEALTHCHECK_PING_URL`** — a [healthchecks.io](https://healthchecks.io) check, or any URL that
+treats "no ping" as an alert — and the workflow pings it whenever the poll *reached the SQL*,
+which is a narrower claim than
 "the store is healthy": it is sent on a critical finding too, because a red store is not a dead
 poll and the two must not be confused. What is *not* pinged is a poll that never reached the
 database — that is a red run and an alert already. The period is then monitored from outside
@@ -373,10 +376,20 @@ instead of shared at the repository level. A manual run (`workflow_dispatch`) ta
   *Required reviewers* on, a push-to-`main` deploy now waits for an approval instead of shipping
   immediately. That is deliberate; turn it off if merges should deploy unattended.
 - **A workflow-file change triggers its own deploy.** Each deploy's `paths:` filter includes its
-  own workflow file, so editing `deploy_server.yml` (as this change does) fires `Deploy Server`
-  on the merge — an idempotent `db push` + `functions deploy` against `production`. The
-  `health_check.yml` poll is intentionally NOT environment-bound: it must run unattended
-  hourly, so its `ALERT_WEBHOOK_URL` (and `SUPABASE_DB_URL`) are repository-level secrets.
+  own workflow file, so editing `deploy_server.yml` fires `Deploy Server` on the merge — an
+  idempotent `db push` + `functions deploy` against `production`.
+- **The poll is bound to `monitoring`, and that environment has no reviewers.** It must run
+  unattended hourly, so `SUPABASE_DB_URL`, `ALERT_WEBHOOK_URL` and `HEALTHCHECK_PING_URL` live in
+  `monitoring` (§4) rather than in a reviewed environment: a review gate there would park every
+  run until somebody clicked approve, which is the silent-monitoring failure §4b exists to
+  prevent.
+- **Every environment is restricted to `main`.** A deployment branch policy of `main` on
+  `production`, `staging` and `monitoring` is what keeps a rogue branch away from the
+  credentials: without it a `workflow_dispatch` run from a feature branch reaches an
+  environment's secrets, which is the exposure this layout exists to close.
+- **No secret belongs at the repository level.** A repository secret is readable by every
+  workflow on every branch, so one added there re-opens in a single line the hole the
+  environments close. After the migration, `gh secret list` should print nothing.
 
 ## 8. Rollback and promotion
 
