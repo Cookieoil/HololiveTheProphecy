@@ -143,6 +143,24 @@ static func evaluate(definitions: Dictionary, overrides: Dictionary, rollout_key
 ## True when a run's evaluated flag set has this flag on.
 static func is_active(flags: Dictionary, flag_name: String) -> bool:
 	return flags.has(flag_name)
+
+
+## True when the registry switches this flag off for every run alike - the `enabled` kill switch is
+## off, or the rollout is 0 - so only an explicit override could turn it on. A flag the registry
+## does not declare answers false, so a caller never drops an override over a name it cannot judge.
+## `resolve()` is the per-run answer; this is the run-independent one every tool asks.
+## @param definitions - the registry entries, name -> {enabled, rollout_percent, description}
+## @param flag_name - the flag to judge
+static func is_switched_off(definitions: Dictionary, flag_name: String) -> bool:
+	if not definitions.has(flag_name):
+		return false
+	var entry: Variant = definitions[flag_name]
+	if not (entry is Dictionary):
+		return false
+	var fields: Dictionary = entry
+	if not _to_bool(fields.get(KEY_ENABLED, false), false):
+		return true
+	return _to_int(fields.get(KEY_ROLLOUT, DEFAULT_ROLLOUT), DEFAULT_ROLLOUT) <= 0
 #endregion
 
 #region Private Methods

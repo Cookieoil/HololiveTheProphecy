@@ -28,6 +28,11 @@ with no `canary`. That is not drift, it is a decision that has not been made - t
 switch is all that is left of it - so the audit names the list and lets the review pick
 keep-or-delete. Only a finding the repository can call wrong fails the run.
 
+A fourth is the mirror image and is reported the same way: a flag parked off (`enabled`:
+false). Its code still ships, so the note is what keeps a parked backdrop or a staged
+experiment from being forgotten between two releases; whether it comes back or the flag
+goes is again the review's call, not a linter's.
+
 Deliberately not checked here: a stale `Tools/slop_baseline.json` entry, which
 `Tools/line_godot_slop.py --strict` already fails on, and anything the navigation index
 already proves. A second copy of a gate is a cache that goes stale.
@@ -115,7 +120,7 @@ def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]:
     """
     findings: list[str] = []
     notes: list[str] = []
-    counts = {"flags": 0, "signals": 0, "graduated": 0}
+    counts = {"flags": 0, "signals": 0, "graduated": 0, "parked": 0}
 
     sources = _runtime_sources(root)
     if not sources:
@@ -162,15 +167,21 @@ def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]:
             )
 
     graduated: list[str] = []
+    parked: list[str] = []
     for name in sorted(flags):
         entry = flags[name]
         if not isinstance(entry, dict):
+            continue
+        # SYNC: same rule as FeatureFlags.is_switched_off() - disabled switch or rollout 0.
+        if entry.get("enabled") is False or _share(entry) == 0:
+            parked.append(name)
             continue
         if entry.get("enabled") is not True or entry.get("canary"):
             continue
         if _share(entry) == 100:
             graduated.append(name)
     counts["graduated"] = len(graduated)
+    counts["parked"] = len(parked)
     if graduated:
         notes.append(
             f"{len(graduated)} flag(s) ship to every run with no canary: " + ", ".join(graduated)
@@ -178,6 +189,12 @@ def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]:
         notes.append(
             "  each is launch-ready, so what is left is a decision, not a test:"
             " keep the kill switch or delete the flag"
+        )
+    if parked:
+        notes.append(f"{len(parked)} flag(s) are parked off: " + ", ".join(parked))
+        notes.append(
+            "  the code still ships behind the switch, so what is left is a decision too:"
+            " turn it back on or delete the flag with it"
         )
     return findings, notes, counts
 
@@ -265,7 +282,8 @@ def main() -> int:
     print(
         f"Entropy audit passed ({counts['flags']} flag(s) read, "
         f"{counts['signals']} EventBus signal(s) in use, "
-        f"{counts['graduated']} graduation candidate(s))."
+        f"{counts['graduated']} graduation candidate(s), "
+        f"{counts['parked']} parked)."
     )
     for note in notes:
         print(note)

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/TelemetryUploader.gd` — `class_name TelemetryUploader` extends `Node`
 
-`651` lines · [back to the map](../../CODEBASE_MAP.md)
+`657` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Drains the telemetry outbox to the metric server, in the background: picks up the per-run JSONL files HttpBatchSink leaves in user://telemetry/outbox/, POSTs th…
 
@@ -55,62 +55,64 @@ State:
 - L141 `_retry_timer: Timer`
 - L142 `_jitter_rng: RandomNumberGenerator`
 - L143 `_busy: bool = false`
-- L144 `_pending_files: PackedStringArray = PackedStringArray()`
-- L145 `_current_file: String = ""`
-- L146 `_current_batches: Array = []`
-- L147 `_current_index: int = 0`
-- L148 `_sent: int = 0`
-- L149 `_failed: int = 0`
-- L150 `_rejected: int = 0`
-- L151 `_retry_delay: float = RETRY_DELAY`
+- L144 `_orphans_promoted: bool = false`
+- L145 `_pending_files: PackedStringArray = PackedStringArray()`
+- L146 `_current_file: String = ""`
+- L147 `_current_batches: Array = []`
+- L148 `_current_index: int = 0`
+- L149 `_sent: int = 0`
+- L150 `_failed: int = 0`
+- L151 `_rejected: int = 0`
+- L152 `_retry_delay: float = RETRY_DELAY`
 
 Public API:
-- L175-184 `is_enabled() -> bool` — True when an endpoint is configured and the player agreed to telemetry during this launch (a stored answer from an earlier session is not enough).
-- L187-192 `endpoint() -> String`
-- L195-200 `anon_key() -> String`
-- L206-214 `gzip_enabled() -> bool` — True when a batch should go on the wire with `Content-Encoding: gzip`. The override forces it for a suite; otherwise the staged `telemetry_gzip_upload` flag dec…
-- L220-229 `encode_payload(json_body: String) -> Dictionary` — The bytes and headers one POST carries: `{bytes: PackedByteArray, headers: PackedStringArray}`. Gzip is used only when the flag is on *and* the compressed body…
-- L235-236 `outbox_path() -> String` — The four telemetry directories, resolved from `telemetry_root` so a suite only has to redirect one path. Each is derived from the same constant the game uses (H…
-- L240-241 `archive_path() -> String` — Where a delivered run is parked (see `_archive`).
-- L245-246 `rejected_path() -> String` — Where a batch the server refused outright is parked (see `_reject_current`).
-- L250-251 `spool_path() -> String` — The Stage 1 spool, swept for crash orphans when a server is configured.
-- L256-265 `drain() -> void` — Starts one drain pass. Safe to call often: a second call while a pass is in flight is ignored, and a disabled uploader does nothing.
-- L275-280 `retry_later(min_delay: float = 0.0) -> void` — Waits, then tries the whole outbox again (a dropped connection is temporary). The wait doubles after each failed pass so a server that is down is not hammered o…
-- L291-303 `retry_after_from(headers: PackedStringArray) -> float` — The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none. Only the delta-seconds form (RFC 9110 `1*DIGIT`) is read: the HTTP-date form is…
+- L176-183 `is_enabled() -> bool` — True when an endpoint is configured and the player agreed to telemetry during this launch (a stored answer from an earlier session is not enough).
+- L186-191 `endpoint() -> String`
+- L194-199 `anon_key() -> String`
+- L205-213 `gzip_enabled() -> bool` — True when a batch should go on the wire with `Content-Encoding: gzip`. The override forces it for a suite; otherwise the staged `telemetry_gzip_upload` flag dec…
+- L219-228 `encode_payload(json_body: String) -> Dictionary` — The bytes and headers one POST carries: `{bytes: PackedByteArray, headers: PackedStringArray}`. Gzip is used only when the flag is on *and* the compressed body…
+- L234-235 `outbox_path() -> String` — The four telemetry directories, resolved from `telemetry_root` so a suite only has to redirect one path. Each is derived from the same constant the game uses (H…
+- L239-240 `archive_path() -> String` — Where a delivered run is parked (see `_archive`).
+- L244-245 `rejected_path() -> String` — Where a batch the server refused outright is parked (see `_reject_current`).
+- L249-250 `spool_path() -> String` — The Stage 1 spool, swept once per launch for crash orphans when the uploader is enabled.
+- L256-266 `drain() -> void` — Starts one drain pass. Safe to call often: a second call while a pass is in flight is ignored, and a disabled uploader does nothing. The first pass of a launch…
+- L276-281 `retry_later(min_delay: float = 0.0) -> void` — Waits, then tries the whole outbox again (a dropped connection is temporary). The wait doubles after each failed pass so a server that is down is not hammered o…
+- L292-304 `retry_after_from(headers: PackedStringArray) -> float` — The `Retry-After` a throttling gateway sent, in seconds, or 0 when it sent none. Only the delta-seconds form (RFC 9110 `1*DIGIT`) is read: the HTTP-date form is…
 
 Private:
-- L155-169 `_ready`
-- L309-317 `_list_files`
-- L320-324 `_promote_orphans`
-- L327-349 `_next_file`
-- L352-372 `_read_batches`
-- L375-380 `_batches_of`
-- L383-388 `_lines_of`
-- L391-408 `_split_batches`
-- L411-428 `_post_current`
-- L431-434 `_flag_definitions`
-- L437-442 `_payload_headers`
-- L445-450 `_payload_bytes`
-- L453-465 `_headers`
-- L468-470 `_game_version`
-- L473-483 `_apply_transport`
-- L486-496 `_apply_raw_transport`
-- L499-510 `_coerce_headers`
-- L513-523 `_coerce_int`
-- L526-533 `_apply_response`
-- L536-537 `_is_success`
-- L540-547 `_is_transient`
-- L550-560 `_advance_batch`
-- L563-567 `_archive`
-- L570-575 `_reject_current`
-- L578-583 `_reject_file`
-- L586-592 `_move_to`
-- L595-599 `_fail_current`
-- L602-605 `_finish`
-- L608-609 `_reset_backoff`
-- L612-617 `_jittered_delay`
-- L620-637 `_prune_dir`
-- L642-648 `_on_request_completed`
+- L156-170 `_ready`
+- L310-318 `_list_files`
+- L321-322 `_consent_granted`
+- L325-330 `_promote_orphans`
+- L333-355 `_next_file`
+- L358-378 `_read_batches`
+- L381-386 `_batches_of`
+- L389-394 `_lines_of`
+- L397-414 `_split_batches`
+- L417-434 `_post_current`
+- L437-440 `_flag_definitions`
+- L443-448 `_payload_headers`
+- L451-456 `_payload_bytes`
+- L459-471 `_headers`
+- L474-476 `_game_version`
+- L479-489 `_apply_transport`
+- L492-502 `_apply_raw_transport`
+- L505-516 `_coerce_headers`
+- L519-529 `_coerce_int`
+- L532-539 `_apply_response`
+- L542-543 `_is_success`
+- L546-553 `_is_transient`
+- L556-566 `_advance_batch`
+- L569-573 `_archive`
+- L576-581 `_reject_current`
+- L584-589 `_reject_file`
+- L592-598 `_move_to`
+- L601-605 `_fail_current`
+- L608-611 `_finish`
+- L614-615 `_reset_backoff`
+- L618-623 `_jittered_delay`
+- L626-643 `_prune_dir`
+- L648-654 `_on_request_completed`
 
 Uses: DataLoader, FeatureFlags, JsonlFileSink, TelemetryConsent
 Used by: GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/ConsentGateBinding.gd

@@ -125,6 +125,12 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
   baseline are in `.agents/standards/review.md`, new tests in `.agents/standards/testing.md`.
 - **New behaviour goes behind a feature flag first** (control path untouched, rollback one JSON edit);
   **Merge-Ready is not Launch-Ready** — the last 20% is the audit before graduating/deleting a flag.
+- **One review pass per change, and a review pass may not widen the blast radius.** A skeptical
+  review that turns a parked flag into a refactor of the flag system has spent the budget the change
+  was supposed to save; write the extra finding down as a follow-up instead.
+- **The harness is frozen unless a failure recurs.** No new `Tools/` gate, MCP wrapper or steering
+  paragraph until the same failure has happened twice; narrow or delete an existing rule before
+  growing the per-turn tax (`python Tools/context_budget.py` names the cost).
 - **PRs use `.github/PULL_REQUEST_TEMPLATE.md`**: one screen, paste proof (gate, test+assertion, seed,
   snapshot), state blast radius, rollback and a confidence level with your least-sure risk.
 

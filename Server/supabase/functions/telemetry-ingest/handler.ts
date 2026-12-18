@@ -361,6 +361,12 @@ export const createIngestHandler =
       // guessable constant, so the limiter stays off. Log it rather than silently pass.
       log({ stage: "rate_limit", outcome: "misconfigured", reason: "missing_salt" });
     }
+    if (rateConfig.gatewaySecret === "" && rateConfig.gatewaySecretPrevious !== "") {
+      // A grace secret with no current one is a half-finished rotation: `gatewaySecretOk` answers
+      // true for an empty `expected` whatever `previous` holds, so the enforcement an operator
+      // thinks is on would silently be off. Say it on the same line the missing salt uses.
+      log({ stage: "rate_limit", scope: "gateway", outcome: "misconfigured", reason: "previous_without_current" });
+    }
     if (!gatewaySecretOk(request.headers, rateConfig.gatewaySecret, rateConfig.gatewaySecretPrevious)) {
       log({ stage: "rate_limit", scope: "gateway", outcome: "rejected" });
       return json({ error: "gateway required" }, 403);

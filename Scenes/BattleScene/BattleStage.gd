@@ -86,6 +86,8 @@ var _was_moving: bool = false
 ## Builds the stage under `root` and hands it the unit row's canvas. Called once, from
 ## BattleScene._ready(), after the row exists and after every other overlay so this node is
 ## the scene root's last child - which is what puts the foreground planes over the units.
+## Draws nothing yet: the first `set_active(true)` is what builds the planes, so a run whose
+## flag is off never allocates a plane, a canvas or a shader for a picture nobody sees.
 ## @param root - the scene whose canvases the stage mounts on
 ## @param overlay - the CanvasLayer holding the unit rows
 ## @param p_theme - the planes to build; null falls back to the shipped sample
@@ -94,12 +96,11 @@ func setup(root: Node, overlay: CanvasLayer, p_theme: StageTheme = null) -> void
 	theme = p_theme if p_theme != null else sample_gothic_theme()
 	_viewport = _current_viewport()
 	rig.setup(_viewport)
-	_build()
 	var viewport: Viewport = root.get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(rebuild):
 		_root_viewport = viewport
 		viewport.size_changed.connect(rebuild)
-	set_process(true)
+	set_process(false)
 
 
 func _exit_tree() -> void:
@@ -135,15 +136,20 @@ func is_active() -> bool:
 
 
 ## Turns the stage on or off for a run. Idempotent, so the scene can call it on every state
-## change without rebuilding anything. Turning it off resets the rig first, so a board is
-## never left zoomed or leaned by a stage that stopped drawing.
+## change without rebuilding anything. Turning it on is what builds the planes; turning it off
+## resets the rig first, so a board is never left zoomed or leaned by a stage that stopped
+## drawing, and stops the frame clock.
 ## @param active - whether this run's flag allows the stage
 func set_active(active: bool) -> void:
 	if _active == active:
 		return
 	_active = active
-	if _active and _current_viewport() != _viewport:
-		rebuild()
+	set_process(active)
+	if _active:
+		if not _built:
+			_build()
+		elif _current_viewport() != _viewport:
+			rebuild()
 	_set_layers_visible(active)
 	if not active:
 		rig.reset()
@@ -154,9 +160,10 @@ func set_active(active: bool) -> void:
 
 ## Re-measures the viewport and rebuilds every plane. Connected to the viewport's own
 ## `size_changed`, so a letterbox or a display change never leaves a plane short of art or
-## pinned to the old centre.
+## pinned to the old centre. A no-op while the stage is off: `set_active()` rebuilds whatever
+## a resize made stale, so a parked run pays nothing for a window nobody sees it draw in.
 func rebuild() -> void:
-	if not _built:
+	if not _built or not _active:
 		return
 	_viewport = _current_viewport()
 	rig.set_viewport(_viewport)
@@ -262,8 +269,11 @@ func impact_for(source: Unit, target: Unit, strength: float) -> void:
 
 ## Drops every camera move at once, without a transition. A teleport, so it is for a reset
 ## or a cutscene taking the screen - a board about to become aimable calls
-## `release_to_neutral()` instead, so the player never watches the picture snap.
+## `release_to_neutral()` instead, so the player never watches the picture snap. A parked
+## stage has nothing to land, so this writes nothing.
 func settle_now() -> void:
+	if not _active:
+		return
 	rig.settle_now()
 	_apply_camera()
 
@@ -404,6 +414,8 @@ func _current_viewport() -> Vector2:
 
 func _build() -> void:
 	_clear_built()
+	_viewport = _current_viewport()
+	rig.set_viewport(_viewport)
 	_back_layer = CanvasLayer.new()
 	_back_layer.name = "StageBack"
 	_back_layer.layer = BACK_LAYER
@@ -501,6 +513,7 @@ func _clear_built() -> void:
 	_letterbox_copy = null
 	_mist_material = null
 	_vignette_material = null
+	_letterbox_material = null
 
 
 func _make_atmosphere(mode: int) -> ColorRect:

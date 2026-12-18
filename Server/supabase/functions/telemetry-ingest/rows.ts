@@ -22,7 +22,9 @@
 // serialises larger than MAX_JSON_CHARS is dropped, and an event whose `run_id` or
 // `event_id` is not a uuid is skipped here rather than sent to a uuid column - where
 // Postgres would answer 22P02, which reaches the client as a 500, which it reads as
-// transient and retries forever, starving every run queued behind it.
+// transient and retries forever, starving every run queued behind it. The same rule covers
+// the three inputs a `real`/`timestamptz`/`jsonb` column rejects with 22003, 22007 and
+// 22P05: a float outside the column's range, a year outside 0001-9999, and a NUL byte.
 
 export const SCHEMA_VERSION = 1;
 export const MAX_EVENTS = 500;
@@ -55,10 +57,132 @@ export const obj = (value: unknown): Record<string, unknown> =>
 
 export const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-/** An id-like string capped at MAX_ID_LENGTH; "" for a non-string. */
+/** A NUL byte is 22P05 for a `text` or `jsonb` value, so no string built here keeps one. */
+const NUL = /\u0000/g;
+
+/**
+ * What a serialised body can carry that a `jsonb` or `text` column refuses with 22P05: a
+ * NUL, or an unpaired UTF-16 surrogate (`"\ud800"` is valid JSON and invalid UTF-8). The
+ * text scan is the cheap question - the tree is only copied when one is actually there.
+ *
+ * The backslash parity is what separates the two: an escape is real only after an even run
+ * of backslashes, so a client's literal `"\\u0000"` text (one escaped backslash) stays on
+ * the fast path while `"\\" + "\u0000"` is still caught.
+ */
+const UNSENDABLE_ESCAPE = /(?<!\\)(?:\\\\)*\\u(?:0000|[dD][89a-fA-F][0-9a-fA-F]{2})/;
+
+/** How deep a JSON value may nest before it is dropped instead of copied. */
+const MAX_JSON_DEPTH = 32;
+
+/**
+ * Whether a serialised JSON text nests past `max` containers, answered without parsing it.
+ *
+ * The repair below is the slow path, so the depth cap has to hold on the fast one too: a
+ * clean payload of 16 000 nested arrays is 32 000 characters - inside MAX_JSON_CHARS, no
+ * NUL, no lone surrogate - and `jsonb_in` refuses it with 54001 (`max_stack_depth`, measured
+ * on PostgreSQL 19: 14 000 accepted, 16 000 refused), which is the batch's 500 and the
+ * client's endless retry. Brackets inside a string literal are not nesting, so the scan
+ * tracks quotes and the backslashes that escape them.
+ */
+export const exceedsJsonDepth = (serialized: string, max: number): boolean => {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < serialized.length; index += 1) {
+    const char = serialized[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+    } else if (char === '"') {
+      inString = true;
+    } else if (char === "{" || char === "[") {
+      depth += 1;
+      if (depth > max) return true;
+    } else if (char === "}" || char === "]") {
+      depth -= 1;
+    }
+  }
+  return false;
+};
+
+/** Whether a JSON-shaped value could be stored, and the copy that can be. */
+type Sanitized = { ok: true; value: unknown } | { ok: false };
+
+/**
+ * Defines an own data property, never the inherited accessor: a parsed key of `__proto__`
+ * (or one that scrubs to it) would otherwise set the prototype, vanish from the payload and
+ * hand the inherited value to every `in`/property read downstream.
+ */
+const setOwn = (target: Record<string, unknown>, key: string, value: unknown): void => {
+  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
+};
+
+/**
+ * A copy of a JSON-shaped value whose strings a `jsonb` column can store: NUL stripped, an
+ * unpaired surrogate replaced, object keys included.
+ *
+ * Iterative and depth-capped on purpose. A body under MAX_JSON_CHARS can still nest 12,000
+ * levels deep, and a recursive walk of that overflows the stack; nothing this pipeline sends
+ * nests past a handful, so a deeper value is dropped rather than walked.
+ */
+const sanitizeJson = (root: unknown): Sanitized => {
+  const scrub = (text: string): string => text.replace(NUL, "").toWellFormed();
+  if (typeof root === "string") return { ok: true, value: scrub(root) };
+  if (root === null || typeof root !== "object") return { ok: true, value: root };
+
+  const rootTarget: unknown[] | Record<string, unknown> = Array.isArray(root) ? [] : {};
+  const queue: Array<{ source: object; target: unknown[] | Record<string, unknown>; depth: number }> = [
+    { source: root, target: rootTarget, depth: 1 },
+  ];
+  while (queue.length > 0) {
+    const frame = queue.pop() as { source: object; target: unknown[] | Record<string, unknown>; depth: number };
+    if (frame.depth > MAX_JSON_DEPTH) return { ok: false };
+    const source = frame.source;
+    if (Array.isArray(source)) {
+      const items: unknown[] = source;
+      const target = frame.target as unknown[];
+      for (let index = 0; index < items.length; index += 1) {
+        const item = items[index];
+        target[index] = typeof item === "string" ? scrub(item) : item;
+        if (item !== null && typeof item === "object") {
+          const child: unknown[] | Record<string, unknown> = Array.isArray(item) ? [] : {};
+          target[index] = child;
+          queue.push({ source: item, target: child, depth: frame.depth + 1 });
+        }
+      }
+      continue;
+    }
+    const target = frame.target as Record<string, unknown>;
+    const record = source as Record<string, unknown>;
+    for (const [key, item] of Object.entries(record)) {
+      const safeKey = scrub(key);
+      if (typeof item === "string") {
+        setOwn(target, safeKey, scrub(item));
+      } else if (item !== null && typeof item === "object") {
+        const child: unknown[] | Record<string, unknown> = Array.isArray(item) ? [] : {};
+        setOwn(target, safeKey, child);
+        queue.push({ source: item, target: child, depth: frame.depth + 1 });
+      } else {
+        setOwn(target, safeKey, item);
+      }
+    }
+  }
+  return { ok: true, value: rootTarget };
+};
+
+/**
+ * An id-like string capped at MAX_ID_LENGTH; "" for a non-string.
+ *
+ * The NUL strip comes first because `JSON.parse` turns a `"\u0000"` escape in the client's
+ * body into the byte itself, and Postgres refuses that inside a `text` column. `slice()`
+ * counts UTF-16 units, so the cap itself can leave half a surrogate pair - the same 22P05 -
+ * which is what `toWellFormed()` repairs.
+ */
 export const boundedStr = (value: unknown, fallback = ""): string => {
-  const text = str(value, fallback);
-  return text.length > MAX_ID_LENGTH ? text.slice(0, MAX_ID_LENGTH) : text;
+  const text = str(value, fallback).replace(NUL, "");
+  const capped = text.length > MAX_ID_LENGTH ? text.slice(0, MAX_ID_LENGTH) : text;
+  return capped.toWellFormed();
 };
 
 /**
@@ -87,6 +211,18 @@ export const intOrNull = (
   return null;
 };
 
+/**
+ * The finite range a `real` (`float4`) column accepts.
+ *
+ * Past `FLOAT4_MAX` the value rounds to infinity, and below `FLOAT4_MIN` it underflows to
+ * zero, and PostgreSQL answers both with `22003` - a 500 the client retries forever, so a
+ * value outside the range is dropped here instead of being sent. Subnormals between them
+ * are refused too: nothing this pipeline records (`*_hp_pct`, `threat_ratio`) is ever that
+ * small, and the conservative edge is what makes the guarantee easy to hold.
+ */
+export const FLOAT4_MAX = 3.4028234663852886e38;
+export const FLOAT4_MIN = 1.1754943508222875e-38;
+
 /** A finite number (int or float) for a `real` column; null otherwise, so NaN/Infinity never leak. */
 export const realOrNull = (value: unknown): number | null => {
   if (typeof value !== "number" && typeof value !== "string") return null;
@@ -94,7 +230,10 @@ export const realOrNull = (value: unknown): number | null => {
   // real column as zero rather than "unknown"; drop it like any other bad value.
   if (typeof value === "string" && value.trim() === "") return null;
   const coerced = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(coerced) ? coerced : null;
+  if (!Number.isFinite(coerced)) return null;
+  const magnitude = Math.abs(coerced);
+  if (magnitude > FLOAT4_MAX || (magnitude !== 0 && magnitude < FLOAT4_MIN)) return null;
+  return coerced;
 };
 
 /**
@@ -129,6 +268,13 @@ export const uuidOrNull = (value: unknown): string | null => {
 };
 
 /**
+ * The two ends of the `timestamptz` range this module will send: 0001-01-01T00:00:00Z and
+ * 9999-12-31T23:59:59.999Z, both of which `toISOString()` writes with a four-digit year.
+ */
+const MIN_TIMESTAMP_MS = -62135596800000;
+const MAX_TIMESTAMP_MS = 253402300799999;
+
+/**
  * A `timestamptz` literal PostgREST accepts.
  *
  * The recorder stamps `t` with `Time.get_unix_time_from_system()` - a float of seconds -
@@ -136,27 +282,52 @@ export const uuidOrNull = (value: unknown): string | null => {
  * so a number is converted and a string is validated and normalised. A string the
  * date parser cannot read (`"not-a-date"`) is dropped rather than sent to a
  * `timestamptz` column, where it would be `22007` and a retried 500.
+ *
+ * Anything that is neither a number nor a string is dropped too: `Number(false)` and
+ * `Number([])` are both `0`, so coercing them would record a fabricated epoch-1970 stamp
+ * instead of "unknown" - the reason `intOrNull` and `realOrNull` refuse the same inputs.
  */
 export const timestampOf = (value: unknown): string | null => {
-  if (value === null || value === undefined) return null;
+  let millis: number;
   if (typeof value === "string") {
-    if (value.length === 0) return null;
-    const parsed = Date.parse(value);
-    return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
+    if (value.trim().length === 0) return null;
+    millis = Date.parse(value);
+  } else if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
+    // A finite number can still sit outside Date's range, where toISOString() throws
+    // RangeError - one absurd `t` would then take the whole batch down as a 500.
+    millis = Math.round(value * 1000);
+  } else {
+    return null;
   }
-  const seconds = num(value, Number.NaN);
-  if (!Number.isFinite(seconds)) return null;
-  // A finite number can still sit outside Date's range, where toISOString() throws
-  // RangeError - one absurd `t` would then take the whole batch down as a 500.
-  const date = new Date(Math.round(seconds * 1000));
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  // What PostgreSQL cannot take is narrower than what Date can: it has no year 0, and a
+  // year outside 0001-9999 is written by toISOString() with a sign (`-004368-...`,
+  // `+274493-...`), which the `timestamptz` input rejects with 22007.
+  if (!Number.isFinite(millis) || millis < MIN_TIMESTAMP_MS || millis > MAX_TIMESTAMP_MS) {
+    return null;
+  }
+  return new Date(millis).toISOString();
 };
 
-/** The value only while it serialises within MAX_JSON_CHARS; null otherwise. */
+/**
+ * The value only while it serialises within MAX_JSON_CHARS and nests no deeper than
+ * MAX_JSON_DEPTH; null otherwise.
+ *
+ * A string a `jsonb` column cannot store - a NUL, an unpaired surrogate - is repaired rather
+ * than dropped: the column answers 22P05, and that refusal is the batch's 500, so the batch
+ * is re-sent forever. Repairing keeps the rest of a legitimate `config` or `offered` blob.
+ * Depth is read from the serialised text, because only a value that needs the repair reaches
+ * the copy that would otherwise be the one place doing the counting.
+ */
 export const boundedJson = (value: unknown): unknown => {
   if (value === null || value === undefined) return null;
   try {
-    return JSON.stringify(value).length <= MAX_JSON_CHARS ? value : null;
+    const serialized = JSON.stringify(value);
+    if (serialized === undefined || serialized.length > MAX_JSON_CHARS) return null;
+    if (exceedsJsonDepth(serialized, MAX_JSON_DEPTH)) return null;
+    if (!UNSENDABLE_ESCAPE.test(serialized)) return value;
+    const sanitized = sanitizeJson(value);
+    return sanitized.ok ? sanitized.value : null;
   } catch {
     return null;
   }

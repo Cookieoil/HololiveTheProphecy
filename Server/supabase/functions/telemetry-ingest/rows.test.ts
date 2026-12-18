@@ -11,6 +11,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  boundedJson,
+  boundedStr,
   boundedStrList,
   collectBatch,
   decisionRow,
@@ -600,4 +602,164 @@ test("a blank string for a real column is null, not a silent zero", () => {
   assert.equal(realOrNull("   "), null);
   assert.equal(realOrNull("0"), 0);
   assert.equal(turnStartRow(RUN_ID, { ...turnStarted(0), metrics: { ally_hp_pct: "" } }).ally_hp_pct_start, null);
+});
+
+test("a real past the float4 range is dropped, not sent to a column that would reject it", () => {
+  // `real` is float4: 1e100 overflows it and 1e-300 underflows it, and Postgres answers
+  // both with 22003 - a 500 the client retries forever. The boundary itself still lands.
+  assert.equal(realOrNull(1e100), null);
+  assert.equal(realOrNull(-1e100), null);
+  assert.equal(realOrNull(1e-300), null);
+  assert.equal(realOrNull(3.4028234663852886e38), 3.4028234663852886e38);
+  assert.equal(realOrNull(0), 0);
+  assert.equal(
+    turnStartRow(RUN_ID, { ...turnStarted(0), metrics: { threat_ratio: 1e100 } }).threat_ratio,
+    null,
+  );
+});
+
+test("a year outside PostgreSQL's range is dropped, not written as a signed year", () => {
+  // Date spans years -271821..275760 and toISOString() signs anything outside 0001-9999
+  // (`-004368-...`, `+274493-...`), while a `timestamptz` input rejects a signed year with
+  // 22007 - again a 500 the client retries forever.
+  assert.equal(timestampOf(-200000000000), null);
+  assert.equal(timestampOf(8600000000000), null);
+  assert.equal(timestampOf(-62135596800), "0001-01-01T00:00:00.000Z");
+  assert.equal(timestampOf(253402300799.999), "9999-12-31T23:59:59.999Z");
+  assert.equal(runStartRow(RUN_ID, { ...runStarted(), t: -200000000000 }).started_at, null);
+});
+
+test("a timestamp that is not a number or a string is dropped, not coerced to 1970", () => {
+  // `Number(false)` and `Number([])` are both 0, so the old `num()` path stamped
+  // 1970-01-01T00:00:00.000Z for a malformed `t` - a fabricated time the retention windows
+  // and the replay ordering then read as real. `intOrNull`/`realOrNull` refuse the same input.
+  assert.equal(timestampOf(false), null);
+  assert.equal(timestampOf(true), null);
+  assert.equal(timestampOf([]), null);
+  assert.equal(timestampOf({}), null);
+  assert.equal(timestampOf("   "), null);
+  assert.equal(runStartRow(RUN_ID, { ...runStarted(), t: false }).started_at, null);
+  assert.equal(timestampOf(0), "1970-01-01T00:00:00.000Z");
+  assert.equal(timestampOf("2026-01-01T00:00:00Z"), "2026-01-01T00:00:00.000Z");
+});
+
+test("a NUL byte never reaches a text or jsonb column", () => {
+  // JSON.parse produces a real NUL from a `"\u0000"` escape in the client's body, and
+  // Postgres refuses one inside `text` or `jsonb` with 22P05 - the batch's 500.
+  assert.equal(boundedStr("a\u0000b"), "ab");
+  assert.deepEqual(boundedJson({ a: "x\u0000y", "\u0000k": [1, "z\u0000"] }), {
+    a: "xy",
+    k: [1, "z"],
+  });
+
+  const start = runStartRow(RUN_ID, {
+    ...runStarted(),
+    game_version: "0.1\u0000.0",
+    config: { hand_size: 7, note: "n\u0000" },
+    flags: { exp: true, "bad\u0000": true },
+  });
+  assert.equal(start.game_version, "0.1.0");
+  assert.deepEqual(start.config_snapshot, { hand_size: 7, note: "n" });
+  assert.deepEqual(start.flags, { exp: true, bad: true });
+  assert.equal(JSON.stringify(start).includes("\\u0000"), false);
+
+  const plain = decisionRow({ ...decision(), chosen: { skill_id: "s\u0000kill" } });
+  assert.equal(plain.skill_id, "skill");
+});
+
+test("an unpaired surrogate never reaches a text or jsonb column", () => {
+  // `"\ud800"` is valid RFC-8259 JSON, so `JSON.parse` hands it through and `stringify`
+  // re-emits the escape - and PostgreSQL refuses an unpaired surrogate with 22P05, exactly
+  // like a NUL. A real pair (an emoji) must survive untouched.
+  const lone = "bad\ud800str";
+  assert.equal(boundedStr(lone).isWellFormed(), true);
+  assert.equal(boundedStr(lone).includes("\ud800"), false);
+
+  const repaired = boundedJson({ s: lone, "k\ud800": "v\ud800" });
+  assert.equal(JSON.stringify(repaired).isWellFormed(), true);
+  assert.equal(JSON.stringify(repaired).includes("\\ud800"), false);
+
+  const pair = "\u{1F600}";
+  assert.deepEqual(boundedJson({ s: pair }), { s: pair });
+  assert.equal(boundedStr(pair), pair);
+});
+
+test("the id cap cannot leave half a surrogate pair", () => {
+  // `slice()` counts UTF-16 units, so a 4-byte character straddling MAX_ID_LENGTH used to
+  // come out as a lone high surrogate - a 22P05 the client would retry forever.
+  const straddle = "a".repeat(MAX_ID_LENGTH - 1) + "\u{1F600}";
+  const capped = boundedStr(straddle);
+  assert.equal(capped.length, MAX_ID_LENGTH);
+  assert.equal(capped.isWellFormed(), true);
+  assert.equal(JSON.stringify(capped).includes("\\ud83d"), false);
+});
+
+test("a deeply nested json value is dropped instead of overflowing the stack", () => {
+  // MAX_JSON_CHARS does not bound depth, and a recursive walk of a deep value throws
+  // RangeError - so the copy is iterative and refuses past MAX_JSON_DEPTH. 40 levels is
+  // what separates the two: `JSON.stringify` handles it, `sanitizeJson` refuses it.
+  const nest = (depth: number): unknown => {
+    let node: unknown = "x\u0000y";
+    for (let level = 0; level < depth; level += 1) node = level % 2 === 0 ? [node] : { n: node };
+    return node;
+  };
+  assert.equal(boundedJson(nest(40)), null);
+  assert.deepEqual(boundedJson(nest(4)), { n: [{ n: ["xy"] }] });
+});
+
+test("a deep payload with nothing to repair is still refused", () => {
+  // The depth cap used to live only in the copy, and the copy only runs when a NUL or a lone
+  // surrogate forces it - so a clean 16 000-deep payload sailed through the fast path: 32 000
+  // characters, inside MAX_JSON_CHARS, and PostgreSQL answers 54001 (`max_stack_depth`, which
+  // the client reads as a transient 500 and retries forever). Measured on PG 19: 14 000
+  // accepted, 16 000 refused.
+  const nest = (depth: number, leaf: unknown): unknown => {
+    let node: unknown = leaf;
+    for (let level = 0; level < depth; level += 1) node = level % 2 === 0 ? [node] : { n: node };
+    return node;
+  };
+  assert.equal(boundedJson(nest(33, "clean")), null);
+  assert.equal(boundedJson(nest(16000, "clean")), null);
+  assert.deepEqual(boundedJson(nest(4, "clean")), { n: [{ n: ["clean"] }] });
+
+  // The edge is exact and shared with the repaired path: 32 containers survive, 33 do not,
+  // whether or not a NUL forces the copy.
+  assert.notEqual(boundedJson(nest(32, "clean")), null);
+  assert.notEqual(boundedJson(nest(32, "x\u0000y")), null);
+  assert.equal(boundedJson(nest(33, "x\u0000y")), null);
+
+  // A bracket inside a string literal is text, not nesting, and an escaped quote cannot end it.
+  const brackets = "[[[".repeat(200);
+  assert.deepEqual(boundedJson({ s: brackets }), { s: brackets });
+  const quoted = '"' + brackets;
+  assert.deepEqual(boundedJson({ s: quoted }), { s: quoted });
+
+  // A string ending in a backslash serialises as `\\` before its closing quote; reading that
+  // run as one escape would swallow the quote and hide every bracket after it.
+  assert.equal(boundedJson({ a: "\\", deep: nest(33, "clean") }), null);
+  assert.notEqual(boundedJson({ a: "\\", deep: nest(31, "clean") }), null);
+});
+
+test("a literal backslash-u0000 is not a NUL byte and is kept without a copy", () => {
+  // The escape scan runs over serialised text, where a client's own `"\u0000"` (six
+  // printable characters) looks like the NUL escape unless an escaped backslash is read as
+  // what it is. The reference check is the point: a false positive costs a whole-tree copy.
+  const literal = { s: "\\u0000", t: "\\\\ud800" };
+  assert.strictEqual(boundedJson(literal), literal);
+  assert.deepEqual(boundedJson({ s: literal.s }), { s: literal.s });
+});
+
+test("a __proto__ key survives the copy as an own property", () => {
+  // `target["__proto__"] = ...` invokes the prototype setter: the key vanishes from the
+  // payload and every downstream property read answers from the injected object.
+  const payload = JSON.parse('{"__proto__":{"a":1},"x":"\\u0000"}') as Record<string, unknown>;
+  const copy = boundedJson(payload) as Record<string, unknown>;
+  assert.equal(Object.prototype.hasOwnProperty.call(copy, "__proto__"), true);
+  assert.equal(JSON.stringify(copy), '{"__proto__":{"a":1},"x":""}');
+  assert.equal((copy as { a?: number }).a, undefined);
+  assert.equal(Object.getPrototypeOf(copy), Object.prototype);
+
+  const scrubbed = boundedJson(JSON.parse('{"__pro\\u0000to__":{"a":1}}')) as Record<string, unknown>;
+  assert.equal(Object.prototype.hasOwnProperty.call(scrubbed, "__proto__"), true);
+  assert.equal((scrubbed as { a?: number }).a, undefined);
 });
