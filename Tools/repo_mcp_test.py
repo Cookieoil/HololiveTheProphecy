@@ -106,6 +106,15 @@ check("repo_verify_edits declares its autofix opt-out in the schema, not only in
       isinstance(verify_props, dict) and {"run_tests", "autofix"} <= set(verify_props),
       json.dumps(verify_props)[:300])
 
+# WHY: `entry` is required for 5 modes and optional for 7, so `required` cannot say which.
+session_schema = by_name.get("repo_session", {}).get("inputSchema", {})
+session_props = session_schema.get("properties", {}) if isinstance(session_schema, dict) else {}
+entry_prop = session_props.get("entry", {}) if isinstance(session_props, dict) else {}
+entry_description = str(entry_prop.get("description", "")) if isinstance(entry_prop, dict) else ""
+check("repo_session's `entry` names the modes that require it, which `required` cannot",
+      entry_description.startswith("Required for verify/decision/dead_end/finding/intent"),
+      entry_description[:200])
+
 
 # The server spawns quick_check, the sweep and the suites, and each of them resolves `python` from
 # PATH. A client launches the server with its own launcher's PATH, which need not contain the
@@ -646,6 +655,107 @@ check("...and the re-anchor card carries it with the path it annotates",
 completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "finding"}'])
 check("...while a finding with no text is refused, not recorded empty",
       completed.returncode == 1 and "`entry`" in completed.stdout, completed.stdout)
+
+# WHY: a retry cannot fix a dropped `entry`, so the refusal carries the JSON and the CLI flag.
+check("a missing entry names the exact JSON to send for that mode",
+      '{"mode":"finding","entry":"<one-line fact>"}' in completed.stdout, completed.stdout)
+check("...and the script flag that records the fact without the tool call",
+      "session_context.ps1 -Finding:" in completed.stdout, completed.stdout)
+check("...quoted, so a multi-word fact is not cut at its first space",
+      "session_context.ps1 -Finding:'<one-line fact>'" in completed.stdout, completed.stdout)
+check("...instead of the generic card hint, which names no repair for this call",
+      "start with mode=resume" not in completed.stdout, completed.stdout)
+completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "intent"}'])
+check("...and each mode names its own flag, so the fallback is copyable",
+      '{"mode":"intent","entry":"<one-line fact>"}' in completed.stdout
+      and "session_context.ps1 -Intent:" in completed.stdout, completed.stdout)
+
+# WHY: a harness stops a turn at 5 identical calls, so the 2nd identical refusal must stop it.
+repeated = session([
+    {"jsonrpc": "2.0", "id": 40, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+    {"jsonrpc": "2.0", "id": 41, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+], bundle_root)
+first_refusal, second_refusal = json.dumps(repeated[0:1]), json.dumps(repeated[1:2])
+check("the first refusal of a call carries no stop line",
+      "STOP:" not in first_refusal, first_refusal)
+check("...while the identical refusal repeated counts itself and stops the retry",
+      ("STOP:" in second_refusal and "refused 2 times" in second_refusal) if shell
+      else ("PowerShell" in second_refusal), second_refusal)
+
+# WHY: the count is keyed on the exact call, and only an argument refusal counts.
+varied = session([
+    {"jsonrpc": "2.0", "id": 42, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+    {"jsonrpc": "2.0", "id": 43, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "decision"}}},
+    {"jsonrpc": "2.0", "id": 44, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "decision"}}},
+], bundle_root)
+check("a different argument starts its own count, so it is not read as the repeat",
+      "STOP:" not in json.dumps(varied[1:2]), json.dumps(varied[1:2]))
+check("...and that new call still counts its own repeat from one",
+      "STOP:" in json.dumps(varied[2:3]), json.dumps(varied[2:3]))
+failed_reads = session([
+    {"jsonrpc": "2.0", "id": 45, "method": "tools/call",
+     "params": {"name": "repo_gate_ledger", "arguments": {}}},
+    {"jsonrpc": "2.0", "id": 46, "method": "tools/call",
+     "params": {"name": "repo_gate_ledger", "arguments": {}}},
+], bundle_root)
+check("a failing read repeated is not an argument refusal, so it earns no stop line",
+      "STOP:" not in json.dumps(failed_reads), json.dumps(failed_reads))
+recorded = session([
+    {"jsonrpc": "2.0", "id": 47, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+    {"jsonrpc": "2.0", "id": 48, "method": "tools/call",
+     "params": {"name": "repo_session",
+                "arguments": {"mode": "finding", "entry": "the refusal names the repair"}}},
+    {"jsonrpc": "2.0", "id": 49, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+], bundle_root)
+recorded_texts = [json.dumps(item) for item in recorded]
+check("...and a fact recorded in between resets the count, so the next refusal is the first",
+      ("finding: the refusal names the repair" in recorded_texts[1]
+       and "STOP:" not in recorded_texts[2]) if shell
+      else ("PowerShell" in recorded_texts[1]), json.dumps(recorded))
+
+# WHY: live turns paired the refused call with a passing one to another tool, resetting it.
+interleaved = session([
+    {"jsonrpc": "2.0", "id": 50, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+    {"jsonrpc": "2.0", "id": 51, "method": "tools/call",
+     "params": {"name": "repo_task_progress", "arguments": {"mode": "list"}}},
+    {"jsonrpc": "2.0", "id": 52, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+], bundle_root)
+interleaved_texts = [json.dumps(item) for item in interleaved]
+check("a passing call to another tool does not erase this one's refusal count",
+      ('"isError": false' in interleaved_texts[1] and "STOP:" in interleaved_texts[2]) if shell
+      else ("PowerShell" in interleaved_texts[1]), json.dumps(interleaved))
+
+# WHY: the lookup failed on the index, which a rebuild changes, so the same call can answer.
+lookups = session([
+    {"jsonrpc": "2.0", "id": 53, "method": "tools/call",
+     "params": {"name": "repo_read_symbol", "arguments": {"name": "NoSuchSymbolAtAll"}}},
+    {"jsonrpc": "2.0", "id": 54, "method": "tools/call",
+     "params": {"name": "repo_read_symbol", "arguments": {"name": "NoSuchSymbolAtAll"}}},
+], bundle_root)
+lookup_texts = [json.dumps(item) for item in lookups]
+check("a symbol lookup that failed twice on the index earns no stop line",
+      ('"isError": true' in lookup_texts[0] and "STOP:" not in json.dumps(lookups)),
+      json.dumps(lookups))
+
+# WHY: a model repairs a missing `entry` by sending a blank one, which answers the same sentence.
+emptied = session([
+    {"jsonrpc": "2.0", "id": 55, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+    {"jsonrpc": "2.0", "id": 56, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding", "entry": "   "}}},
+], bundle_root)
+check("a blank entry between attempts is the same refusal, so the second one stops",
+      'STOP:' in json.dumps(emptied[1:2]), json.dumps(emptied))
+
 
 # ------------------------------------------- the compaction prep (one call, two facts, in order)
 # The snapshot and the keep-list are one question - "compress now" - so the turn that asks it should

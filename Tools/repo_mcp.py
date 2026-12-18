@@ -39,6 +39,13 @@ name what has already been read instead of the next turn opening it again.
 Standard library only - the rule the rest of `Tools/` follows - because a wrapper that needs an
 install step is a wrapper a resumed session cannot count on.
 
+A fourth rule is this server's own: a caller occasionally omits a mode-dependent key, so the same
+call fails the same way - `repo_session` looped five times that way and `repo_bg_run` four - and a
+harness stops the whole turn at the fifth identical call. The second identical refusal therefore
+earns a `STOP:` line, keyed on the tool and the refusal's own text. Only an `ArgumentRefusal`
+counts: a state-dependent `ToolError` - a missing symbol, an unreadable log - can answer differently
+once the tree changes, so the same call twice is not the same refusal.
+
 Exit codes: 0 the mode succeeded, 1 the call named no tool or answered with an error.
 """
 
@@ -58,7 +65,7 @@ import time
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TOOLS_DIR.parent
 SERVER_NAME = "hololive-the-prophecy-repo"
-SERVER_VERSION = "1.10.0"
+SERVER_VERSION = "1.11.0"
 DEFAULT_PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 MAX_RESULT_CHARS = 6000
@@ -141,6 +148,15 @@ JSONRPC_PARSE_ERROR = -32700
 
 class ToolError(ValueError):
     """An argument a handler cannot work with; reported to the caller as `isError`."""
+
+
+class ArgumentRefusal(ToolError):
+    """A refusal decided by the arguments alone - the only kind the repeat brake counts.
+
+    `ToolError` is also how a lookup reports missing state (a symbol the index does not hold, a log
+    `reports/` does not have). Those answer differently once the tree changes, so the same call is
+    not the same refusal and must not earn a stop line.
+    """
 
 
 def bounded(name: str, text: str, root: pathlib.Path, reserve: int = 0, cap: int = 0) -> str:
@@ -666,7 +682,7 @@ def required_text(arguments: dict[str, object], key: str) -> str:
     """A string argument a handler cannot work without."""
     value = arguments.get(key)
     if not isinstance(value, str) or not value.strip():
-        raise ToolError(f"`{key}` is required and must be a non-empty string")
+        raise ArgumentRefusal(f"`{key}` is required and must be a non-empty string")
     return value.strip()
 
 
@@ -685,7 +701,7 @@ def optional_limit(
     """
     value = arguments.get(key, default)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ToolError(f"`{key}` must be a number")
+        raise ArgumentRefusal(f"`{key}` must be a number")
     return str(min(max(int(value), 1), maximum))
 
 
@@ -698,7 +714,7 @@ def string_list(arguments: dict[str, object], key: str) -> list[str]:
         return [value.strip()] if value.strip() else []
     if isinstance(value, list) and all(isinstance(entry, str) for entry in value):
         return [entry.strip() for entry in value if entry.strip()]
-    raise ToolError(f"`{key}` must be a string or a list of strings")
+    raise ArgumentRefusal(f"`{key}` must be a string or a list of strings")
 
 
 def optional_paths(arguments: dict[str, object]) -> list[str]:
@@ -811,7 +827,7 @@ def handle_read_symbol(arguments: dict[str, object], root: pathlib.Path) -> tupl
     name = required_text(arguments, "name")
     wanted = arguments.get("path")
     if wanted is not None and (not isinstance(wanted, str) or not wanted.strip()):
-        raise ToolError("`path` must be a non-empty string when given")
+        raise ArgumentRefusal("`path` must be a non-empty string when given")
     needle = wanted.strip().replace("\\", "/") if isinstance(wanted, str) else ""
     for prefix in ("res://", "./"):
         if needle.startswith(prefix):
@@ -1059,13 +1075,13 @@ def handle_bg_run(
     # the shape a launch-then-poll turn wants.
     job = string_list(arguments, "job")
     if len(job) > 1:
-        raise ToolError("`job` names one job id")
+        raise ArgumentRefusal("`job` names one job id")
     job_arguments = ["-Job", job[0]] if job else []
     if mode == "run":
         # WHY: a run call with no command was retried 4x, so the refusal carries the JSON to send.
         command = arguments.get("command")
         if not isinstance(command, str) or not command.strip():
-            raise ToolError(
+            raise ArgumentRefusal(
                 '`command` is required for mode=run, e.g. {"mode":"run","command":"Tools/preflight.ps1 -Summary"} '
                 "- a script path and its arguments, not a `pwsh -File` command line"
             )
@@ -1086,7 +1102,7 @@ def handle_bg_run(
         lines = bounded_int(arguments, "lines", 25, 400)
         return run([*base, *job_arguments, "-Tail", str(lines)], root)
     if mode != "wait":
-        raise ToolError("`mode` must be run, wait, status, tail or list")
+        raise ArgumentRefusal("`mode` must be run, wait, status, tail or list")
     seconds = bg_wait_budget(transport, arguments)
     deadline = time.monotonic() + seconds
     text, code = "", BG_RUNNING_CODE
@@ -1273,6 +1289,37 @@ def handle_transcript_search(arguments: dict[str, object], root: pathlib.Path) -
     return run(argv, root)
 
 
+# SYNC: the append modes' flags must match session_context.ps1's own parameters.
+SESSION_ENTRY_FLAGS: dict[str, str] = {
+    "verify": "-Verify",
+    "decision": "-Decision",
+    "dead_end": "-DeadEnd",
+    "finding": "-Finding",
+    "intent": "-Intent",
+}
+
+
+def session_entry(arguments: dict[str, object], mode: str) -> str:
+    """The `entry` an append mode needs, refused with the exact JSON and a CLI fallback.
+
+    One schema cannot require `entry` for five modes and omit it for seven, so a caller that omits
+    the mode's key retries the same call and fails identically - five real sessions did, the model
+    re-reading a description that already said the key was required. The refusal therefore carries
+    both spellings: the JSON to send, and the script flag that records the same fact when the
+    caller's own arguments arrive without the key.
+    """
+    value = arguments.get("entry")
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    flag = SESSION_ENTRY_FLAGS[mode]
+    raise ArgumentRefusal(
+        f"`entry` is required for mode={mode} and must be a non-empty string\n"
+        f'next: send {{"mode":"{mode}","entry":"<one-line fact>"}} - '
+        f"or run `pwsh -File Tools/session_context.ps1 {flag}:'<one-line fact>'` - quote the fact, "
+        "because an unquoted one stops at its first space and records a single word"
+    )
+
+
 def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[str, bool]:
     """`session_context.ps1`: the boot card, the compaction keep-list, or one recorded fact.
 
@@ -1303,22 +1350,17 @@ def handle_session(arguments: dict[str, object], root: pathlib.Path) -> tuple[st
         argv.append("-SmolPrompt")
     elif mode == "snapshot":
         argv.append("-Snapshot")
-    elif mode in ("verify", "decision", "dead_end", "finding"):
-        # The four append modes exist for a fact the turn already knows, so an empty entry
+    elif mode in SESSION_ENTRY_FLAGS:
+        # The five append modes exist for a fact the turn already knows, so an empty entry
         # is a refused call rather than a silently empty bullet. `finding` writes beside the read
         # trail rather than into the note: it is what a read already answered, and the trail is
         # the list a compaction drops.
-        flag = {"verify": "-Verify", "decision": "-Decision", "dead_end": "-DeadEnd", "finding": "-Finding"}[mode]
         # Bound as `-Flag:value`, not `-Flag value`: `pwsh -File` re-parses a separate argument as a
         # parameter when it opens with `-`, so an entry reading `-Resume is the boot card` was refused
         # as a missing argument for the flag itself. The colon form is one token and cannot be one.
-        argv.append(f"{flag}:{required_text(arguments, 'entry')}")
-    elif mode == "intent":
-        # The session's one-line goal, recorded once so every later keep-list states it: a
-        # compaction that keeps every path but forgets the goal resumes in the wrong direction.
-        argv.append(f"-Intent:{required_text(arguments, 'entry')}")
+        argv.append(f"{SESSION_ENTRY_FLAGS[mode]}:{session_entry(arguments, mode)}")
     else:
-        raise ToolError(
+        raise ArgumentRefusal(
             "`mode` must be resume, reanchor, after_compact, for_compaction, smol_prompt, snapshot, "
             "compress_prep, verify, decision, dead_end, finding or intent"
         )
@@ -1342,7 +1384,7 @@ def required_id(arguments: dict[str, object], key: str) -> int:
     """
     value = arguments.get(key)
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise ToolError(f"`{key}` is required and must be a positive integer")
+        raise ArgumentRefusal(f"`{key}` is required and must be a positive integer")
     return value
 
 
@@ -1365,7 +1407,7 @@ def handle_task_progress(arguments: dict[str, object], root: pathlib.Path) -> tu
         check_command = arguments.get("check")
         if check_command is not None:
             if not isinstance(check_command, str):
-                raise ToolError("`check` must be a string when given")
+                raise ArgumentRefusal("`check` must be a string when given")
             if check_command.strip():
                 argv += ["--check", check_command.strip()]
     elif mode == "run":
@@ -1373,7 +1415,7 @@ def handle_task_progress(arguments: dict[str, object], root: pathlib.Path) -> tu
     elif mode == "remove":
         argv += ["--remove", str(required_id(arguments, "id"))]
     else:
-        raise ToolError("`mode` must be open, list, json, add, run or remove")
+        raise ArgumentRefusal("`mode` must be open, list, json, add, run or remove")
     return run(argv, root)
 
 
@@ -1441,7 +1483,7 @@ def handle_session_lessons(arguments: dict[str, object], root: pathlib.Path) -> 
     """
     mode = required_text(arguments, "mode").lower().replace("-", "_")
     if mode not in ("report", "json"):
-        raise ToolError("`mode` must be report or json (`--archive` is a deliberate step, not a call)")
+        raise ArgumentRefusal("`mode` must be report or json (`--archive` is a deliberate step, not a call)")
     argv = python_tool("session_lessons", "--root", str(root), "--report", "--limit", optional_limit(arguments, 12))
     if mode == "json":
         argv.append("--json")
@@ -1509,7 +1551,7 @@ def handle_diagnostics(arguments: dict[str, object], root: pathlib.Path) -> tupl
     """
     mode = required_text(arguments, "mode").lower().replace("-", "_")
     if mode not in DIAGNOSTIC_MODES:
-        raise ToolError(
+        raise ArgumentRefusal(
             f"`mode` must be one of {', '.join(DIAGNOSTIC_MODES)} "
             "(archiving a note is a deliberate CLI step - `python Tools/session_lessons.py --archive` - never a call)"
         )
@@ -1520,7 +1562,7 @@ def handle_diagnostics(arguments: dict[str, object], root: pathlib.Path) -> tupl
     if stray:
         named = ", ".join(f"`{key}`" for key in stray)
         takes = ", ".join(f"`{key}`" for key in sorted(understood))
-        raise ToolError(
+        raise ArgumentRefusal(
             f"`mode` {mode} does not read {named}; it takes {takes} - an argument a mode ignores "
             "would read as one it honoured"
         )
@@ -1583,7 +1625,7 @@ def bounded_int(arguments: dict[str, object], key: str, default: int, ceiling: i
     """A numeric argument clamped to `[1, ceiling]`, so one call cannot ask for a whole dump."""
     value = arguments.get(key, default)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ToolError(f"`{key}` must be a number")
+        raise ArgumentRefusal(f"`{key}` must be a number")
     return min(max(int(value), 1), ceiling)
 
 
@@ -1619,15 +1661,15 @@ def handle_log_tail(arguments: dict[str, object], root: pathlib.Path) -> tuple[s
     if needle is None or (isinstance(needle, str) and not needle.strip()):
         return log_listing(root), False
     if not isinstance(needle, str):
-        raise ToolError("`log` must be a string when given")
+        raise ArgumentRefusal("`log` must be a string when given")
     path = resolve_capture_log(root, needle.strip())
     keep = arguments.get("keep")
     if keep is not None and (not isinstance(keep, str) or not keep.strip()):
-        raise ToolError("`keep` must be a non-empty regex string when given")
+        raise ArgumentRefusal("`keep` must be a non-empty regex string when given")
     try:
         pattern = re.compile(keep) if isinstance(keep, str) else FAILURE_LINE
     except re.error as refusal:
-        raise ToolError(f"`keep` is not a valid regex: {refusal}") from refusal
+        raise ArgumentRefusal(f"`keep` is not a valid regex: {refusal}") from refusal
     max_lines = bounded_int(arguments, "max", 40, 500)
     tail_lines = bounded_int(arguments, "tail", 12, 200)
     resolved_root = root.resolve()
@@ -1662,10 +1704,10 @@ def optional_label(arguments: dict[str, object], key: str) -> str:
     if value is None:
         return ""
     if not isinstance(value, str) or not value.strip():
-        raise ToolError(f"`{key}` must be a non-empty string when given")
+        raise ArgumentRefusal(f"`{key}` must be a non-empty string when given")
     cleaned = value.strip()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}", cleaned):
-        raise ToolError(
+        raise ArgumentRefusal(
             f"`{key}` must be one path segment (letters, digits, dot, dash, underscore), got `{cleaned}`"
         )
     return cleaned
@@ -1690,9 +1732,9 @@ def handle_ui_snapshot(arguments: dict[str, object], root: pathlib.Path) -> tupl
     label = optional_label(arguments, "label")
     compare_to = optional_label(arguments, "compare_to")
     if compare_to and not label:
-        raise ToolError("`compare_to` needs a `label`, so the two captures are not the same directory")
+        raise ArgumentRefusal("`compare_to` needs a `label`, so the two captures are not the same directory")
     if label and compare_to.casefold() == label.casefold():
-        raise ToolError(
+        raise ArgumentRefusal(
             f"`compare_to` must name an earlier capture, not `label` itself: `{label}` diffed "
             "against itself always reads 0 changed pixels"
         )
@@ -1968,7 +2010,13 @@ TOOLS: dict[str, dict[str, object]] = {
                     ],
                     "description": "Which mode to run.",
                 },
-                "entry": {"type": "string", "description": "The fact to record, for verify/decision/dead_end/finding/intent."},
+                "entry": {
+                    "type": "string",
+                    "description": (
+                        "Required for verify/decision/dead_end/finding/intent: the one-line fact "
+                        "to record; omit it for the read modes."
+                    ),
+                },
             },
             "required": ["mode"],
             "additionalProperties": False,
@@ -2012,8 +2060,9 @@ TOOLS: dict[str, dict[str, object]] = {
         },
         "annotations": annotations("Background job runner", read_only=False, idempotent=False),
         "recovery": (
-            "mode=run needs `command`, e.g. {\"mode\":\"run\",\"command\":\"Tools/preflight.ps1 -Summary\"}; "
-            "a FAIL or LOST job names its reason in mode=tail, and the whole log is one `repo_log_tail` away"
+            "mode=run needs `command`, e.g. {\"mode\":\"run\",\"command\":\"Tools/preflight.ps1 -Summary\"}, "
+            "or `pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1'` when the caller drops it; a "
+            "FAIL or LOST job names its reason in mode=tail, and the whole log is one `repo_log_tail` away"
         ),
         "handler": handle_bg_run,
     },
@@ -2263,8 +2312,66 @@ def live_guard(root: pathlib.Path) -> str:
     return "## Session health (live)\n" + "\n".join(lines)
 
 
+# WHY: a harness stops a turn at 5 identical calls; the 2nd identical refusal stops it here.
+REPEAT_REFUSAL_LIMIT = 2
+
+
+def refusal_state() -> dict[str, object]:
+    """A fresh repeat-refusal counter: one per served session, keyed by tool.
+
+    Per tool rather than one shared slot, because a turn pairs the refused call with passing ones to
+    other tools (`repo_read_symbol` beside a refused `repo_session` is what the live sessions show),
+    and a shared slot would let that pass erase the evidence before the second refusal is counted.
+    """
+    return {}
+
+
+def refusal_entry(recorded: object) -> tuple[object, int]:
+    """The `(signature, count)` a tool's last refusal left behind, or `(None, 0)` when it has none."""
+    if isinstance(recorded, tuple) and len(recorded) == 2 and isinstance(recorded[1], int):
+        return recorded[0], recorded[1]
+    return None, 0
+
+
+def repeat_refusal(
+    state: dict[str, object] | None, name: str, refusal: str
+) -> str:
+    """The stop line a second identical argument refusal earns, else "" - and it keeps the count.
+
+    Keyed on the tool plus the refusal's own text, so a repaired call (a present `entry`, a valid
+    `mode`) is a different refusal while `{}`, `{"entry": ""}` and `{"entry": "  "}` are one: all
+    three answer with the same sentence, and that is the retry a caller repeats. Only an
+    `ArgumentRefusal` reaches this, because a lookup answers differently once the tree changes. A
+    `None` state (the one-shot `--call` transport) never fires, which leaves the CLI answer
+    deterministic for whoever reads it.
+    """
+    if state is None:
+        return ""
+    signature = f"{name}\0{refusal}"
+    previous, count = refusal_entry(state.get(name))
+    count = count + 1 if previous == signature else 1
+    state[name] = (signature, count)
+    if count < REPEAT_REFUSAL_LIMIT:
+        return ""
+    return (
+        f"\nSTOP: this exact call has now been refused {count} times with the same arguments - "
+        "the refusal above names the repair, so change the arguments or stop asking this tool; "
+        "the same call again cannot answer differently"
+    )
+
+
+def clear_refusal(state: dict[str, object] | None, name: str) -> None:
+    """A passing call ends that tool's run of refusals, so its next failure starts at one again."""
+    if state is not None:
+        state.pop(name, None)
+
+
 def call_tool(
-    name: str, arguments: dict[str, object], root: pathlib.Path, transport: str = "mcp"
+    name: str,
+    arguments: dict[str, object],
+    root: pathlib.Path,
+    transport: str = "mcp",
+    refusals: dict[str, object] | None = None,
 ) -> dict[str, object]:
     """One `tools/call`: the handler's text, capped, plus `isError` when the command failed.
 
@@ -2275,6 +2382,9 @@ def call_tool(
     `transport` is `"mcp"` for the stdio client and `"cli"` for `--call`, because one handler owns a
     budget that belongs to the transport rather than the tool: `repo_bg_run` may hold a call open for
     as long as the *client* allows, and a `--call` runs inside the shell's 30 s instead.
+
+    `refusals` is `serve`'s per-session, per-tool counter, so the same argument refusal repeated is
+    answered with a stop line instead of a sixth identical error. `None` disables it.
     """
     entry = TOOLS.get(name)
     if entry is None:
@@ -2283,13 +2393,19 @@ def call_tool(
             "isError": True,
         }
     handler = entry["handler"]
+    stop = ""
     try:
         if handler is handle_bg_run:
             text, failed = handle_bg_run(arguments, root, transport)
         else:
             text, failed = handler(arguments, root)  # type: ignore[operator]
-    except ToolError as refusal:
-        text, failed = str(refusal), True
+    except ArgumentRefusal as error:
+        text, failed = str(error), True
+        stop = repeat_refusal(refusals, name, text)
+    except ToolError as error:
+        text, failed = str(error), True
+    if not failed:
+        clear_refusal(refusals, name)
     # The recovery line is reserved out of the cap and appended after it, not before: a failed
     # sweep's output routinely runs past 6000 characters, and appending first would let the
     # truncation slice off the one line that names the fix.
@@ -2301,7 +2417,11 @@ def call_tool(
         hint = entry.get("recovery")
         if isinstance(hint, str) and hint.strip():
             recovery = f"\nnext: {hint.strip()}"
-    content = bounded(name, text, root, reserve=len(recovery), cap=RESULT_CAPS.get(name, 0)) + recovery
+    content = (
+        bounded(name, text, root, reserve=len(recovery) + len(stop), cap=RESULT_CAPS.get(name, 0))
+        + recovery
+        + stop
+    )
     record_pressure(root, name, len(content))
     # The crossing is announced on the call that crossed it, not only on the next resume card a long
     # turn may never ask for - except from `repo_session`, whose own card already carries the number
@@ -2323,8 +2443,13 @@ def error_response(identifier: object, code: int, message: str) -> dict[str, obj
     return {"jsonrpc": "2.0", "id": identifier, "error": {"code": code, "message": message}}
 
 
-def handle_message(message: dict[str, object], root: pathlib.Path) -> dict[str, object] | None:
-    """One request or notification, or `None` when nothing is owed back (a notification)."""
+def handle_message(
+    message: dict[str, object], root: pathlib.Path, refusals: dict[str, object] | None = None
+) -> dict[str, object] | None:
+    """One request or notification, or `None` when nothing is owed back (a notification).
+
+    `refusals` is `serve`'s per-session, per-tool repeat counter, handed on to `call_tool`.
+    """
     method = message.get("method")
     identifier = message.get("id")
     params = message.get("params")
@@ -2362,7 +2487,8 @@ def handle_message(message: dict[str, object], root: pathlib.Path) -> dict[str, 
             return error_response(identifier, JSONRPC_INVALID_PARAMS, "`name` is required")
         if arguments is not None and not isinstance(arguments, dict):
             return error_response(identifier, JSONRPC_INVALID_PARAMS, "`arguments` must be an object")
-        return {"jsonrpc": "2.0", "id": identifier, "result": call_tool(name, arguments or {}, root)}
+        return {"jsonrpc": "2.0", "id": identifier,
+                "result": call_tool(name, arguments or {}, root, refusals=refusals)}
     # A client may probe the other capability lists; empty is the honest answer because this
     # server registers no resources and no prompts. Each method answers with its own key only:
     # a `resources/list` carrying `prompts` is a shape no client validated for.
@@ -2377,6 +2503,7 @@ def handle_message(message: dict[str, object], root: pathlib.Path) -> dict[str, 
 
 def serve(stream_in: object, stream_out: object, root: pathlib.Path) -> int:
     """Newline-delimited JSON-RPC until stdin closes; nothing but responses reaches stdout."""
+    refusals = refusal_state()
     for raw in stream_in:  # type: ignore[attr-defined]
         line = raw.strip()
         if not line:
@@ -2389,7 +2516,7 @@ def serve(stream_in: object, stream_out: object, root: pathlib.Path) -> int:
             if not isinstance(message, dict):
                 response = error_response(None, JSONRPC_INVALID_PARAMS, "a message must be an object")
             else:
-                answer = handle_message(message, root)
+                answer = handle_message(message, root, refusals)
                 # Diagnostics go to stderr: stdout is the transport, and one stray print
                 # desynchronises every message after it.
                 if answer is None:
