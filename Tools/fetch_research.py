@@ -8,7 +8,7 @@
     python Tools/fetch_research.py <url> --show             # print the captured body
 
 Why this exists: the repository has no shortage of tools that answer questions about *this* tree
-(`Tools/context_pack.py`, `Docs/symbols.tsv`, `repo_hydrate`) and `context7` answers for a library
+(`Tools/context_pack.py`, `Docs/symbols.tsv`) and `context7` answers for a library
 whose docs it already holds. What it had no path for is the third source an engine upgrade actually
 needs - a GDC talk, a Godot proposal thread, a Spine-Mono changelog, a blog post about the shader
 technique someone just shipped. Piping one of those into the conversation costs 40-90 KB of HTML

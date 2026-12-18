@@ -697,6 +697,32 @@ check("an unclosed #region is an error", len(unclosed) == 1 and "never closed" i
       str(unclosed))
 check("the unclosed #region reports its opening line", ":1:" in unclosed[0], str(unclosed))
 
+
+INPUT_ACCEPT = ["func _input(event: InputEvent) -> void:", "\taccept_event()"]
+input_accept_errors: list = []
+slop._check_input_accept("x.gd", INPUT_ACCEPT, input_accept_errors)
+check("accept_event() in _input() is reported", len(input_accept_errors) == 1,
+      str(input_accept_errors))
+check("the report names the callback and its line",
+      ":2:" in input_accept_errors[0] and "_input" in input_accept_errors[0],
+      str(input_accept_errors))
+
+GUI_INPUT_ACCEPT = ["func _gui_input(event: InputEvent) -> void:", "\taccept_event()"]
+gui_accept_errors: list = []
+slop._check_input_accept("x.gd", GUI_INPUT_ACCEPT, gui_accept_errors)
+check("accept_event() in _gui_input() is the call that works", not gui_accept_errors,
+      str(gui_accept_errors))
+
+QUOTED_ACCEPT = [
+    "func _input(event: InputEvent) -> void:",
+    "\t# LINT: name the viewport call, never accept_event(), in a modal.",
+    '\tpush_warning("accept_event()")',
+]
+quoted_accept_errors: list = []
+slop._check_input_accept("x.gd", QUOTED_ACCEPT, quoted_accept_errors)
+check("accept_event() named by a comment or a literal is data, not a call",
+      not quoted_accept_errors, str(quoted_accept_errors))
+
 scene({"Managers/Thing.gd": BALANCED})
 code, output = run_lint()
 check("a balanced file passes the gate", code == 0, output)

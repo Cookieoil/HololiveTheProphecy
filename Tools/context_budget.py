@@ -64,11 +64,11 @@ MCP_SERVER = pathlib.Path("Tools") / "repo_mcp.py"
 # agents* and Cursor's *Dynamic context discovery* are the reason it exists: a tool that nobody
 # calls still costs its schema on every turn, so growth here is a tax no reviewer of the tool's own
 # diff would notice. Set just above this checkout's measured registry rather than at a round number,
-# because a ceiling nobody can approach is a rubber stamp: the twenty descriptions were trimmed to
+# because a ceiling nobody can approach is a rubber stamp: the tool descriptions were trimmed to
 # one line each to buy it, and the next paragraph has to earn its bytes against this number.
 MCP_CAP = 16_000
 # The server's own measurement of what it has spent this session: one row per call with the size of
-# the answer. `Tools/repo_mcp.py` writes it, and reading it back is what turns "which of these twenty
+# the answer. `Tools/repo_mcp.py` writes it, and reading it back is what turns "which of these tools
 # tools earns its schema" from an opinion into a count.
 PRESSURE_LOG = pathlib.Path("reports") / "context_pressure.jsonl"
 # The row `repo_mcp.py --mark-compaction` writes: a session boundary, not a tool call.

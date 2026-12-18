@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/StageBinding.gd` — `class_name StageBinding` extends `RefCounted`
 
-`231` lines · [back to the map](../../../CODEBASE_MAP.md)
+`233` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the multi-plane battle backdrop for one battle: creates the stage, switches it on for the run's flag, and hands the camera the two moments worth a cut and…
 
@@ -36,8 +36,8 @@ Private:
 - L197-205 `_controls`
 - L208-212 `_portrait`
 - L215-218 `_lean_for`
-- L222-225 `_on_damage_dealt`
-- L228-230 `_on_stage_exiting`
+- L222-227 `_on_damage_dealt`
+- L230-232 `_on_stage_exiting`
 
 Uses: BattleStage, CameraChoreography, FeatureFlags, GameState, ImpactPolicy, SkillData, SpinePortrait, Unit, UnitUI
 Used by: GDTest/BattleStagePlaytestTest.gd, Scenes/BattleScene/BattleScene.gd

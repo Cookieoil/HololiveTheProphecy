@@ -505,6 +505,12 @@ function Read-JsonLines([string]$Path) {
     return $rows
 }
 
+# WINDOW: only the newest summary checks, the same window `Tools/eval_workflow.py` reads
+# (`WINDOW_RUNS`). Evidence the keep-list has since fixed rolls out of the count instead of being
+# reported on every resume for the rest of the task - the 6 pre-fix preservation FAILs this line
+# printed on 2026-12-14 were three days old and no new check had judged them.
+$frictionWindow = 10
+
 # The one or two lines a resumed session should see: an approach that has already failed twice, and a
 # summary probe that keeps failing. Empty when nothing repeats, because a card that always prints an
 # "all clear" line is a line the reader learns to skip.
@@ -533,10 +539,11 @@ function Get-FrictionLines([string]$Root) {
 
     $probeFails = @{}
     $rows = @(Read-JsonLines (Join-Path $Root 'reports/summary_history.jsonl'))
+    if ($rows.Count -gt $frictionWindow) { $rows = @($rows | Select-Object -Last $frictionWindow) }
     foreach ($row in $rows) {
         $probes = $row.probes
         if ($null -eq $probes) { continue }
-        foreach ($name in @('recall', 'artifact', 'continuation', 'preservation')) {
+        foreach ($name in @('intent', 'recall', 'artifact', 'continuation', 'preservation')) {
             if ([string]$probes.$name -ne 'FAIL') { continue }
             if (-not $probeFails.ContainsKey($name)) { $probeFails[$name] = 0 }
             $probeFails[$name] = $probeFails[$name] + 1
@@ -545,7 +552,25 @@ function Get-FrictionLines([string]$Root) {
     $worst = @($probeFails.Keys | Where-Object { $probeFails[$_] -gt 1 } | Sort-Object)
     if ($worst.Count -gt 0) {
         $named = @($worst | ForEach-Object { $_ + ' ' + $probeFails[$_] + 'x' }) -join ', '
-        $lines += ('probes: ' + $named + ' of ' + $rows.Count + ' summary check(s) failed - tighten the keep-list: python Tools/verify_summary.py --stats')
+        # AGE: the newest row that actually failed, because a later NOTE re-dated a stale FAIL as fresh.
+        $newestWhen = $null
+        foreach ($row in $rows) {
+            $probes = $row.probes
+            if ($null -eq $probes) { continue }
+            foreach ($name in $worst) {
+                if ([string]$probes.$name -eq 'FAIL') { $newestWhen = $row.when; break }
+            }
+        }
+        # ConvertFrom-Json parses an ISO stamp into a datetime, which prints in the machine's locale -
+        # the date is rendered back to `yyyy-MM-dd` so the line reads the same on every host.
+        $newest = ''
+        if ($null -ne $newestWhen) {
+            $when = ''
+            if ($newestWhen -is [datetime]) { $when = $newestWhen.ToString('yyyy-MM-dd') }
+            elseif ($newestWhen) { $when = ([string]$newestWhen) -replace 'T.*$', '' }
+            if ($when) { $newest = ', newest ' + $when }
+        }
+        $lines += ('probes: ' + $named + ' of ' + $rows.Count + ' summary check(s) failed' + $newest + ' - tighten the keep-list: python Tools/verify_summary.py --stats')
     }
     return $lines
 }

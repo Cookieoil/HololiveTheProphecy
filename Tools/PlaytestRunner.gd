@@ -47,6 +47,10 @@ const ARG_SCENARIO: String = "--scenario"
 const ARG_DUMP: String = "--dump-ui"
 ## Captures the exercised board to `<name>` in the output directory when the run finishes.
 const ARG_SCREENSHOT: String = "--screenshot"
+## Flags a step needs whatever canary bucket the run's seed lands in. Empty because every flag
+## the smoke pass and Tools/scenarios/ reach has graduated to a full rollout, so the registry
+## already turns it on; a new canary adds its name here, and the kill switch still filters it.
+const FORCED_FLAGS: Dictionary = {}
 #endregion
 
 #region Private Variables
@@ -105,7 +109,7 @@ func _open_scene() -> BattleScene:
 	_fresh_scratch_path(GameplaySettings.FILE_NAME)
 	scene.steam_input_override = 0
 	RunSaveStore.set_storage_override(RunSaveStore.clear_path(_fresh_scratch_path("_playtest_run_save.json")))
-	var flags: Dictionary = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: true, PileViewerBinding.FLAG_NAME: true, InventoryBinding.FLAG_NAME: true, BattleStage.FLAG_NAME: true}
+	var flags: Dictionary = PlaytestFlags.defer_to_kill_switch(FORCED_FLAGS, DataLoader.db().flags)
 	for problem: String in PlaytestFlags.apply(flags, OS.get_cmdline_user_args()):
 		_fail(problem)
 	scene.flag_overrides = flags
@@ -510,9 +514,11 @@ func _run_step(step: Dictionary) -> void:
 	var action: String = str(step.get("action", ""))
 	match action:
 		"click":
-			_do_target(action, step, true)
+			_do_target(action, step, 1)
+		"double_click":
+			_do_target(action, step, 2)
 		"hover":
-			_do_target(action, step, false)
+			_do_target(action, step, 0)
 		"assert_clickable":
 			_do_assert(action, step, true)
 		"assert_blocked":
@@ -539,15 +545,15 @@ func _run_step(step: Dictionary) -> void:
 			_record(action, false, "unknown action")
 
 
-func _do_target(action: String, step: Dictionary, click: bool) -> void:
+func _do_target(action: String, step: Dictionary, gesture: int) -> void:
 	var target: Control = _resolve(str(step.get("target", "")))
 	if target == null:
 		_record(action, false, "no node matches '%s'" % str(step.get("target", "")))
 		return
 	var described: String = "%s %s" % [action, _path_of(target)]
 	var report: Dictionary = _driver.interactable(target)
-	if click and UiInteractionDriver.report_ok(report):
-		report = _driver.click_control(target)
+	if gesture > 0 and UiInteractionDriver.report_ok(report):
+		report = _driver.click_control(target) if gesture == 1 else _driver.double_click_control(target)
 	_record_report(described, report)
 
 
@@ -839,13 +845,20 @@ func _arg_value(flag_name: String, fallback: String) -> String:
 	return fallback
 
 
+func _resolved_flags() -> Dictionary:
+	if _scene == null or _scene.game_manager == null or _scene.game_manager.state == null:
+		return {}
+	return _scene.game_manager.state.flags
+
+
 func _write_manifest() -> void:
 	var manifest: Dictionary = {
 		"seed": SEED,
 		"steps": _steps,
 		"failures": _failures,
 		"shots": _shots,
-		"flags": _scene.flag_overrides if _scene != null else {},
+		"flags": _resolved_flags(),
+		"forced_flags": _scene.flag_overrides if _scene != null else {},
 		"records": _recorder.records() if _recorder != null else [],
 		"interactables": _dump_rows(),
 	}

@@ -304,8 +304,10 @@ jobs:
           endpoint="${GATEWAY_PROBE_URL:-}"
           key="${GATEWAY_PROBE_KEY:-}"
           if [ "${TARGET_ENVIRONMENT}" = "production" ]; then
-            [ -n "${endpoint}" ] || endpoint=$(sed -n 's/^endpoint="\(.*\)"$/\1/p' project.godot | head -n 1)
-            [ -n "${key}" ] || key=$(sed -n 's/^anon_key="\(.*\)"$/\1/p' project.godot | head -n 1)
+            # Section-scoped: an earlier `[section]` that happened to define `endpoint` or
+            # `anon_key` would otherwise be probed as if it were `[telemetry]`.
+            [ -n "${endpoint}" ] || endpoint=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^endpoint=/{print $2; exit}' project.godot)
+            [ -n "${key}" ] || key=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^anon_key=/{print $2; exit}' project.godot)
           fi
           if [ -z "${endpoint}" ] || [ -z "${key}" ]; then
             echo "::warning::no probe endpoint/key for the ${TARGET_ENVIRONMENT} deployment: set GATEWAY_PROBE_URL and GATEWAY_PROBE_KEY on that GitHub Environment (production may keep using project.godot). The deploy above is unproven until one is set."

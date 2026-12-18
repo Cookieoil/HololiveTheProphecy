@@ -17,7 +17,7 @@ the removal happened.
 
 ## Steps
 
-1. **Hydrate.** `repo_hydrate` or `python Tools/hydrate.py --feature "<query>"`, then
+1. **Hydrate.** `python Tools/hydrate.py --feature "<query>"`, then
    `python Tools/context_pack.py <symbol or path>` for each file the change touches. No path in the
    plan may be one you did not open.
 2. **Close every blank with the user.** `ask_question` for each value the code cannot answer —

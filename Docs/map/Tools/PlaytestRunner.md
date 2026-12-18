@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/PlaytestRunner.gd` extends `Node`
 
-`880` lines · [back to the map](../../CODEBASE_MAP.md)
+`893` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Opens the real battle scene and plays it with real mouse and keyboard input, reporting every step. godot --audio-driver Dummy --position -4000,-4000 --fixed-fps…
 
@@ -27,83 +27,85 @@ Constants:
 - L46 `ARG_SCENARIO: String = "--scenario"`
 - L47 `ARG_DUMP: String = "--dump-ui"`
 - L49 `ARG_SCREENSHOT: String = "--screenshot"` — Captures the exercised board to `<name>` in the output directory when the run finishes.
+- L53 `FORCED_FLAGS: Dictionary = {}` — Flags a step needs whatever canary bucket the run's seed lands in. Empty because every flag the smoke pass and Tools/scenarios/ reach has graduated to a full ro…
 
 State:
-- L53 `_output_abs: String = ""`
-- L54 `_failures: PackedStringArray = PackedStringArray()`
-- L55 `_steps: Array[Dictionary] = []`
-- L56 `_scene: BattleScene`
-- L57 `_driver: UiInteractionDriver`
-- L58 `_shots: PackedStringArray = PackedStringArray()`
-- L59 `_recorder: PlaytestRecorder`
-- L60 `_record_follows: bool = false`
+- L57 `_output_abs: String = ""`
+- L58 `_failures: PackedStringArray = PackedStringArray()`
+- L59 `_steps: Array[Dictionary] = []`
+- L60 `_scene: BattleScene`
+- L61 `_driver: UiInteractionDriver`
+- L62 `_shots: PackedStringArray = PackedStringArray()`
+- L63 `_recorder: PlaytestRecorder`
+- L64 `_record_follows: bool = false`
 
 Private:
-- L64-84 `_ready`
-- L88-113 `_open_scene`
-- L116-118 `_frames`
-- L121-124 `_settle_after`
-- L127-131 `_fresh_scratch_path`
-- L134-140 `_wait_for_consent`
-- L143-149 `_wait_for_player_action`
-- L152-165 `_run_smoke`
-- L168-173 `_record`
-- L176-178 `_fail`
-- L181-185 `_check`
-- L188-195 `_step_consent_gate`
-- L198-217 `_step_hover_stat`
-- L221-237 `_step_settings_tooltip`
-- L240-270 `_step_settings_window`
-- L273-340 `_step_display_pages`
-- L343-352 `_step_hotkey`
-- L355-386 `_step_hotkeys_page`
-- L389-401 `_step_cancelled_card_drag`
-- L404-420 `_step_card_merge`
-- L423-427 `_card_ui`
-- L430-438 `_card_ui_for`
-- L441-449 `_mergeable_pair`
-- L452-463 `_run_dump`
-- L466-469 `_dump_rows`
-- L472-477 `_blocked_count`
-- L480-499 `_run_scenario`
-- L502-506 `_answer_consent`
-- L509-539 `_run_step`
-- L542-551 `_do_target`
-- L554-565 `_do_assert`
-- L568-581 `_do_drag`
-- L584-592 `_do_drag_by`
-- L595-604 `_do_scrub`
-- L607-619 `_do_tab`
-- L622-630 `_do_key`
-- L633-637 `_keycode`
-- L640-641 `_record_report`
-- L644-650 `_resolve_trace`
-- L653-658 `_resolve`
-- L661-680 `_resolve_widget`
-- L683-686 `_keycap_for`
-- L689-692 `_quick_cast_for`
-- L695-700 `_popup_of`
-- L703-719 `_field_of`
-- L722-732 `_orb_for_text`
-- L735-740 `_orb_for`
-- L743-748 `_settings_widget`
-- L751-757 `_tabs_of`
-- L760-764 `_point_of`
-- L767-773 `_grab_point`
-- L776-781 `_vector_of`
-- L784-787 `_reachable`
-- L790-793 `_container_child`
-- L797-801 `_path_of`
-- L804-807 `_record_step`
-- L810-821 `_shot`
-- L824-825 `_scenario_path`
-- L828-831 `_script_path`
-- L834-839 `_arg_value`
-- L842-857 `_write_manifest`
-- L860-865 `_failed_step_count`
-- L868-878 `_finish`
+- L68-88 `_ready`
+- L92-117 `_open_scene`
+- L120-122 `_frames`
+- L125-128 `_settle_after`
+- L131-135 `_fresh_scratch_path`
+- L138-144 `_wait_for_consent`
+- L147-153 `_wait_for_player_action`
+- L156-169 `_run_smoke`
+- L172-177 `_record`
+- L180-182 `_fail`
+- L185-189 `_check`
+- L192-199 `_step_consent_gate`
+- L202-221 `_step_hover_stat`
+- L225-241 `_step_settings_tooltip`
+- L244-274 `_step_settings_window`
+- L277-344 `_step_display_pages`
+- L347-356 `_step_hotkey`
+- L359-390 `_step_hotkeys_page`
+- L393-405 `_step_cancelled_card_drag`
+- L408-424 `_step_card_merge`
+- L427-431 `_card_ui`
+- L434-442 `_card_ui_for`
+- L445-453 `_mergeable_pair`
+- L456-467 `_run_dump`
+- L470-473 `_dump_rows`
+- L476-481 `_blocked_count`
+- L484-503 `_run_scenario`
+- L506-510 `_answer_consent`
+- L513-545 `_run_step`
+- L548-557 `_do_target`
+- L560-571 `_do_assert`
+- L574-587 `_do_drag`
+- L590-598 `_do_drag_by`
+- L601-610 `_do_scrub`
+- L613-625 `_do_tab`
+- L628-636 `_do_key`
+- L639-643 `_keycode`
+- L646-647 `_record_report`
+- L650-656 `_resolve_trace`
+- L659-664 `_resolve`
+- L667-686 `_resolve_widget`
+- L689-692 `_keycap_for`
+- L695-698 `_quick_cast_for`
+- L701-706 `_popup_of`
+- L709-725 `_field_of`
+- L728-738 `_orb_for_text`
+- L741-746 `_orb_for`
+- L749-754 `_settings_widget`
+- L757-763 `_tabs_of`
+- L766-770 `_point_of`
+- L773-779 `_grab_point`
+- L782-787 `_vector_of`
+- L790-793 `_reachable`
+- L796-799 `_container_child`
+- L803-807 `_path_of`
+- L810-813 `_record_step`
+- L816-827 `_shot`
+- L830-831 `_scenario_path`
+- L834-837 `_script_path`
+- L840-845 `_arg_value`
+- L848-851 `_resolved_flags`
+- L854-870 `_write_manifest`
+- L873-878 `_failed_step_count`
+- L881-891 `_finish`
 
-Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, BattleStage, Card, CardUI, DisplayRevertDialog, GameState, GameplaySettings, GeneralOptionBinding, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, HudTooltipOverlay, InventoryBinding, MoxieOrbUI, PileViewerBinding, PlaytestActions, PlaytestFlags, PlaytestRecorder, PlaytestTooltips, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit
+Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, DataLoader, DisplayRevertDialog, GameState, GameplaySettings, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, HudTooltipOverlay, MoxieOrbUI, PlaytestActions, PlaytestFlags, PlaytestRecorder, PlaytestTooltips, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://reports/ui-playtest, res://
 

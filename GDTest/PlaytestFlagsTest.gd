@@ -6,7 +6,9 @@ extends GdUnitTestSuite
 ## passes every step, and then reports on a board the caller did not ask for - the flat backdrop
 ## instead of the stage, a page that never opened. So a malformed argument has to be named, a
 ## well-formed one has to reach the dictionary as a bool, and a name no flag declares has to be
-## carried through untouched rather than silently switched on.
+## carried through untouched rather than silently switched on. The same quiet failure has a second
+## door - a runner that forces a parked feature back on - so a default the kill switch turned off has
+## to be dropped, while the command line can still ask for it.
 
 
 func test_a_value_lands_as_a_bool() -> void:
@@ -99,16 +101,68 @@ func test_a_bad_flag_does_not_stop_the_good_one_beside_it() -> void:
 	assert_bool(_flag(overrides, "pause_menu")).is_true()
 
 
-func _flag(overrides: Dictionary, name: String) -> bool:
-	var raw: Variant = overrides.get(name, false)
+func test_a_parked_flag_is_not_forced_back_on() -> void:
+	var kept: Dictionary = PlaytestFlags.defer_to_kill_switch(
+		{"battle_parallax_stage": true, "pause_menu": true},
+		{"battle_parallax_stage": {"enabled": false}, "pause_menu": {"enabled": true}}
+	)
+	assert_bool(kept.has("battle_parallax_stage")).is_false()
+	assert_bool(_flag(kept, "pause_menu")).is_true()
+
+
+func test_a_staged_flag_is_still_forced_past_its_canary() -> void:
+	var kept: Dictionary = PlaytestFlags.defer_to_kill_switch(
+		{"named_rng_streams": true},
+		{"named_rng_streams": {"enabled": true, "rollout_percent": 25}}
+	)
+	assert_bool(_flag(kept, "named_rng_streams")).is_true()
+
+
+func test_an_explicit_argument_still_reaches_a_parked_flag() -> void:
+	var kept: Dictionary = PlaytestFlags.defer_to_kill_switch(
+		{"battle_parallax_stage": true},
+		{"battle_parallax_stage": {"enabled": false}}
+	)
+	assert_int(kept.size()).is_equal(0)
+	var problems: PackedStringArray = PlaytestFlags.apply(
+		kept, PackedStringArray(["--flag", "battle_parallax_stage=true"])
+	)
+	assert_int(problems.size()).is_equal(0)
+	assert_bool(_flag(kept, "battle_parallax_stage")).is_true()
+
+
+func test_no_registry_keeps_every_override() -> void:
+	var kept: Dictionary = PlaytestFlags.defer_to_kill_switch({"pause_menu": true}, {})
+	assert_bool(_flag(kept, "pause_menu")).is_true()
+
+
+func test_a_zero_rollout_counts_as_parked() -> void:
+	var kept: Dictionary = PlaytestFlags.defer_to_kill_switch(
+		{"pause_menu": true},
+		{"pause_menu": {"enabled": true, "rollout_percent": 0}}
+	)
+	assert_int(kept.size()).is_equal(0)
+
+
+func test_an_override_that_forces_off_survives_a_parked_switch() -> void:
+	var kept: Dictionary = PlaytestFlags.defer_to_kill_switch(
+		{"battle_parallax_stage": false},
+		{"battle_parallax_stage": {"enabled": false}}
+	)
+	assert_bool(kept.has("battle_parallax_stage")).is_true()
+	assert_bool(_flag(kept, "battle_parallax_stage")).is_false()
+
+
+func _flag(overrides: Dictionary, flag_name: String) -> bool:
+	var raw: Variant = overrides.get(flag_name, false)
 	if raw is bool:
 		var value: bool = raw
 		return value
 	return false
 
 
-func _flag_missing(overrides: Dictionary, name: String) -> bool:
-	var raw: Variant = overrides.get(name, true)
+func _flag_missing(overrides: Dictionary, flag_name: String) -> bool:
+	var raw: Variant = overrides.get(flag_name, true)
 	if raw is bool:
 		var value: bool = raw
 		return value

@@ -541,10 +541,52 @@ check("...counting the same approach once however its reason was worded, and not
       "a tool, not a hook" not in out, tail(out))
 check("...and the summary probe that keeps failing, with the count beside the runs",
       "probes: artifact 2x of 2 summary check(s) failed" in out, tail(out))
+check("...and the date of the newest check, so old evidence cannot read as a live alarm",
+      "newest 2026-01-02" in out, tail(out))
 check("...naming the command that turns each repeat into a rule",
       "Tools/session_lessons.py --report" in out and "verify_summary.py --stats" in out, tail(out))
 check("...while a one-off failure stays off the card",
       "recall 1x" not in out, tail(out))
+
+# WINDOW: the eval's last-10 rule, so six pre-fix FAILs from Dec 11 stop alarming the Dec 14 card.
+aged = repo("friction-aged", "# Handoff\n")
+(aged / "reports").mkdir(parents=True)
+aged_rows = [
+    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}',
+    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}',
+]
+aged_rows += [
+    '{"when": "2026-02-%02dT00:00:00", "passed": true, "probes": {"preservation": "PASS"}}' % day
+    for day in range(1, 11)
+]
+(aged / "reports" / "summary_history.jsonl").write_text("\n".join(aged_rows) + "\n", encoding="utf-8")
+code, out = run(aged, arguments=("-Resume",))
+check("a failure the keep-list has since fixed ages out of the card's window",
+      "probes:" not in out, tail(out))
+
+# AGE: the date names the newest failing check; a later NOTE must not re-date a stale FAIL.
+failed_date = repo("friction-failed-date", "# Handoff\n")
+(failed_date / "reports").mkdir(parents=True)
+(failed_date / "reports" / "summary_history.jsonl").write_text(
+    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}\n'
+    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}\n'
+    '{"when": "2026-01-09T00:00:00", "passed": true, "probes": {"preservation": "NOTE"}}\n',
+    encoding="utf-8",
+)
+code, out = run(failed_date, arguments=("-Resume",))
+check("the date on the friction line is the newest failing check, not the newest check",
+      "newest 2026-01-02" in out and "newest 2026-01-09" not in out, tail(out))
+
+intent_friction = repo("friction-intent", "# Handoff\n")
+(intent_friction / "reports").mkdir(parents=True)
+(intent_friction / "reports" / "summary_history.jsonl").write_text(
+    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"intent": "FAIL"}}\n'
+    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"intent": "FAIL"}}\n',
+    encoding="utf-8",
+)
+code, out = run(intent_friction, arguments=("-Resume",))
+check("...and the intent probe the card used to skip is counted too",
+      "probes: intent 2x of 2 summary check(s) failed" in out, tail(out))
 
 # The store holds decisions beside the dead ends, and a decision repeated is a convention being
 # followed rather than an approach that failed: counting it would print "already failed twice" about

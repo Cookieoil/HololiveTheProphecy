@@ -17,6 +17,9 @@ The three that matter most:
     one control would read a balance change as a flag effect (Simpson's paradox).
   * abandoned runs are not losses. They are excluded from every denominator, or a
     player who restarted mid-fight would be counted as a defeat.
+  * neither is a run with no result at all. A crash writes no `run_ended`, so `victory`
+    is only the default False; the views and this report both exclude it (migration 026)
+    rather than understating the win rate by the crash rate.
 """
 
 from __future__ import annotations
@@ -120,8 +123,9 @@ check("the seed survives indexing", indexed["r1"]["run_seed"] == 7)
 check("the end reason survives indexing", indexed["r1"]["end_reason"] == "final_wave_cleared")
 check("flags are sorted", report.index_runs(
     [run_started("r1", flags={"z": 1, "a": 1})])["r1"]["flags"] == ["a", "z"])
-check("a crash still yields a run, as a loss",
-      report.index_runs([run_started("r2")])["r2"]["victory"] is False)
+check("a crash still yields a run, but with no result", 
+      report.index_runs([run_started("r2")])["r2"]["victory"] is False
+      and report.index_runs([run_started("r2")])["r2"]["ended"] is False)
 check("an event without a run id is skipped", report.index_runs([{"type": "run_started"}]) == {})
 check("a developer build is marked as one",
       report.index_runs([run_started("r3", is_debug_build=True)])["r3"]["dev_build"] is True)
@@ -226,6 +230,111 @@ check("an abandoned run never moves the stratum baseline",
 check("an abandoned run is not counted as a loss, even when it was won",
       close(abandoned["rows"]["skill:filler"]["advantage_adjusted_lift"], -0.1),
       str(abandoned["rows"]["skill:filler"]))
+
+## A run with no result at all - the client crashed, or its `run_ended` batch is still in
+## the outbox - is neither a win nor a loss. `index_runs` defaults its `victory` to False,
+## so scoring it would move the even baseline from 3/5 to 3/6 and invent a lift for a skill
+## that was only ever played in a run nobody finished. `v_win_loss_presence` draws the same
+## line with `victory is not null` (migration 026).
+CRASHED_ROWS = EVEN_ROWS + [run_started("k1")]
+crashed = report.match_presence(
+    EVEN_DECISIONS + [even_decision("k1", "unfinished_only")],
+    report.index_runs(CRASHED_ROWS),
+)
+check("a run with no result never moves the stratum baseline",
+      close(crashed["baselines"]["even"], 0.6), str(crashed["baselines"]))
+check("a run with no result contributes no play to the lift",
+      "skill:unfinished_only" not in crashed["rows"], str(sorted(crashed["rows"])))
+check("a run with no result is still listed, flagged as unfinished",
+      report.index_runs(CRASHED_ROWS)["k1"]["ended"] is False
+      and report.index_runs(EVEN_ROWS)["w1"]["ended"] is True)
+
+## An unfinished run has no `run_ended`, so its `balance_hash` only exists on `run_started`
+## (rows.ts writes the fingerprint to both halves). Reading it from the end alone filed every
+## crash under `balance -`, which reads as a third patch.
+patch_index = report.index_runs([
+    run_started("patch_win", balance_hash="patchA"),
+    run_ended("patch_win", victory=True, balance_hash="patchA"),
+    run_started("patch_crash", balance_hash="patchA"),
+])
+check("a run that never ended keeps the patch its start recorded",
+      patch_index["patch_crash"]["balance_hash"] == "patchA",
+      str(patch_index["patch_crash"]))
+check("...and is not counted as a defeat cause",
+      report.defeat_causes(patch_index)["killed_by"] == {})
+
+## The two halves can arrive in either order and either can omit the fingerprint, so a blank
+## one must never erase a hash the other half carried - that is what filed crashes under
+## `balance -` and split one patch into two rows.
+half_start = report.index_runs([
+    run_started("start_only_hash", balance_hash="patchA"),
+    run_ended("start_only_hash", victory=True),
+])
+half_end = report.index_runs([
+    run_started("end_only_hash"),
+    run_ended("end_only_hash", victory=False, balance_hash="patchB"),
+])
+check("an end half without a hash keeps the start half's patch",
+      half_start["start_only_hash"]["balance_hash"] == "patchA",
+      str(half_start["start_only_hash"]))
+check("a start half without a hash keeps the end half's patch",
+      half_end["end_only_hash"]["balance_hash"] == "patchB",
+      str(half_end["end_only_hash"]))
+
+## The real client's shape: `Managers/TelemetryManager.gd` writes the fingerprint in
+## `run_started_snapshot` and never in `run_ended`. A fixture that repeats it on both halves
+## cannot see an end half that overwrites it with "" - which is exactly how that regression
+## survived the first pass.
+client_runs = report.index_runs([
+    run_started("real_run", balance_hash="patchA", run_seed=11, player_run_number=2,
+                ally_lineup=["striker"], is_debug_build=False, flags={"banner": True}),
+    run_ended("real_run", victory=True, abandoned=False, end_reason="final_wave_cleared",
+              final_wave=3, total_turns=12, total_decisions=40, was_debug_tainted=False,
+              run_seed=11, killed_by={}, ally_deaths=[], duration_ms=9000),
+])
+check("a finished run keeps the fingerprint its start half carried",
+      client_runs["real_run"]["balance_hash"] == "patchA",
+      str(client_runs["real_run"]))
+check("...and is still a finished win",
+      client_runs["real_run"]["ended"] is True and client_runs["real_run"]["victory"] is True)
+
+## `-- Run outcomes --` describes the runs the report documents: an unfinished one is named
+## as such instead of sharing `unknown` with a run that ended without a reason, and a run
+## `--production-only` excluded does not reappear there after being filtered out above.
+def render(events: list[dict], runs: dict[str, dict], excluded: dict | None = None) -> str:
+    decisions = [e for e in events if e.get("type") == "decision"]
+    return report.report(
+        events, runs,
+        report.offer_and_pick(decisions),
+        report.substitution(decisions),
+        report.match_presence(decisions, runs),
+        report.enemy_strategy(decisions),
+        report.situational_damage(events),
+        ["spool"],
+        report.roster_coverage(decisions, runs),
+        report.wasted_resources(decisions, events),
+        report.cohort_pick_rates(decisions, runs),
+        report.defeat_causes(runs),
+        excluded=excluded,
+    )
+
+
+outcome_events = [
+    run_started("done", balance_hash="patchA"),
+    run_ended("done", victory=True, balance_hash="patchA", end_reason="final_wave_cleared"),
+    run_started("halted", balance_hash="patchA"),
+]
+outcome_text = render(outcome_events, report.index_runs(outcome_events))
+check("an unfinished run is named in the outcomes, not filed as unknown",
+      "unfinished" in outcome_text and "unknown" not in outcome_text, outcome_text)
+
+tainted_runs = report.index_runs(outcome_events + [
+    run_started("devrun", is_debug_build=True),
+    run_ended("devrun", victory=False, end_reason="debug_preview"),
+])
+visible_text = render(outcome_events, tainted_runs, excluded={"devrun": tainted_runs["devrun"]})
+check("an excluded run does not reappear in the outcomes",
+      "debug_preview" not in visible_text, visible_text)
 
 ## The lift is the mean over plays, not over strata. Here the counts happen to be equal -
 ## one stratum whose baseline was already 100% (delta 0) and one even fight (delta 0.5) -
@@ -348,6 +457,19 @@ abandoned_flags = report.index_runs([
 ])
 check("an abandoned run joins no flag cohort",
       report.flag_cohorts(abandoned_flags)[f"banner|{PATCH_A}"]["on"] == 1)
+
+crashed_flags = report.index_runs([
+    run_started("on_a", flags={"banner": True}),
+    run_ended("on_a", victory=True, balance_hash=PATCH_A),
+    run_started("unfinished", flags={"banner": True}),
+    run_started("off_a"),
+    run_ended("off_a", victory=False, balance_hash=PATCH_A),
+])
+check("a run with no result joins no flag cohort",
+      report.flag_cohorts(crashed_flags)[f"banner|{PATCH_A}"]["on"] == 1,
+      str(report.flag_cohorts(crashed_flags)))
+check("...and is on neither the control side either",
+      report.flag_cohorts(crashed_flags)[f"banner|{PATCH_A}"]["off"] == 1)
 
 hashless = report.index_runs([
     run_started("on_a", flags={"banner": True}),

@@ -4,11 +4,14 @@ extends RefCounted
 ##
 ## A capture has to be able to A/B a staged feature - the parallax stage, a settings page - without
 ## editing Tools/PlaytestRunner.gd, so the flag travels on the command line beside the scenario.
-## Nothing is loaded or resolved here: a tool that decided the flags itself could disagree with the
-## run it is describing, so this only reads the argument. The name is checked against the shape
-## `Data/json/features.json` accepts and the value has to be one of the words below. A name no entry
-## declares is accepted and stays off, which is the registry's own rule - a typo can never switch
-## something on - and the manifest carries the resolved flag list, so the miss is visible there.
+## Nothing is read from disk here: the argument is parsed and a runner's own default set is only
+## filtered against the definitions its caller hands in, so the tool cannot disagree with the run it
+## describes. A forced default never resurrects a feature whose kill switch in `features.json` is
+## off - a parked feature is a decision, not a canary bucket, so Gate 13 has to see what players do.
+## The name is checked against the shape `Data/json/features.json` accepts and the value has to be
+## one of the words below. A name no entry declares is accepted and stays off, which is the
+## registry's own rule - a typo can never switch something on - and the manifest carries the
+## resolved flag list, so the miss is visible there.
 
 #region Constants
 ## The runner argument these values follow.
@@ -34,6 +37,22 @@ static func apply(overrides: Dictionary, args: PackedStringArray) -> PackedStrin
 		if not problem.is_empty():
 			problems.append(problem)
 	return problems
+
+
+## Drops the overrides that would force on a flag the registry switches off for every run: a
+## parked feature is a decision, and forcing one back on makes a capture report on a board no
+## player can reach. Only a `true` is dropped, and empty `definitions` keeps every override, so
+## a caller that cannot judge the switch never silently drops one.
+## @param overrides - a runner's own defaults, name -> bool
+## @param definitions - the registry entries, name -> {enabled, rollout_percent, description}
+## @return the overrides that may stand, as a new dictionary
+static func defer_to_kill_switch(overrides: Dictionary, definitions: Dictionary) -> Dictionary:
+	var kept: Dictionary = {}
+	for key: Variant in overrides.keys():
+		if _forces_on(overrides[key]) and FeatureFlags.is_switched_off(definitions, str(key)):
+			continue
+		kept[key] = overrides[key]
+	return kept
 #endregion
 
 #region Private Methods
@@ -50,6 +69,12 @@ static func _apply_one(overrides: Dictionary, args: PackedStringArray, index: in
 		return "%s value '%s' is not true or false" % [ARG, parts[1].strip_edges()]
 	overrides[flag_name] = word in TRUE_WORDS
 	return ""
+
+static func _forces_on(value: Variant) -> bool:
+	if not (value is bool):
+		return false
+	var on: bool = value
+	return on
 
 
 static func _is_flag_name(flag_name: String) -> bool:

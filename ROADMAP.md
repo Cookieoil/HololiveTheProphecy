@@ -6,6 +6,13 @@ goal is not here, because it changes every morning and every night: it lives in 
 `reports/sprint_state.json` (`--set-day`, `--set-day --tomorrow`, `--day-done`), and the shape to
 copy is in `.cline/workflows/sprint.md` (`/sprint`).
 
+The sprint's tasks live on the Godot board (`kanban_tasks_data.kanban`), which you edit in the
+editor's Tasks panel and the agent reads with `python Tools/kanban_board.py list --sprint`. A task
+carries an immutable `#code`, and marking `in_sprint` is what commits it to the sprint: the tracker
+bills a landed commit to the task its subject names (`feat(cards): entrance (#11)`), then to a task
+whose scopes the commit matches. `## Bets` below stays as Sprint 1's committed record; a sprint
+whose board already carries its tasks needs no bet line, and `--check` accepts either.
+
 A milestone is playable, not a phase name: `- exit:` says what a player does that they could not
 do before. A bet is a fixed amount of time on a scope (the Shape Up rule), so when its appetite is
 spent the answer is to cut the `~` nice-to-haves or re-shape the bet, not to work a longer day. A

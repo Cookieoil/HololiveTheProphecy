@@ -351,6 +351,63 @@ try:
 finally:
     restore()
 
+# WHY: tokens said `C:\Repo` while the JSON holds `C:\\Repo`, so 26 sessions cached as "none".
+meta_checkout = checkout("meta-checkout")
+meta_store = WORK / "meta-store"
+shutil.rmtree(meta_store, ignore_errors=True)
+meta_mine = meta_store / "meta-mine"
+meta_mine.mkdir(parents=True)
+(meta_mine / "meta-mine.messages.json").write_text(
+    json.dumps({"version": 1, "messages": [human(at(9)), human(at(9, 40))]}), encoding="utf-8")
+(meta_mine / "meta-mine.json").write_text(
+    json.dumps({"workspace_root": str(meta_checkout.resolve()).replace("/", "\\")}), encoding="utf-8")
+meta_prefix = meta_store / "meta-prefix"
+meta_prefix.mkdir(parents=True)
+(meta_prefix / "meta-prefix.messages.json").write_text(
+    json.dumps({"version": 1, "messages": marked([human(at(11))], meta_checkout)}), encoding="utf-8")
+(meta_prefix / "meta-prefix.json").write_text(
+    json.dumps({"workspace_root": str(meta_checkout.resolve()) + "2"}), encoding="utf-8")
+store(meta_store)
+try:
+    by_metadata = sprint_tracker.human_times(
+        meta_checkout, sprint_tracker.local_midnight(datetime.date(2026, 12, 1))
+    )
+    check("a session is claimed by its metadata even when no message names the checkout",
+          [moment.strftime("%H:%M") for moment in by_metadata] == ["09:00", "09:40"], repr(by_metadata))
+    check("...and a prefixed sibling the text would have claimed is refused by the exact match",
+          all(moment.hour == 9 for moment in by_metadata), repr(by_metadata))
+    foreign = meta_prefix / "meta-prefix.messages.json"
+    check("a foreign session is refused before its turns are read, so its hours cannot leak in",
+          sprint_tracker.session_turns(foreign, [], meta_checkout) == [],
+          repr(sprint_tracker.session_turns(foreign, [], meta_checkout)))
+    check("...and with no checkout and no tokens it is not claimed on its metadata alone",
+          sprint_tracker.session_turns(foreign, []) == [], repr(sprint_tracker.session_turns(foreign, [])))
+finally:
+    restore()
+
+# WHY: a store predating `<id>.json` keeps the text test, which needs the escaped spelling too.
+legacy_checkout = checkout("legacy-checkout")
+legacy_store = WORK / "legacy-store"
+shutil.rmtree(legacy_store, ignore_errors=True)
+legacy_folder = legacy_store / "legacy-1"
+legacy_folder.mkdir(parents=True)
+legacy_windows = str(legacy_checkout.resolve()).replace("/", "\\")
+(legacy_folder / "legacy-1.messages.json").write_text(
+    json.dumps({"version": 1, "messages": [
+        human(at(8)),
+        {"role": "system", "content": f"Working Directory: {legacy_windows}"},
+    ]}), encoding="utf-8")
+store(legacy_store)
+try:
+    fallback = sprint_tracker.human_times(
+        legacy_checkout, sprint_tracker.local_midnight(datetime.date(2026, 12, 1))
+    )
+    check("a session with no metadata is claimed through the escaped Windows path its JSON holds",
+          [moment.strftime("%H:%M") for moment in fallback] == ["08:00"], repr(fallback))
+finally:
+    restore()
+
+
 cache_checkout = checkout("cache")
 cache_store, _cache_file = session("cache", marked(
     [human(at(10)), tool_result(at(10, 5))], cache_checkout,
@@ -359,9 +416,9 @@ cache_calls = {"n": 0}
 real_turns = sprint_tracker.session_turns
 
 
-def counted(path, tokens):
+def counted(path, tokens, checkout=None):
     cache_calls["n"] += 1
-    return real_turns(path, tokens)
+    return real_turns(path, tokens, checkout)
 
 
 store(cache_store)
@@ -804,9 +861,9 @@ other_folder.mkdir(parents=True, exist_ok=True)
 reads = {"n": 0}
 
 
-def counted_again(path, tokens):
+def counted_again(path, tokens, checkout=None):
     reads["n"] += 1
-    return real_turns(path, tokens)
+    return real_turns(path, tokens, checkout)
 
 
 store(negative_store)
@@ -1023,6 +1080,118 @@ check("a `length: 0` typo renders one day, never `day 1/0`",
       zero_card)
 check("...and its JSON reports the same one-day window",
       '"days": 1' in sprint_tracker.snapshot_json(zero_span))
+
+
+
+# The board is the task plan.
+board_root = checkout("board-plan")
+board_root.joinpath("ROADMAP.md").write_text(
+    ROADMAP_TEXT.split("## Bets")[0], encoding="utf-8")
+board = {
+    "categories": [{"uuid": "c1", "title": "Task", "color": "569eff"}],
+    "stages": [
+        {"uuid": "s1", "title": "Backend", "tasks": ["t21", "t22"]},
+        {"uuid": "s2", "title": "Shipped", "tasks": ["t23"], "is_done": True},
+    ],
+    "tasks": [
+        {"uuid": "t21", "title": "connect the board", "code": 21, "in_sprint": True,
+         "appetite_hours": 6.0, "created_at": "2026-12-05T00:00:00",
+         "scopes": ["kanban", "sprint"], "steps": [
+             {"details": "read", "done": True}, {"details": "write", "done": False}],
+         "attachments": [{"path": "kanban_media/a.png", "kind": "image", "caption": ""}]},
+        {"uuid": "t22", "title": "fix the kanban", "code": 22, "in_sprint": True,
+         "appetite_hours": 0.0, "created_at": "2026-12-05T00:00:00",
+         "scopes": ["kanban"], "steps": []},
+        {"uuid": "t23", "title": "shipped task", "code": 23, "in_sprint": True,
+         "appetite_hours": 2.0, "created_at": "2026-12-05T00:00:00",
+         "scopes": [], "steps": []},
+    ],
+    "layout": {"columns": [["s1"], ["s2"]]},
+}
+board_root.joinpath("kanban_tasks_data.kanban").write_text(
+    json.dumps(board, indent="\t"), encoding="utf-8")
+parsed_tasks = sprint_tracker.parse_board_tasks(
+    sprint_tracker.board_path(board_root))
+check("the board is read as the sprint's tasks",
+      [(task.code, task.sprint, task.done) for task in parsed_tasks]
+      == [(21, True, False), (22, True, False), (23, True, True)], repr(parsed_tasks))
+check("...with the steps, appetite and media the tracker bills and reports",
+      parsed_tasks[0].steps_done == 1 and parsed_tasks[0].steps_total == 2
+      and parsed_tasks[0].appetite == 6.0 and parsed_tasks[0].attachments == 1,
+      repr(parsed_tasks[0]))
+check("...and a column whose title closes a task is read as done",
+      parsed_tasks[2].done is True, repr(parsed_tasks[2]))
+
+code_commit = sprint_tracker.Commit(
+    at(10, 30), "feat(kanban): wire the board (#21)", "kanban", True,
+    ("Tools/kanban_board.py",), sprint_tracker.commit_task_code("wire the board (#21)"))
+check("a commit subject names its task handle",
+      sprint_tracker.commit_task_code("feat(kanban): wire the board (#21)") == 21
+      and sprint_tracker.commit_task_code("fix(kanban): no handle") is None)
+board_usage = sprint_tracker.attribute([(at(10), at(12))], [code_commit], [], parsed_tasks)
+check("a commit that names #21 is billed to task 21, not to its scope",
+      abs(board_usage.tasks.get(21, 0.0) - 2.0) < 0.01 and 22 not in board_usage.tasks,
+      repr(board_usage.tasks))
+
+pr_commit = sprint_tracker.Commit(
+    at(10, 30), "feat(kanban): land #202 for the sprint (#21)", "kanban", True,
+    ("Tools/kanban_board.py",),
+    sprint_tracker.commit_task_code("feat(kanban): land #202 for the sprint (#21)"))
+pr_usage = sprint_tracker.attribute([(at(10), at(12))], [pr_commit], [], parsed_tasks)
+check("a PR number beside a task handle bills the task, never the PR",
+      abs(pr_usage.tasks.get(21, 0.0) - 2.0) < 0.01 and 202 not in pr_usage.tasks,
+      repr(pr_usage.tasks))
+
+scope_commit = sprint_tracker.Commit(
+    at(10, 30), "feat(kanban): shared scope", "kanban", True, ("Tools/x.py",))
+shared_usage = sprint_tracker.attribute([(at(10), at(12))], [scope_commit], [], parsed_tasks)
+check("a scope two sprint tasks share splits the hour evenly, never one task taking all",
+      abs(shared_usage.tasks.get(21, 0.0) - 1.0) < 0.01
+      and abs(shared_usage.tasks.get(22, 0.0) - 1.0) < 0.01, repr(shared_usage.tasks))
+
+early_commit = sprint_tracker.Commit(
+    at(10, 30, 1), "chore(kanban): before the task existed", "kanban", True, ("Tools/x.py",))
+early_usage = sprint_tracker.attribute([(at(10, 1), at(11, 1))], [early_commit], [], parsed_tasks)
+check("a scope commit authored before the task existed is not billed to it",
+      early_usage.tasks == {}, repr(early_usage.tasks))
+
+no_bets = sprint_tracker.parse_roadmap(board_root / "ROADMAP.md")
+check("a sprint with board tasks needs no `## Bets` line",
+      sprint_tracker.roadmap_problems(no_bets, len(parsed_tasks)) == [],
+      repr(sprint_tracker.roadmap_problems(no_bets, len(parsed_tasks))))
+check("...while a sprint with neither is still refused",
+      any("no plan" in problem
+          for problem in sprint_tracker.roadmap_problems(no_bets, 0)),
+      repr(sprint_tracker.roadmap_problems(no_bets, 0)))
+
+board_card = made(bets=[], spent={})
+board_card.board_tasks = parsed_tasks
+board_card.usage.tasks = {21: 7.0, 22: 0.5, 23: 2.0}
+board_card.usage.bets = {}
+dashboard = sprint_tracker.render_dashboard(board_card)
+check("the dashboard prints sprint progress against the board",
+      "1/3 sprint task(s) done" in dashboard and "#21" in dashboard
+      and "7.0h / 6.0h" in dashboard, dashboard)
+check("...and a task past its appetite is a plan finding",
+      any(line.startswith("task: #21") and "over its appetite" in line
+          for line in sprint_tracker.pace_lines(board_card)),
+      repr(sprint_tracker.pace_lines(board_card)))
+check("...and the JSON carries the board block a HUD reads",
+      '"total": 3' in sprint_tracker.snapshot_json(board_card)
+      and '"done": 1' in sprint_tracker.snapshot_json(board_card),
+      sprint_tracker.snapshot_json(board_card)[-400:])
+
+summary_root = checkout("summary-writes")
+sprint_tracker.write_sprint_summary(summary_root, board_card)
+check("a scratch checkout with no reports/ is not made to grow one",
+      not (summary_root / "reports").exists())
+summary_root.joinpath("reports").mkdir()
+sprint_tracker.write_sprint_summary(summary_root, board_card)
+summary_path = summary_root / "reports/sprint_summary.json"
+check("...but an existing reports/ receives the board card",
+      summary_path.is_file() and '"total": 3' in summary_path.read_text(encoding="utf-8"),
+      repr(summary_path))
+
 
 failed = [name for name, passed, _detail in results if not passed]
 
