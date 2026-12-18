@@ -319,6 +319,64 @@ finally:
         else:
             os.environ[key] = value
 
+# WHY: `<id>.json` names its workspace, so a sibling whose path only shares the prefix is refused.
+meta_parent = history("session-meta", {
+    "meta-mine": {
+        "meta-mine.messages.json": {"messages": [
+            {"role": "assistant", "content": "the answer from the metadata store"},
+        ]},
+        "meta-mine.json": {"workspace_root": str(CHECKOUT.resolve()).replace("/", "\\")},
+    },
+    "meta-prefix": {
+        "meta-prefix.messages.json": {"messages": [
+            {"role": "assistant", "content": "must not leak from the prefixed checkout"},
+        ]},
+        "meta-prefix.json": {"cwd": str(CHECKOUT.resolve()) + "2"},
+    },
+})
+metadata_workspace = transcript_search.session_workspace(meta_parent / "meta-mine" / "meta-mine.messages.json")
+check("a session's own metadata states its workspace in the normalised form",
+      metadata_workspace == transcript_search.index_key(CHECKOUT), str(metadata_workspace))
+check("...and a file that is not a session conversation states nothing",
+      transcript_search.session_workspace(api_history / "api_conversation_history.json") is None)
+spellings = transcript_search.checkout_tokens(CHECKOUT)
+check("the checkout's spellings include the JSON-escaped Windows path a raw-text reader needs",
+      str(CHECKOUT.resolve()).replace("/", "\\\\") in spellings, str(spellings))
+check("...once each, so a token list is not padded with duplicates",
+      len(spellings) == len(set(spellings)), str(spellings))
+padded = "  " + str(CHECKOUT.resolve()).replace("/", "\\") + "\\  "
+check("a padded, trailing-separator workspace spelling names the same folder as the checkout",
+      transcript_search.workspace_key(padded) == transcript_search.index_key(CHECKOUT), repr(padded))
+meta_mine_path = meta_parent / "meta-mine" / "meta-mine.messages.json"
+meta_prefix_path = meta_parent / "meta-prefix" / "meta-prefix.messages.json"
+check("a session's metadata answers True for its own checkout and False for a prefixed sibling",
+      transcript_search.session_belongs_to(meta_mine_path, CHECKOUT) is True
+      and transcript_search.session_belongs_to(meta_prefix_path, CHECKOUT) is False,
+      f"{transcript_search.session_belongs_to(meta_mine_path, CHECKOUT)} / "
+      f"{transcript_search.session_belongs_to(meta_prefix_path, CHECKOUT)}")
+check("...and a conversation with no metadata answers None, so the text test still runs",
+      transcript_search.session_belongs_to(api_history / "api_conversation_history.json", CHECKOUT) is None)
+
+meta_sessions = os.environ.get(transcript_search.ENV_SESSIONS_DIR)
+meta_tasks = os.environ.get(transcript_search.ENV_TASK_DIR)
+os.environ[transcript_search.ENV_SESSIONS_DIR] = str(meta_parent)
+os.environ[transcript_search.ENV_TASK_DIR] = str(WORK / "no-tasks")
+try:
+    code, out, _err = run_cli("the answer from the metadata store", "--root", str(CHECKOUT))
+    check("a session whose conversation never names the checkout is claimed by its metadata",
+          code == 0 and "metadata store" in out, out)
+
+    code, out, _err = run_cli("must not leak from the prefixed checkout", "--root", str(CHECKOUT))
+    check("a sibling checkout sharing the name prefix is refused, so a substring cannot claim it",
+          code == 0 and "must not leak" not in out, out)
+finally:
+    for key, value in ((transcript_search.ENV_SESSIONS_DIR, meta_sessions),
+                       (transcript_search.ENV_TASK_DIR, meta_tasks)):
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+
 # --------------------------------------------- the store a build that writes no JSON uses
 # The index is the reason a search is not blind here: this client keeps every message in SQLite and
 # writes no `api_conversation_history.json` at all, so a file-only reader answers "no history" over a

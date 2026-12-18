@@ -186,6 +186,20 @@ static func stat_row(totals: Dictionary) -> Control:
 	return row
 
 
+## The composed effect line an item and its socket row read as: the compiled mechanic, then a
+## stone's own note when the described item is one. Shared by the item panel and the hover card.
+static func effect_text(definition: ItemDefinition, stones: Array[ItemDefinition]) -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	var composed: String = StoneText.describe(definition, stones)
+	if not composed.is_empty():
+		lines.append(composed)
+	if definition != null and definition.is_stone():
+		var socketable: String = StoneText.describe_stone(definition)
+		if not socketable.is_empty():
+			lines.append(socketable)
+	return "\n".join(lines)
+
+
 ## The placeholder art an item wears: the finished tone holds the second stand-in, so the two tiers
 ## stay distinguishable before either word is read.
 static func tier_art(definition: ItemDefinition) -> Texture2D:

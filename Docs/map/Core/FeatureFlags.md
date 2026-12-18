@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/FeatureFlags.gd` — `class_name FeatureFlags` extends `RefCounted`
 
-`316` lines · [back to the map](../../CODEBASE_MAP.md)
+`334` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Registry and deterministic evaluator for staged feature flags. A flag lives in `res://Data/json/features.json` and is switched on for a *share* of runs, not for…
 
@@ -32,21 +32,22 @@ Public API:
 - L105-126 `static resolve(flag_name: String, definitions: Dictionary, overrides: Dictionary, rollout_key: String) -> Dictionary` — How one flag resolves for this run: `{enabled, source, rollout_percent}`. `source` is one of SOURCE_OVERRIDE / SOURCE_OFF / SOURCE_ROLLOUT / SOURCE_UNKNOWN.
 - L132-140 `static evaluate(definitions: Dictionary, overrides: Dictionary, rollout_key: String) -> Dictionary` — The flags this run has on, as `{name: true}` in name order. Only the active ones are listed: the report is asking which runs saw the experiment, not which flags…
 - L144-145 `static is_active(flags: Dictionary, flag_name: String) -> bool` — True when a run's evaluated flag set has this flag on.
+- L154-163 `static is_switched_off(definitions: Dictionary, flag_name: String) -> bool` — True when the registry switches this flag off for every run alike - the `enabled` kill switch is off, or the rollout is 0 - so only an explicit override could t…
 
 Private:
-- L149-167 `_normalize_entry`
-- L170-177 `_report_unknown_keys`
-- L180-188 `_read_enabled`
-- L191-206 `_read_description`
-- L209-225 `_read_canary`
-- L229-247 `_check_rollout_reason`
-- L250-254 `_is_valid_name`
-- L257-284 `_read_rollout`
-- L287-292 `_fnv1a`
-- L295-306 `_to_int`
-- L309-313 `_to_bool`
+- L167-185 `_normalize_entry`
+- L188-195 `_report_unknown_keys`
+- L198-206 `_read_enabled`
+- L209-224 `_read_description`
+- L227-243 `_read_canary`
+- L247-265 `_check_rollout_reason`
+- L268-272 `_is_valid_name`
+- L275-302 `_read_rollout`
+- L305-310 `_fnv1a`
+- L313-324 `_to_int`
+- L327-331 `_to_bool`
 
 Uses: —
-Used by: Core/DataLoader.gd, Core/GameState.gd, GDTest/DeterminismTest.gd, GDTest/FeatureFlagsTest.gd, GDTest/GameplaySettingsTest.gd, GDTest/RunRngTest.gd, Managers/TelemetryUploader.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/HudIntroFade.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/PauseMenuBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/BattleScene/RunSaveBinding.gd, Scenes/BattleScene/StageBinding.gd, Skills/SkillPreviewFormatter.gd
+Used by: Core/DataLoader.gd, Core/GameState.gd, GDTest/DeterminismTest.gd, GDTest/FeatureFlagsTest.gd, GDTest/GameplaySettingsTest.gd, GDTest/RunRngTest.gd, Managers/TelemetryUploader.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/HudIntroFade.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/PauseMenuBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/BattleScene/RunSaveBinding.gd, Scenes/BattleScene/StageBinding.gd, Skills/SkillPreviewFormatter.gd, Tools/PlaytestFlags.gd
 Loads: —
 

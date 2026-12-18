@@ -29,7 +29,7 @@ extends RefCounted
 #region Constants
 ## Every action a script may use, in the order the help text lists them.
 const ACTIONS: PackedStringArray = [
-	"click", "hover", "drag", "drag_by", "scrub", "tab", "key", "wait", "shot",
+	"click", "double_click", "hover", "drag", "drag_by", "scrub", "tab", "key", "wait", "shot",
 	"assert_clickable", "assert_blocked", "record", "dump",
 ]
 ## The keys a step object may carry. Anything else is a typo that would read as "unset",
@@ -45,7 +45,7 @@ const RECORD_MAX_NAME: int = 40
 const RECORD_NAME_EXTRA: String = "._-"
 ## Actions that need a `target`.
 const TARGET_ACTIONS: PackedStringArray = [
-	"click", "hover", "assert_clickable", "assert_blocked", "tab", "scrub",
+	"click", "double_click", "hover", "assert_clickable", "assert_blocked", "tab", "scrub",
 ]
 const DRAG_ARROW: String = "->"
 const PNG_SUFFIX: String = ".png"

@@ -67,6 +67,13 @@ SpineSource/
 .DS_Store
 Thumbs.db
 
+# --- Kanban task reference media ---
+# Authoring media attached to board tasks (screenshots, clips, contact sheets). The
+# binary rules above ignore it with everything else; these exceptions let the agent
+# read one on demand when a task names it, instead of pasting it into the chat.
+!kanban_media/
+!kanban_media/**
+
 # --- Git & Version Control ---
 .git/
 .gitattributes

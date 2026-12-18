@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/FeatureFlagsTest.gd` — `class_name FeatureFlagsTest` extends `GdUnitTestSuite`
 
-`315` lines · [back to the map](../../CODEBASE_MAP.md)
+`336` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the feature-flag registry (Core/FeatureFlags.gd): deterministic bucketing, the precedence order, and the rule that an unknown flag is always off.
 
@@ -29,6 +29,8 @@ Public API:
 - L287-292 `test_a_run_without_flags_reports_nothing() -> void` — A run with no flags still reports an empty registry rather than failing.
 - L295-302 `test_an_unknown_top_level_key_is_rejected() -> void`
 - L305-314 `test_a_non_string_description_is_rejected() -> void`
+- L320-325 `test_is_switched_off_matches_the_kill_switch_and_a_zero_rollout() -> void` — The run-independent question a tool asks before it forces a default: is this flag off for every run alike? It has to agree with `resolve()`, the per-run answer,…
+- L330-334 `test_is_switched_off_says_false_for_what_it_cannot_judge() -> void` — A name the registry cannot judge is never a reason to drop a caller's override: an unknown flag is already off, and a non-object entry is a data error the data…
 
 Private:
 - L9-18 `_state_with_flags`

@@ -184,6 +184,14 @@ redeployed one at a time:
 3. Once the gateway has been on the new value for a deploy, clear the grace value:
    `supabase secrets unset INGEST_GATEWAY_SECRET_PREVIOUS` and redeploy the function.
 
+Clearing `INGEST_GATEWAY_SECRET` while the grace value is still set is the half-finished version
+of that rotation, and it looks finished from the outside: `gatewaySecretOk` answers true for an
+empty expected secret, so nothing is refused — including a direct hit on the `*.supabase.co` URL
+that skips the gateway. The function serves the traffic and logs
+`{"stage":"rate_limit","scope":"gateway","outcome":"misconfigured","reason":"previous_without_current"}`
+on every request until the two are reconciled: either set the current value again or clear the
+grace value.
+
 **`RATE_LIMIT_SALT`** — a one-sided change per layer (it only keys the counter), so set the
 new value on both the function and the gateway; it starts a fresh window for every client (the
 bucket keys change), which is expected and harmless.
@@ -291,7 +299,7 @@ error to be decoded by hand.
 | `storage_growth` | warning | the telemetry relations hold more than `p_storage_bytes` (default 2 GiB) |
 | `storage_growth` | critical | they hold more than `p_storage_critical_bytes` (default 6 GiB) — the plan quota is close, and past it every insert fails while the client keeps retrying, so the store silently stops moving (`019`) |
 | `retention_backlog` | warning | more than `p_retention_backlog_rows` (default 25 000) rows on runs older than `p_raw_context_days` (default 60) still carry their verbose JSONB — the hourly sweep is **succeeding but not keeping up**, which `retention_ran` cannot see (`020`) |
-| `rate_limit_pressure` | warning | a per-IP bucket reached `p_rate_limit_bucket_requests` (default 30, the function's `RATE_LIMIT_MAX_REQUESTS`), reached `p_rate_limit_bucket_events` (default 6000, `RATE_LIMIT_MAX_EVENTS`) without reaching the request cap, or the shared breaker reached `p_rate_limit_global_requests` (default 2000, `RATE_LIMIT_GLOBAL_MAX_REQUESTS`) — one address throttled, oversized batches, and the whole endpoint throttled are three different playbooks (`020`, `023`) |
+| `rate_limit_pressure` | warning | the shared breaker reached `p_rate_limit_global_requests` (default 2000, `RATE_LIMIT_GLOBAL_MAX_REQUESTS`) or `p_rate_limit_global_events` (default 400 000, `RATE_LIMIT_GLOBAL_MAX_EVENTS`) — judged **first**, because a flood that trips an address and the breaker together is the whole endpoint being throttled; failing that, a per-IP bucket reached `p_rate_limit_bucket_requests` (default 30, `RATE_LIMIT_MAX_REQUESTS`) or `p_rate_limit_bucket_events` (default 6000, `RATE_LIMIT_MAX_EVENTS`) without reaching the request cap. Four playbooks: endpoint-wide by request, endpoint-wide by batch size, one address throttled, oversized batches (`020`, `023`, `025`) |
 
 Every check returns a row whether or not it fires, so the healthy picture is visible too — a check
 that only speaks when it is angry cannot be told apart from one that stopped running. Tune a
@@ -470,7 +478,7 @@ server, or expect the newer events to be missing from the store.
 **Staging rehearses what the `validate` job cannot.** The `staging` environment (§7) puts a
 change against a second project before `production` sees it: a schedule, a secret rotation (§3c)
 and a backup restore are tried there first. The `validate` job covers the schema half without a
-deploy — it applies `001`–`024` to a plain PostgreSQL and asserts every view and ACL
+deploy — it applies `001`–`027` to a plain PostgreSQL and asserts every view and ACL
 (`Server/supabase/tests/`), and the restore drill in §6 runs the same SQL against a copy of the
 real store. Anything that cannot be undone by one `wrangler rollback` or one `functions deploy`
 should be rehearsed on `staging` (or in that plain PostgreSQL) before it is merged.

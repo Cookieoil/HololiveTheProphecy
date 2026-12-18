@@ -196,10 +196,12 @@ jobs:
       # runs.
       #
       # The suites that drive `pwsh` (session_context, digest, verify_done, devloop, bg_run) cost more
-      # than the pure-Python ones put together - roughly 2.5 minutes for all 21 - so the budget is the
-      # measured runtime plus headroom, not a round number: a 2-minute cap killed a green run mid-suite.
+      # than the pure-Python ones put together - 3.8 minutes for all 25 locally, and the runner pays
+      # more for each `pwsh` it spawns - so the budget is the measured runtime plus headroom, not a
+      # round number: a 2-minute cap killed a green run mid-suite, and 5 did the same at 313 s while
+      # the step was still 206s -> 253s -> 257s on green commits. 10 is one re-measured budget.
       - name: Python tooling tests
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           python3 Tools/line_godot_slop_test.py
           # The architecture gate holds at zero findings, which is exactly why its two failure
@@ -250,6 +252,10 @@ jobs:
           # done by the add alone, or a red `--run` that still leaves it passing, is pinned - and so is
           # the shell a Check line runs in, because `shell=True` is cmd.exe on Windows.
           python3 Tools/task_progress_test.py
+          # The board writer shares kanban_tasks_data.kanban with the Godot plugin, so its silent
+          # failures are pinned: a duplicate #code, a formatting drift, and media the editor
+          # imports and the export plugin ships.
+          python3 Tools/kanban_board_test.py
           # The pre-edit hydrator hands a turn its files from four indexes at once, so the join that
           # answers "nothing to know" when it failed, and the ADR nobody hinted, are pinned.
           python3 Tools/hydrate_test.py
@@ -259,6 +265,10 @@ jobs:
           # The detached job runner is the only way a session with a fixed command budget awaits a
           # sweep that outlives it, and a runner that calls a failure green is worse than none.
           python3 Tools/bg_run_test.py
+          # The pace ledger asks a human to stop working, so its measurement choices are pinned -
+          # and the committed plan it reads is linted here too, not only on the machine that wrote it.
+          python3 Tools/sprint_tracker_test.py
+          python3 Tools/sprint_tracker.py --check
 
       # The Python tooling is a gate suite in its own right - every script whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a
@@ -331,7 +341,7 @@ jobs:
       # to a fresh database at all - `supabase db push` stops there, before 005 or 006
       # run. No amount of review surfaces that; executing the chain does.
       #
-      # This applies 001-024 in order to a real PostgreSQL server and then asserts what
+      # This applies 001-027 in order to a real PostgreSQL server and then asserts what
       # the views answer, plus that the ingest RPC writes each half of a record once and
       # rolls a failed batch back, using the same fixtures Tools/analyze_telemetry_test.py
       # covers locally (the lopsided lift, the snapshot-less decision, the abandoned

@@ -312,3 +312,24 @@ func test_a_non_string_description_is_rejected() -> void:
 		var messages: PackedStringArray = raw_errors
 		assert_int(messages.size()).is_equal(1)
 		assert_bool(messages[0].contains("must be a string")).is_true()
+
+
+## The run-independent question a tool asks before it forces a default: is this flag off for
+## every run alike? It has to agree with `resolve()`, the per-run answer, or a runner and the
+## registry disagree about the same entry.
+func test_is_switched_off_matches_the_kill_switch_and_a_zero_rollout() -> void:
+	var definitions: Dictionary = _definitions()
+	assert_bool(FeatureFlags.is_switched_off(definitions, "kill_switched")).is_true()
+	assert_bool(FeatureFlags.is_switched_off(definitions, "staged_none")).is_true()
+	assert_bool(FeatureFlags.is_switched_off(definitions, "staged_full")).is_false()
+	assert_bool(FeatureFlags.is_switched_off(definitions, "staged_half")).is_false()
+
+
+## A name the registry cannot judge is never a reason to drop a caller's override: an unknown
+## flag is already off, and a non-object entry is a data error the data gate reports.
+func test_is_switched_off_says_false_for_what_it_cannot_judge() -> void:
+	var definitions: Dictionary = _definitions()
+	assert_bool(FeatureFlags.is_switched_off(definitions, "never_declared")).is_false()
+	assert_bool(FeatureFlags.is_switched_off({}, "anything")).is_false()
+	assert_bool(FeatureFlags.is_switched_off({"broken": true}, "broken")).is_false()
+

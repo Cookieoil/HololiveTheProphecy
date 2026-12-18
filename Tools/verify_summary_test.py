@@ -936,6 +936,42 @@ check("...and the JSON carries the same flag, so a caller tunes the same probe a
       probes.get("artifact", {}).get("tune_keep_list") is True, out)
 check("...leaving the minority probe unflagged there too", probes.get("intent", {}).get("tune_keep_list") is False, out)
 
+# JUDGED: a NOTE or ? is not a verdict - per-row rates printed 85.7% where the eval read 6/6.
+judged_root = repo("history-judged", {"notes.md": "x\n"})
+
+
+def note_verdicts(preservation: str) -> list[dict[str, object]]:
+    return [
+        {"probe": "intent", "status": "PASS", "missing": []},
+        {"probe": "recall", "status": "PASS", "missing": []},
+        {"probe": "artifact", "status": "PASS", "missing": []},
+        {"probe": "continuation", "status": "PASS", "missing": []},
+        {"probe": "preservation", "status": preservation, "missing": ["dead end dropped: x"]},
+    ]
+
+
+verify_summary.record(judged_root, "transcript", note_verdicts("FAIL"), False)
+verify_summary.record(judged_root, "transcript", note_verdicts("NOTE"), True)
+code, out, _err = run_cli(judged_root, "--stats")
+check("a NOTE is not a judged failure, so one FAIL beside it reads 1/1 rather than 1/2",
+      any(line.strip().startswith("preservation") and "1/1" in line for line in out.splitlines()), out)
+
+only_note = repo("history-only-note", {"notes.md": "x\n"})
+verify_summary.record(only_note, "transcript", note_verdicts("NOTE"), True)
+code, out, _err = run_cli(only_note, "--stats")
+check("a probe nothing judged says n/a instead of a passing 0%",
+      any(line.strip().startswith("preservation") and "0/0" in line and "n/a" in line
+          for line in out.splitlines()), out)
+code, out, _err = run_cli(only_note, "--stats", "--json")
+document = json.loads(out) if out.strip() else {}
+probes = {entry.get("probe"): entry for entry in document.get("probes", []) if isinstance(entry, dict)}
+check("...and the JSON carries the judged count beside the failures",
+      probes.get("preservation", {}).get("judged") == 0
+      and probes.get("preservation", {}).get("failed") == 0
+      and probes.get("preservation", {}).get("tune_keep_list") is False, out)
+check("...reporting the rate as null rather than a passing 0.0, so a caller cannot misread no data",
+      probes.get("preservation", {}).get("rate") is None, out)
+
 # A re-check of the same summary must not become a second data point: it would count one lost
 # artifact twice and teach the rates something that never happened.
 quiet = git_repo("history-no-record", {"reports/last_gate_summary.txt": "PASS\tCompile all scripts\n"})
@@ -1090,6 +1126,36 @@ check("...so a transcript that holds only one yields none to judge",
       verify_summary.summary_in_transcript([("m1 user", DUMP)]) is None,
       str(verify_summary.summary_in_transcript([("m1 user", DUMP)])))
 
+# LIVE BUG: a HANDOFF.md echo cleared the 3-heading floor and shadowed the compaction file.
+HANDOFF_DUMP = (
+    "run_commands\nif (Test-Path HANDOFF.md) { Select-String -Path HANDOFF.md -Pattern '^## Dead ends' }\n"
+    "## Verified (ran and passed)\n- `python Tools/verify_summary_test.py` - all checks passed\n\n"
+    "## Next step\n- Tools/late.py: add the guard\n\n"
+    "## Dead ends (do not retry)\n- poll the ledger by hand - it is tab separated\n\n"
+    "## Decisions (made in this session)\n- read the summary from the transcript - the clipboard is skipped\n\n"
+    "## Open questions\n- none\n"
+)
+check("a HANDOFF.md dump answers five headings and is still not a /smol summary",
+      verify_summary.skeleton_kind(HANDOFF_DUMP) == "", verify_summary.skeleton_kind(HANDOFF_DUMP))
+check("...so a transcript holding only one yields none to judge",
+      verify_summary.summary_in_transcript([("m1 user", HANDOFF_DUMP)]) is None,
+      str(verify_summary.summary_in_transcript([("m1 user", HANDOFF_DUMP)])))
+
+dump_repo = git_repo("dump-vs-compaction", {
+    ".gitignore": "reports/\n",
+    "Tools/seed.py": "print('seed')\n",
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+dump_dir = transcript({"role": "user", "content": HANDOFF_DUMP})
+(dump_dir / "api_conversation_history.compaction.json").write_text(
+    json.dumps({"messages": [{"role": "user", "content": COMPACT_ROW}]}), encoding="utf-8"
+)
+code, out, err = run_cli(dump_repo, "--latest-transcript", "--task-dir", str(dump_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+check("the compaction file beside the transcript wins over a HANDOFF.md dump inside it",
+      document.get("shape") == "compact" and "compaction.json" in str(document.get("summary", "")),
+      out + err)
+
 # The note reads a quotation as a report of an old claim, not as an assertion - the shape a session
 # writes after it fixed the loop, and the one summary that must not be flagged.
 check("a quotation of the claim gets no note",
@@ -1106,6 +1172,61 @@ auto_dir = transcript({"role": "user", "content": "work in the checkout"})
 beside = verify_summary.compaction_summary(auto_dir / "api_conversation_history.json")
 check("the summary a compaction left beside the conversation is found there",
       beside is not None and beside[1].startswith("Context summary:"), str(beside)[:120])
+check("...and a file that records no source count proves no chronology, so it never outranks an answer",
+      beside is not None and beside.source_count == 0, str(beside)[:120])
+
+# CHRONOLOGY: an answer older than the compaction's count is the note it replaced, not the note.
+check("a row before the compaction's source count is stale evidence",
+      verify_summary.row_position("m90 assistant") == 90
+      and verify_summary.before_compaction("m90 assistant", 293), "")
+check("...while a row after it is the newer answer, and a label naming no index proves nothing",
+      not verify_summary.before_compaction("m300 assistant", 293)
+      and not verify_summary.before_compaction("summary", 293), "")
+check("...the count names its rows inclusively, so only `m<count> + 1` is the surviving one",
+      verify_summary.before_compaction("m293 assistant", 293)
+      and not verify_summary.before_compaction("m294 assistant", 293), "")
+check("...a count of zero proves no chronology at any row, so the answer keeps the verdict",
+      not verify_summary.before_compaction("m1 assistant", 0), "")
+check("a session-index label keeps its row: the id rides in front of the ordinal",
+      verify_summary.row_position("1796898939526_ekeh3/m652 assistant") == 652, "")
+
+stale_repo = git_repo("stale-vs-compaction", {
+    ".gitignore": "reports/\n",
+    "Tools/seed.py": "print('seed')\n",
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+stale_dir = transcript(
+    {"role": "user", "content": "work in the checkout"},
+    {"role": "assistant", "content": SUMMARY_ROW},
+)
+(stale_dir / "api_conversation_history.compaction.json").write_text(
+    json.dumps({
+        "messages": [{"role": "user", "content": COMPACT_ROW}],
+        "source_message_count": 5,
+    }),
+    encoding="utf-8",
+)
+code, out, err = run_cli(stale_repo, "--latest-transcript", "--task-dir", str(stale_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+check("a /smol answer the compaction replaced yields to the compaction file",
+      document.get("shape") == "compact" and "compaction.json" in str(document.get("summary", "")),
+      out + err)
+
+fresh_dir = transcript(
+    {"role": "user", "content": "work in the checkout"},
+    {"role": "assistant", "content": SUMMARY_ROW},
+)
+(fresh_dir / "api_conversation_history.compaction.json").write_text(
+    json.dumps({
+        "messages": [{"role": "user", "content": COMPACT_ROW}],
+        "source_message_count": 1,
+    }),
+    encoding="utf-8",
+)
+code, out, err = run_cli(stale_repo, "--latest-transcript", "--task-dir", str(fresh_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+check("...while a /smol answer written after it is the newer note and wins",
+      document.get("shape") == "smol" and "m2 assistant" in str(document.get("summary", "")), out + err)
 
 code, out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(auto_dir), "--json")
 document = json.loads(out) if out.strip() else {}

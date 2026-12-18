@@ -15,7 +15,13 @@ const __SettingsScript := preload("../settings/settings.gd")
 
 signal show_documentation()
 
+const SUMMARY_PATH: String = "res://reports/sprint_summary.json"
+
 var board_data: __BoardData
+
+var __sprint_label: Label
+var __goal_label: Label
+var __sprint_filter: CheckButton
 
 @onready var search_bar: LineEdit = %SearchBar
 @onready var button_advanced_search: Button = %AdvancedSearch
@@ -29,6 +35,7 @@ var board_data: __BoardData
 
 
 func _ready():
+	__build_sprint_bar()
 	update()
 	board_data.layout.changed.connect(update)
 
@@ -120,6 +127,8 @@ func update() -> void:
 	button_show_categories.set_pressed_no_signal(ctx.settings.show_category_on_board)
 	button_show_descriptions.set_pressed_no_signal(ctx.settings.show_description_preview)
 	button_show_steps.set_pressed_no_signal(ctx.settings.show_steps_preview)
+	if is_instance_valid(__sprint_label):
+		__refresh_sprint_summary()
 
 
 # Do not use parameters the method is bound to diffrent signals.
@@ -129,7 +138,10 @@ func __on_filter_changed(param1: Variant = null):
 	if ctx.filter_changed.is_connected(__on_filter_changed_external):
 		ctx.filter_changed.disconnect(__on_filter_changed_external)
 
-	ctx.filter = __Filter.new(search_bar.text, button_advanced_search.button_pressed)
+	ctx.filter = __Filter.new(
+		search_bar.text, button_advanced_search.button_pressed,
+		is_instance_valid(__sprint_filter) and __sprint_filter.button_pressed
+	)
 
 	ctx.filter_changed.connect(__on_filter_changed_external)
 
@@ -139,6 +151,8 @@ func __on_search_bar_entered(filter: String):
 
 
 func __on_filter_changed_external():
+	if is_instance_valid(__sprint_filter):
+		__sprint_filter.set_pressed_no_signal(false)
 	search_bar.text = ""
 
 
@@ -155,3 +169,80 @@ func __on_show_descriptions_toggled(button_pressed: bool):
 func __on_show_steps_toggled(button_pressed: bool):
 	var ctx: __EditContext = __Singletons.instance_of(__EditContext, self)
 	ctx.settings.show_steps_preview = button_pressed
+
+
+func __build_sprint_bar() -> void:
+	var bar := PanelContainer.new()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 10)
+	bar.add_child(row)
+	var text_column := VBoxContainer.new()
+	text_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_column.add_theme_constant_override(&"separation", 0)
+	__sprint_label = Label.new()
+	__sprint_label.add_theme_font_size_override(&"font_size", 13)
+	__goal_label = Label.new()
+	__goal_label.add_theme_font_size_override(&"font_size", 11)
+	__goal_label.modulate = Color(1.0, 1.0, 1.0, 0.7)
+	text_column.add_child(__sprint_label)
+	text_column.add_child(__goal_label)
+	row.add_child(text_column)
+	__sprint_filter = CheckButton.new()
+	__sprint_filter.text = "Sprint only"
+	__sprint_filter.tooltip_text = "Show only the tasks committed to this sprint."
+	__sprint_filter.toggled.connect(__on_filter_changed)
+	row.add_child(__sprint_filter)
+	var refresh := Button.new()
+	refresh.text = "Refresh"
+	refresh.tooltip_text = "Re-read reports/sprint_summary.json."
+	refresh.pressed.connect(__refresh_sprint_summary)
+	row.add_child(refresh)
+	add_child(bar)
+	move_child(bar, 0)
+	__refresh_sprint_summary()
+
+
+func __load_summary() -> Dictionary:
+	if not FileAccess.file_exists(SUMMARY_PATH):
+		return {}
+	var file := FileAccess.open(SUMMARY_PATH, FileAccess.READ)
+	if file == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	return parsed if parsed is Dictionary else {}
+
+
+func __refresh_sprint_summary() -> void:
+	if not is_instance_valid(__sprint_label):
+		return
+	var summary := __load_summary()
+	if summary.is_empty():
+		__sprint_label.text = "Sprint  no summary yet - run: python Tools/sprint_tracker.py"
+		__goal_label.text = ""
+		return
+	var sprint: Dictionary = summary.get("sprint", {})
+	var hours: Dictionary = summary.get("hours", {})
+	var tasks: Dictionary = summary.get("tasks", {})
+	var goal: Dictionary = summary.get("goal", {})
+	var standing := ""
+	var day_value: Variant = sprint.get("day", null)
+	if day_value != null:
+		standing = "  day %d/%d" % [int(day_value), int(sprint.get("days", 0))]
+	var verdict_count := 0
+	var verdicts: Variant = summary.get("verdicts", [])
+	if verdicts is Array:
+		verdict_count = verdicts.size()
+	var verdict := "OK" if verdict_count == 0 else "%d item(s)" % verdict_count
+	__sprint_label.text = "%s%s  |  tasks %d/%d  |  today %.1fh/%.1fh  |  sprint %.1fh/%.1fh  |  %s" % [
+		str(sprint.get("name", "sprint")), standing, int(tasks.get("done", 0)),
+		int(tasks.get("total", 0)), float(hours.get("today", 0.0)),
+		float(hours.get("daily_cap", 0.0)), float(hours.get("sprint", 0.0)),
+		float(hours.get("weekly_cap", 0.0)), verdict,
+	]
+	var goal_text := str(goal.get("text", "")).strip_edges()
+	var won: bool = goal.get("done", false) == true
+	if goal_text.is_empty():
+		__goal_label.text = "goal: not set - /sprint --set-day"
+	else:
+		__goal_label.text = "goal: " + goal_text + ("  [won]" if won else "")

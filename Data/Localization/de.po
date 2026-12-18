@@ -513,8 +513,8 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.holding"
 msgid ""
-"Holding %s - click a cell to place it, right click or R to rotate, Escape to"
-" let go."
+"Holding %s - click a cell to place it, right click or R to rotate, double cl"
+"ick to lock it, Escape to let go."
 msgstr ""
 
 #. Interface label.
@@ -523,6 +523,24 @@ msgctxt "ui.inventory.inspect.empty"
 msgid ""
 "Point at an item - in the inventory, the stash or the bench - to read what i"
 "t does."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.inspector.lock"
+msgid "Lock"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.inspector.locked"
+msgid "LOCKED"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.inspector.unlock"
+msgid "Unlock"
 msgstr ""
 
 #. Interface label.
@@ -635,6 +653,18 @@ msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.sidebar.bonus"
+msgid "Bonus"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.sidebar.craft"
+msgid "Craft"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.socket.empty"
 msgid "Empty socket"
 msgstr ""
@@ -685,6 +715,24 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.stash.empty"
 msgid "Empty - every item is placed."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.stash.empty.stones"
+msgid "Empty - every stone is placed or socketed."
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.stash.tab.items"
+msgid "Items (%d)"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.inventory.stash.tab.stones"
+msgid "Stones (%d)"
 msgstr ""
 
 #. Interface label.

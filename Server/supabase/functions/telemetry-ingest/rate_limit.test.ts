@@ -309,6 +309,35 @@ test("the global breaker throttles a fresh client too", async () => {
   assert.ok(third.retryAfterSeconds >= 1);
 });
 
+test("a sharded breaker advertises the per-shard ceiling it actually enforced", async () => {
+  // Each shard holds `ceil(total / shards)` (`perShardCap`), and `checkBuckets` passes that
+  // share as the cap, so a 429 that named the whole ceiling would disagree with the
+  // `remaining` printed beside it. Math.random is pinned to shard 0 so all three requests
+  // land on one bucket instead of spreading across four.
+  const db = new FakeLimitDb();
+  const config = configWith({
+    RATE_LIMIT_SALT: "pepper",
+    RATE_LIMIT_GLOBAL_MAX_REQUESTS: "8",
+    RATE_LIMIT_GLOBAL_SHARDS: "4",
+  });
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    assert.equal((await enforceRateLimit(db.asClient(), "203.0.113.1", 1, config)).ok, true);
+    assert.equal((await enforceRateLimit(db.asClient(), "203.0.113.2", 1, config)).ok, true);
+
+    const third = await enforceRateLimit(db.asClient(), "203.0.113.3", 1, config);
+    assert.equal(third.ok, false);
+    if (third.ok) return;
+    assert.equal(third.scope, "global");
+    assert.equal(third.headers["X-RateLimit-Limit"], "2", "8 requests over 4 shards is 2 per shard");
+    assert.equal(third.headers["X-RateLimit-Remaining"], "0");
+    assert.equal(third.headers["Retry-After"], String(third.retryAfterSeconds));
+  } finally {
+    Math.random = random;
+  }
+});
+
 test("a header-less caller is bounded by the breaker, not a shared per-IP bucket", async () => {
   const db = new FakeLimitDb();
   const config = configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_GLOBAL_MAX_REQUESTS: "2" });

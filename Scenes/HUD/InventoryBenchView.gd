@@ -46,6 +46,9 @@ const SOURCE_EMPTY: String = "No recipes yet - the inventory has no finished ite
 #region Public Variables
 ## The run whose bag is being read. Set by `setup`.
 var state: GameState
+## Answers `(item_id, instance_id)` true when the window already describes the item, so the
+## floating hover card stays shut instead of repeating the item viewer.
+var tooltip_guard: Callable = Callable()
 #endregion
 
 #region Lifecycle Methods
@@ -182,16 +185,13 @@ func _art_frame(definition: ItemDefinition) -> Control:
 
 
 func _tooltip_content(definition: ItemDefinition) -> Control:
-	var header: HBoxContainer = HBoxContainer.new()
-	header.name = "BenchTooltipHeader"
-	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_theme_constant_override("separation", ROW_SEPARATION)
-	header.add_child(InventoryItemVisuals.label(
-		definition.display_name, HudTooltip.TITLE_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR
-	))
-	var definitions: Dictionary = state.item_definitions() if state != null else {}
-	header.add_child(InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe))
-	return header
+	if state == null or definition == null:
+		return null
+	if tooltip_guard.is_valid():
+		var suppressed: Variant = tooltip_guard.call(definition.item_id, 0)
+		if suppressed == true:
+			return null
+	return InventoryTooltipBuilder.build(state.item_definitions(), definition, [], {})
 
 
 func _card_text(definition: ItemDefinition) -> Control:

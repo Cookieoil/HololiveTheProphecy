@@ -138,6 +138,17 @@ function Write-Recitation {
             }
         }
     }
+    # WHY: silent on a healthy day, so a quiet loop never pays for a bedtime that is not due yet.
+    $sprintScript = Join-Path $toolsDir 'sprint_tracker.py'
+    if ($python -and (Test-Path -LiteralPath $sprintScript)) {
+        $pace = @(& $python.Source $sprintScript '--live' '--root' $repoRoot 2>$null)
+        $pace = @($pace | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_.Length -gt 0 })
+        if ($pace.Count -gt 0) {
+            Write-Output ''
+            Write-Output '=== Sprint & pace guard ==='
+            $pace | Select-Object -First 6 | ForEach-Object { Write-Output ('  ' + $_) }
+        }
+    }
 }
 
 $pwsh = (Get-Process -Id $PID).Path

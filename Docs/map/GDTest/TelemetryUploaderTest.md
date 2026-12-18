@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/TelemetryUploaderTest.gd` — `class_name TelemetryUploaderTest` extends `GdUnitTestSuite`
 
-`825` lines · [back to the map](../../CODEBASE_MAP.md)
+`884` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the uploader's delivery rules (Managers/TelemetryUploader.gd), which decide whether a finished run reaches the metric server or is lost: - a batch the ser…
 
@@ -42,12 +42,15 @@ Public API:
 - L664-678 `test_gzip_follows_the_staged_flag() -> void` — The flag resolves through the registry, not a hard-coded on: an entry switched off, a share of zero, or a name the registry does not know all read as plain.
 - L683-698 `test_a_drained_run_is_sent_gzip_through_the_raw_transport() -> void` — The real drain path routes the encoded payload to the raw transport, so a run is delivered as gzip and the file is archived exactly as when the body was plain.
 - L713-721 `test_a_crash_orphan_in_the_spool_is_promoted_when_a_server_is_configured() -> void` — With a server configured the sink is HttpBatchSink, which only promotes a run to the outbox in `close()`, so a run still in the spool is a crash orphan: it is r…
-- L728-738 `test_the_spool_is_left_alone_without_a_server() -> void` — Without an endpoint the spool *is* the record - Tools/analyze_telemetry.py reads it - so the sweep must leave it exactly where it is. An empty `endpoint_overrid…
-- L743-753 `test_the_archive_is_pruned_to_the_cap() -> void` — The archive is a diagnostic trail, not the record, so it is capped instead of growing until it fills the player's disk.
-- L759-773 `test_the_outbox_is_pruned_to_the_cap() -> void` — The outbox is bounded too: a player who returns after a long time offline must not hand the server an unbounded backlog (or fill their own disk). The prune runs…
-- L778-792 `test_the_rejected_folder_is_pruned_to_the_cap() -> void` — The rejected folder is bounded too: a permanently bad batch that keeps being produced cannot grow it without bound.
-- L798-808 `test_the_local_spool_is_pruned_to_the_cap() -> void` — The local spool is bounded too: a local-only player's spool *is* the record (Tools/analyze_telemetry.py reads it), so the oldest runs are dropped rather than le…
-- L813-823 `test_a_zero_spool_cap_keeps_only_the_new_run() -> void` — A cap of 0 means "keep only the run being opened": the folder is emptied without an out-of-bounds index, which is what the un-clamped count would have produced.
+- L728-738 `test_a_launch_without_consent_leaves_the_spool_alone() -> void` — Recovery is half of the delivery contract, so it waits for the consent the upload does: a run spooled on a launch the player had not answered (or had declined)…
+- L745-762 `test_the_launch_drain_promotes_the_crash_orphan_once_the_player_answers() -> void` — The real launch order: `ConsentGateBinding.setup()` mounts the uploader while the gate is still unanswered, and only afterwards does the answer arrive and the l…
+- L768-780 `test_a_later_drain_leaves_a_newly_spooled_run_alone() -> void` — The sweep is once per launch, and the retry timer can fire a later drain mid-battle while the live sink holds its spool file open: renaming that file would uplo…
+- L787-797 `test_the_spool_is_left_alone_without_a_server() -> void` — Without an endpoint the spool *is* the record - Tools/analyze_telemetry.py reads it - so the sweep must leave it exactly where it is. An empty `endpoint_overrid…
+- L802-812 `test_the_archive_is_pruned_to_the_cap() -> void` — The archive is a diagnostic trail, not the record, so it is capped instead of growing until it fills the player's disk.
+- L818-832 `test_the_outbox_is_pruned_to_the_cap() -> void` — The outbox is bounded too: a player who returns after a long time offline must not hand the server an unbounded backlog (or fill their own disk). The prune runs…
+- L837-851 `test_the_rejected_folder_is_pruned_to_the_cap() -> void` — The rejected folder is bounded too: a permanently bad batch that keeps being produced cannot grow it without bound.
+- L857-867 `test_the_local_spool_is_pruned_to_the_cap() -> void` — The local spool is bounded too: a local-only player's spool *is* the record (Tools/analyze_telemetry.py reads it), so the oldest runs are dropped rather than le…
+- L872-882 `test_a_zero_spool_cap_keeps_only_the_new_run() -> void` — A cap of 0 means "keep only the run being opened": the folder is emptied without an out-of-bounds index, which is what the un-clamped count would have produced.
 
 Private:
 - L44-51 `_remove_tree`
@@ -67,7 +70,7 @@ Private:
 - L197-203 `_calls_that_left_the_run_queued`
 - L701-705 `_has_encoding_header`
 
-Uses: JsonlFileSink, TelemetrySchema, TelemetryUploader
+Uses: JsonlFileSink, TelemetryConsent, TelemetrySchema, TelemetryUploader
 Used by: —
 Loads: —
 
