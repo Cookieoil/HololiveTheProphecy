@@ -94,7 +94,9 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
   `-Files <paths>` scopes it, `-AutoFix` applies ruff `--fix` and the `Tools/` exec bit first,
   `-Compile` adds the engine (scoped to `-Files`), `-Index` the generated index).
   `pwsh -File Tools/preflight.ps1 -Fast -Summary` is the wider inner loop (compile + anti-slop
-  + navigation + doc links, one line per gate); tests with `run_test.ps1 -Suite <name>` or
+  + navigation + doc links, one line per gate); `-Scoped` reports a domain this branch never
+  touched as SKIP and the ledger then proves only the domains it judged; tests with
+  `run_test.ps1 -Suite <name>` or
   `-Changed` (the suites the diff reaches, picked by `Tools/affected_tests.py`), `-Digest` to
   fold a green run into one line; one gate's
   output without the engine banner with `run_godot.ps1 -Digest`; run the full

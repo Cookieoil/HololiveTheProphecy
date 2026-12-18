@@ -160,10 +160,9 @@ godot --audio-driver Dummy --position '-4000,-4000' --fixed-fps 60 --path . res:
 python Tools/analyze_anim.py --record reports/anim/records/end_turn --mp4
 ```
 
-Through the `repo` MCP server this is one call: `repo_record_anim {"actions": "click
-#EndTurnButton", "watch": ["enemy:0"], "frames": 90}` runs the board, records, analyses and
-returns the findings table plus the paths to `filmstrip.png` and `trace.json`; a `flags` entry
-(`"flags": ["battle_parallax_stage=false"]`) is the `--flag` override in the same call. Read the
-table first — a text-only answer with a frame number beats an image — and open the filmstrip only
-when the question is what the pixels did.
+Run these two commands as written: the record-anim MCP wrapper that used to bundle them was retired
+with the other never-called wrappers, so the engine run and `Tools/analyze_anim.py` are the recipe.
+`--flag battle_parallax_stage=false` on the first command is the override a `flags` entry used to
+carry. Read the findings table first — a text-only answer with a frame number beats an image — and
+open the filmstrip only when the question is what the pixels did.
 

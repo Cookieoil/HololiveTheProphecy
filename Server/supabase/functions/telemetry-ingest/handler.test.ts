@@ -1138,6 +1138,28 @@ test("a request carrying the previous gateway secret is accepted mid-rotation", 
   assert.equal((await handler(withPrevious("wrong"))).status, 403);
 });
 
+test("a grace secret with no current one is logged as a half-finished rotation", async () => {
+  const db = new FakeDb();
+  // What a rotation looks like when the operator clears INGEST_GATEWAY_SECRET but leaves the
+  // previous one set: `gatewaySecretOk` answers true for an empty expected secret, so nothing is
+  // refused and the request is served - which is exactly why the misconfiguration is logged.
+  const env = { ...CONFIGURED, INGEST_GATEWAY_SECRET_PREVIOUS: "old" };
+  const logged: Record<string, unknown>[] = [];
+
+  const response = await createIngestHandler(deps(db, env, (event) => logged.push(event)))(
+    post([runStarted()]),
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(logged[0], {
+    stage: "rate_limit",
+    scope: "gateway",
+    outcome: "misconfigured",
+    reason: "previous_without_current",
+  });
+  assert.equal(logged.length, 2, "the batch is still stored after the warning");
+});
+
 test("a batch that drops events logs why, so a schema drift is visible", async () => {
   const db = new FakeDb();
   const logged: Record<string, unknown>[] = [];

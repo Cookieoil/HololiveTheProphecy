@@ -46,9 +46,8 @@ checkout's own:
 
 `autoApprove` is the cheap read-only ten. `repo_quick_check` runs gates, `repo_verify_edits`
 chains gates and can start the engine, `repo_ui_snapshot` starts the engine to render the real
-screens, `repo_record_anim` starts it to record an animation frame by frame, `repo_verify_summary`
-writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
-`repo_session` writes `HANDOFF.md`, so those stay behind a click: a write that happens unasked is
+screens, `repo_task_progress` can add/run/remove a task, and `repo_session` writes `HANDOFF.md`
+and runs the compaction probes, so those stay behind a click: a write that happens unasked is
 the one thing a session should have to mean. (`repo_diagnostics` is read-only for the same
 reason at one remove: the `--archive` write its `lessons` mode ranks is a deliberate handoff
 step, not a tool call.)
@@ -72,13 +71,11 @@ skipped.
 | `repo_verify_edits` | one verdict for the edit: autofix first, then scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed -AutoFix` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
 | `repo_session` | resume card · post-`/smol` re-anchor card · `after_compact`, the five probes and that card in one call · compaction keep-list · the `/smol` prompt · `compress_prep`, the snapshot and that prompt in one call · snapshot · the session's one-line intent · append a fact or a read finding (start the next task from a clean note with `Tools/session_context.ps1 -ResetSession`, which is a CLI mode and not a tool call) | `Tools/session_context.ps1` + `verify_summary.py` |
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |
-| `repo_verify_summary` | are the five compaction probes kept by this summary - read out of the client's own transcript (JSON history or its session index) by default, so no clipboard copy | `Tools/verify_summary.py` + `Tools/transcript_search.py` |
 | `repo_transcript_search` | what the conversation `/smol` replaced actually said: a bounded regex over the client's own task history, so a fact the summary dropped costs one search instead of a re-exploration (`list` answers "is there a transcript at all") | `Tools/transcript_search.py` |
 | `repo_diagnostics` | the harness judging its own evidence, by `mode`: `lessons` ranks the dead ends and decisions that keep coming back · `retro` names the gate that fails most and the compaction probe that keeps losing evidence · `workflow` scores the harness itself (the suite picker's silent-empty direction, the probes, the steering budget, gate flakiness) | `Tools/session_lessons.py` · `Tools/gate_stats.py` + `verify_summary.py --stats` · `Tools/eval_workflow.py` |
 | `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
 | `repo_log_tail` | the failure-shaped lines of a capture log, not the whole file | `reports/` cmd-logs · test-logs · mcp |
 | `repo_ui_snapshot` | render the real screens and name the PNGs to open, or pixel-diff two captures | `Tools/run_godot.ps1` + `Tools/snapshot_runner.tscn` + `Tools/compare_snapshots.py` |
-| `repo_record_anim` | record an animation frame by frame and name the frame of every pop, snap, stall, flicker or off-window rest, with one labelled filmstrip to look at | `Tools/run_godot.ps1` + `Tools/playtest_runner.tscn` + `Tools/analyze_anim.py` |
 
 A tool result is an error result when the command it wrapped failed, so a red gate cannot read as
 a green answer. `repo_bg_run` is the one place a non-zero exit code is a *state*: `Tools/bg_run.ps1`
@@ -130,8 +127,9 @@ Three things exist for the caller being a model rather than a human at a termina
   second job rather than reading the first.
 - **A `next:` line on every error result**, naming the recovery instead of leaving the caller to
   re-derive it from an exit code: `repo_read_symbol` says to pass `path` when a name is declared
-  twice, `repo_gate_ledger` says to run the sweep, `repo_verify_summary` says a REDO means re-running
-  `/smol` with the keep-list. A handler that printed its own - `compress_prep` and `after_compact`
+  twice, `repo_gate_ledger` says to run the sweep, `repo_session` (mode=after_compact) says a REDO
+  means re-running `/smol` with the keep-list. A handler that printed its own - `compress_prep` and
+  `after_compact`
   both do, because the repair differs by failure - keeps it and the registry's generic line is
   withheld, so one error never reads as two different repairs. The success path carries one too
   where the next step is fixed:

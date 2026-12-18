@@ -5,8 +5,8 @@ extends RefCounted
 ## Split out of `Scenes/BattleScene/BattleScene.gd` for the same reason the pause-menu and
 ## run-save bindings are: the scene stays the seam every subsystem hangs from, and this half
 ## needs it only for a canvas and a parent. What it owns is one launch-time decision and the
-## one moment the spool is safe to push - a finished battle, after `TelemetryManager.end_run`
-## has sealed the run file.
+## one moment a finished run is safe to push - a finished battle, after `TelemetryManager.end_run`
+## has sealed the run file, plus the launch pass that recovers what a crash left in the spool.
 ##
 ## The disclosure is shown once per *launch*, not once ever, so a returning player still sees
 ## what they are allowing and can change their mind; a scene reload ("Play Again") belongs to
