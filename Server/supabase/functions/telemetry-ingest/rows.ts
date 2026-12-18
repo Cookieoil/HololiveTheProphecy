@@ -74,6 +74,38 @@ const UNSENDABLE_ESCAPE = /(?<!\\)(?:\\\\)*\\u(?:0000|[dD][89a-fA-F][0-9a-fA-F]{
 /** How deep a JSON value may nest before it is dropped instead of copied. */
 const MAX_JSON_DEPTH = 32;
 
+/**
+ * Whether a serialised JSON text nests past `max` containers, answered without parsing it.
+ *
+ * The repair below is the slow path, so the depth cap has to hold on the fast one too: a
+ * clean payload of 16 000 nested arrays is 32 000 characters - inside MAX_JSON_CHARS, no
+ * NUL, no lone surrogate - and `jsonb_in` refuses it with 54001 (`max_stack_depth`, measured
+ * on PostgreSQL 19: 14 000 accepted, 16 000 refused), which is the batch's 500 and the
+ * client's endless retry. Brackets inside a string literal are not nesting, so the scan
+ * tracks quotes and the backslashes that escape them.
+ */
+export const exceedsJsonDepth = (serialized: string, max: number): boolean => {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < serialized.length; index += 1) {
+    const char = serialized[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+    } else if (char === '"') {
+      inString = true;
+    } else if (char === "{" || char === "[") {
+      depth += 1;
+      if (depth > max) return true;
+    } else if (char === "}" || char === "]") {
+      depth -= 1;
+    }
+  }
+  return false;
+};
+
 /** Whether a JSON-shaped value could be stored, and the copy that can be. */
 type Sanitized = { ok: true; value: unknown } | { ok: false };
 
@@ -278,17 +310,21 @@ export const timestampOf = (value: unknown): string | null => {
 };
 
 /**
- * The value only while it serialises within MAX_JSON_CHARS; null otherwise.
+ * The value only while it serialises within MAX_JSON_CHARS and nests no deeper than
+ * MAX_JSON_DEPTH; null otherwise.
  *
  * A string a `jsonb` column cannot store - a NUL, an unpaired surrogate - is repaired rather
  * than dropped: the column answers 22P05, and that refusal is the batch's 500, so the batch
  * is re-sent forever. Repairing keeps the rest of a legitimate `config` or `offered` blob.
+ * Depth is read from the serialised text, because only a value that needs the repair reaches
+ * the copy that would otherwise be the one place doing the counting.
  */
 export const boundedJson = (value: unknown): unknown => {
   if (value === null || value === undefined) return null;
   try {
     const serialized = JSON.stringify(value);
     if (serialized === undefined || serialized.length > MAX_JSON_CHARS) return null;
+    if (exceedsJsonDepth(serialized, MAX_JSON_DEPTH)) return null;
     if (!UNSENDABLE_ESCAPE.test(serialized)) return value;
     const sanitized = sanitizeJson(value);
     return sanitized.ok ? sanitized.value : null;

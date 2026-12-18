@@ -707,6 +707,39 @@ test("a deeply nested json value is dropped instead of overflowing the stack", (
   assert.deepEqual(boundedJson(nest(4)), { n: [{ n: ["xy"] }] });
 });
 
+test("a deep payload with nothing to repair is still refused", () => {
+  // The depth cap used to live only in the copy, and the copy only runs when a NUL or a lone
+  // surrogate forces it - so a clean 16 000-deep payload sailed through the fast path: 32 000
+  // characters, inside MAX_JSON_CHARS, and PostgreSQL answers 54001 (`max_stack_depth`, which
+  // the client reads as a transient 500 and retries forever). Measured on PG 19: 14 000
+  // accepted, 16 000 refused.
+  const nest = (depth: number, leaf: unknown): unknown => {
+    let node: unknown = leaf;
+    for (let level = 0; level < depth; level += 1) node = level % 2 === 0 ? [node] : { n: node };
+    return node;
+  };
+  assert.equal(boundedJson(nest(33, "clean")), null);
+  assert.equal(boundedJson(nest(16000, "clean")), null);
+  assert.deepEqual(boundedJson(nest(4, "clean")), { n: [{ n: ["clean"] }] });
+
+  // The edge is exact and shared with the repaired path: 32 containers survive, 33 do not,
+  // whether or not a NUL forces the copy.
+  assert.notEqual(boundedJson(nest(32, "clean")), null);
+  assert.notEqual(boundedJson(nest(32, "x\u0000y")), null);
+  assert.equal(boundedJson(nest(33, "x\u0000y")), null);
+
+  // A bracket inside a string literal is text, not nesting, and an escaped quote cannot end it.
+  const brackets = "[[[".repeat(200);
+  assert.deepEqual(boundedJson({ s: brackets }), { s: brackets });
+  const quoted = '"' + brackets;
+  assert.deepEqual(boundedJson({ s: quoted }), { s: quoted });
+
+  // A string ending in a backslash serialises as `\\` before its closing quote; reading that
+  // run as one escape would swallow the quote and hide every bracket after it.
+  assert.equal(boundedJson({ a: "\\", deep: nest(33, "clean") }), null);
+  assert.notEqual(boundedJson({ a: "\\", deep: nest(31, "clean") }), null);
+});
+
 test("a literal backslash-u0000 is not a NUL byte and is kept without a copy", () => {
   // The escape scan runs over serialised text, where a client's own `"\u0000"` (six
   // printable characters) looks like the NUL escape unless an escaped backslash is read as
